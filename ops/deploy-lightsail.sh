@@ -14,7 +14,7 @@ npm run build
 release="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"
 archive="$(mktemp -t vizio-release)"
 trap 'rm -f "$archive"' EXIT
-COPYFILE_DISABLE=1 tar -czf "$archive" -C dist .
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$archive" -C dist .
 ssh_opts=(-i "$VIZIO_SSH_KEY" -o BatchMode=yes -o ConnectTimeout=15)
 ssh "${ssh_opts[@]}" "$VIZIO_HOST" "mkdir -p /var/www/vizio/releases/$release"
 scp "${ssh_opts[@]}" "$archive" "$VIZIO_HOST:/var/www/vizio/releases/$release/build.tar.gz"
