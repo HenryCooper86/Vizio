@@ -296,6 +296,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             {(["top", "side"] as const).map((view) => (
               <button
                 key={view}
+                disabled={!editor.project.vehicle}
                 aria-label={`${view === "top" ? "Top" : "Side"} view`}
                 className={
                   editor.project.vehicle?.view === view ? "active" : ""

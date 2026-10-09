@@ -1,6 +1,8 @@
 import { createId } from "./id";
 import {
   assetDefinition,
+  supportsCoverage,
+  fullCircleCoverage,
   VEHICLES,
   vehicleDimensions,
 } from "../assets/catalog";
@@ -49,8 +51,14 @@ export function makeComponent(
     label: a.name,
     color: asset === "lidar" ? "#E48937" : "#246BCE",
     locked: false,
-    ...(["lidar", "radar", "camera", "ultrasonic", "thermal"].includes(asset)
-      ? { coverage: { visible: false, radius: 140, angle: 70 } }
+    ...(supportsCoverage(asset)
+      ? {
+          coverage: {
+            visible: false,
+            radius: a.collection === "compact" ? 65 : 140,
+            angle: fullCircleCoverage(asset) ? 360 : 70,
+          },
+        }
       : {}),
   };
 }

@@ -1,3 +1,4 @@
+import { fullCircleCoverage } from "../assets/catalog";
 import type { ComponentItem, Item, Project, VisualStyle } from "../model/types";
 import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { ComponentArt } from "../assets/ComponentArt";
@@ -107,7 +108,7 @@ function SensorCoverage({ item }: { item: ComponentItem }) {
       transform={`translate(${p.x} ${p.y}) rotate(${item.rotation})`}
       pointerEvents="none"
     >
-      {item.asset === "lidar" || c.angle === 360 ? (
+      {fullCircleCoverage(item.asset) || c.angle === 360 ? (
         <>
           <circle
             r={r}

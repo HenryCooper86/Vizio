@@ -1,3 +1,4 @@
+import { ComponentArt } from "../assets/ComponentArt";
 import { TEMPLATES, createTemplate } from "../model/templates";
 import { VehicleArt } from "../assets/VehicleArt";
 import { useRef, useState } from "react";
@@ -48,7 +49,11 @@ export function ProjectDialog({
             aria-label={`Use ${t.name} template`}
           >
             <svg viewBox="0 0 100 100" aria-hidden="true">
-              <VehicleArt asset={t.vehicle} view="top" color="#CCD7E1" />
+              {t.vehicle ? (
+                <VehicleArt asset={t.vehicle} view="top" color="#CCD7E1" />
+              ) : (
+                <ComponentArt asset={t.component} color="#6D96BB" />
+              )}
             </svg>
             <strong>{t.name}</strong>
             <small>{t.description}</small>

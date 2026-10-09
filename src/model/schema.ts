@@ -1,3 +1,4 @@
+import { COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import { z } from "zod";
 import type { Project } from "./types";
 const id = z.string().min(1).max(100);
@@ -47,29 +48,11 @@ const component = z
   .strictObject({
     ...base,
     kind: z.literal("component"),
-    asset: z.enum([
-      "lidar",
-      "radar",
-      "camera",
-      "mirror",
-      "ivi",
-      "wheel",
-      "battery",
-      "ecu",
-      "motor",
-      "ultrasonic",
-      "gnss",
-      "thermal",
-      "headlamp",
-      "chargeport",
-      "inverter",
-    ]),
+    asset: z.enum(COMPONENT_IDS),
     coverage: coverage.optional(),
   })
   .refine(
-    (c) =>
-      !c.coverage ||
-      ["lidar", "radar", "camera", "ultrasonic", "thermal"].includes(c.asset),
+    (c) => !c.coverage || supportsCoverage(c.asset),
     "Coverage is only available on sensors",
   );
 const note = z.strictObject({

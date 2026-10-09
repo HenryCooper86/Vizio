@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { Search, Plus, Box, X } from "lucide-react";
-import { ASSETS, CATEGORIES, searchAssets, VEHICLES } from "../assets/catalog";
+import {
+  ASSETS,
+  CATEGORIES,
+  COLLECTIONS,
+  searchAssets,
+  VEHICLES,
+} from "../assets/catalog";
 import { ComponentArt } from "../assets/ComponentArt";
 import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import type { ComponentAsset, VehicleAsset, VisualStyle } from "../model/types";
@@ -19,8 +25,10 @@ export function Library({
 }) {
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("all"),
+    [collection, setCollection] = useState("all"),
     [tab, setTab] = useState<"parts" | "vehicles">("parts");
-  const assets = searchAssets(query, category);
+  const assets = searchAssets(query, category, collection);
+  const hasFilters = query !== "" || category !== "all" || collection !== "all";
   return (
     <aside className="library panel" aria-label="Asset library">
       <div className="panel-heading">
@@ -49,7 +57,7 @@ export function Library({
           className={tab === "vehicles" ? "active" : ""}
           onClick={() => setTab("vehicles")}
         >
-          Vehicles <span>7</span>
+          Vehicles <span>{VEHICLES.length}</span>
         </button>
       </div>
       {tab === "parts" ? (
@@ -65,16 +73,47 @@ export function Library({
             />
             <kbd>⌕</kbd>
           </label>
-          <div className="category-chips">
-            {CATEGORIES.map((c) => (
-              <button
-                key={c.id}
-                className={category === c.id ? "active" : ""}
-                onClick={() => setCategory(c.id)}
+          <div className="library-filters">
+            <label>
+              <span>Collection</span>
+              <select
+                aria-label="Asset collection"
+                value={collection}
+                onChange={(e) => setCollection(e.target.value)}
               >
-                {c.name}
+                {COLLECTIONS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Category</span>
+              <select
+                aria-label="Asset category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {hasFilters && (
+              <button
+                className="text-button library-clear"
+                onClick={() => {
+                  setQuery("");
+                  setCategory("all");
+                  setCollection("all");
+                }}
+              >
+                Clear filters
               </button>
-            ))}
+            )}
           </div>
           <div className="library-intro">
             <span>
@@ -110,27 +149,50 @@ export function Library({
                 </svg>
                 <strong>{a.name}</strong>
                 <span>
-                  {a.category === "sensors"
-                    ? "Perception"
-                    : a.category === "power"
-                      ? "System"
-                      : "Hardware"}
+                  {a.manufacturer && a.manufacturer !== "Generic"
+                    ? a.manufacturer
+                    : COLLECTIONS.find(
+                        (c) => c.id === (a.collection ?? "automotive"),
+                      )?.name}
                 </span>
               </button>
             ))}
           </div>
           {!assets.length && (
-            <div className="empty-results">
-              No parts found.
-              <button
-                className="text-button"
-                onClick={() => {
-                  setQuery("");
-                  setCategory("all");
-                }}
+            <div className="empty-results">No parts found.</div>
+          )}
+          {collection === "drobotics" && (
+            <div className="library-resources">
+              <strong>D-Robotics ecosystem</strong>
+              <p>Boards and accessories from D-Robotics and its partners.</p>
+              <a
+                href="https://en.d-robotics.cc/accessories"
+                target="_blank"
+                rel="noreferrer"
               >
-                Clear search
-              </button>
+                Official accessories
+              </a>
+              <a
+                href="https://developer.d-robotics.cc/rdk_x_doc/en/Quick_start/accessory"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Compatibility guide
+              </a>
+              <a
+                href="https://developer.d-robotics.cc/en/rdkstudio"
+                target="_blank"
+                rel="noreferrer"
+              >
+                RDK Studio
+              </a>
+              <a
+                href="https://developer.d-robotics.cc/en/nodehub"
+                target="_blank"
+                rel="noreferrer"
+              >
+                NodeHub
+              </a>
             </div>
           )}
         </>

@@ -1,6 +1,8 @@
+import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 export type VehicleAsset =
   "car" | "suv" | "van" | "truck" | "motorcycle" | "airplane" | "drone";
 export type ComponentAsset =
+  | ExtendedComponentAsset
   | "lidar"
   | "radar"
   | "camera"

@@ -31,7 +31,8 @@ export function SpatialFields({
               label={`3D ${label}`}
               value={pose[key]}
               disabled={item.locked}
-              step={key.startsWith("r") ? 5 : 0.1}
+              precision={key.startsWith("r") ? 2 : 3}
+              step={key.startsWith("r") ? 5 : key === "scale" ? 0.01 : 0.001}
               min={key === "scale" ? 0.05 : undefined}
               max={key === "scale" ? 20 : undefined}
               onCommit={(value) =>
@@ -45,7 +46,10 @@ export function SpatialFields({
           </label>
         ))}
       </div>
-      <p>Concept units. 3D placement is independent of the 2D layout.</p>
+      <p>
+        Positions in metres; angles in degrees. 3D placement is independent of
+        the 2D layout.
+      </p>
     </div>
   );
 }

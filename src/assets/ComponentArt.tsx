@@ -1,5 +1,7 @@
 import { useId } from "react";
 import type { ComponentAsset } from "../model/types";
+import { EXTENDED_ASSETS } from "./extendedCatalog";
+import { ExtendedComponentArt } from "./ExtendedComponentArt";
 
 export type ComponentArtStyle = "realistic" | "cad" | "stylized";
 
@@ -14,6 +16,17 @@ export function ComponentArt({
   style?: ComponentArtStyle;
 }) {
   const id = `hardware-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const extended = EXTENDED_ASSETS.find((entry) => entry.id === asset);
+  if (extended) {
+    return (
+      <ExtendedComponentArt
+        asset={asset}
+        family={extended.family}
+        color={color}
+        style={style}
+      />
+    );
+  }
   const cad = style === "cad";
   const realistic = style === "realistic";
   const finish = (name: string, flat: string) =>

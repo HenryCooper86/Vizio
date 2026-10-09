@@ -36,7 +36,11 @@ Changing vehicle type or view adjusts the silhouette's proportions while retaini
 
 ## Templates, groups, and 3D
 
-Projects now offers Urban ADAS, Delivery drone, and Connected motorcycle templates. Each opens as a separate editable concept. The library has 15 parts, including ultrasonic sensors, GNSS antennas, thermal cameras, headlamps, charging ports, and inverters.
+Projects offers Urban ADAS, Delivery drone, Connected motorcycle, Smart motorcycle helmet, and Smart bicycle helmet templates. Each opens as a separate editable concept. Helmet templates start without a vehicle; new drone templates use compact sensors and a flight controller.
+
+The library has 55 parts across **Automotive**, **Compact & wearable**, and **D-Robotics ecosystem** collections. Combine collection/category filters with search. Compact cameras, lidar, radar, ToF, IMU, GNSS, and batteries have smaller default models; full-face, open-face, and bicycle helmets are separate assets.
+
+The D-Robotics collection includes RDK X5/X3/S100 boards and modules, cameras, stereo modules, IMU, enclosures, expansion boards, power accessories, and documented partner cameras. Properties identifies the vendor and links to product references; the collection links to RDK Studio and NodeHub. See [catalog sources](docs/asset-sources.md). Named products use original illustrative geometry; displayed dimensions are model envelopes, not manufacturing drawings or a compatibility guarantee. Generic lidar/radar models are not branded as D-Robotics products.
 
 Shift-click canvas objects or entries in the item list to select several. Group, ungroup, align, duplicate, or delete them from Properties. Drag a selected object to move the selection. Locked objects stay in place. Groups are flat and can contain components and notes. Cmd/Ctrl+G groups, Cmd/Ctrl+Shift+G ungroups, and Cmd/Ctrl+D duplicates the selection.
 

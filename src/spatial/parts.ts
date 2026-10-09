@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { ComponentAsset } from "../model/types";
+import { extendedComponentModel } from "./extendedParts";
 import {
   C,
   group,
@@ -57,6 +58,8 @@ export function componentModel(
   color: string,
   style: RenderStyle = "realistic",
 ) {
+  const extended = extendedComponentModel(asset, color, style);
+  if (extended) return extended;
   const g = group(style);
   g.name = `${asset}-${style}`;
   if (asset === "lidar") {

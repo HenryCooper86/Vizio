@@ -1,3 +1,4 @@
+import { assetDefinition, fullCircleCoverage } from "../assets/catalog";
 import { MultiInspector } from "./MultiInspector";
 import { SpatialFields } from "../spatial/SpatialFields";
 import {
@@ -38,6 +39,8 @@ export function Inspector({
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
     edge = editor.project.connections.find((e) => e.id === editor.selection);
+  const definition =
+    item?.kind === "component" ? assetDefinition(item.asset) : undefined;
   const patch = (patch: ItemPatch) => {
     if (item) editor.dispatch({ type: "patch", id: item.id, patch });
   };
@@ -157,6 +160,34 @@ export function Inspector({
                 ),
               )}
             </div>
+            {definition?.collection && (
+              <div className="asset-reference">
+                <strong>
+                  {definition.manufacturer === "Generic"
+                    ? "Generic concept hardware"
+                    : definition.manufacturer}
+                </strong>
+                <p>{definition.description}</p>
+                {definition.modelSize && (
+                  <p>
+                    Illustrative model:{" "}
+                    {definition.modelSize
+                      .map((n) => Math.round(n * 1000))
+                      .join(" × ")}{" "}
+                    mm (W × H × D).
+                  </p>
+                )}
+                {definition.sourceUrl && (
+                  <a
+                    href={definition.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Product reference ↗
+                  </a>
+                )}
+              </div>
+            )}
             <div className="section-title">Color</div>
             <div className="color-swatches">
               {COLORS.map((color) => (
@@ -206,7 +237,7 @@ export function Inspector({
                         }
                       />
                     </label>
-                    {item.asset !== "lidar" && (
+                    {!fullCircleCoverage(item.asset) && (
                       <label className="field-label">
                         Field of view{" "}
                         <NumberField

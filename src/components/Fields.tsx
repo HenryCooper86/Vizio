@@ -45,16 +45,23 @@ export function NumberField({
   onCommit,
   label,
   disabled = false,
+  precision = 2,
   ...props
 }: {
   value: number;
   onCommit: (v: number) => void;
   label: string;
   disabled?: boolean;
+  precision?: number;
 } & Pick<InputHTMLAttributes<HTMLInputElement>, "min" | "max" | "step">) {
-  const [draft, setDraft] = useState(String(Math.round(value * 100) / 100));
+  const formatted = String(Number(value.toFixed(precision)));
+  const [draft, setDraft] = useState(formatted);
+  const edited = useRef(false);
   const cancelled = useRef(false);
-  useEffect(() => setDraft(String(Math.round(value * 100) / 100)), [value]);
+  useEffect(() => {
+    setDraft(formatted);
+    edited.current = false;
+  }, [value, formatted]);
   return (
     <input
       type="number"
@@ -62,13 +69,23 @@ export function NumberField({
       value={draft}
       disabled={disabled}
       {...props}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        edited.current = true;
+        setDraft(e.target.value);
+      }}
       onBlur={() => {
         const n = Number(draft);
-        if (!cancelled.current && draft.trim() && Number.isFinite(n))
+        if (
+          edited.current &&
+          !cancelled.current &&
+          draft.trim() &&
+          Number.isFinite(n) &&
+          n !== value
+        )
           onCommit(n);
         cancelled.current = false;
-        setDraft(String(Math.round(value * 100) / 100));
+        edited.current = false;
+        setDraft(formatted);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();

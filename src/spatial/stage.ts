@@ -1,3 +1,5 @@
+import { fitSceneDistance } from "./framing";
+import { fullCircleCoverage } from "../assets/catalog";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -39,13 +41,13 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   renderer.domElement.setAttribute("role", "application");
   renderer.domElement.tabIndex = 0;
   host.appendChild(renderer.domElement);
-  const camera = new T.PerspectiveCamera(40, 1, 0.05, 20000);
+  const camera = new T.PerspectiveCamera(40, 1, 0.001, 20000);
   camera.position.set(7, 5, 8);
   const orbit = new OrbitControls(camera, renderer.domElement);
   orbit.enableDamping = true;
   orbit.dampingFactor = 0.09;
   orbit.target.set(0, 0.7, 0);
-  orbit.minDistance = 0.4;
+  orbit.minDistance = 0.005;
   orbit.maxDistance = 10000;
   orbit.maxPolarAngle = Math.PI * 0.49;
   const transform = new TransformControls(camera, renderer.domElement);
@@ -68,11 +70,11 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     new T.ShadowMaterial({ opacity: 0.13 }),
   );
   floor.rotation.x = -Math.PI / 2;
-  floor.position.y = -0.05;
+  floor.position.y = -0.002;
   floor.receiveShadow = true;
   scene.add(floor);
   const grid = new T.GridHelper(30, 60, "#a9becf", "#d9e3eb");
-  grid.position.y = -0.04;
+  grid.position.y = -0.001;
   scene.add(grid);
   const selectionBox = new T.Box3Helper(new T.Box3(), new T.Color("#246bce"));
   scene.add(selectionBox);
@@ -197,7 +199,9 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     if (item.kind !== "component" || !item.coverage?.visible) return;
     const c = item.coverage,
       r = c.radius / 100,
-      angle = T.MathUtils.degToRad(item.asset === "lidar" ? 360 : c.angle);
+      angle = T.MathUtils.degToRad(
+        fullCircleCoverage(item.asset) ? 360 : c.angle,
+      );
     const disc = new T.Mesh(
       new T.CircleGeometry(r, 72, -Math.PI / 2 - angle / 2, angle),
       new T.MeshBasicMaterial({
@@ -291,14 +295,14 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       );
       if (edge.arrow) {
         const vector = bv.clone().sub(av);
-        if (vector.length() > 0.1) {
+        if (vector.length() > 0.001) {
           const arrow = new T.ArrowHelper(
             vector.clone().normalize(),
             av,
             vector.length(),
             edge.color,
-            0.16,
-            0.09,
+            Math.min(0.16, vector.length() * 0.15),
+            Math.min(0.09, vector.length() * 0.085),
           );
           lines.add(arrow);
         }
@@ -314,11 +318,12 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     }
     const center = b.getCenter(new T.Vector3()),
       size = b.getSize(new T.Vector3());
-    const distance =
-      ((Math.max(size.x, size.y, size.z, 2) /
-        Math.tan(T.MathUtils.degToRad(camera.fov / 2))) *
-        0.8) /
-      Math.min(camera.aspect, 1);
+    const distance = fitSceneDistance(size, camera.fov, camera.aspect);
+    // Millimetre hardware needs contact shadows scaled to its scene, too.
+    key.shadow.normalBias = Math.min(
+      0.04,
+      Math.max(size.x, size.y, size.z) * 0.002,
+    );
     orbit.target.copy(center);
     const direction =
       view === "top"

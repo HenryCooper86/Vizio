@@ -1,3 +1,4 @@
+import { EXTENDED_ASSETS } from "./extendedCatalog";
 import type { ComponentAsset, VehicleAsset } from "../model/types";
 export type AssetDefinition = {
   id: ComponentAsset;
@@ -7,8 +8,14 @@ export type AssetDefinition = {
   width: number;
   height: number;
   description: string;
+  collection?: string;
+  manufacturer?: string;
+  sourceUrl?: string;
+  family?: string;
+  modelSize?: readonly number[];
 };
 export const ASSETS: AssetDefinition[] = [
+  ...EXTENDED_ASSETS.map((a) => ({ ...a, aliases: [...a.aliases] })),
   {
     id: "ultrasonic",
     name: "Ultrasonic sensor",
@@ -159,22 +166,52 @@ export const VEHICLES: {
   { id: "airplane", name: "Airplane", width: 480, height: 480 },
   { id: "drone", name: "Quadcopter drone", width: 340, height: 340 },
 ];
+export const COLLECTIONS = [
+  { id: "all", name: "All collections" },
+  { id: "automotive", name: "Automotive" },
+  { id: "compact", name: "Compact & wearable" },
+  { id: "drobotics", name: "D-Robotics ecosystem" },
+];
 export const CATEGORIES = [
   { id: "all", name: "All parts" },
   { id: "sensors", name: "Sensors" },
   { id: "exterior", name: "Cockpit & exterior" },
   { id: "power", name: "Power & control" },
+  { id: "wearables", name: "Helmets & wearables" },
+  { id: "compute", name: "Compute & control" },
+  { id: "accessories", name: "Accessories" },
 ];
 export function searchAssets(
   query: string,
   category: string,
+  collection = "all",
 ): AssetDefinition[] {
-  const term = query.trim().toLowerCase();
-  return ASSETS.filter(
-    (a) =>
+  const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return ASSETS.filter((a) => {
+    const haystack = [a.name, a.manufacturer ?? "", a.description, ...a.aliases]
+      .join(" ")
+      .toLowerCase();
+    return (
       (category === "all" || category === a.category) &&
-      [a.name, ...a.aliases].some((s) => s.toLowerCase().includes(term)),
+      (collection === "all" || collection === (a.collection ?? "automotive")) &&
+      terms.every((term) => haystack.includes(term))
+    );
+  });
+}
+export const COMPONENT_IDS = ASSETS.map((a) => a.id) as [
+  ComponentAsset,
+  ...ComponentAsset[],
+];
+export function supportsCoverage(id: ComponentAsset) {
+  return (
+    ["lidar", "radar", "camera", "ultrasonic", "thermal"].includes(id) ||
+    ["lidar", "radar", "camera", "stereo", "tof", "thermal"].includes(
+      assetDefinition(id)?.family ?? "",
+    )
   );
+}
+export function fullCircleCoverage(id: ComponentAsset) {
+  return id === "lidar" || id === "compactlidar";
 }
 export function assetDefinition(id: ComponentAsset) {
   return ASSETS.find((a) => a.id === id)!;
