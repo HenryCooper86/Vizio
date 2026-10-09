@@ -26,11 +26,13 @@ export default function SpatialCanvas({
   latest.current = editor;
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
+    [loadingModels, setLoadingModels] = useState(false),
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true);
   useEffect(() => {
     if (!host.current) return;
     let mounted = true;
+    setLoadingModels(false);
     try {
       stage.current = createStage(host.current, {
         select: (id) => latest.current.setSelection(id),
@@ -46,6 +48,9 @@ export default function SpatialCanvas({
           latest.current.previewGesture({ type: "spatial", id, pose }),
         commit: () => latest.current.commitGesture(),
         cancel: () => latest.current.cancelGesture(),
+        loading: (loading) => {
+          if (mounted) setLoadingModels(loading);
+        },
         failure: (message) => {
           if (mounted) setError(message);
         },
@@ -196,8 +201,11 @@ export default function SpatialCanvas({
             />
             Ground grid
           </label>
-          <p className="spatial-caption">
-            {editor.project.items.filter((i) => i.kind === "component").length}{" "}
+          <p className="spatial-caption" role="status">
+            {loadingModels && "Adding model details… · "}
+            {
+              editor.project.items.filter((i) => i.kind === "component").length
+            }{" "}
             components · Notes stay on your 2D layout
           </p>
         </>

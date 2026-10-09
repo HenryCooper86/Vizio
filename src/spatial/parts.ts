@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { ComponentAsset } from "../model/types";
 import { extendedComponentModel } from "./extendedParts";
+import { horizonComponentModel } from "./horizonParts";
 import {
   C,
   group,
@@ -58,6 +59,8 @@ export function componentModel(
   color: string,
   style: RenderStyle = "realistic",
 ) {
+  const horizon = horizonComponentModel(asset, color, style);
+  if (horizon) return horizon;
   const extended = extendedComponentModel(asset, color, style);
   if (extended) return extended;
   const g = group(style);

@@ -1,6 +1,7 @@
 import { useId } from "react";
 import type { VehicleAsset, VehicleView } from "../model/types";
 import { vehicleDimensions } from "./catalog";
+import { RenderedArt, renderedArtAvailable } from "./RenderedArt";
 
 /** Match the catalog's natural aspect; custom item resizing remains independent. */
 export function vehicleArtViewBox(asset: VehicleAsset, view: VehicleView) {
@@ -757,6 +758,15 @@ export function VehicleArt({
 }) {
   // useId remains unique across every vehicle in a single server-rendered SVG export.
   const id = `vehicle-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  if (style === "realistic" && renderedArtAvailable(`${asset}-${view}`)) {
+    return (
+      <RenderedArt
+        assetKey={`${asset}-${view}`}
+        color={color}
+        box={vehicleArtViewBox(asset, view).split(" ").map(Number)}
+      />
+    );
+  }
   const realistic = style === "realistic";
   const cad = style === "cad";
   const p: Paint = {

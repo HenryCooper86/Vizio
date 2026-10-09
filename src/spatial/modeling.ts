@@ -275,7 +275,8 @@ export function finishModel(g: T.Group) {
 }
 export function disposeObject(object: T.Object3D) {
   const geometries = new Set<T.BufferGeometry>(),
-    materials = new Set<T.Material>();
+    materials = new Set<T.Material>(),
+    textures = new Set<T.Texture>();
   object.traverse((node) => {
     const m = node as T.Mesh;
     if (m.geometry) geometries.add(m.geometry);
@@ -285,5 +286,10 @@ export function disposeObject(object: T.Object3D) {
       );
   });
   geometries.forEach((g) => g.dispose());
-  materials.forEach((m) => m.dispose());
+  materials.forEach((m) => {
+    for (const value of Object.values(m))
+      if (value instanceof T.Texture) textures.add(value);
+    m.dispose();
+  });
+  textures.forEach((texture) => texture.dispose());
 }

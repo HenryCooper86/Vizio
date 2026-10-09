@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ComponentArt, type ComponentArtStyle } from "./ComponentArt";
 import type { ComponentAsset } from "../model/types";
 
@@ -67,9 +67,22 @@ describe("extended hardware artwork", () => {
       outputs.forEach((output, index) => {
         const doc = new DOMParser().parseFromString(output, "image/svg+xml");
         expect(doc.querySelector("parsererror")).toBeNull();
-        expect(
-          doc.querySelectorAll("path, rect, circle, ellipse, polygon").length,
-        ).toBeGreaterThan(8);
+        const rendered =
+          styles[index] === "realistic" &&
+          ["motorcyclehelmet", "bicyclehelmet", "rdkx5"].includes(asset);
+        if (rendered) {
+          const image = doc.querySelector(
+            `[data-rendered-asset="${asset}"] > image`,
+          );
+          expect(image?.getAttribute("href")).toContain(`/${asset}.png`);
+          expect(Number(image?.getAttribute("width"))).toBeGreaterThan(0);
+          expect(Number(image?.getAttribute("height"))).toBeGreaterThan(0);
+        } else {
+          expect(
+            doc.querySelectorAll("path, rect, circle, ellipse, polygon").length,
+          ).toBeGreaterThan(8);
+          expect(doc.querySelector("image")).toBeNull();
+        }
         expect(output).toContain(`data-visual-style="${styles[index]}"`);
       });
       expect(outputs[0]).toContain("url(#");
@@ -108,7 +121,7 @@ describe("extended hardware artwork", () => {
   it("gives each helmet a distinct silhouette and boards recognizable chip labels", () => {
     const helmetPaths = assets.slice(0, 3).map((asset) => {
       const doc = new DOMParser().parseFromString(
-        drawing(asset),
+        drawing(asset, "cad"),
         "image/svg+xml",
       );
       return [...doc.querySelectorAll("path")]
@@ -116,29 +129,62 @@ describe("extended hardware artwork", () => {
         .join("|");
     });
     expect(new Set(helmetPaths).size).toBe(3);
-    expect(drawing("rdkx5" as ComponentAsset)).toContain(">X5</text>");
-    expect(drawing("rdkx3" as ComponentAsset)).toContain(">X3</text>");
-    expect(drawing("rdks100" as ComponentAsset)).toContain(">S100</text>");
+    expect(drawing("rdkx5", "cad")).toContain(">X5</text>");
+    expect(drawing("rdkx3", "cad")).toContain(">X3</text>");
+    expect(drawing("rdks100", "cad")).toContain(">S100</text>");
   });
 
-  it("can switch between legacy and extended assets without changing hook order", () => {
-    const view = render(
-      <svg>
-        <ComponentArt asset="camera" color="#ed274c" />
-      </svg>,
-    );
-    view.rerender(
-      <svg>
-        <ComponentArt asset={assets[0]} color="#ed274c" />
-      </svg>,
-    );
-    expect(view.container.querySelectorAll("path").length).toBeGreaterThan(5);
-    view.rerender(
-      <svg>
-        <ComponentArt asset="camera" color="#ed274c" />
-      </svg>,
-    );
-    expect(view.container.querySelectorAll("circle").length).toBeGreaterThan(0);
+  it("switches between vector and rendered artwork without hook-order errors", () => {
+    const errors = vi.spyOn(console, "error");
+    try {
+      const view = render(
+        <svg>
+          <ComponentArt asset="camera" color="#ed274c" />
+        </svg>,
+      );
+      expect(view.container.querySelector("image")).toBeNull();
+      expect(view.container.querySelector("circle")).not.toBeNull();
+      for (const style of [
+        "realistic",
+        "cad",
+        "stylized",
+        "realistic",
+      ] as const) {
+        view.rerender(
+          <svg>
+            <ComponentArt
+              asset="motorcyclehelmet"
+              color="#ed274c"
+              style={style}
+            />
+          </svg>,
+        );
+        if (style === "realistic") {
+          expect(
+            view.container.querySelector(
+              '[data-rendered-asset="motorcyclehelmet"] > image',
+            ),
+          ).not.toBeNull();
+        } else {
+          expect(view.container.querySelector("image")).toBeNull();
+          expect(
+            view.container.querySelectorAll("path").length,
+          ).toBeGreaterThan(5);
+        }
+      }
+      view.rerender(
+        <svg>
+          <ComponentArt asset="camera" color="#ed274c" />
+        </svg>,
+      );
+      expect(view.container.querySelector("image")).toBeNull();
+      expect(view.container.querySelectorAll("circle").length).toBeGreaterThan(
+        0,
+      );
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it("identifies the GS130WI inertial module and the RS800W camera", () => {

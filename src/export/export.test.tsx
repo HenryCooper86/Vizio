@@ -6,10 +6,10 @@ import {
   makeNote,
   makeComponent,
 } from "../model/projects";
-it("exports standalone SVG without editor controls or external resources", () => {
+it("serializes the drawing without editor controls or invalid coordinates", () => {
   const s = projectSvg(createStarterProject());
   expect(s).toContain('xmlns="http://www.w3.org/2000/svg"');
-  expect(s).not.toMatch(/NaN|Infinity|foreignObject|data-selection|<image/);
+  expect(s).not.toMatch(/NaN|Infinity|foreignObject|data-selection/);
   const doc = new DOMParser().parseFromString(s, "image/svg+xml");
   expect(doc.querySelector("parsererror")).toBeNull();
   expect(

@@ -1,3 +1,4 @@
+import { AuthoredModelLibrary } from "./authoredModels";
 import { fitSceneDistance } from "./framing";
 import { fullCircleCoverage } from "../assets/catalog";
 import * as T from "three";
@@ -16,6 +17,7 @@ export type StageCallbacks = {
   commit: () => void;
   cancel: () => void;
   failure: (message: string) => void;
+  loading?: (loading: boolean) => void;
 };
 export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   const scene = new T.Scene();
@@ -79,6 +81,8 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   const selectionBox = new T.Box3Helper(new T.Box3(), new T.Color("#246bce"));
   scene.add(selectionBox);
   selectionBox.visible = false;
+  const authoredModels = new AuthoredModelLibrary();
+  const pendingModels = new Set<Promise<void>>();
   const nodes = new Map<string, { object: T.Group; signature: string }>();
   let lines = new T.Group();
   scene.add(lines);
@@ -247,10 +251,13 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
           scene.remove(node.object);
           disposeObject(node.object);
         }
-        const object =
+        // Keep a stable transform root while the preview is replaced.
+        const object = new T.Group();
+        const preview =
           item.kind === "vehicle"
             ? vehicleModel(item.asset, item.color, style)
             : componentModel(item.asset, item.color, style);
+        object.add(preview);
         object.traverse((o) => {
           o.userData.itemId = item.id;
         });
@@ -259,24 +266,44 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
         node = { object, signature };
         nodes.set(item.id, node);
         scene.add(object);
+        if (authoredModels.has(item.asset)) {
+          const requestedNode = node;
+          const isCurrent = () =>
+            !disposed && nodes.get(item.id) === requestedNode;
+          const pending = authoredModels
+            .load(item.asset, item.color, style, isCurrent)
+            .then((model) => {
+              if (!model) return;
+              // A style/asset edit or deletion may arrive between promise continuations.
+              if (!isCurrent()) {
+                disposeObject(model);
+                return;
+              }
+              model.traverse((child) => {
+                child.userData.itemId = item.id;
+              });
+              const bounds = new T.Box3().setFromObject(model);
+              for (const child of [...object.children]) {
+                object.remove(child);
+                disposeObject(child);
+              }
+              object.add(model);
+              object.userData.bounds = bounds;
+              coverage(item, object);
+              // Placement stays on the stable root, including an in-progress drag.
+              refreshSelection();
+            })
+            .finally(() => {
+              pendingModels.delete(pending);
+              if (!disposed) callbacks.loading?.(pendingModels.size > 0);
+            });
+          pendingModels.add(pending);
+          callbacks.loading?.(true);
+        }
       }
       applyPose(node.object, poseFor(item, p));
     }
-    const selectedItem = items.find((i) => i.id === id),
-      node = id ? nodes.get(id) : undefined;
-    if (node) {
-      node.object.updateMatrixWorld(true);
-      selectionBox.box
-        .copy(node.object.userData.bounds)
-        .applyMatrix4(node.object.matrixWorld);
-      selectionBox.visible = true;
-      if (!selectedItem?.locked && transform.object !== node.object)
-        transform.attach(node.object);
-      if (selectedItem?.locked) transform.detach();
-    } else {
-      selectionBox.visible = false;
-      transform.detach();
-    }
+    refreshSelection();
     scene.remove(lines);
     disposeObject(lines);
     lines = new T.Group();
@@ -309,6 +336,23 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       }
     }
   }
+  function refreshSelection() {
+    const selectedItem = allItems(project).find((i) => i.id === selected),
+      node = selected ? nodes.get(selected) : undefined;
+    if (node) {
+      node.object.updateMatrixWorld(true);
+      selectionBox.box
+        .copy(node.object.userData.bounds)
+        .applyMatrix4(node.object.matrixWorld);
+      selectionBox.visible = true;
+      if (!selectedItem?.locked && transform.object !== node.object)
+        transform.attach(node.object);
+      if (selectedItem?.locked) transform.detach();
+    } else {
+      selectionBox.visible = false;
+      transform.detach();
+    }
+  }
   function fit(view: "perspective" | "top" | "front" | "side" = "perspective") {
     const b = new T.Box3();
     for (const node of nodes.values()) b.expandByObject(node.object);
@@ -339,6 +383,10 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     orbit.update();
   }
   async function screenshot() {
+    // Exports include the finished models even when clicked during initial loading.
+    while (pendingModels.size && !disposed)
+      await Promise.all([...pendingModels]);
+    if (disposed) throw Error("The 3D workspace has closed.");
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
       oldGrid = grid.visible;
@@ -385,6 +433,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     },
     dispose() {
       disposed = true;
+      authoredModels.dispose();
       cancelAnimationFrame(raf);
       observer.disconnect();
       cancel();

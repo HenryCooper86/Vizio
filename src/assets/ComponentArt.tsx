@@ -2,6 +2,8 @@ import { useId } from "react";
 import type { ComponentAsset } from "../model/types";
 import { EXTENDED_ASSETS } from "./extendedCatalog";
 import { ExtendedComponentArt } from "./ExtendedComponentArt";
+import { RenderedArt, renderedArtAvailable } from "./RenderedArt";
+import { HorizonComponentArt } from "./HorizonComponentArt";
 
 export type ComponentArtStyle = "realistic" | "cad" | "stylized";
 
@@ -16,6 +18,11 @@ export function ComponentArt({
   style?: ComponentArtStyle;
 }) {
   const id = `hardware-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  if (style === "realistic" && renderedArtAvailable(asset)) {
+    return <RenderedArt assetKey={asset} color={color} />;
+  }
+  if (asset.startsWith("horizon"))
+    return <HorizonComponentArt asset={asset} color={color} style={style} />;
   const extended = EXTENDED_ASSETS.find((entry) => entry.id === asset);
   if (extended) {
     return (

@@ -161,6 +161,36 @@ export function Library({
           {!assets.length && (
             <div className="empty-results">No parts found.</div>
           )}
+          {collection === "horizon" && (
+            <div className="library-resources">
+              <strong>Horizon Robotics</strong>
+              <p>
+                Journey hardware and solution references. Models and dimensions
+                are illustrative.
+              </p>
+              <a
+                href="https://www.horizon.auto/en/solutions/horizon-journey/horizon-journey6?tp=1"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Journey 6 & Matrix 6
+              </a>
+              <a
+                href="https://www.horizon.auto/en/solutions/horizon-mono"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Mono ADAS solution
+              </a>
+              <a
+                href="https://www.horizon.auto/en/solutions/horizon-superdrive"
+                target="_blank"
+                rel="noreferrer"
+              >
+                SuperDrive solution
+              </a>
+            </div>
+          )}
           {collection === "drobotics" && (
             <div className="library-resources">
               <strong>D-Robotics ecosystem</strong>

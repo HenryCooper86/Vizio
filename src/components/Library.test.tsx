@@ -96,3 +96,25 @@ it("clears query, category and collection together after an empty result", async
     screen.getByRole("button", { name: "Add Camera" }),
   ).toBeInTheDocument();
 });
+
+it("adds Horizon hardware from its collection and exposes official solution resources", async () => {
+  const { user, onAdd } = renderLibrary();
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Asset collection" }),
+    "horizon",
+  );
+  await user.type(screen.getByRole("searchbox"), "征程6P");
+  await user.click(
+    screen.getByRole("button", { name: "Add Horizon Journey 6P" }),
+  );
+  expect(onAdd).toHaveBeenCalledWith("horizonjourney6p");
+  expect(
+    screen.getByRole("link", { name: "SuperDrive solution" }),
+  ).toHaveAttribute(
+    "href",
+    "https://www.horizon.auto/en/solutions/horizon-superdrive",
+  );
+  expect(
+    screen.queryByRole("button", { name: "Add RDK X5" }),
+  ).not.toBeInTheDocument();
+});

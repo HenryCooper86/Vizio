@@ -16,6 +16,41 @@ export function projectSvg(project: Project): string {
     </svg>,
   );
 }
+
+/** Inline studio images so SVG/PNG exports work offline and on another machine. */
+export async function portableProjectSvg(project: Project): Promise<string> {
+  const markup = projectSvg(project);
+  if (!markup.includes("<image")) return markup;
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const cache = new Map<string, Promise<string>>();
+  await Promise.all(
+    [...doc.querySelectorAll("image[href]")].map(async (node) => {
+      const href = node.getAttribute("href")!;
+      if (href.startsWith("data:")) return;
+      if (!cache.has(href))
+        cache.set(
+          href,
+          (async () => {
+            const response = await fetch(href);
+            if (!response.ok)
+              throw Error(
+                "The model artwork could not be loaded. Please retry the export.",
+              );
+            const blob = await response.blob();
+            return new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = () =>
+                reject(Error("Could not embed the model artwork."));
+              reader.readAsDataURL(blob);
+            });
+          })(),
+        );
+      node.setAttribute("href", await cache.get(href)!);
+    }),
+  );
+  return new XMLSerializer().serializeToString(doc);
+}
 export function safeFilename(name: string) {
   return (
     name
@@ -35,9 +70,11 @@ export function downloadBlob(blob: Blob, name: string) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-export function downloadSvg(project: Project) {
+export async function downloadSvg(project: Project) {
   downloadBlob(
-    new Blob([projectSvg(project)], { type: "image/svg+xml;charset=utf-8" }),
+    new Blob([await portableProjectSvg(project)], {
+      type: "image/svg+xml;charset=utf-8",
+    }),
     `${safeFilename(project.name)}.svg`,
   );
 }
@@ -63,7 +100,9 @@ export async function pngBlob(project: Project): Promise<Blob> {
   const b = contentBounds(project),
     size = pngDimensions(b.width, b.height),
     url = URL.createObjectURL(
-      new Blob([projectSvg(project)], { type: "image/svg+xml;charset=utf-8" }),
+      new Blob([await portableProjectSvg(project)], {
+        type: "image/svg+xml;charset=utf-8",
+      }),
     );
   try {
     const image = new Image();

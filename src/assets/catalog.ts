@@ -171,6 +171,7 @@ export const COLLECTIONS = [
   { id: "automotive", name: "Automotive" },
   { id: "compact", name: "Compact & wearable" },
   { id: "drobotics", name: "D-Robotics ecosystem" },
+  { id: "horizon", name: "Horizon Robotics" },
 ];
 export const CATEGORIES = [
   { id: "all", name: "All parts" },

@@ -36,11 +36,11 @@ Changing vehicle type or view adjusts the silhouette's proportions while retaini
 
 ## Templates, groups, and 3D
 
-Projects offers Urban ADAS, Delivery drone, Connected motorcycle, Smart motorcycle helmet, and Smart bicycle helmet templates. Each opens as a separate editable concept. Helmet templates start without a vehicle; new drone templates use compact sensors and a flight controller.
+Projects offers Urban ADAS, Delivery drone, Connected motorcycle, Smart motorcycle helmet, Smart bicycle helmet, Horizon Mono 6 ADAS, and Horizon SuperDrive templates. Each opens as a separate editable concept. Helmet templates start without a vehicle; new drone templates use compact sensors and a flight controller.
 
-The library has 55 parts across **Automotive**, **Compact & wearable**, and **D-Robotics ecosystem** collections. Combine collection/category filters with search. Compact cameras, lidar, radar, ToF, IMU, GNSS, and batteries have smaller default models; full-face, open-face, and bicycle helmets are separate assets.
+The library has 66 parts across **Automotive**, **Compact & wearable**, **D-Robotics ecosystem**, and **Horizon Robotics** collections. Combine collection/category filters with search. Compact cameras, lidar, radar, ToF, IMU, GNSS, and batteries have smaller default models; full-face, open-face, and bicycle helmets are separate assets.
 
-The D-Robotics collection includes RDK X5/X3/S100 boards and modules, cameras, stereo modules, IMU, enclosures, expansion boards, power accessories, and documented partner cameras. Properties identifies the vendor and links to product references; the collection links to RDK Studio and NodeHub. See [catalog sources](docs/asset-sources.md). Named products use original illustrative geometry; displayed dimensions are model envelopes, not manufacturing drawings or a compatibility guarantee. Generic lidar/radar models are not branded as D-Robotics products.
+The D-Robotics collection includes RDK X5/X3/S100 boards and modules, cameras, stereo modules, IMU, enclosures, expansion boards, power accessories, and documented partner cameras. Properties identifies the vendor and links to product references; the collection links to RDK Studio and NodeHub. The Horizon collection adds Journey 2/3/5, Journey 6B/E/M/P, 6E/M SiP modules, the Matrix 6 reference design and a Mono 6 smart-camera reference. The Mono 6 ADAS and SuperDrive templates provide illustrative layouts with generic sensors, not official bills of materials. See [catalog sources](docs/asset-sources.md). Named products use original illustrative geometry; displayed dimensions are model envelopes, not manufacturing drawings or a compatibility guarantee. Generic lidar/radar models are not branded as D-Robotics products.
 
 Shift-click canvas objects or entries in the item list to select several. Group, ungroup, align, duplicate, or delete them from Properties. Drag a selected object to move the selection. Locked objects stay in place. Groups are flat and can contain components and notes. Cmd/Ctrl+G groups, Cmd/Ctrl+Shift+G ungroups, and Cmd/Ctrl+D duplicates the selection.
 
@@ -52,19 +52,31 @@ Vehicles use detailed technical illustrations in 2D and procedural models with s
 
 ## Controls
 
-| Control | Action |
-| --- | --- |
-| V / H / C / N | Select / pan / connect / note |
-| Space + drag | Pan |
-| Scroll over canvas | Zoom around the pointer |
-| Arrow keys / Shift + arrows | Nudge selected item by 1 / 10 units |
-| Delete or Backspace | Remove selection and attached connections |
-| Cmd/Ctrl + Z | Undo |
-| Cmd/Ctrl + Shift + Z, Ctrl + Y | Redo |
-| Escape | Cancel a gesture, connection, or uncommitted field edit |
-| Enter or blur | Commit a text or numeric field |
+| Control                        | Action                                                  |
+| ------------------------------ | ------------------------------------------------------- |
+| V / H / C / N                  | Select / pan / connect / note                           |
+| Space + drag                   | Pan                                                     |
+| Scroll over canvas             | Zoom around the pointer                                 |
+| Arrow keys / Shift + arrows    | Nudge selected item by 1 / 10 units                     |
+| Delete or Backspace            | Remove selection and attached connections               |
+| Cmd/Ctrl + Z                   | Undo                                                    |
+| Cmd/Ctrl + Shift + Z, Ctrl + Y | Redo                                                    |
+| Escape                         | Cancel a gesture, connection, or uncommitted field edit |
+| Enter or blur                  | Commit a text or numeric field                          |
 
 Shortcuts do not edit the canvas while typing in a field. Undo tracks the last 100 document changes for the open project. Switching projects resets undo history. On narrow screens, use the library and properties buttons in the top bar to open the drawers. Touch users can tap assets to add them and drag placed items.
+
+## Blender-authored models
+
+Passenger car, SUV, motorcycle helmet, bicycle helmet, and RDK X5 use original Blender-authored geometry in 3D. Realistic 2D uses matching studio renders; painted surfaces remain recolorable. CAD and Stylized retain vector illustrations in 2D and use the authored geometry in 3D. Other assets keep their procedural models; Horizon hardware has dedicated package, module, controller, and camera geometry.
+
+Generated GLBs and PNGs live in `src/assets/generated`. Rebuild them with Blender 5.1:
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --python scripts/build-assets.py
+```
+
+Pass selected IDs after `--` to rebuild individual models. The app requests GLBs only when needed and keeps the procedural preview while loading. Exported SVGs embed rendered images, so they work offline; CAD/Stylized SVGs remain vector artwork.
 
 ## Saving and backups
 

@@ -40,9 +40,23 @@ export const TEMPLATES = [
     vehicle: null,
     component: "bicyclehelmet",
   },
+  {
+    id: "horizonmono",
+    name: "Horizon Mono 6 ADAS",
+    description: "Journey 6B smart camera and illustrative sensing layout.",
+    vehicle: "car",
+  },
+  {
+    id: "horizonsuperdrive",
+    name: "Horizon SuperDrive",
+    description: "Journey 6P assisted-driving concept with generic sensors.",
+    vehicle: "suv",
+  },
 ] as const;
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
 export function createTemplate(id: TemplateId): Project {
+  if (id === "horizonmono" || id === "horizonsuperdrive")
+    return createHorizonTemplate(id === "horizonsuperdrive");
   if (id === "adas") return createStarterProject();
   if (id === "helmet" || id === "cyclehelmet")
     return createHelmetTemplate(id === "cyclehelmet");
@@ -163,5 +177,93 @@ function createHelmetTemplate(cycling: boolean): Project {
       height: 190,
     },
   ];
+  return p;
+}
+
+function createHorizonTemplate(superDrive: boolean): Project {
+  const p = createProject(
+    superDrive ? "Horizon SuperDrive concept" : "Horizon Mono 6 ADAS concept",
+  );
+  p.vehicle = makeVehicle(superDrive ? "suv" : "car");
+  const main = makeComponent(superDrive ? "horizonjourney6p" : "horizonmono6", {
+    x: superDrive ? 760 : 505,
+    y: superDrive ? 355 : 240,
+  });
+  main.pose3d = {
+    x: 0,
+    y: superDrive ? 1.58 : 1.32,
+    z: superDrive ? 0 : -0.7,
+    rx: 0,
+    ry: 0,
+    rz: 0,
+    scale: 1,
+  };
+  const sensors = [
+    {
+      label: "Generic left camera",
+      x: 350,
+      y: 300,
+      pose: [-1.04, 1.1, -0.3],
+      rotation: -90,
+    },
+    {
+      label: "Generic right camera",
+      x: 665,
+      y: 300,
+      pose: [1.04, 1.1, -0.3],
+      rotation: 90,
+    },
+    {
+      label: "Generic rear camera",
+      x: 510,
+      y: 610,
+      pose: [0, 0.95, 2.18],
+      rotation: 180,
+    },
+    ...(superDrive
+      ? [
+          {
+            label: "Generic front camera",
+            x: 510,
+            y: 100,
+            pose: [0, 1.3, -0.75],
+            rotation: 0,
+          },
+        ]
+      : []),
+  ].map(({ label, x, y, pose, rotation }) => ({
+    ...makeComponent("camera", { x, y }),
+    label,
+    rotation,
+    pose3d: {
+      x: pose[0],
+      y: pose[1],
+      z: pose[2],
+      rx: 0,
+      ry: rotation ? -rotation : 0,
+      rz: 0,
+      scale: 1,
+    },
+  }));
+  p.items = [main, ...sensors];
+  p.connections = sensors.map((sensor) => ({
+    id: createId(),
+    source: sensor.id,
+    target: main.id,
+    label: "Concept input",
+    arrow: true,
+    color: "#8499AB",
+  }));
+  p.items.push({
+    ...makeNote({ x: 65, y: 155 }),
+    label: superDrive
+      ? "SuperDrive solution reference"
+      : "Mono 6 solution reference",
+    width: 260,
+    height: 295,
+    text: superDrive
+      ? "Horizon SuperDrive (HSD)\n\nAssisted-driving solution based on Journey 6P.\n\nIllustrative layout, not an official BOM. Cameras are generic placeholders. Positions, connections and dimensions are conceptual.\n\nOfficial reference: horizon.auto/en/solutions/horizon-superdrive"
+      : "Horizon Mono 6\n\nSmart-camera ADAS solution based on Journey 6B. Processing is integrated in the Mono 6 reference module.\n\nIllustrative layout, not an official BOM. Additional cameras are generic placeholders.\n\nOfficial reference: horizon.auto/en/solutions/horizon-mono",
+  });
   return p;
 }

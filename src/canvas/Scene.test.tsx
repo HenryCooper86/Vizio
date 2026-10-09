@@ -27,25 +27,65 @@ it("wraps long words and preserves line breaks", () => {
   expect(wrapText("a".repeat(100), 25)).toHaveLength(4);
   expect(wrapText("One\n\nTwo", 25)).toEqual(["One", "", "Two"]);
 });
-it.each(VEHICLES)("renders both standalone views of $name", ({ id }) => {
-  for (const view of ["top", "side"] as const) {
-    const s = renderToStaticMarkup(
+it.each(VEHICLES)(
+  "renders both standalone views of $name in every style",
+  ({ id }) => {
+    for (const style of ["realistic", "cad", "stylized"] as const) {
+      for (const view of ["top", "side"] as const) {
+        const markup = renderToStaticMarkup(
+          <svg>
+            <VehicleArt asset={id} view={view} color="#CCD7E1" style={style} />
+          </svg>,
+        );
+        const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+        expect(doc.querySelector("parsererror")).toBeNull();
+        if (style === "realistic" && (id === "car" || id === "suv")) {
+          const art = doc.querySelector(
+            `[data-rendered-asset="${id}-${view}"]`,
+          );
+          expect(
+            art?.querySelector(":scope > image")?.getAttribute("href"),
+          ).toContain(`/${id}-${view}.png`);
+          expect(
+            art?.querySelector("mask image")?.getAttribute("href"),
+          ).toContain(`/${id}-${view}-mask.png`);
+          expect(art?.querySelector("image[filter][mask]")).not.toBeNull();
+        } else {
+          expect(
+            doc.querySelector("path, rect, circle, ellipse"),
+          ).not.toBeNull();
+          expect(doc.querySelector("image")).toBeNull();
+        }
+      }
+    }
+  },
+);
+it.each(ASSETS)("renders standalone $name art in every style", ({ id }) => {
+  for (const style of ["realistic", "cad", "stylized"] as const) {
+    const markup = renderToStaticMarkup(
       <svg>
-        <VehicleArt asset={id} view={view} color="#CCD7E1" />
+        <ComponentArt asset={id} color="#246BCE" style={style} />
       </svg>,
     );
-    expect(s).toMatch(/<path|<rect|<circle|<ellipse/);
-    expect(s).not.toMatch(/<image|href=/);
+    const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+    expect(doc.querySelector("parsererror")).toBeNull();
+    if (
+      style === "realistic" &&
+      ["motorcyclehelmet", "bicyclehelmet", "rdkx5"].includes(id)
+    ) {
+      const art = doc.querySelector(`[data-rendered-asset="${id}"]`);
+      expect(
+        art?.querySelector(":scope > image")?.getAttribute("href"),
+      ).toContain(`/${id}.png`);
+      expect(art?.querySelector("mask image")?.getAttribute("href")).toContain(
+        `/${id}-mask.png`,
+      );
+      expect(art?.querySelector("image[filter][mask]")).not.toBeNull();
+    } else {
+      expect(doc.querySelector("path, rect, circle")).not.toBeNull();
+      expect(doc.querySelector("image")).toBeNull();
+    }
   }
-});
-it.each(ASSETS)("renders standalone $name art", ({ id }) => {
-  const s = renderToStaticMarkup(
-    <svg>
-      <ComponentArt asset={id} color="#246BCE" />
-    </svg>,
-  );
-  expect(s).toMatch(/<path|<rect|<circle/);
-  expect(s).not.toMatch(/<image|href=/);
 });
 it("uses unique SVG IDs and excludes editor chrome", () => {
   const s = renderToStaticMarkup(

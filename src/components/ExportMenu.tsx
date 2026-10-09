@@ -45,8 +45,10 @@ export function ExportMenu({
       if (format === "png") {
         setBusy(true);
         await downloadPng(project);
-      } else if (format === "svg") downloadSvg(project);
-      else downloadJson(project);
+      } else if (format === "svg") {
+        setBusy(true);
+        await downloadSvg(project);
+      } else downloadJson(project);
       setOpen(false);
     } catch (e) {
       onError(
@@ -77,14 +79,19 @@ export function ExportMenu({
               <small>For presentations & proposals</small>
             </span>
           </button>
-          <button onClick={() => void run("svg")}>
+          <button onClick={() => void run("svg")} disabled={busy}>
             <FileCode2 size={19} />
             <span>
-              <strong>2D SVG vector</strong>
-              <small>Sharp at any size</small>
+              <strong>2D SVG drawing</strong>
+              <small>
+                {project.visualStyle === "cad" ||
+                project.visualStyle === "stylized"
+                  ? "Scalable vector artwork"
+                  : "Includes rendered model artwork"}
+              </small>
             </span>
           </button>
-          <button onClick={() => void run("json")}>
+          <button onClick={() => void run("json")} disabled={busy}>
             <Braces size={19} />
             <span>
               <strong>Editable project</strong>

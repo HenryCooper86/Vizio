@@ -45,3 +45,28 @@ it("round-trips every catalog asset and rejects unknown hardware", () => {
   ).toThrow();
   expect(new Set(ASSETS.map((a) => a.id)).size).toBe(ASSETS.length);
 });
+
+it("finds Horizon products by Chinese and English aliases while keeping collections distinct", () => {
+  expect(
+    searchAssets("地平线 征程6P", "compute", "horizon").map((a) => a.id),
+  ).toEqual(["horizonjourney6p"]);
+  expect(
+    searchAssets("journey 6e sip", "all", "horizon").map((a) => a.id),
+  ).toEqual(["horizonjourney6esip"]);
+  expect(searchAssets("horizon", "all", "drobotics")).toEqual([]);
+  const horizon = searchAssets("", "all", "horizon");
+  expect(horizon).toHaveLength(11);
+  expect(
+    horizon.every(
+      (asset) =>
+        asset.manufacturer === "Horizon Robotics" &&
+        asset.sourceUrl?.startsWith("https://www.horizon.auto/") &&
+        asset.description.includes("illustrative"),
+    ),
+  ).toBe(true);
+  expect(
+    horizon.some(
+      (asset) => asset.family === "radar" || asset.family === "lidar",
+    ),
+  ).toBe(false);
+});
