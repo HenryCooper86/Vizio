@@ -1,6 +1,6 @@
 # Vizio: mobility concept canvas
 
-Status: proposed specification, ready for review
+Status: approved by the user; implementation planning in progress
 Date: 2026-10-09
 
 ## Purpose and agreed direction
