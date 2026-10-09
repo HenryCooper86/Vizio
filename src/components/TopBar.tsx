@@ -15,12 +15,14 @@ export function TopBar({
   onInspector,
   actions,
   projectAction,
+  modeAction,
   saveStatus = "Concept studio",
 }: {
   editor: Editor;
   onLibrary: () => void;
   onInspector: () => void;
   actions?: ReactNode;
+  modeAction?: ReactNode;
   projectAction?: ReactNode;
   saveStatus?: string;
 }) {
@@ -50,6 +52,7 @@ export function TopBar({
         <CheckCircle2 size={14} />
         {saveStatus}
       </span>
+      {modeAction}
       <div className="top-actions">
         <div className="history-buttons">
           <button

@@ -9,6 +9,66 @@ export function ComponentArt({
   const stroke = "#425D73";
   return (
     <g stroke={stroke} strokeWidth="2" strokeLinejoin="round">
+      {asset === "ultrasonic" && (
+        <>
+          <circle cx="50" cy="55" r="30" fill={color} />
+          <circle cx="50" cy="55" r="20" fill="#DCE7EE" />
+          <circle cx="50" cy="55" r="11" fill="#425D73" />
+          <path d="M20 20Q50 0 80 20M28 27Q50 12 72 27" fill="none" />
+        </>
+      )}
+      {asset === "gnss" && (
+        <>
+          <ellipse cx="50" cy="76" rx="35" ry="10" fill={color} />
+          <path d="M15 73Q17 34 50 34Q83 34 85 73Z" fill="#DCE7EE" />
+          <path
+            d="M34 25Q50 12 66 25M26 16Q50 -1 74 16"
+            fill="none"
+            stroke={color}
+          />
+        </>
+      )}
+      {asset === "headlamp" && (
+        <>
+          <path d="M15 30H53Q75 50 53 76H15Z" fill={color} />
+          <path d="M20 37H50V68H20Z" fill="#FFF2CE" />
+          <path
+            d="M66 32L88 21M70 47H94M66 66L88 78"
+            fill="none"
+            stroke="#E48937"
+            strokeWidth="4"
+          />
+        </>
+      )}
+      {asset === "chargeport" && (
+        <>
+          <rect x="21" y="10" width="58" height="80" rx="12" fill={color} />
+          <circle cx="50" cy="41" r="19" fill="#314E64" />
+          {[
+            [43, 35],
+            [57, 35],
+            [50, 48],
+          ].map(([x, y]) => (
+            <circle key={x} cx={x} cy={y} r="4" fill="#DCE7EE" />
+          ))}
+          <rect x="35" y="65" width="30" height="12" rx="6" fill="#314E64" />
+        </>
+      )}
+      {asset === "inverter" && (
+        <>
+          <rect x="12" y="22" width="76" height="56" rx="6" fill={color} />
+          {[25, 35, 45, 55, 65, 75].map((x) => (
+            <path key={x} d={`M${x} 26V73`} stroke="#CCD7E1" />
+          ))}
+          <path
+            d="M34 50L47 33V46H64L49 65V51Z"
+            fill="#FFF2CE"
+            stroke="#425D73"
+          />
+          <path d="M22 15V22M78 15V22M22 78V85M78 78V85" strokeWidth="6" />
+        </>
+      )}
+
       {asset === "lidar" && (
         <>
           <ellipse cx="50" cy="79" rx="33" ry="12" fill="#D4DFE7" />
@@ -39,7 +99,7 @@ export function ComponentArt({
           <circle cx="80" cy="73" r="2" />
         </>
       )}
-      {asset === "camera" && (
+      {(asset === "camera" || asset === "thermal") && (
         <>
           <path d="M18 30H69L85 40V72H18Z" fill={color} />
           <path d="M18 30L30 19H67L69 30" fill="#C4D5E2" />

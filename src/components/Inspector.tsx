@@ -1,3 +1,5 @@
+import { MultiInspector } from "./MultiInspector";
+import { SpatialFields } from "../spatial/SpatialFields";
 import {
   SlidersHorizontal,
   Lock,
@@ -28,8 +30,10 @@ const COLORS = [
 export function Inspector({
   editor,
   close,
+  mode = "2d",
 }: {
   editor: Editor;
+  mode?: "2d" | "3d";
   close: () => void;
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
@@ -52,7 +56,9 @@ export function Inspector({
         </button>
       </div>
       <div className="inspector-content">
-        {item ? (
+        {editor.selectedIds.length > 1 && mode === "2d" ? (
+          <MultiInspector editor={editor} />
+        ) : item ? (
           <>
             <div className="selected-summary">
               <span className="selected-art">
@@ -109,8 +115,14 @@ export function Inspector({
                 />
               </label>
             )}
+            {mode === "3d" && item.kind !== "note" && (
+              <SpatialFields editor={editor} item={item} />
+            )}
+            {mode === "3d" && item.kind === "note" && (
+              <p className="mode-note">Notes are edited on the 2D layout.</p>
+            )}
             <div className="section-title">
-              Transform{" "}
+              {mode === "3d" ? "2D layout" : "Transform"}{" "}
               {item.locked && <span className="locked-label">Locked</span>}
             </div>
             <div className="field-grid">

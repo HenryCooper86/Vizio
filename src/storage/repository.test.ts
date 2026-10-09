@@ -30,7 +30,7 @@ it("rejects oversized and malformed imports before opening a document", () => {
   expect(() => parseImport(" ".repeat(2 * 1024 * 1024 + 1))).toThrow();
   expect(() => parseImport("{bad")).toThrow();
   expect(() =>
-    parseImport(JSON.stringify({ ...createProject(), schemaVersion: 2 })),
+    parseImport(JSON.stringify({ ...createProject(), schemaVersion: 99 })),
   ).toThrow();
 });
 it("imports an independent editable document", () => {

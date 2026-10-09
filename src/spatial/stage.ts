@@ -1,0 +1,387 @@
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+import type { Project, Pose3D, Item } from "../model/types";
+import { allItems } from "../editor/commands";
+import { poseFor } from "./layout";
+import { componentModel, vehicleModel, disposeObject } from "./models";
+export type StageCallbacks = {
+  beforePointer: () => void;
+  select: (id: string | null) => void;
+  begin: () => void;
+  preview: (id: string, pose: Pose3D) => void;
+  commit: () => void;
+  cancel: () => void;
+  failure: (message: string) => void;
+};
+export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
+  const scene = new T.Scene();
+  scene.background = new T.Color("#eef3f7");
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    preserveDrawingBuffer: true,
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.domElement.setAttribute("aria-label", "Interactive 3D scene");
+  renderer.domElement.setAttribute("role", "application");
+  renderer.domElement.tabIndex = 0;
+  host.appendChild(renderer.domElement);
+  const camera = new T.PerspectiveCamera(40, 1, 0.05, 20000);
+  camera.position.set(7, 5, 8);
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  orbit.enableDamping = true;
+  orbit.dampingFactor = 0.09;
+  orbit.target.set(0, 0.7, 0);
+  orbit.minDistance = 0.4;
+  orbit.maxDistance = 10000;
+  orbit.maxPolarAngle = Math.PI * 0.49;
+  const transform = new TransformControls(camera, renderer.domElement);
+  const helper = transform.getHelper();
+  scene.add(helper);
+  transform.setSize(0.8);
+  scene.add(new T.HemisphereLight("#ffffff", "#748493", 2.5));
+  const key = new T.DirectionalLight("#fff8ec", 3.2);
+  key.position.set(4, 9, 5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.left = -10;
+  key.shadow.camera.right = 10;
+  key.shadow.camera.top = 10;
+  key.shadow.camera.bottom = -10;
+  key.shadow.normalBias = 0.04;
+  scene.add(key);
+  const floor = new T.Mesh(
+    new T.PlaneGeometry(200, 200),
+    new T.ShadowMaterial({ opacity: 0.13 }),
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.05;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const grid = new T.GridHelper(30, 60, "#a9becf", "#d9e3eb");
+  grid.position.y = -0.04;
+  scene.add(grid);
+  const selectionBox = new T.Box3Helper(new T.Box3(), new T.Color("#246bce"));
+  scene.add(selectionBox);
+  selectionBox.visible = false;
+  const nodes = new Map<string, { object: T.Group; signature: string }>();
+  let lines = new T.Group();
+  scene.add(lines);
+  let project: Project,
+    selected: string | null = null,
+    raf = 0,
+    disposed = false,
+    dragged = false,
+    dragId: string | null = null;
+  const resize = () => {
+    const w = Math.max(host.clientWidth, 1),
+      h = Math.max(host.clientHeight, 1);
+    renderer.setSize(w, h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  resize();
+  function applyPose(object: T.Object3D, p: Pose3D) {
+    object.position.set(p.x, p.y, p.z);
+    object.rotation.set(
+      T.MathUtils.degToRad(p.rx),
+      T.MathUtils.degToRad(p.ry),
+      T.MathUtils.degToRad(p.rz),
+    );
+    object.scale.setScalar(p.scale);
+  }
+  function currentPose(object: T.Object3D): Pose3D {
+    return {
+      x: object.position.x,
+      y: object.position.y,
+      z: object.position.z,
+      rx: T.MathUtils.radToDeg(object.rotation.x),
+      ry: T.MathUtils.radToDeg(object.rotation.y),
+      rz: T.MathUtils.radToDeg(object.rotation.z),
+      scale:
+        transform.getMode() === "scale" && transform.axis === "Y"
+          ? object.scale.y
+          : transform.getMode() === "scale" && transform.axis === "Z"
+            ? object.scale.z
+            : object.scale.x,
+    };
+  }
+  transform.addEventListener("mouseDown", () => {
+    dragged = true;
+    dragId = selected;
+    orbit.enabled = false;
+    callbacks.begin();
+  });
+  transform.addEventListener("objectChange", () => {
+    if (dragId && transform.object)
+      callbacks.preview(dragId, currentPose(transform.object));
+  });
+  transform.addEventListener("mouseUp", () => {
+    if (dragId) callbacks.commit();
+    dragId = null;
+    orbit.enabled = true;
+  });
+  const pointerDown = (e: PointerEvent) => {
+    callbacks.beforePointer();
+    start = { x: e.clientX, y: e.clientY };
+    dragged = false;
+  };
+  let start = { x: 0, y: 0 };
+  const pointerUp = (e: PointerEvent) => {
+    if (
+      dragged ||
+      Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4 ||
+      e.button !== 0
+    )
+      return;
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        (-(e.clientY - r.top) / r.height) * 2 + 1,
+      ),
+      camera,
+    );
+    const hit = ray
+      .intersectObjects(
+        [...nodes.values()].map((n) => n.object),
+        true,
+      )
+      .find((h) => !h.object.userData.noPick);
+    callbacks.select(hit?.object.userData.itemId ?? null);
+  };
+  // Capture observes movement before controls handle the same pointer event.
+  renderer.domElement.addEventListener("pointerdown", pointerDown, true);
+  renderer.domElement.addEventListener("pointerup", pointerUp);
+  function cancel() {
+    if (dragId) {
+      transform.reset();
+      callbacks.cancel();
+      dragId = null;
+      transform.detach();
+      orbit.enabled = true;
+    }
+  }
+  const keydown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") cancel();
+  };
+  const lost = () => cancel();
+  const contextLost = (e: Event) => {
+    e.preventDefault();
+    cancel();
+    callbacks.failure(
+      "The 3D graphics context was lost. Your concept is safe. Return to 2D or reload to retry.",
+    );
+  };
+  renderer.domElement.addEventListener("pointercancel", lost);
+  renderer.domElement.addEventListener("webglcontextlost", contextLost);
+  window.addEventListener("keydown", keydown);
+  window.addEventListener("blur", lost);
+  function coverage(item: Item, g: T.Group) {
+    if (item.kind !== "component" || !item.coverage?.visible) return;
+    const c = item.coverage,
+      r = c.radius / 100,
+      angle = T.MathUtils.degToRad(item.asset === "lidar" ? 360 : c.angle);
+    const disc = new T.Mesh(
+      new T.CircleGeometry(r, 72, -Math.PI / 2 - angle / 2, angle),
+      new T.MeshBasicMaterial({
+        color: item.color,
+        transparent: true,
+        opacity: 0.09,
+        side: T.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    disc.rotation.x = Math.PI / 2;
+    disc.position.y = -0.02;
+    disc.userData.noPick = true;
+    g.add(disc);
+  }
+  function update(p: Project, id: string | null) {
+    project = p;
+    selected = id;
+    const items = allItems(p).filter((i) => i.kind !== "note");
+    const ids = new Set(items.map((i) => i.id));
+    for (const [id, node] of nodes)
+      if (!ids.has(id)) {
+        if (transform.object === node.object) transform.detach();
+        scene.remove(node.object);
+        disposeObject(node.object);
+        nodes.delete(id);
+      }
+    for (const item of items) {
+      const signature = JSON.stringify([
+        item.asset,
+        item.color,
+        item.kind === "component" ? item.coverage : null,
+      ]);
+      let node = nodes.get(item.id);
+      if (!node || node.signature !== signature) {
+        if (node) {
+          if (transform.object === node.object) transform.detach();
+          scene.remove(node.object);
+          disposeObject(node.object);
+        }
+        const object =
+          item.kind === "vehicle"
+            ? vehicleModel(item.asset, item.color)
+            : componentModel(item.asset, item.color);
+        object.traverse((o) => {
+          o.userData.itemId = item.id;
+        });
+        object.userData.bounds = new T.Box3().setFromObject(object);
+        coverage(item, object);
+        node = { object, signature };
+        nodes.set(item.id, node);
+        scene.add(object);
+      }
+      applyPose(node.object, poseFor(item, p));
+    }
+    const selectedItem = items.find((i) => i.id === id),
+      node = id ? nodes.get(id) : undefined;
+    if (node) {
+      node.object.updateMatrixWorld(true);
+      selectionBox.box
+        .copy(node.object.userData.bounds)
+        .applyMatrix4(node.object.matrixWorld);
+      selectionBox.visible = true;
+      if (!selectedItem?.locked && transform.object !== node.object)
+        transform.attach(node.object);
+      if (selectedItem?.locked) transform.detach();
+    } else {
+      selectionBox.visible = false;
+      transform.detach();
+    }
+    scene.remove(lines);
+    disposeObject(lines);
+    lines = new T.Group();
+    scene.add(lines);
+    for (const edge of p.connections) {
+      const a = nodes.get(edge.source)?.object,
+        b = nodes.get(edge.target)?.object;
+      if (!a || !b) continue;
+      const av = a.position.clone(),
+        bv = b.position.clone();
+      lines.add(
+        new T.Line(
+          new T.BufferGeometry().setFromPoints([av, bv]),
+          new T.LineBasicMaterial({ color: edge.color }),
+        ),
+      );
+      if (edge.arrow) {
+        const vector = bv.clone().sub(av);
+        if (vector.length() > 0.1) {
+          const arrow = new T.ArrowHelper(
+            vector.clone().normalize(),
+            av,
+            vector.length(),
+            edge.color,
+            0.16,
+            0.09,
+          );
+          lines.add(arrow);
+        }
+      }
+    }
+  }
+  function fit(view: "perspective" | "top" | "front" | "side" = "perspective") {
+    const b = new T.Box3();
+    for (const node of nodes.values()) b.expandByObject(node.object);
+    if (b.isEmpty()) {
+      b.min.set(-3, 0, -3);
+      b.max.set(3, 2, 3);
+    }
+    const center = b.getCenter(new T.Vector3()),
+      size = b.getSize(new T.Vector3());
+    const distance =
+      ((Math.max(size.x, size.y, size.z, 2) /
+        Math.tan(T.MathUtils.degToRad(camera.fov / 2))) *
+        0.8) /
+      Math.min(camera.aspect, 1);
+    orbit.target.copy(center);
+    const direction =
+      view === "top"
+        ? new T.Vector3(0, 1, 0.001)
+        : view === "front"
+          ? new T.Vector3(0, 0.1, -1)
+          : view === "side"
+            ? new T.Vector3(1, 0.1, 0)
+            : new T.Vector3(1, 0.65, 1);
+    camera.position
+      .copy(center)
+      .addScaledVector(direction.normalize(), distance);
+    orbit.update();
+  }
+  async function screenshot() {
+    const oldHelper = helper.visible,
+      oldSelection = selectionBox.visible,
+      oldGrid = grid.visible;
+    let blob: Blob;
+    try {
+      helper.visible = false;
+      selectionBox.visible = false;
+      grid.visible = false;
+      renderer.render(scene, camera);
+      blob = await new Promise<Blob>((resolve, reject) =>
+        renderer.domElement.toBlob(
+          (value) =>
+            value
+              ? resolve(value)
+              : reject(Error("Could not capture the 3D image.")),
+          "image/png",
+        ),
+      );
+    } finally {
+      helper.visible = oldHelper;
+      selectionBox.visible = oldSelection;
+      grid.visible = oldGrid;
+    }
+    const { downloadBlob, safeFilename } = await import("../export/export");
+    downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
+  }
+  function animate() {
+    if (disposed) return;
+    orbit.update();
+    renderer.render(scene, camera);
+    raf = requestAnimationFrame(animate);
+  }
+  animate();
+  return {
+    update,
+    fit,
+    screenshot,
+    setMode: (m: "translate" | "rotate" | "scale") => {
+      cancel();
+      transform.setMode(m);
+    },
+    setGrid: (show: boolean) => {
+      grid.visible = show;
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      cancel();
+      orbit.dispose();
+      transform.dispose();
+      scene.traverse((o) => {
+        if ((o as T.Light).isLight) (o as T.DirectionalLight).shadow?.dispose();
+      });
+      disposeObject(scene);
+      renderer.dispose();
+      renderer.domElement.removeEventListener("pointerdown", pointerDown, true);
+      renderer.domElement.removeEventListener("pointerup", pointerUp);
+      renderer.domElement.removeEventListener("pointercancel", lost);
+      renderer.domElement.removeEventListener("webglcontextlost", contextLost);
+      window.removeEventListener("keydown", keydown);
+      window.removeEventListener("blur", lost);
+      renderer.domElement.remove();
+    },
+  };
+}

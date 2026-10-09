@@ -15,9 +15,9 @@ export function ItemList({ editor }: { editor: Editor }) {
         {items.map((i) => (
           <button
             key={i.id}
-            className={editor.selection === i.id ? "selected" : ""}
+            className={editor.selectedIds.includes(i.id) ? "selected" : ""}
             aria-label={`Select ${i.label || "Untitled item"}`}
-            onClick={() => editor.setSelection(i.id)}
+            onClick={(e) => editor.setSelection(i.id, e.shiftKey)}
           >
             {i.kind === "vehicle" ? (
               <Car size={15} />
@@ -27,6 +27,7 @@ export function ItemList({ editor }: { editor: Editor }) {
               <Component size={15} />
             )}
             <span>{i.label || "Untitled item"}</span>
+            {i.groupId && <Layers size={12} />}
             {i.locked && <Lock size={12} />}
           </button>
         ))}

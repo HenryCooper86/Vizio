@@ -73,14 +73,14 @@ export function ExportMenu({
           <button onClick={() => void run("png")} disabled={busy}>
             {busy ? <LoaderCircle size={19} /> : <Image size={19} />}
             <span>
-              <strong>{busy ? "Creating image…" : "PNG image"}</strong>
+              <strong>{busy ? "Creating image…" : "2D PNG image"}</strong>
               <small>For presentations & proposals</small>
             </span>
           </button>
           <button onClick={() => void run("svg")}>
             <FileCode2 size={19} />
             <span>
-              <strong>SVG vector</strong>
+              <strong>2D SVG vector</strong>
               <small>Sharp at any size</small>
             </span>
           </button>

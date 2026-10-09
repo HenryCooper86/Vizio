@@ -9,12 +9,30 @@ export type ComponentAsset =
   | "wheel"
   | "battery"
   | "ecu"
-  | "motor";
+  | "motor"
+  | "ultrasonic"
+  | "gnss"
+  | "thermal"
+  | "headlamp"
+  | "chargeport"
+  | "inverter";
 export type VehicleView = "top" | "side";
 export type Point = { x: number; y: number };
 export type Viewport = Point & { zoom: number };
 export type Coverage = { visible: boolean; radius: number; angle: number };
+export type Pose3D = {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+  scale: number;
+};
+export type ItemGroup = { id: string; name: string };
 export type BaseItem = {
+  pose3d?: Pose3D;
+  groupId?: string;
   id: string;
   x: number;
   y: number;
@@ -46,7 +64,8 @@ export type Connection = {
   color: string;
 };
 export type Project = {
-  schemaVersion: 1;
+  schemaVersion: 2;
+  groups: ItemGroup[];
   id: string;
   name: string;
   createdAt: string;

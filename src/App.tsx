@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { SpatialBoundary } from "./components/SpatialBoundary";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { poseFor } from "./spatial/layout";
+const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
 import type { ComponentAsset } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
@@ -18,6 +21,7 @@ export default function App() {
     [initial] = useState(() => initialProject(repository)),
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
+  const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
@@ -51,9 +55,33 @@ export default function App() {
       );
       if ((e.key === "Delete" || e.key === "Backspace") && editor.selection) {
         e.preventDefault();
-        editor.dispatch({ type: "delete", id: editor.selection });
+        editor.dispatch({
+          type: "deleteMany",
+          ids: editor.selectedIds.length
+            ? editor.selectedIds
+            : [editor.selection],
+        });
         return;
       }
+      if (command && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        editor.dispatch(
+          e.shiftKey
+            ? { type: "ungroup", ids: editor.selectedIds }
+            : {
+                type: "group",
+                ids: editor.selectedIds,
+                name: "Component group",
+              },
+        );
+        return;
+      }
+      if (command && e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        editor.dispatch({ type: "duplicateMany", ids: editor.selectedIds });
+        return;
+      }
+      if (mode === "3d") return;
       if (
         item &&
         ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)
@@ -61,16 +89,10 @@ export default function App() {
         e.preventDefault();
         const n = e.shiftKey ? 10 : 1;
         editor.dispatch({
-          type: "patch",
-          id: item.id,
-          patch: {
-            x:
-              item.x +
-              (e.key === "ArrowLeft" ? -n : e.key === "ArrowRight" ? n : 0),
-            y:
-              item.y +
-              (e.key === "ArrowUp" ? -n : e.key === "ArrowDown" ? n : 0),
-          },
+          type: "moveMany",
+          ids: editor.selectedIds,
+          dx: e.key === "ArrowLeft" ? -n : e.key === "ArrowRight" ? n : 0,
+          dy: e.key === "ArrowUp" ? -n : e.key === "ArrowDown" ? n : 0,
         });
         return;
       }
@@ -81,7 +103,7 @@ export default function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [editor]);
+  }, [editor, mode]);
   function add(asset: ComponentAsset) {
     const rect = document
         .querySelector(".drawing-surface")
@@ -91,6 +113,8 @@ export default function App() {
         editor.viewport,
       ),
       item = makeComponent(asset, p);
+    if (mode === "3d")
+      item.pose3d = { ...poseFor(item, editor.project), x: 0, z: 0 };
     editor.dispatch({ type: "add", item });
     editor.setSelection(item.id);
     setLibraryOpen(false);
@@ -100,6 +124,26 @@ export default function App() {
       <TopBar
         editor={editor}
         saveStatus={projects.status}
+        modeAction={
+          <div className="mode-switch" aria-label="Workspace mode">
+            {(["2d", "3d"] as const).map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                aria-label={`Open ${m.toUpperCase()} workspace`}
+                className={mode === m ? "active" : ""}
+                onClick={() => {
+                  editor.cancelGesture();
+                  if (m === "3d") editor.dispatch({ type: "initialize3d" });
+                  editor.setTool("select");
+                  setMode(m);
+                }}
+              >
+                {m.toUpperCase()}
+              </button>
+            ))}
+          </div>
+        }
         projectAction={
           <button
             className="workspace-button"
@@ -183,8 +227,24 @@ export default function App() {
           }}
           close={() => setLibraryOpen(false)}
         />
-        <Canvas editor={editor} />
-        <Inspector editor={editor} close={() => setInspectorOpen(false)} />
+        {mode === "2d" ? (
+          <Canvas editor={editor} />
+        ) : (
+          <SpatialBoundary onExit={() => setMode("2d")}>
+            <Suspense
+              fallback={
+                <div className="spatial-loading">Opening 3D workspace…</div>
+              }
+            >
+              <SpatialCanvas editor={editor} onExit={() => setMode("2d")} />
+            </Suspense>
+          </SpatialBoundary>
+        )}
+        <Inspector
+          editor={editor}
+          mode={mode}
+          close={() => setInspectorOpen(false)}
+        />
       </main>
       <footer className="status-bar">
         <span>

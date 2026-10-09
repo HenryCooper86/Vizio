@@ -1,3 +1,4 @@
+import { createId } from "./id";
 import {
   assetDefinition,
   VEHICLES,
@@ -19,7 +20,7 @@ export function makeVehicle(
 ): VehicleItem {
   const definition = VEHICLES.find((v) => v.id === asset)!;
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     kind: "vehicle",
     asset,
     view,
@@ -38,7 +39,7 @@ export function makeComponent(
 ): ComponentItem {
   const a = assetDefinition(asset);
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     kind: "component",
     asset,
     ...point,
@@ -48,14 +49,14 @@ export function makeComponent(
     label: a.name,
     color: asset === "lidar" ? "#E48937" : "#246BCE",
     locked: false,
-    ...(["lidar", "radar", "camera"].includes(asset)
+    ...(["lidar", "radar", "camera", "ultrasonic", "thermal"].includes(asset)
       ? { coverage: { visible: false, radius: 140, angle: 70 } }
       : {}),
   };
 }
 export function makeNote(point: Point): NoteItem {
   return {
-    id: crypto.randomUUID(),
+    id: createId(),
     kind: "note",
     ...point,
     width: 230,
@@ -70,8 +71,9 @@ export function makeNote(point: Point): NoteItem {
 export function createProject(name = "Untitled concept"): Project {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 1,
-    id: crypto.randomUUID(),
+    schemaVersion: 2,
+    groups: [],
+    id: createId(),
     name,
     createdAt: now,
     updatedAt: now,
@@ -119,7 +121,7 @@ export function createStarterProject(): Project {
     },
   ];
   p.connections = [lidar, left, right].map((i, n) => ({
-    id: crypto.randomUUID(),
+    id: createId(),
     source: i.id,
     target: ecu.id,
     label: n === 0 ? "Sensor fusion" : "",
@@ -132,7 +134,7 @@ export function cloneImportedProject(project: Project): Project {
   const now = new Date().toISOString();
   return {
     ...structuredClone(project),
-    id: crypto.randomUUID(),
+    id: createId(),
     createdAt: now,
     updatedAt: now,
   };

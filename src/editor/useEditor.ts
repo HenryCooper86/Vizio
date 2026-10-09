@@ -13,9 +13,29 @@ export function useEditor(initial: Project) {
   const hRef = useRef(history);
   const [preview, setPreview] = useState<Project | null>(null);
   const gesture = useRef<{ base: Project; preview: Project } | null>(null);
-  const [selection, setSelection] = useState<string | null>(null),
+  const [selection, setPrimarySelection] = useState<string | null>(null),
+    [selectedIds, setSelectedIds] = useState<string[]>([]),
     [tool, setTool] = useState<Tool>("select"),
     [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
+  const selectionRef = useRef<string[]>([]);
+  const setSelection = useCallback((id: string | null, additive = false) => {
+    const p = hRef.current.present;
+    const groupId = p.items.find((i) => i.id === id)?.groupId;
+    const ids = id
+      ? groupId
+        ? p.items.filter((i) => i.groupId === groupId).map((i) => i.id)
+        : [id]
+      : [];
+    const previous = selectionRef.current;
+    const next = additive
+      ? ids.every((i) => previous.includes(i))
+        ? previous.filter((i) => !ids.includes(i))
+        : [...new Set([...previous, ...ids])]
+      : ids;
+    selectionRef.current = next;
+    setSelectedIds(next);
+    setPrimarySelection(next.includes(id ?? "") ? id : (next.at(-1) ?? null));
+  }, []);
   const update = useCallback((h: History) => {
     hRef.current = h;
     setHistory(h);
@@ -76,6 +96,7 @@ export function useEditor(initial: Project) {
     project: preview ?? history.present,
     committedProject: history.present,
     selection,
+    selectedIds,
     setSelection,
     tool,
     setTool,

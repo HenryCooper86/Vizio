@@ -34,7 +34,7 @@ describe("project boundaries", () => {
   });
   it("rejects unknown assets, schema versions and missing fields", () => {
     const p = createProject();
-    expect(() => parseProject({ ...p, schemaVersion: 2 })).toThrow();
+    expect(() => parseProject({ ...p, schemaVersion: 99 })).toThrow();
     expect(() => parseProject({ id: "only" })).toThrow();
     expect(() =>
       parseProject({

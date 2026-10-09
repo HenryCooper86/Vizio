@@ -41,7 +41,7 @@ export function Library({
           className={tab === "parts" ? "active" : ""}
           onClick={() => setTab("parts")}
         >
-          Components <span>9</span>
+          Components <span>{ASSETS.length}</span>
         </button>
         <button
           className={tab === "vehicles" ? "active" : ""}

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+: "${VIZIO_SSH_KEY:?Set VIZIO_SSH_KEY to your local PEM file path}"
+VIZIO_HOST="${VIZIO_HOST:-ubuntu@3.147.52.84}"
+if [[ ! "$VIZIO_HOST" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$ ]]; then
+  echo 'Invalid SSH target.' >&2; exit 1
+fi
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo 'Commit the release before deploying.' >&2; exit 1
+fi
+npm test
+npm run build
+release="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"
+archive="$(mktemp -t vizio-release)"
+trap 'rm -f "$archive"' EXIT
+COPYFILE_DISABLE=1 tar -czf "$archive" -C dist .
+ssh_opts=(-i "$VIZIO_SSH_KEY" -o BatchMode=yes -o ConnectTimeout=15)
+ssh "${ssh_opts[@]}" "$VIZIO_HOST" "mkdir -p /var/www/vizio/releases/$release"
+scp "${ssh_opts[@]}" "$archive" "$VIZIO_HOST:/var/www/vizio/releases/$release/build.tar.gz"
+ssh "${ssh_opts[@]}" "$VIZIO_HOST" bash -s -- "$release" <<'REMOTE'
+set -euo pipefail
+release="$1"
+cd "/var/www/vizio/releases/$release"
+tar -xzf build.tar.gz
+rm build.tar.gz
+previous="$(readlink /var/www/vizio/current || true)"
+ln -s "/var/www/vizio/releases/$release" /var/www/vizio/next
+mv -Tf /var/www/vizio/next /var/www/vizio/current
+if ! curl -fsS -H 'Host: 3.147.52.84' http://127.0.0.1/ | cmp -s - index.html; then
+  if [[ -n "$previous" ]]; then
+    ln -s "$previous" /var/www/vizio/next
+    mv -Tf /var/www/vizio/next /var/www/vizio/current
+  fi
+  echo 'Release health check failed.' >&2; exit 1
+fi
+printf 'Active release: %s\nPrevious release: %s\n' "$release" "$previous"
+REMOTE

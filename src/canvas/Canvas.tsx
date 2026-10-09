@@ -33,6 +33,7 @@ type Gesture = {
   mode: "move" | "resize" | "pan";
   item?: Item;
   corner?: [number, number];
+  ids?: string[];
 };
 export function Canvas({ editor }: { editor: Editor }) {
   const svg = useRef<SVGSVGElement>(null),
@@ -152,7 +153,21 @@ export function Canvas({ editor }: { editor: Editor }) {
       }
       return;
     }
-    editor.setSelection(id ?? null);
+    if (e.shiftKey) {
+      editor.setSelection(id ?? null, true);
+      return;
+    }
+    const groupIds = item?.groupId
+      ? editor.project.items
+          .filter((i) => i.groupId === item.groupId)
+          .map((i) => i.id)
+      : id
+        ? [id]
+        : [];
+    const ids =
+      id && editor.selectedIds.includes(id) ? editor.selectedIds : groupIds;
+    if (!id || !editor.selectedIds.includes(id))
+      editor.setSelection(id ?? null);
     if (!item || item.locked) return;
     e.preventDefault();
     const handle = (e.target as Element)
@@ -164,6 +179,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       viewport: editor.viewport,
       mode: handle ? "resize" : "move",
       item,
+      ids,
       corner: handle
         ? (handle.split(",").map(Number) as [number, number])
         : undefined,
@@ -190,9 +206,10 @@ export function Canvas({ editor }: { editor: Editor }) {
     const snapped = (v: number) => (snap ? Math.round(v / 10) * 10 : v);
     if (g.mode === "move")
       editor.previewGesture({
-        type: "patch",
-        id: item.id,
-        patch: { x: snapped(item.x + dx), y: snapped(item.y + dy) },
+        type: "moveMany",
+        ids: g.ids ?? [item.id],
+        dx: snapped(item.x + dx) - item.x,
+        dy: snapped(item.y + dy) - item.y,
       });
     else {
       const [sx, sy] = g.corner!,
@@ -386,6 +403,23 @@ export function Canvas({ editor }: { editor: Editor }) {
               }}
             />
           ))}
+          {allItems(editor.project)
+            .filter(
+              (i) => editor.selectedIds.includes(i.id) && i.id !== selected?.id,
+            )
+            .map((i) => (
+              <rect
+                key={`selection-${i.id}`}
+                transform={itemTransform(i)}
+                width={i.width}
+                height={renderedHeight(i)}
+                fill="none"
+                stroke="#246BCE"
+                strokeWidth={1.5 / v.zoom}
+                strokeDasharray="5 3"
+                pointerEvents="none"
+              />
+            ))}
           {selected && (
             <g
               transform={itemTransform(selected)}
@@ -406,6 +440,7 @@ export function Canvas({ editor }: { editor: Editor }) {
                 }
               />
               {!selected.locked &&
+                editor.selectedIds.length <= 1 &&
                 (
                   [
                     [-1, -1],

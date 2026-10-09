@@ -1,3 +1,5 @@
+import { TEMPLATES, createTemplate } from "../model/templates";
+import { VehicleArt } from "../assets/VehicleArt";
 import { useRef, useState } from "react";
 import { Plus, Upload, FolderOpen, Trash2, Check } from "lucide-react";
 import type { ProjectsController } from "../storage/useProjects";
@@ -35,6 +37,24 @@ export function ProjectDialog({
         A workspace for every idea. Projects are saved in this browser on this
         device.
       </p>
+      <div className="template-grid" aria-label="Starter templates">
+        {TEMPLATES.map((t) => (
+          <button
+            key={t.id}
+            className="template-card"
+            onClick={() => {
+              if (projects.open(createTemplate(t.id))) onClose();
+            }}
+            aria-label={`Use ${t.name} template`}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <VehicleArt asset={t.vehicle} view="top" color="#CCD7E1" />
+            </svg>
+            <strong>{t.name}</strong>
+            <small>{t.description}</small>
+          </button>
+        ))}
+      </div>
       <form
         className="project-create"
         onSubmit={(e) => {

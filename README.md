@@ -19,7 +19,7 @@ npm run build
 npm run preview
 ```
 
-The production build is a static website in `dist/`. No backend, API key, or account is required. A public deployment is not included.
+The production build is a static website in `dist/`. No backend, API key, or account is required. The public preview is hosted on the supplied Lightsail server. Deployment and rollback instructions are in [ops/README.md](ops/README.md).
 
 ## Create a concept
 
@@ -32,6 +32,16 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 - **Export** downloads PNG, SVG, or editable JSON. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
 
 Changing vehicle type or view adjusts the silhouette's proportions while retaining its center, rotation, and relative custom scale. Placed parts stay in place and may need repositioning.
+
+## Templates, groups, and 3D
+
+Projects now offers Urban ADAS, Delivery drone, and Connected motorcycle templates. Each opens as a separate editable concept. The library has 15 parts, including ultrasonic sensors, GNSS antennas, thermal cameras, headlamps, charging ports, and inverters.
+
+Shift-click canvas objects or entries in the item list to select several. Group, ungroup, align, duplicate, or delete them from Properties. Drag a selected object to move the selection. Locked objects stay in place. Groups are flat and can contain components and notes. Cmd/Ctrl+G groups, Cmd/Ctrl+Shift+G ungroups, and Cmd/Ctrl+D duplicates the selection.
+
+Use **3D** in the header to open the spatial workspace. Orbit by dragging empty space, zoom with the wheel, and pan with the right mouse button. Camera presets and Fit restore a useful view. Select a component or unlock the vehicle, then use Move/Rotate/Scale handles or exact **3D placement** fields. Dragging commits one undo action; Escape cancels. Scaling is uniform. The download icon beneath the scene exports a 3D PNG; the header's Export menu exports the 2D diagram or complete JSON.
+
+Names, colors, components, and connections are shared between modes. Spatial positions are initialized from the 2D diagram and then stored separately, so arranging a 3D scene does not disturb presentation layout. Notes remain in 2D. Models and sensor coverage are illustrative, with no CAD or simulation accuracy. WebGL is required for 3D; the 2D workspace and backups remain accessible if 3D cannot load.
 
 ## Controls
 
@@ -55,9 +65,9 @@ Committed edits autosave after 400 milliseconds. **Saved on this device** means 
 
 An unchanged tab does not rewrite saved work. If a dirty tab detects that another tab has changed the stored project, it keeps the local draft and shows a save conflict. Download JSON before reloading; import that backup as a separate concept to retain both versions.
 
-If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema version 1 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
+If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema versions 1 and 2 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
 
-This release supports conceptual layout and communication. Coverage and dimensions use canvas units, with no physical simulation, calibrated sensor range, CAD accuracy, 3D models, cloud sync, or simultaneous collaboration.
+New saves use schema version 2. Before a legacy local record is upgraded, its original JSON is preserved at `vizio.backup.v1.<project-id>` in local storage. JSON exports include groups and 3D placement. Projects are still local to each browser, with no cloud sync or simultaneous collaboration. Sharing the app URL does not share a concept; use JSON export/import to transfer a design.
 
 ## Code map
 
@@ -68,6 +78,8 @@ This release supports conceptual layout and communication. Coverage and dimensio
 - `src/components`: library, inspector, dialogs, and toolbars.
 - `src/storage`: local saving and import.
 - `src/export`: standalone vector and raster output.
+- `src/spatial`: Three.js geometry, camera/transform controls, and spatial placement.
+- `ops`: Lightsail Nginx configuration and repeatable release script.
 
 Source is formatted with Prettier: `npx prettier --write src`.
 
