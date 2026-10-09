@@ -121,3 +121,5 @@ New saves use schema version 2. Before a legacy local record is upgraded, its or
 Source is formatted with Prettier: `npx prettier --write src`.
 
 See [verification notes](docs/verification.md) for observed checks and [the design](docs/superpowers/specs/2026-10-09-vizio-design.md) for scope.
+
+See the [roadmap](docs/roadmap.md) for planned work, including the Schematica-style AI assistant.
