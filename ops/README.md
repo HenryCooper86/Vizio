@@ -1,14 +1,35 @@
 # Lightsail deployment
 
-Target: `ubuntu@3.147.52.84`; public preview: `http://3.147.52.84/`.
+Target: `ubuntu@18.220.202.124`; public URL: **https://vizio.bionicloud.net/**.
 
-The server hosts only static build assets. The repository and SSH private key remain local/private. No project data is sent to the server; each visitor uses browser storage. The IP preview uses HTTP. Configure a domain and trusted HTTPS before treating it as a permanent production address; moving to a new origin requires JSON export/import to transfer existing designs.
+The Lightsail instance `Vizio` in `us-east-2` has static IP `Vizio-static-ip` (`18.220.202.124`). The `vizio` A record in the existing Lightsail DNS zone `bionicloud.net` points to it. The apex domain record is unchanged. The prior ephemeral address `3.147.52.84` is retired.
+
+The server hosts only static build assets. The repository and SSH private key remain local/private. No project data is sent to the server; each visitor uses browser storage. The domain redirects HTTP to HTTPS. Browser storage is specific to an origin: import your exported JSON backups at the new HTTPS domain to transfer existing designs. The user confirmed backups before the static IP switch.
 
 ## Server setup
 
-Nginx was installed from Ubuntu's package repository after inspection confirmed no existing web app. `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches the supplied IP.
+Nginx was installed from Ubuntu's package repository after inspection confirmed no existing web app. `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches its static IP and domain. A direct HTTP IP endpoint is retained for deployment health checks.
 
 `/var/www/vizio`, `/var/www/vizio/releases`, and `/var/www/vizio/shared/assets` are owned by `ubuntu`. Application releases require no sudo and do not install Node on the server. Fingerprint-named files from every release are copied into `/var/www/vizio/shared/assets` before switching HTML. Nginx serves this append-only directory so existing tabs can still load their original 3D/export chunks, including after rollback. Do not prune shared files while their release may still be open in a browser. Nginx serves fingerprinted assets with long cache lifetimes and revalidates the HTML entry point.
+
+## HTTPS and renewal
+
+Ubuntu's `certbot` package obtained a Let's Encrypt certificate using webroot validation. The public HTTP challenge path `/.well-known/acme-challenge/` serves `/var/www/letsencrypt`; all other domain HTTP requests redirect to HTTPS. TLS permits versions 1.2 and 1.3. In Lightsail, TCP 443 is allowed for public IPv4 traffic. There is no AAAA record.
+
+Certificate files remain on the server under `/etc/letsencrypt/live/vizio.bionicloud.net/`. `certbot.timer` renews automatically. Install `ops/renew-nginx.sh` at `/etc/letsencrypt/renewal-hooks/deploy/reload-nginx` (mode 755) so Nginx reloads a renewed certificate. Test renewal with:
+
+```sh
+sudo certbot renew --dry-run --run-deploy-hooks --no-random-sleep-on-renew
+```
+
+For a fresh server, first serve the domain over port 80 with the challenge location above and create `/var/www/letsencrypt`. Obtain the certificate before installing the final TLS configuration:
+
+```sh
+sudo certbot certonly --webroot -w /var/www/letsencrypt -d vizio.bionicloud.net \
+  --non-interactive --agree-tos --register-unsafely-without-email
+```
+
+The ACME account has no notification email. Renewal is handled by the system timer. After installing the final Nginx config, run `sudo nginx -t` before reloading. The pre-domain configuration backup is `/etc/nginx/vizio-before-domain.conf`; it references the retired IP and needs updating if used for recovery.
 
 ## Release
 

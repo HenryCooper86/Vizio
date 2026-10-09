@@ -98,3 +98,14 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Downloaded JSON and 3D PNG from the live app. Inspected the JSON schema version and saved height and checked the PNG file signature. Browser error/warning logs were empty.
 - Screenshot: [vizio-v02-live.jpg](screenshots/vizio-v02-live.jpg).
 - Two isolated deployment regression tests passed on the Ubuntu host. The actual first successful activation's HTTP health check passed. The final documentation-only release uses the same verified application assets.
+
+## Custom domain and HTTPS — 2026-10-09
+
+- Created the `vizio.bionicloud.net` A record in the existing Lightsail DNS zone. The apex `bionicloud.net` record remains unchanged.
+- With the user's explicit confirmation that designs were backed up, created and attached `Vizio-static-ip` (`18.220.202.124`) to instance `Vizio`, then updated DNS. The former ephemeral IP `3.147.52.84` is retired.
+- Installed Certbot from Ubuntu's package repository, issued a Let's Encrypt certificate for the exact domain, enabled the existing renewal timer, and installed a deploy hook that validates and reloads Nginx. The issued certificate expires January 7, 2027.
+- Added public IPv4 TCP 443 access in Lightsail. Verified HTTPS with certificate validation enabled; the HTML and all four application assets matched the deployed build byte-for-byte. Domain HTTP returns 308 to HTTPS and preserves path/query. Nginx configuration validation passed.
+- Opened the HTTPS domain in Chrome and rendered both the 2D and lazy 3D workspaces. No browser warnings or errors were captured. Screenshot: [vizio-domain-https.jpg](screenshots/vizio-domain-https.jpg).
+- Updated the deployment target and local health-check Host header to the static IP. Both isolated Linux deployment/rollback tests pass; shell syntax and diff whitespace checks pass. Application source and build assets are unchanged.
+- Browser-local projects do not automatically transfer between origins. Use the previously exported JSON backups at the HTTPS domain.
+- Certbot's simulated renewal succeeded with `--dry-run --run-deploy-hooks --no-random-sleep-on-renew`; the Nginx validation/reload hook ran successfully, and `certbot.timer` has a next scheduled run. The initial test was restarted to skip Certbot's random scheduling delay.

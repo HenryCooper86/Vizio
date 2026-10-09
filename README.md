@@ -19,7 +19,7 @@ npm run build
 npm run preview
 ```
 
-The production build is a static website in `dist/`. No backend, API key, or account is required. The public preview is hosted on the supplied Lightsail server. Deployment and rollback instructions are in [ops/README.md](ops/README.md).
+The production build is a static website in `dist/`. No backend, API key, or account is required. The app is live at **[vizio.bionicloud.net](https://vizio.bionicloud.net/)** on Lightsail with HTTPS. Deployment and rollback instructions are in [ops/README.md](ops/README.md).
 
 ## Create a concept
 
