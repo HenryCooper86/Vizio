@@ -30,6 +30,8 @@ export default function SpatialCanvas({
     [loadingModels, setLoadingModels] = useState(false),
     [explosion, setExplosion] = useState(0),
     [capturing, setCapturing] = useState(false),
+    [presentationCaption, setPresentationCaption] = useState(""),
+    [presenting, setPresenting] = useState(false),
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true);
   useEffect(() => {
@@ -38,6 +40,8 @@ export default function SpatialCanvas({
     setLoadingModels(false);
     setExplosion(0);
     setCapturing(false);
+    setPresentationCaption("");
+    setPresenting(false);
     try {
       stage.current = createStage(host.current, {
         select: (id) => latest.current.setSelection(id),
@@ -132,6 +136,7 @@ export default function SpatialCanvas({
             {(["perspective", "top", "front", "side"] as const).map((view) => (
               <button
                 key={view}
+                disabled={presenting}
                 onClick={() => stage.current?.fit(view)}
                 aria-label={`${view} 3D camera`}
               >
@@ -154,6 +159,13 @@ export default function SpatialCanvas({
             onExplosion={setExplosion}
             onRecording={setCapturing}
             onNotice={setNotice}
+            scenes={editor.project.presentation?.scenes}
+            onScenesChange={(scenes) =>
+              editor.dispatch({ type: "setPresentationScenes", scenes })
+            }
+            onGrid={setGrid}
+            onCaption={setPresentationCaption}
+            onPlayback={setPresenting}
           />
           <div
             className="canvas-toolbar spatial-toolbar"
@@ -172,7 +184,7 @@ export default function SpatialCanvas({
                 title={label}
                 aria-label={label}
                 aria-pressed={mode === id}
-                disabled={explosion > 0 || capturing}
+                disabled={explosion > 0 || capturing || presenting}
                 className={mode === id ? "active" : ""}
                 onClick={() => {
                   setMode(id);
@@ -185,6 +197,7 @@ export default function SpatialCanvas({
             <span className="toolbar-divider" />
             <button
               aria-label="Fit 3D scene"
+              disabled={presenting}
               onClick={() => stage.current?.fit()}
             >
               <Maximize size={18} />
@@ -209,6 +222,7 @@ export default function SpatialCanvas({
             <input
               type="checkbox"
               checked={grid}
+              disabled={presenting}
               onChange={(e) => {
                 setGrid(e.target.checked);
                 stage.current?.setGrid(e.target.checked);
@@ -216,6 +230,11 @@ export default function SpatialCanvas({
             />
             Ground grid
           </label>
+          {presentationCaption && (
+            <div className="presentation-caption" role="status">
+              {presentationCaption}
+            </div>
+          )}
           <p className="spatial-caption" role="status">
             {loadingModels && "Adding model details… · "}
             {

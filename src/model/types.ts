@@ -66,7 +66,23 @@ export type Connection = {
   arrow: boolean;
   color: string;
 };
+export type PresentationView = {
+  camera: {
+    position: [number, number, number];
+    target: [number, number, number];
+  };
+  explosion: { amount: number; mode: "materials" | "assembly" };
+  grid: boolean;
+  orbit: boolean;
+};
+export type PresentationScene = PresentationView & {
+  id: string;
+  name: string;
+  caption: string;
+  duration: number;
+};
 export type Project = {
+  presentation?: { scenes: PresentationScene[] };
   schemaVersion: 2;
   visualStyle?: VisualStyle;
   groups: ItemGroup[];

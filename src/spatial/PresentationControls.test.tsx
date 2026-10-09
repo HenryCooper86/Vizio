@@ -8,6 +8,24 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PresentationControls } from "./PresentationControls";
 import type { createStage } from "./stage";
+import type { PresentationScene } from "../model/types";
+const drawing = new WeakMap<HTMLCanvasElement, () => void>();
+const savedView = {
+  camera: { position: [10, 8, 10], target: [0, 0, 0] },
+  explosion: { amount: 0.4, mode: "assembly" },
+  grid: false,
+  orbit: true,
+} as const;
+function scenes(): PresentationScene[] {
+  return [1, 2].map((n) => ({
+    ...structuredClone(savedView),
+    camera: { position: [10 * n, 8, 10], target: [0, 0, 0] },
+    id: `scene-${n}`,
+    name: `Scene ${n}`,
+    caption: `Caption ${n}`,
+    duration: n,
+  }));
+}
 import { downloadBlob } from "../export/export";
 
 vi.mock("../export/export", async (original) => ({
@@ -54,12 +72,19 @@ function fixture(ready: Promise<void> = Promise.resolve()) {
     capturedOverlayStates.push(overlaysHidden);
     return { getTracks: () => [{ stop() {} }] };
   }) as unknown as typeof canvas.captureStream;
+  drawing.set(canvas, () => {
+    if (!capturedOverlayStates.length)
+      capturedOverlayStates.push(overlaysHidden);
+  });
   const stage = {
+    capturePresentationView: vi.fn(() => structuredClone(savedView)),
+    applyPresentationView: vi.fn(),
     ready: () => ready,
     fit: vi.fn(),
     getCanvas: () => canvas,
     setExplosion: vi.fn(),
     setAutoRotate: vi.fn(),
+    setPresenting: vi.fn(),
     setRecording: (active: boolean) => {
       overlaysHidden = active;
     },
@@ -89,6 +114,20 @@ beforeEach(() => {
       static revokeObjectURL = vi.fn();
     },
   );
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
+    (() => ({
+      clearRect: vi.fn(),
+      drawImage: (source: HTMLCanvasElement) => drawing.get(source)?.(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      fillRect: vi.fn(),
+      fillText: vi.fn(),
+      beginPath: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      measureText: (text: string) => ({ width: text.length * 9 }),
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+  );
   Object.defineProperty(HTMLCanvasElement.prototype, "captureStream", {
     configurable: true,
     writable: true,
@@ -101,6 +140,7 @@ afterEach(() => {
   cleanup();
   delete (HTMLCanvasElement.prototype as unknown as Record<string, unknown>)
     .captureStream;
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -273,5 +313,142 @@ describe("presentation integration", () => {
     ).toBeInTheDocument();
     fireEvent.change(screen.getByRole("slider"), { target: { value: "40" } });
     expect(stage.setExplosion).toHaveBeenLastCalledWith(0.4, "materials");
+  });
+  it("plays saved scenes once, preserves time across pause, and synchronizes captions and view controls", () => {
+    const { props, stage } = fixture();
+    const source = scenes();
+    const onCaption = vi.fn(),
+      onGrid = vi.fn(),
+      onChange = vi.fn();
+    render(
+      <PresentationControls
+        {...props}
+        scenes={source}
+        onScenesChange={onChange}
+        onCaption={onCaption}
+        onGrid={onGrid}
+      />,
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Play sequence" }));
+    expect(stage.setPresenting).toHaveBeenLastCalledWith(true);
+    expect(stage.applyPresentationView).toHaveBeenLastCalledWith(source[0], 0);
+    expect(onCaption).toHaveBeenLastCalledWith("Caption 1");
+    expect(onGrid).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("slider")).toHaveValue("40");
+    expect(screen.getByRole("button", { name: "Save view" })).toBeDisabled();
+    act(() => vi.advanceTimersByTime(600));
+    fireEvent.click(screen.getByRole("button", { name: "Pause sequence" }));
+    expect(stage.setPresenting).toHaveBeenLastCalledWith(true);
+    act(() => vi.advanceTimersByTime(4000));
+    expect(onCaption).toHaveBeenLastCalledWith("Caption 1");
+    fireEvent.click(screen.getByRole("button", { name: "Resume sequence" }));
+    act(() => vi.advanceTimersByTime(400));
+    expect(stage.applyPresentationView).toHaveBeenLastCalledWith(
+      source[1],
+      700,
+    );
+    expect(onCaption).toHaveBeenLastCalledWith("Caption 2");
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole("button", { name: "Play sequence" })).toBeEnabled();
+    expect(stage.setPresenting).toHaveBeenLastCalledWith(false);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(source).toEqual(scenes());
+  });
+  it("starts sequence recording only after models and capture are ready, then automatically saves", async () => {
+    let resolve!: () => void;
+    const { props, stage } = fixture(
+      new Promise<void>((done) => (resolve = done)),
+    );
+    const source = scenes();
+    render(
+      <PresentationControls
+        {...props}
+        scenes={source}
+        onScenesChange={vi.fn()}
+      />,
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Record sequence" }));
+    expect(stage.applyPresentationView).not.toHaveBeenCalled();
+    await act(async () => {
+      resolve();
+      await Promise.resolve();
+    });
+    expect(props.onRecording).toHaveBeenCalledWith(true);
+    expect(stage.applyPresentationView).toHaveBeenCalledWith(source[0], 0);
+    expect(screen.getByRole("button", { name: "Save view" })).toBeDisabled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(3001);
+      await vi.runAllTimersAsync();
+      await vi.dynamicImportSettled();
+    });
+    expect(downloadBlob).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText("Recorded scene preview")).toBeInTheDocument();
+  });
+  it("cancels playback when undo replaces saved scenes and on unmount", () => {
+    const { props, stage } = fixture();
+    const source = scenes(),
+      onCaption = vi.fn();
+    const view = render(
+      <PresentationControls
+        {...props}
+        scenes={source}
+        onScenesChange={vi.fn()}
+        onCaption={onCaption}
+      />,
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Play sequence" }));
+    view.rerender(
+      <PresentationControls
+        {...props}
+        scenes={[source[0]]}
+        onScenesChange={vi.fn()}
+        onCaption={onCaption}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(5000));
+    expect(onCaption).not.toHaveBeenCalledWith("Caption 2");
+    expect(stage.setPresenting).toHaveBeenLastCalledWith(false);
+    expect(screen.getByRole("button", { name: "Play sequence" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Play sequence" }));
+    view.unmount();
+    expect(stage.setPresenting).toHaveBeenLastCalledWith(false);
+    vi.mocked(stage.applyPresentationView).mockClear();
+    act(() => vi.advanceTimersByTime(5000));
+    expect(stage.applyPresentationView).not.toHaveBeenCalled();
+  });
+  it("captures a named view and blocks recording sequences beyond the video limit", () => {
+    const { props } = fixture();
+    const onChange = vi.fn();
+    const view = render(
+      <PresentationControls {...props} onScenesChange={onChange} />,
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Save view" }));
+    expect(onChange).toHaveBeenCalledWith([
+      expect.objectContaining({
+        name: "Scene 1",
+        duration: 5,
+        caption: "",
+        ...savedView,
+      }),
+    ]);
+    view.rerender(
+      <PresentationControls
+        {...props}
+        scenes={Array.from({ length: 5 }, (_, i) => ({
+          ...scenes()[0],
+          id: String(i),
+          duration: 30,
+        }))}
+        onScenesChange={onChange}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: "Record sequence" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Play sequence" })).toBeEnabled();
   });
 });

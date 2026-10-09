@@ -84,6 +84,18 @@ Open **3D → Present & record**. **Material layers** separates the visible mate
 
 **Record video** captures the 3D scene at up to 30 fps, without audio or editor selection handles. Pause/Resume excludes paused time; **Stop & save** downloads the clip and opens a playback preview with a Download video button. Recording automatically stops and saves after two minutes, near the size limit, or when leaving the 3D workspace. The format is WebM or MP4 according to browser support; WebM duration metadata is repaired for playback and seeking. Turn off Ground grid for a clean backdrop. Unsupported browsers can still export a 3D PNG.
 
+## Saved presentation scenes
+
+In **3D → Present & record**, frame your model and choose **Save view**. Each scene remembers the camera position and target, exploded view, ground grid and showcase rotation. Select a scene to name it, add a caption, set its duration (1–30 seconds), or **Update view** after reframing. Use the arrows to reorder scenes and the trash button to remove one. A project supports up to 30 scenes; all scene edits support Undo and travel with its JSON backup.
+
+**Play sequence** visits each scene once with smooth camera transitions. Pause/Resume preserves the remaining scene time. **Record sequence** captures the same sequence, includes its captions in the video, and saves automatically at the end. Keep the total at 120 seconds or less to record the whole sequence. The selected scene’s caption also appears in a manual recording. Long captions wrap to three lines and are shortened with an ellipsis when necessary. The recording retains its starting dimensions if the workspace is resized. Keep the tab foreground for smooth playback; browsers may throttle background work.
+
+## Named revisions
+
+Choose **Revisions** in the header and give the current concept a milestone name. Select a revision to preview its 2D layout and component/scene counts. **Restore revision** first saves the current concept as a recovery snapshot, then restores the saved layout, 3D poses and presentation scenes. Undo returns to the pre-restore design. If the project changes during the asynchronous restore or recovery cannot be saved, the active concept stays unchanged.
+
+Revisions persist in this browser’s IndexedDB, with up to 30 per concept and a shared 6 MB budget; oldest snapshots expire first. Revisions are separate from project JSON exports and are not cloud backups. Export important milestones as JSON for long-term storage. Clearing site data also removes local revisions.
+
 ## Saving and backups
 
 Committed edits autosave after 400 milliseconds. **Saved on this device** means the document was written to this browser's local storage. Projects are specific to the browser and website address; clearing site data removes them. Export editable JSON for durable backups and device transfer.

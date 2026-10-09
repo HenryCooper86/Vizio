@@ -1,4 +1,5 @@
 import { fixWebmDuration } from "@fix-webm-duration/fix";
+import { createRecordingCompositor } from "./recordingCompositor";
 
 export type SceneRecordingState = "idle" | "recording" | "paused" | "stopping";
 export interface RecordingSnapshot {
@@ -14,6 +15,7 @@ export interface SceneRecordingResult {
   limitReached: boolean;
 }
 export interface SceneRecordingOptions {
+  getCaption?: () => string;
   onState?: (snapshot: RecordingSnapshot) => void;
   onError?: (message: string) => void;
   onComplete?: (result: SceneRecordingResult) => void;
@@ -61,6 +63,7 @@ export function createSceneRecording(
   let state: SceneRecordingState = "idle";
   let recorder: MediaRecorder | undefined;
   let stream: MediaStream | undefined;
+  let compositor: ReturnType<typeof createRecordingCompositor> | undefined;
   let chunks: Blob[] = [];
   let bytes = 0;
   let elapsedMs = 0;
@@ -85,6 +88,8 @@ export function createSceneRecording(
   }
 
   function cleanup() {
+    compositor?.dispose();
+    compositor = undefined;
     clearInterval(timer);
     timer = undefined;
     clearTimeout(stopTimer);
@@ -119,6 +124,8 @@ export function createSceneRecording(
   function stop() {
     if (!recorder || (state !== "recording" && state !== "paused")) return;
     freezeElapsed();
+    compositor?.dispose();
+    compositor = undefined;
     state = "stopping";
     clearInterval(timer);
     timer = undefined;
@@ -150,7 +157,12 @@ export function createSceneRecording(
     elapsedMs = 0;
     limitReached = false;
     try {
-      stream = canvas.captureStream(30);
+      if (options.getCaption) {
+        compositor = createRecordingCompositor(canvas, options.getCaption, () =>
+          fail("Video caption rendering failed. Please try recording again."),
+        );
+      }
+      stream = (compositor?.canvas ?? canvas).captureStream(30);
       const current = new MediaRecorder(stream, {
         mimeType,
         videoBitsPerSecond: 6_000_000,

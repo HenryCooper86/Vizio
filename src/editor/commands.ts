@@ -1,3 +1,4 @@
+import { parseProject } from "../model/schema";
 import { initializeSpatial } from "../spatial/layout";
 import { createId } from "../model/id";
 import type {
@@ -12,6 +13,7 @@ import type {
   VehicleAsset,
   VehicleView,
   VisualStyle,
+  PresentationScene,
 } from "../model/types";
 import { VEHICLES, vehicleDimensions } from "../assets/catalog";
 import { makeVehicle } from "../model/projects";
@@ -21,6 +23,8 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type: "setPresentationScenes"; scenes: PresentationScene[] }
+  | { type: "restoreRevision"; project: Project }
   | { type: "setStyle"; style: VisualStyle }
   | { type: "initialize3d" }
   | { type: "group"; ids: string[]; name: string }
@@ -87,6 +91,21 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setPresentationScenes":
+      try {
+        next = parseProject({ ...p, presentation: { scenes: c.scenes } });
+      } catch {
+        /* Invalid imported or stale presentation data does not change a concept. */
+      }
+      break;
+    case "restoreRevision":
+      if (c.project.id !== p.id) break;
+      try {
+        next = parseProject({ ...c.project, id: p.id, createdAt: p.createdAt });
+      } catch {
+        /* Corrupt snapshots leave the current concept intact. */
+      }
+      break;
     case "setStyle":
       if ((p.visualStyle ?? "realistic") !== c.style)
         next = { ...p, visualStyle: c.style };

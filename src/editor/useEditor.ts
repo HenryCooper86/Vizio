@@ -51,6 +51,23 @@ export function useEditor(initial: Project) {
     },
     [update],
   );
+  const restoreRevision = useCallback(
+    (project: Project, expected: Project) => {
+      if (
+        gesture.current ||
+        hRef.current.present !== expected ||
+        project.id !== expected.id
+      )
+        return false;
+      const next = applyCommand(expected, { type: "restoreRevision", project });
+      if (next === expected) return false;
+      update(record(hRef.current, next));
+      setSelection(null);
+      setTool("select");
+      return true;
+    },
+    [update, setSelection],
+  );
   const beginGesture = useCallback(() => {
     if (!gesture.current) {
       gesture.current = {
@@ -113,6 +130,7 @@ export function useEditor(initial: Project) {
     canRedo: history.future.length > 0,
     isGesturing: preview !== null,
     replaceProject,
+    restoreRevision,
   };
 }
 export type Editor = ReturnType<typeof useEditor>;

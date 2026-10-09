@@ -74,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("scene recording", () => {
@@ -431,4 +432,91 @@ describe("scene recording", () => {
     expect(onComplete).toHaveBeenCalledOnce();
     expect(onComplete.mock.calls[0][0].blob.size).toBe(5);
   });
+});
+
+describe("captioned scene recording", () => {
+  function fixture() {
+    const source = document.createElement("canvas");
+    source.width = 640;
+    source.height = 360;
+    const stop = vi.fn();
+    const capture = vi
+      .spyOn(HTMLCanvasElement.prototype, "captureStream")
+      .mockImplementation(function (this: HTMLCanvasElement) {
+        return {
+          getTracks: () => [{ stop }],
+          canvas: this,
+        } as unknown as MediaStream;
+      });
+    const context = {
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      fillText: vi.fn(),
+      measureText: (text: string) => ({ width: text.length * 8 }),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    return { source, stop, capture, context };
+  }
+  beforeEach(() => {
+    // JSDOM omits captureStream entirely.
+    Object.defineProperty(HTMLCanvasElement.prototype, "captureStream", {
+      configurable: true,
+      writable: true,
+      value: () => undefined,
+    });
+  });
+  afterEach(() => {
+    delete (HTMLCanvasElement.prototype as Partial<HTMLCanvasElement>)
+      .captureStream;
+  });
+  it("captures the caption output and stops compositing before duration repair", async () => {
+    let finish!: (blob: Blob) => void;
+    vi.mocked(fixWebmDuration).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { source, capture, context, stop } = fixture();
+    const recording = createSceneRecording(source, {
+      getCaption: () => "My saved view",
+    });
+    expect(recording.start()).toBe(true);
+    expect(capture.mock.instances[0]).not.toBe(source);
+    expect(context.fillText).toHaveBeenCalledWith(
+      "My saved view",
+      expect.any(Number),
+      expect.any(Number),
+    );
+    recording.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stop).toHaveBeenCalledOnce();
+    const drawCount = context.drawImage.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(context.drawImage).toHaveBeenCalledTimes(drawCount);
+    expect(vi.getTimerCount()).toBe(0);
+    finish(new Blob(["fixed"]));
+    await Promise.resolve();
+  });
+  it.each(["failed start", "encoder error", "dispose"])(
+    "releases caption output on %s",
+    async (reason) => {
+      const { source, context, stop } = fixture();
+      const recording = createSceneRecording(source, {
+        getCaption: () => "Caption",
+      });
+      if (reason === "failed start") FakeRecorder.failStart = true;
+      recording.start();
+      if (reason === "encoder error") FakeRecorder.instances[0].onerror?.();
+      if (reason === "dispose") recording.dispose();
+      await vi.advanceTimersByTimeAsync(0);
+      const drawCount = context.drawImage.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(context.drawImage).toHaveBeenCalledTimes(drawCount);
+      expect(stop).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
 });

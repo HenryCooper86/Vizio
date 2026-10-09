@@ -1,0 +1,204 @@
+.presentation-panel {
+  max-height: calc(100vh - 285px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.presentation-manual {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.presentation-manual:disabled {
+  opacity: 0.55;
+}
+.storyboard {
+  padding-bottom: 16px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.storyboard .presentation-heading > span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.storyboard-save {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.storyboard input,
+.storyboard textarea {
+  width: 100%;
+  min-width: 0;
+  background: var(--panel);
+  color: #344c60;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 7px 8px;
+  font: inherit;
+  font-size: 11px;
+}
+.storyboard textarea {
+  resize: vertical;
+}
+.storyboard-save input {
+  flex: 1;
+}
+.storyboard-save button {
+  white-space: nowrap;
+}
+.storyboard-empty {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 4px 6px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.storyboard-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0;
+  display: grid;
+  gap: 4px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+.storyboard-list li {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+.storyboard-list li.is-selected {
+  background: var(--accent-soft, #edf3ff);
+  border-color: var(--accent, #4662d8);
+}
+.presentation-controls .storyboard-list button {
+  padding: 6px 4px;
+  background: transparent;
+  border: 0;
+}
+.presentation-controls .storyboard-select {
+  flex: 1;
+  min-width: 0;
+  gap: 7px;
+  text-align: left;
+}
+.storyboard-select span {
+  font-size: 10px;
+  opacity: 0.55;
+}
+.storyboard-select strong {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 500;
+}
+.storyboard-select small {
+  opacity: 0.6;
+  font-size: 10px;
+}
+.storyboard-details {
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+}
+.storyboard-details label {
+  display: grid;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.storyboard-details:disabled {
+  opacity: 0.65;
+}
+.storyboard-duration {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.storyboard-duration label {
+  flex: 1;
+}
+.storyboard-duration input {
+  width: 70px;
+}
+.storyboard-playback {
+  flex-wrap: wrap;
+}
+.presentation-caption {
+  position: absolute;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(76%, 820px);
+  width: max-content;
+  padding: 12px 20px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.82);
+  color: white;
+  font:
+    500 clamp(14px, 1.6vw, 24px)/1.4 system-ui,
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+}
+@media (max-width: 760px) {
+  .presentation-panel {
+    max-height: calc(100dvh - 365px);
+  }
+  .presentation-caption {
+    bottom: 104px;
+    max-width: 88%;
+    font-size: 14px;
+    padding: 9px 13px;
+  }
+}
+
+.presentation-controls.is-open {
+  width: 310px;
+}
+.presentation-controls .presentation-panel {
+  max-height: calc(100vh - 285px);
+}
+@media (max-width: 680px) {
+  .presentation-controls.is-open {
+    width: min(310px, calc(100vw - 24px));
+  }
+  .presentation-controls .presentation-panel {
+    max-height: calc(100dvh - 365px);
+  }
+}
+
+/* Keep captions readable without covering the open authoring controls. */
+.presentation-caption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+@media (min-width: 1000px) {
+  .spatial-area:has(.presentation-controls.is-open) .presentation-caption {
+    left: calc((100% - 330px) / 2);
+    max-width: calc(100% - 365px);
+    font-size: 16px;
+    padding: 10px 12px;
+  }
+}
+@media (max-width: 999px) {
+  .spatial-area:has(.presentation-controls.is-open) .presentation-caption {
+    visibility: hidden;
+  }
+}

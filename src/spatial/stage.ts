@@ -1,5 +1,6 @@
 import { AuthoredModelLibrary } from "./authoredModels";
 import { fitSceneDistance } from "./framing";
+import { PresentationTransition } from "./presentationTransition";
 import {
   ExplosionLayout,
   modelBounds,
@@ -11,7 +12,13 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import type { Project, Pose3D, Item, Connection } from "../model/types";
+import type {
+  Project,
+  Pose3D,
+  Item,
+  Connection,
+  PresentationView,
+} from "../model/types";
 import { allItems } from "../editor/commands";
 import { poseFor } from "./layout";
 import { componentModel, vehicleModel, disposeObject } from "./models";
@@ -186,7 +193,10 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   let explosionAmount = 0;
   let explosionMode: ExplosionMode = "materials";
   let recording = false;
+  let presenting = false;
   let autoRotate = false;
+  const viewTransition = new PresentationTransition();
+  let backgroundTimer: ReturnType<typeof setInterval> | undefined;
   const nodes = new Map<string, { object: T.Group; signature: string }>();
   const connections = createConnectionLayer();
   scene.add(connections.object);
@@ -232,6 +242,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     };
   }
   transform.addEventListener("mouseDown", () => {
+    viewTransition.cancel();
     dragged = true;
     dragId = selected;
     orbit.enabled = false;
@@ -246,7 +257,10 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     dragId = null;
     orbit.enabled = true;
   });
+  const cancelViewTransition = () => viewTransition.cancel();
+  orbit.addEventListener("start", cancelViewTransition);
   const pointerDown = (e: PointerEvent) => {
+    viewTransition.cancel();
     callbacks.beforePointer();
     start = { x: e.clientX, y: e.clientY };
     dragged = false;
@@ -280,6 +294,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   renderer.domElement.addEventListener("pointerdown", pointerDown, true);
   renderer.domElement.addEventListener("pointerup", pointerUp);
   function cancel() {
+    viewTransition.cancel();
     if (dragId) {
       transform.reset();
       callbacks.cancel();
@@ -291,7 +306,10 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   const keydown = (e: KeyboardEvent) => {
     if (e.key === "Escape") cancel();
   };
-  const lost = () => cancel();
+  const lost = () => {
+    // Losing focus cancels edits, but a recorded presentation continues.
+    if (dragId) cancel();
+  };
   const contextLost = (e: Event) => {
     e.preventDefault();
     cancel();
@@ -432,15 +450,21 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     if (node) {
       node.object.updateMatrixWorld(true);
       selectionBox.box.copy(modelBounds(node.object));
-      selectionBox.visible = !recording;
+      selectionBox.visible = !recording && !presenting;
       if (
         !recording &&
+        !presenting &&
         !explosionAmount &&
         !selectedItem?.locked &&
         transform.object !== node.object
       )
         transform.attach(node.object);
-      if (recording || explosionAmount > 0 || selectedItem?.locked)
+      if (
+        recording ||
+        presenting ||
+        explosionAmount > 0 ||
+        selectedItem?.locked
+      )
         transform.detach();
     } else {
       selectionBox.visible = false;
@@ -448,6 +472,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     }
   }
   function fit(view: "perspective" | "top" | "front" | "side" = "perspective") {
+    cancel();
     const b = new T.Box3();
     for (const node of nodes.values()) b.union(modelBounds(node.object));
     if (b.isEmpty()) {
@@ -510,17 +535,62 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
   }
+  function capturePresentationView(): PresentationView {
+    return {
+      camera: {
+        position: camera.position.toArray(),
+        target: orbit.target.toArray(),
+      },
+      explosion: { amount: explosionAmount, mode: explosionMode },
+      grid: grid.visible,
+      orbit: autoRotate,
+    };
+  }
+  function applyViewFrame(view: PresentationView) {
+    camera.position.fromArray(view.camera.position);
+    orbit.target.fromArray(view.camera.target);
+    camera.lookAt(orbit.target);
+    explosionAmount = normalizedExplosion(view.explosion.amount);
+    explosionMode = view.explosion.mode;
+    grid.visible = view.grid;
+    autoRotate = view.orbit;
+    applyPresentation();
+  }
+  function applyPresentationView(view: PresentationView, durationMs = 700) {
+    if (disposed) return;
+    cancel();
+    const from = capturePresentationView();
+    // Flush OrbitControls' pending damping without changing the captured start.
+    orbit.autoRotate = false;
+    orbit.enableDamping = false;
+    orbit.update(0);
+    orbit.enableDamping = true;
+    camera.position.fromArray(from.camera.position);
+    orbit.target.fromArray(from.camera.target);
+    if (!explosionAmount)
+      explosion.capture([...nodes.values()].map((node) => node.object));
+    const time = performance.now();
+    viewTransition.start(from, view, time, durationMs);
+    applyViewFrame(viewTransition.sample(time)!);
+    renderer.render(scene, camera);
+  }
   let previousFrame: number | undefined;
-  function animate(time = performance.now()) {
+  function renderFrame(time = performance.now()) {
     if (disposed) return;
     const delta =
       previousFrame === undefined
         ? 0
         : Math.min((time - previousFrame) / 1000, 0.1);
     previousFrame = time;
-    orbit.autoRotate = autoRotate && !dragId;
-    orbit.update(delta);
+    const view = viewTransition.sample(time);
+    orbit.autoRotate = autoRotate && !dragId && !view;
+    if (view) applyViewFrame(view);
+    else orbit.update(delta);
     renderer.render(scene, camera);
+  }
+  function animate(time = performance.now()) {
+    if (disposed) return;
+    renderFrame(time);
     raf = requestAnimationFrame(animate);
   }
   animate();
@@ -529,15 +599,32 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     fit,
     screenshot,
     ready,
+    capturePresentationView,
+    applyPresentationView,
     getCanvas: () => renderer.domElement,
     setAutoRotate: (enabled: boolean) => {
+      if (enabled !== autoRotate) viewTransition.cancel();
       autoRotate = enabled;
       orbit.autoRotate = enabled && !dragId;
     },
+    setPresenting: (active: boolean) => {
+      if (disposed) return;
+      if (active && dragId) cancel();
+      presenting = active;
+      refreshSelection();
+      renderer.render(scene, camera);
+    },
     setRecording: (active: boolean) => {
       if (disposed) return;
-      if (active) cancel();
+      if (active && dragId) cancel();
       recording = active;
+      clearInterval(backgroundTimer);
+      backgroundTimer = active
+        ? setInterval(() => {
+            // RAF is suspended in background tabs; keep the canvas stream alive.
+            if (document.hidden) renderFrame();
+          }, 1000 / 30)
+        : undefined;
       refreshSelection();
       // Flush overlay changes before captureStream records its first frame.
       renderer.render(scene, camera);
@@ -545,6 +632,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     setExplosion: (amount: number, mode: ExplosionMode = explosionMode) => {
       const next = normalizedExplosion(amount);
       if (next === explosionAmount && mode === explosionMode) return;
+      viewTransition.cancel();
       if (dragId) cancel();
       // Capture a completed gizmo edit before first entering presentation mode.
       if (!explosionAmount)
@@ -558,14 +646,18 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       transform.setMode(m);
     },
     setGrid: (show: boolean) => {
+      viewTransition.cancel();
       grid.visible = show;
     },
     dispose() {
+      if (disposed) return;
       disposed = true;
       authoredModels.dispose();
       cancelAnimationFrame(raf);
+      clearInterval(backgroundTimer);
       observer.disconnect();
       cancel();
+      orbit.removeEventListener("start", cancelViewTransition);
       orbit.dispose();
       transform.dispose();
       scene.traverse((o) => {

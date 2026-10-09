@@ -11,17 +11,21 @@ import { TopBar } from "./components/TopBar";
 import { Library } from "./components/Library";
 import { Inspector } from "./components/Inspector";
 import { Canvas } from "./canvas/Canvas";
-import { FolderOpen, X, Download } from "lucide-react";
+import { FolderOpen, X, Download, History } from "lucide-react";
 import { browserRepository, initialProject } from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
 import { ProjectDialog } from "./components/ProjectDialog";
+import { RevisionDialog } from "./components/RevisionDialog";
+import { browserRevisionRepository } from "./storage/revisions";
 import { ExportMenu } from "./components/ExportMenu";
 export default function App() {
   const [repository] = useState(browserRepository),
+    [revisionRepository] = useState(browserRevisionRepository),
     [initial] = useState(() => initialProject(repository)),
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [revisionDialog, setRevisionDialog] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
@@ -161,7 +165,19 @@ export default function App() {
           </button>
         }
         actions={
-          <ExportMenu project={editor.project} onError={setActionError} />
+          <>
+            <button
+              className="revision-action"
+              aria-label="Revisions"
+              title="Named revisions"
+              disabled={editor.isGesturing}
+              onClick={() => setRevisionDialog(true)}
+            >
+              <History size={16} />
+              <span>Revisions</span>
+            </button>
+            <ExportMenu project={editor.project} onError={setActionError} />
+          </>
         }
         onLibrary={() => setLibraryOpen((v) => !v)}
         onInspector={() => setInspectorOpen((v) => !v)}
@@ -201,6 +217,14 @@ export default function App() {
           projects={projects}
           active={editor.project.id}
           onClose={() => setProjectDialog(false)}
+        />
+      )}
+      {revisionDialog && (
+        <RevisionDialog
+          key={editor.committedProject.id}
+          editor={editor}
+          repository={revisionRepository}
+          onClose={() => setRevisionDialog(false)}
         />
       )}
       <main

@@ -68,10 +68,34 @@ const edge = z.strictObject({
   arrow: z.boolean(),
   color,
 });
+const coordinate = z.number().min(-10000000).max(10000000);
+const vector = z.tuple([coordinate, coordinate, coordinate]);
+const presentationScene = z.strictObject({
+  id,
+  name: z.string().trim().min(1).max(80),
+  caption: z.string().max(500),
+  duration: z.number().min(1).max(30),
+  camera: z
+    .strictObject({ position: vector, target: vector })
+    .refine(
+      ({ position, target }) =>
+        Math.hypot(...position.map((value, i) => value - target[i])) > 0.000001,
+      "The camera must be separated from its target",
+    ),
+  explosion: z.strictObject({
+    amount: z.number().min(0).max(1),
+    mode: z.enum(["materials", "assembly"]),
+  }),
+  grid: z.boolean(),
+  orbit: z.boolean(),
+});
 const timestamp = z.string().datetime();
 const schema = z
   .strictObject({
     schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    presentation: z
+      .strictObject({ scenes: z.array(presentationScene).max(30) })
+      .optional(),
     visualStyle: z.enum(["realistic", "cad", "stylized"]).optional(),
     groups: z
       .array(z.strictObject({ id, name: z.string().min(1).max(80) }))
@@ -92,6 +116,7 @@ const schema = z
       ...p.items.map((i) => i.id),
       ...p.connections.map((e) => e.id),
       ...p.groups.map((g) => g.id),
+      ...(p.presentation?.scenes.map((s) => s.id) ?? []),
     ];
     if (new Set(ids).size !== ids.length)
       ctx.addIssue({
