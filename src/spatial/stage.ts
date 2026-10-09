@@ -1,14 +1,113 @@
 import { AuthoredModelLibrary } from "./authoredModels";
 import { fitSceneDistance } from "./framing";
+import {
+  ExplosionLayout,
+  modelBounds,
+  normalizedExplosion,
+  type ExplosionMode,
+} from "./explosion";
 import { fullCircleCoverage } from "../assets/catalog";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
-import type { Project, Pose3D, Item } from "../model/types";
+import type { Project, Pose3D, Item, Connection } from "../model/types";
 import { allItems } from "../editor/commands";
 import { poseFor } from "./layout";
 import { componentModel, vehicleModel, disposeObject } from "./models";
+/** Reuse GPU resources as presentation moves endpoints; labels do not affect 3D lines. */
+export function createConnectionLayer() {
+  const object = new T.Group();
+  let signature = "";
+  let visuals: {
+    edge: Connection;
+    line: T.Line<T.BufferGeometry, T.LineBasicMaterial>;
+    arrow?: T.ArrowHelper;
+    from: T.Vector3;
+    to: T.Vector3;
+  }[] = [];
+  const direction = new T.Vector3();
+  return {
+    object,
+    update(
+      edges: Connection[],
+      position: (id: string) => T.Vector3 | undefined,
+    ) {
+      const visible = edges.filter(
+        (edge) => position(edge.source) && position(edge.target),
+      );
+      const next = JSON.stringify(
+        visible.map(({ id, source, target, color, arrow }) => [
+          id,
+          source,
+          target,
+          color,
+          arrow,
+        ]),
+      );
+      if (next !== signature) {
+        disposeObject(object);
+        object.clear();
+        visuals = visible.map((edge) => {
+          const line = new T.Line(
+            new T.BufferGeometry().setFromPoints([
+              new T.Vector3(),
+              new T.Vector3(),
+            ]),
+            new T.LineBasicMaterial({ color: edge.color }),
+          );
+          object.add(line);
+          const arrow = edge.arrow
+            ? new T.ArrowHelper(
+                new T.Vector3(0, 1, 0),
+                new T.Vector3(),
+                1,
+                edge.color,
+              )
+            : undefined;
+          if (arrow) object.add(arrow);
+          return {
+            edge,
+            line,
+            arrow,
+            from: new T.Vector3(NaN, NaN, NaN),
+            to: new T.Vector3(NaN, NaN, NaN),
+          };
+        });
+        signature = next;
+      }
+      for (const visual of visuals) {
+        const from = position(visual.edge.source)!,
+          to = position(visual.edge.target)!;
+        if (visual.from.equals(from) && visual.to.equals(to)) continue;
+        visual.from.copy(from);
+        visual.to.copy(to);
+        const points = visual.line.geometry.getAttribute(
+          "position",
+        ) as T.BufferAttribute;
+        points.setXYZ(0, from.x, from.y, from.z);
+        points.setXYZ(1, to.x, to.y, to.z);
+        points.needsUpdate = true;
+        visual.line.geometry.computeBoundingSphere();
+        if (visual.arrow) {
+          direction.copy(to).sub(from);
+          const length = direction.length();
+          visual.arrow.visible = length > 0.001;
+          visual.arrow.position.copy(from);
+          if (visual.arrow.visible) {
+            visual.arrow.setDirection(direction.normalize());
+            visual.arrow.setLength(
+              length,
+              Math.min(0.16, length * 0.15),
+              Math.min(0.09, length * 0.085),
+            );
+          }
+        }
+      }
+    },
+  };
+}
+
 export type StageCallbacks = {
   beforePointer: () => void;
   select: (id: string | null) => void;
@@ -83,9 +182,14 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   selectionBox.visible = false;
   const authoredModels = new AuthoredModelLibrary();
   const pendingModels = new Set<Promise<void>>();
+  const explosion = new ExplosionLayout();
+  let explosionAmount = 0;
+  let explosionMode: ExplosionMode = "materials";
+  let recording = false;
+  let autoRotate = false;
   const nodes = new Map<string, { object: T.Group; signature: string }>();
-  let lines = new T.Group();
-  scene.add(lines);
+  const connections = createConnectionLayer();
+  scene.add(connections.object);
   let project: Project,
     selected: string | null = null,
     raf = 0,
@@ -219,9 +323,11 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     disc.rotation.x = Math.PI / 2;
     disc.position.y = -0.02;
     disc.userData.noPick = true;
+    disc.userData.explosionExclude = true;
     g.add(disc);
   }
   function update(p: Project, id: string | null) {
+    if (explosionAmount > 0) explosion.restore();
     project = p;
     const style = p.visualStyle ?? "realistic";
     scene.environmentIntensity =
@@ -261,7 +367,6 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
         object.traverse((o) => {
           o.userData.itemId = item.id;
         });
-        object.userData.bounds = new T.Box3().setFromObject(object);
         coverage(item, object);
         node = { object, signature };
         nodes.set(item.id, node);
@@ -282,16 +387,15 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
               model.traverse((child) => {
                 child.userData.itemId = item.id;
               });
-              const bounds = new T.Box3().setFromObject(model);
+              if (explosionAmount > 0) explosion.restore();
               for (const child of [...object.children]) {
                 object.remove(child);
                 disposeObject(child);
               }
               object.add(model);
-              object.userData.bounds = bounds;
               coverage(item, object);
               // Placement stays on the stable root, including an in-progress drag.
-              refreshSelection();
+              capturePresentation();
             })
             .finally(() => {
               pendingModels.delete(pending);
@@ -303,51 +407,41 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       }
       applyPose(node.object, poseFor(item, p));
     }
+    capturePresentation();
+  }
+  function capturePresentation() {
+    explosion.capture([...nodes.values()].map((node) => node.object));
+    applyPresentation();
+  }
+  function applyPresentation() {
+    explosion.apply(explosionAmount, explosionMode);
     refreshSelection();
-    scene.remove(lines);
-    disposeObject(lines);
-    lines = new T.Group();
-    scene.add(lines);
-    for (const edge of p.connections) {
-      const a = nodes.get(edge.source)?.object,
-        b = nodes.get(edge.target)?.object;
-      if (!a || !b) continue;
-      const av = a.position.clone(),
-        bv = b.position.clone();
-      lines.add(
-        new T.Line(
-          new T.BufferGeometry().setFromPoints([av, bv]),
-          new T.LineBasicMaterial({ color: edge.color }),
-        ),
-      );
-      if (edge.arrow) {
-        const vector = bv.clone().sub(av);
-        if (vector.length() > 0.001) {
-          const arrow = new T.ArrowHelper(
-            vector.clone().normalize(),
-            av,
-            vector.length(),
-            edge.color,
-            Math.min(0.16, vector.length() * 0.15),
-            Math.min(0.09, vector.length() * 0.085),
-          );
-          lines.add(arrow);
-        }
-      }
-    }
+    refreshConnections();
+  }
+  function refreshConnections() {
+    if (!project) return;
+    connections.update(
+      project.connections,
+      (id) => nodes.get(id)?.object.position,
+    );
   }
   function refreshSelection() {
+    if (!project) return;
     const selectedItem = allItems(project).find((i) => i.id === selected),
       node = selected ? nodes.get(selected) : undefined;
     if (node) {
       node.object.updateMatrixWorld(true);
-      selectionBox.box
-        .copy(node.object.userData.bounds)
-        .applyMatrix4(node.object.matrixWorld);
-      selectionBox.visible = true;
-      if (!selectedItem?.locked && transform.object !== node.object)
+      selectionBox.box.copy(modelBounds(node.object));
+      selectionBox.visible = !recording;
+      if (
+        !recording &&
+        !explosionAmount &&
+        !selectedItem?.locked &&
+        transform.object !== node.object
+      )
         transform.attach(node.object);
-      if (selectedItem?.locked) transform.detach();
+      if (recording || explosionAmount > 0 || selectedItem?.locked)
+        transform.detach();
     } else {
       selectionBox.visible = false;
       transform.detach();
@@ -355,7 +449,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   }
   function fit(view: "perspective" | "top" | "front" | "side" = "perspective") {
     const b = new T.Box3();
-    for (const node of nodes.values()) b.expandByObject(node.object);
+    for (const node of nodes.values()) b.union(modelBounds(node.object));
     if (b.isEmpty()) {
       b.min.set(-3, 0, -3);
       b.max.set(3, 2, 3);
@@ -382,11 +476,14 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       .addScaledVector(direction.normalize(), distance);
     orbit.update();
   }
-  async function screenshot() {
+  async function ready() {
     // Exports include the finished models even when clicked during initial loading.
     while (pendingModels.size && !disposed)
       await Promise.all([...pendingModels]);
     if (disposed) throw Error("The 3D workspace has closed.");
+  }
+  async function screenshot() {
+    await ready();
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
       oldGrid = grid.visible;
@@ -413,9 +510,16 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
   }
-  function animate() {
+  let previousFrame: number | undefined;
+  function animate(time = performance.now()) {
     if (disposed) return;
-    orbit.update();
+    const delta =
+      previousFrame === undefined
+        ? 0
+        : Math.min((time - previousFrame) / 1000, 0.1);
+    previousFrame = time;
+    orbit.autoRotate = autoRotate && !dragId;
+    orbit.update(delta);
     renderer.render(scene, camera);
     raf = requestAnimationFrame(animate);
   }
@@ -424,6 +528,31 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
     update,
     fit,
     screenshot,
+    ready,
+    getCanvas: () => renderer.domElement,
+    setAutoRotate: (enabled: boolean) => {
+      autoRotate = enabled;
+      orbit.autoRotate = enabled && !dragId;
+    },
+    setRecording: (active: boolean) => {
+      if (disposed) return;
+      if (active) cancel();
+      recording = active;
+      refreshSelection();
+      // Flush overlay changes before captureStream records its first frame.
+      renderer.render(scene, camera);
+    },
+    setExplosion: (amount: number, mode: ExplosionMode = explosionMode) => {
+      const next = normalizedExplosion(amount);
+      if (next === explosionAmount && mode === explosionMode) return;
+      if (dragId) cancel();
+      // Capture a completed gizmo edit before first entering presentation mode.
+      if (!explosionAmount)
+        explosion.capture([...nodes.values()].map((node) => node.object));
+      explosionAmount = next;
+      explosionMode = mode;
+      applyPresentation();
+    },
     setMode: (m: "translate" | "rotate" | "scale") => {
       cancel();
       transform.setMode(m);

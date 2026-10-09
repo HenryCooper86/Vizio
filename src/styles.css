@@ -1968,3 +1968,159 @@ kbd {
   opacity: 0.35;
   cursor: default;
 }
+
+/* Scene presentation controls stay outside the recorded WebGL canvas. */
+.presentation-controls {
+  position: absolute;
+  top: 72px;
+  right: 18px;
+  z-index: 3;
+  width: 230px;
+  color: #486174;
+  font-size: 11px;
+}
+.presentation-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #dce5eb;
+  background: #fff;
+  border-radius: 6px;
+  padding: 8px;
+  color: #486174;
+  font-size: 11px;
+}
+.presentation-controls button:hover:not(:disabled) {
+  background: #edf4ff;
+  color: #246bce;
+}
+.presentation-controls button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.presentation-controls .presentation-toggle {
+  float: right;
+  background: #fffffff2;
+  min-height: 34px;
+}
+.presentation-panel {
+  clear: both;
+  position: relative;
+  top: 7px;
+  padding: 14px;
+  background: #fffffff5;
+  border: 1px solid #dce5eb;
+  border-radius: 10px;
+  box-shadow: 0 8px 26px #243d5114;
+  max-height: calc(100vh - 285px);
+  overflow-y: auto;
+  backdrop-filter: blur(12px);
+}
+.presentation-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 11px;
+}
+.presentation-heading strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #344c60;
+  font-size: 12px;
+}
+.presentation-heading output,
+.presentation-heading [role="timer"] {
+  font-variant-numeric: tabular-nums;
+}
+.presentation-panel select {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.presentation-panel input[type="range"] {
+  width: 100%;
+  margin: 6px 0 12px;
+  accent-color: #3976cc;
+}
+.presentation-actions {
+  display: flex;
+  gap: 5px;
+}
+.presentation-actions button {
+  flex: 1;
+  padding: 7px 4px;
+  font-size: 10px;
+}
+.presentation-orbit {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin: 12px 0 6px;
+}
+.presentation-orbit input {
+  accent-color: #3976cc;
+}
+.presentation-panel p {
+  margin: 8px 0 0;
+  color: #7890a2;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.presentation-record {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #e6edf2;
+}
+.presentation-controls .record-start {
+  width: 100%;
+  border-color: #d8e5f7;
+  color: #3269b1;
+  background: #f0f6ff;
+}
+.record-start svg {
+  fill: #d55956;
+  color: #d55956;
+}
+.recording-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d55956;
+}
+.recording-preview {
+  margin-top: 12px;
+}
+.recording-preview video {
+  width: 100%;
+  display: block;
+  border-radius: 5px;
+  background: #eef3f7;
+}
+.recording-preview button {
+  width: 100%;
+  margin-top: 6px;
+}
+@media (max-width: 680px) {
+  .presentation-controls {
+    top: 105px;
+    right: auto;
+    left: 10px;
+    width: 218px;
+  }
+  .presentation-controls .presentation-toggle {
+    float: none;
+  }
+  .presentation-toggle {
+    font-size: 10px !important;
+    padding: 6px 8px !important;
+  }
+  .presentation-panel {
+    max-height: calc(100dvh - 365px);
+    padding: 12px;
+  }
+  .spatial-legend {
+    display: none;
+  }
+}

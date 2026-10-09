@@ -13,6 +13,7 @@ import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
+import { PresentationControls } from "./PresentationControls";
 export default function SpatialCanvas({
   editor,
   onExit,
@@ -27,12 +28,16 @@ export default function SpatialCanvas({
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loadingModels, setLoadingModels] = useState(false),
+    [explosion, setExplosion] = useState(0),
+    [capturing, setCapturing] = useState(false),
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true);
   useEffect(() => {
     if (!host.current) return;
     let mounted = true;
     setLoadingModels(false);
+    setExplosion(0);
+    setCapturing(false);
     try {
       stage.current = createStage(host.current, {
         select: (id) => latest.current.setSelection(id),
@@ -142,6 +147,14 @@ export default function SpatialCanvas({
             <span className="axis-z">Z</span>
             <small>Drag to orbit · Scroll to zoom</small>
           </div>
+          <PresentationControls
+            key={editor.project.id}
+            getStage={() => stage.current}
+            projectName={editor.project.name}
+            onExplosion={setExplosion}
+            onRecording={setCapturing}
+            onNotice={setNotice}
+          />
           <div
             className="canvas-toolbar spatial-toolbar"
             role="toolbar"
@@ -159,6 +172,7 @@ export default function SpatialCanvas({
                 title={label}
                 aria-label={label}
                 aria-pressed={mode === id}
+                disabled={explosion > 0 || capturing}
                 className={mode === id ? "active" : ""}
                 onClick={() => {
                   setMode(id);
@@ -177,6 +191,7 @@ export default function SpatialCanvas({
             </button>
             <button
               aria-label="Export 3D PNG"
+              disabled={capturing}
               onClick={async () => {
                 try {
                   await stage.current?.screenshot();

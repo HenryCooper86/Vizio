@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+import * as T from "three";
+import { createConnectionLayer } from "./stage";
+import type { Connection } from "../model/types";
+
+const edge: Connection = {
+  id: "edge",
+  source: "a",
+  target: "b",
+  label: "",
+  arrow: true,
+  color: "#123456",
+};
+function fixture() {
+  const positions = new Map([
+    ["a", new T.Vector3(0, 0, 0)],
+    ["b", new T.Vector3(2, 0, 0)],
+  ]);
+  const layer = createConnectionLayer();
+  const update = (edges = [edge]) =>
+    layer.update(edges, (id) => positions.get(id));
+  update();
+  return { layer, positions, update };
+}
+describe("connection presentation", () => {
+  it("reuses line and arrow GPU resources while endpoints move and skips unchanged buffers", () => {
+    const { layer, positions, update } = fixture();
+    const line = layer.object.children[0] as T.Line;
+    const arrow = layer.object.children[1] as T.ArrowHelper;
+    const geometry = line.geometry;
+    const arrowGeometry = arrow.cone.geometry;
+    const attribute = geometry.getAttribute("position") as T.BufferAttribute;
+    const initialVersion = attribute.version;
+    update([{ ...edge, label: "Updated annotation" }]);
+    expect(attribute.version).toBe(initialVersion);
+    positions.get("a")!.set(1, 2, 3);
+    positions.get("b")!.set(1, 5, 3);
+    update();
+    expect(layer.object.children).toEqual([line, arrow]);
+    expect(line.geometry).toBe(geometry);
+    expect(arrow.cone.geometry).toBe(arrowGeometry);
+    expect(Array.from(attribute.array)).toEqual([1, 2, 3, 1, 5, 3]);
+    expect(arrow.position.toArray()).toEqual([1, 2, 3]);
+    expect(
+      new T.Vector3(0, 1, 0).applyQuaternion(arrow.quaternion).toArray(),
+    ).toEqual([0, 1, 0]);
+    expect(arrow.cone.position.y).toBe(3);
+    expect(attribute.version).toBe(initialVersion + 1);
+  });
+  it("hides zero-length arrows and reveals them again using the same helper", () => {
+    const { layer, positions, update } = fixture();
+    const arrow = layer.object.children[1] as T.ArrowHelper;
+    positions.get("b")!.set(0, 0, 0);
+    update();
+    expect(arrow.visible).toBe(false);
+    positions.get("b")!.set(4, 0, 0);
+    update();
+    expect(layer.object.children[1]).toBe(arrow);
+    expect(arrow.visible).toBe(true);
+    expect(arrow.cone.position.y).toBe(4);
+  });
+  it("rebuilds only when rendered edge properties or endpoint availability change", () => {
+    const { layer, positions, update } = fixture();
+    const initial = layer.object.children[0];
+    update([{ ...edge, color: "#ff0000", arrow: false }]);
+    expect(layer.object.children).toHaveLength(1);
+    expect(layer.object.children[0]).not.toBe(initial);
+    expect(
+      (
+        (layer.object.children[0] as T.Line).material as T.LineBasicMaterial
+      ).color.getHexString(),
+    ).toBe("ff0000");
+    positions.delete("b");
+    update();
+    expect(layer.object.children).toHaveLength(0);
+    positions.set("b", new T.Vector3(2, 0, 0));
+    update();
+    expect(layer.object.children).toHaveLength(2);
+  });
+});

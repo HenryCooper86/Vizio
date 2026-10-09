@@ -78,6 +78,12 @@ Generated GLBs and PNGs live in `src/assets/generated`. Rebuild them with Blende
 
 Pass selected IDs after `--` to rebuild individual models. The app requests GLBs only when needed and keeps the procedural preview while loading. Exported SVGs embed rendered images, so they work offline; CAD/Stylized SVGs remain vector artwork.
 
+## Exploded views and video
+
+Open **3D → Present & record**. **Material layers** separates the visible material groups within each model; **Scene components** spreads the vehicle and placed components apart. Use the slider, Animate explosion, Fit exploded view, Reassemble, and Rotate showcase to present your idea. These are temporary presentation transforms and do not change the saved layout. Material layers use the existing geometry, not hidden mechanical internals.
+
+**Record video** captures the 3D scene at up to 30 fps, without audio or editor selection handles. Pause/Resume excludes paused time; **Stop & save** downloads the clip and opens a playback preview with a Download video button. Recording automatically stops and saves after two minutes, near the size limit, or when leaving the 3D workspace. The format is WebM or MP4 according to browser support; WebM duration metadata is repaired for playback and seeking. Turn off Ground grid for a clean backdrop. Unsupported browsers can still export a 3D PNG.
+
 ## Saving and backups
 
 Committed edits autosave after 400 milliseconds. **Saved on this device** means the document was written to this browser's local storage. Projects are specific to the browser and website address; clearing site data removes them. Export editable JSON for durable backups and device transfer.
