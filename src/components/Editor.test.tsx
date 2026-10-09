@@ -1,8 +1,72 @@
-import {it,expect} from 'vitest';
-import {render,screen,fireEvent} from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import App from '../App';
-it('keeps selected items intact while backspacing a field',async()=>{const user=userEvent.setup();render(<App/>);await user.click(screen.getByRole('button',{name:'Select Front radar'}));const input=screen.getByRole('textbox',{name:'Component label'});await user.click(input);await user.keyboard('{Backspace}');expect(input).toBeInTheDocument();});
-it('finds aliases and adds an IVI display',async()=>{const user=userEvent.setup();render(<App/>);await user.type(screen.getByRole('searchbox',{name:'Search components'}),'infotainment');await user.click(screen.getByRole('button',{name:'Add IVI display'}));expect(screen.getByRole('textbox',{name:'Component label'})).toHaveValue('IVI display');});
-it('supports keyboard nudges, deletion and undo',async()=>{const user=userEvent.setup();render(<App/>);await user.click(screen.getByRole('button',{name:'Select Front radar'}));const x=screen.getByRole('spinbutton',{name:'X position'});expect(x).toHaveValue(508);fireEvent.keyDown(window,{key:'ArrowRight'});expect(x).toHaveValue(509);fireEvent.keyDown(window,{key:'Delete'});expect(screen.queryByRole('button',{name:'Select Front radar'})).not.toBeInTheDocument();await user.click(screen.getByRole('button',{name:'Undo'}));expect(screen.getByRole('button',{name:'Select Front radar'})).toBeInTheDocument();});
-it('disables locked vehicle geometry and preserves components through view changes',async()=>{const user=userEvent.setup();render(<App/>);await user.click(screen.getByRole('button',{name:'Select Passenger car'}));expect(screen.getByRole('spinbutton',{name:'X position'})).toBeDisabled();await user.click(screen.getByRole('button',{name:'Side view'}));expect(screen.getByRole('button',{name:'Select Front radar'})).toBeInTheDocument();});
+import { it, expect } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "../App";
+it("keeps selected items intact while backspacing a field", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const input = screen.getByRole("textbox", { name: "Component label" });
+  await user.click(input);
+  await user.keyboard("{Backspace}");
+  expect(input).toBeInTheDocument();
+});
+it("finds aliases and adds an IVI display", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.type(
+    screen.getByRole("searchbox", { name: "Search components" }),
+    "infotainment",
+  );
+  await user.click(screen.getByRole("button", { name: "Add IVI display" }));
+  expect(screen.getByRole("textbox", { name: "Component label" })).toHaveValue(
+    "IVI display",
+  );
+});
+it("supports keyboard nudges, deletion and undo", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const x = screen.getByRole("spinbutton", { name: "X position" });
+  expect(x).toHaveValue(508);
+  fireEvent.keyDown(window, { key: "ArrowRight" });
+  expect(x).toHaveValue(509);
+  fireEvent.keyDown(window, { key: "Delete" });
+  expect(
+    screen.queryByRole("button", { name: "Select Front radar" }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(
+    screen.getByRole("button", { name: "Select Front radar" }),
+  ).toBeInTheDocument();
+});
+it("disables locked vehicle geometry and preserves components through view changes", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    screen.getByRole("button", { name: "Select Passenger car" }),
+  );
+  expect(screen.getByRole("spinbutton", { name: "X position" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Side view" }));
+  expect(
+    screen.getByRole("button", { name: "Select Front radar" }),
+  ).toBeInTheDocument();
+});
+it("cancels text and numeric drafts with Escape instead of committing them", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const label = screen.getByRole("textbox", { name: "Component label" });
+  await user.clear(label);
+  await user.type(label, "Discard me");
+  await user.keyboard("{Escape}");
+  expect(label).toHaveValue("Front radar");
+  expect(
+    screen.getByRole("button", { name: "Select Front radar" }),
+  ).toBeInTheDocument();
+  const x = screen.getByRole("spinbutton", { name: "X position" });
+  await user.clear(x);
+  await user.type(x, "999");
+  await user.keyboard("{Escape}");
+  expect(x).toHaveValue(508);
+});

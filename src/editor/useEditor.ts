@@ -1,21 +1,103 @@
-import {useCallback,useRef,useState} from 'react';
-import type {Project,Tool,Viewport} from '../model/types';
-import {applyCommand,type Command} from './commands';
-import {createHistory,record,undo as undoHistory,redo as redoHistory,type History} from './history';
-export function useEditor(initial:Project){
- const [history,setHistory]=useState(()=>createHistory(initial));const hRef=useRef(history);
- const [preview,setPreview]=useState<Project|null>(null);const gesture=useRef<{base:Project;preview:Project}|null>(null);
- const [selection,setSelection]=useState<string|null>(null),[tool,setTool]=useState<Tool>('select'),[viewport,setViewport]=useState<Viewport>({x:0,y:0,zoom:1});
- const update=useCallback((h:History)=>{hRef.current=h;setHistory(h);},[]);
- const cancelGesture=useCallback(()=>{gesture.current=null;setPreview(null);},[]);
- const dispatch=useCallback((command:Command)=>{if(gesture.current)return;update(record(hRef.current,applyCommand(hRef.current.present,command)));},[update]);
- const beginGesture=useCallback(()=>{if(!gesture.current){gesture.current={base:hRef.current.present,preview:hRef.current.present};setPreview(hRef.current.present);}},[]);
- const previewGesture=useCallback((command:Command)=>{if(gesture.current){const p=applyCommand(gesture.current.base,command);gesture.current.preview=p;setPreview(p);}},[]);
- const commitGesture=useCallback(()=>{if(gesture.current){const {base,preview:p}=gesture.current;gesture.current=null;setPreview(null);if(p!==base)update(record(hRef.current,p));}},[update]);
- const undo=useCallback(()=>{cancelGesture();update(undoHistory(hRef.current));},[cancelGesture,update]);
- const redo=useCallback(()=>{cancelGesture();update(redoHistory(hRef.current));},[cancelGesture,update]);
- const replaceProject=useCallback((p:Project)=>{cancelGesture();update(createHistory(p));setSelection(null);setTool('select');},[cancelGesture,update]);
- return {project:preview??history.present,committedProject:history.present,selection,setSelection,tool,setTool,viewport,setViewport,dispatch,beginGesture,previewGesture,commitGesture,cancelGesture,undo,redo,canUndo:history.past.length>0,canRedo:history.future.length>0,isGesturing:preview!==null,replaceProject};
+import { useCallback, useRef, useState } from "react";
+import type { Project, Tool, Viewport } from "../model/types";
+import { applyCommand, type Command } from "./commands";
+import {
+  createHistory,
+  record,
+  undo as undoHistory,
+  redo as redoHistory,
+  type History,
+} from "./history";
+export function useEditor(initial: Project) {
+  const [history, setHistory] = useState(() => createHistory(initial));
+  const hRef = useRef(history);
+  const [preview, setPreview] = useState<Project | null>(null);
+  const gesture = useRef<{ base: Project; preview: Project } | null>(null);
+  const [selection, setSelection] = useState<string | null>(null),
+    [tool, setTool] = useState<Tool>("select"),
+    [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
+  const update = useCallback((h: History) => {
+    hRef.current = h;
+    setHistory(h);
+  }, []);
+  const cancelGesture = useCallback(() => {
+    gesture.current = null;
+    setPreview(null);
+  }, []);
+  const dispatch = useCallback(
+    (command: Command) => {
+      if (gesture.current) return;
+      update(record(hRef.current, applyCommand(hRef.current.present, command)));
+    },
+    [update],
+  );
+  const beginGesture = useCallback(() => {
+    if (!gesture.current) {
+      gesture.current = {
+        base: hRef.current.present,
+        preview: hRef.current.present,
+      };
+      setPreview(hRef.current.present);
+    }
+  }, []);
+  const previewGesture = useCallback((command: Command) => {
+    if (gesture.current) {
+      const p = applyCommand(gesture.current.base, command);
+      gesture.current.preview = p;
+      setPreview(p);
+    }
+  }, []);
+  const commitGesture = useCallback(() => {
+    if (gesture.current) {
+      const { base, preview: p } = gesture.current;
+      gesture.current = null;
+      setPreview(null);
+      if (p !== base) update(record(hRef.current, p));
+    }
+  }, [update]);
+  const undo = useCallback(() => {
+    cancelGesture();
+    update(undoHistory(hRef.current));
+  }, [cancelGesture, update]);
+  const redo = useCallback(() => {
+    cancelGesture();
+    update(redoHistory(hRef.current));
+  }, [cancelGesture, update]);
+  const replaceProject = useCallback(
+    (p: Project) => {
+      cancelGesture();
+      update(createHistory(p));
+      setSelection(null);
+      setTool("select");
+    },
+    [cancelGesture, update],
+  );
+  return {
+    project: preview ?? history.present,
+    committedProject: history.present,
+    selection,
+    setSelection,
+    tool,
+    setTool,
+    viewport,
+    setViewport,
+    dispatch,
+    beginGesture,
+    previewGesture,
+    commitGesture,
+    cancelGesture,
+    undo,
+    redo,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    isGesturing: preview !== null,
+    replaceProject,
+  };
 }
-export type Editor=ReturnType<typeof useEditor>;
-export function isTypingTarget(target:EventTarget|null){return target instanceof HTMLElement&&(target.matches('input,textarea,select')||target.isContentEditable);}
+export type Editor = ReturnType<typeof useEditor>;
+export function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.matches("input,textarea,select") || target.isContentEditable)
+  );
+}

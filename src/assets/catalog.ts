@@ -1,25 +1,138 @@
-import type { ComponentAsset, VehicleAsset } from '../model/types';
-export type AssetDefinition = { id: ComponentAsset; name: string; category: string; aliases: string[]; width: number; height: number; description: string };
+import type { ComponentAsset, VehicleAsset } from "../model/types";
+export type AssetDefinition = {
+  id: ComponentAsset;
+  name: string;
+  category: string;
+  aliases: string[];
+  width: number;
+  height: number;
+  description: string;
+};
 export const ASSETS: AssetDefinition[] = [
-  {id:'lidar',name:'Lidar',category:'sensors',aliases:['laser','3d'],width:62,height:62,description:'360° spatial perception'},
-  {id:'radar',name:'Radar',category:'sensors',aliases:['mmwave','distance'],width:64,height:48,description:'Range & velocity sensing'},
-  {id:'camera',name:'Camera',category:'sensors',aliases:['vision','optical'],width:62,height:48,description:'Visual perception'},
-  {id:'mirror',name:'Side mirror',category:'exterior',aliases:['rearview'],width:64,height:44,description:'Exterior visibility'},
-  {id:'ivi',name:'IVI display',category:'exterior',aliases:['infotainment','screen','cockpit'],width:96,height:60,description:'In-vehicle experience'},
-  {id:'wheel',name:'Wheel',category:'exterior',aliases:['tire','tyre'],width:62,height:62,description:'Wheel & tire assembly'},
-  {id:'battery',name:'Battery',category:'power',aliases:['energy','pack'],width:84,height:58,description:'Energy storage'},
-  {id:'ecu',name:'Control unit',category:'power',aliases:['ecu','compute','controller'],width:78,height:62,description:'Processing & control'},
-  {id:'motor',name:'Electric motor',category:'power',aliases:['drive','powertrain'],width:74,height:62,description:'Electric propulsion'},
+  {
+    id: "lidar",
+    name: "Lidar",
+    category: "sensors",
+    aliases: ["laser", "3d"],
+    width: 62,
+    height: 62,
+    description: "360° spatial perception",
+  },
+  {
+    id: "radar",
+    name: "Radar",
+    category: "sensors",
+    aliases: ["mmwave", "distance"],
+    width: 64,
+    height: 48,
+    description: "Range & velocity sensing",
+  },
+  {
+    id: "camera",
+    name: "Camera",
+    category: "sensors",
+    aliases: ["vision", "optical"],
+    width: 62,
+    height: 48,
+    description: "Visual perception",
+  },
+  {
+    id: "mirror",
+    name: "Side mirror",
+    category: "exterior",
+    aliases: ["rearview"],
+    width: 64,
+    height: 44,
+    description: "Exterior visibility",
+  },
+  {
+    id: "ivi",
+    name: "IVI display",
+    category: "exterior",
+    aliases: ["infotainment", "screen", "cockpit"],
+    width: 96,
+    height: 60,
+    description: "In-vehicle experience",
+  },
+  {
+    id: "wheel",
+    name: "Wheel",
+    category: "exterior",
+    aliases: ["tire", "tyre"],
+    width: 62,
+    height: 62,
+    description: "Wheel & tire assembly",
+  },
+  {
+    id: "battery",
+    name: "Battery",
+    category: "power",
+    aliases: ["energy", "pack"],
+    width: 84,
+    height: 58,
+    description: "Energy storage",
+  },
+  {
+    id: "ecu",
+    name: "Control unit",
+    category: "power",
+    aliases: ["ecu", "compute", "controller"],
+    width: 78,
+    height: 62,
+    description: "Processing & control",
+  },
+  {
+    id: "motor",
+    name: "Electric motor",
+    category: "power",
+    aliases: ["drive", "powertrain"],
+    width: 74,
+    height: 62,
+    description: "Electric propulsion",
+  },
 ];
-export const VEHICLES: {id:VehicleAsset;name:string;width:number;height:number}[] = [
-  {id:'car',name:'Passenger car',width:220,height:430},{id:'suv',name:'SUV',width:240,height:450},
-  {id:'van',name:'Delivery van',width:240,height:480},{id:'truck',name:'Truck',width:240,height:540},
-  {id:'motorcycle',name:'Motorcycle',width:150,height:320},{id:'airplane',name:'Airplane',width:480,height:480},
-  {id:'drone',name:'Quadcopter drone',width:340,height:340},
+export const VEHICLES: {
+  id: VehicleAsset;
+  name: string;
+  width: number;
+  height: number;
+}[] = [
+  { id: "car", name: "Passenger car", width: 220, height: 430 },
+  { id: "suv", name: "SUV", width: 240, height: 450 },
+  { id: "van", name: "Delivery van", width: 240, height: 480 },
+  { id: "truck", name: "Truck", width: 240, height: 540 },
+  { id: "motorcycle", name: "Motorcycle", width: 150, height: 320 },
+  { id: "airplane", name: "Airplane", width: 480, height: 480 },
+  { id: "drone", name: "Quadcopter drone", width: 340, height: 340 },
 ];
-export const CATEGORIES = [{id:'all',name:'All parts'},{id:'sensors',name:'Sensors'},{id:'exterior',name:'Cockpit & exterior'},{id:'power',name:'Power & control'}];
-export function searchAssets(query:string, category:string):AssetDefinition[] {
-  const term=query.trim().toLowerCase();
-  return ASSETS.filter(a=>(category==='all'||category===a.category)&&[a.name,...a.aliases].some(s=>s.toLowerCase().includes(term)));
+export const CATEGORIES = [
+  { id: "all", name: "All parts" },
+  { id: "sensors", name: "Sensors" },
+  { id: "exterior", name: "Cockpit & exterior" },
+  { id: "power", name: "Power & control" },
+];
+export function searchAssets(
+  query: string,
+  category: string,
+): AssetDefinition[] {
+  const term = query.trim().toLowerCase();
+  return ASSETS.filter(
+    (a) =>
+      (category === "all" || category === a.category) &&
+      [a.name, ...a.aliases].some((s) => s.toLowerCase().includes(term)),
+  );
 }
-export function assetDefinition(id:ComponentAsset) { return ASSETS.find(a=>a.id===id)!; }
+export function assetDefinition(id: ComponentAsset) {
+  return ASSETS.find((a) => a.id === id)!;
+}
+
+export function vehicleDimensions(asset: VehicleAsset, view: "top" | "side") {
+  const d = VEHICLES.find((v) => v.id === asset)!;
+  return view === "top"
+    ? { width: d.width, height: d.height }
+    : {
+        width: d.height,
+        height:
+          asset === "airplane" || asset === "drone" ? d.width / 2 : d.width,
+      };
+}

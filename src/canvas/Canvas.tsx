@@ -1,73 +1,491 @@
-import {useCallback,useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from 'react';
-import {Minus,Plus,Maximize,CarFront,ChevronDown} from 'lucide-react';
-import type {Editor} from '../editor/useEditor';
-import {isTypingTarget} from '../editor/useEditor';
-import type {Item,Point,Viewport} from '../model/types';
-import {allItems} from '../editor/commands';
-import {center,clamp,connectionEndpoints,contentBounds,fitViewport,renderedHeight,rotate,screenToWorld,zoomAt} from '../editor/geometry';
-import {makeComponent,makeNote} from '../model/projects';
-import {ASSETS,VEHICLES} from '../assets/catalog';
-import {Scene,itemTransform} from './Scene';
-import {CanvasToolbar} from '../components/CanvasToolbar';
-type Gesture={pointer:number;start:Point;viewport:Viewport;mode:'move'|'resize'|'pan';item?:Item;corner?:[number,number]};
-export function Canvas({editor}:{editor:Editor}){
- const svg=useRef<SVGSVGElement>(null),gesture=useRef<Gesture|null>(null),space=useRef(false),latest=useRef(editor);latest.current=editor;
- const [grid,setGrid]=useState(true),[snap,setSnap]=useState(false),[source,setSource]=useState<string|null>(null);
- const local=(x:number,y:number)=>{const r=svg.current!.getBoundingClientRect();return{x:x-r.left,y:y-r.top};};
- const dimensions=()=>{const r=svg.current?.getBoundingClientRect();return{width:r?.width||1000,height:r?.height||700};};
- const fit=useCallback(()=>{const {width,height}=dimensions();latest.current.setViewport(fitViewport(contentBounds(latest.current.project),width,height));},[]);
- useEffect(()=>{fit();setSource(null);gesture.current=null;},[editor.project.id,fit]);
- useEffect(()=>{if(editor.tool!=='connect')setSource(null);},[editor.tool]);
- useEffect(()=>{
-  const el=svg.current;if(!el)return;
-  const wheel=(e:WheelEvent)=>{e.preventDefault();if(gesture.current)return;const r=el.getBoundingClientRect(),p={x:e.clientX-r.left,y:e.clientY-r.top};latest.current.setViewport(v=>zoomAt(v,p,v.zoom*Math.exp(-e.deltaY*.0015)));};
-  el.addEventListener('wheel',wheel,{passive:false});return()=>el.removeEventListener('wheel',wheel);
- },[]);
- useEffect(()=>{
-  const cancel=()=>{gesture.current=null;space.current=false;latest.current.cancelGesture();};
-  const down=(e:KeyboardEvent)=>{if(isTypingTarget(e.target))return;if(e.code==='Space'){e.preventDefault();space.current=true;}if(e.key==='Escape'){cancel();setSource(null);latest.current.setTool('select');} };
-  const up=(e:KeyboardEvent)=>{if(e.code==='Space')space.current=false;};
-  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',cancel);
-  return()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',cancel);};
- },[]);
- function start(e:ReactPointerEvent<SVGSVGElement>){
-  if(gesture.current||(e.button!==0&&e.button!==1))return;
-  const hit=(e.target as Element).closest('[data-hit-id]'),id=hit?.getAttribute('data-hit-id'),item=allItems(editor.project).find(i=>i.id===id),p=local(e.clientX,e.clientY);
-  if(e.button===1||space.current||editor.tool==='pan'){e.preventDefault();gesture.current={pointer:e.pointerId,start:p,viewport:editor.viewport,mode:'pan'};svg.current?.setPointerCapture(e.pointerId);return;}
-  if(editor.tool==='note'){const note=makeNote(screenToWorld(p,editor.viewport));editor.dispatch({type:'add',item:note});editor.setSelection(note.id);editor.setTool('select');return;}
-  if(editor.tool==='connect'){if(item?.kind==='component'){if(!source)setSource(item.id);else if(source!==item.id){editor.dispatch({type:'connect',source,target:item.id});setSource(null);}}return;}
-  editor.setSelection(id??null);
-  if(!item||item.locked)return;
-  e.preventDefault();const handle=(e.target as Element).closest('[data-corner]')?.getAttribute('data-corner');
-  gesture.current={pointer:e.pointerId,start:screenToWorld(p,editor.viewport),viewport:editor.viewport,mode:handle?'resize':'move',item,corner:handle?handle.split(',').map(Number) as [number,number]:undefined};
-  editor.beginGesture();svg.current?.setPointerCapture(e.pointerId);
- }
- function move(e:ReactPointerEvent<SVGSVGElement>){
-  const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;
-  const p=local(e.clientX,e.clientY);
-  if(g.mode==='pan'){editor.setViewport({...g.viewport,x:g.viewport.x+p.x-g.start.x,y:g.viewport.y+p.y-g.start.y});return;}
-  const world=screenToWorld(p,g.viewport),item=g.item!,dx=world.x-g.start.x,dy=world.y-g.start.y;
-  const snapped=(v:number)=>snap?Math.round(v/10)*10:v;
-  if(g.mode==='move')editor.previewGesture({type:'patch',id:item.id,patch:{x:snapped(item.x+dx),y:snapped(item.y+dy)}});
-  else{
-   const [sx,sy]=g.corner!,delta=rotate({x:dx,y:dy},-item.rotation),width=clamp(snapped(item.width+sx*delta.x),8,10000),height=clamp(snapped(renderedHeight(item)+sy*delta.y),8,10000);
-   const c=center(item),anchor=rotate({x:-sx*item.width/2,y:-sy*renderedHeight(item)/2},item.rotation),offset=rotate({x:sx*width/2,y:sy*height/2},item.rotation);
-   editor.previewGesture({type:'patch',id:item.id,patch:{width,height,x:c.x+anchor.x+offset.x-width/2,y:c.y+anchor.y+offset.y-height/2}});
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { Minus, Plus, Maximize, CarFront, ChevronDown } from "lucide-react";
+import type { Editor } from "../editor/useEditor";
+import { isTypingTarget } from "../editor/useEditor";
+import type { Item, Point, Viewport } from "../model/types";
+import { allItems } from "../editor/commands";
+import {
+  center,
+  clamp,
+  connectionEndpoints,
+  contentBounds,
+  fitViewport,
+  renderedHeight,
+  rotate,
+  screenToWorld,
+  zoomAt,
+} from "../editor/geometry";
+import { makeComponent, makeNote } from "../model/projects";
+import { ASSETS, VEHICLES } from "../assets/catalog";
+import { Scene, itemTransform } from "./Scene";
+import { CanvasToolbar } from "../components/CanvasToolbar";
+type Gesture = {
+  pointer: number;
+  start: Point;
+  viewport: Viewport;
+  mode: "move" | "resize" | "pan";
+  item?: Item;
+  corner?: [number, number];
+};
+export function Canvas({ editor }: { editor: Editor }) {
+  const svg = useRef<SVGSVGElement>(null),
+    gesture = useRef<Gesture | null>(null),
+    space = useRef(false),
+    latest = useRef(editor);
+  latest.current = editor;
+  const [grid, setGrid] = useState(true),
+    [snap, setSnap] = useState(false),
+    [source, setSource] = useState<string | null>(null);
+  const local = (x: number, y: number) => {
+    const r = svg.current!.getBoundingClientRect();
+    return { x: x - r.left, y: y - r.top };
+  };
+  const dimensions = () => {
+    const r = svg.current?.getBoundingClientRect();
+    return { width: r?.width || 1000, height: r?.height || 700 };
+  };
+  const fit = useCallback(() => {
+    const { width, height } = dimensions();
+    latest.current.setViewport(
+      fitViewport(contentBounds(latest.current.project), width, height),
+    );
+  }, []);
+  useEffect(() => {
+    fit();
+    setSource(null);
+    gesture.current = null;
+  }, [editor.project.id, fit]);
+  useEffect(() => {
+    if (editor.tool !== "connect") setSource(null);
+  }, [editor.tool]);
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (gesture.current) return;
+      const r = el.getBoundingClientRect(),
+        p = { x: e.clientX - r.left, y: e.clientY - r.top };
+      latest.current.setViewport((v) =>
+        zoomAt(v, p, v.zoom * Math.exp(-e.deltaY * 0.0015)),
+      );
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+  useEffect(() => {
+    const cancel = () => {
+      gesture.current = null;
+      space.current = false;
+      latest.current.cancelGesture();
+    };
+    const down = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target)) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        space.current = true;
+      }
+      if (e.key === "Escape") {
+        cancel();
+        setSource(null);
+        latest.current.setTool("select");
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") space.current = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", cancel);
+    };
+  }, []);
+  function start(e: ReactPointerEvent<SVGSVGElement>) {
+    if (gesture.current || (e.button !== 0 && e.button !== 1)) return;
+    const hit = (e.target as Element).closest("[data-hit-id]"),
+      id = hit?.getAttribute("data-hit-id"),
+      item = allItems(editor.project).find((i) => i.id === id),
+      p = local(e.clientX, e.clientY);
+    if (e.button === 1 || space.current || editor.tool === "pan") {
+      e.preventDefault();
+      gesture.current = {
+        pointer: e.pointerId,
+        start: p,
+        viewport: editor.viewport,
+        mode: "pan",
+      };
+      svg.current?.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (editor.tool === "note") {
+      const note = makeNote(screenToWorld(p, editor.viewport));
+      editor.dispatch({ type: "add", item: note });
+      editor.setSelection(note.id);
+      editor.setTool("select");
+      return;
+    }
+    if (editor.tool === "connect") {
+      if (item?.kind === "component") {
+        if (!source) setSource(item.id);
+        else if (source !== item.id) {
+          editor.dispatch({ type: "connect", source, target: item.id });
+          setSource(null);
+        }
+      }
+      return;
+    }
+    editor.setSelection(id ?? null);
+    if (!item || item.locked) return;
+    e.preventDefault();
+    const handle = (e.target as Element)
+      .closest("[data-corner]")
+      ?.getAttribute("data-corner");
+    gesture.current = {
+      pointer: e.pointerId,
+      start: screenToWorld(p, editor.viewport),
+      viewport: editor.viewport,
+      mode: handle ? "resize" : "move",
+      item,
+      corner: handle
+        ? (handle.split(",").map(Number) as [number, number])
+        : undefined,
+    };
+    editor.beginGesture();
+    svg.current?.setPointerCapture(e.pointerId);
   }
- }
- function finish(e:ReactPointerEvent<SVGSVGElement>,cancel=false){const g=gesture.current;if(!g||g.pointer!==e.pointerId)return;gesture.current=null;if(g.mode!=='pan'){if(cancel)editor.cancelGesture();else editor.commitGesture();}if(svg.current?.hasPointerCapture?.(e.pointerId))svg.current.releasePointerCapture(e.pointerId);}
- const selected=allItems(editor.project).find(i=>i.id===editor.selection),v=editor.viewport;
- return <section className="canvas-area" aria-label="Concept workspace">
- <div className="canvas-header"><div className="canvas-heading"><span className="canvas-label">Concept canvas</span><span className="canvas-dot"/><span>{editor.project.items.filter(i=>i.kind==='component').length} components</span></div><div className="view-controls"><span className="vehicle-control"><CarFront size={15}/><select aria-label="Vehicle type" value={editor.project.vehicle?.asset??''} onChange={e=>editor.dispatch({type:'setVehicle',asset:e.target.value as NonNullable<typeof editor.project.vehicle>['asset'],view:editor.project.vehicle?.view??'top'})}>{!editor.project.vehicle&&<option value="">Choose vehicle</option>}{VEHICLES.map(vehicle=><option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}</select><ChevronDown size={12}/></span><div className="view-tabs">{(['top','side'] as const).map(view=><button key={view} aria-label={`${view==='top'?'Top':'Side'} view`} className={editor.project.vehicle?.view===view?'active':''} onClick={()=>editor.dispatch({type:'setVehicle',asset:editor.project.vehicle?.asset??'car',view})}>{view==='top'?'Top':'Side'}</button>)}</div></div></div>
- <svg ref={svg} className={`drawing-surface tool-${editor.tool}`} aria-label="Concept canvas" role="application" onPointerDown={start} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} onLostPointerCapture={e=>finish(e,true)} onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='copy';}} onDrop={e=>{e.preventDefault();const asset=ASSETS.find(a=>a.id===e.dataTransfer.getData('application/vizio-asset'));if(asset){const point=screenToWorld(local(e.clientX,e.clientY),editor.viewport),item=makeComponent(asset.id,point);editor.dispatch({type:'add',item});editor.setSelection(item.id);}}}>
- <defs><pattern id="canvas-grid" width={24*v.zoom} height={24*v.zoom} patternUnits="userSpaceOnUse" x={v.x} y={v.y}><circle cx="1" cy="1" r=".85" fill="#CED9E2"/></pattern></defs>
- <rect width="100%" height="100%" fill={grid?'url(#canvas-grid)':'#F3F6F8'}/>
- <g transform={`translate(${v.x} ${v.y}) scale(${v.zoom})`}><Scene project={editor.project} idPrefix="canvas"/>
- {editor.project.connections.map(edge=>{const a=editor.project.items.find(i=>i.id===edge.source),b=editor.project.items.find(i=>i.id===edge.target);if(a?.kind!=='component'||b?.kind!=='component')return null;const {start,end}=connectionEndpoints(a,b);return <path key={edge.id} data-hit-id={edge.id} d={`M${start.x} ${start.y}L${end.x} ${end.y}`} stroke={editor.selection===edge.id?'#246BCE':'transparent'} strokeOpacity={editor.selection===edge.id?.6:1} strokeWidth={editor.selection===edge.id?4:14/v.zoom} fill="none" style={{cursor:'pointer'}}/>;})}
- {allItems(editor.project).map(item=><rect key={item.id} data-hit-id={item.id} data-hit-label={item.label} transform={itemTransform(item)} width={item.width} height={renderedHeight(item)} rx="5" fill="transparent" stroke={source===item.id?'#E48937':'transparent'} strokeWidth={2/v.zoom} style={{cursor:editor.tool==='connect'?'crosshair':item.locked?'default':'move'}}/>)}
- {selected&&<g transform={itemTransform(selected)} data-selection="true" pointerEvents="none"><rect x={-5/v.zoom} y={-5/v.zoom} width={selected.width+10/v.zoom} height={renderedHeight(selected)+10/v.zoom} rx="3" fill="none" stroke={selected.locked?'#8BA0B0':'#246BCE'} strokeWidth={1.3/v.zoom} strokeDasharray={selected.locked?`${4/v.zoom} ${3/v.zoom}`:undefined}/>{!selected.locked&&([[-1,-1],[1,-1],[-1,1],[1,1]] as const).map(([sx,sy])=><g key={`${sx},${sy}`} transform={`translate(${sx===1?selected.width:0} ${sy===1?renderedHeight(selected):0})`} pointerEvents="all" data-hit-id={selected.id} data-corner={`${sx},${sy}`} style={{cursor:sx===sy?'nwse-resize':'nesw-resize'}}><rect x={-12/v.zoom} y={-12/v.zoom} width={24/v.zoom} height={24/v.zoom} fill="transparent"/><rect x={-4/v.zoom} y={-4/v.zoom} width={8/v.zoom} height={8/v.zoom} fill="#FFFFFF" stroke="#246BCE" strokeWidth={1.3/v.zoom}/></g>)}</g>}
- </g></svg>
- <CanvasToolbar editor={editor} grid={grid} setGrid={setGrid} snap={snap} setSnap={setSnap}/>
- <div className="canvas-bottom"><span className="canvas-help">{editor.tool==='connect'?(source?'Choose the component to connect to':'Choose a source component'):editor.tool==='note'?'Click anywhere to place a note':editor.tool==='pan'?'Drag to explore your canvas':'Space + drag to pan · Scroll to zoom'}</span><div className="zoom-controls"><button aria-label="Zoom out" onClick={()=>{const d=dimensions();editor.setViewport(zoomAt(v,{x:d.width/2,y:d.height/2},v.zoom/1.2));}}><Minus size={16}/></button><span>{Math.round(v.zoom*100)}%</span><button aria-label="Zoom in" onClick={()=>{const d=dimensions();editor.setViewport(zoomAt(v,{x:d.width/2,y:d.height/2},v.zoom*1.2));}}><Plus size={16}/></button><i/><button aria-label="Fit content" title="Fit content" onClick={fit}><Maximize size={16}/></button></div></div>
- </section>;
+  function move(e: ReactPointerEvent<SVGSVGElement>) {
+    const g = gesture.current;
+    if (!g || g.pointer !== e.pointerId) return;
+    const p = local(e.clientX, e.clientY);
+    if (g.mode === "pan") {
+      editor.setViewport({
+        ...g.viewport,
+        x: g.viewport.x + p.x - g.start.x,
+        y: g.viewport.y + p.y - g.start.y,
+      });
+      return;
+    }
+    const world = screenToWorld(p, g.viewport),
+      item = g.item!,
+      dx = world.x - g.start.x,
+      dy = world.y - g.start.y;
+    const snapped = (v: number) => (snap ? Math.round(v / 10) * 10 : v);
+    if (g.mode === "move")
+      editor.previewGesture({
+        type: "patch",
+        id: item.id,
+        patch: { x: snapped(item.x + dx), y: snapped(item.y + dy) },
+      });
+    else {
+      const [sx, sy] = g.corner!,
+        delta = rotate({ x: dx, y: dy }, -item.rotation),
+        width = clamp(snapped(item.width + sx * delta.x), 8, 10000),
+        height = clamp(snapped(renderedHeight(item) + sy * delta.y), 8, 10000);
+      const c = center(item),
+        anchor = rotate(
+          { x: (-sx * item.width) / 2, y: (-sy * renderedHeight(item)) / 2 },
+          item.rotation,
+        ),
+        offset = rotate(
+          { x: (sx * width) / 2, y: (sy * height) / 2 },
+          item.rotation,
+        );
+      editor.previewGesture({
+        type: "patch",
+        id: item.id,
+        patch: {
+          width,
+          height,
+          x: c.x + anchor.x + offset.x - width / 2,
+          y: c.y + anchor.y + offset.y - height / 2,
+        },
+      });
+    }
+  }
+  function finish(e: ReactPointerEvent<SVGSVGElement>, cancel = false) {
+    const g = gesture.current;
+    if (!g || g.pointer !== e.pointerId) return;
+    gesture.current = null;
+    if (g.mode !== "pan") {
+      if (cancel) editor.cancelGesture();
+      else editor.commitGesture();
+    }
+    if (svg.current?.hasPointerCapture?.(e.pointerId))
+      svg.current.releasePointerCapture(e.pointerId);
+  }
+  const selected = allItems(editor.project).find(
+      (i) => i.id === editor.selection,
+    ),
+    v = editor.viewport;
+  return (
+    <section className="canvas-area" aria-label="Concept workspace">
+      <div className="canvas-header">
+        <div className="canvas-heading">
+          <span className="canvas-label">Concept canvas</span>
+          <span className="canvas-dot" />
+          <span>
+            {editor.project.items.filter((i) => i.kind === "component").length}{" "}
+            components
+          </span>
+        </div>
+        <div className="view-controls">
+          <span className="vehicle-control">
+            <CarFront size={15} />
+            <select
+              aria-label="Vehicle type"
+              value={editor.project.vehicle?.asset ?? ""}
+              onChange={(e) =>
+                editor.dispatch({
+                  type: "setVehicle",
+                  asset: e.target.value as NonNullable<
+                    typeof editor.project.vehicle
+                  >["asset"],
+                  view: editor.project.vehicle?.view ?? "top",
+                })
+              }
+            >
+              {!editor.project.vehicle && (
+                <option value="">Choose vehicle</option>
+              )}
+              {VEHICLES.map((vehicle) => (
+                <option key={vehicle.id} value={vehicle.id}>
+                  {vehicle.name}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={12} />
+          </span>
+          <div className="view-tabs">
+            {(["top", "side"] as const).map((view) => (
+              <button
+                key={view}
+                aria-label={`${view === "top" ? "Top" : "Side"} view`}
+                className={
+                  editor.project.vehicle?.view === view ? "active" : ""
+                }
+                onClick={() =>
+                  editor.dispatch({
+                    type: "setVehicle",
+                    asset: editor.project.vehicle?.asset ?? "car",
+                    view,
+                  })
+                }
+              >
+                {view === "top" ? "Top" : "Side"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <svg
+        ref={svg}
+        className={`drawing-surface tool-${editor.tool}`}
+        aria-label="Concept canvas"
+        role="application"
+        onPointerDown={start}
+        onPointerMove={move}
+        onPointerUp={(e) => finish(e)}
+        onPointerCancel={(e) => finish(e, true)}
+        onLostPointerCapture={(e) => finish(e, true)}
+        onDragOver={(e) => {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          const asset = ASSETS.find(
+            (a) => a.id === e.dataTransfer.getData("application/vizio-asset"),
+          );
+          if (asset) {
+            const point = screenToWorld(
+                local(e.clientX, e.clientY),
+                editor.viewport,
+              ),
+              item = makeComponent(asset.id, point);
+            editor.dispatch({ type: "add", item });
+            editor.setSelection(item.id);
+          }
+        }}
+      >
+        <defs>
+          <pattern
+            id="canvas-grid"
+            width={24 * v.zoom}
+            height={24 * v.zoom}
+            patternUnits="userSpaceOnUse"
+            x={v.x}
+            y={v.y}
+          >
+            <circle cx="1" cy="1" r=".85" fill="#CED9E2" />
+          </pattern>
+        </defs>
+        <rect
+          width="100%"
+          height="100%"
+          fill={grid ? "url(#canvas-grid)" : "#F3F6F8"}
+        />
+        <g transform={`translate(${v.x} ${v.y}) scale(${v.zoom})`}>
+          <Scene project={editor.project} idPrefix="canvas" />
+          {editor.project.connections.map((edge) => {
+            const a = editor.project.items.find((i) => i.id === edge.source),
+              b = editor.project.items.find((i) => i.id === edge.target);
+            if (a?.kind !== "component" || b?.kind !== "component") return null;
+            const { start, end } = connectionEndpoints(a, b);
+            return (
+              <path
+                key={edge.id}
+                data-hit-id={edge.id}
+                d={`M${start.x} ${start.y}L${end.x} ${end.y}`}
+                stroke={
+                  editor.selection === edge.id ? "#246BCE" : "transparent"
+                }
+                strokeOpacity={editor.selection === edge.id ? 0.6 : 1}
+                strokeWidth={editor.selection === edge.id ? 4 : 14 / v.zoom}
+                fill="none"
+                style={{ cursor: "pointer" }}
+              />
+            );
+          })}
+          {allItems(editor.project).map((item) => (
+            <rect
+              key={item.id}
+              data-hit-id={item.id}
+              data-hit-label={item.label}
+              transform={itemTransform(item)}
+              width={item.width}
+              height={renderedHeight(item)}
+              rx="5"
+              fill="transparent"
+              stroke={source === item.id ? "#E48937" : "transparent"}
+              strokeWidth={2 / v.zoom}
+              style={{
+                cursor:
+                  editor.tool === "connect"
+                    ? "crosshair"
+                    : item.locked
+                      ? "default"
+                      : "move",
+              }}
+            />
+          ))}
+          {selected && (
+            <g
+              transform={itemTransform(selected)}
+              data-selection="true"
+              pointerEvents="none"
+            >
+              <rect
+                x={-5 / v.zoom}
+                y={-5 / v.zoom}
+                width={selected.width + 10 / v.zoom}
+                height={renderedHeight(selected) + 10 / v.zoom}
+                rx="3"
+                fill="none"
+                stroke={selected.locked ? "#8BA0B0" : "#246BCE"}
+                strokeWidth={1.3 / v.zoom}
+                strokeDasharray={
+                  selected.locked ? `${4 / v.zoom} ${3 / v.zoom}` : undefined
+                }
+              />
+              {!selected.locked &&
+                (
+                  [
+                    [-1, -1],
+                    [1, -1],
+                    [-1, 1],
+                    [1, 1],
+                  ] as const
+                ).map(([sx, sy]) => (
+                  <g
+                    key={`${sx},${sy}`}
+                    transform={`translate(${sx === 1 ? selected.width : 0} ${sy === 1 ? renderedHeight(selected) : 0})`}
+                    pointerEvents="all"
+                    data-hit-id={selected.id}
+                    data-corner={`${sx},${sy}`}
+                    style={{
+                      cursor: sx === sy ? "nwse-resize" : "nesw-resize",
+                    }}
+                  >
+                    <rect
+                      x={-12 / v.zoom}
+                      y={-12 / v.zoom}
+                      width={24 / v.zoom}
+                      height={24 / v.zoom}
+                      fill="transparent"
+                    />
+                    <rect
+                      x={-4 / v.zoom}
+                      y={-4 / v.zoom}
+                      width={8 / v.zoom}
+                      height={8 / v.zoom}
+                      fill="#FFFFFF"
+                      stroke="#246BCE"
+                      strokeWidth={1.3 / v.zoom}
+                    />
+                  </g>
+                ))}
+            </g>
+          )}
+        </g>
+      </svg>
+      <CanvasToolbar
+        editor={editor}
+        grid={grid}
+        setGrid={setGrid}
+        snap={snap}
+        setSnap={setSnap}
+      />
+      <div className="canvas-bottom">
+        <span className="canvas-help">
+          {editor.tool === "connect"
+            ? source
+              ? "Choose the component to connect to"
+              : "Choose a source component"
+            : editor.tool === "note"
+              ? "Click anywhere to place a note"
+              : editor.tool === "pan"
+                ? "Drag to explore your canvas"
+                : "Space + drag to pan · Scroll to zoom"}
+        </span>
+        <div className="zoom-controls">
+          <button
+            aria-label="Zoom out"
+            onClick={() => {
+              const d = dimensions();
+              editor.setViewport(
+                zoomAt(v, { x: d.width / 2, y: d.height / 2 }, v.zoom / 1.2),
+              );
+            }}
+          >
+            <Minus size={16} />
+          </button>
+          <span>{Math.round(v.zoom * 100)}%</span>
+          <button
+            aria-label="Zoom in"
+            onClick={() => {
+              const d = dimensions();
+              editor.setViewport(
+                zoomAt(v, { x: d.width / 2, y: d.height / 2 }, v.zoom * 1.2),
+              );
+            }}
+          >
+            <Plus size={16} />
+          </button>
+          <i />
+          <button aria-label="Fit content" title="Fit content" onClick={fit}>
+            <Maximize size={16} />
+          </button>
+        </div>
+      </div>
+    </section>
+  );
 }

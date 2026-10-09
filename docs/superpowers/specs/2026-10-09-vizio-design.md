@@ -1,6 +1,6 @@
 # Vizio: mobility concept canvas
 
-Status: approved by the user; implementation planning in progress
+Status: approved and implemented; independent review in progress
 Date: 2026-10-09
 
 ## Purpose and agreed direction
