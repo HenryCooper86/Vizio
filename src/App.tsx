@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {createStarterProject,makeComponent} from './model/projects';
+import {makeComponent} from './model/projects';
 import type {ComponentAsset} from './model/types';
 import {useEditor,isTypingTarget} from './editor/useEditor';
 import {allItems} from './editor/commands';
@@ -8,11 +8,18 @@ import {TopBar} from './components/TopBar';
 import {Library} from './components/Library';
 import {Inspector} from './components/Inspector';
 import {Canvas} from './canvas/Canvas';
+import {FolderOpen,X,Download} from 'lucide-react';
+import {browserRepository,initialProject} from './storage/repository';
+import {useProjects} from './storage/useProjects';
+import {ProjectDialog} from './components/ProjectDialog';
+import {ExportMenu} from './components/ExportMenu';
+import {downloadJson} from './export/export';
 export default function App(){
- const[initial]=useState(createStarterProject),editor=useEditor(initial);
+ const[repository]=useState(browserRepository),[initial]=useState(()=>initialProject(repository)),editor=useEditor(initial),projects=useProjects(editor,repository);
+ const[projectDialog,setProjectDialog]=useState(false),[actionError,setActionError]=useState('');
  const[libraryOpen,setLibraryOpen]=useState(false),[inspectorOpen,setInspectorOpen]=useState(false);
  useEffect(()=>{
-  const key=(e:KeyboardEvent)=>{if(isTypingTarget(e.target))return;const command=e.metaKey||e.ctrlKey;
+  const key=(e:KeyboardEvent)=>{if(isTypingTarget(e.target)||(e.target instanceof Element&&e.target.closest('[role=dialog]')))return;const command=e.metaKey||e.ctrlKey;
    if(command&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?editor.redo():editor.undo();return;}
    if(command&&e.key.toLowerCase()==='y'){e.preventDefault();editor.redo();return;}
    if(e.key==='Escape'){setLibraryOpen(false);setInspectorOpen(false);return;}
@@ -24,5 +31,5 @@ export default function App(){
   };window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
  },[editor]);
  function add(asset:ComponentAsset){const rect=document.querySelector('.drawing-surface')?.getBoundingClientRect(),p=screenToWorld({x:(rect?.width||1000)/2,y:(rect?.height||700)/2},editor.viewport),item=makeComponent(asset,p);editor.dispatch({type:'add',item});editor.setSelection(item.id);setLibraryOpen(false);}
- return <div className="app-shell"><TopBar editor={editor} onLibrary={()=>setLibraryOpen(v=>!v)} onInspector={()=>setInspectorOpen(v=>!v)}/><main className={`editor-layout ${libraryOpen?'library-open':''} ${inspectorOpen?'inspector-open':''}`}>{(libraryOpen||inspectorOpen)&&<button className="drawer-scrim" aria-label="Close panel" onClick={()=>{setLibraryOpen(false);setInspectorOpen(false);}}/>}<Library onAdd={add} vehicle={editor.project.vehicle?.asset} onVehicle={asset=>{editor.dispatch({type:'setVehicle',asset,view:editor.project.vehicle?.view??'top'});setLibraryOpen(false);}} close={()=>setLibraryOpen(false)}/><Canvas editor={editor}/><Inspector editor={editor} close={()=>setInspectorOpen(false)}/></main><footer className="status-bar"><span><i/> Mobility concept studio</span><span>{editor.project.connections.length} connections<span className="status-separator"/>Illustrative layout</span><span>Made for your next idea</span></footer></div>;
+ return <div className="app-shell"><TopBar editor={editor} saveStatus={projects.status} projectAction={<button className="workspace-button" aria-label="Open projects" onClick={()=>{projects.flush();projects.refresh();setProjectDialog(true);}}><FolderOpen size={15}/><span>Projects</span></button>} actions={<ExportMenu project={editor.project} onError={setActionError}/>} onLibrary={()=>setLibraryOpen(v=>!v)} onInspector={()=>setInspectorOpen(v=>!v)}/>{(actionError||projects.error)&&<div className="error-banner" role="alert"><span>{actionError||projects.error}</span>{projects.error&&<button aria-label="Download JSON backup" onClick={()=>{try{downloadJson(editor.project);}catch{setActionError('Download could not start. Try exporting again.');}}}><Download size={17}/></button>}{actionError&&<button aria-label="Dismiss error" onClick={()=>setActionError('')}><X size={17}/></button>}</div>}{projectDialog&&<ProjectDialog projects={projects} active={editor.project.id} onClose={()=>setProjectDialog(false)}/>}<main className={`editor-layout ${libraryOpen?'library-open':''} ${inspectorOpen?'inspector-open':''}`}>{(libraryOpen||inspectorOpen)&&<button className="drawer-scrim" aria-label="Close panel" onClick={()=>{setLibraryOpen(false);setInspectorOpen(false);}}/>}<Library onAdd={add} vehicle={editor.project.vehicle?.asset} onVehicle={asset=>{editor.dispatch({type:'setVehicle',asset,view:editor.project.vehicle?.view??'top'});setLibraryOpen(false);}} close={()=>setLibraryOpen(false)}/><Canvas editor={editor}/><Inspector editor={editor} close={()=>setInspectorOpen(false)}/></main><footer className="status-bar"><span><i/> Mobility concept studio</span><span>{editor.project.connections.length} connections<span className="status-separator"/>Illustrative layout</span><span aria-live="polite">{projects.status}</span></footer></div>;
 }

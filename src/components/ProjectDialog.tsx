@@ -1,0 +1,14 @@
+import {useRef,useState} from 'react';
+import {Plus,Upload,FolderOpen,Trash2,Check} from 'lucide-react';
+import type {ProjectsController} from '../storage/useProjects';
+import {parseImport} from '../storage/repository';
+import {createProject} from '../model/projects';
+import {Dialog} from './Dialog';
+export function ProjectDialog({projects,active,onClose}:{projects:ProjectsController;active:string;onClose:()=>void}){
+ const[name,setName]=useState(''),[deleting,setDeleting]=useState<string|null>(null),[error,setError]=useState('');const input=useRef<HTMLInputElement>(null);
+ async function importFile(file:File|undefined){if(!file)return;try{if(file.size>2*1024*1024)throw Error('Choose a project file smaller than 2 MB.');const p=parseImport(await file.text());if(projects.open(p))onClose();}catch(e){setError(e instanceof Error?e.message:'Could not open this file.');}if(input.current)input.current.value='';}
+ return <Dialog title="Your concepts" onClose={onClose}><p className="dialog-intro">A workspace for every idea. Projects are saved in this browser on this device.</p><form className="project-create" onSubmit={e=>{e.preventDefault();if(projects.open(createProject(name.trim()||'Untitled concept')))onClose();}}><input aria-label="New project name" placeholder="Name your next concept" maxLength={120} value={name} onChange={e=>setName(e.target.value)}/><button className="primary-button" type="submit"><Plus size={16}/> New concept</button></form>
+ {projects.projects.map(p=><div className={`project-row ${p.id===active?'current':''}`} key={p.id}><button className="project-open" aria-label={`Open ${p.name}`} onClick={()=>{if(p.id===active||projects.open(p))onClose();}}><FolderOpen size={21}/><span><strong>{p.name}</strong><small>{p.items.filter(i=>i.kind==='component').length} components · {new Date(p.updatedAt).toLocaleDateString()}</small></span>{p.id===active&&<Check size={15}/>}</button>{deleting===p.id?<div className="delete-confirm"><span>Delete?</span><button onClick={()=>{if(projects.remove(p.id))setDeleting(null);}}>Yes</button><button onClick={()=>setDeleting(null)}>Cancel</button></div>:<button aria-label={`Delete ${p.name}`} title="Delete project" className="icon-button" onClick={()=>setDeleting(p.id)}><Trash2 size={15}/></button>}</div>)}
+ {projects.unreadable.length>0&&<p className="dialog-error">{projects.unreadable.length} saved record(s) could not be read. They have been left untouched; your other projects are available.</p>}{(error||projects.error)&&<p role="alert" className="dialog-error">{error||projects.error}</p>}
+ <div className="project-actions"><button className="text-button" onClick={()=>input.current?.click()}><Upload size={15}/> Import project</button><span>Vizio JSON files</span></div><input ref={input} className="sr-only" type="file" accept=".json,application/json" aria-label="Import project file" onChange={e=>void importFile(e.target.files?.[0])}/></Dialog>;
+}
