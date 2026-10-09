@@ -157,7 +157,7 @@ export function applyCommand(p: Project, c: Command): Project {
     }
     case "group": {
       const ids = new Set(
-        c.ids.filter((id) => p.items.some((i) => i.id === id)),
+        c.ids.filter((id) => p.items.some((i) => i.id === id && !i.locked)),
       );
       if (ids.size < 2 || p.groups.length >= 250) break;
       const group = {
@@ -175,13 +175,12 @@ export function applyCommand(p: Project, c: Command): Project {
     }
     case "ungroup": {
       const groups = new Set(
-        p.items.filter((i) => c.ids.includes(i.id)).map((i) => i.groupId),
+        p.items.filter((i) => c.ids.includes(i.id) && !i.locked).map((i) => i.groupId),
       );
       next = {
         ...p,
-        groups: p.groups.filter((g) => !groups.has(g.id)),
         items: p.items.map((i) => {
-          if (!i.groupId || !groups.has(i.groupId)) return i;
+          if (i.locked || !i.groupId || !groups.has(i.groupId)) return i;
           const { groupId: _, ...rest } = i;
           return rest;
         }),

@@ -120,7 +120,7 @@ export default function App() {
     setLibraryOpen(false);
   }
   return (
-    <div className="app-shell">
+    <div className={`app-shell mode-${mode} ${libraryOpen || inspectorOpen ? "drawer-open" : ""}`}>
       <TopBar
         editor={editor}
         saveStatus={projects.status}

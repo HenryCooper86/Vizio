@@ -24,6 +24,12 @@ release="$1"
 cd "/var/www/vizio/releases/$release"
 tar -xzf build.tar.gz
 rm build.tar.gz
+# Keep fingerprinted chunks reachable for tabs opened on any retained release.
+mkdir -p /var/www/vizio/shared/assets
+for assets in /var/www/vizio/releases/*/assets; do
+  [[ -d "$assets" ]] || continue
+  cp -an "$assets/." /var/www/vizio/shared/assets/
+done
 previous="$(readlink /var/www/vizio/current || true)"
 ln -s "/var/www/vizio/releases/$release" /var/www/vizio/next
 mv -Tf /var/www/vizio/next /var/www/vizio/current
@@ -31,6 +37,8 @@ if ! curl -fsS -H 'Host: 3.147.52.84' http://127.0.0.1/ | cmp -s - index.html; t
   if [[ -n "$previous" ]]; then
     ln -s "$previous" /var/www/vizio/next
     mv -Tf /var/www/vizio/next /var/www/vizio/current
+  else
+    rm /var/www/vizio/current
   fi
   echo 'Release health check failed.' >&2; exit 1
 fi

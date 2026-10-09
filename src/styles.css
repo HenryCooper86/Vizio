@@ -1823,3 +1823,14 @@ kbd {
   margin-top: 6px;
   color: inherit;
 }
+@media (max-width: 600px) {
+  .mode-3d .history-buttons {
+    top: 73px;
+    left: auto;
+    right: 14px;
+  }
+}
+
+@media (max-width: 759px) {
+  .drawer-open .history-buttons { display: none; }
+}

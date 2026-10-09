@@ -36,8 +36,10 @@ it("groups and moves unlocked objects with one document command", () => {
   let p = createProject();
   const a = makeComponent("camera", { x: 10, y: 20 });
   const b = { ...makeComponent("radar", { x: 30, y: 40 }), locked: true };
-  p.items = [a, b];
-  p = applyCommand(p, { type: "group", ids: [a.id, b.id], name: "Perception" });
+  const c = makeComponent("ecu", { x: 60, y: 20 });
+  p.items = [a, b, c];
+  p = applyCommand(p, { type: "group", ids: [a.id, b.id, c.id], name: "Perception" });
+  expect(p.items[1]).toEqual(b);
   expect(p.groups).toHaveLength(1);
   expect(p.items[0].groupId).toBe(p.groups[0].id);
   const moved = applyCommand(p, {
@@ -63,4 +65,19 @@ it("duplicating a group remaps internal connections and preserves originals", ()
   expect(p.connections).toHaveLength(2);
   expect(p.connections[1].source).not.toBe(a.id);
   expect(parseProject(p)).toEqual(p);
+});
+
+it("ungroup preserves locked membership and its referenced group", () => {
+  let p = createProject();
+  const a = makeComponent("camera", { x: 10, y: 20 });
+  const b = makeComponent("ecu", { x: 100, y: 20 });
+  p.items = [a, b];
+  p = applyCommand(p, { type: "group", ids: [a.id, b.id], name: "Perception" });
+  p.items[1] = { ...p.items[1], locked: true };
+  const locked = p.items[1];
+  const next = applyCommand(p, { type: "ungroup", ids: [a.id, b.id] });
+  expect(next.items[0].groupId).toBeUndefined();
+  expect(next.items[1]).toEqual(locked);
+  expect(next.groups).toEqual(p.groups);
+  expect(parseProject(next)).toEqual(next);
 });

@@ -65,3 +65,27 @@ The production preview at `http://127.0.0.1:4173/` opened successfully and downl
 One plan adjustment: changing the vehicle or view adapts width and height to the new silhouette while preserving its center, rotation, relative custom scale, and placed parts. Browser verification exposed stretched side views under the plan's exact-transform rule. The tradeoff is a changed bounding box; nearby parts may need repositioning, as anticipated by the spec.
 
 No reviewer findings were deferred.
+
+# v0.2 verification — 2026-10-09
+
+This section supersedes the v0.1 feature and hosting limits above.
+
+## Tests and review
+
+- 109 application tests pass across 13 files. TypeScript and Vite production build pass.
+- The Three.js workspace is lazy-loaded (~161 kB gzip). Vite reports the uncompressed 632 kB chunk size; the initial 2D workspace does not load it.
+- New coverage includes v1 migration and raw backups, group membership and duplication, locked bulk editing, deterministic spatial initialization, template identities, all procedural models, and numeric 3D editing.
+- An independent read-only review reran the 108-test candidate suite and found no critical issues. Both findings were addressed: locked memberships now survive grouping/ungrouping, and deployment serves retained fingerprinted assets from an append-only shared directory. Two failing grouping assertions were reproduced before the fix; all 109 tests passed after it.
+- `ops/test-release.py` exercises the actual remote deployment phase in temporary directories on Linux (GNU `mv` required): consecutive releases retain old chunks, a failed health check restores the prior release, and a failed first release removes its current link. HTTP is stubbed in these isolated tests; public HTTP is checked separately.
+
+## Observed browser checks
+
+- Created Delivery drone from the template picker; grouped GNSS and camera, aligned, duplicated, and undid the compound edit.
+- Rendered all seven vehicle types in 3D, used fit/presets, edited height/yaw numerically, and dragged the move gizmo. Undo restored the previous height. 2D coordinates remained independent.
+- Downloaded and visually inspected `Delivery-drone-3D.png`: rendered geometry and shadows, without editor helpers.
+- At 390 × 844, opened the library and properties drawers, added a thermal camera, and verified numeric spatial fields. Fixed undo controls overlapping camera presets and the properties close button; confirmed the drawer closes and camera controls remain accessible. Restored the default viewport afterward.
+- Runtime WebGL context loss and mid-drag Escape cancellation were inspected in source but not independently exercised in the browser. Touch hardware was unavailable.
+
+## Current limits
+
+3D geometry and sensor coverage are illustrative concept models, not CAD or engineering simulation. Notes remain on the 2D layout. Projects save to browser-local storage; JSON is the portable backup format. The Lightsail IP preview uses HTTP. Repository visibility remains private.
