@@ -89,3 +89,12 @@ This section supersedes the v0.1 feature and hosting limits above.
 ## Current limits
 
 3D geometry and sensor coverage are illustrative concept models, not CAD or engineering simulation. Notes remain on the 2D layout. Projects save to browser-local storage; JSON is the portable backup format. The Lightsail IP preview uses HTTP. Repository visibility remains private.
+
+## Public Lightsail check
+
+- Deployed to `http://3.147.52.84/` with Nginx. An initial upload stopped before activation because the new shared asset directory needed ownership setup; corrected the directory ownership and reran successfully.
+- Public HTTP returned 200 for the HTML, CSS, main JS, lazy 3D chunk, and export chunk. Each response matched the local production file byte-for-byte. HTML revalidates; hashed assets have a one-year cache lifetime.
+- In a fresh public-origin browser tab, created the Delivery drone template, opened 3D, edited camera height to 0.75, reloaded, and confirmed the saved project and exact height survived.
+- Downloaded JSON and 3D PNG from the live app. Inspected the JSON schema version and saved height and checked the PNG file signature. Browser error/warning logs were empty.
+- Screenshot: [vizio-v02-live.jpg](screenshots/vizio-v02-live.jpg).
+- Two isolated deployment regression tests passed on the Ubuntu host. The actual first successful activation's HTTP health check passed. The final documentation-only release uses the same verified application assets.
