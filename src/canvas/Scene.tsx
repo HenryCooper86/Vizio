@@ -1,5 +1,5 @@
-import type { ComponentItem, Item, Project } from "../model/types";
-import { VehicleArt } from "../assets/VehicleArt";
+import type { ComponentItem, Item, Project, VisualStyle } from "../model/types";
+import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { ComponentArt } from "../assets/ComponentArt";
 import {
   center,
@@ -12,7 +12,7 @@ export { wrapText } from "../editor/geometry";
 export function itemTransform(item: Item) {
   return `translate(${item.x} ${item.y}) rotate(${item.rotation} ${item.width / 2} ${renderedHeight(item) / 2})`;
 }
-function ItemDrawing({ item }: { item: Item }) {
+function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
   const height = renderedHeight(item);
   return (
     <g transform={itemTransform(item)} data-item-id={item.id}>
@@ -49,8 +49,8 @@ function ItemDrawing({ item }: { item: Item }) {
             width={item.width}
             height={height}
             viewBox={
-              item.kind === "vehicle" && item.view === "side"
-                ? "0 16 100 70"
+              item.kind === "vehicle"
+                ? vehicleArtViewBox(item.asset, item.view)
                 : "0 0 100 100"
             }
             preserveAspectRatio="none"
@@ -58,12 +58,17 @@ function ItemDrawing({ item }: { item: Item }) {
           >
             {item.kind === "vehicle" ? (
               <VehicleArt
+                style={style}
                 asset={item.asset}
                 view={item.view}
                 color={item.color}
               />
             ) : (
-              <ComponentArt asset={item.asset} color={item.color} />
+              <ComponentArt
+                asset={item.asset}
+                color={item.color}
+                style={style}
+              />
             )}
           </svg>
           {item.label && (
@@ -149,7 +154,10 @@ export function Scene({
   idPrefix: string;
 }) {
   return (
-    <g fontFamily="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+    <g
+      data-visual-style={project.visualStyle ?? "realistic"}
+      fontFamily="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+    >
       <defs>
         {project.connections
           .filter((e) => e.arrow)
@@ -168,7 +176,12 @@ export function Scene({
             </marker>
           ))}
       </defs>
-      {project.vehicle && <ItemDrawing item={project.vehicle} />}
+      {project.vehicle && (
+        <ItemDrawing
+          item={project.vehicle}
+          style={project.visualStyle ?? "realistic"}
+        />
+      )}
       {project.items.map((item) =>
         item.kind === "component" ? (
           <SensorCoverage key={item.id} item={item} />
@@ -212,7 +225,11 @@ export function Scene({
         );
       })}
       {project.items.map((item) => (
-        <ItemDrawing key={item.id} item={item} />
+        <ItemDrawing
+          key={item.id}
+          item={item}
+          style={project.visualStyle ?? "realistic"}
+        />
       ))}
     </g>
   );

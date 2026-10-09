@@ -109,3 +109,15 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Updated the deployment target and local health-check Host header to the static IP. Both isolated Linux deployment/rollback tests pass; shell syntax and diff whitespace checks pass. Application source and build assets are unchanged.
 - Browser-local projects do not automatically transfer between origins. Use the previously exported JSON backups at the HTTPS domain.
 - Certbot's simulated renewal succeeded with `--dry-run --run-deploy-hooks --no-random-sleep-on-renew`; the Nginx validation/reload hook ran successfully, and `certbot.timer` has a next scheduled run. The initial test was restarted to skip Certbot's random scheduling delay.
+
+## Model refinement and visual styles — 2026-10-09
+
+- Rebuilt the seven vehicle illustrations (top/side), all 15 component illustrations, and their procedural 3D models. Added project-wide Realistic, CAD, and Stylized treatments with undo, persistence, library/inspector previews, and export propagation. Older documents without the optional style field default to Realistic.
+- All 147 tests pass across 18 files. TypeScript and the production build pass. The lazy 3D chunk is approximately 161 kB gzip; Vite still reports its uncompressed size above 500 kB.
+- Tests cover all model/style combinations, finite geometry and triangle budgets, stable model bounds, gradient-reference uniqueness, old-project compatibility, style history, and SVG/PNG style propagation.
+- Independent review found that decorative CAD edge lines could intercept selection beyond the actual model. Reproduced 1,931 false ray hits in a failing regression, then disabled picking on decorative lines. The regression now passes. Also reproduced and fixed van/truck glazing hidden inside their body shells.
+- Browser checks rendered all seven 3D vehicle types and all three styles, edited a camera's height, and confirmed its transform handles remained available after switching style. Reload retained the selected style. Side-view wheels were visibly stretched; catalog-derived SVG viewports and adjusted artwork restore circles at default dimensions while preserving intentional custom resizing.
+- Inspected corrected car top/side, truck, motorcycle, and airplane side illustrations. Downloaded and visually inspected 2D and 3D PNGs; standalone SVG parses successfully with unique gradient IDs and no unresolved references. The 3D PNG omits selection and transform helpers. Downloads are `~/Downloads/Model-refinement.svg`, `.png`, and `-3D.png`.
+- At 390 × 844, style selectors and vehicle controls fit both workspaces, with accessible camera/view controls. Restored the normal viewport. The local browser reported no errors or warnings after the final model changes.
+- Screenshots: [2D](screenshots/vizio-models-2d.jpg), [Realistic](screenshots/vizio-models-realistic.jpg), [CAD](screenshots/vizio-models-cad.jpg), and [Stylized](screenshots/vizio-models-stylized.jpg).
+- These remain editable concept illustrations and procedural models. CAD is a visual treatment, not an engineering-accuracy guarantee.

@@ -64,7 +64,11 @@ export function Inspector({
               <span className="selected-art">
                 {item.kind === "component" ? (
                   <svg viewBox="0 0 100 100">
-                    <ComponentArt asset={item.asset} color={item.color} />
+                    <ComponentArt
+                      asset={item.asset}
+                      color={item.color}
+                      style={editor.project.visualStyle ?? "realistic"}
+                    />
                   </svg>
                 ) : item.kind === "note" ? (
                   <span>✎</span>

@@ -89,6 +89,7 @@ const timestamp = z.string().datetime();
 const schema = z
   .strictObject({
     schemaVersion: z.union([z.literal(1), z.literal(2)]),
+    visualStyle: z.enum(["realistic", "cad", "stylized"]).optional(),
     groups: z
       .array(z.strictObject({ id, name: z.string().min(1).max(80) }))
       .max(250)

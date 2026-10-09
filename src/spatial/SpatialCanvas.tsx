@@ -1,3 +1,4 @@
+import { VisualStyleControl } from "../components/VisualStyleControl";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -75,24 +76,29 @@ export default function SpatialCanvas({
           <Box size={16} />
           <span>3D concept</span>
         </div>
-        <select
-          aria-label="3D vehicle type"
-          value={editor.project.vehicle?.asset ?? ""}
-          onChange={(e) =>
-            editor.dispatch({
-              type: "setVehicle",
-              asset: e.target.value as VehicleAsset,
-              view: editor.project.vehicle?.view ?? "top",
-            })
-          }
-        >
-          {!editor.project.vehicle && <option value="">Choose vehicle</option>}
-          {VEHICLES.map((v) => (
-            <option value={v.id} key={v.id}>
-              {v.name}
-            </option>
-          ))}
-        </select>
+        <div className="view-controls">
+          <select
+            aria-label="3D vehicle type"
+            value={editor.project.vehicle?.asset ?? ""}
+            onChange={(e) =>
+              editor.dispatch({
+                type: "setVehicle",
+                asset: e.target.value as VehicleAsset,
+                view: editor.project.vehicle?.view ?? "top",
+              })
+            }
+          >
+            {!editor.project.vehicle && (
+              <option value="">Choose vehicle</option>
+            )}
+            {VEHICLES.map((v) => (
+              <option value={v.id} key={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <VisualStyleControl editor={editor} />
+        </div>
       </div>
       <div className="spatial-stage" ref={host} />
       {notice && (

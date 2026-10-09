@@ -16,6 +16,7 @@ export type ComponentAsset =
   | "headlamp"
   | "chargeport"
   | "inverter";
+export type VisualStyle = "realistic" | "cad" | "stylized";
 export type VehicleView = "top" | "side";
 export type Point = { x: number; y: number };
 export type Viewport = Point & { zoom: number };
@@ -65,6 +66,7 @@ export type Connection = {
 };
 export type Project = {
   schemaVersion: 2;
+  visualStyle?: VisualStyle;
   groups: ItemGroup[];
   id: string;
   name: string;

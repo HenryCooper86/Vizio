@@ -1834,3 +1834,43 @@ kbd {
 @media (max-width: 759px) {
   .drawer-open .history-buttons { display: none; }
 }
+
+/* Presentation style is shared by the 2D and 3D canvas headers. */
+.visual-style-control {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 5px;
+  padding: 0 8px;
+  min-height: 32px;
+  border: 1px solid #d6e1e9;
+  border-radius: 6px;
+  color: #6e8495;
+  background: #ffffffed;
+  font-size: 10px;
+  pointer-events: auto;
+}
+.visual-style-control select,
+.spatial-area .visual-style-control select {
+  appearance: none;
+  border: 0;
+  border-radius: 0;
+  padding: 7px 0;
+  background: transparent;
+  color: #486174;
+  cursor: pointer;
+  font-size: 11px;
+  max-width: 70px;
+}
+.visual-style-control:focus-within {
+  outline: 2px solid #246bce;
+  outline-offset: 2px;
+}
+@media (max-width: 1250px) {
+  .canvas-header .canvas-heading { display: none; }
+  .canvas-header .view-controls { width: 100%; justify-content: space-between; }
+}
+@media (max-width: 600px) {
+  .canvas-area .view-tabs { position: absolute; top: 65px; right: 14px; }
+  .mode-3d .history-buttons { top: 160px; }
+}

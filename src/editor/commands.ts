@@ -11,6 +11,7 @@ import type {
   Pose3D,
   VehicleAsset,
   VehicleView,
+  VisualStyle,
 } from "../model/types";
 import { VEHICLES, vehicleDimensions } from "../assets/catalog";
 import { makeVehicle } from "../model/projects";
@@ -20,6 +21,7 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type: "setStyle"; style: VisualStyle }
   | { type: "initialize3d" }
   | { type: "group"; ids: string[]; name: string }
   | { type: "ungroup" | "deleteMany" | "duplicateMany"; ids: string[] }
@@ -85,6 +87,10 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setStyle":
+      if ((p.visualStyle ?? "realistic") !== c.style)
+        next = { ...p, visualStyle: c.style };
+      break;
     case "initialize3d":
       next = initializeSpatial(p);
       break;
@@ -175,7 +181,9 @@ export function applyCommand(p: Project, c: Command): Project {
     }
     case "ungroup": {
       const groups = new Set(
-        p.items.filter((i) => c.ids.includes(i.id) && !i.locked).map((i) => i.groupId),
+        p.items
+          .filter((i) => c.ids.includes(i.id) && !i.locked)
+          .map((i) => i.groupId),
       );
       next = {
         ...p,

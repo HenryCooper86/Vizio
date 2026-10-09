@@ -2,14 +2,16 @@ import { useState } from "react";
 import { Search, Plus, Box, X } from "lucide-react";
 import { ASSETS, CATEGORIES, searchAssets, VEHICLES } from "../assets/catalog";
 import { ComponentArt } from "../assets/ComponentArt";
-import { VehicleArt } from "../assets/VehicleArt";
-import type { ComponentAsset, VehicleAsset } from "../model/types";
+import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
+import type { ComponentAsset, VehicleAsset, VisualStyle } from "../model/types";
 export function Library({
+  style = "realistic",
   onAdd,
   onVehicle,
   vehicle,
   close,
 }: {
+  style?: VisualStyle;
   onAdd: (id: ComponentAsset) => void;
   onVehicle: (id: VehicleAsset) => void;
   vehicle: VehicleAsset | undefined;
@@ -101,6 +103,7 @@ export function Library({
                 </span>
                 <svg viewBox="0 0 100 100" aria-hidden="true">
                   <ComponentArt
+                    style={style}
                     asset={a.id}
                     color={a.id === "lidar" ? "#E48937" : "#6D96BB"}
                   />
@@ -143,8 +146,16 @@ export function Library({
                 onClick={() => onVehicle(v.id)}
                 className={`vehicle-card ${vehicle === v.id ? "active" : ""}`}
               >
-                <svg viewBox="0 0 100 100" aria-hidden="true">
-                  <VehicleArt asset={v.id} view="side" color="#C4D4E1" />
+                <svg
+                  viewBox={vehicleArtViewBox(v.id, "side")}
+                  aria-hidden="true"
+                >
+                  <VehicleArt
+                    style={style}
+                    asset={v.id}
+                    view="side"
+                    color="#C4D4E1"
+                  />
                 </svg>
                 <span>{v.name}</span>
                 {vehicle === v.id && (

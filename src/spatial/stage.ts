@@ -1,5 +1,6 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { TransformControls } from "three/addons/controls/TransformControls.js";
 import type { Project, Pose3D, Item } from "../model/types";
 import { allItems } from "../editor/commands";
@@ -25,6 +26,15 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  const room = new RoomEnvironment();
+  const pmrem = new T.PMREMGenerator(renderer);
+  const studio = pmrem.fromScene(room, 0.04);
+  scene.environment = studio.texture;
+  scene.environmentIntensity = 0.75;
+  room.dispose();
+  pmrem.dispose();
   renderer.domElement.setAttribute("aria-label", "Interactive 3D scene");
   renderer.domElement.setAttribute("role", "application");
   renderer.domElement.tabIndex = 0;
@@ -42,11 +52,11 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   const helper = transform.getHelper();
   scene.add(helper);
   transform.setSize(0.8);
-  scene.add(new T.HemisphereLight("#ffffff", "#748493", 2.5));
-  const key = new T.DirectionalLight("#fff8ec", 3.2);
-  key.position.set(4, 9, 5);
+  scene.add(new T.HemisphereLight("#ffffff", "#748493", 1.3));
+  const key = new T.DirectionalLight("#fff8ec", 2.6);
+  key.position.set(-3, 7, -4);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.mapSize.set(2048, 2048);
   key.shadow.camera.left = -10;
   key.shadow.camera.right = 10;
   key.shadow.camera.top = 10;
@@ -205,6 +215,10 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   }
   function update(p: Project, id: string | null) {
     project = p;
+    const style = p.visualStyle ?? "realistic";
+    scene.environmentIntensity =
+      style === "realistic" ? 0.75 : style === "stylized" ? 0.35 : 0.12;
+    scene.background = new T.Color(style === "cad" ? "#edf2f5" : "#eef3f7");
     selected = id;
     const items = allItems(p).filter((i) => i.kind !== "note");
     const ids = new Set(items.map((i) => i.id));
@@ -217,6 +231,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       }
     for (const item of items) {
       const signature = JSON.stringify([
+        style,
         item.asset,
         item.color,
         item.kind === "component" ? item.coverage : null,
@@ -230,8 +245,8 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
         }
         const object =
           item.kind === "vehicle"
-            ? vehicleModel(item.asset, item.color)
-            : componentModel(item.asset, item.color);
+            ? vehicleModel(item.asset, item.color, style)
+            : componentModel(item.asset, item.color, style);
         object.traverse((o) => {
           o.userData.itemId = item.id;
         });
@@ -312,7 +327,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
           ? new T.Vector3(0, 0.1, -1)
           : view === "side"
             ? new T.Vector3(1, 0.1, 0)
-            : new T.Vector3(1, 0.65, 1);
+            : new T.Vector3(1, 0.55, -1);
     camera.position
       .copy(center)
       .addScaledVector(direction.normalize(), distance);
@@ -374,6 +389,8 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
         if ((o as T.Light).isLight) (o as T.DirectionalLight).shadow?.dispose();
       });
       disposeObject(scene);
+      studio.dispose();
+      scene.environment = null;
       renderer.dispose();
       renderer.domElement.removeEventListener("pointerdown", pointerDown, true);
       renderer.domElement.removeEventListener("pointerup", pointerUp);

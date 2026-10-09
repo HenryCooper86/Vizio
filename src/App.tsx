@@ -120,7 +120,9 @@ export default function App() {
     setLibraryOpen(false);
   }
   return (
-    <div className={`app-shell mode-${mode} ${libraryOpen || inspectorOpen ? "drawer-open" : ""}`}>
+    <div
+      className={`app-shell mode-${mode} ${libraryOpen || inspectorOpen ? "drawer-open" : ""}`}
+    >
       <TopBar
         editor={editor}
         saveStatus={projects.status}
@@ -215,6 +217,7 @@ export default function App() {
           />
         )}
         <Library
+          style={editor.project.visualStyle ?? "realistic"}
           onAdd={add}
           vehicle={editor.project.vehicle?.asset}
           onVehicle={(asset) => {

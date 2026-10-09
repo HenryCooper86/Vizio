@@ -25,6 +25,7 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 
 - Open **Projects** to create, open, or delete a concept, or import a Vizio JSON file.
 - Choose a base vehicle from the canvas selector or the vehicle library. Seven types include passenger cars, SUVs, vans, trucks, motorcycles, airplanes, and drones. All have top and side views.
+- Choose **Realistic**, **CAD**, or **Stylized** from **Style** above either workspace. The choice is saved with the project, supports undo, and carries through the library, 2D exports, and 3D PNGs.
 - Click a component to add it at the canvas center, or drag it from the library onto the canvas. Search supports terms such as “ECU,” “vision,” and “infotainment.”
 - Select an object on the canvas or in **On the canvas**. Drag to move it, use corner handles to resize, or edit exact values in Properties. The vehicle starts locked; unlock it to transform it.
 - Use **Connect components** to choose a source and target. Connections follow their components. Select an edge or its entry in the item list to edit its label and arrow.
@@ -42,6 +43,8 @@ Shift-click canvas objects or entries in the item list to select several. Group,
 Use **3D** in the header to open the spatial workspace. Orbit by dragging empty space, zoom with the wheel, and pan with the right mouse button. Camera presets and Fit restore a useful view. Select a component or unlock the vehicle, then use Move/Rotate/Scale handles or exact **3D placement** fields. Dragging commits one undo action; Escape cancels. Scaling is uniform. The download icon beneath the scene exports a 3D PNG; the header's Export menu exports the 2D diagram or complete JSON.
 
 Names, colors, components, and connections are shared between modes. Spatial positions are initialized from the 2D diagram and then stored separately, so arranging a 3D scene does not disturb presentation layout. Notes remain in 2D. Models and sensor coverage are illustrative, with no CAD or simulation accuracy. WebGL is required for 3D; the 2D workspace and backups remain accessible if 3D cannot load.
+
+Vehicles use detailed technical illustrations in 2D and procedural models with shaped bodywork, glazing, lights, wheels, and mechanical details in 3D. Components include recognizable housings, lenses, connectors, cooling fins, and mounting hardware. Realistic uses shaded illustrations and reflective materials, CAD uses restrained colors and edge lines, and Stylized uses simplified colors and matte materials. Existing projects without a style open in Realistic.
 
 ## Controls
 

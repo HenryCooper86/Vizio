@@ -1,3 +1,4 @@
+import { VisualStyleControl } from "../components/VisualStyleControl";
 import {
   useCallback,
   useEffect,
@@ -290,6 +291,7 @@ export function Canvas({ editor }: { editor: Editor }) {
             </select>
             <ChevronDown size={12} />
           </span>
+          <VisualStyleControl editor={editor} />
           <div className="view-tabs">
             {(["top", "side"] as const).map((view) => (
               <button
