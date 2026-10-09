@@ -54,3 +54,19 @@ it("limits raster size and creates safe portable filenames", () => {
   expect(pngDimensions(1, 100000).width).toBe(1);
   expect(safeFilename("../My: concept /")).toBe("My-concept");
 });
+
+it.each([8, 40, 59, 100])(
+  "contains every note baseline in export bounds at width %i",
+  (width) => {
+    const p = createProject();
+    p.vehicle = null;
+    p.items = [{ ...makeNote({ x: 0, y: 0 }), width, text: "x".repeat(100) }];
+    const doc = new DOMParser().parseFromString(projectSvg(p), "image/svg+xml");
+    const [, y, , height] = doc.documentElement
+      .getAttribute("viewBox")!
+      .split(" ")
+      .map(Number);
+    const lines = doc.querySelectorAll("tspan").length;
+    expect(48 + (lines - 1) * 18 + 4).toBeLessThanOrEqual(y + height);
+  },
+);

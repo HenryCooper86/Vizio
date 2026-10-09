@@ -2,10 +2,26 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "../editor/useEditor";
 import type { Project } from "../model/types";
 import { createProject } from "../model/projects";
-import type { Repository } from "./repository";
+import { SaveConflict, type Repository } from "./repository";
 export function useProjects(editor: Editor, repository: Repository) {
   const current = useRef(editor.committedProject);
   current.current = editor.committedProject;
+  const saved = useRef<{
+    document: string | null;
+    revision: string | null;
+  } | null>(null);
+  if (!saved.current) {
+    let revision: string | null = null;
+    try {
+      revision = repository.revision(current.current.id);
+    } catch {
+      /* Flush reports storage failures. */
+    }
+    saved.current = {
+      document: revision === null ? null : JSON.stringify(current.current),
+      revision,
+    };
+  }
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [status, setStatus] = useState("Saving…"),
     [error, setError] = useState(""),
@@ -31,13 +47,27 @@ export function useProjects(editor: Editor, repository: Repository) {
   const flush = useCallback(() => {
     cancel();
     try {
-      repository.save(current.current);
+      const document = JSON.stringify(current.current);
+      if (document !== saved.current!.document) {
+        const revision = repository.save(
+          current.current,
+          saved.current!.revision,
+        );
+        saved.current = { document, revision };
+      }
       repository.remember(current.current.id);
       setStatus("Saved on this device");
       setError("");
       refresh();
       return true;
-    } catch {
+    } catch (failure) {
+      if (failure instanceof SaveConflict) {
+        setStatus("Save conflict");
+        setError(
+          "This project changed in another tab. Your edits are still here. Download a JSON backup, then reload to open the saved version; import your backup as a separate concept to keep both.",
+        );
+        return false;
+      }
       setStatus("Save failed");
       setError(
         "Could not save on this device. Your current edits are still here. Download a JSON backup before leaving.",
@@ -70,10 +100,17 @@ export function useProjects(editor: Editor, repository: Repository) {
   function open(project: Project) {
     if (editor.isGesturing || !flush()) return false;
     try {
-      repository.save(project);
-      repository.remember(project.id);
-      current.current = project;
-      editor.replaceProject(project);
+      const revision = repository.revision(project.id);
+      const next = revision === null ? project : repository.load(project.id);
+      const nextRevision =
+        revision === null ? repository.save(next, null) : revision;
+      repository.remember(next.id);
+      saved.current = {
+        document: JSON.stringify(next),
+        revision: nextRevision,
+      };
+      current.current = next;
+      editor.replaceProject(next);
       refresh();
       return true;
     } catch {
@@ -90,8 +127,10 @@ export function useProjects(editor: Editor, repository: Repository) {
       if (id === current.current.id) {
         const remaining = repository.list().projects.filter((p) => p.id !== id);
         const next = remaining[0] ?? createProject();
-        repository.save(next);
+        const revision =
+          repository.revision(next.id) ?? repository.save(next, null);
         repository.remove(id);
+        saved.current = { document: JSON.stringify(next), revision };
         current.current = next;
         editor.replaceProject(next);
         repository.remember(next.id);

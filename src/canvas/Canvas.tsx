@@ -5,6 +5,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { Minus, Plus, Maximize, CarFront, ChevronDown } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import { isTypingTarget } from "../editor/useEditor";
@@ -111,6 +112,14 @@ export function Canvas({ editor }: { editor: Editor }) {
   }, []);
   function start(e: ReactPointerEvent<SVGSVGElement>) {
     if (gesture.current || (e.button !== 0 && e.button !== 1)) return;
+    // Commit focused inspector drafts before selection changes or a gesture starts.
+    if (
+      document.activeElement instanceof HTMLElement &&
+      isTypingTarget(document.activeElement)
+    ) {
+      flushSync(() => (document.activeElement as HTMLElement).blur());
+    }
+    const editor = latest.current;
     const hit = (e.target as Element).closest("[data-hit-id]"),
       id = hit?.getAttribute("data-hit-id"),
       item = allItems(editor.project).find((i) => i.id === id),

@@ -5,6 +5,7 @@ import {
   center,
   connectionEndpoints,
   renderedHeight,
+  noteLayout,
   wrapText,
 } from "../editor/geometry";
 export { wrapText } from "../editor/geometry";
@@ -35,7 +36,7 @@ function ItemDrawing({ item }: { item: Item }) {
             Note
           </text>
           <text x="14" y="48" fontSize="13" fill="#4F493A">
-            {wrapText(item.text, (item.width - 28) / 7.6).map((line, i) => (
+            {noteLayout(item).lines.map((line, i) => (
               <tspan x="14" dy={i ? 18 : 0} key={i}>
                 {line || " "}
               </tspan>

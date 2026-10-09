@@ -1,6 +1,7 @@
 import { it, expect, beforeAll } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import App from "../App";
+import userEvent from "@testing-library/user-event";
 beforeAll(() => {
   class TestPointerEvent extends MouseEvent {
     pointerId: number;
@@ -91,4 +92,46 @@ it("places a note and connects source and target clicks", () => {
   expect(
     screen.getByRole("button", { name: "Select connection 4" }),
   ).toBeInTheDocument();
+});
+
+it("commits a pending label before selecting a different canvas component", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const label = screen.getByRole("textbox", { name: "Component label" });
+  await user.clear(label);
+  await user.type(label, "Edited radar");
+  await user.click(
+    document.querySelector('[data-hit-label="Central compute"]')!,
+  );
+  expect(
+    screen.getByRole("button", { name: "Select Edited radar" }),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(
+    screen.getByRole("button", { name: "Select Front radar" }),
+  ).toBeInTheDocument();
+});
+it("starts a drag from the position just committed in the inspector", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const x = screen.getByRole("spinbutton", { name: "X position" });
+  await user.clear(x);
+  await user.type(x, "700");
+  const hit = document.querySelector('[data-hit-label="Front radar"]')!;
+  const canvas = screen.getByLabelText("Concept canvas");
+  fireEvent.pointerDown(hit, {
+    clientX: 200,
+    clientY: 200,
+    pointerId: 1,
+    button: 0,
+  });
+  move(canvas, 240, 200);
+  fireEvent.pointerUp(canvas, { pointerId: 1 });
+  expect(Number((x as HTMLInputElement).value)).toBeGreaterThan(700);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(x).toHaveValue(700);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(x).toHaveValue(508);
 });

@@ -4,7 +4,7 @@ Date: 2026-10-09
 
 ## Automated verification
 
-- `npm test`: 60 passing tests across nine test files before independent review.
+- `npm test`: 69 passing tests across nine test files after the independent review fixes (60 before review).
 - `npm run build`: passed strict TypeScript checking and Vite's production build.
 - Export rendering is loaded on demand. The build has separate application and export bundles and no large-chunk warning.
 - `git diff --check`: checked before committing.
@@ -48,4 +48,20 @@ The sub-400ms save/switch race, pointer cancellation, release outside the canvas
 - The browser retains the starter and test concepts. No user-supplied project data was modified.
 - The preview is local. Storage is per browser/origin. The release does not offer engineering simulation, 3D, or cloud collaboration.
 
-Independent review results and any follow-up fixes are recorded below once complete.
+## Independent review and follow-up
+
+A fresh, read-only reviewer checked the implementation against the approved spec and plan and independently reran the original 60-test suite. It reported no critical issues, three important issues, no minor findings, and no declined judgments. All three important issues were reproduced with failing regression tests and fixed:
+
+1. Pending inspector drafts now commit before canvas selection and pointer gestures. Gesture geometry uses the newly committed document. Tests cover both a label edit followed by selection and a numeric position edit followed by dragging, with separate undo steps.
+2. Unchanged documents no longer write on autosave, visibility changes, or pagehide. Dirty saves compare the stored document revision before writing and report a conflict without replacing either version. Switching remains blocked while local edits cannot be saved; JSON export preserves the draft. Opening an existing project reads the current stored document instead of rewriting a stale project-list entry. Tests use two editor instances sharing storage and check stale project-list navigation.
+3. Notes share one layout calculation for SVG text and automatic height. Export regression cases at widths 8, 40, 59, and 100 verify that every rendered text baseline fits within the exported bounds.
+
+The regression run failed seven assertions before the fixes; all 69 tests passed afterward. Type checking and the production build passed. The label-selection regression was also verified in both the development and production browser builds. The fresh production tab emitted no errors or warnings. During source updates, Vite's hot reload briefly reported a hook-order mismatch when a hook was added; this was limited to hot reload and did not recur in the fresh production run.
+
+The production preview at `http://127.0.0.1:4173/` opened successfully and downloaded a PNG. The main working preview remains `http://127.0.0.1:5173/`.
+
+## Implementation ruling
+
+One plan adjustment: changing the vehicle or view adapts width and height to the new silhouette while preserving its center, rotation, relative custom scale, and placed parts. Browser verification exposed stretched side views under the plan's exact-transform rule. The tradeoff is a changed bounding box; nearby parts may need repositioning, as anticipated by the spec.
+
+No reviewer findings were deferred.

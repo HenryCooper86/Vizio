@@ -100,3 +100,68 @@ it("does not autosave an uncommitted gesture preview", () => {
   act(() => vi.advanceTimersByTime(500));
   expect(r.load(a.id).name).toBe("Preview");
 });
+
+function twoTabs() {
+  const repository = createRepository(localStorage);
+  const project = createProject("Shared");
+  repository.save(project);
+  const hook = () => {
+    const editor = useEditor(project);
+    return { editor, projects: useProjects(editor, repository) };
+  };
+  return { repository, project, a: renderHook(hook), b: renderHook(hook) };
+}
+it("never lets an unchanged second tab overwrite newer saved work on pagehide", () => {
+  const { repository, project, a } = twoTabs();
+  act(() =>
+    a.result.current.editor.dispatch({ type: "rename", name: "Latest work" }),
+  );
+  act(() => {
+    a.result.current.projects.flush();
+  });
+  act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(repository.load(project.id).name).toBe("Latest work");
+});
+it("retains both versions and blocks switching when a stale tab has edits", () => {
+  const { repository, project, a, b } = twoTabs();
+  act(() =>
+    a.result.current.editor.dispatch({
+      type: "rename",
+      name: "Saved elsewhere",
+    }),
+  );
+  act(() => {
+    a.result.current.projects.flush();
+  });
+  act(() =>
+    b.result.current.editor.dispatch({
+      type: "rename",
+      name: "My local draft",
+    }),
+  );
+  act(() => {
+    expect(b.result.current.projects.flush()).toBe(false);
+  });
+  expect(repository.load(project.id).name).toBe("Saved elsewhere");
+  expect(b.result.current.editor.project.name).toBe("My local draft");
+  expect(b.result.current.projects.error).toMatch(/another tab/i);
+  act(() => {
+    expect(b.result.current.projects.open(createProject())).toBe(false);
+  });
+  expect(b.result.current.editor.project.id).toBe(project.id);
+});
+it("opens the latest saved document even when the project list is stale", () => {
+  const repository = createRepository(localStorage);
+  const stale = createProject("Old name");
+  repository.save(stale);
+  const { result } = renderHook(() => {
+    const editor = useEditor(createProject());
+    return { editor, projects: useProjects(editor, repository) };
+  });
+  repository.save({ ...stale, name: "Latest name" });
+  act(() => {
+    expect(result.current.projects.open(stale)).toBe(true);
+  });
+  expect(result.current.editor.project.name).toBe("Latest name");
+  expect(repository.load(stale.id).name).toBe("Latest name");
+});

@@ -1,6 +1,7 @@
 import type {
   ComponentItem,
   Item,
+  NoteItem,
   Point,
   Project,
   Viewport,
@@ -35,14 +36,12 @@ export function wrapText(text: string, maxColumns: number): string[] {
   }
   return lines;
 }
+export function noteLayout(item: NoteItem) {
+  const lines = wrapText(item.text, (item.width - 28) / 7.6);
+  return { lines, height: Math.max(item.height, lines.length * 18 + 48) };
+}
 export function renderedHeight(item: Item): number {
-  return item.kind === "note"
-    ? Math.max(
-        item.height,
-        wrapText(item.text, Math.max(4, (item.width - 28) / 7.6)).length * 18 +
-          48,
-      )
-    : item.height;
+  return item.kind === "note" ? noteLayout(item).height : item.height;
 }
 export function center(item: Item): Point {
   return { x: item.x + item.width / 2, y: item.y + renderedHeight(item) / 2 };

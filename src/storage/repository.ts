@@ -5,6 +5,7 @@ export type StorageLike = Pick<
   Storage,
   "getItem" | "setItem" | "removeItem" | "key" | "length"
 >;
+export class SaveConflict extends Error {}
 const PREFIX = "vizio.project.";
 export function createRepository(storage: StorageLike) {
   return {
@@ -25,9 +26,19 @@ export function createRepository(storage: StorageLike) {
       projects.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       return { projects, unreadableKeys };
     },
-    save(project: Project) {
+    revision(id: string) {
+      return storage.getItem(PREFIX + id);
+    },
+    save(project: Project, expectedRevision?: string | null) {
       const valid = parseProject(project);
-      storage.setItem(PREFIX + valid.id, JSON.stringify(valid));
+      const data = JSON.stringify(valid);
+      if (
+        expectedRevision !== undefined &&
+        storage.getItem(PREFIX + valid.id) !== expectedRevision
+      )
+        throw new SaveConflict("This project changed in another tab.");
+      storage.setItem(PREFIX + valid.id, data);
+      return data;
     },
     remove(id: string) {
       storage.removeItem(PREFIX + id);

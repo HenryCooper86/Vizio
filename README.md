@@ -53,6 +53,8 @@ Shortcuts do not edit the canvas while typing in a field. Undo tracks the last 1
 
 Committed edits autosave after 400 milliseconds. **Saved on this device** means the document was written to this browser's local storage. Projects are specific to the browser and website address; clearing site data removes them. Export editable JSON for durable backups and device transfer.
 
+An unchanged tab does not rewrite saved work. If a dirty tab detects that another tab has changed the stored project, it keeps the local draft and shows a save conflict. Download JSON before reloading; import that backup as a separate concept to retain both versions.
+
 If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema version 1 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
 
 This release supports conceptual layout and communication. Coverage and dimensions use canvas units, with no physical simulation, calibrated sensor range, CAD accuracy, 3D models, cloud sync, or simultaneous collaboration.
