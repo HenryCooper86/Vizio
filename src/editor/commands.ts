@@ -17,7 +17,7 @@ function patchItem(item:Item,patch:ItemPatch):Item {
   if(item.locked&&patch.locked===undefined)return item;
   if(patch.locked!==undefined)next.locked=patch.locked;
   if(item.locked)return next;
-  for(const key of ['x','y','width','height','rotation'] as const){const value=patch[key];if(value!==undefined){if(!Number.isFinite(value))return item;next[key]=clamp(value,...(key==='x'||key==='y'?[-100000,100000] as const:key==='rotation'?[-360,360] as const:[8,10000] as const));}}
+  for(const key of ['x','y','width','height','rotation'] as const){const value=patch[key];if(value!==undefined){if(!Number.isFinite(value))return item;const [min,max]=key==='x'||key==='y'?[-100000,100000]:key==='rotation'?[-360,360]:[8,10000];next[key]=clamp(value,min,max);}}
   if(patch.label!==undefined)next.label=patch.label.slice(0,160);
   if(patch.color!==undefined&&/^#[\da-f]{6}$/i.test(patch.color))next.color=patch.color;
   if(next.kind==='note'&&patch.text!==undefined)next.text=patch.text.slice(0,2000);
