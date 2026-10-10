@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { loadDisabledPacks, packOf, runChecks, saveDisabledPacks } from "./checks";
+import { packOf, runChecks } from "./checks";
+import { parseProject } from "../model/schema";
 import { applyCommand } from "./commands";
 import { createTemplate } from "../model/templates";
 import type { ComponentItem, Project } from "../model/types";
@@ -189,18 +190,6 @@ describe("power domain checks", () => {
 });
 
 describe("advisory packs", () => {
-  const memory = (): Storage =>
-    ({
-      getItem: (k: string) => store[k] ?? null,
-      setItem: (k: string, v: string) => {
-        store[k] = v;
-      },
-      removeItem: (k: string) => delete store[k],
-      length: 0,
-      clear: () => {},
-      key: () => null,
-    }) as unknown as Storage;
-  let store: Record<string, string> = {};
   it("maps every finding id to a pack", () => {
     const p = createTemplate("helmet");
     const findings = runChecks(p);
@@ -208,12 +197,47 @@ describe("advisory packs", () => {
     for (const finding of findings) expect(packOf(finding)).not.toBeNull();
   });
 
-  it("persists disabled packs and tolerates corrupt storage", () => {
-    const storage = memory();
-    saveDisabledPacks(storage, new Set(["wiring", "bogus"]));
-    expect([...loadDisabledPacks(storage)]).toEqual(["wiring"]);
-    storage.setItem("vizio.checks.disabled", "{not json");
-    expect(loadDisabledPacks(storage).size).toBe(0);
-    expect(loadDisabledPacks(undefined).size).toBe(0);
+  it("honors per-project advisory settings and round-trips them", () => {
+    const base = createTemplate("helmet");
+    const verbose = runChecks(base);
+    // Silencing the power pack removes every power-family finding.
+    const quiet = runChecks({
+      ...base,
+      advisories: { disabledPacks: ["power"] },
+    });
+    expect(quiet.length).toBeLessThan(verbose.length);
+    expect(
+      quiet.some((f) => f.id.startsWith("power:") || f.id.startsWith("domain:") || f.id.startsWith("source:")),
+    ).toBe(false);
+    // The MIPI limit adapts: a 2.5 m run warns at the 1 m default but not at 3 m.
+    const camera = byAsset(base, "microcamera");
+    const imu = byAsset(base, "imu");
+    imu.pose3d = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+    camera.pose3d = { x: 2.5, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+    base.connections = [
+      {
+        id: "m1",
+        source: camera.id,
+        target: imu.id,
+        kind: "data" as const,
+        technology: "MIPI CSI-2",
+        label: "",
+        arrow: true,
+        color: "#000000",
+      },
+    ];
+    expect(runChecks(base).some((f) => f.id === "mipi:m1")).toBe(true);
+    expect(
+      runChecks({ ...base, advisories: { mipiMaxLength: 3 } }).some(
+        (f) => f.id === "mipi:m1",
+      ),
+    ).toBe(false);
+    // Advisory settings travel through the document schema.
+    const parsed = parseProject(
+      JSON.parse(
+        JSON.stringify({ ...base, advisories: { disabledPacks: ["wiring"], mipiMaxLength: 2.5 } }),
+      ),
+    );
+    expect(parsed.advisories).toEqual({ disabledPacks: ["wiring"], mipiMaxLength: 2.5 });
   });
 });

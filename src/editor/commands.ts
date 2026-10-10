@@ -87,6 +87,11 @@ export type Command =
       asset: VehicleAsset;
       view: VehicleView;
       customModelId?: string;
+    }
+  | {
+      /** Advisory check preferences; empty normalizes to absent. */
+      type: "setAdvisories";
+      advisories: Project["advisories"];
     };
 export function allItems(p: Project): Item[] {
   return [...(p.vehicle ? [p.vehicle] : []), ...p.items];
@@ -638,6 +643,25 @@ export function applyCommand(p: Project, c: Command): Project {
             : p.items,
         };
       }
+      break;
+    }
+    case "setAdvisories": {
+      const advisories = c.advisories;
+      const normalized =
+        advisories &&
+        ((advisories.disabledPacks?.length ?? 0) > 0 ||
+          advisories.mipiMaxLength !== undefined)
+          ? {
+              ...(advisories.disabledPacks?.length
+                ? { disabledPacks: advisories.disabledPacks }
+                : {}),
+              ...(advisories.mipiMaxLength !== undefined
+                ? { mipiMaxLength: advisories.mipiMaxLength }
+                : {}),
+            }
+          : undefined;
+      if (normalized ?? p.advisories)
+        next = { ...p, ...(normalized ? { advisories: normalized } : { advisories: undefined }) };
       break;
     }
   }

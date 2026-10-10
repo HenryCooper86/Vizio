@@ -15,6 +15,16 @@ import type { PresentationScene, PresentationView } from "../model/types";
 import type { SequenceState } from "./sequence";
 import { MAX_RECORDING_SECONDS } from "./recording";
 
+/** Caption starting points covering the beats of a hardware walkthrough. */
+const CAPTION_PRESETS = [
+  { value: "Concept overview", text: "The full concept: platform, sensors, compute, and power in one view." },
+  { value: "Sensor coverage", text: "Perception layout — note each sensor's field of view and blind spots." },
+  { value: "Power distribution", text: "How power flows from the source to every module, medium by medium." },
+  { value: "Wiring & mediums", text: "Data paths: which links carry CAN, MIPI CSI-2, GMSL2, or Ethernet." },
+  { value: "Exploded assembly", text: "The assembly pulled apart — where every part mounts and why." },
+  { value: "Next steps", text: "Open questions and the next iteration of this concept." },
+] as const;
+
 export function Storyboard({
   scenes,
   onChange,
@@ -199,6 +209,27 @@ export function Storyboard({
                   update(current.id, { caption: e.target.value });
               }}
             />
+          </label>
+          <label className="caption-preset">
+            Caption preset
+            <select
+              aria-label="Caption preset"
+              value=""
+              onChange={(e) => {
+                const preset = CAPTION_PRESETS.find(
+                  (p) => p.value === e.target.value,
+                );
+                if (preset) update(current.id, { caption: preset.text });
+                e.target.value = "";
+              }}
+            >
+              <option value="">Insert a starting point…</option>
+              {CAPTION_PRESETS.map((preset) => (
+                <option key={preset.value} value={preset.value}>
+                  {preset.value}
+                </option>
+              ))}
+            </select>
           </label>
           <div className="storyboard-duration">
             <label>

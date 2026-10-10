@@ -10,29 +10,45 @@ import type { Editor } from "../editor/useEditor";
 import {
   runChecks,
   packOf,
-  loadDisabledPacks,
-  saveDisabledPacks,
   CHECK_PACKS,
+  DEFAULT_MIPI_MAX,
 } from "../editor/checks";
+import type { AdvisorySettings } from "../model/types";
 
 /**
  * Advisory prototype findings below the inspector. Clicking a finding
- * selects the related item; findings never block editing or export. Rule
- * families can be silenced per device from the pack settings.
+ * selects the related item; findings never block editing or export. Pack
+ * and threshold preferences live in the project, so they travel with share
+ * links and bundles, and every change is one undo step.
  */
 export function ChecksPanel({ editor }: { editor: Editor }) {
-  const all = useMemo(() => runChecks(editor.project), [editor.project]);
-  const [disabled, setDisabled] = useState(() => loadDisabledPacks(window.localStorage));
+  const findings = useMemo(() => runChecks(editor.project), [editor.project]);
+  const advisories = editor.project.advisories;
+  const disabled = new Set(advisories?.disabledPacks ?? []);
   const [open, setOpen] = useState(true),
     [packsOpen, setPacksOpen] = useState(false);
-  const findings = all.filter((f) => !disabled.has(packOf(f) ?? ""));
+  const hiddenCount = disabled.size
+    ? // Approximate the hidden total by re-running with every pack enabled.
+      runChecks({ ...editor.project, advisories: undefined }).length -
+      findings.length
+    : 0;
+  function update(next: AdvisorySettings | undefined) {
+    editor.dispatch({ type: "setAdvisories", advisories: next });
+  }
   function togglePack(id: string) {
     const next = new Set(disabled);
     next.has(id) ? next.delete(id) : next.add(id);
-    setDisabled(next);
-    saveDisabledPacks(window.localStorage, next);
+    update(
+      next.size || advisories?.mipiMaxLength !== undefined
+        ? {
+            ...(next.size ? { disabledPacks: [...next] } : {}),
+            ...(advisories?.mipiMaxLength !== undefined
+              ? { mipiMaxLength: advisories.mipiMaxLength }
+              : {}),
+          }
+        : undefined,
+    );
   }
-  const hidden = all.length - findings.length;
   const packsControls = (
     <>
       <button
@@ -43,20 +59,43 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         <Settings2 size={13} /> Advisory packs
       </button>
       {packsOpen && (
-        <ul className="packs-list">
+        <div className="packs-list">
           {CHECK_PACKS.map((pack) => (
-            <li key={pack.id}>
-              <label title={pack.description}>
-                <input
-                  type="checkbox"
-                  checked={!disabled.has(pack.id)}
-                  onChange={() => togglePack(pack.id)}
-                />
-                <span>{pack.label}</span>
-              </label>
-            </li>
+            <label key={pack.id} title={pack.description}>
+              <input
+                type="checkbox"
+                checked={!disabled.has(pack.id)}
+                onChange={() => togglePack(pack.id)}
+              />
+              <span>{pack.label}</span>
+            </label>
           ))}
-        </ul>
+          <label
+            className="pack-threshold"
+            title="Longest MIPI CSI-2 run (meters of 3D separation) before the advisory fires"
+          >
+            <span>MIPI limit (m)</span>
+            <input
+              type="number"
+              aria-label="MIPI CSI-2 advisory limit in meters"
+              min={0.2}
+              max={20}
+              step={0.1}
+              key={advisories?.mipiMaxLength ?? "default"}
+              defaultValue={advisories?.mipiMaxLength ?? DEFAULT_MIPI_MAX}
+              onBlur={(e) => {
+                const value = Number(e.target.value);
+                if (!Number.isFinite(value)) return;
+                const clamped = Math.min(20, Math.max(0.2, value));
+                update({
+                  ...(disabled.size ? { disabledPacks: [...disabled] } : {}),
+                  mipiMaxLength:
+                    clamped === DEFAULT_MIPI_MAX ? undefined : clamped,
+                });
+              }}
+            />
+          </label>
+        </div>
       )}
     </>
   );
@@ -66,7 +105,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         <p>
           <ShieldCheck size={15} />{" "}
           {disabled.size
-            ? `No findings in enabled packs · ${hidden} hidden`
+            ? `No findings in enabled packs · ${hiddenCount} hidden`
             : "No prototype findings"}
         </p>
         {packsControls}
@@ -94,7 +133,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         <span>
           {findings.length} finding{findings.length > 1 ? "s" : ""}
           {warnings ? ` · ${warnings} warning${warnings > 1 ? "s" : ""}` : ""}
-          {hidden ? ` · ${hidden} hidden` : ""}
+          {hiddenCount ? ` · ${hiddenCount} hidden` : ""}
         </span>
         <ChevronDown size={13} className={open ? "rotated" : ""} />
       </button>
@@ -123,7 +162,10 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         </ul>
       )}
       {packsControls}
-      <p className="checks-note">Advisory — Vizio does not certify designs.</p>
+      <p className="checks-note">
+        Advisory — Vizio does not certify designs. Preferences are saved with
+        this concept.
+      </p>
     </section>
   );
 }

@@ -1,8 +1,10 @@
 import { ComponentArt } from "../assets/ComponentArt";
 import { TEMPLATES, createTemplate } from "../model/templates";
 import { VehicleArt } from "../assets/VehicleArt";
+import { Scene } from "../canvas/Scene";
+import { contentBounds } from "../editor/geometry";
 import { useRef, useState } from "react";
-import { Plus, Upload, FolderOpen, Trash2, Check } from "lucide-react";
+import { Plus, Upload, Trash2, Check } from "lucide-react";
 import type { ProjectsController } from "../storage/useProjects";
 import { parseImport } from "../storage/repository";
 import type { ModelRepository } from "../assets/modelStore";
@@ -115,52 +117,62 @@ export function ProjectDialog({
           <Plus size={16} /> New concept
         </button>
       </form>
-      {projects.projects.map((p) => (
-        <div
-          className={`project-row ${p.id === active ? "current" : ""}`}
-          key={p.id}
-        >
-          <button
-            className="project-open"
-            aria-label={`Open ${p.name}`}
-            onClick={() => {
-              if (p.id === active || projects.open(p)) onClose();
-            }}
+      {projects.projects.map((p) => {
+        const bounds = contentBounds(p);
+        return (
+          <div
+            className={`project-row ${p.id === active ? "current" : ""}`}
+            key={p.id}
           >
-            <FolderOpen size={21} />
-            <span>
-              <strong>{p.name}</strong>
-              <small>
-                {p.items.filter((i) => i.kind === "component").length}{" "}
-                components · {new Date(p.updatedAt).toLocaleDateString()}
-              </small>
-            </span>
-            {p.id === active && <Check size={15} />}
-          </button>
-          {deleting === p.id ? (
-            <div className="delete-confirm">
-              <span>Delete?</span>
-              <button
-                onClick={() => {
-                  if (projects.remove(p.id)) setDeleting(null);
-                }}
-              >
-                Yes
-              </button>
-              <button onClick={() => setDeleting(null)}>Cancel</button>
-            </div>
-          ) : (
             <button
-              aria-label={`Delete ${p.name}`}
-              title="Delete project"
-              className="icon-button"
-              onClick={() => setDeleting(p.id)}
+              className="project-open"
+              aria-label={`Open ${p.name}`}
+              onClick={() => {
+                if (p.id === active || projects.open(p)) onClose();
+              }}
             >
-              <Trash2 size={15} />
+              <svg
+                className="project-thumb"
+                role="img"
+                aria-hidden="true"
+                viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+              >
+                <Scene project={p} idPrefix={`project-${p.id}`} />
+              </svg>
+              <span>
+                <strong>{p.name}</strong>
+                <small>
+                  {p.items.filter((i) => i.kind === "component").length}{" "}
+                  components · {new Date(p.updatedAt).toLocaleDateString()}
+                </small>
+              </span>
+              {p.id === active && <Check size={15} />}
             </button>
-          )}
-        </div>
-      ))}
+            {deleting === p.id ? (
+              <div className="delete-confirm">
+                <span>Delete?</span>
+                <button
+                  onClick={() => {
+                    if (projects.remove(p.id)) setDeleting(null);
+                  }}
+                >
+                  Yes
+                </button>
+                <button onClick={() => setDeleting(null)}>Cancel</button>
+              </div>
+            ) : (
+              <button
+                aria-label={`Delete ${p.name}`}
+                title="Delete project"
+                className="icon-button"
+                onClick={() => setDeleting(p.id)}
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
+          </div>
+        );
+      })}
       {projects.unreadable.length > 0 && (
         <p className="dialog-error">
           {projects.unreadable.length} saved record(s) could not be read. They

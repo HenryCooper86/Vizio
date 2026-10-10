@@ -138,6 +138,15 @@ const schema = z
     presentation: z
       .strictObject({ scenes: z.array(presentationScene).max(30) })
       .optional(),
+    advisories: z
+      .strictObject({
+        disabledPacks: z
+          .array(z.enum(["power", "wiring", "assembly"]))
+          .max(3)
+          .optional(),
+        mipiMaxLength: z.number().min(0.2).max(20).optional(),
+      })
+      .optional(),
     visualStyle: z.enum(["realistic", "cad", "stylized"]).optional(),
     groups: z
       .array(z.strictObject({ id, name: z.string().min(1).max(80) }))

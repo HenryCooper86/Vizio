@@ -76,3 +76,56 @@ describe("storyboard editing", () => {
     expect(source.map((s) => s.id)).toEqual(["1", "2"]);
   });
 });
+
+describe("caption presets and showcase shots", () => {
+  it("inserts a preset caption into the selected scene", () => {
+    const changed = fixture();
+    const preset = screen.getByRole("combobox", { name: "Caption preset" });
+    fireEvent.change(preset, { target: { value: "Power distribution" } });
+    expect(changed).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        caption: expect.stringContaining("power flows"),
+      }),
+      source[1],
+    ]);
+    // The picker resets so the same preset can be re-inserted later.
+    expect(preset).toHaveValue("");
+  });
+
+  it("appends auto-framed showcase shots and selects the first", () => {
+    const changed = fixture();
+    const select = vi.fn();
+    const shots = source.map((scene, i) => ({ ...scene, id: `shot-${i}` }));
+    function ShowcaseFixture() {
+      const [scenes, setScenes] = useState(source);
+      return (
+        <Storyboard
+          scenes={scenes}
+          selected="1"
+          select={(s) => select(s)}
+          capture={() => structuredClone(view)}
+          autoFrame={() => shots}
+          onChange={(next) => {
+            changed(next);
+            setScenes(next);
+          }}
+          state="idle"
+          busy={false}
+          supported={true}
+          onPlay={vi.fn()}
+          onPause={vi.fn()}
+          onResume={vi.fn()}
+          onStop={vi.fn()}
+          onRecord={vi.fn()}
+        />
+      );
+    }
+    cleanup();
+    render(<ShowcaseFixture />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Add showcase shots/ }),
+    );
+    expect(changed).toHaveBeenLastCalledWith([...source, ...shots]);
+    expect(select).toHaveBeenCalledWith(shots[0]);
+  });
+});

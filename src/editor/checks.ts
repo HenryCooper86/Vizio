@@ -49,37 +49,23 @@ export function packOf(finding: CheckFinding): CheckPackId | null {
   return null;
 }
 
-const PACK_STORAGE_KEY = "vizio.checks.disabled";
-
-export function loadDisabledPacks(storage: Storage | undefined): Set<string> {
-  if (!storage) return new Set();
-  try {
-    const raw = JSON.parse(storage.getItem(PACK_STORAGE_KEY) ?? "[]");
-    const valid = new Set(CHECK_PACKS.map((p) => p.id as string));
-    return new Set(Array.isArray(raw) ? raw.filter((id) => valid.has(id)) : []);
-  } catch {
-    return new Set();
-  }
-}
-
-export function saveDisabledPacks(
-  storage: Storage | undefined,
-  disabled: Set<string>,
-) {
-  if (!storage) return;
-  try {
-    storage.setItem(PACK_STORAGE_KEY, JSON.stringify([...disabled]));
-  } catch {
-    // Preferences are best-effort; findings still render.
-  }
-}
+/** Default MIPI CSI-2 advisory limit in meters of 3D separation. */
+export const DEFAULT_MIPI_MAX = 1;
 
 /**
- * Advisory prototype findings derived from the document. Checks catch
- * omissions; they do not certify designs and never block editing or export.
+ * Advisory prototype findings derived from the document, honoring its
+ * advisory settings: silenced packs disappear and the MIPI limit adapts.
+ * Checks catch omissions; they do not certify designs and never block
+ * editing or export.
  */
 export function runChecks(project: Project): CheckFinding[] {
   const findings: CheckFinding[] = [];
+  const silenced = new Set(project.advisories?.disabledPacks ?? []);
+  const hidden = (finding: CheckFinding) =>
+    silenced.has(packOf(finding) ?? "__none__");
+  const push = (finding: CheckFinding) => {
+    if (!hidden(finding)) findings.push(finding);
+  };
   const components = project.items.filter(
     (i): i is ComponentItem => i.kind === "component",
   );
@@ -104,7 +90,7 @@ export function runChecks(project: Project): CheckFinding[] {
       ports.some((port) => port.kind === "power" && port.direction === "in") &&
       !powered.has(item.id)
     )
-      findings.push({
+      push({
         id: `power:${item.id}`,
         severity: "warning",
         itemId: item.id,
@@ -115,7 +101,7 @@ export function runChecks(project: Project): CheckFinding[] {
       ports.some((port) => port.kind === "data" && port.direction === "out") &&
       !wired.has(item.id)
     )
-      findings.push({
+      push({
         id: `output:${item.id}`,
         severity: "info",
         itemId: item.id,
@@ -127,7 +113,7 @@ export function runChecks(project: Project): CheckFinding[] {
         ? mountDefinition(host, item.mount.mountId)
         : null;
       if (!host || !mount)
-        findings.push({
+        push({
           id: `mount:${item.id}`,
           severity: "warning",
           itemId: item.id,
@@ -156,7 +142,7 @@ export function runChecks(project: Project): CheckFinding[] {
     if (domains.size < 2) continue;
     const item = byId.get(itemId);
     if (!item) continue;
-    findings.push({
+    push({
       id: `domain:${item.id}`,
       severity: "warning",
       itemId: item.id,
@@ -176,7 +162,7 @@ export function runChecks(project: Project): CheckFinding[] {
         edge.target !== item.id,
     );
     if (!outgoing)
-      findings.push({
+      push({
         id: `source:${item.id}`,
         severity: "info",
         itemId: item.id,
@@ -193,7 +179,7 @@ export function runChecks(project: Project): CheckFinding[] {
     const item = byId.get(itemId);
     const port = item ? (PORTS[item.asset] ?? []).find((p) => p.id === portId) : null;
     if (!item || !port || port.direction === "bus") continue;
-    findings.push({
+    push({
       id: `port:${key}`,
       severity: "warning",
       itemId: item.id,
@@ -206,7 +192,7 @@ export function runChecks(project: Project): CheckFinding[] {
     const target = byId.get(edge.target);
     if (!source) continue;
     if (edge.technology === "GMSL2" && !isCameraAsset(source.asset))
-      findings.push({
+      push({
         id: `gmsl:${edge.id}`,
         severity: "warning",
         connectionId: edge.id,
@@ -224,8 +210,8 @@ export function runChecks(project: Project): CheckFinding[] {
         source.pose3d.y - target.pose3d.y,
         source.pose3d.z - target.pose3d.z,
       );
-      if (meters > 1)
-        findings.push({
+      if (meters > (project.advisories?.mipiMaxLength ?? DEFAULT_MIPI_MAX))
+        push({
           id: `mipi:${edge.id}`,
           severity: "info",
           connectionId: edge.id,

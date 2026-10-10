@@ -2571,3 +2571,29 @@ kbd {
   color: #5d7080;
   cursor: pointer;
 }
+.packs-list .pack-threshold {
+  justify-content: space-between;
+}
+.packs-list .pack-threshold input {
+  width: 58px;
+}
+
+/* Project gallery thumbnails */
+.project-thumb {
+  width: 64px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfdfe;
+  overflow: hidden;
+}
+.project-open {
+  align-items: center;
+}
+.caption-preset {
+  margin-top: -4px;
+}
+.caption-preset select {
+  width: 100%;
+}

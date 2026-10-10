@@ -100,8 +100,15 @@ export type PresentationScene = PresentationView & {
   caption: string;
   duration: number;
 };
+/** Per-concept advisory preferences; travels with the document. */
+export type AdvisorySettings = {
+  disabledPacks?: string[];
+  mipiMaxLength?: number;
+};
 export type Project = {
   presentation?: { scenes: PresentationScene[] };
+  /** Advisory check settings: silenced rule packs and the MIPI run limit. */
+  advisories?: AdvisorySettings;
   schemaVersion: 3;
   visualStyle?: VisualStyle;
   groups: ItemGroup[];
