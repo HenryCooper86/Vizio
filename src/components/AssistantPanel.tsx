@@ -1,0 +1,658 @@
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  MessageSquarePlus,
+  Settings2,
+  Sparkles,
+  Square,
+  X,
+} from "lucide-react";
+import type { Editor } from "../editor/useEditor";
+import type { Project } from "../model/types";
+import { Scene } from "../canvas/Scene";
+import { contentBounds } from "../editor/geometry";
+import {
+  PROVIDERS,
+  requestAssistant,
+  type ChatMessage,
+  type Settings,
+} from "../ai/client";
+import { buildProposal } from "../ai/operations";
+import {
+  clearConversation,
+  loadConversation,
+  saveConversation,
+} from "../ai/conversations";
+import "../ai/assistant.css";
+
+type Proposal = { base: Project; project: Project; summary: string[] };
+const starters = [
+  {
+    label: "Add a compact camera",
+    prompt:
+      "Add a compact camera to this concept with an appropriate placement.",
+  },
+  {
+    label: "Explain my sensor concept",
+    prompt:
+      "Explain this sensor concept and suggest what I should consider next.",
+  },
+  {
+    label: "Draft 3 presentation scenes",
+    prompt: "Draft 3 presentation scenes that tell the story of this concept.",
+  },
+];
+function redact(text: string, key: string) {
+  return key ? text.split(key).join("[API key removed]") : text;
+}
+function ProposalDetails({ base, project }: Proposal) {
+  const previousItems = [
+    ...(base.vehicle ? [base.vehicle] : []),
+    ...base.items,
+  ];
+  const nextItems = [
+    ...(project.vehicle ? [project.vehicle] : []),
+    ...project.items,
+  ];
+  const itemIds = [
+    ...new Set([...previousItems, ...nextItems].map((item) => item.id)),
+  ];
+  const scenesChanged =
+    JSON.stringify(base.presentation) !== JSON.stringify(project.presentation);
+  return (
+    <details className="assistant-exact-changes">
+      <summary>Review exact changes</summary>
+      {base.name !== project.name && (
+        <p>
+          Concept name: {base.name} → {project.name}
+        </p>
+      )}
+      {base.visualStyle !== project.visualStyle && (
+        <p>
+          Visual style: {base.visualStyle ?? "realistic"} →{" "}
+          {project.visualStyle ?? "realistic"}
+        </p>
+      )}
+      {itemIds.map((id) => {
+        const before = previousItems.find((item) => item.id === id),
+          after = nextItems.find((item) => item.id === id);
+        if (JSON.stringify(before) === JSON.stringify(after)) return null;
+        const keys = [
+          ...new Set([
+            ...Object.keys(before ?? {}),
+            ...Object.keys(after ?? {}),
+          ]),
+        ].filter((key) => key !== "id");
+        return (
+          <section key={id}>
+            <h4>
+              {after?.label || before?.label || id}
+              {!before ? " · Added" : !after ? " · Removed" : ""}
+            </h4>
+            <dl>
+              {keys.map((key) => {
+                const oldValue = before
+                  ? (before as unknown as Record<string, unknown>)[key]
+                  : undefined;
+                const newValue = after
+                  ? (after as unknown as Record<string, unknown>)[key]
+                  : undefined;
+                if (JSON.stringify(oldValue) === JSON.stringify(newValue))
+                  return null;
+                return (
+                  <div key={key}>
+                    <dt>
+                      {key === "pose3d"
+                        ? "3D pose (position, rotation, scale)"
+                        : key === "groupId"
+                          ? "Group"
+                          : key}
+                    </dt>
+                    <dd>
+                      <span>
+                        {oldValue === undefined
+                          ? "—"
+                          : JSON.stringify(oldValue)}
+                      </span>
+                      <span aria-label="changes to"> → </span>
+                      <span>
+                        {newValue === undefined
+                          ? "—"
+                          : JSON.stringify(newValue)}
+                      </span>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
+        );
+      })}
+      {JSON.stringify(base.connections) !==
+        JSON.stringify(project.connections) && (
+        <section>
+          <h4>Connections</h4>
+          <p>Before</p>
+          <pre>{JSON.stringify(base.connections, null, 2)}</pre>
+          <p>Proposed</p>
+          <pre>{JSON.stringify(project.connections, null, 2)}</pre>
+        </section>
+      )}
+      {JSON.stringify(base.groups) !== JSON.stringify(project.groups) && (
+        <section>
+          <h4>Groups</h4>
+          <p>
+            {JSON.stringify(base.groups)} → {JSON.stringify(project.groups)}
+          </p>
+        </section>
+      )}
+      {scenesChanged && (
+        <section>
+          <h4>
+            Proposed presentation · {project.presentation?.scenes.length ?? 0}{" "}
+            scenes
+          </h4>
+          <p>
+            Replaces the previous {base.presentation?.scenes.length ?? 0}{" "}
+            scenes.
+          </p>
+          {project.presentation?.scenes.map((scene, index) => (
+            <article key={scene.id}>
+              <span>Scene {index + 1}</span>
+              <strong>{scene.name}</strong>
+              <p>{scene.caption || "No caption"}</p>
+              <p>Duration: {scene.duration} seconds</p>
+              <p>
+                Camera: {scene.camera.position.join(", ")} · Target:{" "}
+                {scene.camera.target.join(", ")}
+              </p>
+              <p>
+                Explosion: {scene.explosion.amount} ({scene.explosion.mode}) ·
+                Grid: {scene.grid ? "on" : "off"} · Orbit:{" "}
+                {scene.orbit ? "on" : "off"}
+              </p>
+            </article>
+          ))}
+        </section>
+      )}
+    </details>
+  );
+}
+export function AssistantPanel({
+  editor,
+  onClose,
+}: {
+  editor: Editor;
+  onClose: () => void;
+}) {
+  const projectId = editor.committedProject.id;
+  const [settings, setSettings] = useState<Settings>({
+    provider: "openai",
+    model: "",
+    apiKey: "",
+  });
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [messages, setMessages] = useState<ChatMessage[]>(() =>
+    loadConversation(projectId),
+  );
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [storageError, setStorageError] = useState(false);
+  const current = useRef(editor);
+  current.current = editor;
+  const request = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const closed = useRef(false);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const messagesEnd = useRef<HTMLDivElement>(null);
+  const proposalRef = useRef<Proposal | null>(null);
+  proposalRef.current = proposal;
+  const uid = useId();
+  const provider =
+    PROVIDERS.find((p) => p.id === settings.provider)?.name ??
+    settings.provider;
+  const ready = !!settings.apiKey.trim() && !!settings.model.trim();
+  const stale = proposal !== null && proposal.base !== editor.committedProject;
+  const bounds = proposal ? contentBounds(proposal.project) : null;
+  useEffect(() => {
+    mounted.current = true;
+    const previous = document.activeElement as HTMLElement | null;
+    closeButton.current?.focus();
+    return () => {
+      mounted.current = false;
+      request.current?.abort();
+      request.current = null;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
+  useEffect(() => {
+    setMessages(loadConversation(projectId));
+    setProposal(null);
+    setDraft("");
+    setBusy(false);
+    setError("");
+    setNotice("");
+    setStorageError(false);
+    return () => {
+      request.current?.abort();
+      request.current = null;
+    };
+  }, [projectId]);
+  useEffect(() => {
+    messagesEnd.current?.scrollIntoView?.({
+      block: "nearest",
+      behavior: "smooth",
+    });
+  }, [messages, busy, proposal]);
+  function stop() {
+    request.current?.abort();
+    request.current = null;
+    setBusy(false);
+    setNotice("Response stopped. You can send another message.");
+  }
+  function close() {
+    closed.current = true;
+    request.current?.abort();
+    request.current = null;
+    setSettings((value) => ({ ...value, apiKey: "" }));
+    onClose();
+  }
+  function persist(next: ChatMessage[]) {
+    const bounded = next.slice(-80);
+    setMessages(bounded);
+    setStorageError(!saveConversation(projectId, bounded));
+  }
+  async function send() {
+    if (
+      request.current ||
+      closed.current ||
+      !ready ||
+      !draft.trim() ||
+      current.current.isGesturing
+    )
+      return;
+    const base = current.current.committedProject;
+    const controller = new AbortController();
+    request.current = controller;
+    const next: ChatMessage[] = [
+      ...messages.slice(-79),
+      { role: "user", content: redact(draft.trim(), settings.apiKey.trim()) },
+    ];
+    persist(next);
+    setDraft("");
+    setProposal(null);
+    setError("");
+    setNotice("");
+    setBusy(true);
+    setSettingsOpen(false);
+    const active = () =>
+      mounted.current &&
+      !closed.current &&
+      request.current === controller &&
+      !controller.signal.aborted &&
+      current.current.committedProject.id === base.id;
+    try {
+      const response = await requestAssistant({
+        settings: {
+          ...settings,
+          model: settings.model.trim(),
+          apiKey: settings.apiKey.trim(),
+        },
+        messages: next,
+        project: base,
+        selectedIds: [...current.current.selectedIds],
+        signal: controller.signal,
+      });
+      if (!active()) return;
+      const text = redact(response.text, settings.apiKey.trim());
+      if (text) persist([...next, { role: "assistant", content: text }]);
+      if (response.edits !== undefined) {
+        const built = buildProposal(base, response.edits);
+        setProposal({ ...built, base });
+      }
+    } catch (cause) {
+      if (active())
+        setError(
+          redact(
+            cause instanceof Error
+              ? cause.message
+              : "Could not complete this request. Check your settings and try again.",
+            settings.apiKey.trim(),
+          ).slice(0, 700),
+        );
+    } finally {
+      if (active()) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  function apply() {
+    const pending = proposalRef.current;
+    if (!pending || current.current.isGesturing) return;
+    if (!current.current.restoreRevision(pending.project, pending.base)) {
+      setError(
+        "Your project changed. Discard this preview and ask again using the current project.",
+      );
+      return;
+    }
+    proposalRef.current = null;
+    setProposal(null);
+    setNotice("Changes applied. Undo returns to your previous work.");
+  }
+  return (
+    <aside
+      className="assistant-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-label="AI assistant"
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape") {
+          event.preventDefault();
+          close();
+        }
+      }}
+    >
+      <header className="assistant-heading">
+        <div className="assistant-title">
+          <span className="assistant-mark">
+            <Sparkles size={18} />
+          </span>
+          <div>
+            <h2>AI assistant</h2>
+            <p>Think it through. Try it on canvas.</p>
+          </div>
+        </div>
+        <button
+          ref={closeButton}
+          className="icon-button"
+          aria-label="Close AI assistant"
+          onClick={close}
+        >
+          <X size={19} />
+        </button>
+      </header>
+      <div className="assistant-context">
+        <span className="assistant-eyebrow">CURRENT CONCEPT</span>
+        <strong>{editor.committedProject.name}</strong>
+        <span>
+          {editor.committedProject.items.length} items ·{" "}
+          {editor.committedProject.presentation?.scenes.length ?? 0} scenes ·{" "}
+          {editor.selectedIds.length} selected
+        </span>
+      </div>
+      <div className="assistant-toolbar">
+        <button
+          aria-expanded={settingsOpen}
+          aria-controls={`${uid}-settings`}
+          onClick={() => setSettingsOpen(!settingsOpen)}
+        >
+          <Settings2 size={14} /> {provider} <ChevronDown size={13} />
+        </button>
+        <button
+          aria-label="New chat"
+          onClick={() => {
+            stop();
+            setMessages([]);
+            setDraft("");
+            setProposal(null);
+            setError("");
+            setNotice("");
+            setStorageError(!clearConversation(projectId));
+          }}
+        >
+          <MessageSquarePlus size={14} /> New chat
+        </button>
+      </div>
+      <div className="assistant-scroll">
+        {settingsOpen && (
+          <section
+            id={`${uid}-settings`}
+            className="assistant-settings"
+            aria-label="Assistant settings"
+          >
+            <div className="assistant-settings-title">
+              <strong>Connect a provider</strong>
+              <span>
+                {ready
+                  ? "Ready for your next message"
+                  : "No connection configured"}
+              </span>
+            </div>
+            <label htmlFor={`${uid}-provider`}>Provider</label>
+            <select
+              id={`${uid}-provider`}
+              value={settings.provider}
+              disabled={busy}
+              onChange={(event) =>
+                setSettings({
+                  provider: event.target.value,
+                  model: "",
+                  apiKey: "",
+                })
+              }
+            >
+              {PROVIDERS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <label htmlFor={`${uid}-model`}>Model</label>
+            <input
+              id={`${uid}-model`}
+              placeholder="Enter a model ID"
+              value={settings.model}
+              disabled={busy}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) =>
+                setSettings({ ...settings, model: event.target.value })
+              }
+            />
+            <label htmlFor={`${uid}-key`}>API key</label>
+            <input
+              id={`${uid}-key`}
+              type="password"
+              placeholder="Paste your provider API key"
+              value={settings.apiKey}
+              disabled={busy}
+              autoComplete="new-password"
+              spellCheck={false}
+              onChange={(event) =>
+                setSettings({ ...settings, apiKey: event.target.value })
+              }
+            />
+            <p>
+              Your key stays in memory and clears when this panel closes. It is
+              never saved with your project or chat.
+            </p>
+          </section>
+        )}
+        {messages.length === 0 && (
+          <section className="assistant-welcome">
+            <Sparkles size={25} />
+            <h3>What are you imagining?</h3>
+            <p>
+              Explore your concept, arrange components, or shape a presentation.
+              Preview every proposed edit before applying it.
+            </p>
+            <div className="assistant-starters">
+              {starters.map((starter) => (
+                <button
+                  key={starter.label}
+                  onClick={() => {
+                    setDraft(starter.prompt);
+                    input.current?.focus();
+                  }}
+                >
+                  {starter.label}
+                  <ArrowUp size={14} />
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+        <div
+          className="assistant-messages"
+          role="log"
+          aria-label="Conversation"
+          aria-live="polite"
+        >
+          {messages.map((message, index) => (
+            <article
+              key={index}
+              className={`assistant-message ${message.role}`}
+            >
+              <span>{message.role === "user" ? "You" : "Assistant"}</span>
+              <p>{message.content}</p>
+            </article>
+          ))}
+          {busy && (
+            <p className="assistant-thinking" role="status">
+              <span /> Thinking about your concept…
+            </p>
+          )}
+        </div>
+        {proposal && bounds && (
+          <section className="assistant-proposal" aria-label="Proposed changes">
+            <span className="assistant-eyebrow">PREVIEW · NOT APPLIED</span>
+            <h3>Proposed changes</h3>
+            <svg
+              role="img"
+              aria-label="Proposed layout preview"
+              viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+            >
+              <Scene project={proposal.project} idPrefix={`assistant-${uid}`} />
+            </svg>
+            <ul>
+              {proposal.summary.map((summary, index) => (
+                <li key={index}>{summary}</li>
+              ))}
+            </ul>
+            <p className="assistant-preview-note">
+              2D layout preview. Listed scene and 3D changes apply with the
+              proposal.
+            </p>
+            <ProposalDetails {...proposal} />
+            {stale && (
+              <p className="assistant-warning" role="status">
+                Your project changed since this request. Discard this preview
+                and ask again to regenerate it from your current work.
+              </p>
+            )}
+            {editor.isGesturing && (
+              <p className="assistant-warning">
+                Finish the current edit before applying changes.
+              </p>
+            )}
+            <div className="assistant-proposal-actions">
+              <button
+                className="primary-button"
+                disabled={stale || editor.isGesturing}
+                onClick={apply}
+              >
+                <Check size={14} /> Apply changes
+              </button>
+              <button
+                className="assistant-secondary"
+                onClick={() => {
+                  proposalRef.current = null;
+                  setProposal(null);
+                  setNotice("Proposal discarded. Your project is unchanged.");
+                }}
+              >
+                Discard
+              </button>
+            </div>
+          </section>
+        )}
+        {error && (
+          <p className="assistant-error" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="assistant-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {storageError && (
+          <p className="assistant-warning">
+            This chat could not be saved in this browser. You can keep using it
+            while the panel is open.
+          </p>
+        )}
+        <div ref={messagesEnd} />
+      </div>
+      <form
+        className="assistant-compose"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void send();
+        }}
+      >
+        {!ready && (
+          <p className="assistant-setup-hint">
+            Add a model and API key to send a message.
+          </p>
+        )}
+        {editor.isGesturing && (
+          <p className="assistant-setup-hint">
+            Finish the current edit before sending.
+          </p>
+        )}
+        <label className="sr-only" htmlFor={`${uid}-message`}>
+          Message
+        </label>
+        <div className="assistant-input">
+          <textarea
+            maxLength={12000}
+            id={`${uid}-message`}
+            ref={input}
+            rows={3}
+            value={draft}
+            placeholder="Ask about your concept…"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                event.preventDefault();
+                void send();
+              }
+            }}
+          />
+          {busy ? (
+            <button
+              type="button"
+              className="assistant-stop"
+              aria-label="Stop response"
+              onClick={stop}
+            >
+              <Square size={15} />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className="assistant-send"
+              aria-label="Send message"
+              disabled={!ready || !draft.trim() || editor.isGesturing}
+            >
+              <ArrowUp size={19} />
+            </button>
+          )}
+        </div>
+        <p className="assistant-disclosure">
+          Sending shares this project, selection, and chat with {provider}. Chat
+          text is saved in this browser.
+        </p>
+      </form>
+    </aside>
+  );
+}

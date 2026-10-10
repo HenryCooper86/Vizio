@@ -1,0 +1,360 @@
+import { describe, expect, it } from "vitest";
+import {
+  createProject,
+  createStarterProject,
+  makeComponent,
+} from "../model/projects";
+import { parseProject } from "../model/schema";
+import type { PresentationScene } from "../model/types";
+import { buildContext, buildProposal, editToolSchema } from "./operations";
+
+const scene = (): PresentationScene => ({
+  id: "overview",
+  name: "Overview",
+  caption: "Sensor layout",
+  duration: 5,
+  camera: { position: [5, 3, 5], target: [0, 1, 0] },
+  explosion: { amount: 0.5, mode: "assembly" },
+  grid: false,
+  orbit: false,
+});
+const add = (ref = "front") => ({
+  type: "add_component",
+  ref,
+  asset: "camera",
+  x: 20,
+  y: 30,
+});
+
+describe("AI edit proposals", () => {
+  it("resolves new references to isolated item IDs and connects them", () => {
+    const base = createProject();
+    const before = structuredClone(base);
+    const result = buildProposal(base, {
+      operations: [
+        add(),
+        { ...add("compute"), asset: "ecu" },
+        {
+          type: "update_item",
+          id: "front",
+          fields: { x: 50, label: "Front camera" },
+        },
+        { type: "connect", source: "front", target: "compute", label: "Video" },
+        {
+          type: "add_note",
+          ref: "note",
+          x: 5,
+          y: 6,
+          text: "Placement concept",
+        },
+      ],
+    });
+    expect(result.project.items[0]).toMatchObject({
+      asset: "camera",
+      x: 50,
+      y: 30,
+      label: "Front camera",
+    });
+    expect(result.project.items[0].id).not.toBe("front");
+    expect(result.project.connections[0]).toMatchObject({
+      source: result.project.items[0].id,
+      target: result.project.items[1].id,
+      label: "Video",
+    });
+    expect(result.project.items[2]).toMatchObject({
+      kind: "note",
+      text: "Placement concept",
+    });
+    expect(result.summary).toHaveLength(5);
+    expect(parseProject(result.project)).toEqual(result.project);
+    expect(base).toEqual(before);
+    result.project.vehicle!.label = "Different";
+    expect(base.vehicle!.label).toBe(before.vehicle!.label);
+  });
+
+  it("rejects atomically when a later operation references a missing item", () => {
+    const base = createStarterProject();
+    const before = structuredClone(base);
+    expect(() =>
+      buildProposal(base, {
+        operations: [
+          { type: "rename_project", name: "Changed" },
+          { type: "update_item", id: base.items[0].id, fields: { x: 3 } },
+          { type: "delete_item", id: "missing" },
+        ],
+      }),
+    ).toThrow();
+    expect(base).toEqual(before);
+  });
+
+  it.each(["update_item", "delete_item"])(
+    "rejects %s of a locked item",
+    (type) => {
+      const base = createProject();
+      expect(() =>
+        buildProposal(base, {
+          operations: [
+            {
+              type,
+              id: base.vehicle!.id,
+              ...(type === "update_item" ? { fields: { x: 2 } } : {}),
+            },
+          ],
+        }),
+      ).toThrow(/locked/i);
+    },
+  );
+
+  it("deletes an existing component and its incident connections", () => {
+    const base = createStarterProject();
+    const id = base.items[0].id;
+    const { project } = buildProposal(base, {
+      operations: [{ type: "delete_item", id }],
+    });
+    expect(project.items.some((item) => item.id === id)).toBe(false);
+    expect(
+      project.connections.some(
+        (edge) => edge.source === id || edge.target === id,
+      ),
+    ).toBe(false);
+    expect(base.items.some((item) => item.id === id)).toBe(true);
+  });
+
+  it.each([
+    [add(), add()],
+    [{ ...add(), asset: "invented" }],
+    [{ ...add(), asset: "car" }],
+    [{ type: "connect", source: "future", target: "front" }, add()],
+    [add(), { type: "connect", source: "front", target: "front" }],
+    [
+      { type: "add_note", ref: "note", x: 0, y: 0, text: "Hi" },
+      add(),
+      { type: "connect", source: "note", target: "front" },
+    ],
+    [
+      add(),
+      { type: "delete_item", id: "front" },
+      { type: "update_item", id: "front", fields: { x: 0 } },
+    ],
+  ])(
+    "rejects bad assets, references and connection endpoints %j",
+    (...operations) => {
+      expect(() => buildProposal(createProject(), { operations })).toThrow();
+    },
+  );
+
+  it("rejects references colliding with any base identity, even after deletion", () => {
+    const base = createStarterProject();
+    for (const id of [
+      base.id,
+      base.vehicle!.id,
+      base.items[0].id,
+      base.connections[0].id,
+    ]) {
+      expect(() => buildProposal(base, { operations: [add(id)] })).toThrow();
+    }
+    expect(() =>
+      buildProposal(base, {
+        operations: [
+          { type: "delete_item", id: base.items[0].id },
+          add(base.items[0].id),
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it.each([
+    null,
+    [],
+    {},
+    { operations: [] },
+    { operations: [add()], script: "alert(1)" },
+    { operations: Array.from({ length: 51 }, (_, i) => add(`ref${i}`)) },
+    { operations: [{ ...add(), x: NaN }] },
+    { operations: [{ ...add(), y: Infinity }] },
+    { operations: [{ ...add(), x: 100001 }] },
+    { operations: [{ ...add(), ref: "" }] },
+    { operations: [{ ...add(), locked: false }] },
+    { operations: [{ type: "run_code", code: "alert(1)" }] },
+  ])("rejects malformed and excessive input %j", (input) => {
+    expect(() => buildProposal(createProject(), input)).toThrow();
+  });
+
+  it.each([
+    {},
+    { locked: false },
+    { id: "replacement" },
+    { asset: "ecu" },
+    { text: "Not a note" },
+    { color: "red" },
+    { width: 0 },
+    { rotation: 361 },
+    { label: "x".repeat(161) },
+    { pose3d: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 0 } },
+  ])("rejects invalid or inapplicable update fields %j", (fields) => {
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [add(), { type: "update_item", id: "front", fields }],
+      }),
+    ).toThrow();
+  });
+
+  it("validates sensor coverage and applies full spatial poses", () => {
+    const pose3d = { x: 1, y: 2, z: 3, rx: 0, ry: 90, rz: 0, scale: 2 };
+    const coverage = { visible: true, radius: 120, angle: 75 };
+    const { project } = buildProposal(createProject(), {
+      operations: [
+        add(),
+        { type: "update_item", id: "front", fields: { pose3d, coverage } },
+      ],
+    });
+    expect(project.items[0]).toMatchObject({ pose3d, coverage });
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [
+          { ...add(), asset: "wheel" },
+          { type: "update_item", id: "front", fields: { coverage } },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it("renames, changes style and validates scenes using the project boundary", () => {
+    const input = {
+      operations: [
+        { type: "rename_project", name: "  Highway concept  " },
+        { type: "set_style", style: "cad" },
+        { type: "set_scenes", scenes: [scene()] },
+      ],
+    };
+    const { project } = buildProposal(createProject(), input);
+    expect(project.name).toBe("Highway concept");
+    expect(project.visualStyle).toBe("cad");
+    expect(project.presentation?.scenes[0].camera.position).toEqual([5, 3, 5]);
+    input.operations[2].scenes![0].camera.position[0] = 77;
+    expect(project.presentation?.scenes[0].camera.position[0]).toBe(5);
+  });
+
+  it.each([
+    { duration: 0 },
+    { camera: { position: [0, 0, 0], target: [0, 0, 0] } },
+    { explosion: { amount: 2, mode: "assembly" } },
+    { script: "alert(1)" },
+  ])("rejects malformed scenes %j", (patch) => {
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [
+          { type: "set_scenes", scenes: [{ ...scene(), ...patch }] },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it("rejects scene IDs that conflict with other objects", () => {
+    const base = createProject();
+    expect(() =>
+      buildProposal(base, {
+        operations: [
+          { type: "set_scenes", scenes: [{ ...scene(), id: base.id }] },
+        ],
+      }),
+    ).toThrow();
+  });
+
+  it("supplies a bounded catalog and actual project/selection to the model", () => {
+    const base = createProject();
+    base.items.push(makeComponent("camera", { x: 0, y: 0 }));
+    const context = buildContext(base, [base.items[0].id, "stale"]);
+    expect(context).toContain(base.id);
+    expect(context).toContain(base.items[0].id);
+    expect(context).toContain('"asset":"camera"');
+    expect(context).toContain("propose_edits");
+    expect(context).not.toContain('"stale"');
+    expect(JSON.stringify(editToolSchema)).toContain("add_component");
+  });
+
+  it("includes effective 3D poses and model dimensions without initializing the project", () => {
+    const base = createProject();
+    const camera = makeComponent("camera", { x: 609, y: 451 });
+    camera.rotation = 90;
+    const helmet = makeComponent("motorcyclehelmet", { x: 0, y: 0 });
+    helmet.pose3d = { x: 2, y: 3, z: 4, rx: 5, ry: 6, rz: 7, scale: 1.5 };
+    base.items = [camera, helmet];
+    const before = structuredClone(base);
+    const context = buildContext(base, []);
+    const section = (name: string) =>
+      JSON.parse(context.split(`${name}: `)[1].split("\n\n")[0]);
+    const poses = section("Effective 3D poses");
+    expect(poses).toEqual([
+      {
+        id: base.vehicle!.id,
+        initialized: false,
+        pose3d: { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 },
+      },
+      {
+        id: camera.id,
+        initialized: false,
+        pose3d: { x: 1, y: 1.05, z: 1, rx: 0, ry: -90, rz: 0, scale: 1 },
+      },
+      {
+        id: helmet.id,
+        initialized: true,
+        pose3d: { x: 2, y: 3, z: 4, rx: 5, ry: 6, rz: 7, scale: 1.5 },
+      },
+    ]);
+    expect(
+      section("Component catalog").find(
+        (asset: { asset: string }) => asset.asset === "motorcyclehelmet",
+      ),
+    ).toMatchObject({
+      collection: "compact",
+      manufacturer: "Generic",
+      modelSize: [0.27, 0.29, 0.35],
+    });
+    expect(section("Current project")).toEqual(base);
+    expect(base).toEqual(before);
+  });
+
+  it("derives component height and position without a vehicle", () => {
+    const base = createProject();
+    base.vehicle = null;
+    base.items = [makeComponent("motorcyclehelmet", { x: 460, y: 302.5 })];
+    const context = buildContext(base, []);
+    const poses = JSON.parse(
+      context.split("Effective 3D poses: ")[1].split("\n\n")[0],
+    );
+    expect(poses[0].pose3d).toEqual({
+      x: 0,
+      y: 0.145,
+      z: 0,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+      scale: 1,
+    });
+    expect(base.items[0].pose3d).toBeUndefined();
+  });
+
+  it.each([false, true])(
+    "rejects refs colliding with scene IDs in either operation order (%s)",
+    (scenesFirst) => {
+      const operations = [
+        add("overview"),
+        { type: "set_scenes", scenes: [scene()] },
+      ];
+      if (scenesFirst) operations.reverse();
+      expect(() => buildProposal(createProject(), { operations })).toThrow();
+    },
+  );
+
+  it("rejects duplicate scene IDs even when a later operation clears scenes", () => {
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [
+          { type: "set_scenes", scenes: [scene(), scene()] },
+          { type: "set_scenes", scenes: [] },
+        ],
+      }),
+    ).toThrow();
+  });
+});

@@ -1,0 +1,316 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { useEditor, type Editor } from "../editor/useEditor";
+import { createProject } from "../model/projects";
+import { requestAssistant } from "../ai/client";
+import { loadConversation, saveConversation } from "../ai/conversations";
+import { AssistantPanel } from "./AssistantPanel";
+
+vi.mock("../ai/client", () => ({
+  PROVIDERS: [
+    { id: "openai", name: "OpenAI" },
+    { id: "anthropic", name: "Anthropic" },
+  ],
+  requestAssistant: vi.fn(),
+}));
+beforeEach(() => {
+  localStorage.clear();
+  vi.mocked(requestAssistant).mockReset();
+});
+function setup(project = createProject("Helmet concept")) {
+  let editor!: Editor;
+  const onClose = vi.fn();
+  function Harness() {
+    editor = useEditor(project);
+    return <AssistantPanel editor={editor} onClose={onClose} />;
+  }
+  return { ...render(<Harness />), editor: () => editor, onClose, project };
+}
+function configure() {
+  fireEvent.change(screen.getByLabelText("Model"), {
+    target: { value: "test-model" },
+  });
+  fireEvent.change(screen.getByLabelText("API key"), {
+    target: { value: "test-secret-never-store" },
+  });
+}
+function send(text = "Explain this concept") {
+  fireEvent.change(screen.getByLabelText("Message"), {
+    target: { value: text },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+}
+function deferred() {
+  let resolve!: (value: { text: string; edits?: unknown }) => void;
+  const promise = new Promise<{ text: string; edits?: unknown }>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+it("starts without credentials and lets a starter prepare a draft without a request", () => {
+  setup();
+  expect(screen.getByRole("dialog", { name: "AI assistant" })).toHaveAttribute(
+    "aria-modal",
+    "false",
+  );
+  expect(screen.getByLabelText("Model")).toHaveValue("");
+  expect(screen.getByLabelText("API key")).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: /Add a compact camera/ }));
+  expect(screen.getByLabelText("Message")).toHaveValue(
+    "Add a compact camera to this concept with an appropriate placement.",
+  );
+  expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+  expect(requestAssistant).not.toHaveBeenCalled();
+});
+it("sends committed context, renders plain text, and stores only chat text", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({
+    text: "<script>alert('hello')</script> Concept explanation",
+  });
+  send();
+  expect(await screen.findByText(/<script>alert/)).toBeVisible();
+  expect(document.querySelector(".assistant-messages script")).toBeNull();
+  expect(requestAssistant).toHaveBeenCalledWith(
+    expect.objectContaining({
+      project: harness.project,
+      selectedIds: [],
+      settings: {
+        provider: "openai",
+        model: "test-model",
+        apiKey: "test-secret-never-store",
+      },
+    }),
+  );
+  expect(loadConversation(harness.project.id)).toEqual([
+    { role: "user", content: "Explain this concept" },
+    {
+      role: "assistant",
+      content: "<script>alert('hello')</script> Concept explanation",
+    },
+  ]);
+  expect(JSON.stringify(localStorage)).not.toContain("test-secret-never-store");
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  expect(loadConversation(harness.project.id)).toEqual([]);
+});
+it("stops a request and ignores a late response", async () => {
+  const pending = deferred(),
+    harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send();
+  fireEvent.click(screen.getByRole("button", { name: "Stop response" }));
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
+    true,
+  );
+  await act(async () => {
+    pending.resolve({ text: "Late answer" });
+    await pending.promise;
+  });
+  expect(screen.queryByText("Late answer")).toBeNull();
+  expect(loadConversation(harness.project.id)).toHaveLength(1);
+});
+it.each(["unmount", "close", "switch"])(
+  "ignores responses after %s",
+  async (action) => {
+    const pending = deferred(),
+      harness = setup();
+    configure();
+    vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+    send();
+    if (action === "unmount") harness.unmount();
+    if (action === "close")
+      fireEvent.keyDown(screen.getByLabelText("Message"), { key: "Escape" });
+    if (action === "switch")
+      act(() =>
+        harness.editor().replaceProject(createProject("Other concept")),
+      );
+    await act(async () => {
+      pending.resolve({ text: "Wrong project answer" });
+      await pending.promise;
+    });
+    expect(screen.queryByText("Wrong project answer")).toBeNull();
+    expect(loadConversation(harness.project.id)).toHaveLength(1);
+    expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
+      true,
+    );
+    if (action === "close") expect(harness.onClose).toHaveBeenCalledOnce();
+  },
+);
+it("does not display or store a key echoed in a provider error", async () => {
+  setup();
+  configure();
+  vi.mocked(requestAssistant).mockRejectedValue(
+    new Error("Failed test-secret-never-store"),
+  );
+  send();
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert")).not.toHaveTextContent(
+    "test-secret-never-store",
+  );
+  expect(JSON.stringify(localStorage)).not.toContain("test-secret-never-store");
+});
+const renameProposal = {
+  text: "I suggest a clearer concept name.",
+  edits: {
+    operations: [{ type: "rename_project", name: "Helmet perception concept" }],
+  },
+};
+it("previews a proposal without changing the project and applies it as one undoable edit", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue(renameProposal);
+  send("Give this project a better name");
+  await screen.findByRole("img", { name: "Proposed layout preview" });
+  expect(harness.editor().project.name).toBe("Helmet concept");
+  expect(harness.editor().canUndo).toBe(false);
+  expect(JSON.stringify(loadConversation(harness.project.id))).not.toContain(
+    "rename_project",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  await waitFor(() =>
+    expect(harness.editor().project.name).toBe("Helmet perception concept"),
+  );
+  expect(screen.queryByLabelText("Proposed changes")).toBeNull();
+  act(() => harness.editor().undo());
+  expect(harness.editor().project.name).toBe("Helmet concept");
+  expect(harness.editor().canUndo).toBe(false);
+});
+it("discards a proposal without adding an undo step", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue(renameProposal);
+  send();
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  expect(harness.editor().project).toBe(harness.project);
+  expect(harness.editor().canUndo).toBe(false);
+  expect(screen.queryByLabelText("Proposed changes")).toBeNull();
+});
+it.each(["before response", "after response"])(
+  "prevents applying a stale proposal when the project changes %s",
+  async (timing) => {
+    const pending = deferred(),
+      harness = setup();
+    configure();
+    vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+    send();
+    if (timing === "before response")
+      act(() =>
+        harness.editor().dispatch({ type: "rename", name: "My newer name" }),
+      );
+    await act(async () => {
+      pending.resolve(renameProposal);
+      await pending.promise;
+    });
+    if (timing === "after response")
+      act(() =>
+        harness.editor().dispatch({ type: "rename", name: "My newer name" }),
+      );
+    expect(
+      screen.getByRole("button", { name: "Apply changes" }),
+    ).toBeDisabled();
+    expect(screen.getByText(/Your project changed since/)).toBeVisible();
+    expect(harness.editor().project.name).toBe("My newer name");
+  },
+);
+it("blocks proposal application during an unfinished gesture", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue(renameProposal);
+  send();
+  await screen.findByRole("button", { name: "Apply changes" });
+  act(() => harness.editor().beginGesture());
+  expect(screen.getByRole("button", { name: "Apply changes" })).toBeDisabled();
+  act(() => harness.editor().cancelGesture());
+  expect(screen.getByRole("button", { name: "Apply changes" })).toBeEnabled();
+});
+it("rejects invalid edits without changing the project", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({
+    text: "A proposed change",
+    edits: { operations: [{ type: "execute_code", code: "alert(1)" }] },
+  });
+  send();
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+  expect(harness.editor().project).toBe(harness.project);
+});
+it("accepts only one request while a response is pending", async () => {
+  const pending = deferred();
+  setup();
+  configure();
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send();
+  fireEvent.change(screen.getByLabelText("Message"), {
+    target: { value: "A second request" },
+  });
+  fireEvent.keyDown(screen.getByLabelText("Message"), {
+    key: "Enter",
+    ctrlKey: true,
+  });
+  expect(requestAssistant).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    pending.resolve({ text: "Finished" });
+    await pending.promise;
+  });
+  expect(screen.getByLabelText("Message")).toHaveValue("A second request");
+});
+it("bounds long conversations before sending the next request", async () => {
+  const project = createProject();
+  saveConversation(
+    project.id,
+    Array.from({ length: 80 }, (_, index) => ({
+      role: index % 2 ? "assistant" : "user",
+      content: `Message ${index}`,
+    })),
+  );
+  setup(project);
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Latest answer" });
+  send("Latest question");
+  await screen.findByText("Latest answer");
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].messages).toHaveLength(
+    80,
+  );
+  expect(loadConversation(project.id)).toHaveLength(80);
+});
+it("makes scene captions, durations, and camera coordinates reviewable before applying", async () => {
+  setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({
+    text: "Review this scene.",
+    edits: {
+      operations: [
+        {
+          type: "set_scenes",
+          scenes: [
+            {
+              id: "overview",
+              name: "Sensor overview",
+              caption: "A full view of the sensing concept",
+              duration: 6,
+              camera: { position: [5, 4, 3], target: [0, 1, 0] },
+              explosion: { amount: 0, mode: "assembly" },
+              grid: true,
+              orbit: false,
+            },
+          ],
+        },
+      ],
+    },
+  });
+  send();
+  await screen.findByRole("button", { name: "Apply changes" });
+  fireEvent.click(screen.getByText("Review exact changes"));
+  expect(screen.getByText("Sensor overview")).toBeVisible();
+  expect(screen.getByText("A full view of the sensing concept")).toBeVisible();
+  expect(screen.getByText(/Duration: 6 seconds/)).toBeVisible();
+  expect(screen.getByText(/Camera: 5, 4, 3/)).toBeVisible();
+});

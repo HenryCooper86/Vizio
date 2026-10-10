@@ -11,12 +11,17 @@ import { TopBar } from "./components/TopBar";
 import { Library } from "./components/Library";
 import { Inspector } from "./components/Inspector";
 import { Canvas } from "./canvas/Canvas";
-import { FolderOpen, X, Download, History } from "lucide-react";
+import { FolderOpen, X, Download, History, Sparkles } from "lucide-react";
 import { browserRepository, initialProject } from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { RevisionDialog } from "./components/RevisionDialog";
 import { browserRevisionRepository } from "./storage/revisions";
+const AssistantPanel = lazy(() =>
+  import("./components/AssistantPanel").then((module) => ({
+    default: module.AssistantPanel,
+  })),
+);
 import { ExportMenu } from "./components/ExportMenu";
 export default function App() {
   const [repository] = useState(browserRepository),
@@ -25,6 +30,7 @@ export default function App() {
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [revisionDialog, setRevisionDialog] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
@@ -168,6 +174,15 @@ export default function App() {
           <>
             <button
               className="revision-action"
+              aria-label="AI assistant"
+              aria-expanded={assistantOpen}
+              onClick={() => setAssistantOpen((open) => !open)}
+            >
+              <Sparkles size={16} />
+              <span>Assistant</span>
+            </button>
+            <button
+              className="revision-action"
               aria-label="Revisions"
               title="Named revisions"
               disabled={editor.isGesturing}
@@ -273,6 +288,21 @@ export default function App() {
           close={() => setInspectorOpen(false)}
         />
       </main>
+      {assistantOpen && (
+        <Suspense
+          fallback={
+            <span className="sr-only" role="status">
+              Opening assistant…
+            </span>
+          }
+        >
+          <AssistantPanel
+            key={editor.committedProject.id}
+            editor={editor}
+            onClose={() => setAssistantOpen(false)}
+          />
+        </Suspense>
+      )}
       <footer className="status-bar">
         <span>
           <i /> Mobility concept studio

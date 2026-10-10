@@ -123,3 +123,7 @@ Source is formatted with Prettier: `npx prettier --write src`.
 See [verification notes](docs/verification.md) for observed checks and [the design](docs/superpowers/specs/2026-10-09-vizio-design.md) for scope.
 
 See the [roadmap](docs/roadmap.md) for planned work, including the Schematica-style AI assistant.
+
+## AI assistant
+
+Open **Assistant** in the top bar for concept help and previewable, undoable edits. Provider configuration is intentionally empty; the rest of Vizio works without a key. Chat history stays in this browser, while keys stay only in memory until the panel closes. See [the assistant guide](docs/ai-assistant.md) for capabilities, privacy, local setup and verification, and [relay setup](server/README.md) for Lightsail deployment.
