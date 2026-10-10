@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Project } from "../model/types";
-import { assetDefinition } from "../assets/catalog";
+import { assetDefinition, vehicleDefinition } from "../assets/catalog";
+import { modelMeta } from "../assets/modelStore";
 import {
   hostDisplayName,
   mountDefinition,
@@ -203,5 +204,57 @@ export function downloadMarkdown(project: Project) {
   downloadBlob(
     new Blob([summaryMarkdown(project)], { type: "text/markdown;charset=utf-8" }),
     `${safeFilename(project.name)}-wiring.md`,
+  );
+}
+
+/**
+ * Instance-level bill of materials as CSV: one row per placed component plus
+ * the platform, with mount context and connection counts. RFC 4180 quoting
+ * keeps labels with commas or quotes intact for spreadsheet and BOM tools.
+ */
+export function bomCsv(project: Project): string {
+  const cell = (value: string) =>
+    /[",\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  const rows: string[][] = [
+    ["Item", "Hardware", "Mounted on", "Mount", "Connections"],
+  ];
+  const hardwareName = (item: { asset: string; customModelId?: string }) =>
+    item.asset === "custom"
+      ? (modelMeta(item.customModelId)?.name ?? "Uploaded model")
+      : assetDefinition(item.asset as Parameters<typeof assetDefinition>[0])
+          .name;
+  if (project.vehicle)
+    rows.push([
+      project.vehicle.label || "Platform",
+      `Platform — ${
+        project.vehicle.asset === "custom"
+          ? (modelMeta(project.vehicle.customModelId)?.name ?? "Uploaded model")
+          : vehicleDefinition(project.vehicle.asset).name
+      }`,
+      "",
+      "",
+      "",
+    ]);
+  for (const item of project.items) {
+    if (item.kind !== "component") continue;
+    const host = item.mount ? resolveHost(project, item.mount.hostId) : null;
+    const mount = host ? mountDefinition(host, item.mount!.mountId) : null;
+    const connections = project.connections.filter(
+      (edge) => edge.source === item.id || edge.target === item.id,
+    ).length;
+    rows.push([
+      item.label || hardwareName(item),
+      hardwareName(item),
+      host ? hostDisplayName(project, item.mount!.hostId) : "",
+      mount?.label ?? "",
+      String(connections),
+    ]);
+  }
+  return `${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+export function downloadBomCsv(project: Project) {
+  downloadBlob(
+    new Blob([bomCsv(project)], { type: "text/csv;charset=utf-8" }),
+    `${safeFilename(project.name)}-bom.csv`,
   );
 }

@@ -146,3 +146,44 @@ describe("medium and port sanity checks", () => {
     ).toBe(false);
   });
 });
+
+describe("power domain checks", () => {
+  it("warns when one device mixes 12 V and 48 V feeds", () => {
+    const p = createTemplate("helmet");
+    const battery = byAsset(p, "compactbattery");
+    const camera = byAsset(p, "microcamera");
+    const feed = (id: string, medium: string) => ({
+      id: `e-${id}-${medium}`,
+      source: battery.id,
+      target: camera.id,
+      kind: "power" as const,
+      technology: medium,
+      label: "",
+      arrow: true,
+      color: "#000000",
+    });
+    p.connections = [feed("a", "12 V DC"), feed("b", "48 V DC")];
+    const findings = runChecks(p);
+    expect(
+      findings.some(
+        (f) =>
+          f.id === `domain:${camera.id}` &&
+          f.message.includes("12 V DC and 48 V DC"),
+      ),
+    ).toBe(true);
+    // A single domain is fine even when the source is shared.
+    p.connections = [feed("a", "12 V DC")];
+    expect(runChecks(p).some((f) => f.id.startsWith("domain:"))).toBe(false);
+  });
+
+  it("notes idle power sources that feed nothing", () => {
+    const p = createTemplate("helmet");
+    // Remove every connection so the battery feeds nothing.
+    p.connections = [];
+    const battery = byAsset(p, "compactbattery");
+    const findings = runChecks(p);
+    expect(
+      findings.some((f) => f.id === `source:${battery.id}` && f.severity === "info"),
+    ).toBe(true);
+  });
+});

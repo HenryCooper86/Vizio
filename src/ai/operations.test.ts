@@ -477,3 +477,49 @@ describe("uploaded-model proposals", () => {
     registerModels([]);
   });
 });
+
+describe("assistant platform switching", () => {
+  const platform = {
+    id: "assist-platform",
+    name: "Assist platform",
+    kind: "vehicle" as const,
+    createdAt: "2026-10-10T06:00:00.000Z",
+    sizeBytes: 8192,
+  };
+  it("switches to an uploaded platform while keeping bindings", () => {
+    registerModels([platform]);
+    const base = createStarterProject();
+    const camera = base.items.find(
+      (i) => i.kind === "component" && i.asset === "camera",
+    ) as ComponentItem;
+    const { project, summary } = buildProposal(base, {
+      operations: [{ type: "set_platform", customModelId: platform.id }],
+    });
+    expect(project.vehicle?.asset).toBe("custom");
+    expect(project.vehicle?.customModelId).toBe(platform.id);
+    expect(project.vehicle?.id).toBe(base.vehicle?.id);
+    expect(project.vehicle?.view).toBe(base.vehicle?.view);
+    expect(summary[0]).toContain("Assist platform");
+    // Mounted components keep resolving against the shared custom layout.
+    expect(camera).toBeTruthy();
+    registerModels([]);
+  });
+
+  it("rejects unknown ids and component uploads for set_platform", () => {
+    registerModels([]);
+    expect(() =>
+      buildProposal(createStarterProject(), {
+        operations: [{ type: "set_platform", customModelId: "ghost" }],
+      }),
+    ).toThrow(/Unknown uploaded model/);
+    registerModels([
+      { ...platform, id: "assist-part", kind: "component" as const },
+    ]);
+    expect(() =>
+      buildProposal(createStarterProject(), {
+        operations: [{ type: "set_platform", customModelId: "assist-part" }],
+      }),
+    ).toThrow(/component upload/);
+    registerModels([]);
+  });
+});

@@ -1,10 +1,12 @@
 import { it, expect } from "vitest";
 import {
+  bomCsv,
   projectSvg,
   pngDimensions,
   safeFilename,
   summaryMarkdown,
 } from "./export";
+import { registerModel, registerModels } from "../assets/modelStore";
 import {
   createProject,
   createStarterProject,
@@ -87,4 +89,36 @@ it("summarizes components, mounts, and wiring as Markdown", () => {
   const unwired = createProject();
   const markdown2 = summaryMarkdown(unwired);
   expect(markdown2).toContain("| — | — | — | — | — |");
+});
+
+describe("bill of materials CSV", () => {
+  it("writes one row per instance with mount context and quoting", () => {
+    const p = createStarterProject();
+    p.items[0].label = 'Front "pod", v2'; // comma + quotes must survive
+    const csv = bomCsv(p);
+    const lines = csv.trimEnd().split("\r\n");
+    expect(lines[0]).toBe("Item,Hardware,Mounted on,Mount,Connections");
+    const platform = lines.find((l) => l.startsWith("Passenger car"));
+    expect(platform).toContain("Platform — Passenger car");
+    const pod = lines.find((l) => l.includes("pod"));
+    expect(pod).toMatch(/^"Front ""pod"", v2"/);
+    // Mounted rows name their host and mount.
+    const mounted = lines.find((l) => l.includes("Roof"));
+    expect(mounted).toContain("Lidar");
+  });
+  it("names uploaded hardware from the model registry", () => {
+    registerModel({
+      id: "csv-pod",
+      name: "CSV pod",
+      kind: "component",
+      createdAt: "2026-10-10T00:00:00.000Z",
+      sizeBytes: 2048,
+    });
+    const p = createStarterProject();
+    const part = makeComponent("custom", { x: 0, y: 0 }, "csv-pod");
+    p.items = [...p.items.filter((i) => i.kind !== "note"), part];
+    const csv = bomCsv(p);
+    expect(csv).toContain("CSV pod");
+    registerModels([]);
+  });
 });

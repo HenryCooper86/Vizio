@@ -83,6 +83,47 @@ export function runChecks(project: Project): CheckFinding[] {
       `${itemId}:${portId}`,
       (portUses.get(`${itemId}:${portId}`) ?? 0) + 1,
     );
+  // One device should not straddle power domains (12 V, 48 V, USB PD).
+  const feedDomains = new Map<string, Set<string>>();
+  for (const edge of project.connections)
+    if (edge.kind === "power" && edge.technology) {
+      for (const itemId of [edge.source, edge.target]) {
+        const domains = feedDomains.get(itemId) ?? new Set<string>();
+        domains.add(edge.technology);
+        feedDomains.set(itemId, domains);
+      }
+    }
+  for (const [itemId, domains] of feedDomains) {
+    if (domains.size < 2) continue;
+    const item = byId.get(itemId);
+    if (!item) continue;
+    findings.push({
+      id: `domain:${item.id}`,
+      severity: "warning",
+      itemId: item.id,
+      message: `${name(item)} receives power from mixed domains: ${[...domains].join(" and ")}.`,
+    });
+  }
+  // A power source that feeds nothing is usually an unfinished supply run.
+  for (const item of components) {
+    const feeds = PORTS[item.asset]?.some(
+      (port) => port.kind === "power" && port.direction === "out",
+    );
+    if (!feeds) continue;
+    const outgoing = project.connections.some(
+      (edge) =>
+        edge.kind === "power" &&
+        edge.source === item.id &&
+        edge.target !== item.id,
+    );
+    if (!outgoing)
+      findings.push({
+        id: `source:${item.id}`,
+        severity: "info",
+        itemId: item.id,
+        message: `${name(item)} provides power but feeds nothing yet.`,
+      });
+  }
   for (const edge of project.connections) {
     if (edge.sourcePort) claim(edge.source, edge.sourcePort);
     if (edge.targetPort) claim(edge.target, edge.targetPort);

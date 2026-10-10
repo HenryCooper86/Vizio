@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy, Download, FileText } from "lucide-react";
+import { Copy, Download, FileSpreadsheet, FileText } from "lucide-react";
 import type { Project } from "../model/types";
 import { Dialog } from "./Dialog";
 import {
@@ -61,6 +61,16 @@ export function SummaryDialog({
     try {
       const { downloadMarkdown } = await import("../export/export");
       downloadMarkdown(project);
+    } catch (e) {
+      onError(
+        e instanceof Error ? e.message : "The download failed. Try again.",
+      );
+    }
+  }
+  async function downloadBom() {
+    try {
+      const { downloadBomCsv } = await import("../export/export");
+      downloadBomCsv(project);
     } catch (e) {
       onError(
         e instanceof Error ? e.message : "The download failed. Try again.",
@@ -175,6 +185,9 @@ export function SummaryDialog({
         <div className="summary-actions">
           <button onClick={() => void copy()}>
             <Copy size={15} /> {copied ? "Copied" : "Copy as Markdown"}
+          </button>
+          <button onClick={() => void downloadBom()}>
+            <FileSpreadsheet size={15} /> Download CSV
           </button>
           <button className="primary-button" onClick={() => void download()}>
             <Download size={15} /> Download .md
