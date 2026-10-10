@@ -5,7 +5,7 @@ import {
   makeComponent,
 } from "../model/projects";
 import { parseProject } from "../model/schema";
-import type { PresentationScene } from "../model/types";
+import type { ComponentItem, PresentationScene } from "../model/types";
 import { buildContext, buildProposal, editToolSchema } from "./operations";
 
 const scene = (): PresentationScene => ({
@@ -357,4 +357,47 @@ describe("AI edit proposals", () => {
       }),
     ).toThrow();
   });
+});
+it("validates assistant connection kinds and mediums", () => {
+  const base = structuredClone(createStarterProject());
+  const camera = base.items.find(
+    (i) => i.kind === "component" && i.asset === "camera",
+  )!;
+  const ecu = base.items.find(
+    (i): i is ComponentItem => i.kind === "component" && i.asset === "ecu",
+  )!;
+  const wired = buildProposal(
+    { ...base, connections: [] },
+    {
+      operations: [
+        {
+          type: "connect",
+          source: camera.id,
+          target: ecu.id,
+          kind: "power",
+          technology: "12 V DC",
+          label: "Feed",
+        },
+      ],
+    },
+  );
+  expect(wired.project.connections[0].kind).toBe("power");
+  expect(wired.project.connections[0].technology).toBe("12 V DC");
+  expect(wired.summary[0]).toContain("(power · 12 V DC)");
+  expect(() =>
+    buildProposal(
+      { ...base, connections: [] },
+      {
+        operations: [
+          {
+            type: "connect",
+            source: camera.id,
+            target: ecu.id,
+            kind: "data",
+            technology: "Carrier pigeon",
+          },
+        ],
+      },
+    ),
+  ).toThrow(/curated list/);
 });

@@ -1,5 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Project } from "../model/types";
+import { assetDefinition } from "../assets/catalog";
+import {
+  hostDisplayName,
+  mountDefinition,
+  resolveHost,
+} from "../assets/interactions";
 import { contentBounds } from "../editor/geometry";
 import { Scene } from "../canvas/Scene";
 export function projectSvg(project: Project): string {
@@ -138,4 +144,57 @@ export async function pngBlob(project: Project): Promise<Blob> {
 }
 export async function downloadPng(project: Project) {
   downloadBlob(await pngBlob(project), `${safeFilename(project.name)}.png`);
+}
+export function summaryMarkdown(project: Project): string {
+  const components = project.items.filter((i) => i.kind === "component");
+  const name = (id: string) => {
+    const item = project.items.find((i) => i.id === id);
+    return item?.kind === "component"
+      ? item.label || assetDefinition(item.asset).name
+      : id;
+  };
+  const lines: string[] = [
+    `# ${project.name}`,
+    "",
+    "Vizio wiring summary. Illustrative — not an engineering design.",
+    "",
+    "## Components",
+    "",
+    "| Component | Hardware | Mount |",
+    "| --- | --- | --- |",
+  ];
+  for (const item of components) {
+    let mount = "Free placement";
+    if (item.mount) {
+      const host = resolveHost(project, item.mount.hostId);
+      const definition = host
+        ? mountDefinition(host.asset, item.mount.mountId)
+        : null;
+      mount = host
+        ? `${hostDisplayName(project, item.mount.hostId)} · ${definition?.label ?? item.mount.mountId}`
+        : "Unresolved";
+    }
+    lines.push(
+      `| ${item.label || assetDefinition(item.asset).name} | ${assetDefinition(item.asset).name} | ${mount} |`,
+    );
+  }
+  lines.push(
+    "",
+    "## Connections",
+    "",
+    "| From | To | Kind | Medium | Label |",
+    "| --- | --- | --- | --- | --- |",
+  );
+  if (!project.connections.length) lines.push("| — | — | — | — | — |");
+  for (const edge of project.connections)
+    lines.push(
+      `| ${name(edge.source)} | ${name(edge.target)} | ${edge.kind} | ${edge.technology ?? "—"} | ${edge.label || "—"} |`,
+    );
+  return `${lines.join("\n")}\n`;
+}
+export function downloadMarkdown(project: Project) {
+  downloadBlob(
+    new Blob([summaryMarkdown(project)], { type: "text/markdown;charset=utf-8" }),
+    `${safeFilename(project.name)}-wiring.md`,
+  );
 }

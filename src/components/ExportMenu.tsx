@@ -6,8 +6,10 @@ import {
   FileCode2,
   Braces,
   LoaderCircle,
+  ListTree,
 } from "lucide-react";
 import type { Project } from "../model/types";
+import { SummaryDialog } from "./SummaryDialog";
 export function ExportMenu({
   project,
   onError,
@@ -16,7 +18,8 @@ export function ExportMenu({
   onError: (message: string) => void;
 }) {
   const [open, setOpen] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [summary, setSummary] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -98,7 +101,27 @@ export function ExportMenu({
               <small>JSON backup to open again</small>
             </span>
           </button>
+          <button
+            onClick={() => {
+              setOpen(false);
+              setSummary(true);
+            }}
+            disabled={busy}
+          >
+            <ListTree size={19} />
+            <span>
+              <strong>Wiring summary</strong>
+              <small>Components, mounts & connections</small>
+            </span>
+          </button>
         </div>
+      )}
+      {summary && (
+        <SummaryDialog
+          project={project}
+          onClose={() => setSummary(false)}
+          onError={onError}
+        />
       )}
     </div>
   );

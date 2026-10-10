@@ -1,4 +1,4 @@
-import { ASSETS, type AssetDefinition } from "./catalog";
+import { ASSETS, VEHICLES, type AssetDefinition } from "./catalog";
 import type {
   BaseItem,
   ComponentAsset,
@@ -734,4 +734,21 @@ export function hostWithFreeMount(
     if (findCompatibleMounts(project, host.id, asset).length) return host.id;
   }
   return null;
+}
+
+/** Display name for a host, used by the inspector, chooser, and summaries. */
+export function hostDisplayName(project: Project, hostId: string): string {
+  const host = resolveHost(project, hostId);
+  if (!host) return "host";
+  if (host.id === project.vehicle?.id)
+    return (
+      project.vehicle.label ||
+      VEHICLES.find((v) => v.id === host.asset)?.name ||
+      "platform"
+    );
+  return (
+    project.items.find((i) => i.id === host.id)?.label ||
+    ASSETS.find((a) => a.id === host.asset)?.name ||
+    "host"
+  );
 }

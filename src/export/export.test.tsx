@@ -1,11 +1,17 @@
 import { it, expect } from "vitest";
-import { projectSvg, pngDimensions, safeFilename } from "./export";
+import {
+  projectSvg,
+  pngDimensions,
+  safeFilename,
+  summaryMarkdown,
+} from "./export";
 import {
   createProject,
   createStarterProject,
   makeNote,
   makeComponent,
 } from "../model/projects";
+import { createTemplate } from "../model/templates";
 it("serializes the drawing without editor controls or invalid coordinates", () => {
   const s = projectSvg(createStarterProject());
   expect(s).toContain('xmlns="http://www.w3.org/2000/svg"');
@@ -70,3 +76,15 @@ it.each([8, 40, 59, 100])(
     expect(48 + (lines - 1) * 18 + 4).toBeLessThanOrEqual(y + height);
   },
 );
+it("summarizes components, mounts, and wiring as Markdown", () => {
+  const p = createTemplate("helmet");
+  const markdown = summaryMarkdown(p);
+  expect(markdown).toContain(`# ${p.name}`);
+  expect(markdown).toContain("Illustrative — not an engineering design.");
+  expect(markdown).toContain("| Micro camera | Micro camera | Motorcycle helmet · Front |");
+  expect(markdown).toContain("| power | 12 V DC |");
+  expect(markdown).toContain("Free placement");
+  const unwired = createProject();
+  const markdown2 = summaryMarkdown(unwired);
+  expect(markdown2).toContain("| — | — | — | — | — |");
+});

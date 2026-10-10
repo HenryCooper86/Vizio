@@ -31,6 +31,7 @@ import { allItems, type ItemPatch } from "../editor/commands";
 import { ComponentArt } from "../assets/ComponentArt";
 import { TextField, NumberField } from "./Fields";
 import { ItemList } from "./ItemList";
+import { ChecksPanel } from "./ChecksPanel";
 const COLORS = [
   "#246BCE",
   "#E48937",
@@ -578,6 +579,7 @@ export function Inspector({
           </div>
         )}
       </div>
+      <ChecksPanel editor={editor} />
       <ItemList editor={editor} />
     </aside>
   );

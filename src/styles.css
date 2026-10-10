@@ -2222,3 +2222,142 @@ kbd {
   top: 0 !important;
   pointer-events: auto;
 }
+
+/* Prototype checks and wiring summary */
+.checks-panel {
+  border-top: 1px solid #e4ebf1;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.checks-panel.ok p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: #2f7d5b;
+}
+.checks-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #263746;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+.checks-toggle .rotated {
+  transform: rotate(180deg);
+}
+.checks-panel ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+.checks-panel li button {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #4d6578;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 6px;
+  cursor: pointer;
+}
+.checks-panel li button:hover,
+.checks-panel li button:focus-visible {
+  background: #eef4fb;
+  color: #246bce;
+  outline: none;
+}
+.checks-panel li.warning button {
+  color: #a8601b;
+}
+.checks-panel li.warning button svg {
+  color: #e48937;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.checks-panel li.info button svg {
+  color: #5b87b5;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.checks-note {
+  font-size: 11px;
+  color: #8499ab;
+}
+.summary-body {
+  padding: 4px 6px 8px;
+  max-height: min(64vh, 620px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.summary-intro {
+  font-size: 13px;
+  color: #617583;
+}
+.summary-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #263746;
+  margin-bottom: 8px;
+}
+.summary-section table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.summary-section th {
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #617583;
+  padding: 6px 8px;
+  border-bottom: 1px solid #d8e0e8;
+}
+.summary-section td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #edf1f5;
+  color: #263746;
+  vertical-align: top;
+}
+.kind-chip {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e8eff7;
+  color: #33506e;
+}
+.kind-chip.kind-power {
+  background: #fdeede;
+  color: #a8601b;
+}
+.kind-chip.kind-wireless {
+  background: #ece6f8;
+  color: #5d4a86;
+}
+.summary-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}

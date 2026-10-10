@@ -105,3 +105,28 @@ it("offers the placement card when adding in the 3D workspace", async () => {
   fireEvent.click(within(card).getByRole("button", { name: "Keep free placement" }));
   expect(screen.queryByRole("dialog", { name: "Mount Camera" })).toBeNull();
 });
+it("lists prototype checks and selects the finding's item", () => {
+  render(<App />);
+  const panel = screen.getByLabelText("Prototype checks");
+  const warning = within(panel).getAllByRole("button", {
+    name: /no power connection/i,
+  })[0];
+  fireEvent.click(warning);
+  expect(
+    screen.getByRole("textbox", { name: "Component label" }),
+  ).toBeInTheDocument();
+});
+it("opens the wiring summary from the export menu", async () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Export concept" }));
+  fireEvent.click(screen.getByRole("button", { name: /Wiring summary/i }));
+  const dialog = await screen.findByRole("dialog", { name: "Wiring summary" });
+  expect(within(dialog).getByText(/components ·/i)).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("button", { name: "Copy as Markdown" }),
+  ).toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close dialog" }));
+  expect(
+    screen.queryByRole("dialog", { name: "Wiring summary" }),
+  ).toBeNull();
+});
