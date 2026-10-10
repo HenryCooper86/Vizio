@@ -13,6 +13,7 @@ import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
+import { MountChooser } from "../components/MountChooser";
 import { PresentationControls } from "./PresentationControls";
 export default function SpatialCanvas({
   editor,
@@ -115,6 +116,13 @@ export default function SpatialCanvas({
         </div>
       </div>
       <div className="spatial-stage" ref={host} />
+      <div className="spatial-mount-wrap">
+        <MountChooser
+          editor={editor}
+          anchor={{ x: 0, y: 0 }}
+          onHover={() => {}}
+        />
+      </div>
       {notice && (
         <div className="spatial-notice" role="alert">
           {notice}

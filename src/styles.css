@@ -2206,3 +2206,19 @@ kbd {
   font-size: 11.5px;
   color: #617583;
 }
+
+/* Mount placement card in the 3D workspace */
+.spatial-mount-wrap {
+  position: absolute;
+  inset: auto 0 20px 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+}
+.spatial-mount-wrap .mount-chooser {
+  position: relative;
+  left: 0 !important;
+  top: 0 !important;
+  pointer-events: auto;
+}

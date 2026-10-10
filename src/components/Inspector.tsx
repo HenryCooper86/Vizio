@@ -157,7 +157,6 @@ export function Inspector({
               <p className="mode-note">Notes are edited on the 2D layout.</p>
             )}
             {item.kind === "component" &&
-              mode === "2d" &&
               (() => {
                 if (item.mount) {
                   const mount = (() => {

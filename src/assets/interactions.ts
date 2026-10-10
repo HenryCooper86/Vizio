@@ -717,3 +717,21 @@ export function hostNear(
   }
   return best?.id ?? null;
 }
+
+/** A host with a free compatible mount, for placement offers in 3D. */
+export function hostWithFreeMount(
+  project: Project,
+  asset: ComponentAsset,
+): string | null {
+  const candidates: (VehicleItem | ComponentItem)[] = [
+    ...(project.vehicle ? [project.vehicle] : []),
+    ...project.items.filter(
+      (i): i is ComponentItem => i.kind === "component",
+    ),
+  ];
+  for (const host of candidates) {
+    if (!MOUNTS[host.asset]) continue;
+    if (findCompatibleMounts(project, host.id, asset).length) return host.id;
+  }
+  return null;
+}

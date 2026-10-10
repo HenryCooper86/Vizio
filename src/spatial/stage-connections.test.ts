@@ -79,3 +79,49 @@ describe("connection presentation", () => {
     expect(layer.object.children).toHaveLength(2);
   });
 });
+describe("hardware-kind styling", () => {
+  it("styles power, wireless, and mechanical edges with kind-specific geometry", () => {
+    const positions = new Map([
+      ["a", new T.Vector3(0, 0, 0)],
+      ["b", new T.Vector3(0, 0, 4)],
+    ]);
+    const layer = createConnectionLayer();
+    const edgeKinded = (kind: Connection["kind"], id: string) => ({
+      ...edge,
+      id,
+      kind,
+    });
+    const update = (edges: Connection[]) =>
+      layer.update(edges, (id) => positions.get(id));
+    update([edgeKinded("power", "p")]);
+    const powerLine = layer.object.children[0] as T.Line;
+    expect(
+      (powerLine.material as T.LineBasicMaterial).color.getHexString(),
+    ).toBe("e48937");
+    const badge = layer.object.children.find(
+      (c) => c instanceof T.Mesh,
+    ) as T.Mesh;
+    expect(badge).toBeDefined();
+    update([edgeKinded("wireless", "w")]);
+    const wireless = layer.object.children[0] as T.Line;
+    expect(
+      (wireless.geometry.getAttribute("position") as T.BufferAttribute).count,
+    ).toBe(16);
+    // The arc bows along the horizontal perpendicular of a vertical edge.
+    const bow = Math.abs(
+      (wireless.geometry.getAttribute("position") as T.BufferAttribute).getX(8),
+    );
+    expect(bow).toBeGreaterThan(0.3);
+    update([edgeKinded("mechanical", "m")]);
+    const lines = layer.object.children.filter(
+      (c) => c instanceof T.Line,
+    ) as T.Line[];
+    expect(lines).toHaveLength(2);
+    update([edgeKinded("data", "d")]);
+    const data = layer.object.children[0] as T.Line;
+    expect(data.material).toBeInstanceOf(T.LineDashedMaterial);
+    expect(
+      (data.geometry.getAttribute("position") as T.BufferAttribute).array,
+    ).toEqual(new Float32Array([0, 0, 0, 0, 0, 4]));
+  });
+});

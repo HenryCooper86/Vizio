@@ -6,6 +6,7 @@ import {
   PORTS,
   TECHNOLOGIES,
   findCompatibleMounts,
+  hostWithFreeMount,
   mountDefinition,
   mountPlacement2d,
   mountPose3d,
@@ -263,5 +264,23 @@ describe("3D mount pose", () => {
     expect(pose.x).toBeCloseTo(-0.35 * 0.53, 2);
     expect(pose.z).toBeCloseTo(0, 3);
     expect(pose.y).toBeCloseTo(1.5 + 0.29 * 0.05, 3);
+  });
+});
+
+describe("3D placement offers", () => {
+  it("finds a host with a free compatible mount", () => {
+    const p = createProject();
+    expect(hostWithFreeMount(p, "camera")).toBe(p.vehicle!.id);
+    const helmet = makeComponent("motorcyclehelmet", { x: 0, y: 0 });
+    p.items = [helmet];
+    p.vehicle = null;
+    expect(hostWithFreeMount(p, "camera")).toBe(helmet.id);
+    const battery = makeComponent("compactbattery", { x: 0, y: 0 });
+    p.items = [helmet, battery];
+    const claimed = makeComponent("microcamera", { x: 0, y: 0 });
+    claimed.mount = { hostId: helmet.id, mountId: "front" };
+    p.items = [helmet, battery, claimed, makeComponent("tof", { x: 0, y: 0 })];
+    // Every helmet mount still free for a ToF sensor.
+    expect(hostWithFreeMount(p, "tof")).toBe(helmet.id);
   });
 });

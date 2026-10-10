@@ -28,12 +28,19 @@ export function createConnectionLayer() {
   let signature = "";
   let visuals: {
     edge: Connection;
-    line: T.Line<T.BufferGeometry, T.LineBasicMaterial>;
+    line: T.Line<
+      T.BufferGeometry,
+      T.LineBasicMaterial | T.LineDashedMaterial
+    >;
+    twin?: T.Line<T.BufferGeometry, T.LineBasicMaterial>;
+    badge?: T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>;
     arrow?: T.ArrowHelper;
     from: T.Vector3;
     to: T.Vector3;
   }[] = [];
   const direction = new T.Vector3();
+  const perpendicular = new T.Vector3();
+  const up = new T.Vector3(0, 1, 0);
   return {
     object,
     update(
@@ -44,38 +51,68 @@ export function createConnectionLayer() {
         (edge) => position(edge.source) && position(edge.target),
       );
       const next = JSON.stringify(
-        visible.map(({ id, source, target, color, arrow }) => [
+        visible.map(({ id, source, target, color, arrow, kind }) => [
           id,
           source,
           target,
           color,
           arrow,
+          kind,
         ]),
       );
       if (next !== signature) {
         disposeObject(object);
         object.clear();
         visuals = visible.map((edge) => {
+          const color = edge.kind === "power" ? "#E48937" : edge.color;
+          const pointCount = edge.kind === "wireless" ? 16 : 2;
           const line = new T.Line(
-            new T.BufferGeometry().setFromPoints([
-              new T.Vector3(),
-              new T.Vector3(),
-            ]),
-            new T.LineBasicMaterial({ color: edge.color }),
+            new T.BufferGeometry().setFromPoints(
+              Array.from({ length: pointCount }, () => new T.Vector3()),
+            ),
+            edge.kind === "data" || edge.kind === "control"
+              ? new T.LineDashedMaterial({ color })
+              : new T.LineBasicMaterial({ color }),
           );
           object.add(line);
+          const twin =
+            edge.kind === "mechanical"
+              ? new T.Line(
+                  new T.BufferGeometry().setFromPoints([
+                    new T.Vector3(),
+                    new T.Vector3(),
+                  ]),
+                  new T.LineBasicMaterial({ color }),
+                )
+              : undefined;
+          if (twin) object.add(twin);
+          const badge =
+            edge.kind === "power" || edge.kind === "wireless"
+              ? new T.Mesh(
+                  new T.SphereGeometry(1, 10, 8),
+                  new T.MeshBasicMaterial({
+                    color: edge.kind === "power" ? "#E48937" : edge.color,
+                  }),
+                )
+              : undefined;
+          if (badge) {
+            badge.userData.noPick = true;
+            object.add(badge);
+          }
           const arrow = edge.arrow
             ? new T.ArrowHelper(
                 new T.Vector3(0, 1, 0),
                 new T.Vector3(),
                 1,
-                edge.color,
+                color,
               )
             : undefined;
           if (arrow) object.add(arrow);
           return {
             edge,
             line,
+            twin,
+            badge,
             arrow,
             from: new T.Vector3(NaN, NaN, NaN),
             to: new T.Vector3(NaN, NaN, NaN),
@@ -89,20 +126,78 @@ export function createConnectionLayer() {
         if (visual.from.equals(from) && visual.to.equals(to)) continue;
         visual.from.copy(from);
         visual.to.copy(to);
+        direction.copy(to).sub(from);
+        const rawLength = direction.length(),
+          length = rawLength || 1;
+        perpendicular.copy(direction).cross(up);
+        if (perpendicular.lengthSq() < 1e-6) perpendicular.set(1, 0, 0);
+        perpendicular.normalize();
         const points = visual.line.geometry.getAttribute(
           "position",
         ) as T.BufferAttribute;
-        points.setXYZ(0, from.x, from.y, from.z);
-        points.setXYZ(1, to.x, to.y, to.z);
+        if (visual.edge.kind === "wireless") {
+          for (let i = 0; i < points.count; i++) {
+            const t = i / (points.count - 1),
+              bow = Math.sin(Math.PI * t) * length * 0.14;
+            points.setXYZ(
+              i,
+              from.x + direction.x * t + perpendicular.x * bow,
+              from.y + direction.y * t + perpendicular.y * bow,
+              from.z + direction.z * t + perpendicular.z * bow,
+            );
+          }
+        } else {
+          points.setXYZ(0, from.x, from.y, from.z);
+          points.setXYZ(1, to.x, to.y, to.z);
+        }
         points.needsUpdate = true;
         visual.line.geometry.computeBoundingSphere();
+        const material = visual.line.material;
+        if (material instanceof T.LineDashedMaterial) {
+          material.dashSize =
+            length * (visual.edge.kind === "data" ? 0.055 : 0.02) + 0.004;
+          material.gapSize =
+            length * (visual.edge.kind === "data" ? 0.04 : 0.05) + 0.004;
+          visual.line.computeLineDistances();
+        }
+        if (visual.twin) {
+          const offset = length * 0.014 + 0.004;
+          const twinPoints = visual.twin.geometry.getAttribute(
+            "position",
+          ) as T.BufferAttribute;
+          twinPoints.setXYZ(
+            0,
+            from.x + perpendicular.x * offset,
+            from.y + perpendicular.y * offset,
+            from.z + perpendicular.z * offset,
+          );
+          twinPoints.setXYZ(
+            1,
+            to.x + perpendicular.x * offset,
+            to.y + perpendicular.y * offset,
+            to.z + perpendicular.z * offset,
+          );
+          twinPoints.needsUpdate = true;
+          visual.twin.geometry.computeBoundingSphere();
+        }
+        if (visual.badge) {
+          const t = 0.5,
+            bow =
+              visual.edge.kind === "wireless"
+                ? Math.sin(Math.PI * t) * length * 0.14
+                : 0;
+          visual.badge.position.set(
+            from.x + direction.x * t + perpendicular.x * bow,
+            from.y + direction.y * t + perpendicular.y * bow,
+            from.z + direction.z * t + perpendicular.z * bow,
+          );
+          visual.badge.scale.setScalar(length * 0.016 + 0.003);
+        }
         if (visual.arrow) {
-          direction.copy(to).sub(from);
-          const length = direction.length();
-          visual.arrow.visible = length > 0.001;
+          visual.arrow.visible = rawLength > 0.001;
           visual.arrow.position.copy(from);
           if (visual.arrow.visible) {
-            visual.arrow.setDirection(direction.normalize());
+            visual.arrow.setDirection(direction.clone().normalize());
             visual.arrow.setLength(
               length,
               Math.min(0.16, length * 0.15),
