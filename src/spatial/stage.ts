@@ -23,6 +23,36 @@ import { allItems } from "../editor/commands";
 import { poseFor } from "./layout";
 import { componentModel, vehicleModel, disposeObject } from "./models";
 /** Reuse GPU resources as presentation moves endpoints; labels do not affect 3D lines. */
+function mediumLabel(text: string, color: string): T.Sprite | undefined {
+  const canvas = document.createElement("canvas");
+  const font = "600 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  const probe = canvas.getContext("2d");
+  if (!probe) return undefined;
+  probe.font = font;
+  canvas.width = Math.ceil(probe.measureText(text).width) + 30;
+  canvas.height = 46;
+  const context = canvas.getContext("2d")!;
+  context.font = font;
+  context.fillStyle = "rgba(255,255,255,0.92)";
+  context.beginPath();
+  context.roundRect(0.5, 0.5, canvas.width - 1, canvas.height - 1, 12);
+  context.fill();
+  context.strokeStyle = "rgba(38,55,70,0.2)";
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.fillStyle = color;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(text, canvas.width / 2, canvas.height / 2 + 1);
+  const texture = new T.CanvasTexture(canvas);
+  texture.colorSpace = T.SRGBColorSpace;
+  const sprite = new T.Sprite(
+    new T.SpriteMaterial({ map: texture, transparent: true, depthTest: false }),
+  );
+  sprite.userData.noPick = true;
+  sprite.renderOrder = 5;
+  return sprite;
+}
 export function createConnectionLayer() {
   const object = new T.Group();
   let signature = "";
@@ -34,6 +64,7 @@ export function createConnectionLayer() {
     >;
     twin?: T.Line<T.BufferGeometry, T.LineBasicMaterial>;
     badge?: T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>;
+    label?: T.Sprite;
     arrow?: T.ArrowHelper;
     from: T.Vector3;
     to: T.Vector3;
@@ -51,13 +82,14 @@ export function createConnectionLayer() {
         (edge) => position(edge.source) && position(edge.target),
       );
       const next = JSON.stringify(
-        visible.map(({ id, source, target, color, arrow, kind }) => [
+        visible.map(({ id, source, target, color, arrow, kind, technology }) => [
           id,
           source,
           target,
           color,
           arrow,
           kind,
+          technology ?? null,
         ]),
       );
       if (next !== signature) {
@@ -99,6 +131,13 @@ export function createConnectionLayer() {
             badge.userData.noPick = true;
             object.add(badge);
           }
+          const label = edge.technology
+            ? mediumLabel(
+                edge.technology,
+                edge.kind === "power" ? "#A8601B" : "#33506E",
+              )
+            : undefined;
+          if (label) object.add(label);
           const arrow = edge.arrow
             ? new T.ArrowHelper(
                 new T.Vector3(0, 1, 0),
@@ -113,6 +152,7 @@ export function createConnectionLayer() {
             line,
             twin,
             badge,
+            label,
             arrow,
             from: new T.Vector3(NaN, NaN, NaN),
             to: new T.Vector3(NaN, NaN, NaN),
@@ -192,6 +232,26 @@ export function createConnectionLayer() {
             from.z + direction.z * t + perpendicular.z * bow,
           );
           visual.badge.scale.setScalar(length * 0.016 + 0.003);
+        }
+        if (visual.label) {
+          const t = 0.5,
+            bow =
+              visual.edge.kind === "wireless"
+                ? Math.sin(Math.PI * t) * length * 0.14
+                : 0;
+          const height = length * 0.05 + 0.01;
+          const image = (visual.label.material as T.SpriteMaterial).map!
+            .image as { width: number; height: number };
+          visual.label.position.set(
+            from.x + direction.x * t + perpendicular.x * bow,
+            from.y + direction.y * t + perpendicular.y * bow + height,
+            from.z + direction.z * t + perpendicular.z * bow,
+          );
+          visual.label.scale.set(
+            (height * image.width) / image.height,
+            height,
+            1,
+          );
         }
         if (visual.arrow) {
           visual.arrow.visible = rawLength > 0.001;

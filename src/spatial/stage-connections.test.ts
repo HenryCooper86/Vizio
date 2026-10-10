@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as T from "three";
 import { createConnectionLayer } from "./stage";
 import type { Connection } from "../model/types";
@@ -123,5 +123,56 @@ describe("hardware-kind styling", () => {
     expect(
       (data.geometry.getAttribute("position") as T.BufferAttribute).array,
     ).toEqual(new Float32Array([0, 0, 0, 0, 0, 4]));
+  });
+});
+describe("3D medium labels", () => {
+  afterEach(() => vi.restoreAllMocks());
+  it("shows the medium as a billboard above the midpoint and rebuilds on change", () => {
+    const context = {
+      font: "",
+      fillStyle: "",
+      strokeStyle: "",
+      lineWidth: 1,
+      textAlign: "",
+      textBaseline: "",
+      measureText: (text: string) => ({ width: text.length * 10 }),
+      beginPath: vi.fn(),
+      roundRect: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillText: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+      context as unknown as CanvasRenderingContext2D,
+    );
+    const positions = new Map([
+      ["a", new T.Vector3(0, 0, 0)],
+      ["b", new T.Vector3(0, 0, 4)],
+    ]);
+    const layer = createConnectionLayer();
+    const update = (edges: Connection[]) =>
+      layer.update(edges, (id) => positions.get(id));
+    update([{ ...edge, kind: "power", technology: "12 V DC" }]);
+    const label = layer.object.children.find(
+      (c) => c instanceof T.Sprite,
+    ) as T.Sprite;
+    expect(label).toBeDefined();
+    expect((label.material as T.SpriteMaterial).map).toBeInstanceOf(
+      T.CanvasTexture,
+    );
+    // Billboard sits above the edge midpoint and scales with its length.
+    expect(label.position.y).toBeGreaterThan(0.2);
+    expect(label.scale.y).toBeGreaterThan(0.1);
+    const first = label;
+    update([{ ...edge, kind: "power", technology: "48 V DC" }]);
+    const replaced = layer.object.children.find(
+      (c) => c instanceof T.Sprite,
+    ) as T.Sprite;
+    expect(replaced).not.toBe(first);
+    // Without a medium there is no label at all.
+    update([{ ...edge, kind: "power" }]);
+    expect(
+      layer.object.children.some((c) => c instanceof T.Sprite),
+    ).toBe(false);
   });
 });

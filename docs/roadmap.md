@@ -1,12 +1,13 @@
 # Vizio roadmap
 
-## Planned: interactive prototyping — mounts and hardware wiring
+## Built: interactive prototyping — mounts and hardware wiring
 
-Designed on 2026-10-10 after user review: assets must interact, adding a camera to a helmet must offer position choices, and connections must state how components are wired and to what hardware. See the [design](superpowers/specs/2026-10-10-vizio-prototyping-design.md) and [implementation plan](superpowers/plans/2026-10-10-vizio-prototyping.md).
+Implemented and deployed on 2026-10-10 after user review: assets must interact, adding a camera to a helmet must offer position choices, and connections must state how components are wired and to what hardware. See the [design](superpowers/specs/2026-10-10-vizio-prototyping-design.md), the [implementation plan](superpowers/plans/2026-10-10-vizio-prototyping.md), and [verification](verification.md).
 
-- Guided mounting: catalog-declared mount points on vehicles, helmets, and future hardware, with a chooser, ghost previews, platform-following items, and detach.
-- Hardware-typed connections: power/data/control/wireless/mechanical kinds with curated mediums (CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, …) and optional component ports.
-- Advisory prototype checks and a copyable/downloadable wiring summary; schema version 3 with v1/v2 read support.
+- Guided mounting: catalog-declared mount points on vehicles, helmets, and future hardware, with a 2D chooser and 3D placement card, ghost previews, platform-following items in both workspaces, and detach. One undo restores a host and its parts together.
+- Hardware-typed connections: power/data/control/wireless/mechanical kinds with curated mediums (CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, …) and optional component ports, styled per kind in 2D and 3D with medium labels.
+- Advisory prototype checks and a wiring summary copyable as Markdown or downloaded from Export; assistant connect proposals validate kinds and mediums like manual edits.
+- Schema version 3 with v1/v2 read support and v2 backup before first upgrade.
 
 ## Built: Schematica-style AI assistant
 
