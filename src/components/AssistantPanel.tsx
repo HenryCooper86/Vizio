@@ -245,6 +245,7 @@ export function AssistantPanel({
     };
   }, [projectId]);
   useEffect(() => {
+    if (!messages.length && !busy && !proposal) return;
     messagesEnd.current?.scrollIntoView?.({
       block: "nearest",
       behavior: "smooth",
