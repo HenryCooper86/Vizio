@@ -5,6 +5,7 @@
  * round trip. Projects reference uploads by id; deleting an upload leaves
  * those items on a neutral placeholder until the model returns.
  */
+import type { MountPoint } from "./interactions";
 
 export const MODEL_LIMIT_BYTES = 20 * 1024 * 1024;
 export const MODEL_LIMIT_COUNT = 60;
@@ -22,6 +23,8 @@ export type StoredModel = {
   bytes: ArrayBuffer;
   sizeBytes: number;
   preview?: string;
+  /** Per-platform mount points; absent means the shared default layout. */
+  mounts?: MountPoint[];
 };
 
 export type CustomModelMeta = Omit<StoredModel, "bytes">;
@@ -211,7 +214,11 @@ export function createModelRepository(
         })
       )
         throw Error("This bundle contains an invalid model record.");
-      const stored: StoredModel = { ...record, sizeBytes: record.bytes.byteLength };
+      const stored: StoredModel = {
+        ...record,
+        sizeBytes: record.bytes.byteLength,
+        ...(record.mounts !== undefined ? { mounts: record.mounts } : {}),
+      };
       const db = await open();
       try {
         await new Promise<void>((resolve, reject) => {
@@ -225,6 +232,32 @@ export function createModelRepository(
         db.close();
       }
       const { bytes: _bytes, ...meta } = stored;
+      return meta;
+    },
+    /** Replace a platform's mount layout; bytes and identity stay untouched. */
+    async updateMounts(
+      id: string,
+      mounts: MountPoint[],
+    ): Promise<CustomModelMeta | null> {
+      const current = await read<StoredModel | undefined>((store, set) => {
+        const request = store.get(id);
+        request.onsuccess = () => set(request.result);
+      });
+      if (!current) return null;
+      const next: StoredModel = { ...current, mounts };
+      const db = await open();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE, "readwrite");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(failure(tx.error));
+          tx.onerror = () => {};
+          tx.objectStore(STORE).put(next);
+        });
+      } finally {
+        db.close();
+      }
+      const { bytes: _bytes, ...meta } = next;
       return meta;
     },
   };

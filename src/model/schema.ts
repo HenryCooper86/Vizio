@@ -4,6 +4,7 @@ import {
   MOUNTS,
   PORTS,
   TECHNOLOGIES,
+  hostMounts,
   recomputeBindings,
   type ConnectionKind,
 } from "../assets/interactions";
@@ -227,19 +228,28 @@ const schema = z
           });
       }
     }
-    const hosts = new Map<string, string>();
-    if (p.vehicle && MOUNTS[p.vehicle.asset]) hosts.set(p.vehicle.id, p.vehicle.asset);
+    const hosts = new Map<string, { asset: string; customModelId?: string }>();
+    if (p.vehicle && MOUNTS[p.vehicle.asset])
+      hosts.set(p.vehicle.id, {
+        asset: p.vehicle.asset,
+        ...(p.vehicle.customModelId
+          ? { customModelId: p.vehicle.customModelId }
+          : {}),
+      });
     for (const i of p.items)
       if (i.kind === "component" && MOUNTS[i.asset])
-        hosts.set(i.id, i.asset as string);
+        hosts.set(i.id, {
+          asset: i.asset,
+          ...(i.customModelId ? { customModelId: i.customModelId } : {}),
+        });
     const claimedMounts = new Set<string>();
     for (const i of p.items) {
       if (i.kind !== "component" || !i.mount) continue;
-      const hostAsset = hosts.get(i.mount.hostId);
-      const mount = hostAsset
-        ? (MOUNTS[hostAsset] ?? []).find((m) => m.id === i.mount!.mountId)
+      const hostInfo = hosts.get(i.mount.hostId);
+      const mount = hostInfo
+        ? hostMounts(hostInfo).find((m) => m.id === i.mount!.mountId)
         : null;
-      if (!hostAsset || !mount || !mount.accepts.includes(i.asset))
+      if (!hostInfo || !mount || !mount.accepts.includes(i.asset))
         ctx.addIssue({
           code: "custom",
           message:

@@ -111,7 +111,7 @@ export function createStarterProject(): Project {
     coverage: { visible: true, radius: 155, angle: 360 },
     mount: { hostId: car.id, mountId: "roof" },
   };
-  const roof = mountDefinition("car", "roof")!;
+  const roof = mountDefinition({ asset: "car" }, "roof")!;
   Object.assign(
     lidar,
     mountPlacement2d(car, lidar, car.view, roof, lidar.mount),

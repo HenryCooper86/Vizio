@@ -60,3 +60,89 @@ describe("prototype checks", () => {
     expect(runChecks(broken).some((f) => f.id === `mount:${camera.id}` && f.severity === "warning")).toBe(true);
   });
 });
+
+describe("medium and port sanity checks", () => {
+  it("flags GMSL2 links that do not originate from a camera", () => {
+    const p = createTemplate("helmet");
+    const camera = byAsset(p, "microcamera");
+    const imu = byAsset(p, "imu");
+    const edge = {
+      id: "g1",
+      source: imu.id,
+      target: camera.id,
+      kind: "data" as const,
+      technology: "GMSL2",
+      label: "",
+      arrow: true,
+      color: "#000000",
+    };
+    p.connections = [edge];
+    const findings = runChecks(p);
+    expect(
+      findings.some((f) => f.id === `gmsl:${edge.id}` && f.severity === "warning"),
+    ).toBe(true);
+    // The same link from the camera is fine.
+    const flipped = { ...edge, source: camera.id, target: imu.id };
+    p.connections = [flipped];
+    expect(runChecks(p).some((f) => f.id === `gmsl:${edge.id}`)).toBe(false);
+  });
+
+  it("advises against long MIPI CSI-2 runs using 3D distance", () => {
+    const p = createTemplate("helmet");
+    const camera = byAsset(p, "microcamera");
+    const imu = byAsset(p, "imu");
+    imu.pose3d = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+    camera.pose3d = { x: 2.5, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+    const edge = {
+      id: "m1",
+      source: camera.id,
+      target: imu.id,
+      kind: "data" as const,
+      technology: "MIPI CSI-2",
+      label: "",
+      arrow: true,
+      color: "#000000",
+    };
+    p.connections = [edge];
+    expect(
+      runChecks(p).some((f) => f.id === `mipi:${edge.id}` && f.message.includes("2.5")),
+    ).toBe(true);
+    camera.pose3d = { ...camera.pose3d, x: 0.4 };
+    expect(runChecks(p).some((f) => f.id === `mipi:${edge.id}`)).toBe(false);
+  });
+
+  it("warns when two connections share one non-bus port", () => {
+    const p = createTemplate("helmet");
+    const battery = byAsset(p, "compactbattery");
+    const camera = byAsset(p, "microcamera");
+    const imu = byAsset(p, "imu");
+    const power = (id: string, target: string, port?: string) => ({
+      id,
+      source: battery.id,
+      target,
+      kind: "power" as const,
+      technology: "12 V DC",
+      ...(port ? { targetPort: port } : {}),
+      label: "",
+      arrow: true,
+      color: "#000000",
+    });
+    p.connections = [
+      power("e1", camera.id, "power-in"),
+      power("e2", camera.id, "power-in"),
+    ];
+    const findings = runChecks(p);
+    expect(
+      findings.some(
+        (f) =>
+          f.id === `port:${camera.id}:power-in` &&
+          f.severity === "warning" &&
+          f.message.includes("2 connections"),
+      ),
+    ).toBe(true);
+    // Bus ports may fan out; distinct ports may hold one link each.
+    expect(
+      findings.some((f) => f.id.startsWith("port:") && f.itemId === imu.id),
+    ).toBe(false);
+  });
+});

@@ -10,7 +10,9 @@ import {
   type ConnectionKind,
 } from "../assets/interactions";
 import type { ComponentAsset, ComponentItem } from "../model/types";
+import type { MountPoint } from "../assets/interactions";
 import { MultiInspector } from "./MultiInspector";
+import { PlatformMounts } from "./PlatformMounts";
 import { SpatialFields } from "../spatial/SpatialFields";
 import {
   SlidersHorizontal,
@@ -46,10 +48,12 @@ export function Inspector({
   editor,
   close,
   mode = "2d",
+  onPlatformMounts,
 }: {
   editor: Editor;
   mode?: "2d" | "3d";
   close: () => void;
+  onPlatformMounts?: (modelId: string, mounts: MountPoint[]) => void;
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
     edge = editor.project.connections.find((e) => e.id === editor.selection);
@@ -164,7 +168,7 @@ export function Inspector({
                   const mount = (() => {
                     const host = resolveHost(editor.project, item.mount!.hostId);
                     return host
-                      ? mountDefinition(host.asset, item.mount!.mountId)
+                      ? mountDefinition(host, item.mount!.mountId)
                       : null;
                   })();
                   return (
@@ -253,6 +257,17 @@ export function Inspector({
                   </div>
                 );
               })()}
+            {item.kind === "vehicle" &&
+              item.asset === "custom" &&
+              item.customModelId &&
+              onPlatformMounts && (
+                <PlatformMounts
+                  modelId={item.customModelId}
+                  onChange={(mounts) =>
+                    onPlatformMounts(item.customModelId!, mounts)
+                  }
+                />
+              )}
             <div className="section-title">
               {mode === "3d" ? "2D layout" : "Transform"}{" "}
               {item.locked && <span className="locked-label">Locked</span>}

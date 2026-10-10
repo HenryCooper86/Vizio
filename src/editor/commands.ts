@@ -151,7 +151,7 @@ function applyPatch(p: Project, item: Item, patch: ItemPatch): Project {
   ) {
     const host = hostOf(p, item.mount.hostId);
     const mount = host
-      ? mountDefinition(host.asset as string, item.mount.mountId)
+      ? mountDefinition(host, item.mount.mountId)
       : null;
     if (host && mount) {
       const { x: _x, y: _y, rotation: _r, ...rest } = patch;
@@ -238,7 +238,7 @@ export function applyCommand(p: Project, c: Command): Project {
       if (item.kind === "component" && item.mount) {
         const host = hostOf(p, item.mount.hostId);
         const mount = host
-          ? mountDefinition(host.asset as string, item.mount.mountId)
+          ? mountDefinition(host, item.mount.mountId)
           : null;
         if (host && mount && host.pose3d) {
           const adjust3d = bindingAdjust3d(host.pose3d, mount, pose3d);

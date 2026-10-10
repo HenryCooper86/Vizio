@@ -2467,3 +2467,39 @@ kbd {
   background: #f7fafc;
   word-break: break-all;
 }
+
+/* Per-platform mount editor */
+.platform-mounts-toggle {
+  justify-content: space-between;
+  width: 100%;
+}
+.platform-mounts-toggle span {
+  font-size: 10px;
+  color: #96a6b4;
+}
+.mount-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto auto auto;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mount-row .mount-name {
+  min-width: 0;
+}
+.mount-row select {
+  max-width: 110px;
+}
+.mount-axis {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.mount-axis span {
+  font-size: 10px;
+  color: #8a9aa7;
+}
+.mount-axis input {
+  width: 48px;
+}

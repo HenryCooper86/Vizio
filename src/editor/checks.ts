@@ -1,5 +1,10 @@
 import { assetDefinition, supportsCoverage } from "../assets/catalog";
-import { PORTS, mountDefinition, resolveHost } from "../assets/interactions";
+import {
+  PORTS,
+  isCameraAsset,
+  mountDefinition,
+  resolveHost,
+} from "../assets/interactions";
 import type { ComponentItem, Project } from "../model/types";
 
 export type CheckFinding = {
@@ -19,6 +24,7 @@ export function runChecks(project: Project): CheckFinding[] {
   const components = project.items.filter(
     (i): i is ComponentItem => i.kind === "component",
   );
+  const byId = new Map(components.map((c) => [c.id, c]));
   const powered = new Set<string>();
   const wired = new Set<string>();
   for (const edge of project.connections) {
@@ -31,9 +37,10 @@ export function runChecks(project: Project): CheckFinding[] {
       wired.add(edge.target);
     }
   }
+  const name = (item: ComponentItem) =>
+    item.label || assetDefinition(item.asset).name;
   for (const item of components) {
     const ports = PORTS[item.asset] ?? [];
-    const name = item.label || assetDefinition(item.asset).name;
     if (
       ports.some((port) => port.kind === "power" && port.direction === "in") &&
       !powered.has(item.id)
@@ -42,7 +49,7 @@ export function runChecks(project: Project): CheckFinding[] {
         id: `power:${item.id}`,
         severity: "warning",
         itemId: item.id,
-        message: `${name} has no power connection.`,
+        message: `${name(item)} has no power connection.`,
       });
     if (
       supportsCoverage(item.asset) &&
@@ -53,19 +60,77 @@ export function runChecks(project: Project): CheckFinding[] {
         id: `output:${item.id}`,
         severity: "info",
         itemId: item.id,
-        message: `${name}'s sensor output is not connected.`,
+        message: `${name(item)}'s sensor output is not connected.`,
       });
     if (item.mount) {
       const host = resolveHost(project, item.mount.hostId);
       const mount = host
-        ? mountDefinition(host.asset, item.mount.mountId)
+        ? mountDefinition(host, item.mount.mountId)
         : null;
       if (!host || !mount)
         findings.push({
           id: `mount:${item.id}`,
           severity: "warning",
           itemId: item.id,
-          message: `${name}'s mount does not resolve.`,
+          message: `${name(item)}'s mount does not resolve.`,
+        });
+    }
+  }
+  // A physical connector serves one link; only bus ports may fan out.
+  const portUses = new Map<string, number>();
+  const claim = (itemId: string, portId: string) =>
+    portUses.set(
+      `${itemId}:${portId}`,
+      (portUses.get(`${itemId}:${portId}`) ?? 0) + 1,
+    );
+  for (const edge of project.connections) {
+    if (edge.sourcePort) claim(edge.source, edge.sourcePort);
+    if (edge.targetPort) claim(edge.target, edge.targetPort);
+  }
+  for (const [key, uses] of portUses) {
+    if (uses < 2) continue;
+    const [itemId, portId] = key.split(":");
+    const item = byId.get(itemId);
+    const port = item ? (PORTS[item.asset] ?? []).find((p) => p.id === portId) : null;
+    if (!item || !port || port.direction === "bus") continue;
+    findings.push({
+      id: `port:${key}`,
+      severity: "warning",
+      itemId: item.id,
+      message: `${uses} connections share the ${port.label} on ${name(item)}.`,
+    });
+  }
+  for (const edge of project.connections) {
+    if (edge.kind !== "data") continue;
+    const source = byId.get(edge.source);
+    const target = byId.get(edge.target);
+    if (!source) continue;
+    if (edge.technology === "GMSL2" && !isCameraAsset(source.asset))
+      findings.push({
+        id: `gmsl:${edge.id}`,
+        severity: "warning",
+        connectionId: edge.id,
+        itemId: source.id,
+        message: `GMSL2 links originate from cameras — ${name(source)} is not a camera.`,
+      });
+    if (
+      edge.technology === "MIPI CSI-2" &&
+      target &&
+      source.pose3d &&
+      target.pose3d
+    ) {
+      const meters = Math.hypot(
+        source.pose3d.x - target.pose3d.x,
+        source.pose3d.y - target.pose3d.y,
+        source.pose3d.z - target.pose3d.z,
+      );
+      if (meters > 1)
+        findings.push({
+          id: `mipi:${edge.id}`,
+          severity: "info",
+          connectionId: edge.id,
+          itemId: target.id,
+          message: `MIPI CSI-2 is short-range; ${name(source)} and ${name(target)} sit ${meters.toFixed(1)} m apart in 3D — consider GMSL2 or Ethernet.`,
         });
     }
   }

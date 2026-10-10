@@ -94,7 +94,7 @@ export function SummaryDialog({
                   ? resolveHost(project, item.mount.hostId)
                   : null;
                 const mount = host
-                  ? mountDefinition(host.asset, item.mount!.mountId)
+                  ? mountDefinition(host, item.mount!.mountId)
                   : null;
                 const hardware = assetDefinition(item.asset);
                 const count =

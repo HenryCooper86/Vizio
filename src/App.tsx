@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
-import { hostNear, hostWithFreeMount } from "./assets/interactions";
+import { hostNear, hostWithFreeMount, type MountPoint } from "./assets/interactions";
 import {
   browserModelRepository,
   registerModels,
@@ -124,6 +124,15 @@ export default function App() {
     }
     forgetModel(id);
     setCustomModels((models) => models.filter((m) => m.id !== id));
+  }
+  async function updatePlatformMounts(modelId: string, mounts: MountPoint[]) {
+    try {
+      const meta = await modelRepository.updateMounts(modelId, mounts);
+      if (meta) registerModel(meta);
+    } catch {
+      setActionError("The mount layout could not be saved on this device.");
+    }
+    refreshModels();
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -433,6 +442,7 @@ export default function App() {
           editor={editor}
           mode={mode}
           close={() => setInspectorOpen(false)}
+          onPlatformMounts={updatePlatformMounts}
         />
       </main>
       {assistantOpen && (

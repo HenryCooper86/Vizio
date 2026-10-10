@@ -178,7 +178,7 @@ function createHelmetTemplate(cycling: boolean): Project {
   };
   for (const part of parts) {
     const mount = mountDefinition(
-      cycling ? "bicyclehelmet" : "motorcyclehelmet",
+      { asset: cycling ? "bicyclehelmet" : "motorcyclehelmet" },
       mountByAsset[part.asset],
     );
     if (!mount) continue;

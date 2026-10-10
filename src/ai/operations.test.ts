@@ -6,6 +6,7 @@ import {
 } from "../model/projects";
 import { parseProject } from "../model/schema";
 import type { ComponentItem, PresentationScene } from "../model/types";
+import { registerModels } from "../assets/modelStore";
 import { buildContext, buildProposal, editToolSchema } from "./operations";
 
 const scene = (): PresentationScene => ({
@@ -400,4 +401,79 @@ it("validates assistant connection kinds and mediums", () => {
       },
     ),
   ).toThrow(/curated list/);
+});
+
+describe("uploaded-model proposals", () => {
+  const meta = {
+    id: "assist-pod",
+    name: "Assist pod",
+    kind: "component" as const,
+    createdAt: "2026-10-10T05:00:00.000Z",
+    sizeBytes: 4096,
+  };
+  it("adds an uploaded model when its customModelId is registered", () => {
+    registerModels([meta]);
+    const base = createProject("Uploads");
+    const { project, summary } = buildProposal(base, {
+      operations: [
+        {
+          type: "add_component",
+          ref: "pod",
+          asset: "custom",
+          customModelId: meta.id,
+          x: 100,
+          y: 120,
+          label: "Front pod",
+        },
+      ],
+    });
+    const added = project.items.find((i) => i.kind === "component");
+    expect(added?.asset).toBe("custom");
+    expect(added?.customModelId).toBe(meta.id);
+    expect(added?.label).toBe("Front pod");
+    expect(summary[0]).toContain("Add Front pod");
+    registerModels([]);
+  });
+
+  it("rejects invented model ids and customModelId on built-in assets", () => {
+    registerModels([]);
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [
+          {
+            type: "add_component",
+            ref: "pod",
+            asset: "custom",
+            customModelId: "made-up",
+            x: 0,
+            y: 0,
+          },
+        ],
+      }),
+    ).toThrow(/Unknown uploaded model/);
+    registerModels([meta]);
+    expect(() =>
+      buildProposal(createProject(), {
+        operations: [
+          {
+            type: "add_component",
+            ref: "cam",
+            asset: "camera",
+            customModelId: meta.id,
+            x: 0,
+            y: 0,
+          },
+        ],
+      }),
+    ).toThrow(/only valid when the asset is "custom"/);
+    registerModels([]);
+  });
+
+  it("lists uploads in the assistant context", () => {
+    registerModels([meta]);
+    const context = buildContext(createProject(), []);
+    expect(context).toContain("Uploaded models on this device");
+    expect(context).toContain("assist-pod");
+    registerModels([]);
+  });
 });

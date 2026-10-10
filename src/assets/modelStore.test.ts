@@ -123,3 +123,28 @@ it("mirrors metadata in the synchronous registry", () => {
   forgetModel("m1");
   expect(modelMeta("m1")).toBeNull();
 });
+
+it("updates a platform's mount layout without touching its bytes", async () => {
+  const repository = createModelRepository(new IDBFactory());
+  const saved = await repository.save({
+    name: "Pod",
+    kind: "vehicle",
+    bytes: glb(),
+  });
+  const mounts = [
+    {
+      id: "bow",
+      label: "Bow",
+      accepts: ["camera"],
+      anchor: { top: { x: 50, y: 10 }, side: { x: 90, y: 40 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.9, z: -2.1, rx: 0, ry: 0, rz: 0 },
+    },
+  ];
+  const updated = await repository.updateMounts(saved.id, mounts as never);
+  expect(updated?.mounts).toEqual(mounts);
+  expect((await repository.list())[0].mounts).toEqual(mounts);
+  const loaded = await repository.load(saved.id);
+  expect(loaded.bytes.byteLength).toBe(64);
+  expect(await repository.updateMounts("ghost", mounts as never)).toBeNull();
+});

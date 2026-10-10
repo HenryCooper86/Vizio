@@ -173,7 +173,7 @@ export function summaryMarkdown(project: Project): string {
     if (item.mount) {
       const host = resolveHost(project, item.mount.hostId);
       const definition = host
-        ? mountDefinition(host.asset, item.mount.mountId)
+        ? mountDefinition(host, item.mount.mountId)
         : null;
       mount = host
         ? `${hostDisplayName(project, item.mount.hostId)} · ${definition?.label ?? item.mount.mountId}`

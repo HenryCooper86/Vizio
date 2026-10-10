@@ -8,12 +8,14 @@ import {
   findCompatibleMounts,
   hostWithFreeMount,
   mountDefinition,
+  hostMounts,
   mountPlacement2d,
   mountPose3d,
   normalizeAngle,
   resolveHost,
 } from "./interactions";
 import { ASSETS, VEHICLES } from "./catalog";
+import { registerModel } from "./modelStore";
 import { parseProject } from "../model/schema";
 import { createProject, makeComponent, makeVehicle } from "../model/projects";
 import type { MountBinding, MountPoint } from "./interactions";
@@ -162,7 +164,7 @@ describe("2D mount placement", () => {
     height: 200,
     rotation: 0,
   };
-  const mount = mountDefinition("motorcyclehelmet", "front")!;
+  const mount = mountDefinition({ asset: "motorcyclehelmet" }, "front")!;
   const binding: MountBinding = { hostId: "host", mountId: "front" };
 
   it("places the child center at the scaled side anchor", () => {
@@ -206,7 +208,7 @@ describe("2D mount placement", () => {
       height: 430,
       rotation: 0,
     };
-    const roof = mountDefinition("car", "roof")!;
+    const roof = mountDefinition({ asset: "car" }, "roof")!;
     const lidar = { width: 62, height: 62 };
     const placement = mountPlacement2d(
       car,
@@ -299,7 +301,7 @@ describe("3D mount pose", () => {
       rz: 0,
       scale: 1,
     };
-    const front = mountDefinition("motorcyclehelmet", "front")!;
+    const front = mountDefinition({ asset: "motorcyclehelmet" }, "front")!;
     const pose = mountPose3d(helmet, 1, front, {
       hostId: "h",
       mountId: "front",
@@ -327,4 +329,52 @@ describe("3D placement offers", () => {
     // Every helmet mount still free for a ToF sensor.
     expect(hostWithFreeMount(p, "tof")).toBe(helmet.id);
   });
+});
+
+it("uses a platform's saved mount layout and falls back to shared defaults", () => {
+  const modelId = "seed-platform";
+  const saved = [
+    {
+      id: "bow",
+      label: "Bow sensor rail",
+      accepts: ["camera"],
+      anchor: { top: { x: 50, y: 8 }, side: { x: 92, y: 38 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.9, z: -2.2, rx: 0, ry: 0, rz: 0 },
+    },
+  ];
+  registerModel({
+    id: modelId,
+    name: "Seed",
+    kind: "vehicle",
+    createdAt: "2026-10-10T00:00:00.000Z",
+    sizeBytes: 1,
+    mounts: saved as never,
+  });
+  const project = createProject("Custom platform");
+  project.vehicle = makeVehicle("custom", "top", modelId);
+  const camera = makeComponent("camera", { x: 0, y: 0 });
+  project.items = [camera];
+  // The saved layout replaces the shared defaults for this platform only.
+  expect(hostMounts(project.vehicle).map((m) => m.id)).toEqual(["bow"]);
+  expect(
+    findCompatibleMounts(project, project.vehicle.id, "camera").map((m) => m.id),
+  ).toEqual(["bow"]);
+  expect(findCompatibleMounts(project, project.vehicle.id, "lidar")).toEqual([]);
+  camera.mount = { hostId: project.vehicle.id, mountId: "bow" };
+  const parsed = parseProject(JSON.parse(JSON.stringify(project)));
+  expect(parsed.items[0].kind === "component" && parsed.items[0].mount).toEqual(camera.mount);
+  // Bindings to removed mounts stop resolving.
+  const stale = { ...project, items: [makeComponent("camera", { x: 0, y: 0 }, undefined)] };
+  stale.items[0].mount = { hostId: project.vehicle.id, mountId: "roof" };
+  expect(() => parseProject(JSON.parse(JSON.stringify(stale)))).toThrow(/Mount bindings/);
+  registerModel({
+    id: modelId,
+    name: "Seed",
+    kind: "vehicle",
+    createdAt: "2026-10-10T00:00:00.000Z",
+    sizeBytes: 1,
+  });
+  // Without saved mounts the shared custom layout returns.
+  expect(hostMounts({ asset: "custom", customModelId: modelId }).map((m) => m.id)).toContain("roof");
 });

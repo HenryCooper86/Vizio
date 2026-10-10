@@ -1,4 +1,9 @@
-import { ASSETS, vehicleDefinition, type AssetDefinition } from "./catalog";
+import {
+  ASSETS,
+  assetDefinition,
+  vehicleDefinition,
+  type AssetDefinition,
+} from "./catalog";
 import { modelMeta } from "./modelStore";
 import type {
   BaseItem,
@@ -90,6 +95,10 @@ const isCamera = (a: AssetDefinition) =>
   a.id === "camera" ||
   (a.category === "sensors" &&
     ["camera", "stereo", "tof", "thermal"].includes(a.family ?? ""));
+/** Camera-family hardware: the GMSL2/MIPI imaging sources of a concept. */
+export const isCameraAsset = (id: string) =>
+  id === "camera" ||
+  isCamera(assetDefinition(id as ComponentAsset));
 const isCompactSensor = (a: AssetDefinition) =>
   a.collection === "compact" &&
   (a.category === "sensors" || a.category === "power");
@@ -101,6 +110,21 @@ const cameras = acceptsWhere(isCamera);
 const helmetSensors = acceptsWhere(isSensor, isCompactSensor, isCompute);
 const droneSensors = acceptsWhere(isSensor, isCompactSensor);
 const cargoElectronics = acceptsWhere(isSensor, isCompactSensor, isCompute);
+
+/** Presets the mount editor offers; matches the catalog's compatibility lists. */
+export const MOUNT_ACCEPT_CHOICES: {
+  id: string;
+  label: string;
+  accepts: ComponentAsset[];
+}[] = [
+  { id: "sensors", label: "Sensors", accepts: sensors },
+  { id: "cameras", label: "Cameras", accepts: cameras },
+  {
+    id: "electronics",
+    label: "Sensors, compact & compute",
+    accepts: cargoElectronics,
+  },
+];
 
 function vehicleMounts(size: [number, number, number]): MountPoint[] {
   const [w, h, l] = size;
@@ -467,6 +491,7 @@ export type HostItem = Pick<
   asset: string;
   kind?: "vehicle" | "component";
   view?: VehicleView;
+  customModelId?: string;
 };
 
 /** The vehicle or component item a binding may attach to, if it hosts mounts. */
@@ -483,6 +508,10 @@ export function resolveHost(project: Project, hostId: string): HostItem | null {
         asset: item.asset as string,
         kind: item.kind,
         view: item.kind === "vehicle" ? item.view : undefined,
+        customModelId:
+          item.kind === "vehicle" || item.kind === "component"
+            ? item.customModelId
+            : undefined,
       }
     : null;
 }
@@ -507,16 +536,29 @@ export function findCompatibleMounts(
   const host = resolveHost(project, hostId);
   if (!host) return [];
   const occupied = mountOccupancy(project, hostId);
-  return (MOUNTS[host.asset] ?? []).filter(
+  return hostMounts(host).filter(
     (m) => m.accepts.includes(asset) && !occupied.has(m.id),
   );
 }
 
+/**
+ * Mount layout of a host: catalog mounts for built-ins, the platform's
+ * saved layout for uploads, and the shared normalized-envelope defaults
+ * until the owner edits them.
+ */
+export function hostMounts(host: {
+  asset: string;
+  customModelId?: string;
+}): MountPoint[] {
+  if (host.asset !== "custom") return MOUNTS[host.asset] ?? [];
+  return modelMeta(host.customModelId)?.mounts ?? MOUNTS.custom;
+}
+
 export function mountDefinition(
-  hostAsset: string,
+  host: { asset: string; customModelId?: string },
   mountId: string,
 ): MountPoint | null {
-  return MOUNTS[hostAsset]?.find((m) => m.id === mountId) ?? null;
+  return hostMounts(host).find((m) => m.id === mountId) ?? null;
 }
 
 export function normalizeAngle(degrees: number): number {
@@ -684,7 +726,7 @@ export function recomputeBindings(project: Project): Project {
       if (item.kind !== "component" || !item.mount) return item;
       const host = hostById.get(item.mount.hostId);
       if (!host || host.kind === "note") return item;
-      const mount = mountDefinition(host.asset as string, item.mount.mountId);
+      const mount = mountDefinition(host, item.mount.mountId);
       if (!mount) return item;
       const placement = mountPlacement2d(
         host,
