@@ -101,7 +101,11 @@ it(
       timeout: 20000,
     });
     fireEvent.click(screen.getByRole("button", { name: "Add Camera" }));
-    const card = await screen.findByRole("dialog", { name: "Mount Camera" }, {}, { timeout: 10000 });
+    const card = await screen.findByRole(
+      "dialog",
+      { name: "Mount Camera" },
+      { timeout: 10000 },
+    );
     expect(
       within(card).getAllByRole("option").length,
     ).toBeGreaterThan(0);
