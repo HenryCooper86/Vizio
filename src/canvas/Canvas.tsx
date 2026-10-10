@@ -10,7 +10,7 @@ import { flushSync } from "react-dom";
 import { Minus, Plus, Maximize, CarFront, ChevronDown } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import { isTypingTarget } from "../editor/useEditor";
-import type { Item, Point, Viewport } from "../model/types";
+import type { ComponentItem, Item, Point, Viewport } from "../model/types";
 import { allItems } from "../editor/commands";
 import {
   center,
@@ -25,8 +25,16 @@ import {
 } from "../editor/geometry";
 import { makeComponent, makeNote } from "../model/projects";
 import { ASSETS, VEHICLES } from "../assets/catalog";
+import {
+  findCompatibleMounts,
+  hostNear,
+  mountPlacement2d,
+  resolveHost,
+} from "../assets/interactions";
+import { ComponentArt } from "../assets/ComponentArt";
 import { Scene, itemTransform } from "./Scene";
 import { CanvasToolbar } from "../components/CanvasToolbar";
+import { MountChooser } from "../components/MountChooser";
 type Gesture = {
   pointer: number;
   start: Point;
@@ -38,13 +46,16 @@ type Gesture = {
 };
 export function Canvas({ editor }: { editor: Editor }) {
   const svg = useRef<SVGSVGElement>(null),
+    section = useRef<HTMLElement>(null),
     gesture = useRef<Gesture | null>(null),
     space = useRef(false),
     latest = useRef(editor);
   latest.current = editor;
   const [grid, setGrid] = useState(true),
     [snap, setSnap] = useState(false),
-    [source, setSource] = useState<string | null>(null);
+    [source, setSource] = useState<string | null>(null),
+    [hoveredMount, setHoveredMount] = useState<string | null>(null);
+  const onHoverMount = useCallback((id: string | null) => setHoveredMount(id), []);
   const local = (x: number, y: number) => {
     const r = svg.current!.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
@@ -97,6 +108,7 @@ export function Canvas({ editor }: { editor: Editor }) {
       if (e.key === "Escape") {
         cancel();
         setSource(null);
+        latest.current.setMountPrompt(null);
         latest.current.setTool("select");
       }
     };
@@ -254,7 +266,7 @@ export function Canvas({ editor }: { editor: Editor }) {
     ),
     v = editor.viewport;
   return (
-    <section className="canvas-area" aria-label="Concept workspace">
+    <section className="canvas-area" aria-label="Concept workspace" ref={section}>
       <div className="canvas-header">
         <div className="canvas-heading">
           <span className="canvas-label">Concept canvas</span>
@@ -342,6 +354,8 @@ export function Canvas({ editor }: { editor: Editor }) {
               item = makeComponent(asset.id, point);
             editor.dispatch({ type: "add", item });
             editor.setSelection(item.id);
+            const host = hostNear(editor.project, point, asset.id);
+            if (host) editor.setMountPrompt({ itemId: item.id, hostId: host });
           }
         }}
       >
@@ -482,8 +496,105 @@ export function Canvas({ editor }: { editor: Editor }) {
                 ))}
             </g>
           )}
+          {(() => {
+            // Mount guidance is editor chrome: candidate markers and a ghost
+            // preview that never reach exports.
+            const prompt = editor.mountPrompt;
+            if (!prompt) return null;
+            const item = editor.project.items.find(
+              (i): i is ComponentItem =>
+                i.id === prompt.itemId && i.kind === "component",
+            );
+            const host = item
+              ? resolveHost(editor.project, prompt.hostId)
+              : null;
+            if (!item || item.kind !== "component" || !host || item.mount)
+              return null;
+            const view = host.view ?? "component";
+            const candidates = findCompatibleMounts(
+              editor.project,
+              host.id,
+              item.asset,
+            );
+            const hovered = candidates.find((m) => m.id === hoveredMount);
+            return (
+              <>
+                {candidates.map((m) => {
+                  const p = mountPlacement2d(host, item, view, m, {
+                    hostId: host.id,
+                    mountId: m.id,
+                  });
+                  const cx = p.x + item.width / 2,
+                    cy = p.y + renderedHeight(item) / 2;
+                  return (
+                    <circle
+                      key={m.id}
+                      cx={cx}
+                      cy={cy}
+                      r={
+                        hovered?.id === m.id ? 7 / v.zoom : 5 / v.zoom
+                      }
+                      fill="#FFFFFF"
+                      fillOpacity=".9"
+                      stroke="#246BCE"
+                      strokeWidth={1.4 / v.zoom}
+                      pointerEvents="none"
+                    />
+                  );
+                })}
+                {hovered &&
+                  (() => {
+                    const p = mountPlacement2d(host, item, view, hovered, {
+                      hostId: host.id,
+                      mountId: hovered.id,
+                    });
+                    return (
+                      <g
+                        transform={itemTransform({ ...item, ...p })}
+                        opacity=".55"
+                        pointerEvents="none"
+                      >
+                        <svg
+                          width={item.width}
+                          height={renderedHeight(item)}
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          overflow="visible"
+                        >
+                          <ComponentArt
+                            asset={item.asset}
+                            color={item.color}
+                            style={editor.project.visualStyle ?? "realistic"}
+                          />
+                        </svg>
+                      </g>
+                    );
+                  })()}
+              </>
+            );
+          })()}
         </g>
       </svg>
+      <MountChooser
+        editor={editor}
+        anchor={(() => {
+          const item = editor.project.items.find(
+            (i) => i.id === editor.mountPrompt?.itemId,
+          );
+          const s = section.current?.getBoundingClientRect();
+          const r = svg.current?.getBoundingClientRect();
+          if (!item || !s || !r)
+            return { x: 0, y: 0 };
+          return {
+            x:
+              (item.x + item.width / 2) * v.zoom + v.x + (r.left - s.left),
+            y:
+              (item.y + renderedHeight(item) / 2) * v.zoom + v.y +
+              (r.top - s.top),
+          };
+        })()}
+        onHover={onHoverMount}
+      />
       <CanvasToolbar
         editor={editor}
         grid={grid}

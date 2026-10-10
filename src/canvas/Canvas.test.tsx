@@ -1,5 +1,5 @@
 import { it, expect, beforeAll } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import App from "../App";
 import userEvent from "@testing-library/user-event";
 beforeAll(() => {
@@ -134,4 +134,55 @@ it("starts a drag from the position just committed in the inspector", async () =
   expect(x).toHaveValue(700);
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(x).toHaveValue(508);
+});
+it("offers mount positions after a drop on the platform and Escape keeps free placement", () => {
+  render(<App />);
+  const canvas = screen.getByLabelText("Concept canvas");
+  fireEvent.drop(canvas, {
+    clientX: 500,
+    clientY: 350,
+    dataTransfer: { getData: () => "camera" },
+  });
+  const chooser = screen.getByRole("dialog", { name: "Mount Camera" });
+  const options = within(chooser)
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  expect(options).not.toContain("Roof");
+  expect(options).toContain("Windshield");
+  expect(
+    within(chooser).getByRole("button", { name: "Keep free placement" }),
+  ).toBeInTheDocument();
+  fireEvent.keyDown(chooser, { key: "Escape" });
+  expect(
+    screen.queryByRole("dialog", { name: "Mount Camera" }),
+  ).toBeNull();
+  expect(
+    screen.getByRole("combobox", {
+      name: "Attach component to a mount position",
+    }),
+  ).toBeInTheDocument();
+});
+it("mounts a camera through the inspector and detaches back to free placement", () => {
+  render(<App />);
+  const canvas = screen.getByLabelText("Concept canvas");
+  fireEvent.drop(canvas, {
+    clientX: 500,
+    clientY: 350,
+    dataTransfer: { getData: () => "camera" },
+  });
+  const chooser = screen.queryByRole("dialog", { name: "Mount Camera" });
+  if (chooser) fireEvent.keyDown(chooser, { key: "Escape" });
+  const attach = screen.getByRole("combobox", {
+    name: "Attach component to a mount position",
+  });
+  const first = attach.querySelector('option:not([value=""])') as HTMLOptionElement;
+  fireEvent.change(attach, { target: { value: first.value } });
+  expect(screen.getByRole("button", { name: /Detach/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Detach/ }));
+  expect(screen.queryByRole("button", { name: /Detach/ })).toBeNull();
+  expect(
+    screen.getByRole("combobox", {
+      name: "Attach component to a mount position",
+    }),
+  ).toBeInTheDocument();
 });

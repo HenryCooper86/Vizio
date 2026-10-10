@@ -86,8 +86,9 @@ function acceptsWhere(
 
 const isSensor = (a: AssetDefinition) => a.category === "sensors";
 const isCamera = (a: AssetDefinition) =>
-  a.category === "sensors" &&
-  ["camera", "stereo", "tof", "thermal"].includes(a.family ?? "");
+  a.id === "camera" ||
+  (a.category === "sensors" &&
+    ["camera", "stereo", "tof", "thermal"].includes(a.family ?? ""));
 const isCompactSensor = (a: AssetDefinition) =>
   a.collection === "compact" &&
   (a.category === "sensors" || a.category === "power");
@@ -376,7 +377,12 @@ export function portsOf(asset: string): PortDefinition[] {
 export type HostItem = Pick<
   BaseItem,
   "id" | "x" | "y" | "width" | "height" | "rotation"
-> & { pose3d?: Pose3D; asset: string };
+> & {
+  pose3d?: Pose3D;
+  asset: string;
+  kind?: "vehicle" | "component";
+  view?: VehicleView;
+};
 
 /** The vehicle or component item a binding may attach to, if it hosts mounts. */
 export function resolveHost(project: Project, hostId: string): HostItem | null {
@@ -387,7 +393,12 @@ export function resolveHost(project: Project, hostId: string): HostItem | null {
   const item = candidates.find((i) => i.id === hostId);
   if (!item) return null;
   return item.kind === "vehicle" || MOUNTS[item.asset]
-    ? { ...item, asset: item.asset as string }
+    ? {
+        ...item,
+        asset: item.asset as string,
+        kind: item.kind,
+        view: item.kind === "vehicle" ? item.view : undefined,
+      }
     : null;
 }
 
@@ -672,4 +683,37 @@ export function bindingAdjust3d(
     ry: clampRange(e.ry, -360, 360),
     rz: clampRange(e.rz, -360, 360),
   };
+}
+
+/**
+ * The nearest host with a free compatible mount whose inflated bounds
+ * contain the point, or null. Guides the mount chooser after an add.
+ */
+export function hostNear(
+  project: Project,
+  point: Point,
+  asset: ComponentAsset,
+  radius = 70,
+): string | null {
+  let best: { id: string; distance: number } | null = null;
+  const candidates: (VehicleItem | ComponentItem)[] = [
+    ...(project.vehicle ? [project.vehicle] : []),
+    ...project.items.filter(
+      (i): i is ComponentItem => i.kind === "component",
+    ),
+  ];
+  for (const host of candidates) {
+    if (!MOUNTS[host.asset]) continue;
+    if (!findCompatibleMounts(project, host.id, asset).length) continue;
+    const distance = Math.max(
+      host.x - point.x,
+      point.x - (host.x + host.width),
+      host.y - point.y,
+      point.y - (host.y + host.height),
+      0,
+    );
+    if (distance > radius) continue;
+    if (!best || distance < best.distance) best = { id: host.id, distance };
+  }
+  return best?.id ?? null;
 }

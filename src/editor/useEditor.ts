@@ -16,7 +16,11 @@ export function useEditor(initial: Project) {
   const [selection, setPrimarySelection] = useState<string | null>(null),
     [selectedIds, setSelectedIds] = useState<string[]>([]),
     [tool, setTool] = useState<Tool>("select"),
-    [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
+    [viewport, setViewport] = useState<Viewport>({ x: 0, y: 0, zoom: 1 }),
+    [mountPrompt, setMountPrompt] = useState<{
+      itemId: string;
+      hostId: string;
+    } | null>(null);
   const selectionRef = useRef<string[]>([]);
   const setSelection = useCallback((id: string | null, additive = false) => {
     const p = hRef.current.present;
@@ -106,6 +110,7 @@ export function useEditor(initial: Project) {
       update(createHistory(p));
       setSelection(null);
       setTool("select");
+      setMountPrompt(null);
     },
     [cancelGesture, update],
   );
@@ -119,6 +124,8 @@ export function useEditor(initial: Project) {
     setTool,
     viewport,
     setViewport,
+    mountPrompt,
+    setMountPrompt,
     dispatch,
     beginGesture,
     previewGesture,

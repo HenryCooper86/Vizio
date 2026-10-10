@@ -1,4 +1,15 @@
-import { assetDefinition, fullCircleCoverage } from "../assets/catalog";
+import { assetDefinition, fullCircleCoverage, VEHICLES } from "../assets/catalog";
+import {
+  CONNECTION_KINDS,
+  MOUNTS,
+  TECHNOLOGIES,
+  findCompatibleMounts,
+  mountDefinition,
+  portsOf,
+  resolveHost,
+  type ConnectionKind,
+} from "../assets/interactions";
+import type { ComponentAsset, ComponentItem } from "../model/types";
 import { MultiInspector } from "./MultiInspector";
 import { SpatialFields } from "../spatial/SpatialFields";
 import {
@@ -12,6 +23,8 @@ import {
   MousePointer2,
   X,
   ScanLine,
+  Pin,
+  Unlink,
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import { allItems, type ItemPatch } from "../editor/commands";
@@ -43,6 +56,21 @@ export function Inspector({
     item?.kind === "component" ? assetDefinition(item.asset) : undefined;
   const patch = (patch: ItemPatch) => {
     if (item) editor.dispatch({ type: "patch", id: item.id, patch });
+  };
+  const hostLabelOf = (hostId: string) => {
+    const host = resolveHost(editor.project, hostId);
+    if (!host) return "host";
+    if (host.id === editor.project.vehicle?.id)
+      return (
+        editor.project.vehicle.label ||
+        VEHICLES.find((v) => v.id === host.asset)?.name ||
+        "platform"
+      );
+    return (
+      editor.project.items.find((i) => i.id === host.id)?.label ||
+      assetDefinition(host.asset as ComponentAsset)?.name ||
+      "host"
+    );
   };
   return (
     <aside className="inspector panel" aria-label="Properties">
@@ -128,6 +156,102 @@ export function Inspector({
             {mode === "3d" && item.kind === "note" && (
               <p className="mode-note">Notes are edited on the 2D layout.</p>
             )}
+            {item.kind === "component" &&
+              mode === "2d" &&
+              (() => {
+                if (item.mount) {
+                  const mount = (() => {
+                    const host = resolveHost(editor.project, item.mount!.hostId);
+                    return host
+                      ? mountDefinition(host.asset, item.mount!.mountId)
+                      : null;
+                  })();
+                  return (
+                    <div className="mount-panel">
+                      <div className="section-title">Mount</div>
+                      <p className="mount-status">
+                        <Pin size={14} />
+                        {hostLabelOf(item.mount.hostId)}
+                        {mount ? ` · ${mount.label}` : ""}
+                      </p>
+                      <p className="hint">
+                        Follows its host; drag to fine-tune the offset.
+                      </p>
+                      <button
+                        disabled={item.locked}
+                        onClick={() =>
+                          editor.dispatch({ type: "detach", id: item.id })
+                        }
+                      >
+                        <Unlink size={14} /> Detach
+                      </button>
+                    </div>
+                  );
+                }
+                const options = [
+                  ...(editor.project.vehicle &&
+                  MOUNTS[editor.project.vehicle.asset]
+                    ? [
+                        {
+                          hostId: editor.project.vehicle.id,
+                          mounts: findCompatibleMounts(
+                            editor.project,
+                            editor.project.vehicle.id,
+                            item.asset,
+                          ),
+                        },
+                      ]
+                    : []),
+                  ...editor.project.items
+                    .filter(
+                      (i): i is typeof item =>
+                        i.kind === "component" && !!MOUNTS[i.asset],
+                    )
+                    .map((host) => ({
+                      hostId: host.id,
+                      mounts: findCompatibleMounts(
+                        editor.project,
+                        host.id,
+                        item.asset,
+                      ),
+                    })),
+                ].flatMap(({ hostId, mounts }) =>
+                  mounts.map((m) => ({
+                    value: `${hostId}:${m.id}`,
+                    label: `${hostLabelOf(hostId)} · ${m.label}`,
+                  })),
+                );
+                if (!options.length) return null;
+                return (
+                  <div className="mount-panel">
+                    <div className="section-title">Mount</div>
+                    <label className="field-label">
+                      Attach to a position
+                      <select
+                        aria-label="Attach component to a mount position"
+                        value=""
+                        disabled={item.locked}
+                        onChange={(e) => {
+                          const [hostId, mountId] = e.target.value.split(":");
+                          editor.dispatch({
+                            type: "mount",
+                            id: item.id,
+                            hostId,
+                            mountId,
+                          });
+                        }}
+                      >
+                        <option value="">Choose a position…</option>
+                        {options.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {o.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                );
+              })()}
             <div className="section-title">
               {mode === "3d" ? "2D layout" : "Transform"}{" "}
               {item.locked && <span className="locked-label">Locked</span>}
@@ -309,6 +433,90 @@ export function Inspector({
             <div className="selected-summary">
               <strong>System connection</strong>
             </div>
+            <div className="section-title">Hardware</div>
+            <label className="field-label">
+              Kind
+              <select
+                aria-label="Connection kind"
+                value={edge.kind}
+                onChange={(e) =>
+                  editor.dispatch({
+                    type: "patchConnection",
+                    id: edge.id,
+                    patch: { kind: e.target.value as ConnectionKind },
+                  })
+                }
+              >
+                {CONNECTION_KINDS.map((kind) => (
+                  <option key={kind} value={kind}>
+                    {kind.charAt(0).toUpperCase() + kind.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field-label">
+              Medium
+              <select
+                aria-label="Connection medium"
+                value={edge.technology ?? ""}
+                onChange={(e) =>
+                  editor.dispatch({
+                    type: "patchConnection",
+                    id: edge.id,
+                    patch: { technology: e.target.value || undefined },
+                  })
+                }
+              >
+                <option value="">Unspecified</option>
+                {TECHNOLOGIES[edge.kind].map((technology) => (
+                  <option key={technology} value={technology}>
+                    {technology}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {(
+              [
+                ["source", "From port", edge.source, edge.sourcePort],
+                ["target", "To port", edge.target, edge.targetPort],
+              ] as const
+            ).map(([side, labelText, itemId, current]) => {
+              const asset = editor.project.items.find(
+                (i): i is ComponentItem =>
+                  i.kind === "component" && i.id === itemId,
+              )?.asset;
+              const ports = (asset ? portsOf(asset) : []).filter(
+                (port) => port.kind === edge.kind,
+              );
+              if (!ports.length) return null;
+              return (
+                <label className="field-label" key={side}>
+                  {labelText}
+                  <select
+                    aria-label={labelText}
+                    value={current ?? ""}
+                    onChange={(e) =>
+                      editor.dispatch({
+                        type: "patchConnection",
+                        id: edge.id,
+                        patch:
+                          side === "source"
+                            ? { sourcePort: e.target.value }
+                            : { targetPort: e.target.value },
+                      })
+                    }
+                  >
+                    <option value="">Not specified</option>
+                    {ports.map((port) => (
+                      <option key={port.id} value={port.id}>
+                        {port.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            })}
+            <div className="section-title">Presentation</div>
             <label className="field-label">
               Label
               <TextField

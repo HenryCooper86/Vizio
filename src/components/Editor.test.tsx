@@ -70,3 +70,24 @@ it("cancels text and numeric drafts with Escape instead of committing them", asy
   await user.keyboard("{Escape}");
   expect(x).toHaveValue(508);
 });
+it("edits connection kind and medium with stale fields cleared", () => {
+  render(<App />);
+  fireEvent.pointerDown(document.querySelector("path[data-hit-id]")!, {
+    pointerId: 1,
+    button: 0,
+  });
+  const kind = screen.getByRole("combobox", { name: "Connection kind" });
+  expect(kind).toHaveValue("data");
+  const medium = screen.getByRole("combobox", { name: "Connection medium" });
+  expect(medium).toHaveValue("Ethernet");
+  fireEvent.change(kind, { target: { value: "power" } });
+  expect(screen.getByRole("combobox", { name: "Connection medium" })).toHaveValue(
+    "",
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Connection medium" }), {
+    target: { value: "12 V DC" },
+  });
+  expect(
+    screen.getByRole("combobox", { name: "Connection medium" }),
+  ).toHaveValue("12 V DC");
+});

@@ -7,6 +7,7 @@ import { VEHICLES, ASSETS } from "../assets/catalog";
 import {
   createProject,
   createStarterProject,
+  makeComponent,
   makeNote,
 } from "../model/projects";
 it("renders untrusted note content as plain SVG text", () => {
@@ -96,4 +97,48 @@ it("uses unique SVG IDs and excludes editor chrome", () => {
   const ids = [...s.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   expect(new Set(ids).size).toBe(ids.length);
   expect(s).not.toContain("data-selection");
+});
+it("styles connections by hardware kind with medium labels", () => {
+  const p = createProject();
+  const a = makeComponent("camera", { x: 0, y: 0 }),
+    b = makeComponent("ecu", { x: 220, y: 0 });
+  p.vehicle = null;
+  p.items = [a, b];
+  const edge = (
+    id: string,
+    kind: "power" | "data" | "control" | "wireless" | "mechanical",
+    technology?: string,
+  ) => ({
+    id,
+    source: a.id,
+    target: b.id,
+    kind,
+    ...(technology ? { technology } : {}),
+    label: "",
+    arrow: true,
+    color: "#8499AB",
+  });
+  p.connections = [
+    edge("pw", "power", "12 V DC"),
+    edge("da", "data", "CAN"),
+    edge("ct", "control"),
+    edge("wl", "wireless", "Wi-Fi"),
+    edge("mc", "mechanical"),
+  ];
+  const markup = renderToStaticMarkup(
+    <svg>
+      <Scene project={p} idPrefix="kinds" />
+    </svg>,
+  );
+  expect(markup).toContain('stroke="#E48937"');
+  expect(markup).toContain("12 V DC");
+  expect(markup).toContain('stroke-dasharray="7 5"');
+  expect(markup).toContain('stroke-dasharray="2 4"');
+  expect(markup).toContain("CAN");
+  expect(markup).toContain("Wi-Fi");
+  // Wireless bows with a quadratic segment and mechanical doubles the line.
+  expect(markup).toMatch(/d="M[^"]*Q[^"]*"/);
+  expect(markup).toContain('opacity=".75"');
+  // Legacy-free rendering keeps kind styling out of editor chrome.
+  expect(markup).not.toContain("data-selection");
 });

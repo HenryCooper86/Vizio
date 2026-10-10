@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
+import { hostNear } from "./assets/interactions";
 import type { ComponentAsset } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
 import { allItems } from "./editor/commands";
@@ -128,6 +129,9 @@ export default function App() {
     editor.dispatch({ type: "add", item });
     editor.setSelection(item.id);
     setLibraryOpen(false);
+    const host =
+      mode === "2d" ? hostNear(editor.project, p, asset) : null;
+    if (host) editor.setMountPrompt({ itemId: item.id, hostId: host });
   }
   return (
     <div
