@@ -6,6 +6,7 @@ import {
   makeVehicle,
 } from "./projects";
 import { createId } from "./id";
+import { mountDefinition, mountPlacement2d, mountPose3d } from "../assets/interactions";
 import type { Project, ComponentAsset } from "./types";
 export const TEMPLATES = [
   {
@@ -106,6 +107,7 @@ export function createTemplate(id: TemplateId): Project {
       id: createId(),
       source: i.id,
       target: ecu.id,
+      kind: "data" as const,
       label: "",
       arrow: true,
       color: "#8499AB",
@@ -167,6 +169,31 @@ function createHelmetTemplate(cycling: boolean): Project {
       scale: 1,
     },
   }));
+  // Bind the electronics to helmet mounts so both views derive from the host.
+  const mountByAsset: Record<string, string> = {
+    microcamera: "front",
+    compactradar: "rear",
+    imu: "top",
+    compactbattery: "left",
+  };
+  for (const part of parts) {
+    const mount = mountDefinition(
+      cycling ? "bicyclehelmet" : "motorcyclehelmet",
+      mountByAsset[part.asset],
+    );
+    if (!mount) continue;
+    part.mount = { hostId: base.id, mountId: mount.id };
+    Object.assign(
+      part,
+      mountPlacement2d(base, part, "component", mount, part.mount),
+    );
+    part.pose3d = mountPose3d(
+      base.pose3d!,
+      part.pose3d?.scale ?? 1,
+      mount,
+      part.mount,
+    );
+  }
   p.items = [
     base,
     ...parts,
@@ -177,6 +204,19 @@ function createHelmetTemplate(cycling: boolean): Project {
       height: 190,
     },
   ];
+  const camera = parts.find((i) => i.asset === "microcamera")!;
+  const radar = parts.find((i) => i.asset === "compactradar")!;
+  const battery = parts.find((i) => i.asset === "compactbattery")!;
+  p.connections = [camera, radar].map((part) => ({
+    id: createId(),
+    source: battery.id,
+    target: part.id,
+    kind: "power" as const,
+    technology: "12 V DC",
+    label: "",
+    arrow: true,
+    color: "#8499AB",
+  }));
   return p;
 }
 
@@ -250,6 +290,8 @@ function createHorizonTemplate(superDrive: boolean): Project {
     id: createId(),
     source: sensor.id,
     target: main.id,
+    kind: "data" as const,
+    technology: "GMSL2",
     label: "Concept input",
     arrow: true,
     color: "#8499AB",

@@ -7,7 +7,7 @@ it("upgrades a v1 document without dropping its items", () => {
   const p = createProject();
   const { groups: _, ...legacy } = p;
   const old = { ...legacy, schemaVersion: 1 };
-  expect(parseProject(old)).toEqual({ ...old, schemaVersion: 2, groups: [] });
+  expect(parseProject(old)).toEqual({ ...old, schemaVersion: 3, groups: [] });
 });
 it("preserves the legacy local record before the first v2 save", () => {
   const p = createProject();
@@ -16,6 +16,18 @@ it("preserves the legacy local record before the first v2 save", () => {
   localStorage.setItem(`vizio.project.${p.id}`, old);
   createRepository(localStorage).save(p, old);
   expect(localStorage.getItem(`vizio.backup.v1.${p.id}`)).toBe(old);
+});
+it("preserves a v2 record before the first v3 save", () => {
+  const p = createProject();
+  const { groups: _, ...core } = p;
+  const v2 = JSON.stringify({
+    ...core,
+    schemaVersion: 2,
+    connections: [],
+  });
+  localStorage.setItem(`vizio.project.${p.id}`, v2);
+  createRepository(localStorage).save(p, v2);
+  expect(localStorage.getItem(`vizio.backup.v2.${p.id}`)).toBe(v2);
 });
 it("rejects dangling group memberships and invalid spatial values", () => {
   const p = createProject();

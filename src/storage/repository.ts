@@ -38,10 +38,16 @@ export function createRepository(storage: StorageLike) {
       )
         throw new SaveConflict("This project changed in another tab.");
       const previous = storage.getItem(PREFIX + valid.id);
-      if (previous && !storage.getItem("vizio.backup.v1." + valid.id)) {
+      if (previous) {
+        const backupKey = (version: number) =>
+          `vizio.backup.v${version}.${valid.id}`;
         try {
-          if (JSON.parse(previous).schemaVersion === 1)
-            storage.setItem("vizio.backup.v1." + valid.id, previous);
+          const stored = JSON.parse(previous);
+          if (
+            (stored.schemaVersion === 1 || stored.schemaVersion === 2) &&
+            !storage.getItem(backupKey(stored.schemaVersion))
+          )
+            storage.setItem(backupKey(stored.schemaVersion), previous);
         } catch (error) {
           if (error instanceof SyntaxError)
             throw new SaveConflict("Stored project is unreadable.");
@@ -114,7 +120,7 @@ export function parseImport(text: string): Project {
     return cloneImportedProject(parseProject(value));
   } catch {
     throw Error(
-      "This project contains unsupported or invalid data. Choose a valid Vizio version 1 or 2 export.",
+      "This project contains unsupported or invalid data. Choose a valid Vizio version 1, 2 or 3 export.",
     );
   }
 }

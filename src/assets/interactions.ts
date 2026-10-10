@@ -1,0 +1,565 @@
+import { ASSETS, type AssetDefinition } from "./catalog";
+import type {
+  BaseItem,
+  ComponentAsset,
+  ComponentItem,
+  Point,
+  Pose3D,
+  Project,
+  VehicleItem,
+  VehicleView,
+} from "../model/types";
+
+/**
+ * Interaction metadata: where components attach (mounts), how they wire
+ * together (ports and connection mediums), and the pure math that derives a
+ * mounted component's 2D placement and 3D pose from its host.
+ *
+ * Conventions — 2D anchors are the mounted component's center in host 0–100
+ * space; top views face up (front is small y), side views face right (front
+ * is large x). Component hosts such as helmets use the side anchors because
+ * their single 2D drawing is a side profile. 3D anchor poses live in the
+ * host's local space (meters, forward −Z, up +Y) and compose with the host's
+ * `pose3d`.
+ */
+
+export type ConnectionKind =
+  | "power"
+  | "data"
+  | "control"
+  | "wireless"
+  | "mechanical";
+export const CONNECTION_KINDS: ConnectionKind[] = [
+  "power",
+  "data",
+  "control",
+  "wireless",
+  "mechanical",
+];
+
+export const TECHNOLOGIES: Record<ConnectionKind, string[]> = {
+  power: ["12 V DC", "48 V DC", "USB Type-C PD"],
+  data: ["CAN", "Ethernet", "USB 3", "MIPI CSI-2", "GMSL2", "LVDS", "HDMI"],
+  control: ["LIN", "PWM"],
+  wireless: ["Wi-Fi", "Bluetooth/BLE", "LTE/5G"],
+  mechanical: ["Bracket", "Linkage"],
+};
+
+export type MountPoint = {
+  id: string;
+  label: string;
+  accepts: ComponentAsset[];
+  anchor: { top: Point; side: Point };
+  orientation: { top: number; side: number };
+  pose: { x: number; y: number; z: number; rx: number; ry: number; rz: number };
+};
+
+export type PortDefinition = {
+  id: string;
+  label: string;
+  direction: "in" | "out" | "bus";
+  kind: ConnectionKind;
+};
+
+export type MountBinding = {
+  hostId: string;
+  mountId: string;
+  adjust2d?: { dx: number; dy: number; rotation: number };
+  adjust3d?: {
+    x: number;
+    y: number;
+    z: number;
+    rx: number;
+    ry: number;
+    rz: number;
+  };
+};
+
+function acceptsWhere(
+  ...filters: ((a: AssetDefinition) => boolean)[]
+): ComponentAsset[] {
+  const ids = new Set<ComponentAsset>();
+  for (const a of ASSETS)
+    if (filters.some((f) => f(a))) ids.add(a.id);
+  return [...ids];
+}
+
+const isSensor = (a: AssetDefinition) => a.category === "sensors";
+const isCamera = (a: AssetDefinition) =>
+  a.category === "sensors" &&
+  ["camera", "stereo", "tof", "thermal"].includes(a.family ?? "");
+const isCompactSensor = (a: AssetDefinition) =>
+  a.collection === "compact" &&
+  (a.category === "sensors" || a.category === "power");
+const isCompute = (a: AssetDefinition) =>
+  a.category === "compute" && !["case", "carrier"].includes(a.family ?? "");
+
+const sensors = acceptsWhere(isSensor);
+const cameras = acceptsWhere(isCamera);
+const helmetSensors = acceptsWhere(isSensor, isCompactSensor, isCompute);
+const droneSensors = acceptsWhere(isSensor, isCompactSensor);
+
+function vehicleMounts(size: [number, number, number]): MountPoint[] {
+  const [w, h, l] = size;
+  return [
+    {
+      id: "roof",
+      label: "Roof",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 47 }, side: { x: 52, y: 14 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: h * 0.93, z: l * 0.05, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "windshield",
+      label: "Windshield",
+      accepts: cameras,
+      anchor: { top: { x: 50, y: 24 }, side: { x: 66, y: 30 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: h * 0.62, z: -l * 0.18, rx: 24, ry: 0, rz: 0 },
+    },
+    {
+      id: "grille",
+      label: "Front grille",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 7 }, side: { x: 90, y: 55 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: h * 0.34, z: -l / 2, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "trunk",
+      label: "Trunk lid",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 82 }, side: { x: 16, y: 32 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: h * 0.78, z: l * 0.42, rx: -12, ry: 180, rz: 0 },
+    },
+    {
+      id: "mirror-left",
+      label: "Left mirror",
+      accepts: cameras,
+      anchor: { top: { x: 36, y: 42 }, side: { x: 62, y: 42 } },
+      orientation: { top: -90, side: 0 },
+      pose: { x: -w / 2, y: h * 0.55, z: -l * 0.16, rx: 0, ry: -90, rz: 0 },
+    },
+    {
+      id: "mirror-right",
+      label: "Right mirror",
+      accepts: cameras,
+      anchor: { top: { x: 64, y: 42 }, side: { x: 70, y: 42 } },
+      orientation: { top: 90, side: 0 },
+      pose: { x: w / 2, y: h * 0.55, z: -l * 0.16, rx: 0, ry: 90, rz: 0 },
+    },
+  ];
+}
+
+function helmetMounts(size: [number, number, number]): MountPoint[] {
+  const [w, h, l] = size;
+  return [
+    {
+      id: "front",
+      label: "Front",
+      accepts: helmetSensors,
+      anchor: { top: { x: 50, y: 20 }, side: { x: 82, y: 42 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: h * 0.05, z: -l * 0.53, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "top",
+      label: "Top",
+      accepts: helmetSensors,
+      anchor: { top: { x: 50, y: 8 }, side: { x: 48, y: 10 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: h * 0.55, z: -l * 0.05, rx: -18, ry: 0, rz: 0 },
+    },
+    {
+      id: "left",
+      label: "Left side",
+      accepts: helmetSensors,
+      anchor: { top: { x: 22, y: 45 }, side: { x: 24, y: 44 } },
+      orientation: { top: -90, side: -90 },
+      pose: { x: -w * 0.55, y: h * 0.02, z: -l * 0.06, rx: 0, ry: -90, rz: 0 },
+    },
+    {
+      id: "right",
+      label: "Right side",
+      accepts: helmetSensors,
+      anchor: { top: { x: 78, y: 45 }, side: { x: 38, y: 32 } },
+      orientation: { top: 90, side: 90 },
+      pose: { x: w * 0.55, y: h * 0.02, z: -l * 0.06, rx: 0, ry: 90, rz: 0 },
+    },
+    {
+      id: "rear",
+      label: "Rear",
+      accepts: helmetSensors,
+      anchor: { top: { x: 50, y: 84 }, side: { x: 13, y: 46 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: h * 0.08, z: l * 0.52, rx: 0, ry: 180, rz: 0 },
+    },
+  ];
+}
+
+export const MOUNTS: Record<string, MountPoint[]> = {
+  car: vehicleMounts([2.38, 1.5, 4.32]),
+  suv: vehicleMounts([2.48, 1.85, 4.52]),
+  van: vehicleMounts([2.4, 2.1, 4.9]),
+  truck: vehicleMounts([2.5, 2.6, 6.4]),
+  motorcycle: [
+    {
+      id: "handlebar",
+      label: "Handlebar",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 24 }, side: { x: 64, y: 38 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 1.0, z: -0.55, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "front-fork",
+      label: "Front fork",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 8 }, side: { x: 90, y: 50 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.72, z: -1.0, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "rear",
+      label: "Rear",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 88 }, side: { x: 12, y: 55 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.95, z: 0.85, rx: 0, ry: 180, rz: 0 },
+    },
+  ],
+  airplane: [
+    {
+      id: "nose",
+      label: "Nose",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 6 }, side: { x: 92, y: 46 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.9, z: -4.6, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "tail",
+      label: "Tail",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 92 }, side: { x: 8, y: 30 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 1.4, z: 4.4, rx: 0, ry: 180, rz: 0 },
+    },
+    {
+      id: "wing-left",
+      label: "Left wing",
+      accepts: sensors,
+      anchor: { top: { x: 14, y: 46 }, side: { x: 44, y: 40 } },
+      orientation: { top: -90, side: 0 },
+      pose: { x: -5.4, y: 0.55, z: 0.4, rx: 0, ry: -90, rz: 0 },
+    },
+    {
+      id: "wing-right",
+      label: "Right wing",
+      accepts: sensors,
+      anchor: { top: { x: 86, y: 46 }, side: { x: 56, y: 40 } },
+      orientation: { top: 90, side: 0 },
+      pose: { x: 5.4, y: 0.55, z: 0.4, rx: 0, ry: 90, rz: 0 },
+    },
+    {
+      id: "belly",
+      label: "Belly",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 58 }, side: { x: 50, y: 72 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.15, z: 0.4, rx: -90, ry: 0, rz: 0 },
+    },
+  ],
+  drone: [
+    {
+      id: "nose",
+      label: "Nose",
+      accepts: droneSensors,
+      anchor: { top: { x: 50, y: 12 }, side: { x: 86, y: 50 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.12, z: -0.32, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "top",
+      label: "Top",
+      accepts: droneSensors,
+      anchor: { top: { x: 50, y: 50 }, side: { x: 50, y: 16 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.24, z: 0, rx: -12, ry: 0, rz: 0 },
+    },
+    {
+      id: "belly",
+      label: "Belly",
+      accepts: droneSensors,
+      anchor: { top: { x: 50, y: 62 }, side: { x: 50, y: 84 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: -0.06, z: 0, rx: -90, ry: 0, rz: 0 },
+    },
+    {
+      id: "rear",
+      label: "Rear",
+      accepts: droneSensors,
+      anchor: { top: { x: 50, y: 90 }, side: { x: 14, y: 50 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.12, z: 0.32, rx: 0, ry: 180, rz: 0 },
+    },
+  ],
+  motorcyclehelmet: helmetMounts([0.27, 0.29, 0.35]),
+  bicyclehelmet: helmetMounts([0.23, 0.17, 0.29]),
+  openfacehelmet: helmetMounts([0.26, 0.27, 0.33]),
+};
+
+const powerIn = (label = "Power in"): PortDefinition => ({
+  id: "power-in",
+  label,
+  direction: "in",
+  kind: "power",
+});
+const powerOut = (label = "Power out"): PortDefinition => ({
+  id: "power-out",
+  label,
+  direction: "out",
+  kind: "power",
+});
+const dataOut = (id: string, label: string): PortDefinition => ({
+  id,
+  label,
+  direction: "out",
+  kind: "data",
+});
+const dataBus = (id: string, label: string): PortDefinition => ({
+  id,
+  label,
+  direction: "bus",
+  kind: "data",
+});
+
+const PORT_OVERRIDES: Record<string, PortDefinition[]> = {
+  battery: [powerOut("Pack output")],
+  compactbattery: [powerOut("Pack output")],
+  ecu: [powerIn(), dataBus("can", "CAN bus")],
+  rdkx5: [powerIn("USB Type-C PD"), dataBus("ethernet", "Ethernet")],
+  rdkx3: [powerIn("USB Type-C PD"), dataBus("usb", "USB 3")],
+  rdks100: [powerIn("USB Type-C PD"), dataBus("can", "CAN bus")],
+  horizonmono6: [
+    powerIn("Vehicle power"),
+    dataBus("gmsl", "GMSL2 camera in"),
+    dataBus("ethernet", "Ethernet"),
+  ],
+  ivi: [powerIn(), dataBus("can", "CAN bus")],
+  inverter: [powerIn("DC link"), powerOut("AC output")],
+  chargeport: [powerOut("Charge output")],
+};
+
+function portsForAsset(a: AssetDefinition): PortDefinition[] | null {
+  if (PORT_OVERRIDES[a.id]) return PORT_OVERRIDES[a.id];
+  if (a.category === "sensors" || a.family === "imu" || a.family === "gnss")
+    return [powerIn(), dataOut("video", "Sensor data")];
+  if (isCompute(a) || a.family === "flight") return [powerIn(), dataBus("bus", "Data bus")];
+  if (a.category === "power") return [powerIn()];
+  return null;
+}
+
+export const PORTS: Record<string, PortDefinition[]> = Object.fromEntries(
+  ASSETS.flatMap((a) => {
+    const ports = portsForAsset(a);
+    return ports ? ([[a.id, ports]] as [string, PortDefinition[]][]) : [];
+  }),
+);
+
+export function portsOf(asset: string): PortDefinition[] {
+  return PORTS[asset] ?? [];
+}
+
+export type HostItem = Pick<
+  BaseItem,
+  "id" | "x" | "y" | "width" | "height" | "rotation"
+> & { pose3d?: Pose3D; asset: string };
+
+/** The vehicle or component item a binding may attach to, if it hosts mounts. */
+export function resolveHost(project: Project, hostId: string): HostItem | null {
+  const candidates: (VehicleItem | ComponentItem)[] = [
+    ...(project.vehicle ? [project.vehicle] : []),
+    ...project.items.filter((i): i is ComponentItem => i.kind === "component"),
+  ];
+  const item = candidates.find((i) => i.id === hostId);
+  if (!item) return null;
+  return item.kind === "vehicle" || MOUNTS[item.asset]
+    ? { ...item, asset: item.asset as string }
+    : null;
+}
+
+export function mountOccupancy(
+  project: Project,
+  hostId: string,
+): Map<string, string> {
+  const occupancy = new Map<string, string>();
+  for (const item of project.items)
+    if (item.kind === "component" && item.mount?.hostId === hostId)
+      occupancy.set(item.mount.mountId, item.id);
+  return occupancy;
+}
+
+/** Free mounts on a host that accept the asset, in catalog order. */
+export function findCompatibleMounts(
+  project: Project,
+  hostId: string,
+  asset: ComponentAsset,
+): MountPoint[] {
+  const host = resolveHost(project, hostId);
+  if (!host) return [];
+  const occupied = mountOccupancy(project, hostId);
+  return (MOUNTS[host.asset] ?? []).filter(
+    (m) => m.accepts.includes(asset) && !occupied.has(m.id),
+  );
+}
+
+export function mountDefinition(
+  hostAsset: string,
+  mountId: string,
+): MountPoint | null {
+  return MOUNTS[hostAsset]?.find((m) => m.id === mountId) ?? null;
+}
+
+export function normalizeAngle(degrees: number): number {
+  let r = ((degrees % 360) + 360) % 360;
+  if (r > 180) r -= 360;
+  return r;
+}
+
+/**
+ * The 2D placement of a mounted component: the mount anchor (a child-center
+ * position in host 0–100 space) scaled through the host's box and rotated by
+ * the host's rotation, plus orientation and any user adjustment. Component
+ * hosts use the side anchors because their 2D art is a side profile.
+ */
+export function mountPlacement2d(
+  host: HostItem,
+  child: { width: number; height: number },
+  view: VehicleView | "component",
+  mount: MountPoint,
+  binding: MountBinding,
+): { x: number; y: number; rotation: number } {
+  const anchor = view === "top" ? mount.anchor.top : mount.anchor.side;
+  const orientation =
+    view === "top" ? mount.orientation.top : mount.orientation.side;
+  const lx = (anchor.x / 100 - 0.5) * host.width;
+  const ly = (anchor.y / 100 - 0.5) * host.height;
+  const t = (host.rotation * Math.PI) / 180;
+  const cx = host.x + host.width / 2;
+  const cy = host.y + host.height / 2;
+  const wx = cx + lx * Math.cos(t) - ly * Math.sin(t);
+  const wy = cy + lx * Math.sin(t) + ly * Math.cos(t);
+  return {
+    x: wx - child.width / 2 + (binding.adjust2d?.dx ?? 0),
+    y: wy - child.height / 2 + (binding.adjust2d?.dy ?? 0),
+    rotation: normalizeAngle(
+      host.rotation + orientation + (binding.adjust2d?.rotation ?? 0),
+    ),
+  };
+}
+
+type Quat = [number, number, number, number];
+
+function eulerDegToQuat(rx: number, ry: number, rz: number): Quat {
+  const x = (rx * Math.PI) / 360;
+  const y = (ry * Math.PI) / 360;
+  const z = (rz * Math.PI) / 360;
+  const cx = Math.cos(x);
+  const sx = Math.sin(x);
+  const cy = Math.cos(y);
+  const sy = Math.sin(y);
+  const cz = Math.cos(z);
+  const sz = Math.sin(z);
+  // Matches three.js Euler 'XYZ': q = qx * qy * qz.
+  return [
+    sx * cy * cz + cx * sy * sz,
+    cx * sy * cz - sx * cy * sz,
+    cx * cy * sz + sx * sy * cz,
+    cx * cy * cz - sx * sy * sz,
+  ];
+}
+
+function quatMul(a: Quat, b: Quat): Quat {
+  const [ax, ay, az, aw] = a;
+  const [bx, by, bz, bw] = b;
+  return [
+    aw * bx + ax * bw + ay * bz - az * by,
+    aw * by - ax * bz + ay * bw + az * bx,
+    aw * bz + ax * by - ay * bx + az * bw,
+    aw * bw - ax * bx - ay * by - az * bz,
+  ];
+}
+
+function quatRotate(q: Quat, v: [number, number, number]): [number, number, number] {
+  const [x, y, z, w] = q;
+  // v' = v + 2w(q̂×v) + 2q̂×(q̂×v)
+  const cxx = y * v[2] - z * v[1];
+  const cyy = z * v[0] - x * v[2];
+  const czz = x * v[1] - y * v[0];
+  const dxx = y * czz - z * cyy;
+  const dyy = z * cxx - x * czz;
+  const dzz = x * cyy - y * cxx;
+  return [
+    v[0] + 2 * w * cxx + 2 * dxx,
+    v[1] + 2 * w * cyy + 2 * dyy,
+    v[2] + 2 * w * czz + 2 * dzz,
+  ];
+}
+
+/** Matches three.js Euler order 'XYZ' (see Euler.setFromRotationMatrix). */
+function quatToEulerDeg(q: Quat): { rx: number; ry: number; rz: number } {
+  const [x, y, z, w] = q;
+  const sinry = 2 * (x * z + w * y);
+  const ry = Math.asin(Math.max(-1, Math.min(1, sinry)));
+  const gimbal = Math.abs(sinry) > 0.9999999;
+  const rx = gimbal
+    ? Math.atan2(2 * (y * z - w * x), 1 - 2 * (x * x + y * y))
+    : Math.atan2(2 * (w * x - y * z), 1 - 2 * (x * x + y * y));
+  const rz = gimbal
+    ? 0
+    : Math.atan2(2 * (w * z - x * y), 1 - 2 * (y * y + z * z));
+  const deg = (r: number) => (r * 180) / Math.PI;
+  return { rx: deg(rx), ry: deg(ry), rz: deg(rz) };
+}
+
+/**
+ * The 3D pose of a mounted component: the anchor pose (position and rotation
+ * in host-local space) composed with the host's pose3d, plus any user
+ * adjustment rotated into the host frame. The child keeps its own scale.
+ */
+export function mountPose3d(
+  host: Pose3D,
+  childScale: number,
+  mount: MountPoint,
+  binding: MountBinding,
+): Pose3D {
+  const qHost = eulerDegToQuat(host.rx, host.ry, host.rz);
+  const qMount = eulerDegToQuat(mount.pose.rx, mount.pose.ry, mount.pose.rz);
+  const a = binding.adjust3d;
+  const qAdjust = a
+    ? eulerDegToQuat(a.rx, a.ry, a.rz)
+    : ([0, 0, 0, 1] as Quat);
+  const offset: [number, number, number] = [
+    mount.pose.x + (a?.x ?? 0),
+    mount.pose.y + (a?.y ?? 0),
+    mount.pose.z + (a?.z ?? 0),
+  ];
+  const rotated = quatRotate(qHost, [
+    offset[0] * host.scale,
+    offset[1] * host.scale,
+    offset[2] * host.scale,
+  ]);
+  const euler = quatToEulerDeg(quatMul(quatMul(qHost, qMount), qAdjust));
+  return {
+    x: host.x + rotated[0],
+    y: host.y + rotated[1],
+    z: host.z + rotated[2],
+    rx: normalizeAngle(euler.rx),
+    ry: normalizeAngle(euler.ry),
+    rz: normalizeAngle(euler.rz),
+    scale: childScale,
+  };
+}

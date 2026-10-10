@@ -6,6 +6,7 @@ import {
   VEHICLES,
   vehicleDimensions,
 } from "../assets/catalog";
+import { mountDefinition, mountPlacement2d } from "../assets/interactions";
 import type {
   ComponentAsset,
   ComponentItem,
@@ -79,7 +80,7 @@ export function makeNote(point: Point): NoteItem {
 export function createProject(name = "Untitled concept"): Project {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     groups: [],
     id: createId(),
     name,
@@ -92,11 +93,18 @@ export function createProject(name = "Untitled concept"): Project {
 }
 export function createStarterProject(): Project {
   const p = createProject("Urban autonomy");
+  const car = p.vehicle!;
   const lidar = {
     ...makeComponent("lidar", { x: 509, y: 325 }),
     label: "Roof lidar",
     coverage: { visible: true, radius: 155, angle: 360 },
+    mount: { hostId: car.id, mountId: "roof" },
   };
+  const roof = mountDefinition("car", "roof")!;
+  Object.assign(
+    lidar,
+    mountPlacement2d(car, lidar, car.view, roof, lidar.mount),
+  );
   const front = {
     ...makeComponent("radar", { x: 508, y: 181 }),
     label: "Front radar",
@@ -132,6 +140,8 @@ export function createStarterProject(): Project {
     id: createId(),
     source: i.id,
     target: ecu.id,
+    kind: "data" as const,
+    ...(n === 0 ? { technology: "Ethernet" } : {}),
     label: n === 0 ? "Sensor fusion" : "",
     arrow: true,
     color: "#8499AB",

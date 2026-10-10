@@ -5,8 +5,16 @@ import {
   makeComponent,
   cloneImportedProject,
 } from "./projects";
+import { createTemplate } from "./templates";
 import { parseProject } from "./schema";
 import { searchAssets } from "../assets/catalog";
+import type { ComponentItem, Project } from "./types";
+
+function component(p: Project, asset: string): ComponentItem {
+  return p.items.find(
+    (i): i is ComponentItem => i.kind === "component" && i.asset === asset,
+  )!;
+}
 describe("project boundaries", () => {
   it("round-trips a starter and rejects dangling references", () => {
     const p = createStarterProject();
@@ -15,6 +23,7 @@ describe("project boundaries", () => {
       id: "bad",
       source: "missing",
       target: "also-missing",
+      kind: "data",
       label: "",
       arrow: true,
       color: "#246BCE",
@@ -86,5 +95,91 @@ describe("project boundaries", () => {
       "camera",
     );
     expect(searchAssets("camera", "power")).toEqual([]);
+  });
+  it("round-trips mounted and typed connections in version 3", () => {
+    const p = createTemplate("helmet");
+    expect(p.schemaVersion).toBe(3);
+    expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
+    const camera = component(p, "microcamera");
+    expect(camera.mount?.mountId).toBe("front");
+    expect(p.connections.every((e) => e.kind === "power")).toBe(true);
+    expect(p.connections[0].technology).toBe("12 V DC");
+  });
+  it("normalizes legacy documents to version 3 data connections", () => {
+    const legacy = JSON.parse(JSON.stringify(createStarterProject()));
+    legacy.schemaVersion = 2;
+    for (const edge of legacy.connections) delete edge.kind;
+    const parsed = parseProject(legacy);
+    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.connections.every((e) => e.kind === "data")).toBe(true);
+    legacy.schemaVersion = 1;
+    expect(parseProject(legacy).schemaVersion).toBe(3);
+  });
+  it("recomputes stale mount caches at parse time", () => {
+    const p = createTemplate("helmet");
+    const camera = component(p, "microcamera");
+    const stale = JSON.parse(JSON.stringify(p));
+    const staleCamera = stale.items.find(
+      (i: { asset: string }) => i.asset === "microcamera",
+    );
+    staleCamera.x = 99999;
+    staleCamera.y = -99999;
+    const parsed = parseProject(stale);
+    const parsedCamera = component(parsed, "microcamera");
+    expect(parsedCamera.x).toBeCloseTo(camera.x);
+    expect(parsedCamera.y).toBeCloseTo(camera.y);
+    expect(parsedCamera.x).not.toBe(99999);
+  });
+  it("rejects invalid wiring and mount bindings", () => {
+    const p = createTemplate("helmet");
+    const camera = component(p, "microcamera");
+    const battery = component(p, "compactbattery");
+    const edge = { ...p.connections[0] };
+    expect(() =>
+      parseProject({ ...p, connections: [{ ...edge, kind: "wat" as never }] }),
+    ).toThrow();
+    expect(() =>
+      parseProject({
+        ...p,
+        connections: [{ ...edge, kind: "power", technology: "Carrier pigeon" }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProject({
+        ...p,
+        connections: [
+          { ...edge, kind: "power", sourcePort: "video" as never },
+        ],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProject({
+        ...p,
+        items: p.items.map((i) =>
+          i.id === camera.id ? { ...i, mount: { hostId: "ghost", mountId: "front" } } : i,
+        ),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseProject({
+        ...p,
+        items: p.items.map((i) =>
+          i.id === battery.id
+            ? { ...i, mount: { hostId: camera.mount!.hostId, mountId: "front" } }
+            : i,
+        ),
+      }),
+    ).toThrow();
+    const wheel = makeComponent("wheel", { x: 0, y: 0 });
+    wheel.mount = { hostId: camera.mount!.hostId, mountId: "front" };
+    expect(() => parseProject({ ...p, items: [...p.items, wheel] })).toThrow();
+  });
+  it("keeps starter mounts and wiring valid", () => {
+    const p = createStarterProject();
+    const lidar = component(p, "lidar");
+    expect(lidar.mount?.mountId).toBe("roof");
+    expect(lidar.mount?.hostId).toBe(p.vehicle!.id);
+    expect(p.connections[0].technology).toBe("Ethernet");
+    expect(parseProject(p)).toEqual(p);
   });
 });

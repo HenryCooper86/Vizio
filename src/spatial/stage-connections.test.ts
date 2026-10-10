@@ -7,6 +7,7 @@ const edge: Connection = {
   id: "edge",
   source: "a",
   target: "b",
+  kind: "data",
   label: "",
   arrow: true,
   color: "#123456",

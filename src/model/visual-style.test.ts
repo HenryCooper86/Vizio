@@ -14,7 +14,7 @@ it.each(["realistic", "cad", "stylized"] as const)(
     expect(repository.load(project.id)).toEqual(project);
     expect(parseImport(serialized)).toMatchObject({
       visualStyle,
-      schemaVersion: 2,
+      schemaVersion: 3,
     });
     expect(parseProject(JSON.parse(serialized))).toEqual(project);
   },

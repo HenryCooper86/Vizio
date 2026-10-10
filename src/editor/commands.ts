@@ -16,6 +16,7 @@ import type {
   PresentationScene,
 } from "../model/types";
 import { VEHICLES, vehicleDimensions } from "../assets/catalog";
+import type { ConnectionKind } from "../assets/interactions";
 import { makeVehicle } from "../model/projects";
 import { clamp, renderedHeight } from "./geometry";
 export type ItemPatch = Partial<BaseItem> & {
@@ -40,11 +41,30 @@ export type Command =
   | { type: "add"; item: ComponentItem | NoteItem }
   | { type: "patch"; id: string; patch: ItemPatch }
   | { type: "delete" | "duplicate"; id: string }
-  | { type: "connect"; source: string; target: string }
+  | {
+      type: "connect";
+      source: string;
+      target: string;
+      kind?: ConnectionKind;
+      technology?: string;
+      sourcePort?: string;
+      targetPort?: string;
+    }
   | {
       type: "patchConnection";
       id: string;
-      patch: Partial<Pick<Connection, "label" | "arrow" | "color">>;
+      patch: Partial<
+        Pick<
+          Connection,
+          | "label"
+          | "arrow"
+          | "color"
+          | "kind"
+          | "technology"
+          | "sourcePort"
+          | "targetPort"
+        >
+      >;
     }
   | { type: "reorder"; id: string; direction: 1 | -1 }
   | { type: "rename"; name: string }
@@ -333,6 +353,10 @@ export function applyCommand(p: Project, c: Command): Project {
               id: createId(),
               source: c.source,
               target: c.target,
+              kind: c.kind ?? "data",
+              ...(c.technology !== undefined ? { technology: c.technology } : {}),
+              ...(c.sourcePort !== undefined ? { sourcePort: c.sourcePort } : {}),
+              ...(c.targetPort !== undefined ? { targetPort: c.targetPort } : {}),
               label: "",
               arrow: true,
               color: "#8499AB",

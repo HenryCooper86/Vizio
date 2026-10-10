@@ -1,4 +1,5 @@
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
+import type { ConnectionKind, MountBinding } from "../assets/interactions";
 export type VehicleAsset =
   "car" | "suv" | "van" | "truck" | "motorcycle" | "airplane" | "drone";
 export type ComponentAsset =
@@ -55,6 +56,7 @@ export type ComponentItem = BaseItem & {
   kind: "component";
   asset: ComponentAsset;
   coverage?: Coverage;
+  mount?: MountBinding;
 };
 export type NoteItem = BaseItem & { kind: "note"; text: string };
 export type Item = VehicleItem | ComponentItem | NoteItem;
@@ -62,6 +64,10 @@ export type Connection = {
   id: string;
   source: string;
   target: string;
+  kind: ConnectionKind;
+  technology?: string;
+  sourcePort?: string;
+  targetPort?: string;
   label: string;
   arrow: boolean;
   color: string;
@@ -83,7 +89,7 @@ export type PresentationScene = PresentationView & {
 };
 export type Project = {
   presentation?: { scenes: PresentationScene[] };
-  schemaVersion: 2;
+  schemaVersion: 3;
   visualStyle?: VisualStyle;
   groups: ItemGroup[];
   id: string;

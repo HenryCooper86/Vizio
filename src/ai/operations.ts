@@ -87,6 +87,8 @@ const proposalSchema = z.strictObject({
           source: id,
           target: id,
           label: label.optional(),
+          kind: z.enum(["power", "data", "control", "wireless", "mechanical"]).optional(),
+          technology: z.string().min(1).max(40).optional(),
         }),
         z.strictObject({
           type: z.literal("rename_project"),
@@ -246,6 +248,10 @@ export function buildProposal(
           id: edgeId,
           source: source.id,
           target: target.id,
+          kind: operation.kind ?? "data",
+          ...(operation.technology !== undefined
+            ? { technology: operation.technology }
+            : {}),
           label: operation.label ?? "",
           arrow: true,
           color: "#8499AB",
