@@ -14,6 +14,7 @@ import { VEHICLES } from "../assets/catalog";
 import { customModelsOf } from "../assets/modelStore";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
+import { showcaseScenes } from "./showcase";
 import { MountChooser } from "../components/MountChooser";
 import { PresentationControls } from "./PresentationControls";
 export default function SpatialCanvas({
@@ -190,6 +191,7 @@ export default function SpatialCanvas({
             onGrid={setGrid}
             onCaption={setPresentationCaption}
             onPlayback={setPresenting}
+            autoFrame={() => showcaseScenes(latest.current.project)}
           />
           <div
             className="canvas-toolbar spatial-toolbar"

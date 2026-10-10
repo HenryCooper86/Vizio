@@ -16,6 +16,65 @@ export type CheckFinding = {
 };
 
 /**
+ * Advisory rule families users can silence per device. Findings map to a pack
+ * by id prefix; disabling a pack hides its findings everywhere they surface.
+ */
+export const CHECK_PACKS = [
+  {
+    id: "power",
+    label: "Power integrity",
+    description: "Unpowered electronics, mixed 12 V/48 V feeds, idle sources",
+    prefixes: ["power:", "domain:", "source:"],
+  },
+  {
+    id: "wiring",
+    label: "Wiring mediums",
+    description: "Shared connectors, non-camera GMSL2, long MIPI CSI-2 runs",
+    prefixes: ["port:", "gmsl:", "mipi:"],
+  },
+  {
+    id: "assembly",
+    label: "Assembly & coverage",
+    description: "Unconnected sensor outputs, unresolved mounts",
+    prefixes: ["output:", "mount:"],
+  },
+] as const;
+
+export type CheckPackId = (typeof CHECK_PACKS)[number]["id"];
+
+export function packOf(finding: CheckFinding): CheckPackId | null {
+  for (const pack of CHECK_PACKS)
+    if (pack.prefixes.some((prefix) => finding.id.startsWith(prefix)))
+      return pack.id;
+  return null;
+}
+
+const PACK_STORAGE_KEY = "vizio.checks.disabled";
+
+export function loadDisabledPacks(storage: Storage | undefined): Set<string> {
+  if (!storage) return new Set();
+  try {
+    const raw = JSON.parse(storage.getItem(PACK_STORAGE_KEY) ?? "[]");
+    const valid = new Set(CHECK_PACKS.map((p) => p.id as string));
+    return new Set(Array.isArray(raw) ? raw.filter((id) => valid.has(id)) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveDisabledPacks(
+  storage: Storage | undefined,
+  disabled: Set<string>,
+) {
+  if (!storage) return;
+  try {
+    storage.setItem(PACK_STORAGE_KEY, JSON.stringify([...disabled]));
+  } catch {
+    // Preferences are best-effort; findings still render.
+  }
+}
+
+/**
  * Advisory prototype findings derived from the document. Checks catch
  * omissions; they do not certify designs and never block editing or export.
  */

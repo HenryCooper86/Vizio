@@ -426,7 +426,7 @@ export default function App() {
           close={() => setLibraryOpen(false)}
         />
         {mode === "2d" ? (
-          <Canvas editor={editor} />
+          <Canvas editor={editor} onOpenLibrary={() => setLibraryOpen(true)} />
         ) : (
           <SpatialBoundary onExit={() => setMode("2d")}>
             <Suspense

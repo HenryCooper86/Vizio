@@ -211,3 +211,10 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Assistant: a new `set_platform` proposal operation switches the concept's base to an uploaded vehicle platform by customModelId. It validates the id against the device registry, refuses component uploads, preserves the outgoing platform's identity/view/canvas position so mount bindings revalidate instead of dangling, and is described in the assistant context.
 - Wiring summary gains **Download CSV**: an RFC 4180-quoted, instance-level bill of materials (item, hardware, host, mount, connection count) including the platform row; uploaded hardware is named from the model registry.
 - Release checks: 614 tests pass across 56 files; TypeScript, production build and `git diff --check` pass.
+
+## Onboarding, showcase shots, and advisory packs — 2026-10-10
+
+- A concept with nothing placed yet shows a start card on the canvas: three-step intro (platform → mount → wire/export), a direct **Open the asset library** action, and a pointer to the Projects templates. It disappears the moment any item or connection exists.
+- Present & record gains **Add showcase shots**: three auto-framed scenes (hero three-quarter, side profile, overhead) computed purely from the concept's spatial data — centroid and envelope radius across the platform and placed components — so uploaded platforms frame as well as built-ins. Shots are ordinary saved scenes: editable, reorderable, playable, recordable.
+- Findings are grouped into three advisory packs — Power integrity (unpowered, mixed domains, idle sources), Wiring mediums (shared ports, non-camera GMSL2, long MIPI), Assembly & coverage (unconnected outputs, unresolved mounts). **Advisory packs** in the checks panel silences a family per device (localStorage, corrupt data tolerated), the count shows hidden findings, and the empty state offers one-click re-enable.
+- Release checks: 619 tests pass across 57 files; TypeScript, production build and `git diff --check` pass. Browser verification confirmed the start card on a fresh concept, three showcase scenes saved from the live storyboard, and pack toggles persisting and clearing.

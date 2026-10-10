@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runChecks } from "./checks";
+import { loadDisabledPacks, packOf, runChecks, saveDisabledPacks } from "./checks";
 import { applyCommand } from "./commands";
 import { createTemplate } from "../model/templates";
 import type { ComponentItem, Project } from "../model/types";
@@ -185,5 +185,35 @@ describe("power domain checks", () => {
     expect(
       findings.some((f) => f.id === `source:${battery.id}` && f.severity === "info"),
     ).toBe(true);
+  });
+});
+
+describe("advisory packs", () => {
+  const memory = (): Storage =>
+    ({
+      getItem: (k: string) => store[k] ?? null,
+      setItem: (k: string, v: string) => {
+        store[k] = v;
+      },
+      removeItem: (k: string) => delete store[k],
+      length: 0,
+      clear: () => {},
+      key: () => null,
+    }) as unknown as Storage;
+  let store: Record<string, string> = {};
+  it("maps every finding id to a pack", () => {
+    const p = createTemplate("helmet");
+    const findings = runChecks(p);
+    expect(findings.length).toBeGreaterThan(0);
+    for (const finding of findings) expect(packOf(finding)).not.toBeNull();
+  });
+
+  it("persists disabled packs and tolerates corrupt storage", () => {
+    const storage = memory();
+    saveDisabledPacks(storage, new Set(["wiring", "bogus"]));
+    expect([...loadDisabledPacks(storage)]).toEqual(["wiring"]);
+    storage.setItem("vizio.checks.disabled", "{not json");
+    expect(loadDisabledPacks(storage).size).toBe(0);
+    expect(loadDisabledPacks(undefined).size).toBe(0);
   });
 });

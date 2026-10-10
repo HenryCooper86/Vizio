@@ -9,6 +9,7 @@ import {
   Square,
   Trash2,
   Video,
+  Wand2,
 } from "lucide-react";
 import type { PresentationScene, PresentationView } from "../model/types";
 import type { SequenceState } from "./sequence";
@@ -18,6 +19,7 @@ export function Storyboard({
   scenes,
   onChange,
   capture,
+  autoFrame,
   select,
   selected,
   state,
@@ -32,6 +34,7 @@ export function Storyboard({
   scenes: PresentationScene[];
   onChange: (scenes: PresentationScene[]) => void;
   capture: () => PresentationView | undefined;
+  autoFrame?: () => PresentationScene[];
   select: (scene: PresentationScene) => void;
   selected: string | null;
   state: SequenceState;
@@ -98,6 +101,21 @@ export function Storyboard({
         >
           <Plus size={13} /> Save view
         </button>
+        {autoFrame && (
+          <button
+            className="text-button"
+            disabled={locked || scenes.length > 27}
+            title="Add a hero three-quarter, side profile, and overhead scene framed around the concept"
+            onClick={() => {
+              const shots = autoFrame().slice(0, 30 - scenes.length);
+              if (!shots.length) return;
+              onChange([...scenes, ...shots]);
+              select(shots[0]);
+            }}
+          >
+            <Wand2 size={13} /> Add showcase shots
+          </button>
+        )}
       </div>
       {!scenes.length && (
         <div className="storyboard-empty">

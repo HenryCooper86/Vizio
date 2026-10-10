@@ -37,6 +37,7 @@ export function PresentationControls({
   onGrid,
   onCaption,
   onPlayback,
+  autoFrame,
 }: {
   getStage: () => Stage | null;
   projectName: string;
@@ -48,6 +49,7 @@ export function PresentationControls({
   onGrid?: (visible: boolean) => void;
   onCaption?: (caption: string) => void;
   onPlayback?: (active: boolean) => void;
+  autoFrame?: () => PresentationScene[];
 }) {
   const [open, setOpen] = useState(false);
   const [sequenceState, setSequenceState] = useState<SequenceState>("idle");
@@ -365,6 +367,7 @@ export function PresentationControls({
               scenes={scenes}
               onChange={onScenesChange}
               capture={() => getStage()?.capturePresentationView()}
+              autoFrame={autoFrame}
               select={(scene) => applyScene(scene)}
               selected={selected}
               state={sequenceState}

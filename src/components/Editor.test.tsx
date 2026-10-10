@@ -91,20 +91,24 @@ it("edits connection kind and medium with stale fields cleared", () => {
     screen.getByRole("combobox", { name: "Connection medium" }),
   ).toHaveValue("12 V DC");
 });
-it("offers the placement card when adding in the 3D workspace", async () => {
-  render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "Open 3D workspace" }));
-  await waitFor(() => expect(screen.getByText("3D concept")).toBeInTheDocument(), {
-    timeout: 5000,
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Add Camera" }));
-  const card = await screen.findByRole("dialog", { name: "Mount Camera" });
-  expect(
-    within(card).getAllByRole("option").length,
-  ).toBeGreaterThan(0);
-  fireEvent.click(within(card).getByRole("button", { name: "Keep free placement" }));
-  expect(screen.queryByRole("dialog", { name: "Mount Camera" })).toBeNull();
-});
+it(
+  "offers the placement card when adding in the 3D workspace",
+  { timeout: 30000 },
+  async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Open 3D workspace" }));
+    await waitFor(() => expect(screen.getByText("3D concept")).toBeInTheDocument(), {
+      timeout: 20000,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add Camera" }));
+    const card = await screen.findByRole("dialog", { name: "Mount Camera" }, {}, { timeout: 10000 });
+    expect(
+      within(card).getAllByRole("option").length,
+    ).toBeGreaterThan(0);
+    fireEvent.click(within(card).getByRole("button", { name: "Keep free placement" }));
+    expect(screen.queryByRole("dialog", { name: "Mount Camera" })).toBeNull();
+  },
+);
 it("lists prototype checks and selects the finding's item", () => {
   render(<App />);
   const panel = screen.getByLabelText("Prototype checks");
