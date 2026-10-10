@@ -1,6 +1,6 @@
 # Vizio
 
-A browser-based mobility concept studio. Pick a vehicle, place its components, connect systems, and turn the concept into a presentation image.
+A browser-based mobility prototyping studio. Pick a platform, mount components at guided positions, wire them with hardware-typed connections, and turn the concept into a presentation image or a wiring summary.
 
 ## Run locally
 
@@ -27,12 +27,14 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 - Choose a base vehicle from the canvas selector or the vehicle library. Seven types include passenger cars, SUVs, vans, trucks, motorcycles, airplanes, and drones. All have top and side views.
 - Choose **Realistic**, **CAD**, or **Stylized** from **Style** above either workspace. The choice is saved with the project, supports undo, and carries through the library, 2D exports, and 3D PNGs.
 - Click a component to add it at the canvas center, or drag it from the library onto the canvas. Search supports terms such as “ECU,” “vision,” and “infotainment.”
+- Dropping or adding a component on a platform or helmet opens a **mount chooser** with the free positions it fits. Choose one to attach it — the part then follows its host when the host moves, rotates, or resizes, in both 2D and 3D. Escape or **Keep free placement** leaves it where it landed; dragging a mounted part only fine-tunes its offset, and **Detach** in Properties frees it again.
 - Select an object on the canvas or in **On the canvas**. Drag to move it, use corner handles to resize, or edit exact values in Properties. The vehicle starts locked; unlock it to transform it.
-- Use **Connect components** to choose a source and target. Connections follow their components. Select an edge or its entry in the item list to edit its label and arrow.
+- Use **Connect components** to choose a source and target, then set the connection's **kind** (power, data, control, wireless, or mechanical) and an optional **medium** such as CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, or Wi-Fi. Each kind draws with its own line style — orange solid with a plug badge for power, dashed for data, dotted for control, arced with a wave badge for wireless, and doubled for mechanical — in both workspaces.
+- **Prototype checks** under Properties lists advisory findings such as an unpowered camera or a sensor output that connects nowhere. Click a finding to select the part. Checks catch omissions; they never block editing and Vizio does not certify designs.
 - Use **Add note**, then click the canvas to place a note. Camera, radar, and lidar parts have optional illustrative coverage graphics.
-- **Export** downloads PNG, SVG, or editable JSON. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
+- **Export** downloads PNG, SVG, editable JSON, or a **wiring summary** — a component-and-connection list with mounts, kinds, and mediums, copyable as Markdown or downloaded as `.md`. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
 
-Changing vehicle type or view adjusts the silhouette's proportions while retaining its center, rotation, and relative custom scale. Placed parts stay in place and may need repositioning.
+Changing vehicle type detaches mounted parts in place; switching view keeps them attached and repositions them through per-view mount anchors. Helmets host the same mount system, so a micro camera can sit on a helmet's front, top, sides, or rear.
 
 ## Templates, groups, and 3D
 
@@ -65,6 +67,14 @@ Vehicles use detailed technical illustrations in 2D and procedural models with s
 | Enter or blur                  | Commit a text or numeric field                          |
 
 Shortcuts do not edit the canvas while typing in a field. Undo tracks the last 100 document changes for the open project. Switching projects resets undo history. On narrow screens, use the library and properties buttons in the top bar to open the drawers. Touch users can tap assets to add them and drag placed items.
+
+## Mounts, wiring, and the advisory boundary
+
+Every platform declares named mount points (a car offers roof, windshield, grille, trunk, and mirrors; helmets offer front, top, left, right, and rear), and any asset with mounts can host parts — including future carrier boards. A mount holds one component; occupied positions are not offered. Mounts are catalog guidance, not a constraint: parts without a valid position are still placed freely.
+
+Components declare illustrative ports (power in, video out, CAN, Ethernet, GMSL…), and connections can record which ports they use. The AI assistant's connect proposals carry kinds and mediums with the same validation as manual edits. Projects are saved as schema version 3; version 1 and 2 files keep opening, and a version 2 record is backed up before its first version 3 save.
+
+Mounts, wiring, checks, and coverage communicate intent and catch omissions. Vizio does not compute electrical loads, validate pinouts, or simulate protocols.
 
 ## Blender-authored models
 
