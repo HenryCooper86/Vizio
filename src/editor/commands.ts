@@ -16,7 +16,18 @@ import type {
   PresentationScene,
 } from "../model/types";
 import { VEHICLES, vehicleDimensions } from "../assets/catalog";
-import type { ConnectionKind } from "../assets/interactions";
+import {
+  CONNECTION_KINDS,
+  MOUNTS,
+  PORTS,
+  TECHNOLOGIES,
+  bindingAdjust2d,
+  bindingAdjust3d,
+  findCompatibleMounts,
+  mountDefinition,
+  recomputeBindings,
+  type ConnectionKind,
+} from "../assets/interactions";
 import { makeVehicle } from "../model/projects";
 import { clamp, renderedHeight } from "./geometry";
 export type ItemPatch = Partial<BaseItem> & {
@@ -41,6 +52,8 @@ export type Command =
   | { type: "add"; item: ComponentItem | NoteItem }
   | { type: "patch"; id: string; patch: ItemPatch }
   | { type: "delete" | "duplicate"; id: string }
+  | { type: "mount"; id: string; hostId: string; mountId: string }
+  | { type: "detach"; id: string }
   | {
       type: "connect";
       source: string;
@@ -107,6 +120,71 @@ function patchItem(item: Item, patch: ItemPatch): Item {
   }
   return JSON.stringify(next) === JSON.stringify(item) ? item : next;
 }
+function stripMount(i: ComponentItem): ComponentItem {
+  if (!i.mount) return i;
+  const { mount: _mount, ...rest } = i;
+  return rest as ComponentItem;
+}
+function hostOf(p: Project, hostId: string) {
+  const host = allItems(p).find((i) => i.id === hostId);
+  return host && (host.kind === "vehicle" || host.kind === "component")
+    ? host
+    : null;
+}
+/**
+ * Patch one item. Geometry patches on a mounted component become clamped
+ * binding adjustments so dragging fine-tunes the mount instead of fighting it;
+ * every other field patches in place.
+ */
+function applyPatch(p: Project, item: Item, patch: ItemPatch): Project {
+  if (item.locked && patch.locked === undefined) return p;
+  if (
+    item.kind === "component" &&
+    item.mount &&
+    ("x" in patch || "y" in patch || "rotation" in patch)
+  ) {
+    const host = hostOf(p, item.mount.hostId);
+    const mount = host
+      ? mountDefinition(host.asset as string, item.mount.mountId)
+      : null;
+    if (host && mount) {
+      const { x: _x, y: _y, rotation: _r, ...rest } = patch;
+      const updated = patchItem(item, rest) as ComponentItem;
+      const adjust2d = bindingAdjust2d(
+        host,
+        {
+          width: patch.width ?? item.width,
+          height: patch.height ?? item.height,
+        },
+        host.kind === "vehicle" ? host.view : "component",
+        mount,
+        {
+          x: patch.x ?? item.x,
+          y: patch.y ?? item.y,
+          rotation: patch.rotation ?? item.rotation,
+        },
+      );
+      const withMount: ComponentItem = {
+        ...updated,
+        mount: { ...item.mount, adjust2d },
+      };
+      return {
+        ...p,
+        items: p.items.map((i) => (i.id === item.id ? withMount : i)),
+      };
+    }
+  }
+  const updated = patchItem(item, patch);
+  if (updated === item) return p;
+  return item.kind === "vehicle"
+    ? { ...p, vehicle: updated as typeof p.vehicle }
+    : {
+        ...p,
+        items: p.items.map((i) =>
+          i.id === item.id ? (updated as ComponentItem | NoteItem) : i,
+        ),
+      };
+}
 export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
@@ -151,6 +229,30 @@ export function applyCommand(p: Project, c: Command): Project {
         rz: clamp(pose.rz, -360, 360),
         scale: clamp(pose.scale, 0.05, 20),
       };
+      if (item.kind === "component" && item.mount) {
+        const host = hostOf(p, item.mount.hostId);
+        const mount = host
+          ? mountDefinition(host.asset as string, item.mount.mountId)
+          : null;
+        if (host && mount && host.pose3d) {
+          const adjust3d = bindingAdjust3d(host.pose3d, mount, pose3d);
+          next = {
+            ...p,
+            items: p.items.map((i) =>
+              i.id === item.id && i.kind === "component"
+                ? {
+                    ...i,
+                    mount: { ...i.mount!, adjust3d },
+                    ...(i.pose3d
+                      ? { pose3d: { ...i.pose3d, scale: pose3d.scale } }
+                      : {}),
+                  }
+                : i,
+            ),
+          };
+          break;
+        }
+      }
       next =
         item.kind === "vehicle"
           ? { ...p, vehicle: { ...item, pose3d } }
@@ -165,13 +267,18 @@ export function applyCommand(p: Project, c: Command): Project {
     case "moveMany": {
       if (!Number.isFinite(c.dx) || !Number.isFinite(c.dy)) break;
       const ids = new Set(c.ids);
-      const moved = (i: Item) =>
-        ids.has(i.id) ? patchItem(i, { x: i.x + c.dx, y: i.y + c.dy }) : i;
-      next = {
-        ...p,
-        vehicle: p.vehicle ? (moved(p.vehicle) as typeof p.vehicle) : null,
-        items: p.items.map((i) => moved(i) as typeof i),
-      };
+      next = p;
+      for (const i of allItems(p)) {
+        if (!ids.has(i.id)) continue;
+        // A mounted child whose host also moves travels with the cascade.
+        if (i.kind === "component" && i.mount) {
+          const hostMoves =
+            (p.vehicle?.id === i.mount.hostId && ids.has(p.vehicle.id)) ||
+            ids.has(i.mount.hostId);
+          if (hostMoves) continue;
+        }
+        next = applyPatch(next, i, { x: i.x + c.dx, y: i.y + c.dy });
+      }
       break;
     }
     case "align": {
@@ -249,22 +356,29 @@ export function applyCommand(p: Project, c: Command): Project {
       );
       if (p.groups.length + grouped.length > 250) break;
       const groupIds = new Map(grouped.map((g) => [g.id, createId()]));
-      const copies = picked.map((i) => ({
-        ...structuredClone(i),
-        id: ids.get(i.id)!,
-        x: clamp(i.x + 24, -100000, 100000),
-        y: clamp(i.y + 24, -100000, 100000),
-        ...(i.pose3d
-          ? {
-              pose3d: {
-                ...i.pose3d,
-                x: clamp(i.pose3d.x + 0.4, -10000, 10000),
-                z: clamp(i.pose3d.z + 0.4, -10000, 10000),
-              },
-            }
-          : {}),
-        ...(i.groupId ? { groupId: groupIds.get(i.groupId) } : {}),
-      }));
+      const copies = picked.map((i) => {
+        // Copies start free: a mount holds one component.
+        const rest =
+          structuredClone(i).kind === "component"
+            ? stripMount(structuredClone(i) as ComponentItem)
+            : structuredClone(i);
+        return {
+          ...rest,
+          id: ids.get(i.id)!,
+          x: clamp(i.x + 24, -100000, 100000),
+          y: clamp(i.y + 24, -100000, 100000),
+          ...(i.pose3d
+            ? {
+                pose3d: {
+                  ...i.pose3d,
+                  x: clamp(i.pose3d.x + 0.4, -10000, 10000),
+                  z: clamp(i.pose3d.z + 0.4, -10000, 10000),
+                },
+              }
+            : {}),
+          ...(i.groupId ? { groupId: groupIds.get(i.groupId) } : {}),
+        };
+      });
       const edges = p.connections
         .filter((e) => ids.has(e.source) && ids.has(e.target))
         .map((e) => ({
@@ -299,28 +413,48 @@ export function applyCommand(p: Project, c: Command): Project {
         next = { ...p, items: [...p.items, c.item] };
       break;
     case "patch":
-      if (item) {
-        const updated = patchItem(item, c.patch);
-        if (updated !== item)
-          next =
-            item.kind === "vehicle"
-              ? { ...p, vehicle: updated as typeof p.vehicle }
-              : {
-                  ...p,
-                  items: p.items.map((i) =>
-                    i.id === item.id
-                      ? (updated as ComponentItem | NoteItem)
-                      : i,
-                  ),
-                };
+      if (item) next = applyPatch(p, item, c.patch);
+      break;
+    case "mount": {
+      if (item && item.kind === "component" && !item.locked && !item.mount) {
+        if (
+          findCompatibleMounts(p, c.hostId, item.asset).some(
+            (m) => m.id === c.mountId,
+          )
+        )
+          next = {
+            ...p,
+            items: p.items.map((i) =>
+              i.id === item.id
+                ? { ...i, mount: { hostId: c.hostId, mountId: c.mountId } }
+                : i,
+            ),
+          };
       }
+      break;
+    }
+    case "detach":
+      if (item && item.kind === "component" && item.mount && !item.locked)
+        next = {
+          ...p,
+          items: p.items.map((i) =>
+            i.id === item.id && i.kind === "component" ? stripMount(i) : i,
+          ),
+        };
       break;
     case "delete":
       if (item && !item.locked)
         next = {
           ...p,
           vehicle: p.vehicle?.id === c.id ? null : p.vehicle,
-          items: p.items.filter((i) => i.id !== c.id),
+          items: p.items
+            .filter((i) => i.id !== c.id)
+            // Deleting a host detaches its bound items in place.
+            .map((i) =>
+              i.kind === "component" && i.mount?.hostId === c.id
+                ? stripMount(i)
+                : i,
+            ),
           connections: p.connections.filter(
             (e) => e.source !== c.id && e.target !== c.id,
           ),
@@ -334,7 +468,17 @@ export function applyCommand(p: Project, c: Command): Project {
     case "duplicate":
       next = applyCommand(p, { type: "duplicateMany", ids: [c.id] });
       break;
-    case "connect":
+    case "connect": {
+      const kind: ConnectionKind = c.kind ?? "data";
+      const assetOf = (id: string) =>
+        p.items.find(
+          (i): i is ComponentItem => i.id === id && i.kind === "component",
+        )?.asset as string | undefined;
+      const portValid = (itemId: string, portId?: string) =>
+        portId === undefined ||
+        (PORTS[assetOf(itemId) ?? ""] ?? []).some(
+          (port) => port.id === portId && port.kind === kind,
+        );
       if (
         c.source !== c.target &&
         p.connections.length < 1000 &&
@@ -343,7 +487,11 @@ export function applyCommand(p: Project, c: Command): Project {
         ) &&
         !p.connections.some(
           (e) => e.source === c.source && e.target === c.target,
-        )
+        ) &&
+        (c.technology === undefined ||
+          TECHNOLOGIES[kind].includes(c.technology)) &&
+        portValid(c.source, c.sourcePort) &&
+        portValid(c.target, c.targetPort)
       )
         next = {
           ...p,
@@ -353,7 +501,7 @@ export function applyCommand(p: Project, c: Command): Project {
               id: createId(),
               source: c.source,
               target: c.target,
-              kind: c.kind ?? "data",
+              kind,
               ...(c.technology !== undefined ? { technology: c.technology } : {}),
               ...(c.sourcePort !== undefined ? { sourcePort: c.sourcePort } : {}),
               ...(c.targetPort !== undefined ? { targetPort: c.targetPort } : {}),
@@ -364,27 +512,66 @@ export function applyCommand(p: Project, c: Command): Project {
           ],
         };
       break;
-    case "patchConnection":
+    }
+    case "patchConnection": {
       next = {
         ...p,
-        connections: p.connections.map((e) =>
-          e.id === c.id
-            ? {
-                ...e,
-                ...(c.patch.label !== undefined
-                  ? { label: c.patch.label.slice(0, 160) }
-                  : {}),
-                ...(c.patch.arrow !== undefined
-                  ? { arrow: c.patch.arrow }
-                  : {}),
-                ...(c.patch.color && /^#[\da-f]{6}$/i.test(c.patch.color)
-                  ? { color: c.patch.color }
-                  : {}),
-              }
-            : e,
-        ),
+        connections: p.connections.map((e) => {
+          if (e.id !== c.id) return e;
+          const kind =
+            c.patch.kind !== undefined &&
+            (CONNECTION_KINDS as string[]).includes(c.patch.kind)
+              ? c.patch.kind
+              : e.kind;
+          const assetOf = (id: string) =>
+            p.items.find(
+              (i): i is ComponentItem => i.id === id && i.kind === "component",
+            )?.asset as string | undefined;
+          const portFits = (itemId: string, portId: string | undefined) =>
+            portId === undefined ||
+            (PORTS[assetOf(itemId) ?? ""] ?? []).some(
+              (port) => port.id === portId && port.kind === kind,
+            );
+          const technology =
+            c.patch.technology !== undefined
+              ? TECHNOLOGIES[kind].includes(c.patch.technology)
+                ? c.patch.technology
+                : e.technology
+              : e.technology !== undefined &&
+                  !TECHNOLOGIES[kind].includes(e.technology)
+                ? undefined
+                : e.technology;
+          const sourcePort =
+            c.patch.sourcePort === ""
+              ? undefined
+              : portFits(e.source, c.patch.sourcePort ?? e.sourcePort)
+                ? (c.patch.sourcePort ?? e.sourcePort)
+                : undefined;
+          const targetPort =
+            c.patch.targetPort === ""
+              ? undefined
+              : portFits(e.target, c.patch.targetPort ?? e.targetPort)
+                ? (c.patch.targetPort ?? e.targetPort)
+                : undefined;
+          const updated: Connection = {
+            ...e,
+            kind,
+            technology,
+            sourcePort,
+            targetPort,
+            ...(c.patch.label !== undefined
+              ? { label: c.patch.label.slice(0, 160) }
+              : {}),
+            ...(c.patch.arrow !== undefined ? { arrow: c.patch.arrow } : {}),
+            ...(c.patch.color && /^#[\da-f]{6}$/i.test(c.patch.color)
+              ? { color: c.patch.color }
+              : {}),
+          };
+          return updated;
+        }),
       };
       break;
+    }
     case "reorder": {
       const i = p.items.findIndex((i) => i.id === c.id),
         j = i + c.direction;
@@ -421,12 +608,27 @@ export function applyCommand(p: Project, c: Command): Project {
         !p.vehicle ||
         p.vehicle.asset !== c.asset ||
         p.vehicle.view !== c.view
-      )
-        next = { ...p, vehicle };
+      ) {
+        // Switching platform type detaches bound components in place; a view
+        // switch keeps bindings and the cascade repositions them.
+        const detachAll = !!p.vehicle && p.vehicle.asset !== c.asset;
+        next = {
+          ...p,
+          vehicle,
+          items: detachAll
+            ? p.items.map((i) =>
+                i.kind === "component" && i.mount?.hostId === p.vehicle!.id
+                  ? stripMount(i)
+                  : i,
+              )
+            : p.items,
+        };
+      }
       break;
     }
   }
   if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
+  next = recomputeBindings(next);
   next = {
     ...next,
     groups: next.groups.filter((g) =>

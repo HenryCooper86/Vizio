@@ -4,9 +4,7 @@ import {
   MOUNTS,
   PORTS,
   TECHNOLOGIES,
-  mountDefinition,
-  mountPlacement2d,
-  mountPose3d,
+  recomputeBindings,
   type ConnectionKind,
 } from "../assets/interactions";
 import { z } from "zod";
@@ -257,42 +255,7 @@ function normalizeLegacy(value: unknown): unknown {
 /** Recompute the derived 2D placement and 3D pose caches of mounted items so
  *  parsed documents always agree with their bindings. */
 function recomputeMountedCaches(p: Project): Project {
-  if (!p.items.some((i) => i.kind === "component" && i.mount)) return p;
-  const hostById = new Map<string, Project["items"][number] | NonNullable<Project["vehicle"]>>();
-  for (const i of p.items) hostById.set(i.id, i);
-  if (p.vehicle) hostById.set(p.vehicle.id, p.vehicle);
-  return {
-    ...p,
-    items: p.items.map((item) => {
-      if (item.kind !== "component" || !item.mount) return item;
-      const host = hostById.get(item.mount.hostId);
-      if (!host || host.kind === "note") return item;
-      const mount = mountDefinition(host.asset as string, item.mount.mountId);
-      if (!mount) return item;
-      const placement = mountPlacement2d(
-        host,
-        item,
-        host.kind === "vehicle" ? host.view : "component",
-        mount,
-        item.mount,
-      );
-      const pose3d =
-        host.pose3d &&
-        mountPose3d(
-          host.pose3d,
-          item.pose3d?.scale ?? 1,
-          mount,
-          item.mount,
-        );
-      return {
-        ...item,
-        x: placement.x,
-        y: placement.y,
-        rotation: placement.rotation,
-        ...(pose3d ? { pose3d } : {}),
-      };
-    }),
-  };
+  return recomputeBindings(p);
 }
 export function parseProject(value: unknown): Project {
   const p = schema.parse(normalizeLegacy(value));

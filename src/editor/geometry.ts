@@ -164,3 +164,4 @@ export function fitViewport(
     y: height / 2 - (b.y + b.height / 2) * zoom,
   };
 }
+export { mountPlacement2d } from "../assets/interactions";

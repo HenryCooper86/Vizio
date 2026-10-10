@@ -563,3 +563,113 @@ export function mountPose3d(
     scale: childScale,
   };
 }
+
+export function clampRange(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+/**
+ * Recompute every bound item's derived 2D placement and 3D pose caches from
+ * its host, mount, and adjustments. Deterministic, so repeated application is
+ * stable and undo restores assemblies exactly.
+ */
+export function recomputeBindings(project: Project): Project {
+  if (!project.items.some((i) => i.kind === "component" && i.mount))
+    return project;
+  const hostById = new Map<
+    string,
+    Project["items"][number] | NonNullable<Project["vehicle"]>
+  >();
+  for (const i of project.items) hostById.set(i.id, i);
+  if (project.vehicle) hostById.set(project.vehicle.id, project.vehicle);
+  return {
+    ...project,
+    items: project.items.map((item) => {
+      if (item.kind !== "component" || !item.mount) return item;
+      const host = hostById.get(item.mount.hostId);
+      if (!host || host.kind === "note") return item;
+      const mount = mountDefinition(host.asset as string, item.mount.mountId);
+      if (!mount) return item;
+      const placement = mountPlacement2d(
+        host,
+        item,
+        host.kind === "vehicle" ? host.view : "component",
+        mount,
+        item.mount,
+      );
+      const pose3d = host.pose3d
+        ? mountPose3d(host.pose3d, item.pose3d?.scale ?? 1, mount, item.mount)
+        : undefined;
+      const next = {
+        ...item,
+        x: clampRange(placement.x, -100000, 100000),
+        y: clampRange(placement.y, -100000, 100000),
+        rotation: placement.rotation,
+        ...(pose3d ? { pose3d } : {}),
+      };
+      return JSON.stringify(next) === JSON.stringify(item) ? item : next;
+    }),
+  };
+}
+
+/** The clamped 2D adjustment that places a mounted item at a requested placement. */
+export function bindingAdjust2d(
+  host: HostItem,
+  child: { width: number; height: number },
+  view: VehicleView | "component",
+  mount: MountPoint,
+  requested: { x: number; y: number; rotation: number },
+): NonNullable<MountBinding["adjust2d"]> {
+  const base = mountPlacement2d(host, child, view, mount, {
+    hostId: host.id,
+    mountId: mount.id,
+  });
+  return {
+    dx: clampRange(requested.x - base.x, -2000, 2000),
+    dy: clampRange(requested.y - base.y, -2000, 2000),
+    rotation: clampRange(
+      normalizeAngle(requested.rotation - base.rotation),
+      -360,
+      360,
+    ),
+  };
+}
+
+function quatConj(q: Quat): Quat {
+  return [-q[0], -q[1], -q[2], q[3]];
+}
+
+/**
+ * The clamped 3D adjustment that places a mounted item at a requested pose,
+ * expressed in the host's local frame so it survives later host motion.
+ */
+export function bindingAdjust3d(
+  host: Pose3D,
+  mount: MountPoint,
+  requested: Pose3D,
+): NonNullable<MountBinding["adjust3d"]> {
+  const qHost = eulerDegToQuat(host.rx, host.ry, host.rz);
+  const world: [number, number, number] = [
+    requested.x - host.x,
+    requested.y - host.y,
+    requested.z - host.z,
+  ];
+  const local = quatRotate(quatConj(qHost), world);
+  const qBase = quatMul(
+    qHost,
+    eulerDegToQuat(mount.pose.rx, mount.pose.ry, mount.pose.rz),
+  );
+  const qAdj = quatMul(
+    quatConj(qBase),
+    eulerDegToQuat(requested.rx, requested.ry, requested.rz),
+  );
+  const e = quatToEulerDeg(qAdj);
+  return {
+    x: clampRange(local[0] / host.scale - mount.pose.x, -2000, 2000),
+    y: clampRange(local[1] / host.scale - mount.pose.y, -2000, 2000),
+    z: clampRange(local[2] / host.scale - mount.pose.z, -2000, 2000),
+    rx: clampRange(e.rx, -360, 360),
+    ry: clampRange(e.ry, -360, 360),
+    rz: clampRange(e.rz, -360, 360),
+  };
+}
