@@ -2452,3 +2452,18 @@ kbd {
   font-size: 10px;
   color: #8a9aa7;
 }
+
+/* Share link */
+.share-link-field {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: #f7fafc;
+  word-break: break-all;
+}

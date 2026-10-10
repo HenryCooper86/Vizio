@@ -12,7 +12,7 @@ import {
   type CustomModelKind,
   type CustomModelMeta,
 } from "./assets/modelStore";
-import type { ComponentAsset } from "./model/types";
+import type { ComponentAsset, Project } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
 import { allItems } from "./editor/commands";
 import { screenToWorld } from "./editor/geometry";
@@ -32,6 +32,8 @@ const AssistantPanel = lazy(() =>
   })),
 );
 import { ExportMenu } from "./components/ExportMenu";
+import { Dialog } from "./components/Dialog";
+import { isShareFragment, decodeShareFragment } from "./export/share";
 export default function App() {
   const [repository] = useState(browserRepository),
     [revisionRepository] = useState(browserRevisionRepository),
@@ -47,6 +49,42 @@ export default function App() {
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
     [inspectorOpen, setInspectorOpen] = useState(false);
+  const [sharedProject, setSharedProject] = useState<Project | null>(null);
+  useEffect(() => {
+    const consume = () => {
+      const fragment = window.location.hash;
+      if (!isShareFragment(fragment)) return;
+      // Clear immediately so a refresh does not re-trigger the prompt.
+      window.history.replaceState(
+        null,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      decodeShareFragment(fragment)
+        .then((p) => setSharedProject(p))
+        .catch((e) =>
+          setActionError(
+            e instanceof Error
+              ? e.message
+              : "This share link could not be read.",
+          ),
+        );
+    };
+    // Fresh loads run consume directly; pasting a link into the same tab
+    // arrives as a hashchange instead of a remount.
+    consume();
+    window.addEventListener("hashchange", consume);
+    return () => window.removeEventListener("hashchange", consume);
+  }, []);
+  function refreshModels() {
+    modelRepository
+      .list()
+      .then((models) => {
+        registerModels(models);
+        setCustomModels(models);
+      })
+      .catch(() => {});
+  }
   useEffect(() => {
     let cancelled = false;
     modelRepository
@@ -248,7 +286,11 @@ export default function App() {
               <History size={16} />
               <span>Revisions</span>
             </button>
-            <ExportMenu project={editor.project} onError={setActionError} />
+            <ExportMenu
+              project={editor.project}
+              onError={setActionError}
+              bundleStore={modelRepository}
+            />
           </>
         }
         onLibrary={() => setLibraryOpen((v) => !v)}
@@ -288,8 +330,51 @@ export default function App() {
         <ProjectDialog
           projects={projects}
           active={editor.project.id}
+          modelStore={{ repository: modelRepository, refresh: refreshModels }}
           onClose={() => setProjectDialog(false)}
         />
+      )}
+      {sharedProject && (
+        <Dialog title="Shared concept" onClose={() => setSharedProject(null)}>
+          <div className="summary-body">
+            <p className="summary-intro">
+              “{sharedProject.name}” ·{" "}
+              {
+                sharedProject.items.filter((i) => i.kind === "component")
+                  .length
+              }{" "}
+              components · {sharedProject.connections.length} connections.
+              Open it as a new concept on this device. Uploaded models don't
+              travel in links — import a concept bundle for those.
+            </p>
+            <div className="summary-actions">
+              <button onClick={() => setSharedProject(null)}>Not now</button>
+              <button
+                className="primary-button"
+                onClick={() => {
+                  import("./storage/repository").then(({ parseImport }) => {
+                    try {
+                      const clone = parseImport(JSON.stringify(sharedProject));
+                      if (projects.open(clone)) setSharedProject(null);
+                      else
+                        setActionError(
+                          "The shared concept could not be saved on this device.",
+                        );
+                    } catch (e) {
+                      setActionError(
+                        e instanceof Error
+                          ? e.message
+                          : "The shared concept could not be read.",
+                      );
+                    }
+                  });
+                }}
+              >
+                Open concept
+              </button>
+            </div>
+          </div>
+        </Dialog>
       )}
       {revisionDialog && (
         <RevisionDialog

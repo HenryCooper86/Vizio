@@ -197,6 +197,36 @@ export function createModelRepository(
         db.close();
       }
     },
+    /** Re-save a bundled model under its original id so project references survive import. */
+    async restore(record: StoredModel): Promise<CustomModelMeta> {
+      validateGlb(record.bytes);
+      if (
+        !isMeta({
+          id: record.id,
+          name: record.name,
+          kind: record.kind,
+          createdAt: record.createdAt,
+          sizeBytes: record.sizeBytes,
+          preview: record.preview,
+        })
+      )
+        throw Error("This bundle contains an invalid model record.");
+      const stored: StoredModel = { ...record, sizeBytes: record.bytes.byteLength };
+      const db = await open();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction(STORE, "readwrite");
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(failure(tx.error));
+          tx.onerror = () => {};
+          tx.objectStore(STORE).put(stored);
+        });
+      } finally {
+        db.close();
+      }
+      const { bytes: _bytes, ...meta } = stored;
+      return meta;
+    },
   };
 }
 export type ModelRepository = ReturnType<typeof createModelRepository>;

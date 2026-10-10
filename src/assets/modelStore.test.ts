@@ -75,6 +75,35 @@ it("caps stored model count per device", async () => {
   ).rejects.toThrow(new RegExp(`at most ${MODEL_LIMIT_COUNT}|at most 1`));
 });
 
+it("restores bundled models under their original id", async () => {
+  const repository = createModelRepository(new IDBFactory());
+  const bytes = glb(48);
+  const meta = await repository.restore({
+    id: "keep-me",
+    name: "Bundled pod",
+    kind: "component",
+    createdAt: "2026-10-10T03:00:00.000Z",
+    bytes,
+    sizeBytes: 48,
+    preview: "data:image/png;base64,AAA",
+  });
+  expect(meta.id).toBe("keep-me");
+  expect(meta.preview).toBe("data:image/png;base64,AAA");
+  expect((await repository.list()).map((m) => m.id)).toEqual(["keep-me"]);
+  const loaded = await repository.load("keep-me");
+  expect(loaded.bytes.byteLength).toBe(48);
+  await expect(
+    repository.restore({
+      id: "bad",
+      name: "Bad",
+      kind: "component",
+      createdAt: "2026-10-10T03:00:00.000Z",
+      bytes: new ArrayBuffer(30),
+      sizeBytes: 30,
+    }),
+  ).rejects.toThrow(/glTF|too small/);
+});
+
 it("mirrors metadata in the synchronous registry", () => {
   const meta = {
     id: "m1",

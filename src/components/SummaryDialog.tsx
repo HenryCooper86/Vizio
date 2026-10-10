@@ -26,6 +26,11 @@ export function SummaryDialog({
 }) {
   const [copied, setCopied] = useState(false);
   const components = project.items.filter((i) => i.kind === "component");
+  const hardwareCounts = new Map<string, number>();
+  for (const item of components) {
+    const key = item.asset === "custom" ? `custom:${item.customModelId}` : item.asset;
+    hardwareCounts.set(key, (hardwareCounts.get(key) ?? 0) + 1);
+  }
   const name = (id: string) => {
     const item = project.items.find((i) => i.id === id);
     return item?.kind === "component"
@@ -66,8 +71,10 @@ export function SummaryDialog({
     <Dialog title="Wiring summary" onClose={onClose}>
       <div className="summary-body">
         <p className="summary-intro">
-          {components.length} components · {project.connections.length}{" "}
-          connections. Illustrative — not an engineering design.
+          {components.length} components ({hardwareCounts.size} hardware
+          type{hardwareCounts.size === 1 ? "" : "s"}) ·{" "}
+          {project.connections.length} connections. Illustrative — not an
+          engineering design.
         </p>
         <div className="summary-section">
           <h3>
@@ -89,10 +96,22 @@ export function SummaryDialog({
                 const mount = host
                   ? mountDefinition(host.asset, item.mount!.mountId)
                   : null;
+                const hardware = assetDefinition(item.asset);
+                const count =
+                  item.asset === "custom"
+                    ? hardwareCounts.get(`custom:${item.customModelId}`)
+                    : hardwareCounts.get(item.asset);
                 return (
                   <tr key={item.id}>
-                    <td>{item.label || assetDefinition(item.asset).name}</td>
-                    <td>{assetDefinition(item.asset).name}</td>
+                    <td>{item.label || hardware.name}</td>
+                    <td>
+                      {hardware.name}
+                      {(count ?? 1) > 1 && (
+                        <span className="count-badge" title="Units of this hardware">
+                          ×{count}
+                        </span>
+                      )}
+                    </td>
                     <td>
                       {item.mount && host
                         ? `${hostDisplayName(project, item.mount.hostId)} · ${mount?.label ?? item.mount.mountId}`

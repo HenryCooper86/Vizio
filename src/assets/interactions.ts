@@ -390,6 +390,9 @@ export const MOUNTS: Record<string, MountPoint[]> = {
   motorcyclehelmet: helmetMounts([0.27, 0.29, 0.35]),
   bicyclehelmet: helmetMounts([0.23, 0.17, 0.29]),
   openfacehelmet: helmetMounts([0.26, 0.27, 0.33]),
+  // Uploaded platforms are normalized to a 4.5 m envelope, so the shared car
+  // mount layout offers sensible suggested positions on any custom model.
+  custom: vehicleMounts([1.9, 1.5, 4.5]),
 };
 
 const powerIn = (label = "Power in"): PortDefinition => ({

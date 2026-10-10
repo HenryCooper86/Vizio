@@ -7,19 +7,26 @@ import {
   Braces,
   LoaderCircle,
   ListTree,
+  Link2,
+  Package,
 } from "lucide-react";
 import type { Project } from "../model/types";
+import type { ModelRepository } from "../assets/modelStore";
 import { SummaryDialog } from "./SummaryDialog";
+import { Dialog } from "./Dialog";
 export function ExportMenu({
   project,
   onError,
+  bundleStore,
 }: {
   project: Project;
   onError: (message: string) => void;
+  bundleStore?: Pick<ModelRepository, "load">;
 }) {
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
-    [summary, setSummary] = useState(false);
+    [summary, setSummary] = useState(false),
+    [share, setShare] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -52,6 +59,25 @@ export function ExportMenu({
         setBusy(true);
         await downloadSvg(project);
       } else downloadJson(project);
+      setOpen(false);
+    } catch (e) {
+      onError(
+        e instanceof Error ? e.message : "Export failed. Please try again.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function runBundle() {
+    if (!bundleStore) return;
+    try {
+      setBusy(true);
+      const { downloadConceptBundle } = await import("../export/bundle");
+      const result = await downloadConceptBundle(project, bundleStore);
+      if (result.missing)
+        onError(
+          `Bundle saved, but ${result.missing} referenced model${result.missing === 1 ? "" : "s"} no longer exist${result.missing === 1 ? "s" : ""} on this device and ${result.missing === 1 ? "was" : "were"} skipped.`,
+        );
       setOpen(false);
     } catch (e) {
       onError(
@@ -104,6 +130,28 @@ export function ExportMenu({
           <button
             onClick={() => {
               setOpen(false);
+              setShare(true);
+            }}
+            disabled={busy}
+          >
+            <Link2 size={19} />
+            <span>
+              <strong>Share link</strong>
+              <small>The whole concept in a URL</small>
+            </span>
+          </button>
+          {bundleStore && (
+            <button onClick={() => void runBundle()} disabled={busy}>
+              {busy ? <LoaderCircle size={19} /> : <Package size={19} />}
+              <span>
+                <strong>{busy ? "Creating bundle…" : "Concept bundle"}</strong>
+                <small>Project + uploaded models in one file</small>
+              </span>
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setOpen(false);
               setSummary(true);
             }}
             disabled={busy}
@@ -116,6 +164,13 @@ export function ExportMenu({
           </button>
         </div>
       )}
+      {share && (
+        <ShareLinkDialog
+          project={project}
+          onClose={() => setShare(false)}
+          onError={onError}
+        />
+      )}
       {summary && (
         <SummaryDialog
           project={project}
@@ -124,5 +179,80 @@ export function ExportMenu({
         />
       )}
     </div>
+  );
+}
+
+function ShareLinkDialog({
+  project,
+  onClose,
+  onError,
+}: {
+  project: Project;
+  onClose: () => void;
+  onError: (message: string) => void;
+}) {
+  const [url, setUrl] = useState(""),
+    [copied, setCopied] = useState(false),
+    [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { encodeShareLink } = await import("../export/share");
+        const link = await encodeShareLink(project);
+        if (!cancelled) setUrl(link);
+      } catch (e) {
+        if (!cancelled) {
+          onError(
+            e instanceof Error ? e.message : "The link could not be created.",
+          );
+          onClose();
+          return;
+        }
+      } finally {
+        if (!cancelled) setReady(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [project, onError, onClose]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      onError(
+        "Copying is unavailable in this browser. Select the link text and copy it manually.",
+      );
+    }
+  }
+  return (
+    <Dialog title="Share link" onClose={onClose}>
+      <div className="summary-body">
+        <p className="summary-intro">
+          The whole concept travels inside this link — no files, no server.
+          Uploaded models don't travel in links; share a concept bundle for
+          those.
+        </p>
+        <textarea
+          className="share-link-field"
+          readOnly
+          aria-label="Share link"
+          value={ready ? url : "Compressing the concept…"}
+          rows={3}
+          onFocus={(e) => e.currentTarget.select()}
+        />
+        <div className="summary-actions">
+          <button onClick={() => void copy()} disabled={!ready}>
+            <Link2 size={15} /> {copied ? "Copied" : "Copy link"}
+          </button>
+          <button className="primary-button" onClick={onClose} disabled={!ready}>
+            Done
+          </button>
+        </div>
+      </div>
+    </Dialog>
   );
 }

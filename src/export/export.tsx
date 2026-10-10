@@ -153,6 +153,11 @@ export function summaryMarkdown(project: Project): string {
       ? item.label || assetDefinition(item.asset).name
       : id;
   };
+  const counts = new Map<string, number>();
+  for (const item of components) {
+    const key = item.asset === "custom" ? `custom:${item.customModelId}` : item.asset;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
   const lines: string[] = [
     `# ${project.name}`,
     "",
@@ -174,8 +179,10 @@ export function summaryMarkdown(project: Project): string {
         ? `${hostDisplayName(project, item.mount.hostId)} · ${definition?.label ?? item.mount.mountId}`
         : "Unresolved";
     }
+    const key = item.asset === "custom" ? `custom:${item.customModelId}` : item.asset;
+    const units = counts.get(key) ?? 1;
     lines.push(
-      `| ${item.label || assetDefinition(item.asset).name} | ${assetDefinition(item.asset).name} | ${mount} |`,
+      `| ${item.label || assetDefinition(item.asset).name} | ${assetDefinition(item.asset).name}${units > 1 ? ` ×${units}` : ""} | ${mount} |`,
     );
   }
   lines.push(

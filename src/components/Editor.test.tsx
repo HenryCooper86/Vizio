@@ -121,7 +121,7 @@ it("opens the wiring summary from the export menu", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Export concept" }));
   fireEvent.click(screen.getByRole("button", { name: /Wiring summary/i }));
   const dialog = await screen.findByRole("dialog", { name: "Wiring summary" });
-  expect(within(dialog).getByText(/components ·/i)).toBeInTheDocument();
+  expect(within(dialog).getByText(/components \(/i)).toBeInTheDocument();
   expect(
     within(dialog).getByRole("button", { name: "Copy as Markdown" }),
   ).toBeInTheDocument();

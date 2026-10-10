@@ -14,7 +14,8 @@ import {
   resolveHost,
 } from "./interactions";
 import { ASSETS, VEHICLES } from "./catalog";
-import { createProject, makeComponent } from "../model/projects";
+import { parseProject } from "../model/schema";
+import { createProject, makeComponent, makeVehicle } from "../model/projects";
 import type { MountBinding, MountPoint } from "./interactions";
 import type { Pose3D } from "../model/types";
 
@@ -24,6 +25,8 @@ const rad = (d: number) => (d * Math.PI) / 180;
 describe("interaction catalog integrity", () => {
   it("keys every mount host by a real asset with unique mount ids", () => {
     const known = new Set([
+      // "custom" is the shared uploaded-model asset.
+      "custom" as string,
       ...VEHICLES.map((v) => v.id as string),
       ...ASSETS.map((a) => a.id as string),
     ]);
@@ -50,6 +53,16 @@ describe("interaction catalog integrity", () => {
       "tricycle",
     ])
       expect(MOUNTS[id].length).toBeGreaterThan(2);
+    // Uploaded platforms share the normalized-envelope car layout, so sensors
+    // can mount on any custom model.
+    expect(MOUNTS.custom.map((m) => m.id)).toEqual([
+      "roof",
+      "windshield",
+      "grille",
+      "trunk",
+      "mirror-left",
+      "mirror-right",
+    ]);
     for (const id of ["motorcyclehelmet", "bicyclehelmet", "openfacehelmet"])
       expect(MOUNTS[id].map((m) => m.id)).toEqual([
         "front",
@@ -58,6 +71,26 @@ describe("interaction catalog integrity", () => {
         "right",
         "rear",
       ]);
+  });
+
+  it("mounts components on custom platforms and round-trips the binding", () => {
+    const project = createProject("Custom platform");
+    project.vehicle = makeVehicle("custom", "top", "seed-platform");
+    const camera = makeComponent("camera", { x: 0, y: 0 });
+    camera.mount = { hostId: project.vehicle.id, mountId: "grille" };
+    project.items = [camera];
+    const compatible = findCompatibleMounts(
+      project,
+      project.vehicle.id,
+      "camera",
+    );
+    expect(compatible.map((m) => m.id)).toContain("roof");
+    expect(compatible.map((m) => m.id)).not.toContain("grille");
+    const parsed = parseProject(JSON.parse(JSON.stringify(project)));
+    expect(parsed.items[0].kind === "component" && parsed.items[0].mount).toEqual(
+      camera.mount,
+    );
+    expect(hostWithFreeMount(project, "lidar")).toBe(project.vehicle.id);
   });
 
   it("curates mediums for every connection kind and valid ports", () => {

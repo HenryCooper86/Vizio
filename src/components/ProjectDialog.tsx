@@ -5,15 +5,18 @@ import { useRef, useState } from "react";
 import { Plus, Upload, FolderOpen, Trash2, Check } from "lucide-react";
 import type { ProjectsController } from "../storage/useProjects";
 import { parseImport } from "../storage/repository";
+import type { ModelRepository } from "../assets/modelStore";
 import { createProject } from "../model/projects";
 import { Dialog } from "./Dialog";
 export function ProjectDialog({
   projects,
   active,
+  modelStore,
   onClose,
 }: {
   projects: ProjectsController;
   active: string;
+  modelStore?: { repository: ModelRepository; refresh: () => void };
   onClose: () => void;
 }) {
   const [name, setName] = useState(""),
@@ -23,10 +26,43 @@ export function ProjectDialog({
   async function importFile(file: File | undefined) {
     if (!file) return;
     try {
-      if (file.size > 2 * 1024 * 1024)
-        throw Error("Choose a project file smaller than 2 MB.");
-      const p = parseImport(await file.text());
-      if (projects.open(p)) onClose();
+      if (file.size > 48 * 1024 * 1024)
+        throw Error("Choose a file smaller than 48 MB.");
+      const text = await file.text();
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        throw Error(
+          "This file is not valid JSON. Choose a Vizio project export or concept bundle.",
+        );
+      }
+      if (parsed && typeof parsed === "object" && "vizioBundle" in parsed) {
+        if (!modelStore)
+          throw Error("Model storage is unavailable in this browser.");
+        const { parseConceptBundle } = await import("../export/bundle");
+        const { project, models } = parseConceptBundle(text);
+        let restored = 0;
+        for (const model of models) {
+          try {
+            await modelStore.repository.restore(model);
+            restored++;
+          } catch {
+            // Skip duplicates and unreadable records; the project still opens.
+          }
+        }
+        modelStore.refresh();
+        if (projects.open(project)) {
+          if (restored < models.length)
+            setError(
+              `${models.length - restored} of ${models.length} uploaded model(s) could not be restored on this device.`,
+            );
+          else onClose();
+        }
+      } else {
+        const p = parseImport(text);
+        if (projects.open(p)) onClose();
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not open this file.");
     }
@@ -140,7 +176,9 @@ export function ProjectDialog({
         <button className="text-button" onClick={() => input.current?.click()}>
           <Upload size={15} /> Import project
         </button>
-        <span>Vizio JSON files</span>
+        <span>
+          Vizio JSON files{modelStore ? " and concept bundles" : ""}
+        </span>
       </div>
       <input
         ref={input}
