@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
-import { hostNear, hostWithFreeMount, type MountPoint } from "./assets/interactions";
+import { hostNear, hostWithFreeMount, findCompatibleMounts, type MountPoint } from "./assets/interactions";
 import {
   browserModelRepository,
   registerModels,
@@ -161,6 +161,40 @@ export default function App() {
       const item = allItems(editor.project).find(
         (i) => i.id === editor.selection,
       );
+      // M mounts the selected free part onto the first compatible free mount.
+      if (e.key.toLowerCase() === "m" && item?.kind === "component" && !item.mount) {
+        e.preventDefault();
+        const hosts = [
+          ...(editor.project.vehicle ? [editor.project.vehicle] : []),
+          ...editor.project.items.filter(
+            (i): i is typeof item => i.kind === "component",
+          ),
+        ];
+        const target = hosts
+          .flatMap((host) =>
+            findCompatibleMounts(
+              editor.project,
+              host.id,
+              item.asset,
+            ).map((mount) => ({ host, mount })),
+          )
+          .at(0);
+        if (target) {
+          editor.dispatch({
+            type: "mount",
+            id: item.id,
+            hostId: target.host.id,
+            mountId: target.mount.id,
+          });
+        } else {
+          setActionError(
+            `No free mount on this concept accepts ${
+              item.label || "the selected part"
+            }.`,
+          );
+        }
+        return;
+      }
       if ((e.key === "Delete" || e.key === "Backspace") && editor.selection) {
         e.preventDefault();
         editor.dispatch({

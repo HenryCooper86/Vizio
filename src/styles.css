@@ -2597,3 +2597,40 @@ kbd {
 .caption-preset select {
   width: 100%;
 }
+
+/* Revision compare */
+.compare-toggle {
+  font-size: 11px;
+  color: var(--blue);
+}
+.revision-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.revision-compare figure {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.revision-compare figcaption {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a9aa7;
+}
+.revision-diff {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: #5d7080;
+  display: grid;
+  gap: 3px;
+}
+.revision-diff .diff-added {
+  color: #2c7a57;
+}
+.revision-diff .diff-removed {
+  color: #a82332;
+}

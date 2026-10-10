@@ -225,3 +225,10 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Scene captions gain six presets (concept overview, sensor coverage, power distribution, wiring & mediums, exploded assembly, next steps) that insert editable starting text into the selected scene.
 - The Projects dialog replaces folder icons with live 2D drawing thumbnails rendered from each concept's own data (uploaded models included via the registry), alongside the existing counts and dates.
 - Release checks: 621 tests pass across 57 files; TypeScript, production build and `git diff --check` pass. Browser verification: silencing a pack wrote `advisories` into the saved project (count showed "1 finding · 2 hidden"), a caption preset inserted its text into a saved scene, and both concepts rendered gallery thumbnails; test edits were undone afterward.
+
+## Wireless coexistence, keyboard mounting, and revision compare — 2026-10-10
+
+- A new advisory notes 2.4 GHz congestion: more than three wireless connections with Wi-Fi or Bluetooth/BLE mediums produce one informational finding suggesting wired backhaul; it joins the wiring advisory pack and disappears when that pack is silenced. LTE/5G links are excluded (different bands).
+- Pressing M with a free component selected mounts it onto the first compatible free position (vehicle first, catalog mount order), one undo step, with a banner when nothing accepts the part. The key is documented in the controls table and follows the typing-target guard.
+- The revisions dialog gains **Compare with current**: side-by-side 2D snapshots of the selected revision and the live concept, plus a plain-language delta from a pure `revisionDiff` (parts added/removed/renamed, mount changes, connections added/removed, platform swaps; "Only positions moved" when the structure matches). The control disables itself for revisions already identical to the current concept.
+- Release checks: 625 tests pass across 58 files; TypeScript, production build and `git diff --check` pass.

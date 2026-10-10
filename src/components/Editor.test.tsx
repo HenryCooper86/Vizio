@@ -138,3 +138,27 @@ it("opens the wiring summary from the export menu", async () => {
     screen.queryByRole("dialog", { name: "Wiring summary" }),
   ).toBeNull();
 });
+
+it("mounts the selected part with the M key and reports when nothing fits", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  // The starter's cameras are free; the roof is taken by the lidar, so M
+  // lands the camera on the next free sensor mount (windshield).
+  await user.click(screen.getByRole("button", { name: "Select Left camera" }));
+  fireEvent.keyDown(window, { key: "m" });
+  await waitFor(() =>
+    expect(screen.getByText(/Passenger car · Windshield/)).toBeInTheDocument(),
+  );
+  // Undo frees it again (the mount status disappears; the chooser's option
+  // list legitimately still names every free position).
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(document.querySelector(".mount-status")).toBeNull();
+  // A part nothing accepts still surfaces a helpful banner instead of silence.
+  const mirror = screen.getAllByRole("button", { name: /Add Side mirror/ })[0];
+  await user.click(mirror);
+  await user.click(screen.getByRole("button", { name: "Select Side mirror" }));
+  fireEvent.keyDown(window, { key: "m" });
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(/No free mount/),
+  );
+});

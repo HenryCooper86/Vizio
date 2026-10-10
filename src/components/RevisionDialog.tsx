@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { History, Save, RotateCcw } from "lucide-react";
+import { Columns2, History, Save, RotateCcw } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import type { Project } from "../model/types";
 import { parseProject } from "../model/schema";
 import type { NamedRevision, RevisionRepository } from "../storage/revisions";
 import { Scene } from "../canvas/Scene";
+import { revisionDiff } from "../model/diff";
 import { contentBounds } from "../editor/geometry";
 import { Dialog } from "./Dialog";
 import "./revision.css";
@@ -45,8 +46,11 @@ export function RevisionDialog({
   current.current = editor;
   const mounted = useRef(true);
   const busyRef = useRef(false);
+  const [comparing, setComparing] = useState(false);
   const selected = revisions.find((r) => r.id === selectedId) ?? revisions[0];
   const bounds = selected ? contentBounds(selected.project) : null;
+  const currentBounds = contentBounds(editor.committedProject);
+  const diff = selected ? revisionDiff(selected.project, editor.committedProject) : null;
   const alreadyCurrent = useMemo(
     () =>
       !!selected &&
@@ -237,18 +241,103 @@ export function RevisionDialog({
               >
                 <div className="revision-preview-heading">
                   <strong>{selected.project.name}</strong>
-                  <span>2D snapshot preview</span>
+                  <button
+                    className={`text-button ${comparing ? "" : "compare-toggle"}`}
+                    aria-pressed={comparing}
+                    disabled={alreadyCurrent}
+                    title={
+                      alreadyCurrent
+                        ? "This revision matches the current concept"
+                        : "Show this revision beside the current concept"
+                    }
+                    onClick={() => setComparing((v) => !v)}
+                  >
+                    <Columns2 size={14} />
+                    {comparing ? "Hide compare" : "Compare with current"}
+                  </button>
                 </div>
-                <svg
-                  role="img"
-                  aria-label={`Layout in ${selected.label}`}
-                  viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
-                >
-                  <Scene
-                    project={selected.project}
-                    idPrefix={`revision-${selected.id}`}
-                  />
-                </svg>
+                {comparing && !alreadyCurrent ? (
+                  <div className="revision-compare" aria-label="Side-by-side comparison">
+                    <figure>
+                      <figcaption>{selected.label}</figcaption>
+                      <svg
+                        role="img"
+                        aria-label={`Layout in ${selected.label}`}
+                        viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+                      >
+                        <Scene
+                          project={selected.project}
+                          idPrefix={`revision-${selected.id}`}
+                        />
+                      </svg>
+                    </figure>
+                    <figure>
+                      <figcaption>Current</figcaption>
+                      <svg
+                        role="img"
+                        aria-label="Current layout"
+                        viewBox={`${currentBounds!.x} ${currentBounds!.y} ${currentBounds!.width} ${currentBounds!.height}`}
+                      >
+                        <Scene
+                          project={editor.committedProject}
+                          idPrefix="revision-current"
+                        />
+                      </svg>
+                    </figure>
+                  </div>
+                ) : (
+                  <svg
+                    role="img"
+                    aria-label={`Layout in ${selected.label}`}
+                    viewBox={`${bounds.x} ${bounds.y} ${bounds.width} ${bounds.height}`}
+                  >
+                    <Scene
+                      project={selected.project}
+                      idPrefix={`revision-${selected.id}`}
+                    />
+                  </svg>
+                )}
+                {comparing && !alreadyCurrent && diff && (
+                  <ul className="revision-diff" aria-label="Differences from current">
+                    {diff.platformChanged && (
+                      <li>The platform changed since this revision.</li>
+                    )}
+                    {diff.addedComponents.map((name) => (
+                      <li key={`add-${name}`} className="diff-added">
+                        Added {name}
+                      </li>
+                    ))}
+                    {diff.removedComponents.map((name) => (
+                      <li key={`remove-${name}`} className="diff-removed">
+                        Removed {name}
+                      </li>
+                    ))}
+                    {diff.renamedComponents.map((rename) => (
+                      <li key={`rename-${rename.from}-${rename.to}`}>
+                        Renamed {rename.from} to {rename.to}
+                      </li>
+                    ))}
+                    {diff.mountChanges > 0 && (
+                      <li>
+                        {diff.mountChanges} mount change
+                        {diff.mountChanges > 1 ? "s" : ""}
+                      </li>
+                    )}
+                    {diff.connectionsAdded > 0 && (
+                      <li>{diff.connectionsAdded} new connection(s)</li>
+                    )}
+                    {diff.connectionsRemoved > 0 && (
+                      <li>{diff.connectionsRemoved} removed connection(s)</li>
+                    )}
+                    {!diff.platformChanged &&
+                      !diff.addedComponents.length &&
+                      !diff.removedComponents.length &&
+                      !diff.renamedComponents.length &&
+                      !diff.mountChanges &&
+                      !diff.connectionsAdded &&
+                      !diff.connectionsRemoved && <li>Only positions moved.</li>}
+                  </ul>
+                )}
                 <p>{details(selected.project)}</p>
                 <p>
                   {selected.project.vehicle

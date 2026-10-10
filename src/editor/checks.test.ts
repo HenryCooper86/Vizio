@@ -241,3 +241,40 @@ describe("advisory packs", () => {
     expect(parsed.advisories).toEqual({ disabledPacks: ["wiring"], mipiMaxLength: 2.5 });
   });
 });
+
+describe("wireless coexistence", () => {
+  it("advises when Wi-Fi and Bluetooth share the 2.4 GHz band densely", () => {
+    const p = createTemplate("helmet");
+    const imu = byAsset(p, "imu");
+    p.items = p.items.filter((i) => i.kind === "component").slice(0, 5);
+    const nodes = p.items.filter((i) => i.kind === "component");
+    const link = (n: number, medium: string) => ({
+      id: `w${n}`,
+      source: imu.id,
+      target: nodes[n % nodes.length].id,
+      kind: "wireless" as const,
+      technology: medium,
+      label: "",
+      arrow: true,
+      color: "#000000",
+    });
+    p.connections = [
+      link(0, "Wi-Fi"),
+      link(1, "Wi-Fi"),
+      link(2, "Bluetooth/BLE"),
+      link(3, "Bluetooth/BLE"),
+      link(4, "LTE/5G"),
+    ];
+    const findings = runChecks(p);
+    const band = findings.find((f) => f.id === "wireless:band");
+    expect(band?.severity).toBe("info");
+    expect(band?.message).toContain("4 wireless links");
+    expect(band?.message).toContain("2.4 GHz");
+    // Silencing the wiring pack hides the coexistence note too.
+    const quiet = runChecks({ ...p, advisories: { disabledPacks: ["wiring"] } });
+    expect(quiet.some((f) => f.id === "wireless:band")).toBe(false);
+    // Three shared-band links stay quiet.
+    p.connections = p.connections.slice(0, 3);
+    expect(runChecks(p).some((f) => f.id === "wireless:band")).toBe(false);
+  });
+});

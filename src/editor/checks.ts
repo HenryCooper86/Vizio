@@ -29,8 +29,9 @@ export const CHECK_PACKS = [
   {
     id: "wiring",
     label: "Wiring mediums",
-    description: "Shared connectors, non-camera GMSL2, long MIPI CSI-2 runs",
-    prefixes: ["port:", "gmsl:", "mipi:"],
+    description:
+      "Shared connectors, non-camera GMSL2, long MIPI CSI-2 runs, congested 2.4 GHz band",
+    prefixes: ["port:", "gmsl:", "mipi:", "wireless:"],
   },
   {
     id: "assembly",
@@ -220,5 +221,17 @@ export function runChecks(project: Project): CheckFinding[] {
         });
     }
   }
+  // Wi-Fi and Bluetooth/BLE share the 2.4 GHz band; dense concepts congest it.
+  const sharedBand = project.connections.filter(
+    (edge) =>
+      edge.kind === "wireless" &&
+      (edge.technology === "Wi-Fi" || edge.technology === "Bluetooth/BLE"),
+  ).length;
+  if (sharedBand > 3)
+    push({
+      id: "wireless:band",
+      severity: "info",
+      message: `${sharedBand} wireless links share the 2.4 GHz band (Wi-Fi + Bluetooth/BLE) — consider wired backhaul or fewer radios.`,
+    });
   return findings;
 }
