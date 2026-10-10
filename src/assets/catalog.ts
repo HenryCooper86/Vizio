@@ -163,6 +163,9 @@ export const VEHICLES: {
   { id: "van", name: "Delivery van", width: 240, height: 480 },
   { id: "truck", name: "Truck", width: 240, height: 540 },
   { id: "motorcycle", name: "Motorcycle", width: 150, height: 320 },
+  { id: "bicycle", name: "Bicycle", width: 90, height: 200 },
+  { id: "escooter", name: "Electric scooter", width: 70, height: 150 },
+  { id: "tricycle", name: "Cargo tricycle", width: 110, height: 210 },
   { id: "airplane", name: "Airplane", width: 480, height: 480 },
   { id: "drone", name: "Quadcopter drone", width: 340, height: 340 },
 ];

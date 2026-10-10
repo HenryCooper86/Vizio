@@ -41,7 +41,14 @@ describe("interaction catalog integrity", () => {
   });
 
   it("covers vehicles and helmets with mounts", () => {
-    for (const id of ["car", "drone", "motorcycle"])
+    for (const id of [
+      "car",
+      "drone",
+      "motorcycle",
+      "bicycle",
+      "escooter",
+      "tricycle",
+    ])
       expect(MOUNTS[id].length).toBeGreaterThan(2);
     for (const id of ["motorcyclehelmet", "bicyclehelmet", "openfacehelmet"])
       expect(MOUNTS[id].map((m) => m.id)).toEqual([

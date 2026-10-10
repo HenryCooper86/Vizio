@@ -99,6 +99,7 @@ const sensors = acceptsWhere(isSensor);
 const cameras = acceptsWhere(isCamera);
 const helmetSensors = acceptsWhere(isSensor, isCompactSensor, isCompute);
 const droneSensors = acceptsWhere(isSensor, isCompactSensor);
+const cargoElectronics = acceptsWhere(isSensor, isCompactSensor, isCompute);
 
 function vehicleMounts(size: [number, number, number]): MountPoint[] {
   const [w, h, l] = size;
@@ -229,6 +230,84 @@ export const MOUNTS: Record<string, MountPoint[]> = {
       anchor: { top: { x: 50, y: 88 }, side: { x: 12, y: 55 } },
       orientation: { top: 180, side: 180 },
       pose: { x: 0, y: 0.95, z: 0.85, rx: 0, ry: 180, rz: 0 },
+    },
+  ],
+  bicycle: [
+    {
+      id: "handlebar",
+      label: "Handlebar",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 26 }, side: { x: 70, y: 31 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 1.09, z: -0.4, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "front-fork",
+      label: "Front fork",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 10 }, side: { x: 88, y: 52 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.8, z: -0.6, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "rear-rack",
+      label: "Rear rack",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 78 }, side: { x: 26, y: 44 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.98, z: 0.5, rx: 0, ry: 180, rz: 0 },
+    },
+  ],
+  escooter: [
+    {
+      id: "handlebar",
+      label: "Handlebar",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 15 }, side: { x: 88, y: 23 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 1.02, z: -0.48, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "stem",
+      label: "Steering stem",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 26 }, side: { x: 87, y: 48 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.72, z: -0.46, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "deck",
+      label: "Deck",
+      accepts: droneSensors,
+      anchor: { top: { x: 50, y: 53 }, side: { x: 50, y: 64 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.26, z: 0.06, rx: -90, ry: 0, rz: 0 },
+    },
+  ],
+  tricycle: [
+    {
+      id: "handlebar",
+      label: "Handlebar",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 27 }, side: { x: 69, y: 33 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 1.12, z: -0.55, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "front-fork",
+      label: "Front fork",
+      accepts: sensors,
+      anchor: { top: { x: 50, y: 9 }, side: { x: 84, y: 55 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.8, z: -0.7, rx: 0, ry: 0, rz: 0 },
+    },
+    {
+      id: "cargo-bed",
+      label: "Cargo bed",
+      accepts: cargoElectronics,
+      anchor: { top: { x: 50, y: 70 }, side: { x: 34, y: 48 } },
+      orientation: { top: 180, side: 180 },
+      pose: { x: 0, y: 0.64, z: 0.5, rx: 0, ry: 180, rz: 0 },
     },
   ],
   airplane: [

@@ -1,7 +1,16 @@
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 import type { ConnectionKind, MountBinding } from "../assets/interactions";
 export type VehicleAsset =
-  "car" | "suv" | "van" | "truck" | "motorcycle" | "airplane" | "drone";
+  | "car"
+  | "suv"
+  | "van"
+  | "truck"
+  | "motorcycle"
+  | "bicycle"
+  | "escooter"
+  | "tricycle"
+  | "airplane"
+  | "drone";
 export type ComponentAsset =
   | ExtendedComponentAsset
   | "lidar"

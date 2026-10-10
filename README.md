@@ -24,7 +24,7 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 ## Create a concept
 
 - Open **Projects** to create, open, or delete a concept, or import a Vizio JSON file.
-- Choose a base vehicle from the canvas selector or the vehicle library. Seven types include passenger cars, SUVs, vans, trucks, motorcycles, airplanes, and drones. All have top and side views.
+- Choose a base vehicle from the canvas selector or the vehicle library. Ten types include passenger cars, SUVs, vans, trucks, motorcycles, bicycles, electric scooters, cargo tricycles, airplanes, and drones. All have top and side views.
 - Choose **Realistic**, **CAD**, or **Stylized** from **Style** above either workspace. The choice is saved with the project, supports undo, and carries through the library, 2D exports, and 3D PNGs.
 - Click a component to add it at the canvas center, or drag it from the library onto the canvas. Search supports terms such as “ECU,” “vision,” and “infotainment.”
 - Dropping or adding a component on a platform or helmet opens a **mount chooser** with the free positions it fits. Choose one to attach it — the part then follows its host when the host moves, rotates, or resizes, in both 2D and 3D. Escape or **Keep free placement** leaves it where it landed; dragging a mounted part only fine-tunes its offset, and **Detach** in Properties frees it again.

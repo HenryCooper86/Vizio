@@ -11,6 +11,9 @@ const assets: VehicleAsset[] = [
   "van",
   "truck",
   "motorcycle",
+  "bicycle",
+  "escooter",
+  "tricycle",
   "airplane",
   "drone",
 ];

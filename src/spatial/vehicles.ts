@@ -515,6 +515,250 @@ function motorcycle(g: T.Group, color: string) {
   fender.rotation.y = Math.PI / 2;
   fender.rotation.z = 0.15 * Math.PI;
 }
+// Thin tangentially-laced wheels distinguish human-powered platforms from the automotive wheel().
+function spokedWheel(g: T.Group, x: number, y: number, z: number, r: number) {
+  const tire = torus(g, r * 0.91, r * 0.09, C.rubber, x, y, z, "rubber");
+  tire.rotation.y = Math.PI / 2;
+  tire.scale.z = 0.42 / (r * 0.18);
+  const rim = torus(g, r * 0.86, 0.014, C.metal, x, y, z);
+  rim.rotation.y = Math.PI / 2;
+  const hub = cyl(g, 0.024, 0.075, C.metal, x, y, z);
+  hub.rotation.z = Math.PI / 2;
+  for (let i = 0; i < 14; i++) {
+    const a = (i * 2 * Math.PI) / 14;
+    beam(
+      g,
+      [x, y + Math.sin(a) * 0.03, z + Math.cos(a) * 0.03],
+      [x, y + Math.sin(a + 0.6) * r * 0.85, z + Math.cos(a + 0.6) * r * 0.85],
+      0.0045,
+      "#d7dde4",
+    );
+  }
+  return { x, y, z, r };
+}
+function wheelFender(
+  g: T.Group,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+  color: string,
+  tilt: number,
+) {
+  const fender = mesh(
+    g,
+    new T.TorusGeometry(r * 1.04, 0.02, 8, 30, Math.PI * 0.55),
+    color,
+    x,
+    y,
+    z,
+    "paint",
+  );
+  fender.rotation.y = Math.PI / 2;
+  fender.rotation.z = tilt * Math.PI;
+}
+function bicycle(g: T.Group, color: string) {
+  const front = spokedWheel(g, 0, 0.34, -0.52, 0.34),
+    rear = spokedWheel(g, 0, 0.34, 0.55, 0.34),
+    head: [number, number, number][] = [
+      [0, 0.86, -0.44],
+      [0, 1.0, -0.38],
+    ];
+  beam(g, head[0], head[1], 0.028, C.metal);
+  for (const s of [-1, 1])
+    beam(
+      g,
+      [s * 0.035, 0.87, -0.44],
+      [s * 0.045, 0.34, -0.52],
+      0.015,
+      color,
+      "paint",
+    );
+  beam(g, [0, 0.88, -0.42], [0, 0.32, 0.06], 0.022, color, "paint");
+  beam(g, [0, 0.99, -0.37], [0, 0.92, 0.34], 0.02, color, "paint");
+  beam(g, [0, 0.92, 0.34], [0, 0.32, 0.06], 0.022, color, "paint");
+  for (const s of [-1, 1]) {
+    beam(g, [s * 0.045, 0.34, 0.06], [s * 0.05, 0.34, 0.55], 0.012, color, "paint");
+    beam(g, [s * 0.03, 0.9, 0.36], [s * 0.05, 0.35, 0.53], 0.012, color, "paint");
+  }
+  beam(g, [0, 0.92, 0.34], [0, 0.99, 0.345], 0.014, C.metal);
+  box(g, 0.13, 0.045, 0.27, C.dark, 0, 1.005, 0.345, "dark", 0.02);
+  beam(g, [0, 1.0, -0.38], [0, 1.06, -0.4], 0.016, C.metal);
+  beam(g, [-0.21, 1.06, -0.4], [0.21, 1.06, -0.4], 0.016, C.metal);
+  for (const s of [-1, 1]) {
+    const grip = cyl(g, 0.021, 0.09, C.rubber, s * 0.17, 1.06, -0.4, "rubber");
+    grip.rotation.z = Math.PI / 2;
+    beam(
+      g,
+      [s * 0.12, 1.05, -0.41],
+      [s * 0.16, 1.02, -0.43],
+      0.008,
+      C.dark,
+      "dark",
+    );
+  }
+  const crank = cyl(g, 0.02, 0.12, C.metal, 0, 0.32, 0.06);
+  crank.rotation.z = Math.PI / 2;
+  for (const s of [-1, 1]) {
+    beam(
+      g,
+      [s * 0.06, 0.32, 0.06],
+      [s * 0.105, 0.32 - s * 0.09, 0.06],
+      0.011,
+      C.dark,
+      "dark",
+    );
+    box(
+      g,
+      0.025,
+      0.018,
+      0.095,
+      C.rubber,
+      s * 0.11,
+      0.32 - s * 0.09,
+      0.06,
+      "rubber",
+    );
+  }
+  const ring = cyl(g, 0.095, 0.009, C.metal, 0.055, 0.32, 0.06);
+  ring.rotation.z = Math.PI / 2;
+  const cog = cyl(g, 0.05, 0.007, C.metal, 0.058, 0.34, 0.55);
+  cog.rotation.z = Math.PI / 2;
+  for (const y of [0.415, 0.24])
+    beam(
+      g,
+      [0.062, y, y > 0.3 ? 0.07 : 0.06],
+      [0.062, y > 0.3 ? 0.385 : 0.295, 0.55],
+      0.006,
+      C.dark,
+      "dark",
+    );
+  wheelFender(g, front.x, front.y, front.z, front.r, color, 0.22);
+  wheelFender(g, rear.x, rear.y, rear.z, rear.r, color, 0.3);
+  cyl(g, 0.036, 0.03, C.lamp, 0, 1.03, -0.485, "lamp");
+  box(g, 0.05, 0.035, 0.02, C.red, 0, 0.965, 0.475, "lamp");
+  beam(g, [0.05, 0.3, 0.1], [0.14, 0.005, 0.17], 0.008, C.dark, "dark");
+}
+function escooter(g: T.Group, color: string) {
+  for (const z of [-0.44, 0.42]) {
+    const tire = cyl(g, 0.12, 0.075, C.rubber, 0, 0.12, z, "rubber");
+    tire.rotation.z = Math.PI / 2;
+    const hub = cyl(g, 0.062, 0.082, C.metal, 0, 0.12, z);
+    hub.rotation.z = Math.PI / 2;
+    wheelFender(g, 0, 0.12, z, 0.12, color, z < 0 ? 0.2 : 0.34);
+  }
+  box(g, 0.24, 0.06, 0.74, color, 0, 0.19, 0.06, "paint", 0.02);
+  box(g, 0.21, 0.016, 0.68, C.rubber, 0, 0.228, 0.06, "rubber", 0.008);
+  box(g, 0.15, 0.052, 0.5, C.metal, 0, 0.148, 0.1);
+  beam(g, [0, 0.215, -0.31], [0, 0.97, -0.475], 0.028, color, "paint");
+  box(g, 0.09, 0.09, 0.1, C.dark, 0, 0.24, -0.33, "dark", 0.02);
+  for (const s of [-1, 1])
+    beam(g, [s * 0.09, 0.17, 0.4], [s * 0.05, 0.14, 0.42], 0.013, C.metal);
+  beam(g, [-0.21, 0.985, -0.475], [0.21, 0.985, -0.475], 0.017, color, "paint");
+  for (const s of [-1, 1]) {
+    const grip = cyl(g, 0.022, 0.1, C.rubber, s * 0.165, 0.985, -0.475, "rubber");
+    grip.rotation.z = Math.PI / 2;
+  }
+  box(g, 0.075, 0.045, 0.045, C.dark, 0, 1.022, -0.47, "dark", 0.012);
+  box(g, 0.05, 0.03, 0.012, C.glass, 0, 1.022, -0.446, "glass");
+  const head = cyl(g, 0.034, 0.035, C.lamp, 0, 0.9, -0.52, "lamp");
+  head.rotation.x = Math.PI / 2;
+  box(g, 0.055, 0.03, 0.018, C.red, 0, 0.27, 0.475, "lamp");
+  beam(g, [0.07, 0.16, 0.14], [0.09, 0.005, 0.17], 0.008, C.dark, "dark");
+}
+function tricycle(g: T.Group, color: string) {
+  const front = spokedWheel(g, 0, 0.3, -0.68, 0.3);
+  for (const s of [-1, 1]) spokedWheel(g, s * 0.33, 0.3, 0.55, 0.3);
+  beam(g, [0, 0.88, -0.6], [0, 1.05, -0.54], 0.03, C.metal);
+  for (const s of [-1, 1])
+    beam(
+      g,
+      [s * 0.037, 0.89, -0.6],
+      [s * 0.05, 0.3, -0.68],
+      0.016,
+      color,
+      "paint",
+    );
+  beam(g, [0, 0.9, -0.56], [0, 0.42, -0.08], 0.026, color, "paint");
+  for (const s of [-1, 1]) {
+    beam(g, [s * 0.16, 0.42, -0.08], [s * 0.16, 0.42, 0.76], 0.016, color, "paint");
+    beam(g, [s * 0.16, 0.42, -0.08], [s * 0.33, 0.31, 0.55], 0.014, C.metal);
+    beam(
+      g,
+      [s * 0.16, 0.42, 0.76],
+      [s * 0.33, 0.31, 0.55],
+      0.014,
+      C.metal,
+    );
+  }
+  beam(g, [-0.16, 0.42, 0.2], [0.16, 0.42, 0.2], 0.014, C.metal);
+  beam(g, [-0.16, 0.42, -0.08], [0.16, 0.42, -0.08], 0.014, C.metal);
+  const axle = cyl(g, 0.02, 0.68, C.metal, 0, 0.3, 0.55);
+  axle.rotation.z = Math.PI / 2;
+  beam(g, [0, 1.05, -0.54], [0, 1.1, -0.55], 0.017, C.metal);
+  beam(g, [-0.24, 1.1, -0.55], [0.24, 1.1, -0.55], 0.017, C.metal);
+  for (const s of [-1, 1]) {
+    const grip = cyl(g, 0.021, 0.09, C.rubber, s * 0.2, 1.1, -0.55, "rubber");
+    grip.rotation.z = Math.PI / 2;
+  }
+  beam(g, [0, 0.45, 0.1], [0, 0.88, 0.14], 0.022, color, "paint");
+  box(g, 0.14, 0.045, 0.27, C.dark, 0, 0.9, 0.14, "dark", 0.02);
+  const crank = cyl(g, 0.02, 0.12, C.metal, 0, 0.32, -0.05);
+  crank.rotation.z = Math.PI / 2;
+  for (const s of [-1, 1]) {
+    beam(
+      g,
+      [s * 0.06, 0.32, -0.05],
+      [s * 0.105, 0.32 - s * 0.09, -0.05],
+      0.011,
+      C.dark,
+      "dark",
+    );
+    box(
+      g,
+      0.025,
+      0.018,
+      0.095,
+      C.rubber,
+      s * 0.11,
+      0.32 - s * 0.09,
+      -0.05,
+      "rubber",
+    );
+  }
+  const ring = cyl(g, 0.1, 0.009, C.metal, 0.055, 0.32, -0.05);
+  ring.rotation.z = Math.PI / 2;
+  const cog = cyl(g, 0.05, 0.007, C.metal, 0.09, 0.3, 0.55);
+  cog.rotation.z = Math.PI / 2;
+  for (const y of [0.4, 0.225])
+    beam(
+      g,
+      [0.094, y, y > 0.3 ? -0.04 : -0.05],
+      [0.094, y > 0.3 ? 0.345 : 0.26, 0.55],
+      0.006,
+      C.dark,
+      "dark",
+    );
+  box(g, 0.66, 0.035, 0.6, C.dark, 0, 0.4, 0.48, "dark", 0.015);
+  for (const s of [-1, 1]) {
+    for (const y of [0.5, 0.58])
+      beam(g, [s * 0.325, y, 0.19], [s * 0.325, y, 0.77], 0.011, color, "paint");
+    for (const z of [0.19, 0.48, 0.77])
+      beam(g, [s * 0.325, 0.46, z], [s * 0.325, 0.6, z], 0.011, color, "paint");
+    beam(g, [s * 0.325, 0.46, 0.19], [s * 0.325, 0.46, 0.77], 0.011, color, "paint");
+    beam(g, [s * 0.325, 0.6, 0.19], [s * 0.325, 0.6, 0.77], 0.011, color, "paint");
+  }
+  for (const z of [0.19, 0.77]) {
+    beam(g, [-0.325, 0.5, z], [0.325, 0.5, z], 0.01, color, "paint");
+    beam(g, [-0.325, 0.58, z], [0.325, 0.58, z], 0.01, color, "paint");
+  }
+  wheelFender(g, front.x, front.y, front.z, front.r, color, 0.22);
+  for (const s of [-1, 1])
+    wheelFender(g, s * 0.33, 0.3, 0.55, 0.3, color, 0.3);
+  cyl(g, 0.036, 0.03, C.lamp, 0, 1.07, -0.63, "lamp");
+  for (const s of [-1, 1])
+    box(g, 0.045, 0.045, 0.02, C.red, s * 0.25, 0.54, 0.782, "lamp");
+}
 function airplane(g: T.Group, color: string) {
   const profile = [
     new T.Vector2(0, -2.5),
@@ -739,6 +983,9 @@ export function vehicleModel(
   if (asset === "drone") drone(g, color);
   else if (asset === "airplane") airplane(g, color);
   else if (asset === "motorcycle") motorcycle(g, color);
+  else if (asset === "bicycle") bicycle(g, color);
+  else if (asset === "escooter") escooter(g, color);
+  else if (asset === "tricycle") tricycle(g, color);
   else roadCar(g, asset, color);
   return finishModel(g);
 }

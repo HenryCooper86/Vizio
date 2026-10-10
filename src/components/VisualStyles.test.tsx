@@ -47,7 +47,7 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
       ).toBe(true);
     }
   }
-  await user.click(screen.getByRole("button", { name: "Vehicles 7" }));
+  await user.click(screen.getByRole("button", { name: "Vehicles 10" }));
   expect(
     within(
       screen.getByRole("complementary", { name: "Asset library" }),
@@ -55,7 +55,7 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
   ).toBeGreaterThan(6);
   expect(
     container.querySelectorAll('.vehicle-grid [data-art-style="stylized"]'),
-  ).toHaveLength(7);
+  ).toHaveLength(10);
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(selector).toHaveValue("cad");
   await user.click(screen.getByRole("button", { name: "Undo" }));

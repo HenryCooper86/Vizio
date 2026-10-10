@@ -17,8 +17,18 @@ const SIDE_ELEVATION: Record<VehicleAsset, number> = {
   van: 0.75,
   truck: 0.72,
   motorcycle: 0.72,
+  bicycle: 0.68,
+  escooter: 0.75,
+  tricycle: 0.66,
   airplane: 0.75,
   drone: 1,
+};
+
+/** Re-centers tall two-wheelers inside the catalog's side-view aspect. */
+const SIDE_SHIFT: Partial<Record<VehicleAsset, number>> = {
+  motorcycle: -5,
+  bicycle: -5,
+  tricycle: -4,
 };
 
 function roundDetailTransform(x: number, y: number, elevation: number) {
@@ -126,6 +136,55 @@ function Wheel({
         />
       ))}
       <circle cx={x} cy={y} r={r * 0.18} fill={p.metal} strokeWidth=".3" />
+      <circle cx={x} cy={y} r={r * 0.07} fill={p.trim} stroke="none" />
+    </g>
+  );
+}
+
+/** Thin laced wheels for human-powered platforms. */
+function SpokedWheel({
+  x,
+  y,
+  r,
+  p,
+  dim = false,
+}: {
+  x: number;
+  y: number;
+  r: number;
+  p: Paint;
+  dim?: boolean;
+}) {
+  return (
+    <g
+      transform={roundDetailTransform(x, y, p.elevation)}
+      opacity={dim ? 0.45 : 1}
+    >
+      <circle
+        cx={x}
+        cy={y}
+        r={r}
+        fill="none"
+        stroke={p.dark}
+        strokeWidth="2.2"
+      />
+      <circle
+        cx={x}
+        cy={y}
+        r={r - 1.1}
+        fill="none"
+        stroke={p.metal}
+        strokeWidth=".5"
+      />
+      {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
+        <path
+          key={angle}
+          d={`M${x} ${y}L${(x + Math.cos((angle * Math.PI) / 180) * (r - 1.3)).toFixed(2)} ${(y + Math.sin((angle * Math.PI) / 180) * (r - 1.3)).toFixed(2)}`}
+          stroke={p.trim}
+          strokeWidth=".5"
+        />
+      ))}
+      <circle cx={x} cy={y} r={r * 0.17} fill={p.metal} strokeWidth=".3" />
       <circle cx={x} cy={y} r={r * 0.07} fill={p.trim} stroke="none" />
     </g>
   );
@@ -552,6 +611,325 @@ function Motorcycle({ view, p }: { view: VehicleView; p: Paint }) {
   );
 }
 
+function Bicycle({ view, p }: { view: VehicleView; p: Paint }) {
+  return view === "top" ? (
+    <>
+      <Tire x={47.2} y={5} w={5.6} h={20} p={p} />
+      <Tire x={47.2} y={73.8} w={5.6} h={20} p={p} />
+      <path d="M35 26H65" stroke={p.trim} strokeWidth="2.6" />
+      <rect x={30.5} y={24.3} width={7} height={3.4} rx={1} fill={p.dark} />
+      <rect x={62.5} y={24.3} width={7} height={3.4} rx={1} fill={p.dark} />
+      <path d="M50 27V15" stroke={p.trim} strokeWidth="2" />
+      <circle cx={50} cy={26} r={2} fill={p.metal} strokeWidth=".35" />
+      <circle cx={50} cy={15} r={1.4} fill={p.metal} strokeWidth=".3" />
+      <rect x={48.3} y={28} width={3.4} height={40} rx={1.7} fill={p.body} strokeWidth=".45" />
+      <path
+        d="M50 28.5V67.5"
+        stroke={p.trim}
+        strokeWidth="1"
+        opacity=".55"
+        fill="none"
+      />
+      <path d="M50 58V61" stroke={p.metal} strokeWidth="1.8" />
+      <path
+        d="M50 61Q53.8 63 53.8 68.5Q53.8 73 50 74Q46.2 73 46.2 68.5Q46.2 63 50 61Z"
+        fill={p.dark}
+        strokeWidth=".45"
+      />
+      <circle cx={50} cy={50} r={3.6} fill={p.metal} strokeWidth=".45" />
+      <path d="M41 50H59" stroke={p.dark} strokeWidth="1.2" />
+      <rect x={37} y={48.6} width={8} height={2.8} rx={1} fill={p.dark} />
+      <rect x={55} y={48.6} width={8} height={2.8} rx={1} fill={p.dark} />
+      <path
+        d="M47.6 53V84M52.4 53V84"
+        stroke={p.trim}
+        strokeWidth="1.2"
+        opacity=".8"
+        fill="none"
+      />
+      <circle cx={50} cy={84} r={1.6} fill={p.metal} strokeWidth=".3" />
+      <path d="M52.5 54L58 61" stroke={p.dark} strokeWidth="1.2" />
+      <rect
+        x={47.9}
+        y={21.2}
+        width={4.2}
+        height={2.6}
+        rx={0.8}
+        fill={p.light}
+        strokeWidth=".3"
+      />
+    </>
+  ) : (
+    <>
+      <SpokedWheel x={79} y={70} r={12.5} p={p} />
+      <SpokedWheel x={24} y={70} r={12.5} p={p} />
+      <path
+        d="M68.4 64.5A12.9 19 0 0 1 90.8 64.6"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M12.2 64.5A12.9 19 0 0 1 35.8 64.6"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+      <path d="M51 60.5L24 66.5M51 73.5L24 73.5" stroke={p.metal} strokeWidth=".7" />
+      <g transform={roundDetailTransform(51, 67, p.elevation)}>
+        <circle cx={51} cy={67} r={6.2} fill="none" stroke={p.trim} strokeWidth="1.7" />
+        <circle cx={51} cy={67} r={1.7} fill={p.metal} strokeWidth=".3" />
+      </g>
+      <path d="M45.5 72.8L51 67M56.5 61.2L51 67" stroke={p.dark} strokeWidth="1.7" />
+      <rect x={41.8} y={71.9} width={7.4} height={1.8} rx={0.7} fill={p.dark} stroke="none" />
+      <rect x={52.8} y={60.3} width={7.4} height={1.8} rx={0.7} fill={p.dark} stroke="none" />
+      <path
+        d="M72.5 39L51.5 66.5M71 38.5L37 42.5M51.5 66.5L34 37.5M51.5 67.5L24.5 70M36 43.5L24.7 69"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.6"
+      />
+      <path d="M71.5 40.5L52.5 64L38.5 42.5Z" fill={p.body} strokeWidth=".4" />
+      <path
+        d="M52.3 68.3L25.3 70.4M36.8 44.3L25.5 69.5"
+        fill="none"
+        stroke={p.trim}
+        strokeWidth="1"
+        opacity=".6"
+      />
+      <path d="M73.5 34L71 44" stroke={p.trim} strokeWidth="3" />
+      <path d="M72.8 44L79 69M74.8 43.5L80.5 68.5" stroke={p.body} strokeWidth="2.1" />
+      <path d="M72 33.5L69.5 29.5" stroke={p.trim} strokeWidth="2" />
+      <path
+        d="M69.5 29.5Q65.5 27 62.5 30.5"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M62.5 30.5L59.5 31.5"
+        stroke={p.dark}
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <path d="M67 28.5L65 30" stroke={p.dark} strokeWidth="1.4" />
+      <path
+        d="M26 34Q31 30.8 36.5 33.6Q37.6 35 35.8 35.6Q30 36.4 26.8 35.4Q25 35 26 34Z"
+        fill={p.dark}
+        strokeWidth=".4"
+      />
+      <path d="M35 41L33 36" stroke={p.metal} strokeWidth="1.6" />
+      <path d="M49 68L56 76" stroke={p.dark} strokeWidth="1.3" />
+      <g transform={roundDetailTransform(73, 31, p.elevation)}>
+        <circle cx={73} cy={31} r={1.7} fill={p.light} strokeWidth=".35" />
+      </g>
+    </>
+  );
+}
+
+function Escooter({ view, p }: { view: VehicleView; p: Paint }) {
+  return view === "top" ? (
+    <>
+      <Tire x={47.4} y={2} w={5.2} h={12} p={p} />
+      <path
+        d="M45.4 4.6A5.2 5.2 0 0 1 54.6 4.6"
+        fill="none"
+        stroke={p.trim}
+        strokeWidth="1.4"
+      />
+      <path d="M50 28.5V17.5" stroke={p.trim} strokeWidth="3" />
+      <path d="M36 17.5H64" stroke={p.body} strokeWidth="3" />
+      <rect x={31} y={15.9} width={7} height={3.2} rx={1.2} fill={p.dark} />
+      <rect x={62} y={15.9} width={7} height={3.2} rx={1.2} fill={p.dark} />
+      <rect
+        x={46}
+        y={16.1}
+        width={8}
+        height={2.8}
+        rx={0.8}
+        fill={p.dark}
+        strokeWidth=".35"
+      />
+      <rect x={46.8} y={16.7} width={6.4} height={1.6} rx={0.5} fill={p.glass} stroke="none" />
+      <rect x={41.5} y={29} width={17} height={46} rx={6} fill={p.body} strokeWidth=".55" />
+      <rect x={43} y={31} width={14} height={42} rx={4.5} fill={p.dark} strokeWidth=".3" />
+      <Tire x={47.4} y={75} w={5.2} h={12} p={p} />
+      <path
+        d="M44.8 77.6A5.6 5.6 0 0 1 55.2 77.6"
+        fill="none"
+        stroke={p.trim}
+        strokeWidth="1.4"
+      />
+      <path d="M53 36L57.5 43" stroke={p.dark} strokeWidth="1.2" />
+    </>
+  ) : (
+    <>
+      <Wheel x={87} y={71.5} r={6.5} p={p} />
+      <Wheel x={13} y={71.5} r={6.5} p={p} />
+      <path
+        d="M80.1 67.5A8 10.7 0 0 1 93.9 67.5M6.1 67.5A8 10.7 0 0 1 19.9 67.5"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2"
+      />
+      <path d="M16 63L14 68" stroke={p.metal} strokeWidth="1.5" />
+      <path
+        d="M18 60.5H82Q85.5 60.5 85.5 63V66Q85.5 68.5 82 68.5H18Q14.5 68.5 14.5 66V63Q14.5 60.5 18 60.5Z"
+        fill={p.body}
+        strokeWidth=".55"
+      />
+      <path d="M16.5 60H83.5" stroke={p.dark} strokeWidth="2.2" />
+      <path d="M84.5 63.5L88.5 23.8" stroke={p.trim} strokeWidth="3" />
+      <path
+        d="M84.5 63.5L88.5 23.8"
+        stroke={p.body}
+        strokeWidth="1.6"
+        opacity=".6"
+        fill="none"
+      />
+      <g transform={roundDetailTransform(85.7, 54, p.elevation)}>
+        <circle cx={85.7} cy={54} r={1.8} fill={p.metal} strokeWidth=".35" />
+      </g>
+      <path d="M80 23H97" stroke={p.body} strokeWidth="3.2" />
+      <g transform={roundDetailTransform(80.5, 23, p.elevation)}>
+        <circle cx={80.5} cy={23} r={2.3} fill={p.dark} strokeWidth=".35" />
+      </g>
+      <g transform={roundDetailTransform(96, 23, p.elevation)}>
+        <circle cx={96} cy={23} r={2.3} fill={p.dark} strokeWidth=".35" />
+      </g>
+      <rect
+        x={86}
+        y={19}
+        width={5.4}
+        height={3.2}
+        rx={0.7}
+        fill={p.dark}
+        strokeWidth=".35"
+      />
+      <rect x={86.7} y={19.6} width={4} height={1.8} rx={0.4} fill={p.glass} stroke="none" />
+      <g transform={roundDetailTransform(90.8, 33.5, p.elevation)}>
+        <circle cx={90.8} cy={33.5} r={1.9} fill={p.light} strokeWidth=".35" />
+      </g>
+      <rect x={13.9} y={57.6} width={3.2} height={2.1} rx={0.5} fill={p.red} strokeWidth=".25" />
+      <path d="M30 68L33 75" stroke={p.dark} strokeWidth="1.2" />
+    </>
+  );
+}
+
+function Tricycle({ view, p }: { view: VehicleView; p: Paint }) {
+  return view === "top" ? (
+    <>
+      <Tire x={46.9} y={2.5} w={6.2} h={21} p={p} />
+      <Tire x={15.9} y={67.5} w={6.2} h={21} p={p} />
+      <Tire x={77.9} y={67.5} w={6.2} h={21} p={p} />
+      <path d="M33 27H67" stroke={p.trim} strokeWidth="2.6" />
+      <rect x={28.5} y={25.3} width={7.5} height={3.4} rx={1} fill={p.dark} />
+      <rect x={64} y={25.3} width={7.5} height={3.4} rx={1} fill={p.dark} />
+      <path d="M50 28.5V13.5" stroke={p.trim} strokeWidth="2" />
+      <circle cx={50} cy={27} r={2} fill={p.metal} strokeWidth=".35" />
+      <circle cx={50} cy={13.5} r={1.5} fill={p.metal} strokeWidth=".3" />
+      <path d="M50 29V46" stroke={p.body} strokeWidth="3.4" />
+      <rect x={48.3} y={29} width={3.4} height={17} rx={1.7} fill={p.body} strokeWidth=".45" />
+      <path d="M42 39H58" stroke={p.dark} strokeWidth="1.1" />
+      <circle cx={50} cy={39} r={2.8} fill={p.metal} strokeWidth=".45" />
+      <rect x={38.5} y={37.7} width={7} height={2.6} rx={1} fill={p.dark} />
+      <rect x={54.5} y={37.7} width={7} height={2.6} rx={1} fill={p.dark} />
+      <path
+        d="M50 40Q53.5 41.5 53.5 45Q53.5 47.5 50 48.3Q46.5 47.5 46.5 45Q46.5 41.5 50 40Z"
+        fill={p.dark}
+        strokeWidth=".45"
+      />
+      <path d="M16 78H24M76 78H84" stroke={p.trim} strokeWidth="1.8" />
+      <rect x={24} y={48} width={52} height={50} rx={1.5} fill={p.body} strokeWidth=".55" />
+      <rect
+        x={27}
+        y={51}
+        width={46}
+        height={44}
+        rx={1}
+        fill="none"
+        strokeWidth=".45"
+      />
+      {[34, 41, 48, 55, 62, 69].map((x) => (
+        <path key={x} d={`M${x} 52V94`} fill="none" strokeWidth=".45" opacity=".55" />
+      ))}
+      <rect x={24.5} y={93.5} width={3} height={2.2} rx={0.5} fill={p.red} strokeWidth=".25" />
+      <rect x={72.5} y={93.5} width={3} height={2.2} rx={0.5} fill={p.red} strokeWidth=".25" />
+      <rect
+        x={47.8}
+        y={23.4}
+        width={4.4}
+        height={2.4}
+        rx={0.7}
+        fill={p.light}
+        strokeWidth=".3"
+      />
+    </>
+  ) : (
+    <>
+      <SpokedWheel x={31.5} y={68} r={11.5} p={p} dim />
+      <SpokedWheel x={80} y={68} r={11.5} p={p} />
+      <path
+        d="M68.4 62.6A12.8 19.4 0 0 1 91.7 62.6"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M72 43L60 57M71 44Q63 52 57 53M70 46Q63 55 57 55"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.6"
+      />
+      <path d="M74.5 34L71.5 46" stroke={p.trim} strokeWidth="3.2" />
+      <path d="M73.8 45.5L80 68M75.6 44.5L81.5 67.5" stroke={p.body} strokeWidth="2.1" />
+      <path
+        d="M74.5 33.5Q70.5 30.5 66.5 33"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+      <path
+        d="M66.5 33L63.2 34.2"
+        stroke={p.dark}
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <g transform={roundDetailTransform(74.5, 31.5, p.elevation)}>
+        <circle cx={74.5} cy={31.5} r={1.8} fill={p.light} strokeWidth=".35" />
+      </g>
+      <path d="M63 46L61 40" stroke={p.trim} strokeWidth="2" />
+      <path
+        d="M56.5 36.8Q61 34.2 65.5 36.4Q66.6 37.8 64.8 38.5Q60 39.3 57.2 38.3Q55.6 37.9 56.5 36.8Z"
+        fill={p.dark}
+        strokeWidth=".4"
+      />
+      <g transform={roundDetailTransform(64, 56, p.elevation)}>
+        <circle cx={64} cy={56} r={5.4} fill="none" stroke={p.trim} strokeWidth="1.7" />
+        <circle cx={64} cy={56} r={1.6} fill={p.metal} strokeWidth=".3" />
+      </g>
+      <path d="M58.5 61.5L64 56M69.5 50.5L64 56" stroke={p.dark} strokeWidth="1.7" />
+      <rect x={55} y={60.6} width={7} height={1.8} rx={0.7} fill={p.dark} stroke="none" />
+      <rect x={66} y={49.6} width={7} height={1.8} rx={0.7} fill={p.dark} stroke="none" />
+      <path d="M14 40.5L54 40.5" stroke={p.trim} strokeWidth="1" opacity=".7" />
+      <rect x={12} y={43} width={44} height={10} rx={0.8} fill={p.body} strokeWidth=".55" />
+      {[20, 28, 36, 44, 52].map((x) => (
+        <path key={x} d={`M${x} 44V52`} fill="none" strokeWidth=".45" opacity=".55" />
+      ))}
+      <path d="M12 42.5H56M12 53H56" stroke={p.trim} strokeWidth="1.8" />
+      <path d="M13 43V53M55 43V53" strokeWidth=".7" />
+      <rect x={10.2} y={45} width={2.2} height={3} rx={0.5} fill={p.red} strokeWidth=".25" />
+      <SpokedWheel x={26.5} y={68} r={11.5} p={p} />
+      <path
+        d="M14.9 62.6A12.8 19.4 0 0 1 38.2 62.6"
+        fill="none"
+        stroke={p.body}
+        strokeWidth="2.2"
+      />
+    </>
+  );
+}
+
 function Airplane({ view, p }: { view: VehicleView; p: Paint }) {
   return view === "top" ? (
     <>
@@ -820,7 +1198,7 @@ export function VehicleArt({
       <g
         transform={
           view === "side"
-            ? `translate(0 ${50 + (asset === "motorcycle" ? -5 : 0)}) scale(1 ${p.elevation}) translate(0 -50)`
+            ? `translate(0 ${50 + (SIDE_SHIFT[asset] ?? 0)}) scale(1 ${p.elevation}) translate(0 -50)`
             : undefined
         }
       >
@@ -830,6 +1208,12 @@ export function VehicleArt({
           <Drone view={view} p={p} />
         ) : asset === "motorcycle" ? (
           <Motorcycle view={view} p={p} />
+        ) : asset === "bicycle" ? (
+          <Bicycle view={view} p={p} />
+        ) : asset === "escooter" ? (
+          <Escooter view={view} p={p} />
+        ) : asset === "tricycle" ? (
+          <Tricycle view={view} p={p} />
         ) : view === "top" ? (
           <RoadTop asset={asset} p={p} />
         ) : (
