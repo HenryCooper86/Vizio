@@ -10,7 +10,8 @@ export type VehicleAsset =
   | "escooter"
   | "tricycle"
   | "airplane"
-  | "drone";
+  | "drone"
+  | "custom";
 export type ComponentAsset =
   | ExtendedComponentAsset
   | "lidar"
@@ -27,7 +28,8 @@ export type ComponentAsset =
   | "thermal"
   | "headlamp"
   | "chargeport"
-  | "inverter";
+  | "inverter"
+  | "custom";
 export type VisualStyle = "realistic" | "cad" | "stylized";
 export type VehicleView = "top" | "side";
 export type Point = { x: number; y: number };
@@ -60,12 +62,14 @@ export type VehicleItem = BaseItem & {
   kind: "vehicle";
   asset: VehicleAsset;
   view: VehicleView;
+  customModelId?: string;
 };
 export type ComponentItem = BaseItem & {
   kind: "component";
   asset: ComponentAsset;
   coverage?: Coverage;
   mount?: MountBinding;
+  customModelId?: string;
 };
 export type NoteItem = BaseItem & { kind: "note"; text: string };
 export type Item = VehicleItem | ComponentItem | NoteItem;

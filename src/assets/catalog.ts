@@ -169,6 +169,16 @@ export const VEHICLES: {
   { id: "airplane", name: "Airplane", width: 480, height: 480 },
   { id: "drone", name: "Quadcopter drone", width: 340, height: 340 },
 ];
+/** Catalog entry behind every uploaded GLB platform; per-upload names come from the model store. */
+export const CUSTOM_VEHICLE: (typeof VEHICLES)[number] = {
+  id: "custom",
+  name: "Custom model",
+  width: 240,
+  height: 420,
+};
+export function vehicleDefinition(asset: string) {
+  return VEHICLES.find((v) => v.id === asset) ?? CUSTOM_VEHICLE;
+}
 export const COLLECTIONS = [
   { id: "all", name: "All collections" },
   { id: "automotive", name: "Automotive" },
@@ -202,7 +212,7 @@ export function searchAssets(
     );
   });
 }
-export const COMPONENT_IDS = ASSETS.map((a) => a.id) as [
+export const COMPONENT_IDS = ["custom", ...ASSETS.map((a) => a.id)] as [
   ComponentAsset,
   ...ComponentAsset[],
 ];
@@ -217,12 +227,22 @@ export function supportsCoverage(id: ComponentAsset) {
 export function fullCircleCoverage(id: ComponentAsset) {
   return id === "lidar" || id === "compactlidar";
 }
+/** Uploaded models fall back to neutral library metadata; names come from the model store. */
+export const CUSTOM_COMPONENT: AssetDefinition = {
+  id: "custom",
+  name: "Custom model",
+  category: "custom",
+  aliases: ["upload", "glb", "import"],
+  width: 64,
+  height: 64,
+  description: "Uploaded GLB model",
+};
 export function assetDefinition(id: ComponentAsset) {
-  return ASSETS.find((a) => a.id === id)!;
+  return ASSETS.find((a) => a.id === id) ?? CUSTOM_COMPONENT;
 }
 
 export function vehicleDimensions(asset: VehicleAsset, view: "top" | "side") {
-  const d = VEHICLES.find((v) => v.id === asset)!;
+  const d = vehicleDefinition(asset);
   return view === "top"
     ? { width: d.width, height: d.height }
     : {

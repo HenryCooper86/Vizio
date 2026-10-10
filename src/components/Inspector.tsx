@@ -100,6 +100,7 @@ export function Inspector({
                       asset={item.asset}
                       color={item.color}
                       style={editor.project.visualStyle ?? "realistic"}
+                      customModelId={item.customModelId}
                     />
                   </svg>
                 ) : item.kind === "note" ? (

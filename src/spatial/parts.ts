@@ -65,7 +65,12 @@ export function componentModel(
   if (extended) return extended;
   const g = group(style);
   g.name = `${asset}-${style}`;
-  if (asset === "lidar") {
+  if (asset === "custom") {
+    // Neutral stand-in until an uploaded GLB loads (or after it is deleted).
+    box(g, 0.34, 0.25, 0.26, color, 0, 0, 0, "paint", 0.03);
+    box(g, 0.3, 0.055, 0.22, C.dark, 0, 0.125, 0, "dark", 0.015);
+    box(g, 0.24, 0.02, 0.16, C.metal, 0, 0.16, 0, "metal", 0.01);
+  } else if (asset === "lidar") {
     cyl(g, 0.24, 0.025, C.dark, 0, -0.15, 0, "rubber");
     cyl(g, 0.216, 0.065, color, 0, -0.11, 0, "paint");
     cyl(g, 0.208, 0.155, C.glass, 0, 0.005, 0, "glass");

@@ -3,9 +3,10 @@ import {
   assetDefinition,
   supportsCoverage,
   fullCircleCoverage,
-  VEHICLES,
+  vehicleDefinition,
   vehicleDimensions,
 } from "../assets/catalog";
+import { modelMeta } from "../assets/modelStore";
 import { mountDefinition, mountPlacement2d } from "../assets/interactions";
 import type {
   ComponentAsset,
@@ -20,18 +21,23 @@ import type {
 export function makeVehicle(
   asset: VehicleAsset = "car",
   view: VehicleView = "top",
+  customModelId?: string,
 ): VehicleItem {
-  const definition = VEHICLES.find((v) => v.id === asset)!;
+  const definition = vehicleDefinition(asset);
   return {
     id: createId(),
     kind: "vehicle",
     asset,
     view,
+    ...(asset === "custom" && customModelId ? { customModelId } : {}),
     x: 430,
     y: 160,
     ...vehicleDimensions(asset, view),
     rotation: 0,
-    label: definition.name,
+    label:
+      asset === "custom"
+        ? (modelMeta(customModelId)?.name ?? definition.name)
+        : definition.name,
     color: "#CCD7E1",
     locked: true,
   };
@@ -39,17 +45,22 @@ export function makeVehicle(
 export function makeComponent(
   asset: ComponentAsset,
   point: Point,
+  customModelId?: string,
 ): ComponentItem {
   const a = assetDefinition(asset);
   return {
     id: createId(),
     kind: "component",
     asset,
+    ...(asset === "custom" && customModelId ? { customModelId } : {}),
     ...point,
     width: a.width,
     height: a.height,
     rotation: 0,
-    label: a.name,
+    label:
+      asset === "custom"
+        ? (modelMeta(customModelId)?.name ?? a.name)
+        : a.name,
     color: asset === "lidar" ? "#E48937" : "#246BCE",
     locked: false,
     ...(supportsCoverage(asset)

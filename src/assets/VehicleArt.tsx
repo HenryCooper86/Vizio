@@ -2,6 +2,7 @@ import { useId } from "react";
 import type { VehicleAsset, VehicleView } from "../model/types";
 import { vehicleDimensions } from "./catalog";
 import { RenderedArt, renderedArtAvailable } from "./RenderedArt";
+import { CustomArt } from "./CustomArt";
 
 /** Match the catalog's natural aspect; custom item resizing remains independent. */
 export function vehicleArtViewBox(asset: VehicleAsset, view: VehicleView) {
@@ -22,6 +23,7 @@ const SIDE_ELEVATION: Record<VehicleAsset, number> = {
   tricycle: 0.66,
   airplane: 0.75,
   drone: 1,
+  custom: 1,
 };
 
 /** Re-centers tall two-wheelers inside the catalog's side-view aspect. */
@@ -1128,14 +1130,22 @@ export function VehicleArt({
   view,
   color,
   style = "realistic",
+  customModelId,
 }: {
   asset: VehicleAsset;
   view: VehicleView;
   color: string;
   style?: ArtStyle;
+  customModelId?: string;
 }) {
   // useId remains unique across every vehicle in a single server-rendered SVG export.
   const id = `vehicle-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  if (asset === "custom")
+    return (
+      <g data-visual-style={style} data-custom-model={customModelId ?? "missing"}>
+        <CustomArt customModelId={customModelId} color={color} />
+      </g>
+    );
   if (style === "realistic" && renderedArtAvailable(`${asset}-${view}`)) {
     return (
       <RenderedArt

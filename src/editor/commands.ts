@@ -15,7 +15,8 @@ import type {
   VisualStyle,
   PresentationScene,
 } from "../model/types";
-import { VEHICLES, vehicleDimensions } from "../assets/catalog";
+import { vehicleDefinition, vehicleDimensions } from "../assets/catalog";
+import { modelMeta } from "../assets/modelStore";
 import {
   CONNECTION_KINDS,
   MOUNTS,
@@ -81,7 +82,12 @@ export type Command =
     }
   | { type: "reorder"; id: string; direction: 1 | -1 }
   | { type: "rename"; name: string }
-  | { type: "setVehicle"; asset: VehicleAsset; view: VehicleView };
+  | {
+      type: "setVehicle";
+      asset: VehicleAsset;
+      view: VehicleView;
+      customModelId?: string;
+    };
 export function allItems(p: Project): Item[] {
   return [...(p.vehicle ? [p.vehicle] : []), ...p.items];
 }
@@ -583,31 +589,39 @@ export function applyCommand(p: Project, c: Command): Project {
       break;
     }
     case "setVehicle": {
-      let vehicle = makeVehicle(c.asset, c.view);
+      // Custom vehicles keep their upload across view switches and re-selection.
+      const customModelId =
+        c.asset === "custom" ? (c.customModelId ?? p.vehicle?.customModelId) : undefined;
+      let vehicle = makeVehicle(c.asset, c.view, customModelId);
       if (p.vehicle) {
         const old = p.vehicle,
           from = vehicleDimensions(old.asset, old.view),
           to = vehicleDimensions(c.asset, c.view),
           width = clamp((old.width / from.width) * to.width, 8, 10000),
           height = clamp((old.height / from.height) * to.height, 8, 10000);
+        const labelWasDefault =
+          old.label === vehicleDefinition(old.asset).name ||
+          old.label === modelMeta(old.customModelId)?.name;
         vehicle = {
           ...old,
           asset: c.asset,
           view: c.view,
+          ...(customModelId ? { customModelId } : { customModelId: undefined }),
           width,
           height,
           x: clamp(old.x + (old.width - width) / 2, -100000, 100000),
           y: clamp(old.y + (old.height - height) / 2, -100000, 100000),
-          label:
-            old.label === VEHICLES.find((v) => v.id === old.asset)?.name
-              ? VEHICLES.find((v) => v.id === c.asset)!.name
-              : old.label,
+          label: labelWasDefault
+            ? (modelMeta(customModelId)?.name ??
+              vehicleDefinition(c.asset).name)
+            : old.label,
         };
       }
       if (
         !p.vehicle ||
         p.vehicle.asset !== c.asset ||
-        p.vehicle.view !== c.view
+        p.vehicle.view !== c.view ||
+        p.vehicle.customModelId !== vehicle.customModelId
       ) {
         // Switching platform type detaches bound components in place; a view
         // switch keeps bindings and the cascade repositions them.

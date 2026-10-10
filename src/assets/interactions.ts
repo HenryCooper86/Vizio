@@ -1,4 +1,5 @@
-import { ASSETS, VEHICLES, type AssetDefinition } from "./catalog";
+import { ASSETS, vehicleDefinition, type AssetDefinition } from "./catalog";
+import { modelMeta } from "./modelStore";
 import type {
   BaseItem,
   ComponentAsset,
@@ -448,6 +449,8 @@ export const PORTS: Record<string, PortDefinition[]> = Object.fromEntries(
     return ports ? ([[a.id, ports]] as [string, PortDefinition[]][]) : [];
   }),
 );
+/** Uploaded components wire like generic electronics: power in, one data output. */
+PORTS.custom = [powerIn(), dataOut("data", "Data out")];
 
 export function portsOf(asset: string): PortDefinition[] {
   return PORTS[asset] ?? [];
@@ -822,7 +825,10 @@ export function hostDisplayName(project: Project, hostId: string): string {
   if (host.id === project.vehicle?.id)
     return (
       project.vehicle.label ||
-      VEHICLES.find((v) => v.id === host.asset)?.name ||
+      (project.vehicle.asset === "custom"
+        ? modelMeta(project.vehicle.customModelId)?.name
+        : undefined) ||
+      vehicleDefinition(host.asset).name ||
       "platform"
     );
   return (

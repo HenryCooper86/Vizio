@@ -52,8 +52,10 @@ const vehicle = z.strictObject({
     "tricycle",
     "airplane",
     "drone",
+    "custom",
   ]),
   view: z.enum(["top", "side"]),
+  customModelId: id.optional(),
 });
 const component = z
   .strictObject({
@@ -61,6 +63,7 @@ const component = z
     kind: z.literal("component"),
     asset: z.enum(COMPONENT_IDS),
     coverage: coverage.optional(),
+    customModelId: id.optional(),
     mount: z
       .strictObject({
         hostId: id,
@@ -148,6 +151,21 @@ const schema = z
     connections: z.array(edge).max(1000),
   })
   .superRefine((p, ctx) => {
+    const custom = (item: { asset: string; customModelId?: string }, kind: string) => {
+      if (item.asset === "custom" && !item.customModelId)
+        ctx.addIssue({
+          code: "custom",
+          message: "Custom-model items must reference an uploaded model",
+        });
+      if (item.customModelId && item.asset !== "custom")
+        ctx.addIssue({
+          code: "custom",
+          message: `A ${kind} can only reference an uploaded model when its asset is custom`,
+        });
+    };
+    if (p.vehicle) custom(p.vehicle, "vehicle");
+    for (const i of p.items)
+      if (i.kind === "component") custom(i, "component");
     const ids = [
       p.id,
       ...(p.vehicle ? [p.vehicle.id] : []),

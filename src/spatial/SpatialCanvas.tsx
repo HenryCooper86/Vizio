@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
+import { customModelsOf } from "../assets/modelStore";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
 import { MountChooser } from "../components/MountChooser";
@@ -94,14 +95,24 @@ export default function SpatialCanvas({
         <div className="view-controls">
           <select
             aria-label="3D vehicle type"
-            value={editor.project.vehicle?.asset ?? ""}
-            onChange={(e) =>
+            value={
+              editor.project.vehicle
+                ? editor.project.vehicle.asset === "custom"
+                  ? `custom:${editor.project.vehicle.customModelId ?? ""}`
+                  : editor.project.vehicle.asset
+                : ""
+            }
+            onChange={(e) => {
+              const value = e.target.value;
               editor.dispatch({
                 type: "setVehicle",
-                asset: e.target.value as VehicleAsset,
+                asset: value.startsWith("custom:") ? "custom" : (value as VehicleAsset),
                 view: editor.project.vehicle?.view ?? "top",
-              })
-            }
+                ...(value.startsWith("custom:")
+                  ? { customModelId: value.slice(7) }
+                  : {}),
+              });
+            }}
           >
             {!editor.project.vehicle && (
               <option value="">Choose vehicle</option>
@@ -109,6 +120,11 @@ export default function SpatialCanvas({
             {VEHICLES.map((v) => (
               <option value={v.id} key={v.id}>
                 {v.name}
+              </option>
+            ))}
+            {customModelsOf("vehicle").map((m) => (
+              <option key={m.id} value={`custom:${m.id}`}>
+                {m.name}
               </option>
             ))}
           </select>

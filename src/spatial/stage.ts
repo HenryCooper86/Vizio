@@ -1,4 +1,6 @@
 import { AuthoredModelLibrary } from "./authoredModels";
+import { CustomModelLibrary } from "./customModels";
+import { browserModelRepository, type ModelRepository } from "../assets/modelStore";
 import { fitSceneDistance } from "./framing";
 import { PresentationTransition } from "./presentationTransition";
 import {
@@ -280,7 +282,11 @@ export type StageCallbacks = {
   failure: (message: string) => void;
   loading?: (loading: boolean) => void;
 };
-export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
+export function createStage(
+  host: HTMLDivElement,
+  callbacks: StageCallbacks,
+  models: Pick<ModelRepository, "load"> = browserModelRepository(),
+) {
   const scene = new T.Scene();
   scene.background = new T.Color("#eef3f7");
   const renderer = new T.WebGLRenderer({
@@ -343,6 +349,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
   scene.add(selectionBox);
   selectionBox.visible = false;
   const authoredModels = new AuthoredModelLibrary();
+  const customModels = new CustomModelLibrary(models);
   const pendingModels = new Set<Promise<void>>();
   const explosion = new ExplosionLayout();
   let explosionAmount = 0;
@@ -522,6 +529,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
         item.asset,
         item.color,
         item.kind === "component" ? item.coverage : null,
+        item.asset === "custom" ? (item.customModelId ?? null) : null,
       ]);
       let node = nodes.get(item.id);
       if (!node || node.signature !== signature) {
@@ -568,6 +576,44 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
               object.add(model);
               coverage(item, object);
               // Placement stays on the stable root, including an in-progress drag.
+              capturePresentation();
+            })
+            .finally(() => {
+              pendingModels.delete(pending);
+              if (!disposed) callbacks.loading?.(pendingModels.size > 0);
+            });
+          pendingModels.add(pending);
+          callbacks.loading?.(true);
+        }
+        const customId = item.asset === "custom" ? item.customModelId : null;
+        if (customId && customModels.available(customId)) {
+          const requestedNode = node;
+          const isCurrent = () =>
+            !disposed && nodes.get(item.id) === requestedNode;
+          const pending = customModels
+            .load(
+              customId,
+              item.kind === "vehicle" ? "vehicle" : "component",
+              item.color,
+              style,
+              isCurrent,
+            )
+            .then((model) => {
+              if (!model) return;
+              if (!isCurrent()) {
+                disposeObject(model);
+                return;
+              }
+              model.traverse((child) => {
+                child.userData.itemId = item.id;
+              });
+              if (explosionAmount > 0) explosion.restore();
+              for (const child of [...object.children]) {
+                object.remove(child);
+                disposeObject(child);
+              }
+              object.add(model);
+              coverage(item, object);
               capturePresentation();
             })
             .finally(() => {
@@ -808,6 +854,7 @@ export function createStage(host: HTMLDivElement, callbacks: StageCallbacks) {
       if (disposed) return;
       disposed = true;
       authoredModels.dispose();
+      customModels.dispose();
       cancelAnimationFrame(raf);
       clearInterval(backgroundTimer);
       observer.disconnect();

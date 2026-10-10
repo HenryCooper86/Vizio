@@ -4,6 +4,14 @@ import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
 import { hostNear, hostWithFreeMount } from "./assets/interactions";
+import {
+  browserModelRepository,
+  registerModels,
+  registerModel,
+  forgetModel,
+  type CustomModelKind,
+  type CustomModelMeta,
+} from "./assets/modelStore";
 import type { ComponentAsset } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
 import { allItems } from "./editor/commands";
@@ -27,6 +35,8 @@ import { ExportMenu } from "./components/ExportMenu";
 export default function App() {
   const [repository] = useState(browserRepository),
     [revisionRepository] = useState(browserRevisionRepository),
+    [modelRepository] = useState(browserModelRepository),
+    [customModels, setCustomModels] = useState<CustomModelMeta[]>([]),
     [initial] = useState(() => initialProject(repository)),
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
@@ -37,6 +47,46 @@ export default function App() {
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
     [inspectorOpen, setInspectorOpen] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    modelRepository
+      .list()
+      .then((models) => {
+        if (cancelled) return;
+        registerModels(models);
+        setCustomModels(models);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [modelRepository]);
+  async function uploadModel(
+    file: File,
+    kind: CustomModelKind,
+    name: string,
+  ) {
+    const bytes = await file.arrayBuffer();
+    const { renderModelPreview } = await import("./spatial/customModels");
+    const preview = await renderModelPreview(bytes, kind);
+    const meta = await modelRepository.save({
+      name,
+      kind,
+      bytes,
+      ...(preview ? { preview } : {}),
+    });
+    registerModel(meta);
+    setCustomModels((models) => [meta, ...models]);
+  }
+  async function deleteModel(id: string) {
+    try {
+      await modelRepository.remove(id);
+    } catch {
+      // A device-level failure still clears the local registry so the UI stays truthful.
+    }
+    forgetModel(id);
+    setCustomModels((models) => models.filter((m) => m.id !== id));
+  }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (
@@ -115,7 +165,7 @@ export default function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [editor, mode]);
-  function add(asset: ComponentAsset) {
+  function add(asset: ComponentAsset, customModelId?: string) {
     const rect = document
         .querySelector(".drawing-surface")
         ?.getBoundingClientRect(),
@@ -123,12 +173,13 @@ export default function App() {
         { x: (rect?.width || 1000) / 2, y: (rect?.height || 700) / 2 },
         editor.viewport,
       ),
-      item = makeComponent(asset, p);
+      item = makeComponent(asset, p, customModelId);
     if (mode === "3d")
       item.pose3d = { ...poseFor(item, editor.project), x: 0, z: 0 };
     editor.dispatch({ type: "add", item });
     editor.setSelection(item.id);
     setLibraryOpen(false);
+    if (asset === "custom") return;
     const host =
       mode === "2d"
         ? hostNear(editor.project, p, asset)
@@ -265,11 +316,16 @@ export default function App() {
           style={editor.project.visualStyle ?? "realistic"}
           onAdd={add}
           vehicle={editor.project.vehicle?.asset}
-          onVehicle={(asset) => {
+          vehicleModelId={editor.project.vehicle?.customModelId}
+          customModels={customModels}
+          onUploadModel={uploadModel}
+          onDeleteModel={deleteModel}
+          onVehicle={(asset, customModelId) => {
             editor.dispatch({
               type: "setVehicle",
               asset,
               view: editor.project.vehicle?.view ?? "top",
+              ...(asset === "custom" && customModelId ? { customModelId } : {}),
             });
             setLibraryOpen(false);
           }}

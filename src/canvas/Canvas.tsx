@@ -25,6 +25,7 @@ import {
 } from "../editor/geometry";
 import { makeComponent, makeNote } from "../model/projects";
 import { ASSETS, VEHICLES } from "../assets/catalog";
+import { customModelsOf } from "../assets/modelStore";
 import {
   findCompatibleMounts,
   hostNear,
@@ -281,16 +282,28 @@ export function Canvas({ editor }: { editor: Editor }) {
             <CarFront size={15} />
             <select
               aria-label="Vehicle type"
-              value={editor.project.vehicle?.asset ?? ""}
-              onChange={(e) =>
+              value={
+                editor.project.vehicle
+                  ? editor.project.vehicle.asset === "custom"
+                    ? `custom:${editor.project.vehicle.customModelId ?? ""}`
+                    : editor.project.vehicle.asset
+                  : ""
+              }
+              onChange={(e) => {
+                const value = e.target.value;
                 editor.dispatch({
                   type: "setVehicle",
-                  asset: e.target.value as NonNullable<
-                    typeof editor.project.vehicle
-                  >["asset"],
+                  asset: value.startsWith("custom:")
+                    ? "custom"
+                    : (value as NonNullable<
+                        typeof editor.project.vehicle
+                      >["asset"]),
                   view: editor.project.vehicle?.view ?? "top",
-                })
-              }
+                  ...(value.startsWith("custom:")
+                    ? { customModelId: value.slice(7) }
+                    : {}),
+                });
+              }}
             >
               {!editor.project.vehicle && (
                 <option value="">Choose vehicle</option>
@@ -298,6 +311,11 @@ export function Canvas({ editor }: { editor: Editor }) {
               {VEHICLES.map((vehicle) => (
                 <option key={vehicle.id} value={vehicle.id}>
                   {vehicle.name}
+                </option>
+              ))}
+              {customModelsOf("vehicle").map((m) => (
+                <option key={m.id} value={`custom:${m.id}`}>
+                  {m.name}
                 </option>
               ))}
             </select>
@@ -318,6 +336,12 @@ export function Canvas({ editor }: { editor: Editor }) {
                     type: "setVehicle",
                     asset: editor.project.vehicle?.asset ?? "car",
                     view,
+                    ...(editor.project.vehicle?.customModelId
+                      ? {
+                          customModelId:
+                            editor.project.vehicle.customModelId,
+                        }
+                      : {}),
                   })
                 }
               >
@@ -565,6 +589,7 @@ export function Canvas({ editor }: { editor: Editor }) {
                             asset={item.asset}
                             color={item.color}
                             style={editor.project.visualStyle ?? "realistic"}
+                            customModelId={item.customModelId}
                           />
                         </svg>
                       </g>

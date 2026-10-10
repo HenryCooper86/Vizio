@@ -131,12 +131,14 @@ function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
                 asset={item.asset}
                 view={item.view}
                 color={item.color}
+                customModelId={item.customModelId}
               />
             ) : (
               <ComponentArt
                 asset={item.asset}
                 color={item.color}
                 style={style}
+                customModelId={item.customModelId}
               />
             )}
           </svg>

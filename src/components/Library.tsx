@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, Plus, Box, X } from "lucide-react";
+import { Search, Plus, Box, X, Upload, Trash2 } from "lucide-react";
 import {
   ASSETS,
   CATEGORIES,
@@ -7,28 +7,67 @@ import {
   searchAssets,
   VEHICLES,
 } from "../assets/catalog";
+import type {
+  CustomModelKind,
+  CustomModelMeta,
+} from "../assets/modelStore";
 import { ComponentArt } from "../assets/ComponentArt";
 import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
+import { CustomArt } from "../assets/CustomArt";
 import type { ComponentAsset, VehicleAsset, VisualStyle } from "../model/types";
 export function Library({
   style = "realistic",
   onAdd,
   onVehicle,
   vehicle,
+  vehicleModelId,
   close,
+  customModels = [],
+  onUploadModel,
+  onDeleteModel,
 }: {
   style?: VisualStyle;
-  onAdd: (id: ComponentAsset) => void;
-  onVehicle: (id: VehicleAsset) => void;
+  onAdd: (id: ComponentAsset, customModelId?: string) => void;
+  onVehicle: (id: VehicleAsset, customModelId?: string) => void;
   vehicle: VehicleAsset | undefined;
+  vehicleModelId?: string;
   close: () => void;
+  customModels?: CustomModelMeta[];
+  onUploadModel?: (
+    file: File,
+    kind: CustomModelKind,
+    name: string,
+  ) => Promise<void>;
+  onDeleteModel?: (id: string) => void;
 }) {
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("all"),
     [collection, setCollection] = useState("all"),
-    [tab, setTab] = useState<"parts" | "vehicles">("parts");
+    [tab, setTab] = useState<"parts" | "vehicles" | "custom">("parts"),
+    [uploadKind, setUploadKind] = useState<CustomModelKind>("component"),
+    [uploadName, setUploadName] = useState(""),
+    [uploadError, setUploadError] = useState("");
   const assets = searchAssets(query, category, collection);
   const hasFilters = query !== "" || category !== "all" || collection !== "all";
+  const customComponents = customModels.filter((m) => m.kind === "component"),
+    customVehicles = customModels.filter((m) => m.kind === "vehicle");
+  async function upload(file: File | undefined) {
+    if (!file || !onUploadModel) return;
+    setUploadError("");
+    const fallback = file.name.replace(/\.glb$/i, "").trim() || "Custom model";
+    try {
+      await onUploadModel(
+        file,
+        uploadKind,
+        (uploadName.trim() || fallback).slice(0, 120),
+      );
+      setUploadName("");
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "The upload did not complete.",
+      );
+    }
+  }
   return (
     <aside className="library panel" aria-label="Asset library">
       <div className="panel-heading">
@@ -43,7 +82,7 @@ export function Library({
           <X size={17} />
         </button>
         <span className="count-badge desktop-only">
-          {ASSETS.length + VEHICLES.length}
+          {ASSETS.length + VEHICLES.length + customModels.length}
         </span>
       </div>
       <div className="library-tabs">
@@ -51,13 +90,19 @@ export function Library({
           className={tab === "parts" ? "active" : ""}
           onClick={() => setTab("parts")}
         >
-          Components <span>{ASSETS.length}</span>
+          Components <span>{ASSETS.length + customComponents.length}</span>
         </button>
         <button
           className={tab === "vehicles" ? "active" : ""}
           onClick={() => setTab("vehicles")}
         >
-          Vehicles <span>{VEHICLES.length}</span>
+          Vehicles <span>{VEHICLES.length + customVehicles.length}</span>
+        </button>
+        <button
+          className={tab === "custom" ? "active" : ""}
+          onClick={() => setTab("custom")}
+        >
+          Models <span>{customModels.length}</span>
         </button>
       </div>
       {tab === "parts" ? (
@@ -158,8 +203,42 @@ export function Library({
               </button>
             ))}
           </div>
-          {!assets.length && (
+          {!assets.length && !customComponents.length && (
             <div className="empty-results">No parts found.</div>
+          )}
+          {!!customComponents.length && (
+            <>
+              <div className="library-intro">
+                <span>Uploaded models</span>
+                <span>{customComponents.length} assets</span>
+              </div>
+              <div className="asset-grid">
+                {customComponents.map((m) => (
+                  <button
+                    key={m.id}
+                    className="asset-card"
+                    aria-label={`Add ${m.name}`}
+                    title="Uploaded GLB model"
+                    onClick={() => onAdd("custom", m.id)}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("application/vizio-asset", "custom");
+                      e.dataTransfer.setData("application/vizio-custom-model", m.id);
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                  >
+                    <span className="asset-plus">
+                      <Plus size={12} />
+                    </span>
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                      <CustomArt customModelId={m.id} color="#6D96BB" />
+                    </svg>
+                    <strong>{m.name}</strong>
+                    <span>Uploaded · {Math.round(m.sizeBytes / 1024)} KB</span>
+                  </button>
+                ))}
+              </div>
+            </>
           )}
           {collection === "horizon" && (
             <div className="library-resources">
@@ -226,7 +305,95 @@ export function Library({
             </div>
           )}
         </>
-      ) : (
+      ) : tab === "custom" ? (
+        <>
+          <div className="custom-upload">
+            <label>
+              <span>Use as</span>
+              <select
+                aria-label="Upload usage"
+                value={uploadKind}
+                onChange={(e) =>
+                  setUploadKind(e.target.value as CustomModelKind)
+                }
+              >
+                <option value="component">Component</option>
+                <option value="vehicle">Vehicle platform</option>
+              </select>
+            </label>
+            <label>
+              <span>Name</span>
+              <input
+                type="text"
+                aria-label="Model name"
+                placeholder="From file name"
+                value={uploadName}
+                maxLength={120}
+                onChange={(e) => setUploadName(e.target.value)}
+              />
+            </label>
+            <label className="upload-cta">
+              <Upload size={15} />
+              <span>Upload GLB</span>
+              <input
+                type="file"
+                accept=".glb,model/gltf-binary"
+                onChange={(e) => {
+                  upload(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {uploadError && (
+              <p role="alert" className="upload-error">
+                {uploadError}
+              </p>
+            )}
+          </div>
+          <p className="library-hint">
+            Binary glTF (.glb) up to 20 MB per model. Models stay on this
+            device; projects reference them, so moving a JSON export to another
+            device shows a placeholder until the model is uploaded there.
+          </p>
+          <div className="custom-list">
+            {customModels.map((m) => (
+              <div key={m.id} className="custom-row">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <CustomArt customModelId={m.id} color="#6D96BB" />
+                </svg>
+                <div className="custom-details">
+                  <strong>{m.name}</strong>
+                  <span>
+                    {m.kind === "vehicle" ? "Vehicle platform" : "Component"} ·{" "}
+                    {Math.round(m.sizeBytes / 1024)} KB
+                  </span>
+                </div>
+                <button
+                  className="text-button"
+                  aria-label={`Use ${m.name}`}
+                  onClick={() =>
+                    m.kind === "vehicle"
+                      ? onVehicle("custom", m.id)
+                      : onAdd("custom", m.id)
+                  }
+                >
+                  Use
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={`Delete ${m.name}`}
+                  onClick={() => onDeleteModel?.(m.id)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            {!customModels.length && (
+              <div className="empty-results">No uploaded models yet.</div>
+            )}
+          </div>
+        </>
+      ) : tab === "vehicles" ? (
         <>
           <p className="library-hint">
             Choose a base for your idea. Parts stay in place when you switch.
@@ -236,7 +403,7 @@ export function Library({
               <button
                 key={v.id}
                 onClick={() => onVehicle(v.id)}
-                className={`vehicle-card ${vehicle === v.id ? "active" : ""}`}
+                className={`vehicle-card ${vehicle === v.id && !vehicleModelId ? "active" : ""}`}
               >
                 <svg
                   viewBox={vehicleArtViewBox(v.id, "side")}
@@ -250,14 +417,38 @@ export function Library({
                   />
                 </svg>
                 <span>{v.name}</span>
-                {vehicle === v.id && (
+                {vehicle === v.id && !vehicleModelId && (
+                  <span className="vehicle-selected">Selected</span>
+                )}
+              </button>
+            ))}
+            {customVehicles.map((m) => (
+              <button
+                key={m.id}
+                onClick={() => onVehicle("custom", m.id)}
+                className={`vehicle-card ${vehicle === "custom" && vehicleModelId === m.id ? "active" : ""}`}
+              >
+                <svg
+                  viewBox={vehicleArtViewBox("custom", "side")}
+                  aria-hidden="true"
+                >
+                  <VehicleArt
+                    style={style}
+                    asset="custom"
+                    view="side"
+                    color="#C4D4E1"
+                    customModelId={m.id}
+                  />
+                </svg>
+                <span>{m.name}</span>
+                {vehicle === "custom" && vehicleModelId === m.id && (
                   <span className="vehicle-selected">Selected</span>
                 )}
               </button>
             ))}
           </div>
         </>
-      )}
+      ) : null}
       <div className="library-tip">
         <span className="tip-icon">
           <Plus size={15} />

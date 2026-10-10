@@ -4,6 +4,7 @@ import { EXTENDED_ASSETS } from "./extendedCatalog";
 import { ExtendedComponentArt } from "./ExtendedComponentArt";
 import { RenderedArt, renderedArtAvailable } from "./RenderedArt";
 import { HorizonComponentArt } from "./HorizonComponentArt";
+import { CustomArt } from "./CustomArt";
 
 export type ComponentArtStyle = "realistic" | "cad" | "stylized";
 
@@ -12,12 +13,20 @@ export function ComponentArt({
   asset,
   color,
   style = "realistic",
+  customModelId,
 }: {
   asset: ComponentAsset;
   color: string;
   style?: ComponentArtStyle;
+  customModelId?: string;
 }) {
   const id = `hardware-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  if (asset === "custom")
+    return (
+      <g data-visual-style={style} data-custom-model={customModelId ?? "missing"}>
+        <CustomArt customModelId={customModelId} color={color} />
+      </g>
+    );
   if (style === "realistic" && renderedArtAvailable(asset)) {
     return <RenderedArt assetKey={asset} color={color} />;
   }

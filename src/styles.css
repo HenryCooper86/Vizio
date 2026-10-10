@@ -2361,3 +2361,94 @@ kbd {
   gap: 10px;
   justify-content: flex-end;
 }
+
+/* Uploaded GLB models */
+.custom-upload {
+  display: grid;
+  gap: 10px;
+  margin: 0 18px 14px;
+  padding: 14px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  background: #f7fafc;
+}
+.custom-upload label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: #6d7f8d;
+}
+.custom-upload label span {
+  width: 46px;
+  flex: none;
+}
+.custom-upload select,
+.custom-upload input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  background: #fff;
+  color: var(--ink);
+}
+.upload-cta {
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--blue);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+}
+.upload-cta input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+}
+.upload-error {
+  margin: 0;
+  font-size: 11px;
+  color: #b3261e;
+}
+.custom-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 18px;
+}
+.custom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+}
+.custom-row svg {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+.custom-details {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+}
+.custom-details strong {
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.custom-details span {
+  font-size: 10px;
+  color: #8a9aa7;
+}

@@ -986,6 +986,11 @@ export function vehicleModel(
   else if (asset === "bicycle") bicycle(g, color);
   else if (asset === "escooter") escooter(g, color);
   else if (asset === "tricycle") tricycle(g, color);
-  else roadCar(g, asset, color);
+  else if (asset === "custom") {
+    // Neutral stand-in until an uploaded GLB loads (or after it is deleted).
+    box(g, 1.5, 0.72, 2.6, color, 0, 0.36, 0, "paint", 0.08);
+    box(g, 1.42, 0.1, 2.52, C.dark, 0, 0.62, 0, "dark", 0.04);
+    box(g, 0.9, 0.4, 1.2, C.dark, 0, 0.87, 0.1, "dark", 0.06);
+  } else roadCar(g, asset, color);
   return finishModel(g);
 }

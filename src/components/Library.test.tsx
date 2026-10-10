@@ -1,7 +1,23 @@
 import { expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Library } from "./Library";
+import { registerModels, forgetModel } from "../assets/modelStore";
+
+const componentMeta = {
+  id: "pod-a",
+  name: "Pod A",
+  kind: "component" as const,
+  createdAt: "2026-10-10T01:00:00.000Z",
+  sizeBytes: 4096,
+};
+const vehicleMeta = {
+  id: "pod-b",
+  name: "Pod B",
+  kind: "vehicle" as const,
+  createdAt: "2026-10-10T02:00:00.000Z",
+  sizeBytes: 8192,
+};
 
 function renderLibrary() {
   const onAdd = vi.fn();
@@ -117,4 +133,73 @@ it("adds Horizon hardware from its collection and exposes official solution reso
   expect(
     screen.queryByRole("button", { name: "Add RDK X5" }),
   ).not.toBeInTheDocument();
+});
+
+it("uploads a model, lists it, and uses it as a component or platform", async () => {
+  registerModels([componentMeta, vehicleMeta]);
+  const onAdd = vi.fn(),
+    onVehicle = vi.fn(),
+    onUpload = vi.fn().mockResolvedValue(undefined),
+    onDelete = vi.fn().mockResolvedValue(undefined);
+  render(
+    <Library
+      onAdd={onAdd}
+      onVehicle={onVehicle}
+      vehicle="car"
+      close={vi.fn()}
+      customModels={[componentMeta, vehicleMeta]}
+      onUploadModel={onUpload}
+      onDeleteModel={onDelete}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /Models 2/ }));
+  await user.click(screen.getByRole("button", { name: "Use Pod A" }));
+  expect(onAdd).toHaveBeenCalledWith("custom", componentMeta.id);
+  await user.click(screen.getByRole("button", { name: "Use Pod B" }));
+  expect(onVehicle).toHaveBeenCalledWith("custom", vehicleMeta.id);
+  await user.click(screen.getByRole("button", { name: "Delete Pod A" }));
+  expect(onDelete).toHaveBeenCalledWith(componentMeta.id);
+  // Uploads carry the chosen usage and the typed name (or the file's).
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Upload usage" }),
+    "vehicle",
+  );
+  await user.type(screen.getByRole("textbox", { name: "Model name" }), "Rover");
+  const file = new File([new ArrayBuffer(64)], "rover.glb");
+  await user.upload(screen.getByLabelText("Upload GLB"), file);
+  await waitFor(() =>
+    expect(onUpload).toHaveBeenCalledWith(file, "vehicle", "Rover"),
+  );
+  forgetModel("pod-a");
+  forgetModel("pod-b");
+});
+
+it("shows upload failures inline and lists uploads in the parts grid", async () => {
+  registerModels([componentMeta]);
+  const onUpload = vi
+    .fn()
+    .mockRejectedValue(new Error("Only binary glTF (.glb) models are supported."));
+  render(
+    <Library
+      onAdd={vi.fn()}
+      onVehicle={vi.fn()}
+      vehicle="car"
+      close={vi.fn()}
+      customModels={[componentMeta]}
+      onUploadModel={onUpload}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: /Models 1/ }));
+  const file = new File([new ArrayBuffer(16)], "broken.glb");
+  await user.upload(screen.getByLabelText("Upload GLB"), file);
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(/Only binary glTF/),
+  );
+  await user.click(screen.getByRole("button", { name: "Components 67" }));
+  expect(
+    screen.getByRole("button", { name: "Add Pod A" }),
+  ).toBeInTheDocument();
+  forgetModel("pod-a");
 });

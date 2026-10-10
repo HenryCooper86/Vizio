@@ -67,7 +67,11 @@ describe("interaction catalog integrity", () => {
         0,
       );
     for (const [asset, ports] of Object.entries(PORTS)) {
-      expect(ASSETS.some((a) => a.id === asset)).toBe(true);
+      // "custom" is the uploaded-model asset; its ports are defined directly.
+      expect(
+        asset === "custom" || ASSETS.some((a) => a.id === asset),
+        `ports for unknown ${asset}`,
+      ).toBe(true);
       const ids = ports.map((p) => p.id);
       expect(new Set(ids).size).toBe(ids.length);
       for (const port of ports)
