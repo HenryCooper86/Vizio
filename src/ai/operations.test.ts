@@ -523,3 +523,43 @@ describe("assistant platform switching", () => {
     registerModels([]);
   });
 });
+
+describe("context compression", () => {
+  it("keeps small concepts verbatim", () => {
+    const context = buildContext(createStarterProject(), []);
+    expect(context).toContain("Current project: ");
+    expect(context).not.toContain("compact form");
+  });
+
+  it("compacts large concepts while keeping real ids and connection tuples", () => {
+    const base = createProject("Large concept");
+    const parts = Array.from({ length: 60 }, (_, i) =>
+      makeComponent("camera", { x: i * 20, y: i * 10 }),
+    );
+    base.items = parts;
+    base.connections = parts.slice(1).map((part, i) => ({
+      id: `edge-${i}`,
+      source: parts[0].id,
+      target: part.id,
+      kind: "data" as const,
+      technology: "Ethernet",
+      label: "",
+      arrow: true,
+      color: "#000000",
+    }));
+    const context = buildContext(base, []);
+    expect(context).toContain("Current project (compact): ");
+    expect(context).toContain("compact form");
+    // Connection tuples carry the medium; no per-item pose3d blobs appear.
+    expect(context).toContain('"data","Ethernet"');
+    const projectSection = context.slice(
+      context.indexOf("Current project (compact): "),
+    );
+    expect(projectSection).not.toContain('"rx":0,"ry":0,"rz":0,"scale":1');
+    // The project section drops full-document markers like schemaVersion.
+    expect(projectSection).not.toContain('"schemaVersion":3');
+    // Full-size estimate should be materially larger than the compact one.
+    const compactSection = context.slice(context.indexOf("Current project (compact): "));
+    expect(compactSection.length).toBeLessThan(JSON.stringify(base).length);
+  });
+});

@@ -7,6 +7,7 @@ import {
 } from "./projects";
 import { createId } from "./id";
 import { mountDefinition, mountPlacement2d, mountPose3d } from "../assets/interactions";
+import { showcaseScenes } from "../spatial/showcase";
 import type { Project, ComponentAsset } from "./types";
 export const TEMPLATES = [
   {
@@ -53,9 +54,16 @@ export const TEMPLATES = [
     description: "Journey 6P assisted-driving concept with generic sensors.",
     vehicle: "suv",
   },
+  {
+    id: "tour",
+    name: "Feature tour",
+    description: "Every Vizio capability in one guided concept.",
+    vehicle: "car",
+  },
 ] as const;
 export type TemplateId = (typeof TEMPLATES)[number]["id"];
 export function createTemplate(id: TemplateId): Project {
+  if (id === "tour") return createTourTemplate();
   if (id === "horizonmono" || id === "horizonsuperdrive")
     return createHorizonTemplate(id === "horizonsuperdrive");
   if (id === "adas") return createStarterProject();
@@ -307,5 +315,107 @@ function createHorizonTemplate(superDrive: boolean): Project {
       ? "Horizon SuperDrive (HSD)\n\nAssisted-driving solution based on Journey 6P.\n\nIllustrative layout, not an official BOM. Cameras are generic placeholders. Positions, connections and dimensions are conceptual.\n\nOfficial reference: horizon.auto/en/solutions/horizon-superdrive"
       : "Horizon Mono 6\n\nSmart-camera ADAS solution based on Journey 6B. Processing is integrated in the Mono 6 reference module.\n\nIllustrative layout, not an official BOM. Additional cameras are generic placeholders.\n\nOfficial reference: horizon.auto/en/solutions/horizon-mono",
   });
+  return p;
+}
+
+/**
+ * A guided concept that exercises the whole product: mounted sensors,
+ * hardware-typed wiring with ports, advisory findings worth reading, saved
+ * presentation scenes, and a narrating note pointing at each control.
+ */
+function createTourTemplate(): Project {
+  const p = createProject("Feature tour");
+  p.vehicle = makeVehicle("car", "top");
+  const host = p.vehicle;
+  const mounted: { asset: ComponentAsset; mountId: string }[] = [
+    { asset: "lidar", mountId: "roof" },
+    { asset: "camera", mountId: "windshield" },
+    { asset: "thermal", mountId: "trunk" },
+  ];
+  const parts = mounted.map(({ asset, mountId }) => {
+    const part = makeComponent(asset, { x: 0, y: 0 });
+    const mount = mountDefinition({ asset: "car" }, mountId)!;
+    part.mount = { hostId: host.id, mountId: mount.id };
+    Object.assign(part, mountPlacement2d(host, part, host.view, mount, part.mount));
+    part.pose3d = mountPose3d(
+      { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 },
+      1,
+      mount,
+      part.mount,
+    );
+    return part;
+  });
+  const [lidar, camera, thermal] = parts;
+  const battery = makeComponent("battery", { x: 140, y: 480 });
+  const ecu = makeComponent("ecu", { x: 780, y: 470 });
+  const gnss = makeComponent("gnss", { x: 420, y: 620 });
+  p.items = [
+    ...parts,
+    battery,
+    ecu,
+    gnss,
+    {
+      ...makeNote({ x: 80, y: 120 }),
+      label: "Guided tour",
+      width: 300,
+      height: 260,
+      text: "Guided tour\n\n1. Select a mounted sensor — it follows the car; M mounts free parts.\n2. Properties shows the wiring: power, data, and ports with mediums.\n3. Prototype checks flag the unpowered GNSS and the unconnected lidar output on purpose.\n4. 3D → Present & record plays the saved showcase scenes.\n5. Export offers share links, bundles, summaries and CSV.",
+    },
+  ];
+  p.connections = [
+    {
+      id: createId(),
+      source: battery.id,
+      target: ecu.id,
+      kind: "power",
+      technology: "12 V DC",
+      sourcePort: "power-out",
+      targetPort: "power-in",
+      label: "Main supply",
+      arrow: true,
+      color: "#8499AB",
+    },
+    {
+      id: createId(),
+      source: battery.id,
+      target: camera.id,
+      kind: "power",
+      technology: "12 V DC",
+      label: "",
+      arrow: true,
+      color: "#8499AB",
+    },
+    {
+      id: createId(),
+      source: camera.id,
+      target: ecu.id,
+      kind: "data",
+      technology: "MIPI CSI-2",
+      sourcePort: "video",
+      targetPort: "can",
+      label: "Front video",
+      arrow: true,
+      color: "#8499AB",
+    },
+    {
+      id: createId(),
+      source: thermal.id,
+      target: ecu.id,
+      kind: "data",
+      technology: "Ethernet",
+      label: "",
+      arrow: true,
+      color: "#8499AB",
+    },
+  ];
+  // GNSS stays unpowered and the lidar output stays unwired on purpose so
+  // the advisory panel demonstrates itself on first open.
+  p.presentation = { scenes: showcaseScenes(p) };
+  if (p.presentation.scenes[0])
+    p.presentation.scenes[0] = {
+      ...p.presentation.scenes[0],
+      name: "Tour overview",
+      caption: "The full tour concept: platform, mounted sensors, power and data.",
+    };
   return p;
 }

@@ -232,3 +232,10 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Pressing M with a free component selected mounts it onto the first compatible free position (vehicle first, catalog mount order), one undo step, with a banner when nothing accepts the part. The key is documented in the controls table and follows the typing-target guard.
 - The revisions dialog gains **Compare with current**: side-by-side 2D snapshots of the selected revision and the live concept, plus a plain-language delta from a pure `revisionDiff` (parts added/removed/renamed, mount changes, connections added/removed, platform swaps; "Only positions moved" when the structure matches). The control disables itself for revisions already identical to the current concept.
 - Release checks: 625 tests pass across 58 files; TypeScript, production build and `git diff --check` pass.
+
+## Feature tour, selector previews, and assistant compression — 2026-10-10
+
+- A **Feature tour** template opens a guided concept that exercises the product end to end: three sensors mounted through real car mounts, power and data wiring with mediums and ports (12 V DC, MIPI CSI-2 with port labels, Ethernet), a deliberately unpowered GNSS and unwired lidar output so the advisory panel demonstrates itself, a narrating note, and three auto-framed showcase scenes with a tour caption.
+- Both vehicle selectors show the uploaded platform's rendered preview beside the select whenever a custom platform is active, so the 2D and 3D headers confirm which model is in play at a glance.
+- The assistant context compresses large concepts: beyond 40 items, 80 connections, or 60 KB, the embedded project switches to a compact form — items keep ids/assets/labels/x/y/mounts, notes keep text, connections collapse to [source, target, kind, medium, label] tuples (no operation references connection ids), and per-item pose3d drops out in favor of the effective-poses list. A prompt note explains the form; small concepts stay verbatim.
+- Release checks: 629 tests pass across 59 files; TypeScript, production build and `git diff --check` pass.

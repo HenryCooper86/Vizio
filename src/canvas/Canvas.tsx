@@ -25,7 +25,8 @@ import {
 } from "../editor/geometry";
 import { makeComponent, makeNote } from "../model/projects";
 import { ASSETS, VEHICLES } from "../assets/catalog";
-import { customModelsOf } from "../assets/modelStore";
+import { customModelsOf, modelMeta } from "../assets/modelStore";
+import { CustomArt } from "../assets/CustomArt";
 import {
   findCompatibleMounts,
   hostNear,
@@ -325,6 +326,23 @@ export function Canvas({
                 </option>
               ))}
             </select>
+            {editor.project.vehicle?.asset === "custom" &&
+              editor.project.vehicle.customModelId && (
+                <span
+                  className="vehicle-preview"
+                  title={
+                    modelMeta(editor.project.vehicle.customModelId)?.name ??
+                    "Uploaded platform"
+                  }
+                >
+                  <svg viewBox="0 0 100 100" aria-hidden="true">
+                    <CustomArt
+                      customModelId={editor.project.vehicle.customModelId}
+                      color="#C4D4E1"
+                    />
+                  </svg>
+                </span>
+              )}
             <ChevronDown size={12} />
           </span>
           <VisualStyleControl editor={editor} />

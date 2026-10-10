@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
-import { customModelsOf } from "../assets/modelStore";
+import { customModelsOf, modelMeta } from "../assets/modelStore";
+import { CustomArt } from "../assets/CustomArt";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
 import { showcaseScenes } from "./showcase";
@@ -129,6 +130,23 @@ export default function SpatialCanvas({
               </option>
             ))}
           </select>
+          {editor.project.vehicle?.asset === "custom" &&
+            editor.project.vehicle.customModelId && (
+              <span
+                className="vehicle-preview"
+                title={
+                  modelMeta(editor.project.vehicle.customModelId)?.name ??
+                  "Uploaded platform"
+                }
+              >
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <CustomArt
+                    customModelId={editor.project.vehicle.customModelId}
+                    color="#C4D4E1"
+                  />
+                </svg>
+              </span>
+            )}
           <VisualStyleControl editor={editor} />
         </div>
       </div>
