@@ -5,6 +5,8 @@ const settings: Settings = {
   provider: "openai",
   model: "test-model",
   apiKey: "test-credential",
+  baseUrl: "https://api.openai.com/v1",
+  tools: null,
 };
 const edits = { operations: [{ type: "rename_project", name: "A concept" }] };
 const completion = (overrides = {}) => ({
@@ -188,4 +190,41 @@ describe("assistant provider adapter", () => {
     controller.abort();
     await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
+});
+it("uses provider request options and omits edit tools for a tested text-only connection", async () => {
+  respond({
+    choices: [
+      {
+        finish_reason: "stop",
+        message: { content: "A thought", tool_calls: null },
+      },
+    ],
+  });
+  expect(
+    await run({
+      provider: "minimax",
+      baseUrl: "https://api.minimax.io/v1",
+      tools: false,
+    }),
+  ).toEqual({ text: "A thought" });
+  const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+  expect(body.reasoning_split).toBe(true);
+  expect(body.tools).toBeUndefined();
+  expect(body.tool_choice).toBeUndefined();
+});
+it("strips Anthropic reasoning blocks and signatures from visible answers", async () => {
+  respond({
+    stop_reason: "end_turn",
+    content: [
+      {
+        type: "thinking",
+        thinking: "private reasoning",
+        signature: "secret signature",
+      },
+      { type: "text", text: "A thought" },
+    ],
+  });
+  expect(
+    await run({ provider: "anthropic", baseUrl: "https://api.anthropic.com" }),
+  ).toEqual({ text: "A thought" });
 });

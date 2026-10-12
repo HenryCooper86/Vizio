@@ -196,6 +196,8 @@ export function AssistantPanel({
     provider: "openai",
     model: "",
     apiKey: "",
+    baseUrl: "https://api.openai.com/v1",
+    tools: null,
   });
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
@@ -460,6 +462,10 @@ export function AssistantPanel({
                   provider: event.target.value,
                   model: "",
                   apiKey: "",
+                  baseUrl:
+                    PROVIDERS.find((p) => p.id === event.target.value)
+                      ?.baseUrl ?? "https://api.openai.com/v1",
+                  tools: null,
                 })
               }
             >

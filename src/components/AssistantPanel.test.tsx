@@ -124,6 +124,8 @@ it("sends committed context, renders plain text, and stores only chat text", asy
         provider: "openai",
         model: "test-model",
         apiKey: "test-secret-never-store",
+        baseUrl: "https://api.openai.com/v1",
+        tools: null,
       },
     }),
   );
