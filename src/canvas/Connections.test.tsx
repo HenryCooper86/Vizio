@@ -47,8 +47,12 @@ function Harness({ project = fixture() }: { project?: Project }) {
       <Canvas editor={editor} />
       <button onClick={editor.undo}>Undo</button>
       <button onClick={editor.redo}>Redo</button>
+      <button onClick={() => editor.setViewport({ x: 0, y: 0, zoom: 0.2 })}>
+        Small viewport
+      </button>
       <output data-testid="project">{JSON.stringify(editor.project)}</output>
       <output data-testid="selection">{editor.selection}</output>
+      <output data-testid="viewport">{JSON.stringify(editor.viewport)}</output>
     </>
   );
 }
@@ -170,6 +174,72 @@ it("cancels a captured drag on interruption and can start again", () => {
   tap(port("Compute · Ethernet"));
   expect(project().connections).toHaveLength(1);
 });
+it.each(["pointercancel", "Escape"])(
+  "waits for the second tap to finish and cancels it on %s",
+  (interruption) => {
+    render(<Harness />);
+    tap(port("Recorder · Ethernet"));
+    const target = port("Compute · Ethernet");
+    fireEvent.pointerDown(target, { pointerId: 1, button: 0 });
+    expect(project().connections).toHaveLength(0);
+    if (interruption === "Escape") fireEvent.keyDown(window, { key: "Escape" });
+    else fireEvent.pointerCancel(target, { pointerId: 1 });
+    fireEvent.pointerUp(target, { pointerId: 1, button: 0 });
+    expect(project().connections).toHaveLength(0);
+    expect(screen.queryByLabelText("Connection preview")).toBeNull();
+    tap(port("Recorder · Ethernet"));
+    tap(target);
+    expect(project().connections).toHaveLength(1);
+  },
+);
+it("leaves a wire unchanged when the second reconnection tap is cancelled", () => {
+  render(<Harness />);
+  tap(port("Recorder · Ethernet"));
+  tap(port("Compute · Ethernet"));
+  const original = project().connections[0];
+  fireEvent.keyDown(screen.getByRole("button", { name: "Reconnect target" }), {
+    key: "Enter",
+  });
+  expect(screen.getByLabelText("Connection preview")).toBeInTheDocument();
+  const target = port("Spare compute · Ethernet");
+  fireEvent.pointerDown(target, { pointerId: 1, button: 0 });
+  expect(project().connections[0]).toEqual(original);
+  fireEvent.pointerCancel(target, { pointerId: 1 });
+  fireEvent.pointerUp(target, { pointerId: 1, button: 0 });
+  expect(project().connections[0]).toEqual(original);
+  expect(screen.queryByLabelText("Connection preview")).toBeNull();
+});
+it.each(["Space", "middle button"])(
+  "pans a pending connection with %s and can then finish it",
+  (control) => {
+    render(<Harness />);
+    tap(port("Recorder · Ethernet"));
+    const canvas = screen.getByLabelText("Concept canvas");
+    const before = JSON.parse(screen.getByTestId("viewport").textContent!);
+    if (control === "Space")
+      fireEvent.keyDown(window, { code: "Space", key: " " });
+    fireEvent.pointerDown(canvas, {
+      pointerId: 1,
+      button: control === "Space" ? 0 : 1,
+      clientX: 200,
+      clientY: 200,
+    });
+    fireEvent.pointerMove(canvas, {
+      pointerId: 1,
+      clientX: 300,
+      clientY: 250,
+    });
+    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    if (control === "Space")
+      fireEvent.keyUp(window, { code: "Space", key: " " });
+    const after = JSON.parse(screen.getByTestId("viewport").textContent!);
+    expect(after).toMatchObject({ x: before.x + 100, y: before.y + 50 });
+    expect(screen.getByLabelText("Connection preview")).toBeInTheDocument();
+    expect(project().connections).toHaveLength(0);
+    tap(port("Compute · Ethernet"));
+    expect(project().connections).toHaveLength(1);
+  },
+);
 it("reconnects with the keyboard without manufacturing a pointer gesture", () => {
   render(<Harness />);
   tap(port("Recorder · Ethernet"));
@@ -208,4 +278,26 @@ it("treats visible ports as connection controls while the note tool is active", 
   tap(port("Compute · Ethernet"));
   expect(project().connections).toHaveLength(1);
   expect(project().items).toHaveLength(3);
+});
+it("separates tiny asset port hit targets at minimum zoom", () => {
+  const p = fixture();
+  p.items[0] = {
+    ...makeComponent("microcamera", { x: 300, y: 200 }),
+    id: "a",
+    label: "Camera",
+    width: 8,
+    height: 8,
+  };
+  render(<Harness project={p} />);
+  fireEvent.click(screen.getByText("Small viewport"));
+  const x = (name: string) =>
+    Number(
+      port(name)
+        .getAttribute("transform")!
+        .match(/translate\(([^ ]+)/)![1],
+    );
+  // At 20% zoom the 8px asset is 1.6px wide; its controls still need distinct hit areas.
+  expect(
+    (x("Camera · Sensor data") - x("Camera · Power in")) * 0.2,
+  ).toBeGreaterThanOrEqual(28);
 });

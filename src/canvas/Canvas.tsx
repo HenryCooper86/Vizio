@@ -228,11 +228,10 @@ export function Canvas({
         hit?.getAttribute("data-port-item") ??
         null,
     );
-    if (connections.move(e)) return;
     const g = gesture.current;
-    if (!g || g.pointer !== e.pointerId) return;
     const p = local(e.clientX, e.clientY);
-    if (g.mode === "pan") {
+    // Pending tap/keyboard connections can remain open while reaching other assets.
+    if (g?.mode === "pan" && g.pointer === e.pointerId) {
       editor.setViewport({
         ...g.viewport,
         x: g.viewport.x + p.x - g.start.x,
@@ -240,6 +239,8 @@ export function Canvas({
       });
       return;
     }
+    if (connections.move(e)) return;
+    if (!g || g.pointer !== e.pointerId) return;
     const world = screenToWorld(p, g.viewport),
       item = g.item!,
       dx = world.x - g.start.x,

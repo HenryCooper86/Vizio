@@ -29,6 +29,30 @@ export function sharedMedium(a: PortDefinition, b: PortDefinition) {
   const common = a.technologies.filter((t) => b.technologies!.includes(t));
   return common.length === 1 ? common[0] : undefined;
 }
+/** Editor-only controls stay usable for tiny parts at any supported zoom. */
+export function portControls(item: ComponentItem, zoom: number) {
+  const anchors = portAnchors(item);
+  return anchors.map((anchor) => {
+    const left = anchor.port.direction === "in";
+    const peers = anchors.filter((a) => (a.port.direction === "in") === left);
+    const width = Math.max(item.width, 44 / zoom);
+    const height = Math.max(item.height, ((peers.length + 1) * 28) / zoom);
+    const offset = rotate(
+      {
+        x: ((left ? -1 : 1) * (width - item.width)) / 2,
+        y:
+          (height - item.height) *
+          ((peers.indexOf(anchor) + 1) / (peers.length + 1) - 0.5),
+      },
+      item.rotation,
+    );
+    return {
+      ...anchor,
+      anchor: anchor.point,
+      point: { x: anchor.point.x + offset.x, y: anchor.point.y + offset.y },
+    };
+  });
+}
 export function curveBetween(
   start: Point,
   end: Point,

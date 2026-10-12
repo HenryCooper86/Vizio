@@ -3,7 +3,7 @@ import type { ComponentItem } from "../model/types";
 import {
   connectionRoute,
   curveBetween,
-  portAnchors,
+  portControls,
 } from "../editor/connectionGeometry";
 import { connectionVisuals } from "./Scene";
 import {
@@ -29,9 +29,13 @@ export function ConnectionControls({
   const components = editor.project.items.filter(
     (i): i is ComponentItem => i.kind === "component",
   );
-  const previewStart = draft
-    ? resolveEndpoint(editor.project, draft.from)?.anchor?.point
-    : undefined;
+  const controlOf = (ref: { item: string; port?: string }) => {
+    const endpoint = resolveEndpoint(editor.project, ref);
+    return endpoint
+      ? portControls(endpoint.item, zoom).find((p) => p.port.id === ref.port)
+      : undefined;
+  };
+  const previewStart = draft ? controlOf(draft.from)?.point : undefined;
   const rewiringEdge = draft?.rewire
     ? editor.project.connections.find((e) => e.id === draft.rewire!.id)
     : undefined;
@@ -41,9 +45,7 @@ export function ConnectionControls({
   const start =
     previewStart ??
     (draft?.rewire?.end === "source" ? legacyRoute?.end : legacyRoute?.start);
-  const target = draft?.target
-    ? resolveEndpoint(editor.project, draft.target)?.anchor
-    : undefined;
+  const target = draft?.target ? controlOf(draft.target) : undefined;
   const preview =
     start && draft
       ? curveBetween(
@@ -77,7 +79,7 @@ export function ConnectionControls({
             key={item.id}
             className={`component-ports ${visible ? "visible" : ""}`}
           >
-            {portAnchors(item).map(({ port, point, normal }) => {
+            {portControls(item, zoom).map(({ port, point, normal, anchor }) => {
               const candidate =
                 !!draft &&
                 draft.from.item !== item.id &&
@@ -119,6 +121,16 @@ export function ConnectionControls({
                     . Drag or choose this port, then another port.
                   </title>
                   <circle r={14 / zoom} fill="transparent" />
+                  <line
+                    x1={anchor.x - point.x}
+                    y1={anchor.y - point.y}
+                    x2={0}
+                    y2={0}
+                    stroke={color}
+                    strokeWidth={1 / zoom}
+                    opacity=".45"
+                    pointerEvents="none"
+                  />
                   <circle
                     className="port-dot"
                     r={(hot ? 6 : 4.5) / zoom}

@@ -12,6 +12,7 @@ import {
   connectionRoute,
   curveBetween,
   portAnchors,
+  portControls,
   sharedMedium,
 } from "../editor/connectionGeometry";
 import { screenToWorld } from "../editor/geometry";
@@ -142,7 +143,9 @@ export function useConnectionGesture(
     update({
       from: endpoint,
       kind: found.anchor.port.kind,
-      cursor: found.anchor.point,
+      cursor: portControls(found.item, current.viewport.zoom).find(
+        (p) => p.port.id === endpoint.port,
+      )!.point,
       base: current.committedProject,
       tool: current.tool,
     });
@@ -171,19 +174,20 @@ export function useConnectionGesture(
     }
     e.preventDefault();
     if (ref.current?.pointer) return true;
-    if (endpoint && ref.current) {
-      commit(endpoint);
-      return true;
-    }
     const current = latest.current;
     let next: Draft | undefined;
-    if (endpoint) {
+    if (endpoint && ref.current) {
+      // A second tap is still a pointer gesture: only its release may commit.
+      next = ref.current;
+    } else if (endpoint) {
       const found = resolveEndpoint(current.project, endpoint);
       if (found?.anchor)
         next = {
           from: endpoint,
           kind: found.anchor.port.kind,
-          cursor: found.anchor.point,
+          cursor: portControls(found.item, current.viewport.zoom).find(
+            (p) => p.port.id === endpoint.port,
+          )!.point,
           base: current.committedProject,
           tool: current.tool,
         };
@@ -195,13 +199,16 @@ export function useConnectionGesture(
       next = ref.current ?? undefined;
     }
     if (next) {
-      next.pointer = {
-        id: e.pointerId,
-        x: e.clientX,
-        y: e.clientY,
-        moved: false,
-      };
-      update(next);
+      update({
+        ...next,
+        target: accepts(next, endpoint) ? endpoint : undefined,
+        pointer: {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          moved: false,
+        },
+      });
       svg.current?.setPointerCapture?.(e.pointerId);
     }
     return true;
