@@ -295,7 +295,7 @@ export default function App() {
       item.pose3d = { ...poseFor(item, editor.project), x: 0, z: 0 };
     editor.dispatch({ type: "add", item });
     editor.setSelection(item.id);
-    workspace.hide("library");
+    workspace.dismissCompact("library");
     if (asset === "custom") return;
     const host =
       mode === "2d"
@@ -570,7 +570,7 @@ export default function App() {
                     ? { customModelId }
                     : {}),
                 });
-                workspace.hide("library");
+                workspace.dismissCompact("library");
               },
             }}
           />

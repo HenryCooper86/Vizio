@@ -63,6 +63,9 @@ export function useWorkspace(bounds: Bounds, compact: boolean) {
     isVisible,
     show,
     hide,
+    dismissCompact(id: PanelId) {
+      if (compact) setActiveCompact((prev) => (prev === id ? null : prev));
+    },
     bringForward,
     setFocus,
     toggle(id: PanelId) {

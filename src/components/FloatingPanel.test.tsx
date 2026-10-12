@@ -210,3 +210,38 @@ it("keeps workspace controls usable when preference writes are blocked", () => {
   act(() => result.current.show("library"));
   expect(result.current.isVisible("library")).toBe(true);
 });
+
+it.each(["Move", "Resize"])(
+  "cancels %s pointer gestures with Escape while focus stays outside the panel",
+  (mode) => {
+    render(<Harness />);
+    const outside = screen.getByRole("button", { name: "Reopen panel" });
+    outside.focus();
+    const handle = screen.getByRole("button", {
+      name: `${mode} Properties panel`,
+    });
+    drag(handle, 180, 160);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(rect()).toEqual({ x: 12, y: 12, width: 280, height: 240 });
+    drag(handle, 125, 120);
+    fireEvent.pointerUp(handle, { pointerId: 1 });
+    expect(rect()).toEqual(
+      mode === "Move"
+        ? { x: 37, y: 32, width: 280, height: 240 }
+        : { x: 12, y: 12, width: 305, height: 260 },
+    );
+  },
+);
+it("dismisses a compact library after insertion while retaining its desktop visibility", () => {
+  const { result, rerender } = renderHook(
+    ({ compact }) => useWorkspace({ width: 800, height: 600 }, compact),
+    { initialProps: { compact: true } },
+  );
+  act(() => result.current.show("library"));
+  act(() => result.current.dismissCompact("library"));
+  expect(result.current.isVisible("library")).toBe(false);
+  expect(result.current.prefs.panels.library.visible).toBe(true);
+  rerender({ compact: false });
+  expect(result.current.isVisible("library")).toBe(true);
+});

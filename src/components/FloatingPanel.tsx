@@ -46,6 +46,7 @@ type Gesture = {
   y: number;
   start: PanelRect;
   preview: PanelRect;
+  cleanup: () => void;
 };
 const directions: Record<string, [number, number]> = {
   ArrowLeft: [-16, 0],
@@ -80,6 +81,7 @@ export function FloatingPanel(props: FloatingPanelProps) {
     const g = gesture.current;
     if (!g) return;
     gesture.current = null;
+    g.cleanup();
     setPreview(null);
     try {
       if (g.node.hasPointerCapture?.(g.pointer))
@@ -111,6 +113,13 @@ export function FloatingPanel(props: FloatingPanelProps) {
     event.preventDefault();
     event.stopPropagation();
     const initial = clampPanelRect(rect, bounds);
+    const escape = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key !== "Escape") return;
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      end(true);
+    };
+    window.addEventListener("keydown", escape, true);
     gesture.current = {
       mode,
       pointer: event.pointerId,
@@ -119,6 +128,7 @@ export function FloatingPanel(props: FloatingPanelProps) {
       y: event.clientY,
       start: initial,
       preview: initial,
+      cleanup: () => window.removeEventListener("keydown", escape, true),
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setPreview(initial);

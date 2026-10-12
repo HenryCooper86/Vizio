@@ -70,3 +70,21 @@ it("restores the chosen workspace after focus mode and chrome hiding", async () 
   ).toBeNull();
   expect(screen.queryByRole("toolbar", { name: "Canvas tools" })).toBeNull();
 });
+
+it("keeps the desktop library available for repeated component additions and platform selection", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Add Micro camera" }));
+  expect(screen.getByRole("region", { name: "Asset library" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Add Micro IMU" }));
+  expect(screen.getByRole("region", { name: "Asset library" })).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Vehicles 10" }));
+  await user.click(
+    screen.getByRole("button", { name: "Motorcycle" }),
+  );
+  expect(screen.getByRole("region", { name: "Asset library" })).toBeVisible();
+  expect(
+    JSON.parse(localStorage.getItem("vizio.workspace.panels.v1")!).panels
+      .library.visible,
+  ).toBe(true);
+});
