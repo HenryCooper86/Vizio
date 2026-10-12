@@ -8,7 +8,8 @@
   border-radius: 10px;
   background: var(--panel);
   box-shadow: 0 3px 16px #26374612;
-  overflow: hidden;
+  overflow: clip;
+  container: workspace-panel / size;
 }
 .workspace-canvas-layout {
   position: relative;
@@ -50,6 +51,11 @@
 }
 .workspace-canvas-layout .floating-panel .library-tabs {
   margin-top: 14px;
+}
+.workspace-canvas-layout .floating-panel .library {
+  height: auto;
+  min-height: 100%;
+  overflow: visible;
 }
 .workspace-canvas-layout .floating-panel .inspector-content {
   min-height: 0;
@@ -196,7 +202,21 @@
 .floating-panel-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.floating-panel-body:has(> .library),
+.floating-panel-body:has(> .checks-panel) {
+  scrollbar-gutter: stable;
+}
+.workspace-canvas-layout .floating-panel .inspector-content,
+.workspace-canvas-layout .floating-panel .item-list-scroll,
+.workspace-canvas-layout .floating-panel .assistant-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .panel-resize-handle {
   position: absolute;
@@ -244,6 +264,52 @@
   .floating-panel:has(.assistant-panel)
   .floating-panel-body {
   overflow: hidden;
+}
+/* Short frames scroll as a whole so settings and the composer stay reachable. */
+@container workspace-panel (max-height: 480px) {
+  .workspace-canvas-layout
+    .floating-panel:has(.assistant-panel)
+    .floating-panel-body {
+    overflow: auto;
+    scrollbar-gutter: stable;
+  }
+  .workspace-canvas-layout .floating-panel .assistant-panel {
+    height: auto;
+    min-height: 100%;
+  }
+  .workspace-canvas-layout .floating-panel .assistant-scroll {
+    flex: none;
+    overflow: visible;
+  }
+}
+@container workspace-panel (max-width: 480px) {
+  .workspace-canvas-layout .floating-panel .mount-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .workspace-canvas-layout .floating-panel .mount-name,
+  .workspace-canvas-layout .floating-panel .mount-row select,
+  .workspace-canvas-layout .floating-panel .mount-row > button {
+    grid-column: 1 / -1;
+  }
+  .workspace-canvas-layout .floating-panel .mount-name,
+  .workspace-canvas-layout .floating-panel .mount-row select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+  .workspace-canvas-layout .floating-panel .mount-axis {
+    min-width: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .workspace-canvas-layout .floating-panel .mount-axis input {
+    width: 100%;
+    min-width: 0;
+  }
+  .workspace-canvas-layout .floating-panel .mount-row > button {
+    justify-self: end;
+  }
 }
 /* Central canvas controls remain reachable beside the default floating panels. */
 .workspace-canvas-layout .spatial-area .spatial-camera {
