@@ -4,7 +4,7 @@ import {
   CircleAlert,
   Info,
   Settings2,
-  ShieldCheck,
+  ListChecks,
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import {
@@ -56,7 +56,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         aria-expanded={packsOpen}
         onClick={() => setPacksOpen((v) => !v)}
       >
-        <Settings2 size={13} /> Advisory packs
+        <Settings2 size={16} /> Advisory packs
       </button>
       {packsOpen && (
         <div className="packs-list">
@@ -103,7 +103,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
     return (
       <section className="checks-panel ok" aria-label="Prototype checks">
         <p>
-          <ShieldCheck size={15} />{" "}
+          <ListChecks size={16} />{" "}
           {disabled.size
             ? `No findings in enabled packs · ${hiddenCount} hidden`
             : "No prototype findings"}
@@ -118,6 +118,10 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
             {CHECK_PACKS.find((p) => p.id === [...disabled][0])?.label}”
           </button>
         )}
+        <p className="checks-note">
+          Advisory — Vizio does not certify designs. Preferences are saved with
+          this concept.
+        </p>
       </section>
     );
   const warnings = findings.filter((f) => f.severity === "warning").length;
@@ -129,13 +133,13 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         aria-label={`${findings.length} prototype findings. ${warnings} warnings.`}
         onClick={() => setOpen((v) => !v)}
       >
-        {warnings ? <CircleAlert size={15} /> : <Info size={15} />}
+        {warnings ? <CircleAlert size={16} /> : <Info size={16} />}
         <span>
           {findings.length} finding{findings.length > 1 ? "s" : ""}
           {warnings ? ` · ${warnings} warning${warnings > 1 ? "s" : ""}` : ""}
           {hiddenCount ? ` · ${hiddenCount} hidden` : ""}
         </span>
-        <ChevronDown size={13} className={open ? "rotated" : ""} />
+        <ChevronDown size={12} className={open ? "rotated" : ""} />
       </button>
       {open && (
         <ul>
@@ -151,9 +155,9 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
                 }
               >
                 {finding.severity === "warning" ? (
-                  <CircleAlert size={13} />
+                  <CircleAlert size={16} />
                 ) : (
-                  <Info size={13} />
+                  <Info size={16} />
                 )}
                 {finding.message}
               </button>

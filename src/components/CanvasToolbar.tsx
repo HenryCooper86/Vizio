@@ -43,7 +43,7 @@ export function CanvasToolbar({
           className={editor.tool === t.id ? "active" : ""}
           onClick={() => editor.setTool(t.id)}
         >
-          <t.icon size={19} />
+          <t.icon size={20} />
         </button>
       ))}
       <span className="toolbar-divider" />
@@ -54,7 +54,7 @@ export function CanvasToolbar({
         onClick={() => setGrid(!grid)}
         className={grid ? "subtle-active" : ""}
       >
-        <Grid2X2 size={18} />
+        <Grid2X2 size={20} />
       </button>
       <button
         aria-label="Snap to grid"
@@ -63,7 +63,7 @@ export function CanvasToolbar({
         onClick={() => setSnap(!snap)}
         className={snap ? "active" : ""}
       >
-        <Magnet size={18} />
+        <Magnet size={20} />
       </button>
     </div>
   );

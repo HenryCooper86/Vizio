@@ -1,9 +1,42 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
 import { createTemplate } from "../model/templates";
 import { createRepository } from "../storage/repository";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("keeps compact tools keyboard operable and returns dialog focus to their trigger", async () => {
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    matches: true,
+    media,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return true;
+    },
+  }));
+  const { user } = setup();
+  const tools = screen.getByRole("button", { name: "Studio tools" });
+  expect(screen.queryByRole("button", { name: "Revisions" })).toBeNull();
+  await user.click(tools);
+  expect(tools).toHaveAttribute("aria-expanded", "true");
+  await user.keyboard("{Escape}");
+  expect(tools).toHaveFocus();
+  expect(tools).toHaveAttribute("aria-expanded", "false");
+  await user.click(tools);
+  await user.click(screen.getByRole("button", { name: "Revisions" }));
+  const dialog = await screen.findByRole("dialog", { name: "Named revisions" });
+  await user.click(
+    within(dialog).getByRole("button", { name: "Close dialog" }),
+  );
+  expect(tools).toHaveFocus();
+  expect(tools).toHaveAttribute("aria-expanded", "false");
+});
 
 function setup() {
   const p = createTemplate("helmet"),
@@ -13,6 +46,28 @@ function setup() {
   render(<App />);
   return { p, repository, user: userEvent.setup() };
 }
+it("opens the current engineering review directly and returns to the brief", async () => {
+  const { p, user } = setup();
+  await user.click(screen.getByRole("button", { name: "Engineering review" }));
+  const report = await screen.findByRole(
+    "dialog",
+    {
+      name: "Engineering review report",
+    },
+    { timeout: 5000 },
+  );
+  expect(within(report).getByText(p.review!.brief.outcome)).toBeInTheDocument();
+  await user.click(
+    within(report).getByRole("button", { name: "Back to brief" }),
+  );
+  expect(
+    await screen.findByRole(
+      "textbox",
+      { name: "Intended outcome" },
+      { timeout: 5000 },
+    ),
+  ).toHaveValue(p.review!.brief.outcome);
+}, 15000);
 it("edits the brief, saves it, and undoes the committed edit", async () => {
   const { p, repository, user } = setup();
   await user.click(screen.getByRole("button", { name: "Concept brief" }));

@@ -44,7 +44,7 @@ export default function ReviewReportDialog({
         <div className="report-actions">
           {onBack && (
             <button onClick={onBack}>
-              <ArrowLeft size={15} />
+              <ArrowLeft size={16} />
               Back to brief
             </button>
           )}
@@ -53,11 +53,11 @@ export default function ReviewReportDialog({
             disabled={busy}
             onClick={() => void download("html")}
           >
-            <Download size={15} />
+            <Download size={16} />
             {busy ? "Preparing report…" : "Download HTML report"}
           </button>
           <button disabled={busy} onClick={() => void download("md")}>
-            <FileText size={15} />
+            <FileText size={16} />
             Download Markdown
           </button>
         </div>

@@ -130,22 +130,6 @@
   font-size: 12px;
   line-height: 1.6;
 }
-@media (max-width: 1250px) {
-  .revision-action span {
-    display: none;
-  }
-  .revision-action {
-    padding: 8px;
-  }
-}
-@media (max-width: 759px) {
-  .revision-action {
-    width: 32px;
-    height: 36px;
-    padding: 0;
-    border: 0;
-  }
-}
 @media (max-width: 600px) {
   .revision-workspace {
     grid-template-columns: 1fr;
@@ -158,10 +142,5 @@
   }
   .revision-create input {
     min-width: 150px;
-  }
-}
-@media (max-width: 600px) {
-  .top-bar .project-breadcrumb input {
-    width: clamp(30px, calc(100vw - 330px), 110px);
   }
 }

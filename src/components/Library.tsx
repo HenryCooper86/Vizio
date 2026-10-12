@@ -7,10 +7,7 @@ import {
   searchAssets,
   VEHICLES,
 } from "../assets/catalog";
-import type {
-  CustomModelKind,
-  CustomModelMeta,
-} from "../assets/modelStore";
+import type { CustomModelKind, CustomModelMeta } from "../assets/modelStore";
 import { ComponentArt } from "../assets/ComponentArt";
 import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { CustomArt } from "../assets/CustomArt";
@@ -72,14 +69,14 @@ export function Library({
     <aside className="library panel" aria-label="Asset library">
       <div className="panel-heading">
         <span>
-          <Box size={17} /> Asset library
+          <Box size={20} /> Asset library
         </span>
         <button
           className="icon-button mobile-close"
           aria-label="Close library"
           onClick={close}
         >
-          <X size={17} />
+          <X size={20} />
         </button>
         <span className="count-badge desktop-only">
           {ASSETS.length + VEHICLES.length + customModels.length}
@@ -116,7 +113,6 @@ export function Library({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <kbd>⌕</kbd>
           </label>
           <div className="library-filters">
             <label>
@@ -222,8 +218,14 @@ export function Library({
                     onClick={() => onAdd("custom", m.id)}
                     draggable
                     onDragStart={(e) => {
-                      e.dataTransfer.setData("application/vizio-asset", "custom");
-                      e.dataTransfer.setData("application/vizio-custom-model", m.id);
+                      e.dataTransfer.setData(
+                        "application/vizio-asset",
+                        "custom",
+                      );
+                      e.dataTransfer.setData(
+                        "application/vizio-custom-model",
+                        m.id,
+                      );
                       e.dataTransfer.effectAllowed = "copy";
                     }}
                   >
@@ -333,7 +335,7 @@ export function Library({
               />
             </label>
             <label className="upload-cta">
-              <Upload size={15} />
+              <Upload size={16} />
               <span>Upload GLB</span>
               <input
                 type="file"
@@ -384,7 +386,7 @@ export function Library({
                   aria-label={`Delete ${m.name}`}
                   onClick={() => onDeleteModel?.(m.id)}
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} />
                 </button>
               </div>
             ))}
@@ -451,7 +453,7 @@ export function Library({
       ) : null}
       <div className="library-tip">
         <span className="tip-icon">
-          <Plus size={15} />
+          <Plus size={16} />
         </span>
         <p>
           <strong>Build your idea, piece by piece.</strong>Click a part to add

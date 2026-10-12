@@ -1,4 +1,8 @@
-import { assetDefinition, fullCircleCoverage, VEHICLES } from "../assets/catalog";
+import {
+  assetDefinition,
+  fullCircleCoverage,
+  VEHICLES,
+} from "../assets/catalog";
 import {
   CONNECTION_KINDS,
   MOUNTS,
@@ -27,6 +31,8 @@ import {
   ScanLine,
   Pin,
   Unlink,
+  StickyNote,
+  ExternalLink,
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import { allItems, type ItemPatch } from "../editor/commands";
@@ -81,14 +87,14 @@ export function Inspector({
     <aside className="inspector panel" aria-label="Properties">
       <div className="panel-heading">
         <span>
-          <SlidersHorizontal size={17} /> Properties
+          <SlidersHorizontal size={20} /> Properties
         </span>
         <button
           className="icon-button inspector-close"
           aria-label="Close properties"
           onClick={close}
         >
-          <X size={17} />
+          <X size={20} />
         </button>
       </div>
       <div className="inspector-content">
@@ -108,9 +114,9 @@ export function Inspector({
                     />
                   </svg>
                 ) : item.kind === "note" ? (
-                  <span>✎</span>
+                  <StickyNote size={24} />
                 ) : (
-                  <ScanLine size={25} />
+                  <ScanLine size={24} />
                 )}
               </span>
               <div>
@@ -166,7 +172,10 @@ export function Inspector({
               (() => {
                 if (item.mount) {
                   const mount = (() => {
-                    const host = resolveHost(editor.project, item.mount!.hostId);
+                    const host = resolveHost(
+                      editor.project,
+                      item.mount!.hostId,
+                    );
                     return host
                       ? mountDefinition(host, item.mount!.mountId)
                       : null;
@@ -323,7 +332,7 @@ export function Inspector({
                     target="_blank"
                     rel="noreferrer"
                   >
-                    Product reference ↗
+                    Product reference <ExternalLink size={16} />
                   </a>
                 )}
               </div>
@@ -404,7 +413,7 @@ export function Inspector({
                   editor.dispatch({ type: "duplicate", id: item.id })
                 }
               >
-                <Copy size={15} /> Duplicate
+                <Copy size={16} /> Duplicate
               </button>
               <button
                 className="danger-subtle"
@@ -414,7 +423,7 @@ export function Inspector({
                   editor.setSelection(null);
                 }}
               >
-                <Trash2 size={15} /> Delete
+                <Trash2 size={16} /> Delete
               </button>
             </div>
             {item.kind !== "vehicle" && (
@@ -428,7 +437,7 @@ export function Inspector({
                     })
                   }
                 >
-                  <ArrowUp size={15} /> Forward
+                  <ArrowUp size={16} /> Forward
                 </button>
                 <button
                   onClick={() =>
@@ -439,7 +448,7 @@ export function Inspector({
                     })
                   }
                 >
-                  <ArrowDown size={15} /> Backward
+                  <ArrowDown size={16} /> Backward
                 </button>
               </div>
             )}
@@ -568,7 +577,7 @@ export function Inspector({
                 editor.setSelection(null);
               }}
             >
-              <Trash2 size={15} /> Delete connection
+              <Trash2 size={16} /> Delete connection
             </button>
           </>
         ) : (

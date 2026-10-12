@@ -32,6 +32,7 @@ import {
   History,
   Sparkles,
   FileText,
+  ClipboardList,
 } from "lucide-react";
 import { browserRepository, initialProject } from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
@@ -45,6 +46,9 @@ const AssistantPanel = lazy(() =>
 );
 const ConceptReviewDialog = lazy(
   () => import("./components/ConceptReviewDialog"),
+);
+const ReviewReportDialog = lazy(
+  () => import("./components/ReviewReportDialog"),
 );
 import { ExportMenu } from "./components/ExportMenu";
 import { Dialog } from "./components/Dialog";
@@ -61,6 +65,7 @@ export default function App() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [revisionDialog, setRevisionDialog] = useState(false);
   const [conceptReviewOpen, setConceptReviewOpen] = useState(false);
+  const [reviewReportOpen, setReviewReportOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
@@ -318,15 +323,16 @@ export default function App() {
               setProjectDialog(true);
             }}
           >
-            <FolderOpen size={15} />
+            <FolderOpen size={16} />
             <span>Projects</span>
           </button>
         }
         actions={
           <>
             <button
-              className="revision-action"
+              className="revision-action workflow-action"
               aria-label="Concept brief"
+              title="Concept brief"
               disabled={editor.isGesturing}
               onClick={() => setConceptReviewOpen(true)}
             >
@@ -334,8 +340,28 @@ export default function App() {
               <span>Brief</span>
             </button>
             <button
+              className="revision-action workflow-action"
+              aria-label="Engineering review"
+              title="Engineering review"
+              disabled={editor.isGesturing}
+              onClick={() => setReviewReportOpen(true)}
+            >
+              <ClipboardList size={16} />
+              <span>Review</span>
+            </button>
+            <ExportMenu
+              project={editor.project}
+              onError={setActionError}
+              bundleStore={modelRepository}
+            />
+          </>
+        }
+        tools={
+          <>
+            <button
               className="revision-action"
               aria-label="AI assistant"
+              title="Assistant"
               aria-expanded={assistantOpen}
               onClick={() => setAssistantOpen((open) => !open)}
             >
@@ -352,11 +378,6 @@ export default function App() {
               <History size={16} />
               <span>Revisions</span>
             </button>
-            <ExportMenu
-              project={editor.project}
-              onError={setActionError}
-              bundleStore={modelRepository}
-            />
           </>
         }
         onLibrary={() => setLibraryOpen((v) => !v)}
@@ -462,6 +483,25 @@ export default function App() {
           />
         </Suspense>
       )}
+      {reviewReportOpen && (
+        <Suspense
+          fallback={
+            <span className="sr-only" role="status">
+              Opening engineering review…
+            </span>
+          }
+        >
+          <ReviewReportDialog
+            key={editor.project.id}
+            project={editor.project}
+            onClose={() => setReviewReportOpen(false)}
+            onBack={() => {
+              setReviewReportOpen(false);
+              setConceptReviewOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
       <main
         className={`editor-layout ${libraryOpen ? "library-open" : ""} ${inspectorOpen ? "inspector-open" : ""}`}
       >
@@ -538,7 +578,7 @@ export default function App() {
           <span className="status-separator" />
           Illustrative layout
         </span>
-        <span aria-live="polite">{projects.status}</span>
+        <span>{projects.status}</span>
       </footer>
     </div>
   );

@@ -9,7 +9,7 @@ import {
   ListTree,
   Link2,
   Package,
-  FileText,
+  ClipboardList,
 } from "lucide-react";
 import type { Project } from "../model/types";
 import type { ModelRepository } from "../assets/modelStore";
@@ -95,10 +95,11 @@ export function ExportMenu({
       <button
         className="primary-button"
         aria-label="Export concept"
+        title="Export concept"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        <Download size={15} />
+        <Download size={16} />
         <span className="export-label">Export</span>
         <ChevronDown size={12} />
       </button>
@@ -111,21 +112,21 @@ export function ExportMenu({
             }}
             disabled={busy}
           >
-            <FileText size={19} />
+            <ClipboardList size={16} />
             <span>
               <strong>Engineering review report</strong>
               <small>Brief, evidence, hardware & findings</small>
             </span>
           </button>
           <button onClick={() => void run("png")} disabled={busy}>
-            {busy ? <LoaderCircle size={19} /> : <Image size={19} />}
+            {busy ? <LoaderCircle size={16} /> : <Image size={16} />}
             <span>
               <strong>{busy ? "Creating image…" : "2D PNG image"}</strong>
               <small>For presentations & proposals</small>
             </span>
           </button>
           <button onClick={() => void run("svg")} disabled={busy}>
-            <FileCode2 size={19} />
+            <FileCode2 size={16} />
             <span>
               <strong>2D SVG drawing</strong>
               <small>
@@ -137,7 +138,7 @@ export function ExportMenu({
             </span>
           </button>
           <button onClick={() => void run("json")} disabled={busy}>
-            <Braces size={19} />
+            <Braces size={16} />
             <span>
               <strong>Editable project</strong>
               <small>JSON backup to open again</small>
@@ -150,7 +151,7 @@ export function ExportMenu({
             }}
             disabled={busy}
           >
-            <Link2 size={19} />
+            <Link2 size={16} />
             <span>
               <strong>Share link</strong>
               <small>The whole concept in a URL</small>
@@ -158,7 +159,7 @@ export function ExportMenu({
           </button>
           {bundleStore && (
             <button onClick={() => void runBundle()} disabled={busy}>
-              {busy ? <LoaderCircle size={19} /> : <Package size={19} />}
+              {busy ? <LoaderCircle size={16} /> : <Package size={16} />}
               <span>
                 <strong>{busy ? "Creating bundle…" : "Concept bundle"}</strong>
                 <small>Project + uploaded models in one file</small>
@@ -172,7 +173,7 @@ export function ExportMenu({
             }}
             disabled={busy}
           >
-            <ListTree size={19} />
+            <ListTree size={16} />
             <span>
               <strong>Wiring summary</strong>
               <small>Components, mounts & connections</small>
@@ -277,7 +278,7 @@ function ShareLinkDialog({
         />
         <div className="summary-actions">
           <button onClick={() => void copy()} disabled={!ready}>
-            <Link2 size={15} /> {copied ? "Copied" : "Copy link"}
+            <Link2 size={16} /> {copied ? "Copied" : "Copy link"}
           </button>
           <button
             className="primary-button"
