@@ -23,6 +23,7 @@ import { allItems } from "./editor/commands";
 import { screenToWorld } from "./editor/geometry";
 import { TopBar } from "./components/TopBar";
 import { Canvas } from "./canvas/Canvas";
+import { FloatingPanel } from "./components/FloatingPanel";
 import { WorkspacePanels } from "./components/WorkspacePanels";
 import { PanelsMenu, focusPanelsControl } from "./components/PanelsMenu";
 import { useWorkspace } from "./workspace/useWorkspace";
@@ -67,6 +68,10 @@ export default function App() {
   const workspaceSize = useWorkspaceSize();
   const workspace = useWorkspace(workspaceSize.bounds, workspaceSize.compact);
   const assistantOpen = workspace.isVisible("assistant");
+  const [assistantOpened, setAssistantOpened] = useState(false);
+  useEffect(() => {
+    if (assistantOpen) setAssistantOpened(true);
+  }, [assistantOpen]);
   const chrome = {
     tools: workspace.prefs.chrome.tools && !workspace.focus,
     views: workspace.prefs.chrome.views && !workspace.focus,
@@ -561,6 +566,46 @@ export default function App() {
               },
             }}
           />
+          {(assistantOpen || assistantOpened) && (
+            <FloatingPanel
+              id="assistant"
+              title="Assistant"
+              icon={<Sparkles size={16} />}
+              rect={workspace.rect("assistant")}
+              bounds={workspace.bounds}
+              visible={assistantOpen}
+              collapsed={workspace.prefs.panels.assistant.collapsed}
+              zIndex={workspace.zIndex("assistant")}
+              onRectChange={(rect) => workspace.setRect("assistant", rect)}
+              onCollapse={() => workspace.collapse("assistant")}
+              onBringForward={() => workspace.bringForward("assistant")}
+              onHide={() => {
+                workspace.hide("assistant");
+                focusPanelsControl();
+              }}
+            >
+              <Suspense
+                fallback={
+                  <span className="sr-only" role="status">
+                    Opening assistant…
+                  </span>
+                }
+              >
+                <AssistantPanel
+                  key={editor.committedProject.id}
+                  editor={editor}
+                  embedded
+                  visible={
+                    assistantOpen && !workspace.prefs.panels.assistant.collapsed
+                  }
+                  onClose={() => {
+                    workspace.hide("assistant");
+                    focusPanelsControl();
+                  }}
+                />
+              </Suspense>
+            </FloatingPanel>
+          )}
         </div>
         {workspace.focus && (
           <button
@@ -575,24 +620,6 @@ export default function App() {
           </button>
         )}
       </main>
-      {assistantOpen && (
-        <Suspense
-          fallback={
-            <span className="sr-only" role="status">
-              Opening assistant…
-            </span>
-          }
-        >
-          <AssistantPanel
-            key={editor.committedProject.id}
-            editor={editor}
-            onClose={() => {
-              workspace.hide("assistant");
-              focusPanelsControl();
-            }}
-          />
-        </Suspense>
-      )}
       <footer
         className="status-bar"
         hidden={workspace.focus || !workspace.prefs.chrome.statusBar}

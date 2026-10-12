@@ -26,11 +26,21 @@ beforeEach(() => {
 function setup(project = createProject("Helmet concept")) {
   let editor!: Editor;
   const onClose = vi.fn();
-  function Harness() {
+  function Harness({ visible = true }: { visible?: boolean }) {
     editor = useEditor(project);
-    return <AssistantPanel editor={editor} onClose={onClose} />;
+    return (
+      <AssistantPanel editor={editor} onClose={onClose} visible={visible} />
+    );
   }
-  return { ...render(<Harness />), editor: () => editor, onClose, project };
+  const view = render(<Harness />);
+  return {
+    ...view,
+    editor: () => editor,
+    onClose,
+    project,
+    setVisible: (visible: boolean) =>
+      view.rerender(<Harness visible={visible} />),
+  };
 }
 function configure() {
   fireEvent.change(screen.getByLabelText("Model"), {
@@ -53,6 +63,35 @@ function deferred() {
   });
   return { promise, resolve };
 }
+it("retains draft and credentials when hidden and ignores a cancelled response after reopening", async () => {
+  const pending = deferred(),
+    harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send();
+  fireEvent.change(screen.getByLabelText("Message"), {
+    target: { value: "My next thought" },
+  });
+  harness.setVisible(false);
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
+    true,
+  );
+  expect(screen.queryByRole("dialog", { name: "AI assistant" })).toBeNull();
+  harness.setVisible(true);
+  await act(async () => {
+    pending.resolve(renameProposal);
+    await pending.promise;
+  });
+  expect(screen.queryByText(renameProposal.text)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+  expect(screen.getByLabelText("Message")).toHaveValue("My next thought");
+  fireEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+  expect(screen.getByLabelText("Model")).toHaveValue("test-model");
+  expect(screen.getByLabelText("API key")).toHaveValue(
+    "test-secret-never-store",
+  );
+  expect(JSON.stringify(localStorage)).not.toContain("test-secret-never-store");
+});
 it("starts without credentials and lets a starter prepare a draft without a request", () => {
   setup();
   expect(screen.getByRole("dialog", { name: "AI assistant" })).toHaveAttribute(

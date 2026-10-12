@@ -183,9 +183,13 @@ function ProposalDetails({ base, project }: Proposal) {
 export function AssistantPanel({
   editor,
   onClose,
+  visible = true,
+  embedded = false,
 }: {
   editor: Editor;
   onClose: () => void;
+  visible?: boolean;
+  embedded?: boolean;
 }) {
   const projectId = editor.committedProject.id;
   const [settings, setSettings] = useState<Settings>({
@@ -208,6 +212,8 @@ export function AssistantPanel({
   const request = useRef<AbortController | null>(null);
   const mounted = useRef(true);
   const closed = useRef(false);
+  const visibility = useRef(visible);
+  visibility.current = visible;
   const closeButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const messagesEnd = useRef<HTMLDivElement>(null);
@@ -222,15 +228,27 @@ export function AssistantPanel({
   const bounds = proposal ? contentBounds(proposal.project) : null;
   useEffect(() => {
     mounted.current = true;
-    const previous = document.activeElement as HTMLElement | null;
-    closeButton.current?.focus();
+
     return () => {
       mounted.current = false;
       request.current?.abort();
       request.current = null;
-      if (previous?.isConnected) previous.focus();
     };
   }, []);
+  useEffect(() => {
+    closed.current = !visible;
+    if (!visible) {
+      request.current?.abort();
+      request.current = null;
+      setBusy(false);
+      return;
+    }
+    const previous = document.activeElement as HTMLElement | null;
+    (ready ? input.current : document.getElementById(`${uid}-model`))?.focus();
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [visible]);
   useEffect(() => {
     setMessages(loadConversation(projectId));
     setProposal(null);
@@ -261,7 +279,7 @@ export function AssistantPanel({
     closed.current = true;
     request.current?.abort();
     request.current = null;
-    setSettings((value) => ({ ...value, apiKey: "" }));
+    setBusy(false);
     onClose();
   }
   function persist(next: ChatMessage[]) {
@@ -273,6 +291,7 @@ export function AssistantPanel({
     if (
       request.current ||
       closed.current ||
+      !visibility.current ||
       !ready ||
       !draft.trim() ||
       current.current.isGesturing
@@ -295,6 +314,7 @@ export function AssistantPanel({
     const active = () =>
       mounted.current &&
       !closed.current &&
+      visibility.current &&
       request.current === controller &&
       !controller.signal.aborted &&
       current.current.committedProject.id === base.id;
@@ -350,6 +370,7 @@ export function AssistantPanel({
   return (
     <aside
       className="assistant-panel"
+      hidden={!visible}
       role="dialog"
       aria-modal="false"
       aria-label="AI assistant"
@@ -361,25 +382,27 @@ export function AssistantPanel({
         }
       }}
     >
-      <header className="assistant-heading">
-        <div className="assistant-title">
-          <span className="assistant-mark">
-            <Sparkles size={18} />
-          </span>
-          <div>
-            <h2>AI assistant</h2>
-            <p>Think it through. Try it on canvas.</p>
+      {!embedded && (
+        <header className="assistant-heading">
+          <div className="assistant-title">
+            <span className="assistant-mark">
+              <Sparkles size={18} />
+            </span>
+            <div>
+              <h2>AI assistant</h2>
+              <p>Think it through. Try it on canvas.</p>
+            </div>
           </div>
-        </div>
-        <button
-          ref={closeButton}
-          className="icon-button"
-          aria-label="Close AI assistant"
-          onClick={close}
-        >
-          <X size={19} />
-        </button>
-      </header>
+          <button
+            ref={closeButton}
+            className="icon-button"
+            aria-label="Close AI assistant"
+            onClick={close}
+          >
+            <X size={19} />
+          </button>
+        </header>
+      )}
       <div className="assistant-context">
         <span className="assistant-eyebrow">CURRENT CONCEPT</span>
         <strong>{editor.committedProject.name}</strong>
@@ -472,8 +495,8 @@ export function AssistantPanel({
               }
             />
             <p>
-              Your key stays in memory and clears when this panel closes. It is
-              never saved with your project or chat.
+              Your key stays in memory for this browser session, including while
+              this panel is hidden. It is never saved with your project or chat.
             </p>
           </section>
         )}

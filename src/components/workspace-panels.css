@@ -229,3 +229,19 @@
     height: 36px;
   }
 }
+
+.workspace-canvas-layout .floating-panel .assistant-panel {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  box-shadow: none;
+}
+.workspace-canvas-layout
+  .floating-panel:has(.assistant-panel)
+  .floating-panel-body {
+  overflow: hidden;
+}
