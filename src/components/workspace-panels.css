@@ -245,3 +245,30 @@
   .floating-panel-body {
   overflow: hidden;
 }
+/* Central canvas controls remain reachable beside the default floating panels. */
+.workspace-canvas-layout .spatial-area .spatial-camera {
+  top: auto;
+  bottom: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  width: max-content;
+}
+.workspace-canvas-layout .spatial-area .presentation-controls {
+  top: auto;
+  right: auto;
+  bottom: 154px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 230px;
+}
+.workspace-canvas-layout .spatial-area .presentation-controls.is-open {
+  width: min(310px, calc(100% - 24px));
+}
+.workspace-canvas-layout .spatial-area .presentation-panel {
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 8px);
+  width: 100%;
+  max-height: calc(100dvh - var(--studio-header-height) - 240px);
+}

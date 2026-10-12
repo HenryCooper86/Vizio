@@ -34,10 +34,7 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
   for (const style of ["cad", "stylized"]) {
     await user.selectOptions(selector, style);
     for (const region of ["Concept workspace", "Asset library", "Properties"]) {
-      const root = screen.getByRole(
-        "region",
-        { name: region },
-      );
+      const root = screen.getByRole("region", { name: region });
       const artwork = root.querySelectorAll("[data-art-style]");
       expect(artwork.length).toBeGreaterThan(0);
       expect(
@@ -49,9 +46,9 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
   }
   await user.click(screen.getByRole("button", { name: "Vehicles 10" }));
   expect(
-    within(
-      screen.getByRole("region", { name: "Asset library" }),
-    ).getAllByRole("button").length,
+    within(screen.getByRole("region", { name: "Asset library" })).getAllByRole(
+      "button",
+    ).length,
   ).toBeGreaterThan(6);
   expect(
     container.querySelectorAll('.vehicle-grid [data-art-style="stylized"]'),
@@ -93,4 +90,25 @@ it("retains the style when switching workspaces and updates the 3D scene", async
   expect(screen.getByRole("combobox", { name: "Visual style" })).toHaveValue(
     "stylized",
   );
+});
+
+it("preserves the open storyboard when canvas controls are hidden and restored", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Open 3D workspace" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Present & record" }),
+  );
+  expect(
+    screen.getByRole("region", { name: "Presentation controls" }),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Panels" }));
+  await user.click(screen.getByRole("checkbox", { name: "Canvas tools" }));
+  expect(
+    screen.queryByRole("region", { name: "Presentation controls" }),
+  ).toBeNull();
+  await user.click(screen.getByRole("checkbox", { name: "Canvas tools" }));
+  expect(
+    screen.getByRole("region", { name: "Presentation controls" }),
+  ).toBeInTheDocument();
 });

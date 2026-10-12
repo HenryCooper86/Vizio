@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import os
+import tarfile
 import unittest
 
 REMOTE = (Path(__file__).with_name("deploy-lightsail.sh").read_text()
@@ -57,6 +59,24 @@ class ReleaseTests(unittest.TestCase):
         """
         return subprocess.run(["bash", "-s", "--", release], input=stubs + self.script,
                               text=True, capture_output=True, cwd=self.root)
+
+    def test_release_archive_includes_importable_relay_registry(self):
+        repo = Path(__file__).resolve().parent.parent
+        packaging = next(line for line in (repo / 'ops/deploy-lightsail.sh').read_text().splitlines() if line.startswith('COPYFILE_DISABLE='))
+        archive = self.root / 'actual-release.tar.gz'
+        result = subprocess.run(['bash', '-c', packaging], cwd=repo, env={**os.environ, 'archive': str(archive)}, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        extracted = self.root / 'extracted'
+        extracted.mkdir()
+        with tarfile.open(archive) as package:
+            self.assertIn('shared/assistant-providers.js', package.getnames())
+            self.assertIn('shared/package.json', package.getnames())
+            for member in package.getmembers():
+                self.assertFalse(Path(member.name).is_absolute())
+                self.assertNotIn('..', Path(member.name).parts)
+            package.extractall(extracted)
+        result = subprocess.run(['node', '--input-type=module', '-e', "import('./server/index.js').then(m => { if(typeof m.createRelayServer !== 'function') process.exit(1) })"], cwd=extracted, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_asset_retention_and_healthcheck_rollback(self):
         for release in ("first", "second"):

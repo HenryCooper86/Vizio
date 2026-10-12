@@ -30,11 +30,11 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 - Dropping or adding a component on a platform or helmet opens a **mount chooser** with the free positions it fits. Choose one to attach it — the part then follows its host when the host moves, rotates, or resizes, in both 2D and 3D. Escape or **Keep free placement** leaves it where it landed; dragging a mounted part only fine-tunes its offset, and **Detach** in Properties frees it again.
 - Select an object on the canvas or in **On the canvas**. Drag to move it, use corner handles to resize, or edit exact values in Properties. The vehicle starts locked; unlock it to transform it.
 - Use **Connect components** to choose a source and target, then set the connection's **kind** (power, data, control, wireless, or mechanical) and an optional **medium** such as CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, or Wi-Fi. Each kind draws with its own line style — orange solid with a plug badge for power, dashed for data, dotted for control, arced with a wave badge for wireless, and doubled for mechanical — in both workspaces.
-- **Prototype checks** under Properties lists advisory findings such as an unpowered camera, a sensor output that connects nowhere, two links sharing one connector, a GMSL2 link that does not originate from a camera, a long MIPI CSI-2 run, mixed 12 V / 48 V power feeds on one device, a battery that feeds nothing, or dense Wi-Fi + Bluetooth sharing of the 2.4 GHz band. Click a finding to select the part. **Advisory packs** silences a rule family or retunes the MIPI length limit — saved with the concept, so preferences travel in share links and bundles and every change is one undo step. Checks catch omissions; they never block editing and Vizio does not certify designs.
+- The floating **Checks** panel lists advisory findings such as an unpowered camera, a sensor output that connects nowhere, two links sharing one connector, a GMSL2 link that does not originate from a camera, a long MIPI CSI-2 run, mixed 12 V / 48 V power feeds on one device, a battery that feeds nothing, or dense Wi-Fi + Bluetooth sharing of the 2.4 GHz band. Click a finding to select the part. **Advisory packs** silences a rule family or retunes the MIPI length limit — saved with the concept, so preferences travel in share links and bundles and every change is one undo step. Checks catch omissions; they never block editing and Vizio does not certify designs.
 - Use **Add note**, then click the canvas to place a note. Camera, radar, and lidar parts have optional illustrative coverage graphics.
 - Open **Brief** in the header to describe the user, problem, outcome, scenario, constraints, and engineering-review question. Add requirements with verification plans; link them to items and connections. Record assumptions with evidence text and an explicitly declared status. Removing a linked item or connection keeps the statement and clears its reference; removing a requirement clears assumption references. Each committed edit supports Undo. Text commits on blur; Escape cancels a draft.
 - Choose **Preview review report** from Brief, or **Export → Engineering review report**. The current brief, requirements, assumptions, drawing, components, mounts, wiring, advisory settings, and findings form one report. Download a standalone HTML file with embedded artwork, or Markdown. Open the HTML in a browser to print or save as PDF. Unallocated requirements and unknown capabilities remain explicit; evidence status is declared by the author.
-- Use **Export** to download PNG or SVG, an editable JSON project, or a **wiring summary** — a component-and-connection list with mounts, kinds, mediums, and per-hardware unit counts, copyable as Markdown or downloaded as `.md`, with a **Download CSV** instance-level bill of materials for spreadsheets and BOM tools. **Share link** packs the whole concept into a URL (no files, no server) — opening it offers to import the concept as a new project. **Concept bundle** downloads one `.vizio.json` with the project *and* its uploaded models; importing a bundle (Projects → Import project) restores the models under their original ids. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
+- Use **Export** to download PNG or SVG, an editable JSON project, or a **wiring summary** — a component-and-connection list with mounts, kinds, mediums, and per-hardware unit counts, copyable as Markdown or downloaded as `.md`, with a **Download CSV** instance-level bill of materials for spreadsheets and BOM tools. **Share link** packs the whole concept into a URL (no files, no server) — opening it offers to import the concept as a new project. **Concept bundle** downloads one `.vizio.json` with the project _and_ its uploaded models; importing a bundle (Projects → Import project) restores the models under their original ids. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
 
 Changing vehicle type detaches mounted parts in place; switching view keeps them attached and repositions them through per-view mount anchors. Helmets host the same mount system, so a micro camera can sit on a helmet's front, top, sides, or rear.
 
@@ -56,20 +56,26 @@ Names, colors, components, and connections are shared between modes. Spatial pos
 
 Vehicles use detailed technical illustrations in 2D and procedural models with shaped bodywork, glazing, lights, wheels, and mechanical details in 3D. Components include recognizable housings, lenses, connectors, cooling fins, and mounting hardware. Realistic uses shaded illustrations and reflective materials, CAD uses restrained colors and edge lines, and Stylized uses simplified colors and matte materials. Existing projects without a style open in Realistic.
 
+## Floating panels
+
+Asset library, Properties, Checks, On the canvas, and Assistant have independent floating frames. Drag a title bar or resize its corner, collapse to its title, or hide with the eye-off control. **Panels** reopens them, controls canvas/view/status bars, resets layout, and offers **Focus canvas**. **Restore workspace** returns your chosen visibility. Panel controls live in **Studio tools** on narrow screens; one panel is active at a time. Focused move/resize handles accept arrow keys and Escape cancels a pointer gesture.
+
+Panel preferences are device-local and separate from concept data and Undo. Panels stay reachable after viewport changes. Assistant drafts and transcripts survive hiding; pending requests are cancelled.
+
 ## Controls
 
-| Control                        | Action                                                  |
-| ------------------------------ | ------------------------------------------------------- |
-| V / H / C / N                  | Select / pan / connect / note                           |
+| Control                        | Action                                                       |
+| ------------------------------ | ------------------------------------------------------------ |
+| V / H / C / N                  | Select / pan / connect / note                                |
 | M                              | Mount the selected free part on the next compatible position |
-| Space + drag                   | Pan                                                     |
-| Scroll over canvas             | Zoom around the pointer                                 |
-| Arrow keys / Shift + arrows    | Nudge selected item by 1 / 10 units                     |
-| Delete or Backspace            | Remove selection and attached connections               |
-| Cmd/Ctrl + Z                   | Undo                                                    |
-| Cmd/Ctrl + Shift + Z, Ctrl + Y | Redo                                                    |
-| Escape                         | Cancel a gesture, connection, or uncommitted field edit |
-| Enter or blur                  | Commit a text or numeric field                          |
+| Space + drag                   | Pan                                                          |
+| Scroll over canvas             | Zoom around the pointer                                      |
+| Arrow keys / Shift + arrows    | Nudge selected item by 1 / 10 units                          |
+| Delete or Backspace            | Remove selection and attached connections                    |
+| Cmd/Ctrl + Z                   | Undo                                                         |
+| Cmd/Ctrl + Shift + Z, Ctrl + Y | Redo                                                         |
+| Escape                         | Cancel a gesture, connection, or uncommitted field edit      |
+| Enter or blur                  | Commit a text or numeric field                               |
 
 Shortcuts do not edit the canvas while typing in a field. Undo tracks the last 100 document changes for the open project. Switching projects resets undo history. On narrow screens, use the library and properties buttons in the top bar to open the drawers. Touch users can tap assets to add them and drag placed items.
 
@@ -141,4 +147,4 @@ See the [roadmap](docs/roadmap.md) for planned work, including the Schematica-st
 
 ## AI assistant
 
-Open **Assistant** in the top bar for concept help and previewable, undoable edits. Provider configuration is intentionally empty; the rest of Vizio works without a key. Chat history stays in this browser, while keys stay only in memory until the panel closes. See [the assistant guide](docs/ai-assistant.md) for capabilities, privacy, local setup and verification, and [relay setup](server/README.md) for Lightsail deployment.
+Open **Assistant** in the top bar for concept help and previewable, undoable edits. Provider configuration is intentionally empty; the rest of Vizio works without a key. Chat history stays in this browser. Keys stay in memory for the browser session unless you explicitly choose **Remember the key on this device**; hiding a panel retains the connection. **Forget key** removes the active preset’s credential. See [provider setup](docs/assistant-providers.md), [the assistant guide](docs/ai-assistant.md) for capabilities, privacy, local setup and verification, and [relay setup](server/README.md) for Lightsail deployment.

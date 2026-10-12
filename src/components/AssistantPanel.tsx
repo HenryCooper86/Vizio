@@ -257,9 +257,7 @@ export function AssistantPanel({
     const previous = document.activeElement as HTMLElement | null;
     (ready
       ? input.current
-      : document.querySelector<HTMLInputElement>(
-          '.assistant-settings input[placeholder="Enter a model ID"]',
-        )
+      : document.querySelector<HTMLInputElement>(".assistant-settings select")
     )?.focus();
     return () => {
       if (previous?.isConnected) previous.focus();

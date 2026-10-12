@@ -254,3 +254,14 @@ Implemented locally; no production deployment in this change.
 - Final commands: `npm test` **655 pass / 65 files**; `npm run test:server` **15 pass**; `npm run build` and `git diff --check` pass. Existing jsdom canvas-emulation notices and production chunk/dynamic-import warnings remain.
 
 Reference artifacts: [editable concept](reviews/2026-10-12-helmet-recording-reference.json) and [engineering review](reviews/2026-10-12-helmet-engineering-review.md).
+
+## Floating panels and provider connections — 2026-10-12
+
+Implemented and verified locally. No production deployment is part of this change.
+
+- Asset library, Properties, Checks, canvas items and Assistant have independent draggable/resizable frames, collapse and hide/reopen controls. Panel geometry and chrome preferences stay outside project data and Undo. Focus mode restores prior visibility; compact screens show one active bounded panel. Functional dialogs render above the panel stack.
+- All 16 Schematica presets share one frontend/relay registry. Device settings retain separate credential slots, with session memory by default and explicit remember/forget. Discovery and tool probes use the same bounded relay, reject late results, and distinguish untested/tool-ready/text-only states. Provider history boundaries survive reload; visible transcripts remain available without keys or raw reasoning.
+- Browser checks at 320, 390, 1024 and the default desktop viewport: no horizontal document overflow, reachable header and panel controls, one compact active panel, pointer move/resize, collapse/expand, selection while hidden, and focus restoration. 3D camera/presentation controls were moved into the central canvas area after default panels obscured their former corners. Open storyboard state survives controls hiding and focus mode.
+- Controlled local browser relay checks verified model discovery, Ready and Text only states, and hide/reopen during a delayed chat request with draft retention and no late answer. Only fake credentials were used; no paid provider calls occurred. Real account access remains unverified.
+- Helmet engineering report and concept bundle downloads succeeded. Automated tests cover proposal Apply/Discard/Undo, project switching, retained keys, malicious/corrupt state, relay routes and limits, and bundle/report regressions. A real release archive/import test checks the shared provider module and ESM marker are shipped; rollback tests still pass.
+- Release checks: frontend tests, server tests, TypeScript/production build, deployment archive/rollback tests and `git diff --check` pass. Existing jsdom canvas-emulation notices and production chunk/dynamic-import warnings remain.
