@@ -218,3 +218,65 @@ test('CLI entry starts when deployment current directory is a symlink', async t 
   assert.equal(status, 'started', errors);
   assert.match(output, /listening on 127\.0\.0\.1:3001/);
 });
+
+const presetRoutes = [
+  ['anthropic','https://api.anthropic.com','/v1/messages'],
+  ['openai','https://api.openai.com/v1','/chat/completions'],
+  ['openrouter','https://openrouter.ai/api/v1','/chat/completions'],
+  ['zai','https://api.z.ai/api/paas/v4','/chat/completions'],
+  ['kimi','https://api.moonshot.ai/v1','/chat/completions'],
+  ['deepseek','https://api.deepseek.com','/chat/completions'],
+  ['bigmodel','https://open.bigmodel.cn/api/paas/v4','/chat/completions'],
+  ['bigmodel-coding','https://open.bigmodel.cn/api/coding/paas/v4','/chat/completions'],
+  ['zai-coding','https://api.z.ai/api/coding/paas/v4','/chat/completions'],
+  ['kimi-code','https://api.kimi.com/coding/v1','/chat/completions'],
+  ['minimax','https://api.minimax.io/v1','/chat/completions'],
+  ['minimax-token','https://api.minimax.io/v1','/chat/completions'],
+  ['qwen','https://dashscope-intl.aliyuncs.com/compatible-mode/v1','/chat/completions'],
+  ['gemini','https://generativelanguage.googleapis.com/v1beta/openai','/chat/completions'],
+  ['groq','https://api.groq.com/openai/v1','/chat/completions'],
+  ['mistral','https://api.mistral.ai/v1','/chat/completions'],
+];
+test('routes each preset explicitly and preserves its credential protocol', async t=>{
+  const {send,calls}=await fixture(t);
+  for (const [provider,base,path] of presetRoutes) {
+    const res=await send({'x-vizio-provider':provider,'x-vizio-base-url':base,'x-api-key':'anthropic-test-key','anthropic-version':'2023-06-01'});
+    assert.equal(res.status,200,provider);
+    const [target,init]=calls.at(-1);
+    assert.equal(target,base+path);
+    assert.equal(init.headers.get(provider==='anthropic'?'x-api-key':'authorization'),provider==='anthropic'?'anthropic-test-key':'Bearer test-only-key');
+    assert.equal(init.headers.get('user-agent'),'Vizio/0.2');
+  }
+});
+test('discovers models with GET, auth, no body and derived paths', async t=>{
+  const {send,calls}=await fixture(t);
+  for (const provider of ['anthropic','openai','openrouter','kimi','deepseek','kimi-code','qwen','gemini','groq','mistral']) {
+    const [_,base]=presetRoutes.find(([id])=>id===provider);
+    const res=await send({'x-vizio-provider':provider,'x-vizio-base-url':base,'x-api-key':'anthropic-test-key','anthropic-version':'2023-06-01'},'', '/api/ai/models','GET');
+    assert.equal(res.status,200,provider);
+    assert.equal(calls.at(-1)[0],base+(provider==='anthropic'?'/v1/models':'/models'));
+    assert.equal(calls.at(-1)[1].method,'GET'); assert.equal(calls.at(-1)[1].body,undefined);
+  }
+  assert.equal((await send({'x-vizio-provider':'bigmodel'},'', '/api/ai/models','GET')).status,400);
+  assert.equal((await send({},payload,'/api/ai/models','POST')).status,405);
+});
+test('uses approved regional bases and exact operator-configured bases only',async t=>{
+  const {send,calls}=await fixture(t,{baseUrls:['https://compatible.example/v1']});
+  for (const [provider,base] of [['kimi-code','https://api.kimi.ai/coding/v1'],['minimax-token','https://api.minimaxi.com/v1'],['qwen','https://dashscope-us.aliyuncs.com/compatible-mode/v1'],['openai','https://compatible.example/v1']]) {
+    assert.equal((await send({'x-vizio-provider':provider,'x-vizio-base-url':base})).status,200);
+    assert.equal(calls.at(-1)[0],base+'/chat/completions');
+  }
+  const before=calls.length;
+  for(const base of ['https://api.openai.com.evil.test/v1','https://secret@api.openai.com/v1','https://api.openai.com/v1?key=secret','https://api.openai.com/v1#x','https://api.openai.com/v1/chat/completions','https://compatible.example/other','https://api.openai.com/v1/../v1','https://api.openai.com/v1%2f']) {
+    const res=await send({'x-vizio-base-url':base}); assert.equal(res.status,400,base); assert.ok(!res.text.includes('secret'));
+  }
+  assert.equal(calls.length,before);
+});
+test('model discovery preserves limits, sanitized auth errors, redirects and timeouts',async t=>{
+  for (const status of [301,401,403,429]) {
+    const {send}=await fixture(t,{fetchImpl:async()=>new Response('private-key',{status,headers:{location:'https://evil.test'}})});
+    const res=await send({},'', '/api/ai/models','GET'); assert.equal(res.status,status===301?502:status); assert.ok(!res.text.includes('private-key'));
+  }
+  const {send}=await fixture(t,{timeoutMs:25,fetchImpl:waitingFetch()});
+  assert.equal((await send({},'', '/api/ai/models','GET')).status,504);
+});
