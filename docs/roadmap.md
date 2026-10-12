@@ -20,3 +20,17 @@ Implemented on 2026-10-10 with provider configuration intentionally left empty, 
 - Browser-session credentials and a fixed-endpoint HTTPS relay; no shared server key.
 
 Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Broader provider coverage, streaming answers and multiple named conversations can follow that validation.
+
+## Built locally: a concept an engineer can review
+
+On October 12, 2026 the user selected this primary outcome: help product teams turn a mobility idea into a concept an engineer can review. The first reference concept is a smart motorcycle helmet that records ride footage for later retrieval.
+
+See the [product gap assessment](reviews/2026-10-12-vizio-product-review.md), [helmet reference brief](reviews/2026-10-12-smart-helmet-reference-brief.md), and [implemented design](superpowers/specs/2026-10-12-helmet-concept-review-design.md).
+
+- Repaired the verified advisory gaps around port direction and unsupported/unknown connection mediums. Custom-platform bundle mounts now validate and derive geometry from bundled metadata, and restored metadata loads before saved projects at startup.
+- Added a structured concept brief with linked requirements, verification plans, assumptions/evidence and questions for the engineering reviewer.
+- Added current-document report preview and standalone HTML/Markdown downloads containing the drawing, components, wiring, advisory settings and unresolved findings.
+- Use the helmet's capture, compute, storage, controls, power, mounting, and retrieval functions to check whether the workflow explains a complete concept.
+- Follow with explicit function allocation and alternative comparison, informed by actual reviews.
+
+Acceptance should include a reviewer explaining the recording/retrieval path and identifying the next engineering work from the exported concept. Vizio's existing scene-video recording is distinct from recording footage on the proposed physical helmet.

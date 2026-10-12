@@ -1,5 +1,6 @@
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 import type { ConnectionKind, MountBinding } from "../assets/interactions";
+import type { ConceptReview } from "./review";
 export type VehicleAsset =
   | "car"
   | "suv"
@@ -106,6 +107,7 @@ export type AdvisorySettings = {
   mipiMaxLength?: number;
 };
 export type Project = {
+  review?: ConceptReview;
   presentation?: { scenes: PresentationScene[] };
   /** Advisory check settings: silenced rule packs and the MIPI run limit. */
   advisories?: AdvisorySettings;

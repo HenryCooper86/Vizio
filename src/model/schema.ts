@@ -7,9 +7,11 @@ import {
   hostMounts,
   recomputeBindings,
   type ConnectionKind,
+  type CustomMounts,
 } from "../assets/interactions";
 import { z } from "zod";
 import type { Project } from "./types";
+import { conceptReviewSchema } from "./review";
 const id = z.string().min(1).max(100);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const spatial = z.strictObject({
@@ -132,147 +134,192 @@ const presentationScene = z.strictObject({
   orbit: z.boolean(),
 });
 const timestamp = z.string().datetime();
-const schema = z
-  .strictObject({
-    schemaVersion: z.literal(3),
-    presentation: z
-      .strictObject({ scenes: z.array(presentationScene).max(30) })
-      .optional(),
-    advisories: z
-      .strictObject({
-        disabledPacks: z
-          .array(z.enum(["power", "wiring", "assembly"]))
-          .max(3)
-          .optional(),
-        mipiMaxLength: z.number().min(0.2).max(20).optional(),
-      })
-      .optional(),
-    visualStyle: z.enum(["realistic", "cad", "stylized"]).optional(),
-    groups: z
-      .array(z.strictObject({ id, name: z.string().min(1).max(80) }))
-      .max(250)
-      .default([]),
-    id,
-    name: z.string().min(1).max(120),
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    vehicle: vehicle.nullable(),
-    items: z.array(z.union([component, note])).max(500),
-    connections: z.array(edge).max(1000),
-  })
-  .superRefine((p, ctx) => {
-    const custom = (item: { asset: string; customModelId?: string }, kind: string) => {
-      if (item.asset === "custom" && !item.customModelId)
+const schema = (customMounts?: CustomMounts) =>
+  z
+    .strictObject({
+      schemaVersion: z.literal(3),
+      review: conceptReviewSchema.optional(),
+      presentation: z
+        .strictObject({ scenes: z.array(presentationScene).max(30) })
+        .optional(),
+      advisories: z
+        .strictObject({
+          disabledPacks: z
+            .array(z.enum(["power", "wiring", "assembly"]))
+            .max(3)
+            .optional(),
+          mipiMaxLength: z.number().min(0.2).max(20).optional(),
+        })
+        .optional(),
+      visualStyle: z.enum(["realistic", "cad", "stylized"]).optional(),
+      groups: z
+        .array(z.strictObject({ id, name: z.string().min(1).max(80) }))
+        .max(250)
+        .default([]),
+      id,
+      name: z.string().min(1).max(120),
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      vehicle: vehicle.nullable(),
+      items: z.array(z.union([component, note])).max(500),
+      connections: z.array(edge).max(1000),
+    })
+    .superRefine((p, ctx) => {
+      const custom = (
+        item: { asset: string; customModelId?: string },
+        kind: string,
+      ) => {
+        if (item.asset === "custom" && !item.customModelId)
+          ctx.addIssue({
+            code: "custom",
+            message: "Custom-model items must reference an uploaded model",
+          });
+        if (item.customModelId && item.asset !== "custom")
+          ctx.addIssue({
+            code: "custom",
+            message: `A ${kind} can only reference an uploaded model when its asset is custom`,
+          });
+      };
+      if (p.vehicle) custom(p.vehicle, "vehicle");
+      for (const i of p.items)
+        if (i.kind === "component") custom(i, "component");
+      const ids = [
+        p.id,
+        ...(p.vehicle ? [p.vehicle.id] : []),
+        ...p.items.map((i) => i.id),
+        ...p.connections.map((e) => e.id),
+        ...p.groups.map((g) => g.id),
+        ...(p.presentation?.scenes.map((s) => s.id) ?? []),
+        ...(p.review?.requirements.map((r) => r.id) ?? []),
+        ...(p.review?.assumptions.map((a) => a.id) ?? []),
+      ];
+      if (new Set(ids).size !== ids.length)
         ctx.addIssue({
           code: "custom",
-          message: "Custom-model items must reference an uploaded model",
+          message: "Every object must have a unique ID",
         });
-      if (item.customModelId && item.asset !== "custom")
-        ctx.addIssue({
-          code: "custom",
-          message: `A ${kind} can only reference an uploaded model when its asset is custom`,
-        });
-    };
-    if (p.vehicle) custom(p.vehicle, "vehicle");
-    for (const i of p.items)
-      if (i.kind === "component") custom(i, "component");
-    const ids = [
-      p.id,
-      ...(p.vehicle ? [p.vehicle.id] : []),
-      ...p.items.map((i) => i.id),
-      ...p.connections.map((e) => e.id),
-      ...p.groups.map((g) => g.id),
-      ...(p.presentation?.scenes.map((s) => s.id) ?? []),
-    ];
-    if (new Set(ids).size !== ids.length)
-      ctx.addIssue({
-        code: "custom",
-        message: "Every object must have a unique ID",
-      });
-    const groups = new Set(p.groups.map((g) => g.id));
-    if (
-      p.vehicle?.groupId ||
-      p.items.some((i) => i.groupId && !groups.has(i.groupId))
-    )
-      ctx.addIssue({
-        code: "custom",
-        message: "Group memberships must resolve to an existing group",
-      });
-    const components = new Set(
-      p.items.filter((i) => i.kind === "component").map((i) => i.id),
-    );
-    for (const e of p.connections)
+      if (p.review) {
+        const itemIds = new Set([
+          ...(p.vehicle ? [p.vehicle.id] : []),
+          ...p.items.map((i) => i.id),
+        ]);
+        const connectionIds = new Set(p.connections.map((c) => c.id));
+        const requirementIds = new Set(p.review.requirements.map((r) => r.id));
+        for (const r of [...p.review.requirements, ...p.review.assumptions]) {
+          if (
+            r.itemIds.some((id) => !itemIds.has(id)) ||
+            r.connectionIds.some((id) => !connectionIds.has(id))
+          )
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "Review links must resolve to existing items and connections",
+            });
+        }
+        if (
+          p.review.assumptions.some((a) =>
+            a.requirementIds.some((id) => !requirementIds.has(id)),
+          )
+        )
+          ctx.addIssue({
+            code: "custom",
+            message: "Assumption links must resolve to existing requirements",
+          });
+      }
+      const groups = new Set(p.groups.map((g) => g.id));
       if (
-        e.source === e.target ||
-        !components.has(e.source) ||
-        !components.has(e.target)
+        p.vehicle?.groupId ||
+        p.items.some((i) => i.groupId && !groups.has(i.groupId))
       )
         ctx.addIssue({
           code: "custom",
-          message: "Connections must link two existing components",
+          message: "Group memberships must resolve to an existing group",
         });
-    const componentAssets = new Map(
-      p.items
-        .filter((i) => i.kind === "component")
-        .map((i) => [i.id, i.asset as string]),
-    );
-    for (const e of p.connections) {
-      if (e.technology !== undefined && !TECHNOLOGIES[e.kind].includes(e.technology))
-        ctx.addIssue({
-          code: "custom",
-          message: "Connection mediums must come from the curated list for their kind",
-        });
-      for (const [itemId, portId, portField] of [
-        [e.source, e.sourcePort, "sourcePort"],
-        [e.target, e.targetPort, "targetPort"],
-      ] as const) {
-        if (portId === undefined) continue;
-        const port = (PORTS[componentAssets.get(itemId) ?? ""] ?? []).find(
-          (p2) => p2.id === portId,
-        );
-        if (!port || port.kind !== e.kind)
+      const components = new Set(
+        p.items.filter((i) => i.kind === "component").map((i) => i.id),
+      );
+      for (const e of p.connections)
+        if (
+          e.source === e.target ||
+          !components.has(e.source) ||
+          !components.has(e.target)
+        )
           ctx.addIssue({
             code: "custom",
-            message: "Connection ports must exist on their endpoint and match the connection kind",
+            message: "Connections must link two existing components",
           });
+      const componentAssets = new Map(
+        p.items
+          .filter((i) => i.kind === "component")
+          .map((i) => [i.id, i.asset as string]),
+      );
+      for (const e of p.connections) {
+        if (
+          e.technology !== undefined &&
+          !TECHNOLOGIES[e.kind].includes(e.technology)
+        )
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Connection mediums must come from the curated list for their kind",
+          });
+        for (const [itemId, portId, portField] of [
+          [e.source, e.sourcePort, "sourcePort"],
+          [e.target, e.targetPort, "targetPort"],
+        ] as const) {
+          if (portId === undefined) continue;
+          const port = (PORTS[componentAssets.get(itemId) ?? ""] ?? []).find(
+            (p2) => p2.id === portId,
+          );
+          if (!port || port.kind !== e.kind)
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "Connection ports must exist on their endpoint and match the connection kind",
+            });
+        }
       }
-    }
-    const hosts = new Map<string, { asset: string; customModelId?: string }>();
-    if (p.vehicle && MOUNTS[p.vehicle.asset])
-      hosts.set(p.vehicle.id, {
-        asset: p.vehicle.asset,
-        ...(p.vehicle.customModelId
-          ? { customModelId: p.vehicle.customModelId }
-          : {}),
-      });
-    for (const i of p.items)
-      if (i.kind === "component" && MOUNTS[i.asset])
-        hosts.set(i.id, {
-          asset: i.asset,
-          ...(i.customModelId ? { customModelId: i.customModelId } : {}),
+      const hosts = new Map<
+        string,
+        { asset: string; customModelId?: string }
+      >();
+      if (p.vehicle && MOUNTS[p.vehicle.asset])
+        hosts.set(p.vehicle.id, {
+          asset: p.vehicle.asset,
+          ...(p.vehicle.customModelId
+            ? { customModelId: p.vehicle.customModelId }
+            : {}),
         });
-    const claimedMounts = new Set<string>();
-    for (const i of p.items) {
-      if (i.kind !== "component" || !i.mount) continue;
-      const hostInfo = hosts.get(i.mount.hostId);
-      const mount = hostInfo
-        ? hostMounts(hostInfo).find((m) => m.id === i.mount!.mountId)
-        : null;
-      if (!hostInfo || !mount || !mount.accepts.includes(i.asset))
-        ctx.addIssue({
-          code: "custom",
-          message:
-            "Mount bindings must resolve to a host with that mount, and the mount must accept the component",
-        });
-      const claim = `${i.mount.hostId}:${i.mount.mountId}`;
-      if (claimedMounts.has(claim))
-        ctx.addIssue({
-          code: "custom",
-          message: "A mount holds one component",
-        });
-      claimedMounts.add(claim);
-    }
-  });
+      for (const i of p.items)
+        if (i.kind === "component" && MOUNTS[i.asset])
+          hosts.set(i.id, {
+            asset: i.asset,
+            ...(i.customModelId ? { customModelId: i.customModelId } : {}),
+          });
+      const claimedMounts = new Set<string>();
+      for (const i of p.items) {
+        if (i.kind !== "component" || !i.mount) continue;
+        const hostInfo = hosts.get(i.mount.hostId);
+        const mount = hostInfo
+          ? hostMounts(hostInfo, customMounts).find(
+              (m) => m.id === i.mount!.mountId,
+            )
+          : null;
+        if (!hostInfo || !mount || !mount.accepts.includes(i.asset))
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Mount bindings must resolve to a host with that mount, and the mount must accept the component",
+          });
+        const claim = `${i.mount.hostId}:${i.mount.mountId}`;
+        if (claimedMounts.has(claim))
+          ctx.addIssue({
+            code: "custom",
+            message: "A mount holds one component",
+          });
+        claimedMounts.add(claim);
+      }
+    });
 /** Version 1 and 2 documents normalize to version 3: legacy connections
  *  become data links with an unspecified medium, and legacy items have no
  *  mount bindings. */
@@ -294,10 +341,16 @@ function normalizeLegacy(value: unknown): unknown {
 }
 /** Recompute the derived 2D placement and 3D pose caches of mounted items so
  *  parsed documents always agree with their bindings. */
-function recomputeMountedCaches(p: Project): Project {
-  return recomputeBindings(p);
+function recomputeMountedCaches(
+  p: Project,
+  customMounts?: CustomMounts,
+): Project {
+  return recomputeBindings(p, customMounts);
 }
-export function parseProject(value: unknown): Project {
-  const p = schema.parse(normalizeLegacy(value));
-  return recomputeMountedCaches(p as Project);
+export function parseProject(
+  value: unknown,
+  customMounts?: CustomMounts,
+): Project {
+  const p = schema(customMounts).parse(normalizeLegacy(value));
+  return recomputeMountedCaches(p as Project, customMounts);
 }

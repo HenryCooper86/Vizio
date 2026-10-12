@@ -8,6 +8,7 @@ import { Plus, Upload, Trash2, Check } from "lucide-react";
 import type { ProjectsController } from "../storage/useProjects";
 import { parseImport } from "../storage/repository";
 import type { ModelRepository } from "../assets/modelStore";
+import { registerModel } from "../assets/modelStore";
 import { createProject } from "../model/projects";
 import { Dialog } from "./Dialog";
 export function ProjectDialog({
@@ -44,23 +45,19 @@ export function ProjectDialog({
           throw Error("Model storage is unavailable in this browser.");
         const { parseConceptBundle } = await import("../export/bundle");
         const { project, models } = parseConceptBundle(text);
-        let restored = 0;
         for (const model of models) {
           try {
-            await modelStore.repository.restore(model);
-            restored++;
-          } catch {
-            // Skip duplicates and unreadable records; the project still opens.
+            const meta = await modelStore.repository.restore(model);
+            registerModel(meta);
+          } catch (e) {
+            modelStore.refresh();
+            throw Error(
+              `Could not restore uploaded model “${model.name}”. The imported concept has not been opened. ${e instanceof Error ? e.message : "Model storage is unavailable."}`,
+            );
           }
         }
         modelStore.refresh();
-        if (projects.open(project)) {
-          if (restored < models.length)
-            setError(
-              `${models.length - restored} of ${models.length} uploaded model(s) could not be restored on this device.`,
-            );
-          else onClose();
-        }
+        if (projects.open(project)) onClose();
       } else {
         const p = parseImport(text);
         if (projects.open(p)) onClose();
@@ -188,9 +185,7 @@ export function ProjectDialog({
         <button className="text-button" onClick={() => input.current?.click()}>
           <Upload size={15} /> Import project
         </button>
-        <span>
-          Vizio JSON files{modelStore ? " and concept bundles" : ""}
-        </span>
+        <span>Vizio JSON files{modelStore ? " and concept bundles" : ""}</span>
       </div>
       <input
         ref={input}

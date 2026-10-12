@@ -1,4 +1,5 @@
 import { parseProject } from "../model/schema";
+import { pruneReviewLinks } from "../model/review";
 import { initializeSpatial } from "../spatial/layout";
 import { createId } from "../model/id";
 import type {
@@ -36,6 +37,7 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type:"setReview"; review:Project["review"]; projectId?:string; expectedReview?:string }
   | { type: "setPresentationScenes"; scenes: PresentationScene[] }
   | { type: "restoreRevision"; project: Project }
   | { type: "setStyle"; style: VisualStyle }
@@ -200,6 +202,11 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setReview":
+      if(c.projectId && c.projectId!==p.id) break;
+      if(c.expectedReview!==undefined && c.expectedReview!==JSON.stringify(p.review??null)) break;
+      try { next=parseProject({...p,review:c.review}); } catch { /* Reject stale or malformed linked metadata without altering the document. */ }
+      break;
     case "setPresentationScenes":
       try {
         next = parseProject({ ...p, presentation: { scenes: c.scenes } });
@@ -666,7 +673,7 @@ export function applyCommand(p: Project, c: Command): Project {
     }
   }
   if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
-  next = recomputeBindings(next);
+  next = pruneReviewLinks(recomputeBindings(next));
   next = {
     ...next,
     groups: next.groups.filter((g) =>

@@ -1,6 +1,7 @@
 import { cloneImportedProject, createStarterProject } from "../model/projects";
 import { parseProject } from "../model/schema";
 import type { Project } from "../model/types";
+import type { CustomMounts } from "../assets/interactions";
 export type StorageLike = Pick<
   Storage,
   "getItem" | "setItem" | "removeItem" | "key" | "length"
@@ -107,7 +108,7 @@ export function initialProject(repository: Repository): Project {
     return createStarterProject();
   }
 }
-export function parseImport(text: string): Project {
+export function parseImport(text: string, customMounts?: CustomMounts): Project {
   if (new TextEncoder().encode(text).length > 2 * 1024 * 1024)
     throw Error("This file is too large. Choose a Vizio JSON file under 2 MB.");
   let value: unknown;
@@ -117,7 +118,7 @@ export function parseImport(text: string): Project {
     throw Error("This file is not valid JSON. Choose a Vizio project export.");
   }
   try {
-    return cloneImportedProject(parseProject(value));
+    return cloneImportedProject(parseProject(value, customMounts));
   } catch {
     throw Error(
       "This project contains unsupported or invalid data. Choose a valid Vizio version 1, 2 or 3 export.",

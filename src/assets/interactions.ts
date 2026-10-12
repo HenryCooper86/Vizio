@@ -65,6 +65,8 @@ export type PortDefinition = {
   label: string;
   direction: "in" | "out" | "bus";
   kind: ConnectionKind;
+  /** Declared supported mediums; absent means capability is unknown. */
+  technologies?: string[];
 };
 
 export type MountBinding = {
@@ -437,26 +439,27 @@ const dataOut = (id: string, label: string): PortDefinition => ({
   direction: "out",
   kind: "data",
 });
-const dataBus = (id: string, label: string): PortDefinition => ({
+const dataBus = (id: string, label: string, technologies?: string[]): PortDefinition => ({
   id,
   label,
   direction: "bus",
   kind: "data",
+  ...(technologies ? { technologies } : {}),
 });
 
 const PORT_OVERRIDES: Record<string, PortDefinition[]> = {
   battery: [powerOut("Pack output")],
   compactbattery: [powerOut("Pack output")],
-  ecu: [powerIn(), dataBus("can", "CAN bus")],
-  rdkx5: [powerIn("USB Type-C PD"), dataBus("ethernet", "Ethernet")],
-  rdkx3: [powerIn("USB Type-C PD"), dataBus("usb", "USB 3")],
-  rdks100: [powerIn("USB Type-C PD"), dataBus("can", "CAN bus")],
+  ecu: [powerIn(), dataBus("can", "CAN bus", ["CAN"])],
+  rdkx5: [powerIn("USB Type-C PD"), dataBus("ethernet", "Ethernet", ["Ethernet"])],
+  rdkx3: [powerIn("USB Type-C PD"), dataBus("usb", "USB 3", ["USB 3"])],
+  rdks100: [powerIn("USB Type-C PD"), dataBus("can", "CAN bus", ["CAN"])],
   horizonmono6: [
     powerIn("Vehicle power"),
-    dataBus("gmsl", "GMSL2 camera in"),
-    dataBus("ethernet", "Ethernet"),
+    {id:"gmsl",label:"GMSL2 camera in",kind:"data",direction:"in",technologies:["GMSL2"]},
+    dataBus("ethernet", "Ethernet", ["Ethernet"]),
   ],
-  ivi: [powerIn(), dataBus("can", "CAN bus")],
+  ivi: [powerIn(), dataBus("can", "CAN bus", ["CAN"])],
   inverter: [powerIn("DC link"), powerOut("AC output")],
   chargeport: [powerOut("Charge output")],
 };
@@ -546,19 +549,22 @@ export function findCompatibleMounts(
  * saved layout for uploads, and the shared normalized-envelope defaults
  * until the owner edits them.
  */
+export type CustomMounts = ReadonlyMap<string, MountPoint[] | undefined>;
 export function hostMounts(host: {
   asset: string;
   customModelId?: string;
-}): MountPoint[] {
+}, customMounts?: CustomMounts): MountPoint[] {
   if (host.asset !== "custom") return MOUNTS[host.asset] ?? [];
+  if (customMounts) return customMounts.get(host.customModelId ?? "") ?? MOUNTS.custom;
   return modelMeta(host.customModelId)?.mounts ?? MOUNTS.custom;
 }
 
 export function mountDefinition(
   host: { asset: string; customModelId?: string },
   mountId: string,
+  customMounts?: CustomMounts,
 ): MountPoint | null {
-  return hostMounts(host).find((m) => m.id === mountId) ?? null;
+  return hostMounts(host, customMounts).find((m) => m.id === mountId) ?? null;
 }
 
 export function normalizeAngle(degrees: number): number {
@@ -711,7 +717,7 @@ export function clampRange(value: number, min: number, max: number): number {
  * its host, mount, and adjustments. Deterministic, so repeated application is
  * stable and undo restores assemblies exactly.
  */
-export function recomputeBindings(project: Project): Project {
+export function recomputeBindings(project: Project, customMounts?: CustomMounts): Project {
   if (!project.items.some((i) => i.kind === "component" && i.mount))
     return project;
   const hostById = new Map<
@@ -726,7 +732,7 @@ export function recomputeBindings(project: Project): Project {
       if (item.kind !== "component" || !item.mount) return item;
       const host = hostById.get(item.mount.hostId);
       if (!host || host.kind === "note") return item;
-      const mount = mountDefinition(host, item.mount.mountId);
+      const mount = mountDefinition(host, item.mount.mountId, customMounts);
       if (!mount) return item;
       const placement = mountPlacement2d(
         host,

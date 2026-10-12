@@ -6,6 +6,7 @@ import {
   resolveHost,
 } from "../assets/interactions";
 import type { ComponentItem, Project } from "../model/types";
+import { assessWiring } from "./wiring";
 
 export type CheckFinding = {
   id: string;
@@ -31,7 +32,7 @@ export const CHECK_PACKS = [
     label: "Wiring mediums",
     description:
       "Shared connectors, non-camera GMSL2, long MIPI CSI-2 runs, congested 2.4 GHz band",
-    prefixes: ["port:", "gmsl:", "mipi:", "wireless:"],
+    prefixes: ["port:", "gmsl:", "mipi:", "wireless:", "direction:", "medium:", "unknown:"],
   },
   {
     id: "assembly",
@@ -73,14 +74,18 @@ export function runChecks(project: Project): CheckFinding[] {
   const byId = new Map(components.map((c) => [c.id, c]));
   const powered = new Set<string>();
   const wired = new Set<string>();
+  const plausible = new Set<string>();
   for (const edge of project.connections) {
+    const assessment = assessWiring(edge, byId.get(edge.source), byId.get(edge.target));
+    for (const issue of assessment.issues)
+      push({id:`${issue.code}:${edge.id}:${issue.side}`,severity:issue.severity,connectionId:edge.id,itemId:issue.side === "source" ? edge.source : edge.target,message:issue.message});
+    if (!assessment.plausible) continue;
+    plausible.add(edge.id);
     if (edge.kind === "power") {
-      powered.add(edge.source);
       powered.add(edge.target);
     }
     if (edge.kind === "data") {
       wired.add(edge.source);
-      wired.add(edge.target);
     }
   }
   const name = (item: ComponentItem) =>
@@ -133,7 +138,7 @@ export function runChecks(project: Project): CheckFinding[] {
   const feedDomains = new Map<string, Set<string>>();
   for (const edge of project.connections)
     if (edge.kind === "power" && edge.technology) {
-      for (const itemId of [edge.source, edge.target]) {
+      for (const itemId of [edge.target]) {
         const domains = feedDomains.get(itemId) ?? new Set<string>();
         domains.add(edge.technology);
         feedDomains.set(itemId, domains);
@@ -159,6 +164,7 @@ export function runChecks(project: Project): CheckFinding[] {
     const outgoing = project.connections.some(
       (edge) =>
         edge.kind === "power" &&
+        plausible.has(edge.id) &&
         edge.source === item.id &&
         edge.target !== item.id,
     );

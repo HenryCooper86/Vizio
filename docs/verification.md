@@ -239,3 +239,18 @@ This section supersedes the v0.1 feature and hosting limits above.
 - Both vehicle selectors show the uploaded platform's rendered preview beside the select whenever a custom platform is active, so the 2D and 3D headers confirm which model is in play at a glance.
 - The assistant context compresses large concepts: beyond 40 items, 80 connections, or 60 KB, the embedded project switches to a compact form — items keep ids/assets/labels/x/y/mounts, notes keep text, connections collapse to [source, target, kind, medium, label] tuples (no operation references connection ids), and per-item pose3d drops out in favor of the effective-poses list. A prompt note explains the form; small concepts stay verbatim.
 - Release checks: 629 tests pass across 59 files; TypeScript, production build and `git diff --check` pass.
+
+
+## Helmet concept review — 2026-10-12
+
+Implemented locally; no production deployment in this change.
+
+- Wiring checks now assess endpoint direction and declared medium support. Invalid input-to-input power and HDMI-on-CAN links generate warnings and do not satisfy power/output omissions. Generic hardware compatibility is explicitly unknown. Incoming data does not satisfy a sensor output, and outgoing supply domains do not count as received feeds.
+- Bundles preserve and validate custom platform mount definitions before parsing the document; geometry derives from bundled definitions without mutating the device registry. Regression coverage includes a conflicting destination layout, the editor's new-mount defaults and positions outside the envelope, malformed mounts, restoration failure, and saved-project startup. Import requires model restoration to succeed before opening the concept.
+- Brief edits, linked requirements/verification plans, assumptions/evidence, deletion cleanup and Undo use the current document/history. Optional metadata preserves old-project loading and travels through local saving, JSON, share links and bundles. Newly created motorcycle-helmet templates include the recording/retrieval outcome and explicit missing processing, storage, control and retrieval roles.
+- Report preview and standalone HTML/Markdown downloads include the current brief, resolved links, evidence statuses, drawing, components, mounts, wiring, settings and findings. Hostile-text and disabled-pack regressions pass.
+- Browser verification: created a helmet reference, edited the brief, linked a requirement to its power connection, undid/restored the link, exported JSON/HTML/Markdown, and reloaded the saved brief. Imported a real GLB bundle with a custom `sensor-bench` mount, reloaded, and inspected the retained mount and derived position. Brief/report at 390 × 844 have no horizontal overflow. Reopened downloaded HTML and observed its embedded drawing render.
+- Independent review found two Important bundle issues (anchor bounds and failed-restore geometry); both were reproduced with failing regressions and fixed. No unresolved findings.
+- Final commands: `npm test` **655 pass / 65 files**; `npm run test:server` **15 pass**; `npm run build` and `git diff --check` pass. Existing jsdom canvas-emulation notices and production chunk/dynamic-import warnings remain.
+
+Reference artifacts: [editable concept](reviews/2026-10-12-helmet-recording-reference.json) and [engineering review](reviews/2026-10-12-helmet-engineering-review.md).

@@ -6,8 +6,13 @@ import {
   makeVehicle,
 } from "./projects";
 import { createId } from "./id";
-import { mountDefinition, mountPlacement2d, mountPose3d } from "../assets/interactions";
+import {
+  mountDefinition,
+  mountPlacement2d,
+  mountPose3d,
+} from "../assets/interactions";
 import { showcaseScenes } from "../spatial/showcase";
+import { helmetReview } from "./helmetReview";
 import type { Project, ComponentAsset } from "./types";
 export const TEMPLATES = [
   {
@@ -31,7 +36,8 @@ export const TEMPLATES = [
   {
     id: "helmet",
     name: "Smart motorcycle helmet",
-    description: "Compact perception and rider electronics.",
+    description:
+      "Ride recording brief, linked requirements and engineering gaps.",
     vehicle: null,
     component: "motorcyclehelmet",
   },
@@ -207,7 +213,9 @@ function createHelmetTemplate(cycling: boolean): Project {
     ...parts,
     {
       ...makeNote({ x: 100, y: 185 }),
-      text: "Wearable perception concept\n\nMicro camera, compact radar and inertial sensing. Arrange the electronics in 2D or 3D.",
+      text: cycling
+        ? "Wearable perception concept\n\nMicro camera, compact radar and inertial sensing. Arrange the electronics in 2D or 3D."
+        : "Ride recording concept\n\nCapture → processing → storage → retrieval. Open Brief for requirements and unknowns. Radar and IMU remain optional.",
       width: 230,
       height: 190,
     },
@@ -225,6 +233,7 @@ function createHelmetTemplate(cycling: boolean): Project {
     arrow: true,
     color: "#8499AB",
   }));
+  if (!cycling) p.review = helmetReview(p);
   return p;
 }
 
@@ -336,7 +345,10 @@ function createTourTemplate(): Project {
     const part = makeComponent(asset, { x: 0, y: 0 });
     const mount = mountDefinition({ asset: "car" }, mountId)!;
     part.mount = { hostId: host.id, mountId: mount.id };
-    Object.assign(part, mountPlacement2d(host, part, host.view, mount, part.mount));
+    Object.assign(
+      part,
+      mountPlacement2d(host, part, host.view, mount, part.mount),
+    );
     part.pose3d = mountPose3d(
       { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 },
       1,
@@ -415,7 +427,8 @@ function createTourTemplate(): Project {
     p.presentation.scenes[0] = {
       ...p.presentation.scenes[0],
       name: "Tour overview",
-      caption: "The full tour concept: platform, mounted sensors, power and data.",
+      caption:
+        "The full tour concept: platform, mounted sensors, power and data.",
     };
   return p;
 }

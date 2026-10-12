@@ -3,6 +3,7 @@ import { packOf, runChecks } from "./checks";
 import { parseProject } from "../model/schema";
 import { applyCommand } from "./commands";
 import { createTemplate } from "../model/templates";
+import { makeComponent } from "../model/projects";
 import type { ComponentItem, Project } from "../model/types";
 
 function byAsset(p: ReturnType<typeof createTemplate>, asset: string) {
@@ -18,17 +19,33 @@ describe("prototype checks", () => {
     const camera = byAsset(p, "microcamera");
     const radar = byAsset(p, "compactradar");
     const findings = runChecks(p);
-    expect(findings.some((f) => f.id === `power:${imu.id}` && f.severity === "warning")).toBe(true);
-    expect(findings.some((f) => f.id === `output:${camera.id}` && f.severity === "info")).toBe(true);
-    expect(findings.some((f) => f.id === `output:${radar.id}` && f.severity === "info")).toBe(true);
+    expect(
+      findings.some(
+        (f) => f.id === `power:${imu.id}` && f.severity === "warning",
+      ),
+    ).toBe(true);
+    expect(
+      findings.some(
+        (f) => f.id === `output:${camera.id}` && f.severity === "info",
+      ),
+    ).toBe(true);
+    expect(
+      findings.some(
+        (f) => f.id === `output:${radar.id}` && f.severity === "info",
+      ),
+    ).toBe(true);
     // The battery powers the camera and radar; it has no power-in port.
-    expect(findings.some((f) => f.itemId === byAsset(p, "compactbattery").id)).toBe(false);
+    expect(
+      findings.some((f) => f.id === `power:${byAsset(p, "compactbattery").id}`),
+    ).toBe(false);
   });
 
   it("clears findings once power and data are wired", () => {
     const p = createTemplate("helmet");
     const imu = byAsset(p, "imu");
     const camera = byAsset(p, "microcamera");
+    const compute = makeComponent("ecu", { x: 200, y: 200 });
+    p.items.push(compute);
     const powered = applyCommand(p, {
       type: "connect",
       source: byAsset(p, "compactbattery").id,
@@ -36,15 +53,19 @@ describe("prototype checks", () => {
       kind: "power",
       technology: "12 V DC",
     });
-    expect(runChecks(powered).some((f) => f.id === `power:${imu.id}`)).toBe(false);
+    expect(runChecks(powered).some((f) => f.id === `power:${imu.id}`)).toBe(
+      false,
+    );
     const wired = applyCommand(powered, {
       type: "connect",
       source: camera.id,
-      target: imu.id,
+      target: compute.id,
       kind: "data",
-      technology: "MIPI CSI-2",
+      technology: "CAN",
     });
-    expect(runChecks(wired).some((f) => f.id === `output:${camera.id}`)).toBe(false);
+    expect(runChecks(wired).some((f) => f.id === `output:${camera.id}`)).toBe(
+      false,
+    );
   });
 
   it("reports bindings that no longer resolve", () => {
@@ -58,7 +79,11 @@ describe("prototype checks", () => {
           : i,
       ) as Project["items"],
     };
-    expect(runChecks(broken).some((f) => f.id === `mount:${camera.id}` && f.severity === "warning")).toBe(true);
+    expect(
+      runChecks(broken).some(
+        (f) => f.id === `mount:${camera.id}` && f.severity === "warning",
+      ),
+    ).toBe(true);
   });
 });
 
@@ -80,7 +105,9 @@ describe("medium and port sanity checks", () => {
     p.connections = [edge];
     const findings = runChecks(p);
     expect(
-      findings.some((f) => f.id === `gmsl:${edge.id}` && f.severity === "warning"),
+      findings.some(
+        (f) => f.id === `gmsl:${edge.id}` && f.severity === "warning",
+      ),
     ).toBe(true);
     // The same link from the camera is fine.
     const flipped = { ...edge, source: camera.id, target: imu.id };
@@ -106,7 +133,9 @@ describe("medium and port sanity checks", () => {
     };
     p.connections = [edge];
     expect(
-      runChecks(p).some((f) => f.id === `mipi:${edge.id}` && f.message.includes("2.5")),
+      runChecks(p).some(
+        (f) => f.id === `mipi:${edge.id}` && f.message.includes("2.5"),
+      ),
     ).toBe(true);
     camera.pose3d = { ...camera.pose3d, x: 0.4 };
     expect(runChecks(p).some((f) => f.id === `mipi:${edge.id}`)).toBe(false);
@@ -184,7 +213,9 @@ describe("power domain checks", () => {
     const battery = byAsset(p, "compactbattery");
     const findings = runChecks(p);
     expect(
-      findings.some((f) => f.id === `source:${battery.id}` && f.severity === "info"),
+      findings.some(
+        (f) => f.id === `source:${battery.id}` && f.severity === "info",
+      ),
     ).toBe(true);
   });
 });
@@ -207,7 +238,12 @@ describe("advisory packs", () => {
     });
     expect(quiet.length).toBeLessThan(verbose.length);
     expect(
-      quiet.some((f) => f.id.startsWith("power:") || f.id.startsWith("domain:") || f.id.startsWith("source:")),
+      quiet.some(
+        (f) =>
+          f.id.startsWith("power:") ||
+          f.id.startsWith("domain:") ||
+          f.id.startsWith("source:"),
+      ),
     ).toBe(false);
     // The MIPI limit adapts: a 2.5 m run warns at the 1 m default but not at 3 m.
     const camera = byAsset(base, "microcamera");
@@ -233,12 +269,21 @@ describe("advisory packs", () => {
       ),
     ).toBe(false);
     // Advisory settings travel through the document schema.
+    // This synthetic wiring replaces the template's linked power connections.
+    // Review-link deletion behavior has its own command/history regressions.
+    delete base.review;
     const parsed = parseProject(
       JSON.parse(
-        JSON.stringify({ ...base, advisories: { disabledPacks: ["wiring"], mipiMaxLength: 2.5 } }),
+        JSON.stringify({
+          ...base,
+          advisories: { disabledPacks: ["wiring"], mipiMaxLength: 2.5 },
+        }),
       ),
     );
-    expect(parsed.advisories).toEqual({ disabledPacks: ["wiring"], mipiMaxLength: 2.5 });
+    expect(parsed.advisories).toEqual({
+      disabledPacks: ["wiring"],
+      mipiMaxLength: 2.5,
+    });
   });
 });
 
@@ -271,7 +316,10 @@ describe("wireless coexistence", () => {
     expect(band?.message).toContain("4 wireless links");
     expect(band?.message).toContain("2.4 GHz");
     // Silencing the wiring pack hides the coexistence note too.
-    const quiet = runChecks({ ...p, advisories: { disabledPacks: ["wiring"] } });
+    const quiet = runChecks({
+      ...p,
+      advisories: { disabledPacks: ["wiring"] },
+    });
     expect(quiet.some((f) => f.id === "wireless:band")).toBe(false);
     // Three shared-band links stay quiet.
     p.connections = p.connections.slice(0, 3);

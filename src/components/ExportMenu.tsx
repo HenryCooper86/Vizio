@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Download,
   ChevronDown,
@@ -9,11 +9,13 @@ import {
   ListTree,
   Link2,
   Package,
+  FileText,
 } from "lucide-react";
 import type { Project } from "../model/types";
 import type { ModelRepository } from "../assets/modelStore";
 import { SummaryDialog } from "./SummaryDialog";
 import { Dialog } from "./Dialog";
+const ReviewReportDialog = lazy(() => import("./ReviewReportDialog"));
 export function ExportMenu({
   project,
   onError,
@@ -26,6 +28,7 @@ export function ExportMenu({
   const [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [summary, setSummary] = useState(false),
+    [report, setReport] = useState(false),
     [share, setShare] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -101,6 +104,19 @@ export function ExportMenu({
       </button>
       {open && (
         <div className="popover" aria-label="Export options">
+          <button
+            onClick={() => {
+              setOpen(false);
+              setReport(true);
+            }}
+            disabled={busy}
+          >
+            <FileText size={19} />
+            <span>
+              <strong>Engineering review report</strong>
+              <small>Brief, evidence, hardware & findings</small>
+            </span>
+          </button>
           <button onClick={() => void run("png")} disabled={busy}>
             {busy ? <LoaderCircle size={19} /> : <Image size={19} />}
             <span>
@@ -178,6 +194,21 @@ export function ExportMenu({
           onError={onError}
         />
       )}
+      {report && (
+        <Suspense
+          fallback={
+            <span className="sr-only" role="status">
+              Opening review report…
+            </span>
+          }
+        >
+          <ReviewReportDialog
+            key={project.id}
+            project={project}
+            onClose={() => setReport(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -248,7 +279,11 @@ function ShareLinkDialog({
           <button onClick={() => void copy()} disabled={!ready}>
             <Link2 size={15} /> {copied ? "Copied" : "Copy link"}
           </button>
-          <button className="primary-button" onClick={onClose} disabled={!ready}>
+          <button
+            className="primary-button"
+            onClick={onClose}
+            disabled={!ready}
+          >
             Done
           </button>
         </div>

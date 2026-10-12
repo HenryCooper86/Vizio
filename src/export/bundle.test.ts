@@ -6,7 +6,12 @@ import {
 } from "./bundle";
 import { bytesToBase64Url } from "./share";
 import { createProject, makeComponent, makeVehicle } from "../model/projects";
-import { registerModel, type StoredModel } from "../assets/modelStore";
+import {
+  registerModel,
+  modelMeta,
+  forgetModel,
+  type StoredModel,
+} from "../assets/modelStore";
 import type { Project } from "../model/types";
 
 function glb(bytes = 64): ArrayBuffer {
@@ -49,7 +54,10 @@ it("embeds available models and reports the missing ones", async () => {
       throw Error("gone");
     },
   };
-  const { bundle, missing } = await buildConceptBundle(projectWithUploads(), repository);
+  const { bundle, missing } = await buildConceptBundle(
+    projectWithUploads(),
+    repository,
+  );
   expect(missing).toBe(1);
   expect(bundle.models).toHaveLength(1);
   expect(bundle.models[0]).toMatchObject({ id: model.id, kind: "vehicle" });
@@ -110,4 +118,120 @@ it("rejects foreign files, bad records, and size mismatches", () => {
       }),
     ),
   ).toThrow(/recorded size/);
+});
+
+it("round-trips a mounted part against the bundle's custom mounts without changing the device registry", async () => {
+  const platform: StoredModel = {
+    ...model,
+    id: "portable-mount-probe",
+    mounts: [
+      {
+        id: "sensor-bench",
+        label: "Sensor bench",
+        accepts: ["camera"],
+        anchor: { top: { x: 50, y: 50 }, side: { x: 50, y: 50 } },
+        orientation: { top: 0, side: 0 },
+        pose: { x: 0, y: 0.8, z: 0, rx: 0, ry: 0, rz: 0 },
+      },
+    ],
+  };
+  forgetModel(platform.id);
+  const p = createProject("Mounted bundle");
+  p.vehicle = makeVehicle("custom", "top", platform.id);
+  const camera = makeComponent("camera", { x: 0, y: 0 });
+  camera.mount = { hostId: p.vehicle.id, mountId: "sensor-bench" };
+  p.items = [camera];
+  const { bundle } = await buildConceptBundle(p, {
+    load: async () => platform,
+  });
+  const parsed = parseConceptBundle(JSON.stringify(bundle));
+  expect(parsed.models[0].mounts?.[0].id).toBe("sensor-bench");
+  expect(parsed.project.items[0]).toMatchObject({
+    mount: { mountId: "sensor-bench" },
+  });
+  expect(modelMeta(platform.id)).toBeNull();
+});
+
+it("rejects malformed custom mount metadata before importing a bundle", async () => {
+  const p = createProject();
+  p.vehicle = makeVehicle("custom", "top", model.id);
+  const { bundle } = await buildConceptBundle(p, { load: async () => model });
+  bundle.models[0].mounts = [
+    { id: "broken", pose: { x: Infinity } },
+  ] as unknown as NonNullable<StoredModel["mounts"]>;
+  expect(() => parseConceptBundle(JSON.stringify(bundle))).toThrow(/mount/i);
+});
+it("uses bundled mount geometry despite conflicting destination metadata", async () => {
+  const mounts: NonNullable<StoredModel["mounts"]> = [
+    {
+      id: "front",
+      label: "Source geometry",
+      accepts: ["camera"],
+      anchor: { top: { x: 15, y: 25 }, side: { x: 15, y: 25 } },
+      orientation: { top: 0, side: 0 },
+      pose: { x: 0, y: 0.7, z: 0, rx: 0, ry: 0, rz: 0 },
+    },
+  ];
+  const platform = { ...model, id: "conflicting-platform", mounts };
+  registerModel({
+    ...platform,
+    mounts: [
+      {
+        ...mounts[0],
+        label: "Destination geometry",
+        anchor: { top: { x: 90, y: 90 }, side: { x: 90, y: 90 } },
+      },
+    ],
+  });
+  const p = createProject();
+  p.vehicle = makeVehicle("custom", "top", platform.id);
+  const camera = makeComponent("camera", { x: 0, y: 0 });
+  camera.mount = { hostId: p.vehicle.id, mountId: "front" };
+  p.items = [camera];
+  const { bundle } = await buildConceptBundle(p, {
+    load: async () => platform,
+  });
+  const parsed = parseConceptBundle(JSON.stringify(bundle));
+  expect(parsed.project.items[0].x).toBeCloseTo(
+    p.vehicle.x + p.vehicle.width * 0.15 - camera.width / 2,
+  );
+  expect(modelMeta(platform.id)?.mounts?.[0].label).toBe(
+    "Destination geometry",
+  );
+  forgetModel(platform.id);
+});
+it("round-trips the editor's Add mount defaults and mounts outside the normalized platform envelope", async () => {
+  const platform: StoredModel = {
+    ...model,
+    id: "outside-envelope",
+    mounts: [
+      {
+        id: "mount-extra",
+        label: "New mount",
+        accepts: ["camera"],
+        anchor: { top: { x: 50, y: 50 }, side: { x: 50, y: -30 } },
+        orientation: { top: 0, side: 0 },
+        pose: { x: 0, y: 1.2, z: 0, rx: 0, ry: 0, rz: 0 },
+      },
+      {
+        id: "edge-mount",
+        label: "Outside mount",
+        accepts: ["camera"],
+        anchor: { top: { x: 675, y: -308 }, side: { x: 467, y: -617 } },
+        orientation: { top: 0, side: 0 },
+        pose: { x: 10, y: 10, z: -10, rx: 0, ry: 0, rz: 0 },
+      },
+    ],
+  };
+  const p = createProject();
+  p.vehicle = makeVehicle("custom", "top", platform.id);
+  const camera = makeComponent("camera", { x: 0, y: 0 });
+  camera.mount = { hostId: p.vehicle.id, mountId: "mount-extra" };
+  p.items = [camera];
+  const { bundle } = await buildConceptBundle(p, {
+    load: async () => platform,
+  });
+  expect(parseConceptBundle(JSON.stringify(bundle)).models[0].mounts).toEqual(
+    platform.mounts,
+  );
 });

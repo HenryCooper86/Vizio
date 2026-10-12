@@ -3,7 +3,12 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
-import { hostNear, hostWithFreeMount, findCompatibleMounts, type MountPoint } from "./assets/interactions";
+import {
+  hostNear,
+  hostWithFreeMount,
+  findCompatibleMounts,
+  type MountPoint,
+} from "./assets/interactions";
 import {
   browserModelRepository,
   registerModels,
@@ -20,7 +25,14 @@ import { TopBar } from "./components/TopBar";
 import { Library } from "./components/Library";
 import { Inspector } from "./components/Inspector";
 import { Canvas } from "./canvas/Canvas";
-import { FolderOpen, X, Download, History, Sparkles } from "lucide-react";
+import {
+  FolderOpen,
+  X,
+  Download,
+  History,
+  Sparkles,
+  FileText,
+} from "lucide-react";
 import { browserRepository, initialProject } from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
 import { ProjectDialog } from "./components/ProjectDialog";
@@ -30,6 +42,9 @@ const AssistantPanel = lazy(() =>
   import("./components/AssistantPanel").then((module) => ({
     default: module.AssistantPanel,
   })),
+);
+const ConceptReviewDialog = lazy(
+  () => import("./components/ConceptReviewDialog"),
 );
 import { ExportMenu } from "./components/ExportMenu";
 import { Dialog } from "./components/Dialog";
@@ -45,6 +60,7 @@ export default function App() {
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [revisionDialog, setRevisionDialog] = useState(false);
+  const [conceptReviewOpen, setConceptReviewOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
   const [libraryOpen, setLibraryOpen] = useState(false),
@@ -99,11 +115,7 @@ export default function App() {
       cancelled = true;
     };
   }, [modelRepository]);
-  async function uploadModel(
-    file: File,
-    kind: CustomModelKind,
-    name: string,
-  ) {
+  async function uploadModel(file: File, kind: CustomModelKind, name: string) {
     const bytes = await file.arrayBuffer();
     const { renderModelPreview } = await import("./spatial/customModels");
     const preview = await renderModelPreview(bytes, kind);
@@ -162,7 +174,11 @@ export default function App() {
         (i) => i.id === editor.selection,
       );
       // M mounts the selected free part onto the first compatible free mount.
-      if (e.key.toLowerCase() === "m" && item?.kind === "component" && !item.mount) {
+      if (
+        e.key.toLowerCase() === "m" &&
+        item?.kind === "component" &&
+        !item.mount
+      ) {
         e.preventDefault();
         const hosts = [
           ...(editor.project.vehicle ? [editor.project.vehicle] : []),
@@ -172,11 +188,9 @@ export default function App() {
         ];
         const target = hosts
           .flatMap((host) =>
-            findCompatibleMounts(
-              editor.project,
-              host.id,
-              item.asset,
-            ).map((mount) => ({ host, mount })),
+            findCompatibleMounts(editor.project, host.id, item.asset).map(
+              (mount) => ({ host, mount }),
+            ),
           )
           .at(0);
         if (target) {
@@ -312,6 +326,15 @@ export default function App() {
           <>
             <button
               className="revision-action"
+              aria-label="Concept brief"
+              disabled={editor.isGesturing}
+              onClick={() => setConceptReviewOpen(true)}
+            >
+              <FileText size={16} />
+              <span>Brief</span>
+            </button>
+            <button
+              className="revision-action"
               aria-label="AI assistant"
               aria-expanded={assistantOpen}
               onClick={() => setAssistantOpen((open) => !open)}
@@ -382,13 +405,10 @@ export default function App() {
           <div className="summary-body">
             <p className="summary-intro">
               “{sharedProject.name}” ·{" "}
-              {
-                sharedProject.items.filter((i) => i.kind === "component")
-                  .length
-              }{" "}
-              components · {sharedProject.connections.length} connections.
-              Open it as a new concept on this device. Uploaded models don't
-              travel in links — import a concept bundle for those.
+              {sharedProject.items.filter((i) => i.kind === "component").length}{" "}
+              components · {sharedProject.connections.length} connections. Open
+              it as a new concept on this device. Uploaded models don't travel
+              in links — import a concept bundle for those.
             </p>
             <div className="summary-actions">
               <button onClick={() => setSharedProject(null)}>Not now</button>
@@ -426,6 +446,21 @@ export default function App() {
           repository={revisionRepository}
           onClose={() => setRevisionDialog(false)}
         />
+      )}
+      {conceptReviewOpen && (
+        <Suspense
+          fallback={
+            <span className="sr-only" role="status">
+              Opening concept brief…
+            </span>
+          }
+        >
+          <ConceptReviewDialog
+            key={editor.project.id}
+            editor={editor}
+            onClose={() => setConceptReviewOpen(false)}
+          />
+        </Suspense>
       )}
       <main
         className={`editor-layout ${libraryOpen ? "library-open" : ""} ${inspectorOpen ? "inspector-open" : ""}`}

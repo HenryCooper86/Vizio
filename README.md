@@ -1,6 +1,6 @@
 # Vizio
 
-A browser-based mobility prototyping studio. Pick a platform, mount components at guided positions, wire them with hardware-typed connections, and turn the concept into a presentation image or a wiring summary.
+A browser-based mobility prototyping studio. Pick a platform, mount components, wire them with hardware-typed connections, and build a concept brief with linked requirements and assumptions for engineering review.
 
 ## Run locally
 
@@ -32,13 +32,15 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 - Use **Connect components** to choose a source and target, then set the connection's **kind** (power, data, control, wireless, or mechanical) and an optional **medium** such as CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, or Wi-Fi. Each kind draws with its own line style — orange solid with a plug badge for power, dashed for data, dotted for control, arced with a wave badge for wireless, and doubled for mechanical — in both workspaces.
 - **Prototype checks** under Properties lists advisory findings such as an unpowered camera, a sensor output that connects nowhere, two links sharing one connector, a GMSL2 link that does not originate from a camera, a long MIPI CSI-2 run, mixed 12 V / 48 V power feeds on one device, a battery that feeds nothing, or dense Wi-Fi + Bluetooth sharing of the 2.4 GHz band. Click a finding to select the part. **Advisory packs** silences a rule family or retunes the MIPI length limit — saved with the concept, so preferences travel in share links and bundles and every change is one undo step. Checks catch omissions; they never block editing and Vizio does not certify designs.
 - Use **Add note**, then click the canvas to place a note. Camera, radar, and lidar parts have optional illustrative coverage graphics.
+- Open **Brief** in the header to describe the user, problem, outcome, scenario, constraints, and engineering-review question. Add requirements with verification plans; link them to items and connections. Record assumptions with evidence text and an explicitly declared status. Removing a linked item or connection keeps the statement and clears its reference; removing a requirement clears assumption references. Each committed edit supports Undo. Text commits on blur; Escape cancels a draft.
+- Choose **Preview review report** from Brief, or **Export → Engineering review report**. The current brief, requirements, assumptions, drawing, components, mounts, wiring, advisory settings, and findings form one report. Download a standalone HTML file with embedded artwork, or Markdown. Open the HTML in a browser to print or save as PDF. Unallocated requirements and unknown capabilities remain explicit; evidence status is declared by the author.
 - Use **Export** to download PNG or SVG, an editable JSON project, or a **wiring summary** — a component-and-connection list with mounts, kinds, mediums, and per-hardware unit counts, copyable as Markdown or downloaded as `.md`, with a **Download CSV** instance-level bill of materials for spreadsheets and BOM tools. **Share link** packs the whole concept into a URL (no files, no server) — opening it offers to import the concept as a new project. **Concept bundle** downloads one `.vizio.json` with the project *and* its uploaded models; importing a bundle (Projects → Import project) restores the models under their original ids. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
 
 Changing vehicle type detaches mounted parts in place; switching view keeps them attached and repositions them through per-view mount anchors. Helmets host the same mount system, so a micro camera can sit on a helmet's front, top, sides, or rear.
 
 ## Templates, groups, and 3D
 
-The Projects dialog shows a live drawing thumbnail for every concept. Projects offers the Feature tour (a guided concept exercising mounts, typed wiring, checks, and saved scenes), Urban ADAS, Delivery drone, Connected motorcycle, Smart motorcycle helmet, Smart bicycle helmet, Horizon Mono 6 ADAS, and Horizon SuperDrive templates. Each opens as a separate editable concept. Helmet templates start without a vehicle; new drone templates use compact sensors and a flight controller.
+The Projects dialog shows a live drawing thumbnail for every concept. Projects offers the Feature tour (a guided concept exercising mounts, typed wiring, checks, and saved scenes), Urban ADAS, Delivery drone, Connected motorcycle, Smart motorcycle helmet, Smart bicycle helmet, Horizon Mono 6 ADAS, and Horizon SuperDrive templates. Each opens as a separate editable concept. The motorcycle-helmet template now includes a ride-recording brief, linked requirements and assumptions, and the missing processing, storage, control and retrieval roles. Helmet templates start without a vehicle; new drone templates use compact sensors and a flight controller.
 
 The library has 66 parts across **Automotive**, **Compact & wearable**, **D-Robotics ecosystem**, and **Horizon Robotics** collections. Combine collection/category filters with search. Compact cameras, lidar, radar, ToF, IMU, GNSS, and batteries have smaller default models; full-face, open-face, and bicycle helmets are separate assets.
 
@@ -115,9 +117,9 @@ Committed edits autosave after 400 milliseconds. **Saved on this device** means 
 
 An unchanged tab does not rewrite saved work. If a dirty tab detects that another tab has changed the stored project, it keeps the local draft and shows a save conflict. Download JSON before reloading; import that backup as a separate concept to retain both versions.
 
-If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema versions 1 and 2 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
+If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema versions 1–3 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
 
-New saves use schema version 2. Before a legacy local record is upgraded, its original JSON is preserved at `vizio.backup.v1.<project-id>` in local storage. JSON exports include groups and 3D placement. Projects are still local to each browser, with no cloud sync or simultaneous collaboration. Sharing the app URL does not share a concept; use JSON export/import to transfer a design.
+New saves use schema version 3. Before a legacy local record is upgraded, its original JSON is preserved at `vizio.backup.v1.<project-id>` or `vizio.backup.v2.<project-id>` in local storage. JSON, share links and bundles include the optional concept-review data. Earlier Vizio builds cannot read this new metadata; transfer it using the updated application. Projects are still local to each browser, with no cloud sync or simultaneous collaboration. Sharing the app URL does not share a concept; use JSON export/import to transfer a design.
 
 ## Code map
 

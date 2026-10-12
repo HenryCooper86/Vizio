@@ -4,6 +4,7 @@ import { validateGlb } from "../assets/modelStore";
 import { parseImport } from "../storage/repository";
 import { downloadBlob, safeFilename } from "./export";
 import { bytesToBase64Url, base64UrlToBytes } from "./share";
+import { parseMounts } from "../model/mountSchema";
 
 /**
  * A concept bundle is one file that travels between devices: the project
@@ -27,7 +28,11 @@ export function referencedModelIds(project: Project): string[] {
   if (project.vehicle?.asset === "custom" && project.vehicle.customModelId)
     ids.add(project.vehicle.customModelId);
   for (const item of project.items)
-    if (item.kind === "component" && item.asset === "custom" && item.customModelId)
+    if (
+      item.kind === "component" &&
+      item.asset === "custom" &&
+      item.customModelId
+    )
       ids.add(item.customModelId);
   return [...ids];
 }
@@ -87,7 +92,9 @@ function bundleModel(value: unknown): StoredModel {
   const bytes = base64UrlToBytes(m.bytes).buffer;
   validateGlb(bytes);
   if (bytes.byteLength !== m.sizeBytes)
-    throw Error(`The uploaded model "${m.name}" does not match its recorded size.`);
+    throw Error(
+      `The uploaded model "${m.name}" does not match its recorded size.`,
+    );
   const record: StoredModel = {
     id: m.id,
     name: m.name,
@@ -96,6 +103,7 @@ function bundleModel(value: unknown): StoredModel {
     sizeBytes: m.sizeBytes,
     bytes,
     ...(typeof m.preview === "string" ? { preview: m.preview } : {}),
+    ...(m.mounts !== undefined ? { mounts: parseMounts(m.mounts) } : {}),
   };
   return record;
 }
@@ -124,10 +132,13 @@ export function parseConceptBundle(text: string): {
     throw Error(
       "This file is not a Vizio concept bundle. Choose a .vizio.json export.",
     );
-  const project = parseImport(JSON.stringify(bundle.project));
   const models = bundle.models.map(bundleModel);
   const ids = new Set(models.map((m) => m.id));
   if (ids.size !== models.length)
     throw Error("This bundle contains duplicate uploaded models.");
+  const project = parseImport(
+    JSON.stringify(bundle.project),
+    new Map(models.map((m) => [m.id, m.mounts])),
+  );
   return { project, models };
 }
