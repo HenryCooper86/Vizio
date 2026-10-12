@@ -21,9 +21,11 @@ import { PresentationControls } from "./PresentationControls";
 export default function SpatialCanvas({
   editor,
   onExit,
+  chrome = { tools: true, views: true },
 }: {
   editor: Editor;
   onExit: () => void;
+  chrome?: { tools: boolean; views: boolean };
 }) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage> | null>(null),
@@ -89,7 +91,7 @@ export default function SpatialCanvas({
   }, [editor.project, editor.selection]);
   return (
     <section className="spatial-area" aria-label="3D workspace">
-      <div className="canvas-header">
+      <div className="canvas-header" hidden={!chrome.views}>
         <div className="canvas-heading">
           <Box size={16} />
           <span>3D concept</span>
@@ -108,7 +110,9 @@ export default function SpatialCanvas({
               const value = e.target.value;
               editor.dispatch({
                 type: "setVehicle",
-                asset: value.startsWith("custom:") ? "custom" : (value as VehicleAsset),
+                asset: value.startsWith("custom:")
+                  ? "custom"
+                  : (value as VehicleAsset),
                 view: editor.project.vehicle?.view ?? "top",
                 ...(value.startsWith("custom:")
                   ? { customModelId: value.slice(7) }
@@ -175,7 +179,11 @@ export default function SpatialCanvas({
         </div>
       ) : (
         <>
-          <div className="spatial-camera" aria-label="3D camera presets">
+          <div
+            className="spatial-camera"
+            aria-label="3D camera presets"
+            hidden={!chrome.tools}
+          >
             {(["perspective", "top", "front", "side"] as const).map((view) => (
               <button
                 key={view}
@@ -189,32 +197,35 @@ export default function SpatialCanvas({
               </button>
             ))}
           </div>
-          <div className="spatial-legend">
+          <div className="spatial-legend" hidden={!chrome.tools}>
             <span className="axis-x">X</span>
             <span className="axis-y">Height</span>
             <span className="axis-z">Z</span>
             <small>Drag to orbit · Scroll to zoom</small>
           </div>
-          <PresentationControls
-            key={editor.project.id}
-            getStage={() => stage.current}
-            projectName={editor.project.name}
-            onExplosion={setExplosion}
-            onRecording={setCapturing}
-            onNotice={setNotice}
-            scenes={editor.project.presentation?.scenes}
-            onScenesChange={(scenes) =>
-              editor.dispatch({ type: "setPresentationScenes", scenes })
-            }
-            onGrid={setGrid}
-            onCaption={setPresentationCaption}
-            onPlayback={setPresenting}
-            autoFrame={() => showcaseScenes(latest.current.project)}
-          />
+          <div hidden={!chrome.tools}>
+            <PresentationControls
+              key={editor.project.id}
+              getStage={() => stage.current}
+              projectName={editor.project.name}
+              onExplosion={setExplosion}
+              onRecording={setCapturing}
+              onNotice={setNotice}
+              scenes={editor.project.presentation?.scenes}
+              onScenesChange={(scenes) =>
+                editor.dispatch({ type: "setPresentationScenes", scenes })
+              }
+              onGrid={setGrid}
+              onCaption={setPresentationCaption}
+              onPlayback={setPresenting}
+              autoFrame={() => showcaseScenes(latest.current.project)}
+            />
+          </div>
           <div
             className="canvas-toolbar spatial-toolbar"
             role="toolbar"
             aria-label="3D transform tools"
+            hidden={!chrome.tools}
           >
             {(
               [
@@ -262,7 +273,7 @@ export default function SpatialCanvas({
               <Download size={18} />
             </button>
           </div>
-          <label className="spatial-grid">
+          <label className="spatial-grid" hidden={!chrome.tools}>
             <input
               type="checkbox"
               checked={grid}

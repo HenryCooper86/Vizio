@@ -1,16 +1,24 @@
 import { Layers, Lock, Car, StickyNote, Component, Cable } from "lucide-react";
 import { allItems } from "../editor/commands";
 import type { Editor } from "../editor/useEditor";
-export function ItemList({ editor }: { editor: Editor }) {
+export function ItemList({
+  editor,
+  embedded = false,
+}: {
+  editor: Editor;
+  embedded?: boolean;
+}) {
   const items = allItems(editor.project);
   return (
     <div className="item-list">
-      <div className="section-title">
-        <span>
-          <Layers size={15} /> On the canvas
-        </span>
-        <span>{items.length}</span>
-      </div>
+      {!embedded && (
+        <div className="section-title">
+          <span>
+            <Layers size={15} /> On the canvas
+          </span>
+          <span>{items.length}</span>
+        </div>
+      )}
       <div className="item-list-scroll">
         {items.map((i) => (
           <button

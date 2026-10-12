@@ -22,6 +22,7 @@ export function Library({
   customModels = [],
   onUploadModel,
   onDeleteModel,
+  embedded = false,
 }: {
   style?: VisualStyle;
   onAdd: (id: ComponentAsset, customModelId?: string) => void;
@@ -29,6 +30,7 @@ export function Library({
   vehicle: VehicleAsset | undefined;
   vehicleModelId?: string;
   close: () => void;
+  embedded?: boolean;
   customModels?: CustomModelMeta[];
   onUploadModel?: (
     file: File,
@@ -66,22 +68,27 @@ export function Library({
     }
   }
   return (
-    <aside className="library panel" aria-label="Asset library">
-      <div className="panel-heading">
-        <span>
-          <Box size={20} /> Asset library
-        </span>
-        <button
-          className="icon-button mobile-close"
-          aria-label="Close library"
-          onClick={close}
-        >
-          <X size={20} />
-        </button>
-        <span className="count-badge desktop-only">
-          {ASSETS.length + VEHICLES.length + customModels.length}
-        </span>
-      </div>
+    <aside
+      className="library panel"
+      aria-label={embedded ? undefined : "Asset library"}
+    >
+      {!embedded && (
+        <div className="panel-heading">
+          <span>
+            <Box size={20} /> Asset library
+          </span>
+          <button
+            className="icon-button mobile-close"
+            aria-label="Close library"
+            onClick={close}
+          >
+            <X size={20} />
+          </button>
+          <span className="count-badge desktop-only">
+            {ASSETS.length + VEHICLES.length + customModels.length}
+          </span>
+        </div>
+      )}
       <div className="library-tabs">
         <button
           className={tab === "parts" ? "active" : ""}

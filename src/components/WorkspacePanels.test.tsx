@@ -1,0 +1,72 @@
+import { expect, it } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "../App";
+
+it("keeps Properties hidden during selection and reopens current fields", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(
+    screen.getByRole("button", { name: "Hide Properties panel" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  expect(screen.queryByRole("textbox", { name: "Component label" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Panels" }));
+  await user.click(screen.getByRole("checkbox", { name: "Properties" }));
+  expect(screen.getByRole("textbox", { name: "Component label" })).toHaveValue(
+    "Front radar",
+  );
+});
+
+it("hides Checks without disabling advisories or changing the engineering report", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  const warning = within(
+    screen.getByLabelText("Prototype checks"),
+  ).getAllByRole("button", { name: /no power connection/i })[0].textContent!;
+  await user.click(screen.getByRole("button", { name: "Hide Checks panel" }));
+  expect(
+    screen.queryByRole("button", { name: /prototype findings/ }),
+  ).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Engineering review" }));
+  const report = await screen.findByRole(
+    "dialog",
+    { name: "Engineering review report" },
+    { timeout: 5000 },
+  );
+  expect(
+    within(report).getByRole("heading", { name: `warning: ${warning}` }),
+  ).toBeInTheDocument();
+});
+
+it("moves a panel without moving the selected component or adding Undo", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const x = screen.getByRole("spinbutton", { name: "X position" });
+  const before = (x as HTMLInputElement).value;
+  fireEvent.keyDown(
+    screen.getByRole("button", { name: "Move Properties panel" }),
+    { key: "ArrowLeft" },
+  );
+  expect(x).toHaveValue(Number(before));
+  expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+it("restores the chosen workspace after focus mode and chrome hiding", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Hide Checks panel" }));
+  await user.click(screen.getByRole("button", { name: "Panels" }));
+  await user.click(screen.getByRole("checkbox", { name: "Canvas tools" }));
+  expect(screen.queryByRole("toolbar", { name: "Canvas tools" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Focus canvas" }));
+  expect(screen.queryByRole("button", { name: "Concept brief" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Restore workspace" }));
+  expect(
+    screen.getByRole("button", { name: "Concept brief" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Collapse Checks panel" }),
+  ).toBeNull();
+  expect(screen.queryByRole("toolbar", { name: "Canvas tools" })).toBeNull();
+});

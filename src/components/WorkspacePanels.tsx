@@ -1,0 +1,85 @@
+import type { ComponentProps } from "react";
+import { Box, SlidersHorizontal, ListChecks, Layers } from "lucide-react";
+import type { Editor } from "../editor/useEditor";
+import type { MountPoint } from "../assets/interactions";
+import type { WorkspaceController } from "../workspace/useWorkspace";
+import type { PanelId } from "../workspace/panels";
+import { Library } from "./Library";
+import { Inspector } from "./Inspector";
+import { ChecksPanel } from "./ChecksPanel";
+import { ItemList } from "./ItemList";
+import { FloatingPanel } from "./FloatingPanel";
+import { focusPanelsControl, PANEL_TITLES } from "./PanelsMenu";
+
+type LibraryProps = Omit<ComponentProps<typeof Library>, "close" | "embedded">;
+export function WorkspacePanels({
+  workspace,
+  editor,
+  mode,
+  library,
+  onPlatformMounts,
+}: {
+  workspace: WorkspaceController;
+  editor: Editor;
+  mode: "2d" | "3d";
+  library: LibraryProps;
+  onPlatformMounts: (modelId: string, mounts: MountPoint[]) => void;
+}) {
+  const hide = (id: PanelId) => {
+    workspace.hide(id);
+    focusPanelsControl();
+  };
+  const panels = [
+    {
+      id: "library" as const,
+      icon: <Box size={16} />,
+      content: <Library {...library} embedded close={() => hide("library")} />,
+    },
+    {
+      id: "properties" as const,
+      icon: <SlidersHorizontal size={16} />,
+      content: (
+        <Inspector
+          editor={editor}
+          mode={mode}
+          embedded
+          close={() => hide("properties")}
+          onPlatformMounts={onPlatformMounts}
+        />
+      ),
+    },
+    {
+      id: "checks" as const,
+      icon: <ListChecks size={16} />,
+      content: <ChecksPanel editor={editor} />,
+    },
+    {
+      id: "items" as const,
+      icon: <Layers size={16} />,
+      content: <ItemList editor={editor} embedded />,
+    },
+  ];
+  return (
+    <>
+      {panels.map(({ id, icon, content }) => (
+        <FloatingPanel
+          key={id}
+          id={id}
+          title={PANEL_TITLES[id]}
+          icon={icon}
+          visible={workspace.isVisible(id)}
+          collapsed={workspace.prefs.panels[id].collapsed}
+          rect={workspace.rect(id)}
+          bounds={workspace.bounds}
+          zIndex={workspace.zIndex(id)}
+          onRectChange={(rect) => workspace.setRect(id, rect)}
+          onCollapse={() => workspace.collapse(id)}
+          onHide={() => hide(id)}
+          onBringForward={() => workspace.bringForward(id)}
+        >
+          {content}
+        </FloatingPanel>
+      ))}
+    </>
+  );
+}

@@ -35,7 +35,7 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
     await user.selectOptions(selector, style);
     for (const region of ["Concept workspace", "Asset library", "Properties"]) {
       const root = screen.getByRole(
-        region === "Concept workspace" ? "region" : "complementary",
+        "region",
         { name: region },
       );
       const artwork = root.querySelectorAll("[data-art-style]");
@@ -50,7 +50,7 @@ it("applies each style to canvas, library and inspector with undo and redo", asy
   await user.click(screen.getByRole("button", { name: "Vehicles 10" }));
   expect(
     within(
-      screen.getByRole("complementary", { name: "Asset library" }),
+      screen.getByRole("region", { name: "Asset library" }),
     ).getAllByRole("button").length,
   ).toBeGreaterThan(6);
   expect(

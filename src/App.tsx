@@ -22,9 +22,11 @@ import { useEditor, isTypingTarget } from "./editor/useEditor";
 import { allItems } from "./editor/commands";
 import { screenToWorld } from "./editor/geometry";
 import { TopBar } from "./components/TopBar";
-import { Library } from "./components/Library";
-import { Inspector } from "./components/Inspector";
 import { Canvas } from "./canvas/Canvas";
+import { WorkspacePanels } from "./components/WorkspacePanels";
+import { PanelsMenu, focusPanelsControl } from "./components/PanelsMenu";
+import { useWorkspace } from "./workspace/useWorkspace";
+import { useWorkspaceSize } from "./workspace/useWorkspaceSize";
 import {
   FolderOpen,
   X,
@@ -62,14 +64,18 @@ export default function App() {
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
-  const [assistantOpen, setAssistantOpen] = useState(false);
+  const workspaceSize = useWorkspaceSize();
+  const workspace = useWorkspace(workspaceSize.bounds, workspaceSize.compact);
+  const assistantOpen = workspace.isVisible("assistant");
+  const chrome = {
+    tools: workspace.prefs.chrome.tools && !workspace.focus,
+    views: workspace.prefs.chrome.views && !workspace.focus,
+  };
   const [revisionDialog, setRevisionDialog] = useState(false);
   const [conceptReviewOpen, setConceptReviewOpen] = useState(false);
   const [reviewReportOpen, setReviewReportOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
-  const [libraryOpen, setLibraryOpen] = useState(false),
-    [inspectorOpen, setInspectorOpen] = useState(false);
   const [sharedProject, setSharedProject] = useState<Project | null>(null);
   useEffect(() => {
     const consume = () => {
@@ -170,8 +176,6 @@ export default function App() {
         return;
       }
       if (e.key === "Escape") {
-        setLibraryOpen(false);
-        setInspectorOpen(false);
         return;
       }
       if (editor.isGesturing) return;
@@ -278,7 +282,7 @@ export default function App() {
       item.pose3d = { ...poseFor(item, editor.project), x: 0, z: 0 };
     editor.dispatch({ type: "add", item });
     editor.setSelection(item.id);
-    setLibraryOpen(false);
+    workspace.hide("library");
     if (asset === "custom") return;
     const host =
       mode === "2d"
@@ -288,9 +292,11 @@ export default function App() {
   }
   return (
     <div
-      className={`app-shell mode-${mode} ${libraryOpen || inspectorOpen ? "drawer-open" : ""}`}
+      className={`app-shell mode-${mode} ${workspace.focus ? "focus-canvas" : ""}`}
     >
       <TopBar
+        hidden={workspace.focus}
+        panelAction={<PanelsMenu workspace={workspace} />}
         editor={editor}
         saveStatus={projects.status}
         modeAction={
@@ -363,7 +369,7 @@ export default function App() {
               aria-label="AI assistant"
               title="Assistant"
               aria-expanded={assistantOpen}
-              onClick={() => setAssistantOpen((open) => !open)}
+              onClick={() => workspace.toggle("assistant")}
             >
               <Sparkles size={16} />
               <span>Assistant</span>
@@ -380,8 +386,8 @@ export default function App() {
             </button>
           </>
         }
-        onLibrary={() => setLibraryOpen((v) => !v)}
-        onInspector={() => setInspectorOpen((v) => !v)}
+        onLibrary={() => workspace.toggle("library")}
+        onInspector={() => workspace.toggle("properties")}
       />
       {(actionError || projects.error) && (
         <div className="error-banner" role="alert">
@@ -502,40 +508,13 @@ export default function App() {
           />
         </Suspense>
       )}
-      <main
-        className={`editor-layout ${libraryOpen ? "library-open" : ""} ${inspectorOpen ? "inspector-open" : ""}`}
-      >
-        {(libraryOpen || inspectorOpen) && (
-          <button
-            className="drawer-scrim"
-            aria-label="Close panel"
-            onClick={() => {
-              setLibraryOpen(false);
-              setInspectorOpen(false);
-            }}
-          />
-        )}
-        <Library
-          style={editor.project.visualStyle ?? "realistic"}
-          onAdd={add}
-          vehicle={editor.project.vehicle?.asset}
-          vehicleModelId={editor.project.vehicle?.customModelId}
-          customModels={customModels}
-          onUploadModel={uploadModel}
-          onDeleteModel={deleteModel}
-          onVehicle={(asset, customModelId) => {
-            editor.dispatch({
-              type: "setVehicle",
-              asset,
-              view: editor.project.vehicle?.view ?? "top",
-              ...(asset === "custom" && customModelId ? { customModelId } : {}),
-            });
-            setLibraryOpen(false);
-          }}
-          close={() => setLibraryOpen(false)}
-        />
+      <main className="workspace-canvas-layout">
         {mode === "2d" ? (
-          <Canvas editor={editor} onOpenLibrary={() => setLibraryOpen(true)} />
+          <Canvas
+            editor={editor}
+            chrome={chrome}
+            onOpenLibrary={() => workspace.show("library")}
+          />
         ) : (
           <SpatialBoundary onExit={() => setMode("2d")}>
             <Suspense
@@ -543,16 +522,58 @@ export default function App() {
                 <div className="spatial-loading">Opening 3D workspace…</div>
               }
             >
-              <SpatialCanvas editor={editor} onExit={() => setMode("2d")} />
+              <SpatialCanvas
+                editor={editor}
+                chrome={chrome}
+                onExit={() => setMode("2d")}
+              />
             </Suspense>
           </SpatialBoundary>
         )}
-        <Inspector
-          editor={editor}
-          mode={mode}
-          close={() => setInspectorOpen(false)}
-          onPlatformMounts={updatePlatformMounts}
-        />
+        <div
+          ref={workspaceSize.ref}
+          className="workspace-panel-layer"
+          style={{ top: chrome.views ? 58 : 0 }}
+        >
+          <WorkspacePanels
+            workspace={workspace}
+            editor={editor}
+            mode={mode}
+            onPlatformMounts={updatePlatformMounts}
+            library={{
+              style: editor.project.visualStyle ?? "realistic",
+              onAdd: add,
+              vehicle: editor.project.vehicle?.asset,
+              vehicleModelId: editor.project.vehicle?.customModelId,
+              customModels,
+              onUploadModel: uploadModel,
+              onDeleteModel: deleteModel,
+              onVehicle: (asset, customModelId) => {
+                editor.dispatch({
+                  type: "setVehicle",
+                  asset,
+                  view: editor.project.vehicle?.view ?? "top",
+                  ...(asset === "custom" && customModelId
+                    ? { customModelId }
+                    : {}),
+                });
+                workspace.hide("library");
+              },
+            }}
+          />
+        </div>
+        {workspace.focus && (
+          <button
+            className="restore-workspace"
+            autoFocus
+            onClick={() => {
+              workspace.setFocus(false);
+              requestAnimationFrame(focusPanelsControl);
+            }}
+          >
+            Restore workspace
+          </button>
+        )}
       </main>
       {assistantOpen && (
         <Suspense
@@ -565,11 +586,17 @@ export default function App() {
           <AssistantPanel
             key={editor.committedProject.id}
             editor={editor}
-            onClose={() => setAssistantOpen(false)}
+            onClose={() => {
+              workspace.hide("assistant");
+              focusPanelsControl();
+            }}
           />
         </Suspense>
       )}
-      <footer className="status-bar">
+      <footer
+        className="status-bar"
+        hidden={workspace.focus || !workspace.prefs.chrome.statusBar}
+      >
         <span>
           <i /> Mobility concept studio
         </span>

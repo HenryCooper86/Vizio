@@ -4,7 +4,13 @@ import { Ellipsis } from "lucide-react";
 const compactQuery = "(max-width: 1099px)";
 
 /** Supporting tools stay inline on desktop and share a compact popover. */
-export function StudioTools({ children }: { children: ReactNode }) {
+export function StudioTools({
+  children,
+  panelAction,
+}: {
+  children: ReactNode;
+  panelAction?: ReactNode;
+}) {
   const [compact, setCompact] = useState(
     () => window.matchMedia?.(compactQuery).matches ?? false,
   );
@@ -40,35 +46,43 @@ export function StudioTools({ children }: { children: ReactNode }) {
     };
   }, [open]);
   return (
-    <div className={`studio-tools${compact ? " compact" : ""}`} ref={root}>
-      {compact && (
-        <button
-          ref={trigger}
-          className="icon-button studio-tools-trigger"
-          aria-label="Studio tools"
-          aria-expanded={open}
-          title="Studio tools"
-          onClick={() => setOpen((value) => !value)}
-        >
-          <Ellipsis size={20} />
-        </button>
-      )}
-      {(!compact || open) && (
-        <div
-          className="studio-tools-content"
-          role={compact ? "group" : undefined}
-          aria-label={compact ? "Studio tools" : undefined}
-          onClick={(event) => {
-            if (compact && (event.target as Element).closest("button")) {
-              // Keep a stable focus origin when the selected tool opens a dialog.
-              trigger.current?.focus();
-              setOpen(false);
-            }
-          }}
-        >
-          {children}
-        </div>
-      )}
-    </div>
+    <>
+      {!compact && panelAction}
+      <div className={`studio-tools${compact ? " compact" : ""}`} ref={root}>
+        {compact && (
+          <button
+            ref={trigger}
+            className="icon-button studio-tools-trigger"
+            aria-label="Studio tools"
+            aria-expanded={open}
+            title="Studio tools"
+            onClick={() => setOpen((value) => !value)}
+          >
+            <Ellipsis size={20} />
+          </button>
+        )}
+        {(!compact || open) && (
+          <div
+            className="studio-tools-content"
+            role={compact ? "group" : undefined}
+            aria-label={compact ? "Studio tools" : undefined}
+            onClick={(event) => {
+              if (
+                compact &&
+                (event.target as Element).closest("button") &&
+                !(event.target as Element).closest("[data-keep-tools-open]")
+              ) {
+                // Keep a stable focus origin when the selected tool opens a dialog.
+                trigger.current?.focus();
+                setOpen(false);
+              }
+            }}
+          >
+            {compact && panelAction}
+            {children}
+          </div>
+        )}
+      </div>
+    </>
   );
 }

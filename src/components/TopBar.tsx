@@ -19,6 +19,8 @@ export function TopBar({
   onInspector,
   actions,
   tools,
+  panelAction,
+  hidden = false,
   projectAction,
   modeAction,
   saveStatus = "Concept studio",
@@ -28,6 +30,8 @@ export function TopBar({
   onInspector: () => void;
   actions?: ReactNode;
   tools?: ReactNode;
+  panelAction?: ReactNode;
+  hidden?: boolean;
   modeAction?: ReactNode;
   projectAction?: ReactNode;
   saveStatus?: string;
@@ -49,7 +53,7 @@ export function TopBar({
           ? CircleAlert
           : Info;
   return (
-    <header className="top-bar">
+    <header className="top-bar" hidden={hidden}>
       <div className="studio-identity">
         <div className="brand">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -83,7 +87,7 @@ export function TopBar({
       {modeAction}
       <div className="top-actions">
         {actions}
-        <StudioTools>
+        <StudioTools panelAction={panelAction}>
           <div className="history-buttons">
             <button
               aria-label="Undo"

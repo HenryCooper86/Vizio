@@ -49,9 +49,11 @@ type Gesture = {
 export function Canvas({
   editor,
   onOpenLibrary,
+  chrome = { tools: true, views: true },
 }: {
   editor: Editor;
   onOpenLibrary?: () => void;
+  chrome?: { tools: boolean; views: boolean };
 }) {
   const svg = useRef<SVGSVGElement>(null),
     section = useRef<HTMLElement>(null),
@@ -63,7 +65,10 @@ export function Canvas({
     [snap, setSnap] = useState(false),
     [source, setSource] = useState<string | null>(null),
     [hoveredMount, setHoveredMount] = useState<string | null>(null);
-  const onHoverMount = useCallback((id: string | null) => setHoveredMount(id), []);
+  const onHoverMount = useCallback(
+    (id: string | null) => setHoveredMount(id),
+    [],
+  );
   const local = (x: number, y: number) => {
     const r = svg.current!.getBoundingClientRect();
     return { x: x - r.left, y: y - r.top };
@@ -274,8 +279,12 @@ export function Canvas({
     ),
     v = editor.viewport;
   return (
-    <section className="canvas-area" aria-label="Concept workspace" ref={section}>
-      <div className="canvas-header">
+    <section
+      className="canvas-area"
+      aria-label="Concept workspace"
+      ref={section}
+    >
+      <div className="canvas-header" hidden={!chrome.views}>
         <div className="canvas-heading">
           <span className="canvas-label">Concept canvas</span>
           <span className="canvas-dot" />
@@ -362,8 +371,7 @@ export function Canvas({
                     view,
                     ...(editor.project.vehicle?.customModelId
                       ? {
-                          customModelId:
-                            editor.project.vehicle.customModelId,
+                          customModelId: editor.project.vehicle.customModelId,
                         }
                       : {}),
                   })
@@ -607,9 +615,7 @@ export function Canvas({
                       key={m.id}
                       cx={cx}
                       cy={cy}
-                      r={
-                        hovered?.id === m.id ? 7 / v.zoom : 5 / v.zoom
-                      }
+                      r={hovered?.id === m.id ? 7 / v.zoom : 5 / v.zoom}
                       fill="#FFFFFF"
                       fillOpacity=".9"
                       stroke="#246BCE"
@@ -660,26 +666,26 @@ export function Canvas({
           );
           const s = section.current?.getBoundingClientRect();
           const r = svg.current?.getBoundingClientRect();
-          if (!item || !s || !r)
-            return { x: 0, y: 0 };
+          if (!item || !s || !r) return { x: 0, y: 0 };
           return {
-            x:
-              (item.x + item.width / 2) * v.zoom + v.x + (r.left - s.left),
+            x: (item.x + item.width / 2) * v.zoom + v.x + (r.left - s.left),
             y:
-              (item.y + renderedHeight(item) / 2) * v.zoom + v.y +
+              (item.y + renderedHeight(item) / 2) * v.zoom +
+              v.y +
               (r.top - s.top),
           };
         })()}
         onHover={onHoverMount}
       />
       <CanvasToolbar
+        hidden={!chrome.tools}
         editor={editor}
         grid={grid}
         setGrid={setGrid}
         snap={snap}
         setSnap={setSnap}
       />
-      <div className="canvas-bottom">
+      <div className="canvas-bottom" hidden={!chrome.tools}>
         <span className="canvas-help">
           {editor.tool === "connect"
             ? source

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { createPortal } from "react-dom";
 export function Dialog({
   title,
   onClose,
@@ -47,7 +48,7 @@ export function Dialog({
       previous?.focus();
     };
   }, []);
-  return (
+  return createPortal(
     <div
       className="dialog-backdrop"
       onPointerDown={(e) => {
@@ -73,6 +74,7 @@ export function Dialog({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -55,10 +55,12 @@ export function Inspector({
   close,
   mode = "2d",
   onPlatformMounts,
+  embedded = false,
 }: {
   editor: Editor;
   mode?: "2d" | "3d";
   close: () => void;
+  embedded?: boolean;
   onPlatformMounts?: (modelId: string, mounts: MountPoint[]) => void;
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
@@ -84,19 +86,24 @@ export function Inspector({
     );
   };
   return (
-    <aside className="inspector panel" aria-label="Properties">
-      <div className="panel-heading">
-        <span>
-          <SlidersHorizontal size={20} /> Properties
-        </span>
-        <button
-          className="icon-button inspector-close"
-          aria-label="Close properties"
-          onClick={close}
-        >
-          <X size={20} />
-        </button>
-      </div>
+    <aside
+      className="inspector panel"
+      aria-label={embedded ? undefined : "Properties"}
+    >
+      {!embedded && (
+        <div className="panel-heading">
+          <span>
+            <SlidersHorizontal size={20} /> Properties
+          </span>
+          <button
+            className="icon-button inspector-close"
+            aria-label="Close properties"
+            onClick={close}
+          >
+            <X size={20} />
+          </button>
+        </div>
+      )}
       <div className="inspector-content">
         {editor.selectedIds.length > 1 && mode === "2d" ? (
           <MultiInspector editor={editor} />
@@ -604,8 +611,12 @@ export function Inspector({
           </div>
         )}
       </div>
-      <ChecksPanel editor={editor} />
-      <ItemList editor={editor} />
+      {!embedded && (
+        <>
+          <ChecksPanel editor={editor} />
+          <ItemList editor={editor} />
+        </>
+      )}
     </aside>
   );
 }

@@ -13,15 +13,22 @@ export function CanvasToolbar({
   setGrid,
   snap,
   setSnap,
+  hidden = false,
 }: {
   editor: Editor;
   grid: boolean;
   setGrid: (v: boolean) => void;
   snap: boolean;
   setSnap: (v: boolean) => void;
+  hidden?: boolean;
 }) {
   return (
-    <div className="canvas-toolbar" role="toolbar" aria-label="Canvas tools">
+    <div
+      className="canvas-toolbar"
+      role="toolbar"
+      aria-label="Canvas tools"
+      hidden={hidden}
+    >
       {(
         [
           {
