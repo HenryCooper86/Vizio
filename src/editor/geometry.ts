@@ -6,6 +6,7 @@ import type {
   Project,
   Viewport,
 } from "../model/types";
+import { connectionRoute } from "./connectionGeometry";
 export type Bounds = Point & { width: number; height: number };
 export const clamp = (value: number, min: number, max: number) =>
   Math.max(min, Math.min(max, value));
@@ -126,16 +127,23 @@ export function contentBounds(project: Project): Bounds {
     }
   }
   for (const edge of project.connections) {
-    if (!edge.label) continue;
-    const a = project.items.find((i) => i.id === edge.source),
-      b = project.items.find((i) => i.id === edge.target);
-    if (a?.kind === "component" && b?.kind === "component") {
-      const { start, end } = connectionEndpoints(a, b);
+    const route = connectionRoute(project, edge);
+    if (route) {
+      const points = [route.start, route.end, route.c1, route.c2];
+      const x = Math.min(...points.map((p) => p.x)),
+        y = Math.min(...points.map((p) => p.y));
       bounds.push({
-        x: (start.x + end.x) / 2 - 90,
-        y: (start.y + end.y) / 2 - 16,
+        x,
+        y,
+        width: Math.max(...points.map((p) => p.x)) - x,
+        height: Math.max(...points.map((p) => p.y)) - y,
+      });
+      if (!edge.label && !edge.technology) continue;
+      bounds.push({
+        x: route.mid.x - 90,
+        y: route.mid.y - 26,
         width: 180,
-        height: wrapText(edge.label, 22).length * 16 + 16,
+        height: wrapText(edge.label, 22).length * 16 + 28,
       });
     }
   }

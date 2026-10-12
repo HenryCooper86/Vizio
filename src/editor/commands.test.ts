@@ -78,6 +78,72 @@ it("connects only distinct existing components", () => {
       .connections,
   ).toHaveLength(1);
 });
+it("allows separate power and data links between the same components", () => {
+  const p = createProject();
+  const a = makeComponent("ecu", { x: 0, y: 0 });
+  const b = makeComponent("ivi", { x: 200, y: 0 });
+  p.items = [a, b];
+  const data = applyCommand(p, {
+    type: "connect",
+    source: a.id,
+    target: b.id,
+    kind: "data",
+    sourcePort: "can",
+    targetPort: "can",
+    technology: "CAN",
+  });
+  const power = applyCommand(data, {
+    type: "connect",
+    source: a.id,
+    target: b.id,
+    kind: "power",
+    sourcePort: "power-in",
+    targetPort: "power-in",
+  });
+  expect(power.connections).toHaveLength(2);
+  expect(parseProject(power)).toEqual(power);
+  expect(
+    applyCommand(power, {
+      type: "connect",
+      source: a.id,
+      target: b.id,
+      kind: "data",
+      sourcePort: "can",
+      targetPort: "can",
+      technology: "CAN",
+    }),
+  ).toBe(power);
+});
+it("reconnects an existing wire without replacing its identity or presentation", () => {
+  const p = createProject();
+  const a = makeComponent("camera", { x: 0, y: 0 });
+  const b = makeComponent("ecu", { x: 200, y: 0 });
+  const c = makeComponent("ivi", { x: 400, y: 0 });
+  p.items = [a, b, c];
+  const linked = applyCommand(p, {
+    type: "connect",
+    source: a.id,
+    target: b.id,
+    kind: "data",
+    sourcePort: "video",
+    targetPort: "can",
+  });
+  const wire = linked.connections[0];
+  const next = applyCommand(linked, {
+    type: "patchConnection",
+    id: wire.id,
+    patch: { target: c.id, targetPort: "can" },
+  } as Parameters<typeof applyCommand>[1]);
+  expect(next.connections[0]).toEqual({ ...wire, target: c.id });
+  expect(undo(record(createHistory(linked), next)).present).toEqual(linked);
+  expect(
+    applyCommand(next, {
+      type: "patchConnection",
+      id: wire.id,
+      patch: { target: a.id },
+    } as Parameters<typeof applyCommand>[1]),
+  ).toBe(next);
+});
 it("uses view-specific proportions while retaining center and free placement", () => {
   const p = createStarterProject(),
     v = p.vehicle!;
@@ -107,10 +173,12 @@ import type { Project } from "../model/types";
 function helmetProject() {
   const p = createTemplate("helmet");
   const helmet = p.items.find(
-    (i): i is ComponentItem => i.kind === "component" && i.asset === "motorcyclehelmet",
+    (i): i is ComponentItem =>
+      i.kind === "component" && i.asset === "motorcyclehelmet",
   )!;
   const camera = p.items.find(
-    (i): i is ComponentItem => i.kind === "component" && i.asset === "microcamera",
+    (i): i is ComponentItem =>
+      i.kind === "component" && i.asset === "microcamera",
   )!;
   return { p, helmet, camera };
 }
@@ -118,7 +186,12 @@ it("binds a camera to a helmet mount and follows host edits in one undo entry", 
   const { p, helmet } = helmetProject();
   const fresh = makeComponent("microcamera", { x: 900, y: 500 });
   let doc = applyCommand(p, { type: "add", item: fresh });
-  doc = applyCommand(doc, { type: "mount", id: fresh.id, hostId: helmet.id, mountId: "right" });
+  doc = applyCommand(doc, {
+    type: "mount",
+    id: fresh.id,
+    hostId: helmet.id,
+    mountId: "right",
+  });
   const bound = doc.items.find((i) => i.id === fresh.id) as ComponentItem;
   expect(bound.mount?.mountId).toBe("right");
   expect(bound.x).not.toBe(900);
@@ -137,12 +210,22 @@ it("rejects occupied mounts and foreign components", () => {
   const intruder = makeComponent("microcamera", { x: 0, y: 0 });
   let doc = applyCommand(p, { type: "add", item: intruder });
   expect(
-    applyCommand(doc, { type: "mount", id: intruder.id, hostId: helmet.id, mountId: "front" }),
+    applyCommand(doc, {
+      type: "mount",
+      id: intruder.id,
+      hostId: helmet.id,
+      mountId: "front",
+    }),
   ).toBe(doc);
   const wheel = makeComponent("wheel", { x: 0, y: 0 });
   doc = applyCommand(doc, { type: "add", item: wheel });
   expect(
-    applyCommand(doc, { type: "mount", id: wheel.id, hostId: helmet.id, mountId: "top" }),
+    applyCommand(doc, {
+      type: "mount",
+      id: wheel.id,
+      hostId: helmet.id,
+      mountId: "top",
+    }),
   ).toBe(doc);
   expect(camera.mount?.mountId).toBe("front");
 });
@@ -203,10 +286,18 @@ it("keeps bindings across view switches and detaches on platform change", () => 
   const p = createStarterProject();
   const lidar = p.items[0] as ComponentItem;
   expect(lidar.mount?.mountId).toBe("roof");
-  const side = applyCommand(p, { type: "setVehicle", asset: "car", view: "side" });
+  const side = applyCommand(p, {
+    type: "setVehicle",
+    asset: "car",
+    view: "side",
+  });
   expect((side.items[0] as ComponentItem).mount?.mountId).toBe("roof");
   expect(side.items[0].x).not.toBe(p.items[0].x);
-  const drone = applyCommand(side, { type: "setVehicle", asset: "drone", view: "top" });
+  const drone = applyCommand(side, {
+    type: "setVehicle",
+    asset: "drone",
+    view: "top",
+  });
   expect((drone.items[0] as ComponentItem).mount).toBeUndefined();
   expect(drone.items[0].x).toBeCloseTo(side.items[0].x);
   expect(parseProject(drone)).toEqual(drone);
@@ -221,7 +312,8 @@ it("duplicates mounted items as free copies", () => {
 it("validates connection kinds, mediums, and ports", () => {
   const { p, camera } = helmetProject();
   const battery = p.items.find(
-    (i): i is ComponentItem => i.kind === "component" && i.asset === "compactbattery",
+    (i): i is ComponentItem =>
+      i.kind === "component" && i.asset === "compactbattery",
   )!;
   const imu = p.items.find(
     (i): i is ComponentItem => i.kind === "component" && i.asset === "imu",

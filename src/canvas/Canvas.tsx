@@ -15,7 +15,6 @@ import { allItems } from "../editor/commands";
 import {
   center,
   clamp,
-  connectionEndpoints,
   contentBounds,
   fitViewport,
   renderedHeight,
@@ -37,6 +36,9 @@ import { ComponentArt } from "../assets/ComponentArt";
 import { Scene, itemTransform } from "./Scene";
 import { CanvasToolbar } from "../components/CanvasToolbar";
 import { MountChooser } from "../components/MountChooser";
+import { connectionRoute } from "../editor/connectionGeometry";
+import { ConnectionControls } from "./ConnectionControls";
+import { useConnectionGesture } from "./useConnectionGesture";
 type Gesture = {
   pointer: number;
   start: Point;
@@ -64,7 +66,9 @@ export function Canvas({
   const [grid, setGrid] = useState(true),
     [snap, setSnap] = useState(false),
     [source, setSource] = useState<string | null>(null),
+    [hoveredItem, setHoveredItem] = useState<string | null>(null),
     [hoveredMount, setHoveredMount] = useState<string | null>(null);
+  const connections = useConnectionGesture(editor, svg);
   const onHoverMount = useCallback(
     (id: string | null) => setHoveredMount(id),
     [],
@@ -162,6 +166,10 @@ export function Canvas({
       svg.current?.setPointerCapture(e.pointerId);
       return;
     }
+    if (connections.start(e)) {
+      setSource(null);
+      return;
+    }
     if (editor.tool === "note") {
       const note = makeNote(screenToWorld(p, editor.viewport));
       editor.dispatch({ type: "add", item: note });
@@ -214,6 +222,13 @@ export function Canvas({
     svg.current?.setPointerCapture(e.pointerId);
   }
   function move(e: ReactPointerEvent<SVGSVGElement>) {
+    const hit = (e.target as Element).closest("[data-hit-id],[data-port-item]");
+    setHoveredItem(
+      hit?.getAttribute("data-hit-id") ??
+        hit?.getAttribute("data-port-item") ??
+        null,
+    );
+    if (connections.move(e)) return;
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
     const p = local(e.clientX, e.clientY);
@@ -264,6 +279,7 @@ export function Canvas({
     }
   }
   function finish(e: ReactPointerEvent<SVGSVGElement>, cancel = false) {
+    if (connections.finish(e, cancel)) return;
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
     gesture.current = null;
@@ -418,6 +434,7 @@ export function Canvas({
         role="application"
         onPointerDown={start}
         onPointerMove={move}
+        onPointerLeave={() => setHoveredItem(null)}
         onPointerUp={(e) => finish(e)}
         onPointerCancel={(e) => finish(e, true)}
         onLostPointerCapture={(e) => finish(e, true)}
@@ -466,12 +483,12 @@ export function Canvas({
             const a = editor.project.items.find((i) => i.id === edge.source),
               b = editor.project.items.find((i) => i.id === edge.target);
             if (a?.kind !== "component" || b?.kind !== "component") return null;
-            const { start, end } = connectionEndpoints(a, b);
+            const route = connectionRoute(editor.project, edge)!;
             return (
               <path
                 key={edge.id}
                 data-hit-id={edge.id}
-                d={`M${start.x} ${start.y}L${end.x} ${end.y}`}
+                d={route.path}
                 stroke={
                   editor.selection === edge.id ? "#246BCE" : "transparent"
                 }
@@ -656,6 +673,11 @@ export function Canvas({
               </>
             );
           })()}
+          <ConnectionControls
+            editor={editor}
+            gesture={connections}
+            hovered={hoveredItem}
+          />
         </g>
       </svg>
       <MountChooser
@@ -687,15 +709,17 @@ export function Canvas({
       />
       <div className="canvas-bottom" hidden={!chrome.tools}>
         <span className="canvas-help">
-          {editor.tool === "connect"
-            ? source
-              ? "Choose the component to connect to"
-              : "Choose a source component"
-            : editor.tool === "note"
-              ? "Click anywhere to place a note"
-              : editor.tool === "pan"
-                ? "Drag to explore your canvas"
-                : "Space + drag to pan · Scroll to zoom"}
+          {connections.draft
+            ? "Choose another port to connect · Escape to cancel"
+            : editor.tool === "connect"
+              ? source
+                ? "Choose the component to connect to"
+                : "Drag between ports, or choose two components"
+              : editor.tool === "note"
+                ? "Click anywhere to place a note"
+                : editor.tool === "pan"
+                  ? "Drag to explore your canvas"
+                  : "Drag a port to connect · Space + drag to pan · Scroll to zoom"}
         </span>
         <div className="zoom-controls">
           <button

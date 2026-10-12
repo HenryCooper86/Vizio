@@ -5,11 +5,11 @@ import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { ComponentArt } from "../assets/ComponentArt";
 import {
   center,
-  connectionEndpoints,
   renderedHeight,
   noteLayout,
   wrapText,
 } from "../editor/geometry";
+import { connectionRoute } from "../editor/connectionGeometry";
 export { wrapText } from "../editor/geometry";
 
 /** How each hardware connection kind reads on paper. Kinds never rely on
@@ -25,7 +25,13 @@ export function connectionVisuals(kind: ConnectionKind): {
 } {
   switch (kind) {
     case "power":
-      return { width: 2.4, color: "#E48937", arc: 0, doubled: false, badge: "plug" };
+      return {
+        width: 2.4,
+        color: "#E48937",
+        arc: 0,
+        doubled: false,
+        badge: "plug",
+      };
     case "data":
       return {
         dash: "7 5",
@@ -45,9 +51,21 @@ export function connectionVisuals(kind: ConnectionKind): {
         badge: undefined,
       };
     case "wireless":
-      return { width: 1.5, color: null, arc: 0.16, doubled: false, badge: "wave" };
+      return {
+        width: 1.5,
+        color: null,
+        arc: 0.16,
+        doubled: false,
+        badge: "wave",
+      };
     case "mechanical":
-      return { width: 1.4, color: null, arc: 0, doubled: true, badge: undefined };
+      return {
+        width: 1.4,
+        color: null,
+        arc: 0,
+        doubled: true,
+        badge: undefined,
+      };
   }
 }
 function ConnectionBadge({
@@ -265,27 +283,14 @@ export function Scene({
         const a = project.items.find((i) => i.id === edge.source),
           b = project.items.find((i) => i.id === edge.target);
         if (a?.kind !== "component" || b?.kind !== "component") return null;
-        const { start, end } = connectionEndpoints(a, b);
+        const route = connectionRoute(project, edge)!;
         const visuals = connectionVisuals(edge.kind);
         const stroke = visuals.color ?? edge.color;
-        const dx = end.x - start.x,
-          dy = end.y - start.y,
-          length = Math.hypot(dx, dy) || 1;
-        // Perpendicular offset: arcs bow, double lines split.
-        const nx = -dy / length,
-          ny = dx / length;
-        const arcOffset = length * visuals.arc;
-        const control = {
-          x: (start.x + end.x) / 2 + nx * arcOffset,
-          y: (start.y + end.y) / 2 + ny * arcOffset,
-        };
-        const mid = {
-          x: (start.x + end.x) / 2 + nx * (arcOffset / 2),
-          y: (start.y + end.y) / 2 + ny * (arcOffset / 2),
-        };
-        const path = visuals.arc
-          ? `M${start.x} ${start.y}Q${control.x} ${control.y} ${end.x} ${end.y}`
-          : `M${start.x} ${start.y}L${end.x} ${end.y}`;
+        const {
+          path,
+          mid,
+          normal: { x: nx, y: ny },
+        } = route;
         return (
           <g key={edge.id}>
             <path

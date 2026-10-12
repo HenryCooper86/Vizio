@@ -28,6 +28,20 @@ const add = (ref = "front") => ({
 });
 
 describe("AI edit proposals", () => {
+  it("can propose different connection kinds between the same pair", () => {
+    const result = buildProposal(createProject(), {
+      operations: [
+        add("camera"),
+        { ...add("compute"), asset: "ecu" },
+        { type: "connect", source: "camera", target: "compute", kind: "data" },
+        { type: "connect", source: "camera", target: "compute", kind: "power" },
+      ],
+    });
+    expect(result.project.connections.map((edge) => edge.kind)).toEqual([
+      "data",
+      "power",
+    ]);
+  });
   it("resolves new references to isolated item IDs and connects them", () => {
     const base = createProject();
     const before = structuredClone(base);
@@ -559,7 +573,9 @@ describe("context compression", () => {
     // The project section drops full-document markers like schemaVersion.
     expect(projectSection).not.toContain('"schemaVersion":3');
     // Full-size estimate should be materially larger than the compact one.
-    const compactSection = context.slice(context.indexOf("Current project (compact): "));
+    const compactSection = context.slice(
+      context.indexOf("Current project (compact): "),
+    );
     expect(compactSection.length).toBeLessThan(JSON.stringify(base).length);
   });
 });

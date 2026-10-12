@@ -267,3 +267,11 @@ Implemented and verified locally. No production deployment is part of this chang
 - Release checks: frontend tests, server tests, TypeScript/production build, deployment archive/rollback tests and `git diff --check` pass. Existing jsdom canvas-emulation notices and production chunk/dynamic-import warnings remain.
 
 Independent final review found two Important interaction regressions: desktop library dismissal after insertion and Escape missing panel gestures when focus was outside. Both were reproduced with failing tests and fixed; the full suite now passes **716 tests across 73 files**. Browser checks confirmed retained library access after repeated additions and Escape clearing an active pointer gesture, followed by a working drag. Server tests: **19 pass**; release/archive tests: **5 pass**. No deferred minor findings. Live provider eligibility and quotas remain account-level connection checks.
+
+## Direct asset connections — 2026-10-12
+
+- Baseline: 716 tests across 73 files. The connection update passes 730 tests across 74 files, strict TypeScript checking and the production build. Existing canvas-emulation notices and bundle-size/dynamic-import warnings remain.
+- Tests reproduce and cover parallel power/data links, exact duplicate rejection, port taps and keyboard activation, a captured pointer drag, pointer cancellation, Escape, source/target reconnection, keyboard reconnection without pointer capture, duplicate selection, and interaction with the note tool. Reconnection keeps the connection ID and supports Undo.
+- In the in-app browser, dragged the helmet camera’s sensor output onto a recorder data bus, confirmed named ports and an unspecified medium in Properties, reconnected the source using the keyboard, and used Undo to restore the exact original route.
+- Downloaded an SVG and parsed it: three smooth wire paths were present, with no port controls. Routes are shared by canvas hits, endpoint handles and exported drawings.
+- No project-schema migration or new package is required. Port editing is a 2D workflow; 3D keeps displaying the project’s shared connection records. Generic capabilities and direction/medium incompatibilities remain engineering-review findings.

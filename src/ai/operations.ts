@@ -90,7 +90,9 @@ const proposalSchema = z.strictObject({
           source: id,
           target: id,
           label: label.optional(),
-          kind: z.enum(["power", "data", "control", "wireless", "mechanical"]).optional(),
+          kind: z
+            .enum(["power", "data", "control", "wireless", "mechanical"])
+            .optional(),
           technology: z.string().min(1).max(40).optional(),
         }),
         z.strictObject({
@@ -175,7 +177,7 @@ export function buildProposal(
         if (operation.asset === "custom") {
           if (!operation.customModelId)
             throw new Error(
-              "add_component with asset \"custom\" requires the uploaded model's customModelId",
+              'add_component with asset "custom" requires the uploaded model\'s customModelId',
             );
           if (!modelMeta(operation.customModelId))
             throw new Error(
@@ -183,7 +185,7 @@ export function buildProposal(
             );
         } else if (operation.customModelId) {
           throw new Error(
-            "customModelId is only valid when the asset is \"custom\"",
+            'customModelId is only valid when the asset is "custom"',
           );
         }
         const item = makeComponent(
@@ -255,13 +257,19 @@ export function buildProposal(
           source.id === target.id
         )
           throw new Error("Connections require two different components");
+        const kind = operation.kind ?? "data";
         if (
           project.connections.some(
-            (edge) => edge.source === source.id && edge.target === target.id,
+            (edge) =>
+              edge.source === source.id &&
+              edge.target === target.id &&
+              edge.kind === kind &&
+              edge.technology === operation.technology &&
+              edge.sourcePort === undefined &&
+              edge.targetPort === undefined,
           )
         )
           throw new Error("These components are already connected");
-        const kind = operation.kind ?? "data";
         if (
           operation.technology !== undefined &&
           !TECHNOLOGIES[kind].includes(operation.technology)

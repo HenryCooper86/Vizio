@@ -37,7 +37,12 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
-  | { type:"setReview"; review:Project["review"]; projectId?:string; expectedReview?:string }
+  | {
+      type: "setReview";
+      review: Project["review"];
+      projectId?: string;
+      expectedReview?: string;
+    }
   | { type: "setPresentationScenes"; scenes: PresentationScene[] }
   | { type: "restoreRevision"; project: Project }
   | { type: "setStyle"; style: VisualStyle }
@@ -79,6 +84,8 @@ export type Command =
           | "technology"
           | "sourcePort"
           | "targetPort"
+          | "source"
+          | "target"
         >
       >;
     }
@@ -157,9 +164,7 @@ function applyPatch(p: Project, item: Item, patch: ItemPatch): Project {
     ("x" in patch || "y" in patch || "rotation" in patch)
   ) {
     const host = hostOf(p, item.mount.hostId);
-    const mount = host
-      ? mountDefinition(host, item.mount.mountId)
-      : null;
+    const mount = host ? mountDefinition(host, item.mount.mountId) : null;
     if (host && mount) {
       const { x: _x, y: _y, rotation: _r, ...rest } = patch;
       const updated = patchItem(item, rest) as ComponentItem;
@@ -203,9 +208,17 @@ export function applyCommand(p: Project, c: Command): Project {
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
     case "setReview":
-      if(c.projectId && c.projectId!==p.id) break;
-      if(c.expectedReview!==undefined && c.expectedReview!==JSON.stringify(p.review??null)) break;
-      try { next=parseProject({...p,review:c.review}); } catch { /* Reject stale or malformed linked metadata without altering the document. */ }
+      if (c.projectId && c.projectId !== p.id) break;
+      if (
+        c.expectedReview !== undefined &&
+        c.expectedReview !== JSON.stringify(p.review ?? null)
+      )
+        break;
+      try {
+        next = parseProject({ ...p, review: c.review });
+      } catch {
+        /* Reject stale or malformed linked metadata without altering the document. */
+      }
       break;
     case "setPresentationScenes":
       try {
@@ -249,9 +262,7 @@ export function applyCommand(p: Project, c: Command): Project {
       };
       if (item.kind === "component" && item.mount) {
         const host = hostOf(p, item.mount.hostId);
-        const mount = host
-          ? mountDefinition(host, item.mount.mountId)
-          : null;
+        const mount = host ? mountDefinition(host, item.mount.mountId) : null;
         if (host && mount && host.pose3d) {
           const adjust3d = bindingAdjust3d(host.pose3d, mount, pose3d);
           next = {
@@ -504,7 +515,13 @@ export function applyCommand(p: Project, c: Command): Project {
           p.items.some((i) => i.id === id && i.kind === "component"),
         ) &&
         !p.connections.some(
-          (e) => e.source === c.source && e.target === c.target,
+          (e) =>
+            e.source === c.source &&
+            e.target === c.target &&
+            e.kind === kind &&
+            e.sourcePort === c.sourcePort &&
+            e.targetPort === c.targetPort &&
+            e.technology === c.technology,
         ) &&
         (c.technology === undefined ||
           TECHNOLOGIES[kind].includes(c.technology)) &&
@@ -520,9 +537,15 @@ export function applyCommand(p: Project, c: Command): Project {
               source: c.source,
               target: c.target,
               kind,
-              ...(c.technology !== undefined ? { technology: c.technology } : {}),
-              ...(c.sourcePort !== undefined ? { sourcePort: c.sourcePort } : {}),
-              ...(c.targetPort !== undefined ? { targetPort: c.targetPort } : {}),
+              ...(c.technology !== undefined
+                ? { technology: c.technology }
+                : {}),
+              ...(c.sourcePort !== undefined
+                ? { sourcePort: c.sourcePort }
+                : {}),
+              ...(c.targetPort !== undefined
+                ? { targetPort: c.targetPort }
+                : {}),
               label: "",
               arrow: true,
               color: "#8499AB",
@@ -536,6 +559,17 @@ export function applyCommand(p: Project, c: Command): Project {
         ...p,
         connections: p.connections.map((e) => {
           if (e.id !== c.id) return e;
+          const source = c.patch.source ?? e.source;
+          const target = c.patch.target ?? e.target;
+          if (
+            source === target ||
+            ![source, target].every((id) =>
+              p.items.some(
+                (item) => item.id === id && item.kind === "component",
+              ),
+            )
+          )
+            return e;
           const kind =
             c.patch.kind !== undefined &&
             (CONNECTION_KINDS as string[]).includes(c.patch.kind)
@@ -562,17 +596,29 @@ export function applyCommand(p: Project, c: Command): Project {
           const sourcePort =
             c.patch.sourcePort === ""
               ? undefined
-              : portFits(e.source, c.patch.sourcePort ?? e.sourcePort)
-                ? (c.patch.sourcePort ?? e.sourcePort)
+              : portFits(
+                    source,
+                    c.patch.sourcePort ??
+                      (source === e.source ? e.sourcePort : undefined),
+                  )
+                ? (c.patch.sourcePort ??
+                  (source === e.source ? e.sourcePort : undefined))
                 : undefined;
           const targetPort =
             c.patch.targetPort === ""
               ? undefined
-              : portFits(e.target, c.patch.targetPort ?? e.targetPort)
-                ? (c.patch.targetPort ?? e.targetPort)
+              : portFits(
+                    target,
+                    c.patch.targetPort ??
+                      (target === e.target ? e.targetPort : undefined),
+                  )
+                ? (c.patch.targetPort ??
+                  (target === e.target ? e.targetPort : undefined))
                 : undefined;
           const updated: Connection = {
             ...e,
+            source,
+            target,
             kind,
             technology,
             sourcePort,
@@ -585,6 +631,19 @@ export function applyCommand(p: Project, c: Command): Project {
               ? { color: c.patch.color }
               : {}),
           };
+          if (
+            p.connections.some(
+              (other) =>
+                other.id !== e.id &&
+                other.source === source &&
+                other.target === target &&
+                other.kind === kind &&
+                other.sourcePort === sourcePort &&
+                other.targetPort === targetPort &&
+                other.technology === technology,
+            )
+          )
+            return e;
           return updated;
         }),
       };
@@ -603,7 +662,9 @@ export function applyCommand(p: Project, c: Command): Project {
     case "setVehicle": {
       // Custom vehicles keep their upload across view switches and re-selection.
       const customModelId =
-        c.asset === "custom" ? (c.customModelId ?? p.vehicle?.customModelId) : undefined;
+        c.asset === "custom"
+          ? (c.customModelId ?? p.vehicle?.customModelId)
+          : undefined;
       let vehicle = makeVehicle(c.asset, c.view, customModelId);
       if (p.vehicle) {
         const old = p.vehicle,
@@ -668,7 +729,12 @@ export function applyCommand(p: Project, c: Command): Project {
             }
           : undefined;
       if (normalized ?? p.advisories)
-        next = { ...p, ...(normalized ? { advisories: normalized } : { advisories: undefined }) };
+        next = {
+          ...p,
+          ...(normalized
+            ? { advisories: normalized }
+            : { advisories: undefined }),
+        };
       break;
     }
   }

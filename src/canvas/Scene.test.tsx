@@ -28,6 +28,60 @@ it("wraps long words and preserves line breaks", () => {
   expect(wrapText("a".repeat(100), 25)).toHaveLength(4);
   expect(wrapText("One\n\nTwo", 25)).toEqual(["One", "", "Two"]);
 });
+it("renders parallel connections as separate smooth paths in exported scenes", () => {
+  const p = createProject();
+  p.vehicle = null;
+  p.items = [
+    {
+      ...makeComponent("ecu", { x: 0, y: 0 }),
+      id: "a",
+      width: 100,
+      height: 80,
+    },
+    {
+      ...makeComponent("ivi", { x: 300, y: 150 }),
+      id: "b",
+      width: 100,
+      height: 80,
+    },
+  ];
+  p.connections = [
+    {
+      id: "data",
+      source: "a",
+      target: "b",
+      kind: "data",
+      sourcePort: "can",
+      targetPort: "can",
+      label: "",
+      color: "#8499AB",
+      arrow: true,
+    },
+    {
+      id: "power",
+      source: "a",
+      target: "b",
+      kind: "power",
+      sourcePort: "power-in",
+      targetPort: "power-in",
+      label: "",
+      color: "#8499AB",
+      arrow: true,
+    },
+  ];
+  const markup = renderToStaticMarkup(
+    <svg>
+      <Scene project={p} idPrefix="test" />
+    </svg>,
+  );
+  const doc = new DOMParser().parseFromString(markup, "image/svg+xml");
+  const paths = [...doc.querySelectorAll("path[marker-end]")].map((path) =>
+    path.getAttribute("d"),
+  );
+  expect(paths).toHaveLength(2);
+  expect(paths.every((path) => path?.includes("C"))).toBe(true);
+  expect(paths[0]).not.toBe(paths[1]);
+});
 it.each(VEHICLES)(
   "renders both standalone views of $name in every style",
   ({ id }) => {
@@ -136,8 +190,8 @@ it("styles connections by hardware kind with medium labels", () => {
   expect(markup).toContain('stroke-dasharray="2 4"');
   expect(markup).toContain("CAN");
   expect(markup).toContain("Wi-Fi");
-  // Wireless bows with a quadratic segment and mechanical doubles the line.
-  expect(markup).toMatch(/d="M[^"]*Q[^"]*"/);
+  // Hardware links share smooth routes; mechanical links retain double lines.
+  expect(markup).toMatch(/d="M[^"]*C[^"]*"/);
   expect(markup).toContain('opacity=".75"');
   // Legacy-free rendering keeps kind styling out of editor chrome.
   expect(markup).not.toContain("data-selection");

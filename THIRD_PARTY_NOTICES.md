@@ -4,6 +4,8 @@
 
 Provider presets and connection setup are adapted from [Schematica](https://github.com/HenryCooper86/Schematica) at commit `3fe606b3d398d935cca6b4c10fa064bce32a424b`.
 
+The port-drag and endpoint-reconnection interaction also follows Schematica’s `src/tools.js` workflow at commit `5ebbeb099da51e22eb2a6b0069df2417ebf1350f`, adapted to Vizio’s existing typed ports, undo commands, and artwork.
+
 MIT License
 
 Copyright (c) 2026 HenryCooper86

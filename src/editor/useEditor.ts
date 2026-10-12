@@ -51,7 +51,9 @@ export function useEditor(initial: Project) {
   const dispatch = useCallback(
     (command: Command) => {
       if (gesture.current) return;
-      update(record(hRef.current, applyCommand(hRef.current.present, command)));
+      const next = applyCommand(hRef.current.present, command);
+      update(record(hRef.current, next));
+      return next;
     },
     [update],
   );
