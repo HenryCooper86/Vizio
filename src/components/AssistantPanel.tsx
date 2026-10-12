@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   ArrowUp,
   Check,
@@ -13,19 +19,18 @@ import type { Editor } from "../editor/useEditor";
 import type { Project } from "../model/types";
 import { Scene } from "../canvas/Scene";
 import { contentBounds } from "../editor/geometry";
-import {
-  PROVIDERS,
-  requestAssistant,
-  type ChatMessage,
-  type Settings,
-} from "../ai/client";
+import { requestAssistant, type ChatMessage } from "../ai/client";
 import { buildProposal } from "../ai/operations";
 import {
   clearConversation,
   loadConversation,
+  loadConversationState,
   saveConversation,
 } from "../ai/conversations";
 import "../ai/assistant.css";
+import { providerById } from "../../shared/assistant-providers.js";
+import { createSettings, type SettingsStore } from "../ai/settings";
+import { AssistantSettings } from "./AssistantSettings";
 
 type Proposal = { base: Project; project: Project; summary: string[] };
 const starters = [
@@ -185,20 +190,26 @@ export function AssistantPanel({
   onClose,
   visible = true,
   embedded = false,
+  store: suppliedStore,
 }: {
   editor: Editor;
   onClose: () => void;
   visible?: boolean;
   embedded?: boolean;
+  store?: SettingsStore;
 }) {
   const projectId = editor.committedProject.id;
-  const [settings, setSettings] = useState<Settings>({
-    provider: "openai",
-    model: "",
-    apiKey: "",
-    baseUrl: "https://api.openai.com/v1",
-    tools: null,
-  });
+  const [fallbackStore] = useState(() => createSettings(null));
+  const store = suppliedStore ?? fallbackStore;
+  const connection = useSyncExternalStore(store.subscribe, store.snapshot);
+  const settings = { ...connection.connection, apiKey: connection.key };
+  const archive = useRef(loadConversationState(projectId));
+  const historyBoundary = useRef(
+    archive.current.provider && archive.current.provider !== settings.provider
+      ? archive.current.messages.length
+      : archive.current.boundary,
+  );
+  const historyProvider = useRef(settings.provider);
   const [settingsOpen, setSettingsOpen] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>(() =>
     loadConversation(projectId),
@@ -222,9 +233,7 @@ export function AssistantPanel({
   const proposalRef = useRef<Proposal | null>(null);
   proposalRef.current = proposal;
   const uid = useId();
-  const provider =
-    PROVIDERS.find((p) => p.id === settings.provider)?.name ??
-    settings.provider;
+  const provider = providerById(settings.provider)?.name ?? settings.provider;
   const ready = !!settings.apiKey.trim() && !!settings.model.trim();
   const stale = proposal !== null && proposal.base !== editor.committedProject;
   const bounds = proposal ? contentBounds(proposal.project) : null;
@@ -246,13 +255,44 @@ export function AssistantPanel({
       return;
     }
     const previous = document.activeElement as HTMLElement | null;
-    (ready ? input.current : document.getElementById(`${uid}-model`))?.focus();
+    (ready
+      ? input.current
+      : document.querySelector<HTMLInputElement>(
+          '.assistant-settings input[placeholder="Enter a model ID"]',
+        )
+    )?.focus();
     return () => {
       if (previous?.isConnected) previous.focus();
     };
   }, [visible]);
   useEffect(() => {
-    setMessages(loadConversation(projectId));
+    request.current?.abort();
+    request.current = null;
+    setBusy(false);
+    setProposal(null);
+    setError("");
+    if (historyProvider.current !== settings.provider) {
+      historyBoundary.current = messages.length;
+      historyProvider.current = settings.provider;
+      setStorageError(
+        !saveConversation(projectId, messages, {
+          provider: settings.provider,
+          boundary: historyBoundary.current,
+        }),
+      );
+      setNotice(
+        "Provider changed. The next request starts a fresh conversation; earlier messages remain visible.",
+      );
+    }
+  }, [connection]);
+  useEffect(() => {
+    const saved = loadConversationState(projectId);
+    historyBoundary.current =
+      saved.provider && saved.provider !== settings.provider
+        ? saved.messages.length
+        : saved.boundary;
+    historyProvider.current = settings.provider;
+    setMessages(saved.messages);
     setProposal(null);
     setDraft("");
     setBusy(false);
@@ -286,8 +326,17 @@ export function AssistantPanel({
   }
   function persist(next: ChatMessage[]) {
     const bounded = next.slice(-80);
+    historyBoundary.current = Math.max(
+      0,
+      historyBoundary.current - (next.length - bounded.length),
+    );
     setMessages(bounded);
-    setStorageError(!saveConversation(projectId, bounded));
+    setStorageError(
+      !saveConversation(projectId, bounded, {
+        provider: settings.provider,
+        boundary: historyBoundary.current,
+      }),
+    );
   }
   async function send() {
     if (
@@ -300,8 +349,13 @@ export function AssistantPanel({
     )
       return;
     const base = current.current.committedProject;
+    const startedConnection = store.snapshot();
     const controller = new AbortController();
     request.current = controller;
+    historyBoundary.current = Math.max(
+      0,
+      historyBoundary.current - Math.max(0, messages.length - 79),
+    );
     const next: ChatMessage[] = [
       ...messages.slice(-79),
       { role: "user", content: redact(draft.trim(), settings.apiKey.trim()) },
@@ -317,6 +371,7 @@ export function AssistantPanel({
       mounted.current &&
       !closed.current &&
       visibility.current &&
+      store.snapshot() === startedConnection &&
       request.current === controller &&
       !controller.signal.aborted &&
       current.current.committedProject.id === base.id;
@@ -327,7 +382,7 @@ export function AssistantPanel({
           model: settings.model.trim(),
           apiKey: settings.apiKey.trim(),
         },
-        messages: next,
+        messages: next.slice(historyBoundary.current),
         project: base,
         selectedIds: [...current.current.selectedIds],
         signal: controller.signal,
@@ -427,6 +482,7 @@ export function AssistantPanel({
           onClick={() => {
             stop();
             setMessages([]);
+            historyBoundary.current = 0;
             setDraft("");
             setProposal(null);
             setError("");
@@ -439,72 +495,11 @@ export function AssistantPanel({
       </div>
       <div className="assistant-scroll">
         {settingsOpen && (
-          <section
-            id={`${uid}-settings`}
-            className="assistant-settings"
-            aria-label="Assistant settings"
-          >
-            <div className="assistant-settings-title">
-              <strong>Connect a provider</strong>
-              <span>
-                {ready
-                  ? "Ready for your next message"
-                  : "No connection configured"}
-              </span>
-            </div>
-            <label htmlFor={`${uid}-provider`}>Provider</label>
-            <select
-              id={`${uid}-provider`}
-              value={settings.provider}
-              disabled={busy}
-              onChange={(event) =>
-                setSettings({
-                  provider: event.target.value,
-                  model: "",
-                  apiKey: "",
-                  baseUrl:
-                    PROVIDERS.find((p) => p.id === event.target.value)
-                      ?.baseUrl ?? "https://api.openai.com/v1",
-                  tools: null,
-                })
-              }
-            >
-              {PROVIDERS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-            <label htmlFor={`${uid}-model`}>Model</label>
-            <input
-              id={`${uid}-model`}
-              placeholder="Enter a model ID"
-              value={settings.model}
-              disabled={busy}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) =>
-                setSettings({ ...settings, model: event.target.value })
-              }
-            />
-            <label htmlFor={`${uid}-key`}>API key</label>
-            <input
-              id={`${uid}-key`}
-              type="password"
-              placeholder="Paste your provider API key"
-              value={settings.apiKey}
-              disabled={busy}
-              autoComplete="new-password"
-              spellCheck={false}
-              onChange={(event) =>
-                setSettings({ ...settings, apiKey: event.target.value })
-              }
-            />
-            <p>
-              Your key stays in memory for this browser session, including while
-              this panel is hidden. It is never saved with your project or chat.
-            </p>
-          </section>
+          <AssistantSettings
+            store={store}
+            visible={visible}
+            onClose={() => setSettingsOpen(false)}
+          />
         )}
         {messages.length === 0 && (
           <section className="assistant-welcome">

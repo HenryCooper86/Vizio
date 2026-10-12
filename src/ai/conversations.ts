@@ -1,3 +1,4 @@
+import { providerById } from "../../shared/assistant-providers.js";
 import type { ChatMessage } from "./client";
 const PREFIX = "vizio.assistant.chat.v1.";
 const MAX_MESSAGES = 80;
@@ -25,21 +26,61 @@ function normalize(value: unknown): ChatMessage[] {
 function key(projectId: string) {
   return PREFIX + encodeURIComponent(projectId);
 }
-export function loadConversation(projectId: string): ChatMessage[] {
+export type ConversationMeta = { provider: string | null; boundary: number };
+export function loadConversationState(
+  projectId: string,
+): { messages: ChatMessage[] } & ConversationMeta {
+  const empty = { messages: [] as ChatMessage[], provider: null, boundary: 0 };
   try {
     const raw = localStorage.getItem(key(projectId));
-    if (!raw || raw.length > 700_000) return [];
-    return normalize(JSON.parse(raw));
+    if (!raw || raw.length > 700_000) return empty;
+    const data = JSON.parse(raw);
+    if (Array.isArray(data)) return { ...empty, messages: normalize(data) };
+    if (data?.version !== 2 || !Array.isArray(data.messages)) return empty;
+    const messages = normalize(data.messages);
+    const provider = providerById(data.provider) ? data.provider : null;
+    const boundary = Number.isInteger(data.boundary)
+      ? Math.max(
+          0,
+          Math.min(
+            messages.length,
+            data.boundary - (data.messages.length - messages.length),
+          ),
+        )
+      : messages.length;
+    return { messages, provider, boundary };
   } catch {
-    return [];
+    return empty;
   }
+}
+export function loadConversation(projectId: string): ChatMessage[] {
+  return loadConversationState(projectId).messages;
 }
 export function saveConversation(
   projectId: string,
   messages: ChatMessage[],
+  meta?: ConversationMeta,
 ): boolean {
   try {
-    localStorage.setItem(key(projectId), JSON.stringify(normalize(messages)));
+    const safe = normalize(messages);
+    const provider =
+      meta && providerById(meta.provider ?? "") ? meta.provider : null;
+    const boundary =
+      meta && Number.isInteger(meta.boundary)
+        ? Math.max(
+            0,
+            Math.min(
+              safe.length,
+              meta.boundary - (messages.length - safe.length),
+            ),
+          )
+        : 0;
+    localStorage.setItem(
+      key(projectId),
+      JSON.stringify(
+        meta ? { version: 2, messages: safe, provider, boundary } : safe,
+      ),
+    );
     return true;
   } catch {
     return false;

@@ -26,6 +26,7 @@ import { Canvas } from "./canvas/Canvas";
 import { FloatingPanel } from "./components/FloatingPanel";
 import { WorkspacePanels } from "./components/WorkspacePanels";
 import { PanelsMenu, focusPanelsControl } from "./components/PanelsMenu";
+import { createSettings } from "./ai/settings";
 import { useWorkspace } from "./workspace/useWorkspace";
 import { useWorkspaceSize } from "./workspace/useWorkspaceSize";
 import {
@@ -65,6 +66,13 @@ export default function App() {
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [assistantStore] = useState(() => {
+    try {
+      return createSettings(window.localStorage);
+    } catch {
+      return createSettings(null);
+    }
+  });
   const workspaceSize = useWorkspaceSize();
   const workspace = useWorkspace(workspaceSize.bounds, workspaceSize.compact);
   const assistantOpen = workspace.isVisible("assistant");
@@ -594,6 +602,7 @@ export default function App() {
                 <AssistantPanel
                   key={editor.committedProject.id}
                   editor={editor}
+                  store={assistantStore}
                   embedded
                   visible={
                     assistantOpen && !workspace.prefs.panels.assistant.collapsed

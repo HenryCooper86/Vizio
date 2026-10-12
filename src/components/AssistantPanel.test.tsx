@@ -10,11 +10,12 @@ import { useEditor, type Editor } from "../editor/useEditor";
 import { createProject } from "../model/projects";
 import { requestAssistant } from "../ai/client";
 import { loadConversation, saveConversation } from "../ai/conversations";
+import { createSettings, type SettingsStore } from "../ai/settings";
 import { AssistantPanel } from "./AssistantPanel";
 
 vi.mock("../ai/client", () => ({
   PROVIDERS: [
-    { id: "openai", name: "OpenAI" },
+    { id: "openai", name: "OpenAI-compatible" },
     { id: "anthropic", name: "Anthropic" },
   ],
   requestAssistant: vi.fn(),
@@ -23,13 +24,21 @@ beforeEach(() => {
   localStorage.clear();
   vi.mocked(requestAssistant).mockReset();
 });
-function setup(project = createProject("Helmet concept")) {
+function setup(
+  project = createProject("Helmet concept"),
+  store?: SettingsStore,
+) {
   let editor!: Editor;
   const onClose = vi.fn();
   function Harness({ visible = true }: { visible?: boolean }) {
     editor = useEditor(project);
     return (
-      <AssistantPanel editor={editor} onClose={onClose} visible={visible} />
+      <AssistantPanel
+        editor={editor}
+        onClose={onClose}
+        visible={visible}
+        store={store}
+      />
     );
   }
   const view = render(<Harness />);
@@ -85,7 +94,7 @@ it("retains draft and credentials when hidden and ignores a cancelled response a
   expect(screen.queryByText(renameProposal.text)).toBeNull();
   expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
   expect(screen.getByLabelText("Message")).toHaveValue("My next thought");
-  fireEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+  fireEvent.click(screen.getByRole("button", { name: "OpenAI-compatible" }));
   expect(screen.getByLabelText("Model")).toHaveValue("test-model");
   expect(screen.getByLabelText("API key")).toHaveValue(
     "test-secret-never-store",
@@ -354,4 +363,82 @@ it("makes scene captions, durations, and camera coordinates reviewable before ap
   expect(screen.getByText("A full view of the sensing concept")).toBeVisible();
   expect(screen.getByText(/Duration: 6 seconds/)).toBeVisible();
   expect(screen.getByText(/Camera: 5, 4, 3/)).toBeVisible();
+});
+it("starts a fresh provider history while retaining visible messages and the boundary after reload", async () => {
+  const project = createProject("Provider boundary"),
+    store = createSettings(localStorage);
+  store.set({ model: "mine" });
+  store.setKey("first-key", false);
+  const harness = setup(project, store);
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Earlier answer" });
+  send("Earlier question");
+  await screen.findByText("Earlier answer");
+  act(() => {
+    store.set({ provider: "groq", model: "other" });
+    store.setKey("second-key", false);
+  });
+  vi.mocked(requestAssistant).mockResolvedValue({
+    text: "New provider answer",
+  });
+  send("Fresh question");
+  await screen.findByText("New provider answer");
+  expect(vi.mocked(requestAssistant).mock.calls.at(-1)![0].messages).toEqual([
+    { role: "user", content: "Fresh question" },
+  ]);
+  expect(screen.getByText("Earlier answer")).toBeVisible();
+  harness.unmount();
+  setup(project, store);
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Continued" });
+  send("Next question");
+  await screen.findByText("Continued");
+  expect(
+    vi
+      .mocked(requestAssistant)
+      .mock.calls.at(-1)![0]
+      .messages.map((m) => m.content),
+  ).toEqual(["Fresh question", "New provider answer", "Next question"]);
+  expect(JSON.stringify(localStorage)).not.toMatch(/first-key|second-key/);
+});
+it("cancels chat on connection changes and retains device configuration across project switches", async () => {
+  const store = createSettings(null);
+  store.set({ model: "mine" });
+  store.setKey("device-key", false);
+  const pending = deferred(),
+    harness = setup(createProject("First"), store);
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send();
+  act(() => store.set({ model: "different-model" }));
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
+    true,
+  );
+  await act(async () => {
+    pending.resolve(renameProposal);
+    await pending.promise;
+  });
+  expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+  act(() => harness.editor().replaceProject(createProject("Second")));
+  expect(store.getKey()).toBe("device-key");
+  expect(store.get().model).toBe("different-model");
+  expect(screen.queryByText("Explain this concept")).toBeNull();
+});
+it("keeps the new-provider request when the visible archive is already full", async () => {
+  const project = createProject("Full archive"),
+    store = createSettings(null);
+  store.set({ provider: "groq", model: "mine" });
+  store.setKey("fake-key", false);
+  saveConversation(
+    project.id,
+    Array.from({ length: 80 }, (_, i) => ({
+      role: "user",
+      content: `old-${i}`,
+    })),
+    { provider: "groq", boundary: 80 },
+  );
+  setup(project, store);
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Fresh answer" });
+  send("Fresh question");
+  await screen.findByText("Fresh answer");
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].messages).toEqual([
+    { role: "user", content: "Fresh question" },
+  ]);
 });

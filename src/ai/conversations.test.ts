@@ -1,5 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import {
+  loadConversationState,
   clearConversation,
   loadConversation,
   saveConversation,
@@ -48,4 +49,31 @@ it("reports unavailable storage without discarding in-memory UI state", () => {
     throw Error("Blocked");
   });
   expect(loadConversation("a")).toEqual([]);
+});
+it("persists a provider history boundary, strips secret metadata, and migrates legacy arrays", () => {
+  const messages = [
+    { role: "user" as const, content: "Earlier question" },
+    { role: "assistant" as const, content: "Earlier answer" },
+  ];
+  saveConversation("boundary", messages, {
+    provider: "groq",
+    boundary: 2,
+    apiKey: "never-archive",
+    reasoning: "private",
+  } as never);
+  expect(loadConversationState("boundary")).toEqual({
+    messages,
+    provider: "groq",
+    boundary: 2,
+  });
+  expect(JSON.stringify(localStorage)).not.toMatch(/never-archive|private/);
+  localStorage.setItem(
+    "vizio.assistant.chat.v1.legacy",
+    JSON.stringify(messages),
+  );
+  expect(loadConversationState("legacy")).toEqual({
+    messages,
+    provider: null,
+    boundary: 0,
+  });
 });

@@ -426,3 +426,72 @@
   overflow-wrap: anywhere;
   font-size: 9px;
 }
+.assistant-settings-title > strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.assistant-settings .provider-help {
+  margin: 8px 0 12px;
+  line-height: 1.65;
+}
+.provider-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--blue);
+}
+.assistant-settings .assistant-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  line-height: 1.5;
+}
+.assistant-settings .assistant-remember input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.assistant-connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 8px;
+}
+.assistant-connection-actions > button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 11px;
+  border-radius: 5px;
+}
+.connection-state {
+  align-self: flex-start;
+  line-height: 1.5;
+}
+.connection-state.ready {
+  color: #2d8061;
+}
+.connection-state.text-only {
+  color: #916b28;
+}
+.assistant-settings .assistant-model-hint,
+.assistant-settings .assistant-probe-note {
+  font-size: 10px;
+  color: #667e90;
+}
+@media (max-width: 759px) {
+  .assistant-context {
+    padding: 10px 14px;
+  }
+  .assistant-compose {
+    padding: 10px 12px;
+  }
+  .assistant-connection-actions > button {
+    min-height: 44px;
+  }
+}
