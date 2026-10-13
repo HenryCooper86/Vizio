@@ -1,3 +1,4 @@
+import type { RobotArticulation } from "../robotics/types";
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 import type { ConnectionKind, MountBinding } from "../assets/interactions";
 import type { ConceptReview } from "./review";
@@ -66,6 +67,7 @@ export type VehicleItem = BaseItem & {
   customModelId?: string;
 };
 export type ComponentItem = BaseItem & {
+  articulation?: RobotArticulation;
   kind: "component";
   asset: ComponentAsset;
   coverage?: Coverage;
@@ -111,7 +113,7 @@ export type Project = {
   presentation?: { scenes: PresentationScene[] };
   /** Advisory check settings: silenced rule packs and the MIPI run limit. */
   advisories?: AdvisorySettings;
-  schemaVersion: 3;
+  schemaVersion: 4;
   visualStyle?: VisualStyle;
   groups: ItemGroup[];
   id: string;

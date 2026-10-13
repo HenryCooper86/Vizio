@@ -1,3 +1,4 @@
+import { robotPoseSummary } from "../robotics/state";
 import type { ComponentItem, Item, Project } from "./types";
 import { emptyReview } from "./review";
 import { poseFor } from "../spatial/layout";
@@ -14,6 +15,7 @@ export type RevisionDiff = {
   removedComponents: string[];
   renamedComponents: { from: string; to: string }[];
   mountChanges: number;
+  poseChanges: { name: string; summary: string }[];
   connectionsAdded: number;
   connectionsRemoved: number;
   platformChanged: boolean;
@@ -53,6 +55,19 @@ function mountValue(item: ComponentItem) {
         m.adjust3d?.rz ?? 0,
       ]
     : null;
+}
+
+function robotPoseChange(before: ComponentItem, after: ComponentItem) {
+  const pose = robotPoseSummary(after);
+  if (same(robotPoseSummary(before), pose)) return null;
+  return pose.length
+    ? pose
+        .map(
+          (c) =>
+            `${c.label}: ${Number(c.value.toFixed(1))}${c.unit === "deg" ? "°" : " mm"}`,
+        )
+        .join("; ")
+    : "Neutral pose";
 }
 
 function describeChanges(before: Project, after: Project): RevisionChange[] {
@@ -191,6 +206,9 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
         item.view,
       );
     if (old.kind === "component" && item.kind === "component") {
+      const robotPose = robotPoseChange(old, item);
+      if (robotPose !== null)
+        add(`robot-pose:${id}`, "layout", `${name(item)}: ${robotPose}.`);
       if (!same(mountValue(old), mountValue(item))) {
         const bindingChanged = !same(
           [old.mount?.hostId, old.mount?.mountId],
@@ -482,6 +500,7 @@ export function revisionDiff(before: Project, after: Project): RevisionDiff {
   const added: string[] = [],
     removed: string[] = [],
     renamed: { from: string; to: string }[] = [];
+  const poseChanges: RevisionDiff["poseChanges"] = [];
   let mountChanges = 0;
   for (const [id, item] of newItems) {
     const old = oldItems.get(id);
@@ -491,6 +510,8 @@ export function revisionDiff(before: Project, after: Project): RevisionDiff {
     }
     if (label(old) !== label(item))
       renamed.push({ from: label(old), to: label(item) });
+    const pose = robotPoseChange(old, item);
+    if (pose !== null) poseChanges.push({ name: label(item), summary: pose });
     if (!same(mountValue(old), mountValue(item))) mountChanges++;
   }
   for (const [id, item] of oldItems)
@@ -506,6 +527,7 @@ export function revisionDiff(before: Project, after: Project): RevisionDiff {
     removedComponents: removed,
     renamedComponents: renamed,
     mountChanges,
+    poseChanges,
     connectionsAdded,
     connectionsRemoved,
     platformChanged:

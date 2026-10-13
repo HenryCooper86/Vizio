@@ -1,6 +1,17 @@
+import { applyRobotPose, robotPartObject } from "./roboticsParts";
+import { robotAssembly } from "../robotics/registry";
+import { evaluateRobot } from "../robotics/kinematics";
+import {
+  createRobotJointControls,
+  type JointCallbacks,
+} from "./robotJointControls";
+import type { RobotPartSelection } from "../robotics/types";
 import { AuthoredModelLibrary } from "./authoredModels";
 import { CustomModelLibrary } from "./customModels";
-import { browserModelRepository, type ModelRepository } from "../assets/modelStore";
+import {
+  browserModelRepository,
+  type ModelRepository,
+} from "../assets/modelStore";
 import { fitSceneDistance } from "./framing";
 import { PresentationTransition } from "./presentationTransition";
 import {
@@ -27,7 +38,8 @@ import { componentModel, vehicleModel, disposeObject } from "./models";
 /** Reuse GPU resources as presentation moves endpoints; labels do not affect 3D lines. */
 function mediumLabel(text: string, color: string): T.Sprite | undefined {
   const canvas = document.createElement("canvas");
-  const font = "600 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+  const font =
+    "600 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
   const probe = canvas.getContext("2d");
   if (!probe) return undefined;
   probe.font = font;
@@ -60,10 +72,7 @@ export function createConnectionLayer() {
   let signature = "";
   let visuals: {
     edge: Connection;
-    line: T.Line<
-      T.BufferGeometry,
-      T.LineBasicMaterial | T.LineDashedMaterial
-    >;
+    line: T.Line<T.BufferGeometry, T.LineBasicMaterial | T.LineDashedMaterial>;
     twin?: T.Line<T.BufferGeometry, T.LineBasicMaterial>;
     badge?: T.Mesh<T.SphereGeometry, T.MeshBasicMaterial>;
     label?: T.Sprite;
@@ -84,15 +93,17 @@ export function createConnectionLayer() {
         (edge) => position(edge.source) && position(edge.target),
       );
       const next = JSON.stringify(
-        visible.map(({ id, source, target, color, arrow, kind, technology }) => [
-          id,
-          source,
-          target,
-          color,
-          arrow,
-          kind,
-          technology ?? null,
-        ]),
+        visible.map(
+          ({ id, source, target, color, arrow, kind, technology }) => [
+            id,
+            source,
+            target,
+            color,
+            arrow,
+            kind,
+            technology ?? null,
+          ],
+        ),
       );
       if (next !== signature) {
         disposeObject(object);
@@ -273,6 +284,8 @@ export function createConnectionLayer() {
 }
 
 export type StageCallbacks = {
+  selectPart?: (selection: RobotPartSelection | null) => void;
+  joint?: JointCallbacks;
   beforePointer: () => void;
   select: (id: string | null) => void;
   begin: () => void;
@@ -362,6 +375,22 @@ export function createStage(
   const nodes = new Map<string, { object: T.Group; signature: string }>();
   const connections = createConnectionLayer();
   scene.add(connections.object);
+  let partSelection: RobotPartSelection | null = null,
+    activeControlId: string | null = null;
+  const jointControls = createRobotJointControls(
+    scene,
+    camera,
+    renderer.domElement,
+    callbacks.joint ?? {
+      begin: () => false,
+      preview: () => {},
+      commit: () => {},
+      cancel: () => {},
+    },
+    (enabled) => {
+      orbit.enabled = enabled;
+    },
+  );
   let project: Project,
     selected: string | null = null,
     raf = 0,
@@ -421,6 +450,59 @@ export function createStage(
   });
   const cancelViewTransition = () => viewTransition.cancel();
   orbit.addEventListener("start", cancelViewTransition);
+  const hoverLabel = document.createElement("div");
+  hoverLabel.className = "robot-hover-label";
+  hoverLabel.hidden = true;
+  host.appendChild(hoverLabel);
+  const hoverBox = new T.Box3Helper(new T.Box3(), new T.Color("#8eaac2"));
+  hoverBox.visible = false;
+  scene.add(hoverBox);
+  const hover = (e: PointerEvent) => {
+    if (dragged || dragId || presenting || recording) {
+      hoverLabel.hidden = true;
+      hoverBox.visible = false;
+      return;
+    }
+    const r = renderer.domElement.getBoundingClientRect(),
+      ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((e.clientX - r.left) / r.width) * 2 - 1,
+        (-(e.clientY - r.top) / r.height) * 2 + 1,
+      ),
+      camera,
+    );
+    const hit = ray
+      .intersectObjects(
+        [...nodes.values()].map((n) => n.object),
+        true,
+      )
+      .find((h) => !h.object.userData.noPick);
+    const id = hit?.object.userData.robotPartId,
+      itemId = hit?.object.userData.itemId;
+    const item = project?.items.find((i) => i.id === itemId);
+    const part =
+      item?.kind === "component"
+        ? robotAssembly(item.asset)?.parts.find((p) => p.id === id)
+        : undefined;
+    hoverLabel.hidden = !part;
+    hoverBox.visible = !!part;
+    if (part) {
+      hoverLabel.textContent = part.label;
+      hoverLabel.style.left =
+        Math.min(e.clientX - r.left + 12, r.width - 160) + "px";
+      hoverLabel.style.top = Math.max(4, e.clientY - r.top - 28) + "px";
+      const root = nodes.get(itemId)!.object,
+        object = robotPartObject(root, id)!;
+      hoverBox.box.copy(modelBounds(object));
+    }
+  };
+  const leave = () => {
+    hoverLabel.hidden = true;
+    hoverBox.visible = false;
+  };
+  renderer.domElement.addEventListener("pointermove", hover);
+  renderer.domElement.addEventListener("pointerleave", leave);
   const pointerDown = (e: PointerEvent) => {
     viewTransition.cancel();
     callbacks.beforePointer();
@@ -450,12 +532,17 @@ export function createStage(
         true,
       )
       .find((h) => !h.object.userData.noPick);
-    callbacks.select(hit?.object.userData.itemId ?? null);
+    const partId = hit?.object.userData.robotPartId,
+      itemId = hit?.object.userData.itemId;
+    if (partId && itemId && callbacks.selectPart)
+      callbacks.selectPart({ itemId, partId });
+    else callbacks.select(itemId ?? null);
   };
   // Capture observes movement before controls handle the same pointer event.
   renderer.domElement.addEventListener("pointerdown", pointerDown, true);
   renderer.domElement.addEventListener("pointerup", pointerUp);
   function cancel() {
+    jointControls.cancel();
     viewTransition.cancel();
     if (dragId) {
       transform.reset();
@@ -506,7 +593,14 @@ export function createStage(
     disc.userData.explosionExclude = true;
     g.add(disc);
   }
-  function update(p: Project, id: string | null) {
+  function update(
+    p: Project,
+    id: string | null,
+    part: RobotPartSelection | null = null,
+    controlId: string | null = null,
+  ) {
+    partSelection = part;
+    activeControlId = controlId;
     if (explosionAmount > 0) explosion.restore();
     project = p;
     const style = p.visualStyle ?? "realistic";
@@ -624,6 +718,10 @@ export function createStage(
           callbacks.loading?.(true);
         }
       }
+      if (item.kind === "component") {
+        const rig = robotAssembly(item.asset);
+        if (rig) applyRobotPose(node.object, rig, item.articulation);
+      }
       applyPose(node.object, poseFor(item, p));
     }
     capturePresentation();
@@ -646,13 +744,19 @@ export function createStage(
   }
   function refreshSelection() {
     if (!project) return;
+    leave();
     const selectedItem = allItems(project).find((i) => i.id === selected),
       node = selected ? nodes.get(selected) : undefined;
     if (node) {
       node.object.updateMatrixWorld(true);
-      selectionBox.box.copy(modelBounds(node.object));
+      const partObject =
+        partSelection?.itemId === selected
+          ? robotPartObject(node.object, partSelection.partId)
+          : undefined;
+      selectionBox.box.copy(modelBounds(partObject ?? node.object));
       selectionBox.visible = !recording && !presenting;
       if (
+        !partSelection &&
         !recording &&
         !presenting &&
         !explosionAmount &&
@@ -661,6 +765,7 @@ export function createStage(
       )
         transform.attach(node.object);
       if (
+        partSelection ||
         recording ||
         presenting ||
         explosionAmount > 0 ||
@@ -671,6 +776,45 @@ export function createStage(
       selectionBox.visible = false;
       transform.detach();
     }
+    const rig =
+      selectedItem?.kind === "component"
+        ? robotAssembly(selectedItem.asset)
+        : undefined;
+    const control = rig?.controls.find((c) => c.id === activeControlId);
+    const part = rig?.parts.find((p) => p.id === partSelection?.partId);
+    if (
+      node &&
+      selectedItem?.kind === "component" &&
+      rig &&
+      control &&
+      part?.drives.some((d) => d.controlId === control.id) &&
+      !selectedItem.locked &&
+      !recording &&
+      !presenting &&
+      !explosionAmount
+    ) {
+      const frame = evaluateRobot(rig, selectedItem.articulation).controls.get(
+        control.id,
+      )!;
+      const origin = new T.Vector3(...frame.frame.position).applyMatrix4(
+        node.object.matrixWorld,
+      );
+      const axis = new T.Vector3(...frame.axis)
+        .applyQuaternion(new T.Quaternion(...frame.frame.rotation))
+        .transformDirection(node.object.matrixWorld);
+      const size = modelBounds(node.object).getSize(new T.Vector3()).length();
+      jointControls.update({
+        itemId: selectedItem.id,
+        controlId: control.id,
+        unit: control.unit,
+        value: selectedItem.articulation?.values[control.id] ?? control.neutral,
+        origin,
+        axis,
+        radius: Math.max(0.035, Math.min(0.3, size * 0.13)),
+        scale: node.object.scale.x,
+        gain: part.drives.find((d) => d.controlId === control.id)!.gain,
+      });
+    } else jointControls.update(null);
   }
   function fit(view: "perspective" | "top" | "front" | "side" = "perspective") {
     cancel();
@@ -712,7 +856,9 @@ export function createStage(
     await ready();
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
-      oldGrid = grid.visible;
+      oldGrid = grid.visible,
+      oldJointHandle = jointControls.setVisible(false);
+    leave();
     let blob: Blob;
     try {
       helper.visible = false;
@@ -732,6 +878,7 @@ export function createStage(
       helper.visible = oldHelper;
       selectionBox.visible = oldSelection;
       grid.visible = oldGrid;
+      jointControls.setVisible(oldJointHandle);
     }
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
@@ -861,6 +1008,7 @@ export function createStage(
       cancel();
       orbit.removeEventListener("start", cancelViewTransition);
       orbit.dispose();
+      jointControls.dispose();
       transform.dispose();
       scene.traverse((o) => {
         if ((o as T.Light).isLight) (o as T.DirectionalLight).shadow?.dispose();
@@ -875,6 +1023,9 @@ export function createStage(
       renderer.domElement.removeEventListener("webglcontextlost", contextLost);
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("blur", lost);
+      renderer.domElement.removeEventListener("pointermove", hover);
+      renderer.domElement.removeEventListener("pointerleave", leave);
+      hoverLabel.remove();
       renderer.domElement.remove();
     },
   };

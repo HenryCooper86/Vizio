@@ -7,7 +7,7 @@ it("upgrades a v1 document without dropping its items", () => {
   const p = createProject();
   const { groups: _, ...legacy } = p;
   const old = { ...legacy, schemaVersion: 1 };
-  expect(parseProject(old)).toEqual({ ...old, schemaVersion: 3, groups: [] });
+  expect(parseProject(old)).toEqual({ ...old, schemaVersion: 4, groups: [] });
 });
 it("preserves the legacy local record before the first v2 save", () => {
   const p = createProject();

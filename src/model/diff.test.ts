@@ -64,6 +64,7 @@ it("notices platform swaps and mount changes", () => {
     removedComponents: [],
     renamedComponents: [],
     mountChanges: 0,
+    poseChanges: [],
     connectionsAdded: 0,
     connectionsRemoved: 0,
     platformChanged: false,

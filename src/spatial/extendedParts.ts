@@ -722,6 +722,10 @@ export function extendedComponentModel(
   else accessory(detail, asset, family, color);
   // Robotics is authored in meter-scale geometry, including small end-effectors.
   finishModel(detail, entry.collection === "robotics" ? 0.012 : 0.12);
+  if (entry.collection === "robotics") {
+    root.add(detail);
+    return root;
+  }
   const bounds = new T.Box3().setFromObject(detail);
   const size = bounds.getSize(new T.Vector3()),
     center = bounds.getCenter(new T.Vector3());

@@ -98,22 +98,22 @@ describe("project boundaries", () => {
   });
   it("round-trips mounted and typed connections in version 3", () => {
     const p = createTemplate("helmet");
-    expect(p.schemaVersion).toBe(3);
+    expect(p.schemaVersion).toBe(4);
     expect(parseProject(JSON.parse(JSON.stringify(p)))).toEqual(p);
     const camera = component(p, "microcamera");
     expect(camera.mount?.mountId).toBe("front");
     expect(p.connections.every((e) => e.kind === "power")).toBe(true);
     expect(p.connections[0].technology).toBe("12 V DC");
   });
-  it("normalizes legacy documents to version 3 data connections", () => {
+  it("normalizes legacy documents to version 4 data connections", () => {
     const legacy = JSON.parse(JSON.stringify(createStarterProject()));
     legacy.schemaVersion = 2;
     for (const edge of legacy.connections) delete edge.kind;
     const parsed = parseProject(legacy);
-    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.schemaVersion).toBe(4);
     expect(parsed.connections.every((e) => e.kind === "data")).toBe(true);
     legacy.schemaVersion = 1;
-    expect(parseProject(legacy).schemaVersion).toBe(3);
+    expect(parseProject(legacy).schemaVersion).toBe(4);
   });
   it("recomputes stale mount caches at parse time", () => {
     const p = createTemplate("helmet");

@@ -45,7 +45,7 @@ export function createRepository(storage: StorageLike) {
         try {
           const stored = JSON.parse(previous);
           if (
-            (stored.schemaVersion === 1 || stored.schemaVersion === 2) &&
+            [1, 2, 3].includes(stored.schemaVersion) &&
             !storage.getItem(backupKey(stored.schemaVersion))
           )
             storage.setItem(backupKey(stored.schemaVersion), previous);
@@ -108,7 +108,10 @@ export function initialProject(repository: Repository): Project {
     return createStarterProject();
   }
 }
-export function parseImport(text: string, customMounts?: CustomMounts): Project {
+export function parseImport(
+  text: string,
+  customMounts?: CustomMounts,
+): Project {
   if (new TextEncoder().encode(text).length > 2 * 1024 * 1024)
     throw Error("This file is too large. Choose a Vizio JSON file under 2 MB.");
   let value: unknown;

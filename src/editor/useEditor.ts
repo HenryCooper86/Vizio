@@ -1,4 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { robotAssembly } from "../robotics/registry";
+import type { RobotPartSelection } from "../robotics/types";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Project, Tool, Viewport } from "../model/types";
 import { applyCommand, type Command } from "./commands";
 import {
@@ -21,8 +23,37 @@ export function useEditor(initial: Project) {
       itemId: string;
       hostId: string;
     } | null>(null);
+  const [partCandidate, setPartCandidate] = useState<RobotPartSelection | null>(
+    null,
+  );
+  const [activeRobotControlId, setActiveRobotControlId] = useState<
+    string | null
+  >(null);
+  const currentProject = preview ?? history.present;
+  const partItem = currentProject.items.find(
+    (i) => i.id === partCandidate?.itemId,
+  );
+  const partSelection =
+    partItem?.kind === "component" &&
+    robotAssembly(partItem.asset)?.parts.some(
+      (p) => p.id === partCandidate?.partId,
+    )
+      ? partCandidate
+      : null;
+  useEffect(() => {
+    if (partCandidate && !partSelection) {
+      setPartCandidate(null);
+      setActiveRobotControlId(null);
+    }
+  }, [partCandidate, partSelection]);
+  const clearRobotPart = useCallback(() => {
+    setPartCandidate(null);
+    setActiveRobotControlId(null);
+  }, []);
   const selectionRef = useRef<string[]>([]);
   const setSelection = useCallback((id: string | null, additive = false) => {
+    setPartCandidate(null);
+    setActiveRobotControlId(null);
     const p = hRef.current.present;
     const groupId = p.items.find((i) => i.id === id)?.groupId;
     const ids = id
@@ -40,6 +71,32 @@ export function useEditor(initial: Project) {
     setSelectedIds(next);
     setPrimarySelection(next.includes(id ?? "") ? id : (next.at(-1) ?? null));
   }, []);
+  const selectRobotPart = useCallback((itemId: string, partId: string) => {
+    if (gesture.current) return;
+    const item = hRef.current.present.items.find((i) => i.id === itemId);
+    const part =
+      item?.kind === "component"
+        ? robotAssembly(item.asset)?.parts.find((p) => p.id === partId)
+        : undefined;
+    if (!part) return;
+    selectionRef.current = [itemId];
+    setSelectedIds([itemId]);
+    setPrimarySelection(itemId);
+    setPartCandidate({ itemId, partId });
+    setActiveRobotControlId(part.drives[0]?.controlId ?? null);
+  }, []);
+  const setRobotControl = useCallback(
+    (controlId: string) => {
+      if (gesture.current || !partSelection || partItem?.kind !== "component")
+        return;
+      const part = robotAssembly(partItem.asset)?.parts.find(
+        (p) => p.id === partSelection.partId,
+      );
+      if (part?.drives.some((d) => d.controlId === controlId))
+        setActiveRobotControlId(controlId);
+    },
+    [partSelection, partItem],
+  );
   const update = useCallback((h: History) => {
     hRef.current = h;
     setHistory(h);
@@ -120,6 +177,11 @@ export function useEditor(initial: Project) {
     project: preview ?? history.present,
     committedProject: history.present,
     selection,
+    partSelection,
+    activeRobotControlId,
+    selectRobotPart,
+    clearRobotPart,
+    setRobotControl,
     selectedIds,
     setSelection,
     tool,

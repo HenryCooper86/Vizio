@@ -77,12 +77,16 @@ it("retains the style when switching workspaces and updates the 3D scene", async
     expect(stage.update).toHaveBeenCalledWith(
       expect.objectContaining({ visualStyle: "cad" }),
       null,
+      null,
+      null,
     ),
   );
   await user.selectOptions(selector, "stylized");
   await waitFor(() =>
     expect(stage.update).toHaveBeenLastCalledWith(
       expect.objectContaining({ visualStyle: "stylized" }),
+      null,
+      null,
       null,
     ),
   );

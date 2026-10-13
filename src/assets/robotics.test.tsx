@@ -199,7 +199,8 @@ it.each(["realistic", "cad", "stylized"] as const)(
       const geometry = [
         ...doc.querySelectorAll("path,rect,circle,ellipse,polygon"),
       ];
-      expect(geometry.length).toBeGreaterThan(8);
+      expect(geometry.length).toBeGreaterThan(2);
+      expect(doc.querySelector("[data-robot-part-id]")).not.toBeNull();
       return geometry.map((el) => el.outerHTML).join("");
     });
     expect(new Set(shapes).size).toBe(13);

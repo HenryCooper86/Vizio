@@ -5,6 +5,7 @@ import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { ComponentArt } from "../assets/ComponentArt";
 import {
   center,
+  itemLocalBounds,
   renderedHeight,
   noteLayout,
   wrapText,
@@ -101,8 +102,15 @@ export function itemTransform(item: Item) {
 }
 function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
   const height = renderedHeight(item);
+  const visual = itemLocalBounds(item);
+  const labelX = visual.x + visual.width / 2,
+    labelY = visual.y + visual.height + 23;
   return (
-    <g transform={itemTransform(item)} data-item-id={item.id}>
+    <g
+      transform={itemTransform(item)}
+      data-item-id={item.id}
+      data-hit-id={item.id}
+    >
       {item.kind === "note" ? (
         <>
           <rect
@@ -154,6 +162,7 @@ function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
             ) : (
               <ComponentArt
                 asset={item.asset}
+                articulation={item.articulation}
                 color={item.color}
                 style={style}
                 customModelId={item.customModelId}
@@ -162,8 +171,8 @@ function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
           </svg>
           {item.label && (
             <text
-              x={item.width / 2}
-              y={height + 23}
+              x={labelX}
+              y={labelY}
               textAnchor="middle"
               fontSize="12"
               fill="#4D6578"
@@ -174,7 +183,7 @@ function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
               strokeLinejoin="round"
             >
               {wrapText(item.label, 22).map((line, i) => (
-                <tspan key={i} x={item.width / 2} dy={i ? 16 : 0}>
+                <tspan key={i} x={labelX} dy={i ? 16 : 0}>
                   {line}
                 </tspan>
               ))}

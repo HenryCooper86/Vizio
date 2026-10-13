@@ -1,3 +1,4 @@
+import { RobotPartInspector } from "./RobotPartInspector";
 import {
   assetDefinition,
   fullCircleCoverage,
@@ -56,11 +57,15 @@ export function Inspector({
   mode = "2d",
   onPlatformMounts,
   embedded = false,
+  poseEnabled = true,
+  disabledReason,
 }: {
   editor: Editor;
   mode?: "2d" | "3d";
   close: () => void;
   embedded?: boolean;
+  poseEnabled?: boolean;
+  disabledReason?: string;
   onPlatformMounts?: (modelId: string, mounts: MountPoint[]) => void;
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
@@ -105,7 +110,24 @@ export function Inspector({
         </div>
       )}
       <div className="inspector-content">
-        {editor.selectedIds.length > 1 && mode === "2d" ? (
+        {editor.partSelection && item?.kind === "component" ? (
+          <RobotPartInspector
+            key={
+              editor.project.id +
+              ":" +
+              mode +
+              ":" +
+              item.id +
+              ":" +
+              editor.partSelection.partId
+            }
+            editor={editor}
+            item={item}
+            selection={editor.partSelection}
+            poseEnabled={poseEnabled}
+            disabledReason={disabledReason}
+          />
+        ) : editor.selectedIds.length > 1 && mode === "2d" ? (
           <MultiInspector editor={editor} />
         ) : item ? (
           <>

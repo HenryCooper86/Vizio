@@ -1,3 +1,5 @@
+import { robotAssembly } from "../robotics/registry";
+import { RobotPartControls } from "./RobotPartControls";
 import { VisualStyleControl } from "../components/VisualStyleControl";
 import {
   useCallback,
@@ -14,6 +16,7 @@ import type { ComponentItem, Item, Point, Viewport } from "../model/types";
 import { allItems } from "../editor/commands";
 import {
   center,
+  itemLocalBounds,
   clamp,
   contentBounds,
   fitViewport,
@@ -191,6 +194,14 @@ export function Canvas({
       editor.setSelection(id ?? null, true);
       return;
     }
+    const partId = (e.target as Element)
+      .closest("[data-robot-part-id]")
+      ?.getAttribute("data-robot-part-id");
+    if (item?.kind === "component" && partId) {
+      editor.selectRobotPart(item.id, partId);
+      return;
+    }
+    if (editor.partSelection) editor.setSelection(id ?? null);
     const groupIds = item?.groupId
       ? editor.project.items
           .filter((i) => i.groupId === item.groupId)
@@ -500,28 +511,32 @@ export function Canvas({
               />
             );
           })}
-          {allItems(editor.project).map((item) => (
-            <rect
-              key={item.id}
-              data-hit-id={item.id}
-              data-hit-label={item.label}
-              transform={itemTransform(item)}
-              width={item.width}
-              height={renderedHeight(item)}
-              rx="5"
-              fill="transparent"
-              stroke={source === item.id ? "#E48937" : "transparent"}
-              strokeWidth={2 / v.zoom}
-              style={{
-                cursor:
-                  editor.tool === "connect"
-                    ? "crosshair"
-                    : item.locked
-                      ? "default"
-                      : "move",
-              }}
-            />
-          ))}
+          {allItems(editor.project)
+            .filter(
+              (item) => item.kind !== "component" || !robotAssembly(item.asset),
+            )
+            .map((item) => (
+              <rect
+                key={item.id}
+                data-hit-id={item.id}
+                data-hit-label={item.label}
+                transform={itemTransform(item)}
+                width={item.width}
+                height={renderedHeight(item)}
+                rx="5"
+                fill="transparent"
+                stroke={source === item.id ? "#E48937" : "transparent"}
+                strokeWidth={2 / v.zoom}
+                style={{
+                  cursor:
+                    editor.tool === "connect"
+                      ? "crosshair"
+                      : item.locked
+                        ? "default"
+                        : "move",
+                }}
+              />
+            ))}
           {allItems(editor.project)
             .filter(
               (i) => editor.selectedIds.includes(i.id) && i.id !== selected?.id,
@@ -539,18 +554,20 @@ export function Canvas({
                 pointerEvents="none"
               />
             ))}
-          {selected && (
+          {selected && !editor.partSelection && (
             <g
               transform={itemTransform(selected)}
               data-selection="true"
               pointerEvents="none"
             >
               <rect
-                x={-5 / v.zoom}
-                y={-5 / v.zoom}
-                width={selected.width + 10 / v.zoom}
-                height={renderedHeight(selected) + 10 / v.zoom}
+                x={itemLocalBounds(selected).x - 5 / v.zoom}
+                y={itemLocalBounds(selected).y - 5 / v.zoom}
+                width={itemLocalBounds(selected).width + 10 / v.zoom}
+                height={itemLocalBounds(selected).height + 10 / v.zoom}
                 rx="3"
+                data-hit-id={selected.id}
+                pointerEvents="stroke"
                 fill="none"
                 stroke={selected.locked ? "#8BA0B0" : "#246BCE"}
                 strokeWidth={1.3 / v.zoom}
@@ -597,6 +614,17 @@ export function Canvas({
                   </g>
                 ))}
             </g>
+          )}
+          {selected?.kind === "component" && editor.partSelection && (
+            <RobotPartControls
+              editor={editor}
+              item={selected}
+              partId={editor.partSelection.partId}
+              activeControlId={editor.activeRobotControlId}
+              canStart={() =>
+                !space.current && editor.tool === "select" && !gesture.current
+              }
+            />
           )}
           {(() => {
             // Mount guidance is editor chrome: candidate markers and a ghost

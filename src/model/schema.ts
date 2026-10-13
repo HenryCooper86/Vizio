@@ -1,3 +1,4 @@
+import { readArticulation } from "../robotics/state";
 import { COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import {
   CONNECTION_KINDS,
@@ -64,6 +65,7 @@ const component = z
   .strictObject({
     ...base,
     kind: z.literal("component"),
+    articulation: z.unknown().optional(),
     asset: z.enum(COMPONENT_IDS),
     coverage: coverage.optional(),
     customModelId: id.optional(),
@@ -90,6 +92,21 @@ const component = z
           .optional(),
       })
       .optional(),
+  })
+  .superRefine((c, ctx) => {
+    try {
+      readArticulation(c.asset, c.articulation);
+    } catch (error) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["articulation"],
+        message: error instanceof Error ? error.message : "Invalid robot pose",
+      });
+    }
+  })
+  .transform(({ articulation, ...c }) => {
+    const normalized = readArticulation(c.asset, articulation);
+    return { ...c, ...(normalized ? { articulation: normalized } : {}) };
   })
   .refine(
     (c) => !c.coverage || supportsCoverage(c.asset),
@@ -137,7 +154,7 @@ const timestamp = z.string().datetime();
 const schema = (customMounts?: CustomMounts) =>
   z
     .strictObject({
-      schemaVersion: z.literal(3),
+      schemaVersion: z.literal(4),
       review: conceptReviewSchema.optional(),
       presentation: z
         .strictObject({ scenes: z.array(presentationScene).max(30) })
@@ -320,16 +337,21 @@ const schema = (customMounts?: CustomMounts) =>
         claimedMounts.add(claim);
       }
     });
-/** Version 1 and 2 documents normalize to version 3: legacy connections
+/** Version 1–3 documents normalize to version 4: legacy connections
  *  become data links with an unspecified medium, and legacy items have no
  *  mount bindings. */
 function normalizeLegacy(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const v = value as Record<string, unknown>;
+  if (typeof v.schemaVersion === "number" && v.schemaVersion > 4)
+    throw Error(
+      "This project uses a newer Vizio format. Update Vizio to open it.",
+    );
+  if (v.schemaVersion === 3) return { ...v, schemaVersion: 4 };
   if (v.schemaVersion !== 1 && v.schemaVersion !== 2) return value;
   return {
     ...v,
-    schemaVersion: 3,
+    schemaVersion: 4,
     connections: Array.isArray(v.connections)
       ? v.connections.map((c) =>
           c && typeof c === "object" && !("kind" in c)

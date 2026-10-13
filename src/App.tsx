@@ -1,5 +1,5 @@
 import { SpatialBoundary } from "./components/SpatialBoundary";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState, useCallback } from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
@@ -68,6 +68,22 @@ export default function App() {
     editor = useEditor(initial),
     projects = useProjects(editor, repository);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
+  const [poseAvailability, setPoseAvailability] = useState<{
+    enabled: boolean;
+    reason?: string;
+  }>({ enabled: true });
+  const poseAvailabilityChanged = useCallback(
+    (enabled: boolean, reason?: string) =>
+      setPoseAvailability((old) =>
+        old.enabled === enabled && old.reason === reason
+          ? old
+          : { enabled, reason },
+      ),
+    [],
+  );
+  useEffect(() => {
+    editor.cancelGesture();
+  }, [mode]);
   const [assistantStore] = useState(() => {
     try {
       return createSettings(window.localStorage);
@@ -194,6 +210,23 @@ export default function App() {
         return;
       }
       if (editor.isGesturing) return;
+      if (
+        editor.partSelection &&
+        ([
+          "Delete",
+          "Backspace",
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+        ].includes(e.key) ||
+          (command && ["d", "g"].includes(e.key.toLowerCase())) ||
+          e.key.toLowerCase() === "m")
+      ) {
+        e.preventDefault();
+        return;
+      }
+
       const item = allItems(editor.project).find(
         (i) => i.id === editor.selection,
       );
@@ -538,6 +571,7 @@ export default function App() {
               }
             >
               <SpatialCanvas
+                onPoseAvailabilityChange={poseAvailabilityChanged}
                 editor={editor}
                 chrome={chrome}
                 onExit={() => setMode("2d")}
@@ -551,6 +585,8 @@ export default function App() {
           style={{ top: chrome.views ? 58 : 0 }}
         >
           <WorkspacePanels
+            poseEnabled={mode === "2d" || poseAvailability.enabled}
+            disabledReason={poseAvailability.reason}
             workspace={workspace}
             editor={editor}
             mode={mode}

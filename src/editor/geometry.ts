@@ -1,3 +1,4 @@
+import { robotLocalBounds } from "../robotics/projection";
 import type {
   ComponentItem,
   Item,
@@ -75,13 +76,18 @@ function rotatedRect(item: Item, local: Bounds): Bounds {
     height: Math.max(...ys) - Math.min(...ys),
   };
 }
+export function itemLocalBounds(item: Item): Bounds {
+  return (
+    (item.kind === "component" ? robotLocalBounds(item) : undefined) ?? {
+      x: 0,
+      y: 0,
+      width: item.width,
+      height: renderedHeight(item),
+    }
+  );
+}
 export function itemBounds(item: Item): Bounds {
-  return rotatedRect(item, {
-    x: 0,
-    y: 0,
-    width: item.width,
-    height: renderedHeight(item),
-  });
+  return rotatedRect(item, itemLocalBounds(item));
 }
 export function connectionEndpoints(
   a: ComponentItem,
@@ -114,8 +120,8 @@ export function contentBounds(project: Project): Bounds {
     if (item.label && item.kind !== "note")
       bounds.push(
         rotatedRect(item, {
-          x: item.width / 2 - 90,
-          y: renderedHeight(item) + 8,
+          x: itemLocalBounds(item).x + itemLocalBounds(item).width / 2 - 90,
+          y: itemLocalBounds(item).y + itemLocalBounds(item).height + 8,
           width: 180,
           height: wrapText(item.label, 22).length * 16 + 8,
         }),

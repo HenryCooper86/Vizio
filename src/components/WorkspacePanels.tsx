@@ -18,10 +18,14 @@ export function WorkspacePanels({
   mode,
   library,
   onPlatformMounts,
+  poseEnabled = true,
+  disabledReason,
 }: {
   workspace: WorkspaceController;
   editor: Editor;
   mode: "2d" | "3d";
+  poseEnabled?: boolean;
+  disabledReason?: string;
   library: LibraryProps;
   onPlatformMounts: (modelId: string, mounts: MountPoint[]) => void;
 }) {
@@ -41,6 +45,8 @@ export function WorkspacePanels({
       content: (
         <Inspector
           editor={editor}
+          poseEnabled={poseEnabled}
+          disabledReason={disabledReason}
           mode={mode}
           embedded
           close={() => hide("properties")}
