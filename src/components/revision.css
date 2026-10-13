@@ -132,7 +132,7 @@
   line-height: 1.6;
 }
 @media (max-width: 600px) {
-  .revision-compare {
+  .revision-preview .revision-compare {
     grid-template-columns: minmax(0, 1fr);
   }
   .revision-workspace {

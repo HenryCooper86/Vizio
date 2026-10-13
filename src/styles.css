@@ -2177,6 +2177,12 @@ kbd {
 }
 .mount-chooser header > span {
   min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.5;
+  max-height: 3em;
+  overflow: hidden;
 }
 .mount-chooser header > svg,
 .mount-chooser header > button {
@@ -2358,7 +2364,7 @@ kbd {
 .summary-table-scroll {
   width: 100%;
   overflow: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
 }
 .summary-table-scroll:focus-visible {

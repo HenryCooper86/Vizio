@@ -110,7 +110,7 @@ export function MountChooser({
     >
       <header>
         <Pin size={13} />
-        <span>Mount on {hostName}</span>
+        <span title={hostName}>Mount on {hostName}</span>
         <button
           aria-label="Close mount chooser"
           onClick={() => {
