@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pin, X } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import { findCompatibleMounts, resolveHost } from "../assets/interactions";
@@ -22,13 +22,49 @@ export function MountChooser({
   const prompt = editor.mountPrompt;
   const card = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [position, setPosition] = useState<Point>(anchor);
+  useLayoutEffect(() => {
+    const element = card.current;
+    const parent = element?.parentElement;
+    if (!element || !parent || parent.classList.contains("spatial-mount-wrap"))
+      return;
+    const place = () => {
+      const bounds = parent.getBoundingClientRect();
+      const size = element.getBoundingClientRect();
+      const preferred = {
+        x: Math.max(8, anchor.x - 110),
+        y: Math.max(8, anchor.y - 60),
+      };
+      const next = {
+        x: bounds.width
+          ? Math.max(8, Math.min(preferred.x, bounds.width - size.width - 8))
+          : preferred.x,
+        y: bounds.height
+          ? Math.max(8, Math.min(preferred.y, bounds.height - size.height - 8))
+          : preferred.y,
+      };
+      setPosition((current) =>
+        current.x === next.x && current.y === next.y ? current : next,
+      );
+    };
+    place();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    observer?.observe(parent);
+    observer?.observe(element);
+    window.addEventListener("resize", place);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [anchor.x, anchor.y, prompt?.itemId, prompt?.hostId, dismissed]);
   useEffect(() => {
     setDismissed(false);
     onHover(null);
   }, [prompt?.itemId, prompt?.hostId, onHover]);
   useEffect(() => {
     if (!prompt) return;
-    card.current?.focus();
+    card.current?.focus({ preventScroll: true });
     const close = (event: MouseEvent) => {
       if (!card.current?.contains(event.target as Node)) setDismissed(true);
     };
@@ -37,8 +73,7 @@ export function MountChooser({
   }, [prompt]);
   if (!prompt || dismissed) return null;
   const item = editor.project.items.find(
-    (i): i is ComponentItem =>
-      i.id === prompt.itemId && i.kind === "component",
+    (i): i is ComponentItem => i.id === prompt.itemId && i.kind === "component",
   );
   const host = item ? resolveHost(editor.project, prompt.hostId) : null;
   const mounts =
@@ -46,7 +81,6 @@ export function MountChooser({
       ? findCompatibleMounts(editor.project, host.id, item.asset)
       : [];
   if (!item || !host || !mounts.length || item.mount) return null;
-  const screen = anchor;
   const hostName =
     host.id === editor.project.vehicle?.id
       ? editor.project.vehicle.label ||
@@ -63,8 +97,8 @@ export function MountChooser({
       aria-label={`Mount ${assetDefinition(item.asset).name}`}
       tabIndex={-1}
       style={{
-        left: Math.max(8, Math.min(screen.x - 110, 10000)),
-        top: Math.max(8, screen.y - 60),
+        left: position.x,
+        top: position.y,
       }}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -76,9 +110,7 @@ export function MountChooser({
     >
       <header>
         <Pin size={13} />
-        <span>
-          Mount on {hostName}
-        </span>
+        <span>Mount on {hostName}</span>
         <button
           aria-label="Close mount chooser"
           onClick={() => {
@@ -89,7 +121,11 @@ export function MountChooser({
           <X size={13} />
         </button>
       </header>
-      <div className="mount-options" role="listbox" aria-label="Mount positions">
+      <div
+        className="mount-options"
+        role="listbox"
+        aria-label="Mount positions"
+      >
         {mounts.map((mount) => (
           <button
             key={mount.id}

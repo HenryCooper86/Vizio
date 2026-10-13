@@ -4,8 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { useEditor } from "../editor/useEditor";
 import { createProject } from "../model/projects";
 import { VisualStyleControl } from "./VisualStyleControl";
+import { useInputModality } from "../workspace/useInputModality";
 
 function Fixture() {
+  useInputModality();
   const editor = useEditor(createProject());
   return (
     <>
@@ -22,11 +24,17 @@ it("suppresses pointer focus decoration without blurring or interrupting style s
   const select = screen.getByRole("combobox", { name: "Visual style" });
   await user.click(screen.getByText("Style"));
   expect(select).toHaveFocus();
-  expect(select).toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "pointer",
+  );
   await user.selectOptions(select, "stylized");
   expect(select).toHaveValue("stylized");
   expect(select).toHaveFocus();
-  expect(select).toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "pointer",
+  );
 });
 
 it("keeps keyboard focus visible after a pointer gesture that never focuses the select", async () => {
@@ -38,7 +46,10 @@ it("keeps keyboard focus visible after a pointer gesture that never focuses the 
   await user.tab();
   const select = screen.getByRole("combobox", { name: "Visual style" });
   expect(select).toHaveFocus();
-  expect(select).not.toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "keyboard",
+  );
 });
 
 it("restores keyboard focus decoration after pointer use and when tabbing back", async () => {
@@ -46,13 +57,25 @@ it("restores keyboard focus decoration after pointer use and when tabbing back",
   render(<Fixture />);
   const select = screen.getByRole("combobox", { name: "Visual style" });
   await user.click(select);
-  expect(select).toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "pointer",
+  );
   await user.keyboard("{ArrowDown}");
-  expect(select).not.toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "keyboard",
+  );
   await user.click(select);
-  expect(select).toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "pointer",
+  );
   await user.tab();
   await user.tab({ shift: true });
   expect(select).toHaveFocus();
-  expect(select).not.toHaveStyle({ outline: "none" });
+  expect(document.documentElement).toHaveAttribute(
+    "data-input-modality",
+    "keyboard",
+  );
 });

@@ -1052,6 +1052,10 @@ kbd {
   top: calc(100% + 9px);
   z-index: 50;
   width: 228px;
+  max-height: calc(100dvh - var(--studio-header-height) - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 7px;
   background: #fff;
   border: 1px solid var(--line);
@@ -1100,8 +1104,12 @@ kbd {
 .dialog {
   background: #fff;
   width: 520px;
+  max-width: 100%;
+  min-width: 0;
   max-height: 80dvh;
   overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
   border-radius: 14px;
   box-shadow: 0 20px 80px #19354a40;
   padding: 24px;
@@ -1110,6 +1118,7 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 4px;
 }
 .dialog h2 {
@@ -1131,6 +1140,7 @@ kbd {
 }
 .project-create input {
   flex: 1;
+  min-width: 0;
   font-size: 12px;
 }
 .project-row {
@@ -1148,6 +1158,7 @@ kbd {
 }
 .project-open {
   flex: 1;
+  min-width: 0;
   display: flex;
   gap: 12px;
   align-items: center;
@@ -1169,7 +1180,7 @@ kbd {
   font-weight: 550;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 270px;
+  max-width: 100%;
   white-space: nowrap;
 }
 .project-open small {
@@ -1181,6 +1192,8 @@ kbd {
   margin-top: 20px;
   padding-top: 14px;
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: center;
 }
@@ -1465,6 +1478,15 @@ kbd {
   }
   .project-open strong {
     max-width: 190px;
+  }
+  .project-row:has(.delete-confirm) {
+    flex-wrap: wrap;
+  }
+  .project-row:has(.delete-confirm) .project-open {
+    flex-basis: 100%;
+  }
+  .project-row .delete-confirm {
+    margin-left: auto;
   }
 }
 @media (max-width: 390px) {
@@ -2131,6 +2153,10 @@ kbd {
   position: absolute;
   z-index: 40;
   width: 224px;
+  max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
   background: #ffffff;
   border: 1px solid #d8e0e8;
   border-radius: 10px;
@@ -2146,6 +2172,15 @@ kbd {
   font-weight: 600;
   color: #263746;
   border-bottom: 1px solid #edf1f5;
+  flex-shrink: 0;
+  overflow-wrap: anywhere;
+}
+.mount-chooser header > span {
+  min-width: 0;
+}
+.mount-chooser header > svg,
+.mount-chooser header > button {
+  flex-shrink: 0;
 }
 .mount-chooser header button {
   margin-left: auto;
@@ -2157,6 +2192,10 @@ kbd {
   flex-direction: column;
   padding: 6px;
   gap: 2px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 .mount-options button {
   text-align: left;
@@ -2185,6 +2224,7 @@ kbd {
   padding: 6px 10px 8px;
   font-size: 11px;
   color: #8499ab;
+  flex-shrink: 0;
 }
 .mount-panel {
   display: flex;
@@ -2222,6 +2262,7 @@ kbd {
   left: 0 !important;
   top: 0 !important;
   pointer-events: auto;
+  max-height: calc(100dvh - var(--studio-header-height) - 80px);
 }
 
 /* Prototype checks and wiring summary */
@@ -2307,6 +2348,22 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.summary-body > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.summary-table-scroll {
+  width: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.summary-table-scroll:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
 }
 .summary-intro {
   font-size: 13px;
@@ -2322,6 +2379,7 @@ kbd {
 }
 .summary-section table {
   width: 100%;
+  min-width: 360px;
   border-collapse: collapse;
   font-size: 12.5px;
 }
@@ -2359,6 +2417,7 @@ kbd {
 }
 .summary-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
 }
@@ -2607,20 +2666,36 @@ kbd {
 }
 .revision-compare {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .revision-compare figure {
+  min-width: 0;
   margin: 0;
   display: grid;
   gap: 4px;
 }
 .revision-compare figcaption {
+  overflow-wrap: anywhere;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #8a9aa7;
+}
+
+/* Keep native pointer focus neutral; keyboard focus retains each control's
+   existing indicator. Native selects can otherwise keep :focus-visible. */
+:root[data-input-modality="pointer"]
+  :is(button, input, select, textarea, a, [tabindex], canvas):focus-visible {
+  outline: none;
+}
+:root[data-input-modality="pointer"] .search-field:focus-within {
+  border-color: #e1e7ed;
+}
+:root[data-input-modality="pointer"] .assistant-input:focus-within {
+  border-color: #d6e2eb;
+  box-shadow: none;
 }
 .revision-diff {
   margin: 0;

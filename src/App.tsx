@@ -29,6 +29,7 @@ import { PanelsMenu, focusPanelsControl } from "./components/PanelsMenu";
 import { createSettings } from "./ai/settings";
 import { useWorkspace } from "./workspace/useWorkspace";
 import { useWorkspaceSize } from "./workspace/useWorkspaceSize";
+import { useInputModality } from "./workspace/useInputModality";
 import {
   FolderOpen,
   X,
@@ -58,6 +59,7 @@ import { ExportMenu } from "./components/ExportMenu";
 import { Dialog } from "./components/Dialog";
 import { isShareFragment, decodeShareFragment } from "./export/share";
 export default function App() {
+  useInputModality();
   const [repository] = useState(browserRepository),
     [revisionRepository] = useState(browserRevisionRepository),
     [modelRepository] = useState(browserModelRepository),

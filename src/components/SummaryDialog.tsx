@@ -28,7 +28,8 @@ export function SummaryDialog({
   const components = project.items.filter((i) => i.kind === "component");
   const hardwareCounts = new Map<string, number>();
   for (const item of components) {
-    const key = item.asset === "custom" ? `custom:${item.customModelId}` : item.asset;
+    const key =
+      item.asset === "custom" ? `custom:${item.customModelId}` : item.asset;
     hardwareCounts.set(key, (hardwareCounts.get(key) ?? 0) + 1);
   }
   const name = (id: string) => {
@@ -81,106 +82,134 @@ export function SummaryDialog({
     <Dialog title="Wiring summary" onClose={onClose}>
       <div className="summary-body">
         <p className="summary-intro">
-          {components.length} components ({hardwareCounts.size} hardware
-          type{hardwareCounts.size === 1 ? "" : "s"}) ·{" "}
-          {project.connections.length} connections. Illustrative — not an
-          engineering design.
+          {components.length} components ({hardwareCounts.size} hardware type
+          {hardwareCounts.size === 1 ? "" : "s"}) · {project.connections.length}{" "}
+          connections. Illustrative — not an engineering design.
         </p>
         <div className="summary-section">
           <h3>
             <FileText size={14} /> Components
           </h3>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Component</th>
-                <th scope="col">Hardware</th>
-                <th scope="col">Mount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {components.map((item) => {
-                const host = item.mount
-                  ? resolveHost(project, item.mount.hostId)
-                  : null;
-                const mount = host
-                  ? mountDefinition(host, item.mount!.mountId)
-                  : null;
-                const hardware = assetDefinition(item.asset);
-                const count =
-                  item.asset === "custom"
-                    ? hardwareCounts.get(`custom:${item.customModelId}`)
-                    : hardwareCounts.get(item.asset);
-                return (
-                  <tr key={item.id}>
-                    <td>{item.label || hardware.name}</td>
-                    <td>
-                      {hardware.name}
-                      {(count ?? 1) > 1 && (
-                        <span className="count-badge" title="Units of this hardware">
-                          ×{count}
-                        </span>
-                      )}
-                    </td>
-                    <td>
-                      {item.mount && host
-                        ? `${hostDisplayName(project, item.mount.hostId)} · ${mount?.label ?? item.mount.mountId}`
-                        : "Free placement"}
-                    </td>
-                  </tr>
-                );
-              })}
-              {!components.length && (
+          <div
+            className="summary-table-scroll"
+            role="region"
+            aria-label="Components table"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={3}>No components yet.</td>
+                  <th scope="col">Component</th>
+                  <th scope="col">Hardware</th>
+                  <th scope="col">Mount</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {components.map((item) => {
+                  const host = item.mount
+                    ? resolveHost(project, item.mount.hostId)
+                    : null;
+                  const mount = host
+                    ? mountDefinition(host, item.mount!.mountId)
+                    : null;
+                  const hardware = assetDefinition(item.asset);
+                  const count =
+                    item.asset === "custom"
+                      ? hardwareCounts.get(`custom:${item.customModelId}`)
+                      : hardwareCounts.get(item.asset);
+                  return (
+                    <tr key={item.id}>
+                      <td>{item.label || hardware.name}</td>
+                      <td>
+                        {hardware.name}
+                        {(count ?? 1) > 1 && (
+                          <span
+                            className="count-badge"
+                            title="Units of this hardware"
+                          >
+                            ×{count}
+                          </span>
+                        )}
+                      </td>
+                      <td>
+                        {item.mount && host
+                          ? `${hostDisplayName(project, item.mount.hostId)} · ${mount?.label ?? item.mount.mountId}`
+                          : "Free placement"}
+                      </td>
+                    </tr>
+                  );
+                })}
+                {!components.length && (
+                  <tr>
+                    <td colSpan={3}>No components yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
         <div className="summary-section">
           <h3>
             <FileText size={14} /> Connections
           </h3>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">From</th>
-                <th scope="col">To</th>
-                <th scope="col">Kind</th>
-                <th scope="col">Medium</th>
-                <th scope="col">Ports</th>
-              </tr>
-            </thead>
-            <tbody>
-              {project.connections.map((edge) => {
-                const source = project.items.find((i) => i.id === edge.source);
-                const target = project.items.find((i) => i.id === edge.target);
-                const ports = [
-                  portLabel(source?.kind === "component" ? source.asset : "", edge.sourcePort),
-                  portLabel(target?.kind === "component" ? target.asset : "", edge.targetPort),
-                ].filter(Boolean).join(" → ");
-                return (
-                  <tr key={edge.id}>
-                    <td>{name(edge.source)}</td>
-                    <td>{name(edge.target)}</td>
-                    <td>
-                      <span className={`kind-chip kind-${edge.kind}`}>
-                        {edge.kind}
-                      </span>
-                    </td>
-                    <td>{edge.technology ?? "—"}</td>
-                    <td>{ports || "—"}</td>
-                  </tr>
-                );
-              })}
-              {!project.connections.length && (
+          <div
+            className="summary-table-scroll"
+            role="region"
+            aria-label="Connections table"
+            tabIndex={0}
+          >
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={5}>No connections yet.</td>
+                  <th scope="col">From</th>
+                  <th scope="col">To</th>
+                  <th scope="col">Kind</th>
+                  <th scope="col">Medium</th>
+                  <th scope="col">Ports</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {project.connections.map((edge) => {
+                  const source = project.items.find(
+                    (i) => i.id === edge.source,
+                  );
+                  const target = project.items.find(
+                    (i) => i.id === edge.target,
+                  );
+                  const ports = [
+                    portLabel(
+                      source?.kind === "component" ? source.asset : "",
+                      edge.sourcePort,
+                    ),
+                    portLabel(
+                      target?.kind === "component" ? target.asset : "",
+                      edge.targetPort,
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(" → ");
+                  return (
+                    <tr key={edge.id}>
+                      <td>{name(edge.source)}</td>
+                      <td>{name(edge.target)}</td>
+                      <td>
+                        <span className={`kind-chip kind-${edge.kind}`}>
+                          {edge.kind}
+                        </span>
+                      </td>
+                      <td>{edge.technology ?? "—"}</td>
+                      <td>{ports || "—"}</td>
+                    </tr>
+                  );
+                })}
+                {!project.connections.length && (
+                  <tr>
+                    <td colSpan={5}>No connections yet.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
         <div className="summary-actions">
           <button onClick={() => void copy()}>

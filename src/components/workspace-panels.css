@@ -98,6 +98,10 @@
   top: calc(100% + 8px);
   right: 0;
   min-width: 220px;
+  max-height: calc(100dvh - var(--studio-header-height) - 20px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   padding: 12px;
   border: 1px solid var(--control-border);
   border-radius: 9px;
@@ -149,6 +153,8 @@
     box-shadow: none;
     border: 0;
     min-width: 0;
+    max-height: none;
+    overflow: visible;
     padding: 8px 4px;
   }
 }
@@ -337,4 +343,26 @@
   bottom: calc(100% + 8px);
   width: 100%;
   max-height: calc(100dvh - var(--studio-header-height) - 240px);
+}
+@media (max-height: 540px) {
+  .workspace-canvas-layout .spatial-area .presentation-controls {
+    top: 64px;
+    bottom: auto;
+  }
+  .workspace-canvas-layout .spatial-area .presentation-controls.is-open {
+    top: auto;
+    bottom: 12px;
+    z-index: 10;
+  }
+  .workspace-canvas-layout .spatial-area .presentation-panel {
+    top: auto;
+    bottom: calc(100% + 8px);
+    max-height: calc(100dvh - var(--studio-header-height) - 82px);
+    overscroll-behavior: contain;
+  }
+}
+@container workspace-panel (max-width: 280px) {
+  .workspace-canvas-layout .floating-panel .library-tabs {
+    gap: 4px;
+  }
 }

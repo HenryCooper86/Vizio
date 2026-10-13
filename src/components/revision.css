@@ -99,7 +99,8 @@
   color: #728492;
   font-size: 10px;
 }
-.revision-preview > svg {
+.revision-preview > svg,
+.revision-compare svg {
   display: block;
   width: 100%;
   height: 150px;
@@ -131,6 +132,9 @@
   line-height: 1.6;
 }
 @media (max-width: 600px) {
+  .revision-compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .revision-workspace {
     grid-template-columns: 1fr;
   }
