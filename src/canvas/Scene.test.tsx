@@ -107,7 +107,7 @@ it.each(VEHICLES)(
           expect(art?.querySelector("image[filter][mask]")).not.toBeNull();
         } else {
           expect(
-            doc.querySelector("path, rect, circle, ellipse"),
+            doc.querySelector("path, rect, circle, polygon, ellipse"),
           ).not.toBeNull();
           expect(doc.querySelector("image")).toBeNull();
         }
@@ -137,7 +137,7 @@ it.each(ASSETS)("renders standalone $name art in every style", ({ id }) => {
       );
       expect(art?.querySelector("image[filter][mask]")).not.toBeNull();
     } else {
-      expect(doc.querySelector("path, rect, circle")).not.toBeNull();
+      expect(doc.querySelector("path, rect, circle, polygon")).not.toBeNull();
       expect(doc.querySelector("image")).toBeNull();
     }
   }

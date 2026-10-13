@@ -15,16 +15,21 @@ export function ComponentArt({
   color,
   style = "realistic",
   customModelId,
+  articulation,
 }: {
   asset: ComponentAsset;
   color: string;
   style?: ComponentArtStyle;
   customModelId?: string;
+  articulation?: import("../robotics/types").RobotArticulation;
 }) {
   const id = `hardware-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   if (asset === "custom")
     return (
-      <g data-visual-style={style} data-custom-model={customModelId ?? "missing"}>
+      <g
+        data-visual-style={style}
+        data-custom-model={customModelId ?? "missing"}
+      >
         <CustomArt customModelId={customModelId} color={color} />
       </g>
     );
@@ -35,7 +40,14 @@ export function ComponentArt({
     return <HorizonComponentArt asset={asset} color={color} style={style} />;
   const extended = EXTENDED_ASSETS.find((entry) => entry.id === asset);
   if (extended?.collection === "robotics")
-    return <RoboticsArt asset={asset} color={color} style={style} />;
+    return (
+      <RoboticsArt
+        asset={asset}
+        color={color}
+        style={style}
+        articulation={articulation}
+      />
+    );
   if (extended) {
     return (
       <ExtendedComponentArt
