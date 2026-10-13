@@ -60,3 +60,47 @@ it("offers a ring for a face-on joint and omits it for an edge-on joint", () => 
   v.rerender(<Harness control="left-shoulder.pitch" />);
   expect(screen.queryByLabelText("Drag Shoulder pitch")).toBeNull();
 });
+
+it("projects a joint axis after preceding drives and ancestor rotations", () => {
+  function Harness({
+    values,
+    part,
+    control,
+  }: {
+    values: Record<string, number>;
+    part: string;
+    control: string;
+  }) {
+    const p = createProject(),
+      r = makeComponent("humanoid", { x: 0, y: 0 });
+    r.articulation = { version: 1, values };
+    p.items = [r];
+    const e = useEditor(p);
+    return (
+      <svg>
+        <RobotPartControls
+          editor={e}
+          item={r}
+          partId={part}
+          activeControlId={control}
+        />
+      </svg>
+    );
+  }
+  const v = render(
+    <Harness
+      values={{ "left-shoulder.pitch": 90 }}
+      part="left-upper-arm"
+      control="left-shoulder.roll"
+    />,
+  );
+  expect(screen.queryByLabelText("Drag Shoulder roll")).toBeNull();
+  v.rerender(
+    <Harness
+      values={{ "left-shoulder.pitch": 90, "left-shoulder.roll": 90 }}
+      part="left-forearm"
+      control="left-elbow.flexion"
+    />,
+  );
+  expect(screen.getByLabelText("Drag Elbow flexion")).toBeInTheDocument();
+});

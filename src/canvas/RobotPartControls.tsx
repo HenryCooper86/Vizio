@@ -4,7 +4,7 @@ import type { ComponentItem } from "../model/types";
 import { robotAssembly } from "../robotics/registry";
 import { evaluateRobot } from "../robotics/kinematics";
 import { projectRobot, projectRobotPoint } from "../robotics/projection";
-import { dot } from "../robotics/math";
+import { dot, rotateVector } from "../robotics/math";
 import { useJointGesture } from "../robotics/useJointGesture";
 import { itemTransform } from "./Scene";
 export function RobotPartControls({
@@ -34,7 +34,8 @@ export function RobotPartControls({
   const control = rig.controls.find((c) => c.id === activeControlId),
     evaluated = evaluateRobot(rig, item.articulation),
     frame = control ? evaluated.controls.get(control.id) : undefined;
-  const facing = frame ? dot(frame.axis, rig.view.depth) : 0;
+  const axis = frame ? rotateVector(frame.frame.rotation, frame.axis) : null;
+  const facing = axis ? dot(axis, rig.view.depth) : 0;
   const center = frame ? projectRobotPoint(rig, frame.frame.position) : [0, 0];
   useEffect(() => {
     drag.current = null;
@@ -55,15 +56,11 @@ export function RobotPartControls({
       window.removeEventListener("keydown", key);
     };
   }, [gesture.cancel]);
-  const axis2d = frame
+  const axis2d = axis
     ? [
-        (dot(frame.axis, rig.view.right) *
-          rig.view.unitsPerMeter[0] *
-          item.width) /
+        (dot(axis, rig.view.right) * rig.view.unitsPerMeter[0] * item.width) /
           100,
-        (-dot(frame.axis, rig.view.up) *
-          rig.view.unitsPerMeter[1] *
-          item.height) /
+        (-dot(axis, rig.view.up) * rig.view.unitsPerMeter[1] * item.height) /
           100,
       ]
     : [0, 0];

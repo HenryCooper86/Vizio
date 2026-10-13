@@ -799,9 +799,9 @@ export function createStage(
       const origin = new T.Vector3(...frame.frame.position).applyMatrix4(
         node.object.matrixWorld,
       );
-      const axis = new T.Vector3(...frame.axis).transformDirection(
-        node.object.matrixWorld,
-      );
+      const axis = new T.Vector3(...frame.axis)
+        .applyQuaternion(new T.Quaternion(...frame.frame.rotation))
+        .transformDirection(node.object.matrixWorld);
       const size = modelBounds(node.object).getSize(new T.Vector3()).length();
       jointControls.update({
         itemId: selectedItem.id,

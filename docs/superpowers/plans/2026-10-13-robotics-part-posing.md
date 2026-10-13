@@ -367,4 +367,4 @@ Do not read or print the key. The script reruns release tests/build, uploads ato
 
 The shared interfaces above are authoritative. If implementation exposes an incompatible architectural requirement, update this plan and explain it before changing the approved behavior. Routine implementation details may be resolved within this scope.
 
-Self-review completed: all approved spec sections map to the tasks above; the five review-focus cases have explicit owning tests; selection, control and rendering interfaces agree across tasks; no unresolved placeholders remain. Product implementation awaits plan review.
+Self-review completed: all approved spec sections map to the tasks above; the five review-focus cases have explicit owning tests; selection, control and rendering interfaces agree across tasks; no unresolved placeholders remain. All eight implementation tasks are complete and independently reviewed; the joint-axis review finding is fixed with regression coverage. Release is published from the clean managed worktree because the primary main checkout contains separate uncommitted work.

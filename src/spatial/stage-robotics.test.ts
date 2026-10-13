@@ -125,6 +125,27 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   };
   click((point.x + 1) * 400, (1 - point.y) * 300);
   expect(selectPart).toHaveBeenCalledWith({ itemId: r.id, partId: "head" });
+  const expectHandleNormal = (expected: T.Vector3) => {
+    const handle = scene.getObjectByName("robot-joint-handle")!;
+    const normal = new T.Vector3(0, 0, 1).applyQuaternion(handle.quaternion);
+    expect(normal.distanceTo(expected)).toBeLessThan(1e-6);
+  };
+  r.articulation = { version: 1, values: { "left-shoulder.pitch": 90 } };
+  stage.update(
+    p,
+    r.id,
+    { itemId: r.id, partId: "left-upper-arm" },
+    "left-shoulder.roll",
+  );
+  expectHandleNormal(new T.Vector3(0, 1, 0));
+  r.articulation = { version: 1, values: { "left-shoulder.roll": 90 } };
+  stage.update(
+    p,
+    r.id,
+    { itemId: r.id, partId: "left-forearm" },
+    "left-elbow.flexion",
+  );
+  expectHandleNormal(new T.Vector3(0, 1, 0));
   r.articulation = { version: 1, values: { "neck.pitch": 30 } };
   stage.update(p, r.id, { itemId: r.id, partId: "head" }, "neck.pitch");
   expect(controls.object).toBeUndefined();
