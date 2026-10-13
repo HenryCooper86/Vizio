@@ -1,0 +1,139 @@
+import { expect, it, vi, afterEach } from "vitest";
+import * as T from "three";
+import { createStage } from "./stage";
+import { createProject, makeComponent } from "../model/projects";
+import { TransformControls } from "three/addons/controls/TransformControls.js";
+const rendered = vi.hoisted(() => ({
+  scene: null as unknown,
+  camera: null as unknown,
+}));
+vi.mock("three", async (original) => {
+  const actual = await original<typeof import("three")>();
+  return {
+    ...actual,
+    WebGLRenderer: class {
+      domElement = document.createElement("canvas");
+      shadowMap = {};
+      setPixelRatio() {}
+      setSize() {}
+      render(scene: unknown, camera: unknown) {
+        rendered.scene = scene;
+        rendered.camera = camera;
+      }
+      dispose() {}
+    },
+    PMREMGenerator: class {
+      fromScene() {
+        return { texture: new actual.Texture(), dispose() {} };
+      }
+      dispose() {}
+    },
+  };
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+it("picks named parts, detaches root transforms, preserves posing through explosion and clears blank selection", () => {
+  let frame: FrameRequestCallback = () => {};
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  HTMLCanvasElement.prototype.setPointerCapture = () => {};
+  HTMLCanvasElement.prototype.releasePointerCapture = () => {};
+  const host = document.createElement("div");
+  Object.defineProperties(host, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 600 },
+  });
+  document.body.append(host);
+  const select = vi.fn(),
+    selectPart = vi.fn(),
+    attach = vi.spyOn(TransformControls.prototype, "attach");
+  const stage = createStage(host, {
+    beforePointer: () => {},
+    select,
+    selectPart,
+    begin: () => {},
+    preview: () => {},
+    commit: () => {},
+    cancel: () => {},
+    failure: () => {},
+  });
+  const p = createProject(),
+    r = makeComponent("humanoid", { x: 0, y: 0 });
+  p.vehicle = null;
+  r.pose3d = { x: 0, y: 1, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+  p.items = [r];
+  stage.update(p, r.id);
+  stage.fit("front");
+  frame(performance.now());
+  const controls = attach.mock.contexts[0] as TransformControls;
+  expect(controls.object).toBeDefined();
+  const scene = rendered.scene as T.Scene,
+    camera = rendered.camera as T.Camera;
+  scene.updateMatrixWorld(true);
+  camera.updateMatrixWorld(true);
+  let hand: T.Object3D | undefined;
+  scene.traverse((o) => {
+    if (o.type === "Group" && o.userData.robotPartId === "head") hand = o;
+  });
+  expect(hand).toBeDefined();
+  stage.update(p, null);
+  const point = new T.Box3()
+    .setFromObject(hand!)
+    .getCenter(new T.Vector3())
+    .project(camera);
+  const canvas = host.querySelector("canvas")!;
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+    x: 0,
+    y: 0,
+    left: 0,
+    top: 0,
+    right: 800,
+    bottom: 600,
+    width: 800,
+    height: 600,
+    toJSON() {},
+  });
+  const click = (x: number, y: number) => {
+    canvas.dispatchEvent(
+      new MouseEvent("pointerdown", {
+        clientX: x,
+        clientY: y,
+        button: 0,
+        bubbles: true,
+      }),
+    );
+    canvas.dispatchEvent(
+      new MouseEvent("pointerup", {
+        clientX: x,
+        clientY: y,
+        button: 0,
+        bubbles: true,
+      }),
+    );
+  };
+  click((point.x + 1) * 400, (1 - point.y) * 300);
+  expect(selectPart).toHaveBeenCalledWith({ itemId: r.id, partId: "head" });
+  r.articulation = { version: 1, values: { "neck.pitch": 30 } };
+  stage.update(p, r.id, { itemId: r.id, partId: "head" }, "neck.pitch");
+  expect(controls.object).toBeUndefined();
+  const posed = hand!.quaternion.clone();
+  stage.setExplosion(0.8);
+  stage.setExplosion(0);
+  expect(hand!.quaternion.equals(posed)).toBe(true);
+  click(799, 599);
+  expect(select).toHaveBeenLastCalledWith(null);
+  stage.dispose();
+  host.remove();
+});

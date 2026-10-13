@@ -84,7 +84,17 @@ export function fixed(asset: string) {
       "Battery housing",
       null,
       [0, 0, 0],
-      [block("pack", [0.2, 0.09, 0.14], [0, -0.018, 0], "accent")],
+      [
+        block("pack", [0.2, 0.09, 0.14], [0, -0.018, 0], "accent"),
+        ...Array.from({ length: 5 }, (_, n) =>
+          block(
+            "vent" + n,
+            [0.018, 0.004, 0.003],
+            [-0.06 + n * 0.03, -0.032, -0.071],
+            "dark",
+          ),
+        ),
+      ],
     );
     r.part(
       "lid",
@@ -130,6 +140,7 @@ export function fixed(asset: string) {
         block("tower", [0.48, 0.32, 0.1], [0, 0.005, 0.18]),
         block("panel", [0.4, 0.26, 0.016], [0, 0.005, 0.12], "accent"),
         block("display", [0.14, 0.055, 0.024], [0, 0.08, 0.108], "glass"),
+        block("status-light", [0.07, 0.008, 0.004], [0, 0.025, 0.109], "metal"),
       ],
     );
     r.part(

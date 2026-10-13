@@ -2898,3 +2898,6 @@ kbd {
   white-space: normal;
   margin-top: 16px;
 }
+.drawing-surface.tool-select [data-robot-part-id]{cursor:pointer}
+.drawing-surface.tool-select [data-robot-part-id]:hover{stroke:#246bce;stroke-width:.7}
+.robot-hover-label{position:absolute;pointer-events:none;padding:5px 9px;max-width:160px;background:#fff;color:#405c72;border-radius:5px;box-shadow:0 2px 8px #243b5320;font-size:11px;z-index:3}

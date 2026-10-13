@@ -106,7 +106,11 @@ function ItemDrawing({ item, style }: { item: Item; style: VisualStyle }) {
   const labelX = visual.x + visual.width / 2,
     labelY = visual.y + visual.height + 23;
   return (
-    <g transform={itemTransform(item)} data-item-id={item.id}>
+    <g
+      transform={itemTransform(item)}
+      data-item-id={item.id}
+      data-hit-id={item.id}
+    >
       {item.kind === "note" ? (
         <>
           <rect

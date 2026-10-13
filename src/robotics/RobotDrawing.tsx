@@ -55,7 +55,9 @@ export const RobotDrawing = memo(function RobotDrawing({
             fill={fill}
             stroke={style === "cad" ? "#526575" : "#526D7D"}
             strokeWidth={style === "cad" ? 0.38 : 0.18}
-          />
+          >
+            <title>{rig.parts.find((p) => p.id === face.partId)?.label}</title>
+          </polygon>
         );
       })}
     </g>

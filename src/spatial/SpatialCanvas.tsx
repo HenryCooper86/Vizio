@@ -1,3 +1,4 @@
+import { useJointGesture } from "../robotics/useJointGesture";
 import { VisualStyleControl } from "../components/VisualStyleControl";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -21,16 +22,19 @@ import { PresentationControls } from "./PresentationControls";
 export default function SpatialCanvas({
   editor,
   onExit,
+  onPoseAvailabilityChange,
   chrome = { tools: true, views: true },
 }: {
   editor: Editor;
   onExit: () => void;
+  onPoseAvailabilityChange?: (enabled: boolean, reason?: string) => void;
   chrome?: { tools: boolean; views: boolean };
 }) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage> | null>(null),
     latest = useRef(editor);
   latest.current = editor;
+  const jointGesture = useJointGesture(editor);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loadingModels, setLoadingModels] = useState(false),
@@ -40,6 +44,23 @@ export default function SpatialCanvas({
     [presenting, setPresenting] = useState(false),
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true);
+  useEffect(() => {
+    const enabled = !presenting && !capturing && !explosion;
+    onPoseAvailabilityChange?.(
+      enabled,
+      enabled
+        ? undefined
+        : "Return to the assembled editing view to pose parts.",
+    );
+    if (!enabled) jointGesture.cancel();
+    return () => onPoseAvailabilityChange?.(true);
+  }, [
+    presenting,
+    capturing,
+    explosion,
+    onPoseAvailabilityChange,
+    jointGesture.cancel,
+  ]);
   useEffect(() => {
     if (!host.current) return;
     let mounted = true;
@@ -51,6 +72,11 @@ export default function SpatialCanvas({
     try {
       stage.current = createStage(host.current, {
         select: (id) => latest.current.setSelection(id),
+        selectPart: (part) =>
+          part
+            ? latest.current.selectRobotPart(part.itemId, part.partId)
+            : latest.current.clearRobotPart(),
+        joint: jointGesture,
         beforePointer: () => {
           if (
             document.activeElement instanceof HTMLElement &&
@@ -70,7 +96,12 @@ export default function SpatialCanvas({
           if (mounted) setError(message);
         },
       });
-      stage.current.update(latest.current.project, latest.current.selection);
+      stage.current.update(
+        latest.current.project,
+        latest.current.selection,
+        latest.current.partSelection,
+        latest.current.activeRobotControlId,
+      );
       stage.current.fit();
       setError("");
       setMode("translate");
@@ -87,8 +118,18 @@ export default function SpatialCanvas({
     };
   }, [editor.project.id]);
   useEffect(() => {
-    stage.current?.update(editor.project, editor.selection);
-  }, [editor.project, editor.selection]);
+    stage.current?.update(
+      editor.project,
+      editor.selection,
+      editor.partSelection,
+      editor.activeRobotControlId,
+    );
+  }, [
+    editor.project,
+    editor.selection,
+    editor.partSelection,
+    editor.activeRobotControlId,
+  ]);
   return (
     <section className="spatial-area" aria-label="3D workspace">
       <div className="canvas-header" hidden={!chrome.views}>
