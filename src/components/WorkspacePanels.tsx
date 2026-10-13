@@ -71,6 +71,7 @@ export function WorkspacePanels({
           collapsed={workspace.prefs.panels[id].collapsed}
           rect={workspace.rect(id)}
           bounds={workspace.bounds}
+          snapTargets={workspace.snapTargets(id)}
           zIndex={workspace.zIndex(id)}
           onRectChange={(rect) => workspace.setRect(id, rect)}
           onCollapse={() => workspace.collapse(id)}

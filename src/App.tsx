@@ -583,6 +583,7 @@ export default function App() {
               icon={<Sparkles size={16} />}
               rect={workspace.rect("assistant")}
               bounds={workspace.bounds}
+              snapTargets={workspace.snapTargets("assistant")}
               visible={assistantOpen}
               collapsed={workspace.prefs.panels.assistant.collapsed}
               zIndex={workspace.zIndex("assistant")}

@@ -241,6 +241,20 @@
 .floating-panel.adjusting {
   box-shadow: 0 6px 24px #26374625;
 }
+.panel-snap-guides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.panel-snap-guides line {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  opacity: 0.65;
+}
 @media (max-width: 759px) {
   .floating-panel-heading {
     gap: 4px;

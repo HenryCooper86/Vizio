@@ -9,19 +9,28 @@ import {
 } from "@testing-library/react";
 import { FloatingPanel } from "./FloatingPanel";
 import { useWorkspace } from "../workspace/useWorkspace";
+import type { PanelRect } from "../workspace/panels";
 
 beforeAll(() => {
   class TestPointer extends MouseEvent {
     pointerId: number;
+    pointerType: string;
     constructor(type: string, props: PointerEventInit = {}) {
       super(type, props);
       this.pointerId = props.pointerId ?? 1;
+      this.pointerType = props.pointerType ?? "mouse";
     }
   }
   window.PointerEvent = TestPointer as typeof PointerEvent;
 });
 afterEach(() => vi.restoreAllMocks());
-function Harness({ bounds = { width: 800, height: 600 } } = {}) {
+function Harness({
+  bounds = { width: 800, height: 600 },
+  snapTargets = [],
+}: {
+  bounds?: { width: number; height: number };
+  snapTargets?: PanelRect[];
+} = {}) {
   const [rect, setRect] = useState({ x: 12, y: 12, width: 280, height: 240 });
   const [visible, setVisible] = useState(true),
     [collapsed, setCollapsed] = useState(false);
@@ -33,6 +42,7 @@ function Harness({ bounds = { width: 800, height: 600 } } = {}) {
         icon={null}
         rect={rect}
         bounds={bounds}
+        snapTargets={snapTargets}
         visible={visible}
         collapsed={collapsed}
         zIndex={1}
@@ -244,4 +254,86 @@ it("dismisses a compact library after insertion while retaining its desktop visi
   expect(result.current.prefs.panels.library.visible).toBe(true);
   rerender({ compact: false });
   expect(result.current.isVisible("library")).toBe(true);
+});
+
+it("previews a snap, commits it only on release, and pulls away independently", () => {
+  const target = { x: 400, y: 300, width: 280, height: 240 };
+  render(<Harness snapTargets={[target]} />);
+  const handle = screen.getByRole("button", { name: "Move Properties panel" });
+  const panel = screen.getByRole("region", { name: "Properties" });
+  drag(handle, 204, 392);
+  expect(panel).toHaveStyle({ left: "110px", top: "300px" });
+  expect(rect().x).toBe(12);
+  expect(document.querySelector(".panel-snap-guides")).toBeInTheDocument();
+  fireEvent.pointerUp(handle, { pointerId: 1 });
+  expect(rect()).toEqual({ x: 110, y: 300, width: 280, height: 240 });
+  expect(document.querySelector(".panel-snap-guides")).toBeNull();
+  drag(handle, 70, 100);
+  fireEvent.pointerUp(handle, { pointerId: 1 });
+  expect(rect().x).toBe(80);
+  expect(target).toEqual({ x: 400, y: 300, width: 280, height: 240 });
+});
+
+it("cancels a snapped preview and clears its guides with Escape", () => {
+  render(
+    <Harness snapTargets={[{ x: 400, y: 300, width: 280, height: 240 }]} />,
+  );
+  const handle = screen.getByRole("button", { name: "Move Properties panel" });
+  drag(handle, 204, 392);
+  expect(document.querySelector(".panel-snap-guides")).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: "Escape" });
+  fireEvent.pointerUp(handle, { pointerId: 1 });
+  expect(rect()).toEqual({ x: 12, y: 12, width: 280, height: 240 });
+  expect(document.querySelector(".panel-snap-guides")).toBeNull();
+});
+
+it("snaps touch drags and cancels interrupted touches without saving the preview", () => {
+  render(
+    <Harness snapTargets={[{ x: 400, y: 300, width: 280, height: 240 }]} />,
+  );
+  const handle = screen.getByRole("button", { name: "Move Properties panel" });
+  for (const cancelled of [true, false]) {
+    fireEvent.pointerDown(handle, {
+      pointerId: 7,
+      pointerType: "touch",
+      button: 0,
+      clientX: 100,
+      clientY: 100,
+    });
+    fireEvent.pointerMove(handle, {
+      pointerId: 7,
+      pointerType: "touch",
+      clientX: 204,
+      clientY: 392,
+    });
+    expect(screen.getByRole("region", { name: "Properties" })).toHaveStyle({
+      left: "110px",
+      top: "300px",
+    });
+    if (cancelled)
+      fireEvent.pointerCancel(handle, { pointerId: 7, pointerType: "touch" });
+    else fireEvent.pointerUp(handle, { pointerId: 7, pointerType: "touch" });
+    expect(rect().x).toBe(cancelled ? 12 : 110);
+    expect(document.querySelector(".panel-snap-guides")).toBeNull();
+  }
+});
+
+it("offers only other visible panel edges as snap targets, using collapsed header heights", () => {
+  const { result, rerender } = renderHook(
+    ({ compact }) => useWorkspace({ width: 1200, height: 900 }, compact),
+    { initialProps: { compact: false } },
+  );
+  act(() => result.current.hide("checks"));
+  act(() => result.current.hide("items"));
+  act(() => result.current.collapse("properties"));
+  expect(result.current.snapTargets("library")).toEqual([
+    { x: 908, y: 12, width: 280, height: 48 },
+  ]);
+  act(() => result.current.show("assistant"));
+  expect(result.current.snapTargets("library")).toHaveLength(2);
+  act(() => result.current.setFocus(true));
+  expect(result.current.snapTargets("library")).toEqual([]);
+  act(() => result.current.setFocus(false));
+  rerender({ compact: true });
+  expect(result.current.snapTargets("assistant")).toEqual([]);
 });

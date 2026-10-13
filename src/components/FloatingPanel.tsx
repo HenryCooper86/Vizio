@@ -22,6 +22,11 @@ import {
   type PanelRect,
 } from "../workspace/panels";
 import "./workspace-panels.css";
+import {
+  COLLAPSED_PANEL_HEIGHT,
+  snapPanelRect,
+  type SnapGuide,
+} from "../workspace/panelSnapping";
 
 export type FloatingPanelProps = {
   id: PanelId;
@@ -29,6 +34,7 @@ export type FloatingPanelProps = {
   icon: ReactNode;
   rect: PanelRect;
   bounds: Bounds;
+  snapTargets?: readonly PanelRect[];
   visible: boolean;
   collapsed: boolean;
   zIndex: number;
@@ -76,6 +82,7 @@ export function FloatingPanel(props: FloatingPanelProps) {
   latest.current = props;
   const gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<PanelRect | null>(null);
+  const [guides, setGuides] = useState<SnapGuide[]>([]);
   const displayed = clampPanelRect(preview ?? rect, bounds);
   const end = useCallback((cancelled: boolean) => {
     const g = gesture.current;
@@ -83,6 +90,7 @@ export function FloatingPanel(props: FloatingPanelProps) {
     gesture.current = null;
     g.cleanup();
     setPreview(null);
+    setGuides([]);
     try {
       if (g.node.hasPointerCapture?.(g.pointer))
         g.node.releasePointerCapture(g.pointer);
@@ -148,13 +156,19 @@ export function FloatingPanel(props: FloatingPanelProps) {
     if (!g || g.pointer !== event.pointerId) return;
     const dx = event.clientX - g.x,
       dy = event.clientY - g.y;
-    g.preview =
-      g.mode === "move"
-        ? clampPanelRect(
-            { ...g.start, x: g.start.x + dx, y: g.start.y + dy },
-            bounds,
-          )
-        : resized(g.start, dx, dy);
+    if (g.mode === "move") {
+      // Always use the pointer's raw delta so pulling away releases the snap.
+      const snapped = snapPanelRect(
+        { ...g.start, x: g.start.x + dx, y: g.start.y + dy },
+        bounds,
+        latest.current.snapTargets ?? [],
+        collapsed,
+      );
+      g.preview = snapped.rect;
+      setGuides(snapped.guides);
+    } else {
+      g.preview = resized(g.start, dx, dy);
+    }
     setPreview(g.preview);
   }
   function key(event: ReactKeyboardEvent, mode: Gesture["mode"]) {
@@ -191,84 +205,98 @@ export function FloatingPanel(props: FloatingPanelProps) {
     onLostPointerCapture: () => end(true),
   };
   return (
-    <section
-      className={`floating-panel${preview ? " adjusting" : ""}`}
-      data-panel-id={id}
-      aria-labelledby={`${uid}-title`}
-      hidden={!visible}
-      style={{
-        left: displayed.x,
-        top: displayed.y,
-        width: displayed.width,
-        height: collapsed ? 48 : displayed.height,
-        zIndex,
-      }}
-      onPointerDownCapture={onBringForward}
-      onFocusCapture={onBringForward}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && gesture.current) {
-          event.preventDefault();
-          end(true);
-        }
-        event.stopPropagation();
-      }}
-    >
-      <header
-        className="floating-panel-heading"
-        onPointerDown={(event) => start(event, "move")}
-        {...pointerEvents}
+    <>
+      {visible && guides.length > 0 && (
+        <svg
+          className="panel-snap-guides"
+          aria-hidden="true"
+          style={{ zIndex }}
+        >
+          {guides.map((guide, index) => (
+            <line key={index} {...guide} />
+          ))}
+        </svg>
+      )}
+      <section
+        className={`floating-panel${preview ? " adjusting" : ""}`}
+        data-panel-id={id}
+        aria-labelledby={`${uid}-title`}
+        hidden={!visible}
+        style={{
+          left: displayed.x,
+          top: displayed.y,
+          width: displayed.width,
+          height: collapsed ? COLLAPSED_PANEL_HEIGHT : displayed.height,
+          zIndex,
+        }}
+        onPointerDownCapture={onBringForward}
+        onFocusCapture={onBringForward}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && gesture.current) {
+            event.preventDefault();
+            end(true);
+          }
+          event.stopPropagation();
+        }}
       >
-        <button
-          className="panel-move-handle"
-          aria-label={`Move ${title} panel`}
-          data-panel-move
-          aria-describedby={`${uid}-move-help`}
-          title="Drag to move; use arrow keys when focused"
-          onKeyDown={(event) => key(event, "move")}
-        >
-          <GripHorizontal size={16} />
-        </button>
-        {icon}
-        <h2 id={`${uid}-title`}>{title}</h2>
-        <button
-          className="panel-icon-button"
-          aria-label={`${collapsed ? "Expand" : "Collapse"} ${title} panel`}
-          title={collapsed ? "Expand panel" : "Collapse panel"}
-          onClick={onCollapse}
-        >
-          {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
-        </button>
-        <button
-          className="panel-icon-button"
-          aria-label={`Hide ${title} panel`}
-          title="Hide panel"
-          onClick={onHide}
-        >
-          <EyeOff size={16} />
-        </button>
-      </header>
-      <span className="sr-only" id={`${uid}-move-help`}>
-        Use arrow keys to move this panel. Escape cancels an active drag.
-      </span>
-      <div className="floating-panel-body" hidden={collapsed}>
-        {children}
-      </div>
-      {!collapsed && (
-        <button
-          className="panel-resize-handle"
-          aria-label={`Resize ${title} panel`}
-          aria-describedby={`${uid}-resize-help`}
-          title="Drag to resize; use arrow keys when focused"
-          onPointerDown={(event) => start(event, "resize")}
-          onKeyDown={(event) => key(event, "resize")}
+        <header
+          className="floating-panel-heading"
+          onPointerDown={(event) => start(event, "move")}
           {...pointerEvents}
         >
-          <MoveDiagonal2 size={14} />
-        </button>
-      )}
-      <span className="sr-only" id={`${uid}-resize-help`}>
-        Use arrow keys to resize this panel. Escape cancels an active resize.
-      </span>
-    </section>
+          <button
+            className="panel-move-handle"
+            aria-label={`Move ${title} panel`}
+            data-panel-move
+            aria-describedby={`${uid}-move-help`}
+            title="Drag near another panel to snap; pull away to separate. Arrow keys move when focused."
+            onKeyDown={(event) => key(event, "move")}
+          >
+            <GripHorizontal size={16} />
+          </button>
+          {icon}
+          <h2 id={`${uid}-title`}>{title}</h2>
+          <button
+            className="panel-icon-button"
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${title} panel`}
+            title={collapsed ? "Expand panel" : "Collapse panel"}
+            onClick={onCollapse}
+          >
+            {collapsed ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+          </button>
+          <button
+            className="panel-icon-button"
+            aria-label={`Hide ${title} panel`}
+            title="Hide panel"
+            onClick={onHide}
+          >
+            <EyeOff size={16} />
+          </button>
+        </header>
+        <span className="sr-only" id={`${uid}-move-help`}>
+          Drag near another panel to snap and pull away to separate. Use arrow
+          keys to move this panel. Escape cancels an active drag.
+        </span>
+        <div className="floating-panel-body" hidden={collapsed}>
+          {children}
+        </div>
+        {!collapsed && (
+          <button
+            className="panel-resize-handle"
+            aria-label={`Resize ${title} panel`}
+            aria-describedby={`${uid}-resize-help`}
+            title="Drag to resize; use arrow keys when focused"
+            onPointerDown={(event) => start(event, "resize")}
+            onKeyDown={(event) => key(event, "resize")}
+            {...pointerEvents}
+          >
+            <MoveDiagonal2 size={14} />
+          </button>
+        )}
+        <span className="sr-only" id={`${uid}-resize-help`}>
+          Use arrow keys to resize this panel. Escape cancels an active resize.
+        </span>
+      </section>
+    </>
   );
 }

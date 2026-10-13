@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { COLLAPSED_PANEL_HEIGHT } from "./panelSnapping";
 import {
   PANEL_IDS,
   clampPanelRect,
@@ -73,6 +74,18 @@ export function useWorkspace(bounds: Bounds, compact: boolean) {
     },
     rect(id: PanelId) {
       return clampPanelRect(prefs.panels[id].rect, bounds);
+    },
+    snapTargets(id: PanelId): PanelRect[] {
+      if (compact) return [];
+      return PANEL_IDS.filter((other) => other !== id && isVisible(other)).map(
+        (other) => {
+          const panel = prefs.panels[other];
+          const rect = clampPanelRect(panel.rect, bounds);
+          return panel.collapsed
+            ? { ...rect, height: COLLAPSED_PANEL_HEIGHT }
+            : rect;
+        },
+      );
     },
     zIndex(id: PanelId) {
       return order[id];
