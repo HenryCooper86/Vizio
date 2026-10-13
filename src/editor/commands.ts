@@ -1,3 +1,4 @@
+import { editRobotJoint, resetRobotPose } from "../robotics/state";
 import { parseProject } from "../model/schema";
 import { pruneReviewLinks } from "../model/review";
 import { initializeSpatial } from "../spatial/layout";
@@ -37,6 +38,8 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type: "setRobotJoint"; id: string; controlId: string; value: number }
+  | { type: "resetRobotPose"; id: string; controlIds?: string[] }
   | {
       type: "setReview";
       review: Project["review"];
@@ -207,6 +210,20 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setRobotJoint":
+    case "resetRobotPose": {
+      if (item?.kind !== "component") break;
+      const updated =
+        c.type === "setRobotJoint"
+          ? editRobotJoint(item, c.controlId, c.value)
+          : resetRobotPose(item, c.controlIds);
+      if (updated !== item)
+        next = {
+          ...p,
+          items: p.items.map((i) => (i.id === item.id ? updated : i)),
+        };
+      break;
+    }
     case "setReview":
       if (c.projectId && c.projectId !== p.id) break;
       if (

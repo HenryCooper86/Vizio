@@ -91,7 +91,7 @@ export function makeNote(point: Point): NoteItem {
 export function createProject(name = "Untitled concept"): Project {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 3,
+    schemaVersion: 4,
     groups: [],
     id: createId(),
     name,
