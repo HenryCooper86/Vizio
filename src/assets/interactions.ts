@@ -1,4 +1,15 @@
 import {
+  robotMountFrame,
+  robotMountDelta2d,
+  robotMountRotation,
+} from "../robotics/mounts";
+import {
+  frameEuler,
+  rotateVector,
+  inverseFrame,
+  identityFrame,
+} from "../robotics/math";
+import {
   ASSETS,
   assetDefinition,
   vehicleDefinition,
@@ -31,11 +42,7 @@ import type {
  */
 
 export type ConnectionKind =
-  | "power"
-  | "data"
-  | "control"
-  | "wireless"
-  | "mechanical";
+  "power" | "data" | "control" | "wireless" | "mechanical";
 export const CONNECTION_KINDS: ConnectionKind[] = [
   "power",
   "data",
@@ -90,8 +97,7 @@ function acceptsWhere(
   ...filters: ((a: AssetDefinition) => boolean)[]
 ): ComponentAsset[] {
   const ids = new Set<ComponentAsset>();
-  for (const a of ASSETS)
-    if (filters.some((f) => f(a))) ids.add(a.id);
+  for (const a of ASSETS) if (filters.some((f) => f(a))) ids.add(a.id);
   return [...ids];
 }
 
@@ -102,8 +108,7 @@ const isCamera = (a: AssetDefinition) =>
     ["camera", "stereo", "tof", "thermal"].includes(a.family ?? ""));
 /** Camera-family hardware: the GMSL2/MIPI imaging sources of a concept. */
 export const isCameraAsset = (id: string) =>
-  id === "camera" ||
-  isCamera(assetDefinition(id as ComponentAsset));
+  id === "camera" || isCamera(assetDefinition(id as ComponentAsset));
 const isCompactSensor = (a: AssetDefinition) =>
   a.collection === "compact" &&
   (a.category === "sensors" || a.category === "power");
@@ -232,7 +237,10 @@ function helmetMounts(size: [number, number, number]): MountPoint[] {
 }
 
 export const MOUNTS: Record<string, MountPoint[]> = {
-  ...roboticsMounts(sensors, acceptsWhere(isSensor, isCompute, (a) => a.id === "robotbattery")),
+  ...roboticsMounts(
+    sensors,
+    acceptsWhere(isSensor, isCompute, (a) => a.id === "robotbattery"),
+  ),
   car: vehicleMounts([2.38, 1.5, 4.32]),
   suv: vehicleMounts([2.48, 1.85, 4.52]),
   van: vehicleMounts([2.4, 2.1, 4.9]),
@@ -443,7 +451,11 @@ const dataOut = (id: string, label: string): PortDefinition => ({
   direction: "out",
   kind: "data",
 });
-const dataBus = (id: string, label: string, technologies?: string[]): PortDefinition => ({
+const dataBus = (
+  id: string,
+  label: string,
+  technologies?: string[],
+): PortDefinition => ({
   id,
   label,
   direction: "bus",
@@ -458,22 +470,62 @@ const PORT_OVERRIDES: Record<string, PortDefinition[]> = {
   trackedrover: [powerIn("Robot supply"), dataBus("bus", "Robot data")],
   robotarm: [powerIn("Arm supply"), dataBus("bus", "Arm data")],
   robotichand: [powerIn(), dataBus("bus", "Hand data")],
-  robotgripper: [powerIn(), { id: "command", label: "Grip command", kind: "control", direction: "in" }, dataOut("feedback", "Grip feedback")],
-  jointactuator: [powerIn("Drive power"), { id: "command", label: "Motion command", kind: "control", direction: "in" }, dataOut("feedback", "Joint feedback")],
-  motorcontroller: [powerIn("Supply"), powerOut("Drive power"), dataBus("bus", "Controller data"), { id: "command", label: "Motion command", kind: "control", direction: "out" }],
+  robotgripper: [
+    powerIn(),
+    { id: "command", label: "Grip command", kind: "control", direction: "in" },
+    dataOut("feedback", "Grip feedback"),
+  ],
+  jointactuator: [
+    powerIn("Drive power"),
+    {
+      id: "command",
+      label: "Motion command",
+      kind: "control",
+      direction: "in",
+    },
+    dataOut("feedback", "Joint feedback"),
+  ],
+  motorcontroller: [
+    powerIn("Supply"),
+    powerOut("Drive power"),
+    dataBus("bus", "Controller data"),
+    {
+      id: "command",
+      label: "Motion command",
+      kind: "control",
+      direction: "out",
+    },
+  ],
   rotaryencoder: [powerIn(), dataOut("feedback", "Position feedback")],
   forcetorquesensor: [powerIn(), dataOut("feedback", "Force/torque data")],
-  robotbattery: [{ ...powerIn("Charge input (optional)"), optional: true }, powerOut("Pack output"), dataOut("status", "Battery status")],
-  chargingdock: [powerIn("Dock supply"), powerOut("Charge output"), dataBus("bus", "Dock data")],
+  robotbattery: [
+    { ...powerIn("Charge input (optional)"), optional: true },
+    powerOut("Pack output"),
+    dataOut("status", "Battery status"),
+  ],
+  chargingdock: [
+    powerIn("Dock supply"),
+    powerOut("Charge output"),
+    dataBus("bus", "Dock data"),
+  ],
   battery: [powerOut("Pack output")],
   compactbattery: [powerOut("Pack output")],
   ecu: [powerIn(), dataBus("can", "CAN bus", ["CAN"])],
-  rdkx5: [powerIn("USB Type-C PD"), dataBus("ethernet", "Ethernet", ["Ethernet"])],
+  rdkx5: [
+    powerIn("USB Type-C PD"),
+    dataBus("ethernet", "Ethernet", ["Ethernet"]),
+  ],
   rdkx3: [powerIn("USB Type-C PD"), dataBus("usb", "USB 3", ["USB 3"])],
   rdks100: [powerIn("USB Type-C PD"), dataBus("can", "CAN bus", ["CAN"])],
   horizonmono6: [
     powerIn("Vehicle power"),
-    {id:"gmsl",label:"GMSL2 camera in",kind:"data",direction:"in",technologies:["GMSL2"]},
+    {
+      id: "gmsl",
+      label: "GMSL2 camera in",
+      kind: "data",
+      direction: "in",
+      technologies: ["GMSL2"],
+    },
     dataBus("ethernet", "Ethernet", ["Ethernet"]),
   ],
   ivi: [powerIn(), dataBus("can", "CAN bus", ["CAN"])],
@@ -485,7 +537,8 @@ function portsForAsset(a: AssetDefinition): PortDefinition[] | null {
   if (PORT_OVERRIDES[a.id]) return PORT_OVERRIDES[a.id];
   if (a.category === "sensors" || a.family === "imu" || a.family === "gnss")
     return [powerIn(), dataOut("video", "Sensor data")];
-  if (isCompute(a) || a.family === "flight") return [powerIn(), dataBus("bus", "Data bus")];
+  if (isCompute(a) || a.family === "flight")
+    return [powerIn(), dataBus("bus", "Data bus")];
   if (a.category === "power") return [powerIn()];
   return null;
 }
@@ -508,6 +561,7 @@ export type HostItem = Pick<
   "id" | "x" | "y" | "width" | "height" | "rotation"
 > & {
   pose3d?: Pose3D;
+  articulation?: import("../robotics/types").RobotArticulation;
   asset: string;
   kind?: "vehicle" | "component";
   view?: VehicleView;
@@ -567,12 +621,16 @@ export function findCompatibleMounts(
  * until the owner edits them.
  */
 export type CustomMounts = ReadonlyMap<string, MountPoint[] | undefined>;
-export function hostMounts(host: {
-  asset: string;
-  customModelId?: string;
-}, customMounts?: CustomMounts): MountPoint[] {
+export function hostMounts(
+  host: {
+    asset: string;
+    customModelId?: string;
+  },
+  customMounts?: CustomMounts,
+): MountPoint[] {
   if (host.asset !== "custom") return MOUNTS[host.asset] ?? [];
-  if (customMounts) return customMounts.get(host.customModelId ?? "") ?? MOUNTS.custom;
+  if (customMounts)
+    return customMounts.get(host.customModelId ?? "") ?? MOUNTS.custom;
   return modelMeta(host.customModelId)?.mounts ?? MOUNTS.custom;
 }
 
@@ -603,7 +661,18 @@ export function mountPlacement2d(
   mount: MountPoint,
   binding: MountBinding,
 ): { x: number; y: number; rotation: number } {
-  const anchor = view === "top" ? mount.anchor.top : mount.anchor.side;
+  const delta =
+    host.kind === "component"
+      ? robotMountDelta2d(host.asset, mount.id, host.articulation)
+      : undefined;
+  const original = view === "top" ? mount.anchor.top : mount.anchor.side;
+  const anchor = {
+    x: original.x + (delta?.dx ?? 0),
+    y: original.y + (delta?.dy ?? 0),
+  };
+  const angle = ((delta?.rotation ?? 0) * Math.PI) / 180;
+  const dx = binding.adjust2d?.dx ?? 0,
+    dy = binding.adjust2d?.dy ?? 0;
   const orientation =
     view === "top" ? mount.orientation.top : mount.orientation.side;
   const lx = (anchor.x / 100 - 0.5) * host.width;
@@ -614,10 +683,13 @@ export function mountPlacement2d(
   const wx = cx + lx * Math.cos(t) - ly * Math.sin(t);
   const wy = cy + lx * Math.sin(t) + ly * Math.cos(t);
   return {
-    x: wx - child.width / 2 + (binding.adjust2d?.dx ?? 0),
-    y: wy - child.height / 2 + (binding.adjust2d?.dy ?? 0),
+    x: wx - child.width / 2 + dx * Math.cos(angle) - dy * Math.sin(angle),
+    y: wy - child.height / 2 + dx * Math.sin(angle) + dy * Math.cos(angle),
     rotation: normalizeAngle(
-      host.rotation + orientation + (binding.adjust2d?.rotation ?? 0),
+      host.rotation +
+        orientation +
+        (delta?.rotation ?? 0) +
+        (binding.adjust2d?.rotation ?? 0),
     ),
   };
 }
@@ -654,7 +726,10 @@ function quatMul(a: Quat, b: Quat): Quat {
   ];
 }
 
-function quatRotate(q: Quat, v: [number, number, number]): [number, number, number] {
+function quatRotate(
+  q: Quat,
+  v: [number, number, number],
+): [number, number, number] {
   const [x, y, z, w] = q;
   // v' = v + 2w(q̂×v) + 2q̂×(q̂×v)
   const cxx = y * v[2] - z * v[1];
@@ -696,17 +771,34 @@ export function mountPose3d(
   childScale: number,
   mount: MountPoint,
   binding: MountBinding,
+  robotHost?: HostItem,
 ): Pose3D {
+  const originalMount = mount;
+  const frame =
+    robotHost?.kind === "component"
+      ? robotMountFrame(robotHost.asset, mount.id, robotHost.articulation)
+      : undefined;
+  if (frame && robotHost?.kind === "component" && robotHost.articulation)
+    mount = { ...mount, pose: frameEuler(frame) };
   const qHost = eulerDegToQuat(host.rx, host.ry, host.rz);
   const qMount = eulerDegToQuat(mount.pose.rx, mount.pose.ry, mount.pose.rz);
   const a = binding.adjust3d;
-  const qAdjust = a
-    ? eulerDegToQuat(a.rx, a.ry, a.rz)
-    : ([0, 0, 0, 1] as Quat);
+  const qAdjust = a ? eulerDegToQuat(a.rx, a.ry, a.rz) : ([0, 0, 0, 1] as Quat);
+  const deltaRotation =
+    robotHost?.kind === "component" && robotHost.articulation
+      ? robotMountRotation(
+          robotHost.asset,
+          originalMount.id,
+          robotHost.articulation,
+        )
+      : undefined;
+  const adjustment = deltaRotation
+    ? rotateVector(deltaRotation, [a?.x ?? 0, a?.y ?? 0, a?.z ?? 0])
+    : [a?.x ?? 0, a?.y ?? 0, a?.z ?? 0];
   const offset: [number, number, number] = [
-    mount.pose.x + (a?.x ?? 0),
-    mount.pose.y + (a?.y ?? 0),
-    mount.pose.z + (a?.z ?? 0),
+    mount.pose.x + adjustment[0],
+    mount.pose.y + adjustment[1],
+    mount.pose.z + adjustment[2],
   ];
   const rotated = quatRotate(qHost, [
     offset[0] * host.scale,
@@ -734,7 +826,10 @@ export function clampRange(value: number, min: number, max: number): number {
  * its host, mount, and adjustments. Deterministic, so repeated application is
  * stable and undo restores assemblies exactly.
  */
-export function recomputeBindings(project: Project, customMounts?: CustomMounts): Project {
+export function recomputeBindings(
+  project: Project,
+  customMounts?: CustomMounts,
+): Project {
   if (!project.items.some((i) => i.kind === "component" && i.mount))
     return project;
   const hostById = new Map<
@@ -760,9 +855,10 @@ export function recomputeBindings(project: Project, customMounts?: CustomMounts)
       }
       visiting.add(cursor.id);
       chain.push(cursor);
-      cursor = cursor.kind === "component" && cursor.mount
-        ? hostById.get(cursor.mount.hostId)
-        : undefined;
+      cursor =
+        cursor.kind === "component" && cursor.mount
+          ? hostById.get(cursor.mount.hostId)
+          : undefined;
     }
     for (const item of chain.reverse()) {
       resolved.add(item.id);
@@ -780,7 +876,13 @@ export function recomputeBindings(project: Project, customMounts?: CustomMounts)
           item.mount,
         );
         const pose3d = host.pose3d
-          ? mountPose3d(host.pose3d, item.pose3d?.scale ?? 1, mount, item.mount)
+          ? mountPose3d(
+              host.pose3d,
+              item.pose3d?.scale ?? 1,
+              mount,
+              item.mount,
+              host,
+            )
           : undefined;
         const next = {
           ...item,
@@ -812,9 +914,16 @@ export function bindingAdjust2d(
     hostId: host.id,
     mountId: mount.id,
   });
+  const delta =
+    host.kind === "component"
+      ? robotMountDelta2d(host.asset, mount.id, host.articulation)
+      : undefined;
+  const a = (-(delta?.rotation ?? 0) * Math.PI) / 180,
+    dx = requested.x - base.x,
+    dy = requested.y - base.y;
   return {
-    dx: clampRange(requested.x - base.x, -2000, 2000),
-    dy: clampRange(requested.y - base.y, -2000, 2000),
+    dx: clampRange(dx * Math.cos(a) - dy * Math.sin(a), -2000, 2000),
+    dy: clampRange(dx * Math.sin(a) + dy * Math.cos(a), -2000, 2000),
     rotation: clampRange(
       normalizeAngle(requested.rotation - base.rotation),
       -360,
@@ -835,7 +944,13 @@ export function bindingAdjust3d(
   host: Pose3D,
   mount: MountPoint,
   requested: Pose3D,
+  robotHost?: HostItem,
 ): NonNullable<MountBinding["adjust3d"]> {
+  const frame =
+    robotHost?.kind === "component" && robotHost.articulation
+      ? robotMountFrame(robotHost.asset, mount.id, robotHost.articulation)
+      : undefined;
+  if (frame) mount = { ...mount, pose: frameEuler(frame) };
   const qHost = eulerDegToQuat(host.rx, host.ry, host.rz);
   const world: [number, number, number] = [
     requested.x - host.x,
@@ -852,10 +967,25 @@ export function bindingAdjust3d(
     eulerDegToQuat(requested.rx, requested.ry, requested.rz),
   );
   const e = quatToEulerDeg(qAdj);
+  const offset: [number, number, number] = [
+    local[0] / host.scale - mount.pose.x,
+    local[1] / host.scale - mount.pose.y,
+    local[2] / host.scale - mount.pose.z,
+  ];
+  const rotation =
+    robotHost?.kind === "component" && robotHost.articulation
+      ? robotMountRotation(robotHost.asset, mount.id, robotHost.articulation)
+      : undefined;
+  const adjust = rotation
+    ? rotateVector(
+        inverseFrame({ ...identityFrame(), rotation }).rotation,
+        offset,
+      )
+    : offset;
   return {
-    x: clampRange(local[0] / host.scale - mount.pose.x, -2000, 2000),
-    y: clampRange(local[1] / host.scale - mount.pose.y, -2000, 2000),
-    z: clampRange(local[2] / host.scale - mount.pose.z, -2000, 2000),
+    x: clampRange(adjust[0], -2000, 2000),
+    y: clampRange(adjust[1], -2000, 2000),
+    z: clampRange(adjust[2], -2000, 2000),
     rx: clampRange(e.rx, -360, 360),
     ry: clampRange(e.ry, -360, 360),
     rz: clampRange(e.rz, -360, 360),
@@ -875,9 +1005,7 @@ export function hostNear(
   let best: { id: string; distance: number } | null = null;
   const candidates: (VehicleItem | ComponentItem)[] = [
     ...(project.vehicle ? [project.vehicle] : []),
-    ...project.items.filter(
-      (i): i is ComponentItem => i.kind === "component",
-    ),
+    ...project.items.filter((i): i is ComponentItem => i.kind === "component"),
   ];
   for (const host of candidates) {
     if (!MOUNTS[host.asset]) continue;
@@ -902,9 +1030,7 @@ export function hostWithFreeMount(
 ): string | null {
   const candidates: (VehicleItem | ComponentItem)[] = [
     ...(project.vehicle ? [project.vehicle] : []),
-    ...project.items.filter(
-      (i): i is ComponentItem => i.kind === "component",
-    ),
+    ...project.items.filter((i): i is ComponentItem => i.kind === "component"),
   ];
   for (const host of candidates) {
     if (!MOUNTS[host.asset]) continue;

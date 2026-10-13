@@ -281,7 +281,7 @@ export function applyCommand(p: Project, c: Command): Project {
         const host = hostOf(p, item.mount.hostId);
         const mount = host ? mountDefinition(host, item.mount.mountId) : null;
         if (host && mount && host.pose3d) {
-          const adjust3d = bindingAdjust3d(host.pose3d, mount, pose3d);
+          const adjust3d = bindingAdjust3d(host.pose3d, mount, pose3d, host);
           next = {
             ...p,
             items: p.items.map((i) =>
