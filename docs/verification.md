@@ -324,3 +324,16 @@ Independent review identified three additional boundary cases, all reproduced an
 - Models and dimensions are conceptual geometry, not simulation or production-ready CAD. Verification screenshots and the gallery fixture are kept locally under `.superpowers/verification/2026-10-13/`.
 
 Independent review found a nested-mount propagation defect exposed by arm → force/torque sensor → gripper assemblies. Four failing regressions reproduced descendants lagging in 2D and 3D, in either item order. Binding recomputation now resolves ancestors before descendants with an iterative, cycle-guarded walk. Movement and reload remain consistent; the final suite passes **799 tests across 80 files** and the production build. Browser checks also confirmed a camera-to-robot data connection, Undo/Redo and persistence after reload.
+
+## Robotics part posing — 2026-10-13
+
+The thirteen generic robotics assets now use shared articulated geometry in 2D and 3D. Named part selection, bounded degree/millimeter controls, single-gesture Undo, fixed-part inspection, locks and nested mounted hardware are covered by regression tests. Schema 4 stores only non-neutral joint values; versions 1–3 remain readable and existing local documents receive migration backups.
+
+Release verification in the managed robotics worktree:
+- Frontend: 832 tests passed; server: 19 tests passed; TypeScript/production build passed. Existing chunk-size/dynamic-import notices and jsdom canvas notices remain.
+- Real browser: direct 2D shoulder drag changed−65°→23.07°; Undo restored−65°. Direct 3D drag changed−65°→22.23°; Undo restored−65°. Both views shared numeric values. Explosion disabled edits; reassembly retained 60°. Head/limb selection and all three styles rendered correctly.
+- Humanoid, quadruped, arm, hand, gripper, actuator and delivery-wheel controls were exercised through the Parts tree; fixed rover tracks remained inspectable. JSON, SVG, 2D PNG and 3D PNG downloaded successfully; bundle/share/revision round trips are tested, including a mounted tool and expanded SVG bounds.
+- 390px and 320px mobile widths: part selection, panel scrolling and joint editing worked without document or control overflow. 768px tablet had no horizontal document overflow. Pointer emulation was tested; physical multitouch hardware was not available. A second-pointer cancellation regression ensures other pointers cannot cancel the active edit.
+- Controlled local benchmark: 10 humanoids, 100 edits. Production 2D scene update median 1.50 ms / p95 4.30 ms; 3D scene-update median 0.60 ms / p95 1.20 ms. Timings exclude GPU frame presentation and are local measurements, not a device-wide performance guarantee. Unchanged 2D projection identity and 3D geometry reuse are verified.
+
+Proof files and the visible benchmark fixture are retained in ignored `.superpowers/verification/2026-10-13/`. Generic joint limits and mounting locations remain illustrative; this feature does not provide inverse kinematics, collision simulation or mechanical certification.

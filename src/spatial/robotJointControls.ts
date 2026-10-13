@@ -157,17 +157,25 @@ export function createRobotJointControls(
     if (element.hasPointerCapture?.(e.pointerId))
       element.releasePointerCapture(e.pointerId);
   };
+  const cancelPointer = (e: PointerEvent) => {
+    if (active?.pointer === e.pointerId) cancel();
+  };
   const key = (e: KeyboardEvent) => {
     if (e.key === "Escape") cancel();
   };
   element.addEventListener("pointerdown", down, true);
   element.addEventListener("pointermove", move, true);
   element.addEventListener("pointerup", up, true);
-  element.addEventListener("pointercancel", cancel);
-  element.addEventListener("lostpointercapture", cancel);
+  element.addEventListener("pointercancel", cancelPointer);
+  element.addEventListener("lostpointercapture", cancelPointer);
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", key, true);
   return {
+    setVisible(visible: boolean) {
+      const previous = root.visible;
+      root.visible = visible;
+      return previous;
+    },
     cancel,
     update(next: JointHandle | null) {
       if (!next) {
@@ -203,8 +211,8 @@ export function createRobotJointControls(
       element.removeEventListener("pointerdown", down, true);
       element.removeEventListener("pointermove", move, true);
       element.removeEventListener("pointerup", up, true);
-      element.removeEventListener("pointercancel", cancel);
-      element.removeEventListener("lostpointercapture", cancel);
+      element.removeEventListener("pointercancel", cancelPointer);
+      element.removeEventListener("lostpointercapture", cancelPointer);
       window.removeEventListener("blur", cancel);
       window.removeEventListener("keydown", key, true);
     },

@@ -186,12 +186,13 @@ export function RobotPartControls({
               drag.current = null;
               gesture.commit();
             }}
-            onPointerCancel={() => {
+            onPointerCancel={(e) => {
+              if (drag.current?.pointer !== e.pointerId) return;
               drag.current = null;
               gesture.cancel();
             }}
-            onLostPointerCapture={() => {
-              if (drag.current) {
+            onLostPointerCapture={(e) => {
+              if (drag.current?.pointer === e.pointerId) {
                 drag.current = null;
                 gesture.cancel();
               }

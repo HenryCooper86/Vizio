@@ -744,6 +744,7 @@ export function createStage(
   }
   function refreshSelection() {
     if (!project) return;
+    leave();
     const selectedItem = allItems(project).find((i) => i.id === selected),
       node = selected ? nodes.get(selected) : undefined;
     if (node) {
@@ -855,7 +856,9 @@ export function createStage(
     await ready();
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
-      oldGrid = grid.visible;
+      oldGrid = grid.visible,
+      oldJointHandle = jointControls.setVisible(false);
+    leave();
     let blob: Blob;
     try {
       helper.visible = false;
@@ -875,6 +878,7 @@ export function createStage(
       helper.visible = oldHelper;
       selectionBox.visible = oldSelection;
       grid.visible = oldGrid;
+      jointControls.setVisible(oldJointHandle);
     }
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);

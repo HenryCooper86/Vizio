@@ -115,6 +115,8 @@ export function Inspector({
             key={
               editor.project.id +
               ":" +
+              mode +
+              ":" +
               item.id +
               ":" +
               editor.partSelection.partId

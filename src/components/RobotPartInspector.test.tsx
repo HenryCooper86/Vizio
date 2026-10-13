@@ -1,10 +1,21 @@
-import { expect, it } from "vitest";
+import { expect, it, beforeAll } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEditor } from "../editor/useEditor";
 import { createProject, makeComponent } from "../model/projects";
 import { ItemList } from "./ItemList";
 import { Inspector } from "./Inspector";
+
+beforeAll(() => {
+  class Pointer extends MouseEvent {
+    pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 1;
+    }
+  }
+  window.PointerEvent = Pointer as typeof PointerEvent;
+});
 function Harness({ locked = false }: { locked?: boolean }) {
   const p = createProject(),
     r = makeComponent("humanoid", { x: 0, y: 0 });
@@ -44,6 +55,7 @@ it("edits a named part, cancels numeric drafts and undoes a complete slider gest
   fireEvent.pointerDown(slider, { pointerId: 1 });
   fireEvent.change(slider, { target: { value: "90" } });
   fireEvent.change(slider, { target: { value: "110" } });
+  fireEvent.pointerCancel(slider, { pointerId: 2 });
   fireEvent.pointerUp(slider, { pointerId: 1 });
   expect(input).toHaveValue(110);
   await user.click(screen.getByText("Undo test"));

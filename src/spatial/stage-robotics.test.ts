@@ -34,7 +34,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-it("picks named parts, detaches root transforms, preserves posing through explosion and clears blank selection", () => {
+it("picks named parts, detaches root transforms, preserves posing through explosion and clears blank selection", async () => {
   let frame: FrameRequestCallback = () => {};
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     frame = callback;
@@ -132,6 +132,14 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   stage.setExplosion(0.8);
   stage.setExplosion(0);
   expect(hand!.quaternion.equals(posed)).toBe(true);
+  let capturedHandle = true;
+  vi.spyOn(canvas, "toBlob").mockImplementation((callback) => {
+    capturedHandle = scene.getObjectByName("robot-joint-handle")!.visible;
+    callback(null);
+  });
+  await expect(stage.screenshot()).rejects.toThrow("Could not capture");
+  expect(capturedHandle).toBe(false);
+  expect(scene.getObjectByName("robot-joint-handle")!.visible).toBe(true);
   click(799, 599);
   expect(select).toHaveBeenLastCalledWith(null);
   stage.dispose();

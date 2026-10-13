@@ -1,3 +1,4 @@
+import { robotPoseSummary } from "../robotics/state";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import type { Project } from "../model/types";
@@ -132,6 +133,19 @@ export function reviewSections(project: Project): Section[] {
             heading: itemName(i.id),
             details: [
               ["Hardware", uploaded?.name ?? definition.name],
+              ...(i.kind === "component" && i.articulation
+                ? [
+                    [
+                      "Pose",
+                      robotPoseSummary(i)
+                        .map(
+                          (c) =>
+                            `${c.label}: ${Number(c.value.toFixed(1))}${c.unit === "deg" ? "°" : " mm"}`,
+                        )
+                        .join("; "),
+                    ] as [string, string],
+                  ]
+                : []),
               [
                 "Mount",
                 host

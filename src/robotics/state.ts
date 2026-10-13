@@ -75,12 +75,13 @@ export function resetRobotPose(
   );
 }
 export function robotPoseSummary(item: ComponentItem) {
+  const rig = robotAssembly(item.asset);
   return (
-    robotAssembly(item.asset)?.controls.flatMap((c) =>
+    rig?.controls.flatMap((c) =>
       Object.hasOwn(item.articulation?.values ?? {}, c.id)
         ? [
             {
-              label: c.label,
+              label: `${rig.parts.find((p) => p.id === c.ownerPartId)?.label} · ${c.label}`,
               value: item.articulation!.values[c.id],
               unit: c.unit,
             },

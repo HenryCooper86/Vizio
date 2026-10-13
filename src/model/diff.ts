@@ -1,3 +1,4 @@
+import { robotPoseSummary } from "../robotics/state";
 import type { Project } from "./types";
 
 export type RevisionDiff = {
@@ -5,6 +6,7 @@ export type RevisionDiff = {
   removedComponents: string[];
   renamedComponents: { from: string; to: string }[];
   mountChanges: number;
+  poseChanges: { name: string; summary: string }[];
   connectionsAdded: number;
   connectionsRemoved: number;
   platformChanged: boolean;
@@ -15,10 +17,7 @@ export type RevisionDiff = {
  * key items by id, so the diff survives the clone-on-import id rotation
  * because restore replays the same ids it snapshotted.
  */
-export function revisionDiff(
-  before: Project,
-  after: Project,
-): RevisionDiff {
+export function revisionDiff(before: Project, after: Project): RevisionDiff {
   const componentsOf = (p: Project) =>
     new Map(
       p.items
@@ -32,6 +31,7 @@ export function revisionDiff(
   const added: string[] = [],
     removed: string[] = [],
     renamed: { from: string; to: string }[] = [];
+  const poseChanges: RevisionDiff["poseChanges"] = [];
   let mountChanges = 0;
   for (const [id, item] of newItems) {
     const old = oldItems.get(id);
@@ -41,9 +41,27 @@ export function revisionDiff(
     }
     if (label(old) !== label(item))
       renamed.push({ from: label(old), to: label(item) });
+    if (
+      JSON.stringify(robotPoseSummary(old)) !==
+      JSON.stringify(robotPoseSummary(item))
+    ) {
+      const pose = robotPoseSummary(item);
+      poseChanges.push({
+        name: label(item),
+        summary: pose.length
+          ? pose
+              .map(
+                (c) =>
+                  `${c.label}: ${Number(c.value.toFixed(1))}${c.unit === "deg" ? "°" : " mm"}`,
+              )
+              .join("; ")
+          : "Neutral pose",
+      });
+    }
     if (Boolean(old.mount) !== Boolean(item.mount)) mountChanges++;
   }
-  for (const [id, item] of oldItems) if (!newItems.has(id)) removed.push(label(item));
+  for (const [id, item] of oldItems)
+    if (!newItems.has(id)) removed.push(label(item));
   const oldEdges = new Set(before.connections.map((e) => e.id));
   const newEdges = new Set(after.connections.map((e) => e.id));
   let connectionsAdded = 0,
@@ -55,6 +73,7 @@ export function revisionDiff(
     removedComponents: removed,
     renamedComponents: renamed,
     mountChanges,
+    poseChanges,
     connectionsAdded,
     connectionsRemoved,
     platformChanged:

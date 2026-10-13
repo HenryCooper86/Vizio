@@ -50,7 +50,9 @@ export function RevisionDialog({
   const selected = revisions.find((r) => r.id === selectedId) ?? revisions[0];
   const bounds = selected ? contentBounds(selected.project) : null;
   const currentBounds = contentBounds(editor.committedProject);
-  const diff = selected ? revisionDiff(selected.project, editor.committedProject) : null;
+  const diff = selected
+    ? revisionDiff(selected.project, editor.committedProject)
+    : null;
   const alreadyCurrent = useMemo(
     () =>
       !!selected &&
@@ -257,7 +259,10 @@ export function RevisionDialog({
                   </button>
                 </div>
                 {comparing && !alreadyCurrent ? (
-                  <div className="revision-compare" aria-label="Side-by-side comparison">
+                  <div
+                    className="revision-compare"
+                    aria-label="Side-by-side comparison"
+                  >
                     <figure>
                       <figcaption>{selected.label}</figcaption>
                       <svg
@@ -298,7 +303,10 @@ export function RevisionDialog({
                   </svg>
                 )}
                 {comparing && !alreadyCurrent && diff && (
-                  <ul className="revision-diff" aria-label="Differences from current">
+                  <ul
+                    className="revision-diff"
+                    aria-label="Differences from current"
+                  >
                     {diff.platformChanged && (
                       <li>The platform changed since this revision.</li>
                     )}
@@ -315,6 +323,11 @@ export function RevisionDialog({
                     {diff.renamedComponents.map((rename) => (
                       <li key={`rename-${rename.from}-${rename.to}`}>
                         Renamed {rename.from} to {rename.to}
+                      </li>
+                    ))}
+                    {diff.poseChanges.map((pose, index) => (
+                      <li key={`pose-${index}`}>
+                        Posed {pose.name}: {pose.summary}
                       </li>
                     ))}
                     {diff.mountChanges > 0 && (
@@ -334,8 +347,11 @@ export function RevisionDialog({
                       !diff.removedComponents.length &&
                       !diff.renamedComponents.length &&
                       !diff.mountChanges &&
+                      !diff.poseChanges.length &&
                       !diff.connectionsAdded &&
-                      !diff.connectionsRemoved && <li>Only positions moved.</li>}
+                      !diff.connectionsRemoved && (
+                        <li>Only positions moved.</li>
+                      )}
                   </ul>
                 )}
                 <p>{details(selected.project)}</p>

@@ -28,6 +28,7 @@ export const RobotDrawing = memo(function RobotDrawing({
   };
   return (
     <g
+      aria-hidden="true"
       data-robotics-asset={asset}
       data-visual-style={style}
       strokeLinejoin="round"

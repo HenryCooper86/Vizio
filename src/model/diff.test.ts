@@ -34,9 +34,7 @@ it("reports added, removed, renamed parts and connection deltas", () => {
   const diff = revisionDiff(before, after);
   expect(diff.addedComponents).toEqual(["Lidar"]);
   expect(diff.removedComponents).toEqual([]);
-  expect(diff.renamedComponents).toEqual([
-    { from: "Radar", to: "Rear radar" },
-  ]);
+  expect(diff.renamedComponents).toEqual([{ from: "Radar", to: "Rear radar" }]);
   expect(diff.connectionsAdded).toBe(0);
   expect(diff.connectionsRemoved).toBe(1);
   expect(diff.platformChanged).toBe(false);
@@ -63,6 +61,7 @@ it("notices platform swaps and mount changes", () => {
     removedComponents: [],
     renamedComponents: [],
     mountChanges: 0,
+    poseChanges: [],
     connectionsAdded: 0,
     connectionsRemoved: 0,
     platformChanged: false,

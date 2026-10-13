@@ -143,12 +143,13 @@ export function RobotPartInspector({
                   gesture.commit();
                 }
               }}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                if (pointer.current !== e.pointerId) return;
                 pointer.current = null;
                 gesture.cancel();
               }}
-              onLostPointerCapture={() => {
-                if (pointer.current !== null) {
+              onLostPointerCapture={(e) => {
+                if (pointer.current === e.pointerId) {
                   pointer.current = null;
                   gesture.cancel();
                 }
