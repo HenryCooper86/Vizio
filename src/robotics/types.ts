@@ -14,6 +14,7 @@ export type RobotControl = {
 };
 export type RobotDrive = { controlId: string; axis: Vec3; gain: number };
 export type RobotSolid = {
+  smooth?: boolean;
   id: string;
   frame: Frame;
   shape:

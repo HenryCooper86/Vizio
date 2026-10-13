@@ -190,6 +190,7 @@ export function Library({
                 </span>
                 <svg viewBox="0 0 100 100" aria-hidden="true">
                   <ComponentArt
+                    preview
                     style={style}
                     asset={a.id}
                     color={a.id === "lidar" ? "#E48937" : "#6D96BB"}

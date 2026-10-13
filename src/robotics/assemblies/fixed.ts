@@ -1,5 +1,6 @@
+import { shell as block } from "../surfaces";
 import { assembly } from "./builder";
-import { block, cylinder } from "../primitives";
+import { cylinder } from "../primitives";
 export function fixed(asset: string) {
   const sizes: Record<string, [number, number]> = {
       motorcontroller: [0.13, 0.06],

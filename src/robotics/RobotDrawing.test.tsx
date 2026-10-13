@@ -26,3 +26,20 @@ it("renders actual posed portable faces in each visual style", () => {
     ).toEqual(neutral);
   }
 });
+it("uses a cached vector image for library previews while canvas parts remain selectable", () => {
+  const markup = renderToStaticMarkup(
+    <RobotDrawing asset="humanoid" color="#2374aa" style="realistic" preview />,
+  );
+  expect(markup).toContain("<image");
+  expect(markup).not.toContain("<polygon");
+  expect(decodeURIComponent(markup)).toContain("<polygon");
+  const untrusted = renderToStaticMarkup(
+    <RobotDrawing
+      asset="humanoid"
+      color={'\"><script>alert(1)</script>'}
+      style="stylized"
+      preview
+    />,
+  );
+  expect(decodeURIComponent(untrusted)).not.toContain("<script>");
+});

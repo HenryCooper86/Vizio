@@ -16,11 +16,13 @@ export function ComponentArt({
   style = "realistic",
   customModelId,
   articulation,
+  preview,
 }: {
   asset: ComponentAsset;
   color: string;
   style?: ComponentArtStyle;
   customModelId?: string;
+  preview?: boolean;
   articulation?: import("../robotics/types").RobotArticulation;
 }) {
   const id = `hardware-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -46,6 +48,7 @@ export function ComponentArt({
         color={color}
         style={style}
         articulation={articulation}
+        preview={preview}
       />
     );
   if (extended) {

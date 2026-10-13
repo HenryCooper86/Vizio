@@ -11,6 +11,7 @@ import type { Frame, RobotAssembly, Vec3 } from "./types";
 export function normalizeAssembly(
   rig: RobotAssembly,
   size: Vec3,
+  envelope?: { min: readonly number[]; max: readonly number[] },
 ): RobotAssembly {
   const neutral = evaluateRobot(rig),
     points = rig.parts.flatMap((p) =>
@@ -20,8 +21,12 @@ export function normalizeAssembly(
           .map((v) => transformPoint(neutral.frames.get(p.id)!, v)),
       ),
     );
-  const lo = [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i]))),
-    hi = [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i]))),
+  const lo =
+      envelope?.min ??
+      [0, 1, 2].map((i) => Math.min(...points.map((p) => p[i]))),
+    hi =
+      envelope?.max ??
+      [0, 1, 2].map((i) => Math.max(...points.map((p) => p[i]))),
     factor = size.map((s, i) => s / (hi[i] - lo[i]));
   const normalized = (p: Vec3): Vec3 =>
     [0, 1, 2].map(

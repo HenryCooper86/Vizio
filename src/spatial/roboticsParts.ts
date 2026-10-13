@@ -1,4 +1,5 @@
 import * as T from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { group, mesh, type Finish } from "./modeling";
 import { robotAssembly } from "../robotics/registry";
 import { evaluateRobot } from "../robotics/kinematics";
@@ -28,11 +29,16 @@ export function buildRobotics(g: T.Group, asset: string, color: string) {
       for (const face of solidFaces(s))
         for (let n = 1; n < face.length - 1; n++)
           positions.push(...face[0], ...face[n], ...face[n + 1]);
-      const geometry = new T.BufferGeometry();
+      let geometry = new T.BufferGeometry();
       geometry.setAttribute(
         "position",
         new T.Float32BufferAttribute(positions, 3),
       );
+      if (s.smooth) {
+        const original = geometry;
+        geometry = mergeVertices(original, 1e-6);
+        original.dispose();
+      }
       geometry.computeVertexNormals();
       const m = mesh(
         link,

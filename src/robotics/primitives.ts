@@ -31,7 +31,8 @@ export function cylinder(
 ): RobotSolid {
   return {
     id,
-    shape: { kind: "cylinder", radius, length, segments: 12 },
+    shape: { kind: "cylinder", radius, length, segments: 24 },
+    smooth: true,
     frame: { position, rotation: fromTo([0, 1, 0], axis) },
     finish,
   };

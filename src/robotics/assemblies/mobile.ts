@@ -1,5 +1,6 @@
 import { assembly } from "./builder";
 import { block, cylinder } from "../primitives";
+import { shell, trackBelt } from "../surfaces";
 import type { Vec3 } from "../types";
 export function mobile(tracked = false) {
   const h = tracked ? 0.48 : 0.75,
@@ -24,12 +25,12 @@ export function mobile(tracked = false) {
     "chassis",
     p(0, 0.35),
     [
-      block(
+      shell(
         "shell",
         tracked ? [0.4, 0.16, 0.56] : [0.5, 0.38, 0.6],
         p(0, tracked ? 0.35 : 0.44),
       ),
-      block(
+      shell(
         "lid",
         tracked ? [0.38, 0.015, 0.52] : [0.48, 0.015, 0.58],
         p(0, tracked ? 0.435 : 0.64),
@@ -44,7 +45,14 @@ export function mobile(tracked = false) {
     ],
   );
   r.part("mast", "Sensor mast", "chassis", p(0, tracked ? 0.46 : 0.7, -0.15), [
-    block(
+    cylinder(
+      "mast-stem",
+      0.026,
+      tracked ? 0.07 : 0.105,
+      p(0, tracked ? 0.425 : 0.6475, -0.15),
+      "dark",
+    ),
+    shell(
       "sensor",
       [0.12, 0.06, 0.09],
       p(0, tracked ? 0.46 : 0.7, -0.15),
@@ -70,7 +78,7 @@ export function mobile(tracked = false) {
         "chassis",
         p(s * 0.28, 0.14),
         [
-          block("belt", [0.13, 0.22, 0.87], p(s * 0.28, 0.14), "rubber"),
+          trackBelt("belt", [0.13, 0.22, 0.87], p(s * 0.28, 0.14), "rubber"),
           ...[-0.3, -0.1, 0.1, 0.3].map((z, n) =>
             cylinder(
               "roller" + n,
@@ -81,11 +89,11 @@ export function mobile(tracked = false) {
               [1, 0, 0],
             ),
           ),
-          ...Array.from({ length: 12 }, (_, n) =>
+          ...Array.from({ length: 10 }, (_, n) =>
             block(
               "tread" + n,
               [0.14, 0.025, 0.036],
-              p(s * 0.28, 0.252, -0.4 + n * 0.073),
+              p(s * 0.28, 0.252, -0.31 + n * 0.069),
               "dark",
             ),
           ),

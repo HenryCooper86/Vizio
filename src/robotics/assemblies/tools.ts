@@ -1,5 +1,6 @@
+import { shell as block, taperedLink } from "../surfaces";
 import { assembly } from "./builder";
-import { block, cylinder } from "../primitives";
+import { cylinder } from "../primitives";
 import type { Vec3 } from "../types";
 export function hand() {
   const r = assembly("robotichand", 0.14, 0.22),
@@ -8,6 +9,17 @@ export function hand() {
     block("palm", [0.085, 0.082, 0.04], p(0, 0.075), "metal"),
     block("cover", [0.073, 0.063, 0.008], p(0, 0.075, -0.024), "accent"),
     cylinder("wrist", 0.028, 0.032, p(0, 0.02), "dark"),
+    taperedLink(
+      "thumb-seat",
+      p(-0.032, 0.078),
+      p(-0.06, 0.078),
+      0.014,
+      0.01,
+      "metal",
+    ),
+    ...[-0.03, -0.01, 0.01, 0.03].map((x, n) =>
+      cylinder("finger-seat" + n, 0.012, 0.018, p(x, 0.117), "dark", [1, 0, 0]),
+    ),
   ]);
   for (const [n, name] of [
     "index",
@@ -24,12 +36,15 @@ export function hand() {
     r.part(base, title + " finger", "palm", p(x, y), [
       block("proximal", [0.015, 0.03, 0.024], p(x, y + 0.014), "metal"),
       cylinder("knuckle", 0.011, 0.018, p(x, y), "dark", [1, 0, 0]),
+      cylinder("middle-seat", 0.009, 0.014, p(x, y + 0.033), "dark", [1, 0, 0]),
     ]);
     if (name === "thumb")
       r.control(base, "thumb.opposition", "Thumb opposition", [0, 0, 1], 0, 60);
     r.control(base, curl, title + " curl", [1, 0, 0], 0, 90);
     r.part(name + "-middle", title + " middle segment", base, p(x, y + 0.033), [
       block("middle", [0.014, 0.026, 0.022], p(x, y + 0.045), "metal"),
+      cylinder("knuckle", 0.009, 0.014, p(x, y + 0.033), "dark", [1, 0, 0]),
+      cylinder("tip-seat", 0.008, 0.013, p(x, y + 0.062), "dark", [1, 0, 0]),
     ]);
     r.drive(name + "-middle", curl, [1, 0, 0], 0.8);
     r.part(
@@ -37,7 +52,10 @@ export function hand() {
       title + " fingertip",
       name + "-middle",
       p(x, y + 0.062),
-      [block("tip", [0.013, 0.027, 0.02], p(x, y + 0.074), "shell")],
+      [
+        block("tip", [0.013, 0.027, 0.02], p(x, y + 0.074), "shell"),
+        cylinder("knuckle", 0.008, 0.013, p(x, y + 0.062), "dark", [1, 0, 0]),
+      ],
     );
     r.drive(name + "-tip", curl, [1, 0, 0], 0.6);
   }

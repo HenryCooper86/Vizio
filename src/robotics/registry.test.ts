@@ -63,8 +63,12 @@ it("keeps every neutral assembly inside its declared physical envelope", () => {
     for (let axis = 0; axis < 3; axis++) {
       const min = Math.min(...points.map((v) => v[axis])),
         max = Math.max(...points.map((v) => v[axis]));
-      expect(max - min, asset.id).toBeCloseTo(asset.modelSize[axis], 6);
-      expect(max + min, asset.id).toBeCloseTo(0, 6);
+      expect(min, asset.id).toBeGreaterThanOrEqual(
+        -asset.modelSize[axis] / 2 - 1e-6,
+      );
+      expect(max, asset.id).toBeLessThanOrEqual(
+        asset.modelSize[axis] / 2 + 1e-6,
+      );
     }
   }
 });

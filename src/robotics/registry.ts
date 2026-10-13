@@ -1,3 +1,5 @@
+// Released authoring bounds are fixed: reshaping a shell must not move saved joint pivots.
+import referenceEnvelopes from "./reference-envelopes.json";
 import { normalizeAssembly } from "./normalize";
 import type { Vec3 } from "./types";
 const sizes: Record<string, Vec3> = {
@@ -39,7 +41,14 @@ const rigs = new Map<string, RobotAssembly>(
       "robotbattery",
       "chargingdock",
     ].map(fixed),
-  ].map((r) => [r.asset, normalizeAssembly(r, sizes[r.asset])]),
+  ].map((r) => [
+    r.asset,
+    normalizeAssembly(
+      r,
+      sizes[r.asset],
+      referenceEnvelopes[r.asset as keyof typeof referenceEnvelopes],
+    ),
+  ]),
 );
 export const robotAssembly = (asset: string): RobotAssembly | undefined =>
   rigs.get(asset);
