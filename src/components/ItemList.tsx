@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { RobotPartTree } from "./RobotPartTree";
 import { Layers, Lock, Car, StickyNote, Component, Cable } from "lucide-react";
 import { allItems } from "../editor/commands";
 import type { Editor } from "../editor/useEditor";
@@ -21,23 +23,28 @@ export function ItemList({
       )}
       <div className="item-list-scroll">
         {items.map((i) => (
-          <button
-            key={i.id}
-            className={editor.selectedIds.includes(i.id) ? "selected" : ""}
-            aria-label={`Select ${i.label || "Untitled item"}`}
-            onClick={(e) => editor.setSelection(i.id, e.shiftKey)}
-          >
-            {i.kind === "vehicle" ? (
-              <Car size={15} />
-            ) : i.kind === "note" ? (
-              <StickyNote size={15} />
-            ) : (
-              <Component size={15} />
+          <Fragment key={editor.project.id + ":" + i.id}>
+            <button
+              key={i.id}
+              className={editor.selectedIds.includes(i.id) ? "selected" : ""}
+              aria-label={`Select ${i.label || "Untitled item"}`}
+              onClick={(e) => editor.setSelection(i.id, e.shiftKey)}
+            >
+              {i.kind === "vehicle" ? (
+                <Car size={15} />
+              ) : i.kind === "note" ? (
+                <StickyNote size={15} />
+              ) : (
+                <Component size={15} />
+              )}
+              <span>{i.label || "Untitled item"}</span>
+              {i.groupId && <Layers size={12} />}
+              {i.locked && <Lock size={12} />}
+            </button>
+            {i.kind === "component" && (
+              <RobotPartTree editor={editor} item={i} />
             )}
-            <span>{i.label || "Untitled item"}</span>
-            {i.groupId && <Layers size={12} />}
-            {i.locked && <Lock size={12} />}
-          </button>
+          </Fragment>
         ))}
         {editor.project.connections.map((e, i) => (
           <button

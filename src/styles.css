@@ -2780,3 +2780,121 @@ kbd {
     transition: none;
   }
 }
+
+/* Joint controls live within the existing floating-panel scroll area. */
+.robot-parts,
+.robot-part-inspector,
+.robot-joint {
+  min-width: 0;
+  max-width: 100%;
+}
+.robot-parts {
+  margin: 0 0 8px 12px;
+  border-left: 1px solid var(--border, #e0e7ed);
+}
+.robot-parts-toggle {
+  font-size: 11px !important;
+  gap: 5px !important;
+}
+.robot-parts-toggle span {
+  margin-left: auto;
+}
+.robot-part-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  cursor: pointer;
+  font-size: 11px;
+  color: #526d82;
+  padding-right: 6px;
+  overflow-wrap: anywhere;
+}
+.robot-part-row > span:first-child {
+  flex: none;
+  display: flex;
+}
+.robot-tree-leaf {
+  width: 13px;
+}
+.robot-part-row:hover {
+  background: #f1f5f8;
+}
+.robot-part-row[aria-selected="true"] {
+  background: #eaf1fa;
+  color: #205fa8;
+}
+.robot-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.robot-breadcrumb button {
+  border: 0;
+  background: none;
+  color: #536e85;
+  text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0;
+}
+.robot-breadcrumb svg {
+  flex: none;
+}
+.robot-part-inspector p {
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.robot-joint {
+  margin-top: 18px;
+}
+.robot-joint-name {
+  border: 0;
+  background: none;
+  color: #526d82;
+  padding: 0;
+  font-size: 12px;
+  text-align: left;
+}
+.robot-joint-name.active {
+  font-weight: 600;
+  color: #246bce;
+}
+.robot-joint-value {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 8px 0;
+}
+.robot-joint-value input {
+  width: 100%;
+  min-width: 0;
+}
+.robot-joint-value span {
+  font-size: 12px;
+}
+.robot-joint input[type="range"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  height: 26px;
+  accent-color: #246bce;
+  touch-action: none;
+}
+.robot-joint-limits {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #8195a4;
+  margin-bottom: 14px;
+}
+.robot-part-inspector > .secondary-button {
+  max-width: 100%;
+  white-space: normal;
+  margin-top: 16px;
+}
