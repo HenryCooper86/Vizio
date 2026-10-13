@@ -183,6 +183,7 @@ export const COLLECTIONS = [
   { id: "all", name: "All collections" },
   { id: "automotive", name: "Automotive" },
   { id: "compact", name: "Compact & wearable" },
+  { id: "robotics", name: "Robotics" },
   { id: "drobotics", name: "D-Robotics ecosystem" },
   { id: "horizon", name: "Horizon Robotics" },
 ];
@@ -192,6 +193,8 @@ export const CATEGORIES = [
   { id: "exterior", name: "Cockpit & exterior" },
   { id: "power", name: "Power & control" },
   { id: "wearables", name: "Helmets & wearables" },
+  { id: "robots", name: "Robot bodies" },
+  { id: "actuation", name: "Actuators & end-effectors" },
   { id: "compute", name: "Compute & control" },
   { id: "accessories", name: "Accessories" },
 ];

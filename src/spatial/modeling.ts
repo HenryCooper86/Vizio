@@ -247,7 +247,7 @@ export function wheel(
     hub.rotation.z = Math.PI / 2;
   }
 }
-export function finishModel(g: T.Group) {
+export function finishModel(g: T.Group, minimumOutlineRadius = 0.12) {
   if (g.userData.style === "cad") {
     const meshes: T.Mesh[] = [];
     g.traverse((o) => {
@@ -260,7 +260,7 @@ export function finishModel(g: T.Group) {
     });
     for (const m of meshes) {
       m.geometry.computeBoundingSphere();
-      if ((m.geometry.boundingSphere?.radius ?? 0) < 0.12) continue;
+      if ((m.geometry.boundingSphere?.radius ?? 0) < minimumOutlineRadius) continue;
       const edges = new T.LineSegments(
         new T.EdgesGeometry(m.geometry, 28),
         ink,

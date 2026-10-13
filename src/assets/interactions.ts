@@ -4,6 +4,7 @@ import {
   vehicleDefinition,
   type AssetDefinition,
 } from "./catalog";
+import { roboticsMounts } from "./roboticsMounts";
 import { modelMeta } from "./modelStore";
 import type {
   BaseItem,
@@ -67,6 +68,8 @@ export type PortDefinition = {
   kind: ConnectionKind;
   /** Declared supported mediums; absent means capability is unknown. */
   technologies?: string[];
+  /** Optional feeds (such as battery charging) are not required during operation. */
+  optional?: boolean;
 };
 
 export type MountBinding = {
@@ -229,6 +232,7 @@ function helmetMounts(size: [number, number, number]): MountPoint[] {
 }
 
 export const MOUNTS: Record<string, MountPoint[]> = {
+  ...roboticsMounts(sensors, acceptsWhere(isSensor, isCompute, (a) => a.id === "robotbattery")),
   car: vehicleMounts([2.38, 1.5, 4.32]),
   suv: vehicleMounts([2.48, 1.85, 4.52]),
   van: vehicleMounts([2.4, 2.1, 4.9]),
@@ -448,6 +452,19 @@ const dataBus = (id: string, label: string, technologies?: string[]): PortDefini
 });
 
 const PORT_OVERRIDES: Record<string, PortDefinition[]> = {
+  humanoid: [powerIn("Robot supply"), dataBus("bus", "Robot data")],
+  robotdog: [powerIn("Robot supply"), dataBus("bus", "Robot data")],
+  deliveryrobot: [powerIn("Robot supply"), dataBus("bus", "Robot data")],
+  trackedrover: [powerIn("Robot supply"), dataBus("bus", "Robot data")],
+  robotarm: [powerIn("Arm supply"), dataBus("bus", "Arm data")],
+  robotichand: [powerIn(), dataBus("bus", "Hand data")],
+  robotgripper: [powerIn(), { id: "command", label: "Grip command", kind: "control", direction: "in" }, dataOut("feedback", "Grip feedback")],
+  jointactuator: [powerIn("Drive power"), { id: "command", label: "Motion command", kind: "control", direction: "in" }, dataOut("feedback", "Joint feedback")],
+  motorcontroller: [powerIn("Supply"), powerOut("Drive power"), dataBus("bus", "Controller data"), { id: "command", label: "Motion command", kind: "control", direction: "out" }],
+  rotaryencoder: [powerIn(), dataOut("feedback", "Position feedback")],
+  forcetorquesensor: [powerIn(), dataOut("feedback", "Force/torque data")],
+  robotbattery: [{ ...powerIn("Charge input (optional)"), optional: true }, powerOut("Pack output"), dataOut("status", "Battery status")],
+  chargingdock: [powerIn("Dock supply"), powerOut("Charge output"), dataBus("bus", "Dock data")],
   battery: [powerOut("Pack output")],
   compactbattery: [powerOut("Pack output")],
   ecu: [powerIn(), dataBus("can", "CAN bus", ["CAN"])],

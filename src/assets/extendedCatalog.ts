@@ -1,5 +1,8 @@
 // Product links verified 2026-10-09. Model envelopes are illustrative, not fit-certified CAD.
+import { ROBOTICS_CATALOG } from "./roboticsCatalog";
+
 export const EXTENDED_ASSETS = [
+  ...ROBOTICS_CATALOG,
   {
     id: "motorcyclehelmet",
     name: "Motorcycle helmet",

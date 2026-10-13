@@ -197,7 +197,7 @@ it("shows upload failures inline and lists uploads in the parts grid", async () 
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent(/Only binary glTF/),
   );
-  await user.click(screen.getByRole("button", { name: "Components 67" }));
+  await user.click(screen.getByRole("button", { name: /^Components \d+$/ }));
   expect(
     screen.getByRole("button", { name: "Add Pod A" }),
   ).toBeInTheDocument();

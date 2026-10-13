@@ -4,6 +4,7 @@ import { EXTENDED_ASSETS } from "./extendedCatalog";
 import { ExtendedComponentArt } from "./ExtendedComponentArt";
 import { RenderedArt, renderedArtAvailable } from "./RenderedArt";
 import { HorizonComponentArt } from "./HorizonComponentArt";
+import { RoboticsArt } from "./RoboticsArt";
 import { CustomArt } from "./CustomArt";
 
 export type ComponentArtStyle = "realistic" | "cad" | "stylized";
@@ -33,6 +34,8 @@ export function ComponentArt({
   if (asset.startsWith("horizon"))
     return <HorizonComponentArt asset={asset} color={color} style={style} />;
   const extended = EXTENDED_ASSETS.find((entry) => entry.id === asset);
+  if (extended?.collection === "robotics")
+    return <RoboticsArt asset={asset} color={color} style={style} />;
   if (extended) {
     return (
       <ExtendedComponentArt

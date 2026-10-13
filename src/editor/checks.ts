@@ -93,7 +93,7 @@ export function runChecks(project: Project): CheckFinding[] {
   for (const item of components) {
     const ports = PORTS[item.asset] ?? [];
     if (
-      ports.some((port) => port.kind === "power" && port.direction === "in") &&
+      ports.some((port) => port.kind === "power" && port.direction === "in" && !port.optional) &&
       !powered.has(item.id)
     )
       push({

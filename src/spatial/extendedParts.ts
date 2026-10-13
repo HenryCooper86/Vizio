@@ -1,4 +1,5 @@
 import * as T from "three";
+import { buildRobotics } from "./roboticsParts";
 import { EXTENDED_ASSETS } from "../assets/extendedCatalog";
 import {
   C,
@@ -708,7 +709,8 @@ export function extendedComponentModel(
   root.name = `${asset}-${style}`;
   detail.name = "physical-model";
   const family: string = entry.family;
-  if (family.startsWith("helmet-")) helmet(detail, family, color);
+  if (entry.collection === "robotics") buildRobotics(detail, asset, color);
+  else if (family.startsWith("helmet-")) helmet(detail, family, color);
   else if (["board", "module", "carrier"].includes(family))
     computeBoard(detail, asset, family, color);
   else if (["camera", "stereo", "tof", "thermal"].includes(family))
@@ -718,7 +720,8 @@ export function extendedComponentModel(
   )
     compactSensor(detail, family, color);
   else accessory(detail, asset, family, color);
-  finishModel(detail);
+  // Robotics is authored in meter-scale geometry, including small end-effectors.
+  finishModel(detail, entry.collection === "robotics" ? 0.012 : 0.12);
   const bounds = new T.Box3().setFromObject(detail);
   const size = bounds.getSize(new T.Vector3()),
     center = bounds.getCenter(new T.Vector3());

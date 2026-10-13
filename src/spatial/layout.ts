@@ -10,7 +10,10 @@ export function poseFor(item: Item, project: Project): Pose3D {
       ? assetDefinition(item.asset).modelSize
       : undefined;
   const compactHeight = size
-    ? !project.vehicle
+    ? !project.vehicle ||
+      (item.kind === "component" &&
+        (assetDefinition(item.asset).category === "robots" ||
+          item.asset === "chargingdock"))
       ? size[1] / 2
       : project.vehicle.asset === "drone"
         ? 0.3
