@@ -743,33 +743,60 @@ export function recomputeBindings(project: Project, customMounts?: CustomMounts)
   >();
   for (const i of project.items) hostById.set(i.id, i);
   if (project.vehicle) hostById.set(project.vehicle.id, project.vehicle);
+  const resolved = new Set<string>();
+  for (const start of project.items) {
+    // Resolve hosts before children regardless of canvas stacking order. Walk
+    // iteratively so long imported assemblies cannot exhaust the call stack.
+    const chain: Project["items"] = [];
+    const visiting = new Set<string>();
+    let cursor = hostById.get(start.id);
+    while (cursor && cursor.kind !== "vehicle" && !resolved.has(cursor.id)) {
+      if (visiting.has(cursor.id)) {
+        // Invalid cycles are normally pruned by schema validation. Leave a
+        // raw cyclic assembly unchanged rather than deriving unstable caches.
+        for (const item of chain) resolved.add(item.id);
+        chain.length = 0;
+        break;
+      }
+      visiting.add(cursor.id);
+      chain.push(cursor);
+      cursor = cursor.kind === "component" && cursor.mount
+        ? hostById.get(cursor.mount.hostId)
+        : undefined;
+    }
+    for (const item of chain.reverse()) {
+      resolved.add(item.id);
+      const nextItem = (() => {
+        if (item.kind !== "component" || !item.mount) return item;
+        const host = hostById.get(item.mount.hostId);
+        if (!host || host.kind === "note") return item;
+        const mount = mountDefinition(host, item.mount.mountId, customMounts);
+        if (!mount) return item;
+        const placement = mountPlacement2d(
+          host,
+          item,
+          host.kind === "vehicle" ? host.view : "component",
+          mount,
+          item.mount,
+        );
+        const pose3d = host.pose3d
+          ? mountPose3d(host.pose3d, item.pose3d?.scale ?? 1, mount, item.mount)
+          : undefined;
+        const next = {
+          ...item,
+          x: clampRange(placement.x, -100000, 100000),
+          y: clampRange(placement.y, -100000, 100000),
+          rotation: placement.rotation,
+          ...(pose3d ? { pose3d } : {}),
+        };
+        return JSON.stringify(next) === JSON.stringify(item) ? item : next;
+      })();
+      hostById.set(item.id, nextItem);
+    }
+  }
   return {
     ...project,
-    items: project.items.map((item) => {
-      if (item.kind !== "component" || !item.mount) return item;
-      const host = hostById.get(item.mount.hostId);
-      if (!host || host.kind === "note") return item;
-      const mount = mountDefinition(host, item.mount.mountId, customMounts);
-      if (!mount) return item;
-      const placement = mountPlacement2d(
-        host,
-        item,
-        host.kind === "vehicle" ? host.view : "component",
-        mount,
-        item.mount,
-      );
-      const pose3d = host.pose3d
-        ? mountPose3d(host.pose3d, item.pose3d?.scale ?? 1, mount, item.mount)
-        : undefined;
-      const next = {
-        ...item,
-        x: clampRange(placement.x, -100000, 100000),
-        y: clampRange(placement.y, -100000, 100000),
-        rotation: placement.rotation,
-        ...(pose3d ? { pose3d } : {}),
-      };
-      return JSON.stringify(next) === JSON.stringify(item) ? item : next;
-    }),
+    items: project.items.map((item) => hostById.get(item.id) as typeof item),
   };
 }
 

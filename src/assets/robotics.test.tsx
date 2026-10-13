@@ -9,6 +9,7 @@ import type { ComponentAsset } from "../model/types";
 import { poseFor } from "../spatial/layout";
 import { runChecks } from "../editor/checks";
 import { projectSvg } from "../export/export";
+import { applyCommand } from "../editor/commands";
 
 const robots = [
   "humanoid",
@@ -27,6 +28,57 @@ const parts = [
   "robotbattery",
   "chargingdock",
 ] as ComponentAsset[];
+
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])(
+  "moves every nested tool in the same command (reversed=%s, spatial=%s)",
+  (reverse, spatial) => {
+    const project = createProject("Robot assembly");
+    project.vehicle = null;
+    const arm = makeComponent("robotarm", { x: 100, y: 100 });
+    arm.pose3d = { x: 0, y: 0.525, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
+    const sensor = makeComponent("forcetorquesensor", { x: 0, y: 0 });
+    const gripper = makeComponent("robotgripper", { x: 0, y: 0 });
+    project.items = reverse ? [gripper, sensor, arm] : [arm, sensor, gripper];
+    let bound = applyCommand(project, {
+      type: "mount",
+      id: sensor.id,
+      hostId: arm.id,
+      mountId: "tool",
+    });
+    bound = applyCommand(bound, {
+      type: "mount",
+      id: gripper.id,
+      hostId: sensor.id,
+      mountId: "tool",
+    });
+    const moved = applyCommand(
+      bound,
+      spatial
+        ? {
+            type: "spatial",
+            id: arm.id,
+            pose: { ...arm.pose3d, x: 1, y: 0.725, z: 2 },
+          }
+        : { type: "patch", id: arm.id, patch: { x: 200, y: 150 } },
+    );
+    for (const id of [sensor.id, gripper.id]) {
+      const before = bound.items.find((i) => i.id === id)!;
+      const after = moved.items.find((i) => i.id === id)!;
+      expect(after.x - before.x).toBeCloseTo(spatial ? 0 : 100);
+      expect(after.y - before.y).toBeCloseTo(spatial ? 0 : 50);
+      expect(after.pose3d!.x - before.pose3d!.x).toBeCloseTo(spatial ? 1 : 0);
+      expect(after.pose3d!.y - before.pose3d!.y).toBeCloseTo(spatial ? 0.2 : 0);
+      expect(after.pose3d!.z - before.pose3d!.z).toBeCloseTo(spatial ? 2 : 0);
+    }
+    expect(parseProject(JSON.parse(JSON.stringify(moved)))).toEqual(moved);
+    expect(parseProject(JSON.parse(JSON.stringify(bound)))).toEqual(bound);
+  },
+);
 
 it("finds robot bodies and parts in their own collection, including robot-dog aliases", () => {
   expect(searchAssets("", "all", "robotics").map((a) => a.id)).toEqual([
