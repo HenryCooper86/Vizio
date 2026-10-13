@@ -33,13 +33,13 @@ export function mobile(tracked = false) {
       shell(
         "lid",
         tracked ? [0.38, 0.015, 0.52] : [0.48, 0.015, 0.58],
-        p(0, tracked ? 0.435 : 0.64),
+        p(0, tracked ? 0.435 : 0.636),
         "accent",
       ),
       block(
         "handle",
         [0.16, 0.028, 0.015],
-        p(0, tracked ? 0.34 : 0.49, -0.307),
+        p(0, tracked ? 0.34 : 0.49, tracked ? -0.284 : -0.303),
         "dark",
       ),
     ],

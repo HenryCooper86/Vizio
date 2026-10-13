@@ -1,5 +1,6 @@
 import * as T from "three";
-import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { cross, dot, normalize, subtract } from "../robotics/math";
+import type { Vec3 } from "../robotics/types";
 import { group, mesh, type Finish } from "./modeling";
 import { robotAssembly } from "../robotics/registry";
 import { evaluateRobot } from "../robotics/kinematics";
@@ -25,21 +26,52 @@ export function buildRobotics(g: T.Group, asset: string, color: string) {
     groups.set(p.id, link);
     g.add(link);
     for (const s of p.solids) {
-      const positions: number[] = [];
-      for (const face of solidFaces(s))
+      const positions: number[] = [],
+        normals: number[] = [];
+      const faces = solidFaces(s);
+      const faceNormals = faces.map((face) =>
+        normalize(
+          cross(subtract(face[1], face[0]), subtract(face[2], face[0])),
+        ),
+      );
+      const atVertex = new Map<string, Vec3[]>();
+      const key = (v: Vec3) => v.map((n) => Math.round(n * 1e7)).join(",");
+      if (s.smooth)
+        faces.forEach((face, index) => {
+          for (const v of face) {
+            const k = key(v),
+              list = atVertex.get(k) ?? [];
+            list.push(faceNormals[index]);
+            atVertex.set(k, list);
+          }
+        });
+      faces.forEach((face, index) => {
+        // Average authored face normals, not triangulation fans, and retain hard rims.
+        const perVertex = face.map((v) => {
+          const normal = faceNormals[index];
+          if (!s.smooth) return normal;
+          const neighbors = atVertex
+            .get(key(v))!
+            .filter((n) => dot(n, normal) > 0.5);
+          return normalize(
+            neighbors.reduce(
+              (sum, n) => [sum[0] + n[0], sum[1] + n[1], sum[2] + n[2]] as Vec3,
+              [0, 0, 0] as Vec3,
+            ),
+          );
+        });
         for (let n = 1; n < face.length - 1; n++)
-          positions.push(...face[0], ...face[n], ...face[n + 1]);
-      let geometry = new T.BufferGeometry();
+          for (const i of [0, n, n + 1]) {
+            positions.push(...face[i]);
+            normals.push(...perVertex[i]);
+          }
+      });
+      const geometry = new T.BufferGeometry();
       geometry.setAttribute(
         "position",
         new T.Float32BufferAttribute(positions, 3),
       );
-      if (s.smooth) {
-        const original = geometry;
-        geometry = mergeVertices(original, 1e-6);
-        original.dispose();
-      }
-      geometry.computeVertexNormals();
+      geometry.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
       const m = mesh(
         link,
         geometry,
