@@ -194,6 +194,23 @@ export default function App() {
         return;
       }
       if (editor.isGesturing) return;
+      if (
+        editor.partSelection &&
+        ([
+          "Delete",
+          "Backspace",
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+        ].includes(e.key) ||
+          (command && ["d", "g"].includes(e.key.toLowerCase())) ||
+          e.key.toLowerCase() === "m")
+      ) {
+        e.preventDefault();
+        return;
+      }
+
       const item = allItems(editor.project).find(
         (i) => i.id === editor.selection,
       );
