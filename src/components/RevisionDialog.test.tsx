@@ -8,7 +8,8 @@ import {
 import { expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { useEditor, type Editor } from "../editor/useEditor";
-import { createProject } from "../model/projects";
+import { createProject, makeComponent } from "../model/projects";
+import { emptyReview } from "../model/review";
 import {
   createRevisionRepository,
   type RevisionRepository,
@@ -137,4 +138,41 @@ it("disables saving during an uncommitted gesture", async () => {
   });
   act(() => harness.editor().beginGesture());
   expect(screen.getByRole("button", { name: "Save revision" })).toBeDisabled();
+});
+
+it("shows review and existing wiring edits in the comparison without changing the concept", async () => {
+  const before = createProject("Recorder");
+  before.items = [
+    makeComponent("camera", { x: 20, y: 20 }),
+    makeComponent("ecu", { x: 200, y: 20 }),
+  ];
+  before.connections = [
+    {
+      id: "video",
+      source: before.items[0].id,
+      target: before.items[1].id,
+      kind: "data",
+      technology: "CAN",
+      label: "Video",
+      arrow: true,
+      color: "#000000",
+    },
+  ];
+  const current = structuredClone(before);
+  current.connections[0].technology = "Ethernet";
+  current.review = emptyReview();
+  current.review.brief.reviewQuestion = "How is footage retrieved?";
+  const repository = createRevisionRepository(new IDBFactory());
+  await repository.save(before, "Baseline");
+  const harness = setup(current, repository);
+  await screen.findByRole("button", { name: /Preview Baseline/ });
+  fireEvent.click(screen.getByRole("button", { name: "Compare with current" }));
+  const changes = screen.getByRole("list", {
+    name: "Changes since selected revision",
+  });
+  expect(changes).toHaveTextContent(/Video.*medium.*CAN.*Ethernet/);
+  expect(changes).toHaveTextContent(/brief.*review question/i);
+  expect(changes).not.toHaveTextContent("Only positions moved");
+  expect(harness.editor().project).toEqual(current);
+  expect(harness.editor().canUndo).toBe(false);
 });

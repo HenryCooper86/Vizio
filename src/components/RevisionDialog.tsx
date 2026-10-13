@@ -50,7 +50,11 @@ export function RevisionDialog({
   const selected = revisions.find((r) => r.id === selectedId) ?? revisions[0];
   const bounds = selected ? contentBounds(selected.project) : null;
   const currentBounds = contentBounds(editor.committedProject);
-  const diff = selected ? revisionDiff(selected.project, editor.committedProject) : null;
+  const diff = useMemo(
+    () =>
+      selected ? revisionDiff(selected.project, editor.committedProject) : null,
+    [selected, editor.committedProject],
+  );
   const alreadyCurrent = useMemo(
     () =>
       !!selected &&
@@ -257,7 +261,10 @@ export function RevisionDialog({
                   </button>
                 </div>
                 {comparing && !alreadyCurrent ? (
-                  <div className="revision-compare" aria-label="Side-by-side comparison">
+                  <div
+                    className="revision-compare"
+                    aria-label="Side-by-side comparison"
+                  >
                     <figure>
                       <figcaption>{selected.label}</figcaption>
                       <svg
@@ -298,44 +305,26 @@ export function RevisionDialog({
                   </svg>
                 )}
                 {comparing && !alreadyCurrent && diff && (
-                  <ul className="revision-diff" aria-label="Differences from current">
-                    {diff.platformChanged && (
-                      <li>The platform changed since this revision.</li>
-                    )}
-                    {diff.addedComponents.map((name) => (
-                      <li key={`add-${name}`} className="diff-added">
-                        Added {name}
+                  <ul
+                    className="revision-diff"
+                    aria-label="Changes since selected revision"
+                  >
+                    {diff.changes.map((change) => (
+                      <li key={change.id} className={`diff-${change.kind}`}>
+                        <span className="revision-change-category">
+                          {
+                            {
+                              design: "Design",
+                              layout: "Placement",
+                              review: "Review",
+                              presentation: "Presentation",
+                            }[change.category]
+                          }
+                        </span>{" "}
+                        {change.text}
                       </li>
                     ))}
-                    {diff.removedComponents.map((name) => (
-                      <li key={`remove-${name}`} className="diff-removed">
-                        Removed {name}
-                      </li>
-                    ))}
-                    {diff.renamedComponents.map((rename) => (
-                      <li key={`rename-${rename.from}-${rename.to}`}>
-                        Renamed {rename.from} to {rename.to}
-                      </li>
-                    ))}
-                    {diff.mountChanges > 0 && (
-                      <li>
-                        {diff.mountChanges} mount change
-                        {diff.mountChanges > 1 ? "s" : ""}
-                      </li>
-                    )}
-                    {diff.connectionsAdded > 0 && (
-                      <li>{diff.connectionsAdded} new connection(s)</li>
-                    )}
-                    {diff.connectionsRemoved > 0 && (
-                      <li>{diff.connectionsRemoved} removed connection(s)</li>
-                    )}
-                    {!diff.platformChanged &&
-                      !diff.addedComponents.length &&
-                      !diff.removedComponents.length &&
-                      !diff.renamedComponents.length &&
-                      !diff.mountChanges &&
-                      !diff.connectionsAdded &&
-                      !diff.connectionsRemoved && <li>Only positions moved.</li>}
+                    {!diff.changes.length && <li>No content changes.</li>}
                   </ul>
                 )}
                 <p>{details(selected.project)}</p>

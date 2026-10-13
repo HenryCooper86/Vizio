@@ -8,6 +8,7 @@ import { parseProject } from "../model/schema";
 import type { ComponentItem, PresentationScene } from "../model/types";
 import { registerModels } from "../assets/modelStore";
 import { buildContext, buildProposal, editToolSchema } from "./operations";
+import { emptyReview } from "../model/review";
 
 const scene = (): PresentationScene => ({
   id: "overview",
@@ -539,6 +540,80 @@ describe("assistant platform switching", () => {
 });
 
 describe("context compression", () => {
+  it.each(["items", "connections", "text"])(
+    "retains the complete review and addressable links when compacting by %s",
+    (trigger) => {
+      const base = createProject("Review context");
+      base.items = Array.from(
+        { length: trigger === "items" ? 41 : 14 },
+        (_, i) => makeComponent("ecu", { x: i * 20, y: 0 }),
+      );
+      base.connections = Array.from(
+        { length: trigger === "connections" ? 81 : 1 },
+        (_, i) => ({
+          id: `edge-${i}`,
+          source: base.items[Math.floor(i / 13)].id,
+          target: base.items[(Math.floor(i / 13) + (i % 13) + 1) % 14].id,
+          sourcePort: "can",
+          targetPort: "can",
+          kind: "data" as const,
+          technology: "CAN",
+          label: "Control bus",
+          arrow: true,
+          color: "#000000",
+        }),
+      );
+      base.review = emptyReview();
+      base.review.brief.problem =
+        "Record ride footage without losing the source evidence";
+      base.review.brief.reviewQuestion = "How is footage retrieved?";
+      base.review.requirements = Array.from(
+        { length: trigger === "text" ? 30 : 1 },
+        (_, i) => ({
+          id: `req-${i}`,
+          text: trigger === "text" ? "摄像".repeat(400) : "Retrieve footage",
+          verification:
+            trigger === "text"
+              ? "Evidence ".repeat(200)
+              : "Play the retrieved file",
+          itemIds: [base.items[0].id],
+          connectionIds: ["edge-0"],
+        }),
+      );
+      base.review.assumptions = [
+        {
+          id: "assumption",
+          text: "Camera medium unknown",
+          status: "unknown",
+          evidence: "No datasheet selected",
+          itemIds: [base.items[0].id],
+          connectionIds: ["edge-0"],
+          requirementIds: ["req-0"],
+        },
+      ];
+      const unchanged = structuredClone(base);
+      const context = buildContext(base, [base.items[0].id]);
+      const marker = "Current project (compact): ";
+      expect(context).toContain(marker);
+      const compact = JSON.parse(
+        context.slice(context.indexOf(marker) + marker.length),
+      );
+      expect(compact.review).toEqual(base.review);
+      expect(compact.connections[0]).toEqual([
+        "edge-0",
+        base.items[0].id,
+        base.items[1].id,
+        "data",
+        "CAN",
+        "Control bus",
+        "can",
+        "can",
+        true,
+      ]);
+      expect(base).toEqual(unchanged);
+    },
+  );
+
   it("keeps small concepts verbatim", () => {
     const context = buildContext(createStarterProject(), []);
     expect(context).toContain("Current project: ");

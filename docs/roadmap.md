@@ -16,10 +16,10 @@ Implemented on 2026-10-10 with provider configuration intentionally left empty, 
 - Conversational concept help using Vizio's catalog and current project context.
 - Validated proposals for component layouts, 3D poses, connections, notes, style and saved presentation scenes.
 - Isolated preview, explicit Apply/Discard, one-step Undo and stale-preview rejection.
-- Per-concept conversation history and configurable OpenAI, Anthropic, OpenRouter and DeepSeek providers.
-- Browser-session credentials and a fixed-endpoint HTTPS relay; no shared server key.
+- Per-concept conversation history and 16 configurable provider presets, with model discovery and connection testing.
+- Session credentials by default, explicit remember/forget controls per provider, and a bounded HTTPS relay; no shared server key.
 
-Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Broader provider coverage, streaming answers and multiple named conversations can follow that validation.
+Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Streaming answers and multiple named conversations can follow that validation.
 
 ## Built locally: a concept an engineer can review
 
@@ -34,3 +34,9 @@ See the [product gap assessment](reviews/2026-10-12-vizio-product-review.md), [h
 - Follow with explicit function allocation and alternative comparison, informed by actual reviews.
 
 Acceptance should include a reviewer explaining the recording/retrieval path and identifying the next engineering work from the exported concept. Vizio's existing scene-video recording is distinct from recording footage on the proposed physical helmet.
+
+## Built locally: reliable revision summaries and assistant review context
+
+The first batch from the [Schematica adoption study](reviews/2026-10-13-schematica-adoption-study.md) expands named-revision comparisons to existing connection fields, mount anchors/offsets, spatial placement, brief/review records, scenes and advisory settings. It also retains complete review records and addressable connection details in compact assistant contexts. It uses the existing schema, revision storage and Apply/Undo behavior.
+
+Next: an interface workbench with sourced hardware profiles. Evidence freshness, assistant review-editing tools, baseline-aware reports, reusable assemblies and power budgets remain follow-up work described in the study.
