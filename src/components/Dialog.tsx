@@ -10,43 +10,19 @@ export function Dialog({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const ref = useRef<HTMLDivElement>(null),
-    close = useRef(onClose);
-  close.current = onClose;
+  const ref = useRef<HTMLDivElement>(null);
+  const focusable = () =>
+    Array.from(
+      ref.current?.querySelectorAll<HTMLElement>(
+        'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href],[tabindex="0"]',
+      ) ?? [],
+    ).filter(
+      (element) => element.tabIndex >= 0 && !element.closest("[hidden]"),
+    );
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null,
-      root = ref.current!;
-    const focusable = () =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>(
-          'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]',
-        ),
-      );
+    const previous = document.activeElement as HTMLElement | null;
     focusable()[0]?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        close.current();
-      }
-      if (e.key === "Tab") {
-        const elements = focusable(),
-          first = elements[0],
-          last = elements.at(-1);
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    root.addEventListener("keydown", key);
-    return () => {
-      root.removeEventListener("keydown", key);
-      previous?.focus();
-    };
+    return () => previous?.focus();
   }, []);
   return createPortal(
     <div
@@ -61,6 +37,31 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        tabIndex={-1}
+        onKeyDown={(e) => {
+          if (e.defaultPrevented) return;
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }
+          if (e.key === "Tab") {
+            const elements = focusable(),
+              first = elements[0],
+              last = elements.at(-1);
+            if (
+              e.shiftKey &&
+              (document.activeElement === first ||
+                document.activeElement === ref.current)
+            ) {
+              e.preventDefault();
+              last?.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first?.focus();
+            }
+          }
+        }}
       >
         <div className="dialog-heading">
           <h2>{title}</h2>

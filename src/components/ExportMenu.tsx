@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import type { Project } from "../model/types";
 import type { ModelRepository } from "../assets/modelStore";
+import { encodeShareLink } from "../export/share";
 import { SummaryDialog } from "./SummaryDialog";
 import { Dialog } from "./Dialog";
+import { downloadConceptBundle } from "../export/bundle";
 const ReviewReportDialog = lazy(() => import("./ReviewReportDialog"));
 export function ExportMenu({
   project,
@@ -75,7 +77,6 @@ export function ExportMenu({
     if (!bundleStore) return;
     try {
       setBusy(true);
-      const { downloadConceptBundle } = await import("../export/bundle");
       const result = await downloadConceptBundle(project, bundleStore);
       if (result.missing)
         onError(
@@ -230,7 +231,6 @@ function ShareLinkDialog({
     let cancelled = false;
     (async () => {
       try {
-        const { encodeShareLink } = await import("../export/share");
         const link = await encodeShareLink(project);
         if (!cancelled) setUrl(link);
       } catch (e) {

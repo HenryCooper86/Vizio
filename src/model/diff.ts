@@ -162,6 +162,8 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
     )
   )
     add("advisories", "review", "Advisory settings changed.");
+  if ((before.budget?.durationHours ?? 1) !== (after.budget?.durationHours ?? 1))
+    add("budget-window", "review", `Budget study duration changed from ${before.budget?.durationHours ?? 1} h to ${after.budget?.durationHours ?? 1} h.`);
 
   for (const [id, item] of newItems) {
     const old = oldItems.get(id);
@@ -180,6 +182,8 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
     if (old.kind !== item.kind)
       add(`kind:${id}`, "design", `${name(item)}: item type changed.`);
     if (old.kind !== "note" && item.kind !== "note") {
+      if (!same(old.physical, item.physical))
+        add(`physical-profile:${id}`, "design", `${name(item)}: physical profile changed.`);
       if (
         !same([old.asset, old.customModelId], [item.asset, item.customModelId])
       )
@@ -206,6 +210,8 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
         item.view,
       );
     if (old.kind === "component" && item.kind === "component") {
+      if (!same(old.hardware, item.hardware))
+        add(`hardware-profile:${id}`, "design", `${name(item)}: power, data or storage profile changed.`);
       const robotPose = robotPoseChange(old, item);
       if (robotPose !== null)
         add(`robot-pose:${id}`, "layout", `${name(item)}: ${robotPose}.`);
@@ -437,6 +443,14 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
       ["grid", "grid"],
       ["orbit", "orbit"],
     ],
+  );
+  records(
+    before.motion?.scenarios ?? [],
+    after.motion?.scenarios ?? [],
+    "Motion",
+    "layout",
+    (s) => s.name,
+    [["name", "name"], ["duration", "duration"], ["keyframes", "keyframes"]],
   );
   // Report changes in the order of surviving rows, independently of insertions.
   const order = (

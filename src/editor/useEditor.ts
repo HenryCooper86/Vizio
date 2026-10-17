@@ -164,14 +164,16 @@ export function useEditor(initial: Project) {
     update(redoHistory(hRef.current));
   }, [cancelGesture, update]);
   const replaceProject = useCallback(
-    (p: Project) => {
-      cancelGesture();
+    (p: Project, expected: Project): boolean => {
+      // Async navigation cannot discard a newer commit or take over a preview.
+      if (hRef.current.present !== expected || gesture.current) return false;
       update(createHistory(p));
       setSelection(null);
       setTool("select");
       setMountPrompt(null);
+      return true;
     },
-    [cancelGesture, update],
+    [update, setSelection],
   );
   return {
     project: preview ?? history.present,

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   ChevronDown,
   CircleAlert,
+  Gauge,
   Info,
   Settings2,
   ListChecks,
@@ -14,6 +15,7 @@ import {
   DEFAULT_MIPI_MAX,
 } from "../editor/checks";
 import type { AdvisorySettings } from "../model/types";
+import { BudgetsDialog } from "./BudgetsDialog";
 
 /**
  * Advisory prototype findings below the inspector. Clicking a finding
@@ -26,7 +28,8 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
   const advisories = editor.project.advisories;
   const disabled = new Set(advisories?.disabledPacks ?? []);
   const [open, setOpen] = useState(true),
-    [packsOpen, setPacksOpen] = useState(false);
+    [packsOpen, setPacksOpen] = useState(false),
+    [budgetsOpen, setBudgetsOpen] = useState(false);
   const hiddenCount = disabled.size
     ? // Approximate the hidden total by re-running with every pack enabled.
       runChecks({ ...editor.project, advisories: undefined }).length -
@@ -99,7 +102,20 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
       )}
     </>
   );
-  if (!findings.length)
+  const budgetsControls = (
+    <>
+      <button
+        className="text-button packs-toggle"
+        onClick={() => setBudgetsOpen(true)}
+      >
+        <Gauge size={16} /> System budgets
+      </button>
+      {budgetsOpen && (
+        <BudgetsDialog editor={editor} onClose={() => setBudgetsOpen(false)} />
+      )}
+    </>
+  );
+  if (findings.length === 0) {
     return (
       <section className="checks-panel ok" aria-label="Prototype checks">
         <p>
@@ -108,6 +124,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
             ? `No findings in enabled packs · ${hiddenCount} hidden`
             : "No prototype findings"}
         </p>
+        {budgetsControls}
         {packsControls}
         {disabled.size > 0 && (
           <button
@@ -124,6 +141,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
         </p>
       </section>
     );
+  }
   const warnings = findings.filter((f) => f.severity === "warning").length;
   return (
     <section className="checks-panel" aria-label="Prototype checks">
@@ -165,6 +183,7 @@ export function ChecksPanel({ editor }: { editor: Editor }) {
           ))}
         </ul>
       )}
+      {budgetsControls}
       {packsControls}
       <p className="checks-note">
         Advisory — Vizio does not certify designs. Preferences are saved with

@@ -1,5 +1,6 @@
-import { it, expect, beforeAll } from "vitest";
+import { it, expect, beforeAll, vi } from "vitest";
 import { render, screen, fireEvent, within } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
 import userEvent from "@testing-library/user-event";
 beforeAll(() => {
@@ -17,8 +18,14 @@ beforeAll(() => {
 });
 const move = (el: Element, x: number, y: number) =>
   fireEvent.pointerMove(el, { clientX: x, clientY: y, pointerId: 1 });
-it("groups drag updates into one undo and finishes an outside release", () => {
+/** Mount the studio through its async startup boundary. */
+async function openStudio() {
+  vi.stubGlobal("indexedDB", new IDBFactory());
   render(<App />);
+  await screen.findByRole("button", { name: "Select Front radar" });
+}
+it("groups drag updates into one undo and finishes an outside release", async () => {
+  await openStudio();
   fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));
   const canvas = screen.getByLabelText("Concept canvas");
   const hit = document.querySelector('[data-hit-label="Front radar"]')!;
@@ -39,8 +46,8 @@ it("groups drag updates into one undo and finishes an outside release", () => {
     508,
   );
 });
-it("cancels an interrupted drag without leaving the next gesture stuck", () => {
-  render(<App />);
+it("cancels an interrupted drag without leaving the next gesture stuck", async () => {
+  await openStudio();
   fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));
   const canvas = screen.getByLabelText("Concept canvas");
   const hit = document.querySelector('[data-hit-label="Front radar"]')!;
@@ -67,8 +74,8 @@ it("cancels an interrupted drag without leaving the next gesture stuck", () => {
     screen.getByRole("spinbutton", { name: "X position" }),
   ).not.toHaveValue(508);
 });
-it("places a note and connects source and target clicks", () => {
-  render(<App />);
+it("places a note and connects source and target clicks", async () => {
+  await openStudio();
   const canvas = screen.getByLabelText("Concept canvas");
   fireEvent.click(screen.getByRole("button", { name: "Add note" }));
   fireEvent.pointerDown(canvas, {
@@ -96,7 +103,7 @@ it("places a note and connects source and target clicks", () => {
 
 it("commits a pending label before selecting a different canvas component", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   const label = screen.getByRole("textbox", { name: "Component label" });
   await user.clear(label);
@@ -114,7 +121,7 @@ it("commits a pending label before selecting a different canvas component", asyn
 });
 it("starts a drag from the position just committed in the inspector", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   const x = screen.getByRole("spinbutton", { name: "X position" });
   await user.clear(x);
@@ -135,8 +142,8 @@ it("starts a drag from the position just committed in the inspector", async () =
   await user.click(screen.getByRole("button", { name: "Undo" }));
   expect(x).toHaveValue(508);
 });
-it("offers mount positions after a drop on the platform and Escape keeps free placement", () => {
-  render(<App />);
+it("offers mount positions after a drop on the platform and Escape keeps free placement", async () => {
+  await openStudio();
   const canvas = screen.getByLabelText("Concept canvas");
   fireEvent.drop(canvas, {
     clientX: 500,
@@ -153,17 +160,15 @@ it("offers mount positions after a drop on the platform and Escape keeps free pl
     within(chooser).getByRole("button", { name: "Keep free placement" }),
   ).toBeInTheDocument();
   fireEvent.keyDown(chooser, { key: "Escape" });
-  expect(
-    screen.queryByRole("dialog", { name: "Mount Camera" }),
-  ).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Mount Camera" })).toBeNull();
   expect(
     screen.getByRole("combobox", {
       name: "Attach component to a mount position",
     }),
   ).toBeInTheDocument();
 });
-it("mounts a camera through the inspector and detaches back to free placement", () => {
-  render(<App />);
+it("mounts a camera through the inspector and detaches back to free placement", async () => {
+  await openStudio();
   const canvas = screen.getByLabelText("Concept canvas");
   fireEvent.drop(canvas, {
     clientX: 500,
@@ -175,7 +180,9 @@ it("mounts a camera through the inspector and detaches back to free placement", 
   const attach = screen.getByRole("combobox", {
     name: "Attach component to a mount position",
   });
-  const first = attach.querySelector('option:not([value=""])') as HTMLOptionElement;
+  const first = attach.querySelector(
+    'option:not([value=""])',
+  ) as HTMLOptionElement;
   fireEvent.change(attach, { target: { value: first.value } });
   expect(screen.getByRole("button", { name: /Detach/ })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Detach/ }));
@@ -185,4 +192,16 @@ it("mounts a camera through the inspector and detaches back to free placement", 
       name: "Attach component to a mount position",
     }),
   ).toBeInTheDocument();
+});
+
+it("lets Space activate a focused toolbar button instead of starting canvas pan", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const grid = screen.getByRole("button", { name: "Toggle grid" });
+  grid.focus();
+  expect(grid).toHaveAttribute("aria-pressed", "true");
+  await user.keyboard(" ");
+  expect(grid).toHaveAttribute("aria-pressed", "false");
+  await user.keyboard(" ");
+  expect(grid).toHaveAttribute("aria-pressed", "true");
 });

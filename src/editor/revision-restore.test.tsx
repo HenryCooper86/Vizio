@@ -36,7 +36,7 @@ it("rejects restores during gestures or after changing project", () => {
       false,
     );
     result.current.cancelGesture();
-    result.current.replaceProject(createProject());
+    result.current.replaceProject(createProject(), result.current.committedProject);
     expect(result.current.restoreRevision({ ...p, name: "Old" }, p)).toBe(
       false,
     );

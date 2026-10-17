@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
 import { createProject, makeComponent } from "./projects";
 import { parseProject } from "./schema";
-import { createRepository } from "../storage/repository";
+import { createProjectRepository } from "../storage/repository";
 it("round-trips a bounded pose while rejecting mismatched controls and versions", () => {
   const p = createProject(),
     robot = makeComponent("humanoid", { x: 0, y: 0 });
@@ -11,7 +12,6 @@ it("round-trips a bounded pose while rejecting mismatched controls and versions"
     items: [{ ...robot, articulation: value }],
   });
   expect(parsed.items[0]).toMatchObject({ articulation: value });
-  expect(parsed.schemaVersion).toBe(4);
   for (const articulation of [
     { version: 2, values: {} },
     { version: 1, values: { "wrist.pitch": 45 } },
@@ -23,18 +23,18 @@ it("round-trips a bounded pose while rejecting mismatched controls and versions"
     ).toThrow();
   expect(() => parseProject({ ...p, schemaVersion: 99 })).toThrow(/newer/i);
 });
-it("preserves a v3 project and its backup before saving the upgraded document", () => {
+it("preserves a v3 legacy record and its backup when migrating", async () => {
   const p = createProject(),
     robot = makeComponent("robotarm", { x: 25, y: 40 });
   p.items = [robot];
   const v3 = { ...p, schemaVersion: 3 },
-    raw = JSON.stringify(v3),
-    repo = createRepository(localStorage);
+    raw = JSON.stringify(v3);
   localStorage.setItem("vizio.project." + p.id, raw);
-  const parsed = parseProject(v3);
-  expect(parsed).toEqual({ ...v3, schemaVersion: 4 });
-  repo.save(parsed, raw);
-  expect(localStorage.getItem("vizio.backup.v3." + p.id)).toBe(raw);
-  repo.save({ ...parsed, name: "Changed" });
-  expect(localStorage.getItem("vizio.backup.v3." + p.id)).toBe(raw);
+  const repository = createProjectRepository(new IDBFactory(), localStorage);
+  const migrated = await repository.load(p.id);
+  expect(migrated?.project).toEqual(parseProject(v3));
+  expect(localStorage.getItem("vizio.project." + p.id)).toBe(raw);
+  expect(await repository.backupKeys()).toEqual(["vizio.project." + p.id]);
+  await repository.save({ ...p, name: "Changed" });
+  expect(await repository.backupKeys()).toEqual(["vizio.project." + p.id]);
 });

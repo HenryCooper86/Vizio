@@ -36,6 +36,6 @@ it("rejects missing parts and clears stale part selection on deletion and projec
   act(() => result.current.undo());
   expect(result.current.partSelection).toBeNull();
   act(() => result.current.selectRobotPart(r.id, "head"));
-  act(() => result.current.replaceProject(createProject("New")));
+  act(() => result.current.replaceProject(createProject("New"), result.current.committedProject));
   expect(result.current.partSelection).toBeNull();
 });

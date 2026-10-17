@@ -14,6 +14,8 @@ import {
   portableProjectSvg,
   projectSvg,
 } from "./export";
+import { markdownText as markdown } from "./text";
+import { calculateBudgets, fmtNumber, runtimeLabel } from "../budgets/budgets";
 
 export const BRIEF_FIELDS: [keyof ConceptBrief, string][] = [
   ["targetUser", "Target user"],
@@ -52,6 +54,7 @@ export function reviewSections(project: Project): Section[] {
     ["Linked connections", list(r.connectionIds, edgeName)],
   ];
   const findings = runChecks(project);
+  const budget = calculateBudgets(project);
   const portName = (itemId: string, id: string | undefined) => {
     const item = byId.get(itemId);
     return id
@@ -214,15 +217,276 @@ export function reviewSections(project: Project): Section[] {
           : [{ heading: "No findings in enabled packs", details: [] }]),
       ],
     },
+    {
+      title: "System budgets from declared inputs",
+      entries: [
+        {
+          heading: "Known totals and recording demand",
+          details: [
+            [
+              "Mission duration",
+              `${fmtNumber(budget.durationHours)} h${budget.durationAssumed ? " (assumed; not saved)" : ""}`,
+            ],
+            [
+              "Known component draw",
+              `${fmtNumber(budget.power.totalKnownDrawW)} W; omitted specifications are not zero`,
+            ],
+            [
+              "Connected usable battery energy",
+              budget.power.totalUsableWhOutOfRange
+                ? "Outside the supported numeric range"
+                : `${fmtNumber(budget.power.totalUsableWh)} Wh`,
+            ],
+            ["Limiting supplied-bus runtime", runtimeLabel(budget)],
+            [
+              "Known draw without a power source",
+              `${fmtNumber(budget.power.unconnectedDrawW)} W`,
+            ],
+            [
+              "Declared produced data",
+              `${fmtNumber(budget.data.totalRateMbps)} Mbps`,
+            ],
+            [
+              "Known recording volume",
+              budget.storage.volumeOutOfRange
+                ? "Outside the supported numeric range"
+                : `${fmtNumber(budget.storage.volumeGB, 3)} decimal GB`,
+            ],
+            [
+              "Declared storage",
+              `${fmtNumber(budget.storage.totalStorageGB)} decimal GB; disconnected networks cannot share capacity`,
+            ],
+            [
+              "Recording capacity",
+              budget.storage.fits === false
+                ? "At least one recording network exceeds its declared capacity"
+                : budget.storage.volumeOutOfRange
+                  ? "Unknown: recording volume is outside the supported numeric range"
+                  : budget.storage.fits === null
+                    ? "Unknown: no declared storage or incomplete recording inputs"
+                    : "Known demand fits its recording networks",
+            ],
+            [
+              "Producers without a recording path",
+              budget.storage.unreachable
+                .map(
+                  (item) =>
+                    `${item.label}: ${fmtNumber(item.dataRateMbps)} Mbps`,
+                )
+                .join("\n") || "None",
+            ],
+          ],
+        },
+        ...budget.power.buses.map((bus): Entry => ({
+          heading: `Power bus: ${bus.memberLabels.join(", ")}`,
+          details: [
+            [
+              "Known usable energy",
+              bus.usableWhOutOfRange
+                ? "Outside the supported numeric range"
+                : `${fmtNumber(bus.usableWh)} Wh`,
+            ],
+            ["Known draw", `${fmtNumber(bus.drawW)} W`],
+            [
+              "Known-data runtime",
+              bus.runtimeOutOfRange
+                ? "Outside the supported numeric range"
+                : bus.runtimeHours === null
+                  ? "Not computable from known data"
+                  : `${fmtNumber(bus.runtimeHours)} h; see uncertainty and ideal-bus assumptions`,
+            ],
+            [
+              "Unknown draw",
+              bus.unknownLoads.map((item) => item.label).join(", ") || "None",
+            ],
+            [
+              "Unknown battery capacity",
+              bus.unknownSources.map((item) => item.label).join(", ") || "None",
+            ],
+          ],
+        })),
+        ...budget.data.links.map((link): Entry => ({
+          heading: `Data link: ${link.endpointLabels.join(" ↔ ")}`,
+          details: [
+            ["Known endpoint traffic", `${fmtNumber(link.loadMbps)} Mbps`],
+            [
+              "Declared capacity",
+              link.capacityMbps === null
+                ? "Unknown"
+                : `${fmtNumber(link.capacityMbps)} Mbps (${link.capacityDeclaredBy === "one" ? "one-ended upper bound" : "both endpoints"})`,
+            ],
+            [
+              "Known overload",
+              link.oversubscribed
+                ? "Yes"
+                : "Not demonstrated; unknown specifications are not verified capacity",
+            ],
+            [
+              "Known utilization",
+              link.utilizationOutOfRange
+                ? "Outside the supported numeric range"
+                : link.utilization === null
+                  ? "Unknown or zero capacity"
+                  : `${fmtNumber(link.utilization * 100)}%`,
+            ],
+          ],
+        })),
+        ...budget.storage.islands
+          .filter((island) => island.targets.length)
+          .map((island): Entry => ({
+            heading: `Recording network: ${island.memberLabels.join(", ")}`,
+            details: [
+              ["Known rate", `${fmtNumber(island.rateMbps)} Mbps`],
+              [
+                "Known recording volume",
+                island.volumeOutOfRange
+                  ? "Outside the supported numeric range"
+                  : `${fmtNumber(island.volumeGB, 3)} decimal GB`,
+              ],
+              [
+                "Reachable capacity",
+                island.capacityGB === null
+                  ? "Unknown"
+                  : `${fmtNumber(island.capacityGB)} decimal GB`,
+              ],
+              [
+                "Missing rates",
+                island.unknownRateProducers
+                  .map((item) => item.label)
+                  .join(", ") || "None",
+              ],
+              [
+                "Capacity check",
+                island.fits === false
+                  ? "Known demand exceeds declared capacity"
+                  : island.volumeOutOfRange
+                    ? "Unknown: volume outside the supported numeric range"
+                    : island.fits === null
+                      ? "Unknown"
+                      : "Known demand fits",
+              ],
+            ],
+          })),
+        {
+          heading: "Unknown inputs and assumptions",
+          details: [
+            [
+              "Unknowns",
+              budget.rows
+                .filter((row) => row.unknownInputs.length)
+                .map((row) => `${row.label}: ${row.unknownInputs.join(", ")}`)
+                .join("\n") ||
+                "No relevant missing inputs identified by the budget model",
+            ],
+            ["Assumptions", budget.assumptions.join("\n")],
+          ],
+        },
+      ],
+    },
+    {
+      title: "Declared hardware and physical profiles",
+      entries: items
+        .filter((item) => item.kind !== "note")
+        .map((item): Entry => ({
+          heading: item.label || item.asset,
+          details: [
+            [
+              "Body behavior",
+              item.physical?.body ??
+                "Fixed obstacle by default; not a measured physical property",
+            ],
+            [
+              "Total rigid-body mass (kg, including mounted components)",
+              item.physical?.massKg === undefined
+                ? "Unknown"
+                : String(item.physical.massKg),
+            ],
+            [
+              "Friction coefficient",
+              item.physical?.friction === undefined
+                ? "Unknown; physics uses the disclosed simulation assumption"
+                : String(item.physical.friction),
+            ],
+            [
+              "Restitution",
+              item.physical?.restitution === undefined
+                ? "Unknown; physics uses the disclosed simulation assumption"
+                : String(item.physical.restitution),
+            ],
+            ["Physical source / evidence", specified(item.physical?.source)],
+            ...(item.kind === "component"
+              ? ([
+                  [
+                    "Power draw (W)",
+                    item.hardware?.powerW === undefined
+                      ? "Unknown"
+                      : String(item.hardware.powerW),
+                  ],
+                  [
+                    "Battery energy (Wh)",
+                    item.hardware?.batteryWh === undefined
+                      ? "Unknown"
+                      : String(item.hardware.batteryWh),
+                  ],
+                  [
+                    "Usable battery (%)",
+                    item.hardware?.usableBatteryPercent === undefined
+                      ? "100% theoretical assumption, not measured usable capacity"
+                      : String(item.hardware.usableBatteryPercent),
+                  ],
+                  [
+                    "Produced data (Mbps)",
+                    item.hardware?.dataRateMbps === undefined
+                      ? "Unknown"
+                      : String(item.hardware.dataRateMbps),
+                  ],
+                  [
+                    "Data capacity (Mbps)",
+                    item.hardware?.linkCapacityMbps === undefined
+                      ? "Unknown"
+                      : String(item.hardware.linkCapacityMbps),
+                  ],
+                  [
+                    "Storage capacity (decimal GB)",
+                    item.hardware?.storageGB === undefined
+                      ? "Unknown"
+                      : String(item.hardware.storageGB),
+                  ],
+                  [
+                    "Hardware source / evidence",
+                    specified(item.hardware?.source),
+                  ],
+                ] as [string, string][])
+              : []),
+          ],
+        })),
+    },
+    {
+      title: "Motion scenarios",
+      entries: project.motion?.scenarios.length
+        ? project.motion.scenarios.map((scenario) => ({
+            heading: scenario.name,
+            details: [
+              ["Duration", `${scenario.duration} s`],
+              [
+                "Keyframes",
+                scenario.keyframes
+                  .map(
+                    (frame) =>
+                      `${frame.time} s — roots: ${Object.keys(frame.poses).map(itemName).join(", ") || "none"}; robot joints: ${Object.keys(frame.joints).map(itemName).join(", ") || "none"}`,
+                  )
+                  .join("\n") || "No keyframes",
+              ],
+              [
+                "Boundary",
+                "Sampled motion and approximate collision bounds are not continuous collision detection or a physical clearance certification.",
+              ],
+            ] as [string, string][],
+          }))
+        : [{ heading: "No motion scenarios authored", details: [] }],
+    },
   ];
 }
-/** Encode raw HTML and Markdown control syntax in user-provided report text. */
-const markdown = (text: string) =>
-  text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/[\\`*_\[\]#|]/g, "\\$&");
 export function reviewMarkdown(project: Project): string {
   const lines = [
     `# ${markdown(project.name)} — engineering review`,

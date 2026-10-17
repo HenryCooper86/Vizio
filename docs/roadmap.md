@@ -39,4 +39,15 @@ Acceptance should include a reviewer explaining the recording/retrieval path and
 
 The first batch from the [Schematica adoption study](reviews/2026-10-13-schematica-adoption-study.md) expands named-revision comparisons to existing connection fields, mount anchors/offsets, spatial placement, brief/review records, scenes and advisory settings. It also retains complete review records and addressable connection details in compact assistant contexts. It uses the existing schema, revision storage and Apply/Undo behavior.
 
-Next: an interface workbench with sourced hardware profiles. Evidence freshness, assistant review-editing tools, baseline-aware reports, reusable assemblies and power budgets remain follow-up work described in the study.
+Next: an interface workbench with sourced hardware profiles. Evidence freshness, assistant review-editing tools and baseline-aware reports remain follow-up work described in the study.
+
+## Built: simulation and daily prototyping reliability
+
+- Named motion scenarios capture free-root poses and robot joints, with deterministic playback, cancellable time-sliced seeks, sampled collision timelines and explicit Keep/Reset.
+- Rapier rigid-body previews add gravity, ground contact, mass, friction and restitution using approximate rendered-mesh cuboids. Profiles are user-entered; this is not an engineering safety solver.
+- Collision findings support focus, isolation and visualization of the actual volumes checked.
+- Transactional IndexedDB saving adds revision comparisons, legacy backups and multi-tab conflict protection; temporary previews never autosave.
+- Declared hardware profiles drive power-bus runtime, data-link utilization and recording/storage-island budgets, with unknowns and numeric limits disclosed.
+- Reusable assemblies retain internal mounts, wiring, articulation and profiles; portable files include their referenced uploaded models.
+
+See the README for workflows and limits, and verification notes for exercised checks. Deployments use the existing [Lightsail release and rollback workflow](../ops/README.md).

@@ -10,7 +10,34 @@ import { parseImport } from "../storage/repository";
 import type { ModelRepository } from "../assets/modelStore";
 import { registerModel } from "../assets/modelStore";
 import { createProject } from "../model/projects";
+import type { Project } from "../model/types";
 import { Dialog } from "./Dialog";
+import { parseConceptBundle } from "../export/bundle";
+/** Point custom-model references at the ids storage actually kept when an
+ * atomic restore handed back a fresh id, without mutating the parsed source
+ * document. */
+function remapCustomModels(
+  project: Project,
+  ids: Map<string, string>,
+): Project {
+  const remap = (id: string) => ids.get(id) ?? id;
+  return {
+    ...project,
+    ...(project.vehicle?.customModelId
+      ? {
+          vehicle: {
+            ...project.vehicle,
+            customModelId: remap(project.vehicle.customModelId),
+          },
+        }
+      : {}),
+    items: project.items.map((item) =>
+      item.kind === "component" && item.customModelId
+        ? { ...item, customModelId: remap(item.customModelId) }
+        : item,
+    ),
+  };
+}
 export function ProjectDialog({
   projects,
   active,
@@ -43,24 +70,27 @@ export function ProjectDialog({
       if (parsed && typeof parsed === "object" && "vizioBundle" in parsed) {
         if (!modelStore)
           throw Error("Model storage is unavailable in this browser.");
-        const { parseConceptBundle } = await import("../export/bundle");
         const { project, models } = parseConceptBundle(text);
-        for (const model of models) {
-          try {
-            const meta = await modelStore.repository.restore(model);
-            registerModel(meta);
-          } catch (e) {
-            modelStore.refresh();
+        // Validate and restore the complete batch before registering metadata.
+        // Returned identities are aligned with the input, including conflicts.
+        const metas = await modelStore.repository
+          .restoreMany(models)
+          .catch((error: unknown) => {
             throw Error(
-              `Could not restore uploaded model “${model.name}”. The imported concept has not been opened. ${e instanceof Error ? e.message : "Model storage is unavailable."}`,
+              `Could not restore the uploaded models. The imported concept has not been opened. ${error instanceof Error ? error.message : "Model storage is unavailable."}`,
             );
-          }
-        }
+          });
+        const ids = new Map<string, string>();
+        metas.forEach((meta, index) => {
+          registerModel(meta);
+          if (meta.id !== models[index].id) ids.set(models[index].id, meta.id);
+        });
         modelStore.refresh();
-        if (projects.open(project)) onClose();
+        const adopted = ids.size ? remapCustomModels(project, ids) : project;
+        if (await projects.open(adopted)) onClose();
       } else {
         const p = parseImport(text);
-        if (projects.open(p)) onClose();
+        if (await projects.open(p)) onClose();
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not open this file.");
@@ -78,8 +108,8 @@ export function ProjectDialog({
           <button
             key={t.id}
             className="template-card"
-            onClick={() => {
-              if (projects.open(createTemplate(t.id))) onClose();
+            onClick={async () => {
+              if (await projects.open(createTemplate(t.id))) onClose();
             }}
             aria-label={`Use ${t.name} template`}
           >
@@ -99,8 +129,11 @@ export function ProjectDialog({
         className="project-create"
         onSubmit={(e) => {
           e.preventDefault();
-          if (projects.open(createProject(name.trim() || "Untitled concept")))
-            onClose();
+          void projects
+            .open(createProject(name.trim() || "Untitled concept"))
+            .then((opened) => {
+              if (opened) onClose();
+            });
         }}
       >
         <input
@@ -124,8 +157,8 @@ export function ProjectDialog({
             <button
               className="project-open"
               aria-label={`Open ${p.name}`}
-              onClick={() => {
-                if (p.id === active || projects.open(p)) onClose();
+              onClick={async () => {
+                if (p.id === active || (await projects.open(p))) onClose();
               }}
             >
               <svg
@@ -149,8 +182,8 @@ export function ProjectDialog({
               <div className="delete-confirm">
                 <span>Delete?</span>
                 <button
-                  onClick={() => {
-                    if (projects.remove(p.id)) setDeleting(null);
+                  onClick={async () => {
+                    if (await projects.remove(p.id)) setDeleting(null);
                   }}
                 >
                   Yes

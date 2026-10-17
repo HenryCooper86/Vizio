@@ -179,7 +179,7 @@ it.each(["unmount", "close", "switch"])(
       fireEvent.keyDown(screen.getByLabelText("Message"), { key: "Escape" });
     if (action === "switch")
       act(() =>
-        harness.editor().replaceProject(createProject("Other concept")),
+        harness.editor().replaceProject(createProject("Other concept"), harness.editor().committedProject),
       );
     await act(async () => {
       pending.resolve({ text: "Wrong project answer" });
@@ -416,7 +416,7 @@ it("cancels chat on connection changes and retains device configuration across p
     await pending.promise;
   });
   expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
-  act(() => harness.editor().replaceProject(createProject("Second")));
+  act(() => harness.editor().replaceProject(createProject("Second"), harness.editor().committedProject));
   expect(store.getKey()).toBe("device-key");
   expect(store.get().model).toBe("different-model");
   expect(screen.queryByText("Explain this concept")).toBeNull();

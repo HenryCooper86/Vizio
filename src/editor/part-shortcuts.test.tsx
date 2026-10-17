@@ -1,9 +1,10 @@
 import { expect, it, vi } from "vitest";
-import { act, render, fireEvent } from "@testing-library/react";
+import { act, render, fireEvent, waitFor } from "@testing-library/react";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
 import type { Editor } from "./useEditor";
 import { createProject, makeComponent } from "../model/projects";
-import { createRepository } from "../storage/repository";
+import { createProjectRepository } from "../storage/repository";
 const observed = vi.hoisted(() => ({ editor: null as Editor | null }));
 vi.mock("./useEditor", async (original) => {
   const actual = await original<typeof import("./useEditor")>();
@@ -16,14 +17,17 @@ vi.mock("./useEditor", async (original) => {
     },
   };
 });
-it("does not delete, duplicate or nudge a robot while a body part is selected", () => {
+it("does not delete, duplicate or nudge a robot while a body part is selected", async () => {
   const project = createProject(),
     robot = makeComponent("humanoid", { x: 100, y: 100 });
   project.items = [robot];
-  const repository = createRepository(localStorage);
-  repository.save(project);
+  const factory = new IDBFactory();
+  const repository = createProjectRepository(factory, localStorage);
+  await repository.save(project);
   repository.remember(project.id);
+  vi.stubGlobal("indexedDB", factory);
   render(<App />);
+  await waitFor(() => expect(observed.editor).not.toBeNull());
   act(() => observed.editor!.selectRobotPart(robot.id, "left-forearm"));
   const before = observed.editor!.project;
   fireEvent.keyDown(window, { key: "Delete" });

@@ -1,9 +1,11 @@
-import { modelMeta } from "./modelStore";
+import { modelMeta, safeModelPreview } from "./modelStore";
 
 /**
  * Artwork for uploaded models: the stored isometric preview when the model is
  * on this device, otherwise a neutral crate glyph that keeps projects legible
  * after an upload is deleted or a JSON import travels between devices.
+ * Previews are filtered to embedded raster images, so a legacy record can
+ * never make the canvas request a remote or scripted resource.
  */
 export function CustomArt({
   customModelId,
@@ -13,14 +15,15 @@ export function CustomArt({
   color: string;
 }) {
   const meta = modelMeta(customModelId);
-  if (meta?.preview)
+  const preview = safeModelPreview(meta?.preview);
+  if (preview)
     return (
       <image
         x={0}
         y={0}
         width={100}
         height={100}
-        href={meta.preview}
+        href={preview}
         preserveAspectRatio="xMidYMid meet"
       />
     );

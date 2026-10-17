@@ -39,7 +39,7 @@ Commit the code first. From the repository root:
 VIZIO_SSH_KEY=/absolute/path/to/your-key.pem ./ops/deploy-lightsail.sh
 ```
 
-The script requires a clean working tree, runs tests/build, uploads `dist` plus the relay server, creates a timestamped release directory, switches the current symlink atomically, restarts the relay, checks its no-key health endpoint, and compares the server response against the uploaded index. A failed health check restores the preceding release and restarts its relay, or stops the relay if the preceding release predates it. On a first deployment it removes the current link. Set `VIZIO_HOST` only when intentionally deploying to a different configured host. Keep the SSH key outside this repository.
+The script requires a clean working tree, runs all frontend tests with two workers plus the relay tests and production build, uploads `dist` plus the relay server, creates a timestamped release directory, switches the current symlink atomically, restarts the relay, checks its no-key health endpoint, and compares the server response against the uploaded index. A failed health check restores the preceding release and restarts its relay, or stops the relay if the preceding release predates it. On a first deployment it removes the current link. Set `VIZIO_HOST` only when intentionally deploying to a different configured host. Keep the SSH key outside this repository.
 
 ## Rollback
 

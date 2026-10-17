@@ -58,9 +58,7 @@ export function makeComponent(
     height: a.height,
     rotation: 0,
     label:
-      asset === "custom"
-        ? (modelMeta(customModelId)?.name ?? a.name)
-        : a.name,
+      asset === "custom" ? (modelMeta(customModelId)?.name ?? a.name) : a.name,
     color: asset === "lidar" ? "#E48937" : "#246BCE",
     locked: false,
     ...(supportsCoverage(asset)
@@ -91,7 +89,7 @@ export function makeNote(point: Point): NoteItem {
 export function createProject(name = "Untitled concept"): Project {
   const now = new Date().toISOString();
   return {
-    schemaVersion: 4,
+    schemaVersion: 5,
     groups: [],
     id: createId(),
     name,

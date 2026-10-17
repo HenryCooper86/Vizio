@@ -31,9 +31,13 @@ export function TextField({
     },
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === "Escape") {
+        e.stopPropagation();
         cancelled.current = true;
         setDraft(value);
         (e.target as HTMLElement).blur();
+        (e.target as HTMLElement)
+          .closest<HTMLElement>('[role="dialog"]')
+          ?.focus();
       }
       if (e.key === "Enter" && !multiline) (e.target as HTMLElement).blur();
     },
@@ -90,9 +94,11 @@ export function NumberField({
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
         if (e.key === "Escape") {
+          e.stopPropagation();
           cancelled.current = true;
           setDraft(String(value));
           e.currentTarget.blur();
+          e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus();
         }
       }}
     />

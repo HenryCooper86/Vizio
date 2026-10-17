@@ -1,0 +1,141 @@
+/* Hardware/physical profile panels and the system-budgets dialog */
+
+.profile-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 2px;
+  border-top: 1px solid #e4ebf1;
+}
+.profile-panel .section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-panel .hint {
+  margin: 0;
+}
+.profile-panel select {
+  width: 100%;
+}
+
+/* Inspector authored fields lock together while a gesture owns the preview */
+fieldset.inspector-fields {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+fieldset.inspector-fields:disabled {
+  opacity: 0.6;
+}
+
+.budget-body {
+  padding: 4px 6px 8px;
+  max-height: min(64vh, 620px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+.budget-body > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.budget-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+}
+.budget-duration {
+  max-width: 220px;
+}
+.budget-empty {
+  font-size: 13px;
+  color: #617583;
+}
+.budget-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.budget-cards section {
+  border: 1px solid #e4ebf1;
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.budget-cards h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: #263746;
+  margin: 0 0 2px;
+}
+.budget-cards dl {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.budget-cards dl > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.budget-cards dt {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #8499ab;
+}
+.budget-cards dd {
+  margin: 0;
+  font-size: 13px;
+  color: #263746;
+  overflow-wrap: anywhere;
+}
+.budget-caveat {
+  color: #8499ab;
+}
+.budget-warning dd,
+.budget-flag {
+  color: #a8601b;
+}
+.budget-flag {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12.5px;
+  margin: 0;
+}
+.budget-flag svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #e48937;
+}
+.budget-over td {
+  color: #a8601b;
+  background: #fdf6ec;
+}
+.budget-unknowns,
+.budget-assumptions {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: #4d6578;
+  line-height: 1.45;
+}

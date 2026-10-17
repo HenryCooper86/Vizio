@@ -28,6 +28,8 @@ export type JointHandle = {
   controlId: string;
   unit: "deg" | "mm";
   value: number;
+  min: number;
+  max: number;
   origin: T.Vector3;
   axis: T.Vector3;
   radius: number;
@@ -140,18 +142,21 @@ export function createRobotJointControls(
         a.config.axis.toArray(),
       );
       a.last = direction;
-    } else
-      a.value =
-        a.config.value +
-        (point.sub(a.start).dot(a.config.axis) * 1000) /
-          a.config.scale /
-          a.config.gain;
+    } else {
+      a.value +=
+        (point.clone().sub(a.start).dot(a.config.axis) * 1000) /
+        a.config.scale /
+        a.config.gain;
+      a.start.copy(point);
+    }
+    a.value = T.MathUtils.clamp(a.value, a.config.min, a.config.max);
     callbacks.preview(a.value);
   };
   const up = (e: PointerEvent) => {
     if (!active || active.pointer !== e.pointerId) return;
     e.stopImmediatePropagation();
     active = null;
+    update(config);
     callbacks.commit();
     setOrbit(true);
     if (element.hasPointerCapture?.(e.pointerId))
@@ -170,6 +175,31 @@ export function createRobotJointControls(
   element.addEventListener("lostpointercapture", cancelPointer);
   window.addEventListener("blur", cancel);
   window.addEventListener("keydown", key, true);
+  function update(next: JointHandle | null) {
+    if (!next) {
+      cancel();
+      config = null;
+      root.visible = false;
+      return;
+    }
+    // Keep the latest preview for the next drag, but freeze this drag's plane.
+    config = next;
+    if (active) return;
+    root.visible = true;
+    root.position.copy(next.origin);
+    root.scale.setScalar(next.radius);
+    root.quaternion.setFromUnitVectors(
+      new T.Vector3(
+        next.unit === "deg" ? 0 : 1,
+        0,
+        next.unit === "deg" ? 1 : 0,
+      ),
+      next.axis,
+    );
+    ring.visible = next.unit === "deg";
+    line.visible = next.unit === "mm";
+    knob.position.set(1, 0, 0);
+  }
   return {
     setVisible(visible: boolean) {
       const previous = root.visible;
@@ -177,30 +207,7 @@ export function createRobotJointControls(
       return previous;
     },
     cancel,
-    update(next: JointHandle | null) {
-      if (!next) {
-        cancel();
-        config = null;
-        root.visible = false;
-        return;
-      }
-      if (active) return;
-      config = next;
-      root.visible = true;
-      root.position.copy(next.origin);
-      root.scale.setScalar(next.radius);
-      root.quaternion.setFromUnitVectors(
-        new T.Vector3(
-          next.unit === "deg" ? 0 : 1,
-          0,
-          next.unit === "deg" ? 1 : 0,
-        ),
-        next.axis,
-      );
-      ring.visible = next.unit === "deg";
-      line.visible = next.unit === "mm";
-      knob.position.set(1, 0, 0);
-    },
+    update,
     dispose() {
       cancel();
       scene.remove(root);

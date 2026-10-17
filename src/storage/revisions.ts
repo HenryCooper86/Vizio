@@ -63,7 +63,7 @@ function failure(error: unknown) {
 export function createRevisionRepository(
   factory: IDBFactory | undefined,
   { maxPerProject = REVISION_LIMIT, maxBytes = REVISION_BYTES } = {},
-) {
+): RevisionRepository {
   function open() {
     return new Promise<IDBDatabase>((resolve, reject) => {
       if (!factory) {
@@ -251,7 +251,18 @@ export function createRevisionRepository(
     },
   };
 }
-export type RevisionRepository = ReturnType<typeof createRevisionRepository>;
+export interface RevisionRepository {
+  list(projectId: string): Promise<{
+    revisions: NamedRevision[];
+    unreadableCount: number;
+  }>;
+  load(projectId: string, id: string): Promise<NamedRevision>;
+  save(
+    project: Project,
+    label: string,
+    kind?: NamedRevision["kind"],
+  ): Promise<NamedRevision>;
+}
 export function browserRevisionRepository() {
   try {
     return createRevisionRepository(window.indexedDB);

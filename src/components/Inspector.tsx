@@ -16,8 +16,13 @@ import {
 } from "../assets/interactions";
 import type { ComponentAsset, ComponentItem } from "../model/types";
 import type { MountPoint } from "../assets/interactions";
+import {
+  HardwareProfileFields,
+  PhysicalProfileFields,
+} from "./HardwareProfiles";
 import { MultiInspector } from "./MultiInspector";
 import { PlatformMounts } from "./PlatformMounts";
+import "./budgets.css";
 import { SpatialFields } from "../spatial/SpatialFields";
 import {
   SlidersHorizontal,
@@ -130,7 +135,7 @@ export function Inspector({
         ) : editor.selectedIds.length > 1 && mode === "2d" ? (
           <MultiInspector editor={editor} />
         ) : item ? (
-          <>
+          <fieldset className="inspector-fields" disabled={editor.isGesturing}>
             <div className="selected-summary">
               <span className="selected-art">
                 {item.kind === "component" ? (
@@ -192,7 +197,11 @@ export function Inspector({
               </label>
             )}
             {mode === "3d" && item.kind !== "note" && (
-              <SpatialFields editor={editor} item={item} />
+              <SpatialFields
+                editor={editor}
+                item={item}
+                enabled={poseEnabled && !editor.isGesturing}
+              />
             )}
             {mode === "3d" && item.kind === "note" && (
               <p className="mode-note">Notes are edited on the 2D layout.</p>
@@ -435,6 +444,20 @@ export function Inspector({
                 )}
               </div>
             )}
+            {item.kind === "component" && (
+              <HardwareProfileFields
+                editor={editor}
+                item={item}
+                disabled={item.locked || editor.isGesturing}
+              />
+            )}
+            {item.kind !== "note" && (
+              <PhysicalProfileFields
+                editor={editor}
+                item={item}
+                disabled={item.locked || editor.isGesturing}
+              />
+            )}
             <div className="item-actions">
               <button
                 disabled={item.locked || item.kind === "vehicle"}
@@ -481,9 +504,9 @@ export function Inspector({
                 </button>
               </div>
             )}
-          </>
+          </fieldset>
         ) : edge ? (
-          <>
+          <fieldset className="inspector-fields" disabled={editor.isGesturing}>
             <div className="selected-summary">
               <strong>System connection</strong>
             </div>
@@ -608,7 +631,7 @@ export function Inspector({
             >
               <Trash2 size={16} /> Delete connection
             </button>
-          </>
+          </fieldset>
         ) : (
           <div className="inspector-empty">
             <span>

@@ -3,9 +3,8 @@ import {
   encodeShareLink,
   decodeShareFragment,
   isShareFragment,
-  bytesToBase64Url,
-  base64UrlToBytes,
 } from "./share";
+import { bytesToBase64Url, base64UrlToBytes } from "./base64url";
 import { createProject, makeComponent, makeVehicle } from "../model/projects";
 
 const project = createProject("Shared concept");

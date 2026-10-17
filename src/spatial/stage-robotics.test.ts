@@ -166,3 +166,107 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   stage.dispose();
   host.remove();
 });
+
+it("checks edited geometry and hides collision overlays during presentation and exports", async () => {
+  let frame: FrameRequestCallback = () => {};
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const host = document.createElement("div");
+  Object.defineProperties(host, {
+    clientWidth: { value: 800 },
+    clientHeight: { value: 600 },
+  });
+  document.body.append(host);
+  const collisions = vi.fn();
+  const stage = createStage(host, {
+    beforePointer: () => {},
+    select: () => {},
+    begin: () => {},
+    preview: () => {},
+    commit: () => {},
+    cancel: () => {},
+    failure: () => {},
+    collisions,
+  });
+  try {
+    const project = createProject();
+    project.vehicle = null;
+    const a = makeComponent("camera", { x: 0, y: 0 });
+    const b = makeComponent("camera", { x: 0, y: 0 });
+    a.pose3d = b.pose3d = {
+      x: 0,
+      y: 1,
+      z: 0,
+      rx: 0,
+      ry: 0,
+      rz: 0,
+      scale: 1,
+    };
+    project.items = [a, b];
+    const original = JSON.stringify(project);
+    stage.update(project, null);
+    expect(collisions).not.toHaveBeenCalled();
+    stage.setCollisionChecking(true);
+    expect(collisions).toHaveBeenLastCalledWith([
+      expect.objectContaining({
+        a: expect.objectContaining({ itemId: expect.any(String) }),
+        b: expect.objectContaining({ itemId: expect.any(String) }),
+      }),
+    ]);
+    const finding = collisions.mock.lastCall![0][0];
+    expect(new Set([finding.a.itemId, finding.b.itemId])).toEqual(
+      new Set([a.id, b.id]),
+    );
+    frame(performance.now());
+    const layer = (rendered.scene as T.Scene).getObjectByName(
+      "collision-highlights",
+    )!;
+    expect(layer.visible).toBe(true);
+    expect(layer.children).toHaveLength(2);
+    stage.setExplosion(0.8);
+    frame(performance.now());
+    expect(layer.visible).toBe(false);
+    stage.setExplosion(0);
+    frame(performance.now());
+    expect(layer.visible).toBe(true);
+    stage.setRecording(true);
+    expect(layer.visible).toBe(false);
+    stage.setRecording(false);
+    expect(layer.visible).toBe(true);
+    const canvas = stage.getCanvas();
+    let exportedCollisions = true;
+    vi.spyOn(canvas, "toBlob").mockImplementation((callback) => {
+      exportedCollisions = layer.visible;
+      callback(null);
+    });
+    await expect(stage.screenshot()).rejects.toThrow("Could not capture");
+    expect(exportedCollisions).toBe(false);
+    expect(layer.visible).toBe(true);
+    expect(JSON.stringify(project)).toBe(original);
+    stage.update(
+      {
+        ...project,
+        items: [a, { ...b, pose3d: { ...b.pose3d, x: 10 } }],
+      },
+      null,
+    );
+    frame(performance.now());
+    expect(collisions).toHaveBeenLastCalledWith([]);
+    expect(layer.children).toHaveLength(0);
+    stage.setCollisionChecking(false);
+    expect(layer.visible).toBe(false);
+  } finally {
+    stage.dispose();
+    host.remove();
+  }
+});

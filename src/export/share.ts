@@ -1,5 +1,6 @@
 import { parseProject } from "../model/schema";
 import type { Project } from "../model/types";
+import { bytesToBase64Url, base64UrlToBytes } from "./base64url";
 
 /**
  * Share links carry a whole concept in the URL fragment: the project JSON,
@@ -9,24 +10,6 @@ import type { Project } from "../model/types";
  */
 
 export const SHARE_LIMIT_CHARS = 1_500_000;
-
-export function bytesToBase64Url(bytes: Uint8Array) {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk)
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export function base64UrlToBytes(value: string) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const binary = atob(
-    normalized + "=".repeat((4 - (normalized.length % 4)) % 4),
-  );
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
 
 async function deflate(text: string): Promise<Uint8Array | null> {
   const Compression = globalThis.CompressionStream;

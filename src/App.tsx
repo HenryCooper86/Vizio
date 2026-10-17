@@ -16,6 +16,7 @@ import {
   forgetModel,
   type CustomModelKind,
   type CustomModelMeta,
+  type ModelRepository,
 } from "./assets/modelStore";
 import type { ComponentAsset, Project } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
@@ -39,11 +40,20 @@ import {
   FileText,
   ClipboardList,
 } from "lucide-react";
-import { browserRepository, initialProject } from "./storage/repository";
+import {
+  browserProjectRepository,
+  initialProject,
+  parseImport,
+  type InitialProject,
+  type ProjectRepository,
+} from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { RevisionDialog } from "./components/RevisionDialog";
-import { browserRevisionRepository } from "./storage/revisions";
+import {
+  browserRevisionRepository,
+  type RevisionRepository,
+} from "./storage/revisions";
 const AssistantPanel = lazy(() =>
   import("./components/AssistantPanel").then((module) => ({
     default: module.AssistantPanel,
@@ -60,13 +70,67 @@ import { Dialog } from "./components/Dialog";
 import { isShareFragment, decodeShareFragment } from "./export/share";
 export default function App() {
   useInputModality();
-  const [repository] = useState(browserRepository),
+  const [repository] = useState(browserProjectRepository),
     [revisionRepository] = useState(browserRevisionRepository),
     [modelRepository] = useState(browserModelRepository),
-    [customModels, setCustomModels] = useState<CustomModelMeta[]>([]),
-    [initial] = useState(() => initialProject(repository)),
-    editor = useEditor(initial),
-    projects = useProjects(editor, repository);
+    [boot, setBoot] = useState<InitialProject | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    // Storage is read before the editor mounts, so autosaving always starts
+    // from the document and revision actually on disk.
+    void initialProject(repository).then((result) => {
+      if (!cancelled) setBoot(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [repository]);
+  if (!boot)
+    return (
+      <div
+        role="status"
+        aria-label="Opening Vizio"
+        style={{
+          height: "100dvh",
+          display: "grid",
+          placeItems: "center",
+          background: "#eef3f7",
+        }}
+      >
+        Opening Vizio…
+      </div>
+    );
+  return (
+    <Studio
+      repository={repository}
+      revisionRepository={revisionRepository}
+      modelRepository={modelRepository}
+      initial={boot}
+    />
+  );
+}
+
+function Studio({
+  repository,
+  revisionRepository,
+  modelRepository,
+  initial,
+}: {
+  repository: ProjectRepository;
+  revisionRepository: RevisionRepository;
+  modelRepository: ModelRepository;
+  initial: InitialProject;
+}) {
+  const [customModels, setCustomModels] = useState<CustomModelMeta[]>([]);
+  const editor = useEditor(initial.project);
+  const loadModels = useCallback(async () => {
+    const models = await modelRepository.list();
+    registerModels(models);
+    setCustomModels(models);
+  }, [modelRepository]);
+  const projects = useProjects(editor, repository, initial, {
+    beforeRead: loadModels,
+  });
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [poseAvailability, setPoseAvailability] = useState<{
     enabled: boolean;
@@ -135,28 +199,12 @@ export default function App() {
     return () => window.removeEventListener("hashchange", consume);
   }, []);
   function refreshModels() {
-    modelRepository
-      .list()
-      .then((models) => {
-        registerModels(models);
-        setCustomModels(models);
-      })
-      .catch(() => {});
+    void loadModels().catch(() => {
+      setActionError(
+        "Uploaded-model metadata could not be refreshed. Your current project is still here; export a backup before reloading.",
+      );
+    });
   }
-  useEffect(() => {
-    let cancelled = false;
-    modelRepository
-      .list()
-      .then((models) => {
-        if (cancelled) return;
-        registerModels(models);
-        setCustomModels(models);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [modelRepository]);
   async function uploadModel(file: File, kind: CustomModelKind, name: string) {
     const bytes = await file.arrayBuffer();
     const { renderModelPreview } = await import("./spatial/customModels");
@@ -174,7 +222,10 @@ export default function App() {
     try {
       await modelRepository.remove(id);
     } catch {
-      // A device-level failure still clears the local registry so the UI stays truthful.
+      setActionError(
+        "Could not delete the uploaded model. It remains available on this device; try again when storage is working.",
+      );
+      return;
     }
     forgetModel(id);
     setCustomModels((models) => models.filter((m) => m.id !== id));
@@ -318,6 +369,9 @@ export default function App() {
     return () => window.removeEventListener("keydown", key);
   }, [editor, mode]);
   function add(asset: ComponentAsset, customModelId?: string) {
+    // A live preview owns the document; adding under it would be dropped by
+    // dispatch and the new selection would point at nothing.
+    if (editor.isGesturing) return;
     const rect = document
         .querySelector(".drawing-surface")
         ?.getBoundingClientRect(),
@@ -328,7 +382,7 @@ export default function App() {
       item = makeComponent(asset, p, customModelId);
     if (mode === "3d")
       item.pose3d = { ...poseFor(item, editor.project), x: 0, z: 0 };
-    editor.dispatch({ type: "add", item });
+    if (!editor.dispatch({ type: "add", item })) return;
     editor.setSelection(item.id);
     workspace.dismissCompact("library");
     if (asset === "custom") return;
@@ -372,8 +426,8 @@ export default function App() {
             className="workspace-button"
             aria-label="Open projects"
             onClick={() => {
-              projects.flush();
-              projects.refresh();
+              void projects.flush();
+              void projects.refresh();
               setProjectDialog(true);
             }}
           >
@@ -404,7 +458,7 @@ export default function App() {
               <span>Review</span>
             </button>
             <ExportMenu
-              project={editor.project}
+              project={editor.committedProject}
               onError={setActionError}
               bundleStore={modelRepository}
             />
@@ -489,23 +543,21 @@ export default function App() {
               <button onClick={() => setSharedProject(null)}>Not now</button>
               <button
                 className="primary-button"
-                onClick={() => {
-                  import("./storage/repository").then(({ parseImport }) => {
-                    try {
-                      const clone = parseImport(JSON.stringify(sharedProject));
-                      if (projects.open(clone)) setSharedProject(null);
-                      else
-                        setActionError(
-                          "The shared concept could not be saved on this device.",
-                        );
-                    } catch (e) {
+                onClick={async () => {
+                  try {
+                    const clone = parseImport(JSON.stringify(sharedProject));
+                    if (await projects.open(clone)) setSharedProject(null);
+                    else
                       setActionError(
-                        e instanceof Error
-                          ? e.message
-                          : "The shared concept could not be read.",
+                        "The shared concept could not be saved on this device.",
                       );
-                    }
-                  });
+                  } catch (e) {
+                    setActionError(
+                      e instanceof Error
+                        ? e.message
+                        : "The shared concept could not be read.",
+                    );
+                  }
                 }}
               >
                 Open concept
@@ -547,7 +599,7 @@ export default function App() {
         >
           <ReviewReportDialog
             key={editor.project.id}
-            project={editor.project}
+            project={editor.committedProject}
             onClose={() => setReviewReportOpen(false)}
             onBack={() => {
               setReviewReportOpen(false);
@@ -599,6 +651,7 @@ export default function App() {
               customModels,
               onUploadModel: uploadModel,
               onDeleteModel: deleteModel,
+              onModelsChange: refreshModels,
               onVehicle: (asset, customModelId) => {
                 editor.dispatch({
                   type: "setVehicle",

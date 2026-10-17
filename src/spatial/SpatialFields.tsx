@@ -5,9 +5,11 @@ import { poseFor } from "./layout";
 export function SpatialFields({
   editor,
   item,
+  enabled = true,
 }: {
   editor: Editor;
   item: Item;
+  enabled?: boolean;
 }) {
   const pose = poseFor(item, editor.project);
   return (
@@ -30,7 +32,7 @@ export function SpatialFields({
             <NumberField
               label={`3D ${label}`}
               value={pose[key]}
-              disabled={item.locked}
+              disabled={item.locked || !enabled}
               precision={key.startsWith("r") ? 2 : 3}
               step={key.startsWith("r") ? 5 : key === "scale" ? 0.01 : 0.001}
               min={key === "scale" ? 0.05 : undefined}

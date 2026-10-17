@@ -1,11 +1,20 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
+
+/** Mount the studio through its async startup boundary. */
+async function openStudio() {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  const view = render(<App />);
+  await screen.findByRole("combobox", { name: "Asset collection" });
+  return view;
+}
 
 it("switches native control focus styling between pointer and keyboard without losing selection", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   const select = screen.getByRole("combobox", { name: "Asset collection" });
   await user.selectOptions(select, "compact");
   expect(select).toHaveValue("compact");
@@ -37,7 +46,7 @@ it("switches native control focus styling between pointer and keyboard without l
 it("recognizes keyboard input inside panels that stop propagation and removes listeners on unmount", async () => {
   const user = userEvent.setup();
   document.documentElement.dataset.inputModality = "keyboard";
-  const view = render(<App />);
+  const view = await openStudio();
   await user.click(screen.getByRole("button", { name: "AI assistant" }));
   const message = await screen.findByRole(
     "textbox",

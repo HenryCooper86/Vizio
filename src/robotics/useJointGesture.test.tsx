@@ -56,7 +56,10 @@ it("rejects locked robots and discards an in-flight edit on project replacement"
     result.current.joint.preview(60);
   });
   const next = createProject("New");
-  act(() => result.current.editor.replaceProject(next));
+  act(() => {
+    result.current.editor.cancelGesture();
+    result.current.editor.replaceProject(next, result.current.editor.committedProject);
+  });
   act(() => result.current.joint.commit());
   expect(result.current.editor.project).toBe(next);
 });

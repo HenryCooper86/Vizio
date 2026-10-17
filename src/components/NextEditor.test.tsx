@@ -1,6 +1,7 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
 import { useEditor } from "../editor/useEditor";
 import { createStarterProject } from "../model/projects";
@@ -29,7 +30,9 @@ it("edits spatial position through the 3D inspector", async () => {
 });
 it("groups a multi-selection and restores it with undo after bulk deletion", async () => {
   const user = userEvent.setup();
+  vi.stubGlobal("indexedDB", new IDBFactory());
   render(<App />);
+  await screen.findByRole("button", { name: "Select Front radar" });
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   fireEvent.click(screen.getByRole("button", { name: "Select Left camera" }), {
     shiftKey: true,

@@ -66,7 +66,7 @@ export default function ConceptReviewDialog({
   onClose: () => void;
 }) {
   const [preview, setPreview] = useState(false);
-  const project = editor.project,
+  const project = editor.committedProject,
     review = project.review ?? emptyReview();
   const expectedReview = JSON.stringify(project.review ?? null);
   const commit = (next: ConceptReview) =>
@@ -115,7 +115,13 @@ export default function ConceptReviewDialog({
     );
   return (
     <Dialog title="Concept brief" onClose={onClose}>
-      <div className="concept-review">
+      {editor.isGesturing && (
+        <p role="status">
+          Finish the active edit or Reset / Keep the simulation pose before
+          editing the brief.
+        </p>
+      )}
+      <fieldset className="concept-review" disabled={editor.isGesturing}>
         <div className="review-intro">
           <div>
             <span className="review-eyebrow">CONCEPT → ENGINEERING REVIEW</span>
@@ -378,7 +384,7 @@ export default function ConceptReviewDialog({
         <p className="review-help">
           Edits save with this concept and support Undo from the workspace.
         </p>
-      </div>
+      </fieldset>
     </Dialog>
   );
 }

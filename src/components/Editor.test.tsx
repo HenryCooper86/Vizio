@@ -1,10 +1,17 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
+/** Mount the studio through its async startup boundary. */
+async function openStudio() {
+  vi.stubGlobal("indexedDB", new IDBFactory());
+  render(<App />);
+  await screen.findByRole("button", { name: "Select Front radar" });
+}
 it("keeps selected items intact while backspacing a field", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   const input = screen.getByRole("textbox", { name: "Component label" });
   await user.click(input);
@@ -13,7 +20,7 @@ it("keeps selected items intact while backspacing a field", async () => {
 });
 it("finds aliases and adds an IVI display", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.type(
     screen.getByRole("searchbox", { name: "Search components" }),
     "infotainment",
@@ -25,7 +32,7 @@ it("finds aliases and adds an IVI display", async () => {
 });
 it("supports keyboard nudges, deletion and undo", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   const x = screen.getByRole("spinbutton", { name: "X position" });
   expect(x).toHaveValue(508);
@@ -42,7 +49,7 @@ it("supports keyboard nudges, deletion and undo", async () => {
 });
 it("disables locked vehicle geometry and preserves components through view changes", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(
     screen.getByRole("button", { name: "Select Passenger car" }),
   );
@@ -54,7 +61,7 @@ it("disables locked vehicle geometry and preserves components through view chang
 });
 it("cancels text and numeric drafts with Escape instead of committing them", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   await user.click(screen.getByRole("button", { name: "Select Front radar" }));
   const label = screen.getByRole("textbox", { name: "Component label" });
   await user.clear(label);
@@ -70,8 +77,8 @@ it("cancels text and numeric drafts with Escape instead of committing them", asy
   await user.keyboard("{Escape}");
   expect(x).toHaveValue(508);
 });
-it("edits connection kind and medium with stale fields cleared", () => {
-  render(<App />);
+it("edits connection kind and medium with stale fields cleared", async () => {
+  await openStudio();
   fireEvent.pointerDown(document.querySelector("path[data-hit-id]")!, {
     pointerId: 1,
     button: 0,
@@ -95,7 +102,7 @@ it(
   "offers the placement card when adding in the 3D workspace",
   { timeout: 30000 },
   async () => {
-    render(<App />);
+    await openStudio();
     fireEvent.click(screen.getByRole("button", { name: "Open 3D workspace" }));
     await waitFor(() => expect(screen.getByText("3D concept")).toBeInTheDocument(), {
       timeout: 20000,
@@ -113,8 +120,8 @@ it(
     expect(screen.queryByRole("dialog", { name: "Mount Camera" })).toBeNull();
   },
 );
-it("lists prototype checks and selects the finding's item", () => {
-  render(<App />);
+it("lists prototype checks and selects the finding's item", async () => {
+  await openStudio();
   const panel = screen.getByLabelText("Prototype checks");
   const warning = within(panel).getAllByRole("button", {
     name: /no power connection/i,
@@ -125,7 +132,7 @@ it("lists prototype checks and selects the finding's item", () => {
   ).toBeInTheDocument();
 });
 it("opens the wiring summary from the export menu", async () => {
-  render(<App />);
+  await openStudio();
   fireEvent.click(screen.getByRole("button", { name: "Export concept" }));
   fireEvent.click(screen.getByRole("button", { name: /Wiring summary/i }));
   const dialog = await screen.findByRole("dialog", { name: "Wiring summary" });
@@ -141,7 +148,7 @@ it("opens the wiring summary from the export menu", async () => {
 
 it("mounts the selected part with the M key and reports when nothing fits", async () => {
   const user = userEvent.setup();
-  render(<App />);
+  await openStudio();
   // The starter's cameras are free; the roof is taken by the lidar, so M
   // lands the camera on the next free sensor mount (windshield).
   await user.click(screen.getByRole("button", { name: "Select Left camera" }));

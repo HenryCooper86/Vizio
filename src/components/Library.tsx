@@ -12,6 +12,9 @@ import { ComponentArt } from "../assets/ComponentArt";
 import { VehicleArt, vehicleArtViewBox } from "../assets/VehicleArt";
 import { CustomArt } from "../assets/CustomArt";
 import type { ComponentAsset, VehicleAsset, VisualStyle } from "../model/types";
+import type { Editor } from "../editor/useEditor";
+import { AssembliesPanel } from "./AssembliesPanel";
+
 export function Library({
   style = "realistic",
   onAdd,
@@ -23,6 +26,8 @@ export function Library({
   onUploadModel,
   onDeleteModel,
   embedded = false,
+  editor,
+  onModelsChange,
 }: {
   style?: VisualStyle;
   onAdd: (id: ComponentAsset, customModelId?: string) => void;
@@ -38,11 +43,22 @@ export function Library({
     name: string,
   ) => Promise<void>;
   onDeleteModel?: (id: string) => void;
+  /** Present when the library runs inside a concept workspace; enables the
+   * reusable Assemblies tab. */
+  editor?: Editor;
+  /** Notified when the Assemblies tab restores uploaded models from an
+   * imported file, so model lists can refresh. */
+  onModelsChange?: () => void;
 }) {
+  // A live gesture (e.g. a physics preview) owns the editor; catalog actions
+  // that dispatch would be swallowed while it selects stale ids, so they wait.
+  const gestureLock = editor?.isGesturing ?? false;
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState("all"),
     [collection, setCollection] = useState("all"),
-    [tab, setTab] = useState<"parts" | "vehicles" | "custom">("parts"),
+    [tab, setTab] = useState<"parts" | "vehicles" | "custom" | "assemblies">(
+      "parts",
+    ),
     [uploadKind, setUploadKind] = useState<CustomModelKind>("component"),
     [uploadName, setUploadName] = useState(""),
     [uploadError, setUploadError] = useState("");
@@ -108,6 +124,14 @@ export function Library({
         >
           Models <span>{customModels.length}</span>
         </button>
+        {editor && (
+          <button
+            className={tab === "assemblies" ? "active" : ""}
+            onClick={() => setTab("assemblies")}
+          >
+            Assemblies
+          </button>
+        )}
       </div>
       {tab === "parts" ? (
         <>
@@ -179,7 +203,8 @@ export function Library({
                 aria-label={`Add ${a.name}`}
                 title={a.description}
                 onClick={() => onAdd(a.id)}
-                draggable
+                disabled={gestureLock}
+                draggable={!gestureLock}
                 onDragStart={(e) => {
                   e.dataTransfer.setData("application/vizio-asset", a.id);
                   e.dataTransfer.effectAllowed = "copy";
@@ -224,7 +249,8 @@ export function Library({
                     aria-label={`Add ${m.name}`}
                     title="Uploaded GLB model"
                     onClick={() => onAdd("custom", m.id)}
-                    draggable
+                    disabled={gestureLock}
+                    draggable={!gestureLock}
                     onDragStart={(e) => {
                       e.dataTransfer.setData(
                         "application/vizio-asset",
@@ -342,12 +368,21 @@ export function Library({
                 onChange={(e) => setUploadName(e.target.value)}
               />
             </label>
-            <label className="upload-cta">
+            <label
+              className="upload-cta"
+              aria-disabled={gestureLock}
+              style={
+                gestureLock
+                  ? { opacity: 0.55, cursor: "not-allowed" }
+                  : undefined
+              }
+            >
               <Upload size={16} />
               <span>Upload GLB</span>
               <input
                 type="file"
                 accept=".glb,model/gltf-binary"
+                disabled={gestureLock}
                 onChange={(e) => {
                   upload(e.target.files?.[0]);
                   e.target.value = "";
@@ -381,6 +416,7 @@ export function Library({
                 <button
                   className="text-button"
                   aria-label={`Use ${m.name}`}
+                  disabled={gestureLock}
                   onClick={() =>
                     m.kind === "vehicle"
                       ? onVehicle("custom", m.id)
@@ -392,6 +428,7 @@ export function Library({
                 <button
                   className="icon-button"
                   aria-label={`Delete ${m.name}`}
+                  disabled={gestureLock}
                   onClick={() => onDeleteModel?.(m.id)}
                 >
                   <Trash2 size={16} />
@@ -413,6 +450,7 @@ export function Library({
               <button
                 key={v.id}
                 onClick={() => onVehicle(v.id)}
+                disabled={gestureLock}
                 className={`vehicle-card ${vehicle === v.id && !vehicleModelId ? "active" : ""}`}
               >
                 <svg
@@ -436,6 +474,7 @@ export function Library({
               <button
                 key={m.id}
                 onClick={() => onVehicle("custom", m.id)}
+                disabled={gestureLock}
                 className={`vehicle-card ${vehicle === "custom" && vehicleModelId === m.id ? "active" : ""}`}
               >
                 <svg
@@ -458,6 +497,12 @@ export function Library({
             ))}
           </div>
         </>
+      ) : tab === "assemblies" && editor ? (
+        <AssembliesPanel
+          editor={editor}
+          style={style}
+          onModelsChange={onModelsChange}
+        />
       ) : null}
       <div className="library-tip">
         <span className="tip-icon">

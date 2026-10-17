@@ -4,7 +4,7 @@ import {
   parseConceptBundle,
   referencedModelIds,
 } from "./bundle";
-import { bytesToBase64Url } from "./share";
+import { bytesToBase64Url } from "./base64url";
 import { createProject, makeComponent, makeVehicle } from "../model/projects";
 import {
   registerModel,
@@ -14,22 +14,30 @@ import {
 } from "../assets/modelStore";
 import type { Project } from "../model/types";
 
-function glb(bytes = 64): ArrayBuffer {
-  const buffer = new ArrayBuffer(bytes);
-  const view = new DataView(buffer);
+function glb(json = '{"asset":{"version":"2.0"}}'): ArrayBuffer {
+  const text = new TextEncoder().encode(json);
+  const padding = (4 - (text.length % 4)) % 4;
+  const bytes = new Uint8Array(20 + text.length + padding);
+  const view = new DataView(bytes.buffer);
   view.setUint32(0, 0x46546c67, true);
   view.setUint32(4, 2, true);
-  view.setUint32(8, bytes, true);
-  return buffer;
+  view.setUint32(8, bytes.length, true);
+  view.setUint32(12, text.length + padding, true);
+  view.setUint32(16, 0x4e4f534a, true);
+  bytes.set(text, 20);
+  for (let index = 0; index < padding; index++)
+    bytes[20 + text.length + index] = 0x20;
+  return bytes.buffer;
 }
 
+const modelBytes = glb();
 const model: StoredModel = {
   id: "seed-platform",
   name: "Seed platform",
   kind: "vehicle",
   createdAt: "2026-10-10T00:00:00.000Z",
-  bytes: glb(),
-  sizeBytes: 64,
+  bytes: modelBytes,
+  sizeBytes: modelBytes.byteLength,
 };
 
 function projectWithUploads(): Project {
@@ -74,7 +82,7 @@ it("restores a bundle with its project and models", async () => {
   const { bundle } = await buildConceptBundle(projectWithUploads(), repository);
   const parsed = parseConceptBundle(JSON.stringify(bundle));
   expect(parsed.project.vehicle?.asset).toBe("custom");
-  expect(parsed.models[0].bytes.byteLength).toBe(64);
+  expect(parsed.models[0].bytes.byteLength).toBe(modelBytes.byteLength);
   registerModel(parsed.models[0]);
 });
 
@@ -118,6 +126,27 @@ it("rejects foreign files, bad records, and size mismatches", () => {
       }),
     ),
   ).toThrow(/recorded size/);
+});
+
+it("rejects embedded models the concept does not use", () => {
+  expect(() =>
+    parseConceptBundle(
+      JSON.stringify({
+        vizioBundle: 1,
+        project: createProject("Plain"),
+        models: [
+          {
+            id: "m",
+            name: "Smuggled",
+            kind: "component",
+            createdAt: "2026-10-10T00:00:00.000Z",
+            sizeBytes: modelBytes.byteLength,
+            bytes: bytesToBase64Url(new Uint8Array(modelBytes)),
+          },
+        ],
+      }),
+    ),
+  ).toThrow(/does not use/);
 });
 
 it("round-trips a mounted part against the bundle's custom mounts without changing the device registry", async () => {

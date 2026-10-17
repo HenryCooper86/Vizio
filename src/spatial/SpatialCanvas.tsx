@@ -1,6 +1,6 @@
 import { useJointGesture } from "../robotics/useJointGesture";
 import { VisualStyleControl } from "../components/VisualStyleControl";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   Move3D,
@@ -19,6 +19,9 @@ import { createStage } from "./stage";
 import { showcaseScenes } from "./showcase";
 import { MountChooser } from "../components/MountChooser";
 import { PresentationControls } from "./PresentationControls";
+import { CollisionPanel } from "./CollisionPanel";
+import type { CollisionFinding } from "./collisions";
+import { SimulationPanel } from "../simulation/SimulationPanel";
 export default function SpatialCanvas({
   editor,
   onExit,
@@ -35,6 +38,14 @@ export default function SpatialCanvas({
     latest = useRef(editor);
   latest.current = editor;
   const jointGesture = useJointGesture(editor);
+  const [collisionChecking, setCollisionChecking] = useState(false);
+  const [simulationActive, setSimulationActive] = useState(false);
+  const [isolatedId, setIsolatedId] = useState<string | null>(null);
+  const [collisionBounds, setCollisionBounds] = useState(false);
+  const getStage = useCallback(() => stage.current, []);
+  const [collisionFindings, setCollisionFindings] = useState<
+    readonly CollisionFinding[]
+  >([]);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [loadingModels, setLoadingModels] = useState(false),
@@ -45,12 +56,15 @@ export default function SpatialCanvas({
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true);
   useEffect(() => {
-    const enabled = !presenting && !capturing && !explosion;
+    const enabled =
+      !presenting && !capturing && !explosion && !simulationActive;
     onPoseAvailabilityChange?.(
       enabled,
       enabled
         ? undefined
-        : "Return to the assembled editing view to pose parts.",
+        : simulationActive
+          ? "Reset or keep the simulation pose before editing."
+          : "Return to the assembled editing view to pose parts.",
     );
     if (!enabled) jointGesture.cancel();
     return () => onPoseAvailabilityChange?.(true);
@@ -58,6 +72,7 @@ export default function SpatialCanvas({
     presenting,
     capturing,
     explosion,
+    simulationActive,
     onPoseAvailabilityChange,
     jointGesture.cancel,
   ]);
@@ -65,6 +80,9 @@ export default function SpatialCanvas({
     if (!host.current) return;
     let mounted = true;
     setLoadingModels(false);
+    setCollisionFindings([]);
+    setIsolatedId(null);
+    setSimulationActive(false);
     setExplosion(0);
     setCapturing(false);
     setPresentationCaption("");
@@ -92,6 +110,12 @@ export default function SpatialCanvas({
         loading: (loading) => {
           if (mounted) setLoadingModels(loading);
         },
+        collisions: (findings) => {
+          if (mounted) setCollisionFindings(findings);
+        },
+        isolation: (id) => {
+          if (mounted) setIsolatedId(id);
+        },
         failure: (message) => {
           if (mounted) setError(message);
         },
@@ -118,6 +142,7 @@ export default function SpatialCanvas({
     };
   }, [editor.project.id]);
   useEffect(() => {
+    if (simulationActive) return;
     stage.current?.update(
       editor.project,
       editor.selection,
@@ -129,7 +154,14 @@ export default function SpatialCanvas({
     editor.selection,
     editor.partSelection,
     editor.activeRobotControlId,
+    simulationActive,
   ]);
+  useEffect(() => {
+    stage.current?.setCollisionChecking(collisionChecking);
+  }, [collisionChecking, editor.project.id]);
+  useEffect(() => {
+    stage.current?.setCollisionBounds(collisionBounds);
+  }, [collisionBounds, editor.project.id]);
   return (
     <section className="spatial-area" aria-label="3D workspace">
       <div className="canvas-header" hidden={!chrome.views}>
@@ -137,7 +169,7 @@ export default function SpatialCanvas({
           <Box size={16} />
           <span>3D concept</span>
         </div>
-        <div className="view-controls">
+        <div className="view-controls" inert={simulationActive}>
           <select
             aria-label="3D vehicle type"
             value={
@@ -220,6 +252,35 @@ export default function SpatialCanvas({
         </div>
       ) : (
         <>
+          <div hidden={!chrome.tools}>
+            <SimulationPanel
+              key={editor.project.id}
+              editor={editor}
+              getStage={getStage}
+              onActiveChange={setSimulationActive}
+            />
+            <CollisionPanel
+              enabled={collisionChecking}
+              onEnabledChange={setCollisionChecking}
+              findings={collisionFindings}
+              suspended={explosion > 0 || capturing || presenting}
+              loading={loadingModels}
+              onFocus={(finding) => stage.current?.focusCollision(finding)}
+              onIsolate={(finding) =>
+                stage.current?.setCollisionIsolation(finding)
+              }
+              isolatedId={isolatedId}
+              showBounds={collisionBounds}
+              onBoundsChange={setCollisionBounds}
+              selectionDisabled={editor.isGesturing}
+              onSelect={(target) => {
+                if (editor.isGesturing) return;
+                if (target.partId)
+                  editor.selectRobotPart(target.itemId, target.partId);
+                else editor.setSelection(target.itemId);
+              }}
+            />
+          </div>
           <div
             className="spatial-camera"
             aria-label="3D camera presets"
@@ -244,24 +305,26 @@ export default function SpatialCanvas({
             <span className="axis-z">Z</span>
             <small>Drag to orbit · Scroll to zoom</small>
           </div>
-          <div hidden={!chrome.tools}>
-            <PresentationControls
-              key={editor.project.id}
-              getStage={() => stage.current}
-              projectName={editor.project.name}
-              onExplosion={setExplosion}
-              onRecording={setCapturing}
-              onNotice={setNotice}
-              scenes={editor.project.presentation?.scenes}
-              onScenesChange={(scenes) =>
-                editor.dispatch({ type: "setPresentationScenes", scenes })
-              }
-              onGrid={setGrid}
-              onCaption={setPresentationCaption}
-              onPlayback={setPresenting}
-              autoFrame={() => showcaseScenes(latest.current.project)}
-            />
-          </div>
+          {!simulationActive && (
+            <div hidden={!chrome.tools}>
+              <PresentationControls
+                key={editor.project.id}
+                getStage={() => stage.current}
+                projectName={editor.project.name}
+                onExplosion={setExplosion}
+                onRecording={setCapturing}
+                onNotice={setNotice}
+                scenes={editor.project.presentation?.scenes}
+                onScenesChange={(scenes) =>
+                  editor.dispatch({ type: "setPresentationScenes", scenes })
+                }
+                onGrid={setGrid}
+                onCaption={setPresentationCaption}
+                onPlayback={setPresenting}
+                autoFrame={() => showcaseScenes(latest.current.project)}
+              />
+            </div>
+          )}
           <div
             className="canvas-toolbar spatial-toolbar"
             role="toolbar"
@@ -280,7 +343,9 @@ export default function SpatialCanvas({
                 title={label}
                 aria-label={label}
                 aria-pressed={mode === id}
-                disabled={explosion > 0 || capturing || presenting}
+                disabled={
+                  explosion > 0 || capturing || presenting || simulationActive
+                }
                 className={mode === id ? "active" : ""}
                 onClick={() => {
                   setMode(id);

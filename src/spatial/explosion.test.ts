@@ -141,3 +141,32 @@ describe("exploded presentation", () => {
     expect(mesh.position.toArray()).toEqual([0, 0, 0]);
   });
 });
+
+it("frames and highlights rendered instances rather than their unused geometry origin", () => {
+  const instances = new T.InstancedMesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshBasicMaterial(),
+    2,
+  );
+  instances.setMatrixAt(0, new T.Matrix4().makeTranslation(5, 0, 0));
+  instances.setMatrixAt(1, new T.Matrix4().makeTranslation(9, 0, 0));
+  const root = new T.Group();
+  root.position.set(1, 2, 3);
+  root.rotation.y = Math.PI / 2;
+  root.scale.setScalar(2);
+  const coverage = layer("coverage", 100);
+  coverage.userData.noPick = true;
+  root.add(instances, coverage);
+  const bounds = modelBounds(root);
+  const center = bounds.getCenter(new T.Vector3());
+  expect(center.x).toBeCloseTo(1);
+  expect(center.y).toBeCloseTo(2);
+  expect(center.z).toBeCloseTo(-11);
+  expect(
+    bounds.getSize(new T.Vector3()).distanceTo(new T.Vector3(2, 2, 10)),
+  ).toBeLessThan(1e-10);
+  instances.geometry.dispose();
+  (instances.material as T.Material).dispose();
+  coverage.geometry.dispose();
+  coverage.material.dispose();
+});

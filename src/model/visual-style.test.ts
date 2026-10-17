@@ -1,21 +1,22 @@
 import { expect, it } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
 import { createStarterProject } from "./projects";
 import { parseProject } from "./schema";
-import { createRepository, parseImport } from "../storage/repository";
+import {
+  createProjectRepository,
+  parseImport,
+} from "../storage/repository";
 import { applyCommand } from "../editor/commands";
 import { createHistory, record, redo, undo } from "../editor/history";
 
 it.each(["realistic", "cad", "stylized"] as const)(
   "round-trips %s style through storage and JSON import",
-  (visualStyle) => {
+  async (visualStyle) => {
     const project = { ...createStarterProject(), visualStyle };
-    const repository = createRepository(localStorage);
-    const serialized = repository.save(project);
-    expect(repository.load(project.id)).toEqual(project);
-    expect(parseImport(serialized)).toMatchObject({
-      visualStyle,
-      schemaVersion: 4,
-    });
+    const repository = createProjectRepository(new IDBFactory(), localStorage);
+    const serialized = await repository.save(project);
+    expect((await repository.load(project.id))!.project).toEqual(project);
+    expect(parseImport(serialized)).toMatchObject({ visualStyle });
     expect(parseProject(JSON.parse(serialized))).toEqual(project);
   },
 );

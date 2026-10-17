@@ -9,7 +9,7 @@ fi
 if [[ -n "$(git status --porcelain)" ]]; then
   echo 'Commit the release before deploying.' >&2; exit 1
 fi
-npm test
+npm test -- --maxWorkers=2
 npm run test:server
 npm run build
 release="$(date -u +%Y%m%dT%H%M%SZ)-$(git rev-parse --short HEAD)"

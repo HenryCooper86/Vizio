@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
 import { createTemplate } from "../model/templates";
-import { createRepository } from "../storage/repository";
+import { createProjectRepository } from "../storage/repository";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,7 +21,7 @@ it("keeps compact tools keyboard operable and returns dialog focus to their trig
       return true;
     },
   }));
-  const { user } = setup();
+  const { user } = await setup();
   const tools = screen.getByRole("button", { name: "Studio tools" });
   expect(screen.queryByRole("button", { name: "Revisions" })).toBeNull();
   await user.click(tools);
@@ -38,16 +39,20 @@ it("keeps compact tools keyboard operable and returns dialog focus to their trig
   expect(tools).toHaveAttribute("aria-expanded", "false");
 });
 
-function setup() {
+async function setup() {
   const p = createTemplate("helmet"),
-    repository = createRepository(localStorage);
-  repository.save(p);
+    factory = new IDBFactory();
+  vi.stubGlobal("indexedDB", factory);
+  const repository = createProjectRepository(factory, localStorage);
+  await repository.save(p);
   repository.remember(p.id);
   render(<App />);
+  // The studio mounts only after its async startup load resolves.
+  await screen.findByRole("button", { name: "Open projects" });
   return { p, repository, user: userEvent.setup() };
 }
 it("opens the current engineering review directly and returns to the brief", async () => {
-  const { p, user } = setup();
+  const { p, user } = await setup();
   await user.click(screen.getByRole("button", { name: "Engineering review" }));
   const report = await screen.findByRole(
     "dialog",
@@ -69,7 +74,7 @@ it("opens the current engineering review directly and returns to the brief", asy
   ).toHaveValue(p.review!.brief.outcome);
 }, 15000);
 it("edits the brief, saves it, and undoes the committed edit", async () => {
-  const { p, repository, user } = setup();
+  const { p, repository, user } = await setup();
   await user.click(screen.getByRole("button", { name: "Concept brief" }));
   const outcome = await screen.findByRole(
     "textbox",
@@ -81,8 +86,8 @@ it("edits the brief, saves it, and undoes the committed edit", async () => {
   await user.clear(outcome);
   await user.paste("Record the commute");
   await user.tab();
-  await waitFor(() =>
-    expect(repository.load(p.id).review?.brief.outcome).toBe(
+  await waitFor(async () =>
+    expect((await repository.load(p.id))!.project.review?.brief.outcome).toBe(
       "Record the commute",
     ),
   );
@@ -94,7 +99,7 @@ it("edits the brief, saves it, and undoes the committed edit", async () => {
   ).toHaveValue(p.review!.brief.outcome);
 }, 15000);
 it("links a requirement to hardware and an assumption to that requirement, then previews the current report", async () => {
-  const { p, user, repository } = setup();
+  const { p, user, repository } = await setup();
   await user.click(screen.getByRole("button", { name: "Concept brief" }));
   await user.click(
     await screen.findByRole("button", { name: "Add requirement" }),
@@ -117,10 +122,12 @@ it("links a requirement to hardware and an assumption to that requirement, then 
     "Codec remains unknown",
   );
   await user.tab();
-  await waitFor(() =>
-    expect(repository.load(p.id).review?.requirements).toHaveLength(5),
+  await waitFor(async () =>
+    expect(
+      (await repository.load(p.id))!.project.review?.requirements,
+    ).toHaveLength(5),
   );
-  const req = repository.load(p.id).review!.requirements[4];
+  const req = (await repository.load(p.id))!.project.review!.requirements[4];
   await user.selectOptions(
     screen.getByRole("listbox", { name: "Assumption 4 linked requirements" }),
     req.id,
@@ -141,14 +148,15 @@ it("links a requirement to hardware and an assumption to that requirement, then 
       name: "Assumption 4: Codec remains unknown",
     }),
   ).toBeInTheDocument();
-  await waitFor(() =>
-    expect(repository.load(p.id).review?.assumptions[3].requirementIds).toEqual(
-      [req.id],
-    ),
+  await waitFor(async () =>
+    expect(
+      (await repository.load(p.id))!.project.review?.assumptions[3]
+        .requirementIds,
+    ).toEqual([req.id]),
   );
 });
 it("cancels a text draft with Escape without changing the saved brief", async () => {
-  const { p, user } = setup();
+  const { p, user } = await setup();
   await user.click(screen.getByRole("button", { name: "Concept brief" }));
   const input = await screen.findByRole("textbox", { name: "Target user" });
   await user.clear(input);
@@ -162,21 +170,22 @@ it("cancels a text draft with Escape without changing the saved brief", async ()
   ).toHaveValue(p.review!.brief.targetUser);
 });
 it("removes a requirement's assumption links and restores both with Undo", async () => {
-  const { p, user, repository } = setup();
+  const { p, user, repository } = await setup();
   await user.click(screen.getByRole("button", { name: "Concept brief" }));
   await user.click(
     await screen.findByRole("button", { name: "Remove requirement 1" }),
   );
-  await waitFor(() =>
-    expect(repository.load(p.id).review?.requirements).toHaveLength(3),
+  await waitFor(async () =>
+    expect(
+      (await repository.load(p.id))!.project.review?.requirements,
+    ).toHaveLength(3),
   );
-  expect(repository.load(p.id).review?.assumptions[0].requirementIds).toEqual(
-    [],
-  );
-  expect(repository.load(p.id).review?.assumptions[0].text).toBe(
-    p.review!.assumptions[0].text,
-  );
+  const saved = (await repository.load(p.id))!.project.review!;
+  expect(saved.assumptions[0].requirementIds).toEqual([]);
+  expect(saved.assumptions[0].text).toBe(p.review!.assumptions[0].text);
   await user.click(screen.getByRole("button", { name: "Close dialog" }));
   await user.click(screen.getByRole("button", { name: "Undo" }));
-  await waitFor(() => expect(repository.load(p.id).review).toEqual(p.review));
+  await waitFor(async () =>
+    expect((await repository.load(p.id))!.project.review).toEqual(p.review),
+  );
 });

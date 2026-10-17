@@ -11,8 +11,13 @@ import {
   type CustomMounts,
 } from "../assets/interactions";
 import { z } from "zod";
-import type { Project } from "./types";
+import type { Project, ComponentItem, VehicleItem } from "./types";
 import { conceptReviewSchema } from "./review";
+import {
+  hardwareProfileSchema,
+  physicalProfileSchema,
+  motionScenarioSchema,
+} from "./prototyping";
 const id = z.string().min(1).max(100);
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const spatial = z.strictObject({
@@ -60,6 +65,7 @@ const vehicle = z.strictObject({
   ]),
   view: z.enum(["top", "side"]),
   customModelId: id.optional(),
+  physical: physicalProfileSchema.optional(),
 });
 const component = z
   .strictObject({
@@ -69,6 +75,8 @@ const component = z
     asset: z.enum(COMPONENT_IDS),
     coverage: coverage.optional(),
     customModelId: id.optional(),
+    hardware: hardwareProfileSchema.optional(),
+    physical: physicalProfileSchema.optional(),
     mount: z
       .strictObject({
         hostId: id,
@@ -154,7 +162,13 @@ const timestamp = z.string().datetime();
 const schema = (customMounts?: CustomMounts) =>
   z
     .strictObject({
-      schemaVersion: z.literal(4),
+      schemaVersion: z.literal(5),
+      motion: z
+        .strictObject({ scenarios: z.array(motionScenarioSchema).max(20) })
+        .optional(),
+      budget: z
+        .strictObject({ durationHours: z.number().min(0).max(876000) })
+        .optional(),
       review: conceptReviewSchema.optional(),
       presentation: z
         .strictObject({ scenes: z.array(presentationScene).max(30) })
@@ -207,6 +221,10 @@ const schema = (customMounts?: CustomMounts) =>
         ...p.connections.map((e) => e.id),
         ...p.groups.map((g) => g.id),
         ...(p.presentation?.scenes.map((s) => s.id) ?? []),
+        ...(p.motion?.scenarios.flatMap((s) => [
+          s.id,
+          ...s.keyframes.map((f) => f.id),
+        ]) ?? []),
         ...(p.review?.requirements.map((r) => r.id) ?? []),
         ...(p.review?.assumptions.map((a) => a.id) ?? []),
       ];
@@ -215,6 +233,49 @@ const schema = (customMounts?: CustomMounts) =>
           code: "custom",
           message: "Every object must have a unique ID",
         });
+      const spatialItems = new Map<string, ComponentItem | VehicleItem>([
+        ...(p.vehicle ? [[p.vehicle.id, p.vehicle] as const] : []),
+        ...p.items
+          .filter((i) => i.kind === "component")
+          .map((i) => [i.id, i] as const),
+      ]);
+      for (const scenario of p.motion?.scenarios ?? []) {
+        const times = new Set<number>();
+        for (const frame of scenario.keyframes) {
+          if (times.has(frame.time) || frame.time > scenario.duration)
+            ctx.addIssue({
+              code: "custom",
+              message:
+                "Motion keyframe times must be unique and within the scenario duration",
+            });
+          times.add(frame.time);
+          for (const itemId of Object.keys(frame.poses)) {
+            const item = spatialItems.get(itemId);
+            if (!item || (item.kind === "component" && item.mount))
+              ctx.addIssue({
+                code: "custom",
+                message:
+                  "Motion poses must reference free spatial roots; mounted parts follow their host",
+              });
+          }
+          for (const [itemId, articulation] of Object.entries(frame.joints)) {
+            const item = spatialItems.get(itemId);
+            try {
+              if (!item || item.kind !== "component")
+                throw Error("Motion joints must reference an existing robot");
+              readArticulation(item.asset, articulation);
+            } catch (error) {
+              ctx.addIssue({
+                code: "custom",
+                message:
+                  error instanceof Error
+                    ? error.message
+                    : "Invalid motion joints",
+              });
+            }
+          }
+        }
+      }
       if (p.review) {
         const itemIds = new Set([
           ...(p.vehicle ? [p.vehicle.id] : []),
@@ -337,21 +398,21 @@ const schema = (customMounts?: CustomMounts) =>
         claimedMounts.add(claim);
       }
     });
-/** Version 1–3 documents normalize to version 4: legacy connections
- *  become data links with an unspecified medium, and legacy items have no
- *  mount bindings. */
+/** Versions 1–4 normalize to version 5. Legacy links become data links
+ * with an unspecified medium; missing simulation and profile data stays unknown. */
 function normalizeLegacy(value: unknown): unknown {
   if (!value || typeof value !== "object" || Array.isArray(value)) return value;
   const v = value as Record<string, unknown>;
-  if (typeof v.schemaVersion === "number" && v.schemaVersion > 4)
+  if (typeof v.schemaVersion === "number" && v.schemaVersion > 5)
     throw Error(
       "This project uses a newer Vizio format. Update Vizio to open it.",
     );
-  if (v.schemaVersion === 3) return { ...v, schemaVersion: 4 };
+  if (v.schemaVersion === 3 || v.schemaVersion === 4)
+    return { ...v, schemaVersion: 5 };
   if (v.schemaVersion !== 1 && v.schemaVersion !== 2) return value;
   return {
     ...v,
-    schemaVersion: 4,
+    schemaVersion: 5,
     connections: Array.isArray(v.connections)
       ? v.connections.map((c) =>
           c && typeof c === "object" && !("kind" in c)
@@ -373,6 +434,33 @@ export function parseProject(
   value: unknown,
   customMounts?: CustomMounts,
 ): Project {
-  const p = schema(customMounts).parse(normalizeLegacy(value));
-  return recomputeMountedCaches(p as Project, customMounts);
+  let p = schema(customMounts).parse(normalizeLegacy(value)) as Project;
+  if (p.motion) {
+    const components = new Map(
+      p.items.filter((i) => i.kind === "component").map((i) => [i.id, i]),
+    );
+    p = {
+      ...p,
+      motion: {
+        scenarios: p.motion.scenarios.map((scenario) => ({
+          ...scenario,
+          keyframes: [...scenario.keyframes]
+            .sort((a, b) => a.time - b.time)
+            .map((frame) => ({
+              ...frame,
+              joints: Object.fromEntries(
+                Object.entries(frame.joints).map(([itemId, state]) => [
+                  itemId,
+                  readArticulation(components.get(itemId)!.asset, state) ?? {
+                    version: 1 as const,
+                    values: {},
+                  },
+                ]),
+              ),
+            })),
+        })),
+      },
+    };
+  }
+  return recomputeMountedCaches(p, customMounts);
 }

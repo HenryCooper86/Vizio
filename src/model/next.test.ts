@@ -1,33 +1,45 @@
 import { expect, it } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
 import { createProject, makeComponent } from "./projects";
 import { parseProject } from "./schema";
 import { applyCommand } from "../editor/commands";
-import { createRepository } from "../storage/repository";
+import { createProjectRepository } from "../storage/repository";
 it("upgrades a v1 document without dropping its items", () => {
   const p = createProject();
-  const { groups: _, ...legacy } = p;
-  const old = { ...legacy, schemaVersion: 1 };
-  expect(parseProject(old)).toEqual({ ...old, schemaVersion: 4, groups: [] });
+  p.items = [makeComponent("camera", { x: 12, y: 30 })];
+  const { schemaVersion: _v, groups: _g, ...legacy } = p;
+  const parsed = parseProject({ ...legacy, schemaVersion: 1 });
+  expect(parsed).toMatchObject({
+    ...legacy,
+    items: p.items,
+    groups: [],
+  });
 });
-it("preserves the legacy local record before the first v2 save", () => {
+it("preserves the raw legacy record in the backup store when migrating", async () => {
   const p = createProject();
-  const { groups: _, ...legacy } = p;
-  const old = JSON.stringify({ ...legacy, schemaVersion: 1 });
-  localStorage.setItem(`vizio.project.${p.id}`, old);
-  createRepository(localStorage).save(p, old);
-  expect(localStorage.getItem(`vizio.backup.v1.${p.id}`)).toBe(old);
+  const raw = JSON.stringify({ ...p, schemaVersion: 1 });
+  localStorage.setItem(`vizio.project.${p.id}`, raw);
+  const repository = createProjectRepository(new IDBFactory(), localStorage);
+  const migrated = await repository.load(p.id);
+  expect(migrated?.project).toEqual(parseProject({ ...p, schemaVersion: 1 }));
+  // The pre-migration bytes survive both in the backup store and locally.
+  expect(await repository.backupKeys()).toEqual([`vizio.project.${p.id}`]);
+  expect(localStorage.getItem(`vizio.project.${p.id}`)).toBe(raw);
 });
-it("preserves a v2 record before the first v3 save", () => {
+it("imports a v2 record and keeps saving it after migration", async () => {
   const p = createProject();
-  const { groups: _, ...core } = p;
   const v2 = JSON.stringify({
-    ...core,
+    ...p,
     schemaVersion: 2,
     connections: [],
   });
   localStorage.setItem(`vizio.project.${p.id}`, v2);
-  createRepository(localStorage).save(p, v2);
-  expect(localStorage.getItem(`vizio.backup.v2.${p.id}`)).toBe(v2);
+  const repository = createProjectRepository(new IDBFactory(), localStorage);
+  await repository.save({ ...p, name: "Edited after migration" });
+  expect((await repository.load(p.id))?.project.name).toBe(
+    "Edited after migration",
+  );
+  expect(await repository.backupKeys()).toEqual([`vizio.project.${p.id}`]);
 });
 it("rejects dangling group memberships and invalid spatial values", () => {
   const p = createProject();

@@ -3,6 +3,18 @@ import { parseProject } from "../model/schema";
 import { pruneReviewLinks } from "../model/review";
 import { initializeSpatial } from "../spatial/layout";
 import { createId } from "../model/id";
+import { readArticulation } from "../robotics/state";
+import { pruneMotionReferences } from "../model/motionReferences";
+import {
+  hardwareProfileSchema,
+  physicalProfileSchema,
+} from "../model/prototyping";
+import type {
+  HardwareProfile,
+  PhysicalProfile,
+  MotionScenario,
+  SimulationFrame,
+} from "../model/prototyping";
 import type {
   BaseItem,
   ComponentItem,
@@ -38,6 +50,25 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | {
+      type: "setHardwareProfile";
+      id: string;
+      profile: HardwareProfile | undefined;
+    }
+  | {
+      type: "setPhysicalProfile";
+      id: string;
+      profile: PhysicalProfile | undefined;
+    }
+  | { type: "setBudget"; durationHours: number }
+  | { type: "setMotionScenarios"; scenarios: MotionScenario[] }
+  | { type: "applySimulation"; frame: SimulationFrame }
+  | {
+      type: "insertAssembly";
+      items: Project["items"];
+      connections: Connection[];
+      groups: Project["groups"];
+    }
   | { type: "setRobotJoint"; id: string; controlId: string; value: number }
   | { type: "resetRobotPose"; id: string; controlIds?: string[] }
   | {
@@ -210,6 +241,151 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setHardwareProfile": {
+      if (item?.kind !== "component" || item.locked) break;
+      const result =
+        c.profile === undefined
+          ? undefined
+          : hardwareProfileSchema.safeParse(c.profile);
+      if (result && !result.success) break;
+      const { hardware: _, ...base } = item;
+      const profile =
+        result?.success &&
+        Object.values(result.data).some(
+          (value) => value !== undefined && value !== "",
+        )
+          ? result.data
+          : undefined;
+      next = {
+        ...p,
+        items: p.items.map((i) =>
+          i.id === item.id
+            ? { ...base, ...(profile ? { hardware: profile } : {}) }
+            : i,
+        ),
+      };
+      break;
+    }
+    case "setPhysicalProfile": {
+      if (!item || item.kind === "note" || item.locked) break;
+      const result =
+        c.profile === undefined
+          ? undefined
+          : physicalProfileSchema.safeParse(c.profile);
+      if (result && !result.success) break;
+      const { physical: _, ...base } = item;
+      const updated = {
+        ...base,
+        ...(result?.success ? { physical: result.data } : {}),
+      };
+      next =
+        item.kind === "vehicle"
+          ? { ...p, vehicle: updated as NonNullable<Project["vehicle"]> }
+          : {
+              ...p,
+              items: p.items.map((i) =>
+                i.id === item.id ? (updated as ComponentItem) : i,
+              ),
+            };
+      break;
+    }
+    case "setBudget":
+      if (
+        Number.isFinite(c.durationHours) &&
+        c.durationHours >= 0 &&
+        c.durationHours <= 876000
+      )
+        next = { ...p, budget: { durationHours: c.durationHours } };
+      break;
+    case "setMotionScenarios":
+      try {
+        next = parseProject({
+          ...p,
+          motion: c.scenarios.length ? { scenarios: c.scenarios } : undefined,
+        });
+      } catch {
+        /* Keep the current scenario set if an edit would invalidate its references. */
+      }
+      break;
+    case "insertAssembly":
+      try {
+        next = parseProject({
+          ...p,
+          items: [...p.items, ...c.items],
+          connections: [...p.connections, ...c.connections],
+          groups: [...p.groups, ...c.groups],
+        });
+      } catch {
+        /* Insertion is atomic: invalid identities, mounts or limits add nothing. */
+      }
+      break;
+    case "applySimulation": {
+      const items = new Map(allItems(p).map((i) => [i.id, i]));
+      const keys = ["x", "y", "z", "rx", "ry", "rz", "scale"] as const;
+      if (
+        Object.entries(c.frame.poses).some(
+          ([id, pose]) =>
+            !items.has(id) ||
+            items.get(id)!.kind === "note" ||
+            keys.some((key) => !Number.isFinite(pose[key])),
+        )
+      )
+        break;
+      const joints = new Map<string, ComponentItem["articulation"]>();
+      try {
+        for (const [id, state] of Object.entries(c.frame.joints)) {
+          const target = items.get(id);
+          if (target?.kind !== "component")
+            throw Error("Invalid simulated robot");
+          joints.set(id, readArticulation(target.asset, state));
+        }
+      } catch {
+        break;
+      }
+      let changed = false;
+      const updateItem = (i: Item): Item => {
+        if (i.kind === "note" || i.locked) return i;
+        const pose = Object.hasOwn(c.frame.poses, i.id)
+          ? c.frame.poses[i.id]
+          : undefined;
+        const move = pose && !(i.kind === "component" && i.mount);
+        const pose3d = move
+          ? {
+              x: clamp(pose.x, -10000, 10000),
+              y: clamp(pose.y, -10000, 10000),
+              z: clamp(pose.z, -10000, 10000),
+              rx: clamp(pose.rx, -360, 360),
+              ry: clamp(pose.ry, -360, 360),
+              rz: clamp(pose.rz, -360, 360),
+              scale: clamp(pose.scale, 0.05, 20),
+            }
+          : i.pose3d;
+        const articulation =
+          i.kind === "component" && joints.has(i.id)
+            ? joints.get(i.id)
+            : i.kind === "component"
+              ? i.articulation
+              : undefined;
+        if (
+          JSON.stringify(pose3d) === JSON.stringify(i.pose3d) &&
+          (i.kind !== "component" ||
+            JSON.stringify(articulation) === JSON.stringify(i.articulation))
+        )
+          return i;
+        changed = true;
+        return i.kind === "component"
+          ? { ...i, pose3d, articulation }
+          : { ...i, pose3d };
+      };
+      const vehicle = p.vehicle
+        ? (updateItem(p.vehicle) as NonNullable<Project["vehicle"]>)
+        : null;
+      const nextItems = p.items.map(
+        (i) => updateItem(i) as ComponentItem | NoteItem,
+      );
+      if (changed) next = { ...p, vehicle, items: nextItems };
+      break;
+    }
     case "setRobotJoint":
     case "resetRobotPose": {
       if (item?.kind !== "component") break;
@@ -755,8 +931,19 @@ export function applyCommand(p: Project, c: Command): Project {
       break;
     }
   }
-  if (next === p || JSON.stringify(next) === JSON.stringify(p)) return p;
+  if (
+    next === p ||
+    (c.type !== "applySimulation" && JSON.stringify(next) === JSON.stringify(p))
+  )
+    return p;
   next = pruneReviewLinks(recomputeBindings(next));
+  if (
+    c.type === "delete" ||
+    c.type === "deleteMany" ||
+    c.type === "mount" ||
+    c.type === "setVehicle"
+  )
+    next = pruneMotionReferences(next);
   next = {
     ...next,
     groups: next.groups.filter((g) =>

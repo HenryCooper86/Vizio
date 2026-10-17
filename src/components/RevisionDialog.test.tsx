@@ -111,7 +111,7 @@ it.each(["edit", "switch", "gesture"])(
       if (change === "edit")
         harness.editor().dispatch({ type: "rename", name: "New edit" });
       if (change === "switch")
-        harness.editor().replaceProject(createProject("Other project"));
+        harness.editor().replaceProject(createProject("Other project"), harness.editor().committedProject);
       if (change === "gesture") harness.editor().beginGesture();
     });
     await act(async () => {

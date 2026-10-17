@@ -11,8 +11,9 @@ import {
 } from "../assets/modelStore";
 import { createProject, makeVehicle, makeComponent } from "../model/projects";
 import { buildConceptBundle } from "../export/bundle";
-import { createRepository } from "../storage/repository";
+import { createProjectRepository } from "../storage/repository";
 import type { ProjectsController } from "../storage/useProjects";
+import type { Project } from "../model/types";
 
 it("does not open or save a mounted bundle when model restoration fails against conflicting destination geometry", async () => {
   const bytes = new ArrayBuffer(64),
@@ -20,6 +21,10 @@ it("does not open or save a mounted bundle when model restoration fails against 
   header.setUint32(0, 0x46546c67, true);
   header.setUint32(4, 2, true);
   header.setUint32(8, 64, true);
+  header.setUint32(12, 44, true);
+  header.setUint32(16, 0x4e4f534a, true);
+  new Uint8Array(bytes, 20).fill(32);
+  new Uint8Array(bytes, 20).set(new TextEncoder().encode('{"asset":{"version":"2.0"}}'));
   const model: StoredModel = {
     id: "failed-restore-platform",
     name: "Source platform",
@@ -38,7 +43,7 @@ it("does not open or save a mounted bundle when model restoration fails against 
       },
     ],
   };
-  registerModel({
+  const destination: StoredModel = {
     ...model,
     mounts: [
       {
@@ -46,7 +51,8 @@ it("does not open or save a mounted bundle when model restoration fails against 
         anchor: { top: { x: 90, y: 90 }, side: { x: 90, y: 90 } },
       },
     ],
-  });
+  };
+  registerModel(destination);
   const p = createProject("Import failure probe");
   p.vehicle = makeVehicle("custom", "top", model.id);
   const camera = makeComponent("camera", { x: 0, y: 0 });
@@ -56,9 +62,9 @@ it("does not open or save a mounted bundle when model restoration fails against 
   const text = JSON.stringify(bundle),
     file = new File([text], "probe.vizio.json", { type: "application/json" });
   Object.defineProperty(file, "text", { value: async () => text });
-  const repository = createRepository(localStorage),
-    open = vi.fn((project) => {
-      repository.save(project);
+  const repository = createProjectRepository(new IDBFactory(), localStorage),
+    open = vi.fn(async (project: Project) => {
+      await repository.save(project);
       return true;
     });
   const projects = {
@@ -67,8 +73,8 @@ it("does not open or save a mounted bundle when model restoration fails against 
     error: "",
     open,
   } as unknown as ProjectsController;
-  const models = createModelRepository(new IDBFactory());
-  vi.spyOn(models, "restore").mockRejectedValue(Error("Storage full"));
+  const models = createModelRepository(new IDBFactory(), { maxCount: 1 });
+  await models.restore(destination);
   render(
     <ProjectDialog
       active="other"
@@ -80,13 +86,14 @@ it("does not open or save a mounted bundle when model restoration fails against 
   await userEvent
     .setup()
     .upload(screen.getByLabelText("Import project file"), file);
-  await waitFor(() => expect(models.restore).toHaveBeenCalled());
   await waitFor(() =>
     expect(screen.getByRole("alert")).toHaveTextContent(
       /restore|Storage full/i,
     ),
   );
   expect(open).not.toHaveBeenCalled();
-  expect(repository.list().projects).toEqual([]);
+  expect((await repository.list()).projects).toEqual([]);
+  expect((await models.load(model.id)).mounts).toEqual(destination.mounts);
+  expect((await models.list()).map((meta) => meta.id)).toEqual([model.id]);
   forgetModel(model.id);
 });

@@ -11,7 +11,10 @@ import { ItemList } from "./ItemList";
 import { FloatingPanel } from "./FloatingPanel";
 import { focusPanelsControl, PANEL_TITLES } from "./PanelsMenu";
 
-type LibraryProps = Omit<ComponentProps<typeof Library>, "close" | "embedded">;
+type LibraryProps = Omit<
+  ComponentProps<typeof Library>,
+  "close" | "embedded" | "editor"
+>;
 export function WorkspacePanels({
   workspace,
   editor,
@@ -37,7 +40,14 @@ export function WorkspacePanels({
     {
       id: "library" as const,
       icon: <Box size={16} />,
-      content: <Library {...library} embedded close={() => hide("library")} />,
+      content: (
+        <Library
+          {...library}
+          editor={editor}
+          embedded
+          close={() => hide("library")}
+        />
+      ),
     },
     {
       id: "properties" as const,

@@ -7,6 +7,7 @@ import { makeComponent, makeNote, makeVehicle } from "../model/projects";
 import { parseProject } from "../model/schema";
 import type { Item, Project } from "../model/types";
 import { poseFor } from "../spatial/layout";
+import { pruneMotionReferences } from "../model/motionReferences";
 
 const id = z.string().min(1).max(100);
 const coordinate = z.number().min(-100000).max(100000);
@@ -130,6 +131,7 @@ function identities(project: Project): string[] {
     ...project.connections.map((edge) => edge.id),
     ...project.groups.map((group) => group.id),
     ...(project.presentation?.scenes.map((scene) => scene.id) ?? []),
+    ...(project.motion?.scenarios.flatMap((scenario) => [scenario.id, ...scenario.keyframes.map((frame) => frame.id)]) ?? []),
   ];
 }
 
@@ -349,6 +351,8 @@ export function buildProposal(
         );
         break;
     }
+    if (operation.type === "delete_item" || operation.type === "set_platform")
+      project = pruneMotionReferences(project);
     // Validate each intermediate state so a later operation cannot conceal an
     // invalid earlier operation (for example, adding then deleting bad scenes).
     project = parseProject(project);
@@ -372,6 +376,8 @@ export function compactProjectForContext(project: Project): string {
     ...(project.visualStyle ? { visualStyle: project.visualStyle } : {}),
     ...(project.review ? { review: project.review } : {}),
     ...(project.advisories ? { advisories: project.advisories } : {}),
+    ...(project.motion ? { motion: project.motion } : {}),
+    ...(project.budget ? { budget: project.budget } : {}),
     vehicle: project.vehicle
       ? {
           id: project.vehicle.id,
@@ -382,6 +388,7 @@ export function compactProjectForContext(project: Project): string {
           view: project.vehicle.view,
           label: project.vehicle.label,
           locked: project.vehicle.locked,
+          ...(project.vehicle.physical ? { physical: project.vehicle.physical } : {}),
         }
       : null,
     items: project.items.map((item) =>
@@ -399,6 +406,9 @@ export function compactProjectForContext(project: Project): string {
             y: item.y,
             ...(item.mount ? { mount: item.mount } : {}),
             ...(item.locked ? { locked: true } : {}),
+            ...(item.hardware ? { hardware: item.hardware } : {}),
+            ...(item.physical ? { physical: item.physical } : {}),
+            ...(item.articulation ? { articulation: item.articulation } : {}),
           },
     ),
     connections: project.connections.map((edge) => [
@@ -460,6 +470,7 @@ export function buildContext(project: Project, selectedIds: string[]): string {
     "Effective 3D poses below are the positions currently rendered. Before a pose is initialized, canvas item centers map to world X/Z at 100 pixels per 1 world unit, relative to the vehicle's canvas center (or canvas [540,375] without a vehicle). World Y is height above the ground; the vehicle defaults to [0,0,0], and components receive asset-dependent heights. Once initialized, pose3d is independent of 2D placement: changing canvas x/y does not move its 3D model. For a 3D placement request, update the complete pose3d from the effective pose; change 2D fields too only when requested. Notes do not render as 3D models.",
     "Use existing item IDs, or unique refs from earlier add_component/add_note operations. Refs must not collide with any project identity. Uploaded models on this device (uploaded-models list) are added with asset \"custom\" plus their customModelId and a clear label; custom components wire like generic electronics with one power-in and one data-out port. Never invent customModelIds that are not in the list. Vehicle-platform uploads can replace the concept's base with set_platform and their customModelId; component uploads cannot. Connections link different components and carry a kind — power, data, control, wireless, or mechanical — with an optional medium from Vizio's curated lists, such as CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, or Wi-Fi. Locked items cannot be updated or deleted; do not attempt to unlock or replace the vehicle.",
     "update_item uses a fields object containing only changed fields. text belongs to notes; coverage belongs to sensors. set_scenes replaces all saved scenes, with unique IDs, camera position/target, duration, caption, explosion, grid and orbit. Camera position must differ from target.",
+    "Hardware and physical profiles are user-declared, not verified product specifications. Missing power, battery, throughput, storage or mass values are unknown, never zero or inferred from a product name. Motion scenarios are distinct from camera presentation scenes. Existing edit tools do not author these profiles or scenarios; preserve them when proposing other edits.",
     ...(useCompact
       ? [
           "This concept is large, so the current project below uses a compact form: each item carries id, kind, asset, label, x/y, and mount; notes carry id, label and text. Width/height/rotation/color/coverage are omitted, not reset to defaults; ask for clarification if those omitted values are needed. The effective poses list carries spatial state. Connections are [id, source, target, kind, medium, label, sourcePort, targetPort, arrow] tuples with null for missing optional fields. Item and connection IDs are real; review allocations refer to these IDs. The complete concept brief, requirements, assumptions and advisory settings are retained when present.",

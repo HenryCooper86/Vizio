@@ -96,6 +96,34 @@ export function Canvas({
     gesture.current = null;
   }, [editor.project.id, fit]);
   useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    let previous = el.getBoundingClientRect();
+    const update = () => {
+      const next = el.getBoundingClientRect();
+      if (next.width <= 0 || next.height <= 0) return;
+      const dx = (next.width - previous.width) / 2;
+      const dy = (next.height - previous.height) / 2;
+      previous = next;
+      if (!dx && !dy) return;
+      gesture.current = null;
+      latest.current.cancelGesture();
+      latest.current.setViewport((v) => ({
+        ...v,
+        x: v.x + dx,
+        y: v.y + dy,
+      }));
+    };
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(el);
+    window.addEventListener("resize", update);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+  useEffect(() => {
     if (editor.tool !== "connect") setSource(null);
   }, [editor.tool]);
   useEffect(() => {
@@ -120,7 +148,13 @@ export function Canvas({
       latest.current.cancelGesture();
     };
     const down = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target)) return;
+      if (
+        e.defaultPrevented ||
+        isTypingTarget(e.target) ||
+        (e.target instanceof Element &&
+          e.target.closest('button,a[href],[role="button"],[role="dialog"]'))
+      )
+        return;
       if (e.code === "Space") {
         e.preventDefault();
         space.current = true;

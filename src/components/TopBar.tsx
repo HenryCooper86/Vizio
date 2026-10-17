@@ -71,6 +71,7 @@ export function TopBar({
             value={editor.project.name}
             label="Project name"
             maxLength={120}
+            disabled={editor.isGesturing}
             onCommit={(name) => editor.dispatch({ type: "rename", name })}
           />
         </div>
@@ -94,7 +95,7 @@ export function TopBar({
               title="Undo (⌘Z)"
               className="icon-button"
               onClick={editor.undo}
-              disabled={!editor.canUndo}
+              disabled={!editor.canUndo || editor.isGesturing}
             >
               <Undo2 size={20} />
               <span className="tool-label">Undo</span>
@@ -104,7 +105,7 @@ export function TopBar({
               title="Redo (⌘⇧Z)"
               className="icon-button"
               onClick={editor.redo}
-              disabled={!editor.canRedo}
+              disabled={!editor.canRedo || editor.isGesturing}
             >
               <Redo2 size={20} />
               <span className="tool-label">Redo</span>

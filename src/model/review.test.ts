@@ -5,7 +5,11 @@ import { createTemplate } from "./templates";
 import { parseProject } from "./schema";
 import { applyCommand } from "../editor/commands";
 import { createHistory, record, undo } from "../editor/history";
-import { createRepository, parseImport } from "../storage/repository";
+import {
+  createProjectRepository,
+  parseImport,
+} from "../storage/repository";
+import { IDBFactory } from "fake-indexeddb";
 import { encodeShareLink, decodeShareFragment } from "../export/share";
 import { buildConceptBundle, parseConceptBundle } from "../export/bundle";
 
@@ -47,9 +51,9 @@ function fixture() {
 }
 it("preserves a linked review through repository, JSON, share link and bundle transfer", async () => {
   const p = fixture();
-  const repository = createRepository(localStorage);
-  repository.save(p);
-  expect(repository.load(p.id).review).toEqual(p.review);
+  const repository = createProjectRepository(new IDBFactory(), localStorage);
+  await repository.save(p);
+  expect((await repository.load(p.id))!.project.review).toEqual(p.review);
   expect(parseImport(JSON.stringify(p)).review).toEqual(p.review);
   const url = await encodeShareLink(p);
   expect((await decodeShareFragment(new URL(url).hash)).review).toEqual(

@@ -24,11 +24,15 @@ function meshesBounds(meshes: T.Mesh[]) {
   const bounds = new T.Box3();
   for (const mesh of meshes) {
     mesh.updateWorldMatrix(true, false);
-    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-    if (mesh.geometry.boundingBox)
-      bounds.union(
-        mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld),
-      );
+    let box: T.Box3 | null;
+    if (mesh instanceof T.InstancedMesh) {
+      if (!mesh.boundingBox) mesh.computeBoundingBox();
+      box = mesh.boundingBox;
+    } else {
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      box = mesh.geometry.boundingBox;
+    }
+    if (box) bounds.union(box.clone().applyMatrix4(mesh.matrixWorld));
   }
   return bounds;
 }

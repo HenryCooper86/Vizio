@@ -11,6 +11,17 @@ const TARGET_LONGEST: Record<CustomModelKind, number> = {
   component: 0.45,
 };
 
+/** Uploads are portable: neither stage loading nor thumbnailing may fetch dependencies. */
+function embeddedModelLoader() {
+  const manager = new T.LoadingManager();
+  manager.setURLModifier((url) => {
+    if (!/^(?:data:|blob:)/i.test(url))
+      throw Error("Uploaded models must embed their buffers and images.");
+    return url;
+  });
+  return new GLTFLoader(manager);
+}
+
 /** Ground, center, and scale an arbitrary upload: +Y up, −Z forward, min.y 0. */
 export function normalizeUploadedModel(
   scene: T.Group,
@@ -41,7 +52,7 @@ export class CustomModelLibrary {
   private disposed = false;
   constructor(
     private repository: Pick<ModelRepository, "load">,
-    private loader = () => new GLTFLoader(),
+    private loader = embeddedModelLoader,
   ) {}
   /** False only for ids known to be unavailable on this device. */
   available(id: string | undefined) {
@@ -95,9 +106,10 @@ export async function renderModelPreview(
   kind: CustomModelKind,
 ): Promise<string | undefined> {
   let renderer: T.WebGLRenderer | undefined;
+  let model: T.Group | undefined;
   try {
-    const scene = await new GLTFLoader().parseAsync(bytes, "");
-    const model = normalizeUploadedModel(scene.scene, kind);
+    const scene = await embeddedModelLoader().parseAsync(bytes, "");
+    model = normalizeUploadedModel(scene.scene, kind);
     model.updateMatrixWorld(true);
     const bounds = new T.Box3().setFromObject(model);
     const size = bounds.getSize(new T.Vector3());
@@ -132,6 +144,7 @@ export async function renderModelPreview(
     // No WebGL, oversized mesh, or malformed glTF: the crate glyph covers it.
     return undefined;
   } finally {
+    if (model) disposeObject(model);
     renderer?.dispose();
     renderer?.forceContextLoss();
   }

@@ -8,7 +8,10 @@ import {
 } from "./customModels";
 import { vehicleModel, componentModel, disposeObject } from "./models";
 
-function uploadedScene(offset: [number, number, number] = [7, -3, 4], size = 9): T.Group {
+function uploadedScene(
+  offset: [number, number, number] = [7, -3, 4],
+  size = 9,
+): T.Group {
   // A deliberately off-origin, oversized mesh like real exports.
   const g = new T.Group();
   g.add(new T.Mesh(new T.BoxGeometry(size, size * 0.6, size * 0.8)));
@@ -85,4 +88,59 @@ it("renders neutral placeholder geometry for custom assets", () => {
   expect(ground.min.y).toBeGreaterThanOrEqual(-0.015);
   disposeObject(vehicle);
   disposeObject(component);
+});
+
+it("refuses external GLB buffers before issuing a network request, including legacy stored uploads", async () => {
+  const json = JSON.stringify({
+    asset: { version: "2.0" },
+    buffers: [{ uri: "https://untrusted.invalid/mesh.bin", byteLength: 36 }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 3,
+        type: "VEC3",
+        min: [0, 0, 0],
+        max: [1, 1, 0],
+      },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    nodes: [{ mesh: 0 }],
+    scenes: [{ nodes: [0] }],
+    scene: 0,
+  });
+  const length = Math.ceil(new TextEncoder().encode(json).length / 4) * 4;
+  const bytes = new ArrayBuffer(20 + length);
+  const header = new DataView(bytes);
+  header.setUint32(0, 0x46546c67, true);
+  header.setUint32(4, 2, true);
+  header.setUint32(8, bytes.byteLength, true);
+  header.setUint32(12, length, true);
+  header.setUint32(16, 0x4e4f534a, true);
+  new Uint8Array(bytes, 20).fill(32);
+  new Uint8Array(bytes, 20).set(new TextEncoder().encode(json));
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(Error("Unexpected network request"));
+  const library = new CustomModelLibrary({
+    load: async () => ({
+      id: "external",
+      name: "Legacy upload",
+      kind: "component",
+      createdAt: new Date().toISOString(),
+      bytes,
+      sizeBytes: bytes.byteLength,
+    }),
+  });
+  try {
+    expect(
+      await library.load("external", "component", "#ffffff", "realistic"),
+    ).toBeNull();
+    expect(library.available("external")).toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    library.dispose();
+    fetch.mockRestore();
+  }
 });

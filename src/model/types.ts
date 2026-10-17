@@ -2,6 +2,11 @@ import type { RobotArticulation } from "../robotics/types";
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 import type { ConnectionKind, MountBinding } from "../assets/interactions";
 import type { ConceptReview } from "./review";
+import type {
+  HardwareProfile,
+  PhysicalProfile,
+  MotionScenario,
+} from "./prototyping";
 export type VehicleAsset =
   | "car"
   | "suv"
@@ -65,6 +70,7 @@ export type VehicleItem = BaseItem & {
   asset: VehicleAsset;
   view: VehicleView;
   customModelId?: string;
+  physical?: PhysicalProfile;
 };
 export type ComponentItem = BaseItem & {
   articulation?: RobotArticulation;
@@ -73,6 +79,8 @@ export type ComponentItem = BaseItem & {
   coverage?: Coverage;
   mount?: MountBinding;
   customModelId?: string;
+  hardware?: HardwareProfile;
+  physical?: PhysicalProfile;
 };
 export type NoteItem = BaseItem & { kind: "note"; text: string };
 export type Item = VehicleItem | ComponentItem | NoteItem;
@@ -109,11 +117,13 @@ export type AdvisorySettings = {
   mipiMaxLength?: number;
 };
 export type Project = {
+  motion?: { scenarios: MotionScenario[] };
+  budget?: { durationHours: number };
   review?: ConceptReview;
   presentation?: { scenes: PresentationScene[] };
   /** Advisory check settings: silenced rule packs and the MIPI run limit. */
   advisories?: AdvisorySettings;
-  schemaVersion: 4;
+  schemaVersion: 5;
   visualStyle?: VisualStyle;
   groups: ItemGroup[];
   id: string;

@@ -21,6 +21,8 @@ npm run preview
 
 The production build is a static website in `dist/`. No backend, API key, or account is required. The app is live at **[vizio.bionicloud.net](https://vizio.bionicloud.net/)** on Lightsail with HTTPS. Deployment and rollback instructions are in [ops/README.md](ops/README.md).
 
+The motion, rigid-body, budget, assembly, collision-inspection, and IndexedDB changes below are implemented locally; they have not been deployed to the live site.
+
 ## Create a concept
 
 - Open **Projects** to create, open, or delete a concept, or import a Vizio JSON file.
@@ -34,7 +36,7 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 - Use **Add note**, then click the canvas to place a note. Camera, radar, and lidar parts have optional illustrative coverage graphics.
 - Open **Brief** in the header to describe the user, problem, outcome, scenario, constraints, and engineering-review question. Add requirements with verification plans; link them to items and connections. Record assumptions with evidence text and an explicitly declared status. Removing a linked item or connection keeps the statement and clears its reference; removing a requirement clears assumption references. Each committed edit supports Undo. Text commits on blur; Escape cancels a draft.
 - Choose **Preview review report** from Brief, or **Export → Engineering review report**. The current brief, requirements, assumptions, drawing, components, mounts, wiring, advisory settings, and findings form one report. Download a standalone HTML file with embedded artwork, or Markdown. Open the HTML in a browser to print or save as PDF. Unallocated requirements and unknown capabilities remain explicit; evidence status is declared by the author.
-- Use **Export** to download PNG or SVG, an editable JSON project, or a **wiring summary** — a component-and-connection list with mounts, kinds, mediums, and per-hardware unit counts, copyable as Markdown or downloaded as `.md`, with a **Download CSV** instance-level bill of materials for spreadsheets and BOM tools. **Share link** packs the whole concept into a URL (no files, no server) — opening it offers to import the concept as a new project. **Concept bundle** downloads one `.vizio.json` with the project _and_ its uploaded models; importing a bundle (Projects → Import project) restores the models under their original ids. Exported drawings omit the grid and selection controls. JSON imports open as new projects.
+- Use **Export** for PNG, SVG, editable JSON, or a **wiring summary** with mounts, connection kinds/mediums and unit counts. Wiring summaries support Markdown and an instance-level CSV bill of materials. **Share link** packs the concept into a URL without uploading files; opening it offers an independent import. **Concept bundle** downloads one `.vizio.json` containing the document and its uploaded models. Bundle imports reuse identical models and remap conflicting model IDs instead of overwriting another concept's bytes or mount layout. Document exports use the committed design; choose **Keep pose** before exporting a simulated result as editable data. Drawings omit editor controls. JSON imports open as new projects.
 
 Changing vehicle type detaches mounted parts in place; switching view keeps them attached and repositions them through per-view mount anchors. Helmets host the same mount system, so a micro camera can sit on a helmet's front, top, sides, or rear.
 
@@ -46,15 +48,57 @@ The library has 66 parts across **Automotive**, **Compact & wearable**, **D-Robo
 
 **Models** in the library uploads your own binary glTF (.glb) meshes, up to 20 MB and 60 per device, as components or vehicle platforms. Uploads are normalized (grounded, centered, and scaled to a catalog-like envelope), get a rendered preview for 2D views and library cards, and appear in the canvas and 3D vehicle selectors, each showing a preview beside the selector when active. Custom components wire like generic electronics (power in, one data out). Uploaded platforms start with the shared mount layout (roof, windshield, grille, trunk, mirrors); select one and open **Platform mounts** in Properties to rename, reposition, add, or delete mount points for that platform — positions are meters in the normalized envelope and 2D anchors follow automatically. The layout is device library metadata: every concept using the platform sees it, and parts bound to a removed mount surface as a check finding. Models live in this browser's storage — projects reference them by ID; share links don't carry models (placeholders appear elsewhere), but concept bundles embed them. Deleting an upload never removes items from projects.
 
+Uploaded models must be self-contained glTF 2.0 containers: embed their buffers and images rather than linking external files. Portable previews accept bounded embedded PNG/JPEG/WebP data, not remote tracking URLs.
+
 The D-Robotics collection includes RDK X5/X3/S100 boards and modules, cameras, stereo modules, IMU, enclosures, expansion boards, power accessories, and documented partner cameras. Properties identifies the vendor and links to product references; the collection links to RDK Studio and NodeHub. The Horizon collection adds Journey 2/3/5, Journey 6B/E/M/P, 6E/M SiP modules, the Matrix 6 reference design and a Mono 6 smart-camera reference. The Mono 6 ADAS and SuperDrive templates provide illustrative layouts with generic sensors, not official bills of materials. See [catalog sources](docs/asset-sources.md). Named products use original illustrative geometry; displayed dimensions are model envelopes, not manufacturing drawings or a compatibility guarantee. Generic lidar/radar models are not branded as D-Robotics products.
 
 Shift-click canvas objects or entries in the item list to select several. Group, ungroup, align, duplicate, or delete them from Properties. Drag a selected object to move the selection. Locked objects stay in place. Groups are flat and can contain components and notes. Cmd/Ctrl+G groups, Cmd/Ctrl+Shift+G ungroups, and Cmd/Ctrl+D duplicates the selection.
 
 Use **3D** in the header to open the spatial workspace. Orbit by dragging empty space, zoom with the wheel, and pan with the right mouse button. Camera presets and Fit restore a useful view. Select a component or unlock the vehicle, then use Move/Rotate/Scale handles or exact **3D placement** fields. Dragging commits one undo action; Escape cancels. Scaling is uniform. The download icon beneath the scene exports a 3D PNG; the header's Export menu exports the 2D diagram or complete JSON.
 
-Names, colors, components, and connections are shared between modes. Spatial positions are initialized from the 2D diagram and then stored separately, so arranging a 3D scene does not disturb presentation layout. Notes remain in 2D. Models and sensor coverage are illustrative, with no CAD or simulation accuracy. WebGL is required for 3D; the 2D workspace and backups remain accessible if 3D cannot load.
+Names, colors, components, and connections are shared between modes. Spatial positions are initialized from the 2D diagram and then stored separately, so arranging a 3D scene does not disturb presentation layout. Notes remain in 2D. Models and sensor coverage are illustrative, not manufacturer CAD or a physical-accuracy guarantee. WebGL is required for 3D; the 2D workspace and backups remain accessible if 3D cannot load.
 
 Vehicles use detailed technical illustrations in 2D and procedural models with shaped bodywork, glazing, lights, wheels, and mechanical details in 3D. Components include recognizable housings, lenses, connectors, cooling fins, and mounting hardware. Realistic uses shaded illustrations and reflective materials, CAD uses restrained colors and edge lines, and Stylized uses simplified colors and matte materials. Existing projects without a style open in Realistic.
+
+### Collision checking
+
+In **3D**, enable **Collision checking** above the scene. Possible intersections receive red bounding outlines and appear as pairs; click either endpoint to select that item or robot part. **Focus** frames a pair; **Isolate** hides unrelated objects from the view without removing them from collision checks. **Show full scene** restores visibility. **Show collision volumes** draws the actual approximate per-mesh bounds in amber. Findings update with placement, robot posing and Undo/Redo. The count includes all findings; the list shows the first 100.
+
+Checks compare approximate oriented bounds of individual meshes, not exact surfaces. They include components, the vehicle, and non-adjacent parts of articulated robots. Internal meshes of one part, adjacent robot joints, and a mounted component against its direct host are ignored; mounted siblings and unrelated components remain checkable. Sensor coverage, notes, shadows and the ground grid do not participate.
+
+The checker uses a nominal 0.1 mm face-contact allowance; this is not a clearance measurement or manufacturing tolerance. Sheared uploaded geometry uses conservative axis-aligned bounds. Instanced uploaded meshes are checked at their rendered positions. Some neutral catalog assemblies and starter placements have intersecting mesh envelopes, so they can report possible collisions without any edits.
+
+Checking is opt-in for the current 3D workspace and does not modify the saved design or prevent motion. It pauses during exploded views, presentation playback and recording; highlights are omitted from exported PNGs and recordings. Close presentation controls to reach the collision panel on narrow screens. Mesh loading is reported rather than claiming a clear design. The checker is an advisory layout aid, not exact surface interference, a clearance measurement or safety certification.
+
+### Motion scenarios
+
+Open **3D → Simulate → Motion**. Create a named scenario, set its duration, and capture the current placement at different keyframe times. Move free components/vehicles or pose robot joints between captures; mounted components follow their host and must be detached to receive an independent root path. Frames can be updated, retimed or removed.
+
+Playback evaluates at a fixed **1/60 s** step, with shortest-path root rotations and bounded robot joints. Play/Pause, single Step and timeline seeking inspect the motion; seeking recomputes every traversed fixed step in short, cancellable work slices. The clock shows sampled progress during a long seek; Reset and Keep remain available. Backgrounding pauses playback and cancels pending starts/seeks. Contact entries seek to the first sampled contact before focusing/isolating their endpoints. Export the sampled contact timeline as JSON or CSV.
+
+Preview poses never autosave. **Reset** restores the committed design; **Keep pose** commits the current result as one Undo step. Leaving 3D cancels a preview. Authoring, project transitions and unrelated Undo are protected while a run owns the preview. Scenarios support 0.1–120 seconds, up to 240 unique-time keyframes each and 20 scenarios per project. Discrete bounds samples can miss contact between steps; this is kinematic playback, not dynamics or a clearance certification.
+
+### Rigid-body physics
+
+Select a vehicle or free component and enter a **Physical profile** in Properties. Choose **Dynamic** and supply its positive total mass in kilograms, including everything mounted on it. Other roots are fixed obstacles. A locked root or locked descendant cannot be moved by the solver. Mounted trees act as one compound body; articulated robots keep their captured joint pose rather than running motors.
+
+Open **Simulate → Rigid body** to run the real, lazily loaded Rapier engine. Gravity defaults to 9.81 m/s² downward; friction 0.5 and restitution 0 are disclosed simulation assumptions unless a profile overrides them. The ground is static. Fixed 1/60 s integration, pause/step, Reset and Keep pose use the same non-destructive preview workflow, with a 120-second limit.
+
+Colliders approximate rendered mesh bounds, including mounted and instanced geometry; they are not exact surfaces, measured mass distributions, deformable bodies or an engineering solver. Missing uploaded geometry and missing required mass block a run instead of silently substituting another shape. Rapier's license is included in [third-party notices](THIRD_PARTY_NOTICES.md), also emitted into production builds.
+
+## System budgets
+
+Choose **Checks → System budgets** in either workspace. Enter declared power draw, battery Wh/usable percentage, produced Mbps, link capacity and storage GB in component **Hardware profiles**, with a source/evidence note. Blank means unknown; an explicit zero remains zero. No product specifications are invented from catalog names.
+
+The report separates ideal power buses, uses the limiting supplied-bus runtime rather than pooling disconnected batteries, and identifies unpowered loads. Data estimates attribute endpoint rates to their links; this is not a protocol or routed-network simulation. Recording demand uses decimal GB: `Mbps × hours × 0.45`. Storage can pool only inside its data-connected island; missing rates remain partial/unknown rather than passing capacity checks. Assumptions and unknowns appear alongside the numbers. Save a mission duration and export Markdown or CSV; the engineering review includes the same calculated budgets and declared profiles.
+
+Numeric overflow/underflow is reported instead of turning a positive battery or recording demand into a misleading zero or capacity pass. CSV exports have a rectangular header and a **Record type** column separating hardware rows from report context; names and evidence cells are quoted and spreadsheet-formula-safe.
+
+## Reusable assemblies
+
+Select components/notes and open **Asset library → Assemblies**. Name and save the selection, including mounted descendants, internal wiring, groups, profiles and robot articulation. External hosts remain outside the recipe; their selected children detach at the resolved placement. Vehicles are concept platforms, not assembly members.
+
+Insert independent copies into any concept. Each copy receives fresh IDs, keeps its internal mounts/wiring, moves as a whole to a new insertion location, and is one Undo step. Rename or delete gallery entries, or export/import a portable `.assembly.vizio.json` containing referenced uploaded models, up to 48 MB. Imports validate before writing and commit models plus gallery recipe together; identical device models are reused and conflicting identities remapped, never overwritten. The gallery holds up to 100 recipes, 2 MB each. Missing device models are reported; use the portable export to transfer them.
 
 ## Floating panels
 
@@ -79,13 +123,15 @@ Panel preferences are device-local and separate from concept data and Undo. Pane
 
 Shortcuts do not edit the canvas while typing in a field. Undo tracks the last 100 document changes for the open project. Switching projects resets undo history. On narrow screens, use the library and properties buttons in the top bar to open the drawers. Touch users can tap assets to add them and drag placed items.
 
+Space activates focused buttons without panning the canvas. Resizing the 2D workspace keeps its current center and zoom; use Fit to frame the entire concept. In a dialog, Escape cancels a field draft and keeps focus inside the dialog; press Escape again to close it.
+
 ## Mounts, wiring, and the advisory boundary
 
 Every platform declares named mount points (a car offers roof, windshield, grille, trunk, and mirrors; helmets offer front, top, left, right, and rear), and any asset with mounts can host parts — including future carrier boards. A mount holds one component; occupied positions are not offered. Mounts are catalog guidance, not a constraint: parts without a valid position are still placed freely.
 
-Components declare illustrative ports (power in, video out, CAN, Ethernet, GMSL…), and connections can record which ports they use. The AI assistant's connect proposals carry kinds and mediums with the same validation as manual edits. Projects are saved as schema version 3; version 1 and 2 files keep opening, and a version 2 record is backed up before its first version 3 save.
+Components declare illustrative ports (power in, video out, CAN, Ethernet, GMSL…), and connections can record which ports they use. The AI assistant's connect proposals carry kinds and mediums with the same validation as manual edits. Current documents use schema version 5; versions 1–4 remain readable.
 
-Mounts, wiring, checks, and coverage communicate intent and catch omissions. Vizio does not compute electrical loads, validate pinouts, or simulate protocols.
+Mounts, wiring, checks, coverage and user-entered budgets communicate intent and catch omissions. Vizio does not validate pinouts, simulate communication protocols, or certify electrical/mechanical designs.
 
 ## Blender-authored models
 
@@ -119,13 +165,15 @@ Revisions persist in this browser’s IndexedDB, with up to 30 per concept and a
 
 ## Saving and backups
 
-Committed edits autosave after 400 milliseconds. **Saved on this device** means the document was written to this browser's local storage. Projects are specific to the browser and website address; clearing site data removes them. Export editable JSON for durable backups and device transfer.
+Committed edits autosave after 400 milliseconds through asynchronous IndexedDB transactions. **Saved on this device** appears only after the transaction commits. Simulation and drag previews are excluded. Wait for that status or export a backup before closing; browser shutdown cannot guarantee completion of a pending asynchronous write.
 
-An unchanged tab does not rewrite saved work. If a dirty tab detects that another tab has changed the stored project, it keeps the local draft and shows a save conflict. Download JSON before reloading; import that backup as a separate concept to retain both versions.
+Each write atomically compares its expected stored revision. BroadcastChannel notifications and focus refresh coordinate tabs: clean documents follow saved updates, while tabs with unsaved document edits keep their work and receive a conflict notice. Refreshes wait until an active preview, save or project transition finishes; a remote update never replaces a live preview. A stale save or deletion cannot overwrite a newer revision. Export conflicting drafts and import them as separate concepts to preserve both.
 
-If saving fails, Vizio retains the active document in memory, displays an error, and offers a JSON backup. It blocks switching away when the current project cannot be saved. Corrupt stored records are retained and reported without blocking healthy projects. Import accepts schema versions 1–3 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
+If storage fails or is unavailable, the active design remains editable in memory with an explicit error and JSON backup. Switching away is blocked when it would lose unsaved work. Corrupt records are retained and reported without hiding healthy projects. Import accepts schema versions 1–5 JSON up to 2 MB, with up to 500 placed items and 1,000 connections.
 
-New saves use schema version 3. Before a legacy local record is upgraded, its original JSON is preserved at `vizio.backup.v1.<project-id>` or `vizio.backup.v2.<project-id>` in local storage. JSON, share links and bundles include the optional concept-review data. Earlier Vizio builds cannot read this new metadata; transfer it using the updated application. Projects are still local to each browser, with no cloud sync or simultaneous collaboration. Sharing the app URL does not share a concept; use JSON export/import to transfer a design.
+Startup migrates legacy localStorage projects into IndexedDB without replacing newer stored documents. Raw legacy records are retained in the database's backup store and their original localStorage keys are left untouched. Migration is idempotent, including after deleting a migrated project. Schema 5 JSON/share links/bundles retain review data, robot poses, profiles, motion and budget settings; older Vizio builds cannot read the new format.
+
+Projects, models, assemblies and revisions remain browser/origin-local, not cloud backups or simultaneous collaborative editing. Clearing site data removes them. Use editable JSON and portable bundles for durable backups and device transfer; sharing only the app URL does not share a concept.
 
 ## Code map
 
@@ -134,9 +182,12 @@ New saves use schema version 3. Before a legacy local record is upgraded, its or
 - `src/editor`: reversible commands, history, and geometry.
 - `src/canvas`: shared SVG scene and pointer interactions.
 - `src/components`: library, inspector, dialogs, and toolbars.
-- `src/storage`: local saving and import.
+- `src/storage`: transactional IndexedDB saving, migration, tab coordination and import.
 - `src/export`: standalone vector and raster output.
 - `src/spatial`: Three.js geometry, camera/transform controls, and spatial placement.
+- `src/simulation`: fixed-step motion, contact timelines and opt-in Rapier dynamics.
+- `src/budgets`: declared-input power, data and recording calculations/exports.
+- `src/assemblies`: reusable recipes, identity remapping and portable gallery import.
 - `ops`: Lightsail Nginx configuration and repeatable release script.
 
 Source is formatted with Prettier: `npx prettier --write src`.

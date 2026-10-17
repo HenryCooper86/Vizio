@@ -6,6 +6,8 @@ import {
   type JointCallbacks,
 } from "./robotJointControls";
 import type { RobotPartSelection } from "../robotics/types";
+import { inspectCollisions, type CollisionFinding } from "./collisions";
+import { CollisionInspector, collisionPairBounds } from "./collisionInspection";
 import { AuthoredModelLibrary } from "./authoredModels";
 import { CustomModelLibrary } from "./customModels";
 import {
@@ -294,6 +296,8 @@ export type StageCallbacks = {
   cancel: () => void;
   failure: (message: string) => void;
   loading?: (loading: boolean) => void;
+  collisions?: (findings: readonly CollisionFinding[]) => void;
+  isolation?: (findingId: string | null) => void;
 };
 export function createStage(
   host: HTMLDivElement,
@@ -361,6 +365,13 @@ export function createStage(
   const selectionBox = new T.Box3Helper(new T.Box3(), new T.Color("#246bce"));
   scene.add(selectionBox);
   selectionBox.visible = false;
+  const collisionInspector = new CollisionInspector(scene);
+  const collisionLayer = collisionInspector.object;
+  let collisionChecking = false,
+    collisionsDirty = true,
+    collisionSignature = "";
+  let collisionResults: CollisionFinding[] = [];
+  let simulationActive = false;
   const authoredModels = new AuthoredModelLibrary();
   const customModels = new CustomModelLibrary(models);
   const pendingModels = new Set<Promise<void>>();
@@ -634,6 +645,12 @@ export function createStage(
         }
         // Keep a stable transform root while the preview is replaced.
         const object = new T.Group();
+        object.userData.simulationGeometry =
+          item.asset === "custom"
+            ? customModels.available(item.customModelId)
+              ? "pending"
+              : "missing"
+            : "illustrative";
         const preview =
           item.kind === "vehicle"
             ? vehicleModel(item.asset, item.color, style)
@@ -693,7 +710,10 @@ export function createStage(
               isCurrent,
             )
             .then((model) => {
-              if (!model) return;
+              if (!model) {
+                if (isCurrent()) object.userData.simulationGeometry = "missing";
+                return;
+              }
               if (!isCurrent()) {
                 disposeObject(model);
                 return;
@@ -707,6 +727,7 @@ export function createStage(
                 disposeObject(child);
               }
               object.add(model);
+              object.userData.simulationGeometry = "uploaded";
               coverage(item, object);
               capturePresentation();
             })
@@ -727,13 +748,60 @@ export function createStage(
     capturePresentation();
   }
   function capturePresentation() {
-    explosion.capture([...nodes.values()].map((node) => node.object));
-    applyPresentation();
+    collisionsDirty = true;
+    if (simulationActive) {
+      refreshSelection();
+      refreshConnections();
+    } else {
+      explosion.capture([...nodes.values()].map((node) => node.object));
+      applyPresentation();
+    }
   }
   function applyPresentation() {
     explosion.apply(explosionAmount, explosionMode);
     refreshSelection();
     refreshConnections();
+  }
+  function collisionRoots() {
+    return new Map([...nodes].map(([id, node]) => [id, node.object] as const));
+  }
+  function setCollisionIsolation(finding: CollisionFinding | null) {
+    collisionInspector.isolated = finding;
+    collisionInspector.applyIsolation(collisionRoots());
+    connections.object.visible = !collisionInspector.isolated;
+    collisionsDirty = true;
+    callbacks.isolation?.(collisionInspector.isolated?.id ?? null);
+    refreshCollisions();
+  }
+  function refreshCollisions(force = false): CollisionFinding[] {
+    collisionLayer.visible =
+      collisionChecking && !explosionAmount && !recording && !presenting;
+    if (
+      !project ||
+      explosionAmount ||
+      recording ||
+      presenting ||
+      (!force && !collisionLayer.visible) ||
+      !collisionsDirty
+    )
+      return collisionResults;
+    collisionsDirty = false;
+    const roots = collisionRoots();
+    const snapshot = inspectCollisions(project, roots);
+    const findings = snapshot.findings;
+    collisionResults = findings;
+    const isolatedId = collisionInspector.isolated?.id;
+    collisionInspector.update(roots, snapshot);
+    connections.object.visible = !collisionInspector.isolated;
+    if (isolatedId && !collisionInspector.isolated) callbacks.isolation?.(null);
+    const signature = JSON.stringify(
+      findings.map((finding) => [finding.id, finding.a.label, finding.b.label]),
+    );
+    if (signature !== collisionSignature) {
+      collisionSignature = signature;
+      callbacks.collisions?.(findings);
+    }
+    return findings;
   }
   function refreshConnections() {
     if (!project) return;
@@ -760,6 +828,7 @@ export function createStage(
         !recording &&
         !presenting &&
         !explosionAmount &&
+        !simulationActive &&
         !selectedItem?.locked &&
         transform.object !== node.object
       )
@@ -768,6 +837,7 @@ export function createStage(
         partSelection ||
         recording ||
         presenting ||
+        simulationActive ||
         explosionAmount > 0 ||
         selectedItem?.locked
       )
@@ -791,6 +861,7 @@ export function createStage(
       !selectedItem.locked &&
       !recording &&
       !presenting &&
+      !simulationActive &&
       !explosionAmount
     ) {
       const frame = evaluateRobot(rig, selectedItem.articulation).controls.get(
@@ -808,6 +879,8 @@ export function createStage(
         controlId: control.id,
         unit: control.unit,
         value: selectedItem.articulation?.values[control.id] ?? control.neutral,
+        min: control.min,
+        max: control.max,
         origin,
         axis,
         radius: Math.max(0.035, Math.min(0.3, size * 0.13)),
@@ -857,13 +930,18 @@ export function createStage(
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
       oldGrid = grid.visible,
+      oldCollisions = collisionLayer.visible,
+      oldConnections = connections.object.visible,
       oldJointHandle = jointControls.setVisible(false);
+    collisionInspector.restoreIsolation();
     leave();
     let blob: Blob;
     try {
       helper.visible = false;
       selectionBox.visible = false;
       grid.visible = false;
+      collisionLayer.visible = false;
+      connections.object.visible = true;
       renderer.render(scene, camera);
       blob = await new Promise<Blob>((resolve, reject) =>
         renderer.domElement.toBlob(
@@ -878,7 +956,10 @@ export function createStage(
       helper.visible = oldHelper;
       selectionBox.visible = oldSelection;
       grid.visible = oldGrid;
+      collisionLayer.visible = oldCollisions;
       jointControls.setVisible(oldJointHandle);
+      collisionInspector.applyIsolation(collisionRoots());
+      connections.object.visible = oldConnections;
     }
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
@@ -934,6 +1015,7 @@ export function createStage(
     orbit.autoRotate = autoRotate && !dragId && !view;
     if (view) applyViewFrame(view);
     else orbit.update(delta);
+    refreshCollisions();
     renderer.render(scene, camera);
   }
   function animate(time = performance.now()) {
@@ -944,6 +1026,54 @@ export function createStage(
   animate();
   return {
     update,
+    getCollisionRoots: collisionRoots,
+    checkCollisions: () => refreshCollisions(true),
+    setCollisionIsolation,
+    setCollisionBounds(show: boolean) {
+      collisionInspector.showBounds = show;
+      collisionsDirty = true;
+      refreshCollisions();
+    },
+    focusCollision(finding: CollisionFinding) {
+      if (!project || disposed) return;
+      cancel();
+      const bounds = collisionPairBounds(finding, collisionRoots());
+      if (bounds.isEmpty()) return;
+      const center = bounds.getCenter(new T.Vector3());
+      const direction = camera.position.clone().sub(orbit.target);
+      if (direction.lengthSq() < 1e-12) direction.set(1, 0.55, -1);
+      const distance = fitSceneDistance(
+        bounds.getSize(new T.Vector3()),
+        camera.fov,
+        camera.aspect,
+      );
+      orbit.target.copy(center);
+      camera.position
+        .copy(center)
+        .addScaledVector(direction.normalize(), distance);
+      orbit.update();
+    },
+    setSimulationActive(active: boolean) {
+      if (disposed) return;
+      if (active && (explosionAmount || recording || presenting))
+        throw Error(
+          "Reassemble and stop presentation or recording before simulation.",
+        );
+      if (active) cancel();
+      simulationActive = active;
+      refreshSelection();
+      if (!active && project) capturePresentation();
+    },
+    setCollisionChecking(enabled: boolean) {
+      collisionChecking = enabled;
+      collisionsDirty = true;
+      if (!enabled) {
+        collisionSignature = "";
+        setCollisionIsolation(null);
+        callbacks.collisions?.([]);
+      }
+      refreshCollisions();
+    },
     fit,
     screenshot,
     ready,
@@ -958,13 +1088,16 @@ export function createStage(
     setPresenting: (active: boolean) => {
       if (disposed) return;
       if (active && dragId) cancel();
+      if (active) setCollisionIsolation(null);
       presenting = active;
       refreshSelection();
+      refreshCollisions();
       renderer.render(scene, camera);
     },
     setRecording: (active: boolean) => {
       if (disposed) return;
       if (active && dragId) cancel();
+      if (active) setCollisionIsolation(null);
       recording = active;
       clearInterval(backgroundTimer);
       backgroundTimer = active
@@ -974,12 +1107,14 @@ export function createStage(
           }, 1000 / 30)
         : undefined;
       refreshSelection();
+      refreshCollisions();
       // Flush overlay changes before captureStream records its first frame.
       renderer.render(scene, camera);
     },
     setExplosion: (amount: number, mode: ExplosionMode = explosionMode) => {
       const next = normalizedExplosion(amount);
       if (next === explosionAmount && mode === explosionMode) return;
+      if (next > 0) setCollisionIsolation(null);
       viewTransition.cancel();
       if (dragId) cancel();
       // Capture a completed gizmo edit before first entering presentation mode.
@@ -1006,6 +1141,7 @@ export function createStage(
       clearInterval(backgroundTimer);
       observer.disconnect();
       cancel();
+      collisionInspector.dispose();
       orbit.removeEventListener("start", cancelViewTransition);
       orbit.dispose();
       jointControls.dispose();

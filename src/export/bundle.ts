@@ -1,10 +1,9 @@
 import type { Project } from "../model/types";
 import type { ModelRepository, StoredModel } from "../assets/modelStore";
-import { validateGlb } from "../assets/modelStore";
+import { parseStoredModel } from "../assets/modelStore";
 import { parseImport } from "../storage/repository";
 import { downloadBlob, safeFilename } from "./export";
-import { bytesToBase64Url, base64UrlToBytes } from "./share";
-import { parseMounts } from "../model/mountSchema";
+import { bytesToBase64Url } from "./base64url";
 
 /**
  * A concept bundle is one file that travels between devices: the project
@@ -63,49 +62,13 @@ export async function downloadConceptBundle(
 ) {
   const { bundle, missing } = await buildConceptBundle(project, repository);
   const text = JSON.stringify(bundle);
-  if (text.length > BUNDLE_LIMIT_BYTES)
+  const blob = new Blob([text], { type: "application/json" });
+  if (blob.size > BUNDLE_LIMIT_BYTES)
     throw Error(
       "This concept bundle is too large to export. Delete unused uploads and try again.",
     );
-  downloadBlob(
-    new Blob([text], { type: "application/json" }),
-    `${safeFilename(project.name)}.vizio.json`,
-  );
+  downloadBlob(blob, `${safeFilename(project.name)}.vizio.json`);
   return { included: bundle.models.length, missing };
-}
-
-function bundleModel(value: unknown): StoredModel {
-  const m = value as BundleModel;
-  if (
-    !m ||
-    typeof m.id !== "string" ||
-    !m.id ||
-    typeof m.name !== "string" ||
-    !m.name.trim() ||
-    (m.kind !== "component" && m.kind !== "vehicle") ||
-    typeof m.createdAt !== "string" ||
-    !Number.isFinite(Date.parse(m.createdAt)) ||
-    typeof m.sizeBytes !== "number" ||
-    typeof m.bytes !== "string"
-  )
-    throw Error("This bundle contains an invalid model record.");
-  const bytes = base64UrlToBytes(m.bytes).buffer;
-  validateGlb(bytes);
-  if (bytes.byteLength !== m.sizeBytes)
-    throw Error(
-      `The uploaded model "${m.name}" does not match its recorded size.`,
-    );
-  const record: StoredModel = {
-    id: m.id,
-    name: m.name,
-    kind: m.kind,
-    createdAt: m.createdAt,
-    sizeBytes: m.sizeBytes,
-    bytes,
-    ...(typeof m.preview === "string" ? { preview: m.preview } : {}),
-    ...(m.mounts !== undefined ? { mounts: parseMounts(m.mounts) } : {}),
-  };
-  return record;
 }
 
 export function parseConceptBundle(text: string): {
@@ -132,7 +95,8 @@ export function parseConceptBundle(text: string): {
     throw Error(
       "This file is not a Vizio concept bundle. Choose a .vizio.json export.",
     );
-  const models = bundle.models.map(bundleModel);
+  // One shared validator checks metadata, previews, GLB bytes and sizes.
+  const models = bundle.models.map(parseStoredModel);
   const ids = new Set(models.map((m) => m.id));
   if (ids.size !== models.length)
     throw Error("This bundle contains duplicate uploaded models.");
@@ -140,5 +104,13 @@ export function parseConceptBundle(text: string): {
     JSON.stringify(bundle.project),
     new Map(models.map((m) => [m.id, m.mounts])),
   );
+  // Generated bundles embed exactly the referenced models; extra entries
+  // would smuggle unreviewed bytes onto the device.
+  const referenced = new Set(referencedModelIds(project));
+  for (const id of ids)
+    if (!referenced.has(id))
+      throw Error(
+        "This bundle contains an uploaded model that the concept does not use.",
+      );
   return { project, models };
 }
