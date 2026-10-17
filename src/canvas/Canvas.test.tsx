@@ -3,6 +3,8 @@ import { render, screen, fireEvent, within } from "@testing-library/react";
 import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
 import userEvent from "@testing-library/user-event";
+import { createProject } from "../model/projects";
+import { createProjectRepository } from "../storage/repository";
 beforeAll(() => {
   class TestPointerEvent extends MouseEvent {
     pointerId: number;
@@ -204,4 +206,44 @@ it("lets Space activate a focused toolbar button instead of starting canvas pan"
   expect(grid).toHaveAttribute("aria-pressed", "false");
   await user.keyboard(" ");
   expect(grid).toHaveAttribute("aria-pressed", "true");
+});
+
+it("shows onboarding only while the canvas has no vehicle or placed items", async () => {
+  const user = userEvent.setup();
+  const factory = new IDBFactory();
+  vi.stubGlobal("indexedDB", factory);
+  const project = createProject("Empty canvas");
+  project.vehicle = null;
+  const repository = createProjectRepository(factory, localStorage);
+  await repository.save(project, null);
+  repository.remember(project.id);
+  render(<App />);
+
+  expect(await screen.findByLabelText("Start a concept")).toBeVisible();
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Vehicle type" }),
+    "truck",
+  );
+  expect(
+    screen.getByRole("button", { name: "Select Truck" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Start a concept")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Side view" }));
+  expect(screen.queryByLabelText("Start a concept")).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.queryByLabelText("Start a concept")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByLabelText("Start a concept")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Redo" }));
+  expect(screen.queryByLabelText("Start a concept")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+
+  await user.click(screen.getByRole("button", { name: "Add Camera" }));
+  expect(
+    screen.getByRole("button", { name: "Select Camera" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("Start a concept")).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByLabelText("Start a concept")).toBeVisible();
 });

@@ -445,34 +445,36 @@ export function Canvas({
           </div>
         </div>
       </div>
-      {!editor.project.items.length && !editor.project.connections.length && (
-        <div className="empty-canvas-hint" aria-label="Start a concept">
-          <span className="empty-canvas-badge">Start here</span>
-          <strong>Build your first concept</strong>
-          <ol>
-            <li>
-              Pick a vehicle base — ten platforms plus your own uploaded GLB
-              models — from the library.
-            </li>
-            <li>
-              Drop in sensors, compute, and power; Vizio suggests mount
-              positions on the platform.
-            </li>
-            <li>
-              Wire them with real mediums (CAN, MIPI CSI-2, 12 V DC…), then
-              check, present, and export.
-            </li>
-          </ol>
-          {onOpenLibrary && (
-            <button className="primary-button" onClick={onOpenLibrary}>
-              Open the asset library
-            </button>
-          )}
-          <small>
-            Or start from a template in <strong>Projects</strong>.
-          </small>
-        </div>
-      )}
+      {!editor.project.vehicle &&
+        !editor.project.items.length &&
+        !editor.project.connections.length && (
+          <div className="empty-canvas-hint" aria-label="Start a concept">
+            <span className="empty-canvas-badge">Start here</span>
+            <strong>Build your first concept</strong>
+            <ol>
+              <li>
+                Pick a vehicle base — ten platforms plus your own uploaded GLB
+                models — from the library.
+              </li>
+              <li>
+                Drop in sensors, compute, and power; Vizio suggests mount
+                positions on the platform.
+              </li>
+              <li>
+                Wire them with real mediums (CAN, MIPI CSI-2, 12 V DC…), then
+                check, present, and export.
+              </li>
+            </ol>
+            {onOpenLibrary && (
+              <button className="primary-button" onClick={onOpenLibrary}>
+                Open the asset library
+              </button>
+            )}
+            <small>
+              Or start from a template in <strong>Projects</strong>.
+            </small>
+          </div>
+        )}
       <svg
         ref={svg}
         className={`drawing-surface tool-${editor.tool}`}

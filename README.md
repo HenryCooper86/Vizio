@@ -21,14 +21,14 @@ npm run preview
 
 The production build is a static website in `dist/`. No backend, API key, or account is required. The app is live at **[vizio.bionicloud.net](https://vizio.bionicloud.net/)** on Lightsail with HTTPS. Deployment and rollback instructions are in [ops/README.md](ops/README.md).
 
-The motion, rigid-body, budget, assembly, collision-inspection, and IndexedDB changes below are implemented locally; they have not been deployed to the live site.
+The motion, rigid-body, budget, assembly, collision-inspection, and IndexedDB workflows described below are available on the live site.
 
 ## Create a concept
 
 - Open **Projects** to create, open, or delete a concept, or import a Vizio JSON file.
 - Choose a base vehicle from the canvas selector or the vehicle library. Ten types include passenger cars, SUVs, vans, trucks, motorcycles, bicycles, electric scooters, cargo tricycles, airplanes, and drones. All have top and side views.
 - Choose **Realistic**, **CAD**, or **Stylized** from **Style** above either workspace. The choice is saved with the project, supports undo, and carries through the library, 2D exports, and 3D PNGs.
-- A fresh concept shows a start card pointing at the library and templates; it disappears as soon as you add anything. Click a component to add it at the canvas center, or drag it from the library onto the canvas. Search supports terms such as “ECU,” “vision,” and “infotainment.”
+- A canvas with no vehicle, placed items or connections shows a start card pointing at the library and templates. Adding a vehicle or any placed item removes it, so guidance never covers an existing platform. Click a component to add it at the canvas center, or drag it from the library onto the canvas. Search supports terms such as “ECU,” “vision,” and “infotainment.”
 - Dropping or adding a component on a platform or helmet opens a **mount chooser** with the free positions it fits. Choose one to attach it — the part then follows its host when the host moves, rotates, or resizes, in both 2D and 3D. Escape or **Keep free placement** leaves it where it landed; dragging a mounted part only fine-tunes its offset, and **Detach** in Properties frees it again.
 - Select an object on the canvas or in **On the canvas**. Drag to move it, use corner handles to resize, or edit exact values in Properties. The vehicle starts locked; unlock it to transform it.
 - In **2D**, hover over or select a component to reveal its labeled ports. Drag from one port to another with a live preview, or choose the two ports with taps or Enter/Space. The ports set the connection kind; a medium is filled only when both endpoints declare exactly one shared option. Select a wire and drag either end to reconnect it. Escape cancels; each completed connection or reconnection is one undo step. Separate power and data links can join the same assets. **Connect components** (C) still supports choosing two components and setting the kind and medium in Properties. See [asset connections](docs/asset-connections.md). Each kind draws with its own line style — orange solid with a plug badge for power, dashed for data, dotted for control, arced with a wave badge for wireless, and doubled for mechanical — in both workspaces.
