@@ -1,3 +1,4 @@
+import { interfaceDeclarationSchema, type InterfaceDeclaration } from "../model/interfaces";
 import { editRobotJoint, resetRobotPose } from "../robotics/state";
 import { parseProject } from "../model/schema";
 import { pruneReviewLinks } from "../model/review";
@@ -50,6 +51,7 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type: "setInterface"; id: string; declaration: InterfaceDeclaration | undefined }
   | {
       type: "setHardwareProfile";
       id: string;
@@ -241,6 +243,19 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setInterface": {
+      const parsed = c.declaration === undefined ? undefined : interfaceDeclarationSchema.safeParse(c.declaration);
+      if (parsed && !parsed.success) break;
+      next = {
+        ...p,
+        connections: p.connections.map((edge) => {
+          if (edge.id !== c.id) return edge;
+          const { declaration: _, ...rest } = edge;
+          return { ...rest, ...(parsed?.success ? { declaration: parsed.data } : {}) };
+        }),
+      };
+      break;
+    }
     case "setHardwareProfile": {
       if (item?.kind !== "component" || item.locked) break;
       const result =
@@ -816,6 +831,13 @@ export function applyCommand(p: Project, c: Command): Project {
             technology,
             sourcePort,
             targetPort,
+            ...(e.declaration ? {
+              declaration: {
+                ...e.declaration,
+                source: source !== e.source || sourcePort !== e.sourcePort || kind !== e.kind ? {} : e.declaration.source,
+                target: target !== e.target || targetPort !== e.targetPort || kind !== e.kind ? {} : e.declaration.target,
+              },
+            } : {}),
             ...(c.patch.label !== undefined
               ? { label: c.patch.label.slice(0, 160) }
               : {}),

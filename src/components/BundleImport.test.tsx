@@ -70,6 +70,8 @@ it("does not open or save a mounted bundle when model restoration fails against 
   const projects = {
     projects: [],
     unreadable: [],
+    preservedOriginals: [],
+    backups: [],
     error: "",
     open,
   } as unknown as ProjectsController;

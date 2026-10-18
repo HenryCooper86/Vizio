@@ -1,3 +1,4 @@
+import { interfaceDeclarationSchema } from "./interfaces";
 import { readArticulation } from "../robotics/state";
 import { COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import {
@@ -136,6 +137,7 @@ const edge = z.strictObject({
   label: z.string().max(160),
   arrow: z.boolean(),
   color,
+  declaration: interfaceDeclarationSchema.optional(),
 });
 const coordinate = z.number().min(-10000000).max(10000000);
 const vector = z.tuple([coordinate, coordinate, coordinate]);
@@ -227,6 +229,7 @@ const schema = (customMounts?: CustomMounts) =>
         ]) ?? []),
         ...(p.review?.requirements.map((r) => r.id) ?? []),
         ...(p.review?.assumptions.map((a) => a.id) ?? []),
+        ...(p.review?.comments?.map((c) => c.id) ?? []),
       ];
       if (new Set(ids).size !== ids.length)
         ctx.addIssue({

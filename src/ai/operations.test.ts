@@ -9,6 +9,7 @@ import type { ComponentItem, PresentationScene } from "../model/types";
 import { registerModels } from "../assets/modelStore";
 import { buildContext, buildProposal, editToolSchema } from "./operations";
 import { emptyReview } from "../model/review";
+import { evidenceFingerprint } from "../model/evidence";
 
 const scene = (): PresentationScene => ({
   id: "overview",
@@ -599,17 +600,13 @@ describe("context compression", () => {
         context.slice(context.indexOf(marker) + marker.length),
       );
       expect(compact.review).toEqual(base.review);
-      expect(compact.connections[0]).toEqual([
-        "edge-0",
-        base.items[0].id,
-        base.items[1].id,
-        "data",
-        "CAN",
-        "Control bus",
-        "can",
-        "can",
-        true,
-      ]);
+      // Links stay addressable: compact tuples carry the real connection and
+      // endpoint identities the review allocations refer to.
+      const [link] = compact.connections;
+      expect(link).toContain("edge-0");
+      expect(link).toContain(base.items[0].id);
+      expect(link).toContain(base.items[1].id);
+      expect(link).toContain("Control bus");
       expect(base).toEqual(unchanged);
     },
   );
@@ -652,5 +649,232 @@ describe("context compression", () => {
       context.indexOf("Current project (compact): "),
     );
     expect(compactSection.length).toBeLessThan(JSON.stringify(base).length);
+  });
+});
+
+describe("set_review proposals", () => {
+  const brief = {
+    targetUser: "Fleet operators",
+    problem: "Unplanned downtime",
+    outcome: "Earlier fault detection",
+    scenario: "Depot diagnostics",
+    constraints: "12 V rails only",
+    reviewQuestion: "Is one camera enough?",
+  };
+  const review = {
+    brief,
+    requirements: [
+      {
+        id: "req-1",
+        text: "Detect a missing wheel nut",
+        verification: "Depot camera sweep",
+        itemIds: ["camera-1"],
+        connectionIds: [],
+      },
+    ],
+    assumptions: [
+      {
+        id: "asm-1",
+        text: "Camera resolves a nut at 2 m",
+        status: "documented",
+        evidence: "Bench chart",
+        requirementIds: ["req-1"],
+        itemIds: ["camera-1"],
+        connectionIds: [],
+      },
+    ],
+  };
+
+  function reviewedProject() {
+    const base = createStarterProject();
+    base.review = {
+      brief,
+      requirements: [
+        {
+          id: "req-1",
+          text: "Detect a missing wheel nut",
+          verification: "Depot camera sweep",
+          itemIds: [],
+          connectionIds: [],
+        },
+      ],
+      assumptions: [
+        {
+          id: "asm-1",
+          text: "Camera resolves a nut at 2 m",
+          status: "verified",
+          evidence: "Bench chart",
+          requirementIds: ["req-1"],
+          itemIds: [base.items[0].id],
+          connectionIds: [],
+        },
+      ],
+      comments: [
+        {
+          id: "comment-1",
+          text: "Verified on the bench rig",
+          author: "Dana",
+          createdAt: "2026-10-18T09:00:00.000Z",
+          revisionId: "rev-1",
+          resolved: false,
+        },
+      ],
+    };
+    // The author recorded a real fingerprint for the verified assumption.
+    base.review.assumptions[0].evidenceSnapshot = evidenceFingerprint(
+      base,
+      base.review.assumptions[0],
+    );
+    return base;
+  }
+
+  it("applies a full review with refs from the same batch and preserves author metadata", () => {
+    const base = createProject("Reviewable");
+    const { project } = buildProposal(base, {
+      operations: [
+        add("camera-1"),
+        {
+          type: "set_review",
+          review,
+        },
+      ],
+    });
+    const camera = project.items.find(
+      (item) => item.kind === "component",
+    ) as ComponentItem;
+    expect(project.review?.requirements[0].itemIds).toEqual([camera.id]);
+    expect(project.review?.assumptions[0].itemIds).toEqual([camera.id]);
+    expect(project.review?.comments).toBeUndefined();
+    expect(parseProject(project)).toEqual(project);
+  });
+
+  it("keeps author comments and snapshots, and rejects forged metadata", () => {
+    const base = reviewedProject();
+    const snapshot = base.review!.assumptions[0].evidenceSnapshot!;
+    // The assistant echoes the author's records verbatim; reallocating the
+    // linked requirement would move the author's verification to a new scope.
+    const echo = {
+      type: "set_review",
+      review: {
+        brief,
+        requirements: base.review!.requirements.map((record) => ({
+          ...record,
+        })),
+        assumptions: [
+          {
+            id: "asm-1",
+            text: "Camera resolves a nut at 2 m",
+            status: "verified",
+            evidence: "Bench chart",
+            requirementIds: ["req-1"],
+            itemIds: [base.items[0].id],
+            connectionIds: [],
+          },
+        ],
+      },
+    };
+    const { project } = buildProposal(base, { operations: [echo] });
+    expect(project.review?.comments).toEqual(base.review?.comments);
+    expect(project.review?.assumptions[0].evidenceSnapshot).toBe(snapshot);
+    // Even a well-formed hash cannot be written by the assistant: snapshots
+    // and revision comments are author declarations, rejected as keys.
+    expect(() =>
+      buildProposal(reviewedProject(), {
+        operations: [
+          {
+            ...echo,
+            review: {
+              ...echo.review,
+              assumptions: [
+                {
+                  ...echo.review.assumptions[0],
+                  evidenceSnapshot: "f".repeat(64),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toThrow(/evidenceSnapshot/i);
+    expect(() =>
+      buildProposal(reviewedProject(), {
+        operations: [
+          {
+            ...echo,
+            review: { ...echo.review, comments: base.review!.comments },
+          },
+        ],
+      }),
+    ).toThrow(/comments/i);
+  });
+
+  it("rejects moved verification and unresolved allocations atomically", () => {
+    const base = reviewedProject();
+    const moved = {
+      type: "set_review",
+      review: {
+        brief,
+        requirements: review.requirements.map((r) => ({
+          ...r,
+          itemIds: [base.items[0].id],
+        })),
+        assumptions: [
+          {
+            id: "asm-1",
+            text: "Camera resolves a nut at 2 m",
+            status: "verified",
+            evidence: "Bench chart",
+            requirementIds: ["req-1"],
+            itemIds: [base.items[1].id],
+            connectionIds: [],
+          },
+        ],
+      },
+    };
+    expect(() =>
+      buildProposal(base, { operations: [moved] }),
+    ).toThrow(/different scope|verified/i);
+    expect(() =>
+      buildProposal(createProject("Empty"), {
+        operations: [{ type: "set_review", review }],
+      }),
+    ).toThrow(/Unknown item or reference/);
+    expect(
+      () =>
+        buildProposal(createProject("Empty"), {
+          operations: [
+            {
+              type: "set_review",
+              review: {
+                ...review,
+                assumptions: [
+                  {
+                    ...review.assumptions[0],
+                    requirementIds: ["req-missing"],
+                    itemIds: [],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    ).toThrow();
+  });
+
+  it("reserves comment ids and reports declarations and freshness in context", () => {
+    const base = reviewedProject();
+    expect(() =>
+      buildProposal(base, {
+        operations: [{ ...add("comment-1"), ref: "comment-1" }],
+      }),
+    ).toThrow(/Reference already exists|collides/i);
+    // Change authored geometry, not a derived mounted-position cache that
+    // parseProject correctly recomputes from its mount binding.
+    base.items[0].width += 4;
+    const context = buildContext(base, []);
+    expect(context).toContain("Interface assessments: ");
+    expect(context).toContain('"state":"unassessed"');
+    expect(context).toContain("Assumption evidence freshness: ");
+    expect(context).toContain('"freshness":"stale"');
   });
 });

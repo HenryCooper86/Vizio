@@ -20,6 +20,11 @@ export function MountChooser({
   onHover: (mountId: string | null) => void;
 }) {
   const prompt = editor.mountPrompt;
+  // Commits are only valid for the document generation this prompt was
+  // opened against; a replaced document invalidates the pending chooser.
+  const opened = useRef(0);
+  const current = useRef(editor);
+  current.current = editor;
   const card = useRef<HTMLDivElement>(null);
   const [dismissed, setDismissed] = useState(false);
   const [position, setPosition] = useState<Point>(anchor);
@@ -62,6 +67,9 @@ export function MountChooser({
     setDismissed(false);
     onHover(null);
   }, [prompt?.itemId, prompt?.hostId, onHover]);
+  useEffect(() => {
+    if (prompt) opened.current = current.current.generation;
+  }, [prompt]);
   useEffect(() => {
     if (!prompt) return;
     card.current?.focus({ preventScroll: true });
@@ -135,6 +143,11 @@ export function MountChooser({
             onFocus={() => onHover(mount.id)}
             onMouseLeave={() => onHover(null)}
             onClick={() => {
+              if (current.current.generation !== opened.current) {
+                setDismissed(true);
+                onHover(null);
+                return;
+              }
               editor.dispatch({
                 type: "mount",
                 id: item.id,

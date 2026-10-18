@@ -1,3 +1,5 @@
+import { assessInterface } from "../model/interfaces";
+import { evidenceFreshness } from "../model/evidence";
 import { assetDefinition, supportsCoverage } from "../assets/catalog";
 import {
   PORTS,
@@ -32,7 +34,7 @@ export const CHECK_PACKS = [
     label: "Wiring mediums",
     description:
       "Shared connectors, non-camera GMSL2, long MIPI CSI-2 runs, congested 2.4 GHz band",
-    prefixes: ["port:", "gmsl:", "mipi:", "wireless:", "direction:", "medium:", "unknown:"],
+    prefixes: ["port:", "gmsl:", "mipi:", "wireless:", "direction:", "medium:", "unknown:", "interface:"],
   },
   {
     id: "assembly",
@@ -77,9 +79,13 @@ export function runChecks(project: Project): CheckFinding[] {
   const plausible = new Set<string>();
   for (const edge of project.connections) {
     const assessment = assessWiring(edge, byId.get(edge.source), byId.get(edge.target));
+    const declared = edge.declaration ? assessInterface(project, edge) : undefined;
+    for (const [index, message] of (declared?.findings ?? []).entries())
+      if (!assessment.issues.some((issue) => issue.message === message))
+        push({ id: `interface:${edge.id}:${index}`, severity: "warning", connectionId: edge.id, message });
     for (const issue of assessment.issues)
       push({id:`${issue.code}:${edge.id}:${issue.side}`,severity:issue.severity,connectionId:edge.id,itemId:issue.side === "source" ? edge.source : edge.target,message:issue.message});
-    if (!assessment.plausible) continue;
+    if (!assessment.plausible || declared?.state === "failed") continue;
     plausible.add(edge.id);
     if (edge.kind === "power") {
       powered.add(edge.target);
@@ -88,6 +94,15 @@ export function runChecks(project: Project): CheckFinding[] {
       wired.add(edge.source);
     }
   }
+  for (const assumption of project.review?.assumptions ?? [])
+    if (evidenceFreshness(project, assumption) === "stale")
+      push({
+        id: `evidence:${assumption.id}`,
+        severity: "warning",
+        itemId: assumption.itemIds[0],
+        connectionId: assumption.connectionIds[0],
+        message: `Evidence needs review: ${assumption.text || assumption.id}`,
+      });
   const name = (item: ComponentItem) =>
     item.label || assetDefinition(item.asset).name;
   for (const item of components) {

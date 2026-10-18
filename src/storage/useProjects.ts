@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { downloadBlob } from "../export/export";
 import type { Editor } from "../editor/useEditor";
 import type { Project } from "../model/types";
 import { createProject } from "../model/projects";
+import { sharedDraftRepository } from "./drafts";
 import {
+  PreservationFailed,
   SaveConflict,
   type InitialProject,
   type LoadedProject,
   type ProjectRepository,
+  type UnreadableRecord,
 } from "./repository";
 
 type SavedState = {
@@ -21,15 +25,40 @@ export interface ProjectsController {
   status: string;
   error: string;
   projects: Project[];
-  unreadable: string[];
+  unreadable: UnreadableRecord[];
+  /** Ids whose unreadable original was preserved and stays exportable. */
+  preservedOriginals: string[];
+  /** Preserved raw records from the localStorage era, exportable. */
+  backups: string[];
   refresh(): Promise<void>;
   /** Serialize the latest committed document into storage. Concurrent calls
    * share one write; resolves false when the write failed or conflicted. */
   flush(): Promise<boolean>;
   open(project: Project): Promise<boolean>;
   remove(id: string): Promise<boolean>;
+  /** Download a listed unreadable record's raw original. */
+  downloadOriginal(id: string): Promise<boolean>;
+  /** Download the active project's unreadable original. */
+  downloadActiveOriginal(): Promise<boolean>;
+  /** Download a preserved migration-era original by backup key. */
+  downloadBackup(key: string): Promise<boolean>;
+  /** Retry preserving a listed unreadable record's original, verified by
+   * reading the copy back. */
+  preserveUnreadable(id: string): Promise<boolean>;
+  /** Retry preserving the active project's original and, once verified,
+   * resume autosaving. */
+  retryActivePreservation(): Promise<boolean>;
+  /** Delete an unreadable record the user explicitly confirmed losing. */
+  discardUnreadable(id: string): Promise<boolean>;
 }
 
+const PRESERVATION_FAILED_MESSAGE =
+  "This project's saved record is unreadable and its original could not be preserved. Autosave has stopped so the record is not replaced. Retry preservation or download the original, both available from Your concepts.";
+const PRESERVE_FAILED_MESSAGE =
+  "The original still could not be preserved on this device. Download it before trying anything else.";
+const ORIGINAL_GONE_MESSAGE = "No original is kept for this record anymore.";
+const ORIGINAL_UNREADABLE_MESSAGE =
+  "The original could not be read for download.";
 const CONFLICT_MESSAGE =
   "This project changed in another tab. Your edits are still here. Download a JSON backup, then reload to open the saved version; import your backup as a separate concept to keep both.";
 const SAVE_FAILED_MESSAGE =
@@ -84,7 +113,9 @@ export function useProjects(
   const [status, setStatus] = useState("Saving…"),
     [error, setError] = useState(""),
     [projects, setProjects] = useState<Project[]>([]),
-    [unreadable, setUnreadable] = useState<string[]>([]);
+    [unreadable, setUnreadable] = useState<UnreadableRecord[]>([]),
+    [preservedOriginals, setPreservedOriginals] = useState<string[]>([]),
+    [backups, setBackups] = useState<string[]>([]);
 
   const cancel = useCallback(() => {
     if (timer.current !== null) {
@@ -105,7 +136,9 @@ export function useProjects(
     try {
       const listing = await repository.list();
       setProjects(listing.projects);
-      setUnreadable(listing.unreadableKeys);
+      setUnreadable(listing.unreadable);
+      setPreservedOriginals(listing.preservedOriginals);
+      setBackups(await repository.backupKeys());
     } catch (failure) {
       setError(
         failure instanceof Error
@@ -218,13 +251,17 @@ export function useProjects(
         try {
           revision = await repository.save(current.current, state.revision);
         } catch (failure) {
-          if (failure instanceof SaveConflict) {
+          if (failure instanceof PreservationFailed) {
+            setStatus("Save blocked");
+            setError(PRESERVATION_FAILED_MESSAGE);
+          } else if (failure instanceof SaveConflict) {
             setStatus("Save conflict");
             setError(CONFLICT_MESSAGE);
           } else {
             setStatus("Save failed");
             setError(SAVE_FAILED_MESSAGE);
           }
+          void refreshList();
           return false;
         }
         post({ type: "changed", id: state.id });
@@ -344,6 +381,25 @@ export function useProjects(
     };
   }, [flush]);
 
+  // Connection removals — keyboard, assistant, undo/redo, restore — must
+  // not leave orphaned interface form drafts behind. Tracked per project so
+  // a reopened concept compares against its own last committed connections.
+  const connectionIds = useRef(new Map<string, Set<string>>());
+  useEffect(() => {
+    const project = editor.committedProject;
+    const known = connectionIds.current.get(project.id) ?? new Set<string>();
+    const present = new Set(project.connections.map((c) => c.id));
+    if (known.size) {
+      const drafts = sharedDraftRepository();
+      for (const id of known)
+        if (!present.has(id))
+          drafts
+            .removeRecord(project.id, `interface:${id}`)
+            .catch(() => undefined);
+    }
+    connectionIds.current.set(project.id, present);
+  }, [editor.committedProject]);
+
   async function open(project: Project) {
     if (navigating.current) {
       setError(TRANSITION_BUSY_MESSAGE);
@@ -425,6 +481,10 @@ export function useProjects(
             throw new SaveConflict("The listed project has changed.");
           await repository.remove(id, loaded.revision);
         }
+        // A deleted project must not leave recoverable drafts behind.
+        sharedDraftRepository()
+          .removeProject(id)
+          .catch(() => undefined);
         post({ type: "changed", id });
         void refreshList();
         setError("");
@@ -452,6 +512,9 @@ export function useProjects(
         return false;
       }
       await repository.remove(id, saved.current.revision);
+      sharedDraftRepository()
+        .removeProject(id)
+        .catch(() => undefined);
       if (!editorRef.current.replaceProject(next, source)) {
         setStatus("Deleted; local edits retained");
         setError(
@@ -487,14 +550,99 @@ export function useProjects(
     }
   }
 
+  async function downloadOriginal(id: string) {
+    try {
+      const original = await repository.exportOriginal(id);
+      if (!original) {
+        setError(ORIGINAL_GONE_MESSAGE);
+        return false;
+      }
+      downloadBlob(
+        new Blob([original.data], { type: "application/json" }),
+        `vizio-original-${id}.json`,
+      );
+      return true;
+    } catch {
+      setError(ORIGINAL_UNREADABLE_MESSAGE);
+      return false;
+    }
+  }
+
+  async function downloadBackup(key: string) {
+    try {
+      const data = await repository.readBackup(key);
+      if (data === null) {
+        setError(ORIGINAL_GONE_MESSAGE);
+        return false;
+      }
+      downloadBlob(
+        new Blob([data], { type: "application/json" }),
+        `${key.replace(/[^a-z0-9.-]+/gi, "-")}.json`,
+      );
+      return true;
+    } catch {
+      setError(ORIGINAL_UNREADABLE_MESSAGE);
+      return false;
+    }
+  }
+
+  async function preserveUnreadable(id: string) {
+    try {
+      const preserved = await repository.retryPreservation(id);
+      if (!preserved) setError(PRESERVE_FAILED_MESSAGE);
+      await refreshList();
+      return preserved;
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : PRESERVE_FAILED_MESSAGE,
+      );
+      return false;
+    }
+  }
+
+  async function retryActivePreservation() {
+    const preserved = await preserveUnreadable(current.current.id);
+    // Autosave may resume only once preservation is verified durable.
+    if (preserved) await flush();
+    return preserved;
+  }
+
+  async function discardUnreadable(id: string) {
+    try {
+      await repository.discardUnreadable(id);
+      sharedDraftRepository()
+        .removeProject(id)
+        .catch(() => undefined);
+      await refreshList();
+      setError("");
+      return true;
+    } catch (failure) {
+      setError(
+        failure instanceof Error
+          ? failure.message
+          : "The unreadable record could not be deleted.",
+      );
+      await refreshList();
+      return false;
+    }
+  }
+
   return {
     status,
     error,
     projects,
     unreadable,
+    preservedOriginals,
+    backups,
     refresh,
     flush,
     open,
     remove,
+    downloadOriginal,
+    downloadActiveOriginal: () => downloadOriginal(current.current.id),
+    downloadBackup,
+    preserveUnreadable,
+    retryActivePreservation,
+    discardUnreadable,
   } satisfies ProjectsController;
 }

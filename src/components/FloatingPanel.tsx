@@ -234,9 +234,16 @@ export function FloatingPanel(props: FloatingPanelProps) {
         onKeyDown={(event) => {
           if (event.key === "Escape" && gesture.current) {
             event.preventDefault();
+            event.stopPropagation();
             end(true);
+            return;
           }
-          event.stopPropagation();
+          // Content keeps editor shortcuts; panel chrome owns its own keys.
+          if (
+            !(event.target instanceof Element) ||
+            !event.target.closest(".floating-panel-body")
+          )
+            event.stopPropagation();
         }}
       >
         <header

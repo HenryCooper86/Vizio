@@ -48,6 +48,7 @@ import {
   type ProjectRepository,
 } from "./storage/repository";
 import { useProjects } from "./storage/useProjects";
+import { useProjectRecovery } from "./storage/useProjectRecovery";
 import { ProjectDialog } from "./components/ProjectDialog";
 import { RevisionDialog } from "./components/RevisionDialog";
 import {
@@ -131,6 +132,9 @@ function Studio({
   const projects = useProjects(editor, repository, initial, {
     beforeRead: loadModels,
   });
+  // Autosave-halt posture for the active project; the banner offers retry
+  // and the raw original while preservation is blocked.
+  const recovery = useProjectRecovery(projects);
   const [mode, setMode] = useState<"2d" | "3d">("2d");
   const [poseAvailability, setPoseAvailability] = useState<{
     enabled: boolean;
@@ -261,11 +265,12 @@ function Studio({
         return;
       }
       if (editor.isGesturing) return;
+      // While a robot body part is selected, nudging, duplicating and
+      // grouping stay inert; removal flows on to explain whole-asset
+      // selection instead of silently deleting a posed robot.
       if (
         editor.partSelection &&
         ([
-          "Delete",
-          "Backspace",
           "ArrowLeft",
           "ArrowRight",
           "ArrowUp",
@@ -319,12 +324,9 @@ function Studio({
       }
       if ((e.key === "Delete" || e.key === "Backspace") && editor.selection) {
         e.preventDefault();
-        editor.dispatch({
-          type: "deleteMany",
-          ids: editor.selectedIds.length
-            ? editor.selectedIds
-            : [editor.selection],
-        });
+        // One shared removal path: locked objects are kept with feedback,
+        // selection reconciles immediately, and every path lands in one undo.
+        editor.removeSelection();
         return;
       }
       if (command && e.key.toLowerCase() === "g") {
@@ -491,14 +493,17 @@ function Studio({
         onLibrary={() => workspace.toggle("library")}
         onInspector={() => workspace.toggle("properties")}
       />
-      {(actionError || projects.error) && (
+      {(actionError || (projects.error && !recovery.blocked)) && (
         <div className="error-banner" role="alert">
           <span>{actionError || projects.error}</span>
-          {projects.error && (
+          {projects.error && !recovery.blocked && (
             <button
               aria-label="Download JSON backup"
               onClick={async () => {
                 try {
+                  // Lazy on purpose: export.tsx pulls react-dom/server and
+                  // the export renderer into a separate chunk, loaded only
+                  // when a download is requested.
                   const { downloadJson } = await import("./export/export");
                   downloadJson(editor.project);
                 } catch {
@@ -519,6 +524,23 @@ function Studio({
               <X size={17} />
             </button>
           )}
+        </div>
+      )}
+      {/* While preservation is blocked the recovery banner replaces the
+          generic save-error banner: same message, plus retry and the raw
+          unreadable original. */}
+      {recovery.blocked && (
+        <div className="error-banner" role="alert">
+          <span>{recovery.message}</span>
+          <button onClick={() => void recovery.retry()}>
+            Retry preservation
+          </button>
+          <button
+            aria-label="Download unreadable original"
+            onClick={() => void recovery.download()}
+          >
+            <Download size={17} />
+          </button>
         </div>
       )}
       {projectDialog && (

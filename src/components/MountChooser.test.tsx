@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { useEditor } from "../editor/useEditor";
+import { useEditor, type Editor } from "../editor/useEditor";
 import { createTemplate } from "../model/templates";
 import { MountChooser } from "./MountChooser";
 import type { ComponentItem, Point } from "../model/types";
@@ -80,4 +80,31 @@ it("repositions an open chooser when its canvas shrinks", () => {
   } finally {
     geometry.mockRestore();
   }
+});
+
+it("ignores commits from a chooser that outlived its document generation", () => {
+  const project = createTemplate("helmet");
+  const camera = project.items.find(
+    (i) => i.kind === "component" && i.asset === "microcamera",
+  ) as ComponentItem;
+  const host = project.items.find(
+    (i) => i.kind === "component" && i.asset === "motorcyclehelmet",
+  )!;
+  delete camera.mount;
+  const dispatch = vi.fn(() => project);
+  const editor = {
+    project,
+    mountPrompt: { itemId: camera.id, hostId: host.id },
+    generation: 3,
+    dispatch,
+  } as unknown as Editor;
+  const props = { anchor: { x: 40, y: 40 } as Point, onHover: () => {} };
+  const { rerender } = render(<MountChooser editor={editor} {...props} />);
+  // The document was replaced while this chooser stayed pending.
+  rerender(
+    <MountChooser editor={{ ...editor, generation: 4 } as Editor} {...props} />,
+  );
+  fireEvent.click(screen.getAllByRole("option")[0]);
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });

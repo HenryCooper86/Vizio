@@ -39,7 +39,9 @@ Acceptance should include a reviewer explaining the recording/retrieval path and
 
 The first batch from the [Schematica adoption study](reviews/2026-10-13-schematica-adoption-study.md) expands named-revision comparisons to existing connection fields, mount anchors/offsets, spatial placement, brief/review records, scenes and advisory settings. It also retains complete review records and addressable connection details in compact assistant contexts. It uses the existing schema, revision storage and Apply/Undo behavior.
 
-Next: an interface workbench with sourced hardware profiles. Evidence freshness, assistant review-editing tools and baseline-aware reports remain follow-up work described in the study.
+The October 18 follow-up is now implemented locally: visible canvas removal and shortcut guidance; central selection reconciliation and lifecycle guards; sourced interface declarations with Checked/Failed/Unassessed/Not-applicable assessment; author-confirmed evidence freshness; preserved-original recovery/export/retry and explicit long-form draft restoration; local TXT/PDF/DOCX assistant sources and validated review-edit proposals; revision-bound comments and fixed-snapshot reports containing declarations, freshness and comments. See the README and verification notes for exercised behavior and limits.
+
+These additions reuse schema 5's optional fields, immutable commands, IndexedDB transactions and preview/Apply/Undo. They do not add streaming, a team backend, authenticated review sign-off, automatic hardware specifications, KiCad import or bilingual UI. Baseline-selected report comparisons and broader product-study recommendations remain distinct from this controls/reliability follow-up.
 
 ## Built: simulation and daily prototyping reliability
 

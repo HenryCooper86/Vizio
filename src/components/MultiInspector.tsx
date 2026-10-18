@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Editor } from "../editor/useEditor";
+import { RemovalNotice } from "./SelectionActions";
 export function MultiInspector({ editor }: { editor: Editor }) {
   const [name, setName] = useState("Component group");
   const ids = editor.selectedIds;
@@ -61,14 +62,12 @@ export function MultiInspector({ editor }: { editor: Editor }) {
         </button>
         <button
           className="danger-subtle"
-          onClick={() => {
-            editor.dispatch({ type: "deleteMany", ids });
-            editor.setSelection(null);
-          }}
+          onClick={() => editor.removeSelection()}
         >
           Delete selection
         </button>
       </div>
+      <RemovalNotice editor={editor} />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   PhysicalProfileFields,
 } from "./HardwareProfiles";
 import { MultiInspector } from "./MultiInspector";
+import { RemovalNotice } from "./SelectionActions";
 import { PlatformMounts } from "./PlatformMounts";
 import "./budgets.css";
 import { SpatialFields } from "../spatial/SpatialFields";
@@ -469,15 +470,12 @@ export function Inspector({
               </button>
               <button
                 className="danger-subtle"
-                disabled={item.locked}
-                onClick={() => {
-                  editor.dispatch({ type: "delete", id: item.id });
-                  editor.setSelection(null);
-                }}
+                onClick={() => editor.removeSelection()}
               >
                 <Trash2 size={16} /> Delete
               </button>
             </div>
+            <RemovalNotice editor={editor} />
             {item.kind !== "vehicle" && (
               <div className="item-actions">
                 <button
@@ -624,13 +622,11 @@ export function Inspector({
             </label>
             <button
               className="danger-subtle wide-button"
-              onClick={() => {
-                editor.dispatch({ type: "delete", id: edge.id });
-                editor.setSelection(null);
-              }}
+              onClick={() => editor.removeSelection()}
             >
               <Trash2 size={16} /> Delete connection
             </button>
+            <RemovalNotice editor={editor} />
           </fieldset>
         ) : (
           <div className="inspector-empty">

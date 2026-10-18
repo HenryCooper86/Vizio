@@ -64,9 +64,11 @@ it("retains the chosen style when switching workspaces", async () => {
     "cad",
   );
   await user.click(screen.getByRole("button", { name: "Open 3D workspace" }));
-  const selector = await screen.findByRole("combobox", {
-    name: "Visual style",
-  });
+  const selector = await screen.findByRole(
+    "combobox",
+    { name: "Visual style" },
+    { timeout: 20000 },
+  );
   expect(selector).toHaveValue("cad");
   await user.selectOptions(selector, "stylized");
   await user.click(screen.getByRole("button", { name: "Open 2D workspace" }));

@@ -8,10 +8,13 @@ import {
   type ReviewLinks,
 } from "../model/review";
 import { createId } from "../model/id";
+import { sharedDraftRepository } from "../storage/drafts";
 import { BRIEF_FIELDS } from "../export/review";
 import { TextField } from "./Fields";
 import { Dialog } from "./Dialog";
 import ReviewReportDialog from "./ReviewReportDialog";
+import { InterfaceWorkbench } from "./InterfaceWorkbench";
+import { ReviewEvidencePanel } from "./ReviewEvidencePanel";
 import "./concept-review.css";
 
 type Option = { id: string; label: string };
@@ -150,6 +153,7 @@ export default function ConceptReviewDialog({
                   value={review.brief[key]}
                   multiline
                   maxLength={key === "targetUser" ? 1000 : 2000}
+                  draftKey={{ projectId: project.id, recordId: "brief", field: key }}
                   onCommit={(value) =>
                     commit({
                       ...review,
@@ -213,7 +217,10 @@ export default function ConceptReviewDialog({
                   <button
                     className="icon-button"
                     aria-label={`Remove requirement ${n + 1}`}
-                    onClick={() =>
+                    onClick={() => {
+                      sharedDraftRepository()
+                        .removeRecord(project.id, r.id)
+                        .catch(() => undefined);
                       commit({
                         ...review,
                         requirements: review.requirements.filter(
@@ -225,8 +232,8 @@ export default function ConceptReviewDialog({
                             (id) => id !== r.id,
                           ),
                         })),
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -239,6 +246,11 @@ export default function ConceptReviewDialog({
                     value={r.text}
                     multiline
                     maxLength={1000}
+                    draftKey={{
+                      projectId: project.id,
+                      recordId: r.id,
+                      field: "text",
+                    }}
                     onCommit={(text) => update({ text })}
                   />
                 </label>
@@ -250,6 +262,11 @@ export default function ConceptReviewDialog({
                     value={r.verification}
                     multiline
                     maxLength={2000}
+                    draftKey={{
+                      projectId: project.id,
+                      recordId: r.id,
+                      field: "verification",
+                    }}
                     onCommit={(verification) => update({ verification })}
                   />
                 </label>
@@ -314,14 +331,17 @@ export default function ConceptReviewDialog({
                   <button
                     className="icon-button"
                     aria-label={`Remove assumption ${n + 1}`}
-                    onClick={() =>
+                    onClick={() => {
+                      sharedDraftRepository()
+                        .removeRecord(project.id, a.id)
+                        .catch(() => undefined);
                       commit({
                         ...review,
                         assumptions: review.assumptions.filter(
                           (x) => x.id !== a.id,
                         ),
-                      })
-                    }
+                      });
+                    }}
                   >
                     <Trash2 size={16} />
                   </button>
@@ -334,6 +354,11 @@ export default function ConceptReviewDialog({
                     value={a.text}
                     multiline
                     maxLength={1000}
+                    draftKey={{
+                      projectId: project.id,
+                      recordId: a.id,
+                      field: "text",
+                    }}
                     onCommit={(text) => update({ text })}
                   />
                 </label>
@@ -364,6 +389,11 @@ export default function ConceptReviewDialog({
                     value={a.evidence}
                     multiline
                     maxLength={2000}
+                    draftKey={{
+                      projectId: project.id,
+                      recordId: a.id,
+                      field: "evidence",
+                    }}
                     onCommit={(evidence) => update({ evidence })}
                   />
                 </label>
@@ -381,6 +411,8 @@ export default function ConceptReviewDialog({
             );
           })}
         </section>
+        <InterfaceWorkbench editor={editor} />
+        <ReviewEvidencePanel editor={editor} />
         <p className="review-help">
           Edits save with this concept and support Undo from the workspace.
         </p>

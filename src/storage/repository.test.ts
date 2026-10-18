@@ -1,10 +1,12 @@
+import { createDraftRepository } from "./drafts";
 import { it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
-import { IDBFactory } from "fake-indexeddb";
+import { IDBFactory, IDBObjectStore } from "fake-indexeddb";
 import {
   createProjectRepository,
   initialProject,
   parseImport,
+  PreservationFailed,
   SaveConflict,
   PROJECT_DATABASE,
   type InitialProject,
@@ -44,7 +46,10 @@ function useDebounceTimers() {
     toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
   });
 }
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 /** Corrupt a record the way bit rot or a killed write would. */
 async function corrupt(factory: IDBFactory, id: string, data: string) {
@@ -86,7 +91,7 @@ it("migrates legacy local records into IndexedDB once without touching them", as
   const factory = new IDBFactory();
   const first = await createProjectRepository(factory, localStorage).list();
   expect(first.projects.map((p) => p.id)).toContain(legacy.id);
-  expect(first.unreadableKeys).toEqual([]);
+  expect(first.unreadable).toEqual([]);
   // The localStorage era stays byte-for-byte intact; nothing is ever deleted.
   expect(localStorage.getItem(`vizio.project.${legacy.id}`)).toBe(raw);
   expect(
@@ -157,12 +162,10 @@ it("lists healthy projects while reporting corrupt records", async () => {
   await corrupt(factory, "broken", "{corrupt");
   const listed = await repo.list();
   expect(listed.projects.map((p) => p.id)).toEqual([good.id]);
-  expect(listed.unreadableKeys).toEqual(
-    expect.arrayContaining([
-      "vizio.project.broken",
-      "vizio.project.also-broken",
-    ]),
-  );
+  expect(
+    listed.unreadable.map((r) => r.id).sort(),
+  ).toEqual(["also-broken", "broken"]);
+  expect(listed.preservedOriginals).toEqual([]);
   const next = createProject("Still saving");
   await repo.save(next);
   expect((await repo.list()).projects.map((p) => p.id)).toContain(next.id);
@@ -397,7 +400,10 @@ async function twoTabs() {
   const initial = { project, revision };
   const hook = () => {
     const editor = useEditor(project);
-    return { editor, projects: useProjects(editor, repo, initial) };
+    return {
+      editor,
+      projects: useProjects(editor, repo, initial, { channel: null }),
+    };
   };
   return { repo, project, a: renderHook(hook), b: renderHook(hook) };
 }
@@ -975,4 +981,172 @@ it("drains a deferred focus refresh when a newer active revision arrives during 
     expect(hook.result.current.editor.project.name).toBe("Remote after commit"),
   );
   expect(await storedName(repo, a.id)).toBe("Remote after commit");
+});
+
+it("gates saving over an unreadable record on durable preservation", async () => {
+  const factory = new IDBFactory();
+  const repo = createProjectRepository(factory, null);
+  const project = createProject("At risk");
+  await repo.save(project);
+  await corrupt(factory, project.id, "{bit rot");
+  // The raw original is exportable while the record stays untouched.
+  expect((await repo.exportOriginal(project.id))?.data).toBe("{bit rot");
+  // A lost-revision compare-and-swap may not silently replace unreadable work.
+  await expect(
+    repo.save({ ...project, name: "Replacement" }, null),
+  ).rejects.toBeInstanceOf(SaveConflict);
+  expect((await repo.exportOriginal(project.id))?.data).toBe("{bit rot");
+  // When preservation itself fails, the write is cancelled with nothing
+  // overwritten and the failure is distinguishable.
+  const put = IDBObjectStore.prototype.put;
+  const guarded = vi
+    .spyOn(IDBObjectStore.prototype, "put")
+    .mockImplementation(function (this: IDBObjectStore, value: unknown) {
+      if (this.name === "backups")
+        throw Error("simulated preservation failure");
+      return put.call(this, value as never);
+    });
+  await expect(
+    repo.save({ ...project, name: "Replacement" }),
+  ).rejects.toBeInstanceOf(PreservationFailed);
+  guarded.mockRestore();
+  expect((await repo.exportOriginal(project.id))?.data).toBe("{bit rot");
+  // Retry verifies a durable copy; only then may the record be replaced,
+  // and the original it displaced stays exportable.
+  expect(await repo.retryPreservation(project.id)).toBe(true);
+  expect((await repo.list()).unreadable[0]?.preserved).toBe(true);
+  await repo.save({ ...project, name: "Replacement" });
+  const repaired = await repo.list();
+  expect(repaired.projects[0]?.name).toBe("Replacement");
+  expect(repaired.unreadable).toEqual([]);
+  expect(repaired.preservedOriginals).toEqual([project.id]);
+  expect((await repo.exportOriginal(project.id))?.data).toBe("{bit rot");
+});
+
+it("exports and explicitly deletes unreadable records without touching migration backups", async () => {
+  const legacy = createProject("Legacy concept");
+  const raw = JSON.stringify({ ...legacy, schemaVersion: 4 });
+  localStorage.setItem(`vizio.project.${legacy.id}`, raw);
+  const factory = new IDBFactory();
+  const repo = createProjectRepository(factory, localStorage);
+  await repo.list(); // migrate
+  await corrupt(factory, legacy.id, "{rotted");
+  const [record] = (await repo.list()).unreadable;
+  expect(record?.id).toBe(legacy.id);
+  expect(record?.preserved).toBe(false);
+  expect((await repo.exportOriginal(legacy.id))?.data).toBe("{rotted");
+  expect(await repo.readBackup(`vizio.project.${legacy.id}`)).toBe(raw);
+  await expect(repo.discardUnreadable(legacy.id)).resolves.toBeUndefined();
+  expect(await repo.load(legacy.id)).toBeNull();
+  // The migration marker survives an explicit discard; nothing resurrects.
+  expect(await repo.readBackup(`vizio.project.${legacy.id}`)).toBe(raw);
+  expect(
+    (await createProjectRepository(factory, localStorage).list()).projects,
+  ).toEqual([]);
+  // A record that became readable again is never deleted through recovery.
+  const good = createProject("Readable again");
+  await repo.save(good);
+  await expect(repo.discardUnreadable(good.id)).rejects.toThrow(/read again/);
+  expect((await repo.load(good.id))?.project.id).toBe(good.id);
+});
+
+it("keeps unreadable originals listed regardless of the startup fallback", async () => {
+  const factory = new IDBFactory();
+  const repo = createProjectRepository(factory, null);
+  const only = createProject("Only concept");
+  await repo.save(only);
+  repo.remember(only.id);
+  await corrupt(factory, only.id, "{gone");
+  const start = await initialProject(repo);
+  expect(start.revision).toBeNull();
+  const listed = await repo.list();
+  expect(listed.projects).toEqual([]);
+  expect(listed.unreadable.map((r) => r.id)).toEqual([only.id]);
+  expect((await repo.exportOriginal(only.id))?.data).toBe("{gone");
+});
+
+it("shows preservation failures in the banner and resumes autosave after a verified retry", async () => {
+  const factory = new IDBFactory();
+  const base = createProjectRepository(factory, null);
+  const project = createProject("Blocked concept");
+  await base.save(project);
+  await corrupt(factory, project.id, "{rot");
+  let failing = true;
+  const repository: ProjectRepository = {
+    ...base,
+    save: async (p, expected) => {
+      if (failing) throw new PreservationFailed("preservation failed");
+      return base.save(p, expected);
+    },
+    retryPreservation: async (id) => !failing && base.retryPreservation(id),
+  };
+  const hook = renderProjects(repository, { project, revision: null });
+  act(() =>
+    hook.result.current.editor.dispatch({ type: "rename", name: "Local edit" }),
+  );
+  await act(async () => {
+    expect(await hook.result.current.projects.flush()).toBe(false);
+  });
+  expect(hook.result.current.projects.status).toBe("Save blocked");
+  expect(hook.result.current.projects.error).toMatch(/preserve/i);
+  await waitFor(() =>
+    expect(
+      hook.result.current.projects.unreadable.map((r) => r.id),
+    ).toEqual([project.id]),
+  );
+  // The failed write left the unreadable record untouched.
+  expect((await base.exportOriginal(project.id))?.data).toBe("{rot");
+  failing = false;
+  await act(async () => {
+    expect(
+      await hook.result.current.projects.retryActivePreservation(),
+    ).toBe(true);
+  });
+  // Preservation is verified durable and the corrupt record was never
+  // replaced; the banner no longer hides the honest remaining problem.
+  expect((await base.list()).unreadable[0]?.preserved).toBe(true);
+  expect((await base.exportOriginal(project.id))?.data).toBe("{rot");
+  await act(async () => {
+    expect(await hook.result.current.projects.flush()).toBe(false);
+  });
+  expect(hook.result.current.projects.status).toBe("Save conflict");
+});
+
+it("prunes interface form drafts when a connection leaves the committed document", async () => {
+  const factory = new IDBFactory();
+  vi.stubGlobal("indexedDB", factory);
+  const repo = createProjectRepository(factory, null);
+  const drafts = createDraftRepository(factory);
+  const project = createProject("Connected concept");
+  const camera = makeComponent("microcamera", { x: 0, y: 0 });
+  const mcu = makeComponent("camera", { x: 120, y: 40 });
+  project.items = [camera, mcu];
+  const hook = renderProjects(repo, { project, revision: null });
+  act(() => {
+    hook.result.current.editor.dispatch({
+      type: "connect",
+      source: camera.id,
+      target: mcu.id,
+    });
+  });
+  const connection =
+    hook.result.current.editor.committedProject.connections[0];
+  if (!connection) throw Error("expected a connection");
+  await drafts.write({
+    projectId: project.id,
+    recordId: `interface:${connection.id}`,
+    field: "form",
+    content: '{"source":{"voltageMin":3}}',
+    base: "{}",
+  });
+  // Deleting the connection through the document lifecycle — keyboard,
+  // assistant, undo or restore alike — prunes its orphaned draft.
+  act(() =>
+    hook.result.current.editor.dispatch({ type: "delete", id: connection.id }),
+  );
+  await waitFor(async () =>
+    expect(
+      await drafts.read(project.id, `interface:${connection.id}`, "form"),
+    ).toBeNull(),
+  );
 });

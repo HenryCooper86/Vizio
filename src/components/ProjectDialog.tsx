@@ -4,7 +4,7 @@ import { VehicleArt } from "../assets/VehicleArt";
 import { Scene } from "../canvas/Scene";
 import { contentBounds } from "../editor/geometry";
 import { useRef, useState } from "react";
-import { Plus, Upload, Trash2, Check } from "lucide-react";
+import { Plus, Upload, Trash2, Check, Download } from "lucide-react";
 import type { ProjectsController } from "../storage/useProjects";
 import { parseImport } from "../storage/repository";
 import type { ModelRepository } from "../assets/modelStore";
@@ -51,6 +51,7 @@ export function ProjectDialog({
 }) {
   const [name, setName] = useState(""),
     [deleting, setDeleting] = useState<string | null>(null),
+    [discarding, setDiscarding] = useState<string | null>(null),
     [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   async function importFile(file: File | undefined) {
@@ -203,11 +204,125 @@ export function ProjectDialog({
           </div>
         );
       })}
-      {projects.unreadable.length > 0 && (
-        <p className="dialog-error">
-          {projects.unreadable.length} saved record(s) could not be read. They
-          have been left untouched; your other projects are available.
-        </p>
+      {(projects.unreadable.length > 0 ||
+        projects.preservedOriginals.length > 0 ||
+        projects.backups.length > 0) && (
+        <section className="recovery-section" aria-label="Recovery">
+          <h3>Recovery</h3>
+          {projects.unreadable.length > 0 && (
+            <p className="review-help">
+              These saved records could not be read. They stay untouched
+              until you export or explicitly delete them; nothing is
+              repaired automatically.
+            </p>
+          )}
+          {projects.unreadable.map((record) => (
+            <div className="project-row" key={record.id}>
+              <span>
+                <strong>Unreadable record</strong>
+                <small>
+                  {record.id} · {Math.max(1, Math.round(record.bytes / 1024))}{" "}
+                  KB ·{" "}
+                  {record.preserved
+                    ? "original preserved"
+                    : "original not preserved yet"}
+                </small>
+              </span>
+              <div className="delete-confirm">
+                <button
+                  aria-label={`Download original for ${record.id}`}
+                  title="Download original data"
+                  onClick={() => void projects.downloadOriginal(record.id)}
+                >
+                  <Download size={15} />
+                </button>
+                {!record.preserved && (
+                  <button
+                    aria-label={`Retry preservation for ${record.id}`}
+                    title="Retry preservation"
+                    onClick={() =>
+                      void projects.preserveUnreadable(record.id)
+                    }
+                  >
+                    Retry preservation
+                  </button>
+                )}
+                {discarding === record.id ? (
+                  <>
+                    <span>Delete permanently?</span>
+                    <button
+                      onClick={async () => {
+                        if (await projects.discardUnreadable(record.id))
+                          setDiscarding(null);
+                      }}
+                    >
+                      Yes
+                    </button>
+                    <button onClick={() => setDiscarding(null)}>Cancel</button>
+                  </>
+                ) : (
+                  <button
+                    aria-label={`Delete unreadable record ${record.id}`}
+                    title="Delete unreadable record"
+                    className="icon-button"
+                    onClick={() => setDiscarding(record.id)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+          {projects.preservedOriginals.length > 0 && (
+            <div className="project-row">
+              <span>
+                <strong>Preserved originals</strong>
+                <small>
+                  Raw bytes kept before unreadable records were repaired or
+                  replaced.
+                </small>
+              </span>
+              <div className="delete-confirm">
+                {projects.preservedOriginals.map((id) => (
+                  <button
+                    key={id}
+                    aria-label={`Download preserved original for ${id}`}
+                    title="Download preserved original"
+                    onClick={() => void projects.downloadOriginal(id)}
+                  >
+                    <Download size={15} />
+                    {id.slice(0, 8)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {projects.backups.length > 0 && (
+            <div className="project-row">
+              <span>
+                <strong>Earlier-version originals</strong>
+                <small>
+                  Preserved raw records from this browser's previous storage
+                  era. They are kept as permanent markers; download to
+                  export.
+                </small>
+              </span>
+              <div className="delete-confirm">
+                {projects.backups.map((key) => (
+                  <button
+                    key={key}
+                    aria-label={`Download earlier-version original ${key}`}
+                    title={`Download ${key}`}
+                    onClick={() => void projects.downloadBackup(key)}
+                  >
+                    <Download size={15} />
+                    {key.replace(/^vizio\.(project|backup)\./, "")}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
       )}
       {(error || projects.error) && (
         <p role="alert" className="dialog-error">

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type InputHTMLAttributes } from "react";
+import { useDraft } from "../storage/useDraft";
+import type { DraftKey } from "../storage/drafts";
 export function TextField({
   value,
   onCommit,
@@ -6,6 +8,7 @@ export function TextField({
   multiline = false,
   maxLength = 160,
   disabled = false,
+  draftKey,
 }: {
   value: string;
   onCommit: (v: string) => void;
@@ -13,15 +16,28 @@ export function TextField({
   multiline?: boolean;
   maxLength?: number;
   disabled?: boolean;
+  /** Opt into long-form draft preservation for this field: uncommitted
+   * text is kept per project+record+field and offered back on reopen with
+   * an explicit Restore/Discard, never applied automatically. */
+  draftKey?: DraftKey;
 }) {
   const [draft, setDraft] = useState(value);
   const cancelled = useRef(false);
+  const input = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const { recovered, conflict, storage, restore, discard } = useDraft(
+    draftKey ?? null,
+    value,
+    draft,
+  );
   useEffect(() => setDraft(value), [value]);
   const shared = {
     value: draft,
     "aria-label": label,
     disabled,
     maxLength,
+    ref: (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+      input.current = el;
+    },
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setDraft(e.target.value),
     onBlur: () => {
@@ -42,7 +58,53 @@ export function TextField({
       if (e.key === "Enter" && !multiline) (e.target as HTMLElement).blur();
     },
   };
-  return multiline ? <textarea {...shared} rows={6} /> : <input {...shared} />;
+  const field = multiline ? (
+    <textarea {...shared} rows={6} />
+  ) : (
+    <input {...shared} />
+  );
+  const warning =
+    storage !== "ok" && draft !== value ? (
+      <span className="field-draft-warning" role="alert">
+        {storage === "over-cap"
+          ? "This text is too long to keep as a recoverable draft. Commit it or copy it somewhere safe."
+          : "Draft storage is unavailable on this device. Commit this text or copy it somewhere safe."}
+      </span>
+    ) : null;
+  if (!recovered)
+    return warning ? (
+      <>
+        {field}
+        {warning}
+      </>
+    ) : (
+      field
+    );
+  return (
+    <>
+      {field}
+      {warning}
+      <span className="field-draft-notice" role="status">
+        An unsaved draft from{" "}
+        {new Date(recovered.savedAt).toLocaleTimeString()} is kept for this
+        field.
+        {conflict && " The saved text changed after this draft was written."}{" "}
+        <button
+          type="button"
+          onClick={() => {
+            setDraft(recovered.content);
+            restore();
+            input.current?.focus();
+          }}
+        >
+          Restore draft
+        </button>
+        <button type="button" onClick={discard}>
+          Discard draft
+        </button>
+      </span>
+    </>
+  );
 }
 export function NumberField({
   value,

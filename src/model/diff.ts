@@ -313,6 +313,8 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
       old.label,
       edge.label,
     );
+    if (!same(old.declaration, edge.declaration))
+      add(`interface:${id}`, "design", `${label}: interface declarations changed.`);
     if (old.arrow !== edge.arrow)
       add(
         `arrow:${id}`,
@@ -419,11 +421,20 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
       ["text", "text"],
       ["status", "evidence status"],
       ["evidence", "evidence"],
+      ["evidenceSnapshot", "evidence confirmation"],
       ["itemIds", "linked items"],
       ["connectionIds", "linked connections"],
       ["requirementIds", "linked requirements"],
     ],
     ["itemIds", "connectionIds", "requirementIds"],
+  );
+  records(
+    oldReview.comments ?? [],
+    newReview.comments ?? [],
+    "Comment",
+    "review",
+    (comment) => `by ${comment.author} on revision ${comment.revisionId}`,
+    [["text", "text"], ["author", "author"], ["revisionId", "revision"], ["resolved", "resolution"]],
   );
   records(before.groups, after.groups, "Group", "layout", (g) => g.name, [
     ["name", "name"],

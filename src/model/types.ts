@@ -1,3 +1,4 @@
+import type { InterfaceDeclaration } from "./interfaces";
 import type { RobotArticulation } from "../robotics/types";
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
 import type { ConnectionKind, MountBinding } from "../assets/interactions";
@@ -95,6 +96,7 @@ export type Connection = {
   label: string;
   arrow: boolean;
   color: string;
+  declaration?: InterfaceDeclaration;
 };
 export type PresentationView = {
   camera: {

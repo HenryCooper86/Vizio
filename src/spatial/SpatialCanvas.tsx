@@ -16,8 +16,12 @@ import { customModelsOf, modelMeta } from "../assets/modelStore";
 import { CustomArt } from "../assets/CustomArt";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
-import { showcaseScenes } from "./showcase";
 import { MountChooser } from "../components/MountChooser";
+import { showcaseScenes } from "./showcase";
+import {
+  SelectionDeleteButton,
+  ShortcutReference,
+} from "../components/SelectionActions";
 import { PresentationControls } from "./PresentationControls";
 import { CollisionPanel } from "./CollisionPanel";
 import type { CollisionFinding } from "./collisions";
@@ -378,6 +382,9 @@ export default function SpatialCanvas({
             >
               <Download size={18} />
             </button>
+            <span className="toolbar-divider" />
+            <SelectionDeleteButton editor={editor} />
+            <ShortcutReference />
           </div>
           <label className="spatial-grid" hidden={!chrome.tools}>
             <input

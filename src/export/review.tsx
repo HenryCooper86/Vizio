@@ -1,3 +1,5 @@
+import { assessInterface, INTERFACE_STATES } from "../model/interfaces";
+import { evidenceFreshness } from "../model/evidence";
 import { robotPoseSummary } from "../robotics/state";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
@@ -99,6 +101,7 @@ export function reviewSections(project: Project): Section[] {
             details: [
               ["Evidence status", a.status],
               ["Evidence / source", specified(a.evidence)],
+              ["Evidence freshness", evidenceFreshness(project, a)],
               ...links(a),
               [
                 "Linked requirements",
@@ -180,6 +183,39 @@ export function reviewSections(project: Project): Section[] {
             ],
           }))
         : [{ heading: "No connections recorded", details: [] }],
+    },
+    {
+      title: "Interface declarations and assessment",
+      entries: project.connections.length ? project.connections.map((connection) => {
+        const assessment = assessInterface(project, connection);
+        const details: [string, string][] = [
+          ["Assessment", INTERFACE_STATES[assessment.state]],
+          ["Conflicts", assessment.findings.join("; ") || "None declared"],
+          ["Missing declarations", assessment.missing.join("; ") || "None"],
+        ];
+        for (const side of ["source", "target"] as const) {
+          const endpoint = connection.declaration?.[side];
+          details.push(
+            [`${side} direction`, endpoint?.direction ?? "Unknown"],
+            [`${side} voltage range (V)`, `${endpoint?.voltageMin ?? "Unknown"} – ${endpoint?.voltageMax ?? "Unknown"}`],
+            [`${side} protocols`, endpoint?.protocols?.join(", ") || "Unknown"],
+            [`${side} capacity (Mbps)`, String(endpoint?.bandwidthMbps ?? "Unknown")],
+            [`${side} evidence source`, specified(endpoint?.source)],
+          );
+        }
+        details.push(["Required bandwidth (Mbps)", String(connection.declaration?.demandMbps ?? "Unknown")]);
+        return { heading: edgeName(connection.id), details };
+      }) : [{ heading: "No interfaces recorded", details: [] }],
+    },
+    {
+      title: "Revision-bound review comments",
+      entries: review.comments?.length ? review.comments.map((comment) => ({
+        heading: `${comment.resolved ? "Resolved" : "Open"} · ${comment.author}`,
+        details: [
+          ["Revision ID", comment.revisionId], ["Recorded", comment.createdAt],
+          ["Comment", comment.text], ["Authority", "Local author declaration, not authenticated sign-off"],
+        ],
+      })) : [{ heading: "No revision comments recorded", details: [] }],
     },
     {
       title: "Prototype checks",

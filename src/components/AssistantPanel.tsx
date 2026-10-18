@@ -9,7 +9,9 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  FileText,
   MessageSquarePlus,
+  Paperclip,
   Settings2,
   Sparkles,
   Square,
@@ -17,10 +19,22 @@ import {
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import type { Project } from "../model/types";
+import type { ConceptReview } from "../model/review";
 import { Scene } from "../canvas/Scene";
 import { contentBounds } from "../editor/geometry";
 import { requestAssistant, type ChatMessage } from "../ai/client";
 import { buildProposal } from "../ai/operations";
+import { taskStarters } from "../ai/starters";
+import {
+  attachmentBudget,
+  attachmentContext,
+  attachmentSummary,
+  DOCUMENT_LIMITS,
+  DocumentError,
+  ingestDocument,
+  refitAttachment,
+  type DocumentAttachment,
+} from "../ai/documents";
 import {
   clearConversation,
   loadConversation,
@@ -30,6 +44,7 @@ import {
 import "../ai/assistant.css";
 import { providerById } from "../../shared/assistant-providers.js";
 import { createSettings, type SettingsStore } from "../ai/settings";
+import { createId } from "../model/id";
 import { AssistantSettings } from "./AssistantSettings";
 
 type Proposal = { base: Project; project: Project; summary: string[] };
@@ -182,7 +197,122 @@ function ProposalDetails({ base, project }: Proposal) {
           ))}
         </section>
       )}
+      {JSON.stringify(base.review) !== JSON.stringify(project.review) && (
+        <section>
+          <h4>
+            Proposed concept review · {project.review?.requirements.length ?? 0}{" "}
+            requirements · {project.review?.assumptions.length ?? 0} assumptions
+          </h4>
+          <ReviewChanges base={base.review} next={project.review} />
+          {(base.review?.comments?.length ||
+            base.review?.assumptions.some((a) => a.evidenceSnapshot)) && (
+            <p className="assistant-preview-note">
+              Your evidence snapshots and revision comments stay exactly as you
+              recorded them.
+            </p>
+          )}
+        </section>
+      )}
     </details>
+  );
+}
+const BRIEF_LABELS: Record<keyof ConceptReview["brief"], string> = {
+  targetUser: "Target user",
+  problem: "Problem",
+  outcome: "Outcome",
+  scenario: "Scenario",
+  constraints: "Constraints",
+  reviewQuestion: "Review question",
+};
+function ReviewChanges({
+  base,
+  next,
+}: {
+  base?: ConceptReview;
+  next?: ConceptReview;
+}) {
+  const briefEntries = (Object.keys(BRIEF_LABELS) as Array<keyof ConceptReview["brief"]>).map(
+    (field) => ({ field, before: base?.brief[field], after: next?.brief[field] }),
+  );
+  const recordIds = (
+    key: "requirements" | "assumptions",
+  ): string[] => [
+    ...new Set([
+      ...(base?.[key] ?? []).map((record) => record.id),
+      ...(next?.[key] ?? []).map((record) => record.id),
+    ]),
+  ];
+  const linksOf = (record: { itemIds: string[]; connectionIds: string[] }) =>
+    `${record.itemIds.length} items · ${record.connectionIds.length} connections`;
+  return (
+    <div className="assistant-review-changes">
+      <dl>
+        {briefEntries
+        .filter(({ before, after }) => before !== after)
+        .map(({ field, before, after }) => (
+          <div key={field}>
+            <dt>{BRIEF_LABELS[field]}</dt>
+            <dd>
+              <span>{before || "—"}</span>
+              <span aria-label="changes to"> → </span>
+              <span>{after || "—"}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {recordIds("requirements").map((id) => {
+        const before = base?.requirements.find((record) => record.id === id),
+          after = next?.requirements.find((record) => record.id === id);
+        if (JSON.stringify(before) === JSON.stringify(after)) return null;
+        return (
+          <article key={id}>
+            <span>
+              Requirement · {!before ? "Added" : !after ? "Removed" : "Updated"}
+            </span>
+            <strong>{after?.text || before?.text}</strong>
+            {(before?.verification || after?.verification) &&
+              before?.verification !== after?.verification && (
+                <p>
+                  Verification: {before?.verification || "—"} →{" "}
+                  {after?.verification || "—"}
+                </p>
+              )}
+            {before && after && linksOf(before) !== linksOf(after) && (
+              <p>
+                Allocations: {linksOf(before)} → {linksOf(after)}
+              </p>
+            )}
+          </article>
+        );
+      })}
+      {recordIds("assumptions").map((id) => {
+        const before = base?.assumptions.find((record) => record.id === id),
+          after = next?.assumptions.find((record) => record.id === id);
+        if (JSON.stringify(before) === JSON.stringify(after)) return null;
+        return (
+          <article key={id}>
+            <span>
+              Assumption · {!before ? "Added" : !after ? "Removed" : "Updated"}
+            </span>
+            <strong>{after?.text || before?.text}</strong>
+            {(before?.status || after?.status) &&
+              before?.status !== after?.status && (
+                <p>
+                  Status: {before?.status || "—"} → {after?.status || "—"}
+                </p>
+              )}
+            {before?.evidence !== after?.evidence && (
+              <p>Evidence: {after?.evidence || "—"}</p>
+            )}
+            {before && after && linksOf(before) !== linksOf(after) && (
+              <p>
+                Allocations: {linksOf(before)} → {linksOf(after)}
+              </p>
+            )}
+          </article>
+        );
+      })}
+    </div>
   );
 }
 export function AssistantPanel({
@@ -215,6 +345,10 @@ export function AssistantPanel({
     loadConversation(projectId),
   );
   const [draft, setDraft] = useState("");
+  const [attachments, setAttachments] = useState<DocumentAttachment[]>([]);
+  const [pendingAttachments, setPendingAttachments] = useState<
+    { key: string; name: string }[]
+  >([]);
   const [busy, setBusy] = useState(false);
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [error, setError] = useState("");
@@ -232,6 +366,11 @@ export function AssistantPanel({
   const messagesEnd = useRef<HTMLDivElement>(null);
   const proposalRef = useRef<Proposal | null>(null);
   proposalRef.current = proposal;
+  const attachmentsRef = useRef<DocumentAttachment[]>([]);
+  attachmentsRef.current = attachments;
+  const extractions = useRef(new Map<string, AbortController>());
+  const extractionGeneration = useRef(0);
+  const fileInput = useRef<HTMLInputElement>(null);
   const uid = useId();
   const provider = providerById(settings.provider)?.name ?? settings.provider;
   const ready = !!settings.apiKey.trim() && !!settings.model.trim();
@@ -244,6 +383,7 @@ export function AssistantPanel({
       mounted.current = false;
       request.current?.abort();
       request.current = null;
+      stopExtractions();
     };
   }, []);
   useEffect(() => {
@@ -251,6 +391,8 @@ export function AssistantPanel({
     if (!visible) {
       request.current?.abort();
       request.current = null;
+      // Extraction stops when hidden; finished attachments and drafts survive.
+      stopExtractions();
       setBusy(false);
       return;
     }
@@ -266,6 +408,8 @@ export function AssistantPanel({
   useEffect(() => {
     request.current?.abort();
     request.current = null;
+    // A late extraction must not attach after the connection changed.
+    stopExtractions();
     setBusy(false);
     setProposal(null);
     setError("");
@@ -293,6 +437,10 @@ export function AssistantPanel({
     setMessages(saved.messages);
     setProposal(null);
     setDraft("");
+    // Attachments never cross projects; document bytes are not persisted.
+    stopExtractions();
+    setAttachments([]);
+    setPendingAttachments([]);
     setBusy(false);
     setError("");
     setNotice("");
@@ -300,6 +448,7 @@ export function AssistantPanel({
     return () => {
       request.current?.abort();
       request.current = null;
+      stopExtractions();
     };
   }, [projectId]);
   useEffect(() => {
@@ -314,6 +463,93 @@ export function AssistantPanel({
     request.current = null;
     setBusy(false);
     setNotice("Response stopped. You can send another message.");
+  }
+  function stopExtractions() {
+    extractionGeneration.current++;
+    for (const controller of extractions.current.values()) controller.abort();
+    extractions.current.clear();
+    setPendingAttachments([]);
+  }
+  function removeAttachment(id: string) {
+    attachmentsRef.current = attachmentsRef.current.filter(
+      (attachment) => attachment.id !== id,
+    );
+    setAttachments(attachmentsRef.current);
+  }
+  async function attach(files: FileList) {
+    // One selection at a time: pending work reserves its budget, and the
+    // picker is disabled while extraction runs.
+    if (extractions.current.size > 0) return;
+    const startedConnection = store.snapshot();
+    const startProjectId = current.current.committedProject.id;
+    const startedGeneration = extractionGeneration.current;
+    for (const file of Array.from(files)) {
+      if (!mounted.current || closed.current || !visibility.current || store.snapshot() !== startedConnection || current.current.committedProject.id !== startProjectId || extractionGeneration.current !== startedGeneration) break;
+      // Unique per extraction, so a settled older run can never delete a
+      // newer run's ownership of the same file.
+      const token = createId();
+      const controller = new AbortController();
+      extractions.current.set(token, controller);
+      setPendingAttachments((list) => [
+        ...list,
+        { key: token, name: file.name },
+      ]);
+      const extractionActive = () =>
+        mounted.current &&
+        !closed.current &&
+        visibility.current &&
+        store.snapshot() === startedConnection &&
+        current.current.committedProject.id === startProjectId &&
+        extractionGeneration.current === startedGeneration &&
+        extractions.current.get(token) === controller &&
+        !controller.signal.aborted;
+      try {
+        const attachment = await ingestDocument({
+          file,
+          signal: controller.signal,
+          budget: attachmentBudget(attachmentsRef.current),
+        });
+        if (!extractionActive()) continue;
+        // Revalidate against what actually attached while this ran.
+        const now = attachmentBudget(attachmentsRef.current);
+        if (
+          now.files >= DOCUMENT_LIMITS.maxFiles ||
+          now.totalBytes + attachment.sizeBytes > DOCUMENT_LIMITS.maxTotalBytes
+        ) {
+          setError(
+            `"${attachment.name}" no longer fits within the attachment limits. Remove a document and try again.`,
+          );
+          continue;
+        }
+        const refit = refitAttachment(
+          attachment,
+          DOCUMENT_LIMITS.maxTotalTextChars - now.totalTextChars,
+        );
+        if (!refit) {
+          setError(
+            "The attachment text budget was used while this document was read. Remove a document and try again.",
+          );
+          continue;
+        }
+        attachmentsRef.current = [...attachmentsRef.current, refit];
+        setAttachments(attachmentsRef.current);
+      } catch (cause) {
+        if (extractionActive())
+          setError(
+            redact(
+              cause instanceof Error
+                ? cause.message
+                : `"${file.name}" could not be read.`,
+              settings.apiKey.trim(),
+            ).slice(0, 700),
+          );
+      } finally {
+        if (extractions.current.get(token) === controller) {
+          extractions.current.delete(token);
+          setPendingAttachments((list) => list.filter((pending) => pending.key !== token));
+        }
+      }
+    }
   }
   function close() {
     closed.current = true;
@@ -343,6 +579,8 @@ export function AssistantPanel({
       !visibility.current ||
       !ready ||
       !draft.trim() ||
+      pendingAttachments.length > 0 ||
+      extractions.current.size > 0 ||
       current.current.isGesturing
     )
       return;
@@ -354,9 +592,16 @@ export function AssistantPanel({
       0,
       historyBoundary.current - Math.max(0, messages.length - 79),
     );
+    // Extracted document text reaches the provider only with this explicit
+    // send, delimited as untrusted data; the saved chat keeps names only.
+    const sending = [...attachmentsRef.current];
+    const names = sending.map((attachment) => attachment.name).join(", ");
+    const sent = sending.length
+      ? `${draft.trim()}\n\n[${names} — attached document text is included in this message]`
+      : draft.trim();
     const next: ChatMessage[] = [
       ...messages.slice(-79),
-      { role: "user", content: redact(draft.trim(), settings.apiKey.trim()) },
+      { role: "user", content: redact(sent, settings.apiKey.trim()) },
     ];
     persist(next);
     setDraft("");
@@ -374,13 +619,26 @@ export function AssistantPanel({
       !controller.signal.aborted &&
       current.current.committedProject.id === base.id;
     try {
+      const outbound = next
+        .slice(historyBoundary.current)
+        .map((message, index, all) =>
+          index === all.length - 1 && sending.length
+            ? {
+                ...message,
+                content: redact(
+                  `${draft.trim()}\n\n${attachmentContext(sending)}`,
+                  settings.apiKey.trim(),
+                ),
+              }
+            : message,
+        );
       const response = await requestAssistant({
         settings: {
           ...settings,
           model: settings.model.trim(),
           apiKey: settings.apiKey.trim(),
         },
-        messages: next.slice(historyBoundary.current),
+        messages: outbound,
         project: base,
         selectedIds: [...current.current.selectedIds],
         signal: controller.signal,
@@ -391,6 +649,14 @@ export function AssistantPanel({
       if (response.edits !== undefined) {
         const built = buildProposal(base, response.edits);
         setProposal({ ...built, base });
+      }
+      // Attachments are consumed once their text reached the provider.
+      if (sending.length) {
+        const sentIds = new Set(sending.map((attachment) => attachment.id));
+        attachmentsRef.current = attachmentsRef.current.filter(
+          (attachment) => !sentIds.has(attachment.id),
+        );
+        setAttachments(attachmentsRef.current);
       }
     } catch (cause) {
       if (active())
@@ -482,6 +748,8 @@ export function AssistantPanel({
             setMessages([]);
             historyBoundary.current = 0;
             setDraft("");
+            stopExtractions();
+            setAttachments([]);
             setProposal(null);
             setError("");
             setNotice("");
@@ -508,17 +776,18 @@ export function AssistantPanel({
               Preview every proposed edit before applying it.
             </p>
             <div className="assistant-starters">
-              {starters.map((starter) => (
-                <button
-                  key={starter.label}
-                  onClick={() => {
-                    setDraft(starter.prompt);
-                    input.current?.focus();
-                  }}
-                >
-                  {starter.label}
-                  <ArrowUp size={14} />
-                </button>
+              {[...taskStarters(editor.committedProject), ...starters].map(
+                (starter) => (
+                  <button
+                    key={starter.label}
+                    onClick={() => {
+                      setDraft(starter.prompt);
+                      input.current?.focus();
+                    }}
+                  >
+                    {starter.label}
+                    <ArrowUp size={14} />
+                  </button>
               ))}
             </div>
           </section>
@@ -632,6 +901,77 @@ export function AssistantPanel({
             Finish the current edit before sending.
           </p>
         )}
+        {pendingAttachments.length > 0 && (
+          <p className="assistant-setup-hint" role="status">
+            Waiting for attached documents to finish extracting.
+          </p>
+        )}
+        {(attachments.length > 0 || pendingAttachments.length > 0) && (
+          <ul className="assistant-attachments" aria-label="Attached documents">
+            {pendingAttachments.map((pending) => (
+              <li
+                key={pending.key}
+                className="assistant-attachment is-pending"
+              >
+                <FileText size={15} />
+                <div className="assistant-attachment-body">
+                  <span className="assistant-attachment-name">
+                    {pending.name}
+                  </span>
+                  <span className="assistant-attachment-meta">
+                    Extracting text…
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Cancel attaching ${pending.name}`}
+                  onClick={() => {
+                    extractions.current.get(pending.key)?.abort();
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+            {attachments.map((attachment) => (
+              <li key={attachment.id} className="assistant-attachment">
+                <FileText size={15} />
+                <div className="assistant-attachment-body">
+                  <span className="assistant-attachment-name">
+                    {attachment.name}
+                  </span>
+                  <span className="assistant-attachment-meta">
+                    {attachmentSummary(attachment)}
+                  </span>
+                  {(attachment.truncated || attachment.partial) && (
+                    <span className="assistant-attachment-flag">
+                      {[
+                        ...(attachment.truncated ? ["truncated"] : []),
+                        ...(attachment.partial ? ["partial extraction"] : []),
+                      ].join(" · ")}
+                    </span>
+                  )}
+                  {attachment.notes.map((note) => (
+                    <span key={note} className="assistant-attachment-note">
+                      {note}
+                    </span>
+                  ))}
+                  <details className="assistant-attachment-preview">
+                    <summary>Preview extracted text</summary>
+                    <pre>{attachment.text}</pre>
+                  </details>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Remove attachment ${attachment.name}`}
+                  onClick={() => removeAttachment(attachment.id)}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         <label className="sr-only" htmlFor={`${uid}-message`}>
           Message
         </label>
@@ -651,6 +991,15 @@ export function AssistantPanel({
               }
             }}
           />
+          <button
+            type="button"
+            className="assistant-attach"
+            aria-label="Attach documents"
+            disabled={busy || pendingAttachments.length > 0}
+            onClick={() => fileInput.current?.click()}
+          >
+            <Paperclip size={15} />
+          </button>
           {busy ? (
             <button
               type="button"
@@ -665,16 +1014,35 @@ export function AssistantPanel({
               type="submit"
               className="assistant-send"
               aria-label="Send message"
-              disabled={!ready || !draft.trim() || editor.isGesturing}
+              disabled={
+                !ready ||
+                !draft.trim() ||
+                editor.isGesturing ||
+                pendingAttachments.length > 0
+              }
             >
               <ArrowUp size={19} />
             </button>
           )}
         </div>
         <p className="assistant-disclosure">
-          Sending shares this project, selection, and chat with {provider}. Chat
-          text is saved in this browser.
+          Sending shares this project, selection, any attached document text,
+          and chat with {provider}. Chat text is saved in this browser;
+          attachments are read on this device and sent only with your message.
         </p>
+        <input
+          ref={fileInput}
+          className="assistant-file-input"
+          type="file"
+          multiple
+          hidden
+          accept=".txt,.text,.md,.markdown,.pdf,.docx"
+          onChange={(event) => {
+            const files = event.target.files;
+            if (files?.length) void attach(files);
+            event.target.value = "";
+          }}
+        />
       </form>
     </aside>
   );

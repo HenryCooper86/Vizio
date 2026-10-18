@@ -152,6 +152,7 @@ export function reservedIds(project: Project): Set<string> {
   }
   for (const r of project.review?.requirements ?? []) taken.add(r.id);
   for (const a of project.review?.assumptions ?? []) taken.add(a.id);
+  for (const comment of project.review?.comments ?? []) taken.add(comment.id);
   return taken;
 }
 

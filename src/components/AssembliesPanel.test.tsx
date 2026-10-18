@@ -116,7 +116,7 @@ it("inserts a copy through one atomic command and selects it", async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Save selection" }));
   await user.click(
-    screen.getByRole("button", { name: "Insert 1-part assembly" }),
+    await screen.findByRole("button", { name: "Insert 1-part assembly" }),
   );
 
   expect(dispatch).toHaveBeenCalledTimes(1);

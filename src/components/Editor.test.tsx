@@ -47,6 +47,22 @@ it("supports keyboard nudges, deletion and undo", async () => {
     screen.getByRole("button", { name: "Select Front radar" }),
   ).toBeInTheDocument();
 });
+
+it("keeps a locked selection on Delete and explains why on the canvas", async () => {
+  await openStudio();
+  fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));
+  fireEvent.click(screen.getByRole("button", { name: "Lock item" }));
+  fireEvent.keyDown(window, { key: "Delete" });
+  expect(
+    screen.getByRole("button", { name: "Select Front radar" }),
+  ).toBeInTheDocument();
+  const statuses = screen
+    .getAllByRole("status")
+    .map((node) => node.textContent ?? "");
+  expect(
+    statuses.some((text) => text.includes("1 locked object was kept")),
+  ).toBe(true);
+});
 it("disables locked vehicle geometry and preserves components through view changes", async () => {
   const user = userEvent.setup();
   await openStudio();

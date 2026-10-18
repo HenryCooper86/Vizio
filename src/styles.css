@@ -669,6 +669,102 @@ kbd {
   background: #e5ebf0;
   margin: 0 3px;
 }
+.canvas-toolbar .selection-actions,
+.canvas-toolbar .shortcut-reference {
+  position: relative;
+  display: flex;
+}
+.canvas-toolbar button.danger-ready {
+  color: #b3352b;
+  background: #fdf1f0;
+}
+.selection-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #5e7a91;
+  background: #f6f9fb;
+  border: 1px solid #e1e8ee;
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+.selection-notice button {
+  border: 1px solid #cdd9e2;
+  border-radius: 5px;
+  background: #fff;
+  color: #486174;
+  padding: 2px 5px;
+  display: flex;
+  align-items: center;
+}
+.selection-notice button.notice-action {
+  border-color: #246bce;
+  color: #246bce;
+}
+.canvas-toolbar .selection-notice {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: max-content;
+  max-width: 264px;
+  box-shadow: 0 6px 18px #213b5118;
+  z-index: 6;
+}
+.canvas-toolbar .selection-notice button,
+.canvas-toolbar .shortcut-popover button {
+  width: auto;
+  height: auto;
+}
+.shortcut-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 252px;
+  background: #fff;
+  border: 1px solid #e1e8ee;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px #213b5122;
+  padding: 10px 12px;
+  z-index: 6;
+}
+.shortcut-popover header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #486174;
+  margin-bottom: 7px;
+}
+.shortcut-popover header button {
+  border: 0;
+  background: none;
+  color: #8295a5;
+  display: flex;
+}
+.shortcut-popover ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.shortcut-popover li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10px;
+  color: #5e7a91;
+}
+.shortcut-popover li span {
+  text-align: right;
+}
+.inspector-fields .selection-notice,
+.multi-inspector .selection-notice {
+  margin: 8px 0;
+}
 .canvas-bottom {
   position: absolute;
   left: 22px;
@@ -1416,6 +1512,15 @@ kbd {
   .canvas-toolbar {
     bottom: 58px;
     padding: 5px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 20px);
+  }
+  .canvas-toolbar .selection-notice,
+  .shortcut-popover {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
   }
   .canvas-toolbar button {
     width: 39px;
@@ -2919,4 +3024,63 @@ kbd {
 }
 .robot-joint input[type="range"] {
   margin: 0;
+}
+
+.field-draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid #3d5566;
+  border-radius: 8px;
+  background: #22303a;
+  font-size: 12px;
+  color: #b8c9d6;
+}
+.field-draft-notice button {
+  border: 1px solid #46627a;
+  border-radius: 6px;
+  background: #2c3e4d;
+  color: #dbe7f0;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.recovery-section {
+  margin-top: 14px;
+  border-top: 1px solid #3d5566;
+  padding-top: 12px;
+  display: grid;
+  gap: 8px;
+}
+.recovery-section h3 {
+  margin: 0;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9fb6c6;
+}
+.recovery-section .project-row span {
+  min-width: 0;
+}
+.recovery-section .project-row small {
+  display: block;
+  max-width: 340px;
+  overflow-wrap: anywhere;
+}
+.recovery-section .delete-confirm {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.field-draft-warning {
+  display: block;
+  margin-top: 6px;
+  padding: 7px 10px;
+  border: 1px solid #7a4a3d;
+  border-radius: 8px;
+  background: #3a2a26;
+  font-size: 12px;
+  color: #e4b8ab;
 }

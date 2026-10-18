@@ -1,3 +1,4 @@
+import { RevisionComments } from "./RevisionComments";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Columns2, History, Save, RotateCcw } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
@@ -360,6 +361,7 @@ export function RevisionDialog({
             <p>No revisions yet. Save your first milestone above.</p>
           </div>
         )}
+        {selected && <RevisionComments key={`${editor.committedProject.id}:${selected.id}`} editor={editor} revisionId={selected.id} revisionLabel={selected.label} />}
         {unreadable > 0 && (
           <p className="dialog-error">
             {unreadable} revision(s) could not be read and were left untouched.

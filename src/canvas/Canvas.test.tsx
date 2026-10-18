@@ -48,6 +48,30 @@ it("groups drag updates into one undo and finishes an outside release", async ()
     508,
   );
 });
+
+it("ignores pointer events from a pointer that does not own the gesture", async () => {
+  await openStudio();
+  fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const canvas = screen.getByLabelText("Concept canvas");
+  const hit = document.querySelector('[data-hit-label="Front radar"]')!;
+  fireEvent.pointerDown(hit, {
+    clientX: 200,
+    clientY: 200,
+    pointerId: 1,
+    button: 0,
+  });
+  // A second finger may hover and lift; only the owning pointer mutates.
+  fireEvent.pointerMove(canvas, { clientX: 500, clientY: 500, pointerId: 2 });
+  fireEvent.pointerUp(canvas, { clientX: 500, clientY: 500, pointerId: 2 });
+  expect(screen.getByRole("spinbutton", { name: "X position" })).toHaveValue(
+    508,
+  );
+  move(canvas, 260, 220);
+  fireEvent.pointerUp(canvas, { clientX: 300, clientY: 260, pointerId: 1 });
+  expect(
+    screen.getByRole("spinbutton", { name: "X position" }),
+  ).not.toHaveValue(508);
+});
 it("cancels an interrupted drag without leaving the next gesture stuck", async () => {
   await openStudio();
   fireEvent.click(screen.getByRole("button", { name: "Select Front radar" }));

@@ -12,7 +12,7 @@ import { Dialog } from "./Dialog";
 import "./concept-review.css";
 
 export default function ReviewReportDialog({
-  project,
+  project: sourceProject,
   onClose,
   onBack,
 }: {
@@ -20,6 +20,7 @@ export default function ReviewReportDialog({
   onClose: () => void;
   onBack?: () => void;
 }) {
+  const [project] = useState(() => structuredClone(sourceProject));
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const b = contentBounds(project),
@@ -41,6 +42,7 @@ export default function ReviewReportDialog({
   return (
     <Dialog title="Engineering review report" onClose={onClose}>
       <div className="review-report-dialog">
+        <p className="dialog-intro">Preview and downloads use this fixed design snapshot. Reopen the report to include later edits.</p>
         <div className="report-actions">
           {onBack && (
             <button onClick={onBack}>

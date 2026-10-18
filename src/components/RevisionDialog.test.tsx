@@ -5,7 +5,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { useEditor, type Editor } from "../editor/useEditor";
 import { createProject, makeComponent } from "../model/projects";
@@ -17,7 +17,12 @@ import {
 import { RevisionDialog } from "./RevisionDialog";
 import type { Project } from "../model/types";
 
+afterEach(() => vi.unstubAllGlobals());
+
 function setup(project: Project, repository: RevisionRepository) {
+  // RevisionComments drafts resolve against the global IndexedDB (as in the
+  // browser); provide one so the dialog's recovery error is its only alert.
+  vi.stubGlobal("indexedDB", new IDBFactory());
   let editor: Editor;
   function Harness() {
     editor = useEditor(project);

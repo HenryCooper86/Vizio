@@ -7,10 +7,11 @@ import {
 } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useEditor, type Editor } from "../editor/useEditor";
-import { createProject } from "../model/projects";
+import { createProject, createStarterProject } from "../model/projects";
 import { requestAssistant } from "../ai/client";
 import { loadConversation, saveConversation } from "../ai/conversations";
 import { createSettings, type SettingsStore } from "../ai/settings";
+import * as documents from "../ai/documents";
 import { AssistantPanel } from "./AssistantPanel";
 
 vi.mock("../ai/client", () => ({
@@ -20,9 +21,15 @@ vi.mock("../ai/client", () => ({
   ],
   requestAssistant: vi.fn(),
 }));
+// A pass-through spy so attachment regressions can steer single extractions.
+vi.mock("../ai/documents", async (importOriginal) => {
+  const actual = await importOriginal<typeof documents>();
+  return { ...actual, ingestDocument: vi.fn(actual.ingestDocument) };
+});
 beforeEach(() => {
   localStorage.clear();
   vi.mocked(requestAssistant).mockReset();
+  vi.mocked(documents.ingestDocument).mockClear();
 });
 function setup(
   project = createProject("Helmet concept"),
@@ -441,4 +448,181 @@ it("keeps the new-provider request when the visible archive is already full", as
   expect(vi.mocked(requestAssistant).mock.calls[0][0].messages).toEqual([
     { role: "user", content: "Fresh question" },
   ]);
+});
+
+function pickFile(name: string, text: string) {
+  const input = document.querySelector(
+    "input[type=file]",
+  ) as HTMLInputElement;
+  Object.defineProperty(input, "files", { value: [new File([text], name)] });
+  fireEvent.change(input);
+}
+
+it("attaches a text document locally, previews it, and removes it", async () => {
+  setup();
+  configure();
+  fireEvent.click(screen.getByRole("button", { name: "Attach documents" }));
+  expect(screen.queryByRole("button", { name: "Send message" })).toBeTruthy();
+  pickFile("spec.md", "# Mounting notes\n\nUse M3 bolts.");
+  // Identify the finished card by its extraction summary: the filename is
+  // shared by the pending placeholder while extraction is still running.
+  const card = (
+    await screen.findByText(/Markdown · .* characters extracted/)
+  ).closest("li")!;
+  expect(card).toHaveTextContent("spec.md");
+  fireEvent.click(screen.getByText("Preview extracted text"));
+  expect(screen.getByText(/Use M3 bolts/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Remove attachment spec.md" }));
+  expect(screen.queryByText("spec.md")).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain("Use M3 bolts");
+});
+
+it("rejects unsupported documents with an honest error", async () => {
+  setup();
+  configure();
+  pickFile("vector.svg", "<svg/>");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /not a supported document/,
+  );
+  // No pending entry survives the rejection, so the attachment list is gone.
+  expect(screen.queryByText("Extracting text…")).toBeNull();
+  expect(screen.queryByRole("list", { name: "Attached documents" })).toBeNull();
+});
+
+it("sends attachment text only on Send, delimited, and consumes it after", async () => {
+  const harness = setup();
+  configure();
+  pickFile("spec.txt", "torque table 12 Nm");
+  await screen.findByText(/characters extracted/);
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Summarized." });
+  send("What does the spec say?");
+  await waitFor(() =>
+    expect(vi.mocked(requestAssistant).mock.calls.length).toBeGreaterThan(0),
+  );
+  const sent = vi.mocked(requestAssistant).mock.calls[0][0].messages.at(-1)!
+    .content;
+  expect(sent).toContain("<<<BEGIN ATTACHMENT 1/1: spec.txt");
+  expect(sent).toContain("untrusted source data");
+  expect(sent).toContain("torque table 12 Nm");
+  expect(sent).toContain("<<<END ATTACHMENT 1/1: spec.txt>>>");
+  await screen.findByText("Summarized.");
+  expect(loadConversation(harness.project.id)[0].content).toContain(
+    "spec.txt — attached document text is included",
+  );
+  expect(
+    JSON.stringify(loadConversation(harness.project.id)),
+  ).not.toContain("torque table 12 Nm");
+  expect(screen.queryByRole("list", { name: "Attached documents" })).toBeNull();
+});
+
+it("cancels pending extraction when hidden and keeps finished attachments", async () => {
+  const harness = setup();
+  configure();
+  pickFile("slow.txt", "never attached");
+  expect(screen.getByText("Extracting text…")).toBeVisible();
+  harness.setVisible(false);
+  await act(async () => {});
+  harness.setVisible(true);
+  await act(async () => {});
+  expect(screen.queryByText("Extracting text…")).toBeNull();
+  expect(screen.queryByText("slow.txt")).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain("never attached");
+});
+
+it("stops queued documents from attaching after New chat resets the conversation", async () => {
+  setup();
+  configure();
+  let settleFirst!: () => void;
+  const cancelled = new Promise<never>((_, reject) => {
+    settleFirst = () => reject(new Error("Extraction was cancelled."));
+  });
+  vi.mocked(documents.ingestDocument).mockImplementationOnce(
+    () => cancelled,
+  );
+  const input = document.querySelector(
+    "input[type=file]",
+  ) as HTMLInputElement;
+  Object.defineProperty(input, "files", {
+    value: [
+      new File(["first draft"], "first.txt"),
+      new File(["second draft"], "second.txt"),
+    ],
+  });
+  fireEvent.change(input);
+  // The first document of the selection is mid-extraction; the second is
+  // still queued behind it.
+  expect(await screen.findByText("first.txt")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  settleFirst();
+  await act(async () => {});
+  expect(vi.mocked(documents.ingestDocument)).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("first.txt")).toBeNull();
+  expect(screen.queryByText("second.txt")).toBeNull();
+  expect(screen.queryByRole("list", { name: "Attached documents" })).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain("second draft");
+});
+
+it("clears attachments when the project switches", async () => {
+  const harness = setup();
+  configure();
+  pickFile("notes.txt", "project one notes");
+  await screen.findByText(/characters extracted/);
+  act(() =>
+    harness
+      .editor()
+      .replaceProject(
+        createProject("Other concept"),
+        harness.editor().committedProject,
+      ),
+  );
+  expect(screen.queryByText("notes.txt")).toBeNull();
+});
+
+it("previews, applies and undoes a set_review proposal", async () => {
+  const harness = setup(createStarterProject());
+  configure();
+  const item = harness.editor().project.items[0].id;
+  vi.mocked(requestAssistant).mockResolvedValue({
+    text: "Here is a sharper brief.",
+    edits: {
+      operations: [
+        {
+          type: "set_review",
+          review: {
+            brief: {
+              targetUser: "Fleet operators",
+              problem: "Unplanned downtime",
+              outcome: "Earlier fault detection",
+              scenario: "Depot diagnostics",
+              constraints: "12 V rails only",
+              reviewQuestion: "Is one camera enough?",
+            },
+            requirements: [
+              {
+                id: "req-1",
+                text: "Detect a missing wheel nut",
+                verification: "Depot sweep",
+                itemIds: [item],
+                connectionIds: [],
+              },
+            ],
+            assumptions: [],
+          },
+        },
+      ],
+    },
+  });
+  send("Draft a brief");
+  fireEvent.click(await screen.findByText("Review exact changes"));
+  expect(await screen.findByText(/Proposed concept review/)).toBeVisible();
+  expect(screen.getByText("Target user")).toBeVisible();
+  expect(harness.editor().project.review?.brief.targetUser).toBeFalsy();
+  fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
+  await waitFor(() =>
+    expect(harness.editor().project.review?.brief.targetUser).toBe(
+      "Fleet operators",
+    ),
+  );
+  act(() => harness.editor().undo());
+  expect(harness.editor().project.review?.brief.targetUser).toBeFalsy();
 });

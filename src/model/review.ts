@@ -21,11 +21,21 @@ export type Assumption = ReviewLinks & {
   status: "unknown" | "assumed" | "documented" | "verified";
   evidence: string;
   requirementIds: string[];
+  evidenceSnapshot?: string;
+};
+export type ReviewComment = {
+  id: string;
+  text: string;
+  author: string;
+  createdAt: string;
+  revisionId: string;
+  resolved: boolean;
 };
 export type ConceptReview = {
   brief: ConceptBrief;
   requirements: Requirement[];
   assumptions: Assumption[];
+  comments?: ReviewComment[];
 };
 
 const id = z.string().min(1).max(100);
@@ -61,11 +71,20 @@ export const conceptReviewSchema = z.strictObject({
         text: z.string().max(1000),
         status: z.enum(["unknown", "assumed", "documented", "verified"]),
         evidence: z.string().max(2000),
+        evidenceSnapshot: z.string().regex(/^[a-f0-9]{64}$/).optional(),
         requirementIds: refs(100),
         ...links,
       }),
     )
     .max(100),
+  comments: z.array(z.strictObject({
+    id,
+    text: z.string().trim().min(1).max(4000),
+    author: z.string().trim().min(1).max(160),
+    createdAt: z.string().datetime(),
+    revisionId: id,
+    resolved: z.boolean(),
+  })).max(200).optional(),
 });
 export function emptyReview(): ConceptReview {
   return {

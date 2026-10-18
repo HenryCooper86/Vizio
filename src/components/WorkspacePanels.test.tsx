@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IDBFactory } from "fake-indexeddb";
 import App from "../App";
@@ -58,6 +58,62 @@ it("moves a panel without moving the selected component or adding Undo", async (
   );
   expect(x).toHaveValue(Number(before));
   expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+it.each(["{Delete}", "{Backspace}"])(
+  "removes an inserted asset with %s while the library button retains focus",
+  async (shortcut) => {
+    const user = userEvent.setup();
+    await openStudio();
+    const add = screen.getByRole("button", { name: "Add Micro IMU" });
+    await user.click(add);
+    await user.click(screen.getByRole("button", { name: "Keep free placement" }));
+    act(() => add.focus());
+    expect(add).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Component label" })).toHaveValue(
+      "Micro IMU",
+    );
+    await user.keyboard(shortcut);
+    expect(screen.queryByRole("button", { name: "Select Micro IMU" })).toBeNull();
+    await user.keyboard("{Control>}z{/Control}");
+    expect(
+      screen.getByRole("button", { name: "Select Micro IMU" }),
+    ).toBeInTheDocument();
+  },
+);
+
+it("deletes the focused item-list selection and restores its wiring with Undo", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  const connections = document.querySelectorAll("path[data-hit-id]").length;
+  await user.click(screen.getByRole("button", { name: "Select Central compute" }));
+  await user.keyboard("{Delete}");
+  expect(screen.queryByRole("button", { name: "Select Central compute" })).toBeNull();
+  expect(document.querySelectorAll("path[data-hit-id]")).toHaveLength(0);
+  await user.keyboard("{Control>}z{/Control}");
+  expect(
+    screen.getByRole("button", { name: "Select Central compute" }),
+  ).toBeInTheDocument();
+  expect(document.querySelectorAll("path[data-hit-id]")).toHaveLength(connections);
+});
+
+it("does not delete selection from text fields or panel chrome", async () => {
+  const user = userEvent.setup();
+  await openStudio();
+  await user.click(screen.getByRole("button", { name: "Select Front radar" }));
+  const label = screen.getByRole("textbox", { name: "Component label" });
+  await user.click(label);
+  await user.keyboard("{Backspace}");
+  expect(label).toHaveValue("Front rada");
+  await user.keyboard("{Tab}");
+  for (const name of ["Move Properties panel", "Resize Properties panel"]) {
+    const handle = screen.getByRole("button", { name });
+    act(() => handle.focus());
+    await user.keyboard("{Delete}");
+    expect(
+      screen.getByRole("button", { name: "Select Front rada" }),
+    ).toBeInTheDocument();
+  }
 });
 
 it("restores the chosen workspace after focus mode and chrome hiding", async () => {

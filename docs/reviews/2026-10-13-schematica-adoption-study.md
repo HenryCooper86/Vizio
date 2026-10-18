@@ -155,6 +155,41 @@ npm test -- src/model/diff.test.ts src/model/review.test.ts src/ai/operations.te
 
 These tests establish the exercised source behavior, not complete application correctness, engineering validity, production readiness or live AI quality. No fixes described in this study have been implemented.
 
+## Controls and adoption follow-up — October 18, 2026
+
+This follow-up reviewed the local Schematica checkout, its [live editor](https://bionicloud.net/) and [current guide](https://bionicloud.net/guide.html). The GitHub repository and documented GitHub Pages URL returned 404 unauthenticated; that alone does not establish why they are unavailable. Local source paths below are relative to `/Users/admin/Schematica`. The earlier verification results above belong to the October 13 study, not this follow-up.
+
+### Applied Vizio repair
+
+The reported deletion failure was reproduced in Chromium: a selected Camera survived Delete while its library card retained focus. Vizio's floating-panel wrapper swallowed every key before the editor's window handler could receive it. Panel-body events now bubble; panel chrome retains its keyboard isolation. Delete/Backspace, Undo, 2D/3D behavior and protected fields/locks were exercised; details and full-suite results are in [verification](../verification.md#selected-asset-keyboard-removal--2026-10-18). This is an input-routing fix, not a change to deletion or lock semantics.
+
+### Lessons worth transferring next
+
+The following paragraphs record the study-time gaps. The user subsequently approved implementation; see the delivery status below for the current state.
+
+1. **Make removal discoverable and explain blocked actions.** Schematica has a persistent Delete-selection toolbar action, Properties actions and a visible shortcut reference (`index.html`, `src/main.js`, `src/ui/props.js`, `src/shortcuts.js`). Its shared `deleteItems()` returns removed/kept counts and `lockedKeptMessage()` explains retained locked objects (`src/state.js:331–359`). Vizio still relies on shortcuts or a potentially scrolled/hidden Properties action. Robot-part selection intentionally blocks whole-asset deletion; the parent breadcrumb is the escape hatch. A visible selection action and explicit lock/part feedback are recommendations, not changes made here.
+2. **Keep selection valid within document transactions.** Schematica prunes missing IDs before notifying observers after undo/redo and mutation (`src/state.js`, especially `_pruneSelection()` at lines 171–178). Vizio's keyboard deletion can leave the old selection ID until the next selection change, while Properties clears it at the callsite. Central selection reconciliation would prevent future callers from forgetting cleanup; it was not the cause of this incident.
+3. **Preserve gesture and asynchronous ownership.** Schematica's October 13/15 audits document rollback of document and selection together, replacement cancelling transient editors, pointer-specific gestures, and delayed connection pickers checking document generation (`docs/quality-review-2026-10-13.md`). Vizio already has gesture previews and project-switch/save guards; reuse these contracts rather than introduce a parallel mutable store.
+4. **Prioritize interface declarations and evidence freshness.** The live guide distinguishes Checked, Failed, Unassessed and Not applicable; unknown declarations never become a passing result. Vizio's qualitative port/medium checks and declared budgets do not replace voltage/protocol/bandwidth compatibility or revision-sensitive evidence. The post-audit Schematica implementation also fixes supplementary-Unicode evidence fingerprints and compares the complete root document.
+5. **Keep recovery originals and report uncertainty.** Schematica preserves raw originals, warns when durable preservation fails and gates autosave until preservation succeeds (`src/startup-recovery.js`, `docs/gap-review-2026-10-13.md`). Vizio already retains migration originals and guards conflicting saves. Repair/export feedback and long-form draft recovery remain useful comparisons, not justification for replacing its persistence layer.
+6. **Extend the existing assistant and reports, not their architecture.** Source-document ingestion, review-record editing and revision-bound comments remain useful gaps. If streaming is added, preserve received partial text and reject late callbacks after cancellation. Keep existing preview/Apply/Undo and provider boundaries; no live-provider calls were made in this study.
+
+### What is already adopted
+
+Revision-summary improvements, compact assistant review context, reusable assemblies, declared power/data/storage budgets, named revisions, provider configuration and transactional persistence are already implemented in Vizio. The earlier sequence is historical; assemblies and budgets are no longer proposed work. Interface declarations, evidence freshness and grounded review actions remain the larger engineering-workflow opportunities.
+
+### Follow-up verification limits
+
+Opened the live editor in managed Chromium, added an MCU to an initially empty board, observed the toolbar Delete action become enabled, removed it and observed the action disable. Opened and visually inspected the shortcut reference, including locks and typing guards. Read the live guide and local source/audit documentation. No Schematica test suite, paid provider, team service or hardware workflow was exercised; deeper recommendations are source/document analysis, not live acceptance results.
+
+### Delivery status after approval
+
+Implemented locally: discoverable removal and blocked-action feedback in both canvases; central selection pruning and transient ownership guards; interface declarations/assessment and guided completion; SHA-256 evidence freshness over the allocated connected/mounted design; preserved-original export/retry and fail-closed preservation; bounded, explicit draft recovery; local TXT/Markdown/PDF/DOCX assistant sources with cancellable workers; validated brief/requirement/assumption proposals; immutable-revision-bound comments; and fixed-snapshot reports containing declarations, freshness and comments. Existing commands, persistence, schema-5 optional data and Apply/Undo remain the integration paths.
+
+Streaming was conditional and was not added. No team service, authenticated sign-off, automatic hardware facts, bilingual rewrite or KiCad import was introduced. Broader October 13 product recommendations are not implied by this controls/reliability delivery. See [verification](../verification.md) for actual integrated checks, browser scenarios and limits; study-time “not applied” statements above are historical.
+
+
+
 [s-compare]: https://github.com/HenryCooper86/Schematica/blob/b33bdcd735e432174d20ddac038c51e5c10539d2/src/compare.js
 [s-impact]: https://github.com/HenryCooper86/Schematica/blob/b33bdcd735e432174d20ddac038c51e5c10539d2/src/impact.js
 [s-workflows]: https://github.com/HenryCooper86/Schematica/blob/b33bdcd735e432174d20ddac038c51e5c10539d2/src/workflows.js

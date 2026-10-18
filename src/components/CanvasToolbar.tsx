@@ -7,6 +7,7 @@ import {
   Magnet,
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
+import { SelectionDeleteButton, ShortcutReference } from "./SelectionActions";
 export function CanvasToolbar({
   editor,
   grid,
@@ -72,6 +73,9 @@ export function CanvasToolbar({
       >
         <Magnet size={20} />
       </button>
+      <span className="toolbar-divider" />
+      <SelectionDeleteButton editor={editor} />
+      <ShortcutReference />
     </div>
   );
 }

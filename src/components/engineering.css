@@ -1,0 +1,79 @@
+.interface-workbench,
+.review-evidence,
+.revision-comments {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.interface-workbench label,
+.revision-comments label {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: var(--muted, #536579);
+}
+.interface-workbench input,
+.interface-workbench select,
+.interface-workbench textarea,
+.revision-comments input,
+.revision-comments textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid #dce4eb;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.interface-workbench textarea,
+.revision-comments textarea {
+  min-height: 74px;
+  resize: vertical;
+}
+.interface-workbench fieldset {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.interface-endpoints {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.interface-endpoints h4 {
+  margin-bottom: 6px;
+}
+.engineering-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.review-evidence article,
+.revision-comments article {
+  padding: 10px 0;
+  border-bottom: 1px solid #dce4eb;
+}
+.review-evidence p,
+.interface-form p,
+.revision-comments p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+.revision-comments {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #dce4eb;
+}
+@media (max-width: 600px) {
+  .interface-endpoints {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+.revision-comments input[type="checkbox"] {
+  width: auto;
+  justify-self: start;
+}
