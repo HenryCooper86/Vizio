@@ -797,3 +797,41 @@ describe("SimulationPanel rigid-body guard", () => {
     expect(set.stage.setSimulationActive).not.toHaveBeenCalledWith(true);
   });
 });
+
+describe("SimulationPanel physical material labels", () => {
+  const openPhysicsTab = () => {
+    openPanel();
+    fireEvent.click(screen.getByRole("tab", { name: "Rigid body" }));
+  };
+
+  const rootLine = () =>
+    document
+      .querySelector(".simulation-roots li")
+      ?.textContent?.replace(/\s+/g, " ");
+
+  it("labels a density × volume mass as an estimate with its preset", () => {
+    const p = fixture();
+    const lidar = p.items[0];
+    if (lidar.kind === "component")
+      lidar.physical = {
+        body: "dynamic",
+        materialPreset: { id: "aluminium", version: 1 },
+        volumeM3: 2,
+      };
+    mount(p);
+    openPhysicsTab();
+    const line = rootLine();
+    expect(line).toContain("5400 kg");
+    expect(line).toContain("density × volume estimate");
+  });
+
+  it("labels a declared mass without estimate wording", () => {
+    mount(dynamicFixture());
+    openPhysicsTab();
+    const line = rootLine();
+    expect(line).toContain("2 kg total (declared)");
+    expect(line).not.toContain("estimate");
+    expect(line).not.toContain("preset");
+  });
+
+});

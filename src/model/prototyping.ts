@@ -1,6 +1,11 @@
 import { z } from "zod";
 import type { Pose3D } from "./types";
 import type { RobotArticulation } from "../robotics/types";
+import {
+  MAX_PHYSICAL_MASS_KG,
+  physicalMaterialSelectionSchema,
+  type PhysicalMaterialSelection,
+} from "./physicalMaterials";
 
 export type HardwareProfile = {
   powerW?: number;
@@ -13,11 +18,20 @@ export type HardwareProfile = {
 };
 export type PhysicalProfile = {
   body: "fixed" | "dynamic";
-  /** Total rigid-body mass, including components mounted to this body. */
+  /** Total rigid-body mass, including components mounted to this body.
+   * When present it wins over the density×volume estimate, even if invalid. */
   massKg?: number;
   friction?: number;
   restitution?: number;
   source?: string;
+  /** Chosen physical material preset (v1 modeling assumptions). Visual
+   * materials are unrelated and never drive physical properties. */
+  materialPreset?: PhysicalMaterialSelection;
+  /** Manual density override in kg/m³ for the whole rigid compound. */
+  densityKgM3?: number;
+  /** Explicitly supplied total material volume in m³; never inferred from
+   * colliders, bounds or appearance. */
+  volumeM3?: number;
 };
 export type SimulationFrame = {
   poses: Record<string, Pose3D>;
@@ -42,10 +56,13 @@ export const hardwareProfileSchema = z.strictObject({
 });
 export const physicalProfileSchema = z.strictObject({
   body: z.enum(["fixed", "dynamic"]),
-  massKg: z.number().positive().max(1e9).optional(),
+  massKg: z.number().positive().max(MAX_PHYSICAL_MASS_KG).optional(),
   friction: z.number().min(0).max(2).optional(),
   restitution: z.number().min(0).max(1).optional(),
   source: z.string().max(1000).optional(),
+  materialPreset: physicalMaterialSelectionSchema.optional(),
+  densityKgM3: z.number().positive().max(1e6).optional(),
+  volumeM3: z.number().positive().max(1e9).optional(),
 });
 const identity = z.string().min(1).max(100);
 /** Dynamic item IDs are data, including names inherited by ordinary JS objects. */

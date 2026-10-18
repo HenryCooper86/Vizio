@@ -1,6 +1,11 @@
 import * as T from "three";
 import type RAPIER from "@dimforge/rapier3d-compat";
 import type { PhysicalProfile } from "../model/prototyping";
+import {
+  MAX_PHYSICAL_MASS_KG,
+  isSupportedPhysicalMass,
+  resolvePhysicalProfile,
+} from "../model/physicalMaterials";
 import type { Pose3D, Project } from "../model/types";
 import { allItems } from "../editor/commands";
 import { SAMPLE_STEP } from "./motion";
@@ -220,7 +225,9 @@ export type PhysicsBodyPlan = {
   rootId: string;
   label: string;
   fixed: boolean;
-  /** Declared total mass incl. mounted components; null when not dynamic. */
+  /** Effective total mass incl. mounted components — declared, or the
+   * density × volume estimate from the root's physical profile; null when
+   * not dynamic. */
   massKg: number | null;
   friction: number;
   restitution: number;
@@ -269,8 +276,12 @@ function mountedDescendants(
 /**
  * Plans rigid bodies from the rendered scene: every mount tree is one rigid
  * compound on its free root, preserving member offsets; locked roots or
- * locked mounted members keep the whole compound fixed; dynamic roots need an
- * explicit positive total mass — no mass is ever guessed. Articulated robots
+ * locked mounted members keep the whole mounted compound fixed; dynamic roots
+ * need an explicit positive total mass — declared on the root, or its
+ * material density times the declared total material volume — and member
+ * profiles never alter the aggregate; no mass is ever guessed from shape or
+ * scale. Contact coefficients resolve manual override, then the root's
+ * physical material preset, then the run defaults. Articulated robots
  * contribute their current frozen shapes only; this mode has no joint
  * dynamics.
  *
@@ -306,7 +317,10 @@ export function planPhysicsBodies(
       .filter((i): i is NonNullable<typeof i> => !!i);
     const locked = memberItems.some((m) => m.locked);
     const wantsDynamic = physical?.body === "dynamic" && !locked;
-    const massKg = physical?.massKg;
+    // Only the free root's profile governs the whole compound: presets,
+    // overrides and density × volume resolve once, here, at plan time.
+    const resolved = resolvePhysicalProfile(physical);
+    const massKg = resolved.massKg;
     const rootObj = roots.get(item.id)!;
     rootObj.updateMatrixWorld(true);
     const bodyQuat = new T.Quaternion();
@@ -354,14 +368,11 @@ export function planPhysicsBodies(
     if (wantsDynamic) {
       if (massKg === undefined || !Number.isFinite(massKg) || massKg <= 0) {
         rejected.push(
-          `"${item.label}" is marked Dynamic without a positive total mass (kg). Set one in the Inspector before running; nothing is guessed.`,
+          `"${item.label}" is marked Dynamic without a positive total mass (kg). Set a total mass — or a material density plus an explicit total material volume — in the Inspector before running; nothing is guessed.`,
         );
-      } else if (
-        Math.fround(massKg) <= 0 ||
-        !Number.isFinite(Math.fround(1 / massKg))
-      ) {
+      } else if (!isSupportedPhysicalMass(massKg)) {
         rejected.push(
-          `"${item.label}" has a total mass outside the physics solver's numeric range. The declared mass is kept; no substitute mass is used.`,
+          `"${item.label}" has a total mass of ${massKg.toExponential(3)} kg (${resolved.massSource === "density-volume" ? "density × volume estimate" : "declared"}) outside the physics solver's numeric range (≤${MAX_PHYSICAL_MASS_KG.toExponential(0)} kg, representable in f32). The stored profile values are kept; no substitute mass is used.`,
         );
       } else {
         fixed = false;
@@ -379,8 +390,8 @@ export function planPhysicsBodies(
       label: item.label,
       fixed,
       massKg: fixed ? null : massKg!,
-      friction: physical?.friction ?? config.defaultFriction,
-      restitution: physical?.restitution ?? config.defaultRestitution,
+      friction: resolved.friction ?? config.defaultFriction,
+      restitution: resolved.restitution ?? config.defaultRestitution,
       members,
       baseScale: rootObj.scale.x,
       pose: worldPose(rootObj),
@@ -426,12 +437,12 @@ function worldPose(object: T.Object3D): Pose3D {
 }
 
 /**
- * Mass properties for a compound of boxes with an exact declared total mass:
+ * Mass properties for a compound of boxes using its resolved total mass:
  * volume-weighted center of mass and a parallel-axis inertia sum, then a
- * principal-axis decomposition so Rapier gets a real (non-degenerate)
- * rotational inertia for asymmetric compounds. Overlapping boxes
- * double-count volume, so the distribution is an approximation — the total
- * mass is not.
+ * principal-axis decomposition so Rapier gets a non-degenerate rotational
+ * inertia for asymmetric compounds. Overlapping boxes double-count volume,
+ * so the distribution is approximate; the supplied total remains unchanged.
+ * Density-derived totals are estimates, not measured masses.
  */
 export function massProperties(
   massKg: number,
@@ -633,7 +644,7 @@ export class PhysicsWorld {
         }
         if (!bodyPlan.fixed) {
           // Applied after the colliders exist: Rapier recomputes mass from
-          // attached colliders, so this is what pins the exact declared total.
+          // attached colliders, so this pins the resolved total on the next step.
           const { com, principal, frame } = massProperties(
             bodyPlan.massKg!,
             bodyPlan.boxes,
@@ -676,7 +687,8 @@ export class PhysicsWorld {
     return new PhysicsWorld(RAPIER, world, plan, config);
   }
 
-  /** Declared total mass of a dynamic root, as seen by the engine. */
+  /** Effective total mass of a dynamic root, as seen by the engine.
+   * Rapier commits newly assigned mass properties on its first step. */
   bodyMass(rootId: string): number | null {
     const entry = this.dynamics.find((d) => d.plan.rootId === rootId);
     return entry ? entry.body.mass() : null;

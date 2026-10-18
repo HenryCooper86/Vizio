@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 import type { Project } from "../model/types";
 import type { ConceptBrief } from "../model/review";
+import type { PhysicalProfile } from "../model/prototyping";
+import { resolvePhysicalProfile, isSupportedPhysicalMass } from "../model/physicalMaterials";
 import { emptyReview } from "../model/review";
 import { assetDefinition, vehicleDefinition } from "../assets/catalog";
 import { modelMeta } from "../assets/modelStore";
@@ -32,6 +34,27 @@ type Entry = { heading: string; details: [string, string][] };
 type Section = { title: string; entries: Entry[] };
 const specified = (text: string | undefined) =>
   text?.trim() ? text : "Not specified";
+function physicalDetails(profile: PhysicalProfile | undefined): [string, string][] {
+  const resolved = resolvePhysicalProfile(profile);
+  const contact = (value: number | undefined, source: string) =>
+    value === undefined
+      ? "Unspecified; physics uses the disclosed simulation default"
+      : `${value} (${source === "preset" ? "illustrative preset estimate" : "manual override"})`;
+  const mass = resolved.massKg === undefined
+    ? "Unknown; enter total mass or density and declared material volume"
+    : `${resolved.massKg} (${resolved.massSource === "declared" ? "declared total" : "estimate: density × declared material volume"})`;
+  return [
+    ["Physical material preset", resolved.preset ? `${resolved.preset.label} v${resolved.preset.version} — illustrative modeling assumptions` : "None"],
+    ["Total rigid-body mass (kg, including mounted components)", mass],
+    ["Physics mass range", resolved.massKg === undefined ? "Unknown" : isSupportedPhysicalMass(resolved.massKg) ? "Within the solver's supported numeric range; not a validation of physical accuracy" : "Outside the supported numeric range; cannot be used for an unlocked Dynamic free root"],
+    ["Density (kg/m³)", resolved.densityKgM3 === undefined ? "Unknown" : `${resolved.densityKgM3} (${resolved.densitySource === "preset" ? "illustrative preset estimate" : "manual override"})`],
+    ["Declared total material volume (m³)", profile?.volumeM3 === undefined ? "Unknown; never inferred from model or collider bounds" : String(profile.volumeM3)],
+    ["Friction coefficient", contact(resolved.friction, resolved.frictionSource)],
+    ["Restitution", contact(resolved.restitution, resolved.restitutionSource)],
+    ["Physical assumptions", "Manual total mass takes precedence. Density estimation assumes one uniform bulk material for the entire mounted rigid compound. Only the free root's profile governs that compound; locked members keep it fixed. Contact coefficients combine with the other surface; presets are not measurements, certifications or pair-specific data. This report executes no physical simulation."],
+    ["Physical source / evidence", specified(profile?.source)],
+  ];
+}
 export function reviewSections(project: Project): Section[] {
   const review = project.review ?? emptyReview();
   const items = [
@@ -436,25 +459,7 @@ export function reviewSections(project: Project): Section[] {
               item.physical?.body ??
                 "Fixed obstacle by default; not a measured physical property",
             ],
-            [
-              "Total rigid-body mass (kg, including mounted components)",
-              item.physical?.massKg === undefined
-                ? "Unknown"
-                : String(item.physical.massKg),
-            ],
-            [
-              "Friction coefficient",
-              item.physical?.friction === undefined
-                ? "Unknown; physics uses the disclosed simulation assumption"
-                : String(item.physical.friction),
-            ],
-            [
-              "Restitution",
-              item.physical?.restitution === undefined
-                ? "Unknown; physics uses the disclosed simulation assumption"
-                : String(item.physical.restitution),
-            ],
-            ["Physical source / evidence", specified(item.physical?.source)],
+            ...physicalDetails(item.physical),
             ...(item.kind === "component"
               ? ([
                   [

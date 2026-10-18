@@ -16,7 +16,7 @@ it("edits spatial position through the 3D inspector", async () => {
           Pick lidar
         </button>
         <Inspector editor={e} mode="3d" close={() => {}} />
-        <output>{e.project.items[0].pose3d?.y ?? "unset"}</output>
+        <output aria-label="Saved spatial height">{e.project.items[0].pose3d?.y ?? "unset"}</output>
       </>
     );
   }
@@ -26,7 +26,7 @@ it("edits spatial position through the 3D inspector", async () => {
   await user.clear(field);
   await user.type(field, "2.4");
   await user.tab();
-  expect(screen.getByRole("status")).toHaveTextContent("2.4");
+  expect(screen.getByLabelText("Saved spatial height")).toHaveTextContent("2.4");
 });
 it("groups a multi-selection and restores it with undo after bulk deletion", async () => {
   const user = userEvent.setup();

@@ -529,3 +529,261 @@ it.each([1e-308, 1e-40])(
     ).rejects.toThrow(/numeric range/);
   },
 );
+
+describe("planPhysicsBodies physical material resolution", () => {
+  it("resolves the root's preset contact coefficients over run defaults", () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "fixed",
+      materialPreset: { id: "steel", version: 1 },
+    };
+    const roots = new Map([[p.vehicle!.id, boxedRoot(p.vehicle!.id, 1)]]);
+    const config = {
+      ...DEFAULT_PHYSICS_CONFIG,
+      defaultFriction: 0.25,
+      defaultRestitution: 0.75,
+    };
+    const plan = planPhysicsBodies(p, roots, config);
+    expect(plan.bodies[0].friction).toBeCloseTo(0.45, 12);
+    expect(plan.bodies[0].restitution).toBeCloseTo(0.05, 12);
+
+    // Without a preset the same run defaults apply unchanged.
+    const plain = project();
+    const plainPlan = planPhysicsBodies(
+      plain,
+      new Map([[plain.vehicle!.id, boxedRoot(plain.vehicle!.id, 1)]]),
+      config,
+    );
+    expect(plainPlan.bodies[0].friction).toBe(0.25);
+    expect(plainPlan.bodies[0].restitution).toBe(0.75);
+  });
+
+  it("lets manual contact values — including zero — override the preset", () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "fixed",
+      materialPreset: { id: "rubber", version: 1 },
+      friction: 0,
+      restitution: 0,
+    };
+    const roots = new Map([[p.vehicle!.id, boxedRoot(p.vehicle!.id, 1)]]);
+    const plan = planPhysicsBodies(p, roots);
+    expect(plan.bodies[0].friction).toBe(0);
+    expect(plan.bodies[0].restitution).toBe(0);
+  });
+
+  it("runs a dynamic root on the density × volume estimate and applies it exactly", async () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "dynamic",
+      materialPreset: { id: "aluminium", version: 1 },
+      volumeM3: 2,
+    };
+    const roots = new Map([
+      [p.vehicle!.id, boxedRoot(p.vehicle!.id, 1, [0, 2, 0])],
+    ]);
+    const plan = planPhysicsBodies(p, roots);
+    expect(plan.bodies[0].fixed).toBe(false);
+    expect(plan.bodies[0].massKg).toBe(5400);
+    expect(plan.dynamicCount).toBe(1);
+    const world = await PhysicsWorld.create(p, roots);
+    try {
+      world.step();
+      expect(world.bodyMass(p.vehicle!.id)).toBeCloseTo(5400, 6);
+    } finally {
+      world.dispose();
+    }
+  });
+
+  it("prefers a declared total mass and a manual density over preset estimates", () => {
+    const declared = project();
+    declared.vehicle!.physical = {
+      body: "dynamic",
+      massKg: 10,
+      materialPreset: { id: "aluminium", version: 1 },
+      volumeM3: 2,
+    };
+    const roots = new Map([
+      [declared.vehicle!.id, boxedRoot(declared.vehicle!.id, 1, [0, 2, 0])],
+    ]);
+    expect(planPhysicsBodies(declared, roots).bodies[0].massKg).toBe(10);
+
+    const override = project();
+    override.vehicle!.physical = {
+      body: "dynamic",
+      materialPreset: { id: "glass", version: 1 },
+      densityKgM3: 500,
+      volumeM3: 3,
+    };
+    const overrideRoots = new Map([
+      [override.vehicle!.id, boxedRoot(override.vehicle!.id, 1, [0, 2, 0])],
+    ]);
+    // 500 × 3 = 1500, not the glass preset's 2500 × 3.
+    expect(
+      planPhysicsBodies(override, overrideRoots).bodies[0].massKg,
+    ).toBe(1500);
+  });
+
+  it("keeps a preset-only or volume-only dynamic root blocked without a mass", () => {
+    const presetOnly = project();
+    presetOnly.vehicle!.physical = {
+      body: "dynamic",
+      materialPreset: { id: "rubber", version: 1 },
+    };
+    expect(() =>
+      planPhysicsBodies(
+        presetOnly,
+        new Map([
+          [presetOnly.vehicle!.id, boxedRoot(presetOnly.vehicle!.id, 1)],
+        ]),
+      ),
+    ).toThrow(/positive total mass/);
+
+    const volumeOnly = project();
+    volumeOnly.vehicle!.physical = {
+      body: "dynamic",
+      volumeM3: 3,
+    };
+    expect(() =>
+      planPhysicsBodies(
+        volumeOnly,
+        new Map([
+          [volumeOnly.vehicle!.id, boxedRoot(volumeOnly.vehicle!.id, 1)],
+        ]),
+      ),
+    ).toThrow(/positive total mass/);
+  });
+
+  it("never derives volume from collider shape or scale", () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "dynamic",
+      densityKgM3: 1000,
+      volumeM3: 1,
+    };
+    // The rendered box is 40 m per side, scaled ×10 — 400 m of collider per
+    // axis. The estimate stays the declared 1000 kg, not 6.4e7 kg.
+    const roots = new Map([
+      [p.vehicle!.id, boxedRoot(p.vehicle!.id, 40, [0, 2, 0], { scale: 10 })],
+    ]);
+    expect(planPhysicsBodies(p, roots).bodies[0].massKg).toBe(1000);
+  });
+
+  it("blocks a density × volume estimate above the mass ceiling without substituting", () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "dynamic",
+      densityKgM3: 1e6,
+      volumeM3: 1e9,
+    };
+    const roots = new Map([[p.vehicle!.id, boxedRoot(p.vehicle!.id, 1)]]);
+    expect(() => planPhysicsBodies(p, roots)).toThrow(
+      /density × volume estimate.*numeric range.*no substitute mass/s,
+    );
+  });
+
+  it("never falls back to the estimate when a declared mass is unusable", () => {
+    const p = project();
+    p.vehicle!.physical = {
+      body: "dynamic",
+      massKg: 0,
+      materialPreset: { id: "steel", version: 1 },
+      volumeM3: 1,
+    };
+    const roots = new Map([[p.vehicle!.id, boxedRoot(p.vehicle!.id, 1)]]);
+    expect(() => planPhysicsBodies(p, roots)).toThrow(/positive total mass/);
+  });
+
+  it("ignores mounted member presets, densities and volumes in the host compound", () => {
+    const p = project();
+    const vehicle = p.vehicle!;
+    vehicle.physical = { body: "dynamic", massKg: 1200 };
+    const child = makeComponent("camera", { x: 0, y: 0 });
+    child.physical = {
+      body: "dynamic",
+      materialPreset: { id: "rubber", version: 1 },
+      volumeM3: 3,
+    };
+    child.mount = { hostId: vehicle.id, mountId: "roof" };
+    p.items = [child];
+    const roots = new Map([
+      [vehicle.id, boxedRoot(vehicle.id, 2)],
+      [child.id, boxedRoot(child.id, 0.5, [0, 1.25, 0])],
+    ]);
+    const plan = planPhysicsBodies(p, roots);
+    expect(plan.bodies).toHaveLength(1);
+    // Root profile governs: 1200 kg declared, run-default contacts. The
+    // child's rubber preset (1100 × 3 = 3300 kg, μ 0.9, e 0.6) changes none
+    // of the aggregate.
+    expect(plan.bodies[0].massKg).toBe(1200);
+    expect(plan.bodies[0].friction).toBeCloseTo(0.5, 12);
+    expect(plan.bodies[0].restitution).toBe(0);
+  });
+});
+
+describe("PhysicsWorld preset behavior (native Rapier engine)", () => {
+
+  it("bounces rubber visibly higher than steel from the same drop", async () => {
+    const peakAfterLanding = async (
+      id: "rubber" | "steel",
+    ): Promise<number> => {
+      const p = project();
+      p.vehicle!.physical = {
+        body: "dynamic",
+        massKg: 1,
+        materialPreset: { id, version: 1 },
+      };
+      const roots = new Map([
+        [p.vehicle!.id, boxedRoot(p.vehicle!.id, 0.5, [0, 2, 0])],
+      ]);
+      const world = await PhysicsWorld.create(p, roots);
+      try {
+        for (let i = 0; i < 45; i++) world.step();
+        let peak = -Infinity;
+        for (let i = 0; i < 60; i++) {
+          world.step();
+          peak = Math.max(peak, world.poses().get(p.vehicle!.id)!.y);
+        }
+        return peak;
+      } finally {
+        world.dispose();
+      }
+    };
+    const rubber = await peakAfterLanding("rubber");
+    const steel = await peakAfterLanding("steel");
+    // Restitution averages with the zero-restitution ground: rubber keeps a
+    // real rebound, steel (0.05 → 0.025 effective) settles almost flat.
+    expect(rubber).toBeGreaterThan(steel + 0.02);
+  });
+
+  it("slides farther on steel than on rubber for the same shove", async () => {
+    const slideDistance = async (
+      id: "rubber" | "steel",
+    ): Promise<number> => {
+      const p = project();
+      p.vehicle!.physical = {
+        body: "dynamic",
+        massKg: 5,
+        materialPreset: { id, version: 1 },
+      };
+      const roots = new Map([
+        [p.vehicle!.id, boxedRoot(p.vehicle!.id, 0.5, [0, 0.26, 0])],
+      ]);
+      const world = await PhysicsWorld.create(p, roots);
+      try {
+        world.world.forEachRigidBody((body) => {
+          if (body.isDynamic()) body.setLinvel({ x: 2, y: 0, z: 0 }, true);
+        });
+        for (let i = 0; i < 120; i++) world.step();
+        return Math.abs(world.poses().get(p.vehicle!.id)!.x);
+      } finally {
+        world.dispose();
+      }
+    };
+    const steel = await slideDistance("steel");
+    const rubber = await slideDistance("rubber");
+    // Ground friction 0.5 averages with each preset: steel ≈ 0.475 keeps
+    // sliding past where rubber ≈ 0.7 has already stopped.
+    expect(steel).toBeGreaterThan(rubber + 0.05);
+  });
+});

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import { useEditor, type Editor } from "../editor/useEditor";
 import { createProject, makeComponent, makeVehicle } from "../model/projects";
@@ -179,19 +179,102 @@ it("edits the vehicle's physical profile", () => {
   });
 });
 
-it("keeps zero mass out of the schema-rejected range", () => {
-  const { editor } = setup(camera());
-  fireEvent.change(screen.getByLabelText("Rigid body type"), {
-    target: { value: "dynamic" },
-  });
-  const mass = screen.getByLabelText("Total mass in kilograms");
-  fireEvent.change(mass, { target: { value: "0" } });
-  fireEvent.blur(mass);
-  expect(first(editor()).physical?.massKg).toBe(0.01);
-});
 
 it("does not dispatch when nothing changed", () => {
   const { editor } = setup(camera());
   fireEvent.blur(screen.getByLabelText("Power draw in watts"));
   expect(first(editor()).hardware).toBeUndefined();
+});
+
+function commitPhysicalNumber(label: string, value: string) {
+  const input = screen.getByLabelText(label);
+  fireEvent.change(input, { target: { value } });
+  fireEvent.blur(input);
+}
+
+it("preserves manual overrides when a physical preset is selected and clears only requested overrides", () => {
+  const item = camera();
+  item.physical = {
+    body: "dynamic", massKg: 12, densityKgM3: 1500, volumeM3: 0.002,
+    friction: 0, restitution: 0, source: "Measured assembly",
+  };
+  const { editor } = setup(item);
+  fireEvent.change(screen.getByLabelText("Physical material preset"), { target: { value: "rubber" } });
+  expect(first(editor()).physical).toEqual({
+    ...item.physical, materialPreset: { id: "rubber", version: 1 },
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(/declared.*12 kg/);
+  fireEvent.click(screen.getByRole("button", { name: "Use preset density and contact values" }));
+  expect(first(editor()).physical).toMatchObject({
+    body: "dynamic", massKg: 12, volumeM3: 0.002,
+    source: "Measured assembly", materialPreset: { id: "rubber", version: 1 },
+  });
+  expect(first(editor()).physical?.friction).toBeUndefined();
+  expect(first(editor()).physical?.restitution).toBeUndefined();
+  expect(first(editor()).physical?.densityKgM3).toBeUndefined();
+  commitPhysicalNumber("Total mass in kilograms", "");
+  expect(screen.getByRole("status")).toHaveTextContent(/Estimated.*2.2 kg/);
+  act(() => editor().undo());
+  expect(first(editor()).physical?.massKg).toBe(12);
+  expect(screen.getByRole("status")).toHaveTextContent(/declared.*12 kg/);
+});
+
+it("requires an explicit volume and preserves small material volumes exactly", () => {
+  const { editor } = setup(camera());
+  fireEvent.change(screen.getByLabelText("Rigid body type"), { target: { value: "dynamic" } });
+  fireEvent.change(screen.getByLabelText("Physical material preset"), { target: { value: "aluminium" } });
+  expect(first(editor()).physical?.massKg).toBeUndefined();
+  expect(first(editor()).physical?.volumeM3).toBeUndefined();
+  expect(screen.getByRole("status")).not.toHaveTextContent(/Estimated/);
+  commitPhysicalNumber("Total material volume in cubic meters", "0.000002");
+  expect(first(editor()).physical?.volumeM3).toBe(0.000002);
+  expect(screen.getByLabelText("Total material volume in cubic meters")).toHaveValue(0.000002);
+  expect(screen.getByRole("status")).toHaveTextContent(/Estimated.*0.0054 kg/);
+  commitPhysicalNumber("Total material volume in cubic meters", "");
+  expect(screen.getByRole("status")).not.toHaveTextContent(/Estimated/);
+  act(() => editor().undo());
+  expect(screen.getByLabelText("Total material volume in cubic meters")).toHaveValue(0.000002);
+  expect(screen.getByRole("status")).toHaveTextContent(/Estimated.*0.0054 kg/);
+});
+
+it("rejects invalid density or volume without substituting a clamped value", () => {
+  const { editor } = setup(camera());
+  fireEvent.change(screen.getByLabelText("Physical material preset"), { target: { value: "steel" } });
+  commitPhysicalNumber("Density in kilograms per cubic meter", "0");
+  expect(first(editor()).physical?.densityKgM3).toBeUndefined();
+  expect(screen.getByRole("alert")).toBeVisible();
+  commitPhysicalNumber("Total material volume in cubic meters", "1000000001");
+  expect(first(editor()).physical?.volumeM3).toBeUndefined();
+  expect(screen.getByRole("alert")).toBeVisible();
+  commitPhysicalNumber("Total material volume in cubic meters", "0.001");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByRole("status")).toHaveTextContent(/Estimated.*7.85 kg/);
+});
+
+it("removing a physical preset retains explicit density and contact choices", () => {
+  const item = camera();
+  item.physical = {
+    body: "dynamic", materialPreset: { id: "glass", version: 1 },
+    densityKgM3: 1000, volumeM3: 0.001, friction: 0, restitution: 0,
+  };
+  const { editor } = setup(item);
+  fireEvent.change(screen.getByLabelText("Physical material preset"), { target: { value: "" } });
+  expect(first(editor()).physical?.materialPreset).toBeUndefined();
+  expect(first(editor()).physical).toMatchObject({
+    densityKgM3: 1000, volumeM3: 0.001, friction: 0, restitution: 0,
+  });
+  expect(screen.getByRole("status")).toHaveTextContent(/Estimated.*1 kg/);
+});
+
+it("accepts small declared masses exactly and rejects zero without changing the previous mass", () => {
+  const { editor } = setup(camera());
+  fireEvent.change(screen.getByLabelText("Rigid body type"), { target: { value: "dynamic" } });
+  commitPhysicalNumber("Total mass in kilograms", "0.0054");
+  expect(first(editor()).physical?.massKg).toBe(0.0054);
+  expect(screen.getByLabelText("Total mass in kilograms")).toHaveValue(0.0054);
+  commitPhysicalNumber("Total mass in kilograms", "0");
+  expect(first(editor()).physical?.massKg).toBe(0.0054);
+  expect(screen.getByRole("alert")).toBeVisible();
+  act(() => editor().undo());
+  expect(first(editor()).physical?.massKg).toBeUndefined();
 });

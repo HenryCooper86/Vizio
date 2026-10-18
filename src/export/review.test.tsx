@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { createTemplate } from "../model/templates";
 import { createProject } from "../model/projects";
-import { reviewHtml, reviewMarkdown } from "./review";
+import { reviewHtml, reviewMarkdown, reviewSections } from "./review";
 import { createBehaviorModel } from "../behavior/model";
 
 it("exports the helmet outcome, linked parts, evidence and unallocated requirements", () => {
@@ -61,4 +61,31 @@ it("escapes hostile behavior model text in the HTML report", () => {
   expect(doc.querySelectorAll("[onerror]")).toHaveLength(0);
   expect(doc.body.textContent).toContain("<script>alert(1)</script>");
   expect(reviewMarkdown(p)).not.toContain("<script>");
+});
+
+it("distinguishes estimated physical properties from declared mass and explicit zero overrides", () => {
+  const project = createProject("Physical assumptions");
+  project.vehicle!.locked = false;
+  project.vehicle!.physical = {
+    body: "dynamic",
+    materialPreset: { id: "aluminium", version: 1 },
+    volumeM3: 0.002,
+  };
+  const physical = () => Object.fromEntries(
+    reviewSections(project).find((section) => section.title === "Declared hardware and physical profiles")!.entries[0].details,
+  );
+  const estimated = physical();
+  expect(estimated["Total rigid-body mass (kg, including mounted components)"]).toMatch(/^5\.4\b.*estimate/);
+  expect(estimated["Friction coefficient"]).toMatch(/^0\.4\b.*preset estimate/);
+  expect(estimated["Physical material preset"]).toMatch(/Aluminium.*v1.*illustrative/);
+  project.vehicle!.physical.massKg = 12;
+  project.vehicle!.physical.friction = 0;
+  project.vehicle!.physical.restitution = 0;
+  const declared = physical();
+  expect(declared["Total rigid-body mass (kg, including mounted components)"]).toMatch(/^12\b.*declared/);
+  expect(declared["Friction coefficient"]).toMatch(/^0\b.*manual/);
+  expect(declared.Restitution).toMatch(/^0\b.*manual/);
+  delete project.vehicle!.physical.massKg;
+  delete project.vehicle!.physical.volumeM3;
+  expect(physical()["Total rigid-body mass (kg, including mounted components)"]).toMatch(/^Unknown/);
 });

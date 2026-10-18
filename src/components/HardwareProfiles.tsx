@@ -3,14 +3,21 @@ import { BatteryCharging, Box, Trash2 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import type { ComponentItem, VehicleItem } from "../model/types";
 import type { HardwareProfile, PhysicalProfile } from "../model/prototyping";
+import {
+  MAX_PHYSICAL_MASS_KG,
+  isSupportedPhysicalMass,
+  PHYSICAL_MATERIAL_PRESETS,
+  resolvePhysicalProfile,
+  type PhysicalMaterialId,
+} from "../model/physicalMaterials";
 import { TextField } from "./Fields";
 import "./budgets.css";
 
 /**
- * Hardware and physical profiles hold only what the user actually supplied:
- * blank means unknown, never a catalog guess. Clearing a number commits
- * "unknown"; Escape cancels the edit. Every change dispatches the shared
- * profile commands, which validate against the schema and respect locks.
+ * Hardware profiles hold only user-supplied values. Physical inputs can
+ * explicitly inherit illustrative presets; a blank override never becomes
+ * a measurement. Clearing a number removes the override; Escape cancels.
+ * Shared profile commands validate commits and respect locks.
  */
 
 function OptionalNumberField({
@@ -22,6 +29,10 @@ function OptionalNumberField({
   step,
   placeholder,
   disabled = false,
+  precision = 3,
+  strict = false,
+  onInvalid,
+  blankMeaning = "unknown",
 }: {
   value: number | undefined;
   onCommit: (v: number | undefined) => void;
@@ -31,20 +42,27 @@ function OptionalNumberField({
   step?: number;
   placeholder: string;
   disabled?: boolean;
+  precision?: number | "exact";
+  strict?: boolean;
+  onInvalid?: () => void;
+  blankMeaning?: string;
 }) {
-  const formatted = value === undefined ? "" : String(Number(value.toFixed(3)));
+  const formatted = value === undefined ? "" :
+    precision === "exact" ? String(value) : String(Number(value.toFixed(precision)));
   const [draft, setDraft] = useState(formatted);
   const edited = useRef(false);
   const cancelled = useRef(false);
+  const badInput = useRef(false);
   useEffect(() => {
     setDraft(formatted);
     edited.current = false;
+    badInput.current = false;
   }, [value, formatted]);
   return (
     <input
       type="number"
       aria-label={label}
-      title={`${label} — blank means unknown`}
+      title={`${label} — blank means ${blankMeaning}`}
       value={draft}
       placeholder={placeholder}
       disabled={disabled}
@@ -53,22 +71,28 @@ function OptionalNumberField({
       step={step}
       onChange={(e) => {
         edited.current = true;
+        badInput.current = e.currentTarget.validity.badInput;
         setDraft(e.target.value);
       }}
-      onBlur={() => {
-        if (edited.current && !cancelled.current) {
+      onBlur={(event) => {
+        if (!cancelled.current && strict && (badInput.current || event.currentTarget.validity.badInput)) {
+          onInvalid?.();
+        } else if (edited.current && !cancelled.current) {
           if (draft.trim() === "") {
             if (value !== undefined) onCommit(undefined);
           } else {
             const n = Number(draft);
-            if (Number.isFinite(n)) {
-              const clamped = Math.min(max, Math.max(min, n));
+            if (strict && (!Number.isFinite(n) || n < min || n > max)) {
+              onInvalid?.();
+            } else if (Number.isFinite(n)) {
+              const clamped = strict ? n : Math.min(max, Math.max(min, n));
               if (clamped !== value) onCommit(clamped);
             }
           }
         }
         cancelled.current = false;
         edited.current = false;
+        badInput.current = false;
         setDraft(formatted);
       }}
       onKeyDown={(e) => {
@@ -214,15 +238,25 @@ export function PhysicalProfileFields({
   disabled?: boolean;
 }) {
   const profile = item.physical;
-  const locked = item.locked || disabled;
-  const set = (patch: Partial<PhysicalProfile>) =>
+  const resolved = resolvePhysicalProfile(profile);
+  const locked = item.locked || disabled || editor.isGesturing;
+  const [error, setError] = useState("");
+  useEffect(() => setError(""), [editor.project.id, item.id]);
+  const set = (patch: Partial<PhysicalProfile>) => {
+    setError("");
     editor.dispatch({
       type: "setPhysicalProfile",
       id: item.id,
       profile: { ...profile, body: profile?.body ?? "fixed", ...patch },
     });
+  };
+  const contactPlaceholder = (value: number | undefined, fallback: number) =>
+    value === undefined ? `simulation default ${fallback}` : `preset ${value}`;
+  const invalidMass = resolved.massKg !== undefined && !isSupportedPhysicalMass(resolved.massKg);
+  const overrides = profile?.densityKgM3 !== undefined ||
+    profile?.friction !== undefined || profile?.restitution !== undefined;
   return (
-    <div className="profile-panel">
+    <div className="profile-panel" key={`${editor.project.id}:${item.id}`}>
       <div className="section-title">
         <Box size={14} /> Physical profile
       </div>
@@ -242,52 +276,140 @@ export function PhysicalProfileFields({
           <option value="dynamic">Dynamic</option>
         </select>
       </label>
-      <div className="field-grid">
+      <label className="field-label">
+        Physical material preset
+        <select
+          aria-label="Physical material preset"
+          value={profile?.materialPreset?.id ?? ""}
+          disabled={locked}
+          onChange={(e) => set({
+            materialPreset: e.target.value
+              ? { id: e.target.value as PhysicalMaterialId, version: 1 }
+              : undefined,
+          })}
+        >
+          <option value="">None — manual / simulation defaults</option>
+          {PHYSICAL_MATERIAL_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.label}</option>
+          ))}
+        </select>
+      </label>
+      <p className="hint">
+        Presets are illustrative bulk densities and contact tuning estimates,
+        not measured material or contact-pair data. Appearance stays separate.
+        Manual values take precedence; clear an override to inherit again.
+      </p>
+      <div className="field-grid physical-fields">
         <label className="number-field">
-          <span>Mass (kg)</span>
+          <span>Total mass override (kg)</span>
           <OptionalNumberField
             label="Total mass in kilograms"
             value={profile?.massKg}
-            min={0.01}
-            max={1e9}
+            min={Number.MIN_VALUE}
+            max={MAX_PHYSICAL_MASS_KG}
+            precision="exact"
+            strict
             step={0.1}
-            placeholder="unknown"
+            placeholder={resolved.massSource === "density-volume" ? "density estimate below" : "unknown"}
             disabled={locked}
+            blankMeaning="use density × declared volume, or unknown"
+            onInvalid={() => setError("Total mass must be positive and at most 1,000,000,000 kg.")}
             onCommit={(massKg) => set({ massKg })}
           />
         </label>
         <label className="number-field">
-          <span>Friction</span>
+          <span>Density override (kg/m³)</span>
+          <OptionalNumberField
+            label="Density in kilograms per cubic meter"
+            value={profile?.densityKgM3}
+            min={Number.MIN_VALUE}
+            max={1e6}
+            precision="exact"
+            strict
+            step={1}
+            placeholder={resolved.preset ? `preset ${resolved.preset.densityKgM3}` : "unknown"}
+            disabled={locked}
+            blankMeaning="use the selected preset, or unknown"
+            onInvalid={() => setError("Density must be positive and at most 1,000,000 kg/m³.")}
+            onCommit={(densityKgM3) => set({ densityKgM3 })}
+          />
+        </label>
+        <label className="number-field">
+          <span>Total material volume (m³)</span>
+          <OptionalNumberField
+            label="Total material volume in cubic meters"
+            value={profile?.volumeM3}
+            min={Number.MIN_VALUE}
+            max={1e9}
+            precision="exact"
+            strict
+            step={0.0001}
+            placeholder="not inferred"
+            disabled={locked}
+            onInvalid={() => setError("Material volume must be positive and at most 1,000,000,000 m³.")}
+            onCommit={(volumeM3) => set({ volumeM3 })}
+          />
+        </label>
+        <label className="number-field">
+          <span>Friction override</span>
           <OptionalNumberField
             label="Friction coefficient"
             value={profile?.friction}
             min={0}
             max={2}
             step={0.05}
-            placeholder="default 0.5"
+            placeholder={contactPlaceholder(resolved.preset?.friction, 0.5)}
             disabled={locked}
+            blankMeaning="use preset, then simulation default"
             onCommit={(friction) => set({ friction })}
           />
         </label>
         <label className="number-field">
-          <span>Restitution</span>
+          <span>Restitution override</span>
           <OptionalNumberField
             label="Restitution coefficient"
             value={profile?.restitution}
             min={0}
             max={1}
             step={0.05}
-            placeholder="default 0"
+            placeholder={contactPlaceholder(resolved.preset?.restitution, 0)}
             disabled={locked}
+            blankMeaning="use preset, then simulation default"
             onCommit={(restitution) => set({ restitution })}
           />
         </label>
       </div>
-      <p className="hint">
-        Mass is the whole rigid body, including anything mounted to it. Friction
-        and restitution are optional — the physics panel discloses the
-        simulation defaults of 0.5 and 0.
+      {error && <p className="hint" role="alert">{error}</p>}
+      <p className="hint" role="status">
+        {invalidMass
+          ? "The resolved total mass is outside the supported range for an unlocked Dynamic free root."
+          : resolved.massSource === "declared"
+            ? `Using declared total mass: ${resolved.massKg} kg. Density does not override it.`
+            : resolved.massSource === "density-volume"
+              ? `Estimated total mass: ${Number(resolved.massKg!.toPrecision(8))} kg from density × declared material volume.`
+              : "Dynamic bodies need a declared total mass, or density and an explicitly entered material volume."}
       </p>
+      <p className="hint">
+        Total mass and material volume include everything mounted to this rigid
+        body. Density estimation assumes one uniform bulk material; it never
+        uses model dimensions or collider volume. Contact coefficients combine
+        with the other surface, including the ground's simulation defaults.
+      </p>
+      {item.kind === "component" && item.mount && (
+        <p className="hint">
+          This component is mounted. Physics uses its free host's profile for the
+          whole rigid compound; member masses and volumes are not added again.
+        </p>
+      )}
+      {resolved.preset && (
+        <button
+          className="wide-button"
+          disabled={locked || !overrides}
+          onClick={() => set({ densityKgM3: undefined, friction: undefined, restitution: undefined })}
+        >
+          Use preset density and contact values
+        </button>
+      )}
       <label className="field-label">
         Source / evidence
         <TextField
@@ -302,13 +424,9 @@ export function PhysicalProfileFields({
         <button
           className="danger-subtle wide-button"
           disabled={locked}
-          onClick={() =>
-            editor.dispatch({
-              type: "setPhysicalProfile",
-              id: item.id,
-              profile: undefined,
-            })
-          }
+          onClick={() => editor.dispatch({
+            type: "setPhysicalProfile", id: item.id, profile: undefined,
+          })}
         >
           <Trash2 size={14} /> Clear physical profile
         </button>

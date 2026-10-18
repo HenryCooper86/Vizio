@@ -94,11 +94,31 @@ Preview poses never autosave. **Reset** restores the committed design; **Keep po
 
 ### Rigid-body physics
 
-Select a vehicle or free component and enter a **Physical profile** in Properties. Choose **Dynamic** and supply its positive total mass in kilograms, including everything mounted on it. Other roots are fixed obstacles. A locked root or locked descendant cannot be moved by the solver. Mounted trees act as one compound body; articulated robots keep their captured joint pose rather than running motors.
+Select a vehicle or free component and enter a **Physical profile** in Properties. Choose **Dynamic** and supply either a positive total mass in kilograms or an explicit material density and total material volume. These totals include everything mounted on the root. Other roots are fixed obstacles. A locked root or locked descendant cannot be moved by the solver. Mounted trees act as one compound body; only the free host's profile governs it, and member masses/volumes are not added again. Articulated robots keep their captured joint pose rather than running motors.
 
-Open **Simulate → Rigid body** to run the real, lazily loaded Rapier engine. Gravity defaults to 9.81 m/s² downward; friction 0.5 and restitution 0 are disclosed simulation assumptions unless a profile overrides them. The ground is static. Fixed 1/60 s integration, pause/step, Reset and Keep pose use the same non-destructive preview workflow, with a 120-second limit.
+Open **Simulate → Rigid body** to run the real, lazily loaded Rapier engine. Gravity defaults to 9.81 m/s² downward. Contact values resolve **manual override → selected physical preset → run default** (friction 0.5, restitution 0). The ground uses the run defaults; Rapier [averages contacting colliders' coefficients](https://rapier.rs/docs/user_guides/javascript/collider_restitution/). These are per-collider modeling assumptions, not measured material-pair data. Fixed 1/60 s integration, pause/step, Reset and Keep pose use the same non-destructive preview workflow, with a 120-second limit.
 
 Colliders approximate rendered mesh bounds, including mounted and instanced geometry; they are not exact surfaces, measured mass distributions, deformable bodies or an engineering solver. Missing uploaded geometry and missing required mass block a run instead of silently substituting another shape. Rapier's license is included in [third-party notices](THIRD_PARTY_NOTICES.md), also emitted into production builds.
+
+#### Physical material presets
+
+The **Physical material preset** selector is separate from **3D materials**: choosing a physical preset does not recolor the asset, and changing appearance does not supply physics. The version-1 table contains illustrative bulk densities and contact tuning estimates, not manufacturer specifications or certified surface/grade data:
+
+| Preset | Density (kg/m³) | Friction | Restitution |
+| --- | ---: | ---: | ---: |
+| Aluminium | 2700 | 0.4 | 0.1 |
+| Steel | 7850 | 0.45 | 0.05 |
+| ABS plastic | 1050 | 0.35 | 0.25 |
+| Rubber | 1100 | 0.9 | 0.6 |
+| Glass | 2500 | 0.4 | 0.1 |
+
+Existing manual values always win, including zero friction/restitution. Clear an individual override to inherit again. **Use preset density and contact values** clears only those overrides, preserving the declared total mass, volume and evidence note. Removing a preset also preserves manual inputs.
+
+Density supplies an **estimated** total mass only when you explicitly enter **Total material volume (m³)** and leave the mass override blank. Volume is never inferred from model dimensions, scaling, collider bounds or visual materials. This assumes a uniform bulk material across the whole rigid compound; prefer a declared assembly mass when that assumption is unsuitable. Density alone never makes a missing-mass body runnable.
+
+Inputs retain small positive values exactly. Invalid mass/density/volume entries raise an alert without replacing the previous value; Escape cancels. Density and volume are bounded at 10⁶ kg/m³ and 10⁹ m³; the resolved mass must also be positive, at most 10⁹ kg and representable by the solver. An unsupported estimate blocks Dynamic free-root simulation rather than clamping or substituting a mass.
+
+Preset ID/version and manual inputs survive saving, Undo/Redo and project import/export. Physical changes affect evidence freshness; engineering reports distinguish declared values, preset assumptions and density-based estimates without claiming an executed simulation.
 
 ## Executable behavior models
 

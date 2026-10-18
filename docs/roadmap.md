@@ -54,6 +54,11 @@ These additions reuse schema 5's optional fields, immutable commands, IndexedDB 
 
 See the README for workflows and limits, and verification notes for exercised checks. Deployments use the existing [Lightsail release and rollback workflow](../ops/README.md).
 
+## Built locally: physical material presets
+
+Explicit version-1 Aluminium, Steel, ABS plastic, Rubber and Glass presets provide illustrative density and contact assumptions, separate from visual appearance. Per-field manual overrides take precedence. A total-mass override wins over a disclosed density × explicitly entered material-volume estimate; geometry never supplies volume. Inspector, run preflight and engineering reports share effective-profile resolution, preserve unknowns and block unsupported masses. Root-only mounted-compound ownership, locks, preview/Keep/Reset and Undo behavior are unchanged. See [physical material workflow](../README.md#physical-material-presets) and verification notes. This is not measured material-pair data, deformable-material modeling or a safety solver.
+
+
 ## Built: executable behavior models
 
 The October 18 Simulink study led to the user-selected **executable block diagrams** scope:

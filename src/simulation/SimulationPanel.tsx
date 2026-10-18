@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { applyCommand, type Command } from "../editor/commands";
 import type { MotionScenario, SimulationFrame } from "../model/prototyping";
+import { resolvePhysicalProfile } from "../model/physicalMaterials";
 import type { ComponentItem, Pose3D, Project } from "../model/types";
 import { createId } from "../model/id";
 import type { CollisionFinding } from "../spatial/collisions";
@@ -76,6 +77,10 @@ type RunState = {
 };
 
 const formatTime = (t: number) => `${t.toFixed(2)} s`;
+
+/** Mass text with provenance-free rounding; exponential for huge estimates. */
+const formatMass = (kg: number) =>
+  kg >= 1e7 ? `${kg.toExponential(3)} kg` : `${Number(kg.toPrecision(4))} kg`;
 
 /**
  * Immutable identity of the run a timeline snapshot came from. Reset, tool
@@ -165,12 +170,17 @@ export function SimulationPanel({
       ),
     ]
       .filter((i) => i.physical?.body === "dynamic")
-      .map((i) => ({
-        id: i.id,
-        label: i.label,
-        massKg: i.physical?.massKg,
-        locked: i.locked,
-      }));
+      .map((i) => {
+        const resolved = resolvePhysicalProfile(i.physical);
+        return {
+          id: i.id,
+          label: i.label,
+          massKg: resolved.massKg,
+          massSource: resolved.massSource,
+          presetLabel: resolved.preset?.label,
+          locked: i.locked,
+        };
+      });
   }, [editor.committedProject]);
 
   /** Push one evaluated frame: stage first, then the editor preview state. */
@@ -1288,19 +1298,32 @@ export function SimulationPanel({
               </div>
               <p className="simulation-note">
                 Real Rapier rigid bodies on a static ground. Mount trees become
-                one rigid compound; articulated robots are frozen rigid shapes
-                (no joint dynamics). Friction/bounce defaults 0.5/0 are
-                simulation assumptions; profiles override. Mark roots Dynamic
-                with an explicit positive total mass — nothing is guessed.
+                one rigid compound governed by the free host's profile —
+                member masses, volumes and presets are never added in;
+                articulated robots are frozen rigid shapes (no joint
+                dynamics). Contact friction/bounce come from manual profile
+                values, else the selected physical material preset, else the
+                0.5/0 run defaults — per-collider tuning estimates that Rapier
+                averages between contacting surfaces, not measured pair data.
+                Dynamic roots need a positive total mass, declared or a
+                material density times an explicit material volume (a labeled
+                estimate); volume is never inferred from shape or scale.
               </p>
               {dynamicRoots.length > 0 && (
                 <ul className="simulation-roots">
                   {dynamicRoots.map((root) => (
                     <li key={root.id}>
                       {root.label}:{" "}
-                      {root.massKg
-                        ? `${root.massKg} kg total`
+                      {root.massKg !== undefined &&
+                      Number.isFinite(root.massKg) &&
+                      root.massKg > 0
+                        ? root.massSource === "density-volume"
+                          ? `≈${formatMass(root.massKg)} total (density × volume estimate)`
+                          : `${formatMass(root.massKg)} total (declared)`
                         : "no positive total mass — running is blocked until one is set"}
+                      {root.presetLabel
+                        ? ` · ${root.presetLabel} preset selected`
+                        : ""}
                       {root.locked
                         ? " · a locked member keeps this compound fixed"
                         : ""}
