@@ -234,3 +234,81 @@ it("invalidates pending mount prompts when a revision is restored", () => {
   expect(result.current.mountPrompt).toBeNull();
   expect(result.current.project.name).toBe("Earlier");
 });
+
+it("selects whole grouped robots without retaining a part or recording a design edit", () => {
+  const p = createProject("Whole assets");
+  const robot = makeComponent("humanoid", { x: 0, y: 0 });
+  const camera = makeComponent("camera", { x: 220, y: 0 });
+  p.groups = [{ id: "assembly", name: "Robot and camera" }];
+  p.items = [
+    { ...robot, groupId: "assembly" },
+    { ...camera, groupId: "assembly" },
+  ];
+  p.connections = [edge("wire", robot.id, camera.id)];
+  const { result } = renderHook(() => useEditor(p));
+  act(() => result.current.selectRobotPart(robot.id, "head"));
+  act(() => result.current.selectItems([robot.id, "wire", "missing", robot.id]));
+  expect(result.current.selectedIds).toEqual([robot.id, camera.id]);
+  expect(result.current.partSelection).toBeNull();
+  expect(result.current.activeRobotControlId).toBeNull();
+  expect(result.current.committedProject).toBe(p);
+  expect(result.current.canUndo).toBe(false);
+});
+
+it("unions rectangle hits without toggling them and refuses changes while a gesture owns the editor", () => {
+  const { p, sensor, compute, locked } = concept();
+  const { result } = renderHook(() => useEditor(p));
+  act(() => result.current.selectItems([sensor.id]));
+  act(() => result.current.selectItems([sensor.id, compute.id], true));
+  expect(result.current.selectedIds).toEqual([sensor.id, compute.id]);
+  act(() => result.current.selectItems([], true));
+  expect(result.current.selectedIds).toEqual([sensor.id, compute.id]);
+  act(() => result.current.beginGesture());
+  act(() => result.current.selectItems([locked.id]));
+  expect(result.current.selectedIds).toEqual([sensor.id, compute.id]);
+  act(() => result.current.cancelGesture());
+  act(() => result.current.selectItems([locked.id]));
+  expect(result.current.selectedIds).toEqual([locked.id]);
+  act(() => result.current.selectItems([]));
+  expect(result.current.selection).toBeNull();
+  expect(result.current.selectedIds).toEqual([]);
+  expect(result.current.project).toBe(p);
+  expect(result.current.canUndo).toBe(false);
+});
+
+it("deletes whole rectangle-selected assets in one undo while retaining locked assets", () => {
+  const { p, sensor, compute, locked } = concept();
+  p.connections = [edge("wire", sensor.id, compute.id)];
+  const { result } = renderHook(() => useEditor(p));
+  act(() => result.current.selectItems([sensor.id, compute.id, locked.id]));
+  act(() => result.current.removeSelection());
+  expect(result.current.project.items.map((item) => item.id)).toEqual([locked.id]);
+  expect(result.current.project.connections).toEqual([]);
+  expect(result.current.selectedIds).toEqual([locked.id]);
+  act(() => result.current.undo());
+  expect(result.current.project.items).toEqual(p.items);
+  expect(result.current.project.connections).toEqual(p.connections);
+  expect(result.current.canUndo).toBe(false);
+});
+
+it("atomically rejects a second gesture without replacing the first preview", () => {
+  const { p, sensor } = concept();
+  const { result } = renderHook(() => useEditor(p));
+  act(() => {
+    expect(result.current.beginGesture()).toBe(true);
+    result.current.previewGesture({
+      type: "moveMany",
+      ids: [sensor.id],
+      dx: 40,
+      dy: 0,
+    });
+    // The rendered isGesturing snapshot has not updated inside this event.
+    expect(result.current.beginGesture()).toBe(false);
+  });
+  expect(result.current.project.items.find((item) => item.id === sensor.id)?.x).toBe(40);
+  act(() => result.current.commitGesture());
+  expect(result.current.committedProject.items.find((item) => item.id === sensor.id)?.x).toBe(40);
+  act(() => result.current.undo());
+  expect(result.current.project.items).toEqual(p.items);
+  expect(result.current.canUndo).toBe(false);
+});

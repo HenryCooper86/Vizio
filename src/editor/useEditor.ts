@@ -165,6 +165,35 @@ export function useEditor(initial: Project): Editor {
     },
     [applyPartCandidate, applySelection],
   );
+  /** Rectangle selection adds whole items; unlike Shift-click it never toggles them off. */
+  const selectItems = useCallback(
+    (requested: readonly string[], additive = false) => {
+      if (gesture.current) return;
+      const project = hRef.current.present;
+      const items = allItems(project);
+      const requestedIds = new Set(requested);
+      const groups = new Set(
+        project.items
+          .filter((item) => requestedIds.has(item.id) && item.groupId)
+          .map((item) => item.groupId!),
+      );
+      const ids = items
+        .filter(
+          (item) =>
+            requestedIds.has(item.id) ||
+            (item.kind !== "vehicle" && !!item.groupId && groups.has(item.groupId)),
+        )
+        .map((item) => item.id);
+      const next = additive
+        ? [...new Set([...selectionRef.current, ...ids])]
+        : ids;
+      applyPartCandidate(null);
+      setActiveRobotControlId(null);
+      setRemovalFeedback(null);
+      applySelection(next, next.at(-1) ?? null);
+    },
+    [applyPartCandidate, applySelection],
+  );
   const selectRobotPart = useCallback(
     (itemId: string, partId: string) => {
       if (gesture.current) return;
@@ -235,13 +264,13 @@ export function useEditor(initial: Project): Editor {
     [update, setSelection],
   );
   const beginGesture = useCallback(() => {
-    if (!gesture.current) {
-      gesture.current = {
-        base: hRef.current.present,
-        preview: hRef.current.present,
-      };
-      setPreview(hRef.current.present);
-    }
+    if (gesture.current) return false;
+    gesture.current = {
+      base: hRef.current.present,
+      preview: hRef.current.present,
+    };
+    setPreview(hRef.current.present);
+    return true;
   }, []);
   const previewGesture = useCallback((command: Command) => {
     if (gesture.current) {
@@ -353,6 +382,7 @@ export function useEditor(initial: Project): Editor {
     setRobotControl,
     selectedIds,
     setSelection,
+    selectItems,
     tool,
     setTool,
     viewport,
@@ -389,6 +419,7 @@ export interface Editor {
   setRobotControl: (controlId: string) => void;
   selectedIds: string[];
   setSelection: (id: string | null, additive?: boolean) => void;
+  selectItems: (ids: readonly string[], additive?: boolean) => void;
   tool: Tool;
   setTool: Dispatch<SetStateAction<Tool>>;
   viewport: Viewport;
@@ -398,7 +429,8 @@ export interface Editor {
     SetStateAction<{ itemId: string; hostId: string } | null>
   >;
   dispatch: (command: Command) => Project | undefined;
-  beginGesture: () => void;
+  /** Atomically acquires preview ownership; false leaves the existing gesture untouched. */
+  beginGesture: () => boolean;
   previewGesture: (command: Command) => void;
   commitGesture: () => void;
   cancelGesture: () => void;

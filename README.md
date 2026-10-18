@@ -56,6 +56,8 @@ The D-Robotics collection includes RDK X5/X3/S100 boards and modules, cameras, s
 
 Shift-click canvas objects or entries in the item list to select several. Group, ungroup, align, duplicate, or delete them from Properties. Drag a selected object to move the selection. Locked objects stay in place. Groups are flat and can contain components and notes. Cmd/Ctrl+G groups, Cmd/Ctrl+Shift+G ungroups, and Cmd/Ctrl+D duplicates the selection.
 
+**Whole-asset box selection:** In 2D Select mode, drag from empty canvas space to draw a selection rectangle. In 3D, enable **Box select whole assets**, or hold **Shift** while dragging without changing the normal orbit mode. Crossing an asset's rendered/projected bounds selects its whole root, not an individual robot part. Shift adds to the selection without toggling existing assets off; existing group membership still applies. Escape or an interrupted pointer gesture cancels the rectangle and preserves the previous selection; selecting alone does not change the design or add an Undo entry. Locked assets remain selectable but keep their movement/deletion protections. 3D selection uses approximate projected bounds, not exact surface or occlusion tests.
+
 Use **3D** in the header to open the spatial workspace. Orbit by dragging empty space, zoom with the wheel, and pan with the right mouse button. Camera presets and Fit restore a useful view. Select a component or unlock the vehicle, then use Move/Rotate/Scale handles or exact **3D placement** fields. Dragging commits one undo action; Escape cancels. Scaling is uniform. The download icon beneath the scene exports a 3D PNG; the header's Export menu exports the 2D diagram or complete JSON.
 
 Names, colors, components, and connections are shared between modes. Spatial positions are initialized from the 2D diagram and then stored separately, so arranging a 3D scene does not disturb presentation layout. Notes remain in 2D. Models and sensor coverage are illustrative, not manufacturer CAD or a physical-accuracy guarantee. WebGL is required for 3D; the 2D workspace and backups remain accessible if 3D cannot load.
@@ -128,6 +130,8 @@ Panel preferences are device-local and separate from concept data and Undo. Pane
 | ------------------------------ | ------------------------------------------------------------ |
 | V / H / C / N                  | Select / pan / connect / note                                |
 | M                              | Mount the selected free part on the next compatible position |
+| Drag empty canvas (2D Select)   | Box-select whole assets; Shift adds                          |
+| Shift + drag (3D)              | Box-select whole assets while keeping normal orbit mode     |
 | Space + drag                   | Pan                                                          |
 | Scroll over canvas             | Zoom around the pointer                                      |
 | Arrow keys / Shift + arrows    | Nudge selected item by 1 / 10 units                          |

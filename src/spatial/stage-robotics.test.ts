@@ -63,7 +63,8 @@ it("picks named parts, detaches root transforms, preserves posing through explos
     beforePointer: () => {},
     select,
     selectPart,
-    begin: () => {},
+    selectItems: vi.fn(),
+    begin: () => true,
     preview: () => {},
     commit: () => {},
     cancel: () => {},
@@ -74,7 +75,7 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   p.vehicle = null;
   r.pose3d = { x: 0, y: 1, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
   p.items = [r];
-  stage.update(p, r.id);
+  stage.update(p, [r.id]);
   stage.fit("front");
   frame(performance.now());
   const controls = attach.mock.contexts[0] as TransformControls;
@@ -88,7 +89,7 @@ it("picks named parts, detaches root transforms, preserves posing through explos
     if (o.type === "Group" && o.userData.robotPartId === "head") hand = o;
   });
   expect(hand).toBeDefined();
-  stage.update(p, null);
+  stage.update(p, []);
   const point = new T.Box3()
     .setFromObject(hand!)
     .getCenter(new T.Vector3())
@@ -133,7 +134,7 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   r.articulation = { version: 1, values: { "left-shoulder.pitch": 90 } };
   stage.update(
     p,
-    r.id,
+    [r.id],
     { itemId: r.id, partId: "left-upper-arm" },
     "left-shoulder.roll",
   );
@@ -141,13 +142,13 @@ it("picks named parts, detaches root transforms, preserves posing through explos
   r.articulation = { version: 1, values: { "left-shoulder.roll": 90 } };
   stage.update(
     p,
-    r.id,
+    [r.id],
     { itemId: r.id, partId: "left-forearm" },
     "left-elbow.flexion",
   );
   expectHandleNormal(new T.Vector3(0, 1, 0));
   r.articulation = { version: 1, values: { "neck.pitch": 30 } };
-  stage.update(p, r.id, { itemId: r.id, partId: "head" }, "neck.pitch");
+  stage.update(p, [r.id], { itemId: r.id, partId: "head" }, "neck.pitch");
   expect(controls.object).toBeUndefined();
   const posed = hand!.quaternion.clone();
   stage.setExplosion(0.8);
@@ -191,7 +192,8 @@ it("checks edited geometry and hides collision overlays during presentation and 
   const stage = createStage(host, {
     beforePointer: () => {},
     select: () => {},
-    begin: () => {},
+    selectItems: () => {},
+    begin: () => true,
     preview: () => {},
     commit: () => {},
     cancel: () => {},
@@ -214,7 +216,7 @@ it("checks edited geometry and hides collision overlays during presentation and 
     };
     project.items = [a, b];
     const original = JSON.stringify(project);
-    stage.update(project, null);
+    stage.update(project, []);
     expect(collisions).not.toHaveBeenCalled();
     stage.setCollisionChecking(true);
     expect(collisions).toHaveBeenLastCalledWith([
@@ -258,7 +260,7 @@ it("checks edited geometry and hides collision overlays during presentation and 
         ...project,
         items: [a, { ...b, pose3d: { ...b.pose3d, x: 10 } }],
       },
-      null,
+      [],
     );
     frame(performance.now());
     expect(collisions).toHaveBeenLastCalledWith([]);

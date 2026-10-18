@@ -5,7 +5,7 @@ export function normalizedExplosion(amount: number) {
   return Number.isFinite(amount) ? T.MathUtils.clamp(amount, 0, 1) : 0;
 }
 
-function modelMeshes(root: T.Object3D) {
+function modelMeshes(root: T.Object3D, layers?: T.Layers) {
   const meshes: T.Mesh[] = [];
   function visit(object: T.Object3D) {
     if (
@@ -14,7 +14,8 @@ function modelMeshes(root: T.Object3D) {
       object.userData.explosionExclude
     )
       return;
-    if ((object as T.Mesh).isMesh) meshes.push(object as T.Mesh);
+    if ((object as T.Mesh).isMesh && (!layers || object.layers.test(layers)))
+      meshes.push(object as T.Mesh);
     object.children.forEach(visit);
   }
   visit(root);
@@ -37,8 +38,8 @@ function meshesBounds(meshes: T.Mesh[]) {
   return bounds;
 }
 /** Displayed geometry only: coverage discs must not distort framing or selection. */
-export function modelBounds(root: T.Object3D) {
-  return meshesBounds(modelMeshes(root));
+export function modelBounds(root: T.Object3D, layers?: T.Layers) {
+  return meshesBounds(modelMeshes(root, layers));
 }
 
 type Pose = {

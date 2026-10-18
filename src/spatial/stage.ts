@@ -35,6 +35,8 @@ import type {
   PresentationView,
 } from "../model/types";
 import { allItems } from "../editor/commands";
+import { marqueeSelection } from "./selection";
+import { selectionBounds } from "../editor/selection";
 import { poseFor } from "./layout";
 import { componentModel, vehicleModel, disposeObject } from "./models";
 /** Reuse GPU resources as presentation moves endpoints; labels do not affect 3D lines. */
@@ -290,7 +292,8 @@ export type StageCallbacks = {
   joint?: JointCallbacks;
   beforePointer: () => void;
   select: (id: string | null) => void;
-  begin: () => void;
+  selectItems: (ids: readonly string[], additive: boolean) => void;
+  begin: () => boolean;
   preview: (id: string, pose: Pose3D) => void;
   commit: () => void;
   cancel: () => void;
@@ -381,6 +384,18 @@ export function createStage(
   let recording = false;
   let presenting = false;
   let autoRotate = false;
+  let boxSelectMode = false,
+    spaceOrbit = false,
+    jointGestureActive = false,
+    marqueeProjectId: string | undefined;
+  type MarqueeGesture = {
+    pointer: number;
+    start: { x: number; y: number };
+    current: { x: number; y: number };
+    additive: boolean;
+    active: boolean;
+  };
+  let marquee: MarqueeGesture | null = null;
   const viewTransition = new PresentationTransition();
   let backgroundTimer: ReturnType<typeof setInterval> | undefined;
   const nodes = new Map<string, { object: T.Group; signature: string }>();
@@ -388,27 +403,43 @@ export function createStage(
   scene.add(connections.object);
   let partSelection: RobotPartSelection | null = null,
     activeControlId: string | null = null;
+  // A live joint drag must block marquee starts; the stage observes the
+  // gesture callbacks instead of reaching into the controls' internals.
+  const jointCallbacks: JointCallbacks = callbacks.joint
+    ? {
+        begin: (itemId, controlId) => {
+          const allowed = callbacks.joint!.begin(itemId, controlId);
+          if (allowed) jointGestureActive = true;
+          return allowed;
+        },
+        preview: (value) => callbacks.joint!.preview(value),
+        commit: () => {
+          jointGestureActive = false;
+          callbacks.joint!.commit();
+        },
+        cancel: () => {
+          jointGestureActive = false;
+          callbacks.joint!.cancel();
+        },
+      }
+    : { begin: () => false, preview: () => {}, commit: () => {}, cancel: () => {} };
   const jointControls = createRobotJointControls(
     scene,
     camera,
     renderer.domElement,
-    callbacks.joint ?? {
-      begin: () => false,
-      preview: () => {},
-      commit: () => {},
-      cancel: () => {},
-    },
+    jointCallbacks,
     (enabled) => {
       orbit.enabled = enabled;
     },
   );
   let project: Project,
-    selected: string | null = null,
+    selectedIds: readonly string[] = [],
     raf = 0,
     disposed = false,
     dragged = false,
     dragId: string | null = null;
   const resize = () => {
+    cancelMarquee();
     const w = Math.max(host.clientWidth, 1),
       h = Math.max(host.clientHeight, 1);
     renderer.setSize(w, h);
@@ -445,10 +476,15 @@ export function createStage(
   }
   transform.addEventListener("mouseDown", () => {
     viewTransition.cancel();
+    if (!callbacks.begin()) {
+      // Another pointer owns a live preview; abort this gizmo drag in place.
+      transform.reset();
+      transform.dragging = false;
+      return;
+    }
     dragged = true;
-    dragId = selected;
+    dragId = selectedIds.length === 1 ? selectedIds[0] : null;
     orbit.enabled = false;
-    callbacks.begin();
   });
   transform.addEventListener("objectChange", () => {
     if (dragId && transform.object)
@@ -521,6 +557,23 @@ export function createStage(
     dragged = false;
   };
   let start = { x: 0, y: 0 };
+  function raycastHit(x: number, y: number) {
+    const r = renderer.domElement.getBoundingClientRect();
+    const ray = new T.Raycaster();
+    ray.setFromCamera(
+      new T.Vector2(
+        ((x - r.left) / r.width) * 2 - 1,
+        (-(y - r.top) / r.height) * 2 + 1,
+      ),
+      camera,
+    );
+    return ray
+      .intersectObjects(
+        [...nodes.values()].map((n) => n.object),
+        true,
+      )
+      .find((h) => !h.object.userData.noPick);
+  }
   const pointerUp = (e: PointerEvent) => {
     if (
       dragged ||
@@ -528,21 +581,7 @@ export function createStage(
       e.button !== 0
     )
       return;
-    const r = renderer.domElement.getBoundingClientRect();
-    const ray = new T.Raycaster();
-    ray.setFromCamera(
-      new T.Vector2(
-        ((e.clientX - r.left) / r.width) * 2 - 1,
-        (-(e.clientY - r.top) / r.height) * 2 + 1,
-      ),
-      camera,
-    );
-    const hit = ray
-      .intersectObjects(
-        [...nodes.values()].map((n) => n.object),
-        true,
-      )
-      .find((h) => !h.object.userData.noPick);
+    const hit = raycastHit(e.clientX, e.clientY);
     const partId = hit?.object.userData.robotPartId,
       itemId = hit?.object.userData.itemId;
     if (partId && itemId && callbacks.selectPart)
@@ -552,7 +591,170 @@ export function createStage(
   // Capture observes movement before controls handle the same pointer event.
   renderer.domElement.addEventListener("pointerdown", pointerDown, true);
   renderer.domElement.addEventListener("pointerup", pointerUp);
+  // Rectangle selection over whole assets. These listeners sit on the host in
+  // the capture phase, ahead of every canvas listener, so a marquee pointer
+  // never reaches OrbitControls, the transform gizmo or the joint controls.
+  const marqueeElement = document.createElement("div");
+  marqueeElement.className = "spatial-marquee";
+  marqueeElement.hidden = true;
+  host.appendChild(marqueeElement);
+  // jsdom MouseEvents carry no pointerId; one coercion keeps owner checks exact.
+  const pointerOf = (e: PointerEvent) => e.pointerId ?? 0;
+  function drawMarquee(gesture: MarqueeGesture) {
+    const hostRect = host.getBoundingClientRect();
+    const rectangle = selectionBounds(gesture.start, gesture.current);
+    marqueeElement.style.left = `${rectangle.x - hostRect.left}px`;
+    marqueeElement.style.top = `${rectangle.y - hostRect.top}px`;
+    marqueeElement.style.width = `${rectangle.width}px`;
+    marqueeElement.style.height = `${rectangle.height}px`;
+  }
+  function marqueeClick(gesture: MarqueeGesture) {
+    const hit = raycastHit(gesture.current.x, gesture.current.y);
+    const partId = hit?.object.userData.robotPartId,
+      itemId = hit?.object.userData.itemId;
+    if (!boxSelectMode) {
+      if (partId && itemId && callbacks.selectPart)
+        callbacks.selectPart({ itemId, partId });
+      else callbacks.select(itemId ?? null);
+      return;
+    }
+    // Box mode picks the whole asset; body parts stay clickable outside it.
+    callbacks.select(itemId ?? null);
+  }
+  function finishMarquee(gesture: MarqueeGesture, complete: boolean) {
+    marquee = null;
+    marqueeElement.hidden = true;
+    if (
+      typeof host.releasePointerCapture === "function" &&
+      host.hasPointerCapture?.(gesture.pointer)
+    ) {
+      try {
+        host.releasePointerCapture(gesture.pointer);
+      } catch {
+        // The pointer is already gone; owner checks kept the gesture exact.
+      }
+    }
+    // The marquee held only transient ownership; releasing it first lets the
+    // editor accept the resulting selection.
+    callbacks.cancel();
+    if (!complete) return;
+    if (!gesture.active) {
+      marqueeClick(gesture);
+      return;
+    }
+    const r = renderer.domElement.getBoundingClientRect();
+    callbacks.selectItems(
+      marqueeSelection(
+        collisionRoots(),
+        camera,
+        { left: r.left, top: r.top, width: r.width, height: r.height },
+        selectionBounds(gesture.start, gesture.current),
+      ),
+      gesture.additive,
+    );
+  }
+  function cancelMarquee() {
+    if (marquee) finishMarquee(marquee, false);
+  }
+  const marqueeDown = (e: PointerEvent) => {
+    if (marquee) {
+      e.stopPropagation();
+      return;
+    }
+    if (
+      e.button !== 0 ||
+      e.isPrimary === false ||
+      (!boxSelectMode && !e.shiftKey) ||
+      (boxSelectMode && spaceOrbit) ||
+      simulationActive ||
+      explosionAmount > 0 ||
+      presenting ||
+      recording ||
+      dragId ||
+      jointGestureActive
+    )
+      return;
+    e.stopPropagation();
+    viewTransition.cancel();
+    callbacks.beforePointer();
+    if (!callbacks.begin()) {
+      // Another pointer already owns a live preview; consume the event so it
+      // cannot orbit or drag geometry under that gesture.
+      return;
+    }
+    marquee = {
+      pointer: pointerOf(e),
+      start: { x: e.clientX, y: e.clientY },
+      current: { x: e.clientX, y: e.clientY },
+      additive: e.shiftKey,
+      active: false,
+    };
+    if (typeof host.setPointerCapture === "function") {
+      try {
+        host.setPointerCapture(marquee.pointer);
+      } catch {
+        // Capture is an optimisation; owner checks keep the gesture exact.
+      }
+    }
+  };
+  const marqueeMove = (e: PointerEvent) => {
+    const gesture = marquee;
+    if (!gesture) return;
+    e.stopPropagation();
+    if (gesture.pointer !== pointerOf(e)) return;
+    gesture.current = { x: e.clientX, y: e.clientY };
+    if (
+      !gesture.active &&
+      Math.hypot(
+        gesture.current.x - gesture.start.x,
+        gesture.current.y - gesture.start.y,
+      ) >= 4
+    ) {
+      gesture.active = true;
+      marqueeElement.hidden = false;
+    }
+    if (gesture.active) drawMarquee(gesture);
+  };
+  const marqueeUp = (e: PointerEvent) => {
+    const gesture = marquee;
+    if (!gesture) return;
+    e.stopPropagation();
+    if (gesture.pointer !== pointerOf(e)) return;
+    gesture.current = { x: e.clientX, y: e.clientY };
+    gesture.active ||= Math.hypot(
+      gesture.current.x - gesture.start.x,
+      gesture.current.y - gesture.start.y,
+    ) >= 4;
+    finishMarquee(gesture, true);
+  };
+  const marqueeLost = (e: PointerEvent) => {
+    if (!marquee) return;
+    e.stopPropagation();
+    if (marquee.pointer === pointerOf(e)) cancelMarquee();
+  };
+  const spaceDown = (e: KeyboardEvent) => {
+    if (e.key !== " " || e.repeat || !boxSelectMode || marquee) return;
+    if (
+      e.target instanceof Element &&
+      e.target.closest("input, textarea, select, [contenteditable]")
+    )
+      return;
+    spaceOrbit = true;
+    if (e.target === renderer.domElement) e.preventDefault();
+  };
+  const spaceUp = (e: KeyboardEvent) => {
+    if (e.key !== " ") return;
+    spaceOrbit = false;
+  };
+  host.addEventListener("pointerdown", marqueeDown, true);
+  host.addEventListener("pointermove", marqueeMove, true);
+  host.addEventListener("pointerup", marqueeUp, true);
+  host.addEventListener("pointercancel", marqueeLost, true);
+  host.addEventListener("lostpointercapture", marqueeLost, true);
+  window.addEventListener("keydown", spaceDown);
+  window.addEventListener("keyup", spaceUp);
   function cancel() {
+    cancelMarquee();
     jointControls.cancel();
     viewTransition.cancel();
     if (dragId) {
@@ -568,7 +770,8 @@ export function createStage(
   };
   const lost = () => {
     // Losing focus cancels edits, but a recorded presentation continues.
-    if (dragId) cancel();
+    spaceOrbit = false;
+    if (dragId || marquee) cancel();
   };
   const contextLost = (e: Event) => {
     e.preventDefault();
@@ -606,23 +809,27 @@ export function createStage(
   }
   function update(
     p: Project,
-    id: string | null,
+    ids: readonly string[],
     part: RobotPartSelection | null = null,
     controlId: string | null = null,
   ) {
     partSelection = part;
     activeControlId = controlId;
+    if (marqueeProjectId !== p.id) {
+      marqueeProjectId = p.id;
+      cancelMarquee();
+    }
     if (explosionAmount > 0) explosion.restore();
     project = p;
     const style = p.visualStyle ?? "realistic";
     scene.environmentIntensity =
       style === "realistic" ? 0.75 : style === "stylized" ? 0.35 : 0.12;
     scene.background = new T.Color(style === "cad" ? "#edf2f5" : "#eef3f7");
-    selected = id;
+    selectedIds = ids;
     const items = allItems(p).filter((i) => i.kind !== "note");
-    const ids = new Set(items.map((i) => i.id));
+    const itemIds = new Set(items.map((i) => i.id));
     for (const [id, node] of nodes)
-      if (!ids.has(id)) {
+      if (!itemIds.has(id)) {
         if (transform.object === node.object) transform.detach();
         scene.remove(node.object);
         disposeObject(node.object);
@@ -772,6 +979,7 @@ export function createStage(
     collisionsDirty = true;
     callbacks.isolation?.(collisionInspector.isolated?.id ?? null);
     refreshCollisions();
+    refreshSelection();
   }
   function refreshCollisions(force = false): CollisionFinding[] {
     collisionLayer.visible =
@@ -793,7 +1001,10 @@ export function createStage(
     const isolatedId = collisionInspector.isolated?.id;
     collisionInspector.update(roots, snapshot);
     connections.object.visible = !collisionInspector.isolated;
-    if (isolatedId && !collisionInspector.isolated) callbacks.isolation?.(null);
+    if (isolatedId && !collisionInspector.isolated) {
+      callbacks.isolation?.(null);
+      refreshSelection();
+    }
     const signature = JSON.stringify(
       findings.map((finding) => [finding.id, finding.a.label, finding.b.label]),
     );
@@ -813,27 +1024,47 @@ export function createStage(
   function refreshSelection() {
     if (!project) return;
     leave();
-    const selectedItem = allItems(project).find((i) => i.id === selected),
-      node = selected ? nodes.get(selected) : undefined;
-    if (node) {
-      node.object.updateMatrixWorld(true);
+    // Group expansion or notes can leave ids without rendered nodes; the
+    // highlight unions every visible root it can, primary or not.
+    const selectedNodes = selectedIds.flatMap((id) => {
+      const node = nodes.get(id);
+      if (!node) return [];
+      const bounds = modelBounds(node.object, camera.layers);
+      return bounds.isEmpty() ? [] : [{ id, node, bounds }];
+    });
+    const single =
+      selectedIds.length === 1 && selectedNodes.length === 1
+        ? selectedNodes[0]
+        : undefined;
+    const selectedItem = single
+      ? allItems(project).find((i) => i.id === single.id)
+      : undefined;
+    if (selectedNodes.length) {
       const partObject =
-        partSelection?.itemId === selected
-          ? robotPartObject(node.object, partSelection.partId)
+        single && partSelection?.itemId === single.id
+          ? robotPartObject(single.node.object, partSelection.partId)
           : undefined;
-      selectionBox.box.copy(modelBounds(partObject ?? node.object));
+      if (partObject) selectionBox.box.copy(modelBounds(partObject, camera.layers));
+      else {
+        const union = new T.Box3();
+        for (const { bounds } of selectedNodes) union.union(bounds);
+        selectionBox.box.copy(union);
+      }
       selectionBox.visible = !recording && !presenting;
       if (
+        single &&
         !partSelection &&
         !recording &&
         !presenting &&
         !explosionAmount &&
         !simulationActive &&
         !selectedItem?.locked &&
-        transform.object !== node.object
+        transform.object !== single.node.object
       )
-        transform.attach(node.object);
+        transform.attach(single.node.object);
+      // A multi-selection never keeps a primary-only transform gizmo.
       if (
+        !single ||
         partSelection ||
         recording ||
         presenting ||
@@ -853,7 +1084,7 @@ export function createStage(
     const control = rig?.controls.find((c) => c.id === activeControlId);
     const part = rig?.parts.find((p) => p.id === partSelection?.partId);
     if (
-      node &&
+      single &&
       selectedItem?.kind === "component" &&
       rig &&
       control &&
@@ -868,12 +1099,14 @@ export function createStage(
         control.id,
       )!;
       const origin = new T.Vector3(...frame.frame.position).applyMatrix4(
-        node.object.matrixWorld,
+        single.node.object.matrixWorld,
       );
       const axis = new T.Vector3(...frame.axis)
         .applyQuaternion(new T.Quaternion(...frame.frame.rotation))
-        .transformDirection(node.object.matrixWorld);
-      const size = modelBounds(node.object).getSize(new T.Vector3()).length();
+        .transformDirection(single.node.object.matrixWorld);
+      const size = modelBounds(single.node.object)
+        .getSize(new T.Vector3())
+        .length();
       jointControls.update({
         itemId: selectedItem.id,
         controlId: control.id,
@@ -884,7 +1117,7 @@ export function createStage(
         origin,
         axis,
         radius: Math.max(0.035, Math.min(0.3, size * 0.13)),
-        scale: node.object.scale.x,
+        scale: single.node.object.scale.x,
         gain: part.drives.find((d) => d.controlId === control.id)!.gain,
       });
     } else jointControls.update(null);
@@ -1080,6 +1313,12 @@ export function createStage(
     capturePresentationView,
     applyPresentationView,
     getCanvas: () => renderer.domElement,
+    setBoxSelectMode(enabled: boolean) {
+      if (enabled === boxSelectMode) return;
+      cancelMarquee();
+      boxSelectMode = enabled;
+      spaceOrbit = false;
+    },
     setAutoRotate: (enabled: boolean) => {
       if (enabled !== autoRotate) viewTransition.cancel();
       autoRotate = enabled;
@@ -1088,7 +1327,10 @@ export function createStage(
     setPresenting: (active: boolean) => {
       if (disposed) return;
       if (active && dragId) cancel();
-      if (active) setCollisionIsolation(null);
+      if (active) {
+        cancelMarquee();
+        setCollisionIsolation(null);
+      }
       presenting = active;
       refreshSelection();
       refreshCollisions();
@@ -1097,7 +1339,10 @@ export function createStage(
     setRecording: (active: boolean) => {
       if (disposed) return;
       if (active && dragId) cancel();
-      if (active) setCollisionIsolation(null);
+      if (active) {
+        cancelMarquee();
+        setCollisionIsolation(null);
+      }
       recording = active;
       clearInterval(backgroundTimer);
       backgroundTimer = active
@@ -1117,6 +1362,7 @@ export function createStage(
       if (next > 0) setCollisionIsolation(null);
       viewTransition.cancel();
       if (dragId) cancel();
+      cancelMarquee();
       // Capture a completed gizmo edit before first entering presentation mode.
       if (!explosionAmount)
         explosion.capture([...nodes.values()].map((node) => node.object));
@@ -1159,9 +1405,17 @@ export function createStage(
       renderer.domElement.removeEventListener("webglcontextlost", contextLost);
       window.removeEventListener("keydown", keydown);
       window.removeEventListener("blur", lost);
+      window.removeEventListener("keydown", spaceDown);
+      window.removeEventListener("keyup", spaceUp);
+      host.removeEventListener("pointerdown", marqueeDown, true);
+      host.removeEventListener("pointermove", marqueeMove, true);
+      host.removeEventListener("pointerup", marqueeUp, true);
+      host.removeEventListener("pointercancel", marqueeLost, true);
+      host.removeEventListener("lostpointercapture", marqueeLost, true);
       renderer.domElement.removeEventListener("pointermove", hover);
       renderer.domElement.removeEventListener("pointerleave", leave);
       hoverLabel.remove();
+      marqueeElement.remove();
       renderer.domElement.remove();
     },
   };

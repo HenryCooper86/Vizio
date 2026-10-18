@@ -26,8 +26,8 @@ export function useJointGesture(editor: Editor) {
       !robotAssembly(item.asset)?.controls.some((c) => c.id === controlId)
     )
       return false;
+    if (!e.beginGesture()) return false;
     active.current = { itemId, controlId, projectId: e.project.id };
-    e.beginGesture();
     return true;
   }, []);
   const preview = useCallback(

@@ -192,7 +192,7 @@ export function SimulationPanel({
       const next = applyCommand(run.base, command);
       stage.update(
         next,
-        current.selection,
+        current.selectedIds,
         current.partSelection,
         current.activeRobotControlId,
       );
@@ -245,7 +245,7 @@ export function SimulationPanel({
       }
       stage?.update(
         current.committedProject,
-        current.selection,
+        current.selectedIds,
         current.partSelection,
         current.activeRobotControlId,
       );
@@ -410,11 +410,16 @@ export function SimulationPanel({
         finishing: false,
       };
       runtimeRef.current = run;
+      if (!current.beginGesture()) {
+        runtimeRef.current = null;
+        setMessage("Finish or cancel the edit in progress, then simulate.");
+        return null;
+      }
+      run.armed = true;
       try {
         stage.setSimulationActive(true);
-        current.beginGesture();
-        run.armed = true;
       } catch (error) {
+        current.cancelGesture();
         runtimeRef.current = null;
         setMessage(
           error instanceof Error

@@ -13,7 +13,7 @@ import type { Editor } from "../editor/useEditor";
 export type SimulationStage = {
   update(
     project: Project,
-    selection: string | null,
+    ids: readonly string[],
     part?: RobotPartSelection | null,
     controlId?: string | null,
   ): void;

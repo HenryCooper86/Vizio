@@ -9,7 +9,7 @@ const stage = vi.hoisted(() => ({
   fit: vi.fn(),
   dispose: vi.fn(),
   setMode: vi.fn(),
-  setGrid: vi.fn(),
+  setBoxSelectMode: vi.fn(),
   setCollisionChecking: vi.fn(),
   setSimulationActive: vi.fn(),
   setCollisionBounds: vi.fn(),

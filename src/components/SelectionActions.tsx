@@ -4,6 +4,8 @@ import type { Editor } from "../editor/useEditor";
 
 const SHORTCUTS: { keys: string; action: string }[] = [
   { keys: "V / H / C / N", action: "Select, pan, connect, note" },
+  { keys: "Drag empty 2D canvas", action: "Box-select whole assets (⇧ adds)" },
+  { keys: "⇧ + drag in 3D", action: "Box-select whole assets without orbiting" },
   { keys: "Delete / Backspace", action: "Remove the selection" },
   { keys: "⌘Z / ⇧⌘Z", action: "Undo / redo" },
   { keys: "⌘D", action: "Duplicate the selection" },

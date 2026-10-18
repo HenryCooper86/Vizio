@@ -32,9 +32,19 @@ it("selects a posed hand beyond the neutral box, then clears on blank canvas", (
   )!;
   fireEvent.pointerDown(hand, { button: 0, pointerId: 1 });
   expect(screen.getByTestId("selection")).toHaveTextContent("left-hand");
+  // A blank click clears the part selection when it completes, not on down:
+  // until release the drag may still become a marquee over whole assets.
   fireEvent.pointerDown(screen.getByLabelText("Concept canvas"), {
     button: 0,
     pointerId: 1,
+    clientX: 0,
+    clientY: 400,
+  });
+  fireEvent.pointerUp(screen.getByLabelText("Concept canvas"), {
+    button: 0,
+    pointerId: 1,
+    clientX: 0,
+    clientY: 400,
   });
   expect(screen.getByTestId("selection")).toHaveTextContent("null");
 });

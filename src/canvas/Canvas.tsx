@@ -16,15 +16,18 @@ import type { ComponentItem, Item, Point, Viewport } from "../model/types";
 import { allItems } from "../editor/commands";
 import {
   center,
-  itemLocalBounds,
   clamp,
   contentBounds,
   fitViewport,
+  itemBounds,
+  itemLocalBounds,
   renderedHeight,
   rotate,
   screenToWorld,
   zoomAt,
+  type Bounds,
 } from "../editor/geometry";
+import { boundsOverlap, selectionBounds } from "../editor/selection";
 import { makeComponent, makeNote } from "../model/projects";
 import { ASSETS, VEHICLES } from "../assets/catalog";
 import { customModelsOf, modelMeta } from "../assets/modelStore";
@@ -46,10 +49,14 @@ type Gesture = {
   pointer: number;
   start: Point;
   viewport: Viewport;
-  mode: "move" | "resize" | "pan";
+  mode: "move" | "resize" | "pan" | "marquee";
   item?: Item;
   corner?: [number, number];
   ids?: string[];
+  /** Marquee only: the 4px drag threshold has been crossed. */
+  dragged?: boolean;
+  /** Marquee only: latest pointer endpoint in screen space, kept synchronous. */
+  end?: Point;
 };
 export function Canvas({
   editor,
@@ -70,7 +77,8 @@ export function Canvas({
     [snap, setSnap] = useState(false),
     [source, setSource] = useState<string | null>(null),
     [hoveredItem, setHoveredItem] = useState<string | null>(null),
-    [hoveredMount, setHoveredMount] = useState<string | null>(null);
+    [hoveredMount, setHoveredMount] = useState<string | null>(null),
+    [marquee, setMarquee] = useState<Bounds | null>(null);
   const connections = useConnectionGesture(editor, svg);
   const onHoverMount = useCallback(
     (id: string | null) => setHoveredMount(id),
@@ -94,6 +102,7 @@ export function Canvas({
     fit();
     setSource(null);
     gesture.current = null;
+    setMarquee(null);
   }, [editor.project.id, fit]);
   useEffect(() => {
     const el = svg.current;
@@ -107,6 +116,7 @@ export function Canvas({
       previous = next;
       if (!dx && !dy) return;
       gesture.current = null;
+      setMarquee(null);
       latest.current.cancelGesture();
       latest.current.setViewport((v) => ({
         ...v,
@@ -144,26 +154,32 @@ export function Canvas({
   useEffect(() => {
     const cancel = () => {
       gesture.current = null;
+      setMarquee(null);
       space.current = false;
       latest.current.cancelGesture();
     };
     const down = (e: KeyboardEvent) => {
-      if (
+      const chrome =
         e.defaultPrevented ||
         isTypingTarget(e.target) ||
         (e.target instanceof Element &&
-          e.target.closest('button,a[href],[role="button"],[role="dialog"]'))
-      )
-        return;
-      if (e.code === "Space") {
-        e.preventDefault();
-        space.current = true;
-      }
-      if (e.key === "Escape") {
+          e.target.closest('button,a[href],[role="button"],[role="dialog"]'));
+      // Escape abandons an in-flight marquee even while a toolbar button
+      // still holds focus; every other key stays inert over focused chrome.
+      if (
+        e.key === "Escape" &&
+        (!chrome || gesture.current?.mode === "marquee")
+      ) {
         cancel();
         setSource(null);
         latest.current.setMountPrompt(null);
         latest.current.setTool("select");
+        return;
+      }
+      if (chrome) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        space.current = true;
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -178,6 +194,15 @@ export function Canvas({
       window.removeEventListener("blur", cancel);
     };
   }, []);
+  // Unmounting (for example switching to the 3D view) must not strand the
+  // editor with marquee ownership; the selection stays exactly as it was.
+  useEffect(
+    () => () => {
+      if (gesture.current?.mode === "marquee")
+        latest.current.cancelGesture();
+    },
+    [],
+  );
   function start(e: ReactPointerEvent<SVGSVGElement>) {
     if (gesture.current || (e.button !== 0 && e.button !== 1)) return;
     // Commit focused inspector drafts before selection changes or a gesture starts.
@@ -224,6 +249,23 @@ export function Canvas({
       }
       return;
     }
+    // Blank canvas in Select drags a marquee over whole assets. Checked
+    // before the Shift branch so a Shift drag on empty space unions the
+    // existing selection instead of toggling it away on pointerdown. The
+    // marquee only starts when it wins editor ownership: another surface's
+    // preview (a joint drag, a second pointer) must not be cancelled by it.
+    if (!id && editor.tool === "select") {
+      if (!editor.beginGesture()) return;
+      e.preventDefault();
+      gesture.current = {
+        pointer: e.pointerId,
+        start: p,
+        viewport: editor.viewport,
+        mode: "marquee",
+      };
+      svg.current?.setPointerCapture(e.pointerId);
+      return;
+    }
     if (e.shiftKey) {
       editor.setSelection(id ?? null, true);
       return;
@@ -252,6 +294,9 @@ export function Canvas({
     const handle = (e.target as Element)
       .closest("[data-corner]")
       ?.getAttribute("data-corner");
+    // A simultaneous input may already own the preview; abort the drag
+    // instead of cancelling that owner's gesture.
+    if (!editor.beginGesture()) return;
     gesture.current = {
       pointer: e.pointerId,
       start: screenToWorld(p, editor.viewport),
@@ -263,7 +308,6 @@ export function Canvas({
         ? (handle.split(",").map(Number) as [number, number])
         : undefined,
     };
-    editor.beginGesture();
     svg.current?.setPointerCapture(e.pointerId);
   }
   function move(e: ReactPointerEvent<SVGSVGElement>) {
@@ -282,6 +326,18 @@ export function Canvas({
         x: g.viewport.x + p.x - g.start.x,
         y: g.viewport.y + p.y - g.start.y,
       });
+      return;
+    }
+    if (g?.mode === "marquee" && g.pointer === e.pointerId) {
+      // Below the threshold it may still become a plain click; the marquee
+      // only appears (and latches) once the drag is real. The endpoint lives
+      // on the gesture itself, so a release arriving before React re-renders
+      // still commits the rectangle the pointer actually reached.
+      if (!g.dragged && Math.hypot(p.x - g.start.x, p.y - g.start.y) < 4)
+        return;
+      g.dragged = true;
+      g.end = p;
+      setMarquee(selectionBounds(g.start, p));
       return;
     }
     if (connections.move(e)) return;
@@ -329,7 +385,34 @@ export function Canvas({
     const g = gesture.current;
     if (!g || g.pointer !== e.pointerId) return;
     gesture.current = null;
-    if (g.mode !== "pan") {
+    if (g.mode === "marquee") {
+      // The marquee owns the gesture but never commits a document change:
+      // releasing ownership comes first, and only a real release selects.
+      // Cancelling keeps whatever was selected before the drag. The
+      // rectangle comes from the gesture's synchronous endpoint, never from
+      // render state a same-frame move might not have flushed yet.
+      if (!cancel) {
+        g.end = local(e.clientX, e.clientY);
+        g.dragged ||= Math.hypot(g.end.x - g.start.x, g.end.y - g.start.y) >= 4;
+      }
+      setMarquee(null);
+      editor.cancelGesture();
+      if (!cancel && g.dragged) {
+        const world = selectionBounds(
+          screenToWorld(g.start, g.viewport),
+          screenToWorld(g.end!, g.viewport),
+        );
+        editor.selectItems(
+          allItems(editor.project)
+            .filter((item) => boundsOverlap(itemBounds(item), world))
+            .map((item) => item.id),
+          e.shiftKey,
+        );
+      } else if (!cancel) {
+        // A completed blank click clears normally; Shift keeps the roots.
+        editor.setSelection(null, e.shiftKey);
+      }
+    } else if (g.mode !== "pan") {
       if (cancel) editor.cancelGesture();
       else editor.commitGesture();
     }
@@ -744,6 +827,22 @@ export function Canvas({
             hovered={hoveredItem}
           />
         </g>
+        {marquee && (
+          // Editor chrome in screen space: never exported with the Scene.
+          <rect
+            data-marquee="true"
+            x={marquee.x}
+            y={marquee.y}
+            width={marquee.width}
+            height={marquee.height}
+            fill="#246BCE"
+            fillOpacity=".06"
+            stroke="#246BCE"
+            strokeWidth="1"
+            strokeDasharray="4 3"
+            pointerEvents="none"
+          />
+        )}
       </svg>
       <MountChooser
         editor={editor}

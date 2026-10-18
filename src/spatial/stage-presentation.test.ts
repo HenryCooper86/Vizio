@@ -80,13 +80,14 @@ beforeEach(() => {
   stage = createStage(host, {
     beforePointer: vi.fn(),
     select: vi.fn(),
-    begin: vi.fn(),
+    selectItems: vi.fn(),
+    begin: vi.fn(() => true),
     preview: vi.fn(),
     commit: vi.fn(),
     cancel: cancelEdit,
     failure: vi.fn(),
   });
-});
+  });
 afterEach(() => {
   stage.dispose();
   host.remove();
@@ -100,13 +101,13 @@ describe("stage saved presentation views", () => {
     const attach = vi.spyOn(TransformControls.prototype, "attach");
     const project = createProject();
     project.vehicle!.locked = false;
-    stage.update(project, project.vehicle!.id);
+    stage.update(project, [project.vehicle!.id]);
     const controls = attach.mock.contexts[0] as TransformControls;
     expect(controls.object).toBeDefined();
     const object = controls.object;
     stage.setPresenting(true);
     expect(controls.object).toBeUndefined();
-    stage.update(project, project.vehicle!.id);
+    stage.update(project, [project.vehicle!.id]);
     stage.applyPresentationView(
       { ...destination, explosion: { amount: 0, mode: "materials" } },
       0,
@@ -123,7 +124,7 @@ describe("stage saved presentation views", () => {
     const attach = vi.spyOn(TransformControls.prototype, "attach");
     const project = createProject();
     project.vehicle!.locked = false;
-    stage.update(project, project.vehicle!.id);
+    stage.update(project, [project.vehicle!.id]);
     const controls = attach.mock.contexts[0] as TransformControls;
     controls.dispatchEvent({ type: "mouseDown", mode: "translate" });
     stage.setPresenting(true);

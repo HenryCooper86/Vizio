@@ -9,6 +9,7 @@ import {
   Download,
   Maximize,
   Box,
+  BoxSelect,
 } from "lucide-react";
 import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
@@ -16,6 +17,7 @@ import { customModelsOf, modelMeta } from "../assets/modelStore";
 import { CustomArt } from "../assets/CustomArt";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
+import "./selection.css";
 import { MountChooser } from "../components/MountChooser";
 import { showcaseScenes } from "./showcase";
 import {
@@ -58,7 +60,8 @@ export default function SpatialCanvas({
     [presentationCaption, setPresentationCaption] = useState(""),
     [presenting, setPresenting] = useState(false),
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
-    [grid, setGrid] = useState(true);
+    [grid, setGrid] = useState(true),
+    [boxSelect, setBoxSelect] = useState(false);
   useEffect(() => {
     const enabled =
       !presenting && !capturing && !explosion && !simulationActive;
@@ -94,6 +97,8 @@ export default function SpatialCanvas({
     try {
       stage.current = createStage(host.current, {
         select: (id) => latest.current.setSelection(id),
+        selectItems: (ids, additive) =>
+          latest.current.selectItems(ids, additive),
         selectPart: (part) =>
           part
             ? latest.current.selectRobotPart(part.itemId, part.partId)
@@ -126,13 +131,14 @@ export default function SpatialCanvas({
       });
       stage.current.update(
         latest.current.project,
-        latest.current.selection,
+        latest.current.selectedIds,
         latest.current.partSelection,
         latest.current.activeRobotControlId,
       );
       stage.current.fit();
       setError("");
       setMode("translate");
+      setBoxSelect(false);
       setGrid(true);
     } catch {
       setError(
@@ -149,17 +155,20 @@ export default function SpatialCanvas({
     if (simulationActive) return;
     stage.current?.update(
       editor.project,
-      editor.selection,
+      editor.selectedIds,
       editor.partSelection,
       editor.activeRobotControlId,
     );
   }, [
     editor.project,
-    editor.selection,
+    editor.selectedIds,
     editor.partSelection,
     editor.activeRobotControlId,
     simulationActive,
   ]);
+  useEffect(() => {
+    stage.current?.setBoxSelectMode(boxSelect);
+  }, [boxSelect, editor.project.id]);
   useEffect(() => {
     stage.current?.setCollisionChecking(collisionChecking);
   }, [collisionChecking, editor.project.id]);
@@ -307,7 +316,11 @@ export default function SpatialCanvas({
             <span className="axis-x">X</span>
             <span className="axis-y">Height</span>
             <span className="axis-z">Z</span>
-            <small>Drag to orbit · Scroll to zoom</small>
+            <small>
+              {boxSelect
+                ? "Drag a box to select assets · Shift adds · Hold Space to orbit"
+                : "Drag to orbit · Shift+drag box-selects · Scroll to zoom"}
+            </small>
           </div>
           {!simulationActive && (
             <div hidden={!chrome.tools}>
@@ -359,6 +372,22 @@ export default function SpatialCanvas({
                 <Icon size={20} />
               </button>
             ))}
+            <span className="toolbar-divider" />
+            <button
+              title="Box select whole assets"
+              aria-label="Box select whole assets"
+              aria-pressed={boxSelect}
+              disabled={
+                explosion > 0 || capturing || presenting || simulationActive
+              }
+              className={boxSelect ? "active" : ""}
+              onClick={() => {
+                setBoxSelect(!boxSelect);
+                stage.current?.setBoxSelectMode(!boxSelect);
+              }}
+            >
+              <BoxSelect size={20} />
+            </button>
             <span className="toolbar-divider" />
             <button
               aria-label="Fit 3D scene"
