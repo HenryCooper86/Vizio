@@ -1,3 +1,4 @@
+import { browserBehaviorRunRepository } from "../behavior/storage";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { downloadBlob } from "../export/export";
 import type { Editor } from "../editor/useEditor";
@@ -12,6 +13,15 @@ import {
   type ProjectRepository,
   type UnreadableRecord,
 } from "./repository";
+
+async function removeBehaviorRuns(projectId: string): Promise<string> {
+  try {
+    await browserBehaviorRunRepository().removeProject(projectId);
+    return "";
+  } catch {
+    return "The concept was deleted, but its saved simulation runs could not be removed from this browser.";
+  }
+}
 
 type SavedState = {
   id: string;
@@ -481,13 +491,14 @@ export function useProjects(
             throw new SaveConflict("The listed project has changed.");
           await repository.remove(id, loaded.revision);
         }
+        const runCleanupWarning = await removeBehaviorRuns(id);
         // A deleted project must not leave recoverable drafts behind.
         sharedDraftRepository()
           .removeProject(id)
           .catch(() => undefined);
         post({ type: "changed", id });
         void refreshList();
-        setError("");
+        setError(runCleanupWarning);
         return true;
       }
       // A late write may neither resurrect the record nor change the
@@ -512,6 +523,7 @@ export function useProjects(
         return false;
       }
       await repository.remove(id, saved.current.revision);
+      const runCleanupWarning = await removeBehaviorRuns(id);
       sharedDraftRepository()
         .removeProject(id)
         .catch(() => undefined);
@@ -529,7 +541,7 @@ export function useProjects(
       post({ type: "changed", id });
       void refreshList();
       setStatus("Saved on this device");
-      setError("");
+      setError(runCleanupWarning);
       return true;
     } catch (failure) {
       setError(

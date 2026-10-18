@@ -66,6 +66,7 @@ const ConceptReviewDialog = lazy(
 const ReviewReportDialog = lazy(
   () => import("./components/ReviewReportDialog"),
 );
+import BehaviorDialog from "./behavior/BehaviorDialog";
 import { ExportMenu } from "./components/ExportMenu";
 import { Dialog } from "./components/Dialog";
 import { isShareFragment, decodeShareFragment } from "./export/share";
@@ -173,6 +174,7 @@ function Studio({
   const [revisionDialog, setRevisionDialog] = useState(false);
   const [conceptReviewOpen, setConceptReviewOpen] = useState(false);
   const [reviewReportOpen, setReviewReportOpen] = useState(false);
+  const [behaviorOpen, setBehaviorOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
   const [sharedProject, setSharedProject] = useState<Project | null>(null);
@@ -441,6 +443,16 @@ function Studio({
           <>
             <button
               className="revision-action workflow-action"
+              aria-label="Behavior models"
+              title="Executable behavior models"
+              disabled={editor.isGesturing}
+              onClick={() => setBehaviorOpen(true)}
+            >
+              <ClipboardList size={16} />
+              <span>Behavior</span>
+            </button>
+            <button
+              className="revision-action workflow-action"
               aria-label="Concept brief"
               title="Concept brief"
               disabled={editor.isGesturing}
@@ -595,6 +607,9 @@ function Studio({
           repository={revisionRepository}
           onClose={() => setRevisionDialog(false)}
         />
+      )}
+      {behaviorOpen && (
+        <BehaviorDialog key={editor.project.id} editor={editor} onClose={() => setBehaviorOpen(false)} />
       )}
       {conceptReviewOpen && (
         <Suspense

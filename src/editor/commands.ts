@@ -1,3 +1,4 @@
+import { pruneBehaviorRequirements } from "../behavior/model";
 import { interfaceDeclarationSchema, type InterfaceDeclaration } from "../model/interfaces";
 import { editRobotJoint, resetRobotPose } from "../robotics/state";
 import { parseProject } from "../model/schema";
@@ -51,6 +52,7 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
+  | { type: "setBehaviorModels"; models: NonNullable<Project["behavior"]>["models"] }
   | { type: "setInterface"; id: string; declaration: InterfaceDeclaration | undefined }
   | {
       type: "setHardwareProfile";
@@ -243,6 +245,10 @@ export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
+    case "setBehaviorModels": {
+      next = parseProject({ ...p, behavior: c.models.length ? { models: c.models } : undefined });
+      break;
+    }
     case "setInterface": {
       const parsed = c.declaration === undefined ? undefined : interfaceDeclarationSchema.safeParse(c.declaration);
       if (parsed && !parsed.success) break;
@@ -423,7 +429,7 @@ export function applyCommand(p: Project, c: Command): Project {
       )
         break;
       try {
-        next = parseProject({ ...p, review: c.review });
+        next = parseProject(pruneBehaviorRequirements({ ...p, review: c.review }));
       } catch {
         /* Reject stale or malformed linked metadata without altering the document. */
       }

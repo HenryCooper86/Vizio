@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { createTemplate } from "../model/templates";
 import { createProject } from "../model/projects";
 import { reviewHtml, reviewMarkdown } from "./review";
+import { createBehaviorModel } from "../behavior/model";
 
 it("exports the helmet outcome, linked parts, evidence and unallocated requirements", () => {
   const p = createTemplate("helmet");
@@ -47,4 +48,17 @@ it("keeps missing briefs visible in reports for old projects", () => {
   expect(text).toContain("Not specified");
   expect(text).toContain("No requirements recorded");
   expect(text).toContain("No assumptions recorded");
+});
+it("escapes hostile behavior model text in the HTML report", () => {
+  const p = createTemplate("helmet");
+  const model = createBehaviorModel("response");
+  model.name = "<script>alert(1)</script>";
+  model.description = '<img src=x onerror="alert(1)">';
+  p.behavior = { models: [model] };
+  const html = reviewHtml(p);
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  expect(doc.querySelectorAll("script")).toHaveLength(0);
+  expect(doc.querySelectorAll("[onerror]")).toHaveLength(0);
+  expect(doc.body.textContent).toContain("<script>alert(1)</script>");
+  expect(reviewMarkdown(p)).not.toContain("<script>");
 });

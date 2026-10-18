@@ -14,6 +14,7 @@ import {
 import { z } from "zod";
 import type { Project, ComponentItem, VehicleItem } from "./types";
 import { conceptReviewSchema } from "./review";
+import { behaviorSchema, behaviorObjectIds } from "../behavior/model";
 import {
   hardwareProfileSchema,
   physicalProfileSchema,
@@ -165,6 +166,7 @@ const schema = (customMounts?: CustomMounts) =>
   z
     .strictObject({
       schemaVersion: z.literal(5),
+      behavior: behaviorSchema.optional(),
       motion: z
         .strictObject({ scenarios: z.array(motionScenarioSchema).max(20) })
         .optional(),
@@ -230,6 +232,7 @@ const schema = (customMounts?: CustomMounts) =>
         ...(p.review?.requirements.map((r) => r.id) ?? []),
         ...(p.review?.assumptions.map((a) => a.id) ?? []),
         ...(p.review?.comments?.map((c) => c.id) ?? []),
+        ...(p.behavior?.models.flatMap(behaviorObjectIds) ?? []),
       ];
       if (new Set(ids).size !== ids.length)
         ctx.addIssue({
@@ -279,6 +282,11 @@ const schema = (customMounts?: CustomMounts) =>
           }
         }
       }
+      const behaviorRequirements = new Set(p.review?.requirements.map(r => r.id) ?? []);
+      for (const model of p.behavior?.models ?? [])
+        for (const scenario of model.scenarios)
+          if (scenario.assertions.some(assertion => assertion.requirementId && !behaviorRequirements.has(assertion.requirementId)))
+            ctx.addIssue({ code: "custom", message: "Behavior assertions must link to existing requirements" });
       if (p.review) {
         const itemIds = new Set([
           ...(p.vehicle ? [p.vehicle.id] : []),

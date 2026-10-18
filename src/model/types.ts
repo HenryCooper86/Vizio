@@ -1,3 +1,4 @@
+import type { BehaviorModel } from "../behavior/types";
 import type { InterfaceDeclaration } from "./interfaces";
 import type { RobotArticulation } from "../robotics/types";
 import type { ExtendedComponentAsset } from "../assets/extendedCatalog";
@@ -119,6 +120,7 @@ export type AdvisorySettings = {
   mipiMaxLength?: number;
 };
 export type Project = {
+  behavior?: { models: BehaviorModel[] };
   motion?: { scenarios: MotionScenario[] };
   budget?: { durationHours: number };
   review?: ConceptReview;

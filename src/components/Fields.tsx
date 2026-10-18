@@ -118,9 +118,10 @@ export function NumberField({
   onCommit: (v: number) => void;
   label: string;
   disabled?: boolean;
-  precision?: number;
+  /** Exact mode preserves small/non-integer model parameters without display rounding. */
+  precision?: number | "exact";
 } & Pick<InputHTMLAttributes<HTMLInputElement>, "min" | "max" | "step">) {
-  const formatted = String(Number(value.toFixed(precision)));
+  const formatted = precision === "exact" ? String(value) : String(Number(value.toFixed(precision)));
   const [draft, setDraft] = useState(formatted);
   const edited = useRef(false);
   const cancelled = useRef(false);

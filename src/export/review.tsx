@@ -10,6 +10,7 @@ import { assetDefinition, vehicleDefinition } from "../assets/catalog";
 import { modelMeta } from "../assets/modelStore";
 import { mountDefinition, resolveHost, PORTS } from "../assets/interactions";
 import { runChecks, DEFAULT_MIPI_MAX } from "../editor/checks";
+import { BLOCK_SPECS } from "../behavior/model";
 import {
   downloadBlob,
   safeFilename,
@@ -57,6 +58,10 @@ export function reviewSections(project: Project): Section[] {
   ];
   const findings = runChecks(project);
   const budget = calculateBudgets(project);
+  const behaviorModels = project.behavior?.models ?? [];
+  const requirementTexts = new Map(
+    review.requirements.map((r) => [r.id, r.text] as [string, string]),
+  );
   const portName = (itemId: string, id: string | undefined) => {
     const item = byId.get(itemId);
     return id
@@ -520,6 +525,107 @@ export function reviewSections(project: Project): Section[] {
             ] as [string, string][],
           }))
         : [{ heading: "No motion scenarios authored", details: [] }],
+    },
+    {
+      title: "Executable behavior models (authored specifications)",
+      entries: [
+        {
+          heading: "Scope of this section",
+          details: [
+            [
+              "Status",
+              "Authored specifications only: model definitions, block parameters, solver settings, scenarios and check declarations as saved in the concept. No simulation was executed for this report and no check outcome is claimed here. Executed run results are exported separately as JSON or CSV from the Behavior dialog; this report has no access to the saved-run store.",
+            ],
+          ],
+        },
+        ...(behaviorModels.length
+          ? behaviorModels.flatMap((model): Entry[] => {
+              const blockName = (id: string) =>
+                model.blocks.find((b) => b.id === id)?.name ??
+                `Unresolved block (${id})`;
+              const modelEntry: Entry = {
+                heading: `${model.name} (${model.id})`,
+                details: [
+                  ["Description", specified(model.description)],
+                  [
+                    "Solver settings",
+                    `${model.solver === "rk4" ? "Fixed-step RK4" : "Fixed-step Euler"}, step size ${model.stepSize} s, stop time ${model.stopTime} s`,
+                  ],
+                  [
+                    "Blocks and parameters",
+                    model.blocks
+                      .map((block) => {
+                        const spec = BLOCK_SPECS[block.kind];
+                        const params = spec.parameters
+                          .map((p) => `${p.label} = ${block.params[p.key]}`)
+                          .join("; ");
+                        return `${block.name} — ${spec.name}${block.unit ? `, unit "${block.unit}" (label only, not dimensional analysis)` : ""}${block.watch ? ", watched (logged in runs)" : ""}${params ? `: ${params}` : ""}`;
+                      })
+                      .join("\n") || "No blocks authored",
+                  ],
+                  [
+                    "Connections",
+                    model.wires
+                      .map(
+                        (wire) =>
+                          `${blockName(wire.source)} → ${blockName(wire.target)} (${wire.input})`,
+                      )
+                      .join("\n") || "No wires authored",
+                  ],
+                  [
+                    "Block equations",
+                    [...new Set(model.blocks.map((block) => block.kind))]
+                      .map(
+                        (kind) =>
+                          `${BLOCK_SPECS[kind].name}: ${BLOCK_SPECS[kind].help}`,
+                      )
+                      .join("\n") || "No blocks authored",
+                  ],
+                ],
+              };
+              const scenarioEntries = model.scenarios.map((scenario): Entry => ({
+                heading: `Scenario ${scenario.name} — model ${model.name}`,
+                details: [
+                  [
+                    "Parameter overrides",
+                    scenario.overrides
+                      .map((override) => {
+                        const block = model.blocks.find(
+                          (b) => b.id === override.blockId,
+                        );
+                        const label = block
+                          ? (BLOCK_SPECS[block.kind].parameters.find(
+                              (p) => p.key === override.param,
+                            )?.label ?? override.param)
+                          : `${override.param} (block removed; intent retained)`;
+                        const target = override.blockId
+                          ? blockName(override.blockId)
+                          : "unassigned";
+                        return `${target}: ${label} = ${override.value}`;
+                      })
+                      .join("\n") || "None",
+                  ],
+                  [
+                    "Declared checks (not executed in this report)",
+                    scenario.assertions
+                      .map((assertion) => {
+                        const target = assertion.blockId
+                          ? blockName(assertion.blockId)
+                          : "unassigned (block removed; intent retained)";
+                        const requirement = assertion.requirementId
+                          ? (requirementTexts.get(assertion.requirementId) ??
+                            `Unresolved requirement (${assertion.requirementId})`)
+                          : "none linked";
+                        return `${assertion.name}: target ${target}; window ${assertion.start}–${assertion.end} s; inclusive range [${assertion.min}, ${assertion.max}]; requirement: ${requirement}`;
+                      })
+                      .join("\n") || "None declared",
+                  ],
+                ],
+              }));
+              return [modelEntry, ...scenarioEntries];
+            })
+          : [{ heading: "No behavior models authored", details: [] }]),
+      ],
     },
   ];
 }

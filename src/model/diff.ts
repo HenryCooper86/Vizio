@@ -463,6 +463,14 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
     (s) => s.name,
     [["name", "name"], ["duration", "duration"], ["keyframes", "keyframes"]],
   );
+  records(
+    before.behavior?.models ?? [],
+    after.behavior?.models ?? [],
+    "Behavior model",
+    "design",
+    (model) => model.name,
+    [["name", "name"], ["description", "assumptions"], ["solver", "solver"], ["stepSize", "step size"], ["stopTime", "stop time"], ["blocks", "blocks and layout"], ["wires", "signals"], ["scenarios", "test scenarios"]],
+  );
   // Report changes in the order of surviving rows, independently of insertions.
   const order = (
     a: { id: string }[],

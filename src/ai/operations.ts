@@ -1,3 +1,4 @@
+import { behaviorObjectIds, behaviorSemanticModel, pruneBehaviorRequirements } from "../behavior/model";
 import { z } from "zod";
 import { ASSETS, COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import { TECHNOLOGIES } from "../assets/interactions";
@@ -157,6 +158,7 @@ function identities(project: Project): string[] {
     ...(project.review?.requirements.map((record) => record.id) ?? []),
     ...(project.review?.assumptions.map((record) => record.id) ?? []),
     ...(project.review?.comments?.map((comment) => comment.id) ?? []),
+    ...(project.behavior?.models.flatMap(behaviorObjectIds) ?? []),
   ];
 }
 
@@ -472,6 +474,7 @@ export function buildProposal(
     }
     if (operation.type === "delete_item" || operation.type === "set_platform")
       project = pruneMotionReferences(project);
+    if (operation.type === "set_review") project = pruneBehaviorRequirements(project);
     // Validate each intermediate state so a later operation cannot conceal an
     // invalid earlier operation (for example, adding then deleting bad scenes).
     project = parseProject(project);
@@ -496,6 +499,7 @@ export function compactProjectForContext(project: Project): string {
     ...(project.review ? { review: project.review } : {}),
     ...(project.advisories ? { advisories: project.advisories } : {}),
     ...(project.motion ? { motion: project.motion } : {}),
+    ...(project.behavior ? { behavior: { models: project.behavior.models.map(behaviorSemanticModel) } } : {}),
     ...(project.budget ? { budget: project.budget } : {}),
     vehicle: project.vehicle
       ? {
@@ -606,6 +610,7 @@ export function buildContext(project: Project, selectedIds: string[]): string {
     "Use existing item IDs, or unique refs from earlier add_component/add_note operations. Refs must not collide with any project identity. Uploaded models on this device (uploaded-models list) are added with asset \"custom\" plus their customModelId and a clear label; custom components wire like generic electronics with one power-in and one data-out port. Never invent customModelIds that are not in the list. Vehicle-platform uploads can replace the concept's base with set_platform and their customModelId; component uploads cannot. Connections link different components and carry a kind — power, data, control, wireless, or mechanical — with an optional medium from Vizio's curated lists, such as CAN, Ethernet, MIPI CSI-2, GMSL2, 12 V DC, or Wi-Fi. Locked items cannot be updated or deleted; do not attempt to unlock or replace the vehicle.",
     "update_item uses a fields object containing only changed fields. text belongs to notes; coverage belongs to sensors. set_scenes replaces all saved scenes, with unique IDs, camera position/target, duration, caption, explosion, grid and orbit. Camera position must differ from target.",
     "Hardware and physical profiles are user-declared, not verified product specifications. Missing power, battery, throughput, storage or mass values are unknown, never zero or inferred from a product name. Motion scenarios are distinct from camera presentation scenes. Existing edit tools do not author these profiles or scenarios; preserve them when proposing other edits.",
+    "Behavior models are executable scalar signal-flow diagrams, separate from hardware connections and 3D motion. Their parameters are declared mathematical assumptions, not inferred product specifications. Model scenarios and assertions are authored test definitions, not proof that a run passed; saved run data is not in this context. Existing edit tools do not author or execute behavior models. Preserve them, never invent simulation results or claim physical certification.",
     "set_review atomically replaces the concept review: brief, requirements and assumptions together. Reuse existing requirement/assumption IDs to keep their links and author metadata; new records need IDs that collide with nothing. Allocations link records to design objects: itemIds accept current item IDs or refs from earlier operations in the same batch, connectionIds accept current connection IDs, and assumption requirementIds must resolve inside the same set_review. Evidence status is author-declared: never write evidenceSnapshot, revision comments, or \"verified\" status; describe evidence with \"documented\" at most.",
     "Interface assessments compare author declarations, not verified wiring: checked, failed, unassessed, or not applicable. Evidence freshness compares the author's stored snapshot with the current design: unrecorded means no snapshot exists, current means it matches the design, stale means the design changed since recording. Neither signal is something you can create or upgrade.",
     ...(useCompact

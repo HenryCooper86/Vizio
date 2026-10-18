@@ -1,3 +1,4 @@
+import { behaviorSemanticModel } from "../behavior/model";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import type { Assumption } from "./review";
@@ -91,6 +92,9 @@ export function evidenceFingerprint(
     advisories: project.advisories,
     budget: project.budget,
     motion: project.motion,
+    behavior: project.behavior?.models
+      .filter(model => unallocated || model.scenarios.some(scenario => scenario.assertions.some(assertion => assertion.requirementId && assumption.requirementIds.includes(assertion.requirementId))))
+      .map(behaviorSemanticModel),
   };
   return bytesToHex(
     sha256(new TextEncoder().encode(JSON.stringify(canonical(payload)))),

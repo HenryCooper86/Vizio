@@ -53,3 +53,14 @@ These additions reuse schema 5's optional fields, immutable commands, IndexedDB 
 - Reusable assemblies retain internal mounts, wiring, articulation and profiles; portable files include their referenced uploaded models.
 
 See the README for workflows and limits, and verification notes for exercised checks. Deployments use the existing [Lightsail release and rollback workflow](../ops/README.md).
+
+## Built: executable behavior models
+
+The October 18 Simulink study led to the user-selected **executable block diagrams** scope:
+
+- A 14-block scalar library, editable signal graph, first-order and PI-feedback examples, fixed-step Euler/RK4 execution, Run/Pause/Step/Reset, plots and exact sampled values.
+- Named parameter-override scenarios and sampled range assertions linked to concept requirements. Runs capture nominal definitions, effective overrides, requirement text and actual outcomes without changing the authored design or human verification status.
+- A separate bounded IndexedDB run archive, semantic freshness, portable JSON/CSV run artifacts, project/revision persistence of authored models, and engineering reports that distinguish authored checks from executed results.
+- Explicit execution diagnostics and numerical limits; no algebraic-loop solver, general zero-crossing detection, statecharts, multirate/implicit/variable-step/stiff solvers, 3D actuation, arbitrary user code, production code generation or HIL. Hardware wiring and Simscape-style conserving physical networks are not interchangeable with directed block signals.
+
+Primary references: [Simulink overview](https://www.mathworks.com/products/simulink.html), [model concepts](https://www.mathworks.com/help/simulink/slref/simulink-concepts-models.html), [simulation concepts](https://www.mathworks.com/help/simulink/slref/simulink-concepts-simulation.html), [solver comparison](https://www.mathworks.com/help/simulink/ug/compare-solvers.html), [algebraic loops](https://www.mathworks.com/help/simulink/ug/algebraic-loops.html), [requirements-based testing](https://www.mathworks.com/help/sltest/ug/requirements-based-testing-for-model-development.html) and [physical-network principles](https://www.mathworks.com/help/simscape/ug/basic-principles-of-modeling-physical-networks.html). These informed the workflow and scope; this is not a MathWorks runtime, file-format implementation or product-compatibility claim.
