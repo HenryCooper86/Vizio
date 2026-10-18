@@ -194,7 +194,8 @@ async function loadPdfjs(): Promise<Pdfjs> {
     // A real worker keeps parsing off the UI thread so cancellation destroys
     // hostile documents instead of freezing the page. The worker is a local
     // bundle asset, never a network URL.
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+    // Separate immutable responses cached before module MIME was configured.
+    pdfjs.GlobalWorkerOptions.workerSrc = `${workerUrl}?module`;
     return pdfjs;
   })();
   return pdfjsPromise;

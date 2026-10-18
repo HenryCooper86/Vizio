@@ -12,6 +12,8 @@ Nginx was installed from Ubuntu's package repository after inspection confirmed 
 
 `/var/www/vizio`, `/var/www/vizio/releases`, and `/var/www/vizio/shared/assets` are owned by `ubuntu`. The AI relay uses a verified Node.js 24.21.0 runtime at `/opt/node-v24.21.0-linux-x64`, linked at `/usr/local/bin/node`. Releases use sudo only to restart or stop `vizio-ai.service`; see [relay setup](../server/README.md). Fingerprint-named files from every release are copied into `/var/www/vizio/shared/assets` before switching HTML. Nginx serves this append-only directory so existing tabs can still load their original 3D/export chunks, including after rollback. Do not prune shared files while their release may still be open in a browser. Nginx serves fingerprinted assets with long cache lifetimes and revalidates the HTML entry point.
 
+Asset locations explicitly retain the standard Nginx MIME map and add `.mjs` as `application/javascript`; the PDF module worker cannot run with an octet-stream response under `nosniff`. Apply changed site configuration with `sudo nginx -t` before reloading Nginx. The worker URL uses a `?module` cache key so browsers that cached the original incorrect MIME response do not require a hard refresh.
+
 ## HTTPS and renewal
 
 Ubuntu's `certbot` package obtained a Let's Encrypt certificate using webroot validation. The public HTTP challenge path `/.well-known/acme-challenge/` serves `/var/www/letsencrypt`; all other domain HTTP requests redirect to HTTPS. TLS permits versions 1.2 and 1.3. In Lightsail, TCP 443 is allowed for public IPv4 traffic. There is no AAAA record.
