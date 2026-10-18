@@ -130,7 +130,9 @@ export function useDraft(
     const captured = captureBase.current;
     if (timer.current !== null) clearTimeout(timer.current);
     pending.current = text;
-    setRecovered(null);
+    // Avoid a no-op state update on every key: rapid production input can
+    // otherwise exhaust React's nested-update limit before the next task.
+    if (recovered !== null) setRecovered(null);
     timer.current = setTimeout(() => {
       timer.current = null;
       const flushed = pending.current;
