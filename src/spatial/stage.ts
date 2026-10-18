@@ -39,6 +39,8 @@ import { marqueeSelection } from "./selection";
 import { selectionBounds } from "../editor/selection";
 import { poseFor } from "./layout";
 import { componentModel, vehicleModel, disposeObject } from "./models";
+import { StageMaterials } from "./materials";
+import type { MaterialRegion, MaterialRegionMap } from "../model/materials";
 /** Reuse GPU resources as presentation moves endpoints; labels do not affect 3D lines. */
 function mediumLabel(text: string, color: string): T.Sprite | undefined {
   const canvas = document.createElement("canvas");
@@ -301,7 +303,10 @@ export type StageCallbacks = {
   loading?: (loading: boolean) => void;
   collisions?: (findings: readonly CollisionFinding[]) => void;
   isolation?: (findingId: string | null) => void;
+  materialRegions?: (regions: MaterialRegionMap) => void;
 };
+/** The public surface createStage returns, named for consumers and tests. */
+export type Stage = ReturnType<typeof createStage>;
 export function createStage(
   host: HTMLDivElement,
   callbacks: StageCallbacks,
@@ -399,6 +404,8 @@ export function createStage(
   const viewTransition = new PresentationTransition();
   let backgroundTimer: ReturnType<typeof setInterval> | undefined;
   const nodes = new Map<string, { object: T.Group; signature: string }>();
+  const stageMaterials = new StageMaterials();
+  let materialRegionsSignature = "";
   const connections = createConnectionLayer();
   scene.add(connections.object);
   let partSelection: RobotPartSelection | null = null,
@@ -832,6 +839,7 @@ export function createStage(
       if (!itemIds.has(id)) {
         if (transform.object === node.object) transform.detach();
         scene.remove(node.object);
+        stageMaterials.invalidate(node.object);
         disposeObject(node.object);
         nodes.delete(id);
       }
@@ -848,6 +856,7 @@ export function createStage(
         if (node) {
           if (transform.object === node.object) transform.detach();
           scene.remove(node.object);
+          stageMaterials.invalidate(node.object);
           disposeObject(node.object);
         }
         // Keep a stable transform root while the preview is replaced.
@@ -887,12 +896,15 @@ export function createStage(
                 child.userData.itemId = item.id;
               });
               if (explosionAmount > 0) explosion.restore();
+              stageMaterials.invalidate(object);
               for (const child of [...object.children]) {
                 object.remove(child);
                 disposeObject(child);
               }
               object.add(model);
               coverage(item, object);
+              applyItemMaterials(item.id);
+              reportMaterialRegions();
               // Placement stays on the stable root, including an in-progress drag.
               capturePresentation();
             })
@@ -929,6 +941,7 @@ export function createStage(
                 child.userData.itemId = item.id;
               });
               if (explosionAmount > 0) explosion.restore();
+              stageMaterials.invalidate(object);
               for (const child of [...object.children]) {
                 object.remove(child);
                 disposeObject(child);
@@ -936,6 +949,8 @@ export function createStage(
               object.add(model);
               object.userData.simulationGeometry = "uploaded";
               coverage(item, object);
+              applyItemMaterials(item.id);
+              reportMaterialRegions();
               capturePresentation();
             })
             .finally(() => {
@@ -951,8 +966,33 @@ export function createStage(
         if (rig) applyRobotPose(node.object, rig, item.articulation);
       }
       applyPose(node.object, poseFor(item, p));
+      stageMaterials.apply(node.object, item.materials, style);
     }
+    reportMaterialRegions();
     capturePresentation();
+  }
+  function applyItemMaterials(itemId: string) {
+    const node = nodes.get(itemId);
+    if (!node || !project) return;
+    const item = allItems(project).find((i) => i.id === itemId);
+    if (!item || item.kind === "note") return;
+    stageMaterials.apply(
+      node.object,
+      item.materials,
+      project.visualStyle ?? "realistic",
+    );
+  }
+  function reportMaterialRegions() {
+    if (!callbacks.materialRegions) return;
+    const regions: Record<string, readonly MaterialRegion[]> = {};
+    for (const id of selectedIds) {
+      const node = nodes.get(id);
+      if (node) regions[id] = stageMaterials.regionsOf(node.object);
+    }
+    const signature = JSON.stringify(regions);
+    if (signature === materialRegionsSignature) return;
+    materialRegionsSignature = signature;
+    callbacks.materialRegions(regions);
   }
   function capturePresentation() {
     collisionsDirty = true;
@@ -1381,6 +1421,8 @@ export function createStage(
     dispose() {
       if (disposed) return;
       disposed = true;
+      materialRegionsSignature = "";
+      callbacks.materialRegions?.({});
       authoredModels.dispose();
       customModels.dispose();
       cancelAnimationFrame(raf);
@@ -1395,6 +1437,7 @@ export function createStage(
       scene.traverse((o) => {
         if ((o as T.Light).isLight) (o as T.DirectionalLight).shadow?.dispose();
       });
+      for (const node of nodes.values()) stageMaterials.invalidate(node.object);
       disposeObject(scene);
       studio.dispose();
       scene.environment = null;

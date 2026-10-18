@@ -64,6 +64,16 @@ Names, colors, components, and connections are shared between modes. Spatial pos
 
 Vehicles use detailed technical illustrations in 2D and procedural models with shaped bodywork, glazing, lights, wheels, and mechanical details in 3D. Components include recognizable housings, lenses, connectors, cooling fins, and mounting hardware. Realistic uses shaded illustrations and reflective materials, CAD uses restrained colors and edge lines, and Stylized uses simplified colors and matte materials. Existing projects without a style open in Realistic.
 
+### Asset materials
+
+In **3D**, select a whole asset and open **Properties → 3D materials**. On narrow screens, use **Studio tools → Open properties**. Choose a reported **Material region**, then Original, Painted metal, Aluminium, Steel, Plastic, Rubber, or Glass. Color and Matte/Satin/Polished finish are independent overrides. Color commits when the picker loses focus; Escape cancels its draft.
+
+**Body** changes only painted body surfaces, not lenses, tires, trim or lamps. Other semantic finishes and named/unnamed uploaded-model regions appear only when present in the rendered model. Glass uses physical transmission, including edited standard/unlit GLB materials. Original clears the preset alone; **Default** clears that color/finish override. **Reset region** removes all overrides for that region; **Reset all materials** restores the asset's original materials without changing its layout color.
+
+Box-select or Shift-select multiple assets to apply one undoable edit. Region coverage counts identify partial selections; uploaded slots are shared only by instances of the same model. Locked assets and notes are skipped. Unlock the vehicle before editing its materials. Unavailable saved regions remain removable, not silently reassigned. Changing the platform model clears its source-specific slot overrides while preserving semantic choices; view-only changes preserve all choices. Each asset supports up to 128 saved region overrides.
+
+Materials survive duplication, project saving and JSON/bundle import/export. CAD remains neutral and Stylized keeps simplified matte shading; Realistic displays the physical finishes. The 2D layout color stays separate. These are **visual materials only**: they do not change mass, friction, collision geometry, simulation behavior or hardware-evidence freshness.
+
 ### Collision checking
 
 In **3D**, enable **Collision checking** above the scene. Possible intersections receive red bounding outlines and appear as pairs; click either endpoint to select that item or robot part. **Focus** frames a pair; **Isolate** hides unrelated objects from the view without removing them from collision checks. **Show full scene** restores visibility. **Show collision volumes** draws the actual approximate per-mesh bounds in amber. Findings update with placement, robot posing and Undo/Redo. The count includes all findings; the list shows the first 100.

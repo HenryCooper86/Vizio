@@ -950,6 +950,73 @@ kbd {
 .color-swatches button.selected {
   box-shadow: 0 0 0 1.5px #547ba7;
 }
+.material-fields {
+  display: grid;
+  gap: 8px;
+}
+.material-fields .hint {
+  margin: 0;
+}
+.material-controls {
+  display: grid;
+  gap: 8px;
+}
+.material-color-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.material-color-controls input[type="color"] {
+  width: 42px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #e2e8ee;
+  border-radius: 6px;
+  background: transparent;
+}
+.material-color-controls button {
+  font-size: 10px;
+  color: #7c90a0;
+  border: 1px solid #e6ecf1;
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.material-mixed,
+.material-style-note,
+.material-skip {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #97a6b2;
+}
+.material-skip {
+  color: #8a5a00;
+}
+.material-saved-region {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px dashed #b9c2cc;
+  border-radius: 8px;
+  font-size: 11px;
+  color: #60798c;
+}
+.material-saved-region > span:first-child {
+  font-weight: 600;
+}
+.material-saved-note {
+  color: #97a6b2;
+  flex: 1 1 auto;
+}
+.material-saved-region button {
+  font-size: 10px;
+  color: #aa6671;
+  border: 1px solid #e6ecf1;
+  border-radius: 6px;
+  padding: 4px 8px;
+}
 .coverage-panel {
   border-top: 1px solid #edf1f5;
   margin-top: 21px;

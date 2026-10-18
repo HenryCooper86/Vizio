@@ -182,6 +182,12 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
     if (old.kind !== item.kind)
       add(`kind:${id}`, "design", `${name(item)}: item type changed.`);
     if (old.kind !== "note" && item.kind !== "note") {
+      if (!same(old.materials ?? {}, item.materials ?? {}))
+        add(
+          `materials:${id}`,
+          "presentation",
+          `${name(item)}: visual materials changed.`,
+        );
       if (!same(old.physical, item.physical))
         add(`physical-profile:${id}`, "design", `${name(item)}: physical profile changed.`);
       if (

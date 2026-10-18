@@ -9,6 +9,7 @@ import type {
   PhysicalProfile,
   MotionScenario,
 } from "./prototyping";
+import type { AssetMaterials } from "./materials";
 export type VehicleAsset =
   | "car"
   | "suv"
@@ -72,6 +73,8 @@ export type VehicleItem = BaseItem & {
   asset: VehicleAsset;
   view: VehicleView;
   customModelId?: string;
+  /** Saved per-region visual overrides; the 2D layout color stays `color`. */
+  materials?: AssetMaterials;
   physical?: PhysicalProfile;
 };
 export type ComponentItem = BaseItem & {
@@ -81,6 +84,8 @@ export type ComponentItem = BaseItem & {
   coverage?: Coverage;
   mount?: MountBinding;
   customModelId?: string;
+  /** Saved per-region visual overrides; the 2D layout color stays `color`. */
+  materials?: AssetMaterials;
   hardware?: HardwareProfile;
   physical?: PhysicalProfile;
 };

@@ -140,6 +140,12 @@ it("marks evidence stale for Unicode edits and connected endpoint/interface chan
   p.items[0].color = "#ffffff";
   p.items[0].locked = true;
   p.connections[0].color = "#000000";
+  const camera = p.items[0];
+  if (camera.kind !== "component") throw Error("fixture");
+  camera.materials = {
+    body: { preset: "steel", color: "#cc3322", finish: "polished" },
+    "finish:glass": { preset: "glass" },
+  };
   expect(evidenceFreshness(p, a)).toBe("current");
   a.text = a.text.replace("😀", "😁");
   expect(evidenceFreshness(p, a)).toBe("stale");

@@ -11,7 +11,7 @@ import {
   Download,
   Maximize,
 } from "lucide-react";
-import type { createStage } from "./stage";
+import type { Stage } from "./stage";
 import type { PresentationScene, PresentationView } from "../model/types";
 import { Storyboard } from "./Storyboard";
 import { createPresentationSequence, type SequenceState } from "./sequence";
@@ -25,7 +25,6 @@ import {
   type SceneRecordingResult,
 } from "./recording";
 
-type Stage = ReturnType<typeof createStage>;
 export function PresentationControls({
   getStage,
   projectName,

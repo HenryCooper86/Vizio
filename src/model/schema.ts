@@ -1,4 +1,5 @@
 import { interfaceDeclarationSchema } from "./interfaces";
+import { assetMaterialsSchema } from "./materials";
 import { readArticulation } from "../robotics/state";
 import { COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import {
@@ -67,6 +68,7 @@ const vehicle = z.strictObject({
   ]),
   view: z.enum(["top", "side"]),
   customModelId: id.optional(),
+  materials: assetMaterialsSchema.optional(),
   physical: physicalProfileSchema.optional(),
 });
 const component = z
@@ -77,6 +79,7 @@ const component = z
     asset: z.enum(COMPONENT_IDS),
     coverage: coverage.optional(),
     customModelId: id.optional(),
+    materials: assetMaterialsSchema.optional(),
     hardware: hardwareProfileSchema.optional(),
     physical: physicalProfileSchema.optional(),
     mount: z

@@ -17,6 +17,8 @@ import { customModelsOf, modelMeta } from "../assets/modelStore";
 import { CustomArt } from "../assets/CustomArt";
 import type { VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
+import type { Stage } from "./stage";
+import type { MaterialRegionMap } from "../model/materials";
 import "./selection.css";
 import { MountChooser } from "../components/MountChooser";
 import { showcaseScenes } from "./showcase";
@@ -32,17 +34,21 @@ export default function SpatialCanvas({
   editor,
   onExit,
   onPoseAvailabilityChange,
+  onMaterialRegionsChange,
   chrome = { tools: true, views: true },
 }: {
   editor: Editor;
   onExit: () => void;
   onPoseAvailabilityChange?: (enabled: boolean, reason?: string) => void;
+  onMaterialRegionsChange?: (regions: MaterialRegionMap) => void;
   chrome?: { tools: boolean; views: boolean };
 }) {
   const host = useRef<HTMLDivElement>(null),
-    stage = useRef<ReturnType<typeof createStage> | null>(null),
+    stage = useRef<Stage | null>(null),
     latest = useRef(editor);
   latest.current = editor;
+  const materialRegionsRef = useRef(onMaterialRegionsChange);
+  materialRegionsRef.current = onMaterialRegionsChange;
   const jointGesture = useJointGesture(editor);
   const [collisionChecking, setCollisionChecking] = useState(false);
   const [simulationActive, setSimulationActive] = useState(false);
@@ -125,6 +131,9 @@ export default function SpatialCanvas({
         isolation: (id) => {
           if (mounted) setIsolatedId(id);
         },
+        materialRegions: (regions) => {
+          if (mounted) materialRegionsRef.current?.(regions);
+        },
         failure: (message) => {
           if (mounted) setError(message);
         },
@@ -148,6 +157,7 @@ export default function SpatialCanvas({
     return () => {
       mounted = false;
       stage.current?.dispose();
+      materialRegionsRef.current?.({});
       stage.current = null;
     };
   }, [editor.project.id]);

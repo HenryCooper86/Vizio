@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Box, SlidersHorizontal, ListChecks, Layers } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
 import type { MountPoint } from "../assets/interactions";
+import type { MaterialRegionMap } from "../model/materials";
 import type { WorkspaceController } from "../workspace/useWorkspace";
 import type { PanelId } from "../workspace/panels";
 import { Library } from "./Library";
@@ -20,6 +21,7 @@ export function WorkspacePanels({
   editor,
   mode,
   library,
+  materialRegions,
   onPlatformMounts,
   poseEnabled = true,
   disabledReason,
@@ -27,6 +29,7 @@ export function WorkspacePanels({
   workspace: WorkspaceController;
   editor: Editor;
   mode: "2d" | "3d";
+  materialRegions?: MaterialRegionMap;
   poseEnabled?: boolean;
   disabledReason?: string;
   library: LibraryProps;
@@ -58,8 +61,9 @@ export function WorkspacePanels({
           poseEnabled={poseEnabled}
           disabledReason={disabledReason}
           mode={mode}
-          embedded
+          materialRegions={materialRegions}
           close={() => hide("properties")}
+          embedded
           onPlatformMounts={onPlatformMounts}
         />
       ),

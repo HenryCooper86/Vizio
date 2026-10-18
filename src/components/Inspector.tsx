@@ -20,9 +20,11 @@ import {
   HardwareProfileFields,
   PhysicalProfileFields,
 } from "./HardwareProfiles";
+import { MaterialFields } from "./MaterialFields";
+import type { MaterialRegionMap } from "../model/materials";
 import { MultiInspector } from "./MultiInspector";
-import { RemovalNotice } from "./SelectionActions";
 import { PlatformMounts } from "./PlatformMounts";
+import { RemovalNotice } from "./SelectionActions";
 import "./budgets.css";
 import { SpatialFields } from "../spatial/SpatialFields";
 import {
@@ -65,6 +67,7 @@ export function Inspector({
   embedded = false,
   poseEnabled = true,
   disabledReason,
+  materialRegions = {},
 }: {
   editor: Editor;
   mode?: "2d" | "3d";
@@ -72,6 +75,7 @@ export function Inspector({
   embedded?: boolean;
   poseEnabled?: boolean;
   disabledReason?: string;
+  materialRegions?: MaterialRegionMap;
   onPlatformMounts?: (modelId: string, mounts: MountPoint[]) => void;
 }) {
   const item = allItems(editor.project).find((i) => i.id === editor.selection),
@@ -133,8 +137,12 @@ export function Inspector({
             poseEnabled={poseEnabled}
             disabledReason={disabledReason}
           />
-        ) : editor.selectedIds.length > 1 && mode === "2d" ? (
-          <MultiInspector editor={editor} />
+        ) : editor.selectedIds.length > 1 ? (
+          <MultiInspector
+            editor={editor}
+            mode={mode}
+            materialRegions={materialRegions}
+          />
         ) : item ? (
           <fieldset className="inspector-fields" disabled={editor.isGesturing}>
             <div className="selected-summary">
@@ -206,6 +214,14 @@ export function Inspector({
             )}
             {mode === "3d" && item.kind === "note" && (
               <p className="mode-note">Notes are edited on the 2D layout.</p>
+            )}
+            {item.kind !== "note" && (
+              <MaterialFields
+                editor={editor}
+                items={[item]}
+                materialRegions={materialRegions}
+                mode={mode}
+              />
             )}
             {item.kind === "component" &&
               (() => {
@@ -376,7 +392,9 @@ export function Inspector({
                 )}
               </div>
             )}
-            <div className="section-title">Color</div>
+            <div className="section-title">
+              {mode === "3d" ? "2D layout color" : "Color"}
+            </div>
             <div className="color-swatches">
               {COLORS.map((color) => (
                 <button
@@ -389,6 +407,12 @@ export function Inspector({
                 />
               ))}
             </div>
+            {mode === "3d" && (
+              <p className="hint">
+                Layout color affects the 2D canvas only; 3D materials are set
+                above.
+              </p>
+            )}
             {item.kind === "component" && item.coverage && (
               <div className="coverage-panel">
                 <label className="switch-row">

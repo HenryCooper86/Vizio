@@ -16,7 +16,7 @@ function canonical(value: unknown): unknown {
   return value;
 }
 /** Conservative allocated design scope; unallocated evidence covers the whole design.
- * Cosmetic colors/locks, project timestamps and other review confirmations do not stale evidence.
+ * Cosmetic colors/materials/locks, project timestamps and other review confirmations do not stale evidence.
  * Hashes UTF-8 bytes, including every supplementary Unicode code point. */
 export function evidenceFingerprint(
   project: Project,
@@ -74,7 +74,11 @@ export function evidenceFingerprint(
     .map(({ color: _color, ...edge }) => edge);
   const items = all
     .filter((i) => unallocated || itemIds.has(i.id))
-    .map(({ color: _color, locked: _locked, groupId: _group, ...item }) => item)
+    .map(({ color: _color, locked: _locked, groupId: _group, ...item }) => {
+      if (item.kind === "note") return item;
+      const { materials: _materials, ...design } = item;
+      return design;
+    })
     .sort((a, b) => a.id.localeCompare(b.id));
   const { evidenceSnapshot: _snapshot, ...record } = assumption;
   const payload = {

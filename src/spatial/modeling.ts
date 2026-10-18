@@ -42,6 +42,7 @@ function mat(g: T.Group, color: string, finish: Finish) {
       polygonOffsetUnits: 1,
     });
     cache.set(key, m);
+    m.userData.finish = finish;
     return m;
   }
   const m = new T.MeshPhysicalMaterial({
@@ -83,6 +84,7 @@ function mat(g: T.Group, color: string, finish: Finish) {
     side: T.DoubleSide,
   });
   cache.set(key, m);
+  m.userData.finish = finish;
   return m;
 }
 export function mesh(

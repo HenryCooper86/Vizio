@@ -71,6 +71,35 @@ it("notices platform swaps and mount changes", () => {
   });
 });
 
+it("reports material edits and resets as presentation changes, ignoring key order", () => {
+  const before = createProject("Material revisions");
+  const camera = makeComponent("camera", { x: 0, y: 0 });
+  before.items = [camera];
+  const painted = structuredClone(before);
+  const item = painted.items[0];
+  if (item.kind !== "component") throw Error("fixture");
+  item.materials = {
+    body: { preset: "steel", color: "#abcdef", finish: "satin" },
+    "finish:metal": { preset: "aluminium" },
+  };
+  const expected = [{
+    id: `materials:${camera.id}`,
+    category: "presentation",
+    kind: "changed",
+    text: expect.stringContaining(camera.label),
+  }];
+  expect(revisionDiff(before, painted).changes).toEqual(expected);
+  const reordered = structuredClone(painted);
+  const reorderedItem = reordered.items[0];
+  if (reorderedItem.kind !== "component") throw Error("fixture");
+  reorderedItem.materials = {
+    "finish:metal": { preset: "aluminium" },
+    body: { finish: "satin", color: "#abcdef", preset: "steel" },
+  };
+  expect(revisionDiff(painted, reordered).changes).toEqual([]);
+  expect(revisionDiff(painted, before).changes).toEqual(expected);
+});
+
 function reviewFixture() {
   const p = createProject("Ride recorder");
   p.vehicle = makeVehicle("car", "top");

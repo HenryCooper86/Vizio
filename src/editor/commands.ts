@@ -2,6 +2,14 @@ import { pruneBehaviorRequirements } from "../behavior/model";
 import { interfaceDeclarationSchema, type InterfaceDeclaration } from "../model/interfaces";
 import { editRobotJoint, resetRobotPose } from "../robotics/state";
 import { parseProject } from "../model/schema";
+import {
+  MAX_MATERIAL_REGIONS,
+  isMaterialRegionKey,
+  materialOverrideSchema,
+  mergeMaterialOverride,
+  withMaterialRegion,
+  type MaterialOverride,
+} from "../model/materials";
 import { pruneReviewLinks } from "../model/review";
 import { initializeSpatial } from "../spatial/layout";
 import { createId } from "../model/id";
@@ -26,6 +34,7 @@ import type {
   NoteItem,
   Project,
   Pose3D,
+  VehicleItem,
   VehicleAsset,
   VehicleView,
   VisualStyle,
@@ -63,6 +72,19 @@ export type Command =
       type: "setPhysicalProfile";
       id: string;
       profile: PhysicalProfile | undefined;
+    }
+  | {
+      /** Saved visuals for one region across many assets; an undefined patch
+       * removes the region and empty results normalize away. */
+      type: "setMaterial";
+      ids: string[];
+      region: string;
+      patch: Partial<MaterialOverride> | undefined;
+    }
+  | {
+      /** Clears saved visuals only; layout color and physics stay. */
+      type: "resetMaterials";
+      ids: string[];
     }
   | { type: "setBudget"; durationHours: number }
   | { type: "setMotionScenarios"; scenarios: MotionScenario[] }
@@ -308,6 +330,59 @@ export function applyCommand(p: Project, c: Command): Project {
                 i.id === item.id ? (updated as ComponentItem) : i,
               ),
             };
+      break;
+    }
+    case "setMaterial": {
+      // Regions come from the renderer's reported materials; keys and patches
+      // are validated so unknown values never reach the document.
+      if (!isMaterialRegionKey(c.region)) break;
+      const parsed =
+        c.patch === undefined
+          ? undefined
+          : materialOverrideSchema.safeParse(c.patch);
+      if (parsed && !parsed.success) break;
+      const region = c.region;
+      const patch = c.patch;
+      const ids = new Set(c.ids);
+      // Notes and locked assets are skipped, not errors: bulk edits apply to
+      // every selectable target in one atomic command.
+      const apply = <T extends VehicleItem | ComponentItem>(item: T): T => {
+        const override = mergeMaterialOverride(item.materials?.[region], patch);
+        const materials = withMaterialRegion(item.materials, region, override);
+        if (materials && Object.keys(materials).length > MAX_MATERIAL_REGIONS) return item;
+        if (materials === item.materials) return item;
+        const { materials: _materials, ...rest } = item;
+        return (materials ? { ...rest, materials } : rest) as T;
+      };
+      next = {
+        ...p,
+        vehicle:
+          p.vehicle && ids.has(p.vehicle.id) && !p.vehicle.locked
+            ? apply(p.vehicle)
+            : p.vehicle,
+        items: p.items.map((i) =>
+          i.kind === "component" && ids.has(i.id) && !i.locked ? apply(i) : i,
+        ),
+      };
+      break;
+    }
+    case "resetMaterials": {
+      const ids = new Set(c.ids);
+      const clear = <T extends VehicleItem | ComponentItem>(item: T): T => {
+        if (!item.materials) return item;
+        const { materials: _materials, ...rest } = item;
+        return rest as T;
+      };
+      next = {
+        ...p,
+        vehicle:
+          p.vehicle && ids.has(p.vehicle.id) && !p.vehicle.locked
+            ? clear(p.vehicle)
+            : p.vehicle,
+        items: p.items.map((i) =>
+          i.kind === "component" && ids.has(i.id) && !i.locked ? clear(i) : i,
+        ),
+      };
       break;
     }
     case "setBudget":
@@ -910,6 +985,17 @@ export function applyCommand(p: Project, c: Command): Project {
               vehicleDefinition(c.asset).name)
             : old.label,
         };
+        if (
+          old.materials &&
+          (old.asset !== c.asset || old.customModelId !== customModelId)
+        ) {
+          // Traversal slots belong to one model, not the replacement platform.
+          const semantic = Object.fromEntries(
+            Object.entries(old.materials).filter(([region]) => !region.startsWith("slot:")),
+          );
+          if (Object.keys(semantic).length) vehicle.materials = semantic;
+          else delete vehicle.materials;
+        }
       }
       if (
         !p.vehicle ||

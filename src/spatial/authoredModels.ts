@@ -76,6 +76,7 @@ export function cloneAuthoredModel(
       }
     }
     result.name = original.name;
+    if (finish) result.userData.finish = finish;
     materials.set(original, result);
     return result;
   }

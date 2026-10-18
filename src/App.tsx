@@ -1,5 +1,12 @@
 import { SpatialBoundary } from "./components/SpatialBoundary";
-import { lazy, Suspense, useEffect, useState, useCallback } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+} from "react";
 import { poseFor } from "./spatial/layout";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
@@ -18,6 +25,7 @@ import {
   type CustomModelMeta,
   type ModelRepository,
 } from "./assets/modelStore";
+import type { MaterialRegion, MaterialRegionMap } from "./model/materials";
 import type { ComponentAsset, Project } from "./model/types";
 import { useEditor, isTypingTarget } from "./editor/useEditor";
 import { allItems } from "./editor/commands";
@@ -112,6 +120,24 @@ export default function App() {
   );
 }
 
+/** Structural equality for reported region maps, so unchanged reports keep
+ *  the stored state identity and skip a re-render of the panels. */
+function sameMaterialRegions(
+  a: MaterialRegionMap,
+  b: MaterialRegionMap,
+): boolean {
+  const aKeys = Object.keys(a);
+  if (aKeys.length !== Object.keys(b).length) return false;
+  return aKeys.every((key) => {
+    const av = a[key];
+    const bv = b[key];
+    if (!av || !bv || av.length !== bv.length) return false;
+    return av.every(
+      (region, i) =>
+        region?.id === bv[i]?.id && region?.label === bv[i]?.label,
+    );
+  });
+}
 function Studio({
   repository,
   revisionRepository,
@@ -150,6 +176,33 @@ function Studio({
       ),
     [],
   );
+  // Reported 3D material regions arrive from SpatialCanvas (fresh per
+  // update/selection, empty on teardown). The callback stays stable and the
+  // stored snapshot keeps its identity while content is unchanged.
+  const [reportedMaterialRegions, setReportedMaterialRegions] =
+    useState<MaterialRegionMap>({});
+  const materialRegionsChanged = useCallback((regions: MaterialRegionMap) => {
+    const next = regions ?? {};
+    setReportedMaterialRegions((current) =>
+      sameMaterialRegions(current, next) ? current : next,
+    );
+  }, []);
+  // Scope the report to the live document and selection instead of clearing
+  // it in an effect: a clearing effect could run after the renderer's own
+  // initial report and wipe valid availability. Entries for items that are
+  // gone (project switched, undone) or no longer selected can never enable
+  // editing slots that are not on screen.
+  const materialRegions = useMemo(() => {
+    const selected = new Set(editor.selectedIds);
+    if (!selected.size) return {};
+    const present = new Set(allItems(editor.project).map((i) => i.id));
+    const scoped: Record<string, readonly MaterialRegion[]> = {};
+    for (const [id, regions] of Object.entries(reportedMaterialRegions)) {
+      if (selected.has(id) && present.has(id) && regions?.length)
+        scoped[id] = regions;
+    }
+    return scoped;
+  }, [reportedMaterialRegions, editor.selectedIds, editor.project]);
   useEffect(() => {
     editor.cancelGesture();
   }, [mode]);
@@ -661,6 +714,7 @@ function Studio({
             >
               <SpatialCanvas
                 onPoseAvailabilityChange={poseAvailabilityChanged}
+                onMaterialRegionsChange={materialRegionsChanged}
                 editor={editor}
                 chrome={chrome}
                 onExit={() => setMode("2d")}
@@ -675,6 +729,7 @@ function Studio({
         >
           <WorkspacePanels
             poseEnabled={mode === "2d" || poseAvailability.enabled}
+            materialRegions={materialRegions}
             disabledReason={poseAvailability.reason}
             workspace={workspace}
             editor={editor}
