@@ -1,14 +1,20 @@
 import { pruneBehaviorRequirements } from "../behavior/model";
-import { interfaceDeclarationSchema, type InterfaceDeclaration } from "../model/interfaces";
+import {
+  interfaceDeclarationSchema,
+  type InterfaceDeclaration,
+} from "../model/interfaces";
 import { editRobotJoint, resetRobotPose } from "../robotics/state";
 import { parseProject } from "../model/schema";
 import {
   MAX_MATERIAL_REGIONS,
+  MAX_PART_MATERIAL_REGIONS,
   isMaterialRegionKey,
+  isRobotMaterialPart,
   materialOverrideSchema,
   mergeMaterialOverride,
   withMaterialRegion,
   type MaterialOverride,
+  type PartMaterials,
 } from "../model/materials";
 import { pruneReviewLinks } from "../model/review";
 import { initializeSpatial } from "../spatial/layout";
@@ -61,8 +67,15 @@ export type ItemPatch = Partial<BaseItem> & {
   coverage?: Coverage;
 };
 export type Command =
-  | { type: "setBehaviorModels"; models: NonNullable<Project["behavior"]>["models"] }
-  | { type: "setInterface"; id: string; declaration: InterfaceDeclaration | undefined }
+  | {
+      type: "setBehaviorModels";
+      models: NonNullable<Project["behavior"]>["models"];
+    }
+  | {
+      type: "setInterface";
+      id: string;
+      declaration: InterfaceDeclaration | undefined;
+    }
   | {
       type: "setHardwareProfile";
       id: string;
@@ -85,6 +98,22 @@ export type Command =
       /** Clears saved visuals only; layout color and physics stay. */
       type: "resetMaterials";
       ids: string[];
+    }
+  | {
+      /** Saved visuals for one region of one robot part; an undefined patch
+       * removes the region and empty results normalize away. Unset fields
+       * keep inheriting the whole-asset materials. */
+      type: "setPartMaterial";
+      id: string;
+      partId: string;
+      region: string;
+      patch: Partial<MaterialOverride> | undefined;
+    }
+  | {
+      /** Restores whole-asset inheritance for one robot part only. */
+      type: "resetPartMaterials";
+      id: string;
+      partId: string;
     }
   | { type: "setBudget"; durationHours: number }
   | { type: "setMotionScenarios"; scenarios: MotionScenario[] }
@@ -263,23 +292,59 @@ function applyPatch(p: Project, item: Item, patch: ItemPatch): Project {
         ),
       };
 }
+
+/** Saved part-region count across every part of one component. */
+function partMaterialRegionCount(parts: PartMaterials | undefined): number {
+  return Object.values(parts ?? {}).reduce(
+    (count, materials) => count + Object.keys(materials ?? {}).length,
+    0,
+  );
+}
+
+/** Return the next per-part map with one part region set, removed, or left
+ * untouched. Empty part and outer maps normalize away; an unchanged region
+ * returns the original map so no-op edits keep item identity. */
+function withPartMaterialRegion(
+  parts: PartMaterials | undefined,
+  partId: string,
+  region: string,
+  override: MaterialOverride | undefined,
+): PartMaterials | undefined {
+  const materials = withMaterialRegion(parts?.[partId], region, override);
+  if (materials === parts?.[partId]) return parts;
+  if (materials === undefined) {
+    if (parts === undefined || !Object.hasOwn(parts, partId)) return parts;
+    const { [partId]: _dropped, ...rest } = parts;
+    return Object.keys(rest).length ? rest : undefined;
+  }
+  return { ...parts, [partId]: materials };
+}
 export function applyCommand(p: Project, c: Command): Project {
   let next: Project = p;
   const item = "id" in c ? allItems(p).find((i) => i.id === c.id) : undefined;
   switch (c.type) {
     case "setBehaviorModels": {
-      next = parseProject({ ...p, behavior: c.models.length ? { models: c.models } : undefined });
+      next = parseProject({
+        ...p,
+        behavior: c.models.length ? { models: c.models } : undefined,
+      });
       break;
     }
     case "setInterface": {
-      const parsed = c.declaration === undefined ? undefined : interfaceDeclarationSchema.safeParse(c.declaration);
+      const parsed =
+        c.declaration === undefined
+          ? undefined
+          : interfaceDeclarationSchema.safeParse(c.declaration);
       if (parsed && !parsed.success) break;
       next = {
         ...p,
         connections: p.connections.map((edge) => {
           if (edge.id !== c.id) return edge;
           const { declaration: _, ...rest } = edge;
-          return { ...rest, ...(parsed?.success ? { declaration: parsed.data } : {}) };
+          return {
+            ...rest,
+            ...(parsed?.success ? { declaration: parsed.data } : {}),
+          };
         }),
       };
       break;
@@ -349,7 +414,8 @@ export function applyCommand(p: Project, c: Command): Project {
       const apply = <T extends VehicleItem | ComponentItem>(item: T): T => {
         const override = mergeMaterialOverride(item.materials?.[region], patch);
         const materials = withMaterialRegion(item.materials, region, override);
-        if (materials && Object.keys(materials).length > MAX_MATERIAL_REGIONS) return item;
+        if (materials && Object.keys(materials).length > MAX_MATERIAL_REGIONS)
+          return item;
         if (materials === item.materials) return item;
         const { materials: _materials, ...rest } = item;
         return (materials ? { ...rest, materials } : rest) as T;
@@ -368,7 +434,18 @@ export function applyCommand(p: Project, c: Command): Project {
     }
     case "resetMaterials": {
       const ids = new Set(c.ids);
+      // A root reset clears its whole-asset visuals and every per-part
+      // override; layout color, physics and robot poses always stay.
       const clear = <T extends VehicleItem | ComponentItem>(item: T): T => {
+        if (item.kind === "component") {
+          if (!item.materials && !item.partMaterials) return item;
+          const {
+            materials: _materials,
+            partMaterials: _partMaterials,
+            ...rest
+          } = item;
+          return rest as T;
+        }
         if (!item.materials) return item;
         const { materials: _materials, ...rest } = item;
         return rest as T;
@@ -381,6 +458,73 @@ export function applyCommand(p: Project, c: Command): Project {
             : p.vehicle,
         items: p.items.map((i) =>
           i.kind === "component" && ids.has(i.id) && !i.locked ? clear(i) : i,
+        ),
+      };
+      break;
+    }
+    case "setPartMaterial": {
+      // Part regions reuse the renderer's region keys and value schema, and
+      // the target must be an authored part of this component's robot rig.
+      if (item?.kind !== "component" || item.locked) break;
+      if (!isRobotMaterialPart(item.asset, c.partId)) break;
+      if (!isMaterialRegionKey(c.region)) break;
+      const parsed =
+        c.patch === undefined
+          ? undefined
+          : materialOverrideSchema.safeParse(c.patch);
+      if (parsed && !parsed.success) break;
+      const partMaterials = withPartMaterialRegion(
+        item.partMaterials,
+        c.partId,
+        c.region,
+        mergeMaterialOverride(
+          item.partMaterials?.[c.partId]?.[c.region],
+          c.patch,
+        ),
+      );
+      if (partMaterials === item.partMaterials) break;
+      // Each part keeps the per-asset region cap and one component keeps at
+      // most MAX_PART_MATERIAL_REGIONS saved part regions in total; edits
+      // and removals still land at capacity.
+      const partRegions = partMaterials?.[c.partId];
+      if (
+        (partRegions && Object.keys(partRegions).length > MAX_MATERIAL_REGIONS) ||
+        partMaterialRegionCount(partMaterials) > MAX_PART_MATERIAL_REGIONS
+      )
+        break;
+      const { partMaterials: _partMaterials, ...rest } = item;
+      next = {
+        ...p,
+        items: p.items.map((i) =>
+          i.id === item.id
+            ? ((partMaterials
+                ? { ...rest, partMaterials }
+                : rest) as ComponentItem)
+            : i,
+        ),
+      };
+      break;
+    }
+    case "resetPartMaterials": {
+      // One part returns to whole-asset inheritance; other parts keep
+      // their own overrides.
+      if (item?.kind !== "component" || item.locked) break;
+      if (!isRobotMaterialPart(item.asset, c.partId)) break;
+      if (!item.partMaterials || !Object.hasOwn(item.partMaterials, c.partId))
+        break;
+      const { [c.partId]: _dropped, ...keptParts } = item.partMaterials;
+      const partMaterials = Object.keys(keptParts).length
+        ? keptParts
+        : undefined;
+      const { partMaterials: _partMaterials, ...rest } = item;
+      next = {
+        ...p,
+        items: p.items.map((i) =>
+          i.id === item.id
+            ? ((partMaterials
+                ? { ...rest, partMaterials }
+                : rest) as ComponentItem)
+            : i,
         ),
       };
       break;
@@ -504,7 +648,9 @@ export function applyCommand(p: Project, c: Command): Project {
       )
         break;
       try {
-        next = parseProject(pruneBehaviorRequirements({ ...p, review: c.review }));
+        next = parseProject(
+          pruneBehaviorRequirements({ ...p, review: c.review }),
+        );
       } catch {
         /* Reject stale or malformed linked metadata without altering the document. */
       }
@@ -912,13 +1058,25 @@ export function applyCommand(p: Project, c: Command): Project {
             technology,
             sourcePort,
             targetPort,
-            ...(e.declaration ? {
-              declaration: {
-                ...e.declaration,
-                source: source !== e.source || sourcePort !== e.sourcePort || kind !== e.kind ? {} : e.declaration.source,
-                target: target !== e.target || targetPort !== e.targetPort || kind !== e.kind ? {} : e.declaration.target,
-              },
-            } : {}),
+            ...(e.declaration
+              ? {
+                  declaration: {
+                    ...e.declaration,
+                    source:
+                      source !== e.source ||
+                      sourcePort !== e.sourcePort ||
+                      kind !== e.kind
+                        ? {}
+                        : e.declaration.source,
+                    target:
+                      target !== e.target ||
+                      targetPort !== e.targetPort ||
+                      kind !== e.kind
+                        ? {}
+                        : e.declaration.target,
+                  },
+                }
+              : {}),
             ...(c.patch.label !== undefined
               ? { label: c.patch.label.slice(0, 160) }
               : {}),
@@ -991,7 +1149,9 @@ export function applyCommand(p: Project, c: Command): Project {
         ) {
           // Traversal slots belong to one model, not the replacement platform.
           const semantic = Object.fromEntries(
-            Object.entries(old.materials).filter(([region]) => !region.startsWith("slot:")),
+            Object.entries(old.materials).filter(
+              ([region]) => !region.startsWith("slot:"),
+            ),
           );
           if (Object.keys(semantic).length) vehicle.materials = semantic;
           else delete vehicle.materials;

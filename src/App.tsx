@@ -134,7 +134,9 @@ function sameMaterialRegions(
     if (!av || !bv || av.length !== bv.length) return false;
     return av.every(
       (region, i) =>
-        region?.id === bv[i]?.id && region?.label === bv[i]?.label,
+        region?.id === bv[i]?.id &&
+        region?.label === bv[i]?.label &&
+        region?.partId === bv[i]?.partId,
     );
   });
 }
@@ -325,12 +327,7 @@ function Studio({
       // selection instead of silently deleting a posed robot.
       if (
         editor.partSelection &&
-        ([
-          "ArrowLeft",
-          "ArrowRight",
-          "ArrowUp",
-          "ArrowDown",
-        ].includes(e.key) ||
+        (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key) ||
           (command && ["d", "g"].includes(e.key.toLowerCase())) ||
           e.key.toLowerCase() === "m")
       ) {
@@ -662,7 +659,11 @@ function Studio({
         />
       )}
       {behaviorOpen && (
-        <BehaviorDialog key={editor.project.id} editor={editor} onClose={() => setBehaviorOpen(false)} />
+        <BehaviorDialog
+          key={editor.project.id}
+          editor={editor}
+          onClose={() => setBehaviorOpen(false)}
+        />
       )}
       {conceptReviewOpen && (
         <Suspense

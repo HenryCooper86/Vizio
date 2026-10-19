@@ -4,8 +4,10 @@ import type { Editor } from "../editor/useEditor";
 import type { Item } from "../model/types";
 import {
   MAX_MATERIAL_REGIONS,
+  MAX_PART_MATERIAL_REGIONS,
   MATERIAL_PRESETS,
   SURFACE_FINISHES,
+  type AssetMaterials,
   type MaterialOverride,
   type MaterialPreset,
   type MaterialRegionMap,
@@ -79,6 +81,9 @@ export function MaterialFields({
   items,
   materialRegions = {},
   mode,
+  partId,
+  partLabel,
+  disabled = false,
 }: {
   editor: Editor;
   /** Everything currently selected; notes are skipped with an explicit
@@ -86,16 +91,42 @@ export function MaterialFields({
   items: readonly Item[];
   materialRegions?: MaterialRegionMap;
   mode: "2d" | "3d";
+  /** Exact selected robot part; omitted for whole-asset editing. */
+  partId?: string;
+  partLabel?: string;
+  disabled?: boolean;
 }) {
-  const candidates = items.filter(
-    (item): item is EditableAsset =>
-      item.kind === "vehicle" || item.kind === "component",
+  const candidates = items.filter((item): item is EditableAsset =>
+    partId === undefined
+      ? item.kind === "vehicle" || item.kind === "component"
+      : item.kind === "component",
   );
   const skippedNotes = items.length - candidates.length;
   const editable = candidates.filter((item) => !item.locked);
   const skippedLocked = candidates.length - editable.length;
-  const gesturing = editor.isGesturing;
+  const gesturing = editor.isGesturing || disabled;
 
+  const ownMaterials = (item: EditableAsset): AssetMaterials | undefined =>
+    partId === undefined
+      ? item.materials
+      : item.kind === "component"
+        ? item.partMaterials?.[partId]
+        : undefined;
+  const reportedRegions = (item: EditableAsset) =>
+    (materialRegions[item.id] ?? []).filter(
+      (region) => region.partId === partId,
+    );
+  const overriddenParts =
+    partId === undefined
+      ? editable.reduce(
+          (count, item) =>
+            count +
+            (item.kind === "component"
+              ? Object.keys(item.partMaterials ?? {}).length
+              : 0),
+          0,
+        )
+      : 0;
   const byId = new Map(editable.map((item) => [item.id, item]));
   // Union of renderer-reported regions across the editable selection, keyed
   // so slot regions of different models never merge. Coverage counts keep
@@ -103,11 +134,11 @@ export function MaterialFields({
   const regionIndex = new Map<string, RegionEntry>();
   for (const item of editable) {
     const seen = new Set<string>();
-    for (const region of materialRegions[item.id] ?? []) {
+    for (const region of reportedRegions(item)) {
       if (!region?.id || seen.has(region.id)) continue;
       seen.add(region.id);
       const label = region.label || region.id;
-      const key = `${region.id}\u0000${regionIdentity(item, region.id, label)}`;
+      const key = `${partId === undefined ? "" : partId + "\u0000"}${region.id}\u0000${regionIdentity(item, region.id, label)}`;
       const entry = regionIndex.get(key);
       if (entry) entry.itemIds.push(item.id);
       else regionIndex.set(key, { id: region.id, label, itemIds: [item.id] });
@@ -116,12 +147,12 @@ export function MaterialFields({
 
   const savedCounts = new Map<string, number>();
   for (const item of editable)
-    for (const key of Object.keys(item.materials ?? {}))
+    for (const key of Object.keys(ownMaterials(item) ?? {}))
       savedCounts.set(key, (savedCounts.get(key) ?? 0) + 1);
   const unavailable = new Map<string, string[]>();
   for (const item of editable) {
-    const available = new Set((materialRegions[item.id] ?? []).map((region) => region.id));
-    for (const id of Object.keys(item.materials ?? {})) {
+    const available = new Set(reportedRegions(item).map((region) => region.id));
+    for (const id of Object.keys(ownMaterials(item) ?? {})) {
       if (available.has(id)) continue;
       const ids = unavailable.get(id) ?? [];
       ids.push(item.id);
@@ -139,35 +170,77 @@ export function MaterialFields({
       : "";
   const key = regionIndex.has(chosenKey) ? chosenKey : onlyKey;
   const entry = key ? regionIndex.get(key)! : undefined;
-  const atCapacity = entry?.itemIds.filter((id) => {
-    const materials = byId.get(id)!.materials;
-    return !materials?.[entry.id] && Object.keys(materials ?? {}).length >= MAX_MATERIAL_REGIONS;
-  }).length ?? 0;
+  const atCapacity =
+    entry?.itemIds.filter((id) => {
+      const item = byId.get(id)!;
+      const materials = ownMaterials(item);
+      const partRegionCount =
+        item.kind === "component"
+          ? Object.values(item.partMaterials ?? {}).reduce(
+              (sum, regions) => sum + Object.keys(regions ?? {}).length,
+              0,
+            )
+          : 0;
+      return (
+        !materials?.[entry.id] &&
+        (Object.keys(materials ?? {}).length >= MAX_MATERIAL_REGIONS ||
+          (partId !== undefined &&
+            partRegionCount >= MAX_PART_MATERIAL_REGIONS))
+      );
+    }).length ?? 0;
   const blocked = gesturing || (!!entry && atCapacity === entry.itemIds.length);
 
   const overrides = entry
-    ? entry.itemIds.map((id) => byId.get(id)!.materials?.[entry.id])
+    ? entry.itemIds.map((id) => ownMaterials(byId.get(id)!)?.[entry.id])
     : [];
   const preset = uniformValue(overrides.map((o) => o?.preset));
   const finish = uniformValue(overrides.map((o) => o?.finish));
   const color = uniformValue(overrides.map((o) => o?.color));
   const anyColor = overrides.some((o) => o?.color);
-  const anyOverride = savedCounts.size > 0;
+  const anyOverride = savedCounts.size > 0 || overriddenParts > 0;
+  const inherited =
+    partId !== undefined && entry && editable.length === 1
+      ? editable[0].materials?.[entry.id]
+      : undefined;
+  const inheritedPreset = MATERIAL_PRESETS.find(
+    (preset) => preset.id === inherited?.preset,
+  )?.label;
+  const inheritedFinish = SURFACE_FINISHES.find(
+    (finish) => finish.id === inherited?.finish,
+  )?.label;
 
   const [colorDraft, setColorDraft] = useState<string | null>(null);
-  useEffect(() => setColorDraft(null), [color, key, editor.project.id, editor.selectedIds]);
+  useEffect(
+    () => setColorDraft(null),
+    [
+      color,
+      key,
+      partId,
+      inherited?.color,
+      editor.project.id,
+      editor.selectedIds,
+    ],
+  );
   const shownColor =
-    colorDraft ?? (color && color !== "mixed" ? color : DEFAULT_COLOR);
+    colorDraft ??
+    (color && color !== "mixed" ? color : (inherited?.color ?? DEFAULT_COLOR));
 
   if (!candidates.length) return null;
+  if (partId !== undefined && candidates.length !== 1) return null;
 
   if (mode === "2d") {
-    const saved = candidates.some(
-      (item) => item.materials && Object.keys(item.materials).length,
-    );
+    const saved =
+      anyOverride ||
+      candidates.some(
+        (item) => ownMaterials(item) && Object.keys(ownMaterials(item)!).length,
+      );
     return (
       <div className="material-fields">
-        <div className="section-title">3D materials</div>
+        <div className="section-title">
+          {partId === undefined
+            ? "3D materials"
+            : `${partLabel ?? "Part"} materials`}
+        </div>
         <p className="hint">
           {saved
             ? "This asset has saved 3D materials. Open the 3D workspace to edit paint, metal, plastic, rubber and glass finishes."
@@ -179,39 +252,80 @@ export function MaterialFields({
 
   const apply = (patch: Partial<MaterialOverride> | undefined) => {
     if (!entry || gesturing) return;
-    editor.dispatch({
-      type: "setMaterial",
-      ids: entry.itemIds,
-      region: entry.id,
-      patch,
-    });
+    if (partId !== undefined) {
+      editor.dispatch({
+        type: "setPartMaterial",
+        id: entry.itemIds[0],
+        partId,
+        region: entry.id,
+        patch,
+      });
+    } else {
+      editor.dispatch({
+        type: "setMaterial",
+        ids: entry.itemIds,
+        region: entry.id,
+        patch,
+      });
+    }
   };
   const removeSaved = (savedRegion: string) => {
     const ids = unavailable.get(savedRegion) ?? [];
     if (!ids.length || gesturing) return;
-    editor.dispatch({
-      type: "setMaterial",
-      ids,
-      region: savedRegion,
-      patch: undefined,
-    });
+    if (partId !== undefined) {
+      editor.dispatch({
+        type: "setPartMaterial",
+        id: ids[0],
+        partId,
+        region: savedRegion,
+        patch: undefined,
+      });
+    } else {
+      editor.dispatch({
+        type: "setMaterial",
+        ids,
+        region: savedRegion,
+        patch: undefined,
+      });
+    }
   };
   const resetAll = () => {
     if (gesturing) return;
-    editor.dispatch({
-      type: "resetMaterials",
-      ids: editable.map((item) => item.id),
-    });
+    if (partId !== undefined && editable.length === 1) {
+      editor.dispatch({
+        type: "resetPartMaterials",
+        id: editable[0].id,
+        partId,
+      });
+    } else if (partId === undefined) {
+      editor.dispatch({
+        type: "resetMaterials",
+        ids: editable.map((item) => item.id),
+      });
+    }
   };
 
   return (
     <div className="material-fields">
-      <div className="section-title">3D materials</div>
+      <div className="section-title">
+        {partId === undefined
+          ? "3D materials"
+          : `${partLabel ?? "Part"} materials`}
+      </div>
       <p className="hint">
-        {editable.length <= 1
-          ? "Saved visual materials on this asset. The 2D layout color further below stays separate."
-          : `Saved visual materials across ${editable.length} objects. The 2D layout color further below stays separate.`}
+        {partId !== undefined
+          ? "Only this part is edited. Unset fields inherit the whole asset; other parts and physical settings stay unchanged."
+          : editable.length <= 1
+            ? "Saved visual materials on this asset. The 2D layout color further below stays separate."
+            : `Saved visual materials across ${editable.length} objects. The 2D layout color further below stays separate.`}
       </p>
+      {overriddenParts > 0 && (
+        <p className="hint">
+          {overriddenParts}{" "}
+          {overriddenParts === 1 ? "part has its" : "parts have their"} own
+          overrides. Asset edits preserve them; Reset all materials clears them.
+        </p>
+      )}
       {editor.project.visualStyle === "cad" && (
         <p className="material-style-note" role="status">
           CAD style shows neutral materials and edges. Saved material choices
@@ -267,8 +381,9 @@ export function MaterialFields({
       )}
       {atCapacity > 0 && (
         <p className="material-skip" role="status">
-          {atCapacity} selected {atCapacity === 1 ? "asset is" : "assets are"} at the
-          {" "}{MAX_MATERIAL_REGIONS}-region limit. Remove an unused override before adding another.
+          {atCapacity} selected {atCapacity === 1 ? "target is" : "targets are"}{" "}
+          at the material override limit. Remove an unused override before
+          adding another.
         </p>
       )}
       {entry && (
@@ -294,7 +409,11 @@ export function MaterialFields({
                   Mixed values…
                 </option>
               )}
-              <option value="">Original</option>
+              <option value="">
+                {partId === undefined
+                  ? "Original"
+                  : `Inherit asset${inheritedPreset ? ": " + inheritedPreset : " (Original)"}`}
+              </option>
               {MATERIAL_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
@@ -323,7 +442,11 @@ export function MaterialFields({
                   Mixed finishes…
                 </option>
               )}
-              <option value="">Default</option>
+              <option value="">
+                {partId === undefined
+                  ? "Default"
+                  : `Inherit asset${inheritedFinish ? ": " + inheritedFinish : " (Default)"}`}
+              </option>
               {SURFACE_FINISHES.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.label}
@@ -344,8 +467,7 @@ export function MaterialFields({
                   onBlur={() => {
                     if (colorDraft === null) return;
                     const next = normalizeHex(colorDraft);
-                    if (next && next !== color)
-                      apply({ color: next });
+                    if (next && next !== color) apply({ color: next });
                     setColorDraft(null);
                   }}
                   onKeyDown={(e) => {
@@ -354,11 +476,15 @@ export function MaterialFields({
                 />
                 <button
                   type="button"
-                  aria-label="Reset material color to default"
+                  aria-label={
+                    partId === undefined
+                      ? "Reset material color to default"
+                      : "Inherit asset color"
+                  }
                   disabled={gesturing || (!anyColor && color !== "mixed")}
                   onClick={() => apply({ color: undefined })}
                 >
-                  Default
+                  {partId === undefined ? "Default" : "Inherit"}
                 </button>
               </span>
             </label>
@@ -369,7 +495,11 @@ export function MaterialFields({
             )}
             {color !== "mixed" && !color && (
               <p className="material-mixed">
-                Using the material&rsquo;s default color.
+                {partId === undefined ? (
+                  <>Using the material&rsquo;s default color.</>
+                ) : (
+                  "Using the asset's inherited color."
+                )}
               </p>
             )}
           </div>
@@ -379,7 +509,8 @@ export function MaterialFields({
               disabled={gesturing}
               onClick={() => apply(undefined)}
             >
-              <RotateCcw size={14} /> Reset region
+              <RotateCcw size={14} />{" "}
+              {partId === undefined ? "Reset region" : "Inherit asset region"}
             </button>
           </div>
         </div>
@@ -387,29 +518,32 @@ export function MaterialFields({
       {anyOverride && (
         <div className="item-actions">
           <button type="button" disabled={gesturing} onClick={resetAll}>
-            <RotateCcw size={14} /> Reset all materials
+            <RotateCcw size={14} />{" "}
+            {partId === undefined
+              ? "Reset all materials"
+              : "Reset part materials"}
           </button>
         </div>
       )}
       {[...unavailable].map(([id, ids]) => (
-          <div className="material-saved-region" key={id}>
-            <span>{describeRegion(id)}</span>
-            <span className="material-saved-note">
-              Not available on the current model
-              {editable.length > 1
-                ? ` · saved on ${ids.length} of ${editable.length}`
-                : ""}
-            </span>
-            <button
-              type="button"
-              aria-label={`Remove saved material ${describeRegion(id)}`}
-              disabled={gesturing}
-              onClick={() => removeSaved(id)}
-            >
-              Remove
-            </button>
-          </div>
-        ))}
+        <div className="material-saved-region" key={id}>
+          <span>{describeRegion(id)}</span>
+          <span className="material-saved-note">
+            Not available on the current model
+            {editable.length > 1
+              ? ` · saved on ${ids.length} of ${editable.length}`
+              : ""}
+          </span>
+          <button
+            type="button"
+            aria-label={`Remove saved material ${describeRegion(id)}`}
+            disabled={gesturing}
+            onClick={() => removeSaved(id)}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

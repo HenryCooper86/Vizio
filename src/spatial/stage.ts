@@ -966,7 +966,12 @@ export function createStage(
         if (rig) applyRobotPose(node.object, rig, item.articulation);
       }
       applyPose(node.object, poseFor(item, p));
-      stageMaterials.apply(node.object, item.materials, style);
+      stageMaterials.apply(
+        node.object,
+        item.materials,
+        style,
+        item.kind === "component" ? item.partMaterials : undefined,
+      );
     }
     reportMaterialRegions();
     capturePresentation();
@@ -980,6 +985,7 @@ export function createStage(
       node.object,
       item.materials,
       project.visualStyle ?? "realistic",
+      item.kind === "component" ? item.partMaterials : undefined,
     );
   }
   function reportMaterialRegions() {
@@ -987,7 +993,16 @@ export function createStage(
     const regions: Record<string, readonly MaterialRegion[]> = {};
     for (const id of selectedIds) {
       const node = nodes.get(id);
-      if (node) regions[id] = stageMaterials.regionsOf(node.object);
+      if (!node) continue;
+      const root = stageMaterials.regionsOf(node.object);
+      // The selected part's regions ride along tagged with partId so the UI
+      // can scope forms; untagged entries remain the whole-asset report.
+      const part =
+        partSelection?.itemId === id ? partSelection.partId : undefined;
+      regions[id] =
+        part === undefined
+          ? root
+          : [...root, ...stageMaterials.regionsOf(node.object, part)];
     }
     const signature = JSON.stringify(regions);
     if (signature === materialRegionsSignature) return;

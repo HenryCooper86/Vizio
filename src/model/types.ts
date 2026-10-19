@@ -9,7 +9,7 @@ import type {
   PhysicalProfile,
   MotionScenario,
 } from "./prototyping";
-import type { AssetMaterials } from "./materials";
+import type { AssetMaterials, PartMaterials } from "./materials";
 export type VehicleAsset =
   | "car"
   | "suv"
@@ -86,6 +86,9 @@ export type ComponentItem = BaseItem & {
   customModelId?: string;
   /** Saved per-region visual overrides; the 2D layout color stays `color`. */
   materials?: AssetMaterials;
+  /** Saved per-part visual overrides keyed by rig part id; parts inherit
+   * unset fields from `materials`. Robot components only. */
+  partMaterials?: PartMaterials;
   hardware?: HardwareProfile;
   physical?: PhysicalProfile;
 };

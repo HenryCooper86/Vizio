@@ -4,6 +4,7 @@ import type {
   MaterialOverride,
   MaterialPreset,
   MaterialRegion,
+  PartMaterials,
   SurfaceFinish,
 } from "../model/materials";
 import type { RenderStyle } from "./modeling";
@@ -150,33 +151,54 @@ function semanticFinishOf(material: T.Material): string | undefined {
 export type MaterialRegionEntry = {
   region: MaterialRegion;
   materials: T.Material[];
-  bindings: { mesh: T.Mesh; index: number | null; original: T.Material }[];
+  bindings: {
+    mesh: T.Mesh;
+    index: number | null;
+    original: T.Material;
+    /** Owning robot link: mesh userData or nearest authored part ancestor. */
+    part?: string;
+  }[];
 };
 
-/** Deterministic for one instance: first-encounter order, slots by material identity. */
+/** Deterministic for one instance: first-encounter order, slots by material
+ * identity. Bindings record the owning robot link — the mesh's own
+ * robotPartId, else the nearest authored part ancestor — so callers can
+ * scope the same root identities per part without renumbering. */
 export function collectMaterialRegions(
   root: T.Object3D,
 ): MaterialRegionEntry[] {
   const entries: MaterialRegionEntry[] = [];
   const byId = new Map<string, MaterialRegionEntry>();
   const slotOf = new Map<T.Material, number>();
-  const visit = (object: T.Object3D) => {
+  const visit = (object: T.Object3D, inherited: string | undefined) => {
     if (
       !object.visible ||
       object.userData.noPick ||
       object.userData.explosionExclude ||
       object.userData.collisionVolume
-    ) return;
+    )
+      return;
+    const own = object.userData.robotPartId;
+    const part = typeof own === "string" ? own : inherited;
     const mesh = object as T.Mesh;
     if (mesh.isMesh && mesh.material) {
-      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      const list = Array.isArray(mesh.material)
+        ? mesh.material
+        : [mesh.material];
       for (const [index, material] of list.entries()) {
         if (!material.visible) continue;
-        if (Array.isArray(mesh.material) && !mesh.geometry.groups.some((group) =>
-          group.materialIndex === index && group.count > 0 &&
-          group.start < mesh.geometry.drawRange.start + mesh.geometry.drawRange.count &&
-          group.start + group.count > mesh.geometry.drawRange.start
-        )) continue;
+        if (
+          Array.isArray(mesh.material) &&
+          !mesh.geometry.groups.some(
+            (group) =>
+              group.materialIndex === index &&
+              group.count > 0 &&
+              group.start <
+                mesh.geometry.drawRange.start + mesh.geometry.drawRange.count &&
+              group.start + group.count > mesh.geometry.drawRange.start,
+          )
+        )
+          continue;
         const finish = semanticFinishOf(material);
         let id: string, label: string;
         if (finish) {
@@ -189,7 +211,9 @@ export function collectMaterialRegions(
             slotOf.set(material, slot);
           }
           id = `slot:${slot}`;
-          label = material.name?.trim() ? material.name : `Material ${slot + 1}`;
+          label = material.name?.trim()
+            ? material.name
+            : `Material ${slot + 1}`;
         }
         let entry = byId.get(id);
         if (!entry) {
@@ -202,12 +226,13 @@ export function collectMaterialRegions(
           mesh,
           index: Array.isArray(mesh.material) ? index : null,
           original: material,
+          part,
         });
       }
     }
-    for (const child of object.children) visit(child);
+    for (const child of object.children) visit(child, part);
   };
-  visit(root);
+  visit(root, undefined);
   return entries;
 }
 
@@ -272,7 +297,8 @@ function baselineOf(material: T.Material): Baseline {
 function restoreBaseline(material: T.Material, baseline: Baseline) {
   const colored = material as T.MeshStandardMaterial;
   colored.color.copy(baseline.color);
-  if (colored.emissive && baseline.emissive) colored.emissive.copy(baseline.emissive);
+  if (colored.emissive && baseline.emissive)
+    colored.emissive.copy(baseline.emissive);
   const standard = material as T.MeshStandardMaterial;
   const physical = material as T.MeshPhysicalMaterial;
   if (typeof baseline.metalness === "number")
@@ -386,26 +412,54 @@ function applyOverride(
   material.needsUpdate = true;
 }
 
+/** Field-wise composition for one region: the part's own saved fields win;
+ * every field it leaves unset keeps the whole-asset override. */
+function composeOverride(
+  inherited: MaterialOverride | undefined,
+  own: MaterialOverride,
+): MaterialOverride {
+  const merged: MaterialOverride = { ...inherited };
+  for (const key of ["preset", "color", "finish"] as const)
+    if (own[key] !== undefined)
+      // Key and value stay uncorrelated unions to TypeScript; assign keeps it honest.
+      Object.assign(merged, { [key]: own[key] });
+  return merged;
+}
+
 /**
  * Stage-owned controller. One instance per stage keeps every baseline
  * weakly bound to the materials of currently displayed instances, so
  * disposed models release their state and rebuilt instances start clean.
+ * Robot-part overrides key replacements per (original material, scope): a
+ * shared original stays shared until exactly the edited part forks it.
  */
 export class StageMaterials {
   private baselines = new WeakMap<T.Material, Baseline>();
-  private instances = new WeakMap<T.Object3D, {
-    entries: MaterialRegionEntry[];
-    regions: MaterialRegion[];
-    current: Map<T.Material, T.Material>;
-    overrides?: AssetMaterials;
-    style?: RenderStyle;
-  }>();
+  private instances = new WeakMap<
+    T.Object3D,
+    {
+      entries: MaterialRegionEntry[];
+      regions: MaterialRegion[];
+      partRegions: Map<string, readonly MaterialRegion[]>;
+      /** Displayed material per original; "" is the whole-asset scope, other
+       * slot keys are part ids carrying their own override for a region. */
+      current: Map<T.Material, Map<string, T.Material>>;
+      overrides?: AssetMaterials;
+      partOverrides?: PartMaterials;
+      style?: RenderStyle;
+    }
+  >();
 
   private instance(root: T.Object3D) {
     let state = this.instances.get(root);
     if (!state) {
       const entries = collectMaterialRegions(root);
-      state = { entries, regions: entries.map((entry) => entry.region), current: new Map() };
+      state = {
+        entries,
+        regions: entries.map((entry) => entry.region),
+        partRegions: new Map(),
+        current: new Map(),
+      };
       this.instances.set(root, state);
     }
     return state;
@@ -425,7 +479,9 @@ export class StageMaterials {
       root.traverse((object) => {
         const mesh = object as T.Mesh;
         if (!mesh.isMesh) return;
-        for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material])
+        for (const material of Array.isArray(mesh.material)
+          ? mesh.material
+          : [mesh.material])
           for (const value of Object.values(material))
             if (value instanceof T.Texture) displayed.add(value);
       });
@@ -435,40 +491,139 @@ export class StageMaterials {
     this.instances.delete(root);
   }
 
-  regionsOf(root: T.Object3D): readonly MaterialRegion[] {
-    return this.instance(root).regions;
+  /** Whole-asset regions, or the deduped regions one exact robot part
+   * renders, each tagged with that partId. Part entries keep the root
+   * region ids — collected from the original traversal identity — so a
+   * saved part override addresses the same region apply resolves. */
+  regionsOf(root: T.Object3D, partId?: string): readonly MaterialRegion[] {
+    const state = this.instance(root);
+    if (partId === undefined) return state.regions;
+    let regions = state.partRegions.get(partId);
+    if (!regions) {
+      regions = state.entries
+        .filter((entry) =>
+          entry.bindings.some((binding) => binding.part === partId),
+        )
+        .map((entry) => ({ ...entry.region, partId }));
+      state.partRegions.set(partId, regions);
+    }
+    return regions;
   }
 
-  apply(root: T.Object3D, overrides: AssetMaterials | undefined, style: RenderStyle = "realistic") {
+  apply(
+    root: T.Object3D,
+    overrides: AssetMaterials | undefined,
+    style: RenderStyle = "realistic",
+    partOverrides?: PartMaterials,
+  ) {
     const state = this.instance(root);
-    if (state.style === style && state.overrides === overrides) return;
-    for (const { region, materials, bindings } of state.entries) {
-      const override = overrides?.[region.id];
-      const active = style !== "cad" && override &&
-        (override.preset || override.color || override.finish);
-      for (const original of materials) {
-        const previous = state.current.get(original) ?? original;
-        let next = original;
-        if (active) {
-          const physical = style === "realistic" && !!(override.preset || override.finish);
-          const physicalRequired = physical && !(original as T.MeshPhysicalMaterial).isMeshPhysicalMaterial;
-          const reuse = previous !== original &&
-            (!!(previous as T.MeshPhysicalMaterial).isMeshPhysicalMaterial ===
-              (physicalRequired || !!(original as T.MeshPhysicalMaterial).isMeshPhysicalMaterial));
-          next = reuse ? previous : physicalRequired ? physicalMaterial(original) : original.clone();
-          applyOverride(next, override, style, region.id === "finish:glass", this.baselines);
+    if (
+      state.style === style &&
+      state.overrides === overrides &&
+      state.partOverrides === partOverrides
+    )
+      return;
+    for (const { region, bindings } of state.entries) {
+      // A part with its own override for this region renders an independent
+      // replacement; bindings that merely inherit share the root slot, so an
+      // unedited limb never forks the material its siblings still display.
+      const scopes = new Map<string, MaterialOverride | undefined>();
+      const slotOf = (part: string | undefined) => {
+        const own =
+          part &&
+          partOverrides?.[part] &&
+          Object.hasOwn(partOverrides[part]!, region.id)
+            ? partOverrides[part]![region.id]
+            : undefined;
+        const key = own ? part! : "";
+        if (!scopes.has(key))
+          scopes.set(
+            key,
+            own === undefined
+              ? overrides?.[region.id]
+              : composeOverride(overrides?.[region.id], own),
+          );
+        return key;
+      };
+      // Slots come from the bindings that actually render each original, so
+      // a part scope never forks materials its meshes never display.
+      const usedKeys = new Map<T.Material, Set<string>>();
+      for (const binding of bindings) {
+        const key = slotOf(binding.part);
+        let keys = usedKeys.get(binding.original);
+        if (!keys) {
+          keys = new Set();
+          usedKeys.set(binding.original, keys);
         }
-        if (next !== previous) previous.dispose();
-        state.current.set(original, next);
+        keys.add(key);
       }
-      for (const { mesh, index, original } of bindings) {
-        const next = state.current.get(original)!;
-        if (index === null) mesh.material = next;
-        else (mesh.material as T.Material[])[index] = next;
+      const updated = new Map<T.Material, Map<string, T.Material>>();
+      for (const [original, keys] of usedKeys) {
+        const slots = new Map<string, T.Material>();
+        for (const key of keys) {
+          const override = scopes.get(key);
+          const active =
+            style !== "cad" &&
+            override &&
+            (override.preset || override.color || override.finish);
+          const previous = state.current.get(original)?.get(key) ?? original;
+          let next = original;
+          if (active) {
+            const physical =
+              style === "realistic" && !!(override!.preset || override!.finish);
+            const physicalRequired =
+              physical &&
+              !(original as T.MeshPhysicalMaterial).isMeshPhysicalMaterial;
+            const reuse =
+              previous !== original &&
+              !!(previous as T.MeshPhysicalMaterial).isMeshPhysicalMaterial ===
+                (physicalRequired ||
+                  !!(original as T.MeshPhysicalMaterial)
+                    .isMeshPhysicalMaterial);
+            next = reuse
+              ? previous
+              : physicalRequired
+                ? physicalMaterial(original)
+                : original.clone();
+            applyOverride(
+              next,
+              override!,
+              style,
+              region.id === "finish:glass",
+              this.baselines,
+            );
+          }
+          slots.set(key, next);
+        }
+        updated.set(original, slots);
+      }
+      // Dispose each detached replacement exactly once — a shared original
+      // can sit in several previous scopes, so dedupe before disposing. An
+      // original stays alive while any scope still renders it: Head's edit
+      // must not release the material Torso keeps displaying.
+      for (const [original, now] of updated) {
+        let displayed = false;
+        for (const material of now.values())
+          if (material === original) displayed = true;
+        const detached = new Set<T.Material>();
+        const previous = state.current.get(original);
+        if (previous)
+          for (const [key, material] of previous) {
+            if (now.get(key) === material) continue;
+            if (material !== original || !displayed) detached.add(material);
+          }
+        for (const material of detached) material.dispose();
+        state.current.set(original, now);
+      }
+      for (const binding of bindings) {
+        const next = updated.get(binding.original)!.get(slotOf(binding.part))!;
+        if (binding.index === null) binding.mesh.material = next;
+        else (binding.mesh.material as T.Material[])[binding.index] = next;
       }
     }
     state.style = style;
     state.overrides = overrides;
+    state.partOverrides = partOverrides;
   }
 }
 
@@ -476,7 +631,10 @@ export class StageMaterials {
 function physicalMaterial(original: T.Material): T.MeshPhysicalMaterial {
   const physical = new T.MeshPhysicalMaterial();
   if ((original as T.MeshStandardMaterial).isMeshStandardMaterial) {
-    T.MeshStandardMaterial.prototype.copy.call(physical, original as T.MeshStandardMaterial);
+    T.MeshStandardMaterial.prototype.copy.call(
+      physical,
+      original as T.MeshStandardMaterial,
+    );
     physical.defines = { STANDARD: "", PHYSICAL: "" };
   } else {
     T.Material.prototype.copy.call(physical, original);

@@ -1,5 +1,9 @@
 import { interfaceDeclarationSchema } from "./interfaces";
-import { assetMaterialsSchema } from "./materials";
+import {
+  assetMaterialsSchema,
+  isRobotMaterialPart,
+  partMaterialsSchema,
+} from "./materials";
 import { readArticulation } from "../robotics/state";
 import { COMPONENT_IDS, supportsCoverage } from "../assets/catalog";
 import {
@@ -80,6 +84,7 @@ const component = z
     coverage: coverage.optional(),
     customModelId: id.optional(),
     materials: assetMaterialsSchema.optional(),
+    partMaterials: partMaterialsSchema.optional(),
     hardware: hardwareProfileSchema.optional(),
     physical: physicalProfileSchema.optional(),
     mount: z
@@ -115,6 +120,15 @@ const component = z
         path: ["articulation"],
         message: error instanceof Error ? error.message : "Invalid robot pose",
       });
+    }
+    for (const partId of Object.keys(c.partMaterials ?? {})) {
+      if (!isRobotMaterialPart(c.asset, partId))
+        ctx.addIssue({
+          code: "custom",
+          path: ["partMaterials", partId],
+          message:
+            "Per-part materials must target a part of this component's robot rig",
+        });
     }
   })
   .transform(({ articulation, ...c }) => {
@@ -285,11 +299,22 @@ const schema = (customMounts?: CustomMounts) =>
           }
         }
       }
-      const behaviorRequirements = new Set(p.review?.requirements.map(r => r.id) ?? []);
+      const behaviorRequirements = new Set(
+        p.review?.requirements.map((r) => r.id) ?? [],
+      );
       for (const model of p.behavior?.models ?? [])
         for (const scenario of model.scenarios)
-          if (scenario.assertions.some(assertion => assertion.requirementId && !behaviorRequirements.has(assertion.requirementId)))
-            ctx.addIssue({ code: "custom", message: "Behavior assertions must link to existing requirements" });
+          if (
+            scenario.assertions.some(
+              (assertion) =>
+                assertion.requirementId &&
+                !behaviorRequirements.has(assertion.requirementId),
+            )
+          )
+            ctx.addIssue({
+              code: "custom",
+              message: "Behavior assertions must link to existing requirements",
+            });
       if (p.review) {
         const itemIds = new Set([
           ...(p.vehicle ? [p.vehicle.id] : []),

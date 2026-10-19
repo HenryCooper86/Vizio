@@ -136,6 +136,8 @@ export function Inspector({
             selection={editor.partSelection}
             poseEnabled={poseEnabled}
             disabledReason={disabledReason}
+            mode={mode}
+            materialRegions={materialRegions}
           />
         ) : editor.selectedIds.length > 1 ? (
           <MultiInspector

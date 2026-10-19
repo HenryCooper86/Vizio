@@ -156,6 +156,28 @@ it("marks evidence stale for Unicode edits and connected endpoint/interface chan
   p.connections[0].declaration = declaration;
   expect(evidenceFreshness(p, a)).toBe("stale");
 });
+
+it("keeps hardware evidence current for part materials but stales it for physical changes", () => {
+  const project = createProject("Part appearance evidence");
+  const robot = makeComponent("humanoid", { x: 0, y: 0 });
+  project.vehicle = null;
+  project.items = [robot];
+  project.review = emptyReview();
+  const assumption = {
+    ...fixture().review!.assumptions[0],
+    itemIds: [robot.id],
+    connectionIds: [],
+    requirementIds: [],
+  };
+  project.review.assumptions = [assumption];
+  assumption.evidenceSnapshot = evidenceFingerprint(project, assumption);
+  robot.partMaterials = {
+    head: { body: { preset: "steel", color: "#cc3377" } },
+  };
+  expect(evidenceFreshness(project, assumption)).toBe("current");
+  robot.physical = { body: "fixed", massKg: 2 };
+  expect(evidenceFreshness(project, assumption)).toBe("stale");
+});
 it("ignores disconnected edits for allocated evidence and restores its confirmation on Undo", () => {
   const p = fixture(),
     a = p.review!.assumptions[0];

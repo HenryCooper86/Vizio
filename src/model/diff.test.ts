@@ -82,12 +82,14 @@ it("reports material edits and resets as presentation changes, ignoring key orde
     body: { preset: "steel", color: "#abcdef", finish: "satin" },
     "finish:metal": { preset: "aluminium" },
   };
-  const expected = [{
-    id: `materials:${camera.id}`,
-    category: "presentation",
-    kind: "changed",
-    text: expect.stringContaining(camera.label),
-  }];
+  const expected = [
+    {
+      id: `materials:${camera.id}`,
+      category: "presentation",
+      kind: "changed",
+      text: expect.stringContaining(camera.label),
+    },
+  ];
   expect(revisionDiff(before, painted).changes).toEqual(expected);
   const reordered = structuredClone(painted);
   const reorderedItem = reordered.items[0];
@@ -98,6 +100,25 @@ it("reports material edits and resets as presentation changes, ignoring key orde
   };
   expect(revisionDiff(painted, reordered).changes).toEqual([]);
   expect(revisionDiff(painted, before).changes).toEqual(expected);
+});
+
+it("classifies robot-part material edits as presentation, not pose or physical changes", () => {
+  const before = createProject("Part material revisions");
+  const robot = makeComponent("humanoid", { x: 0, y: 0 });
+  before.items = [robot];
+  const after = structuredClone(before);
+  const changed = after.items[0];
+  if (changed.kind !== "component") throw Error("fixture");
+  changed.partMaterials = {
+    head: { body: { color: "#cc3377", preset: "steel" } },
+  };
+  expect(revisionDiff(before, after).changes).toEqual([
+    expect.objectContaining({
+      id: `materials:${robot.id}`,
+      category: "presentation",
+    }),
+  ]);
+  expect(revisionDiff(before, after).poseChanges).toEqual([]);
 });
 
 function reviewFixture() {

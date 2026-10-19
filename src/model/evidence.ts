@@ -77,6 +77,10 @@ export function evidenceFingerprint(
     .map(({ color: _color, locked: _locked, groupId: _group, ...item }) => {
       if (item.kind === "note") return item;
       const { materials: _materials, ...design } = item;
+      if (design.kind === "component") {
+        const { partMaterials: _partMaterials, ...visualFree } = design;
+        return visualFree;
+      }
       return design;
     })
     .sort((a, b) => a.id.localeCompare(b.id));
@@ -97,7 +101,17 @@ export function evidenceFingerprint(
     budget: project.budget,
     motion: project.motion,
     behavior: project.behavior?.models
-      .filter(model => unallocated || model.scenarios.some(scenario => scenario.assertions.some(assertion => assertion.requirementId && assumption.requirementIds.includes(assertion.requirementId))))
+      .filter(
+        (model) =>
+          unallocated ||
+          model.scenarios.some((scenario) =>
+            scenario.assertions.some(
+              (assertion) =>
+                assertion.requirementId &&
+                assumption.requirementIds.includes(assertion.requirementId),
+            ),
+          ),
+      )
       .map(behaviorSemanticModel),
   };
   return bytesToHex(

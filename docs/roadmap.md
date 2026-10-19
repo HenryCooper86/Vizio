@@ -58,6 +58,11 @@ See the README for workflows and limits, and verification notes for exercised ch
 
 Explicit version-1 Aluminium, Steel, ABS plastic, Rubber and Glass presets provide illustrative density and contact assumptions, separate from visual appearance. Per-field manual overrides take precedence. A total-mass override wins over a disclosed density × explicitly entered material-volume estimate; geometry never supplies volume. Inspector, run preflight and engineering reports share effective-profile resolution, preserve unknowns and block unsupported masses. Root-only mounted-compound ownership, locks, preview/Keep/Reset and Undo behavior are unchanged. See [physical material workflow](../README.md#physical-material-presets) and verification notes. This is not measured material-pair data, deformable-material modeling or a safety solver.
 
+## Built locally: robot-part visual materials
+
+Named robot parts now have independent preset, color and finish overrides, layered field by field over the asset's visual materials. Part/region reset restores inheritance; whole-asset reset clears both layers. The existing part tree, inspector, immutable history and schema-5 document flows carry the feature. Renderer replacements stay scoped to the edited part, while physics profiles, joint relationships and hardware-evidence freshness remain independent. See [robot-part material workflow](../README.md#robot-part-materials) and verification notes. Texture authoring and per-link physical simulation are not included.
+
+
 
 ## Built: executable behavior models
 

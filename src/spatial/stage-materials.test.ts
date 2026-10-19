@@ -106,6 +106,11 @@ function semanticMaterial(root: T.Object3D, finish: string) {
   return found;
 }
 
+/** The single material a mesh displays; test fixtures never use arrays. */
+function materialOf(mesh: T.Mesh): T.Material {
+  const material = mesh.material;
+  return (Array.isArray(material) ? material[0] : material) as T.Material;
+}
 function hexOf(material: T.Material) {
   return `#${(material as T.MeshStandardMaterial).color.getHexString()}`;
 }
@@ -223,5 +228,108 @@ describe("stage saved materials", () => {
     const lens = semanticMaterial(root, "glass");
     expect(hexOf(lens)).toBe("#22414d");
     expect((lens as T.MeshStandardMaterial).roughness).toBeCloseTo(0.2);
+  });
+});
+
+/** First displayed mesh owned by a robot part; ownership follows ancestry. */
+function partMesh(root: T.Object3D, partId: string, name?: string) {
+  let found: T.Mesh | undefined;
+  root.traverse((object) => {
+    if (found) return;
+    const mesh = object as T.Mesh;
+    if (!mesh.isMesh) return;
+    const owned =
+      mesh.userData.robotPartId === partId ||
+      mesh.parent?.userData.robotPartId === partId;
+    if (name !== undefined ? owned && mesh.name === name : owned) found = mesh;
+  });
+  if (!found) throw Error(`no mesh for part ${partId}`);
+  return found!;
+}
+
+describe("stage robot part materials", () => {
+  it("paints one saved part and reports root plus tagged part regions", () => {
+    vi.spyOn(AuthoredModelLibrary.prototype, "has").mockReturnValue(false);
+    const project = createProject();
+    const robot = makeComponent("humanoid", { x: 500, y: 320 });
+    project.items.push(robot);
+    robot.partMaterials = { head: { body: { color: "#ff3355" } } };
+    stage.update(project, [robot.id]);
+    const root = stage.getCollisionRoots().get(robot.id)!;
+    const head = partMesh(root, "head", "head");
+    const torso = partMesh(root, "torso", "shell");
+    expect(hexOf(materialOf(head))).toBe("#ff3355");
+    expect(hexOf(materialOf(torso))).toBe("#dce6ec");
+    expect(head.material).not.toBe(torso.material);
+
+    stage.update(project, [robot.id], {
+      itemId: robot.id,
+      partId: "head",
+    });
+    const regions = reportedRegions()[robot.id];
+    const tagged = regions.filter((region) => region.partId === "head");
+    const untagged = regions.filter((region) => region.partId === undefined);
+    expect(untagged.map((region) => region.id)).toContain("body");
+    expect(tagged.map((region) => region.id)).toContain("body");
+    expect(tagged.map((region) => region.id)).toContain("finish:glass");
+    expect(tagged.every((region) => region.partId === "head")).toBe(true);
+
+    stage.update(project, [robot.id]);
+    const cleared = reportedRegions()[robot.id];
+    expect(cleared.every((region) => region.partId === undefined)).toBe(true);
+    expect(cleared.map((region) => region.id)).toEqual(
+      untagged.map((region) => region.id),
+    );
+  });
+
+  it("re-applies part choices when an async authored model replaces the preview", async () => {
+    const source = new T.Group();
+    const paint = new T.MeshPhysicalMaterial({
+      color: "#7a82aa",
+      metalness: 0.2,
+      roughness: 0.5,
+    });
+    paint.name = "paint";
+    const headGroup = new T.Group();
+    headGroup.userData.robotPartId = "head";
+    headGroup.add(new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.5), paint));
+    const torsoGroup = new T.Group();
+    torsoGroup.userData.robotPartId = "torso";
+    torsoGroup.add(new T.Mesh(new T.BoxGeometry(1, 1.2, 0.7), paint));
+    source.add(headGroup, torsoGroup);
+    vi.spyOn(AuthoredModelLibrary.prototype, "has").mockReturnValue(true);
+    vi.spyOn(AuthoredModelLibrary.prototype, "load").mockImplementation(
+      async (_asset: string, color: string, style: RenderStyle) =>
+        cloneAuthoredModel(source, color, style),
+    );
+    const project = createProject();
+    const robot = makeComponent("humanoid", { x: 500, y: 320 });
+    project.items.push(robot);
+    robot.partMaterials = {
+      head: { body: { preset: "aluminium", color: "#9aa4ad" } },
+    };
+    stage.update(project, [robot.id], {
+      itemId: robot.id,
+      partId: "head",
+    });
+    await vi.waitFor(() => {
+      expect(
+        reportedRegions()
+          [robot.id].filter((region) => region.partId === "head")
+          .map((region) => region.id),
+      ).toEqual(["body"]);
+    });
+    const root = stage.getCollisionRoots().get(robot.id)!;
+    const torso = partMesh(root, "torso");
+    const head = partMesh(root, "head");
+    expect(hexOf(materialOf(head))).toBe("#9aa4ad");
+    expect((materialOf(head) as T.MeshPhysicalMaterial).metalness).toBeCloseTo(
+      0.92,
+    );
+    expect(hexOf(materialOf(torso))).toBe("#246bce"); // authored paint = item color
+    expect((materialOf(torso) as T.MeshPhysicalMaterial).metalness).toBeCloseTo(
+      0.2,
+    );
+    expect(head.material).not.toBe(torso.material);
   });
 });

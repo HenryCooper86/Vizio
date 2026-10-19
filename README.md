@@ -68,11 +68,20 @@ Vehicles use detailed technical illustrations in 2D and procedural models with s
 
 In **3D**, select a whole asset and open **Properties → 3D materials**. On narrow screens, use **Studio tools → Open properties**. Choose a reported **Material region**, then Original, Painted metal, Aluminium, Steel, Plastic, Rubber, or Glass. Color and Matte/Satin/Polished finish are independent overrides. Color commits when the picker loses focus; Escape cancels its draft.
 
-**Body** changes only painted body surfaces, not lenses, tires, trim or lamps. Other semantic finishes and named/unnamed uploaded-model regions appear only when present in the rendered model. Glass uses physical transmission, including edited standard/unlit GLB materials. Original clears the preset alone; **Default** clears that color/finish override. **Reset region** removes all overrides for that region; **Reset all materials** restores the asset's original materials without changing its layout color.
+**Body** changes only painted body surfaces, not lenses, tires, trim or lamps. Other semantic finishes and named/unnamed uploaded-model regions appear only when present in the rendered model. Glass uses physical transmission, including edited standard/unlit GLB materials. Original clears the preset alone; **Default** clears that color/finish override. **Reset region** removes the asset-level overrides for that region, preserving part overrides; **Reset all materials** clears both asset and robot-part overrides without changing the layout color.
 
 Box-select or Shift-select multiple assets to apply one undoable edit. Region coverage counts identify partial selections; uploaded slots are shared only by instances of the same model. Locked assets and notes are skipped. Unlock the vehicle before editing its materials. Unavailable saved regions remain removable, not silently reassigned. Changing the platform model clears its source-specific slot overrides while preserving semantic choices; view-only changes preserve all choices. Each asset supports up to 128 saved region overrides.
 
 Materials survive duplication, project saving and JSON/bundle import/export. CAD remains neutral and Stylized keeps simplified matte shading; Realistic displays the physical finishes. The 2D layout color stays separate. These are **visual materials only**: they do not change mass, friction, collision geometry, simulation behavior or hardware-evidence freshness.
+
+#### Robot-part materials
+
+In **3D**, expand a robot under **On the canvas** and select a named part, or click that part in the scene. **Properties → [Part] materials** edits only that part's reported regions. Fixed parts can be styled too; joints and physical profiles remain separate.
+
+Preset, color and finish inherit independently: **original model → whole asset → selected part**. An unset part field follows later asset edits; a field explicitly set on the part keeps its own choice. Joint parent/child relationships do not propagate part overrides to other links. **Inherit** clears the part's color, **Inherit asset region** removes its region override, and **Reset part materials** restores inheritance for all regions on that part. The breadcrumb returns to whole-asset controls.
+
+Part overrides support Undo/Redo and the same save, duplicate and portable-document flows as asset materials. Each part accepts up to 128 saved regions, with 512 total part-region overrides per robot. Locked robots cannot be edited; part material controls also disable while a preview or presentation owns the scene. CAD remains neutral, and Realistic shows the inherited or overridden finishes.
+
 
 ### Collision checking
 

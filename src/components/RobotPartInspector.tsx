@@ -6,18 +6,24 @@ import type { RobotPartSelection } from "../robotics/types";
 import { robotAssembly } from "../robotics/registry";
 import { useJointGesture } from "../robotics/useJointGesture";
 import { NumberField } from "./Fields";
+import { MaterialFields } from "./MaterialFields";
+import type { MaterialRegionMap } from "../model/materials";
 export function RobotPartInspector({
   editor,
   item,
   selection,
   poseEnabled,
   disabledReason,
+  mode = "2d",
+  materialRegions = {},
 }: {
   editor: Editor;
   item: ComponentItem;
   selection: RobotPartSelection;
   poseEnabled: boolean;
   disabledReason?: string;
+  mode?: "2d" | "3d";
+  materialRegions?: MaterialRegionMap;
 }) {
   const rig = robotAssembly(item.asset)!,
     part = rig.parts.find((p) => p.id === selection.partId)!,
@@ -53,6 +59,15 @@ export function RobotPartInspector({
           ? `Attached to ${rig.parts.find((p) => p.id === part.parentId)?.label}`
           : "Robot root"}
       </p>
+      <MaterialFields
+        editor={editor}
+        items={[item]}
+        mode={mode}
+        partId={selection.partId}
+        partLabel={part.label}
+        materialRegions={materialRegions}
+        disabled={!poseEnabled}
+      />
       {!controls.length && (
         <p>This part is fixed. Select a jointed part to pose it.</p>
       )}

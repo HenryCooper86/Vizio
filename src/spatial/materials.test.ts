@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as T from "three";
 import { box, group, mesh } from "./modeling";
+import { buildRobotics } from "./roboticsParts";
 import { cloneAuthoredModel } from "./authoredModels";
 import { StageMaterials, collectMaterialRegions } from "./materials";
 import type { MaterialPreset } from "../model/materials";
@@ -9,6 +10,11 @@ function colorOf(material: T.Material) {
   return `#${(material as T.MeshStandardMaterial).color.getHexString()}`;
 }
 
+/** The single material a mesh displays; test fixtures never use arrays. */
+function materialOf(mesh: T.Mesh): T.Material {
+  const material = mesh.material;
+  return (Array.isArray(material) ? material[0] : material) as T.Material;
+}
 function look(material: T.Material) {
   const physical = material as T.MeshPhysicalMaterial;
   return {
@@ -45,15 +51,7 @@ function proceduralFixture() {
     1.3,
     "rubber",
   );
-  mesh(
-    g,
-    new T.SphereGeometry(0.09, 12, 8),
-    "#e5f5ff",
-    0,
-    0.55,
-    -1.95,
-    "lamp",
-  );
+  mesh(g, new T.SphereGeometry(0.09, 12, 8), "#e5f5ff", 0, 0.55, -1.95, "lamp");
   return g;
 }
 
@@ -92,10 +90,12 @@ describe("material regions", () => {
 
   it("labels semantic regions and unnamed slots deterministically", () => {
     const stage = new StageMaterials();
-    const instance = cloneAuthoredModel(authoredSource(), "#7a82aa", "realistic");
-    expect(
-      stage.regionsOf(instance).map((r) => [r.id, r.label]),
-    ).toEqual([
+    const instance = cloneAuthoredModel(
+      authoredSource(),
+      "#7a82aa",
+      "realistic",
+    );
+    expect(stage.regionsOf(instance).map((r) => [r.id, r.label])).toEqual([
       ["body", "Body"],
       ["slot:0", "Material 1"],
     ]);
@@ -187,9 +187,9 @@ describe("saved material overrides", () => {
       { body: { preset: "painted-metal", finish: "matte" } },
       "realistic",
     );
-    expect((regionMaterial(g, "body") as T.MeshPhysicalMaterial).roughness).toBeCloseTo(
-      0.88,
-    );
+    expect(
+      (regionMaterial(g, "body") as T.MeshPhysicalMaterial).roughness,
+    ).toBeCloseTo(0.88);
   });
 
   it("resets to the authored instance look, including lamp glow", () => {
@@ -213,28 +213,39 @@ describe("saved material overrides", () => {
     expect(look(regionMaterial(g, "finish:lamp"))).toEqual(lampBefore);
   });
 
-  it.each(["standard", "unlit"] as const)("supports physical glass on %s uploads and restores Original", (kind) => {
-    const g = new T.Group();
-    const original = kind === "standard"
-      ? new T.MeshStandardMaterial({ color: "#8899aa", metalness: 0.2, roughness: 0.5 })
-      : new T.MeshBasicMaterial({ color: "#8899aa" });
-    const shell = new T.Mesh(new T.BoxGeometry(1, 1, 1), original);
-    g.add(shell);
-    const stage = new StageMaterials();
-    stage.apply(g, { "slot:0": { preset: "glass", finish: "matte" } });
-    const glass = shell.material as T.MeshPhysicalMaterial;
-    expect(glass.isMeshPhysicalMaterial).toBe(true);
-    expect(glass.transmission).toBeCloseTo(0.62);
-    expect(glass.roughness).toBeCloseTo(0.55);
-    stage.apply(g, undefined);
-    expect(shell.material).toBe(original);
-    expect(colorOf(shell.material)).toBe("#8899aa");
-    expect(original.transparent).toBe(false);
-  });
+  it.each(["standard", "unlit"] as const)(
+    "supports physical glass on %s uploads and restores Original",
+    (kind) => {
+      const g = new T.Group();
+      const original =
+        kind === "standard"
+          ? new T.MeshStandardMaterial({
+              color: "#8899aa",
+              metalness: 0.2,
+              roughness: 0.5,
+            })
+          : new T.MeshBasicMaterial({ color: "#8899aa" });
+      const shell = new T.Mesh(new T.BoxGeometry(1, 1, 1), original);
+      g.add(shell);
+      const stage = new StageMaterials();
+      stage.apply(g, { "slot:0": { preset: "glass", finish: "matte" } });
+      const glass = shell.material as T.MeshPhysicalMaterial;
+      expect(glass.isMeshPhysicalMaterial).toBe(true);
+      expect(glass.transmission).toBeCloseTo(0.62);
+      expect(glass.roughness).toBeCloseTo(0.55);
+      stage.apply(g, undefined);
+      expect(shell.material).toBe(original);
+      expect(colorOf(shell.material)).toBe("#8899aa");
+      expect(original.transparent).toBe(false);
+    },
+  );
 
   it("lets an opaque preset replace an originally transparent glass region", () => {
     const g = proceduralFixture();
-    const original = regionMaterial(g, "finish:glass") as T.MeshPhysicalMaterial;
+    const original = regionMaterial(
+      g,
+      "finish:glass",
+    ) as T.MeshPhysicalMaterial;
     original.transmission = 0.8;
     original.opacity = 0.5;
     original.transparent = true;
@@ -257,7 +268,12 @@ describe("saved material overrides", () => {
 
   it("ignores hidden and helper subtrees without shifting editable slots", () => {
     const root = new T.Group();
-    for (const flag of ["noPick", "explosionExclude", "collisionVolume", "hidden"]) {
+    for (const flag of [
+      "noPick",
+      "explosionExclude",
+      "collisionVolume",
+      "hidden",
+    ]) {
       const helper = new T.Group();
       if (flag === "hidden") helper.visible = false;
       else helper.userData[flag] = true;
@@ -267,7 +283,9 @@ describe("saved material overrides", () => {
     const model = new T.Mesh(new T.BoxGeometry(), new T.MeshStandardMaterial());
     model.material.name = "Housing";
     root.add(model);
-    expect(new StageMaterials().regionsOf(root)).toEqual([{ id: "slot:0", label: "Housing" }]);
+    expect(new StageMaterials().regionsOf(root)).toEqual([
+      { id: "slot:0", label: "Housing" },
+    ]);
   });
 });
 
@@ -335,14 +353,18 @@ describe("instance isolation and stability", () => {
 
   it("preserves semantic extras and arbitrary slot identity across CAD conversion", () => {
     const source = authoredSource();
-    const paint = (source.getObjectByName("body") as T.Mesh).material as T.Material;
+    const paint = (source.getObjectByName("body") as T.Mesh)
+      .material as T.Material;
     paint.name = "Housing";
     paint.userData.finish = "paint";
     const stage = new StageMaterials();
     const realistic = cloneAuthoredModel(source, "#7a82aa", "realistic");
     const cad = cloneAuthoredModel(source, "#7a82aa", "cad");
     expect(stage.regionsOf(realistic)).toEqual(stage.regionsOf(cad));
-    expect(stage.regionsOf(cad).map((region) => region.id)).toEqual(["body", "slot:0"]);
+    expect(stage.regionsOf(cad).map((region) => region.id)).toEqual([
+      "body",
+      "slot:0",
+    ]);
   });
 
   it("reports only visible material-array entries referenced by drawn groups", () => {
@@ -352,20 +374,30 @@ describe("instance isolation and stability", () => {
     geometry.addGroup(0, 6, 1);
     const unused = new T.MeshStandardMaterial({ name: "Unused" });
     const drawn = new T.MeshStandardMaterial({ name: "Housing" });
-    const hidden = new T.MeshStandardMaterial({ name: "Hidden", visible: false });
+    const hidden = new T.MeshStandardMaterial({
+      name: "Hidden",
+      visible: false,
+    });
     geometry.addGroup(6, 6, 2);
     root.add(new T.Mesh(geometry, [unused, drawn, hidden]));
-    expect(new StageMaterials().regionsOf(root)).toEqual([{ id: "slot:0", label: "Housing" }]);
+    expect(new StageMaterials().regionsOf(root)).toEqual([
+      { id: "slot:0", label: "Housing" },
+    ]);
   });
 
   it("releases masked maps on destruction without double-disposing shared maps", () => {
     const root = new T.Group();
     const unique = new T.Texture();
     const shared = new T.Texture();
-    let uniqueDisposals = 0, sharedDisposals = 0;
+    let uniqueDisposals = 0,
+      sharedDisposals = 0;
     unique.addEventListener("dispose", () => uniqueDisposals++);
     shared.addEventListener("dispose", () => sharedDisposals++);
-    const material = new T.MeshStandardMaterial({ roughnessMap: unique, metalnessMap: shared, map: shared });
+    const material = new T.MeshStandardMaterial({
+      roughnessMap: unique,
+      metalnessMap: shared,
+      map: shared,
+    });
     root.add(new T.Mesh(new T.BoxGeometry(), material));
     const stage = new StageMaterials();
     stage.apply(root, { "slot:0": { preset: "steel" } });
@@ -374,5 +406,407 @@ describe("instance isolation and stability", () => {
     expect(sharedDisposals).toBe(0);
     stage.invalidate(root);
     expect(uniqueDisposals).toBe(1);
+  });
+});
+
+/** Humanoid rig: every shell solid of every link shares one paint material. */
+function humanoidRoot() {
+  const root = new T.Group();
+  buildRobotics(root, "humanoid", "#246BCE");
+  return root;
+}
+
+function robotMesh(root: T.Object3D, partId: string, name: string) {
+  let found: T.Mesh | undefined;
+  root.traverse((object) => {
+    const mesh = object as T.Mesh;
+    if (found || !mesh.isMesh) return;
+    if (mesh.userData.robotPartId === partId && mesh.name === name)
+      found = mesh;
+  });
+  if (!found) throw Error(`no ${name} mesh on part ${partId}`);
+  return found!;
+}
+
+/** Authored-style source whose parts are tagged on groups, not meshes. */
+function authoredPartsSource() {
+  const scene = new T.Group();
+  const paint = new T.MeshPhysicalMaterial({
+    color: "#7a82aa",
+    metalness: 0.2,
+    roughness: 0.5,
+  });
+  paint.name = "paint";
+  const head = new T.Group();
+  head.userData.robotPartId = "head";
+  head.add(new T.Mesh(new T.BoxGeometry(0.6, 0.5, 0.5), paint));
+  const torso = new T.Group();
+  torso.userData.robotPartId = "torso";
+  torso.add(new T.Mesh(new T.BoxGeometry(1, 1.2, 0.7), paint));
+  scene.add(head, torso);
+  return scene;
+}
+
+/** Ownership follows the nearest part ancestor when meshes are untagged. */
+function meshOfPart(root: T.Object3D, partId: string) {
+  let found: T.Mesh | undefined;
+  root.traverse((object) => {
+    if (found) return;
+    const mesh = object as T.Mesh;
+    if (!mesh.isMesh) return;
+    for (let node: T.Object3D | null = mesh; node; node = node.parent) {
+      if (node.userData.robotPartId === partId) {
+        found = mesh;
+        return;
+      }
+    }
+  });
+  if (!found) throw Error(`no mesh owned by part ${partId}`);
+  return found!;
+}
+
+describe("robot part overrides", () => {
+  it("forks a shared original for one part without recoloring its siblings", () => {
+    // Authored instances dedupe one paint clone across every mesh, so Head
+    // and Torso genuinely share the original this test must fork.
+    const root = cloneAuthoredModel(
+      authoredPartsSource(),
+      "#7a82aa",
+      "realistic",
+    );
+    const head = meshOfPart(root, "head");
+    const torso = meshOfPart(root, "torso");
+    expect(materialOf(head)).toBe(materialOf(torso)); // one shared paint
+    const shared = materialOf(head);
+    let sharedDisposals = 0;
+    shared.addEventListener("dispose", () => sharedDisposals++);
+    const stage = new StageMaterials();
+    stage.apply(root, undefined, "realistic", {
+      head: { body: { color: "#ff3355" } },
+    });
+    expect(colorOf(materialOf(head))).toBe("#ff3355");
+    expect(colorOf(materialOf(torso))).toBe("#7a82aa");
+    expect(materialOf(head)).not.toBe(materialOf(torso));
+    expect(materialOf(torso)).toBe(shared);
+    expect(sharedDisposals).toBe(0); // Torso still renders the original
+    stage.apply(root, undefined, "realistic", undefined);
+    expect(materialOf(head)).toBe(shared); // reset restores the sharing
+    expect(colorOf(materialOf(head))).toBe("#7a82aa");
+    expect(sharedDisposals).toBe(0);
+  });
+
+  it("inherits unset root fields and propagates root changes into the part", () => {
+    const root = humanoidRoot();
+    const head = robotMesh(root, "head", "head");
+    const torso = robotMesh(root, "torso", "shell");
+    const stage = new StageMaterials();
+    const rootMaterials = {
+      body: { color: "#123456" as const, finish: "matte" as const },
+    };
+    stage.apply(root, rootMaterials, "realistic");
+    stage.apply(root, rootMaterials, "realistic", {
+      head: { body: { color: "#ff3355" } },
+    });
+    expect(colorOf(materialOf(head))).toBe("#ff3355");
+    expect((materialOf(head) as T.MeshPhysicalMaterial).roughness).toBeCloseTo(
+      0.88,
+    );
+    expect(colorOf(materialOf(torso))).toBe("#123456");
+    const polished = {
+      body: { color: "#123456", finish: "polished" as const },
+    };
+    stage.apply(root, polished, "realistic", {
+      head: { body: { color: "#ff3355" } },
+    });
+    expect(colorOf(materialOf(head))).toBe("#ff3355");
+    expect((materialOf(head) as T.MeshPhysicalMaterial).roughness).toBeCloseTo(
+      0.14,
+    );
+    expect((materialOf(torso) as T.MeshPhysicalMaterial).roughness).toBeCloseTo(
+      0.14,
+    );
+    stage.apply(root, polished, "realistic", {});
+    expect(colorOf(materialOf(head))).toBe("#123456");
+    stage.apply(root, undefined, "realistic", undefined);
+    expect(colorOf(materialOf(head))).toBe("#dce6ec");
+  });
+
+  it("isolates part edits from sibling instances and the cached source", () => {
+    const source = authoredPartsSource();
+    const a = cloneAuthoredModel(source, "#7a82aa", "realistic");
+    const b = cloneAuthoredModel(source, "#7a82aa", "realistic");
+    new StageMaterials().apply(a, undefined, "realistic", {
+      head: { body: { color: "#ff8800", finish: "polished" } },
+    });
+    expect(colorOf(materialOf(meshOfPart(a, "head")))).toBe("#ff8800");
+    expect(
+      (materialOf(meshOfPart(a, "head")) as T.MeshPhysicalMaterial).roughness,
+    ).toBeCloseTo(0.14);
+    expect(colorOf(materialOf(meshOfPart(a, "torso")))).toBe("#7a82aa");
+    expect(colorOf(materialOf(meshOfPart(b, "head")))).toBe("#7a82aa");
+    const sourcePaint = materialOf(
+      source.children[0].children[0] as T.Mesh,
+    ) as T.MeshPhysicalMaterial;
+    expect(colorOf(sourcePaint)).toBe("#7a82aa");
+    expect(sourcePaint.roughness).toBeCloseTo(0.5);
+  });
+
+  it("keys part regions by root slot ids so saved edits hit their region", () => {
+    const root = new T.Group();
+    const alpha = new T.MeshStandardMaterial({ name: "Alpha" });
+    const beta = new T.MeshStandardMaterial({ name: "Beta" });
+    const gamma = new T.MeshStandardMaterial({ name: "Gamma" });
+    const torsoGroup = new T.Group();
+    torsoGroup.userData.robotPartId = "torso";
+    const gammaMesh = new T.Mesh(new T.BoxGeometry(), gamma);
+    torsoGroup.add(gammaMesh);
+    const headGroup = new T.Group();
+    headGroup.userData.robotPartId = "head";
+    const alphaMesh = new T.Mesh(new T.BoxGeometry(), alpha);
+    headGroup.add(alphaMesh);
+    headGroup.add(new T.Mesh(new T.BoxGeometry(), beta));
+    root.add(torsoGroup, headGroup);
+    const stage = new StageMaterials();
+    expect(stage.regionsOf(root).map((region) => region.label)).toEqual([
+      "Gamma",
+      "Alpha",
+      "Beta",
+    ]);
+    // Part scope keeps the root ids: head owns slot:1/slot:2, never a
+    // renumbered slot:0 that a saved override could not resolve.
+    expect(
+      stage.regionsOf(root, "head").map((region) => [region.id, region.label]),
+    ).toEqual([
+      ["slot:1", "Alpha"],
+      ["slot:2", "Beta"],
+    ]);
+    expect(stage.regionsOf(root, "torso").map((region) => region.id)).toEqual([
+      "slot:0",
+    ]);
+    stage.apply(root, undefined, "realistic", {
+      head: { "slot:1": { color: "#ff0000" }, "slot:9": { color: "#00ff00" } },
+    });
+    expect(colorOf(materialOf(alphaMesh))).toBe("#ff0000");
+    expect(alphaMesh.material).not.toBe(alpha); // its own replacement
+    expect(gammaMesh.material).toBe(gamma); // head owns no slot:0; untouched
+    expect(colorOf(gamma)).toBe("#ffffff"); // disjoint unknown slots stay no-ops
+    // First part selection after the fork still reports the original
+    // traversal identities, and the root report is unchanged.
+    expect(stage.regionsOf(root, "head").map((region) => region.id)).toEqual([
+      "slot:1",
+      "slot:2",
+    ]);
+    expect(stage.regionsOf(root).map((region) => region.id)).toEqual([
+      "slot:0",
+      "slot:1",
+      "slot:2",
+    ]);
+  });
+
+  it("reports part-scoped regions tagged, root reports stay untagged", () => {
+    const root = humanoidRoot();
+    const stage = new StageMaterials();
+    const rootIds = stage.regionsOf(root).map((region) => region.id);
+    expect(rootIds).toContain("body");
+    expect(rootIds).toContain("finish:rubber"); // soles live on the feet
+    expect(
+      stage.regionsOf(root).every((region) => region.partId === undefined),
+    ).toBe(true);
+    stage.apply(root, undefined, "realistic", {
+      head: { body: { color: "#ff3355" } },
+    });
+    expect(stage.regionsOf(root).map((region) => region.id)).toEqual(rootIds);
+    const headRegions = stage.regionsOf(root, "head");
+    expect(headRegions.every((region) => region.partId === "head")).toBe(true);
+    expect(headRegions.map((region) => region.id)).toContain("body");
+    expect(headRegions.map((region) => region.id)).toContain("finish:glass");
+    expect(headRegions.map((region) => region.id)).not.toContain(
+      "finish:rubber",
+    );
+    expect(headRegions.every((region) => rootIds.includes(region.id))).toBe(
+      true,
+    );
+  });
+
+  it("upgrades one part's unlit original while its sibling stays unlit", () => {
+    const root = new T.Group();
+    const shared = new T.MeshBasicMaterial({ color: "#8899aa" });
+    const head = new T.Group();
+    head.userData.robotPartId = "head";
+    const headMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    head.add(headMesh);
+    const torso = new T.Group();
+    torso.userData.robotPartId = "torso";
+    const torsoMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    torso.add(torsoMesh);
+    root.add(head, torso);
+    const stage = new StageMaterials();
+    stage.apply(root, undefined, "realistic", {
+      head: { "slot:0": { preset: "glass", finish: "matte" } },
+    });
+    const glass = materialOf(headMesh) as T.MeshPhysicalMaterial;
+    expect(glass.isMeshPhysicalMaterial).toBe(true);
+    expect(glass.transmission).toBeCloseTo(0.62);
+    expect(torsoMesh.material).toBe(shared);
+    expect(colorOf(materialOf(torsoMesh))).toBe("#8899aa");
+    stage.apply(root, undefined, "realistic", undefined);
+    expect(headMesh.material).toBe(shared);
+  });
+
+  it("disposes a part's detached replacement once and keeps shared originals", () => {
+    const root = new T.Group();
+    const shared = new T.MeshPhysicalMaterial({
+      color: "#7a82aa",
+      metalness: 0.2,
+      roughness: 0.5,
+      name: "paint",
+    });
+    const head = new T.Group();
+    head.userData.robotPartId = "head";
+    const headMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    head.add(headMesh);
+    const torso = new T.Group();
+    torso.userData.robotPartId = "torso";
+    const torsoMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    torso.add(torsoMesh);
+    root.add(head, torso);
+    const stage = new StageMaterials();
+    stage.apply(root, undefined, "realistic", {
+      head: { body: { color: "#ff3355" } },
+    });
+    const first = materialOf(headMesh);
+    expect(materialOf(torsoMesh)).toBe(shared);
+    let firstDisposals = 0,
+      sharedDisposals = 0;
+    first.addEventListener("dispose", () => firstDisposals++);
+    shared.addEventListener("dispose", () => sharedDisposals++);
+    stage.apply(root, undefined, "realistic", {
+      head: { body: { color: "#00ff99" } },
+    });
+    expect(materialOf(headMesh)).toBe(first); // edits update the fork in place
+    expect(colorOf(first)).toBe("#00ff99");
+    expect(firstDisposals).toBe(0);
+    stage.apply(root, undefined, "realistic", undefined);
+    expect(firstDisposals).toBe(1); // the detached fork is disposed once
+    expect(materialOf(headMesh)).toBe(shared);
+    expect(materialOf(torsoMesh)).toBe(shared);
+    expect(sharedDisposals).toBe(0); // the still-shared original survives
+  });
+
+  it("keeps per-part styling rules across concept styles", () => {
+    const source = authoredPartsSource();
+    const stylized = cloneAuthoredModel(source, "#7a82aa", "stylized");
+    new StageMaterials().apply(stylized, undefined, "stylized", {
+      head: { body: { preset: "steel", color: "#123456" } },
+    });
+    const stylizedHead = materialOf(
+      meshOfPart(stylized, "head"),
+    ) as T.MeshPhysicalMaterial;
+    expect(colorOf(stylizedHead)).toBe("#123456");
+    expect(stylizedHead.metalness).toBe(0); // stylized flattens reflections
+    expect(colorOf(materialOf(meshOfPart(stylized, "torso")))).toBe("#7a82aa");
+    const cad = cloneAuthoredModel(source, "#7a82aa", "cad");
+    new StageMaterials().apply(cad, undefined, "cad", {
+      head: { body: { color: "#123456" } },
+    });
+    const cadHead = materialOf(meshOfPart(cad, "head")) as T.MeshBasicMaterial;
+    expect(cadHead).toBe(materialOf(meshOfPart(cad, "torso"))); // CAD stays neutral
+    expect(cadHead.color.getHexString()).toBe("edf3f7");
+    expect("metalness" in cadHead).toBe(false);
+  });
+
+  it("releases a part's masked maps only once no scope displays them", () => {
+    const root = new T.Group();
+    const unique = new T.Texture();
+    let disposals = 0;
+    unique.addEventListener("dispose", () => disposals++);
+    const original = new T.MeshStandardMaterial({
+      color: "#8899aa",
+      roughnessMap: unique,
+    });
+    const head = new T.Group();
+    head.userData.robotPartId = "head";
+    head.add(new T.Mesh(new T.BoxGeometry(), original));
+    const torso = new T.Group();
+    torso.userData.robotPartId = "torso";
+    torso.add(new T.Mesh(new T.BoxGeometry(), original));
+    root.add(head, torso);
+    const stage = new StageMaterials();
+    stage.apply(root, undefined, "realistic", {
+      head: { "slot:0": { preset: "steel" } },
+    });
+    stage.invalidate(root);
+    expect(disposals).toBe(0); // Torso still renders the original's map
+    // After the part fork, re-collection numbers the fork and the still
+    // displayed original as separate slots; steel both so no scope keeps
+    // rendering the original's map.
+    stage.apply(
+      root,
+      { "slot:0": { preset: "steel" }, "slot:1": { preset: "steel" } },
+      "realistic",
+      undefined,
+    );
+    stage.invalidate(root);
+    expect(disposals).toBe(1);
+    stage.invalidate(root);
+    expect(disposals).toBe(1);
+  });
+
+  it("releases a detached Head root replacement without disposing Torso's material", () => {
+    const root = new T.Group();
+    const headPaint = new T.MeshPhysicalMaterial({ name: "paint" });
+    const torsoPaint = new T.MeshPhysicalMaterial({ name: "paint" });
+    const head = new T.Mesh(new T.BoxGeometry(), headPaint);
+    head.userData.robotPartId = "head";
+    const torso = new T.Mesh(new T.BoxGeometry(), torsoPaint);
+    torso.userData.robotPartId = "torso";
+    root.add(head, torso);
+    const stage = new StageMaterials();
+    const steel = { body: { preset: "steel" as const } };
+    stage.apply(root, steel, "realistic");
+    const previousHead = materialOf(head);
+    const previousTorso = materialOf(torso);
+    let headDisposals = 0;
+    let torsoDisposals = 0;
+    previousHead.addEventListener("dispose", () => headDisposals++);
+    previousTorso.addEventListener("dispose", () => torsoDisposals++);
+    stage.apply(root, steel, "realistic", {
+      head: { body: { color: "#cc3377" } },
+    });
+    expect(headDisposals).toBe(1);
+    expect(torsoDisposals).toBe(0);
+    expect(colorOf(materialOf(head))).toBe("#cc3377");
+    expect((materialOf(torso) as T.MeshPhysicalMaterial).metalness).toBeCloseTo(1);
+  });
+
+  it("disposes a shared original at most once when scopes collapse and rebuild", () => {
+    const root = new T.Group();
+    const shared = new T.MeshPhysicalMaterial({ name: "paint" });
+    const head = new T.Group();
+    head.userData.robotPartId = "head";
+    const headMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    head.add(headMesh);
+    const torso = new T.Group();
+    torso.userData.robotPartId = "torso";
+    const torsoMesh = new T.Mesh(new T.BoxGeometry(), shared);
+    torso.add(torsoMesh);
+    root.add(head, torso);
+    let disposals = 0;
+    shared.addEventListener("dispose", () => disposals++);
+    const steel = { body: { preset: "steel" as const } };
+    const own = { head: { body: { color: "#cc3377" as const } } };
+    const stage = new StageMaterials();
+    stage.apply(root, steel, "realistic");
+    stage.apply(root, steel, "realistic", own);
+    stage.apply(root, steel, "cad", own);
+    expect(disposals).toBe(0); // CAD renders the originals everywhere
+    expect(materialOf(headMesh)).toBe(shared);
+    stage.apply(root, steel, "realistic", own);
+    expect(disposals).toBe(1); // exactly once, not once per previous scope
+    expect(colorOf(materialOf(headMesh))).toBe("#cc3377");
+    expect(
+      (materialOf(headMesh) as T.MeshPhysicalMaterial).metalness,
+    ).toBeCloseTo(1);
+    expect(colorOf(materialOf(torsoMesh))).not.toBe("#cc3377");
   });
 });
