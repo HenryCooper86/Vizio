@@ -19,7 +19,7 @@ Implemented on 2026-10-10 with provider configuration intentionally left empty, 
 - Per-concept conversation history and 16 configurable provider presets, with model discovery and connection testing.
 - Session credentials by default, explicit remember/forget controls per provider, and a bounded HTTPS relay; no shared server key.
 
-Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Streaming remains separate work. Multiple retained named conversations are implemented locally in the October 19 scope below.
+Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Streaming remains separate work. Multiple retained named conversations shipped in the October 19 scope below.
 
 ## Built: a concept an engineer can review
 
@@ -31,7 +31,7 @@ See the [product gap assessment](reviews/2026-10-12-vizio-product-review.md), [h
 - Added a structured concept brief with linked requirements, verification plans, assumptions/evidence and questions for the engineering reviewer.
 - Added current-document report preview and standalone HTML/Markdown downloads containing the drawing, components, wiring, advisory settings and unresolved findings.
 - Use the helmet's capture, compute, storage, controls, power, mounting, and retrieval functions to check whether the workflow explains a complete concept.
-- Function allocation and alternative comparison are now implemented locally in the October 19 scope below; external engineering-review acceptance remains distinct from implementation/browser verification.
+- Function allocation and alternative comparison shipped in the October 19 scope below; external engineering-review acceptance remains distinct from implementation/browser verification.
 
 Acceptance should include a reviewer explaining the recording/retrieval path and identifying the next engineering work from the exported concept. Vizio's existing scene-video recording is distinct from recording footage on the proposed physical helmet.
 
@@ -43,9 +43,9 @@ The October 18 follow-up is implemented and deployed: visible canvas removal and
 
 These additions reuse schema 5's optional fields, immutable commands, IndexedDB transactions and preview/Apply/Undo. They do not add streaming, a team backend, authenticated review sign-off, automatic hardware specifications, KiCad import or bilingual UI.
 
-## Built locally: complete the selected engineering handoff
+## Built: complete the selected engineering handoff
 
-Implemented on October 19, 2026; **not committed or deployed**. The user selected the remaining browser-local backlog, not the broader backend/product recommendations:
+Implemented and deployed on October 19, 2026. The user selected the remaining browser-local backlog, not the broader backend/product recommendations:
 
 - Function input/action/output records allocate requirements to actual hardware and wiring; unallocated work remains explicit.
 - Alternatives compare qualitative criteria and evidence, preserve Unknown cells, and record a choice, rationale, owner and next action without invented scores.

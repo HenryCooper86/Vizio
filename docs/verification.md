@@ -1,6 +1,6 @@
 # Vizio verification
 
-Latest local scope: **Local engineering handoff — 2026-10-19**, recorded at the end of this file. Earlier dated sections are historical. The latest changes have not been committed, pushed or deployed.
+Latest release: **Engineering handoff deployment — 2026-10-19**, recorded at the end of this file. Earlier dated local-verification and study sections are historical.
 
 Date: 2026-10-09
 
@@ -545,3 +545,14 @@ Completed the user-selected browser-local backlog: input/action/output function 
 Removed synthetic projects, gallery entries, owned revisions, exported/fixture files and test connection settings; restored Urban autonomy in 2D with empty model/credential configuration, closed verification tabs and stopped all local verification services. Normal deleted-project generation markers remain permanently to invalidate stale or concurrently acquired writers.
 
 Portable-assembly browser checks used catalog assets, not a new uploaded model. No real-provider quality/account evaluation, external engineering-review pilot, hardware measurement/certification, physical touch device, Safari/Firefox or low-end GPU check was performed. Streaming, public-URL ingestion, textures, per-link dynamics, nested assembly editing and authenticated team review remain outside the selected scope. No commit, push or server deployment was performed.
+
+## Engineering handoff deployment — 2026-10-19
+
+- Application commit `7b7ff33553f5020503c6601bfb1dc18f9261ce69` (`Complete local engineering review workflows`) was pushed to `origin/main`. Author and committer are `henry <henry@horizon.cc>`; the commit has no attribution trailers.
+- The standard Lightsail script passed all **1,541 frontend tests in 150 files with two workers**, **19 relay tests**, strict TypeScript checking and the production build. Existing canvas notices, large-chunk warnings and the remote `cp -n` portability warning did not block the release.
+- Initial application release: `/var/www/vizio/releases/20261019T060026Z-7b7ff33`. Previous release retained for rollback: `/var/www/vizio/releases/20261019T003145Z-e8bd8b1`. Atomic activation, restarted-relay health and server-index comparison passed.
+- Public HTTPS returned the exact built index (SHA-256 `8d17ea58c654503c0d75683efe3c3f107abd92c7f908921eb61fcd73910e1a0c`) and 11 checked entry/lazy/worker assets matched local bytes. The PDF module worker has a JavaScript MIME type. Public relay health returned `enabled: true`, `keyConfigured: false`.
+- Live Chromium imported a synthetic concept carrying function/decision allocations and a boundary alias. Function editing, Undo/Redo, saved-revision comparison, successive author/recipient commits and native saved-data inspection passed. The named decision choice and real boundary endpoint were visible.
+- Captured the actual live 3D scene into a standalone HTML report with both 2D and 3D artwork, baseline and review records. The embedded PNG was 1800 × 1057 and the downloaded report required no external images or scripts. At 390 × 844, the captured image fitted the dialog without horizontal overflow.
+- Created two named chats without contacting a provider or entering credentials, renamed/switched them, reloaded, and confirmed both names and the active selection persisted. In a second idle tab, a rename after project deletion showed the explicit failed-save warning, left the archive absent and retained the deletion marker.
+- Both live browser tabs reported no errors. Deleted the synthetic project, chats and owned revision, removed local fixture/report files, closed verification tabs and restored Urban autonomy in 2D. Existing user concepts and provider credentials were not changed.

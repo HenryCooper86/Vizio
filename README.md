@@ -23,7 +23,7 @@ The production build is a static website in `dist/`. No backend, API key, or acc
 
 The motion, rigid-body, budget, assembly, collision-inspection, and IndexedDB workflows described below are available on the live site.
 
-The October 19 function/decision planning, assembly boundary/review transfer, baseline/selected-view reports, and named conversations described below are implemented locally but **not yet deployed**. See [roadmap status](docs/roadmap.md) and [verification](docs/verification.md).
+The October 19 function/decision planning, assembly boundary/review transfer, baseline/selected-view reports, and named conversations described below are **deployed on the live site**. See [roadmap status](docs/roadmap.md) and [release verification](docs/verification.md).
 
 ## Create a concept
 
