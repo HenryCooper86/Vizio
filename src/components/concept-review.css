@@ -155,6 +155,70 @@ fieldset.concept-review {
   color: #835a1d;
   background: #fff1d8;
 }
+.report-header-fields,
+.decision-ownership,
+.alternative-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.function-io-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.decision-subheading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 10px;
+}
+.decision-subheading strong {
+  font-size: 12px;
+}
+.decision-subheading > button {
+  border: 1px solid #d8e3eb;
+  border-radius: 6px;
+  padding: 8px 11px;
+  background: white;
+}
+.criterion-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.criterion-row .review-field {
+  flex: 1;
+}
+.criterion-row .icon-button {
+  margin-bottom: 14px;
+}
+.decision-alternative {
+  border: 1px solid #dbe5ec;
+  border-radius: 9px;
+  padding: 14px;
+  margin: 12px 0;
+  background: white;
+}
+.decision-selected {
+  margin-right: auto;
+  font-size: 10px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  color: #1c4f8f;
+  background: #dcebff;
+}
+.unknown-cell {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #835a1d;
+  background: #fff1d8;
+}
 .report-actions {
   display: flex;
   gap: 8px;
@@ -250,5 +314,12 @@ fieldset.concept-review {
   }
   .review-report-dialog .review-report {
     padding: 14px;
+  }
+  .report-header-fields,
+  .decision-ownership,
+  .alternative-detail-grid,
+  .function-io-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 }

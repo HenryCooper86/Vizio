@@ -1,5 +1,7 @@
 # Robotics Part Selection and Posing Implementation Plan
 
+> Historical implementation plan: the completed/reviewed delivery is recorded at the end; original step checkboxes are not the current backlog. See the [roadmap](../../roadmap.md) and [verification](../../verification.md) for current scope, later material work and exercised checks.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The user has selected native execution; implementation stays in this chat, followed by one independent whole-branch review.
 
 **Goal:** Select meaningful robotics parts directly in either canvas, pose their joints, and preserve one shared articulation through mounted components, history, persistence and exports.

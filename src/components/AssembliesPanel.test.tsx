@@ -294,3 +294,164 @@ it("notifies model listeners after an import restores models", async () => {
   expect(storedModels.map((m) => m.id)).toEqual([meta.id]);
   view.unmount();
 });
+
+function wiredSource() {
+  const lidar = makeComponent("lidar", { x: 100, y: 100 });
+  const ecu = makeComponent("ecu", { x: 400, y: 100 });
+  const motor = makeComponent("motor", { x: 800, y: 400 });
+  const source = {
+    ...createProject("Source"),
+    items: [lidar, ecu, motor],
+    connections: [
+      {
+        id: "c-frames",
+        source: lidar.id,
+        target: ecu.id,
+        kind: "data" as const,
+        sourcePort: "video",
+        label: "frames",
+        arrow: false,
+        color: "#4B5563",
+      },
+      {
+        id: "c-power",
+        source: motor.id,
+        target: lidar.id,
+        kind: "power" as const,
+        targetPort: "power-in",
+        label: "power",
+        arrow: false,
+        color: "#4B5563",
+      },
+    ],
+    review: {
+      brief: {
+        targetUser: "u",
+        problem: "p",
+        outcome: "o",
+        scenario: "s",
+        constraints: "c",
+        reviewQuestion: "q",
+      },
+      requirements: [
+        {
+          id: "req-pod",
+          text: "Pod streams frames",
+          verification: "Bench replay",
+          itemIds: [lidar.id, motor.id],
+          connectionIds: [],
+        },
+      ],
+      assumptions: [
+        {
+          id: "asm-pod",
+          text: "Pod tolerates humidity",
+          status: "verified" as const,
+          evidence: "Chamber run 2026-04",
+          evidenceSnapshot: "a".repeat(64),
+          requirementIds: ["req-pod"],
+          itemIds: [lidar.id],
+          connectionIds: [],
+        },
+      ],
+    },
+  } as Project;
+  return { source, lidar, ecu, motor };
+}
+
+function setupWired() {
+  const { source, lidar, ecu, motor } = wiredSource();
+  const fake = fakeEditor(source, [lidar.id]);
+  const factory = new IDBFactory();
+  const view = render(
+    <AssembliesPanel
+      editor={fake.editor}
+      store={createAssemblyStore(factory)}
+      modelRepository={createModelRepository(new IDBFactory())}
+    />,
+  );
+  return {
+    ...fake,
+    view,
+    user: userEvent.setup(),
+    store: createAssemblyStore(factory),
+    source,
+    lidar,
+    ecu,
+    motor,
+  };
+}
+
+it("offers crossing-wiring endpoints at capture and saves only the checked, relabeled ones", async () => {
+  const { view, user, store, lidar } = setupWired();
+  // Both real endpoints of the selected lidar are offered, pre-checked.
+  const dataCheckbox = screen.getByRole("checkbox", {
+    name: /Expose boundary endpoint \(data out/i,
+  });
+  const powerCheckbox = screen.getByRole("checkbox", {
+    name: /Expose boundary endpoint \(power in/i,
+  });
+  expect(dataCheckbox).toBeChecked();
+  expect(powerCheckbox).toBeChecked();
+  await user.click(powerCheckbox);
+  const labelField = screen.getByLabelText(/Boundary label \(data out/i);
+  await user.clear(labelField);
+  await user.type(labelField, "Mast data");
+  await user.click(screen.getByRole("button", { name: "Save selection" }));
+
+  const [saved] = await store.list();
+  expect(saved.ports).toHaveLength(1);
+  expect(saved.ports![0].itemId).toBe(lidar.id);
+  expect(saved.ports![0].portId).toBe("video");
+  expect(saved.ports![0].label).toBe("Mast data");
+  view.unmount();
+});
+
+it("states exactly what review capture carries, trims, and downgrades", async () => {
+  const { view } = setupWired();
+  expect(
+    screen.getByText(/Carries 1 requirement, 1 assumption allocated/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /1 link to hardware outside the selection stays in this concept/,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      /1 verified assumption is copied as documented or assumed with its source noted/,
+    ),
+  ).toBeInTheDocument();
+  view.unmount();
+});
+
+it("inserts boundary and scoped review in the same atomic command", async () => {
+  const { view, user, dispatch } = setupWired();
+  await user.click(
+    screen.getByRole("checkbox", {
+      name: /Expose boundary endpoint \(power in/i,
+    }),
+  );
+  await user.click(screen.getByRole("button", { name: "Save selection" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Insert 1-part assembly" }),
+  );
+
+  expect(dispatch).toHaveBeenCalledTimes(1);
+  const command = dispatch.mock.calls[0][0];
+  if (command.type !== "insertAssembly") throw Error("expected insertAssembly");
+  expect(command.assemblies).toHaveLength(1);
+  expect(command.assemblies![0].ports.map((p) => p.portId)).toEqual(["video"]);
+  expect(command.assemblies![0].itemIds).toEqual(
+    command.items.map((item) => item.id),
+  );
+  expect(command.review?.requirements).toHaveLength(1);
+
+  const merged = applyCommand(createProject("Target"), command);
+  expect(merged).not.toBeNull();
+  expect(merged.assemblies).toHaveLength(1);
+  expect(merged.review?.requirements).toHaveLength(1);
+  expect(merged.review?.assumptions[0].status).toBe("documented");
+  expect(merged.review?.assumptions[0].evidenceSnapshot).toBeUndefined();
+  view.unmount();
+});

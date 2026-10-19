@@ -257,3 +257,40 @@ it("rejects invalid model metadata before any write", async () => {
   expect(await createModelRepository(factory).list()).toEqual([]);
   expect(await store.list()).toEqual([]);
 });
+
+it("keeps boundary ports and scoped review through a device import", async () => {
+  const store = createAssemblyStore(new IDBFactory());
+  const host = makeComponent("lidar", { x: 0, y: 0 });
+  const { recipe: saved } = await store.importRecipe(
+    {
+      name: "Wired pod",
+      items: [host],
+      connections: [],
+      groups: [],
+      ports: [
+        { id: "bp-1", label: "Pod power", itemId: host.id, portId: "power-in" },
+      ],
+      review: {
+        requirements: [
+          {
+            id: "req-1",
+            text: "Pod streams frames",
+            verification: "Bench replay",
+            itemIds: [host.id],
+            connectionIds: [],
+          },
+        ],
+        assumptions: [],
+      },
+    },
+    [],
+  );
+  expect(saved.ports).toEqual([
+    { id: "bp-1", label: "Pod power", itemId: host.id, portId: "power-in" },
+  ]);
+  expect(saved.review?.requirements.map((r) => r.id)).toEqual(["req-1"]);
+  const listed = await store.list();
+  expect(listed).toHaveLength(1);
+  expect(listed[0].ports).toEqual(saved.ports);
+  expect(listed[0].review).toEqual(saved.review);
+});

@@ -1,5 +1,7 @@
 # Vizio verification
 
+Latest local scope: **Local engineering handoff — 2026-10-19**, recorded at the end of this file. Earlier dated sections are historical. The latest changes have not been committed, pushed or deployed.
+
 Date: 2026-10-09
 
 ## Automated verification
@@ -508,3 +510,38 @@ Before releasing the Schematica adoption fixes, merged the already-deployed robo
 - Actual-module browser probes reproduced and verified repairs for slot renumbering, an orphaned root replacement and duplicate shared-original disposal. Selected-part catalogs now retain original root slot IDs; a Torso `slot:1` edit changed only Torso. Binding-derived material scopes release detached replacements, and CAD-to-Realistic scope transitions dispose a shared original exactly once. Independent static follow-up found the renderer findings resolved with no remaining concrete issue.
 - Full frontend verification passed **1,467 tests across 147 files**. After correcting a TypeScript indexed-access narrowing error, the 23 command/history tests passed again and strict TypeScript checking plus the production build passed. Coverage includes inheritance, resets/history, locks, bounded imports, source/sibling isolation, material lifetimes, asynchronous models and cosmetic evidence/revision semantics. Existing jsdom canvas notices and large-bundle warnings remain.
 - Deleted both synthetic verification concepts through Projects and confirmed their native records were gone. Restored both origins to Urban autonomy in 2D, removed the temporary fixture/export, closed verification tabs and stopped both local services. These are local checks, not deployment evidence. Physical touch hardware, Safari/Firefox and low-end GPUs were not exercised; texture authoring and per-link physical simulation are not included.
+
+## Local engineering handoff — 2026-10-19
+
+### Scope and status
+
+Completed the user-selected browser-local backlog: input/action/output function allocation; alternatives/criteria/decisions with owners and next actions; assembly boundary aliases and scoped review/evidence transfer; report author/recipient, saved-revision comparison and selected views; and retained named conversations. Reconciled README, roadmap, assistant guide and dated study/checklist status. Existing schema-5 optional fields, immutable commands, portable documents and device stores remain the integration paths. These changes are local, not a new deployment.
+
+### Automated checks and review
+
+- `npm test -- --maxWorkers=4`: **1,541 tests passed across 150 files**, with no tests filtered out.
+- `npm run test:server`: **19 tests passed**.
+- `npm run build`: strict TypeScript and Vite production build passed. The final checks emitted jsdom canvas-implementation notices and Vite large-chunk warnings; neither was suppressed.
+- Coverage includes strict planning/boundary references, Unknown comparison cells, requirement/hardware deletion cleanup, history, JSON/share/bundle persistence, scoped functional evidence dependencies, report metadata independence, complete live-ID remapping, atomic assembly capacity rejection, copied-verification downgrades, report ownership/async gating, and chat migration/provider boundaries/storage failures/cross-tab deletion.
+- The initial integrated run found fixture-ID mistakes, a serialized-source-ID assertion that incorrectly rejected retained provenance, and global Unknown wording counts. Replaced forwarding/wording checks with real-editor state/history assertions and structural remapping invariants. An existing VisualStyles workspace test timed out under default parallelism; the complete suite passed with four workers without increasing its timeout.
+- Independent correctness and security follow-ups closed all reported paths after fixes. These included stale report metadata writers, unescaped Markdown detail labels, unresolved report configuration during export, baseline rollback races, narrow preview-image bounds, copied verification, credential-bearing automatic chat names, and stale chat writers after project deletion. Browser use also exposed rename-input selection resetting on every keystroke; focus-once behavior and a real typing regression fix the truncation.
+- Final deterministic regressions reproduced two further overlaps before the fix: acquiring an archive after deletion's marker write but before archive removal, and deleting between a save's validation and archive write. Both incorrectly returned success. Deleted IDs are now permanently tombstoned on all read/write paths; post-write validation removes an overlapping payload and returns failure. Removed an unsupported same-ID recreation assertion; normal creation/import uses fresh IDs. Both regressions pass in the final full suite, and independent security follow-up closed both traces.
+
+### Observed browser and artifact checks
+
+- Used development `http://127.0.0.1:5199/` and the actual production build at `http://127.0.0.1:5200/`. Created only synthetic recorder source/destination concepts.
+- Authored a function with input/action/output, two hardware allocations, a wire and a requirement; authored two recorder alternatives, two criteria, a selected choice, evidence, rationale, owner and next action. Blank mass cells remained empty and visibly Unknown. Reload and actual editable-JSON export/import retained their values and links.
+- Saved the camera/compute selection as a reusable assembly, using a catalog-backed crossing power endpoint labeled Recorder supply. Capture disclosed carried review records and the verification downgrade. Exported the actual assembly file and imported it at the production origin. Insertion generated fresh hardware, connection, boundary, requirement, assumption, function, decision, criterion and alternative identities with consistent allocations/cells/choice. The destination goal survived; the copied assumption was Documented, retained source provenance and had no copied evidence snapshot.
+- One Undo removed the entire inserted hardware/wiring/boundary/review payload; Redo restored it. Edited a boundary label in Brief and observed one Undo restore its label without removing hardware. Native saved records confirmed the result after autosave settled.
+- Committed report author and recipient successively and confirmed both in native saved data. Compared against the named Before portable recorder revision; the report identified added hardware and planning changes. Downloaded real HTML and Markdown with selected 2D and captured 3D artwork. Their decoded SVG drawings and PNG bytes agreed; the PNG was 1800 × 1057. Both standalone figures loaded in a browser; the HTML needed no external images or scripts. Text-only HTML retained baseline, planning, boundary and author records without figures.
+- At 390 × 844, visually inspected Unknown/Selected alternatives and the embedded 3D report preview. Both dialogs had no horizontal overflow and the image stayed within the report width.
+- With controlled local responses, exercised independent named chats, full-length rename, switching, explicit chat deletion, reload/active-selection persistence and configured-key redaction in automatic names/transcripts. No real provider was contacted.
+- In two fresh production tabs, loaded an existing archive in an idle peer, deleted its project in the other tab, then renamed the retained chat in the peer. The peer kept the edit in memory, displayed the explicit save-failure warning and did not recreate the cleared archive. The deletion generation had advanced before the attempted write.
+- Forced both overlapping deletion/acquisition/write sequences through the actual browser module with native Storage methods. Both saves returned false and left no archive; a fresh-ID concept still saved and reloaded its transcript. Restored Storage methods and removed only the isolated smoke keys afterward. This exercised controlled interleavings, not a naturally occurring scheduling race.
+- Fresh production and idle-peer browser diagnostics contained no errors. Development HMR had transient incomplete-module/import errors during concurrent edits; they did not recur in the fresh production build.
+
+### Cleanup and limits
+
+Removed synthetic projects, gallery entries, owned revisions, exported/fixture files and test connection settings; restored Urban autonomy in 2D with empty model/credential configuration, closed verification tabs and stopped all local verification services. Normal deleted-project generation markers remain permanently to invalidate stale or concurrently acquired writers.
+
+Portable-assembly browser checks used catalog assets, not a new uploaded model. No real-provider quality/account evaluation, external engineering-review pilot, hardware measurement/certification, physical touch device, Safari/Firefox or low-end GPU check was performed. Streaming, public-URL ingestion, textures, per-link dynamics, nested assembly editing and authenticated team review remain outside the selected scope. No commit, push or server deployment was performed.

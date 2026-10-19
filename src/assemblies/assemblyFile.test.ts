@@ -1,9 +1,14 @@
 import { expect, it } from "vitest";
-import { buildAssemblyBundle, parseAssemblyBundle } from "./assemblyFile";
-import type { AssemblyRecipe } from "./recipe";
-import { makeComponent } from "../model/projects";
-import { bytesToBase64Url } from "../export/base64url";
+import {
+  buildAssemblyBundle,
+  parseAssemblyBundle,
+  type AssemblyBundle,
+} from "./assemblyFile";
+import { planInsertion, type AssemblyRecipe } from "./recipe";
+import { applyCommand } from "../editor/commands";
+import { createProject, makeComponent } from "../model/projects";
 import type { StoredModel } from "../assets/modelStore";
+import { bytesToBase64Url } from "../export/base64url";
 
 /** A real minimal glTF 2.0 container: header plus one padded JSON chunk. */
 function glb(json = '{"asset":{"version":"2.0"}}'): ArrayBuffer {
@@ -258,4 +263,210 @@ it("rejects unsafe previews and external-resource GLBs in imports", () => {
   const raster = structuredClone(good);
   raster.models[0].preview = "data:image/png;base64,AAA";
   expect(() => parseAssemblyBundle(JSON.stringify(raster))).not.toThrow();
+});
+
+function podWithBoundaryAndReview() {
+  const lidar = makeComponent("lidar", { x: 0, y: 0 });
+  const ecu = makeComponent("ecu", { x: 200, y: 0 });
+  const recipe: AssemblyRecipe = {
+    id: "r-boundary",
+    name: "Wired pod",
+    createdAt: "2026-10-01T00:00:00.000Z",
+    updatedAt: "2026-10-01T00:00:00.000Z",
+    items: [lidar, ecu],
+    connections: [
+      {
+        id: "edge-1",
+        source: lidar.id,
+        target: ecu.id,
+        kind: "data",
+        sourcePort: "video",
+        label: "frames",
+        arrow: false,
+        color: "#4B5563",
+      },
+    ],
+    groups: [],
+    modelIds: [],
+    ports: [
+      { id: "bp-1", label: "Pod power", itemId: lidar.id, portId: "power-in" },
+    ],
+    review: {
+      requirements: [
+        {
+          id: "req-1",
+          text: "Pod streams frames",
+          verification: "Bench replay",
+          itemIds: [lidar.id],
+          connectionIds: ["edge-1"],
+        },
+      ],
+      assumptions: [],
+      functions: [
+        {
+          id: "fn-1",
+          name: "Stream frames",
+          input: "Raw frames",
+          action: "Package",
+          output: "Stream",
+          requirementIds: ["req-1"],
+          itemIds: [lidar.id],
+          connectionIds: [],
+        },
+      ],
+    },
+  };
+  return recipe;
+}
+
+it("round-trips boundary ports and scoped review through a portable file", async () => {
+  const recipe = podWithBoundaryAndReview();
+  const { bundle } = await buildAssemblyBundle(recipe, repositoryOf([]));
+  expect(bundle.ports).toEqual(recipe.ports);
+  expect(bundle.review).toEqual(recipe.review);
+  const parsed = parseAssemblyBundle(JSON.stringify(bundle));
+  expect(parsed.draft.ports).toEqual(recipe.ports);
+  expect(parsed.draft.review).toEqual(recipe.review);
+});
+
+it("still imports legacy files without boundary ports or review", () => {
+  const recipe = podWithBoundaryAndReview();
+  const legacy = {
+    vizioAssembly: 1 as const,
+    name: recipe.name,
+    createdAt: recipe.createdAt,
+    updatedAt: recipe.updatedAt,
+    items: recipe.items,
+    connections: recipe.connections,
+    groups: [],
+    models: [],
+  };
+  const parsed = parseAssemblyBundle(JSON.stringify(legacy));
+  expect(parsed.draft.ports).toBeUndefined();
+  expect(parsed.draft.review).toBeUndefined();
+});
+
+it("rejects boundary ports and review that do not match the recipe", () => {
+  const recipe = podWithBoundaryAndReview();
+  const base: AssemblyBundle = {
+    vizioAssembly: 1,
+    name: recipe.name,
+    createdAt: recipe.createdAt,
+    updatedAt: recipe.updatedAt,
+    items: recipe.items,
+    connections: recipe.connections,
+    groups: [],
+    models: [],
+  };
+  const phantomPort = structuredClone(base);
+  phantomPort.ports = [
+    { id: "bp-x", label: "Ghost", itemId: "no-such-item", portId: "power-in" },
+  ];
+  expect(() => parseAssemblyBundle(JSON.stringify(phantomPort))).toThrow(
+    /invalid content/,
+  );
+
+  const fakePort = structuredClone(base);
+  fakePort.ports = [
+    {
+      id: "bp-y",
+      label: "Invented",
+      itemId: recipe.items[0].id,
+      portId: "no-such-port",
+    },
+  ];
+  expect(() => parseAssemblyBundle(JSON.stringify(fakePort))).toThrow(
+    /invalid content/,
+  );
+
+  const danglingLink = structuredClone(base);
+  danglingLink.review = {
+    requirements: [
+      {
+        id: "req-x",
+        text: "Claims hardware outside the recipe",
+        verification: "None",
+        itemIds: ["no-such-item"],
+        connectionIds: [],
+      },
+    ],
+    assumptions: [],
+  };
+  expect(() => parseAssemblyBundle(JSON.stringify(danglingLink))).toThrow(
+    /invalid content/,
+  );
+});
+
+it("downgrades imported verified assumptions at insertion without inventing origin", async () => {
+  const recipe = podWithBoundaryAndReview();
+  const imported: AssemblyRecipe = {
+    ...recipe,
+    review: {
+      requirements: [],
+      assumptions: [
+        {
+          id: "asm-imported-plain",
+          text: "Imported with evidence",
+          status: "verified",
+          evidence: "Foreign bench report",
+          evidenceSnapshot: "b".repeat(64),
+          requirementIds: [],
+          itemIds: [recipe.items[0].id],
+          connectionIds: [],
+        },
+        {
+          id: "asm-imported-blank",
+          text: "Imported without evidence",
+          status: "verified",
+          evidence: " ",
+          evidenceSnapshot: "c".repeat(64),
+          copiedFrom: {
+            projectId: "origin-project",
+            recordId: "asm-imported-blank",
+            status: "verified",
+          },
+          requirementIds: [],
+          itemIds: [recipe.items[0].id],
+          connectionIds: [],
+        },
+      ],
+    },
+  };
+  const { bundle } = await buildAssemblyBundle(imported, repositoryOf([]));
+  // The file keeps what it says — the source payload is not rewritten here.
+  const parsed = parseAssemblyBundle(JSON.stringify(bundle));
+  expect(parsed.draft.review!.assumptions[0].status).toBe("verified");
+  expect(parsed.draft.review!.assumptions[0].evidenceSnapshot).toBeTruthy();
+
+  const plan = planInsertion(
+    { ...parsed.draft },
+    createProject("Target"),
+  );
+  const review = plan.review!;
+  const [plain, blank] = review.assumptions;
+  expect(plain.status).toBe("documented"); // evidence text survives
+  expect(plain.evidenceSnapshot).toBeUndefined();
+  expect(plain.copiedFrom).toBeUndefined(); // unknown origin stays unknown
+  expect(blank.status).toBe("assumed");
+  expect(blank.evidenceSnapshot).toBeUndefined();
+  expect(blank.copiedFrom).toEqual({
+    projectId: "origin-project",
+    recordId: "asm-imported-blank",
+    status: "verified",
+  });
+
+  const merged = applyCommand(createProject("Target"), {
+    type: "insertAssembly",
+    items: plan.items,
+    connections: plan.connections,
+    groups: plan.groups,
+    assemblies: [plan.assembly],
+    review: plan.review,
+  });
+  expect(merged.review?.assumptions.map((a) => a.status)).toEqual([
+    "documented",
+    "assumed",
+  ]);
+  for (const assumption of merged.review!.assumptions)
+    expect(assumption.evidenceSnapshot).toBeUndefined();
 });

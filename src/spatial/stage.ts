@@ -305,13 +305,37 @@ export type StageCallbacks = {
   isolation?: (findingId: string | null) => void;
   materialRegions?: (regions: MaterialRegionMap) => void;
 };
-/** The public surface createStage returns, named for consumers and tests. */
-export type Stage = ReturnType<typeof createStage>;
+/** The concrete stage contract, shared by scene consumers and capture tools. */
+export interface Stage {
+  update(project: Project, ids: readonly string[], part?: RobotPartSelection | null, controlId?: string | null): void;
+  getCollisionRoots(): Map<string, T.Group>;
+  checkCollisions(): CollisionFinding[];
+  setCollisionIsolation(finding: CollisionFinding | null): void;
+  setCollisionBounds(show: boolean): void;
+  focusCollision(finding: CollisionFinding): void;
+  setSimulationActive(active: boolean): void;
+  setCollisionChecking(enabled: boolean): void;
+  fit(view?: "perspective" | "top" | "front" | "side"): void;
+  screenshot(): Promise<void>;
+  capturePng(): Promise<Blob>;
+  ready(): Promise<void>;
+  capturePresentationView(): PresentationView;
+  applyPresentationView(view: PresentationView, durationMs?: number): void;
+  getCanvas(): HTMLCanvasElement;
+  setBoxSelectMode(enabled: boolean): void;
+  setAutoRotate(enabled: boolean): void;
+  setPresenting(active: boolean): void;
+  setRecording(active: boolean): void;
+  setExplosion(amount: number, mode?: ExplosionMode): void;
+  setMode(mode: "translate" | "rotate" | "scale"): void;
+  setGrid(show: boolean): void;
+  dispose(): void;
+}
 export function createStage(
   host: HTMLDivElement,
   callbacks: StageCallbacks,
   models: Pick<ModelRepository, "load"> = browserModelRepository(),
-) {
+): Stage {
   const scene = new T.Scene();
   scene.background = new T.Color("#eef3f7");
   const renderer = new T.WebGLRenderer({
@@ -1213,7 +1237,7 @@ export function createStage(
       await Promise.all([...pendingModels]);
     if (disposed) throw Error("The 3D workspace has closed.");
   }
-  async function screenshot() {
+  async function capturePng(): Promise<Blob> {
     await ready();
     const oldHelper = helper.visible,
       oldSelection = selectionBox.visible,
@@ -1249,6 +1273,10 @@ export function createStage(
       collisionInspector.applyIsolation(collisionRoots());
       connections.object.visible = oldConnections;
     }
+    return blob;
+  }
+  async function screenshot() {
+    const blob = await capturePng();
     const { downloadBlob, safeFilename } = await import("../export/export");
     downloadBlob(blob, `${safeFilename(project.name)}-3D.png`);
   }
@@ -1364,6 +1392,7 @@ export function createStage(
     },
     fit,
     screenshot,
+    capturePng,
     ready,
     capturePresentationView,
     applyPresentationView,

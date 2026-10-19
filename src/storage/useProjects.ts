@@ -1,4 +1,5 @@
 import { browserBehaviorRunRepository } from "../behavior/storage";
+import { clearProjectConversations } from "../ai/conversations";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { downloadBlob } from "../export/export";
 import type { Editor } from "../editor/useEditor";
@@ -14,13 +15,16 @@ import {
   type UnreadableRecord,
 } from "./repository";
 
-async function removeBehaviorRuns(projectId: string): Promise<string> {
+async function removeProjectSidecars(projectId: string): Promise<string> {
+  const warnings: string[] = [];
+  if (!clearProjectConversations(projectId))
+    warnings.push("The concept was deleted, but its named conversations could not be removed from this browser.");
   try {
     await browserBehaviorRunRepository().removeProject(projectId);
-    return "";
   } catch {
-    return "The concept was deleted, but its saved simulation runs could not be removed from this browser.";
+    warnings.push("The concept was deleted, but its saved simulation runs could not be removed from this browser.");
   }
+  return warnings.join(" ");
 }
 
 type SavedState = {
@@ -491,7 +495,7 @@ export function useProjects(
             throw new SaveConflict("The listed project has changed.");
           await repository.remove(id, loaded.revision);
         }
-        const runCleanupWarning = await removeBehaviorRuns(id);
+        const runCleanupWarning = await removeProjectSidecars(id);
         // A deleted project must not leave recoverable drafts behind.
         sharedDraftRepository()
           .removeProject(id)
@@ -523,7 +527,7 @@ export function useProjects(
         return false;
       }
       await repository.remove(id, saved.current.revision);
-      const runCleanupWarning = await removeBehaviorRuns(id);
+      const runCleanupWarning = await removeProjectSidecars(id);
       sharedDraftRepository()
         .removeProject(id)
         .catch(() => undefined);
@@ -622,11 +626,12 @@ export function useProjects(
   async function discardUnreadable(id: string) {
     try {
       await repository.discardUnreadable(id);
+      const cleanupWarning = await removeProjectSidecars(id);
       sharedDraftRepository()
         .removeProject(id)
         .catch(() => undefined);
       await refreshList();
-      setError("");
+      setError(cleanupWarning);
       return true;
     } catch (failure) {
       setError(

@@ -5,7 +5,8 @@ import { TECHNOLOGIES } from "../assets/interactions";
 import { customModelsOf, modelMeta } from "../assets/modelStore";
 import { createId } from "../model/id";
 import { makeComponent, makeNote, makeVehicle } from "../model/projects";
-import { conceptReviewSchema } from "../model/review";
+import { conceptReviewSchema, pruneReviewLinks } from "../model/review";
+import { pruneAssemblyReferences } from "../model/assemblyInterfaces";
 import { parseProject } from "../model/schema";
 import type { Item, Project } from "../model/types";
 import { poseFor } from "../spatial/layout";
@@ -70,8 +71,8 @@ const scene = z.strictObject({
 });
 /**
  * set_review input is the shared review schema minus author-owned metadata:
- * evidence snapshots and revision comments are human declarations and are
- * rejected here rather than silently dropped.
+ * evidence snapshots, copied-evidence provenance and revision comments belong
+ * to the author and are rejected here rather than silently dropped.
  */
 const reviewProposalSchema = z.strictObject({
   brief: conceptReviewSchema.shape.brief,
@@ -79,6 +80,7 @@ const reviewProposalSchema = z.strictObject({
   assumptions: z.array(
     conceptReviewSchema.shape.assumptions.element.omit({
       evidenceSnapshot: true,
+      copiedFrom: true,
     }),
   ),
 });
@@ -158,6 +160,15 @@ function identities(project: Project): string[] {
     ...(project.review?.requirements.map((record) => record.id) ?? []),
     ...(project.review?.assumptions.map((record) => record.id) ?? []),
     ...(project.review?.comments?.map((comment) => comment.id) ?? []),
+    ...(project.review?.functions?.map((fn) => fn.id) ?? []),
+    ...(project.review?.decisions?.flatMap((decision) => [
+      decision.id,
+      ...decision.criteria.map((criterion) => criterion.id),
+      ...decision.alternatives.map((alternative) => alternative.id),
+    ]) ?? []),
+    ...(project.assemblies?.flatMap((assembly) => [
+      assembly.id, ...assembly.ports.map((port) => port.id),
+    ]) ?? []),
     ...(project.behavior?.models.flatMap(behaviorObjectIds) ?? []),
   ];
 }
@@ -457,14 +468,28 @@ export function buildProposal(
             ...(prior?.evidenceSnapshot
               ? { evidenceSnapshot: prior.evidenceSnapshot }
               : {}),
+            ...(prior?.copiedFrom ? { copiedFrom: prior.copiedFrom } : {}),
           };
         });
         project.review = {
+          ...previous,
           brief: operation.review.brief,
           requirements,
           assumptions,
           // Revision comments are authored by humans in the revision dialog.
           ...(previous?.comments ? { comments: previous.comments } : {}),
+          ...(previous?.functions ? {
+            functions: previous.functions.map((fn) => ({
+              ...fn,
+              requirementIds: fn.requirementIds.filter((id) => requirements.some((r) => r.id === id)),
+            })),
+          } : {}),
+          ...(previous?.decisions ? {
+            decisions: previous.decisions.map((decision) => ({
+              ...decision,
+              requirementIds: decision.requirementIds.filter((id) => requirements.some((r) => r.id === id)),
+            })),
+          } : {}),
         };
         summary.push(
           `Update concept review (${requirements.length} requirements, ${assumptions.length} assumptions)`,
@@ -473,7 +498,7 @@ export function buildProposal(
       }
     }
     if (operation.type === "delete_item" || operation.type === "set_platform")
-      project = pruneMotionReferences(project);
+      project = pruneAssemblyReferences(pruneReviewLinks(pruneMotionReferences(project)));
     if (operation.type === "set_review") project = pruneBehaviorRequirements(project);
     // Validate each intermediate state so a later operation cannot conceal an
     // invalid earlier operation (for example, adding then deleting bad scenes).
@@ -501,6 +526,7 @@ export function compactProjectForContext(project: Project): string {
     ...(project.motion ? { motion: project.motion } : {}),
     ...(project.behavior ? { behavior: { models: project.behavior.models.map(behaviorSemanticModel) } } : {}),
     ...(project.budget ? { budget: project.budget } : {}),
+    ...(project.assemblies ? { assemblies: project.assemblies } : {}),
     vehicle: project.vehicle
       ? {
           id: project.vehicle.id,
@@ -611,7 +637,8 @@ export function buildContext(project: Project, selectedIds: string[]): string {
     "update_item uses a fields object containing only changed fields. text belongs to notes; coverage belongs to sensors. set_scenes replaces all saved scenes, with unique IDs, camera position/target, duration, caption, explosion, grid and orbit. Camera position must differ from target.",
     "Hardware and physical profiles are user-declared, not verified product specifications. Missing power, battery, throughput, storage or mass values are unknown, never zero or inferred from a product name. Motion scenarios are distinct from camera presentation scenes. Existing edit tools do not author these profiles or scenarios; preserve them when proposing other edits.",
     "Behavior models are executable scalar signal-flow diagrams, separate from hardware connections and 3D motion. Their parameters are declared mathematical assumptions, not inferred product specifications. Model scenarios and assertions are authored test definitions, not proof that a run passed; saved run data is not in this context. Existing edit tools do not author or execute behavior models. Preserve them, never invent simulation results or claim physical certification.",
-    "set_review atomically replaces the concept review: brief, requirements and assumptions together. Reuse existing requirement/assumption IDs to keep their links and author metadata; new records need IDs that collide with nothing. Allocations link records to design objects: itemIds accept current item IDs or refs from earlier operations in the same batch, connectionIds accept current connection IDs, and assumption requirementIds must resolve inside the same set_review. Evidence status is author-declared: never write evidenceSnapshot, revision comments, or \"verified\" status; describe evidence with \"documented\" at most.",
+    "Function allocations, alternative/decision records, report author/recipient metadata and assembly boundary declarations are retained design context. Existing tools do not author them. Preserve them when proposing other edits; deleting hardware only removes its no-longer-resolving allocations. Assembly boundary ports map to actual member component ports, not independent connection endpoints. Copied evidence is source information, not verification of the inserted hardware.",
+    "set_review atomically replaces brief, requirements and assumptions, preserving the other authored planning and report records. Reuse existing requirement/assumption IDs to keep their links and author metadata; new records need IDs that collide with nothing. Allocations link records to design objects: itemIds accept current item IDs or refs from earlier operations in the same batch, connectionIds accept current connection IDs, and assumption requirementIds must resolve inside the same set_review. Evidence status is author-declared: never write evidenceSnapshot, copiedFrom or revision comments, and never create or transfer verified status. Describe new evidence with documented at most.",
     "Interface assessments compare author declarations, not verified wiring: checked, failed, unassessed, or not applicable. Evidence freshness compares the author's stored snapshot with the current design: unrecorded means no snapshot exists, current means it matches the design, stale means the design changed since recording. Neither signal is something you can create or upgrade.",
     ...(useCompact
       ? [

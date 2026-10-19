@@ -15,7 +15,7 @@ import { isTypingTarget, type Editor } from "../editor/useEditor";
 import { VEHICLES } from "../assets/catalog";
 import { customModelsOf, modelMeta } from "../assets/modelStore";
 import { CustomArt } from "../assets/CustomArt";
-import type { VehicleAsset } from "../model/types";
+import type { Project, VehicleAsset } from "../model/types";
 import { createStage } from "./stage";
 import type { Stage } from "./stage";
 import type { MaterialRegionMap } from "../model/materials";
@@ -30,17 +30,31 @@ import { PresentationControls } from "./PresentationControls";
 import { CollisionPanel } from "./CollisionPanel";
 import type { CollisionFinding } from "./collisions";
 import { SimulationPanel } from "../simulation/SimulationPanel";
+export type SceneCapture = {
+  projectId: string;
+  capture: (snapshot: Project) => Promise<string>;
+};
+function renderingSignature(project: Project) {
+  return JSON.stringify({
+    vehicle: project.vehicle,
+    items: project.items,
+    connections: project.connections,
+    visualStyle: project.visualStyle ?? "realistic",
+  });
+}
 export default function SpatialCanvas({
   editor,
   onExit,
   onPoseAvailabilityChange,
   onMaterialRegionsChange,
+  onReportCaptureReady,
   chrome = { tools: true, views: true },
 }: {
   editor: Editor;
   onExit: () => void;
   onPoseAvailabilityChange?: (enabled: boolean, reason?: string) => void;
   onMaterialRegionsChange?: (regions: MaterialRegionMap) => void;
+  onReportCaptureReady?: (capture: SceneCapture | null) => void;
   chrome?: { tools: boolean; views: boolean };
 }) {
   const host = useRef<HTMLDivElement>(null),
@@ -68,6 +82,8 @@ export default function SpatialCanvas({
     [mode, setMode] = useState<"translate" | "rotate" | "scale">("translate"),
     [grid, setGrid] = useState(true),
     [boxSelect, setBoxSelect] = useState(false);
+  const captureBlocked = useRef(false);
+  captureBlocked.current = presenting || capturing || !!explosion || simulationActive;
   useEffect(() => {
     const enabled =
       !presenting && !capturing && !explosion && !simulationActive;
@@ -161,6 +177,43 @@ export default function SpatialCanvas({
       stage.current = null;
     };
   }, [editor.project.id]);
+  useEffect(() => {
+    if (!onReportCaptureReady || !stage.current) return;
+    const currentStage = stage.current;
+    let reportCapturing = false;
+    onReportCaptureReady({
+      projectId: editor.project.id,
+      capture: async (snapshot) => {
+        const expected = renderingSignature(snapshot);
+        const checkOwner = () => {
+          if (stage.current !== currentStage || latest.current.project.id !== snapshot.id)
+            throw Error("The report's 3D workspace has closed or changed.");
+          if (latest.current.isGesturing || captureBlocked.current)
+            throw Error("Finish the active preview or presentation before capturing a report view.");
+          if (renderingSignature(latest.current.project) !== expected)
+            throw Error("The scene changed after this report opened. Reopen the report to capture the new design.");
+        };
+        checkOwner();
+        if (reportCapturing) throw Error("A report view is already being captured.");
+        reportCapturing = true;
+        try {
+          const blob = await currentStage.capturePng();
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(Error("The 3D report image could not be read."));
+            reader.onload = () => typeof reader.result === "string"
+              ? resolve(reader.result) : reject(Error("The 3D report image is invalid."));
+            reader.readAsDataURL(blob);
+          });
+          checkOwner();
+          return dataUrl;
+        } finally {
+          reportCapturing = false;
+        }
+      },
+    });
+    return () => onReportCaptureReady(null);
+  }, [editor.project.id, onReportCaptureReady]);
   useEffect(() => {
     if (simulationActive) return;
     stage.current?.update(

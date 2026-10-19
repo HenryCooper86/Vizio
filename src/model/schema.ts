@@ -191,6 +191,20 @@ const schema = (customMounts?: CustomMounts) =>
         .strictObject({ durationHours: z.number().min(0).max(876000) })
         .optional(),
       review: conceptReviewSchema.optional(),
+      assemblies: z.array(z.strictObject({
+        id,
+        name: z.string().min(1).max(80),
+        itemIds: z.array(id).min(1).max(500).refine(
+          (members) => new Set(members).size === members.length,
+          "Assembly members must be unique",
+        ),
+        ports: z.array(z.strictObject({
+          id,
+          label: z.string().min(1).max(100),
+          itemId: id,
+          portId: id,
+        })).max(64),
+      })).max(50).optional(),
       presentation: z
         .strictObject({ scenes: z.array(presentationScene).max(30) })
         .optional(),
@@ -249,6 +263,15 @@ const schema = (customMounts?: CustomMounts) =>
         ...(p.review?.requirements.map((r) => r.id) ?? []),
         ...(p.review?.assumptions.map((a) => a.id) ?? []),
         ...(p.review?.comments?.map((c) => c.id) ?? []),
+        ...(p.review?.functions?.map((fn) => fn.id) ?? []),
+        ...(p.review?.decisions?.flatMap((decision) => [
+          decision.id,
+          ...decision.criteria.map((criterion) => criterion.id),
+          ...decision.alternatives.map((alternative) => alternative.id),
+        ]) ?? []),
+        ...(p.assemblies?.flatMap((assembly) => [
+          assembly.id, ...assembly.ports.map((port) => port.id),
+        ]) ?? []),
         ...(p.behavior?.models.flatMap(behaviorObjectIds) ?? []),
       ];
       if (new Set(ids).size !== ids.length)
@@ -322,7 +345,10 @@ const schema = (customMounts?: CustomMounts) =>
         ]);
         const connectionIds = new Set(p.connections.map((c) => c.id));
         const requirementIds = new Set(p.review.requirements.map((r) => r.id));
-        for (const r of [...p.review.requirements, ...p.review.assumptions]) {
+        for (const r of [
+          ...p.review.requirements, ...p.review.assumptions,
+          ...(p.review.functions ?? []), ...(p.review.decisions ?? []),
+        ]) {
           if (
             r.itemIds.some((id) => !itemIds.has(id)) ||
             r.connectionIds.some((id) => !connectionIds.has(id))
@@ -334,14 +360,20 @@ const schema = (customMounts?: CustomMounts) =>
             });
         }
         if (
-          p.review.assumptions.some((a) =>
-            a.requirementIds.some((id) => !requirementIds.has(id)),
+          [
+            ...p.review.assumptions,
+            ...(p.review.functions ?? []),
+            ...(p.review.decisions ?? []),
+          ].some((record) =>
+            record.requirementIds.some((id) => !requirementIds.has(id)),
           )
         )
           ctx.addIssue({
             code: "custom",
-            message: "Assumption links must resolve to existing requirements",
+            message: "Review allocations must resolve to existing requirements",
           });
+        if (p.review.functions?.some((fn) => fn.itemIds.some((id) => !spatialItems.has(id))))
+          ctx.addIssue({ code: "custom", message: "Functions must allocate hardware, not notes" });
       }
       const groups = new Set(p.groups.map((g) => g.id));
       if (
@@ -370,6 +402,22 @@ const schema = (customMounts?: CustomMounts) =>
           .filter((i) => i.kind === "component")
           .map((i) => [i.id, i.asset as string]),
       );
+      for (const assembly of p.assemblies ?? []) {
+        const members = new Set(assembly.itemIds);
+        if (assembly.itemIds.some((id) => !p.items.some((item) => item.id === id)))
+          ctx.addIssue({ code: "custom", message: "Assembly members must reference existing components or notes" });
+        const endpoints = new Set<string>();
+        for (const port of assembly.ports) {
+          const key = JSON.stringify([port.itemId, port.portId]);
+          const asset = componentAssets.get(port.itemId);
+          if (!members.has(port.itemId) || !asset ||
+            !(PORTS[asset] ?? []).some((candidate) => candidate.id === port.portId))
+            ctx.addIssue({ code: "custom", message: "Assembly interfaces must reference actual member component ports" });
+          if (endpoints.has(key))
+            ctx.addIssue({ code: "custom", message: "An assembly exposes each endpoint at most once" });
+          endpoints.add(key);
+        }
+      }
       for (const e of p.connections) {
         if (
           e.technology !== undefined &&

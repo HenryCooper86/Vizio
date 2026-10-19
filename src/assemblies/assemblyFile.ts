@@ -1,12 +1,15 @@
 import { z } from "zod";
 import type {
+  AssemblyBoundaryPort,
   ComponentItem,
   Connection,
   ItemGroup,
   NoteItem,
 } from "../model/types";
-import { parseProject } from "../model/schema";
+import type { AssemblyReview } from "../model/review";
+import { emptyReview } from "../model/review";
 import { createId } from "../model/id";
+import { parseProject } from "../model/schema";
 import {
   parseStoredModel,
   type ModelRepository,
@@ -38,6 +41,10 @@ export type AssemblyBundle = {
   items: (ComponentItem | NoteItem)[];
   connections: Connection[];
   groups: ItemGroup[];
+  /** Boundary endpoints; omitted by legacy exports. */
+  ports?: AssemblyBoundaryPort[];
+  /** Scoped review records; omitted by legacy exports. */
+  review?: AssemblyReview;
   models: AssemblyBundleModel[];
 };
 
@@ -74,6 +81,8 @@ export async function buildAssemblyBundle(
       items: recipe.items,
       connections: recipe.connections,
       groups: recipe.groups,
+      ...(recipe.ports?.length ? { ports: recipe.ports } : {}),
+      ...(recipe.review ? { review: recipe.review } : {}),
       models,
     },
     missing,
@@ -98,7 +107,11 @@ export async function downloadAssemblyBundle(
 /**
  * Validate the recipe through the canonical project schema by wrapping it in
  * a throwaway envelope. This checks identities, mount bindings, ports, robot
- * poses, and limits exactly as an inserted assembly would be checked.
+ * poses, and limits exactly as an inserted assembly would be checked: the
+ * bundle's boundary ports ride as one assembly instance (members = every
+ * item, so every port must be a real catalog endpoint of a member), and the
+ * scoped review rides as the envelope's review, so link references, decision
+ * tables, and record limits are enforced before import accepts anything.
  */
 function parseRecipePayload(
   bundle: AssemblyBundle,
@@ -114,6 +127,21 @@ function parseRecipePayload(
     vehicle: null,
     items: bundle.items,
     connections: bundle.connections,
+    ...(bundle.ports
+      ? {
+          assemblies: [
+            {
+              id: createId(),
+              name: assemblyName(bundle.name),
+              itemIds: bundle.items.map((item) => item.id),
+              ports: bundle.ports,
+            },
+          ],
+        }
+      : {}),
+    ...(bundle.review
+      ? { review: { ...emptyReview(), ...bundle.review } }
+      : {}),
   };
   try {
     const parsed = parseProject(envelope, customMounts);
@@ -163,7 +191,12 @@ export function parseAssemblyBundle(text: string): ParsedAssembly {
     !Array.isArray(bundle.items) ||
     !Array.isArray(bundle.connections) ||
     !Array.isArray(bundle.groups) ||
-    !Array.isArray(bundle.models)
+    !Array.isArray(bundle.models) ||
+    (bundle.ports !== undefined && !Array.isArray(bundle.ports)) ||
+    (bundle.review !== undefined &&
+      (typeof bundle.review !== "object" ||
+        !Array.isArray(bundle.review.requirements) ||
+        !Array.isArray(bundle.review.assumptions)))
   )
     throw Error(
       "This file is not a Vizio assembly. Choose an assembly export.",
@@ -200,6 +233,8 @@ export function parseAssemblyBundle(text: string): ParsedAssembly {
       connections: parsed.connections,
       groups: parsed.groups,
       modelIds: [...embedded],
+      ...(bundle.ports?.length ? { ports: bundle.ports } : {}),
+      ...(bundle.review ? { review: bundle.review } : {}),
     },
     models,
   };

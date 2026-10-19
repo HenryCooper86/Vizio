@@ -9,11 +9,13 @@ import {
 } from "../assets/modelStore";
 import { createId } from "../model/id";
 import type {
+  AssemblyBoundaryPort,
   ComponentItem,
   Connection,
   ItemGroup,
   NoteItem,
 } from "../model/types";
+import type { AssemblyReview } from "../model/review";
 import { assemblyName, type AssemblyRecipe } from "./recipe";
 
 /**
@@ -32,6 +34,25 @@ export type AssemblyImportDraft = {
   items: (ComponentItem | NoteItem)[];
   connections: Connection[];
   groups: ItemGroup[];
+  ports?: AssemblyBoundaryPort[];
+  review?: AssemblyReview;
+};
+
+const isPortRecord = (value: unknown): value is AssemblyBoundaryPort => {
+  const port = value as AssemblyBoundaryPort;
+  return (
+    !!port &&
+    typeof port.id === "string" &&
+    !!port.id &&
+    port.id.length <= 100 &&
+    typeof port.label === "string" &&
+    !!port.label.trim() &&
+    port.label.length <= 100 &&
+    typeof port.itemId === "string" &&
+    !!port.itemId &&
+    typeof port.portId === "string" &&
+    !!port.portId
+  );
 };
 
 function isRecipeRecord(value: unknown): value is AssemblyRecipe {
@@ -52,9 +73,18 @@ function isRecipeRecord(value: unknown): value is AssemblyRecipe {
     Array.isArray(r.connections) &&
     Array.isArray(r.groups) &&
     Array.isArray(r.modelIds) &&
-    r.modelIds.every((id) => typeof id === "string" && !!id)
+    r.modelIds.every((id) => typeof id === "string" && !!id) &&
+    (r.ports === undefined ||
+      (Array.isArray(r.ports) &&
+        r.ports.length <= 64 &&
+        r.ports.every(isPortRecord))) &&
+    (r.review === undefined ||
+      (!!r.review &&
+        Array.isArray(r.review.requirements) &&
+        Array.isArray(r.review.assumptions)))
   );
 }
+
 function failure(error: unknown) {
   if (
     error instanceof Error &&
@@ -201,6 +231,12 @@ export function createAssemblyStore(
         connections: structuredClone(draft.connections),
         groups: structuredClone(draft.groups),
         modelIds: checked.map((model) => model.id),
+        // Boundary endpoints and scoped review reference item ids, which the
+        // model-id remap never touches, so they travel unchanged.
+        ...(draft.ports?.length
+          ? { ports: structuredClone(draft.ports) }
+          : {}),
+        ...(draft.review ? { review: structuredClone(draft.review) } : {}),
       };
       if (!isRecipeRecord(base))
         throw Error("This assembly is incomplete and cannot be saved.");

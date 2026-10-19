@@ -452,6 +452,7 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
       ["status", "evidence status"],
       ["evidence", "evidence"],
       ["evidenceSnapshot", "evidence confirmation"],
+      ["copiedFrom", "source evidence provenance"],
       ["itemIds", "linked items"],
       ["connectionIds", "linked connections"],
       ["requirementIds", "linked requirements"],
@@ -470,6 +471,36 @@ function describeChanges(before: Project, after: Project): RevisionChange[] {
       ["revisionId", "revision"],
       ["resolved", "resolution"],
     ],
+  );
+  records(
+    oldReview.functions ?? [], newReview.functions ?? [], "Function", "review",
+    (fn) => `“${fn.name || "Untitled"}”`,
+    [
+      ["name", "name"], ["input", "input"], ["action", "action"], ["output", "output"],
+      ["itemIds", "implementing hardware"], ["connectionIds", "linked connections"],
+      ["requirementIds", "linked requirements"],
+    ],
+    ["itemIds", "connectionIds", "requirementIds"],
+  );
+  records(
+    oldReview.decisions ?? [], newReview.decisions ?? [], "Decision", "review",
+    (decision) => `“${decision.question || "Untitled"}”`,
+    [
+      ["question", "question"], ["owner", "owner"], ["rationale", "rationale"],
+      ["nextAction", "next action"], ["selectedAlternativeId", "selected alternative"],
+      ["criteria", "criteria"], ["alternatives", "alternatives and evidence"],
+      ["itemIds", "linked items"], ["connectionIds", "linked connections"],
+      ["requirementIds", "linked requirements"],
+    ],
+    ["itemIds", "connectionIds", "requirementIds"],
+  );
+  if (!same(oldReview.report ?? { author: "", recipient: "" }, newReview.report ?? { author: "", recipient: "" }))
+    add("report-metadata", "review", "Report author or recipient changed.");
+  records(
+    before.assemblies ?? [], after.assemblies ?? [], "Assembly", "design",
+    (assembly) => `“${assembly.name}”`,
+    [["name", "name"], ["itemIds", "member hardware"], ["ports", "boundary interfaces"]],
+    ["itemIds"],
   );
   records(before.groups, after.groups, "Group", "layout", (g) => g.name, [
     ["name", "name"],

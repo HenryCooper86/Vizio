@@ -4,7 +4,7 @@ Implementation update: the wiring/bundle defects and first brief/report workflow
 
 Date: October 12, 2026
 Repository reviewed: `/Users/admin/Vizio`, commit `d3c5d09`
-Original assessment status: proposed direction before implementation approval. The requested fixes and initial brief/report workflow are now implemented locally.
+Original assessment status: proposed direction before implementation approval. The requested fixes and initial brief/report workflow are deployed. Function allocation and alternatives/decisions are now implemented in the October 19 local handoff scope, not yet deployed. The dated assessment below remains historical; see the [current roadmap](../roadmap.md) and [verification](../verification.md).
 
 ## The purpose we have now agreed on
 

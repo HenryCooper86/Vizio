@@ -19,9 +19,9 @@ Implemented on 2026-10-10 with provider configuration intentionally left empty, 
 - Per-concept conversation history and 16 configurable provider presets, with model discovery and connection testing.
 - Session credentials by default, explicit remember/forget controls per provider, and a bounded HTTPS relay; no shared server key.
 
-Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Streaming answers and multiple named conversations can follow that validation.
+Follow-up: configure a provider when ready and verify real model responses against representative automotive, helmet and drone concepts. Streaming remains separate work. Multiple retained named conversations are implemented locally in the October 19 scope below.
 
-## Built locally: a concept an engineer can review
+## Built: a concept an engineer can review
 
 On October 12, 2026 the user selected this primary outcome: help product teams turn a mobility idea into a concept an engineer can review. The first reference concept is a smart motorcycle helmet that records ride footage for later retrieval.
 
@@ -31,17 +31,29 @@ See the [product gap assessment](reviews/2026-10-12-vizio-product-review.md), [h
 - Added a structured concept brief with linked requirements, verification plans, assumptions/evidence and questions for the engineering reviewer.
 - Added current-document report preview and standalone HTML/Markdown downloads containing the drawing, components, wiring, advisory settings and unresolved findings.
 - Use the helmet's capture, compute, storage, controls, power, mounting, and retrieval functions to check whether the workflow explains a complete concept.
-- Follow with explicit function allocation and alternative comparison, informed by actual reviews.
+- Function allocation and alternative comparison are now implemented locally in the October 19 scope below; external engineering-review acceptance remains distinct from implementation/browser verification.
 
 Acceptance should include a reviewer explaining the recording/retrieval path and identifying the next engineering work from the exported concept. Vizio's existing scene-video recording is distinct from recording footage on the proposed physical helmet.
 
-## Built locally: reliable revision summaries and assistant review context
+## Built: reliable revision summaries and assistant review context
 
 The first batch from the [Schematica adoption study](reviews/2026-10-13-schematica-adoption-study.md) expands named-revision comparisons to existing connection fields, mount anchors/offsets, spatial placement, brief/review records, scenes and advisory settings. It also retains complete review records and addressable connection details in compact assistant contexts. It uses the existing schema, revision storage and Apply/Undo behavior.
 
-The October 18 follow-up is now implemented locally: visible canvas removal and shortcut guidance; central selection reconciliation and lifecycle guards; sourced interface declarations with Checked/Failed/Unassessed/Not-applicable assessment; author-confirmed evidence freshness; preserved-original recovery/export/retry and explicit long-form draft restoration; local TXT/PDF/DOCX assistant sources and validated review-edit proposals; revision-bound comments and fixed-snapshot reports containing declarations, freshness and comments. See the README and verification notes for exercised behavior and limits.
+The October 18 follow-up is implemented and deployed: visible canvas removal and shortcut guidance; central selection reconciliation and lifecycle guards; sourced interface declarations with Checked/Failed/Unassessed/Not-applicable assessment; author-confirmed evidence freshness; preserved-original recovery/export/retry and explicit long-form draft restoration; local TXT/PDF/DOCX assistant sources and validated review-edit proposals; revision-bound comments and fixed-snapshot reports containing declarations, freshness and comments. See the README and verification notes for exercised behavior and limits.
 
-These additions reuse schema 5's optional fields, immutable commands, IndexedDB transactions and preview/Apply/Undo. They do not add streaming, a team backend, authenticated review sign-off, automatic hardware specifications, KiCad import or bilingual UI. Baseline-selected report comparisons and broader product-study recommendations remain distinct from this controls/reliability follow-up.
+These additions reuse schema 5's optional fields, immutable commands, IndexedDB transactions and preview/Apply/Undo. They do not add streaming, a team backend, authenticated review sign-off, automatic hardware specifications, KiCad import or bilingual UI.
+
+## Built locally: complete the selected engineering handoff
+
+Implemented on October 19, 2026; **not committed or deployed**. The user selected the remaining browser-local backlog, not the broader backend/product recommendations:
+
+- Function input/action/output records allocate requirements to actual hardware and wiring; unallocated work remains explicit.
+- Alternatives compare qualitative criteria and evidence, preserve Unknown cells, and record a choice, rationale, owner and next action without invented scores.
+- Assembly capture/insertion carries scoped review records with fresh live identities and real boundary-port aliases. External links are disclosed/pruned; source evidence provenance survives, but copied snapshots and verified status never certify the inserted hardware. Payload insertion is atomic with one Undo step.
+- Fixed-snapshot reports add local author/recipient declarations, saved-revision baselines, functions/decisions/actions, boundary ports and selected embedded 2D/3D figures or a valid text-only export.
+- Retained named conversations support switching, renaming, explicit deletion, legacy migration and bounded device storage. Project deletion invalidates stale writers across tabs, including idle loaded panels.
+
+All use existing schema-5 optional fields, commands, history, portable documents and browser-local stores. No streaming, URL fetching, textures, per-link dynamics, nested assembly editor, team service or authenticated sign-off was added. Real-provider quality, hardware validation and external reviewer acceptance remain unverified. See [usage](../README.md) and [exercised checks](verification.md).
 
 ## Built: simulation and daily prototyping reliability
 
@@ -54,11 +66,11 @@ These additions reuse schema 5's optional fields, immutable commands, IndexedDB 
 
 See the README for workflows and limits, and verification notes for exercised checks. Deployments use the existing [Lightsail release and rollback workflow](../ops/README.md).
 
-## Built locally: physical material presets
+## Built: physical material presets
 
 Explicit version-1 Aluminium, Steel, ABS plastic, Rubber and Glass presets provide illustrative density and contact assumptions, separate from visual appearance. Per-field manual overrides take precedence. A total-mass override wins over a disclosed density × explicitly entered material-volume estimate; geometry never supplies volume. Inspector, run preflight and engineering reports share effective-profile resolution, preserve unknowns and block unsupported masses. Root-only mounted-compound ownership, locks, preview/Keep/Reset and Undo behavior are unchanged. See [physical material workflow](../README.md#physical-material-presets) and verification notes. This is not measured material-pair data, deformable-material modeling or a safety solver.
 
-## Built locally: robot-part visual materials
+## Built: robot-part visual materials
 
 Named robot parts now have independent preset, color and finish overrides, layered field by field over the asset's visual materials. Part/region reset restores inheritance; whole-asset reset clears both layers. The existing part tree, inspector, immutable history and schema-5 document flows carry the feature. Renderer replacements stay scoped to the edited part, while physics profiles, joint relationships and hardware-evidence freshness remain independent. See [robot-part material workflow](../README.md#robot-part-materials) and verification notes. Texture authoring and per-link physical simulation are not included.
 

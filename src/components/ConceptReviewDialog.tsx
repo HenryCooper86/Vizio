@@ -1,74 +1,33 @@
-import { useState } from "react";
 import { FileText, Plus, Trash2 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
-import { allItems } from "../editor/commands";
-import {
-  emptyReview,
-  type ConceptReview,
-  type ReviewLinks,
-} from "../model/review";
+import { emptyReview, type ConceptReview } from "../model/review";
 import { createId } from "../model/id";
 import { sharedDraftRepository } from "../storage/drafts";
 import { BRIEF_FIELDS } from "../export/review";
 import { TextField } from "./Fields";
 import { Dialog } from "./Dialog";
-import ReviewReportDialog from "./ReviewReportDialog";
+import { AssemblyInterfacesPanel } from "./AssemblyInterfacesPanel";
 import { InterfaceWorkbench } from "./InterfaceWorkbench";
 import { ReviewEvidencePanel } from "./ReviewEvidencePanel";
+import {
+  LinkPicker,
+  requirementLinkOptions,
+  reviewLinkOptions,
+  ReviewFunctionsSection,
+  ReviewDecisionsSection,
+  ReviewLinkFields,
+} from "./ReviewPlanningSections";
 import "./concept-review.css";
-
-type Option = { id: string; label: string };
-function LinkPicker({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string[];
-  options: Option[];
-  onChange: (ids: string[]) => void;
-}) {
-  return (
-    <label className="review-field">
-      <span>{label}</span>
-      <select
-        multiple
-        aria-label={label}
-        value={value}
-        size={Math.min(4, Math.max(2, options.length))}
-        onChange={(e) =>
-          onChange(Array.from(e.currentTarget.selectedOptions, (o) => o.value))
-        }
-      >
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <button
-        className="review-clear"
-        disabled={!value.length}
-        onClick={(e) => {
-          e.preventDefault();
-          onChange([]);
-        }}
-      >
-        Clear links
-      </button>
-    </label>
-  );
-}
 
 export default function ConceptReviewDialog({
   editor,
   onClose,
+  onPreviewReport,
 }: {
   editor: Editor;
   onClose: () => void;
+  onPreviewReport: () => void;
 }) {
-  const [preview, setPreview] = useState(false);
   const project = editor.committedProject,
     review = project.review ?? emptyReview();
   const expectedReview = JSON.stringify(project.review ?? null);
@@ -79,43 +38,8 @@ export default function ConceptReviewDialog({
       expectedReview,
       review: next,
     });
-  const items = allItems(project).map((i) => ({
-    id: i.id,
-    label: i.label || i.kind,
-  }));
-  const itemName = (id: string) => items.find((i) => i.id === id)?.label ?? id;
-  const connections = project.connections.map((c) => ({
-    id: c.id,
-    label: `${itemName(c.source)} → ${itemName(c.target)}${c.label ? ` · ${c.label}` : ""}`,
-  }));
-  const links = (
-    label: string,
-    value: ReviewLinks,
-    onChange: (next: ReviewLinks) => void,
-  ) => (
-    <div className="review-links">
-      <LinkPicker
-        label={`${label} linked items`}
-        value={value.itemIds}
-        options={items}
-        onChange={(itemIds) => onChange({ ...value, itemIds })}
-      />
-      <LinkPicker
-        label={`${label} linked connections`}
-        value={value.connectionIds}
-        options={connections}
-        onChange={(connectionIds) => onChange({ ...value, connectionIds })}
-      />
-    </div>
-  );
-  if (preview)
-    return (
-      <ReviewReportDialog
-        project={project}
-        onClose={() => setPreview(false)}
-        onBack={() => setPreview(false)}
-      />
-    );
+  const linkOptions = reviewLinkOptions(project);
+  const requirements = requirementLinkOptions(review);
   return (
     <Dialog title="Concept brief" onClose={onClose}>
       {editor.isGesturing && (
@@ -133,7 +57,7 @@ export default function ConceptReviewDialog({
               needs evidence.
             </p>
           </div>
-          <button className="primary-button" onClick={() => setPreview(true)}>
+          <button className="primary-button" onClick={onPreviewReport}>
             <FileText size={16} />
             Preview review report
           </button>
@@ -158,6 +82,39 @@ export default function ConceptReviewDialog({
                     commit({
                       ...review,
                       brief: { ...review.brief, [key]: value },
+                    })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <div className="report-header-fields">
+            {(
+              [
+                ["author", "Report author"],
+                ["recipient", "Report recipient"],
+              ] as const
+            ).map(([key, label]) => (
+              <label className="review-field" key={key}>
+                <span>{label}</span>
+                <TextField
+                  key={`${key}:${review.report?.[key] ?? ""}`}
+                  label={label}
+                  value={review.report?.[key] ?? ""}
+                  maxLength={160}
+                  draftKey={{
+                    projectId: project.id,
+                    recordId: "report",
+                    field: key,
+                  }}
+                  onCommit={(value) =>
+                    commit({
+                      ...review,
+                      report: {
+                        author: review.report?.author ?? "",
+                        recipient: review.report?.recipient ?? "",
+                        [key]: value,
+                      },
                     })
                   }
                 />
@@ -232,6 +189,26 @@ export default function ConceptReviewDialog({
                             (id) => id !== r.id,
                           ),
                         })),
+                        ...(review.functions
+                          ? {
+                              functions: review.functions.map((f) => ({
+                                ...f,
+                                requirementIds: f.requirementIds.filter(
+                                  (id) => id !== r.id,
+                                ),
+                              })),
+                            }
+                          : {}),
+                        ...(review.decisions
+                          ? {
+                              decisions: review.decisions.map((d) => ({
+                                ...d,
+                                requirementIds: d.requirementIds.filter(
+                                  (id) => id !== r.id,
+                                ),
+                              })),
+                            }
+                          : {}),
                       });
                     }}
                   >
@@ -270,7 +247,13 @@ export default function ConceptReviewDialog({
                     onCommit={(verification) => update({ verification })}
                   />
                 </label>
-                {links(label, r, update)}
+                <ReviewLinkFields
+                  label={label}
+                  value={r}
+                  items={linkOptions.items}
+                  connections={linkOptions.connections}
+                  onChange={update}
+                />
                 {!r.itemIds.length && !r.connectionIds.length && (
                   <span className="allocation-badge">Unallocated</span>
                 )}
@@ -278,9 +261,14 @@ export default function ConceptReviewDialog({
             );
           })}
         </section>
+        <ReviewFunctionsSection
+          project={project}
+          review={review}
+          commit={commit}
+        />
         <section className="review-section">
           <div className="review-section-heading">
-            <h3>03 · Assumptions & evidence</h3>
+            <h3>04 · Assumptions & evidence</h3>
             <button
               disabled={review.assumptions.length >= 100}
               onClick={() =>
@@ -397,21 +385,30 @@ export default function ConceptReviewDialog({
                     onCommit={(evidence) => update({ evidence })}
                   />
                 </label>
-                {links(label, a, update)}
+                <ReviewLinkFields
+                  label={label}
+                  value={a}
+                  items={linkOptions.items}
+                  connections={linkOptions.connections}
+                  onChange={update}
+                />
                 <LinkPicker
                   label={`${label} linked requirements`}
                   value={a.requirementIds}
-                  options={review.requirements.map((r, n) => ({
-                    id: r.id,
-                    label: `${n + 1}. ${r.text || "Untitled requirement"}`,
-                  }))}
+                  options={requirements}
                   onChange={(requirementIds) => update({ requirementIds })}
                 />
               </div>
             );
           })}
         </section>
+        <ReviewDecisionsSection
+          project={project}
+          review={review}
+          commit={commit}
+        />
         <InterfaceWorkbench editor={editor} />
+        <AssemblyInterfacesPanel editor={editor} />
         <ReviewEvidencePanel editor={editor} />
         <p className="review-help">
           Edits save with this concept and support Undo from the workspace.

@@ -16,7 +16,8 @@ import {
   type MaterialOverride,
   type PartMaterials,
 } from "../model/materials";
-import { pruneReviewLinks } from "../model/review";
+import { emptyReview, pruneReviewLinks, type AssemblyReview } from "../model/review";
+import { pruneAssemblyReferences } from "../model/assemblyInterfaces";
 import { initializeSpatial } from "../spatial/layout";
 import { createId } from "../model/id";
 import { readArticulation } from "../robotics/state";
@@ -46,6 +47,7 @@ import type {
   VisualStyle,
   PresentationScene,
 } from "../model/types";
+import type { AssemblyInstance } from "../model/types";
 import { vehicleDefinition, vehicleDimensions } from "../assets/catalog";
 import { modelMeta } from "../assets/modelStore";
 import {
@@ -123,7 +125,10 @@ export type Command =
       items: Project["items"];
       connections: Connection[];
       groups: Project["groups"];
+      assemblies?: AssemblyInstance[];
+      review?: AssemblyReview;
     }
+  | { type: "setAssemblyInstances"; assemblies: AssemblyInstance[] }
   | { type: "setRobotJoint"; id: string; controlId: string; value: number }
   | { type: "resetRobotPose"; id: string; controlIds?: string[] }
   | {
@@ -549,14 +554,44 @@ export function applyCommand(p: Project, c: Command): Project {
       break;
     case "insertAssembly":
       try {
+        const review = c.review ? (p.review ?? emptyReview()) : p.review;
         next = parseProject({
           ...p,
           items: [...p.items, ...c.items],
           connections: [...p.connections, ...c.connections],
           groups: [...p.groups, ...c.groups],
+          ...((p.assemblies?.length || c.assemblies?.length) ? {
+            assemblies: [...(p.assemblies ?? []), ...(c.assemblies ?? [])],
+          } : {}),
+          ...(c.review && review ? { review: {
+            ...review,
+            requirements: [...review.requirements, ...c.review.requirements],
+            assumptions: [
+              ...review.assumptions,
+              ...c.review.assumptions.map(({ evidenceSnapshot: _confirmation, ...assumption }) => ({
+                ...assumption,
+                status: assumption.status === "verified"
+                  ? (assumption.evidence.trim() ? "documented" : "assumed")
+                  : assumption.status,
+              })),
+            ],
+            ...((review.functions?.length || c.review.functions?.length) ? {
+              functions: [...(review.functions ?? []), ...(c.review.functions ?? [])],
+            } : {}),
+            ...((review.decisions?.length || c.review.decisions?.length) ? {
+              decisions: [...(review.decisions ?? []), ...(c.review.decisions ?? [])],
+            } : {}),
+          } } : {}),
         });
       } catch {
-        /* Insertion is atomic: invalid identities, mounts or limits add nothing. */
+        /* A recipe, its boundary ports and its review payload commit together or not at all. */
+      }
+      break;
+    case "setAssemblyInstances":
+      try {
+        next = parseProject({ ...p, assemblies: c.assemblies.length ? c.assemblies : undefined });
+      } catch {
+        /* Stale boundaries cannot refer to missing or foreign ports. */
       }
       break;
     case "applySimulation": {
@@ -852,6 +887,18 @@ export function applyCommand(p: Project, c: Command): Project {
           target: ids.get(e.target)!,
         }));
       if (p.connections.length + edges.length > 1000) break;
+      const assemblies = (p.assemblies ?? [])
+        .filter((assembly) => assembly.itemIds.every((id) => ids.has(id)))
+        .map((assembly) => ({
+          ...assembly,
+          id: createId(),
+          name: `${assembly.name} copy`.slice(0, 80),
+          itemIds: assembly.itemIds.map((id) => ids.get(id)!),
+          ports: assembly.ports.map((port) => ({
+            ...port, id: createId(), itemId: ids.get(port.itemId)!,
+          })),
+        }));
+      if ((p.assemblies?.length ?? 0) + assemblies.length > 50) break;
       next = {
         ...p,
         items: [...p.items, ...copies],
@@ -864,6 +911,7 @@ export function applyCommand(p: Project, c: Command): Project {
             name: (g.name + " copy").slice(0, 80),
           })),
         ],
+        ...(assemblies.length ? { assemblies: [...(p.assemblies ?? []), ...assemblies] } : {}),
       };
       break;
     }
@@ -1210,7 +1258,7 @@ export function applyCommand(p: Project, c: Command): Project {
     (c.type !== "applySimulation" && JSON.stringify(next) === JSON.stringify(p))
   )
     return p;
-  next = pruneReviewLinks(recomputeBindings(next));
+  next = pruneAssemblyReferences(pruneReviewLinks(recomputeBindings(next)));
   if (
     c.type === "delete" ||
     c.type === "deleteMany" ||

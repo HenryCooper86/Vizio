@@ -53,6 +53,21 @@ function mounted(
   return next;
 }
 
+function editorFor(project: Project, isGesturing = false) {
+  const dispatch = vi.fn(
+    (command: Command) => applyCommand(project, command) as Project,
+  );
+  const setSelection = vi.fn();
+  const editor = {
+    project,
+    selectedIds: [],
+    isGesturing,
+    dispatch,
+    setSelection,
+  } as unknown as Editor;
+  return { editor, dispatch, setSelection };
+}
+
 describe("captureSelection", () => {
   it("takes mounted descendants of a selected host, keeping internal bindings", () => {
     const humanoid = makeComponent("humanoid", { x: 100, y: 100 });
@@ -323,21 +338,6 @@ describe("planInsertion", () => {
 });
 
 describe("insertAssemblyInto", () => {
-  function editorFor(project: Project, isGesturing = false) {
-    const dispatch = vi.fn(
-      (command: Command) => applyCommand(project, command) as Project,
-    );
-    const setSelection = vi.fn();
-    const editor = {
-      project,
-      selectedIds: [],
-      isGesturing,
-      dispatch,
-      setSelection,
-    } as unknown as Editor;
-    return { editor, dispatch, setSelection };
-  }
-
   function simpleRecipe() {
     const lidar = makeComponent("lidar", { x: 0, y: 0 });
     const p = withItems(baseProject(), lidar);
@@ -452,4 +452,471 @@ it("constrains one insertion delta to every spatial root instead of distorting a
     50, 50,
   ]);
   expect(a.pose3d.x).toBe(9999.5);
+});
+
+function reviewSourceProject() {
+  const lidar = makeComponent("lidar", { x: 0, y: 0 });
+  const ecu = makeComponent("ecu", { x: 200, y: 0 });
+  const motor = makeComponent("motor", { x: 900, y: 0 });
+  const note = makeNote({ x: 0, y: 400 });
+  const project = withItems(baseProject(), lidar, ecu, motor, note);
+  const wired: Connection = {
+    ...edge(lidar.id, ecu.id),
+    kind: "data",
+    sourcePort: "video",
+  };
+  const powered: Connection = {
+    ...edge(motor.id, lidar.id),
+    kind: "power",
+    targetPort: "power-in",
+  };
+  const unlabeled: Connection = edge(lidar.id, motor.id);
+  const again: Connection = { ...wired, id: "edge-again" };
+  project.connections = [wired, powered, unlabeled, again];
+  project.review = {
+    brief: {
+      targetUser: "City fleet operator",
+      problem: "Roof sensors fail in rain",
+      outcome: "Reliable perception",
+      scenario: "Rainy commute",
+      constraints: "Cost cap",
+      reviewQuestion: "Is the pod credible?",
+    },
+    requirements: [
+      {
+        id: "req-pod",
+        text: "The pod streams sensor data",
+        verification: "Bench replay",
+        itemIds: [lidar.id],
+        connectionIds: [],
+      },
+      {
+        id: "req-motor",
+        text: "Drive motors survive splashes",
+        verification: "IP rating datasheet",
+        itemIds: [motor.id],
+        connectionIds: [],
+      },
+      {
+        id: "req-floating",
+        text: "Whole-project claim nobody allocated",
+        verification: "None",
+        itemIds: [],
+        connectionIds: [],
+      },
+    ],
+    assumptions: [
+      {
+        id: "asm-verified",
+        text: "Lidar tolerates 95% humidity",
+        status: "verified",
+        evidence: "Chamber run 2026-04, report HC-77",
+        evidenceSnapshot: "a".repeat(64),
+        requirementIds: ["req-pod", "req-motor"],
+        itemIds: [lidar.id],
+        connectionIds: [],
+      },
+      {
+        id: "asm-motor",
+        text: "Motor mounts hold torque",
+        status: "documented",
+        evidence: "Vendor drawing",
+        requirementIds: ["req-motor"],
+        itemIds: [motor.id],
+        connectionIds: [],
+      },
+      {
+        id: "asm-claimed",
+        text: "Pod survives car wash",
+        status: "verified",
+        evidence: "  ",
+        requirementIds: [],
+        itemIds: [note.id],
+        connectionIds: [],
+      },
+    ],
+    functions: [
+      {
+        id: "fn-stream",
+        name: "Stream perception",
+        input: "Raw frames",
+        action: "Package frames",
+        output: "Sensor stream",
+        requirementIds: ["req-pod"],
+        itemIds: [lidar.id],
+        connectionIds: [],
+      },
+      {
+        id: "fn-ecu",
+        name: "Drive control",
+        input: "Commands",
+        action: "Drive motors",
+        output: "Motion",
+        requirementIds: ["req-motor"],
+        itemIds: [ecu.id],
+        connectionIds: [],
+      },
+      {
+        id: "fn-note",
+        name: "Note-only function",
+        input: "Ideas",
+        action: "Describe",
+        output: "Text",
+        requirementIds: [],
+        itemIds: [note.id],
+        connectionIds: [],
+      },
+    ],
+    decisions: [
+      {
+        id: "dec-link",
+        question: "Which data link for the pod?",
+        owner: "EE lead",
+        rationale: "Bandwidth and cost",
+        nextAction: "Order samples",
+        requirementIds: ["req-pod"],
+        itemIds: [lidar.id],
+        connectionIds: [],
+        criteria: [
+          { id: "crit-cost", label: "Cost" },
+          { id: "crit-bandwidth", label: "Bandwidth" },
+        ],
+        alternatives: [
+          {
+            id: "alt-eth",
+            label: "Ethernet",
+            description: "Multi-lane",
+            evidence: "Existing harness",
+            values: { "crit-cost": "Higher", "crit-bandwidth": "High" },
+          },
+          {
+            id: "alt-can",
+            label: "CAN",
+            description: "Single pair",
+            evidence: "Vehicle legacy",
+            values: { "crit-cost": "Lower" },
+          },
+        ],
+        selectedAlternativeId: "alt-eth",
+      },
+      {
+        id: "dec-motor",
+        question: "Motor supplier?",
+        owner: "Mech lead",
+        rationale: "Lead time",
+        nextAction: "Call vendors",
+        requirementIds: ["req-motor"],
+        itemIds: [motor.id],
+        connectionIds: [],
+        criteria: [{ id: "crit-m-cost", label: "Cost" }],
+        alternatives: [],
+      },
+    ],
+    comments: [
+      {
+        id: "comment-1",
+        text: "Check the harness",
+        author: "Reviewer",
+        createdAt: "2026-10-02T00:00:00.000Z",
+        revisionId: "rev-1",
+        resolved: false,
+      },
+    ],
+    report: { author: "Author", recipient: "Sponsor" },
+  };
+  return { project, lidar, ecu, motor, note };
+}
+
+describe("boundary ports and scoped review capture", () => {
+  it("offers actual crossing-wiring endpoints once each and never invents ports", () => {
+    const { project, lidar } = reviewSourceProject();
+    const result = captureSelection(project, [lidar.id]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.candidates.map((c) => c.port.portId).sort()).toEqual([
+      "power-in",
+      "video",
+    ]);
+    for (const candidate of result.candidates) {
+      expect(candidate.port.itemId).toBe(lidar.id);
+      expect(candidate.kind).toMatch(/power|data/);
+      expect(candidate.externalLabel.length).toBeGreaterThan(0);
+    }
+    // Every candidate is a real catalog endpoint of the member component.
+    expect(result.candidates.map((c) => c.port.label).sort()).toEqual([
+      "Power in",
+      "Sensor data",
+    ]);
+    // Default draft exposes exactly the candidates.
+    expect(result.draft.ports?.map((p) => p.portId).sort()).toEqual([
+      "power-in",
+      "video",
+    ]);
+  });
+
+  it("captures only review allocated to the selection, with closure and trimmed external links", () => {
+    const { project, lidar, note } = reviewSourceProject();
+    const result = captureSelection(project, [lidar.id, note.id]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const review = result.draft.review;
+    if (!review) throw Error("expected carried review");
+    expect(review.requirements.map((r) => r.id)).toEqual([
+      "req-pod",
+      // Carried by closure only: the verified assumption depends on it.
+      "req-motor",
+    ]);
+    expect(review.requirements[1].itemIds).toEqual([]); // motor link trimmed
+    expect(review.assumptions.map((a) => a.id)).toEqual([
+      "asm-verified",
+      "asm-claimed",
+    ]);
+    expect(review.functions?.map((f) => f.id)).toEqual([
+      "fn-stream",
+      "fn-note",
+    ]);
+    // Functions allocate hardware: the note link never travels.
+    expect(review.functions?.[1].itemIds).toEqual([]);
+    expect(review.decisions?.map((d) => d.id)).toEqual(["dec-link"]);
+    const notice = result.reviewNotice;
+    if (!notice) throw Error("expected a capture notice");
+    expect(notice.requirements).toBe(2);
+    expect(notice.assumptions).toBe(2);
+    expect(notice.functions).toBe(2);
+    expect(notice.decisions).toBe(1);
+    expect(notice.trimmedLinks).toBeGreaterThan(0);
+    expect(notice.downgraded).toBe(2);
+  });
+
+  it("never carries a copy's verification: snapshots dropped, status downgraded, source recorded", () => {
+    const { project, lidar, note } = reviewSourceProject();
+    const result = captureSelection(project, [lidar.id, note.id]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const review = result.draft.review;
+    if (!review) throw Error("expected carried review");
+    const [withEvidence, withoutEvidence] = review.assumptions;
+    expect(withEvidence.evidenceSnapshot).toBeUndefined();
+    expect(withEvidence.status).toBe("documented"); // evidence text survives
+    expect(withEvidence.evidence).toBe("Chamber run 2026-04, report HC-77");
+    expect(withEvidence.copiedFrom).toEqual({
+      projectId: project.id,
+      recordId: "asm-verified",
+      status: "verified",
+    });
+    expect(withoutEvidence.status).toBe("assumed"); // nothing to document
+    expect(withoutEvidence.copiedFrom?.status).toBe("verified");
+    expect(review.decisions?.[0].selectedAlternativeId).toBe("alt-eth");
+  });
+});
+
+describe("planInsertion with boundaries and review", () => {
+  it("creates one instance with remapped members and ports, and fresh IDs for every record", () => {
+    const { project, lidar } = reviewSourceProject();
+    const capture = captureSelection(project, [lidar.id]);
+    if (!capture.ok) throw Error("capture failed");
+    const target = createProject("Destination");
+    const plan = planInsertion(
+      { name: "Roof pod", ...capture.draft },
+      target,
+    );
+    expect(plan.assembly.name).toBe("Roof pod");
+    expect(plan.assembly.itemIds).toEqual(plan.items.map((i) => i.id));
+    expect(plan.assembly.ports).toHaveLength(2);
+    const memberIds = new Set(plan.items.map((i) => i.id));
+    const recipePortIds = new Set(
+      (capture.draft.ports ?? []).map((port) => port.id),
+    );
+    for (const port of plan.assembly.ports) {
+      expect(memberIds.has(port.itemId)).toBe(true);
+      expect(["power-in", "video"]).toContain(port.portId);
+      expect(port.id.length).toBeGreaterThan(0);
+      expect(recipePortIds.has(port.id)).toBe(false);
+    }
+
+    const review = plan.review;
+    if (!review) throw Error("expected remapped review");
+    const [oldIds, newIds] = [capture.draft.review!, review].map((document) =>
+      new Set([
+        ...document.requirements,
+        ...document.assumptions,
+        ...(document.functions ?? []),
+        ...(document.decisions ?? []).flatMap((decision) => [
+          decision, ...decision.criteria, ...decision.alternatives,
+        ]),
+      ].map((record) => record.id)),
+    );
+    for (const id of newIds) expect(oldIds.has(id)).toBe(false);
+    const assumption = review.assumptions[0];
+    expect(assumption.itemIds).toEqual([plan.items[0].id]);
+    expect(assumption.requirementIds).toEqual(review.requirements.map((r) => r.id));
+    expect(assumption.copiedFrom).toEqual({
+      projectId: project.id,
+      recordId: "asm-verified",
+      status: "verified",
+    });
+    const decision = review.decisions![0];
+    const criterionIds = decision.criteria.map((c) => c.id);
+    const eth = decision.alternatives[0];
+    expect(Object.keys(eth.values).sort()).toEqual(criterionIds.sort());
+    expect(decision.selectedAlternativeId).toBe(eth.id);
+  });
+
+  it("reserves decision, criteria, alternative, instance and port IDs against collisions", () => {
+    const { project, lidar } = reviewSourceProject();
+    const capture = captureSelection(project, [lidar.id]);
+    if (!capture.ok) throw Error("capture failed");
+    const target = createProject("Destination");
+    const plan = planInsertion({ name: "Pod", ...capture.draft }, target);
+    const first = applyCommand(target, {
+      type: "insertAssembly",
+      items: plan.items,
+      connections: plan.connections,
+      groups: plan.groups,
+      assemblies: [plan.assembly],
+      review: plan.review,
+    });
+    if (first === target) throw Error("first insert failed");
+    const taken = reservedIds(first);
+    const instance = first.assemblies![0];
+    expect(taken.has(instance.id)).toBe(true);
+    expect(taken.has(instance.ports[0].id)).toBe(true);
+    const decision = first.review!.decisions![0];
+    expect(taken.has(decision.id)).toBe(true);
+    expect(taken.has(decision.criteria[0].id)).toBe(true);
+    expect(taken.has(decision.alternatives[0].id)).toBe(true);
+    expect(taken.has(first.review!.functions![0].id)).toBe(true);
+  });
+
+  it("keeps legacy recipes inserting as one boundary instance without review", () => {
+    const { editor, dispatch } = editorFor(createProject("Target"));
+    const recipe = {
+      id: "r-legacy",
+      name: "Legacy pod",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+      items: [makeComponent("lidar", { x: 0, y: 0 })],
+      connections: [],
+      groups: [],
+      modelIds: [],
+    };
+    const outcome = insertAssemblyInto(editor, recipe);
+    expect(outcome.ok).toBe(true);
+    const command = dispatch.mock.calls[0][0];
+    if (command.type !== "insertAssembly") throw Error("expected insert");
+    expect(command.assemblies).toHaveLength(1);
+    expect(command.assemblies![0].ports).toEqual([]);
+    expect(command.review).toBeUndefined();
+    expect(command.assemblies![0].name).toBe("Legacy pod");
+  });
+});
+
+describe("atomic insertion of the whole payload", () => {
+  it("merges boundary and review into a concept without touching its brief, comments or report", () => {
+    const { project, lidar } = reviewSourceProject();
+    const capture = captureSelection(project, [lidar.id]);
+    if (!capture.ok) throw Error("capture failed");
+    const target = createProject("Target");
+    target.review = {
+      brief: {
+        targetUser: "Target user",
+        problem: "Target problem",
+        outcome: "Target outcome",
+        scenario: "Target scenario",
+        constraints: "Target constraints",
+        reviewQuestion: "Target question",
+      },
+      requirements: [
+        {
+          id: "req-target",
+          text: "Target-only requirement",
+          verification: "Target check",
+          itemIds: [],
+          connectionIds: [],
+        },
+      ],
+      assumptions: [],
+      comments: [
+        {
+          id: "comment-target",
+          text: "Keep me",
+          author: "Target reviewer",
+          createdAt: "2026-10-03T00:00:00.000Z",
+          revisionId: "rev-target",
+          resolved: true,
+        },
+      ],
+      report: { author: "Target author", recipient: "Target recipient" },
+    };
+    const { editor, dispatch } = editorFor(target);
+    const outcome = insertAssemblyInto(editor, {
+      id: "r-full",
+      name: "Roof pod",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+      ...capture.draft,
+    });
+    expect(outcome.ok).toBe(true);
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const command = dispatch.mock.calls[0][0];
+    if (command.type !== "insertAssembly") throw Error("expected insert");
+    const merged = applyCommand(target, command);
+    if (merged === target) throw Error("insert rejected");
+    expect(merged.assemblies).toHaveLength(1);
+    expect(merged.assemblies![0].itemIds).toEqual(
+      command.items.map((item) => item.id),
+    );
+    expect(merged.review?.brief).toEqual(target.review!.brief);
+    expect(merged.review?.comments).toEqual(target.review!.comments);
+    expect(merged.review?.report).toEqual(target.review!.report);
+    expect(merged.review?.requirements.map((r) => r.id)).toContain(
+      "req-target",
+    );
+    expect(merged.review?.requirements.length).toBe(
+      target.review!.requirements.length + capture.draft.review!.requirements.length,
+    );
+    const carried = merged.review!.assumptions[0];
+    expect(carried.status).not.toBe("verified");
+    expect(carried.evidenceSnapshot).toBeUndefined();
+    expect(command.items[0].id).not.toBe(lidar.id);
+  });
+
+  it("rejects a review-capacity overflow without inserting anything", () => {
+    const { project, lidar } = reviewSourceProject();
+    const capture = captureSelection(project, [lidar.id]);
+    if (!capture.ok) throw Error("capture failed");
+    const target = createProject("Full target");
+    target.review = {
+      brief: {
+        targetUser: "u",
+        problem: "p",
+        outcome: "o",
+        scenario: "s",
+        constraints: "c",
+        reviewQuestion: "q",
+      },
+      requirements: Array.from({ length: 100 }, (_, n) => ({
+        id: `req-target-${n}`,
+        text: `Requirement ${n}`,
+        verification: "Check",
+        itemIds: [],
+        connectionIds: [],
+      })),
+      assumptions: [],
+    };
+    const { editor, dispatch } = editorFor(target);
+    const outcome = insertAssemblyInto(editor, {
+      id: "r-overflow",
+      name: "Roof pod",
+      createdAt: "2026-10-01T00:00:00.000Z",
+      updatedAt: "2026-10-01T00:00:00.000Z",
+      ...capture.draft,
+    });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.error).toMatch(/limit/i);
+    const command = dispatch.mock.calls[0][0];
+    const merged = applyCommand(target, command);
+    expect(merged).toBe(target); // nothing changed: no items, no boundary, no records
+  });
 });

@@ -1,8 +1,8 @@
 # Schematica → Vizio adoption study
 
-Date: October 13, 2026. Status: study recommendations; the first repair batch was subsequently approved and implemented locally.
+Date: October 13, 2026. Status: historical study, not a live backlog. Initial repairs and the October 18 controls/reliability follow-up are deployed; the user-selected remaining local handoff scope was completed on October 19 and is not yet deployed.
 
-Implementation follow-up: named-revision summaries now cover existing wire fields, mount anchors/offsets, spatial placement and review content; compact assistant context now retains review records and connection identities/ports. The findings below describe the reviewed baseline. See [verification](../verification.md) for the first batch's checks. The interface workbench and broader proposals remain future work.
+Current implementation: revision summaries, compact review context, interface declarations, evidence freshness, grounded document/review actions, comments, assemblies and declared budgets have shipped. Function allocation, alternatives/criteria/decisions/owners/actions, assembly boundary ports and review preservation, baseline/author/recipient/selected-view reports, and retained named conversations are now implemented locally. See [roadmap status](../roadmap.md), [usage](../../README.md) and [verification](../verification.md). Findings and priority/effort recommendations below describe their dated reviewed baseline; they are not unresolved implementation tasks. Streaming, public-URL ingestion, nested assembly editing, authenticated team review, automatic hardware facts and the other separately scoped recommendations were not added.
 
 ## Recommendation
 
@@ -176,7 +176,7 @@ The following paragraphs record the study-time gaps. The user subsequently appro
 
 ### What is already adopted
 
-Revision-summary improvements, compact assistant review context, reusable assemblies, declared power/data/storage budgets, named revisions, provider configuration and transactional persistence are already implemented in Vizio. The earlier sequence is historical; assemblies and budgets are no longer proposed work. Interface declarations, evidence freshness and grounded review actions remain the larger engineering-workflow opportunities.
+Revision-summary improvements, compact assistant review context, reusable assemblies, declared power/data/storage budgets, named revisions, provider configuration and transactional persistence were already implemented at this follow-up. The earlier sequence is historical; interface declarations, evidence freshness and grounded review actions subsequently shipped in the approved October 18 delivery.
 
 ### Follow-up verification limits
 
@@ -184,7 +184,7 @@ Opened the live editor in managed Chromium, added an MCU to an initially empty b
 
 ### Delivery status after approval
 
-Implemented locally: discoverable removal and blocked-action feedback in both canvases; central selection pruning and transient ownership guards; interface declarations/assessment and guided completion; SHA-256 evidence freshness over the allocated connected/mounted design; preserved-original export/retry and fail-closed preservation; bounded, explicit draft recovery; local TXT/Markdown/PDF/DOCX assistant sources with cancellable workers; validated brief/requirement/assumption proposals; immutable-revision-bound comments; and fixed-snapshot reports containing declarations, freshness and comments. Existing commands, persistence, schema-5 optional data and Apply/Undo remain the integration paths.
+Implemented and deployed: discoverable removal and blocked-action feedback in both canvases; central selection pruning and transient ownership guards; interface declarations/assessment and guided completion; SHA-256 evidence freshness over the allocated connected/mounted design; preserved-original export/retry and fail-closed preservation; bounded, explicit draft recovery; local TXT/Markdown/PDF/DOCX assistant sources with cancellable workers; validated brief/requirement/assumption proposals; immutable-revision-bound comments; and fixed-snapshot reports containing declarations, freshness and comments. Existing commands, persistence, schema-5 optional data and Apply/Undo remain the integration paths.
 
 Streaming was conditional and was not added. No team service, authenticated sign-off, automatic hardware facts, bilingual rewrite or KiCad import was introduced. Broader October 13 product recommendations are not implied by this controls/reliability delivery. See [verification](../verification.md) for actual integrated checks, browser scenarios and limits; study-time “not applied” statements above are historical.
 

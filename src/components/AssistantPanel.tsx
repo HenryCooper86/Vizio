@@ -12,9 +12,11 @@ import {
   FileText,
   MessageSquarePlus,
   Paperclip,
+  Pencil,
   Settings2,
   Sparkles,
   Square,
+  Trash2,
   X,
 } from "lucide-react";
 import type { Editor } from "../editor/useEditor";
@@ -36,10 +38,18 @@ import {
   type DocumentAttachment,
 } from "../ai/documents";
 import {
-  clearConversation,
-  loadConversation,
-  loadConversationState,
-  saveConversation,
+  DEFAULT_CONVERSATION_NAME,
+  activeConversation,
+  deleteConversation,
+  loadConversationSession,
+  nameFromMessage,
+  renameConversation,
+  saveConversations,
+  setConversationHistory,
+  startConversation,
+  type ConversationArchive,
+  type ConversationRecord,
+  type ConversationSession,
 } from "../ai/conversations";
 import "../ai/assistant.css";
 import { providerById } from "../../shared/assistant-providers.js";
@@ -48,6 +58,10 @@ import { createId } from "../model/id";
 import { AssistantSettings } from "./AssistantSettings";
 
 type Proposal = { base: Project; project: Project; summary: string[] };
+type ActiveProposal = Proposal & {
+  conversationId: string;
+  projectId: string;
+};
 const starters = [
   {
     label: "Add a compact camera",
@@ -333,18 +347,18 @@ export function AssistantPanel({
   const store = suppliedStore ?? fallbackStore;
   const connection = useSyncExternalStore(store.subscribe, store.snapshot);
   const settings = { ...connection.connection, apiKey: connection.key };
-  const archive = useRef(loadConversationState(projectId));
-  const historyBoundary = useRef(
-    archive.current.provider && archive.current.provider !== settings.provider
-      ? archive.current.messages.length
-      : archive.current.boundary,
+  const [initialLoad] = useState(() => loadConversationSession(projectId));
+  const [archive, setArchive] = useState<ConversationArchive>(
+    initialLoad.archive,
   );
-  const historyProvider = useRef(settings.provider);
+  const archiveRef = useRef(archive);
+  archiveRef.current = archive;
+  const sessionRef = useRef<ConversationSession>(initialLoad.session);
   const [settingsOpen, setSettingsOpen] = useState(true);
-  const [messages, setMessages] = useState<ChatMessage[]>(() =>
-    loadConversation(projectId),
-  );
   const [draft, setDraft] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<DocumentAttachment[]>([]);
   const [pendingAttachments, setPendingAttachments] = useState<
     { key: string; name: string }[]
@@ -364,8 +378,12 @@ export function AssistantPanel({
   const closeButton = useRef<HTMLButtonElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const messagesEnd = useRef<HTMLDivElement>(null);
-  const proposalRef = useRef<Proposal | null>(null);
-  proposalRef.current = proposal;
+  const proposalRef = useRef<ActiveProposal | null>(null);
+  const previousProvider = useRef(settings.provider);
+  const activeChatIdRef = useRef<string | null>(archive.activeId);
+  const active = activeConversation(archive);
+  activeChatIdRef.current = active?.id ?? null;
+  const messages = active?.messages ?? [];
   const attachmentsRef = useRef<DocumentAttachment[]>([]);
   attachmentsRef.current = attachments;
   const extractions = useRef(new Map<string, AbortController>());
@@ -411,31 +429,30 @@ export function AssistantPanel({
     // A late extraction must not attach after the connection changed.
     stopExtractions();
     setBusy(false);
-    setProposal(null);
+    hideProposal();
     setError("");
-    if (historyProvider.current !== settings.provider) {
-      historyBoundary.current = messages.length;
-      historyProvider.current = settings.provider;
-      setStorageError(
-        !saveConversation(projectId, messages, {
+    const record = activeConversation(archiveRef.current);
+    if (record && previousProvider.current !== settings.provider) {
+      // Earlier messages stay visible but leave the new provider's history.
+      commit((previous) =>
+        setConversationHistory(previous, record.id, record.messages, {
           provider: settings.provider,
-          boundary: historyBoundary.current,
+          boundary: record.messages.length,
         }),
       );
       setNotice(
         "Provider changed. The next request starts a fresh conversation; earlier messages remain visible.",
       );
     }
+    previousProvider.current = settings.provider;
   }, [connection]);
   useEffect(() => {
-    const saved = loadConversationState(projectId);
-    historyBoundary.current =
-      saved.provider && saved.provider !== settings.provider
-        ? saved.messages.length
-        : saved.boundary;
-    historyProvider.current = settings.provider;
-    setMessages(saved.messages);
-    setProposal(null);
+    const load = loadConversationSession(projectId);
+    archiveRef.current = load.archive;
+    setArchive(load.archive);
+    sessionRef.current = load.session;
+    previousProvider.current = settings.provider;
+    hideProposal();
     setDraft("");
     // Attachments never cross projects; document bytes are not persisted.
     stopExtractions();
@@ -445,6 +462,8 @@ export function AssistantPanel({
     setError("");
     setNotice("");
     setStorageError(false);
+    setRenamingId(null);
+    setPendingDeleteId(null);
     return () => {
       request.current?.abort();
       request.current = null;
@@ -470,6 +489,78 @@ export function AssistantPanel({
     extractions.current.clear();
     setPendingAttachments([]);
   }
+  function commit(
+    update: (previous: ConversationArchive) => ConversationArchive,
+  ) {
+    const next = update(archiveRef.current);
+    archiveRef.current = next;
+    setArchive(next);
+    const session = sessionRef.current;
+    // Every write carries the session acquired with this archive; a stale
+    // or mismatched session never falls back to an unvalidated save.
+    setStorageError(
+      !(
+        session.projectId === projectId &&
+        saveConversations(projectId, next, session)
+      ),
+    );
+  }
+  function effectiveBoundary(record: ConversationRecord) {
+    return record.provider && record.provider !== settings.provider
+      ? record.messages.length
+      : record.boundary;
+  }
+  function showProposal(
+    built: Proposal,
+    conversationId: string,
+    ownedProjectId: string,
+  ) {
+    proposalRef.current = {
+      ...built,
+      conversationId,
+      projectId: ownedProjectId,
+    };
+    setProposal(built);
+  }
+  function hideProposal() {
+    proposalRef.current = null;
+    setProposal(null);
+  }
+  // Switching away from a chat ends all of its pending work: requests,
+  // extractions, previews, and compose state stay owned by their chat.
+  function deactivateConversation() {
+    request.current?.abort();
+    request.current = null;
+    stopExtractions();
+    setBusy(false);
+    hideProposal();
+    setDraft("");
+    setAttachments([]);
+    setError("");
+    setNotice("");
+    setRenamingId(null);
+    setPendingDeleteId(null);
+  }
+  function createChat() {
+    deactivateConversation();
+    const started = startConversation(archiveRef.current);
+    commit(() => started.archive);
+  }
+  function selectConversation(conversationId: string) {
+    if (conversationId === archiveRef.current.activeId) return;
+    deactivateConversation();
+    commit((previous) => ({ ...previous, activeId: conversationId }));
+  }
+  function removeConversation(conversationId: string) {
+    if (archiveRef.current.activeId === conversationId)
+      deactivateConversation();
+    commit((previous) => deleteConversation(previous, conversationId));
+  }
+  function confirmRename(conversationId: string) {
+    const name = renameDraft;
+    setRenamingId(null);
+    commit((previous) => renameConversation(previous, conversationId, name));
+  }
   function removeAttachment(id: string) {
     attachmentsRef.current = attachmentsRef.current.filter(
       (attachment) => attachment.id !== id,
@@ -482,9 +573,10 @@ export function AssistantPanel({
     if (extractions.current.size > 0) return;
     const startedConnection = store.snapshot();
     const startProjectId = current.current.committedProject.id;
+    const startChatId = activeChatIdRef.current;
     const startedGeneration = extractionGeneration.current;
     for (const file of Array.from(files)) {
-      if (!mounted.current || closed.current || !visibility.current || store.snapshot() !== startedConnection || current.current.committedProject.id !== startProjectId || extractionGeneration.current !== startedGeneration) break;
+      if (!mounted.current || closed.current || !visibility.current || store.snapshot() !== startedConnection || current.current.committedProject.id !== startProjectId || activeChatIdRef.current !== startChatId || extractionGeneration.current !== startedGeneration) break;
       // Unique per extraction, so a settled older run can never delete a
       // newer run's ownership of the same file.
       const token = createId();
@@ -500,6 +592,7 @@ export function AssistantPanel({
         visibility.current &&
         store.snapshot() === startedConnection &&
         current.current.committedProject.id === startProjectId &&
+        activeChatIdRef.current === startChatId &&
         extractionGeneration.current === startedGeneration &&
         extractions.current.get(token) === controller &&
         !controller.signal.aborted;
@@ -558,20 +651,6 @@ export function AssistantPanel({
     setBusy(false);
     onClose();
   }
-  function persist(next: ChatMessage[]) {
-    const bounded = next.slice(-80);
-    historyBoundary.current = Math.max(
-      0,
-      historyBoundary.current - (next.length - bounded.length),
-    );
-    setMessages(bounded);
-    setStorageError(
-      !saveConversation(projectId, bounded, {
-        provider: settings.provider,
-        boundary: historyBoundary.current,
-      }),
-    );
-  }
   async function send() {
     if (
       request.current ||
@@ -588,24 +667,48 @@ export function AssistantPanel({
     const startedConnection = store.snapshot();
     const controller = new AbortController();
     request.current = controller;
-    historyBoundary.current = Math.max(
-      0,
-      historyBoundary.current - Math.max(0, messages.length - 79),
-    );
+    const text = draft.trim();
+    // Chat names come from the same redacted text as the stored transcript;
+    // an echoed key must never reach storage through the name.
+    const autoName = nameFromMessage(redact(text, settings.apiKey.trim()));
+    // The first message in an unnamed chat also names that chat.
+    let working = archiveRef.current;
+    let conversation = activeConversation(working);
+    if (!conversation) {
+      const started = startConversation(working, autoName);
+      working = started.archive;
+      conversation = started.record;
+    }
+    const conversationId = conversation.id;
+    const boundaryStart = effectiveBoundary(conversation);
     // Extracted document text reaches the provider only with this explicit
     // send, delimited as untrusted data; the saved chat keeps names only.
     const sending = [...attachmentsRef.current];
     const names = sending.map((attachment) => attachment.name).join(", ");
     const sent = sending.length
-      ? `${draft.trim()}\n\n[${names} — attached document text is included in this message]`
-      : draft.trim();
-    const next: ChatMessage[] = [
-      ...messages.slice(-79),
-      { role: "user", content: redact(sent, settings.apiKey.trim()) },
-    ];
-    persist(next);
+      ? `${text}\n\n[${names} — attached document text is included in this message]`
+      : text;
+    let staged = setConversationHistory(
+      working,
+      conversationId,
+      [
+        ...conversation.messages,
+        { role: "user", content: redact(sent, settings.apiKey.trim()) },
+      ],
+      { provider: settings.provider, boundary: boundaryStart },
+    );
+    if (
+      !conversation.messages.length &&
+      conversation.name === DEFAULT_CONVERSATION_NAME
+    ) {
+      staged = renameConversation(staged, conversationId, autoName);
+    }
+    commit(() => staged);
+    const stagedRecord = staged.conversations.find(
+      (record) => record.id === conversationId,
+    )!;
     setDraft("");
-    setProposal(null);
+    hideProposal();
     setError("");
     setNotice("");
     setBusy(true);
@@ -617,16 +720,17 @@ export function AssistantPanel({
       store.snapshot() === startedConnection &&
       request.current === controller &&
       !controller.signal.aborted &&
-      current.current.committedProject.id === base.id;
+      current.current.committedProject.id === base.id &&
+      activeChatIdRef.current === conversationId;
     try {
-      const outbound = next
-        .slice(historyBoundary.current)
+      const outbound = stagedRecord.messages
+        .slice(stagedRecord.boundary)
         .map((message, index, all) =>
           index === all.length - 1 && sending.length
             ? {
                 ...message,
                 content: redact(
-                  `${draft.trim()}\n\n${attachmentContext(sending)}`,
+                  `${text}\n\n${attachmentContext(sending)}`,
                   settings.apiKey.trim(),
                 ),
               }
@@ -644,11 +748,24 @@ export function AssistantPanel({
         signal: controller.signal,
       });
       if (!active()) return;
-      const text = redact(response.text, settings.apiKey.trim());
-      if (text) persist([...next, { role: "assistant", content: text }]);
+      const reply = redact(response.text, settings.apiKey.trim());
+      if (reply) {
+        const currentRecord = archiveRef.current.conversations.find(
+          (record) => record.id === conversationId,
+        );
+        if (currentRecord)
+          commit((previous) =>
+            setConversationHistory(
+              previous,
+              conversationId,
+              [...currentRecord.messages, { role: "assistant", content: reply }],
+              { provider: settings.provider, boundary: currentRecord.boundary },
+            ),
+          );
+      }
       if (response.edits !== undefined) {
         const built = buildProposal(base, response.edits);
-        setProposal({ ...built, base });
+        showProposal({ ...built, base }, conversationId, base.id);
       }
       // Attachments are consumed once their text reached the provider.
       if (sending.length) {
@@ -678,14 +795,20 @@ export function AssistantPanel({
   function apply() {
     const pending = proposalRef.current;
     if (!pending || current.current.isGesturing) return;
+    // A preview belongs to one chat in one project; it cannot follow a
+    // switch into another conversation.
+    if (
+      pending.conversationId !== activeChatIdRef.current ||
+      pending.projectId !== current.current.committedProject.id
+    )
+      return;
     if (!current.current.restoreRevision(pending.project, pending.base)) {
       setError(
         "Your project changed. Discard this preview and ask again using the current project.",
       );
       return;
     }
-    proposalRef.current = null;
-    setProposal(null);
+    hideProposal();
     setNotice("Changes applied. Undo returns to your previous work.");
   }
   return (
@@ -741,24 +864,118 @@ export function AssistantPanel({
         >
           <Settings2 size={14} /> {provider} <ChevronDown size={13} />
         </button>
-        <button
-          aria-label="New chat"
-          onClick={() => {
-            stop();
-            setMessages([]);
-            historyBoundary.current = 0;
-            setDraft("");
-            stopExtractions();
-            setAttachments([]);
-            setProposal(null);
-            setError("");
-            setNotice("");
-            setStorageError(!clearConversation(projectId));
-          }}
-        >
+        <button aria-label="New chat" onClick={createChat}>
           <MessageSquarePlus size={14} /> New chat
         </button>
       </div>
+      {archive.conversations.length > 0 && (
+        <nav className="assistant-chats" aria-label="Chats">
+          {archive.conversations.map((conversation) => {
+            const isActive = conversation.id === archive.activeId;
+            if (renamingId === conversation.id) {
+              return (
+                <div
+                  key={conversation.id}
+                  className="assistant-chat is-renaming"
+                >
+                  <label className="sr-only" htmlFor={`${uid}-${conversation.id}-name`}>
+                    Chat name
+                  </label>
+                  <input
+                    id={`${uid}-${conversation.id}-name`}
+                    autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
+                    value={renameDraft}
+                    maxLength={60}
+                    onChange={(event) => setRenameDraft(event.target.value)}
+                    onKeyDown={(event) => {
+                      event.stopPropagation();
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        confirmRename(conversation.id);
+                      } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        setRenamingId(null);
+                      }
+                    }}
+                    onBlur={() => confirmRename(conversation.id)}
+                  />
+                  <button
+                    aria-label={`Save chat name ${conversation.name}`}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => confirmRename(conversation.id)}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    aria-label="Cancel renaming chat"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setRenamingId(null)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              );
+            }
+            if (pendingDeleteId === conversation.id) {
+              return (
+                <div
+                  key={conversation.id}
+                  className="assistant-chat is-deleting"
+                >
+                  <span>Delete this chat?</span>
+                  <button
+                    aria-label={`Confirm deleting ${conversation.name}`}
+                    onClick={() => removeConversation(conversation.id)}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                  <button
+                    aria-label={`Keep ${conversation.name}`}
+                    onClick={() => setPendingDeleteId(null)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={conversation.id}
+                className={`assistant-chat${isActive ? " is-active" : ""}`}
+              >
+                <button
+                  className="assistant-chat-select"
+                  aria-current={isActive || undefined}
+                  title={conversation.name}
+                  onClick={() => selectConversation(conversation.id)}
+                >
+                  {conversation.name}
+                </button>
+                <button
+                  aria-label={`Rename ${conversation.name}`}
+                  onClick={() => {
+                    setPendingDeleteId(null);
+                    setRenamingId(conversation.id);
+                    setRenameDraft(conversation.name);
+                  }}
+                >
+                  <Pencil size={13} />
+                </button>
+                <button
+                  aria-label={`Delete ${conversation.name}`}
+                  onClick={() => {
+                    setRenamingId(null);
+                    setPendingDeleteId(conversation.id);
+                  }}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            );
+          })}
+        </nav>
+      )}
       <div className="assistant-scroll">
         {settingsOpen && (
           <AssistantSettings
@@ -856,8 +1073,7 @@ export function AssistantPanel({
               <button
                 className="assistant-secondary"
                 onClick={() => {
-                  proposalRef.current = null;
-                  setProposal(null);
+                  hideProposal();
                   setNotice("Proposal discarded. Your project is unchanged.");
                 }}
               >
@@ -878,8 +1094,8 @@ export function AssistantPanel({
         )}
         {storageError && (
           <p className="assistant-warning">
-            This chat could not be saved in this browser. You can keep using it
-            while the panel is open.
+            Your chats could not be saved in this browser. You can keep
+            working while the panel is open.
           </p>
         )}
         <div ref={messagesEnd} />

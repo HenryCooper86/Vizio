@@ -1,5 +1,7 @@
 # Saved 3D presentations and named revisions
 
+> Historical implementation scope. Scenes/revisions and subsequent assemblies/assistant workflows have shipped; original “later work” statements below describe this dated plan, not the current backlog. See the [roadmap](../roadmap.md) and [verification](../verification.md) for current delivery status.
+
 ## Outcome
 
 Adapt the Schematica workflows reviewed with the user into Vizio: saved 3D views with captions and timing, repeatable playback/recording, and named recoverable project snapshots. Existing local projects and JSON imports remain readable. The user approved starting this implementation after the reuse assessment.

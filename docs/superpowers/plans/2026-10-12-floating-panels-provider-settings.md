@@ -1,5 +1,7 @@
 # Floating Panels and Provider Settings Implementation Plan
 
+> Historical implementation plan: these original checkboxes were not maintained as a delivery ledger and are not the current backlog. See the [roadmap](../../roadmap.md) and [verification](../../verification.md) for shipped scope, selected local additions and exercised checks.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking.
 
 **Goal:** Deliver independently draggable, resizable, hideable workspace panels and Schematica's provider/connection setup in Vizio.

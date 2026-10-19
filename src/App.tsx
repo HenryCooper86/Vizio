@@ -6,8 +6,11 @@ import {
   useState,
   useCallback,
   useMemo,
+  useRef,
 } from "react";
 import { poseFor } from "./spatial/layout";
+import type { SceneCapture } from "./spatial/SpatialCanvas";
+import { emptyReview } from "./model/review";
 const SpatialCanvas = lazy(() => import("./spatial/SpatialCanvas"));
 import { makeComponent } from "./model/projects";
 import {
@@ -153,6 +156,8 @@ function Studio({
 }) {
   const [customModels, setCustomModels] = useState<CustomModelMeta[]>([]);
   const editor = useEditor(initial.project);
+  const latestEditor = useRef(editor);
+  latestEditor.current = editor;
   const loadModels = useCallback(async () => {
     const models = await modelRepository.list();
     registerModels(models);
@@ -229,6 +234,8 @@ function Studio({
   const [revisionDialog, setRevisionDialog] = useState(false);
   const [conceptReviewOpen, setConceptReviewOpen] = useState(false);
   const [reviewReportOpen, setReviewReportOpen] = useState(false);
+  const [sceneCapture, setSceneCapture] = useState<SceneCapture | null>(null);
+  const sceneCaptureChanged = useCallback((capture: SceneCapture | null) => setSceneCapture(capture), []);
   const [behaviorOpen, setBehaviorOpen] = useState(false);
   const [projectDialog, setProjectDialog] = useState(false),
     [actionError, setActionError] = useState("");
@@ -677,6 +684,10 @@ function Studio({
             key={editor.project.id}
             editor={editor}
             onClose={() => setConceptReviewOpen(false)}
+            onPreviewReport={() => {
+              setConceptReviewOpen(false);
+              setReviewReportOpen(true);
+            }}
           />
         </Suspense>
       )}
@@ -691,6 +702,26 @@ function Studio({
           <ReviewReportDialog
             key={editor.project.id}
             project={editor.committedProject}
+            revisionRepository={revisionRepository}
+            capture3d={
+              mode === "3d" && poseAvailability.enabled && !editor.isGesturing &&
+              sceneCapture?.projectId === editor.committedProject.id
+                ? () => sceneCapture.capture(editor.committedProject)
+                : undefined
+            }
+            onMetadataChange={(metadata) => {
+              const current = latestEditor.current;
+              const project = current.committedProject;
+              if (project.id !== editor.committedProject.id || current.isGesturing) return false;
+              const saved = current.dispatch({
+                type: "setReview",
+                projectId: project.id,
+                expectedReview: JSON.stringify(project.review ?? null),
+                review: { ...(project.review ?? emptyReview()), report: metadata },
+              });
+              return saved?.review?.report?.author === metadata.author &&
+                saved.review.report.recipient === metadata.recipient;
+            }}
             onClose={() => setReviewReportOpen(false)}
             onBack={() => {
               setReviewReportOpen(false);
@@ -716,6 +747,7 @@ function Studio({
               <SpatialCanvas
                 onPoseAvailabilityChange={poseAvailabilityChanged}
                 onMaterialRegionsChange={materialRegionsChanged}
+                onReportCaptureReady={sceneCaptureChanged}
                 editor={editor}
                 chrome={chrome}
                 onExit={() => setMode("2d")}

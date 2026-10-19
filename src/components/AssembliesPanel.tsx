@@ -40,6 +40,26 @@ type Status = {
   text: string;
 };
 
+type PortChoice = { selected: boolean; label: string };
+
+/** "3 requirements, 1 assumption, 2 decisions" — only the kinds carried. */
+function reviewCountsText(notice: {
+  requirements: number;
+  assumptions: number;
+  functions: number;
+  decisions: number;
+}): string {
+  const parts: string[] = [];
+  const add = (count: number, singular: string) => {
+    if (count) parts.push(`${count} ${singular}${count === 1 ? "" : "s"}`);
+  };
+  add(notice.requirements, "requirement");
+  add(notice.assumptions, "assumption");
+  add(notice.functions, "function");
+  add(notice.decisions, "decision");
+  return parts.join(", ");
+}
+
 function selectionSummary(draft: AssemblyDraft): string {
   const components = draft.items.filter((i) => i.kind === "component").length;
   const notes = draft.items.length - components;
@@ -52,6 +72,10 @@ function selectionSummary(draft: AssemblyDraft): string {
   if (draft.connections.length)
     parts.push(
       `${draft.connections.length} link${draft.connections.length === 1 ? "" : "s"}`,
+    );
+  if (draft.ports?.length)
+    parts.push(
+      `${draft.ports.length} boundary port${draft.ports.length === 1 ? "" : "s"}`,
     );
   return parts.join(", ");
 }
@@ -69,6 +93,19 @@ function recipeSummary(recipe: AssemblyRecipe): string {
     parts.push(
       `${recipe.connections.length} link${recipe.connections.length === 1 ? "" : "s"}`,
     );
+  if (recipe.ports?.length)
+    parts.push(
+      `${recipe.ports.length} boundary port${recipe.ports.length === 1 ? "" : "s"}`,
+    );
+  if (recipe.review) {
+    const counts = reviewCountsText({
+      requirements: recipe.review.requirements.length,
+      assumptions: recipe.review.assumptions.length,
+      functions: recipe.review.functions?.length ?? 0,
+      decisions: recipe.review.decisions?.length ?? 0,
+    });
+    if (counts) parts.push(counts);
+  }
   if (recipe.modelIds.length)
     parts.push(
       `${recipe.modelIds.length} uploaded model${recipe.modelIds.length === 1 ? "" : "s"}`,
@@ -135,11 +172,25 @@ export function AssembliesPanel({
     null,
   );
   const [confirmingDelete, setConfirmingDelete] = useState<string | null>(null);
+  const [portChoices, setPortChoices] = useState<PortChoice[]>([]);
 
   const capture = useMemo(
     () => captureSelection(editor.project, editor.selectedIds),
     [editor.project, editor.selectedIds],
   );
+
+  // Boundary candidates reset with the selection; labels and checkboxes are
+  // the user's call and survive until the selection itself changes.
+  useEffect(() => {
+    setPortChoices(
+      capture.ok
+        ? capture.candidates.map((candidate) => ({
+            selected: true,
+            label: candidate.port.label,
+          }))
+        : [],
+    );
+  }, [capture]);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,6 +229,26 @@ export function AssembliesPanel({
     // A gesture owns a preview project (e.g. a live simulation); capturing
     // mid-gesture would snapshot transient poses, so saving waits.
     if (!capture.ok || saving || editor.isGesturing) return;
+    // Only the confirmed boundary endpoints travel, under their edited labels.
+    const ports = capture.candidates
+      .filter((_, index) => portChoices[index]?.selected)
+      .map((candidate, index) => {
+        const edited = portChoices[index]?.label ?? "";
+        const label = edited.replace(/\s+/g, " ").trim().slice(0, 100);
+        return { ...candidate.port, label: label || candidate.port.label };
+      });
+    if (ports.length > 64) {
+      setStatus({
+        kind: "error",
+        text: "An assembly can expose at most 64 boundary endpoints. Uncheck some and save again.",
+      });
+      return;
+    }
+    const { ports: _allCandidates, ...carried } = capture.draft;
+    const draft: AssemblyDraft = {
+      ...carried,
+      ...(ports.length ? { ports } : {}),
+    };
     setSaving(true);
     setStatus(null);
     const now = new Date().toISOString();
@@ -188,7 +259,7 @@ export function AssembliesPanel({
         : defaultAssemblyName(capture.draft),
       createdAt: now,
       updatedAt: now,
-      ...capture.draft,
+      ...draft,
     };
     try {
       await assemblyStore.save(recipe);
@@ -196,7 +267,7 @@ export function AssembliesPanel({
       setSaveName("");
       setStatus({
         kind: "success",
-        text: `Saved “${recipe.name}” (${selectionSummary(capture.draft)}).`,
+        text: `Saved “${recipe.name}” (${selectionSummary(draft)}).`,
       });
     } catch (error) {
       setStatus({
@@ -365,6 +436,84 @@ export function AssembliesPanel({
           ? `Selection: ${selectionSummary(capture.draft)}.`
           : capture.failure.message}
       </p>
+      {capture.ok && capture.candidates.length > 0 && (
+        <div className="assembly-ports">
+          <div className="assembly-ports-title">Boundary endpoints</div>
+          <p className="assembly-ports-hint">
+            Actual part ports this selection wires to the rest of the concept.
+            The copy will expose the checked ones under these labels.
+          </p>
+          {capture.candidates.map((candidate, index) => {
+            const choice = portChoices[index] ?? {
+              selected: false,
+              label: candidate.port.label,
+            };
+            const context = `${candidate.kind} ${candidate.direction} · to ${candidate.externalLabel}`;
+            return (
+              <div
+                className="assembly-port-choice"
+                key={`${candidate.port.itemId} ${candidate.port.portId}`}
+              >
+                <label className="assembly-port-check">
+                  <input
+                    type="checkbox"
+                    aria-label={`Expose boundary endpoint (${context})`}
+                    checked={choice.selected}
+                    onChange={(e) =>
+                      setPortChoices((choices) =>
+                        choices.map((current, at) =>
+                          at === index
+                            ? { ...current, selected: e.target.checked }
+                            : current,
+                        ),
+                      )
+                    }
+                  />
+                  <span>{context}</span>
+                </label>
+                <input
+                  type="text"
+                  aria-label={`Boundary label (${context})`}
+                  maxLength={100}
+                  value={choice.label}
+                  disabled={!choice.selected}
+                  onChange={(e) =>
+                    setPortChoices((choices) =>
+                      choices.map((current, at) =>
+                        at === index
+                          ? { ...current, label: e.target.value }
+                          : current,
+                      ),
+                    )
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {capture.ok && capture.reviewNotice && (
+        <div className="assembly-review-note">
+          <p>
+            Carries {reviewCountsText(capture.reviewNotice)} allocated to this
+            selection.
+          </p>
+          {capture.reviewNotice.trimmedLinks > 0 && (
+            <p>
+              {capture.reviewNotice.trimmedLinks === 1
+                ? "1 link to hardware outside the selection stays in this concept."
+                : `${capture.reviewNotice.trimmedLinks} links to hardware outside the selection stay in this concept.`}
+            </p>
+          )}
+          {capture.reviewNotice.downgraded > 0 && (
+            <p>
+              {capture.reviewNotice.downgraded === 1
+                ? "1 verified assumption is copied as documented or assumed with its source noted — a copy never certifies new hardware."
+                : `${capture.reviewNotice.downgraded} verified assumptions are copied as documented or assumed with their sources noted — a copy never certifies new hardware.`}
+            </p>
+          )}
+        </div>
+      )}
       {(status || loadError) && (
         <p
           role={status?.kind === "error" || loadError ? "alert" : "status"}

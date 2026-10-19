@@ -190,3 +190,79 @@
   color: #b3261e;
   white-space: nowrap;
 }
+
+.assembly-ports {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px;
+  background: #fff;
+}
+
+.assembly-ports-title {
+  font-size: 10px;
+  font-weight: 650;
+  color: #6d7f8d;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.assembly-ports-hint {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6d7f8d;
+}
+
+.assembly-port-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 40%);
+  gap: 8px;
+  align-items: center;
+}
+
+.assembly-port-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--ink);
+}
+
+.assembly-port-check span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assembly-port-choice input[type="text"] {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 12px;
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.assembly-port-choice input[type="text"]:disabled {
+  opacity: 0.5;
+  background: #f3f5f7;
+}
+
+.assembly-review-note {
+  display: grid;
+  gap: 4px;
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: #f3f6fa;
+}
+
+.assembly-review-note p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #44586a;
+}

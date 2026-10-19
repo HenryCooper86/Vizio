@@ -5,11 +5,19 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useEditor, type Editor } from "../editor/useEditor";
 import { createProject, createStarterProject } from "../model/projects";
 import { requestAssistant } from "../ai/client";
-import { loadConversation, saveConversation } from "../ai/conversations";
+import {
+  activeConversation,
+  clearProjectConversations,
+  loadConversations,
+  saveConversations,
+  setConversationHistory,
+  startConversation,
+} from "../ai/conversations";
 import { createSettings, type SettingsStore } from "../ai/settings";
 import * as documents from "../ai/documents";
 import { AssistantPanel } from "./AssistantPanel";
@@ -79,6 +87,27 @@ function deferred() {
   });
   return { promise, resolve };
 }
+
+function seedChat(
+  projectId: string,
+  messages: { role: "user" | "assistant"; content: string }[],
+  meta: { provider: string | null; boundary: number } = {
+    provider: null,
+    boundary: 0,
+  },
+) {
+  const chat = startConversation({ conversations: [], activeId: null });
+  saveConversations(
+    projectId,
+    messages.length
+      ? setConversationHistory(chat.archive, chat.record.id, messages, meta)
+      : chat.archive,
+  );
+}
+
+function activeMessages(projectId: string) {
+  return activeConversation(loadConversations(projectId))?.messages ?? [];
+}
 it("retains draft and credentials when hidden and ignores a cancelled response after reopening", async () => {
   const pending = deferred(),
     harness = setup();
@@ -145,7 +174,7 @@ it("sends committed context, renders plain text, and stores only chat text", asy
       },
     }),
   );
-  expect(loadConversation(harness.project.id)).toEqual([
+  expect(activeMessages(harness.project.id)).toEqual([
     { role: "user", content: "Explain this concept" },
     {
       role: "assistant",
@@ -154,7 +183,9 @@ it("sends committed context, renders plain text, and stores only chat text", asy
   ]);
   expect(JSON.stringify(localStorage)).not.toContain("test-secret-never-store");
   fireEvent.click(screen.getByRole("button", { name: "New chat" }));
-  expect(loadConversation(harness.project.id)).toEqual([]);
+  // New chat keeps the finished conversation and starts an empty active one.
+  expect(activeMessages(harness.project.id)).toEqual([]);
+  expect(loadConversations(harness.project.id).conversations).toHaveLength(2);
 });
 it("stops a request and ignores a late response", async () => {
   const pending = deferred(),
@@ -171,7 +202,7 @@ it("stops a request and ignores a late response", async () => {
     await pending.promise;
   });
   expect(screen.queryByText("Late answer")).toBeNull();
-  expect(loadConversation(harness.project.id)).toHaveLength(1);
+  expect(activeMessages(harness.project.id)).toHaveLength(1);
 });
 it.each(["unmount", "close", "switch"])(
   "ignores responses after %s",
@@ -193,7 +224,7 @@ it.each(["unmount", "close", "switch"])(
       await pending.promise;
     });
     expect(screen.queryByText("Wrong project answer")).toBeNull();
-    expect(loadConversation(harness.project.id)).toHaveLength(1);
+    expect(activeMessages(harness.project.id)).toHaveLength(1);
     expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
       true,
     );
@@ -227,7 +258,7 @@ it("previews a proposal without changing the project and applies it as one undoa
   await screen.findByRole("img", { name: "Proposed layout preview" });
   expect(harness.editor().project.name).toBe("Helmet concept");
   expect(harness.editor().canUndo).toBe(false);
-  expect(JSON.stringify(loadConversation(harness.project.id))).not.toContain(
+  expect(JSON.stringify(activeMessages(harness.project.id))).not.toContain(
     "rename_project",
   );
   fireEvent.click(screen.getByRole("button", { name: "Apply changes" }));
@@ -321,10 +352,10 @@ it("accepts only one request while a response is pending", async () => {
 });
 it("bounds long conversations before sending the next request", async () => {
   const project = createProject();
-  saveConversation(
+  seedChat(
     project.id,
     Array.from({ length: 80 }, (_, index) => ({
-      role: index % 2 ? "assistant" : "user",
+      role: index % 2 ? ("assistant" as const) : ("user" as const),
       content: `Message ${index}`,
     })),
   );
@@ -336,7 +367,7 @@ it("bounds long conversations before sending the next request", async () => {
   expect(vi.mocked(requestAssistant).mock.calls[0][0].messages).toHaveLength(
     80,
   );
-  expect(loadConversation(project.id)).toHaveLength(80);
+  expect(activeMessages(project.id)).toHaveLength(80);
 });
 it("makes scene captions, durations, and camera coordinates reviewable before applying", async () => {
   setup();
@@ -433,10 +464,10 @@ it("keeps the new-provider request when the visible archive is already full", as
     store = createSettings(null);
   store.set({ provider: "groq", model: "mine" });
   store.setKey("fake-key", false);
-  saveConversation(
+  seedChat(
     project.id,
     Array.from({ length: 80 }, (_, i) => ({
-      role: "user",
+      role: "user" as const,
       content: `old-${i}`,
     })),
     { provider: "groq", boundary: 80 },
@@ -506,11 +537,11 @@ it("sends attachment text only on Send, delimited, and consumes it after", async
   expect(sent).toContain("torque table 12 Nm");
   expect(sent).toContain("<<<END ATTACHMENT 1/1: spec.txt>>>");
   await screen.findByText("Summarized.");
-  expect(loadConversation(harness.project.id)[0].content).toContain(
+  expect(activeMessages(harness.project.id)[0].content).toContain(
     "spec.txt — attached document text is included",
   );
   expect(
-    JSON.stringify(loadConversation(harness.project.id)),
+    JSON.stringify(activeMessages(harness.project.id)),
   ).not.toContain("torque table 12 Nm");
   expect(screen.queryByRole("list", { name: "Attached documents" })).toBeNull();
 });
@@ -625,4 +656,243 @@ it("previews, applies and undoes a set_review proposal", async () => {
   );
   act(() => harness.editor().undo());
   expect(harness.editor().project.review?.brief.targetUser).toBeFalsy();
+});
+
+it("retains named chats across switching, new chat, and reload", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "First answer" });
+  send("Design a mounting bracket");
+  await screen.findByText("First answer");
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  // The first chat survives with its transcript and a derived name.
+  expect(screen.queryByText("First answer")).toBeNull();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Second answer" });
+  send("Draft presentation scenes");
+  await screen.findByText("Second answer");
+  const stored = loadConversations(harness.project.id);
+  expect(stored.conversations.map((chat) => chat.name)).toEqual([
+    "Design a mounting bracket",
+    "Draft presentation scenes",
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Design a mounting bracket" }));
+  expect(screen.getByText("First answer")).toBeVisible();
+  expect(screen.queryByText("Second answer")).toBeNull();
+  harness.unmount();
+  setup(harness.project);
+  // The active selection persists across reload.
+  expect(screen.getByText("First answer")).toBeVisible();
+  expect(screen.queryByText("Second answer")).toBeNull();
+  expect(
+    activeConversation(loadConversations(harness.project.id))!.name,
+  ).toBe("Design a mounting bracket");
+});
+
+it("renames a chat, commits on blur, and cancels with Escape", async () => {
+  const user = userEvent.setup();
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Answer" });
+  send("Name me");
+  await screen.findByText("Answer");
+  fireEvent.click(screen.getByRole("button", { name: "Rename Name me" }));
+  const nameInput = screen.getByLabelText("Chat name");
+  await user.clear(nameInput);
+  await user.type(nameInput, "Bracket review", { skipClick: true });
+  fireEvent.keyDown(screen.getByLabelText("Chat name"), { key: "Enter" });
+  expect(
+    loadConversations(harness.project.id).conversations[0].name,
+  ).toBe("Bracket review");
+  // Escape cancels the edit without closing the panel.
+  fireEvent.click(screen.getByRole("button", { name: "Rename Bracket review" }));
+  fireEvent.change(screen.getByLabelText("Chat name"), {
+    target: { value: "Discarded name" },
+  });
+  fireEvent.keyDown(screen.getByLabelText("Chat name"), { key: "Escape" });
+  expect(harness.onClose).not.toHaveBeenCalled();
+  expect(
+    loadConversations(harness.project.id).conversations[0].name,
+  ).toBe("Bracket review");
+  // Leaving the field commits the edit in place.
+  fireEvent.click(screen.getByRole("button", { name: "Rename Bracket review" }));
+  fireEvent.change(screen.getByLabelText("Chat name"), {
+    target: { value: "Blur saved" },
+  });
+  fireEvent.blur(screen.getByLabelText("Chat name"));
+  expect(
+    loadConversations(harness.project.id).conversations[0].name,
+  ).toBe("Blur saved");
+});
+
+it("deletes a chat only after confirmation and never resurrects legacy data", async () => {
+  const project = createProject("Legacy holder");
+  const legacyKey = `vizio.assistant.chat.v1.${project.id}`;
+  localStorage.setItem(
+    legacyKey,
+    JSON.stringify([
+      { role: "user", content: "Legacy question" },
+      { role: "assistant", content: "Legacy answer" },
+    ]),
+  );
+  const harness = setup(project);
+  expect(screen.getByText("Imported chat")).toBeVisible();
+  expect(screen.getByText("Legacy answer")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Delete Imported chat" }));
+  // The confirmation step keeps the chat until explicitly confirmed.
+  expect(activeMessages(project.id)).toHaveLength(2);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Confirm deleting Imported chat" }),
+  );
+  expect(loadConversations(project.id).conversations).toHaveLength(0);
+  expect(localStorage.getItem(legacyKey)).toBeNull();
+  harness.unmount();
+  setup(project);
+  expect(screen.queryByText("Legacy answer")).toBeNull();
+  expect(screen.queryByText("Imported chat")).toBeNull();
+});
+
+it("switching chats aborts pending work and cannot receive late responses or proposals", async () => {
+  const pending = deferred(),
+    harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send("Question in first chat");
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  expect(vi.mocked(requestAssistant).mock.calls[0][0].signal.aborted).toBe(
+    true,
+  );
+  await act(async () => {
+    pending.resolve({ ...renameProposal });
+    await pending.promise;
+  });
+  expect(screen.queryByText(renameProposal.text)).toBeNull();
+  expect(screen.queryByRole("button", { name: "Apply changes" })).toBeNull();
+  const stored = loadConversations(harness.project.id);
+  expect(stored.conversations).toHaveLength(2);
+  expect(stored.conversations[0].messages).toEqual([
+    { role: "user", content: "Question in first chat" },
+  ]);
+  expect(stored.conversations[1].messages).toEqual([]);
+});
+
+it("keeps provider history boundaries separate per chat", async () => {
+  const store = createSettings(null);
+  store.set({ model: "mine" });
+  store.setKey("boundary-key", false);
+  const harness = setup(createProject("Boundaries"), store);
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "OpenAI answer" });
+  send("First question");
+  await screen.findByText("OpenAI answer");
+  fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  act(() => {
+    store.set({ provider: "groq", model: "other" });
+    store.setKey("second-key", false);
+  });
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Groq answer" });
+  send("Second question");
+  await screen.findByText("Groq answer");
+  expect(vi.mocked(requestAssistant).mock.calls.at(-1)![0].messages).toEqual([
+    { role: "user", content: "Second question" },
+  ]);
+  // Returning to the first chat never replays its openai history to groq.
+  fireEvent.click(screen.getByRole("button", { name: "First question" }));
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Third answer" });
+  send("Third question");
+  await screen.findByText("Third answer");
+  expect(vi.mocked(requestAssistant).mock.calls.at(-1)![0].messages).toEqual([
+    { role: "user", content: "Third question" },
+  ]);
+  expect(screen.getByText("OpenAI answer")).toBeVisible();
+  expect(JSON.stringify(localStorage)).not.toMatch(/boundary-key|second-key/);
+});
+
+it("shows a save failure and keeps the in-memory session usable", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Answer anyway" });
+  const failing = vi
+    .spyOn(Storage.prototype, "setItem")
+    .mockImplementation((name: string) => {
+      if (name.startsWith("vizio.assistant.chats.")) throw Error("Full");
+    });
+  send("Keep this question");
+  await screen.findByText("Answer anyway");
+  expect(
+    screen.getByText(/could not be saved in this browser/),
+  ).toBeVisible();
+  expect(screen.getAllByText("Keep this question").length).toBeGreaterThan(
+    0,
+  );
+  failing.mockRestore();
+  send("And this one");
+  await screen.findByText("Answer anyway");
+  expect(activeMessages(harness.project.id)).toHaveLength(4);
+});
+
+it("keeps an echoed key out of the stored chat name and transcript", async () => {
+  const harness = setup();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Answer" });
+  send("My key is test-secret-never-store for storage");
+  await screen.findByText("Answer");
+  expect(JSON.stringify(localStorage)).not.toContain(
+    "test-secret-never-store",
+  );
+  const stored = loadConversations(harness.project.id);
+  expect(stored.conversations[0].name).toContain("[API key removed]");
+  expect(stored.conversations[0].name).not.toContain("test-secret-never-store");
+  expect(JSON.stringify(stored)).not.toContain("test-secret-never-store");
+});
+
+it("stops an open panel from saving chats back after the project is cleared", async () => {
+  const harness = setup();
+  configure();
+  const pending = deferred();
+  vi.mocked(requestAssistant).mockReturnValue(pending.promise);
+  send("Pending question");
+  // The project is deleted elsewhere (another tab or project management)
+  // while this panel's request is still in flight.
+  expect(clearProjectConversations(harness.project.id)).toBe(true);
+  await act(async () => {
+    pending.resolve({ text: "Late answer" });
+    await pending.promise;
+  });
+  expect(
+    localStorage.getItem(`vizio.assistant.chats.v1.${harness.project.id}`),
+  ).toBeNull();
+  expect(loadConversations(harness.project.id).conversations).toHaveLength(0);
+  // The panel keeps its in-memory session and says the save failed.
+  expect(screen.getByText("Late answer")).toBeVisible();
+  expect(
+    screen.getByText(/could not be saved in this browser/),
+  ).toBeVisible();
+});
+
+it("refuses saves from an idle panel whose chats were cleared elsewhere", async () => {
+  // The chat exists on disk before the panel mounts; the panel loads it and
+  // stays idle without ever writing.
+  const project = createProject("Idle holder");
+  seedChat(project.id, [{ role: "user", content: "Persisted question" }]);
+  const harness = setup(project);
+  expect(screen.getByText("Persisted question")).toBeVisible();
+  // The project is deleted elsewhere while this panel remains open.
+  expect(clearProjectConversations(project.id)).toBe(true);
+  // Derived writes keep working in memory but never resurrect the chats.
+  fireEvent.click(screen.getByRole("button", { name: "Rename New chat" }));
+  fireEvent.change(screen.getByLabelText("Chat name"), {
+    target: { value: "Renamed anyway" },
+  });
+  fireEvent.keyDown(screen.getByLabelText("Chat name"), { key: "Enter" });
+  expect(
+    screen.getByText(/could not be saved in this browser/),
+  ).toBeVisible();
+  configure();
+  vi.mocked(requestAssistant).mockResolvedValue({ text: "Follow-up answer" });
+  send("Follow-up question");
+  await screen.findByText("Follow-up answer");
+  expect(
+    localStorage.getItem(`vizio.assistant.chats.v1.${project.id}`),
+  ).toBeNull();
+  expect(loadConversations(project.id).conversations).toHaveLength(0);
+  expect(screen.getByText("Follow-up question")).toBeVisible();
 });

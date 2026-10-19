@@ -55,6 +55,19 @@ export type Pose3D = {
   scale: number;
 };
 export type ItemGroup = { id: string; name: string };
+/** A logical assembly boundary maps to a real component port, not a synthetic wire endpoint. */
+export type AssemblyBoundaryPort = {
+  id: string;
+  label: string;
+  itemId: string;
+  portId: string;
+};
+export type AssemblyInstance = {
+  id: string;
+  name: string;
+  itemIds: string[];
+  ports: AssemblyBoundaryPort[];
+};
 export type BaseItem = {
   pose3d?: Pose3D;
   groupId?: string;
@@ -132,6 +145,7 @@ export type Project = {
   motion?: { scenarios: MotionScenario[] };
   budget?: { durationHours: number };
   review?: ConceptReview;
+  assemblies?: AssemblyInstance[];
   presentation?: { scenes: PresentationScene[] };
   /** Advisory check settings: silenced rule packs and the MIPI run limit. */
   advisories?: AdvisorySettings;
