@@ -1,4 +1,4 @@
-import { FolderOpen, PanelLeft, Redo2, Share2, Undo2 } from "lucide-react";
+import { Check, FolderOpen, Maximize, PanelLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
@@ -25,6 +25,12 @@ type Props = {
   onOpenDesigns(): void;
   onShare(): void;
   designsRef?: React.Ref<HTMLButtonElement>;
+  /** The diagram's zoom level (1 = 100%) and the controls that change it. */
+  zoom: number;
+  onZoomIn(): void;
+  onZoomOut(): void;
+  onZoomReset(): void;
+  onFit(): void;
 };
 
 export const READ_ONLY_REASON = "Not saved — make your own copy to keep it.";
@@ -37,7 +43,13 @@ const SAVE_TEXT: Record<SaveState, string> = {
 
 export function TopBar(p: Props) {
   const [draft, setDraft] = useState(p.name);
-  useEffect(() => setDraft(p.name), [p.name]);
+  // A new name from outside (another design opened) replaces the draft in the
+  // same render, so the field never shows the old name next to the new design.
+  const [shownName, setShownName] = useState(p.name);
+  if (p.name !== shownName) {
+    setShownName(p.name);
+    setDraft(p.name);
+  }
   const commitName = () => {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);
@@ -46,7 +58,7 @@ export function TopBar(p: Props) {
   return (
     <header className="topbar">
       <button type="button" className="icon-btn parts-toggle" onClick={p.onOpenLibrary}>
-        <PanelLeft aria-hidden size={18} />
+        <PanelLeft aria-hidden size={16} />
         <span>Parts</span>
       </button>
       <h1 className="brand">Vizio</h1>
@@ -63,33 +75,64 @@ export function TopBar(p: Props) {
           if (e.key === "Escape") setDraft(p.name);
         }}
       />
-      <div className="topbar-group">
-        <button type="button" className="icon-btn" aria-label="Undo" title="Undo" disabled={!p.canUndo} onClick={p.onUndo}>
-          <Undo2 aria-hidden size={18} />
+      <div className="topbar-group" role="group" aria-label="History">
+        <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!p.canUndo} onClick={p.onUndo}>
+          <Undo2 aria-hidden size={16} />
         </button>
-        <button type="button" className="icon-btn" aria-label="Redo" title="Redo" disabled={!p.canRedo} onClick={p.onRedo}>
-          <Redo2 aria-hidden size={18} />
+        <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Shift Ctrl/⌘ Z)" disabled={!p.canRedo} onClick={p.onRedo}>
+          <Redo2 aria-hidden size={16} />
         </button>
       </div>
-      <div className="topbar-group">
-        <button type="button" className="icon-btn" ref={p.designsRef} onClick={p.onOpenDesigns}>
-          <FolderOpen aria-hidden size={18} />
+      <div className="topbar-group" role="group" aria-label="Zoom">
+        <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={p.onZoomOut}>
+          <ZoomOut aria-hidden size={16} />
+        </button>
+        <button type="button" className="icon-btn zoom-level" aria-label="Reset zoom to 100%" title="Reset zoom to 100%" onClick={p.onZoomReset}>
+          {Math.round(p.zoom * 100)}%
+        </button>
+        <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={p.onZoomIn}>
+          <ZoomIn aria-hidden size={16} />
+        </button>
+        <button type="button" className="icon-btn" aria-label="Fit to content" title="Fit the whole design" onClick={p.onFit}>
+          <Maximize aria-hidden size={16} />
+        </button>
+      </div>
+      <SaveStatus readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} />
+      <div className="topbar-group topbar-actions">
+        <button type="button" className="icon-btn" ref={p.designsRef} title="Your designs" onClick={p.onOpenDesigns}>
+          <FolderOpen aria-hidden size={16} />
           <span>Designs</span>
         </button>
-        <button type="button" className="icon-btn" onClick={p.onShare}>
-          <Share2 aria-hidden size={18} />
+        <button type="button" className="icon-btn" title="Share a link" onClick={p.onShare}>
+          <Share2 aria-hidden size={16} />
           <span>Share</span>
         </button>
         <ExportMenu design={p.design} onNotice={p.onNotice} />
       </div>
-      <p role="status" className={`save-state save-${p.readOnly ? "readonly" : p.saveState}`}>
-        {p.readOnly ? READ_ONLY_REASON : SAVE_TEXT[p.saveState]}
-        {!p.readOnly && p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
-      </p>
       {!p.readOnly && p.conflict && (
         <ConflictActions conflict={p.conflict} onLoadTheirs={p.onLoadTheirs} onKeepCopy={p.onKeepCopy} />
       )}
     </header>
+  );
+}
+
+/** "✓ Saved" when all is well (read in full by screen readers); anything else in full. */
+function SaveStatus(p: { readOnly?: boolean; saveState: SaveState; saveMessage: string | null }) {
+  const state = p.readOnly ? "readonly" : p.saveState;
+  return (
+    <p role="status" className={`save-state save-${state}`} title={state === "saved" ? SAVE_TEXT.saved : undefined}>
+      {state === "saved" ? (
+        <>
+          <Check aria-hidden size={14} />
+          Saved<span className="sr-only"> on this device</span>
+        </>
+      ) : p.readOnly ? (
+        READ_ONLY_REASON
+      ) : (
+        SAVE_TEXT[p.saveState]
+      )}
+      {!p.readOnly && p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
+    </p>
   );
 }
 

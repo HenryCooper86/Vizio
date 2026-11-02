@@ -11,7 +11,10 @@ import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
 import type { SaveResult } from "../storage/store";
 import { wireType } from "../tables/pinTable";
-import { Diagram } from "./Diagram";
+import { createRef } from "react";
+import { Diagram, type DiagramControls } from "./Diagram";
+import { ICON_NODES } from "./partIcons";
+import { KIND_LOOK } from "./partLook";
 import { pathOf, routeWires } from "./routing";
 import type { Selection } from "./useDesign";
 
@@ -145,20 +148,56 @@ describe("rendering", () => {
     setup({ design: newDesign("Empty") });
     expect(screen.getByText(/Add parts from the library on the left/)).toBeInTheDocument();
   });
+
+  it("draws each part's icon and side edge in the colour of its kind", () => {
+    const { container, design } = setup();
+    const driver = partEl(container, partOf(design, "l298n").id);
+    const icon = driver.querySelector("[data-part-icon]")!;
+    expect(icon).not.toBeNull();
+    expect(icon.getAttribute("stroke")).toBe(KIND_LOOK.Drivers.color);
+    expect(icon.querySelectorAll("path, rect, circle").length).toBe(ICON_NODES["circuit-board"].length);
+    expect(driver.querySelector("[data-icon-tile]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.tint);
+    expect(driver.querySelector("[data-kind-edge]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.color);
+  });
+
+  it("keeps a board's dark header, with a white icon and no side edge", () => {
+    const { container, design } = setup();
+    const uno = partEl(container, partOf(design, "arduino-uno-r3").id);
+    expect(uno.querySelector("[data-part-icon]")?.getAttribute("stroke")).toBe("#FFFFFF");
+    expect(uno.querySelector("[data-kind-edge]")).toBeNull();
+  });
+
+  it("leaves room for the icon: names start after it and still fit", () => {
+    const { container, design } = setup();
+    const motor = partEl(container, partOf(design, "tt-gear-motor").id);
+    const name = within(motor as unknown as HTMLElement).getByText("Left motor");
+    expect(Number(name.getAttribute("x"))).toBeGreaterThanOrEqual(36);
+    const d = addPart(newDesign("T"), "tb6612fng", { x: 0, y: 0 }).design;
+    const { container: c2 } = setup({ design: d, warnings: [warning([d.parts[0].id])] });
+    expect(c2.textContent).toContain("TB6612FNG"); // not cut, even with the warning triangle
+  });
 });
 
 describe("pan and zoom", () => {
-  it("zoom buttons have names and change the zoom", async () => {
-    const { container } = setup();
+  it("has no zoom buttons of its own; the top bar drives zoom through its controls", () => {
+    const controls = createRef<DiagramControls>();
+    const onZoomChange = vi.fn();
+    const { container } = setup({ controls, onZoomChange });
+    expect(screen.queryByRole("button", { name: "Zoom in" })).toBeNull();
     const z0 = viewportOf(container).zoom;
-    await userEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    act(() => controls.current!.zoomIn());
     const z1 = viewportOf(container).zoom;
     expect(z1).toBeGreaterThan(z0);
-    await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    await userEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(onZoomChange).toHaveBeenLastCalledWith(z1);
+    act(() => controls.current!.zoomOut());
+    act(() => controls.current!.zoomOut());
     expect(viewportOf(container).zoom).toBeLessThan(z1);
-    await userEvent.click(screen.getByRole("button", { name: "Fit to content" }));
+    act(() => controls.current!.resetZoom());
+    expect(viewportOf(container).zoom).toBe(1);
+    act(() => controls.current!.zoomIn());
+    act(() => controls.current!.fit());
     expect(viewportOf(container)).toEqual({ x: 0, y: 0, zoom: 1 }); // jsdom has no layout size
+    expect(onZoomChange).toHaveBeenLastCalledWith(1);
   });
 
   it("wheel zooms at the pointer", () => {

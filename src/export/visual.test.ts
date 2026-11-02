@@ -5,6 +5,7 @@ import { pinTable } from "../tables/pinTable";
 import { partsList } from "../tables/partsList";
 import { WARNINGS_FOOTER } from "../ui/WarningsPanel";
 import { newDesign } from "../design/schema";
+import { KIND_LOOK } from "../ui/partLook";
 import { diagramSvg } from "./diagramSvg";
 import { summaryHtml } from "./summary";
 
@@ -28,6 +29,13 @@ describe("diagram svg", () => {
   it("has no selection classes", () => {
     const svg = diagramSvg(sample("Sonar"));
     expect(svg).not.toMatch(/data-selected|data-highlighted|data-warning|tabindex|role=|aria-/i);
+  });
+
+  it("draws each part's icon as plain shapes in its kind's colour", () => {
+    const svg = diagramSvg(sample("Sonar"));
+    expect(svg.match(/data-part-icon/g)).toHaveLength(2);
+    expect(svg).toContain(`stroke="${KIND_LOOK.Sensors.color}"`);
+    expect(svg).not.toMatch(/<svg[^>]*>[\s\S]*<svg/); // no nested svg elements
   });
 
   it("says Empty design for an empty design", () => {

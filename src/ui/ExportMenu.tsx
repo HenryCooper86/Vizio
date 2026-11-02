@@ -134,7 +134,7 @@ export function ExportMenu({ design, onNotice }: Props) {
           }
         }}
       >
-        <Download aria-hidden size={18} />
+        <Download aria-hidden size={16} />
         <span>Export</span>
       </button>
       {open && (

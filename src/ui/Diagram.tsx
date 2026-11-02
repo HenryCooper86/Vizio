@@ -3,8 +3,8 @@
 // another pin adds a wire; so does Enter/Space on one pin, then on another.
 // Pins carry data-pin="<partId>:<pinId>".
 
-import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Ref } from "react";
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
 import { addWire, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
@@ -15,7 +15,7 @@ import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { isTypingTarget, type Selection } from "./useDesign";
-import { fitTo, panBy, screenToCanvas, zoomAt, type Viewport } from "./viewport";
+import { fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireView } from "./WireView";
 
 export type DiagramProps = {
@@ -32,6 +32,18 @@ export type DiagramProps = {
   onNotice?(text: string): void;
   /** Reports the canvas point at the middle of the view, for placing new parts. */
   onCenterChange?(p: { x: number; y: number }): void;
+  /** Zoom commands for controls outside the canvas (the top bar). */
+  controls?: Ref<DiagramControls>;
+  /** Reports the zoom level whenever it changes (1 = 100%). */
+  onZoomChange?(zoom: number): void;
+};
+
+/** What the top bar can ask of the diagram. Each zooms about the middle of the view. */
+export type DiagramControls = {
+  zoomIn(): void;
+  zoomOut(): void;
+  resetZoom(): void;
+  fit(): void;
 };
 
 type Point = { x: number; y: number };
@@ -104,8 +116,10 @@ export function Diagram(props: DiagramProps) {
   }, []);
 
   const setView = useCallback((v: Viewport) => {
+    const zoomed = v.zoom !== viewRef.current.zoom;
     viewRef.current = v;
     setViewState(v);
+    if (zoomed) propsRef.current.onZoomChange?.(v.zoom);
   }, []);
 
   const local = useCallback((e: { clientX: number; clientY: number }): Point => {
@@ -379,10 +393,26 @@ export function Diagram(props: DiagramProps) {
     props.onSelect({ kind: "pin", ref });
   };
 
-  const zoomBy = (factor: number) => {
-    const s = size();
-    setView(zoomAt(viewRef.current, { x: s.w / 2, y: s.h / 2 }, factor));
-  };
+  const zoomBy = useCallback(
+    (factor: number) => {
+      const s = size();
+      setView(zoomAt(viewRef.current, { x: s.w / 2, y: s.h / 2 }, factor));
+    },
+    [setView, size],
+  );
+  useImperativeHandle(
+    props.controls,
+    () => ({
+      zoomIn: () => zoomBy(BUTTON_ZOOM),
+      zoomOut: () => zoomBy(1 / BUTTON_ZOOM),
+      resetZoom: () => {
+        const sz = size();
+        setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1));
+      },
+      fit,
+    }),
+    [zoomBy, fit, setView, size],
+  );
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
@@ -470,20 +500,6 @@ export function Diagram(props: DiagramProps) {
       {design.parts.length === 0 && !readOnly && (
         <p className="diagram-empty">Add parts from the library on the left, then drag between pins to wire them.</p>
       )}
-      <div className="diagram-tools">
-        <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
-          <ZoomOut aria-hidden size={18} />
-        </button>
-        <span className="zoom-level">
-          {Math.round(view.zoom * 100)}%
-        </span>
-        <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={() => zoomBy(BUTTON_ZOOM)}>
-          <ZoomIn aria-hidden size={18} />
-        </button>
-        <button type="button" className="icon-btn" aria-label="Fit to content" title="Fit to content" onClick={fit}>
-          <Maximize aria-hidden size={18} />
-        </button>
-      </div>
     </div>
   );
 }

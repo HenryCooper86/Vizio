@@ -11,7 +11,7 @@ export type PinPos = { pin: string; x: number; y: number; side: PinDef["side"] }
 export const PIN_SPACING = 20;
 export const HEADER_HEIGHT = 36;
 export const BOARD_HEADER_HEIGHT = 48;
-export const MIN_WIDTH = 140;
+export const MIN_WIDTH = 168; // room for the icon tile plus a 120 px name
 export const MIN_BOARD_WIDTH = 200;
 const EDGE = 10; // gap between a side's first pin and the corner
 

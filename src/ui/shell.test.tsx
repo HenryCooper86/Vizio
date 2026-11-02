@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
+import { getPart } from "../parts/catalog";
 import { partBox } from "./layout";
+import { KIND_LOOK } from "./partLook";
 import type { SaveResult } from "../storage/store";
 
 const okStore = () => ({ saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: true })) });
@@ -16,6 +18,17 @@ describe("library", () => {
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     const headings = within(lib).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
     expect(headings).toEqual(["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"]);
+  });
+
+  it("shows each part as a tile with its icon in its kind's colour, and its description as a tooltip", () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    const tile = within(lib).getByRole("button", { name: "L298N motor driver" }); // the icon adds nothing to the name
+    expect(tile).toHaveAttribute("title", getPart("l298n")!.description);
+    const icon = tile.querySelector("svg[data-part-icon]")!;
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(icon).toHaveAttribute("stroke", KIND_LOOK.Drivers.color);
+    expect(tile.style.getPropertyValue("--tint")).toBe(KIND_LOOK.Drivers.tint);
   });
 
   it('search filters ("servo" shows SG90 and MG996R only)', async () => {
@@ -89,6 +102,31 @@ describe("keyboard", () => {
     await userEvent.click(screen.getByRole("searchbox", { name: "Search parts" }));
     await userEvent.keyboard("{Control>}z{/Control}");
     expect(partCount()).toBe(1);
+  });
+});
+
+describe("top bar", () => {
+  it("holds the zoom controls: zoom in and out, reset to 100% and fit", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const bar = screen.getByRole("banner");
+    const level = () => within(bar).getByRole("button", { name: "Reset zoom to 100%" }).textContent;
+    expect(level()).toBe("100%");
+    await userEvent.click(within(bar).getByRole("button", { name: "Zoom in" }));
+    expect(parseInt(level()!)).toBeGreaterThan(100);
+    await userEvent.click(within(bar).getByRole("button", { name: "Reset zoom to 100%" }));
+    expect(level()).toBe("100%");
+    await userEvent.click(within(bar).getByRole("button", { name: "Zoom out" }));
+    expect(parseInt(level()!)).toBeLessThan(100);
+    await userEvent.click(within(bar).getByRole("button", { name: "Fit to content" }));
+    expect(level()).toBe("100%"); // jsdom has no layout size, so fit lands on 100%
+  });
+
+  it("shows a short ✓ Saved that still reads in full to a screen reader", () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Saved on this device");
+    expect(status.querySelector(".sr-only")?.textContent).toBe(" on this device");
+    expect(status).toHaveAttribute("title", "Saved on this device");
   });
 });
 

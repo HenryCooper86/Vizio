@@ -7,6 +7,7 @@ import type { PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layout";
+import { ICON_STROKE, IconShapes, partLook } from "./partLook";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const C = {
@@ -26,6 +27,10 @@ const NAME_SIZE = 13;
 const SUB_SIZE = 10.5;
 const SIDE_LABEL = 10;
 const EDGE_LABEL = 9; // top/bottom labels share 20 px columns
+// The icon tile in the header's top-left corner; the name starts after it.
+const TILE = { x: 10, size: 24, boardSize: 28, radius: 6 };
+const ICON = 16;
+const textX = (isBoard: boolean) => TILE.x + (isBoard ? TILE.boardSize : TILE.size) + 8;
 
 /** A rough width for system-ui text, by character class; enough to decide when to squeeze or cut. */
 export function textWidth(s: string, size: number, bold = false): number {
@@ -96,12 +101,18 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
   const hasRight = pins.some((p) => p.side === "right");
   const sideMax = hasLeft && hasRight ? width / 2 - 14 : width - 24;
 
+  const look = partLook(part.type);
+  const tileSize = isBoard ? TILE.boardSize : TILE.size;
+  const tileY = topH + (headerH - tileSize) / 2;
+  const iconAt = (tileSize - ICON) / 2;
+  const nameX = textX(isBoard);
+
   const typeName = def?.name ?? part.type;
   const showType = typeName !== part.name;
-  const nameMax = width - (warning ? 40 : 20);
+  const nameMax = width - nameX - (warning ? 30 : 8);
   // With a type line under it, the name gets one line; without, it may take two.
   const nameLines = showType ? [cut(part.name, NAME_SIZE, nameMax, true)] : wrap2(part.name, NAME_SIZE, nameMax, true);
-  const sub = cut(typeName, SUB_SIZE, width - 20);
+  const sub = cut(typeName, SUB_SIZE, width - nameX - 8);
   const lines = nameLines.length + (showType ? 1 : 0);
   const nameY = topH + headerH / 2 - (lines - 1) * 7.5 + NAME_SIZE * 0.35;
   const shown = nameLines.join(" ");
@@ -128,6 +139,15 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
       )}
       <rect data-body="" width={width} height={height} rx={RADIUS} fill={C.fill}
         stroke={warning ? C.warning : C.border} strokeWidth={warning ? 2.5 : 1} />
+      {!isBoard && (
+        // The kind's colour down the left side, following the body's rounded corners.
+        <path data-kind-edge="" pointerEvents="none" fill={look.color}
+          d={`M${RADIUS} 0 Q0 0 0 ${RADIUS} V${height - RADIUS} Q0 ${height} ${RADIUS} ${height} Z`} />
+      )}
+      {!isBoard && warning && (
+        // Keep the warning outline whole over the coloured edge.
+        <rect pointerEvents="none" width={width} height={height} rx={RADIUS} fill="none" stroke={C.warning} strokeWidth={2.5} />
+      )}
       {isBoard &&
         (topH === 0 ? (
           <path
@@ -148,13 +168,19 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
       )}
 
       <g pointerEvents="none">
+        <rect data-icon-tile="" x={TILE.x} y={tileY} width={tileSize} height={tileSize} rx={TILE.radius}
+          fill={isBoard ? C.onBoard : look.tint} fillOpacity={isBoard ? 0.14 : 1} />
+        <g data-part-icon="" transform={`translate(${TILE.x + iconAt} ${tileY + iconAt}) scale(${ICON / 24})`}
+          stroke={isBoard ? C.onBoard : look.color} {...ICON_STROKE}>
+          <IconShapes icon={look.icon} />
+        </g>
         {nameLines.map((line, i) => (
-          <text key={i} x={10} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={isBoard ? C.onBoard : C.text}>
+          <text key={i} x={nameX} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={isBoard ? C.onBoard : C.text}>
             {line}
           </text>
         ))}
         {showType && (
-          <text x={10} y={nameY + 15} fontSize={SUB_SIZE} fill={isBoard ? C.onBoard : C.sub} fillOpacity={isBoard ? 0.8 : 1}>
+          <text x={nameX} y={nameY + 15} fontSize={SUB_SIZE} fill={isBoard ? C.onBoard : look.color} fillOpacity={isBoard ? 0.8 : 1}>
             {sub}
           </text>
         )}

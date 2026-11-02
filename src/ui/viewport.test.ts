@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasToScreen, fitTo, MAX_ZOOM, MIN_ZOOM, panBy, screenToCanvas, zoomAt, type Viewport } from "./viewport";
+import { canvasToScreen, fitTo, MAX_ZOOM, MIN_ZOOM, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 
 const close = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   expect(a.x).toBeCloseTo(b.x, 6);
@@ -11,6 +11,19 @@ describe("screenToCanvas", () => {
     const v: Viewport = { x: 40, y: -20, zoom: 2 };
     expect(screenToCanvas(v, { x: 140, y: 80 })).toEqual({ x: 50, y: 50 });
     close(canvasToScreen(v, screenToCanvas(v, { x: 13, y: 77 })), { x: 13, y: 77 });
+  });
+});
+
+describe("zoomTo", () => {
+  it("lands exactly on the level, keeping the point under the cursor fixed", () => {
+    let v: Viewport = { x: 30, y: -20, zoom: 1 };
+    for (let i = 0; i < 7; i++) v = zoomAt(v, { x: 5, y: 9 }, 1.25); // a zoom that 1 / zoom can't undo exactly
+    const cursor = { x: 210, y: 145 };
+    const before = screenToCanvas(v, cursor);
+    const next = zoomTo(v, cursor, 1);
+    expect(next.zoom).toBe(1);
+    close(screenToCanvas(next, cursor), before);
+    expect(zoomTo(v, cursor, 99).zoom).toBe(MAX_ZOOM);
   });
 });
 

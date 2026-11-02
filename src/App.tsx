@@ -11,7 +11,7 @@ import { lastOpenedId, loadDesign, saveDesign, setLastOpened } from "./storage/s
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
-import { Diagram } from "./ui/Diagram";
+import { Diagram, type DiagramControls } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
@@ -248,6 +248,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   const warnings = useMemo(() => runChecks(d.design), [d.design]);
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
+  const diagram = useRef<DiagramControls>(null);
+  const [zoom, setZoom] = useState(1);
 
   return (
     <div className="app">
@@ -270,6 +272,11 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         onOpenDesigns={() => setDesignsOpen(true)}
         onShare={() => void share()}
         designsRef={designsBtn}
+        zoom={zoom}
+        onZoomIn={() => diagram.current?.zoomIn()}
+        onZoomOut={() => diagram.current?.zoomOut()}
+        onZoomReset={() => diagram.current?.resetZoom()}
+        onFit={() => diagram.current?.fit()}
       />
       {shared && <ShareBanner onCopy={makeCopy} />}
       {notice && (
@@ -343,6 +350,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
               onApply={d.apply}
               onNotice={(text) => setNotice({ kind: "info", text })}
               onCenterChange={(p) => (center.current = p)}
+              controls={diagram}
+              onZoomChange={setZoom}
             />
             <WarningsPanel warnings={warnings} onHighlight={setHighlight} onSelect={d.select} />
           </section>

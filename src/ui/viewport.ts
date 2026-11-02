@@ -24,7 +24,13 @@ export function canvasToScreen(v: Viewport, p: Point): Point {
 /** Zoom by `factor`, keeping the canvas point under `screen` where it is. */
 export function zoomAt(v: Viewport, screen: Point, factor: number): Viewport {
   if (!Number.isFinite(factor) || factor <= 0) return v;
-  const zoom = clampZoom(v.zoom * factor);
+  return zoomTo(v, screen, v.zoom * factor);
+}
+
+/** Zoom to exactly `level` (clamped), keeping the canvas point under `screen` where it is. */
+export function zoomTo(v: Viewport, screen: Point, level: number): Viewport {
+  if (!Number.isFinite(level) || level <= 0) return v;
+  const zoom = clampZoom(level);
   if (zoom === v.zoom) return v;
   const c = screenToCanvas(v, screen);
   return { x: screen.x - c.x * zoom, y: screen.y - c.y * zoom, zoom };

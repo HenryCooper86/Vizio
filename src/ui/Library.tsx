@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { CATALOG, searchParts } from "../parts/catalog";
 import type { Category, PartDef } from "../parts/types";
+import { ICON_STROKE, IconShapes, partLook } from "./partLook";
 
 export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"];
 
@@ -45,16 +46,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
             <ul>
               {g.parts.map((p) => (
                 <li key={p.id}>
-                  <button
-                    type="button"
-                    className="library-item"
-                    disabled={!!disabledReason}
-                    title={disabledReason}
-                    onClick={() => onAdd(p.id)}
-                  >
-                    <span className="item-name">{p.name}</span>
-                    <span className="item-sub">{p.description}</span>
-                  </button>
+                  <LibraryTile part={p} disabledReason={disabledReason} onAdd={onAdd} />
                 </li>
               ))}
             </ul>
@@ -62,5 +54,27 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
         ))}
       </div>
     </aside>
+  );
+}
+
+/** One part as a tile: its icon on its kind's tint, then its name. The description is the tooltip. */
+function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledReason?: string; onAdd(type: string): void }) {
+  const look = partLook(part.id);
+  return (
+    <button
+      type="button"
+      className="library-item"
+      disabled={!!disabledReason}
+      title={disabledReason ?? part.description}
+      style={{ "--tint": look.tint, "--ink": look.color } as React.CSSProperties}
+      onClick={() => onAdd(part.id)}
+    >
+      <span className="item-icon">
+        <svg data-part-icon="" aria-hidden="true" viewBox="0 0 24 24" width={20} height={20} stroke={look.color} {...ICON_STROKE}>
+          <IconShapes icon={look.icon} />
+        </svg>
+      </span>
+      <span className="item-name">{part.name}</span>
+    </button>
   );
 }
