@@ -97,17 +97,33 @@ describe("save state", () => {
 });
 
 describe("top bar", () => {
-  it("has a Vizio heading and an unfinished Export button", () => {
+  it("has a Vizio heading and an Export menu button", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     expect(screen.getByRole("heading", { name: "Vizio" })).toBeInTheDocument();
     for (const name of ["Designs", "Share"]) {
       expect(screen.getByRole("button", { name })).not.toHaveAttribute("aria-disabled");
     }
     const exp = screen.getByRole("button", { name: "Export" });
-    expect(exp).toHaveAttribute("aria-disabled", "true");
-    expect(exp).toHaveAttribute("title", "Coming soon");
+    expect(exp).not.toHaveAttribute("aria-disabled");
+    expect(exp).toHaveAttribute("aria-haspopup", "menu");
+    expect(exp).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("region", { name: "Wiring diagram" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Pin table and parts list" })).toBeInTheDocument();
+  });
+
+  it("opens the Export menu, lists six items and closes on Escape", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const exp = screen.getByRole("button", { name: "Export" });
+    await userEvent.click(exp);
+    expect(exp).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Printable summary", "Design backup (JSON)",
+    ]);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Pin table (CSV)" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(exp).toHaveFocus();
   });
 
   it("renames the design on Enter", async () => {

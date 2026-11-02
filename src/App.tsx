@@ -137,6 +137,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   return (
     <div className="app">
       <TopBar
+        design={d.design}
+        onNotice={setNotice}
         name={d.design.name}
         readOnly={d.readOnly}
         onRename={(name) => d.apply(renameDesign(d.design, name))}

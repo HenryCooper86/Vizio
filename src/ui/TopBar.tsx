@@ -1,9 +1,13 @@
-import { Download, FolderOpen, PanelLeft, Redo2, Share2, Undo2 } from "lucide-react";
+import { FolderOpen, PanelLeft, Redo2, Share2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NAME_MAX } from "../design/types";
+import type { Design } from "../design/types";
+import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { SaveState } from "./useDesign";
 
 type Props = {
+  design: Design;
+  onNotice(n: ExportNotice): void;
   name: string;
   onRename(name: string): void;
   canUndo: boolean;
@@ -32,7 +36,6 @@ export function TopBar(p: Props) {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);
   };
-  const soon = { "aria-disabled": true, title: "Coming soon", onClick: (e: { preventDefault(): void }) => e.preventDefault() } as const;
 
   return (
     <header className="topbar">
@@ -71,10 +74,7 @@ export function TopBar(p: Props) {
           <Share2 aria-hidden size={18} />
           <span>Share</span>
         </button>
-        <button type="button" className="icon-btn is-soon" {...soon}>
-          <Download aria-hidden size={18} />
-          <span>Export</span>
-        </button>
+        <ExportMenu design={p.design} onNotice={p.onNotice} />
       </div>
       <p role="status" className={`save-state save-${p.saveState}`}>
         {SAVE_TEXT[p.saveState]}

@@ -1,0 +1,57 @@
+// Static SVG of the wiring diagram, for the SVG/PNG exports and the printable
+// summary. Uses the same PartBox/WireView as the screen, with no selection,
+// highlight or warning outlines. React escapes every name.
+
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Design } from "../design/types";
+import { wireType } from "../tables/pinTable";
+import { designBounds } from "../ui/layout";
+import { FONT, PartBox } from "../ui/PartBox";
+import { routeWires } from "../ui/routing";
+import { WireView } from "../ui/WireView";
+
+const MARGIN = 32;
+
+export function diagramSvg(d: Design): string {
+  const b = designBounds(d);
+  const routes = routeWires(d);
+  let x0 = b?.x ?? 0, y0 = b?.y ?? 0, x1 = b ? b.x + b.w : 0, y1 = b ? b.y + b.h : 0;
+  for (const pts of routes.values()) {
+    for (const p of pts) {
+      x0 = Math.min(x0, p.x);
+      y0 = Math.min(y0, p.y);
+      x1 = Math.max(x1, p.x);
+      y1 = Math.max(y1, p.y);
+    }
+  }
+  if (!b) {
+    x0 = 0; y0 = 0; x1 = 160; y1 = 40;
+  }
+  const vx = Math.floor(x0 - MARGIN);
+  const vy = Math.floor(y0 - MARGIN);
+  const w = Math.ceil(x1 - x0 + 2 * MARGIN);
+  const ht = Math.ceil(y1 - y0 + 2 * MARGIN);
+
+  const tree = h(
+    "svg",
+    {
+      xmlns: "http://www.w3.org/2000/svg",
+      viewBox: `${vx} ${vy} ${w} ${ht}`,
+      width: w,
+      height: ht,
+      fontFamily: FONT,
+    },
+    h("rect", { x: vx, y: vy, width: w, height: ht, fill: "#FFFFFF" }),
+    b
+      ? [
+          ...d.wires.flatMap((wire) => {
+            const points = routes.get(wire.id);
+            return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire) })] : [];
+          }),
+          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p })),
+        ]
+      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#617583" }, "Empty design"),
+  );
+  return renderToStaticMarkup(tree);
+}

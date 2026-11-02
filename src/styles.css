@@ -42,7 +42,13 @@ button, input, select { font: inherit; color: inherit; }
 }
 .icon-btn:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--accent); }
 .icon-btn:disabled { opacity: 0.45; cursor: default; }
-.icon-btn.is-soon { opacity: 0.55; cursor: not-allowed; }
+.export-menu { position: relative; }
+.export-list {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 200px; display: flex; flex-direction: column;
+  padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); box-shadow: 0 4px 16px rgba(0,0,0,.15);
+}
+.export-list button { text-align: left; min-height: 36px; padding: 0 10px; border: 0; border-radius: 4px; background: none; cursor: pointer; font: inherit; color: inherit; }
+.export-list button:hover, .export-list button:focus-visible { background: #E4EDF8; }
 .save-state { margin: 0 0 0 auto; font-size: 0.85rem; color: var(--muted); }
 .save-error { color: #a4430c; }
 .parts-toggle, .library-close { display: none; }
