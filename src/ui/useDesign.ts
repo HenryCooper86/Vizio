@@ -154,8 +154,9 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   }, [scheduleSave, setHistory, withoutDrag]);
 
   const load = useCallback(
-    (d: Design, o: { readOnly?: boolean } = {}) => {
-      flush(true); // don't lose the last change to the design being replaced
+    (d: Design, o: { readOnly?: boolean; discardPending?: boolean } = {}) => {
+      // Don't lose the last change to the design being replaced, unless it was just deleted.
+      if (!o.discardPending) flush(true);
       const ro = o.readOnly ?? false;
       readOnlyRef.current = ro;
       setReadOnly(ro);

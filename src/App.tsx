@@ -40,16 +40,16 @@ type Props = {
 const defaultGetHash = () => window.location.hash;
 const defaultClearHash = () => window.history.replaceState(null, "", window.location.pathname + window.location.search);
 
-/** Synchronous part of startup: legacy notice, or the last opened design (or a first-visit example). */
-function openSaved(): Design {
+/** Reads the design to show on startup; writes nothing (the initializer may run twice). */
+function pickSaved(): Design {
   const id = lastOpenedId();
-  let d = id ? loadDesign(id) : null;
-  if (!d) {
-    d = obstacleCar();
-    saveDesign(d);
-  }
+  return (id ? loadDesign(id) : null) ?? obstacleCar();
+}
+
+/** Makes sure the design shown on startup is stored and marked as last opened. */
+function persistOpened(d: Design) {
+  if (!loadDesign(d.id)) saveDesign(d);
   setLastOpened(d.id);
-  return d;
 }
 
 export default function App({ initial, store, getHash = defaultGetHash, clearHash = defaultClearHash }: Props = {}) {
@@ -57,7 +57,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment> };
     const fragment = classifyFragment(getHash());
     // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
-    const design = fragment.kind === "design" ? newDesign() : openSaved();
+    const design = fragment.kind === "design" ? newDesign() : pickSaved();
     return { design, fragment };
   });
   const d = useDesign(boot.design, { store, readOnly: boot.fragment.kind === "design" });
@@ -71,6 +71,13 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   const loadRef = useRef(d.load);
   loadRef.current = d.load;
 
+  const persisted = useRef(false);
+  useEffect(() => {
+    if (persisted.current) return;
+    persisted.current = true;
+    if (!initial && boot.fragment.kind !== "design") persistOpened(boot.design);
+  }, [boot, initial]);
+
   useEffect(() => {
     if (boot.fragment.kind !== "design") return;
     let live = true;
@@ -82,7 +89,9 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         if (!live) return;
         setShared(false);
         setNotice({ kind: "error", text: e instanceof Error ? e.message : "This link can't be opened." });
-        loadRef.current(openSaved(), { readOnly: false });
+        const fallback = pickSaved();
+        persistOpened(fallback);
+        loadRef.current(fallback, { readOnly: false });
       },
     );
     return () => {
@@ -90,10 +99,10 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     };
   }, [boot]);
 
-  const openDesign = (design: Design) => {
+  const openDesign = (design: Design, discardPending = false) => {
     setShared(false);
     setLastOpened(design.id);
-    d.load(design, { readOnly: false });
+    d.load(design, { readOnly: false, discardPending });
   };
 
   const makeCopy = () => {
@@ -174,12 +183,12 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
       <DesignsDialog
         open={designsOpen}
         currentId={d.design.id}
-        onOpenDesign={openDesign}
+        onOpenDesign={(x, discard) => openDesign(x, discard)}
         onRenameCurrent={(name) => d.apply(renameDesign(d.design, name))}
         onDeletedCurrent={() => {
           const car = obstacleCar();
           saveDesign(car);
-          openDesign(car);
+          openDesign(car, true);
         }}
         onNotice={(text) => setNotice({ kind: "error", text })}
         onClose={() => {

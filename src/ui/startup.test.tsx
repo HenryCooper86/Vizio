@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
 import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened } from "../storage/store";
@@ -23,6 +24,17 @@ describe("startup", () => {
     expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
     expect(listDesigns()).toHaveLength(1);
     expect(lastOpenedId()).toBe(listDesigns()[0].id);
+  });
+
+  it("first visit under StrictMode saves exactly one design", () => {
+    render(
+      <StrictMode>
+        <App {...noHash} />
+      </StrictMode>,
+    );
+    expect(listDesigns()).toHaveLength(1);
+    expect(lastOpenedId()).toBe(listDesigns()[0].id);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
   });
 
   it("reopens the last opened design", () => {
@@ -153,5 +165,28 @@ describe("empty design", () => {
     setLastOpened(d.id);
     render(<App {...noHash} />);
     expect(screen.getByText("Add parts from the library on the left, then drag between pins to wire them.")).toBeInTheDocument();
+  });
+});
+
+describe("deleting the open design", () => {
+  afterEach(() => vi.useRealTimers());
+  it("does not revive it from a pending save", () => {
+    vi.useFakeTimers();
+    const other = newDesign("Other");
+    saveDesign(other);
+    render(<App {...noHash} />);
+    const openId = lastOpenedId()!;
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Rename Obstacle-avoiding car" }));
+    const field = screen.getByLabelText("New name");
+    fireEvent.change(field, { target: { value: "Renamed" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Delete Renamed" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(loadDesign(openId)).toBeNull();
   });
 });

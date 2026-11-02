@@ -10,7 +10,7 @@ type Props = {
   open: boolean;
   currentId: string;
   /** Opens a design in the editor. */
-  onOpenDesign(d: Design): void;
+  onOpenDesign(d: Design, discardPending?: boolean): void;
   /** Rename the design that is currently open (goes through undo history). */
   onRenameCurrent(name: string): void;
   /** The open design was deleted and nothing else remains to open. */
@@ -43,8 +43,8 @@ export function DesignsDialog(p: Props) {
     }
   }, [p.open]);
 
-  const open = (d: Design) => {
-    p.onOpenDesign(d);
+  const open = (d: Design, discard = false) => {
+    p.onOpenDesign(d, discard);
     p.onClose();
   };
 
@@ -72,7 +72,7 @@ export function DesignsDialog(p: Props) {
     if (target.id === p.currentId) {
       const next = listDesigns()[0];
       const d = next ? loadDesign(next.id) : null;
-      if (d) open(d);
+      if (d) open(d, true);
       else {
         p.onDeletedCurrent();
         p.onClose();
