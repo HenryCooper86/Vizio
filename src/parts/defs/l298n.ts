@@ -1,0 +1,175 @@
+import type { Figure, PartDef, PinDef, SettingValues } from "../types";
+
+// ST's L298 datasheet (the chip on the module).
+const L298 = "https://www.st.com/resource/en/datasheet/l298.pdf";
+// Handsontec's datasheet for the common red L298N module.
+const MODULE =
+  "https://www.handsontec.com/dataspecs/L298N%20Motor%20Driver.pdf";
+// ST's L78M datasheet (the module's 78M05 5 V regulator, in DPAK).
+const L78M = "https://www.st.com/resource/en/datasheet/l78m.pdf";
+
+// "Power Supply: DC 5 V - 35 V" (module datasheet). The chip itself allows up
+// to 46 V, but the module's regulator and capacitors don't.
+const VS_MIN: Figure = { value: 5, source: MODULE };
+const VS_MAX: Figure = { value: 35, source: MODULE };
+
+// The driver's own draw from +12V with the motors idle. Motor current isn't
+// passed through drivers in v1. The L298 datasheet gives "IS Quiescent supply
+// current (pin 4) … Ven = H; Vi = H … max 70 mA". With the 5V regulator
+// jumper fitted, the chip's logic supply also comes from +12V through the
+// 78M05: "ISS Quiescent current from VSS … Ven = H; Vi = L … max 36 mA". Both
+// are datasheet maxima, so their sum is an upper bound:
+//   70 + 36 = 106 mA.
+const VS_DRAW_REG: Figure = { value: 106, source: L298 };
+const VS_DRAW_NO_REG: Figure = { value: 70, source: L298 };
+
+// The 78M05 output: "Precision 500 mA regulators" (L78M), 5 V.
+const VOLTS_5V: Figure = { value: 5, source: L78M };
+
+// Estimate. The 78M05 is rated 500 mA but heat limits it first. From the L78M
+// datasheet: DPAK "RthJA … 100 °C/W", operating junction up to 125 °C.
+// Assuming 40 °C ambient and the highest supply the jumper allows (12 V, so a
+// 7 V drop):
+//   (125 − 40) °C / 100 °C/W = 0.85 W;  0.85 W / 7 V = 121 mA through it.
+// Take off the L298's own logic current (36 mA, above): about 85 mA, rounded
+// down to 80 mA for whatever is wired to +5V. A lower supply allows more.
+const BUDGET_5V: Figure = { value: 80, source: L78M, estimate: true };
+
+// With the jumper removed, +5V becomes the chip's logic supply input:
+// "VSS Logic supply voltage (pin 9) … min 4.5 … max 7 V" (L298).
+const VSS_MIN: Figure = { value: 4.5, source: L298 };
+const VSS_MAX: Figure = { value: 7, source: L298 };
+const VSS_DRAW: Figure = { value: 36, source: L298 };
+
+// Inputs are TTL-level: "ViH Input high voltage (pins 5, 7, 10, 12) … min 2.3
+// … max VSS" (L298), and the same for the enable pins. They run at VSS = 5 V,
+// so 5 V signals are fine and 3.3 V boards (above 2.3 V) usually drive them.
+const LOGIC: Figure = { value: 5, source: L298 };
+
+function input(id: string, label: string): PinDef {
+  return {
+    id,
+    label,
+    kind: "input",
+    group: "control",
+    side: "bottom",
+    logic: LOGIC,
+    tolerant5V: true,
+    required: true,
+  };
+}
+
+function enable(id: string, label: string, jumpers: boolean): PinDef {
+  // With the jumper fitted the enable pin is tied high on the board, so it
+  // needs no wire (and shouldn't get one). Without it, a PWM pin sets speed.
+  return {
+    id,
+    label,
+    kind: "input",
+    group: "control",
+    side: "bottom",
+    logic: LOGIC,
+    tolerant5V: true,
+    ...(jumpers ? {} : { required: true, needs: ["pwm" as const] }),
+  };
+}
+
+function out(id: string, label: string, side: PinDef["side"]): PinDef {
+  return { id, label, kind: "motor-out", group: "motors", side };
+}
+
+// Pins as laid out on the module, heatsink at the top: OUT1/OUT2 on the left
+// terminal, the power terminal (+12V, GND, +5V) and the control header
+// (ENA, IN1–IN4, ENB) along the bottom, OUT3/OUT4 on the right terminal.
+function l298nPins(s: SettingValues): PinDef[] {
+  const reg = s.reg5v === true;
+  const jumpers = s.enJumpers === true;
+  return [
+    out("out1", "OUT1", "left"),
+    out("out2", "OUT2", "left"),
+    {
+      id: "vs",
+      label: "+12V",
+      kind: "power-in",
+      group: "power",
+      side: "bottom",
+      minInVolts: VS_MIN,
+      maxInVolts: VS_MAX,
+      drawMa: reg ? VS_DRAW_REG : VS_DRAW_NO_REG,
+      required: true,
+    },
+    {
+      id: "gnd",
+      label: "GND",
+      kind: "ground",
+      group: "power",
+      side: "bottom",
+      required: true,
+    },
+    reg
+      ? {
+          id: "5v",
+          label: "+5V",
+          kind: "power-out",
+          group: "power",
+          side: "bottom",
+          volts: VOLTS_5V,
+          maxCurrentMa: BUDGET_5V,
+        }
+      : {
+          id: "5v",
+          label: "+5V",
+          kind: "power-in",
+          group: "power",
+          side: "bottom",
+          minInVolts: VSS_MIN,
+          maxInVolts: VSS_MAX,
+          drawMa: VSS_DRAW,
+          required: true,
+        },
+    enable("ena", "ENA", jumpers),
+    input("in1", "IN1"),
+    input("in2", "IN2"),
+    input("in3", "IN3"),
+    input("in4", "IN4"),
+    enable("enb", "ENB", jumpers),
+    out("out3", "OUT3", "right"),
+    out("out4", "OUT4", "right"),
+  ];
+}
+
+export const l298n: PartDef = {
+  id: "l298n",
+  name: "L298N motor driver",
+  category: "Drivers",
+  description:
+    "The common red L298N dual H-bridge module with an onboard 78M05 regulator, a 5V-EN jumper and ENA/ENB jumpers. Its inputs are 5 V logic, but 3.3 V boards usually drive them fine. Keep the 5V jumper fitted only with a supply of 12 V or less.",
+  keywords: [
+    "l298n",
+    "l298",
+    "motor driver",
+    "h-bridge",
+    "h bridge",
+    "dual",
+    "dc motor",
+  ],
+  priceUsd: 5,
+  sources: [L298, MODULE, L78M],
+  settings: [
+    {
+      id: "reg5v",
+      label: "5V regulator jumper fitted",
+      type: "boolean",
+      default: true,
+      help: "Fitted, the +5V terminal is a 5 V output (only with a +12V supply of 12 V or less). Removed, +5V needs its own 5 V supply.",
+    },
+    {
+      id: "enJumpers",
+      label: "ENA/ENB jumpers fitted",
+      type: "boolean",
+      default: true,
+      help: "Fitted, both motors run at full speed with no wire to ENA/ENB. Removed, wire ENA and ENB to PWM pins to set speed.",
+    },
+  ],
+  pins: l298nPins,
+};

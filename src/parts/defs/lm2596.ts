@@ -1,0 +1,111 @@
+import type { Figure, PartDef, SettingValues } from "../types";
+
+// TI's LM2596 datasheet (the chip on the module).
+const LM2596 = "https://www.ti.com/lit/ds/symlink/lm2596.pdf";
+// ProtoSupplies' page for the common blue adjustable LM2596S module.
+const MODULE =
+  "https://protosupplies.com/product/lm2596s-adjustable-dc-dc-step-down-module/";
+
+// "Supply voltage … 4.5 … 40 V" (TI, Operating Conditions).
+const IN_MIN: Figure = { value: 4.5, source: LM2596 };
+const IN_MAX: Figure = { value: 40, source: LM2596 };
+
+// The input must stay above the output: the switch drops up to "VSAT
+// Saturation voltage … IOUT = 3 A … 1.5 V" (TI), and the module's output is
+// "typically about 1.5V less than the input voltage" at most (ProtoSupplies).
+//   minimum input = output + 1.5 V, and never below 4.5 V.
+function inMin(outVolts: number): Figure {
+  const v = Math.round(Math.max(IN_MIN.value, outVolts + 1.5) * 100) / 100;
+  return { value: v, source: LM2596 };
+}
+
+// "Operating quiescent current … max 10 mA" (TI). The module's own draw;
+// the regulated load is counted on its output.
+const IN_DRAW: Figure = { value: 10, source: LM2596 };
+
+// "continuous current of up to 1.5A … For long-term reliable use, I would not
+// recommend running more than about 1.5A on this module" (ProtoSupplies).
+// The chip is rated 3 A, but the module's small board can't shed that heat.
+const OUT_BUDGET: Figure = { value: 1500, source: MODULE };
+
+function lm2596Pins(s: SettingValues) {
+  const outVolts = Number(s.outVolts);
+  return [
+    {
+      id: "in_plus",
+      label: "IN+",
+      kind: "power-in" as const,
+      group: "input",
+      side: "left" as const,
+      minInVolts: inMin(outVolts),
+      maxInVolts: IN_MAX,
+      drawMa: IN_DRAW,
+      required: true,
+    },
+    {
+      id: "in_minus",
+      label: "IN−",
+      kind: "ground" as const,
+      group: "input",
+      side: "left" as const,
+      required: true,
+    },
+    // The output is whatever the maker has set the trimmer to: "1.25 – 35V
+    // output" (ProtoSupplies).
+    {
+      id: "out_plus",
+      label: "OUT+",
+      kind: "power-out" as const,
+      group: "output",
+      side: "right" as const,
+      volts: { value: outVolts, source: MODULE },
+      maxCurrentMa: OUT_BUDGET,
+      required: true,
+    },
+    {
+      id: "out_minus",
+      label: "OUT−",
+      kind: "ground" as const,
+      group: "output",
+      side: "right" as const,
+      required: true,
+    },
+  ];
+}
+
+export const lm2596: PartDef = {
+  id: "lm2596",
+  name: "LM2596 buck converter",
+  category: "Power",
+  description:
+    "The common blue adjustable LM2596S step-down module with a trimmer and IN+/IN−/OUT+/OUT− pads. Set its output with a meter before connecting anything; the input must be at least 1.5 V above the output.",
+  keywords: [
+    "lm2596",
+    "lm2596s",
+    "buck",
+    "step-down",
+    "step down",
+    "dc-dc",
+    "regulator",
+    "voltage regulator",
+    "converter",
+  ],
+  priceUsd: 2,
+  sources: [LM2596, MODULE],
+  settings: [
+    {
+      id: "outVolts",
+      label: "Output voltage",
+      type: "number",
+      default: 5.0,
+      min: 1.25,
+      max: 35,
+      step: 0.1,
+      unit: "V",
+      help: "The voltage you've set with the trimmer. Measure it before wiring the output.",
+    },
+  ],
+  // "The grounds on input and output side are in common" (ProtoSupplies).
+  ties: [["in_minus", "out_minus"]],
+  pins: lm2596Pins,
+};

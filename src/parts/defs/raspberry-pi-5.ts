@@ -1,0 +1,186 @@
+import type { Capability, Figure, PartDef, PinDef } from "../types";
+
+// Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
+// these source files, which is where the quotes below were read.
+const GPIO_DOC =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/gpio-on-raspberry-pi.adoc";
+const POWER_DOC =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc";
+// The Pi 5's I/O chip, with its pin function table.
+const RP1 = "https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf";
+const BRIEF =
+  "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf";
+
+// "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant" (GPIO doc).
+const LOGIC: Figure = { value: 3.3, source: GPIO_DOC };
+
+// "An individual GPIO pin can supply up to 16 mA to an attached device, and
+// all GPIO pins combined can supply a maximum total current of 50 mA" (GPIO doc).
+const IO_MAX: Figure = { value: 16, source: GPIO_DOC };
+
+// The 5V pins: "Provides 5 V power output to peripherals, or accepts 5 V power
+// input to power a Raspberry Pi" (GPIO doc).
+const VOLTS_5V: Figure = { value: 5, source: GPIO_DOC };
+
+// Estimate. No Raspberry Pi document gives a budget for the 5V pins; they sit
+// on the board's 5 V input, before the PMIC ("anything else connected directly
+// to 5V … bypasses the PMIC", power doc). Assume a common 3 A USB-C supply
+// rather than the official 5 A one. The power doc gives the Pi 5 "800mA"
+// typical bare-board current and limits USB devices to "600mA if using a 3A
+// power supply":
+//   3,000 − 800 − 600 = 1,600 mA,
+// less about 600 mA because the board draws well above "typical" under CPU
+// load: about 1,000 mA. When the Pi is fed through these pins instead, the
+// loads share that external supply directly; the same figure is kept.
+const RAIL_5V_BUDGET: Figure = {
+  value: 1000,
+  source: POWER_DOC,
+  estimate: true,
+};
+
+// Estimate. "All models require a 5.1V supply", and the board flags
+// under-voltage when "the supply voltage drops below 4.63 V (±5%)" (power doc).
+// We accept 5 V ± 5 % on the pins.
+const RAIL_5V_MIN_IN: Figure = {
+  value: 4.75,
+  source: POWER_DOC,
+  estimate: true,
+};
+const RAIL_5V_MAX_IN: Figure = {
+  value: 5.25,
+  source: POWER_DOC,
+  estimate: true,
+};
+
+// "Transmits power as output to attached peripherals at 3.3 V" (GPIO doc).
+const VOLTS_3V3: Figure = { value: 3.3, source: GPIO_DOC };
+// Estimate. No Raspberry Pi document gives a 3V3 budget for the Pi 5, and the
+// docs only say the power pins are for "compatible, low-current peripherals".
+// We use 50 mA for both 3V3 pins together, the figure the docs give for all
+// GPIO pins combined and the long-standing advice for the 3.3 V pin.
+const BUDGET_3V3: Figure = { value: 50, source: GPIO_DOC, estimate: true };
+
+// Header pin → GPIO number (GPIO doc pin table), or a power/ground name.
+// prettier-ignore
+const HEADER: (number | "3V3" | "5V" | "GND")[] = [
+  "3V3", "5V", 2, "5V", 3, "GND", 4, 14, "GND", 15, // pins 1–10
+  17, 18, 27, "GND", 22, 23, "3V3", 24, 10, "GND", // pins 11–20
+  9, 25, 11, 8, "GND", 7, 0, 1, 5, "GND", // pins 21–30
+  6, 12, 13, "GND", 19, 16, 26, 20, "GND", 21, // pins 31–40
+];
+
+// Hardware PWM: the RP1 pin table puts PWM0 channels on GPIO12, 13, 18 and 19
+// ("12 PWM0[0]", "13 PWM0[1]", "18 … PWM0[2]", "19 … PWM0[3]"). GPIO14/15
+// can carry channels 2/3 too, but they are the UART pins, so they're left out.
+const PWM = new Set([12, 13, 18, 19]);
+
+function caps(n: number): Capability[] {
+  const c: Capability[] = ["out"];
+  if (PWM.has(n)) c.push("pwm");
+  if (n === 2) c.push("i2c-sda"); // "GP2 … Serial Data Line (SDA)"
+  if (n === 3) c.push("i2c-scl"); // "GP3 … Serial Clock Line (SCL)"
+  if (n === 14) c.push("uart-tx"); // "GP14 … Transmit Data (TXD)"
+  if (n === 15) c.push("uart-rx"); // "GP15 … Receive Data (RXD)"
+  return c;
+}
+
+// Odd pins are the inner row (left), even pins the outer row (right), with
+// pin 1 at the top, like the docs' pinout diagram turned upright.
+// The budgets are the same whether or not the Pi is on USB, so the pins don't
+// depend on settings.
+function piPins(): PinDef[] {
+  return HEADER.map((what, i): PinDef => {
+    const n = i + 1;
+    const id = `pin${n}`;
+    const side = n % 2 === 1 ? "left" : "right";
+    if (what === "GND")
+      return {
+        id,
+        label: `GND (pin ${n})`,
+        kind: "ground",
+        group: "power",
+        side,
+      };
+    if (what === "5V")
+      return {
+        id,
+        label: `5V (pin ${n})`,
+        kind: "power-rail",
+        group: "power",
+        side,
+        volts: VOLTS_5V,
+        maxCurrentMa: RAIL_5V_BUDGET,
+        minInVolts: RAIL_5V_MIN_IN,
+        maxInVolts: RAIL_5V_MAX_IN,
+        powersPart: true,
+      };
+    if (what === "3V3")
+      return {
+        id,
+        label: `3V3 (pin ${n})`,
+        kind: "power-out",
+        group: "power",
+        side,
+        volts: VOLTS_3V3,
+        maxCurrentMa: BUDGET_3V3,
+      };
+    // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
+    // EEPROM, GPIO doc).
+    if (what === 0 || what === 1)
+      return {
+        id,
+        label: `GPIO${what} (pin ${n})`,
+        kind: "reserved",
+        group: "gpio",
+        side,
+      };
+    return {
+      id,
+      label: `GPIO${what} (pin ${n})`,
+      kind: "io",
+      group: "gpio",
+      side,
+      caps: caps(what),
+      logic: LOGIC,
+      tolerant5V: false,
+      maxCurrentMa: IO_MAX,
+    };
+  });
+}
+
+export const raspberryPi5: PartDef = {
+  id: "raspberry-pi-5",
+  name: "Raspberry Pi 5",
+  category: "Boards",
+  description:
+    "Raspberry Pi 5 (any memory size) with its 40-pin GPIO header. Its GPIO pins are 3.3 V and not 5 V tolerant.",
+  keywords: [
+    "raspberry",
+    "pi",
+    "rpi",
+    "raspberry pi 5",
+    "pi5",
+    "rp1",
+    "gpio",
+    "computer",
+    "board",
+  ],
+  priceUsd: 110, // 4GB list price in the product brief
+  sources: [GPIO_DOC, POWER_DOC, RP1, BRIEF],
+  settings: [
+    {
+      id: "usb",
+      label: "Powered by USB",
+      type: "boolean",
+      default: true,
+      help: "On when the Pi runs from its USB-C power supply. Turn off when it is powered through the 5V header pins.",
+    },
+  ],
+  ties: [
+    ["pin6", "pin9", "pin14", "pin20", "pin25", "pin30", "pin34", "pin39"],
+    ["pin2", "pin4"],
+    ["pin1", "pin17"],
+  ],
+  pins: piPins(),
+  poweredBySetting: "usb",
+};

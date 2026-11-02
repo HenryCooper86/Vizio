@@ -1,7 +1,40 @@
+import { aaPack4 } from "./defs/aa-pack-4";
+import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoUno } from "./defs/arduino-uno";
+import { esp32DevkitC } from "./defs/esp32-devkitc";
+import { hcSr04 } from "./defs/hc-sr04";
+import { l298n } from "./defs/l298n";
+import { levelShifterBss138 } from "./defs/level-shifter-bss138";
+import { lipo2s } from "./defs/lipo-2s";
+import { lm2596 } from "./defs/lm2596";
+import { mg996r } from "./defs/mg996r";
+import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
+import { raspberryPi5 } from "./defs/raspberry-pi-5";
+import { sg90 } from "./defs/sg90";
+import { tb6612fng } from "./defs/tb6612fng";
+import { tcrt5000 } from "./defs/tcrt5000";
+import { ttGearMotor } from "./defs/tt-gear-motor";
 import type { PartDef } from "./types";
 
-export const CATALOG: PartDef[] = [arduinoUno];
+// In library order: boards, motors, drivers, sensors, power, helpers.
+export const CATALOG: PartDef[] = [
+  arduinoUno,
+  esp32DevkitC,
+  raspberryPi5,
+  ttGearMotor,
+  sg90,
+  mg996r,
+  l298n,
+  tb6612fng,
+  hcSr04,
+  tcrt5000,
+  mpu6050Gy521,
+  aaPack4,
+  aaPack6,
+  lipo2s,
+  lm2596,
+  levelShifterBss138,
+];
 
 export function getPart(id: string): PartDef | undefined {
   return CATALOG.find((p) => p.id === id);

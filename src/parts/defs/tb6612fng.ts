@@ -1,0 +1,120 @@
+import type { Figure, PartDef, PinDef } from "../types";
+
+// Toshiba's TB6612FNG datasheet, as hosted by SparkFun.
+const DATASHEET = "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf";
+// SparkFun's hookup guide for the breakout most modules copy.
+const GUIDE = "https://learn.sparkfun.com/tutorials/tb6612fng-hookup-guide/all";
+
+// "Supply voltage … VM … 4.5 … 13.5 V" (datasheet, Operating Range).
+const VM_MIN: Figure = { value: 4.5, source: DATASHEET };
+const VM_MAX: Figure = { value: 13.5, source: DATASHEET };
+
+// Estimate. The driver's own draw from VM with the motors idle (motor current
+// isn't passed through drivers in v1). The datasheet lists VM current only in
+// standby ("IM(STB) … 1 μA"); VM feeds only the output stage, so its idle
+// draw is tiny. We use a cautious 5 mA.
+const VM_DRAW: Figure = { value: 5, source: DATASHEET, estimate: true };
+
+// "Supply voltage … Vcc … 2.7 … 5.5 V" (Operating Range) and "Icc(5.5V) …
+// max 2.2 mA" (Electrical Characteristics).
+const VCC_MIN: Figure = { value: 2.7, source: DATASHEET };
+const VCC_MAX: Figure = { value: 5.5, source: DATASHEET };
+const VCC_DRAW: Figure = { value: 2.2, source: DATASHEET };
+
+// Control inputs: "VIH … Vcc×0.7 … Vcc+0.2" (datasheet). Their level follows
+// VCC, so they take 5 V signals only when VCC is 5 V; with VCC at 3.3 V a 5 V
+// signal is over the limit.
+function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
+  return {
+    id,
+    label,
+    kind: "input",
+    group: "control",
+    side: "left",
+    logic: { followsPin: "vcc" },
+    tolerant5V: false,
+    required: true,
+    ...extra,
+  };
+}
+
+function ground(id: string, side: PinDef["side"]): PinDef {
+  return {
+    id,
+    label: "GND",
+    kind: "ground",
+    group: "power",
+    side,
+    required: true,
+  };
+}
+
+function out(id: string, label: string): PinDef {
+  return { id, label, kind: "motor-out", group: "motors", side: "right" };
+}
+
+export const tb6612fng: PartDef = {
+  id: "tb6612fng",
+  name: "TB6612FNG motor driver",
+  category: "Drivers",
+  description:
+    "A dual TB6612FNG motor driver breakout in the SparkFun layout (16 pins), for motors on 4.5–13.5 V and logic at 2.7–5.5 V. STBY must be pulled high for the motors to run.",
+  keywords: [
+    "tb6612fng",
+    "tb6612",
+    "motor driver",
+    "h-bridge",
+    "h bridge",
+    "dual",
+    "dc motor",
+    "toshiba",
+  ],
+  priceUsd: 5,
+  sources: [DATASHEET, GUIDE],
+  // "Common Ground for both motor voltage and logic voltage (all GND pins are
+  // connected)" (SparkFun guide).
+  ties: [["gnd1", "gnd2", "gnd3"]],
+  // Left header: PWMA, AIN2, AIN1, STBY, BIN1, BIN2, PWMB, GND.
+  // Right header: VM, VCC, GND, AO1, AO2, BO2, BO1, GND.
+  pins: [
+    input("pwma", "PWMA", { needs: ["pwm"] }),
+    input("ain2", "AIN2"),
+    input("ain1", "AIN1"),
+    // "STBY … Allows the H-bridges to work when high (has a pulldown resistor
+    // so it must actively pulled high)" (SparkFun guide).
+    input("stby", "STBY"),
+    input("bin1", "BIN1"),
+    input("bin2", "BIN2"),
+    input("pwmb", "PWMB", { needs: ["pwm"] }),
+    ground("gnd3", "left"),
+
+    {
+      id: "vm",
+      label: "VM",
+      kind: "power-in",
+      group: "power",
+      side: "right",
+      minInVolts: VM_MIN,
+      maxInVolts: VM_MAX,
+      drawMa: VM_DRAW,
+      required: true,
+    },
+    {
+      id: "vcc",
+      label: "VCC",
+      kind: "power-in",
+      group: "power",
+      side: "right",
+      minInVolts: VCC_MIN,
+      maxInVolts: VCC_MAX,
+      drawMa: VCC_DRAW,
+      required: true,
+    },
+    ground("gnd1", "right"),
+    out("ao1", "AO1"),
+    out("ao2", "AO2"),
+    out("bo2", "BO2"),
+    out("bo1", "BO1"),
+    ground("gnd2", "right"),
+  ],
+};
