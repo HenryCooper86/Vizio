@@ -90,6 +90,7 @@ export function Diagram(props: DiagramProps) {
   const pendingRef = useRef<PinRef | null>(null);
   const [tabStops, setTabStops] = useState<Record<string, string>>({});
   const [announcement, setAnnouncement] = useState("");
+  const [cardFocus, setCardFocus] = useState(0); // bumped to focus the selection card
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -324,6 +325,17 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
+    // A part's header button: select the part and move into its card.
+    const partBtn = (e.target as Element).closest("[data-part-select]");
+    if (partBtn) {
+      const id = partBtn.closest("[data-part]")?.getAttribute("data-part");
+      if (id && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        props.onSelect({ kind: "part", id });
+        setCardFocus((n) => n + 1);
+      }
+      return;
+    }
     const el = (e.target as Element).closest("[data-pin]");
     const ref = refOf(el);
     if (!el || !ref) return;
@@ -434,6 +446,7 @@ export function Diagram(props: DiagramProps) {
         readOnly={readOnly}
         onApply={props.onApply}
         onSelect={props.onSelect}
+        focusRequest={cardFocus}
       />
       {design.parts.length === 0 && (
         <p className="diagram-empty">No parts yet. Add parts from the parts library to start.</p>

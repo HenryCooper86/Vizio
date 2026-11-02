@@ -66,8 +66,9 @@ const squeeze = (s: string, size: number, max: number) =>
   textWidth(s, size) > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" as const } : {};
 
 /**
- * Screen-only pin state. Left out by the SVG export, so the exported file has
- * no focus stops or ARIA. Key and focus handling is delegated to the diagram.
+ * Screen-only state. Left out by the SVG export, so the exported file has no
+ * part buttons, focus stops or ARIA. Key and focus handling is delegated to
+ * the diagram.
  */
 export type PinInteraction = {
   tabStop: string | null; // the one pin in this part with tabIndex 0 (roving tabindex); null for the first
@@ -136,6 +137,14 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
         ) : (
           <rect pointerEvents="none" x={0.5} y={topH} width={width - 1} height={headerH} fill={C.boardHeader} />
         ))}
+
+      {interaction && (
+        // Keyboard way to select the part: its header is a button, before its pins.
+        <rect data-part-select="" className="part-select" role="button" tabIndex={0}
+          aria-label={`${part.name}, select part`}
+          x={0} y={topH} width={width} height={headerH} rx={topH ? 0 : RADIUS}
+          fill="transparent" stroke="none" />
+      )}
 
       <g pointerEvents="none">
         {nameLines.map((line, i) => (

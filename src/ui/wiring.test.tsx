@@ -8,7 +8,9 @@ import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { getPart } from "../parts/catalog";
 import type { SaveResult } from "../storage/store";
+import { renderToStaticMarkup } from "react-dom/server";
 import { Diagram } from "./Diagram";
+import { PartBox } from "./PartBox";
 import type { Selection } from "./useDesign";
 
 const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
@@ -425,3 +427,160 @@ describe("selection card", () => {
     expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
   });
 });
+
+describe("fix round 1 (R29)", () => {
+  /** Press Tab until `match` is focused (keyboard only), failing after `max` presses. */
+  async function tabTo(user: ReturnType<typeof userEvent.setup>, match: (el: Element) => boolean, max = 200) {
+    for (let i = 0; i < max; i++) {
+      await user.tab();
+      if (document.activeElement && match(document.activeElement)) return document.activeElement as HTMLElement;
+    }
+    throw new Error("never reached by Tab");
+  }
+  const named = (name: string | RegExp) => (el: Element) => {
+    const label = el.getAttribute("aria-label") ?? el.textContent ?? "";
+    return typeof name === "string" ? label === name : name.test(label);
+  };
+
+  it("keyboard only: Tab to the L298N part, Enter, toggle the 5V regulator jumper", async () => {
+    const user = userEvent.setup();
+    const { container, driver } = appSetup();
+    const warnedBefore = warned(container);
+    const btn = await tabTo(user, named("L298N motor driver, select part"));
+    expect(btn).toHaveAttribute("role", "button");
+    // The part button comes before that part's pin tab stop.
+    const stops = [...partEl(container, driver.id).querySelectorAll('[tabindex="0"]')];
+    expect(stops[0]).toBe(btn);
+    expect(stops[1]).toHaveAttribute("data-pin");
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "L298N motor driver" }));
+    const box = await tabTo(user, (el) => el === screen.queryByRole("checkbox", { name: "5V regulator jumper fitted" }), 10);
+    expect(box).toBeChecked();
+    await user.keyboard(" ");
+    expect(screen.getByRole("checkbox", { name: "5V regulator jumper fitted" })).not.toBeChecked();
+    expect(warned(container)).not.toEqual(warnedBefore);
+    expect(undoBtn()).toBeEnabled();
+  });
+
+  it("Space on a part button selects it too", async () => {
+    const user = userEvent.setup();
+    appSetup();
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, select part" }).focus());
+    await user.keyboard(" ");
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Arduino Uno R3");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Arduino Uno R3" }));
+  });
+
+  it("keyboard only: from a pin card, select an attached wire and delete it", async () => {
+    const user = userEvent.setup();
+    const { container, design } = appSetup();
+    const right = design.parts.find((p) => p.name === "Right motor")!;
+    const wire = design.wires.find((w) => w.b.part === right.id && w.b.pin === "m1")!;
+    await tabTo(user, named(/^Right motor, pin /));
+    expect(screen.getByText("To L298N motor driver · OUT3")).toBeInTheDocument();
+    const select = await tabTo(user, named(/^Select wire/), 10);
+    expect(select).toHaveTextContent("Select wire");
+    await user.keyboard("{Enter}");
+    expect(container.querySelector(`[data-wire="${wire.id}"]`)).toHaveAttribute("data-selected", "true");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Power wire" }));
+    await tabTo(user, (el) => el.textContent === "Delete", 10);
+    await user.keyboard("{Enter}");
+    expect(container.querySelector(`[data-wire="${wire.id}"]`)).toBeNull();
+    expect(wireCount(container)).toBe(design.wires.length - 1);
+  });
+
+  it("the pin card's Delete wire removes that wire", async () => {
+    const user = userEvent.setup();
+    const { container, uno, design } = appSetup();
+    fireEvent.pointerDown(pinEl(container, uno.id, "d4"), ptr(1, 1));
+    fireEvent.pointerUp(pinEl(container, uno.id, "d4"), ptr(1, 1));
+    expect(screen.getByText("To L298N motor driver · IN1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Delete wire/ }));
+    expect(wireCount(container)).toBe(design.wires.length - 1);
+    expect(screen.getByText("Not connected.")).toBeInTheDocument();
+  });
+
+  it("read-only pin card lists wires without Delete wire", () => {
+    const design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    diagramSetup({ design, readOnly: true, selection: { kind: "pin", ref: { part: uno.id, pin: "d4" } } });
+    expect(screen.getByRole("button", { name: /^Select wire/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Delete wire/ })).toBeNull();
+  });
+
+  it("every part on screen has a part button; the export has none", () => {
+    const { container } = diagramSetup();
+    expect(container.querySelectorAll("[data-part-select]")).toHaveLength(obstacleCar().parts.length);
+    const html = renderToStaticMarkup(<svg><PartBox part={obstacleCar().parts[1]} /></svg>);
+    expect(html).not.toContain("data-part-select");
+    expect(html).not.toContain("tabindex");
+    expect(html).not.toContain("role=");
+  });
+
+  it("a name being typed is kept when another part is clicked", async () => {
+    const user = userEvent.setup();
+    const { container, uno, driver } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), ptr(300, 300));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Brain");
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).getByText("Brain")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("L298N motor driver");
+    await user.click(undoBtn());
+    expect(undoBtn()).toBeDisabled(); // one apply
+  });
+
+  it("an Escape-reverted or unchanged draft isn't committed when the card goes away", async () => {
+    const user = userEvent.setup();
+    const { container, uno, driver } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), ptr(300, 300));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.type(name, "x{Escape}");
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "x{Backspace}"); // back to unchanged
+    fireEvent.pointerDown(svgOf(container), ptr(5, 5));
+    fireEvent.pointerUp(svgOf(container), ptr(5, 5));
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).getByText("Arduino Uno R3")).toBeInTheDocument();
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("a number being typed is kept when another part is clicked", async () => {
+    const user = userEvent.setup();
+    let d = addPart(newDesign("T"), "lm2596", { x: 0, y: 0 });
+    const reg = d.partId;
+    d = addPart(d.design, "sg90", { x: 400, y: 0 });
+    const { container } = appSetup(d.design);
+    fireEvent.pointerDown(bodyOf(container, reg), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, reg), ptr(10, 10));
+    const input = screen.getByRole("spinbutton", { name: /Output voltage/ });
+    await user.clear(input);
+    await user.type(input, "6.5");
+    fireEvent.pointerDown(bodyOf(container, d.partId), ptr(410, 10));
+    fireEvent.pointerUp(bodyOf(container, d.partId), ptr(410, 10));
+    expect(screen.queryByRole("spinbutton", { name: /Output voltage/ })).toBeNull();
+    fireEvent.pointerDown(bodyOf(container, reg), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, reg), ptr(10, 10));
+    expect(screen.getByRole("spinbutton", { name: /Output voltage/ })).toHaveValue(6.5);
+    await user.click(undoBtn());
+    expect(undoBtn()).toBeDisabled(); // one apply
+  });
+
+  it("a draft for a part that was deleted doesn't bring it back", async () => {
+    const user = userEvent.setup();
+    const design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    const onApply = vi.fn();
+    const { rerender, props } = diagramSetup({ design, onApply, selection: { kind: "part", id: uno.id } });
+    await user.type(screen.getByRole("textbox", { name: "Name" }), "zz");
+    rerender(<Diagram {...props} design={deletePart(design, uno.id)} />);
+    expect(onApply).not.toHaveBeenCalled();
+  });
+});
+
+const svgOf = (c: HTMLElement) => c.querySelector("svg[data-canvas]") as SVGSVGElement;

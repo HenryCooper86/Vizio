@@ -3,7 +3,7 @@
 // onApply, so each is one undo step.
 
 import { Copy, Trash2, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { deletePart, deleteWire, duplicatePart, renamePart, setSetting } from "../design/commands";
 import { NAME_MAX, type Design, type PinRef, type PlacedPart } from "../design/types";
@@ -100,15 +100,61 @@ const WIRE_TITLE: Record<WireType, string> = {
   signal: "Signal wire",
 };
 
+const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
+
+/** "L298N motor driver · IN1": the other end of a wire, as the pin table writes it. */
+function endLabel(d: Design, ref: PinRef): string {
+  const found = findPin(d, ref);
+  return `${found?.part.name ?? ref.part} · ${found?.pin.label ?? ref.pin}`;
+}
+
 type Props = {
   design: Design;
   selection: Selection;
   readOnly: boolean;
   onApply(d: Design): void;
   onSelect(s: Selection): void;
+  /** Bump to move focus to the card's heading once it shows the new selection. */
+  focusRequest?: number;
+};
+
+type Inner = Props & {
+  /** The latest design, even from a cleanup after the card stopped rendering. */
+  getDesign(): Design;
+  /** Move focus to the heading after the next render. */
+  focusCard(): void;
 };
 
 export function SelectionCard(props: Props) {
+  const slot = useRef<HTMLDivElement>(null);
+  const designRef = useRef(props.design);
+  designRef.current = props.design; // set during render, so child cleanups see it
+  const focusNext = useRef(false);
+  const focusHeading = () => slot.current?.querySelector<HTMLElement>(".card-title")?.focus();
+  useEffect(() => {
+    if (!focusNext.current) return;
+    focusNext.current = false;
+    focusHeading();
+  });
+  useEffect(() => {
+    if (props.focusRequest) focusHeading();
+  }, [props.focusRequest]);
+
+  const inner: Inner = {
+    ...props,
+    getDesign: () => designRef.current,
+    focusCard: () => {
+      focusNext.current = true;
+    },
+  };
+  return (
+    <div ref={slot} className="selection-slot">
+      <CardFor {...inner} />
+    </div>
+  );
+}
+
+function CardFor(props: Inner) {
   const { design, selection } = props;
   if (!selection) return null;
   if (selection.kind === "part") {
@@ -118,9 +164,52 @@ export function SelectionCard(props: Props) {
   if (selection.kind === "pin") {
     const found = findPin(design, selection.ref);
     if (!found) return null;
+    const ref = selection.ref;
+    const wires = design.wires.filter((w) => sameRef(w.a, ref) || sameRef(w.b, ref));
     return (
       <Card kind="Pin" title={found.part.name} onClose={() => props.onSelect(null)}>
         <p className="card-line">{describePin(found.pin, found.pins)}</p>
+        {wires.length === 0 ? (
+          <p className="card-line card-sub">Not connected.</p>
+        ) : (
+          <ul className="card-wires" aria-label="Wires">
+            {wires.map((w) => {
+              const other = endLabel(design, sameRef(w.a, ref) ? w.b : w.a);
+              return (
+                <li key={w.id}>
+                  <span>To {other}</span>
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Select wire to ${other}`}
+                      onClick={() => {
+                        props.onSelect({ kind: "wire", id: w.id });
+                        props.focusCard();
+                      }}
+                    >
+                      Select wire
+                    </button>
+                    {!props.readOnly && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`Delete wire to ${other}`}
+                        onClick={() => {
+                          props.onApply(deleteWire(design, w.id));
+                          props.focusCard(); // its button is gone; don't drop focus on the page
+                        }}
+                      >
+                        <Trash2 aria-hidden size={14} />
+                        Delete wire
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </Card>
     );
   }
@@ -157,7 +246,7 @@ function Card(p: { kind: string; title: string; sub?: string; onClose(): void; c
       <div className="card-head">
         <div className="card-titles">
           <p className="card-kind">{p.kind}</p>
-          <h2 id={id} className="card-title">
+          <h2 id={id} className="card-title" tabIndex={-1}>
             {p.title}
           </h2>
           {p.sub && <p className="card-sub">{p.sub}</p>}
@@ -169,6 +258,37 @@ function Card(p: { kind: string; title: string; sub?: string; onClose(): void; c
       {p.children}
     </section>
   );
+}
+
+/**
+ * A field's text while it's being edited (null shows the stored value).
+ * commit() hands the text to `onCommit` once. A draft still pending when the
+ * field unmounts (the selection moved on before blur) is committed then too;
+ * a reverted one isn't. The ref keeps that cleanup off stale state.
+ */
+function useDraft(onCommit: (text: string) => void) {
+  const [draft, setDraftState] = useState<string | null>(null);
+  const ref = useRef<string | null>(null);
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
+  const set = (v: string | null) => {
+    ref.current = v;
+    setDraftState(v);
+  };
+  const commit = () => {
+    const v = ref.current;
+    set(null);
+    if (v !== null) onCommitRef.current(v);
+  };
+  useEffect(
+    () => () => {
+      const v = ref.current;
+      ref.current = null;
+      if (v !== null) onCommitRef.current(v);
+    },
+    [],
+  );
+  return { draft, set, commit, revert: () => set(null) };
 }
 
 /** Enter commits, Escape reverts; both keep focus in the field. */
@@ -184,16 +304,18 @@ function fieldKeys(commit: () => void, revert: () => void) {
   };
 }
 
-function PartCard({ design, part, readOnly, onApply, onSelect }: Props & { part: PlacedPart }) {
+function PartCard({ design, part, readOnly, onApply, onSelect, getDesign }: Inner & { part: PlacedPart }) {
   const def = getPart(part.type);
   const typeName = def?.name ?? part.type;
   const nameId = useId();
-  // null while the field shows the part's real name; text while being edited.
-  const [draft, setDraft] = useState<string | null>(null);
-  const commitName = () => {
-    if (draft !== null) onApply(renamePart(design, part.id, draft));
-    setDraft(null);
+  // From getDesign(): a commit on unmount must not use the design this card
+  // last saw (the part may be gone; renamePart is then a no-op).
+  const applyTo = (change: (d: Design) => Design) => {
+    const d = getDesign();
+    const next = change(d);
+    if (next !== d) onApply(next); // unchanged, missing part or rejected: nothing to record
   };
+  const name = useDraft((text) => applyTo((d) => renamePart(d, part.id, text)));
 
   return (
     <Card
@@ -220,11 +342,11 @@ function PartCard({ design, part, readOnly, onApply, onSelect }: Props & { part:
             <input
               id={nameId}
               type="text"
-              value={draft ?? part.name}
+              value={name.draft ?? part.name}
               maxLength={NAME_MAX}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commitName}
-              onKeyDown={fieldKeys(commitName, () => setDraft(null))}
+              onChange={(e) => name.set(e.target.value)}
+              onBlur={name.commit}
+              onKeyDown={fieldKeys(name.commit, name.revert)}
             />
           </div>
           {def?.settings?.map((s) => (
@@ -232,7 +354,7 @@ function PartCard({ design, part, readOnly, onApply, onSelect }: Props & { part:
               key={s.id}
               setting={s}
               value={part.settings[s.id] ?? s.default}
-              onChange={(v) => onApply(setSetting(design, part.id, s.id, v))}
+              onChange={(v) => applyTo((d) => setSetting(d, part.id, s.id, v))}
             />
           ))}
           <div className="card-actions">
@@ -280,7 +402,13 @@ function SettingControl(p: {
   const { setting: s } = p;
   const id = useId();
   const helpId = `${id}-help`;
-  const [draft, setDraft] = useState<string | null>(null);
+  // Number fields only. setSetting rejects out-of-range values, so a rejected
+  // draft just shows the stored value again.
+  const numDraft = useDraft((draft) => {
+    const text = draft.trim();
+    const n = Number(text);
+    if (text !== "" && Number.isFinite(n)) p.onChange(n);
+  });
   const help = (
     <p id={helpId} className="card-help">
       {s.help}
@@ -319,16 +447,7 @@ function SettingControl(p: {
     );
   }
 
-  // Number: commit on blur or Enter. Input setSetting rejects (empty, out of
-  // range) leaves the stored value, so clearing the draft shows it again.
-  const commit = () => {
-    if (draft !== null) {
-      const text = draft.trim();
-      const n = Number(text);
-      if (text !== "" && Number.isFinite(n)) p.onChange(n);
-    }
-    setDraft(null);
-  };
+  // Number: commit on blur or Enter (or when the card goes away).
   return (
     <div className="card-field">
       <label htmlFor={id}>
@@ -340,11 +459,11 @@ function SettingControl(p: {
         min={s.min}
         max={s.max}
         step={s.step}
-        value={draft ?? String(p.value)}
+        value={numDraft.draft ?? String(p.value)}
         aria-describedby={helpId}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={fieldKeys(commit, () => setDraft(null))}
+        onChange={(e) => numDraft.set(e.target.value)}
+        onBlur={numDraft.commit}
+        onKeyDown={fieldKeys(numDraft.commit, numDraft.revert)}
       />
       {help}
     </div>
