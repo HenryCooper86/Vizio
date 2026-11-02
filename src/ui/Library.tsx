@@ -5,9 +5,15 @@ import type { Category, PartDef } from "../parts/types";
 
 export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"];
 
-type Props = { open: boolean; onClose(): void; onAdd(type: string): void };
+type Props = {
+  open: boolean;
+  onClose(): void;
+  onAdd(type: string): void;
+  /** Why parts can't be added right now (a shared design); disables the add buttons. */
+  disabledReason?: string;
+};
 
-export function Library({ open, onClose, onAdd }: Props) {
+export function Library({ open, onClose, onAdd, disabledReason }: Props) {
   const [query, setQuery] = useState("");
   const groups = useMemo(() => {
     const parts: PartDef[] = query.trim() ? searchParts(query) : CATALOG;
@@ -39,7 +45,13 @@ export function Library({ open, onClose, onAdd }: Props) {
             <ul>
               {g.parts.map((p) => (
                 <li key={p.id}>
-                  <button type="button" className="library-item" onClick={() => onAdd(p.id)}>
+                  <button
+                    type="button"
+                    className="library-item"
+                    disabled={!!disabledReason}
+                    title={disabledReason}
+                    onClick={() => onAdd(p.id)}
+                  >
                     <span className="item-name">{p.name}</span>
                     <span className="item-sub">{p.description}</span>
                   </button>

@@ -23,6 +23,8 @@ type Props = {
   designsRef?: React.Ref<HTMLButtonElement>;
 };
 
+export const READ_ONLY_REASON = "Not saved — make your own copy to keep it.";
+
 const SAVE_TEXT: Record<SaveState, string> = {
   saved: "Saved on this device",
   saving: "Saving…",
@@ -76,9 +78,9 @@ export function TopBar(p: Props) {
         </button>
         <ExportMenu design={p.design} onNotice={p.onNotice} />
       </div>
-      <p role="status" className={`save-state save-${p.saveState}`}>
-        {SAVE_TEXT[p.saveState]}
-        {p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
+      <p role="status" className={`save-state save-${p.readOnly ? "readonly" : p.saveState}`}>
+        {p.readOnly ? READ_ONLY_REASON : SAVE_TEXT[p.saveState]}
+        {!p.readOnly && p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
       </p>
     </header>
   );

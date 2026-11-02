@@ -203,3 +203,20 @@ describe("startup and other tabs (I7)", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Saved on this device");
   });
 });
+
+describe("read-only status (I8)", () => {
+  it("says the shared design isn't saved and disables adding parts", async () => {
+    const { hash } = await sharedHash();
+    render(<App getHash={() => hash} clearHash={vi.fn()} />);
+    await screen.findByText("You're viewing a shared design.");
+    const reason = "Not saved — make your own copy to keep it.";
+    expect(screen.getByRole("status")).toHaveTextContent(reason);
+    const library = screen.getByRole("complementary", { name: "Parts library" });
+    const adds = within(library).getAllByRole("button").filter((b) => b.classList.contains("library-item"));
+    expect(adds.length).toBeGreaterThan(0);
+    for (const b of adds) {
+      expect(b).toBeDisabled();
+      expect(b).toHaveAttribute("title", reason);
+    }
+  });
+});

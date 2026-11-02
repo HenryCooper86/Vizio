@@ -71,7 +71,8 @@ button, input, select { font: inherit; color: inherit; }
   display: block; width: 100%; padding: 8px 10px; text-align: left; cursor: pointer;
   border: 1px solid transparent; border-radius: 6px; background: transparent;
 }
-.library-item:hover { background: var(--canvas); border-color: var(--line); }
+.library-item:hover:not(:disabled) { background: var(--canvas); border-color: var(--line); }
+.library-item:disabled { opacity: 0.55; cursor: default; }
 .item-name { display: block; font-weight: 550; font-size: 0.92rem; }
 .item-sub {
   display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;

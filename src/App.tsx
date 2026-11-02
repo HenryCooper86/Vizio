@@ -11,7 +11,7 @@ import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { Diagram } from "./ui/Diagram";
 import { Library } from "./ui/Library";
-import { TopBar } from "./ui/TopBar";
+import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
 import { WarningsPanel } from "./ui/WarningsPanel";
 import { useDesign, type StoreLike } from "./ui/useDesign";
 
@@ -207,6 +207,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         <Library
           open={drawer}
           onClose={() => setDrawer(false)}
+          disabledReason={d.readOnly ? READ_ONLY_REASON : undefined}
           onAdd={(type) => {
             d.apply(addPart(d.design, type, dropPoint(d.design, center.current)).design);
             setDrawer(false);
