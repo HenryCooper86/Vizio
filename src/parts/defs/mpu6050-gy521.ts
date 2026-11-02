@@ -28,7 +28,9 @@ const VCC_DRAW: Figure = { value: 10, source: MPU6050, estimate: true };
 // 5 V board only pulls the lines low, so it can share the bus with a GY-521;
 // the bus idles near 3.3 V, which a 5 V board still reads as high. (An Uno's
 // weak internal pull-ups to 5 V lift it a little, which these boards are
-// commonly run with.)
+// commonly run with.) This is safe only with no pull-ups to 5 V on the bus:
+// the chip's limit is "VIH … 0.7*VLOGIC to VLOGIC + 0.5V" (MPU-6050), at most
+// 3.8 V, so a strong 5 V pull-up from another device could exceed it.
 function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
   return {
     id,
@@ -43,8 +45,8 @@ function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
   };
 }
 
-// The other inputs are push-pull chip pins: "VIH … VDD + 0.5V" at most
-// (MPU-6050), so 5 V on them is over the limit.
+// The other inputs are push-pull chip pins: "VIH … VLOGIC + 0.5V" at most
+// (MPU-6050; VLOGIC is VDD on the GY-521), so 5 V on them is over the limit.
 function chipInput(id: string, label: string): PinDef {
   return {
     id,
@@ -76,7 +78,8 @@ export const mpu6050Gy521: PartDef = {
   ],
   priceUsd: 4,
   sources: [MPU6050, PLAYGROUND],
-  // Header order: VCC, GND, SCL, SDA, XDA, XCL, AD0, INT (Playground).
+  // Header order: VCC, GND, SCL, SDA, XDA, XCL, AD0, INT. The Playground lists
+  // this order for a no-name breakout; the GY-521 uses the same order.
   pins: [
     {
       id: "vcc",

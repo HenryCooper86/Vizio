@@ -33,20 +33,28 @@ const IO_MAX: Figure = { value: 20, source: PINOUT };
 // in the schematic; the store page says "If more than 500 mA is applied to the
 // USB port, the fuse will automatically break the connection"). The board
 // itself (ATmega328P, ATmega16U2, LEDs) uses roughly 50 mA of that, which
-// leaves about 450 mA for whatever is wired to 5V.
-const USB_5V_BUDGET: Figure = { value: 450, source: STORE, estimate: true };
+// leaves about 450 mA. The 3.3V pin is fed from this same 5 V through the
+// on-board 3.3 V regulator, so its 50 mA (below) comes out of that 450 mA too:
+//   450 mA − 50 mA (3V3 pin) = 400 mA for whatever is wired to 5V.
+const USB_5V_BUDGET: Figure = { value: 400, source: STORE, estimate: true };
 
 // Estimate. Off USB, the 5V pin is fed by the on-board NCP1117 5 V regulator
 // (schematic) from VIN/the barrel jack. The regulator is rated above 1.0 A, but
 // in a SOT-223 it is limited by heat. Cautious arithmetic from the NCP1117
 // datasheet's own figures (junction-to-ambient 160 °C/W on a minimum pad,
 // 150 °C junction maximum), assuming 40 °C ambient (a warm room or a robot
-// body) and a typical 9 V robot supply on VIN, ignoring the input diode so the
-// regulator drops 9 − 5 = 4 V:
+// body), ignoring the input diode so the regulator drops VIN − 5 V.
+// The budget is worked out at the highest battery in the catalog that VIN
+// accepts (7–12 V): the 6×AA alkaline pack, 9.0 V, a 4 V drop. 12 V is not
+// used because no catalog battery reaches it (the 2S LiPo tops out at 8.4 V):
 //   (150 − 40) °C / 160 °C/W = 0.69 W;  0.69 W / 4 V = 172 mA through it.
 // Take off about 50 mA for the board itself: about 122 mA, rounded down to
 // 120 mA for external loads. The board's copper lowers the real θJA, so this
-// errs on the safe side; a 12 V supply (7 V drop) allows even less.
+// errs on the safe side. A 12 V supply from outside the catalog (7 V drop)
+// allows only about 48 mA (0.69 W / 7 V = 98 mA, less 50 mA).
+// Some boards carry an SPX1117M3-L-5 instead (the official datasheet's parts
+// list); it has 46 °C/W junction-to-ambient with copper and a 125 °C limit, so
+// it handles more. The NCP1117 basis stays as the cautious choice.
 const VIN_5V_BUDGET: Figure = { value: 120, source: NCP1117, estimate: true };
 
 // Feeding the 5V pin directly bypasses the regulator, so it must be a clean

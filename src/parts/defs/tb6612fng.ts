@@ -23,7 +23,9 @@ const VCC_DRAW: Figure = { value: 2.2, source: DATASHEET };
 
 // Control inputs: "VIH … Vcc×0.7 … Vcc+0.2" (datasheet). Their level follows
 // VCC, so they take 5 V signals only when VCC is 5 V; with VCC at 3.3 V a 5 V
-// signal is over the limit.
+// signal is over the limit. The minimum high is 0.7 × VCC (3.5 V at 5 V), so a
+// 3.3 V board needs VCC on 3.3 V; the description says so, since the data model
+// has no minimum-high field.
 function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
   return {
     id,
@@ -58,7 +60,7 @@ export const tb6612fng: PartDef = {
   name: "TB6612FNG motor driver",
   category: "Drivers",
   description:
-    "A dual TB6612FNG motor driver breakout in the SparkFun layout (16 pins), for motors on 4.5–13.5 V and logic at 2.7–5.5 V. STBY must be pulled high for the motors to run.",
+    "A dual TB6612FNG motor driver breakout in the SparkFun layout (16 pins), for motors on 4.5–13.5 V and logic at 2.7–5.5 V. STBY must be pulled high for the motors to run. With a 3.3 V board, power VCC from 3.3 V — the inputs need 0.7 × VCC to read high.",
   keywords: [
     "tb6612fng",
     "tb6612",
@@ -75,7 +77,8 @@ export const tb6612fng: PartDef = {
   // connected)" (SparkFun guide).
   ties: [["gnd1", "gnd2", "gnd3"]],
   // Left header: PWMA, AIN2, AIN1, STBY, BIN1, BIN2, PWMB, GND.
-  // Right header: VM, VCC, GND, AO1, AO2, BO2, BO1, GND.
+  // Right header: VM, VCC, GND, A01, A02, B02, B01, GND (SparkFun silkscreen
+  // prints zeros, not letter Os).
   pins: [
     input("pwma", "PWMA", { needs: ["pwm"] }),
     input("ain2", "AIN2"),
@@ -111,10 +114,10 @@ export const tb6612fng: PartDef = {
       required: true,
     },
     ground("gnd1", "right"),
-    out("ao1", "AO1"),
-    out("ao2", "AO2"),
-    out("bo2", "BO2"),
-    out("bo1", "BO1"),
+    out("ao1", "A01"),
+    out("ao2", "A02"),
+    out("bo2", "B02"),
+    out("bo1", "B01"),
     ground("gnd2", "right"),
   ],
 };

@@ -260,7 +260,7 @@ describe("part catalog", () => {
     });
     expect(fig(unoPin("5v").volts)).toEqual({ value: 5, estimate: false });
     expect(fig(unoPin("5v", { usb: true }).maxCurrentMa)).toEqual({
-      value: 450,
+      value: 400,
       estimate: true,
     });
     expect(fig(unoPin("5v", { usb: false }).maxCurrentMa)).toEqual({
@@ -308,8 +308,8 @@ describe("board facts", () => {
         "out",
       );
     }
-    expect(pinOf("esp32-devkitc", "gpio36").label).toBe("VP (GPIO36)");
-    expect(pinOf("esp32-devkitc", "gpio39").label).toBe("VN (GPIO39)");
+    expect(pinOf("esp32-devkitc", "gpio36").label).toBe("SVP (GPIO36)");
+    expect(pinOf("esp32-devkitc", "gpio39").label).toBe("SVN (GPIO39)");
     for (const p of io.filter((p) => p.caps?.includes("out"))) {
       expect(p.caps, p.id).toContain("pwm");
     }
@@ -425,7 +425,7 @@ describe("motor facts", () => {
   });
 
   it.each([
-    ["sg90", 750, true],
+    ["sg90", 825, true],
     ["mg996r", 2500, false],
   ])("%s servo", (id, stallMa, estimate) => {
     expect(getPart(id)!.category).toBe("Motors");
@@ -676,5 +676,282 @@ describe("searchParts", () => {
         .map((p) => p.id)
         .sort(),
     ).toEqual(["l298n", "tb6612fng"]);
+  });
+});
+
+// Every load-bearing number the warning rules read, for every part and every
+// settings combination: value, plus "e" when it is an estimate. A change to any
+// figure has to be made here too, on purpose.
+describe("pinned figures", () => {
+  const FIELDS = [
+    "volts",
+    "maxVolts",
+    "maxCurrentMa",
+    "minInVolts",
+    "maxInVolts",
+    "drawMa",
+  ] as const;
+
+  function collect(): Record<string, string> {
+    const out: Record<string, string> = {};
+    const show = (f: Figure) => `${f.value}${f.estimate ? "e" : ""}`;
+    for (const part of CATALOG) {
+      for (const s of settingsCombos(part)) {
+        const tag = Object.entries(s)
+          .map(([k, v]) => `${k}=${v}`)
+          .join(",");
+        for (const pin of resolvePins(part, s)) {
+          if (pin.kind === "io") {
+            out[`${part.id} io.maxCurrentMa`] = pin.maxCurrentMa
+              ? show(pin.maxCurrentMa)
+              : "none";
+            out[`${part.id} io.logic`] = String(logicVolts(pin));
+            continue;
+          }
+          for (const f of FIELDS) {
+            const fg = pin[f];
+            if (fg) out[`${part.id} [${tag}] ${pin.id}.${f}`] = show(fg);
+          }
+          const lv = logicVolts(pin);
+          if (lv !== undefined)
+            out[`${part.id} [${tag}] ${pin.id}.logic`] = String(lv);
+        }
+      }
+    }
+    return out;
+  }
+
+  it("matches the reviewed values", () => {
+    expect(collect()).toEqual({
+      "arduino-uno-r3 io.maxCurrentMa": "20",
+      "arduino-uno-r3 io.logic": "5",
+      "arduino-uno-r3 [usb=true] 3v3.volts": "3.3",
+      "arduino-uno-r3 [usb=true] 3v3.maxCurrentMa": "50",
+      "arduino-uno-r3 [usb=true] 5v.volts": "5",
+      "arduino-uno-r3 [usb=true] 5v.maxCurrentMa": "400e",
+      "arduino-uno-r3 [usb=true] 5v.minInVolts": "4.5",
+      "arduino-uno-r3 [usb=true] 5v.maxInVolts": "5.5",
+      "arduino-uno-r3 [usb=true] vin.minInVolts": "7",
+      "arduino-uno-r3 [usb=true] vin.maxInVolts": "12",
+      "arduino-uno-r3 [usb=false] 3v3.volts": "3.3",
+      "arduino-uno-r3 [usb=false] 3v3.maxCurrentMa": "50",
+      "arduino-uno-r3 [usb=false] 5v.volts": "5",
+      "arduino-uno-r3 [usb=false] 5v.maxCurrentMa": "120e",
+      "arduino-uno-r3 [usb=false] 5v.minInVolts": "4.5",
+      "arduino-uno-r3 [usb=false] 5v.maxInVolts": "5.5",
+      "arduino-uno-r3 [usb=false] vin.minInVolts": "7",
+      "arduino-uno-r3 [usb=false] vin.maxInVolts": "12",
+      "esp32-devkitc [usb=true] 3v3.volts": "3.3",
+      "esp32-devkitc [usb=true] 3v3.maxCurrentMa": "80e",
+      "esp32-devkitc [usb=true] 3v3.minInVolts": "3",
+      "esp32-devkitc [usb=true] 3v3.maxInVolts": "3.6",
+      "esp32-devkitc io.maxCurrentMa": "20e",
+      "esp32-devkitc io.logic": "3.3",
+      "esp32-devkitc [usb=true] 5v.volts": "5",
+      "esp32-devkitc [usb=true] 5v.maxCurrentMa": "120e",
+      "esp32-devkitc [usb=true] 5v.minInVolts": "4.6",
+      "esp32-devkitc [usb=true] 5v.maxInVolts": "6e",
+      "esp32-devkitc [usb=false] 3v3.volts": "3.3",
+      "esp32-devkitc [usb=false] 3v3.maxCurrentMa": "90e",
+      "esp32-devkitc [usb=false] 3v3.minInVolts": "3",
+      "esp32-devkitc [usb=false] 3v3.maxInVolts": "3.6",
+      "esp32-devkitc [usb=false] 5v.volts": "5",
+      "esp32-devkitc [usb=false] 5v.maxCurrentMa": "120e",
+      "esp32-devkitc [usb=false] 5v.minInVolts": "4.6",
+      "esp32-devkitc [usb=false] 5v.maxInVolts": "6e",
+      "raspberry-pi-5 [usb=true] pin1.volts": "3.3",
+      "raspberry-pi-5 [usb=true] pin1.maxCurrentMa": "50e",
+      "raspberry-pi-5 [usb=true] pin2.volts": "5",
+      "raspberry-pi-5 [usb=true] pin2.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=true] pin2.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=true] pin2.maxInVolts": "5.25e",
+      "raspberry-pi-5 io.maxCurrentMa": "16",
+      "raspberry-pi-5 io.logic": "3.3",
+      "raspberry-pi-5 [usb=true] pin4.volts": "5",
+      "raspberry-pi-5 [usb=true] pin4.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=true] pin4.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=true] pin4.maxInVolts": "5.25e",
+      "raspberry-pi-5 [usb=true] pin17.volts": "3.3",
+      "raspberry-pi-5 [usb=true] pin17.maxCurrentMa": "50e",
+      "raspberry-pi-5 [usb=false] pin1.volts": "3.3",
+      "raspberry-pi-5 [usb=false] pin1.maxCurrentMa": "50e",
+      "raspberry-pi-5 [usb=false] pin2.volts": "5",
+      "raspberry-pi-5 [usb=false] pin2.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=false] pin2.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=false] pin2.maxInVolts": "5.25e",
+      "raspberry-pi-5 [usb=false] pin4.volts": "5",
+      "raspberry-pi-5 [usb=false] pin4.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=false] pin4.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=false] pin4.maxInVolts": "5.25e",
+      "raspberry-pi-5 [usb=false] pin17.volts": "3.3",
+      "raspberry-pi-5 [usb=false] pin17.maxCurrentMa": "50e",
+      "sg90 [] vplus.minInVolts": "4.8",
+      "sg90 [] vplus.maxInVolts": "6",
+      "sg90 [] vplus.drawMa": "825e",
+      "mg996r [] vplus.minInVolts": "4.8",
+      "mg996r [] vplus.maxInVolts": "7.2",
+      "mg996r [] vplus.drawMa": "2500",
+      "l298n [reg5v=true,enJumpers=true] vs.minInVolts": "7",
+      "l298n [reg5v=true,enJumpers=true] vs.maxInVolts": "12",
+      "l298n [reg5v=true,enJumpers=true] vs.drawMa": "106",
+      "l298n [reg5v=true,enJumpers=true] 5v.volts": "5",
+      "l298n [reg5v=true,enJumpers=true] 5v.maxCurrentMa": "80e",
+      "l298n [reg5v=true,enJumpers=true] ena.logic": "5",
+      "l298n [reg5v=true,enJumpers=true] in1.logic": "5",
+      "l298n [reg5v=true,enJumpers=true] in2.logic": "5",
+      "l298n [reg5v=true,enJumpers=true] in3.logic": "5",
+      "l298n [reg5v=true,enJumpers=true] in4.logic": "5",
+      "l298n [reg5v=true,enJumpers=true] enb.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] vs.minInVolts": "7",
+      "l298n [reg5v=true,enJumpers=false] vs.maxInVolts": "12",
+      "l298n [reg5v=true,enJumpers=false] vs.drawMa": "106",
+      "l298n [reg5v=true,enJumpers=false] 5v.volts": "5",
+      "l298n [reg5v=true,enJumpers=false] 5v.maxCurrentMa": "80e",
+      "l298n [reg5v=true,enJumpers=false] ena.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] in1.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] in2.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] in3.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] in4.logic": "5",
+      "l298n [reg5v=true,enJumpers=false] enb.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] vs.minInVolts": "7.5e",
+      "l298n [reg5v=false,enJumpers=true] vs.maxInVolts": "35",
+      "l298n [reg5v=false,enJumpers=true] vs.drawMa": "70",
+      "l298n [reg5v=false,enJumpers=true] 5v.minInVolts": "4.5",
+      "l298n [reg5v=false,enJumpers=true] 5v.maxInVolts": "7",
+      "l298n [reg5v=false,enJumpers=true] 5v.drawMa": "36",
+      "l298n [reg5v=false,enJumpers=true] ena.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] in1.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] in2.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] in3.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] in4.logic": "5",
+      "l298n [reg5v=false,enJumpers=true] enb.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] vs.minInVolts": "7.5e",
+      "l298n [reg5v=false,enJumpers=false] vs.maxInVolts": "35",
+      "l298n [reg5v=false,enJumpers=false] vs.drawMa": "70",
+      "l298n [reg5v=false,enJumpers=false] 5v.minInVolts": "4.5",
+      "l298n [reg5v=false,enJumpers=false] 5v.maxInVolts": "7",
+      "l298n [reg5v=false,enJumpers=false] 5v.drawMa": "36",
+      "l298n [reg5v=false,enJumpers=false] ena.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] in1.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] in2.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] in3.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] in4.logic": "5",
+      "l298n [reg5v=false,enJumpers=false] enb.logic": "5",
+      "tb6612fng [] vm.minInVolts": "4.5",
+      "tb6612fng [] vm.maxInVolts": "13.5",
+      "tb6612fng [] vm.drawMa": "5e",
+      "tb6612fng [] vcc.minInVolts": "2.7",
+      "tb6612fng [] vcc.maxInVolts": "5.5",
+      "tb6612fng [] vcc.drawMa": "2.2",
+      "hc-sr04 [] vcc.minInVolts": "4.5e",
+      "hc-sr04 [] vcc.maxInVolts": "5.5e",
+      "hc-sr04 [] vcc.drawMa": "15",
+      "tcrt5000 [] vcc.minInVolts": "3.3",
+      "tcrt5000 [] vcc.maxInVolts": "5",
+      "tcrt5000 [] vcc.drawMa": "20",
+      "mpu6050-gy521 [] vcc.minInVolts": "3.3e",
+      "mpu6050-gy521 [] vcc.maxInVolts": "5.5e",
+      "mpu6050-gy521 [] vcc.drawMa": "10e",
+      "mpu6050-gy521 [] scl.logic": "3.3",
+      "mpu6050-gy521 [] sda.logic": "3.3",
+      "mpu6050-gy521 [] xda.logic": "3.3",
+      "mpu6050-gy521 [] xcl.logic": "3.3",
+      "mpu6050-gy521 [] ad0.logic": "3.3",
+      "mpu6050-gy521 [] int.logic": "3.3",
+      "aa-pack-4 [cells=alkaline] plus.volts": "6",
+      "aa-pack-4 [cells=alkaline] plus.maxCurrentMa": "1000e",
+      "aa-pack-4 [cells=nimh] plus.volts": "4.8",
+      "aa-pack-4 [cells=nimh] plus.maxCurrentMa": "2000e",
+      "aa-pack-6 [cells=alkaline] plus.volts": "9",
+      "aa-pack-6 [cells=alkaline] plus.maxCurrentMa": "1000e",
+      "aa-pack-6 [cells=nimh] plus.volts": "7.2",
+      "aa-pack-6 [cells=nimh] plus.maxCurrentMa": "2000e",
+      "lipo-2s [] plus.volts": "7.4",
+      "lipo-2s [] plus.maxVolts": "8.4",
+      "lipo-2s [] plus.maxCurrentMa": "5000e",
+      "lm2596 [outVolts=5] in_plus.minInVolts": "7",
+      "lm2596 [outVolts=5] in_plus.maxInVolts": "40",
+      "lm2596 [outVolts=5] in_plus.drawMa": "10",
+      "lm2596 [outVolts=5] out_plus.volts": "5",
+      "lm2596 [outVolts=5] out_plus.maxCurrentMa": "1500",
+      "level-shifter-bss138 [] lv.minInVolts": "1.8",
+      "level-shifter-bss138 [] lv.drawMa": "1.3e",
+      "level-shifter-bss138 [] hv.maxInVolts": "10",
+      "level-shifter-bss138 [] hv.drawMa": "2e",
+    });
+  });
+
+  it("every io pin of a board has the same limit and level", () => {
+    for (const id of ["arduino-uno-r3", "esp32-devkitc", "raspberry-pi-5"]) {
+      const io = pinsOf(id).filter((p) => p.kind === "io");
+      const keys = new Set(
+        io.map((p) => `${fig(p.maxCurrentMa)?.value}/${logicVolts(p)}`),
+      );
+      expect(keys.size, id).toBe(1);
+    }
+  });
+
+  it("lm2596 input stays 2 V above the output it is set to", () => {
+    const minIn = (outVolts: number) =>
+      pinOf("lm2596", "in_plus", { outVolts }).minInVolts!.value;
+    expect(minIn(1.25)).toBe(4.5);
+    expect(minIn(3.3)).toBe(5.3);
+    expect(minIn(5)).toBe(7);
+    expect(minIn(12)).toBe(14);
+    expect(minIn(24)).toBe(26);
+  });
+});
+
+describe("review fixes", () => {
+  const maxCurrent = (id: string, pin: string, s: SettingValues) =>
+    pinOf(id, pin, s).maxCurrentMa!.value;
+
+  it("l298n supply range depends on the 5V jumper", () => {
+    const withReg = pinOf("l298n", "vs", { reg5v: true });
+    const noReg = pinOf("l298n", "vs", { reg5v: false });
+    expect(withReg.minInVolts!.source).toContain("l78m");
+    expect(withReg.maxInVolts!.source).toContain("handsontec");
+    expect(noReg.minInVolts!.source).toContain("l298");
+    expect(noReg.maxInVolts!.source).toContain("handsontec");
+  });
+
+  it("board rails on USB share the USB budget", () => {
+    // Uno: 500 mA fuse, minus 50 mA for the board (the 3.3 V regulator is fed from 5V).
+    const unoSum =
+      maxCurrent("arduino-uno-r3", "5v", { usb: true }) +
+      maxCurrent("arduino-uno-r3", "3v3", { usb: true });
+    expect(unoSum).toBeLessThanOrEqual(500 - 50);
+    // ESP32: 500 mA, minus 260 mA for the board (Wi-Fi transmit average + USB chip).
+    const espSum =
+      maxCurrent("esp32-devkitc", "5v", { usb: true }) +
+      maxCurrent("esp32-devkitc", "3v3", { usb: true });
+    expect(espSum).toBeLessThanOrEqual(500 - 260);
+    expect(
+      pinOf("esp32-devkitc", "3v3", { usb: true }).maxCurrentMa!.source,
+    ).toBe(pinOf("esp32-devkitc", "5v", { usb: true }).maxCurrentMa!.source);
+  });
+
+  it("tb6612fng warns about 3.3 V boards and labels match the silkscreen", () => {
+    expect(getPart("tb6612fng")!.description).toContain(
+      "With a 3.3 V board, power VCC from 3.3 V — the inputs need 0.7 × VCC to read high.",
+    );
+    const label = (id: string) => pinOf("tb6612fng", id).label;
+    expect([label("ao1"), label("ao2"), label("bo1"), label("bo2")]).toEqual([
+      "A01",
+      "A02",
+      "B01",
+      "B02",
+    ]);
+  });
+
+  it("esp32 labels follow the V4 silkscreen, ids unchanged", () => {
+    const label = (id: string) => pinOf("esp32-devkitc", id).label;
+    expect(label("gpio36")).toBe("SVP (GPIO36)");
+    expect(label("gpio39")).toBe("SVN (GPIO39)");
+    expect(label("gpio9")).toBe("SD2 (GPIO9)");
+    expect(label("gpio10")).toBe("SD3 (GPIO10)");
+    expect(label("gpio8")).toBe("SD1 (GPIO8)");
+    expect(label("gpio7")).toBe("SD0 (GPIO7)");
+    expect(getPart("esp32-devkitc")!.description).toContain("ESP32-WROOM-32E");
   });
 });

@@ -8,10 +8,25 @@ const MODULE =
 // ST's L78M datasheet (the module's 78M05 5 V regulator, in DPAK).
 const L78M = "https://www.st.com/resource/en/datasheet/l78m.pdf";
 
-// "Power Supply: DC 5 V - 35 V" (module datasheet). The chip itself allows up
-// to 46 V, but the module's regulator and capacitors don't.
-const VS_MIN: Figure = { value: 5, source: MODULE };
-const VS_MAX: Figure = { value: 35, source: MODULE };
+// The +12V range depends on whether the 5V regulator jumper is fitted.
+//
+// Jumper fitted: the 78M05 runs from +12V. "VI = 7 to 20 V" is the input range
+// its output is specified for, with a "Vd Dropout voltage … 2 V" (L78M), so it
+// needs about 2 V of headroom over 5 V: 7 V. The module sheet says "if your …
+// power supply is less than 12V, fit the jumper" (Handsontec), so 12 V is the
+// top: above that the regulator overheats (see BUDGET_5V).
+const VS_MIN_REG: Figure = { value: 7, source: L78M };
+const VS_MAX_REG: Figure = { value: 12, source: MODULE };
+
+// Jumper removed: no on-board regulator. "Power Supply: DC 5 V - 35 V" (module
+// datasheet), but the chip's own table says "VS Supply voltage (pin 4) …
+// Operative condition … VIH + 2.5 … 46 V" (L298). With 5 V logic (VIH up to
+// VSS = 5 V) that is 5 + 2.5 = 7.5 V. The datasheet prints "VIH + 2.5", not
+// 7.5, so this is an estimate. (With 3.3 V logic it would be about 5.8 V.)
+// The chip itself allows up to 46 V, but the module's capacitors don't, so
+// the module's 35 V stays the top.
+const VS_MIN_NO_REG: Figure = { value: 7.5, source: L298, estimate: true };
+const VS_MAX_NO_REG: Figure = { value: 35, source: MODULE };
 
 // The driver's own draw from +12V with the motors idle. Motor current isn't
 // passed through drivers in v1. The L298 datasheet gives "IS Quiescent supply
@@ -29,7 +44,7 @@ const VOLTS_5V: Figure = { value: 5, source: L78M };
 // Estimate. The 78M05 is rated 500 mA but heat limits it first. From the L78M
 // datasheet: DPAK "RthJA … 100 °C/W", operating junction up to 125 °C.
 // Assuming 40 °C ambient and the highest supply the jumper allows (12 V, so a
-// 7 V drop):
+// 7 V drop; the +12V range above enforces that limit):
 //   (125 − 40) °C / 100 °C/W = 0.85 W;  0.85 W / 7 V = 121 mA through it.
 // Take off the L298's own logic current (36 mA, above): about 85 mA, rounded
 // down to 80 mA for whatever is wired to +5V. A lower supply allows more.
@@ -93,8 +108,8 @@ function l298nPins(s: SettingValues): PinDef[] {
       kind: "power-in",
       group: "power",
       side: "bottom",
-      minInVolts: VS_MIN,
-      maxInVolts: VS_MAX,
+      minInVolts: reg ? VS_MIN_REG : VS_MIN_NO_REG,
+      maxInVolts: reg ? VS_MAX_REG : VS_MAX_NO_REG,
       drawMa: reg ? VS_DRAW_REG : VS_DRAW_NO_REG,
       required: true,
     },

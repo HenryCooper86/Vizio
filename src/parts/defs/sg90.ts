@@ -19,8 +19,9 @@ const MAX_IN: Figure = { value: 6, source: KJELL };
 // Estimate. Published stall currents disagree: ProtoSupplies measured
 // "360mA", Kjell says "Current max: < 600 mA", and the clone spec sheet gives
 // "Stall current 750mA±10%" at 4.8 V. Current warnings use the worst case, so
-// we take 750 mA.
-const STALL: Figure = { value: 750, source: SPEC_SHEET, estimate: true };
+// we take the top of that tolerance:
+//   750 mA × 1.10 = 825 mA.
+const STALL: Figure = { value: 825, source: SPEC_SHEET, estimate: true };
 
 export const sg90: PartDef = {
   id: "sg90",

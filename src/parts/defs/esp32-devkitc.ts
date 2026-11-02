@@ -6,7 +6,8 @@ import type {
   SettingValues,
 } from "../types";
 
-// Espressif documents for the ESP32-DevKitC V4 with an ESP32-WROOM-32 module.
+// Espressif documents for the ESP32-DevKitC V4 (documented today as the
+// DevKitC-32E, ESP32-WROOM-32E; the pins are the same).
 const GUIDE =
   "https://docs.espressif.com/projects/esp-dev-kits/en/latest/esp32/esp32-devkitc/user_guide.html";
 const SCHEMATIC =
@@ -31,35 +32,36 @@ const LOGIC: Figure = { value: 3.3, source: ESP32 };
 // the same figure as the Uno, well below those typical values.
 const IO_MAX: Figure = { value: 20, source: ESP32, estimate: true };
 
-// Estimate. The 5V pin is USB VBUS after a BAT760 Schottky diode (schematic:
-// VBUS → D3 BAT760-7 → EXT_5V, which goes to the 5V pin and the AMS1117-3.3).
-// There is no fuse, so the limit is the USB 2.0 port's 500 mA. The ESP32 can
-// take "Transmit 802.11b … 240 mA" (datasheet Table 5-4, a 50% duty-cycle
-// average) plus about 20 mA for the CP2102N and LED:
-//   500 − 240 − 20 = 240 mA, rounded down to 200 mA because Wi-Fi transmit
-// peaks rise above that average.
+// Estimate. On USB, both rails come from one place: the 5V pin is USB VBUS after
+// a BAT760 Schottky diode (schematic: VBUS → D3 BAT760-7 → EXT_5V, which goes to
+// the 5V pin and the AMS1117-3.3). There is no fuse, so the limit is the USB 2.0
+// port's 500 mA. The ESP32's own typical draw is "Transmit 802.11b … 240 mA"
+// (datasheet Table 5-4, a 50% duty-cycle average) plus about 20 mA for the
+// CP2102N and LED:
+//   500 − 240 − 20 = 240 mA left for both rails together.
+// The two pins share that, so it is split: 5V gets 120 mA and 3V3 gets 80 mA,
+// 200 mA in all, which keeps about 40 mA spare because Wi-Fi transmit peaks
+// rise above the average. (The regulator isn't the limit: 4.6 V in, 1.3 V drop.)
 // When the board is powered through the 5V pin instead, the loads on 5V share
 // the external supply directly and that supply's own limit applies; the same
 // figure is kept so the rail always carries a cautious budget.
 const RAIL_5V_BUDGET: Figure = {
-  value: 200,
+  value: 120,
   source: SCHEMATIC,
   estimate: true,
 };
-
-// Estimate. On USB, everything on 3V3 also comes out of the same 500 mA, so
-// the same arithmetic gives about 200 mA (the regulator isn't the limit:
-// 4.6 V in, 1.3 V drop).
-const USB_3V3_BUDGET: Figure = { value: 200, source: AMS1117, estimate: true };
+const USB_3V3_BUDGET: Figure = { value: 80, source: SCHEMATIC, estimate: true };
 
 // Estimate. Off USB with 5 V fed into the 5V pin, the AMS1117-3.3 is the limit.
 // It is rated "Output Current of 1A", but in SOT-223 it is limited by heat:
 // "SOT-223 package ϕJA = 90°C/W", junction maximum 125 °C. Assuming 40 °C
-// ambient and a 5.0 V input (1.7 V drop):
-//   (125 − 40) °C / 90 °C/W = 0.94 W;  0.94 W / 1.7 V = 555 mA through it.
-// Take off about 260 mA for the ESP32 transmitting (above): about 295 mA,
-// rounded down to 250 mA for external loads.
-const EXT_3V3_BUDGET: Figure = { value: 250, source: AMS1117, estimate: true };
+// ambient and the worst case for the 5V pin's range: 6.0 V, the 4×AA alkaline
+// pack, the highest catalog battery the pin accepts (2.7 V drop):
+//   (125 − 40) °C / 90 °C/W = 0.94 W;  0.94 W / 2.7 V = 350 mA through it.
+// Take off about 260 mA for the ESP32 transmitting (240 mA + 20 mA, above):
+//   350 − 260 = 90 mA for external loads.
+// A cleaner 5.0 V supply (1.7 V drop) would allow more.
+const EXT_3V3_BUDGET: Figure = { value: 90, source: AMS1117, estimate: true };
 
 // Feeding the 5V pin: the AMS1117 "dropout voltage … guaranteed maximum 1.3V",
 // so 3.3 + 1.3 = 4.6 V is the least that still gives a full 3.3 V.
@@ -78,17 +80,19 @@ const RAIL_3V3_MIN_IN: Figure = { value: 3.0, source: WROOM };
 const RAIL_3V3_MAX_IN: Figure = { value: 3.6, source: WROOM };
 
 // "GPIO pins 34-39 are input-only. These pins do not feature an output driver"
-// (datasheet, Appendix). GPIO36 and GPIO39 are printed VP and VN.
+// (datasheet, Appendix). GPIO36 and GPIO39 are printed SVP and SVN.
 const INPUT_ONLY = new Set([34, 35, 36, 37, 38, 39]);
 // ADC1 channels on the DevKitC headers (datasheet pin list: GPIO32–39). ADC2
 // pins are left out because ADC2 can't be read while Wi-Fi is on.
 const ADC1 = new Set([32, 33, 34, 35, 36, 39]);
 
+// Header names as silkscreened on the V4 board (the schematic's nets are
+// SENSOR_VP/SENSOR_VN, SD0–SD3 and TXD0/RXD0).
 const LABELS: Record<number, string> = {
   1: "TX (GPIO1)",
   3: "RX (GPIO3)",
-  36: "VP (GPIO36)",
-  39: "VN (GPIO39)",
+  36: "SVP (GPIO36)",
+  39: "SVN (GPIO39)",
 };
 
 // Every pin that can output can also be a PWM pin: the LED PWM controller is
@@ -165,8 +169,8 @@ function esp32Pins(s: SettingValues): PinDef[] {
     gpio(12, "left"),
     ground("gnd1", "left"),
     gpio(13, "left"),
-    flash(9, "D2", "left"),
-    flash(10, "D3", "left"),
+    flash(9, "SD2", "left"),
+    flash(10, "SD3", "left"),
     flash(11, "CMD", "left"),
     {
       id: "5v",
@@ -197,8 +201,8 @@ function esp32Pins(s: SettingValues): PinDef[] {
     gpio(0, "right"),
     gpio(2, "right"),
     gpio(15, "right"),
-    flash(8, "D1", "right"),
-    flash(7, "D0", "right"),
+    flash(8, "SD1", "right"),
+    flash(7, "SD0", "right"),
     flash(6, "CLK", "right"),
   ];
 }
@@ -208,7 +212,7 @@ export const esp32DevkitC: PartDef = {
   name: "ESP32 DevKitC",
   category: "Boards",
   description:
-    "Espressif's ESP32-DevKitC V4 with an ESP32-WROOM-32 module, 3.3 V logic and a micro-USB port. Its pins are not 5 V tolerant.",
+    "Espressif's ESP32-DevKitC V4 (the DevKitC-32E, with an ESP32-WROOM-32E module; the pins match the older WROOM-32 version), 3.3 V logic and a micro-USB port. Its pins are not 5 V tolerant.",
   keywords: [
     "esp32",
     "devkitc",

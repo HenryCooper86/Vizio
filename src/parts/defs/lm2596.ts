@@ -10,12 +10,14 @@ const MODULE =
 const IN_MIN: Figure = { value: 4.5, source: LM2596 };
 const IN_MAX: Figure = { value: 40, source: LM2596 };
 
-// The input must stay above the output: the switch drops up to "VSAT
-// Saturation voltage … IOUT = 3 A … 1.5 V" (TI), and the module's output is
-// "typically about 1.5V less than the input voltage" at most (ProtoSupplies).
-//   minimum input = output + 1.5 V, and never below 4.5 V.
+// The input must stay above the output. The switch drops up to "VSAT
+// Saturation voltage … IOUT = 3 A … 1.5 V" (TI) before the inductor's
+// resistance, and the module's output is "typically about 1.5V less than the
+// input voltage" (ProtoSupplies). TI specifies the fixed 5 V version only for
+// "7 V ≤ VIN ≤ 40 V", which is 2 V of headroom, so we use 2 V:
+//   minimum input = output + 2 V, and never below 4.5 V.
 function inMin(outVolts: number): Figure {
-  const v = Math.round(Math.max(IN_MIN.value, outVolts + 1.5) * 100) / 100;
+  const v = Math.round(Math.max(IN_MIN.value, outVolts + 2) * 100) / 100;
   return { value: v, source: LM2596 };
 }
 
@@ -78,7 +80,7 @@ export const lm2596: PartDef = {
   name: "LM2596 buck converter",
   category: "Power",
   description:
-    "The common blue adjustable LM2596S step-down module with a trimmer and IN+/IN−/OUT+/OUT− pads. Set its output with a meter before connecting anything; the input must be at least 1.5 V above the output.",
+    "The common blue adjustable LM2596S step-down module with a trimmer and IN+/IN−/OUT+/OUT− pads. Set its output with a meter before connecting anything; the input must be at least 2 V above the output.",
   keywords: [
     "lm2596",
     "lm2596s",
