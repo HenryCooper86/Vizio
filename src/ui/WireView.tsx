@@ -11,8 +11,8 @@ export const WIRE_STYLE: Record<WireType, { stroke: string; dash?: string; label
   signal: { stroke: "#2E7D32", dash: "3 3", label: "Signal (short dashes)" },
 };
 
-const ACCENT = "#246BCE";
-const WARNING = "#E48937";
+const ACCENT = "#4A3FBF";
+const WARNING = "#D9731A";
 
 type Props = {
   id: string;

@@ -447,7 +447,7 @@ export function Diagram(props: DiagramProps) {
               y1={draft.from.y}
               x2={draft.to.x}
               y2={draft.to.y}
-              stroke="#246BCE"
+              stroke="#4A3FBF"
               strokeWidth={2}
               strokeDasharray="6 4"
               pointerEvents="none"

@@ -51,7 +51,7 @@ export function diagramSvg(d: Design): string {
           }),
           ...d.parts.map((p) => h(PartBox, { key: p.id, part: p })),
         ]
-      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#617583" }, "Empty design"),
+      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, "Empty design"),
   );
   return renderToStaticMarkup(tree);
 }

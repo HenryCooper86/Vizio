@@ -14,14 +14,14 @@ export function esc(s: string): string {
 }
 
 const CSS = `
-body{font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#263746;margin:24px auto;max-width:900px;padding:0 16px}
-h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:1.4em 0 .4em;border-bottom:1px solid #AAB8C2}
-.date{color:#617583;margin:0 0 1em}
-.diagram svg{width:100%;height:auto;border:1px solid #AAB8C2}
-table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid #E1E8ED}
+body{font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#16222C;margin:24px auto;max-width:900px;padding:0 16px}
+h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:1.4em 0 .4em;border-bottom:1px solid #B7C0C8}
+.date{color:#5E6D7A;margin:0 0 1em}
+.diagram svg{width:100%;height:auto;border:1px solid #B7C0C8}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid #D3D9DE}
 td.num,th.num{text-align:right}
 li{margin-bottom:.6em}.what{font-weight:600}
-.foot{color:#617583;font-size:.9em;margin-top:1.6em}
+.foot{color:#5E6D7A;font-size:.9em;margin-top:1.6em}
 @page{size:auto;margin:14mm}
 @media print{body{margin:0;max-width:none;padding:0}h2{break-after:avoid}tr,li,.diagram{break-inside:avoid}}
 `;

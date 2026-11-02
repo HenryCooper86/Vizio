@@ -11,16 +11,17 @@ import { partBox, PIN_SPACING, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layo
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const C = {
   fill: "#FFFFFF",
-  border: "#AAB8C2",
-  boardHeader: "#E4EDF8",
-  text: "#263746",
-  sub: "#617583",
-  pin: "#546E7A",
-  muted: "#A3B1BB",
-  accent: "#246BCE",
-  warning: "#E48937",
+  border: "#B7C0C8",
+  boardHeader: "#2E3D4B", // a board's silkscreen band: dark, so a board reads as a board at any zoom
+  onBoard: "#FFFFFF",
+  text: "#16222C",
+  sub: "#5E6D7A",
+  pin: "#4C5B68",
+  muted: "#A3AEB7",
+  accent: "#4A3FBF",
+  warning: "#D9731A",
 };
-const RADIUS = 6;
+const RADIUS = 4;
 const NAME_SIZE = 13;
 const SUB_SIZE = 10.5;
 const SIDE_LABEL = 10;
@@ -148,12 +149,12 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
 
       <g pointerEvents="none">
         {nameLines.map((line, i) => (
-          <text key={i} x={10} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={C.text}>
+          <text key={i} x={10} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={isBoard ? C.onBoard : C.text}>
             {line}
           </text>
         ))}
         {showType && (
-          <text x={10} y={nameY + 15} fontSize={SUB_SIZE} fill={C.sub}>
+          <text x={10} y={nameY + 15} fontSize={SUB_SIZE} fill={isBoard ? C.onBoard : C.sub} fillOpacity={isBoard ? 0.8 : 1}>
             {sub}
           </text>
         )}
