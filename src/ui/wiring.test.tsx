@@ -489,6 +489,40 @@ describe("fix round 1 (R29)", () => {
     expect(wireCount(container)).toBe(design.wires.length - 1);
   });
 
+  it("keyboard only: select the Uno (not last) by its part button, delete the D5 wire from the part card (R30)", async () => {
+    const user = userEvent.setup();
+    const { container, uno, design } = appSetup();
+    expect(design.parts[design.parts.length - 1].id).not.toBe(uno.id);
+    const wire = design.wires.find((w) => w.a.part === uno.id && w.a.pin === "d5")!;
+    await tabTo(user, named("Arduino Uno R3, select part"));
+    await user.keyboard("{Enter}");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Arduino Uno R3" }));
+    expect(screen.getByText("D5 → L298N motor driver · IN2")).toBeInTheDocument();
+    await tabTo(user, named(/^Delete wire from D5 /), 40);
+    await user.keyboard("{Enter}");
+    expect(container.querySelector(`[data-wire="${wire.id}"]`)).toBeNull();
+    expect(wireCount(container)).toBe(design.wires.length - 1);
+    await user.click(undoBtn());
+    expect(container.querySelector(`[data-wire="${wire.id}"]`)).not.toBeNull();
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("the part card lists every attached wire with Select wire and Delete wire", async () => {
+    const user = userEvent.setup();
+    const { container, driver, design } = appSetup();
+    const attached = design.wires.filter((w) => w.a.part === driver.id || w.b.part === driver.id);
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    const list = screen.getByRole("list", { name: "Wires" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(attached.length);
+    expect(within(list).getAllByRole("button", { name: /^Select wire/ })).toHaveLength(attached.length);
+    expect(within(list).getAllByRole("button", { name: /^Delete wire/ })).toHaveLength(attached.length);
+    expect(within(list).getByText("IN1 → Arduino Uno R3 · D4")).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Select wire from IN1 to Arduino Uno R3 · D4" }));
+    const w = design.wires.find((x) => x.b.part === driver.id && x.b.pin === "in1")!;
+    expect(container.querySelector(`[data-wire="${w.id}"]`)).toHaveAttribute("data-selected", "true");
+  });
+
   it("the pin card's Delete wire removes that wire", async () => {
     const user = userEvent.setup();
     const { container, uno, design } = appSetup();

@@ -169,47 +169,13 @@ function CardFor(props: Inner) {
     return (
       <Card kind="Pin" title={found.part.name} onClose={() => props.onSelect(null)}>
         <p className="card-line">{describePin(found.pin, found.pins)}</p>
-        {wires.length === 0 ? (
-          <p className="card-line card-sub">Not connected.</p>
-        ) : (
-          <ul className="card-wires" aria-label="Wires">
-            {wires.map((w) => {
-              const other = endLabel(design, sameRef(w.a, ref) ? w.b : w.a);
-              return (
-                <li key={w.id}>
-                  <span>To {other}</span>
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`Select wire to ${other}`}
-                      onClick={() => {
-                        props.onSelect({ kind: "wire", id: w.id });
-                        props.focusCard();
-                      }}
-                    >
-                      Select wire
-                    </button>
-                    {!props.readOnly && (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        aria-label={`Delete wire to ${other}`}
-                        onClick={() => {
-                          props.onApply(deleteWire(design, w.id));
-                          props.focusCard(); // its button is gone; don't drop focus on the page
-                        }}
-                      >
-                        <Trash2 aria-hidden size={14} />
-                        Delete wire
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <WireList
+          {...props}
+          items={wires.map((w) => {
+            const other = endLabel(design, sameRef(w.a, ref) ? w.b : w.a);
+            return { id: w.id, text: `To ${other}`, name: `to ${other}` };
+          })}
+        />
       </Card>
     );
   }
@@ -237,6 +203,70 @@ function CardFor(props: Inner) {
       )}
     </Card>
   );
+}
+
+type WireItem = { id: string; text: string; name: string }; // name finishes "Select wire …"
+
+/**
+ * Wires attached to the selected pin or part, each with Select wire (opens the
+ * wire card) and, when editable, Delete wire. Shared by the pin and part cards
+ * so every wire has a keyboard path: part button → card → these buttons.
+ */
+function WireList(p: Inner & { items: WireItem[] }) {
+  if (!p.items.length) return <p className="card-line card-sub">Not connected.</p>;
+  return (
+    <ul className="card-wires" aria-label="Wires">
+      {p.items.map((w) => (
+        <li key={w.id}>
+          <span>{w.text}</span>
+          <div className="card-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Select wire ${w.name}`}
+              onClick={() => {
+                p.onSelect({ kind: "wire", id: w.id });
+                p.focusCard();
+              }}
+            >
+              Select wire
+            </button>
+            {!p.readOnly && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Delete wire ${w.name}`}
+                onClick={() => {
+                  p.onApply(deleteWire(p.design, w.id));
+                  p.focusCard(); // its button is gone; don't drop focus on the page
+                }}
+              >
+                <Trash2 aria-hidden size={14} />
+                Delete wire
+              </button>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A part's wires in its pin order: "D5 → L298N motor driver · IN2". */
+function partWires(d: Design, part: PlacedPart): WireItem[] {
+  const def = getPart(part.type);
+  const pins = def ? resolvePins(def, part.settings) : [];
+  const order = (pin: string) => pins.findIndex((x) => x.id === pin);
+  const label = (pin: string) => pins.find((x) => x.id === pin)?.label ?? pin;
+  return d.wires
+    .filter((w) => w.a.part === part.id || w.b.part === part.id)
+    .map((w) => {
+      const [own, other] = w.a.part === part.id ? [w.a, w.b] : [w.b, w.a];
+      const to = endLabel(d, other);
+      return { id: w.id, pin: own.pin, text: `${label(own.pin)} → ${to}`, name: `from ${label(own.pin)} to ${to}` };
+    })
+    .sort((x, y) => order(x.pin) - order(y.pin))
+    .map(({ id, text, name }) => ({ id, text, name }));
 }
 
 function Card(p: { kind: string; title: string; sub?: string; onClose(): void; children: ReactNode }) {
@@ -304,7 +334,8 @@ function fieldKeys(commit: () => void, revert: () => void) {
   };
 }
 
-function PartCard({ design, part, readOnly, onApply, onSelect, getDesign }: Inner & { part: PlacedPart }) {
+function PartCard(props: Inner & { part: PlacedPart }) {
+  const { design, part, readOnly, onApply, onSelect, getDesign } = props;
   const def = getPart(part.type);
   const typeName = def?.name ?? part.type;
   const nameId = useId();
@@ -324,18 +355,17 @@ function PartCard({ design, part, readOnly, onApply, onSelect, getDesign }: Inne
       sub={typeName !== part.name ? typeName : undefined}
       onClose={() => onSelect(null)}
     >
-      {readOnly ? (
-        def?.settings?.length ? (
-          <dl className="card-settings">
-            {def.settings.map((s) => (
-              <div key={s.id}>
-                <dt>{s.label}</dt>
-                <dd>{settingText(s, part.settings[s.id] ?? s.default)}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : null
-      ) : (
+      {readOnly && !!def?.settings?.length && (
+        <dl className="card-settings">
+          {def.settings.map((s) => (
+            <div key={s.id}>
+              <dt>{s.label}</dt>
+              <dd>{settingText(s, part.settings[s.id] ?? s.default)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {!readOnly && (
         <>
           <div className="card-field">
             <label htmlFor={nameId}>Name</label>
@@ -357,32 +387,35 @@ function PartCard({ design, part, readOnly, onApply, onSelect, getDesign }: Inne
               onChange={(v) => applyTo((d) => setSetting(d, part.id, s.id, v))}
             />
           ))}
-          <div className="card-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => {
-                const r = duplicatePart(design, part.id);
-                onApply(r.design);
-                onSelect({ kind: "part", id: r.partId });
-              }}
-            >
-              <Copy aria-hidden size={16} />
-              Duplicate
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => {
-                onApply(deletePart(design, part.id));
-                onSelect(null);
-              }}
-            >
-              <Trash2 aria-hidden size={16} />
-              Delete
-            </button>
-          </div>
         </>
+      )}
+      <WireList {...props} items={partWires(design, part)} />
+      {!readOnly && (
+        <div className="card-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => {
+              const r = duplicatePart(design, part.id);
+              onApply(r.design);
+              onSelect({ kind: "part", id: r.partId });
+            }}
+          >
+            <Copy aria-hidden size={16} />
+            Duplicate
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => {
+              onApply(deletePart(design, part.id));
+              onSelect(null);
+            }}
+          >
+            <Trash2 aria-hidden size={16} />
+            Delete
+          </button>
+        </div>
       )}
     </Card>
   );
