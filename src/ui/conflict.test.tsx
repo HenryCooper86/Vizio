@@ -1,0 +1,145 @@
+// After a two-tab conflict the tab keeps its edits and offers two ways out:
+// load the other tab's version (after a confirmation), or keep this tab's
+// version as a copy. A design deleted in another tab is never brought back.
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { renameDesign } from "../design/commands";
+import { obstacleCar } from "../examples/obstacleCar";
+import { deleteDesign, designStorageKey, listDesigns, loadDesign, saveDesign } from "../storage/store";
+import { SAVE_DEBOUNCE_MS } from "./useDesign";
+
+const CONFLICT = "This design was changed in another tab. Your edits here are kept until you close this tab.";
+const DELETED = "This design was deleted in another tab.";
+
+const later = () => act(() => vi.advanceTimersByTime(SAVE_DEBOUNCE_MS * 3));
+const status = () => document.querySelector(".save-state")?.textContent ?? "";
+const nameInput = () => screen.getByRole("textbox", { name: "Design name" }) as HTMLInputElement;
+
+function rename(to: string) {
+  fireEvent.change(nameInput(), { target: { value: to } });
+  fireEvent.blur(nameInput());
+}
+
+/** Another tab saves the design under a new name; the browser tells this tab. */
+function otherTabSaves(id: string, name: string) {
+  act(() => vi.advanceTimersByTime(10));
+  saveDesign(renameDesign(loadDesign(id)!, name));
+  act(() => {
+    window.dispatchEvent(
+      new StorageEvent("storage", { key: designStorageKey(id), newValue: localStorage.getItem(designStorageKey(id)) }),
+    );
+  });
+}
+
+function otherTabDeletes(id: string) {
+  deleteDesign(id);
+  act(() => {
+    window.dispatchEvent(new StorageEvent("storage", { key: designStorageKey(id), newValue: null }));
+  });
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.useFakeTimers();
+});
+afterEach(() => vi.useRealTimers());
+
+function openStored() {
+  const car = obstacleCar();
+  saveDesign(car);
+  render(<App initial={loadDesign(car.id)!} />);
+  return car.id;
+}
+
+function conflicted() {
+  const id = openStored();
+  rename("From A");
+  otherTabSaves(id, "From B");
+  later();
+  return id;
+}
+
+describe("after a conflict with another tab", () => {
+  it("keeps this tab's edits and shows the conflict and both choices", () => {
+    const id = conflicted();
+    otherTabSaves(id, "From B2");
+    later();
+    expect(nameInput().value).toBe("From A");
+    expect(status()).toContain(CONFLICT);
+    expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Load the other tab's version" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Keep mine as a copy" })).toBeInTheDocument();
+    expect(loadDesign(id)!.name).toBe("From B2");
+  });
+
+  it("Load the other tab's version asks first, then loads it", () => {
+    const id = conflicted();
+    fireEvent.click(screen.getByRole("button", { name: "Load the other tab's version" }));
+    // Nothing is discarded until the maker confirms.
+    expect(nameInput().value).toBe("From A");
+    expect(screen.getByText("Discard your edits here and load the other tab's version?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(nameInput().value).toBe("From A");
+    expect(status()).toContain(CONFLICT);
+
+    fireEvent.click(screen.getByRole("button", { name: "Load the other tab's version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard and load" }));
+    expect(nameInput().value).toBe("From B");
+    expect(status()).toBe("Saved on this device");
+    expect(screen.queryByRole("button", { name: "Keep mine as a copy" })).not.toBeInTheDocument();
+    // And this tab saves normally again.
+    rename("Then A");
+    later();
+    expect(loadDesign(id)!.name).toBe("Then A");
+    expect(status()).toBe("Saved on this device");
+  });
+
+  it("Keep mine as a copy saves this tab's version as a new design and opens it", () => {
+    const id = conflicted();
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine as a copy" }));
+    expect(nameInput().value).toBe("From A (copy)");
+    expect(status()).toBe("Saved on this device");
+    expect(screen.queryByRole("button", { name: "Keep mine as a copy" })).not.toBeInTheDocument();
+    const names = listDesigns().map((x) => x.name).sort();
+    expect(names).toEqual(["From A (copy)", "From B"]);
+    expect(loadDesign(id)!.name).toBe("From B");
+    // The copy is editable and saves under its own id.
+    rename("Mine");
+    later();
+    expect(listDesigns().map((x) => x.name).sort()).toEqual(["From B", "Mine"]);
+  });
+});
+
+describe("a design deleted in another tab", () => {
+  it("isn't brought back, and can be kept as a copy", () => {
+    const id = openStored();
+    rename("Mine");
+    otherTabDeletes(id);
+    later();
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(loadDesign(id)).toBeNull();
+    expect(listDesigns()).toHaveLength(0);
+    expect(status()).toContain(DELETED);
+    expect(nameInput().value).toBe("Mine");
+    expect(screen.queryByRole("button", { name: "Load the other tab's version" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep mine as a copy" }));
+    expect(nameInput().value).toBe("Mine (copy)");
+    expect(status()).toBe("Saved on this device");
+    const list = listDesigns();
+    expect(list.map((x) => x.name)).toEqual(["Mine (copy)"]);
+    expect(list[0].id).not.toBe(id);
+  });
+
+  it("is marked deleted even with nothing pending", () => {
+    const id = openStored();
+    otherTabDeletes(id);
+    expect(status()).toContain(DELETED);
+    rename("Edited after");
+    later();
+    expect(loadDesign(id)).toBeNull();
+  });
+});

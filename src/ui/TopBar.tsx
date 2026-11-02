@@ -1,9 +1,9 @@
 import { FolderOpen, PanelLeft, Redo2, Share2, Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
-import type { SaveState } from "./useDesign";
+import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
   design: Design;
@@ -16,6 +16,10 @@ type Props = {
   onRedo(): void;
   saveState: SaveState;
   saveMessage: string | null;
+  /** Another tab changed or deleted this design: offer the ways out. */
+  conflict?: Conflict | null;
+  onLoadTheirs?(): void;
+  onKeepCopy?(): void;
   onOpenLibrary(): void;
   readOnly?: boolean;
   onOpenDesigns(): void;
@@ -82,6 +86,51 @@ export function TopBar(p: Props) {
         {p.readOnly ? READ_ONLY_REASON : SAVE_TEXT[p.saveState]}
         {!p.readOnly && p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
       </p>
+      {!p.readOnly && p.conflict && (
+        <ConflictActions conflict={p.conflict} onLoadTheirs={p.onLoadTheirs} onKeepCopy={p.onKeepCopy} />
+      )}
     </header>
+  );
+}
+
+function ConflictActions(p: { conflict: Conflict; onLoadTheirs?(): void; onKeepCopy?(): void }) {
+  const [confirming, setConfirming] = useState(false);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const loadRef = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  const canLoad = p.conflict === "changed" && !!p.onLoadTheirs;
+  // Keep focus on the choice: Cancel while asking, back on the button after.
+  useEffect(() => {
+    if (confirming) cancelRef.current?.focus();
+    else if (asked.current) loadRef.current?.focus();
+    asked.current = confirming;
+  }, [confirming]);
+  if (confirming && canLoad) {
+    const cancel = () => setConfirming(false);
+    return (
+      <div className="conflict-actions" role="group" aria-label="Load the other tab's version">
+        <span>Discard your edits here and load the other tab's version?</span>
+        <button type="button" className="icon-btn" onClick={() => p.onLoadTheirs?.()}>
+          Discard and load
+        </button>
+        <button type="button" className="icon-btn" ref={cancelRef} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="conflict-actions">
+      {canLoad && (
+        <button type="button" className="icon-btn" ref={loadRef} onClick={() => setConfirming(true)}>
+          Load the other tab's version
+        </button>
+      )}
+      {p.onKeepCopy && (
+        <button type="button" className="icon-btn" onClick={() => p.onKeepCopy?.()}>
+          Keep mine as a copy
+        </button>
+      )}
+    </div>
   );
 }

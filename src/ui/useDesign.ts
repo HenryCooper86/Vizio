@@ -16,10 +16,13 @@ export type StoreLike = {
   updatedAtOf?(id: string): string | null;
 };
 export type SaveState = "saved" | "saving" | "error";
+/** Another tab saved a newer version of this design, or deleted it. */
+export type Conflict = "changed" | "deleted";
 
 export const SAVE_DEBOUNCE_MS = 400;
 export const CONFLICT_MESSAGE =
-  "This design was changed in another tab. Reload to see the latest — your edits here are kept until you close this tab.";
+  "This design was changed in another tab. Your edits here are kept until you close this tab.";
+export const DELETED_MESSAGE = "This design was deleted in another tab.";
 const defaultStore: StoreLike = {
   saveDesign: (d) => saveDesign(d),
   updatedAtOf: (id) => storedUpdatedAt(id),
@@ -62,24 +65,38 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     setHistoryState(h);
   }, []);
 
-  // A save is due (scheduled, or held back by a drag in progress).
+  // A save is due (scheduled, held back by a drag in progress, or failed).
   const dirty = useRef(false);
+
+  // Once another tab has saved over this tab's unsaved edits, or deleted the
+  // design, this tab stops saving and stops following the other tab. Its
+  // edits and history stay in memory until the maker picks a way out (the
+  // app loads another design, which clears this).
+  const conflictRef = useRef<Conflict | null>(null);
+  const [conflict, setConflictState] = useState<Conflict | null>(null);
+  const enterConflict = useCallback((c: Conflict, updateUi = true) => {
+    conflictRef.current = c;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (!updateUi) return;
+    setConflictState(c);
+    setSaveState("error");
+    setSaveMessage(c === "deleted" ? DELETED_MESSAGE : CONFLICT_MESSAGE);
+  }, []);
 
   const saveNow = useCallback((updateUi: boolean) => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    dirty.current = false;
+    if (conflictRef.current) return; // never overwrite the other tab's save or bring back a deleted design
     const present = historyRef.current.present;
     const stored = storeRef.current.updatedAtOf?.(present.id) ?? null;
     if (stored !== null && base.current !== null && stored > base.current) {
       // Another tab saved since this one loaded: keep both, overwrite neither.
-      if (updateUi) {
-        setSaveState("error");
-        setSaveMessage(CONFLICT_MESSAGE);
-      }
+      enterConflict("changed", updateUi);
       return;
     }
     const result = storeRef.current.saveDesign(present);
+    if (result.ok) dirty.current = false; // a failed save stays due, so another tab's save can't replace it
     if (result.ok && result.updatedAt) base.current = result.updatedAt;
     if (!updateUi) return;
     if (result.ok) {
@@ -89,12 +106,13 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       setSaveState("error");
       setSaveMessage(result.message);
     }
-  }, []);
+  }, [enterConflict]);
 
   const scheduleSave = useCallback(() => {
     if (readOnlyRef.current) return;
     if (timer.current) clearTimeout(timer.current);
     dirty.current = true;
+    if (conflictRef.current) return; // the status keeps showing the conflict
     setSaveState("saving");
     timer.current = setTimeout(() => saveNow(true), SAVE_DEBOUNCE_MS);
   }, [saveNow]);
@@ -190,6 +208,8 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       timer.current = null;
       dirty.current = false;
       dragBase.current = null;
+      conflictRef.current = null;
+      setConflictState(null);
       base.current = storedAt(d);
       setHistory(createHistory(d));
       select(null);
@@ -208,12 +228,17 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   }, []);
 
   // Another tab saved this design: show its version if nothing here is waiting
-  // to be saved. Pending edits stay, and their save reports the conflict.
+  // to be saved. Pending edits stay, and the tab goes into conflict. Another
+  // tab deleted it: keep it in memory, but never save it back.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       const present = historyRef.current.present;
-      if (readOnlyRef.current || e.key !== designStorageKey(present.id) || !e.newValue) return;
-      if (dirty.current || dragBase.current) return;
+      if (readOnlyRef.current || e.key !== designStorageKey(present.id)) return;
+      if (e.newValue === null) {
+        enterConflict("deleted");
+        return;
+      }
+      if (conflictRef.current) return;
       let next: Design;
       try {
         next = parseDesign(JSON.parse(e.newValue));
@@ -221,6 +246,10 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
         return;
       }
       if (next.id !== present.id || (base.current !== null && next.updatedAt <= base.current)) return;
+      if (dirty.current || dragBase.current) {
+        enterConflict("changed");
+        return;
+      }
       base.current = next.updatedAt;
       setHistory(createHistory(next));
       select((s) => {
@@ -234,7 +263,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [setHistory]);
+  }, [enterConflict, setHistory]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -259,6 +288,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     selection,
     saveState,
     saveMessage,
+    conflict,
     apply,
     preview,
     commit,

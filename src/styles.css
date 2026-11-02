@@ -51,6 +51,8 @@ button, input, select { font: inherit; color: inherit; }
 .export-list button:hover, .export-list button:focus-visible { background: #E4EDF8; }
 .save-state { margin: 0 0 0 auto; font-size: 0.85rem; color: var(--muted); }
 .save-error { color: #a4430c; }
+.conflict-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 0.85rem; }
+.conflict-actions .icon-btn { min-height: 30px; font-size: 0.85rem; }
 .parts-toggle, .library-close { display: none; }
 
 /* Body */

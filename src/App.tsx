@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, renameDesign } from "./design/commands";
-import type { Design } from "./design/types";
+import { NAME_MAX, type Design } from "./design/types";
 import { newDesign } from "./design/schema";
 import { obstacleCar } from "./examples/obstacleCar";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
@@ -39,6 +39,10 @@ type Props = {
 
 const defaultGetHash = () => window.location.hash;
 const defaultClearHash = () => window.history.replaceState(null, "", window.location.pathname + window.location.search);
+
+const COPY_SUFFIX = " (copy)";
+/** "<name> (copy)", shortened to fit the name limit. */
+const copyName = (name: string) => `${name.slice(0, NAME_MAX - COPY_SUFFIX.length).trim()}${COPY_SUFFIX}`;
 
 /** Reads the design to show on startup; writes nothing (the initializer may run twice). */
 function pickSaved(): Design {
@@ -153,6 +157,34 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     openDesign(copy);
   };
 
+  // After a conflict with another tab: take the stored version, dropping this
+  // tab's edits (the maker confirmed), or save this tab's version as a new design.
+  const loadTheirs = () => {
+    const stored = loadDesign(d.design.id);
+    if (!stored) {
+      setNotice({ kind: "error", text: "Couldn't open the other tab's version." });
+      return;
+    }
+    openDesign(stored, true);
+  };
+
+  const keepMineAsCopy = () => {
+    const now = new Date().toISOString();
+    const copy: Design = {
+      ...d.design,
+      id: crypto.randomUUID(),
+      name: copyName(d.design.name),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const r = saveDesign(copy);
+    if (!r.ok) {
+      setNotice({ kind: "error", text: r.message });
+      return;
+    }
+    openDesign(copy, true);
+  };
+
   const share = async () => {
     const link = await encodeShare(d.design, window.location.origin + window.location.pathname);
     try {
@@ -184,6 +216,9 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         onRedo={d.redo}
         saveState={d.saveState}
         saveMessage={d.saveMessage}
+        conflict={d.conflict}
+        onLoadTheirs={loadTheirs}
+        onKeepCopy={keepMineAsCopy}
         onOpenLibrary={() => setDrawer(true)}
         onOpenDesigns={() => setDesignsOpen(true)}
         onShare={() => void share()}
