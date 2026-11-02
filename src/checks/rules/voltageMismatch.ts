@@ -1,5 +1,7 @@
 // Rule 2: a 5 V signal into a pin that isn't 5 V tolerant. A live supply on a
 // signal net is power-wrong-place's (rule 3) to report, not this rule's (R20).
+// Two board pins wired together have no known direction, so a 5 V board pin on
+// another board's 3.3 V pin gets a "may" warning (I1).
 
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
@@ -62,6 +64,44 @@ function sourcesOf(
   return out;
 }
 
+function shifterFix(src: Source, victim: NetPin, lv: number | undefined) {
+  return `Put the ${catalogName(SHIFTER)} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
+}
+
+/** A 5 V board io pin wired to a 3.3 V io pin on another board. */
+function boardToBoard(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  net: Net,
+  victims: NetPin[],
+): Warning | undefined {
+  for (const victim of victims) {
+    if (victim.def.kind !== "io") continue;
+    const src = net.pins
+      .filter((p) => p.def.kind === "io" && p.ref.part !== victim.ref.part)
+      .map((p) => signalLevel(ctx, netOfPin, p))
+      .find((x): x is Source => !!x);
+    if (!src) continue;
+    const v = `${src.estimate ? "about " : ""}${volts(src.volts)} V`;
+    const board = partName(ctx, victim.ref.part);
+    return {
+      id: warningId("voltage-mismatch", [
+        pinKey(src.pin.ref),
+        pinKey(victim.ref),
+      ]),
+      rule: "voltage-mismatch",
+      severity: "problem",
+      what: `If ${pinName(ctx, src.pin)} sends signals to ${pinName(ctx, victim)}, its ${v} level may damage ${board}.`,
+      why: `Either pin may be set as an output in code, and ${board}${board.endsWith("s") ? "'" : "'s"} pins can't take ${v}.`,
+      fix: shifterFix(src, victim, ctx.power.levels.get(pinKey(victim.ref))),
+      parts: partsOf([src.pin, victim]),
+      wires: [...net.wireIds],
+      estimate: src.estimate,
+    };
+  }
+  return undefined;
+}
+
 export const voltageMismatch: Rule = (ctx) => {
   const netOfPin = new Map<string, Net>();
   for (const n of ctx.nets)
@@ -81,7 +121,11 @@ export const voltageMismatch: Rule = (ctx) => {
     });
     if (!victims.length) continue;
     const sources = sourcesOf(ctx, netOfPin, net);
-    if (!sources.length) continue;
+    if (!sources.length) {
+      const w = boardToBoard(ctx, netOfPin, net, victims);
+      if (w) out.push(w);
+      continue;
+    }
     // The highest level wins.
     const src = sources.reduce((best, s) => (s.volts > best.volts ? s : best));
 
@@ -90,10 +134,9 @@ export const voltageMismatch: Rule = (ctx) => {
     const victim = victims[0];
     const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
     const lv = ctx.power.levels.get(pinKey(victim.ref));
-    const shifter = catalogName(SHIFTER);
 
     const what = `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which can't take ${v}.`;
-    const fix = `Put the ${shifter} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
+    const fix = shifterFix(src, victim, lv);
 
     out.push({
       id: warningId(

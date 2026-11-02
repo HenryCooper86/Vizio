@@ -192,6 +192,40 @@ describe("voltage-mismatch", () => {
     expect(ofRule(b.design, "voltage-mismatch")).toEqual([]);
   });
 
+  // I1: two board pins, direction unknown, so a "may" warning.
+  it("fires 'may' for the Uno's D1 wired to the ESP32's RX", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    const w = b.wire([uno, "d1"], [esp, "gpio3"]);
+    const found = ofRule(b.design, "voltage-mismatch");
+    expect(found).toHaveLength(1);
+    const [v] = found;
+    expect(v.what).toBe(
+      "If Arduino Uno R3's D1 sends signals to ESP32 DevKitC's RX (GPIO3), its 5 V level may damage ESP32 DevKitC.",
+    );
+    expect(v.why).toBe(
+      "Either pin may be set as an output in code, and ESP32 DevKitC's pins can't take 5 V.",
+    );
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: D1 → HV1 and LV1 → RX (GPIO3), with HV on 5 V and LV on 3.3 V.",
+    );
+    expect(v.wires).toEqual([w]);
+    expect(runChecks(b.design).filter((x) => x.severity === "problem")).toHaveLength(1);
+  });
+
+  it("fires 'may' for the Uno's TX wired to the Pi's pin 10", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pi = b.add("raspberry-pi-5");
+    b.wire([uno, "d1"], [pi, "pin10"]);
+    const [v] = ofRule(b.design, "voltage-mismatch");
+    expect(v.what).toBe(
+      "If Arduino Uno R3's D1 sends signals to Raspberry Pi 5's GPIO15 (pin 10), its 5 V level may damage Raspberry Pi 5.",
+    );
+  });
+
   it("is quiet for Echo into an Uno pin", () => {
     const { b, uno, hc } = hcOnUno();
     b.wire([hc, "echo"], [uno, "d12"]);
