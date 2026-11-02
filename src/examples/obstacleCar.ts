@@ -19,7 +19,7 @@ export function obstacleCar(): Design {
   const pack = add("aa-pack-6", 0, 300);
   const uno = add("arduino-uno-r3", 240, 240);
   const sensor = add("hc-sr04", 240, 0);
-  const driver = add("l298n", 560, 240);
+  const driver = add("l298n", 620, 240);
   const left = add("tt-gear-motor", 880, 40);
   const right = add("tt-gear-motor", 880, 300);
 

@@ -3,6 +3,7 @@ import { runChecks } from "../checks";
 import { parseDesign } from "../design/schema";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
+import { partBox } from "../ui/layout";
 import { obstacleCar } from "./obstacleCar";
 
 describe("obstacleCar", () => {
@@ -36,13 +37,15 @@ describe("obstacleCar", () => {
 
   it("places parts without overlapping", () => {
     const d = obstacleCar();
-    const size = (t: string) =>
-      t === "arduino-uno-r3" || t === "l298n" ? { w: 220, h: 320 } : { w: 160, h: 140 };
+    const size = (p: (typeof d.parts)[number]) => {
+      const box = partBox(p);
+      return { w: box.width, h: box.height };
+    };
     for (const a of d.parts) {
       for (const b of d.parts) {
         if (a.id >= b.id) continue;
-        const sa = size(a.type);
-        const sb = size(b.type);
+        const sa = size(a);
+        const sb = size(b);
         const apart =
           a.x + sa.w + 60 <= b.x || b.x + sb.w + 60 <= a.x ||
           a.y + sa.h + 60 <= b.y || b.y + sb.h + 60 <= a.y;

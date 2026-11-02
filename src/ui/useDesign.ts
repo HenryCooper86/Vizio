@@ -1,0 +1,161 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createHistory, record, redo as redoH, undo as undoH, type History } from "../design/history";
+import type { Design, PinRef } from "../design/types";
+import { saveDesign, type SaveResult } from "../storage/store";
+
+export type Selection =
+  | { kind: "part"; id: string }
+  | { kind: "wire"; id: string }
+  | { kind: "pin"; ref: PinRef }
+  | null;
+
+export type StoreLike = { saveDesign(d: Design): SaveResult };
+export type SaveState = "saved" | "saving" | "error";
+
+export const SAVE_DEBOUNCE_MS = 400;
+const defaultStore: StoreLike = { saveDesign: (d) => saveDesign(d) };
+
+function isTypingTarget(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  return (
+    t instanceof HTMLInputElement ||
+    t instanceof HTMLTextAreaElement ||
+    t instanceof HTMLSelectElement ||
+    t.isContentEditable ||
+    t.getAttribute("contenteditable") === "true"
+  );
+}
+
+export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
+  const store = opts.store ?? defaultStore;
+  const storeRef = useRef(store);
+  storeRef.current = store;
+
+  const [history, setHistoryState] = useState<History>(() => createHistory(initial));
+  const historyRef = useRef(history);
+  const dragBase = useRef<Design | null>(null);
+  const [selection, select] = useState<Selection>(null);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const readOnly = false; // Task 18 adds the setter via load(d, { readOnly })
+
+  const setHistory = useCallback((h: History) => {
+    historyRef.current = h;
+    setHistoryState(h);
+  }, []);
+
+  const scheduleSave = useCallback(() => {
+    if (readOnly) return;
+    if (timer.current) clearTimeout(timer.current);
+    setSaveState("saving");
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      const result = storeRef.current.saveDesign(historyRef.current.present);
+      if (result.ok) {
+        setSaveState("saved");
+        setSaveMessage(null);
+      } else {
+        setSaveState("error");
+        setSaveMessage(result.message);
+      }
+    }, SAVE_DEBOUNCE_MS);
+  }, [readOnly]);
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const apply = useCallback(
+    (next: Design) => {
+      const h = record(historyRef.current, next);
+      if (h === historyRef.current) return;
+      setHistory(h);
+      scheduleSave();
+    },
+    [scheduleSave, setHistory],
+  );
+
+  const preview = useCallback(
+    (next: Design) => {
+      const h = historyRef.current;
+      if (!dragBase.current) dragBase.current = h.present;
+      setHistory({ ...h, present: next });
+    },
+    [setHistory],
+  );
+
+  const commit = useCallback(() => {
+    const base = dragBase.current;
+    if (!base) return;
+    dragBase.current = null;
+    const h = historyRef.current;
+    const present = h.present;
+    const next = record({ ...h, present: base }, present);
+    setHistory(next);
+    if (present !== base) scheduleSave();
+  }, [scheduleSave, setHistory]);
+
+  const undo = useCallback(() => {
+    const h = undoH(historyRef.current);
+    if (h === historyRef.current) return;
+    setHistory(h);
+    scheduleSave();
+  }, [scheduleSave, setHistory]);
+
+  const redo = useCallback(() => {
+    const h = redoH(historyRef.current);
+    if (h === historyRef.current) return;
+    setHistory(h);
+    scheduleSave();
+  }, [scheduleSave, setHistory]);
+
+  const load = useCallback(
+    (d: Design) => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      dragBase.current = null;
+      setHistory(createHistory(d));
+      select(null);
+      setSaveState("saved");
+      setSaveMessage(null);
+    },
+    [setHistory],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || isTypingTarget(e.target)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (key === "y" && e.ctrlKey && !e.shiftKey) {
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
+
+  return {
+    design: history.present,
+    history,
+    selection,
+    saveState,
+    saveMessage,
+    apply,
+    preview,
+    commit,
+    undo,
+    redo,
+    select,
+    load,
+    readOnly,
+  };
+}
