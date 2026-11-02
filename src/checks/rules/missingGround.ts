@@ -1,7 +1,9 @@
 // Rule 5: two parts joined by a signal wire whose grounds aren't joined.
 // Battery packs count through their −. A pair is skipped while either part
 // still has its required GND unwired: the "unfinished" todo already asks for
-// it (one mistake, one warning).
+// it (one mistake, one warning), and while either part's ground sits on a net
+// with a live supply: that's a short, which rule 3 reports, and joining
+// grounds would only spread it.
 
 import type { PinKind } from "../../parts/types";
 import type { Net } from "../nets";
@@ -11,7 +13,8 @@ import { partName, pinsOfPart, warningId } from "./shared";
 
 const SIGNAL = new Set<PinKind>(["io", "input", "output", "shifted"]);
 
-type Grounds = { nets: Set<string>; pending: boolean } | undefined;
+type Grounds =
+  { nets: Set<string>; pending: boolean; live: boolean } | undefined;
 
 function groundsOf(
   ctx: RuleContext,
@@ -22,12 +25,15 @@ function groundsOf(
   if (!pins.length) return undefined;
   const nets = new Set<string>();
   let pending = false;
+  let live = false;
   for (const p of pins) {
     const net = netOfPin.get(pinKey({ part: partId, pin: p.id }));
-    if (net) nets.add(net.id);
-    else if (p.required) pending = true;
+    if (net) {
+      nets.add(net.id);
+      if (ctx.power.netVolts.has(net.id)) live = true;
+    } else if (p.required) pending = true;
   }
-  return { nets, pending };
+  return { nets, pending, live };
 }
 
 export const missingGround: Rule = (ctx) => {
@@ -61,7 +67,7 @@ export const missingGround: Rule = (ctx) => {
   for (const { a, b, wires } of pairs.values()) {
     const ga = groundsOf(ctx, netOfPin, a);
     const gb = groundsOf(ctx, netOfPin, b);
-    if (!ga || !gb || ga.pending || gb.pending) continue;
+    if (!ga || !gb || ga.pending || gb.pending || ga.live || gb.live) continue;
     if ([...ga.nets].some((n) => gb.nets.has(n))) continue;
     const an = partName(ctx, a);
     const bn = partName(ctx, b);

@@ -53,6 +53,8 @@ export const tooMuchCurrent: Rule = (ctx) => {
   const out: Warning[] = [];
   for (const net of ctx.nets) {
     const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
+    // A supply on ground is a short, which rule 3 reports.
+    if (net.pins.some((p) => p.def.kind === "ground")) continue;
     const sources = distinctSources(ctx, live);
     if (sources.length !== 1) continue;
     const src = sources[0];

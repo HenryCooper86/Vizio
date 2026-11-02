@@ -464,3 +464,116 @@ describe("power warning copy", () => {
     expect(lipo.what).toContain("about 6 V");
   });
 });
+
+// C1: a supply wired straight to ground is a short, and reported once.
+describe("shorts and reversed polarity", () => {
+  const shorts = (d: Design) =>
+    problems(d).filter((w) => w.what.includes("wired straight to ground"));
+
+  it("fires for a LiPo's + on its own −", () => {
+    const b = builder();
+    const lipo = b.add("lipo-2s");
+    const w = b.wire([lipo, "plus"], [lipo, "minus"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    const [s] = found;
+    expect(s.rule).toBe("power-wrong-place");
+    expect(s.what).toBe(
+      "2S LiPo battery's + is wired straight to ground (2S LiPo battery's −).",
+    );
+    expect(s.why).toBe(
+      "This is a short circuit: the battery or regulator can overheat, and LiPo packs can catch fire.",
+    );
+    expect(s.fix).toBe(
+      "Remove this wire: power should reach ground only through a part's VCC → GND.",
+    );
+    expect(s.wires).toEqual([w]);
+    expect(s.estimate).toBe(false);
+  });
+
+  it("fires for a LiPo's + on the Uno's GND", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const lipo = b.add("lipo-2s");
+    b.wire([lipo, "plus"], [uno, "gnd1"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "2S LiPo battery's + is wired straight to ground (Arduino Uno R3's GND).",
+    );
+  });
+
+  it("fires for the Uno's 5V on its own GND (USB on)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    b.wire([uno, "5v"], [uno, "gnd1"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "Arduino Uno R3's 5V is wired straight to ground (Arduino Uno R3's GND).",
+    );
+  });
+
+  it("fires once for an HC-SR04 with VCC and GND swapped, no missing-ground", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [uno, "gnd1"]);
+    b.wire([hc, "gnd"], [uno, "5v"]);
+    b.wire([hc, "echo"], [uno, "d12"]);
+    b.wire([hc, "trig"], [uno, "d11"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    expect(shorts(b.design)).toHaveLength(1);
+    expect(found[0].what).toContain("Arduino Uno R3's 5V");
+    expect(found[0].what).toContain("HC-SR04 ultrasonic sensor's GND");
+    expect(ofRule(b.design, "missing-ground")).toEqual([]);
+  });
+
+  it("fires once for a battery reversed on the Uno's VIN/GND", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [uno, "gnd1"]);
+    b.wire([pack, "minus"], [uno, "vin"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toContain("6×AA battery pack's +");
+    expect(found[0].what).toContain("Arduino Uno R3's GND");
+  });
+
+  it("fires for the Uno's 5V on an HC-SR04's Echo output", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "echo"], [uno, "5v"]);
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    expect(found[0].rule).toBe("power-wrong-place");
+    expect(found[0].what).toContain("Arduino Uno R3's 5V");
+    expect(found[0].what).toContain("HC-SR04 ultrasonic sensor's Echo");
+  });
+
+  it("never suggests joining grounds that would join a live net", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "gnd"], [uno, "5v"]);
+    b.wire([hc, "trig"], [uno, "d11"]);
+    for (const w of runChecks(b.design))
+      expect(w.fix).not.toMatch(/Connect a GND pin/);
+  });
+});
+
+describe("short points at the wire to remove", () => {
+  it("highlights the wire to ground, not the supply wire", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([uno, "5v"], [hc, "vcc"]);
+    const bad = b.wire([hc, "vcc"], [uno, "gnd1"]);
+    const [s] = problems(b.design);
+    expect(s.what).toContain("wired straight to ground");
+    expect(s.wires).toEqual([bad]);
+  });
+});

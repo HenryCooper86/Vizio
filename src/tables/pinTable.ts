@@ -1,5 +1,6 @@
 // The maker's build checklist: every wire, pin to pin. Derived from the design.
 
+import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
@@ -27,10 +28,31 @@ const POWER_KINDS = new Set<PinDef["kind"] | undefined>([
   "motor-in",
 ]);
 
-/** Ground first, then power (including motor wires), then signal. */
+// Pin keys on nets that carry a live supply, worked out once per design
+// (designs are immutable, so the object is the cache key).
+const liveCache = new WeakMap<Design, Set<string>>();
+function livePins(d: Design): Set<string> {
+  let out = liveCache.get(d);
+  if (!out) {
+    out = new Set();
+    const nets = buildNets(d);
+    const { netVolts } = analyzePower(d, nets);
+    for (const n of nets)
+      if (netVolts.has(n.id)) for (const p of n.pins) out.add(pinKey(p.ref));
+    liveCache.set(d, out);
+  }
+  return out;
+}
+
+/**
+ * Ground first, then power (including motor wires), then signal. A ground
+ * wire on a net with a live supply is a short and carries power, so it's
+ * drawn as power.
+ */
 export function wireType(d: Design, w: Wire): WireType {
   const kinds = [pinOf(d, w.a)?.kind, pinOf(d, w.b)?.kind];
-  if (kinds.includes("ground")) return "ground";
+  if (kinds.includes("ground"))
+    return livePins(d).has(pinKey(w.a)) ? "power" : "ground";
   if (kinds.some((k) => POWER_KINDS.has(k))) return "power";
   return "signal";
 }

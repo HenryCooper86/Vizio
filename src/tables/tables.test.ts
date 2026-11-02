@@ -95,3 +95,22 @@ describe("partsList", () => {
     expect(partsList(setPrice(b.design, "sg90", "4.5").design).totalUsd).toBe(48);
   });
 });
+
+describe("wireType on a short", () => {
+  it("types a wire from a live supply to ground as power", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const lipo = b.add("lipo-2s");
+    const s = b.wire([lipo, "plus"], [uno, "gnd1"]);
+    const w = b.design.wires.find((x) => x.id === s)!;
+    expect(wireType(b.design, w)).toBe("power");
+  });
+
+  it("keeps a dead ground wire as ground", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const s = b.wire([uno, "5v"], [uno, "gnd1"]);
+    const w = b.design.wires.find((x) => x.id === s)!;
+    expect(wireType(b.design, w)).toBe("ground");
+  });
+});

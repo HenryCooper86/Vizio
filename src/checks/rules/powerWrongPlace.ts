@@ -1,6 +1,8 @@
 // Rule 3: power into the wrong place. On each net with a live source, the
 // first of these that applies (one mistake, one warning):
-//   1. a supply on a signal pin (io/input);
+//   0. a supply wired straight to ground: a short;
+//   1. a supply on a signal pin (io/input/output) or a pin the board uses
+//      itself (reserved);
 //   2. a supply above a power pin's maxInVolts;
 //   3. two live sources of different voltage tied together;
 //   4. a supply below a power pin's minInVolts ("may be too low", R16).
@@ -143,22 +145,70 @@ function suppliesFix(src: NetPin, victim: NetPin): Fix {
   };
 }
 
+/** A live supply on a net with a ground pin: a short circuit. */
+function short(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  const ground = net.pins.find((p) => p.def.kind === "ground");
+  if (!ground) return undefined;
+  const src = sources[0];
+  // Point at the wire to remove: one from a supply straight to ground, else
+  // one that touches ground, else every wire on the net.
+  const live = new Set(sources.map((p) => pinKey(p.ref)));
+  const grounds = new Set(
+    net.pins.filter((p) => p.def.kind === "ground").map((p) => pinKey(p.ref)),
+  );
+  const onNet = ctx.design.wires.filter((w) => net.wireIds.includes(w.id));
+  const ends = (w: (typeof onNet)[number]) => [pinKey(w.a), pinKey(w.b)];
+  const direct = onNet.filter((w) => {
+    const [a, b] = ends(w);
+    return (live.has(a) && grounds.has(b)) || (live.has(b) && grounds.has(a));
+  });
+  const touching = onNet.filter((w) => ends(w).some((k) => grounds.has(k)));
+  const wires = (direct.length ? direct : touching.length ? touching : onNet)
+    .map((w) => w.id);
+  return {
+    id: warningId("power-wrong-place", [pinKey(src.ref), pinKey(ground.ref)]),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${pinName(ctx, src)} is wired straight to ground (${pinName(ctx, ground)}).`,
+    why: "This is a short circuit: the battery or regulator can overheat, and LiPo packs can catch fire.",
+    fix: "Remove this wire: power should reach ground only through a part's VCC → GND.",
+    parts: partsOf([src, ground]),
+    wires,
+    estimate: false,
+  };
+}
+
+const VICTIM_KINDS = new Set(["io", "input", "output", "reserved"]);
+
 function signalPin(
   ctx: RuleContext,
   net: Net,
   sources: NetPin[],
 ): Warning | undefined {
-  const signals = net.pins.filter(
-    (p) => p.def.kind === "io" || p.def.kind === "input",
-  );
+  const signals = net.pins.filter((p) => VICTIM_KINDS.has(p.def.kind));
   if (!signals.length) return undefined;
   const src = sources[0];
   const first = signals[0];
   // A part's input (a servo's Signal) sits next to the power pin the supply
-  // was likely meant for. A board pin's purpose can't be guessed.
+  // was likely meant for, and a board's reserved pin (AREF) sits by the
+  // board's own power pins. An io pin's purpose can't be guessed.
   const move =
-    first.def.kind === "input" ? otherPowerPin(ctx, src, first) : undefined;
+    first.def.kind === "input" || first.def.kind === "reserved"
+      ? otherPowerPin(ctx, src, first)
+      : undefined;
   const plural = signals.length > 1;
+  const reserved = signals.every((p) => p.def.kind === "reserved");
+  const kindText = reserved
+    ? plural
+      ? "which are pins the board uses itself"
+      : "a pin the board uses itself"
+    : plural
+      ? "which are signal pins"
+      : "a signal pin";
   return {
     id: warningId(
       "power-wrong-place",
@@ -166,8 +216,8 @@ function signalPin(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${pinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${plural ? "which are signal pins" : "a signal pin"}.`,
-    why: `Signal pins aren't made to carry power, and a supply here can damage ${partNames(ctx, signals)}.`,
+    what: `${pinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${kindText}.`,
+    why: `${reserved ? (plural ? "These pins aren't" : "This pin isn't") : "Signal pins aren't"} made to carry power, and a supply here can damage ${partNames(ctx, signals)}.`,
     fix:
       move?.text ??
       `Take this wire off ${first.def.label}, since a supply only goes to power pins, never to signal pins.`,
@@ -310,6 +360,7 @@ export const powerWrongPlace: Rule = (ctx) => {
     const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
     if (!sources.length) continue;
     const w =
+      short(ctx, net, sources) ??
       signalPin(ctx, net, sources) ??
       tooHigh(ctx, net, sources) ??
       tiedTogether(ctx, net, sources) ??
