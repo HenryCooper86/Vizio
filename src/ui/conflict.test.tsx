@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { renameDesign } from "../design/commands";
 import { obstacleCar } from "../examples/obstacleCar";
+import { encodeShare } from "../share/share";
 import { deleteDesign, designStorageKey, listDesigns, loadDesign, saveDesign } from "../storage/store";
 import { SAVE_DEBOUNCE_MS } from "./useDesign";
 
@@ -108,6 +109,45 @@ describe("after a conflict with another tab", () => {
     rename("Mine");
     later();
     expect(listDesigns().map((x) => x.name).sort()).toEqual(["From B", "Mine"]);
+  });
+});
+
+describe("opening something else while conflicted", () => {
+  it("keeps the edits as a copy and says so (Designs → New design)", () => {
+    const id = conflicted();
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    fireEvent.click(screen.getByRole("button", { name: "New design" }));
+    expect(nameInput().value).toBe("Untitled robot");
+    expect(screen.getByText('Your edits to "From A" were kept as "From A (copy)".')).toBeInTheDocument();
+    const names = listDesigns().map((x) => x.name).sort();
+    expect(names).toEqual(["From A (copy)", "From B", "Untitled robot"]);
+    expect(loadDesign(id)!.name).toBe("From B");
+  });
+
+  it("keeps nothing when the conflicted tab had no edits of its own", () => {
+    const id = openStored();
+    otherTabDeletes(id);
+    expect(status()).toContain(DELETED);
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    fireEvent.click(screen.getByRole("button", { name: "New design" }));
+    expect(listDesigns().map((x) => x.name)).toEqual(["Untitled robot"]);
+    expect(screen.queryByText(/were kept as/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the edits as a copy when a shared link is pasted into the tab", async () => {
+    const id = conflicted();
+    vi.useRealTimers(); // decoding the link is async
+    const link = await encodeShare(renameDesign(obstacleCar(), "Shared"), "http://x/");
+    act(() => {
+      window.location.hash = link.slice(link.indexOf("#"));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await screen.findByText("You're viewing a shared design.");
+    expect(nameInput().value).toBe("Shared");
+    expect(screen.getByText('Your edits to "From A" were kept as "From A (copy)".')).toBeInTheDocument();
+    expect(listDesigns().map((x) => x.name).sort()).toEqual(["From A (copy)", "From B"]);
+    expect(loadDesign(id)!.name).toBe("From B");
+    window.location.hash = "";
   });
 });
 

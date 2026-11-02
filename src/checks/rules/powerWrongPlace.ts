@@ -153,7 +153,12 @@ function short(
   net: Net,
   sources: NetPin[],
 ): Warning | undefined {
-  const ground = net.pins.find((p) => p.def.kind === "ground");
+  // Battery packs in series (one pack's + on another pack's −) aren't a short.
+  const isBattery = (p: NetPin) => !!getPart(p.partType)?.alwaysPowered;
+  const sourceParts = new Set(sources.map((p) => p.ref.part));
+  const inSeries = (p: NetPin) =>
+    isBattery(p) && !sourceParts.has(p.ref.part) && sources.every(isBattery);
+  const ground = net.pins.find((p) => p.def.kind === "ground" && !inSeries(p));
   if (!ground) return undefined;
   const src = sources[0];
   // Point at the wire to remove: one from a supply straight to ground, else

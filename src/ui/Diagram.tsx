@@ -123,8 +123,9 @@ export function Diagram(props: DiagramProps) {
     setView(fitTo(b, size()));
   }, [setView, size]);
 
-  // Fit on first render and whenever a different design is loaded.
-  useLayoutEffect(fit, [design.id, fit]);
+  // Fit on first render, whenever a different design is loaded, and when the
+  // same design opens as a shared (read-only) view or comes back from one.
+  useLayoutEffect(fit, [design.id, readOnly, fit]);
 
   useEffect(() => {
     const s = size();

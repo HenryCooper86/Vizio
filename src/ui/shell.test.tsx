@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { newDesign } from "../design/schema";
+import type { Design } from "../design/types";
+import { partBox } from "./layout";
 import type { SaveResult } from "../storage/store";
 
-const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
+const okStore = () => ({ saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: true })) });
 const partCount = () => document.querySelectorAll("[data-part]").length;
 
 describe("library", () => {
@@ -34,6 +36,26 @@ describe("library", () => {
     expect(partCount()).toBe(1);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(partCount()).toBe(0);
+  });
+
+  it("places each new part clear of the ones already there", async () => {
+    const store = okStore();
+    render(<App initial={newDesign("T")} store={store} />);
+    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    for (const name of [/Arduino Uno R3/, /L298N/, /TT gear motor/, /TT gear motor/, /HC-SR04/, /6×AA/]) {
+      await userEvent.click(within(lib).getByRole("button", { name }));
+    }
+    await vi.waitFor(() => expect(store.saveDesign).toHaveBeenCalled());
+    const saved: Design = store.saveDesign.mock.calls.at(-1)![0];
+    expect(saved.parts).toHaveLength(6);
+    const boxes = saved.parts.map((p) => ({ x: p.x, y: p.y, ...partBox(p) }));
+    for (let i = 0; i < boxes.length; i++)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i];
+        const b = boxes[j];
+        const apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
+        expect(apart, `${a.x},${a.y} overlaps ${b.x},${b.y}`).toBe(true);
+      }
   });
 });
 

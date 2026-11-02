@@ -4,12 +4,15 @@ import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
 import { newDesign } from "./design/schema";
 import { obstacleCar } from "./examples/obstacleCar";
+import { getPart } from "./parts/catalog";
+import { defaultSettings } from "./parts/types";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
 import { lastOpenedId, loadDesign, saveDesign, setLastOpened } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { Diagram } from "./ui/Diagram";
+import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
 import { WarningsPanel } from "./ui/WarningsPanel";
@@ -17,16 +20,42 @@ import { useDesign, type StoreLike } from "./ui/useDesign";
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
-const NUDGE = 20;
+const GAP = 24; // clear space kept around a new part
+const STEP = 40; // how far each try moves outwards
+const TRIES = 20; // rings of tries before giving up and overlapping
 
-/** Where a new part goes: the middle of the view, nudged off any part already there. */
-function dropPoint(d: Design, center: { x: number; y: number }) {
-  let at = {
+/** The box a part of `type` would occupy at (x, y). */
+function boxAt(type: string, x: number, y: number) {
+  const def = getPart(type);
+  const settings = def ? defaultSettings(def) : {};
+  const { width, height } = partBox({ id: "", type, name: "", x, y, settings });
+  return { x, y, width, height };
+}
+
+/** Where a new part goes: the middle of the view, or the nearest spot clear of the parts already there. */
+function dropPoint(d: Design, type: string, center: { x: number; y: number }) {
+  const start = {
     x: Math.round((center.x - DROP_OFFSET.x) / 10) * 10,
     y: Math.round((center.y - DROP_OFFSET.y) / 10) * 10,
   };
-  while (d.parts.some((p) => p.x === at.x && p.y === at.y)) at = { x: at.x + NUDGE, y: at.y + NUDGE };
-  return at;
+  const boxes = d.parts.map((p) => ({ x: p.x, y: p.y, ...partBox(p) }));
+  const clear = (x: number, y: number) => {
+    const b = boxAt(type, x, y);
+    return !boxes.some(
+      (o) => b.x < o.x + o.width + GAP && b.x + b.width + GAP > o.x && b.y < o.y + o.height + GAP && b.y + b.height + GAP > o.y,
+    );
+  };
+  if (clear(start.x, start.y)) return start;
+  // Walk outwards in rings; within a ring, prefer the nearest spot.
+  for (let r = 1; r <= TRIES; r++) {
+    const ring: { x: number; y: number }[] = [];
+    for (let dx = -r; dx <= r; dx++)
+      for (let dy = -r; dy <= r; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) ring.push({ x: start.x + dx * STEP, y: start.y + dy * STEP });
+    ring.sort((a, b) => Math.hypot(a.x - start.x, a.y - start.y) - Math.hypot(b.x - start.x, b.y - start.y));
+    const spot = ring.find((p) => clear(p.x, p.y));
+    if (spot) return spot;
+  }
+  return start;
 }
 
 type Notice = { kind: "info" | "error"; text: string };
@@ -43,6 +72,12 @@ const defaultClearHash = () => window.history.replaceState(null, "", window.loca
 const COPY_SUFFIX = " (copy)";
 /** "<name> (copy)", shortened to fit the name limit. */
 const copyName = (name: string) => `${name.slice(0, NAME_MAX - COPY_SUFFIX.length).trim()}${COPY_SUFFIX}`;
+
+/** A new design holding `d`'s parts and wires, named "<name> (copy)". */
+function asCopy(d: Design): Design {
+  const now = new Date().toISOString();
+  return { ...d, id: crypto.randomUUID(), name: copyName(d.name), createdAt: now, updatedAt: now };
+}
 
 /** Reads the design to show on startup; writes nothing (the initializer may run twice). */
 function pickSaved(): Design {
@@ -76,6 +111,20 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   loadRef.current = d.load;
   const rebaseRef = useRef(d.rebase);
   rebaseRef.current = d.rebase;
+  // After a conflict with another tab, this tab's edits live only in memory. If
+  // something else is about to replace them (another design, a pasted link),
+  // keep them as a copy first, so the status text's promise holds.
+  const rescueRef = useRef(() => {});
+  rescueRef.current = () => {
+    if (!d.conflict || d.history.past.length === 0) return;
+    const copy = asCopy(d.design);
+    const r = saveDesign(copy);
+    setNotice(
+      r.ok
+        ? { kind: "info", text: `Your edits to "${d.design.name}" were kept as "${copy.name}".` }
+        : { kind: "error", text: r.message },
+    );
+  };
 
   const persisted = useRef(false);
   useEffect(() => {
@@ -102,6 +151,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         setShared(true);
         setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
         setNotice(null);
+        rescueRef.current(); // may set a notice of its own
         loadRef.current(design, { readOnly: true });
       },
       (e: unknown) => {
@@ -138,7 +188,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const openDesign = (design: Design, discardPending = false) => {
+  const openDesign = (design: Design, discardPending = false, rescue = true) => {
+    if (rescue) rescueRef.current();
     // Leaving a shared view: drop its link so a reload doesn't reopen it.
     if (classifyFragment(getHash()).kind !== "none") clearHash();
     request.current++;
@@ -168,24 +219,17 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
       setNotice({ kind: "error", text: "Couldn't open the other tab's version." });
       return;
     }
-    openDesign(stored, true);
+    openDesign(stored, true, false);
   };
 
   const keepMineAsCopy = () => {
-    const now = new Date().toISOString();
-    const copy: Design = {
-      ...d.design,
-      id: crypto.randomUUID(),
-      name: copyName(d.design.name),
-      createdAt: now,
-      updatedAt: now,
-    };
+    const copy = asCopy(d.design);
     const r = saveDesign(copy);
     if (!r.ok) {
       setNotice({ kind: "error", text: r.message });
       return;
     }
-    openDesign(copy, true);
+    openDesign(copy, true, false);
   };
 
   const share = async () => {
@@ -278,7 +322,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
           onClose={() => setDrawer(false)}
           disabledReason={d.readOnly ? READ_ONLY_REASON : undefined}
           onAdd={(type) => {
-            const r = addPart(d.design, type, dropPoint(d.design, center.current));
+            const r = addPart(d.design, type, dropPoint(d.design, type, center.current));
             if (r.partId) d.apply(r.design);
             else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE });
             setDrawer(false);

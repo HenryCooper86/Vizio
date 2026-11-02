@@ -670,6 +670,30 @@ describe("shorts and reversed polarity", () => {
     expect(found[0].what).toContain("HC-SR04 ultrasonic sensor's Echo");
   });
 
+  it("doesn't fire for two packs in series (one pack's + on the other's −)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const a = b.add("aa-pack-6");
+    const c = b.add("aa-pack-6");
+    b.wire([a, "plus"], [c, "minus"]); // the series link
+    b.wire([c, "plus"], [uno, "vin"]);
+    b.wire([a, "minus"], [uno, "gnd1"]);
+    expect(shorts(b.design)).toEqual([]);
+    expect(problems(b.design)).toEqual([]);
+  });
+
+  it("still fires for a pack's + on its own −, and on a buck's GND", () => {
+    const b = builder();
+    const a = b.add("aa-pack-6");
+    b.wire([a, "plus"], [a, "minus"]);
+    expect(shorts(b.design)).toHaveLength(1);
+    const c = builder();
+    const pack = c.add("aa-pack-6");
+    const buck = c.add("lm2596");
+    c.wire([pack, "plus"], [buck, "in_minus"]);
+    expect(shorts(c.design)).toHaveLength(1);
+  });
+
   it("never suggests joining grounds that would join a live net", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");
