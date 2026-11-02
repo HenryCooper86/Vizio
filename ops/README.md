@@ -8,7 +8,7 @@ The server hosts only the static application; there is no server-side code, rela
 
 ## Server setup
 
-Nginx was installed from Ubuntu's package repository after inspection confirmed no existing web app. `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches its static IP and domain. A direct HTTP IP endpoint is retained for deployment health checks.
+Nginx was installed from Ubuntu's package repository after inspection confirmed no existing web app. `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches its static IP and domain. The plain-HTTP IP endpoint answers only the deploy health check made on the server itself (`/` from 127.0.0.1 or ::1); every other request to it redirects to https://vizio.bionicloud.net/.
 
 `/var/www/vizio`, `/var/www/vizio/releases`, and `/var/www/vizio/shared/assets` are owned by `ubuntu`. Releases need no sudo. Fingerprint-named files from every release are copied into `/var/www/vizio/shared/assets` before switching HTML. Nginx serves this append-only directory so existing tabs can still load their original chunks, including after rollback. Do not prune shared files while their release may still be open in a browser. Nginx serves fingerprinted assets with long cache lifetimes and revalidates the HTML entry point. Apply changed site configuration with `sudo nginx -t` before reloading Nginx.
 
@@ -54,27 +54,49 @@ Run these commands on the server as `ubuntu`, replacing `CHOSEN_RELEASE` with an
 
 ## One-time cutover (run only with the owner's go-ahead)
 
-This retires the old AI relay. Run on the server over SSH as `ubuntu`, in order. Do not run it before the owner approves.
+This retires the old AI relay. Run the steps in order. Commands marked **server** run over SSH on the server as `ubuntu`; commands marked **laptop** run in the repository on your own machine. Do not run any of it before the owner approves.
 
-1. Tag and back up: note the current release and back up the live Nginx config.
+1. Back up (**server**): note the current release and copy the live Nginx config.
    ```sh
    ls /var/www/vizio/releases
    readlink /var/www/vizio/current
    sudo cp /etc/nginx/sites-available/vizio /etc/nginx/vizio-before-static.conf
    ```
-2. `sudo systemctl disable --now vizio-ai.service`
-3. `sudo rm /etc/systemd/system/vizio-ai.service`
-4. `sudo systemctl daemon-reload`
-5. Copy the new `ops/nginx-vizio.conf` to `/etc/nginx/sites-available/vizio`:
+2. Upload the new config (**laptop**):
    ```sh
-   scp -i "$VIZIO_SSH_KEY" ops/nginx-vizio.conf ubuntu@18.220.202.124:/tmp/vizio.conf   # laptop
-   sudo cp /tmp/vizio.conf /etc/nginx/sites-available/vizio                             # server
+   scp -i "$VIZIO_SSH_KEY" ops/nginx-vizio.conf ubuntu@18.220.202.124:/tmp/vizio.conf
    ```
-6. `sudo nginx -t`
-7. `sudo systemctl reload nginx`
-8. From the laptop, deploy the new app: `VIZIO_SSH_KEY=/absolute/path/to/your-key.pem ./ops/deploy-lightsail.sh`
-9. Verify that **https://vizio.bionicloud.net/** shows the new app.
-10. Rollback: relink `current` to the previous release directory noted in step 1 (see Rollback above) and restore the old config with `sudo cp /etc/nginx/vizio-before-static.conf /etc/nginx/sites-available/vizio && sudo nginx -t && sudo systemctl reload nginx`. The old config proxies `/api/ai` to a relay that no longer runs, so the AI routes stay dead after a rollback.
+3. Stage and test it before touching the relay (**server**). Nginx isn't reloaded yet, so the live site doesn't change:
+   ```sh
+   sudo cp /tmp/vizio.conf /etc/nginx/sites-available/vizio
+   sudo nginx -t
+   ```
+   If `nginx -t` fails, restore the backup and stop:
+   ```sh
+   sudo cp /etc/nginx/vizio-before-static.conf /etc/nginx/sites-available/vizio
+   sudo nginx -t
+   ```
+4. Retire the relay (**server**):
+   ```sh
+   sudo systemctl disable --now vizio-ai.service
+   sudo rm /etc/systemd/system/vizio-ai.service
+   sudo systemctl daemon-reload
+   ```
+5. Apply the new config (**server**):
+   ```sh
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+6. Deploy the new app (**laptop**):
+   ```sh
+   VIZIO_SSH_KEY=/absolute/path/to/your-key.pem ./ops/deploy-lightsail.sh
+   ```
+7. Verify that **https://vizio.bionicloud.net/** shows the new app, and that `http://18.220.202.124/` redirects to it.
+8. Rollback (**server**): relink `current` to the release noted in step 1 (see Rollback above), then restore the old config:
+   ```sh
+   sudo cp /etc/nginx/vizio-before-static.conf /etc/nginx/sites-available/vizio
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+   The old config proxies `/api/ai` to a relay that no longer runs, so the AI routes stay dead after a rollback.
 
 The Node runtime at `/opt/node-v24.21.0-linux-x64` (linked at `/usr/local/bin/node`) can be removed later, but removal is not required.
 

@@ -136,9 +136,17 @@ export const tooMuchCurrent: Rule = (ctx) => {
       names.length > 2
         ? `these ${names.length} parts from their`
         : `${joinList(names)} from ${names.length > 1 ? "their" : "its"}`;
-    const fix = battery
-      ? `Power ${whom} own ${battery.replace(/^the /, "")}, and wire the battery's − to ${join}.`
-      : `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`;
+    const pack = battery?.replace(/^the /, "");
+    // Suggesting more of the battery that's already overloaded: say "a
+    // second" one, and tell its − apart from the first pack's.
+    const again = pack !== undefined && pack === getPart(src.partType)?.name;
+    const movedNames =
+      names.length > 2 ? `these ${names.length} parts` : joinList(names);
+    const fix = !pack
+      ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
+      : again
+        ? `Power ${movedNames} from a second ${pack}, and wire the new pack's − to ${join}.`
+        : `Power ${whom} own ${pack}, and wire the battery's − to ${join}.`;
 
     out.push({
       id: warningId(

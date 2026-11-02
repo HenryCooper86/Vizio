@@ -322,6 +322,18 @@ describe("too-much-current: boards fed from a board", () => {
   });
 });
 
+describe("too-much-current fix copy (M)", () => {
+  it("asks for a second pack of the type that's overloaded", () => {
+    const b = builder();
+    const pack = b.add("aa-pack-4");
+    for (let i = 0; i < 2; i++) b.wire([b.add("sg90"), "vplus"], [pack, "plus"]);
+    const [c] = ofRule(b.design, "too-much-current");
+    expect(c.fix).toBe(
+      "Power SG90 micro servo from a second 4×AA battery pack, and wire the new pack's − to 4×AA battery pack's −.",
+    );
+  });
+});
+
 describe("missing-ground", () => {
   function unoToDriver() {
     const b = builder();

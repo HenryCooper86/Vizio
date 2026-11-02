@@ -10,6 +10,12 @@ const POWER_DOC =
 const RP1 = "https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf";
 const BRIEF =
   "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf";
+// Price history: the 4GB board launched at $60, then rose with memory costs
+// to $70 (December 2025), $85 (February 2026) and, with "$25" more on 4GB
+// Raspberry Pi 4 and 5 boards from 1 April 2026, $110 — the 4GB price in the
+// April 2026 product brief. The October 2026 rise changed only 2GB boards.
+const PRICES =
+  "https://www.raspberrypi.com/news/a-new-3gb-raspberry-pi-4-for-83-75-and-more-memory-driven-price-increases/";
 
 // "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant" (GPIO doc).
 const LOGIC: Figure = { value: 3.3, source: GPIO_DOC };
@@ -173,8 +179,8 @@ export const raspberryPi5: PartDef = {
     "computer",
     "board",
   ],
-  priceUsd: 110, // 4GB list price in the product brief
-  sources: [GPIO_DOC, POWER_DOC, RP1, BRIEF],
+  priceUsd: 110, // 4GB list price (product brief, April 2026; see PRICES)
+  sources: [GPIO_DOC, POWER_DOC, RP1, BRIEF, PRICES],
   settings: [
     {
       id: "usb",

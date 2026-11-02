@@ -42,7 +42,6 @@ describe("share links", () => {
 
   it("keeps the example car link short", async () => {
     const link = await encodeShare(obstacleCar(), BASE);
-    console.log("example car link length", link.length);
     expect(link.length).toBeLessThan(8000);
   });
 

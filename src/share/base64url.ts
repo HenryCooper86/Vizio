@@ -1,8 +1,6 @@
 /**
- * URL-safe base64 codecs for portable Vizio files. Standalone by design:
- * storage and export layers on both sides of the import boundary use it, so
- * it must never depend on either (that created a runtime initialization
- * cycle between the model store and project serialization).
+ * URL-safe base64 (RFC 4648 §5, no padding) for share-link payloads. Kept in
+ * its own module with no imports so share.ts and its tests can use it alone.
  */
 export function bytesToBase64Url(bytes: Uint8Array) {
   let binary = "";
