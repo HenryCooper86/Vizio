@@ -1,0 +1,271 @@
+// Electrical model of a design: which pins are joined (nets), which parts have
+// power, what voltage each net carries and what logic level each pin sees.
+// Every warning rule reads this.
+
+import type { Design, PinRef } from "../design/types";
+import { getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins } from "../parts/types";
+import type { PartDef, PinDef, SettingValues } from "../parts/types";
+
+export type NetPin = { ref: PinRef; def: PinDef; partType: string };
+export type Net = { id: string; pins: NetPin[]; wireIds: string[] };
+export type NetVolts = {
+  volts: number;
+  maxVolts: number;
+  estimate: boolean;
+  sources: NetPin[];
+};
+export type PowerState = {
+  poweredParts: Set<string>; // placed-part ids
+  netVolts: Map<string, NetVolts>; // by net id, only nets with a live source
+  levels: Map<string, number>; // resolved logic level per pin key `${part}:${pin}`
+};
+
+export function pinKey(r: PinRef): string {
+  return `${r.part}:${r.pin}`;
+}
+
+type PartInfo = {
+  id: string;
+  type: string;
+  def: PartDef;
+  settings: SettingValues;
+  pins: PinDef[];
+};
+
+function partInfos(d: Design): PartInfo[] {
+  const out: PartInfo[] = [];
+  for (const p of d.parts) {
+    const def = getPart(p.type);
+    if (!def) continue;
+    const settings = { ...defaultSettings(def), ...p.settings };
+    out.push({
+      id: p.id,
+      type: p.type,
+      def,
+      settings,
+      pins: resolvePins(def, settings),
+    });
+  }
+  return out;
+}
+
+/**
+ * Union-find over wires and each part's tie groups. A net is every pin joined
+ * to at least one wired pin; unwired, untied pins are in no net.
+ */
+export function buildNets(d: Design): Net[] {
+  const infos = partInfos(d);
+  const known = new Set<string>();
+  for (const p of infos)
+    for (const pin of p.pins) known.add(pinKey({ part: p.id, pin: pin.id }));
+
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    let root = k;
+    while (parent.get(root) !== root) root = parent.get(root)!;
+    // Path compression.
+    let cur = k;
+    while (cur !== root) {
+      const next = parent.get(cur)!;
+      parent.set(cur, root);
+      cur = next;
+    }
+    return root;
+  };
+  const union = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent.set(rb, ra);
+  };
+  for (const k of known) parent.set(k, k);
+
+  const wired = new Set<string>();
+  for (const w of d.wires) {
+    const ends = [pinKey(w.a), pinKey(w.b)].filter((k) => known.has(k));
+    for (const k of ends) wired.add(k);
+    if (ends.length === 2) union(ends[0], ends[1]);
+  }
+  for (const p of infos) {
+    for (const group of p.def.ties ?? []) {
+      const keys = group
+        .map((pin) => pinKey({ part: p.id, pin }))
+        .filter((k) => known.has(k));
+      for (let i = 1; i < keys.length; i++) union(keys[0], keys[i]);
+    }
+  }
+
+  const liveRoots = new Set([...wired].map(find));
+  // Pins in design order (part order, then the part's own pin order).
+  const byRoot = new Map<string, Net>();
+  for (const p of infos) {
+    for (const def of p.pins) {
+      const ref = { part: p.id, pin: def.id };
+      const root = find(pinKey(ref));
+      if (!liveRoots.has(root)) continue;
+      let net = byRoot.get(root);
+      if (!net) {
+        net = { id: `net:${pinKey(ref)}`, pins: [], wireIds: [] };
+        byRoot.set(root, net);
+      }
+      net.pins.push({ ref, def, partType: p.type });
+    }
+  }
+  for (const w of d.wires) {
+    const end = [pinKey(w.a), pinKey(w.b)].find((k) => known.has(k));
+    if (end) byRoot.get(find(end))!.wireIds.push(w.id);
+  }
+  return [...byRoot.values()];
+}
+
+// L298N: the +5V terminal is a 78M05 output only with the 5V-EN jumper fitted
+// and a +12V supply of 12 V or less (module docs). Hard-coded here by design;
+// the part data has no field for "output only below an input voltage".
+const L298N = "l298n";
+const L298N_5V = "5v";
+const L298N_VS = "vs";
+const L298N_MAX_VS = 12;
+
+/** Highest source wins; all live sources are kept for conflict checks. */
+function netVoltsOf(sources: NetPin[]): NetVolts | undefined {
+  let best: NetPin | undefined;
+  let bestMax = -Infinity;
+  let bestVolts = -Infinity;
+  for (const s of sources) {
+    const v = s.def.volts ?? s.def.maxVolts;
+    const m = s.def.maxVolts ?? s.def.volts;
+    if (!v || !m) continue;
+    if (m.value > bestMax || (m.value === bestMax && v.value > bestVolts)) {
+      best = s;
+      bestMax = m.value;
+      bestVolts = v.value;
+    }
+  }
+  if (!best) return undefined;
+  const v = (best.def.volts ?? best.def.maxVolts)!;
+  const m = (best.def.maxVolts ?? best.def.volts)!;
+  return {
+    volts: v.value,
+    maxVolts: m.value,
+    estimate: Boolean(v.estimate || m.estimate),
+    sources,
+  };
+}
+
+/**
+ * Fixed point over the set of live source pins, starting from none:
+ *   powered(part) ← intrinsic reasons + feeding pins on a net with another live pin
+ *   live(pin)     ← power-out on a powered part, or power-rail on a part powered
+ *                   by something other than that rail (else it's a sink)
+ * The L298N +5V reads the +12V net's voltage from the previous pass. Stops when
+ * the live set no longer changes, after at most parts.length + 1 passes.
+ */
+export function analyzePower(d: Design, nets: Net[]): PowerState {
+  const infos = partInfos(d);
+  const netOfPin = new Map<string, Net>();
+  for (const n of nets) for (const p of n.pins) netOfPin.set(pinKey(p.ref), n);
+
+  // Pins whose live net powers the part. Parts that mark none (regulators,
+  // drivers, sensors) are powered through any power-in pin.
+  const feeders = new Map<string, PinDef[]>();
+  for (const p of infos) {
+    const marked = p.pins.filter(
+      (x) => x.powersPart && (x.kind === "power-in" || x.kind === "power-rail"),
+    );
+    feeders.set(
+      p.id,
+      marked.length ? marked : p.pins.filter((x) => x.kind === "power-in"),
+    );
+  }
+  const infoById = new Map(infos.map((p) => [p.id, p]));
+
+  const voltsByNet = (live: Set<string>) => {
+    const out = new Map<string, NetVolts>();
+    for (const n of nets) {
+      const sources = n.pins.filter((p) => live.has(pinKey(p.ref)));
+      const v = sources.length ? netVoltsOf(sources) : undefined;
+      if (v) out.set(n.id, v);
+    }
+    return out;
+  };
+
+  const poweredBy = (live: Set<string>) => {
+    const reasons = new Map<string, Set<string>>();
+    for (const p of infos) {
+      const r = new Set<string>();
+      if (p.def.alwaysPowered) r.add("@always");
+      if (p.def.poweredBySetting && p.settings[p.def.poweredBySetting] === true)
+        r.add("@setting");
+      for (const f of feeders.get(p.id) ?? []) {
+        const self = pinKey({ part: p.id, pin: f.id });
+        const net = netOfPin.get(self);
+        if (
+          net?.pins.some(
+            (x) => pinKey(x.ref) !== self && live.has(pinKey(x.ref)),
+          )
+        )
+          r.add(f.id);
+      }
+      if (r.size) reasons.set(p.id, r);
+    }
+    return reasons;
+  };
+
+  const liveFrom = (
+    reasons: Map<string, Set<string>>,
+    prev: Map<string, NetVolts>,
+  ) => {
+    const live = new Set<string>();
+    for (const n of nets) {
+      for (const np of n.pins) {
+        const r = reasons.get(np.ref.part);
+        let on = false;
+        if (np.partType === L298N && np.def.id === L298N_5V) {
+          const p = infoById.get(np.ref.part)!;
+          const vs = netOfPin.get(pinKey({ part: np.ref.part, pin: L298N_VS }));
+          const supply = vs && prev.get(vs.id);
+          on =
+            np.def.kind === "power-out" &&
+            p.settings.reg5v === true &&
+            !!supply &&
+            supply.maxVolts <= L298N_MAX_VS;
+        } else if (np.def.kind === "power-out") {
+          on = !!r;
+        } else if (np.def.kind === "power-rail") {
+          on = !!r && [...r].some((x) => x !== np.def.id);
+        }
+        if (on) live.add(pinKey(np.ref));
+      }
+    }
+    return live;
+  };
+
+  let live = new Set<string>();
+  for (let pass = 0; pass < infos.length + 1; pass++) {
+    const next = liveFrom(poweredBy(live), voltsByNet(live));
+    const same = next.size === live.size && [...next].every((k) => live.has(k));
+    live = next;
+    if (same) break;
+  }
+
+  const reasons = poweredBy(live);
+  const netVolts = voltsByNet(live);
+  const levels = new Map<string, number>();
+  for (const p of infos) {
+    for (const pin of p.pins) {
+      if (!pin.logic) continue;
+      const key = pinKey({ part: p.id, pin: pin.id });
+      if ("value" in pin.logic) {
+        levels.set(key, pin.logic.value);
+        continue;
+      }
+      const net = netOfPin.get(
+        pinKey({ part: p.id, pin: pin.logic.followsPin }),
+      );
+      const v = net && netVolts.get(net.id);
+      if (v) levels.set(key, v.volts);
+    }
+  }
+
+  return { poweredParts: new Set(reasons.keys()), netVolts, levels };
+}

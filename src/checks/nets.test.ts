@@ -1,0 +1,320 @@
+import { describe, expect, it } from "vitest";
+import { addPart, addWire, setSetting } from "../design/commands";
+import { newDesign } from "../design/schema";
+import type { Design, PinRef } from "../design/types";
+import { analyzePower, buildNets, pinKey } from "./nets";
+import type { Net, PowerState } from "./nets";
+
+// Small builder over the design commands so each test reads as a wiring list.
+function builder() {
+  let d: Design = newDesign();
+  const at = { x: 0, y: 0 };
+  return {
+    add(
+      type: string,
+      settings: Record<string, boolean | number | string> = {},
+    ) {
+      const r = addPart(d, type, at);
+      d = r.design;
+      for (const [k, v] of Object.entries(settings)) {
+        const next = setSetting(d, r.partId, k, v);
+        if (
+          next === d &&
+          d.parts.find((p) => p.id === r.partId)!.settings[k] !== v
+        ) {
+          throw new Error(`setting ${k}=${String(v)} rejected`);
+        }
+        d = next;
+      }
+      return r.partId;
+    },
+    wire(a: [string, string], b: [string, string]) {
+      const r = addWire(
+        d,
+        { part: a[0], pin: a[1] },
+        { part: b[0], pin: b[1] },
+      );
+      if (!r.wireId)
+        throw new Error(`wire ${a.join(":")} → ${b.join(":")} rejected`);
+      d = r.design;
+      return r.wireId;
+    },
+    get design() {
+      return d;
+    },
+  };
+}
+
+function analyze(d: Design): { nets: Net[]; power: PowerState } {
+  const nets = buildNets(d);
+  return { nets, power: analyzePower(d, nets) };
+}
+
+const ref = (part: string, pin: string): PinRef => ({ part, pin });
+
+function netOf(nets: Net[], r: PinRef): Net | undefined {
+  return nets.find((n) =>
+    n.pins.some((p) => p.ref.part === r.part && p.ref.pin === r.pin),
+  );
+}
+
+function voltsOn(nets: Net[], power: PowerState, r: PinRef) {
+  const net = netOf(nets, r);
+  return net ? power.netVolts.get(net.id) : undefined;
+}
+
+const sourceKeys = (v: { sources: { ref: PinRef }[] } | undefined) =>
+  (v?.sources ?? []).map((s) => pinKey(s.ref)).sort();
+
+describe("pinKey", () => {
+  it("joins part and pin", () => {
+    expect(pinKey({ part: "p1", pin: "5v" })).toBe("p1:5v");
+  });
+});
+
+describe("buildNets", () => {
+  it("ties join GND pins", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    const drv = b.add("l298n");
+    const w1 = b.wire([uno, "gnd1"], [hc, "gnd"]);
+    const w2 = b.wire([uno, "gnd3"], [drv, "gnd"]);
+    const nets = buildNets(b.design);
+    const gnd = nets.filter((n) => n.pins.some((p) => p.def.kind === "ground"));
+    expect(gnd).toHaveLength(1);
+    const keys = gnd[0].pins.map((p) => pinKey(p.ref)).sort();
+    // gnd2 is unwired but tied to the wired GND pins, so it belongs to the net.
+    expect(keys).toEqual(
+      [
+        `${uno}:gnd1`,
+        `${uno}:gnd2`,
+        `${uno}:gnd3`,
+        `${hc}:gnd`,
+        `${drv}:gnd`,
+      ].sort(),
+    );
+    expect([...gnd[0].wireIds].sort()).toEqual([w1, w2].sort());
+    expect(gnd[0].pins.find((p) => p.ref.part === uno)!.partType).toBe(
+      "arduino-uno-r3",
+    );
+  });
+
+  it("unconnected pins are not nets", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    b.add("hc-sr04");
+    expect(buildNets(b.design)).toEqual([]);
+    const hc2 = b.add("hc-sr04");
+    b.wire([uno, "d12"], [hc2, "echo"]);
+    const nets = buildNets(b.design);
+    expect(nets).toHaveLength(1);
+    expect(nets[0].pins.map((p) => pinKey(p.ref)).sort()).toEqual(
+      [`${uno}:d12`, `${hc2}:echo`].sort(),
+    );
+  });
+
+  it("separate wires stay separate nets", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([uno, "d12"], [hc, "echo"]);
+    b.wire([uno, "d13"], [hc, "trig"]);
+    const nets = buildNets(b.design);
+    expect(nets).toHaveLength(2);
+    expect(new Set(nets.map((n) => n.id)).size).toBe(2);
+  });
+});
+
+describe("analyzePower", () => {
+  it("usb-powered uno rail is a source", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([uno, "5v"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(uno)).toBe(true);
+    const v = voltsOn(nets, power, ref(hc, "vcc"));
+    expect(v?.volts).toBe(5);
+    expect(v?.maxVolts).toBe(5);
+    expect(sourceKeys(v)).toEqual([`${uno}:5v`]);
+  });
+
+  it("uno with usb off is unpowered until VIN gets 9V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-6");
+    const hc = b.add("hc-sr04");
+    b.wire([uno, "5v"], [hc, "vcc"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    let r = analyze(b.design);
+    expect(r.power.poweredParts.has(uno)).toBe(false);
+    expect(voltsOn(r.nets, r.power, ref(hc, "vcc"))).toBeUndefined();
+
+    b.wire([pack, "plus"], [uno, "vin"]);
+    r = analyze(b.design);
+    expect(r.power.poweredParts.has(uno)).toBe(true);
+    expect(voltsOn(r.nets, r.power, ref(uno, "vin"))?.volts).toBe(9);
+    // Powered through VIN, the 5V rail is a live source.
+    const v = voltsOn(r.nets, r.power, ref(hc, "vcc"));
+    expect(v?.volts).toBe(5);
+    expect(sourceKeys(v)).toEqual([`${uno}:5v`]);
+  });
+
+  it("uno 5V fed from external 5V powers the uno and is a sink", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-6");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const hc = b.add("hc-sr04");
+    b.wire([pack, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [uno, "5v"]);
+    b.wire([uno, "5v"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(buck)).toBe(true);
+    expect(power.poweredParts.has(uno)).toBe(true);
+    const v = voltsOn(nets, power, ref(uno, "5v"));
+    expect(v?.volts).toBe(5);
+    expect(sourceKeys(v)).toEqual([`${buck}:out_plus`]);
+  });
+
+  it("L298N 5V is a source only with jumper and ≤12V supply", () => {
+    // 2S LiPo (8.4 V max) on +12V with the jumper fitted: 5V is a source.
+    {
+      const b = builder();
+      const lipo = b.add("lipo-2s");
+      const drv = b.add("l298n");
+      const hc = b.add("hc-sr04");
+      b.wire([lipo, "plus"], [drv, "vs"]);
+      b.wire([drv, "5v"], [hc, "vcc"]);
+      const { nets, power } = analyze(b.design);
+      const vs = voltsOn(nets, power, ref(drv, "vs"));
+      expect(vs?.volts).toBe(7.4);
+      expect(vs?.maxVolts).toBe(8.4);
+      const v = voltsOn(nets, power, ref(drv, "5v"));
+      expect(v?.volts).toBe(5);
+      expect(sourceKeys(v)).toEqual([`${drv}:5v`]);
+      expect(power.levels.get(pinKey(ref(hc, "echo")))).toBe(5);
+    }
+    // An LM2596 set to 14 V on +12V: over the 12 V threshold, not a source.
+    {
+      const b = builder();
+      const lipo = b.add("lipo-2s");
+      const buck = b.add("lm2596", { outVolts: 14 });
+      const drv = b.add("l298n");
+      const hc = b.add("hc-sr04");
+      b.wire([lipo, "plus"], [buck, "in_plus"]);
+      b.wire([buck, "out_plus"], [drv, "vs"]);
+      b.wire([drv, "5v"], [hc, "vcc"]);
+      const { nets, power } = analyze(b.design);
+      expect(voltsOn(nets, power, ref(drv, "vs"))?.maxVolts).toBe(14);
+      expect(voltsOn(nets, power, ref(drv, "5v"))).toBeUndefined();
+      expect(power.levels.has(pinKey(ref(hc, "echo")))).toBe(false);
+    }
+    // Jumper removed: 5V is an input, not a source.
+    {
+      const b = builder();
+      const lipo = b.add("lipo-2s");
+      const drv = b.add("l298n", { reg5v: false });
+      const hc = b.add("hc-sr04");
+      b.wire([lipo, "plus"], [drv, "vs"]);
+      b.wire([drv, "5v"], [hc, "vcc"]);
+      const { nets, power } = analyze(b.design);
+      expect(voltsOn(nets, power, ref(drv, "vs"))?.volts).toBe(7.4);
+      expect(voltsOn(nets, power, ref(drv, "5v"))).toBeUndefined();
+    }
+  });
+
+  it("HC-SR04 echo level follows its VCC net", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const hc5 = b.add("hc-sr04");
+    const hc3 = b.add("hc-sr04");
+    const loose = b.add("hc-sr04");
+    b.wire([uno, "5v"], [hc5, "vcc"]);
+    b.wire([esp, "3v3"], [hc3, "vcc"]);
+    const { power } = analyze(b.design);
+    expect(power.levels.get(`${hc5}:echo`)).toBe(5);
+    expect(power.levels.get(`${hc5}:trig`)).toBe(5);
+    expect(power.levels.get(`${hc3}:echo`)).toBe(3.3);
+    // VCC not wired: the level is unknown.
+    expect(power.levels.has(`${loose}:echo`)).toBe(false);
+    // Numeric logic figures give their value, wired or not.
+    expect(power.levels.get(`${uno}:d12`)).toBe(5);
+    expect(power.levels.get(`${esp}:gpio18`)).toBe(3.3);
+  });
+
+  it("level shifter LV side resolves to LV rail", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([esp, "3v3"], [ls, "lv"]);
+    b.wire([uno, "5v"], [ls, "hv"]);
+    const { power } = analyze(b.design);
+    for (const n of [1, 2, 3, 4]) {
+      expect(power.levels.get(`${ls}:lv${n}`)).toBe(3.3);
+      expect(power.levels.get(`${ls}:hv${n}`)).toBe(5);
+    }
+  });
+
+  it("battery packs follow their cell setting", () => {
+    const b = builder();
+    const pack = b.add("aa-pack-4", { cells: "nimh" });
+    const hc = b.add("hc-sr04");
+    b.wire([pack, "plus"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(pack)).toBe(true);
+    const v = voltsOn(nets, power, ref(hc, "vcc"));
+    expect(v?.volts).toBe(4.8);
+    expect(v?.maxVolts).toBe(4.8);
+  });
+
+  it("keeps every source and reports the highest", () => {
+    const b = builder();
+    const lipo = b.add("lipo-2s");
+    const pack = b.add("aa-pack-4");
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [hc, "vcc"]);
+    b.wire([pack, "plus"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    const v = voltsOn(nets, power, ref(hc, "vcc"));
+    expect(sourceKeys(v)).toEqual([`${lipo}:plus`, `${pack}:plus`].sort());
+    expect(v?.volts).toBe(7.4);
+    expect(v?.maxVolts).toBe(8.4);
+    expect(v?.estimate).toBe(false);
+  });
+
+  it("terminates on two unpowered rails feeding each other", () => {
+    const b = builder();
+    const a = b.add("arduino-uno-r3", { usb: false });
+    const c = b.add("arduino-uno-r3", { usb: false });
+    b.wire([a, "5v"], [c, "5v"]);
+    b.wire([a, "3v3"], [c, "vin"]);
+    b.wire([c, "3v3"], [a, "vin"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.size).toBe(0);
+    expect(voltsOn(nets, power, ref(a, "5v"))).toBeUndefined();
+  });
+
+  it("a board powered elsewhere feeds a board powered only by its rail", () => {
+    const b = builder();
+    const a = b.add("arduino-uno-r3");
+    const c = b.add("arduino-uno-r3", { usb: false });
+    b.wire([a, "5v"], [c, "5v"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(c)).toBe(true);
+    expect(sourceKeys(voltsOn(nets, power, ref(a, "5v")))).toEqual([`${a}:5v`]);
+  });
+
+  it("an unpowered part's outputs are not sources", () => {
+    const b = builder();
+    const buck = b.add("lm2596");
+    const hc = b.add("hc-sr04");
+    b.wire([buck, "out_plus"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(buck)).toBe(false);
+    expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
+  });
+});
