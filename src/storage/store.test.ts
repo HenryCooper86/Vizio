@@ -75,4 +75,46 @@ describe("storage", () => {
       if (!k.startsWith("vizio-maker-v1:")) expect(["old-app:thing", "other", "c"]).toContain(k);
     }
   });
+
+  describe("unreadable index", () => {
+    function seeded() {
+      const s = memory();
+      const a = newDesign("A");
+      const b = newDesign("B");
+      saveDesign(a, s);
+      saveDesign(b, s);
+      s.setItem("vizio-maker-v1:index", "{broken");
+      return { s, a, b };
+    }
+
+    it("rebuilds the list by scanning, without writing", () => {
+      const { s, a, b } = seeded();
+      const before = [...s.data.entries()];
+      expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+      expect([...s.data.entries()]).toEqual(before);
+    });
+
+    it("keeps every design listed after a save, and backs up the corrupt value", () => {
+      const { s, a, b } = seeded();
+      const c = newDesign("C");
+      expect(saveDesign(c, s)).toEqual({ ok: true });
+      expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id, c.id].sort());
+      expect(s.getItem("vizio-maker-v1:index.corrupt")).toBe("{broken");
+    });
+
+    it("keeps the first backup and rebuilds on delete", () => {
+      const { s, a, b } = seeded();
+      s.setItem("vizio-maker-v1:index.corrupt", "first");
+      deleteDesign(a.id, s);
+      expect(s.getItem("vizio-maker-v1:index.corrupt")).toBe("first");
+      expect(listDesigns(s).map((x) => x.id)).toEqual([b.id]);
+    });
+
+    it("scan ignores foreign keys and corrupt records", () => {
+      const { s, a, b } = seeded();
+      s.setItem("old-app:design:x", JSON.stringify(newDesign("Foreign")));
+      s.setItem("vizio-maker-v1:design:bad", "{nope");
+      expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+    });
+  });
 });

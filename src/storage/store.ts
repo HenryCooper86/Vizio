@@ -18,19 +18,43 @@ function defaultStorage(): Storage | null {
   }
 }
 
-function readIndex(s: Storage): DesignSummary[] | null {
-  try {
-    const raw = s.getItem(INDEX_KEY);
-    if (raw === null) return [];
-    const v = JSON.parse(raw);
-    if (!Array.isArray(v)) return null;
-    return v.filter(
-      (e): e is DesignSummary =>
-        !!e && typeof e.id === "string" && typeof e.name === "string" && typeof e.updatedAt === "string",
-    );
-  } catch {
-    return null;
+const DESIGN_PREFIX = `${PREFIX}design:`;
+const CORRUPT_KEY = `${PREFIX}index.corrupt`;
+
+type IndexRead = { entries: DesignSummary[]; rebuilt: boolean; raw: string | null };
+
+function scanDesigns(s: Storage): DesignSummary[] {
+  const out: DesignSummary[] = [];
+  for (let i = 0; i < s.length; i++) {
+    const k = s.key(i);
+    if (!k || !k.startsWith(DESIGN_PREFIX)) continue;
+    const d = loadDesign(k.slice(DESIGN_PREFIX.length), s);
+    if (d) out.push({ id: d.id, name: d.name, updatedAt: d.updatedAt });
   }
+  return out;
+}
+
+function readIndex(s: Storage): IndexRead {
+  let raw: string | null = null;
+  try {
+    raw = s.getItem(INDEX_KEY);
+    if (raw === null) return { entries: [], rebuilt: false, raw };
+    const v = JSON.parse(raw);
+    if (
+      Array.isArray(v) &&
+      v.every((e) => e && typeof e.id === "string" && typeof e.name === "string" && typeof e.updatedAt === "string")
+    ) {
+      return { entries: v as DesignSummary[], rebuilt: false, raw };
+    }
+  } catch {
+    /* fall through to rebuild */
+  }
+  return { entries: scanDesigns(s), rebuilt: true, raw };
+}
+
+function writeIndex(s: Storage, r: IndexRead, entries: DesignSummary[]): void {
+  if (r.rebuilt && r.raw !== null && s.getItem(CORRUPT_KEY) === null) s.setItem(CORRUPT_KEY, r.raw);
+  s.setItem(INDEX_KEY, JSON.stringify(entries));
 }
 
 export function loadDesign(id: string, storage?: Storage): Design | null {
@@ -49,7 +73,7 @@ export function listDesigns(storage?: Storage): DesignSummary[] {
   try {
     const s = storage ?? defaultStorage();
     if (!s) return [];
-    const index = readIndex(s) ?? [];
+    const index = readIndex(s).entries;
     const out: DesignSummary[] = [];
     for (const e of index) {
       const d = loadDesign(e.id, s);
@@ -66,13 +90,12 @@ export function saveDesign(d: Design, storage?: Storage): SaveResult {
     const s = storage ?? defaultStorage();
     if (!s) return { ok: false, message: SAVE_FAILED };
     const saved: Design = { ...d, updatedAt: new Date().toISOString() };
-    const index = readIndex(s);
+    const r = readIndex(s);
     s.setItem(designKey(saved.id), JSON.stringify(saved));
     const summary = { id: saved.id, name: saved.name, updatedAt: saved.updatedAt };
-    // An unreadable index is rebuilt from this entry only; other records stay on disk.
-    const next = (index ?? []).filter((e) => e.id !== saved.id);
+    const next = r.entries.filter((e) => e.id !== saved.id);
     next.push(summary);
-    s.setItem(INDEX_KEY, JSON.stringify(next));
+    writeIndex(s, r, next);
     return { ok: true };
   } catch {
     return { ok: false, message: SAVE_FAILED };
@@ -84,8 +107,8 @@ export function deleteDesign(id: string, storage?: Storage): void {
     const s = storage ?? defaultStorage();
     if (!s) return;
     s.removeItem(designKey(id));
-    const index = readIndex(s);
-    if (index) s.setItem(INDEX_KEY, JSON.stringify(index.filter((e) => e.id !== id)));
+    const r = readIndex(s);
+    writeIndex(s, r, r.entries.filter((e) => e.id !== id));
   } catch {
     /* ignore */
   }
