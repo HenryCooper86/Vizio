@@ -1,8 +1,13 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, renameDesign } from "./design/commands";
 import type { Design } from "./design/types";
+import { newDesign } from "./design/schema";
 import { obstacleCar } from "./examples/obstacleCar";
+import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
+import { lastOpenedId, loadDesign, saveDesign, setLastOpened } from "./storage/store";
+import { DesignsDialog } from "./ui/DesignsDialog";
+import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { Diagram } from "./ui/Diagram";
 import { Library } from "./ui/Library";
@@ -24,9 +29,97 @@ function dropPoint(d: Design, center: { x: number; y: number }) {
   return at;
 }
 
-export default function App({ initial, store }: { initial?: Design; store?: StoreLike } = {}) {
-  const [start] = useState(() => initial ?? obstacleCar());
-  const d = useDesign(start, { store });
+type Notice = { kind: "info" | "error"; text: string };
+type Props = {
+  initial?: Design;
+  store?: StoreLike;
+  getHash?: () => string;
+  clearHash?: () => void;
+};
+
+const defaultGetHash = () => window.location.hash;
+const defaultClearHash = () => window.history.replaceState(null, "", window.location.pathname + window.location.search);
+
+/** Synchronous part of startup: legacy notice, or the last opened design (or a first-visit example). */
+function openSaved(): Design {
+  const id = lastOpenedId();
+  let d = id ? loadDesign(id) : null;
+  if (!d) {
+    d = obstacleCar();
+    saveDesign(d);
+  }
+  setLastOpened(d.id);
+  return d;
+}
+
+export default function App({ initial, store, getHash = defaultGetHash, clearHash = defaultClearHash }: Props = {}) {
+  const [boot] = useState(() => {
+    if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment> };
+    const fragment = classifyFragment(getHash());
+    // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
+    const design = fragment.kind === "design" ? newDesign() : openSaved();
+    return { design, fragment };
+  });
+  const d = useDesign(boot.design, { store, readOnly: boot.fragment.kind === "design" });
+  const [shared, setShared] = useState(boot.fragment.kind === "design");
+  const [notice, setNotice] = useState<Notice | null>(
+    boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE } : null,
+  );
+  const [designsOpen, setDesignsOpen] = useState(false);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const designsBtn = useRef<HTMLButtonElement>(null);
+  const loadRef = useRef(d.load);
+  loadRef.current = d.load;
+
+  useEffect(() => {
+    if (boot.fragment.kind !== "design") return;
+    let live = true;
+    decodeShare(boot.fragment.payload).then(
+      (design) => {
+        if (live) loadRef.current(design, { readOnly: true });
+      },
+      (e: unknown) => {
+        if (!live) return;
+        setShared(false);
+        setNotice({ kind: "error", text: e instanceof Error ? e.message : "This link can't be opened." });
+        loadRef.current(openSaved(), { readOnly: false });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [boot]);
+
+  const openDesign = (design: Design) => {
+    setShared(false);
+    setLastOpened(design.id);
+    d.load(design, { readOnly: false });
+  };
+
+  const makeCopy = () => {
+    const now = new Date().toISOString();
+    const copy: Design = { ...d.design, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+    const r = saveDesign(copy);
+    if (!r.ok) {
+      setNotice({ kind: "error", text: r.message });
+      return;
+    }
+    clearHash();
+    openDesign(copy);
+  };
+
+  const share = async () => {
+    const link = await encodeShare(d.design, window.location.origin + window.location.pathname);
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(link);
+      setShareLink(null);
+      setNotice({ kind: "info", text: "Link copied" });
+    } catch {
+      setShareLink(link);
+    }
+  };
+
   const [drawer, setDrawer] = useState(false);
   const warnings = useMemo(() => runChecks(d.design), [d.design]);
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
@@ -36,14 +129,63 @@ export default function App({ initial, store }: { initial?: Design; store?: Stor
     <div className="app">
       <TopBar
         name={d.design.name}
+        readOnly={d.readOnly}
         onRename={(name) => d.apply(renameDesign(d.design, name))}
-        canUndo={d.history.past.length > 0}
-        canRedo={d.history.future.length > 0}
+        canUndo={d.history.past.length > 0 && !d.readOnly}
+        canRedo={d.history.future.length > 0 && !d.readOnly}
         onUndo={d.undo}
         onRedo={d.redo}
         saveState={d.saveState}
         saveMessage={d.saveMessage}
         onOpenLibrary={() => setDrawer(true)}
+        onOpenDesigns={() => setDesignsOpen(true)}
+        onShare={() => void share()}
+        designsRef={designsBtn}
+      />
+      {shared && <ShareBanner onCopy={makeCopy} />}
+      {notice && (
+        <div
+          className={`notice notice-${notice.kind}`}
+          role={notice.kind === "error" ? "alert" : undefined}
+          aria-live={notice.kind === "error" ? undefined : "polite"}
+        >
+          <p>{notice.text}</p>
+          <button type="button" className="icon-btn" onClick={() => setNotice(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+      {shareLink && (
+        <div className="share-popover">
+          <label>
+            Copy this link
+            <input
+              readOnly
+              value={shareLink}
+              autoFocus
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </label>
+          <button type="button" className="icon-btn" onClick={() => setShareLink(null)}>
+            Close
+          </button>
+        </div>
+      )}
+      <DesignsDialog
+        open={designsOpen}
+        currentId={d.design.id}
+        onOpenDesign={openDesign}
+        onRenameCurrent={(name) => d.apply(renameDesign(d.design, name))}
+        onDeletedCurrent={() => {
+          const car = obstacleCar();
+          saveDesign(car);
+          openDesign(car);
+        }}
+        onNotice={(text) => setNotice({ kind: "error", text })}
+        onClose={() => {
+          setDesignsOpen(false);
+          designsBtn.current?.focus();
+        }}
       />
       <div className="body">
         <Library

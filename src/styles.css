@@ -227,3 +227,22 @@ button, input, select { font: inherit; color: inherit; }
 .warn-tag { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .warn-none { margin: 0 0 6px; }
 .warn-footer { margin: 8px 0 0; color: var(--muted); font-size: 0.78rem; }
+
+.share-banner, .notice, .share-popover {
+  display: flex; align-items: center; gap: 12px; padding: 6px 16px;
+  background: var(--panel); border-bottom: 1px solid var(--line); font-size: 0.9rem;
+}
+.share-banner p, .notice p { margin: 0; flex: 1; }
+.notice-error { color: #9b2c2c; }
+.share-popover input { margin-left: 8px; width: min(420px, 60vw); }
+.designs-dialog { width: min(560px, calc(100vw - 32px)); max-height: 80vh; overflow-y: auto; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; }
+.designs-dialog h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.design-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 6px; }
+.design-list li { display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap; }
+.design-actions, .dialog-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.design-item-name em { color: var(--muted); font-style: normal; }
+.dialog-error { color: #9b2c2c; margin: 0 0 8px; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.confirm p { margin: 0; flex: 1 0 100%; }
+.file-btn { position: relative; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }

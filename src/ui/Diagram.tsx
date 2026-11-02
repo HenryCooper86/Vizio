@@ -448,8 +448,8 @@ export function Diagram(props: DiagramProps) {
         onSelect={props.onSelect}
         focusRequest={cardFocus}
       />
-      {design.parts.length === 0 && (
-        <p className="diagram-empty">No parts yet. Add parts from the parts library to start.</p>
+      {design.parts.length === 0 && !readOnly && (
+        <p className="diagram-empty">Add parts from the library on the left, then drag between pins to wire them.</p>
       )}
       <div className="diagram-tools">
         <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={() => zoomBy(1 / BUTTON_ZOOM)}>

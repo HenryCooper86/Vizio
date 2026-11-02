@@ -1,0 +1,157 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
+import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened } from "../storage/store";
+import { newDesign } from "../design/schema";
+import { obstacleCar } from "../examples/obstacleCar";
+
+beforeEach(() => localStorage.clear());
+
+const noHash = { getHash: () => "", clearHash: vi.fn() };
+
+async function sharedHash() {
+  const d = obstacleCar();
+  const url = await encodeShare(d, "http://x/");
+  return { d, hash: url.slice(url.indexOf("#")) };
+}
+
+describe("startup", () => {
+  it("first visit opens the example car", async () => {
+    render(<App {...noHash} />);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
+    expect(listDesigns()).toHaveLength(1);
+    expect(lastOpenedId()).toBe(listDesigns()[0].id);
+  });
+
+  it("reopens the last opened design", () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    setLastOpened(mine.id);
+    render(<App {...noHash} />);
+    expect(lastOpenedId()).toBe(mine.id);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Mine");
+  });
+
+  it("shared link opens read-only and editing controls are disabled", async () => {
+    const { hash } = await sharedHash();
+    render(<App getHash={() => hash} clearHash={vi.fn()} />);
+    expect(await screen.findByText("You're viewing a shared design.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Design name")).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Make my own copy" })).toBeInTheDocument();
+    expect(listDesigns()).toHaveLength(0);
+    expect(lastOpenedId()).toBeNull();
+  });
+
+  it("make my own copy saves a new design and the original id is untouched", async () => {
+    const { d, hash } = await sharedHash();
+    const clearHash = vi.fn();
+    render(<App getHash={() => hash} clearHash={clearHash} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Make my own copy" }));
+    expect(clearHash).toHaveBeenCalled();
+    const saved = listDesigns();
+    expect(saved).toHaveLength(1);
+    expect(saved[0].id).not.toBe(d.id);
+    expect(saved[0].name).toBe(d.name);
+    expect(lastOpenedId()).toBe(saved[0].id);
+    expect(loadDesign(d.id)).toBeNull();
+    expect(screen.queryByText("You're viewing a shared design.")).toBeNull();
+    expect(screen.getByLabelText("Design name")).not.toHaveAttribute("readonly");
+  });
+
+  it("legacy link shows the notice and opens normally", async () => {
+    render(<App getHash={() => "#c=abc"} clearHash={vi.fn()} />);
+    expect(screen.getByText(LEGACY_LINK_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
+    await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(LEGACY_LINK_MESSAGE)).toBeNull();
+  });
+
+  it("bad link shows the error", async () => {
+    render(<App getHash={() => "#d=!!!"} clearHash={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/This link/);
+    await waitFor(() => expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car"));
+    expect(screen.getByLabelText("Design name")).not.toHaveAttribute("readonly");
+  });
+});
+
+describe("designs dialog", () => {
+  it("delete asks for confirmation", async () => {
+    const other = newDesign("Other");
+    saveDesign(other);
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete Other" }));
+    expect(within(dlg).getByText(`Delete "Other"? This can't be undone.`)).toBeInTheDocument();
+    expect(loadDesign(other.id)).not.toBeNull();
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    expect(loadDesign(other.id)).toBeNull();
+  });
+
+  it("new, open and rename", async () => {
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "New design" }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Untitled robot");
+    expect(listDesigns()).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Open Obstacle-avoiding car" }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Rename Untitled robot" }));
+    const field = screen.getByLabelText("New name");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Bot{Enter}");
+    expect(listDesigns().map((d) => d.name)).toContain("Bot");
+  });
+
+  it("imports a JSON file and shows errors inline", async () => {
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const input = screen.getByLabelText("Import JSON") as HTMLInputElement;
+    const bad = new File(["nope"], "x.json", { type: "application/json" });
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [bad] } });
+    });
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent(/isn't a Vizio design/));
+    const good = new File([JSON.stringify(newDesign("Imported"))], "y.json");
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [good] } });
+    });
+    await waitFor(() => expect(screen.getByLabelText("Design name")).toHaveValue("Imported"));
+  });
+});
+
+describe("share", () => {
+  it("copies a link", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(writeText.mock.calls[0][0]).toContain("#d=");
+  });
+
+  it("falls back to a selectable field", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    const field = await screen.findByLabelText("Copy this link");
+    expect(field).toHaveAttribute("readonly");
+    expect((field as HTMLInputElement).value).toContain("#d=");
+  });
+});
+
+describe("empty design", () => {
+  it("shows the hint", async () => {
+    const d = newDesign("Empty");
+    saveDesign(d);
+    setLastOpened(d.id);
+    render(<App {...noHash} />);
+    expect(screen.getByText("Add parts from the library on the left, then drag between pins to wire them.")).toBeInTheDocument();
+  });
+});

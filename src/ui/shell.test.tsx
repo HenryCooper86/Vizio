@@ -97,14 +97,15 @@ describe("save state", () => {
 });
 
 describe("top bar", () => {
-  it("has a Vizio heading and honest disabled buttons", () => {
+  it("has a Vizio heading and an unfinished Export button", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     expect(screen.getByRole("heading", { name: "Vizio" })).toBeInTheDocument();
-    for (const name of ["Designs", "Share", "Export"]) {
-      const b = screen.getByRole("button", { name });
-      expect(b).toHaveAttribute("aria-disabled", "true");
-      expect(b).toHaveAttribute("title", "Coming soon");
+    for (const name of ["Designs", "Share"]) {
+      expect(screen.getByRole("button", { name })).not.toHaveAttribute("aria-disabled");
     }
+    const exp = screen.getByRole("button", { name: "Export" });
+    expect(exp).toHaveAttribute("aria-disabled", "true");
+    expect(exp).toHaveAttribute("title", "Coming soon");
     expect(screen.getByRole("region", { name: "Wiring diagram" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Pin table and parts list" })).toBeInTheDocument();
   });

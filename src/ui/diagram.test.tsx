@@ -142,7 +142,7 @@ describe("rendering", () => {
 
   it("shows a hint when the design is empty", () => {
     setup({ design: newDesign("Empty") });
-    expect(screen.getByText(/Add parts from the parts library/)).toBeInTheDocument();
+    expect(screen.getByText(/Add parts from the library on the left/)).toBeInTheDocument();
   });
 });
 

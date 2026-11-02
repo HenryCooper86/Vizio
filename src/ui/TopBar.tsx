@@ -13,6 +13,10 @@ type Props = {
   saveState: SaveState;
   saveMessage: string | null;
   onOpenLibrary(): void;
+  readOnly?: boolean;
+  onOpenDesigns(): void;
+  onShare(): void;
+  designsRef?: React.Ref<HTMLButtonElement>;
 };
 
 const SAVE_TEXT: Record<SaveState, string> = {
@@ -42,6 +46,7 @@ export function TopBar(p: Props) {
         aria-label="Design name"
         value={draft}
         maxLength={NAME_MAX}
+        readOnly={p.readOnly}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={commitName}
         onKeyDown={(e) => {
@@ -58,11 +63,11 @@ export function TopBar(p: Props) {
         </button>
       </div>
       <div className="topbar-group">
-        <button type="button" className="icon-btn is-soon" {...soon}>
+        <button type="button" className="icon-btn" ref={p.designsRef} onClick={p.onOpenDesigns}>
           <FolderOpen aria-hidden size={18} />
           <span>Designs</span>
         </button>
-        <button type="button" className="icon-btn is-soon" {...soon}>
+        <button type="button" className="icon-btn" onClick={p.onShare}>
           <Share2 aria-hidden size={18} />
           <span>Share</span>
         </button>

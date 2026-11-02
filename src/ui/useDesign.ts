@@ -27,7 +27,7 @@ export function isTypingTarget(t: EventTarget | null): boolean {
   );
 }
 
-export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
+export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?: boolean } = {}) {
   const store = opts.store ?? defaultStore;
   const storeRef = useRef(store);
   storeRef.current = store;
@@ -39,7 +39,8 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const readOnly = false; // Task 18 adds the setter via load(d, { readOnly })
+  const [readOnly, setReadOnly] = useState(opts.readOnly ?? false);
+  const readOnlyRef = useRef(readOnly);
 
   const setHistory = useCallback((h: History) => {
     historyRef.current = h;
@@ -65,21 +66,21 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   }, []);
 
   const scheduleSave = useCallback(() => {
-    if (readOnly) return;
+    if (readOnlyRef.current) return;
     if (timer.current) clearTimeout(timer.current);
     dirty.current = true;
     setSaveState("saving");
     timer.current = setTimeout(() => saveNow(true), SAVE_DEBOUNCE_MS);
-  }, [readOnly, saveNow]);
+  }, [saveNow]);
 
   /** Save now if anything is waiting, including a drag in progress. */
   const flush = useCallback(
     (updateUi: boolean) => {
-      if (readOnly) return;
+      if (readOnlyRef.current) return;
       const midDrag = dragBase.current !== null && dragBase.current !== historyRef.current.present;
       if (dirty.current || midDrag) saveNow(updateUi);
     },
-    [readOnly, saveNow],
+    [saveNow],
   );
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -95,6 +96,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
 
   const apply = useCallback(
     (next: Design) => {
+      if (readOnlyRef.current) return;
       const h = record(historyRef.current, next);
       if (h === historyRef.current) return;
       setHistory(h);
@@ -105,6 +107,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
 
   const preview = useCallback(
     (next: Design) => {
+      if (readOnlyRef.current) return;
       const h = historyRef.current;
       if (!dragBase.current) dragBase.current = h.present;
       // Hold any pending save until the drag ends; commit reschedules it.
@@ -116,6 +119,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   );
 
   const commit = useCallback(() => {
+    if (readOnlyRef.current) return;
     const base = dragBase.current;
     if (!base) return;
     dragBase.current = null;
@@ -134,6 +138,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   }, []);
 
   const undo = useCallback(() => {
+    if (readOnlyRef.current) return;
     const h = undoH(withoutDrag());
     if (h === historyRef.current) return;
     setHistory(h);
@@ -141,6 +146,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   }, [scheduleSave, setHistory, withoutDrag]);
 
   const redo = useCallback(() => {
+    if (readOnlyRef.current) return;
     const h = redoH(withoutDrag());
     if (h === historyRef.current) return;
     setHistory(h);
@@ -148,8 +154,11 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
   }, [scheduleSave, setHistory, withoutDrag]);
 
   const load = useCallback(
-    (d: Design) => {
+    (d: Design, o: { readOnly?: boolean } = {}) => {
       flush(true); // don't lose the last change to the design being replaced
+      const ro = o.readOnly ?? false;
+      readOnlyRef.current = ro;
+      setReadOnly(ro);
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
       dirty.current = false;
