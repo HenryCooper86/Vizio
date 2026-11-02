@@ -1,7 +1,8 @@
 // Rule 4: more current drawn from a supply than it can give. On a net with one
 // live source that has a budget, the power-in pins' worst-case draw is added
 // up. A driver's supply pin counts only its own draw: motor current isn't
-// followed through the driver (R6).
+// followed through the driver (R6). A board fed through one of its rails (a
+// rail that isn't live, so a sink) counts its own draw, once per tie group.
 
 import { getPart } from "../../parts/catalog";
 import type { Figure } from "../../parts/types";
@@ -63,9 +64,19 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const src = sources[0];
     const budget = src.def.maxCurrentMa;
     if (!budget) continue;
-    const loads = net.pins.filter(
-      (p) => p.def.kind === "power-in" && p.def.drawMa,
-    );
+    const liveKeys = new Set(live.map((p) => pinKey(p.ref)));
+    const counted = new Set<string>();
+    const loads = net.pins.filter((p) => {
+      if (!p.def.drawMa) return false;
+      if (p.def.kind === "power-rail") {
+        if (liveKeys.has(pinKey(p.ref))) return false;
+        const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
+        if (counted.has(key)) return false;
+        counted.add(key);
+        return true;
+      }
+      return p.def.kind === "power-in";
+    });
     const total = loads.reduce((sum, p) => sum + p.def.drawMa!.value, 0);
     if (total <= budget.value) continue;
 

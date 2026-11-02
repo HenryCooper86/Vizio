@@ -218,6 +218,48 @@ describe("too-much-current", () => {
   });
 });
 
+// I5: a board fed from another board's rail draws its own current.
+describe("too-much-current: boards fed from a board", () => {
+  it("fires for an ESP32 (USB off) fed from the Uno's 3.3V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc", { usb: false });
+    b.wire([esp, "3v3"], [uno, "3v3"]);
+    b.wire([esp, "gnd1"], [uno, "gnd1"]);
+    const found = ofRule(b.design, "too-much-current");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "ESP32 DevKitC's 3V3 can draw up to about 250 mA, more than Arduino Uno R3's 3.3V can supply.",
+    );
+    expect(found[0].why).toContain("only 50 mA");
+    expect(found[0].estimate).toBe(true);
+  });
+
+  it("fires for a Pi (USB off) fed from the Uno's 5V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pi = b.add("raspberry-pi-5", { usb: false });
+    b.wire([pi, "pin2"], [uno, "5v"]);
+    b.wire([pi, "pin6"], [uno, "gnd1"]);
+    const found = ofRule(b.design, "too-much-current");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "Raspberry Pi 5's 5V (pin 2) can draw up to about 800 mA, more than Arduino Uno R3's 5V can supply.",
+    );
+  });
+
+  it("counts the Pi's two tied 5V pins once", () => {
+    const b = builder();
+    const pack = b.add("aa-pack-4", { cells: "nimh" });
+    const pi = b.add("raspberry-pi-5", { usb: false });
+    b.wire([pi, "pin2"], [pack, "plus"]);
+    b.wire([pi, "pin4"], [pack, "plus"]);
+    b.wire([pi, "pin6"], [pack, "minus"]);
+    // NiMH 4×AA gives about 2,000 mA; one Pi (about 800 mA) fits.
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
+  });
+});
+
 describe("missing-ground", () => {
   function unoToDriver() {
     const b = builder();

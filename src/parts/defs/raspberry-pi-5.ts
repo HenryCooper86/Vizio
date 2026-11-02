@@ -52,6 +52,13 @@ const RAIL_5V_MAX_IN: Figure = {
   estimate: true,
 };
 
+// Estimate. The board's own draw when it is fed through the 5V pins. The power
+// doc recommends the official 5 V / 5 A supply and gives "800mA" as the Pi 5's
+// typical bare-board active current. That is printed, but it is a typical
+// figure, not a worst case (CPU load draws well above it), so it is marked as
+// an estimate and used as a cautious lower bound.
+const BOARD_DRAW: Figure = { value: 800, source: POWER_DOC, estimate: true };
+
 // "Transmits power as output to attached peripherals at 3.3 V" (GPIO doc).
 const VOLTS_3V3: Figure = { value: 3.3, source: GPIO_DOC };
 // Estimate. No Raspberry Pi document gives a 3V3 budget for the Pi 5, and the
@@ -112,6 +119,7 @@ function piPins(): PinDef[] {
         maxCurrentMa: RAIL_5V_BUDGET,
         minInVolts: RAIL_5V_MIN_IN,
         maxInVolts: RAIL_5V_MAX_IN,
+        drawMa: BOARD_DRAW,
         powersPart: true,
       };
     if (what === "3V3")

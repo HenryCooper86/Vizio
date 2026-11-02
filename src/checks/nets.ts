@@ -223,9 +223,13 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
   ) => {
     const p = infoById.get(rail.ref.part)!;
     const need = rail.def.volts?.value ?? Infinity;
+    const own = netOfPin.get(pinKey(rail.ref));
     for (const x of r) {
       if (x === "@always" || x === "@setting") return true;
       if (x === rail.def.id) continue;
+      // A rail tied to it (the Pi's other 5V pin) shares its net, so it is
+      // fed by the same thing and can't produce it either.
+      if (netOfPin.get(pinKey({ part: p.id, pin: x })) === own) continue;
       const feeder = p.pins.find((pin) => pin.id === x);
       if (feeder?.kind === "power-in") return true;
       if (feeder?.kind === "power-rail") {

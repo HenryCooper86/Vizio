@@ -73,6 +73,12 @@ const VOLTS_3V3: Figure = { value: 3.3, source: DATASHEET };
 // 6–20 V limit). Warnings use the recommended range: below 7 V the regulator
 // can't hold 5 V, and above 12 V it overheats under load.
 const VIN_MIN: Figure = { value: 7, source: STORE };
+
+// Estimate. The board's own draw when it is fed through VIN or the 5V pin:
+// "roughly 50 mA" for the ATmega328P, ATmega16U2 and LEDs, the same figure the
+// 5V budgets above take off. No official document prints it. Used when another
+// supply feeds the board, so the board counts against that supply's budget.
+const BOARD_DRAW: Figure = { value: 50, source: STORE, estimate: true };
 const VIN_MAX: Figure = { value: 12, source: STORE };
 
 const PWM = new Set([3, 5, 6, 9, 10, 11]);
@@ -165,6 +171,7 @@ function unoPins(s: SettingValues): PinDef[] {
       maxCurrentMa: s.usb ? USB_5V_BUDGET : VIN_5V_BUDGET,
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
+      drawMa: BOARD_DRAW,
       powersPart: true,
     },
     ground("gnd1", "power", "bottom"),
@@ -177,6 +184,7 @@ function unoPins(s: SettingValues): PinDef[] {
       side: "bottom",
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
+      drawMa: BOARD_DRAW,
       powersPart: true,
     },
 

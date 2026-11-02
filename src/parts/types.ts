@@ -34,7 +34,7 @@ export type PinDef = {
   maxCurrentMa?: Figure; // power-out/power-rail budget; io per-pin limit
   minInVolts?: Figure; // power-in/power-rail accepted range
   maxInVolts?: Figure;
-  drawMa?: Figure; // power-in worst-case draw (stall/peak); motor-in stall current
+  drawMa?: Figure; // power-in worst-case draw (stall/peak); motor-in stall; a board's own draw on its feeding rails
   powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
   required?: boolean; // must be connected for the part to work (rule 7)
   needs?: Capability[]; // input: capabilities the connected board pin must have

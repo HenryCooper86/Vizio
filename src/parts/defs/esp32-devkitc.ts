@@ -79,6 +79,13 @@ const VOLTS_3V3: Figure = { value: 3.3, source: WROOM };
 const RAIL_3V3_MIN_IN: Figure = { value: 3.0, source: WROOM };
 const RAIL_3V3_MAX_IN: Figure = { value: 3.6, source: WROOM };
 
+// Estimate. The board's own draw when another supply feeds its 5V or 3V3 pin:
+// "Transmit 802.11b … 240 mA" (datasheet Table 5-4, a 50% duty-cycle average
+// of the RF transmit current) plus about 10 mA for the power LED and the rest
+// of the board, rounded to 250 mA. Wi-Fi transmit peaks rise above this, so
+// a supply that just covers it may still brown out.
+const BOARD_DRAW: Figure = { value: 250, source: ESP32, estimate: true };
+
 // "GPIO pins 34-39 are input-only. These pins do not feature an output driver"
 // (datasheet, Appendix). GPIO36 and GPIO39 are printed SVP and SVN.
 const INPUT_ONLY = new Set([34, 35, 36, 37, 38, 39]);
@@ -153,6 +160,7 @@ function esp32Pins(s: SettingValues): PinDef[] {
       maxCurrentMa: s.usb ? USB_3V3_BUDGET : EXT_3V3_BUDGET,
       minInVolts: RAIL_3V3_MIN_IN,
       maxInVolts: RAIL_3V3_MAX_IN,
+      drawMa: BOARD_DRAW,
       powersPart: true,
     },
     { id: "en", label: "EN", kind: "reserved", group: "power", side: "left" },
@@ -182,6 +190,7 @@ function esp32Pins(s: SettingValues): PinDef[] {
       maxCurrentMa: RAIL_5V_BUDGET,
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
+      drawMa: BOARD_DRAW,
       powersPart: true,
     },
 
