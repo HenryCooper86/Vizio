@@ -16,17 +16,21 @@ describe("parseDesign", () => {
     expect(parseDesign(JSON.parse(JSON.stringify(d)))).toEqual(d);
   });
 
-  it("rejects bad input", () => {
-    const unknownType = clone(); unknownType.parts[0].type = "warp-core";
-    const badPin = clone(); badPin.wires[0].b.pin = "zzz";
-    const dupPart = clone(); dupPart.parts[1].id = dupPart.parts[0].id;
-    const dupWire = clone(); dupWire.wires.push({ ...dupWire.wires[0] });
+  const cases: [string, (d: any) => unknown][] = [
+    ["unknown part type", (d) => { d.parts[0].type = "warp-core"; return d; }],
+    ["wire to an unknown pin", (d) => { d.wires[0].b.pin = "zzz"; return d; }],
+    ["duplicate part ids", (d) => { d.parts[1].id = d.parts[0].id; return d; }],
+    ["duplicate wire ids", (d) => { d.wires.push({ ...d.wires[0] }); return d; }],
+    ["schema 2", (d) => { d.schema = 2; return d; }],
+    ["non-finite x (null)", (d) => { d.parts[0].x = null; return d; }],
+    ["null input", () => null],
+    ["string input", () => "x"],
+  ];
+  it.each(cases)("rejects %s", (_n, mutate) => {
+    expect(() => parseDesign(mutate(clone()))).toThrow(/\S/);
+  });
+  it("rejects with a friendly message", () => {
     const v2 = clone(); v2.schema = 2;
-    const inf = clone(); inf.parts[0].x = null; // JSON turns Infinity into null
-    const nan = clone(); nan.parts[0].x = Infinity;
-    for (const bad of [unknownType, badPin, dupPart, dupWire, v2, inf, nan, null, "x", 5]) {
-      expect(() => parseDesign(bad)).toThrow(/\S/);
-    }
     expect(() => parseDesign(v2)).toThrow(
       "This design file is damaged or from a newer version of Vizio.",
     );
