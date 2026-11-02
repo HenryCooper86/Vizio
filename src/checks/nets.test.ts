@@ -317,4 +317,44 @@ describe("analyzePower", () => {
     expect(power.poweredParts.has(buck)).toBe(false);
     expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
   });
+
+  it("esp32 fed 3.3 V on 3V3 is powered but its 5V rail is not a source", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: false });
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596", { outVolts: 3.3 });
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [esp, "3v3"]);
+    b.wire([esp, "5v"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(esp)).toBe(true);
+    // 3V3 is a sink: only the buck output feeds that net.
+    const v3 = voltsOn(nets, power, ref(esp, "3v3"));
+    expect(v3?.volts).toBe(3.3);
+    expect(sourceKeys(v3)).toEqual([`${buck}:out_plus`]);
+    // A 3.3 V input can't make 5 V.
+    expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
+    expect(power.levels.has(`${hc}:echo`)).toBe(false);
+  });
+
+  it("esp32 fed 5 V on 5V makes 3V3 a live source", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: false });
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const ls = b.add("level-shifter-bss138");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [esp, "5v"]);
+    b.wire([esp, "3v3"], [ls, "lv"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(esp)).toBe(true);
+    expect(sourceKeys(voltsOn(nets, power, ref(esp, "5v")))).toEqual([
+      `${buck}:out_plus`,
+    ]);
+    const v3 = voltsOn(nets, power, ref(ls, "lv"));
+    expect(v3?.volts).toBe(3.3);
+    expect(sourceKeys(v3)).toEqual([`${esp}:3v3`]);
+    expect(power.levels.get(`${ls}:lv1`)).toBe(3.3);
+  });
 });

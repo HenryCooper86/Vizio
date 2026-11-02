@@ -156,7 +156,7 @@ function netVoltsOf(sources: NetPin[]): NetVolts | undefined {
  * Fixed point over the set of live source pins, starting from none:
  *   powered(part) ← intrinsic reasons + feeding pins on a net with another live pin
  *   live(pin)     ← power-out on a powered part, or power-rail on a part powered
- *                   by something other than that rail (else it's a sink)
+ *                   by a reason that can produce it (R19; else it's a sink)
  * The L298N +5V reads the +12V net's voltage from the previous pass. Stops when
  * the live set no longer changes, after at most parts.length + 1 passes.
  */
@@ -211,6 +211,32 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
     return reasons;
   };
 
+  // R19: a rail R is a live source only if one of its part's power reasons can
+  // produce it: always/setting, a power-in feeder (e.g. Uno VIN), or another
+  // rail fed from outside at R's voltage or more (ESP32 5V in makes 3V3 through
+  // the onboard regulator, but 3.3 V in can't make 5V). Fed only by itself or
+  // a lower rail, R is a sink.
+  const canProduce = (
+    rail: NetPin,
+    r: Set<string>,
+    prev: Map<string, NetVolts>,
+  ) => {
+    const p = infoById.get(rail.ref.part)!;
+    const need = rail.def.volts?.value ?? Infinity;
+    for (const x of r) {
+      if (x === "@always" || x === "@setting") return true;
+      if (x === rail.def.id) continue;
+      const feeder = p.pins.find((pin) => pin.id === x);
+      if (feeder?.kind === "power-in") return true;
+      if (feeder?.kind === "power-rail") {
+        const net = netOfPin.get(pinKey({ part: p.id, pin: x }));
+        const v = net && prev.get(net.id);
+        if (v && v.volts >= need) return true;
+      }
+    }
+    return false;
+  };
+
   const liveFrom = (
     reasons: Map<string, Set<string>>,
     prev: Map<string, NetVolts>,
@@ -232,7 +258,7 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
         } else if (np.def.kind === "power-out") {
           on = !!r;
         } else if (np.def.kind === "power-rail") {
-          on = !!r && [...r].some((x) => x !== np.def.id);
+          on = !!r && canProduce(np, r, prev);
         }
         if (on) live.add(pinKey(np.ref));
       }
