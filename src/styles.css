@@ -171,7 +171,7 @@ button, input, select { font: inherit; color: inherit; }
   .library.is-open { transform: none; visibility: visible; }
   .scrim { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(38 55 70 / 0.35); }
   .body { overflow-y: auto; }
-  .main { flex: none; }
+  .main { flex: none; width: 100%; } /* flex: none alone shrinks it to the pin table's width */
   .diagram { flex: none; height: 320px; }
 }
 

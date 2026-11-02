@@ -100,6 +100,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
       (design) => {
         if (token !== request.current) return;
         setShared(true);
+        setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
+        setNotice(null);
         loadRef.current(design, { readOnly: true });
       },
       (e: unknown) => {
@@ -141,6 +143,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     if (classifyFragment(getHash()).kind !== "none") clearHash();
     request.current++;
     setShared(false);
+    setShareLink(null); // the link bar was for the design being left
     setLastOpened(design.id);
     d.load(design, { readOnly: false, discardPending });
   };
