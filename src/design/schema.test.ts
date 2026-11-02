@@ -5,7 +5,7 @@ import { newDesign, parseDesign } from "./schema";
 function sample() {
   const u = addPart(newDesign("Rover"), "arduino-uno-r3", { x: 0, y: 0 });
   const m = addPart(u.design, "tt-gear-motor", { x: 5, y: 5 });
-  const w = addWire(m.design, { part: u.partId, pin: "d9" }, { part: m.partId, pin: "m1" });
+  const w = addWire(m.design, { part: u.partId!, pin: "d9" }, { part: m.partId!, pin: "m1" });
   return w.design;
 }
 const clone = () => JSON.parse(JSON.stringify(sample()));
@@ -51,8 +51,10 @@ describe("parseDesign", () => {
   it("caps a design at 200 parts and 600 wires", () => {
     const many = (n: number) => {
       let d = newDesign("Big");
-      for (let i = 0; i < n; i++) d = addPart(d, "sg90", { x: i, y: 0 }).design;
-      return JSON.parse(JSON.stringify(d));
+      for (let i = 0; i < Math.min(n, 2); i++) d = addPart(d, "sg90", { x: i, y: 0 }).design;
+      // addPart stops at the cap, so copy parts past it by hand.
+      const parts = Array.from({ length: n }, (_, i) => ({ ...d.parts[i % d.parts.length], id: `p${i}` }));
+      return JSON.parse(JSON.stringify({ ...d, parts }));
     };
     expect(parseDesign(many(200)).parts).toHaveLength(200);
     expect(() => parseDesign(many(201))).toThrow(/damaged/);

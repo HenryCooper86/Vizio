@@ -2,13 +2,10 @@ import { z } from "zod";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { SettingValues } from "../parts/types";
-import { NAME_MAX, PRICE_MAX } from "./types";
+import { MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
 import type { Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
-// Well above any hobby robot, and small enough that checks and drawing stay quick.
-const MAX_PARTS = 200;
-const MAX_WIRES = 600;
 
 const id = z.string().min(1).max(100);
 const name = z.string().transform((s) => s.trim().slice(0, NAME_MAX));

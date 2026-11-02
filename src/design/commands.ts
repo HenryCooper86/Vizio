@@ -1,7 +1,10 @@
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { NAME_MAX, PRICE_MAX } from "./types";
+import { MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart } from "./types";
+
+export const PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_PARTS} parts.`;
+export const WIRES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_WIRES} wires.`;
 
 const touch = (d: Design, patch: Partial<Design>): Design => ({
   ...d,
@@ -17,13 +20,15 @@ function uniqueName(d: Design, type: string, base: string): string {
   return `${base} ${n}`;
 }
 
+/** Adds a part; at MAX_PARTS it returns the same design and no part id. */
 export function addPart(
   d: Design,
   type: string,
   at: { x: number; y: number },
-): { design: Design; partId: string } {
+): { design: Design; partId: string | null } {
   const def = getPart(type);
   if (!def) throw new Error(`Unknown part: ${type}`);
+  if (d.parts.length >= MAX_PARTS) return { design: d, partId: null };
   const part: PlacedPart = {
     id: crypto.randomUUID(),
     type,
@@ -59,9 +64,10 @@ export function renameDesign(d: Design, name: string): Design {
   return touch(d, { name: n });
 }
 
-export function duplicatePart(d: Design, partId: string): { design: Design; partId: string } {
+/** Copies a part; for a missing part, or at MAX_PARTS, it returns the same design and no part id. */
+export function duplicatePart(d: Design, partId: string): { design: Design; partId: string | null } {
   const p = d.parts.find((x) => x.id === partId);
-  if (!p) return { design: d, partId };
+  if (!p || d.parts.length >= MAX_PARTS) return { design: d, partId: null };
   const def = getPart(p.type);
   const copy: PlacedPart = {
     ...p,
@@ -91,15 +97,20 @@ function pinExists(d: Design, ref: PinRef): boolean {
 
 const same = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 
+/**
+ * Adds a wire. Self-wires, missing pins and duplicates return the same design
+ * and no wire id; so does a new wire at MAX_WIRES, with `atLimit` set.
+ */
 export function addWire(
   d: Design,
   a: PinRef,
   b: PinRef,
-): { design: Design; wireId: string | null } {
+): { design: Design; wireId: string | null; atLimit?: true } {
   if (same(a, b) || !pinExists(d, a) || !pinExists(d, b)) return { design: d, wireId: null };
   if (d.wires.some((w) => (same(w.a, a) && same(w.b, b)) || (same(w.a, b) && same(w.b, a)))) {
     return { design: d, wireId: null };
   }
+  if (d.wires.length >= MAX_WIRES) return { design: d, wireId: null, atLimit: true };
   const wire = {
     id: crypto.randomUUID(),
     a: { part: a.part, pin: a.pin },

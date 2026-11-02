@@ -5,14 +5,16 @@ import {
   addPart, addWire, deletePart, deleteWire, duplicatePart, movePart,
   renameDesign, renamePart, setPrice, setSetting,
 } from "./commands";
-import { newDesign } from "./schema";
+import { newDesign, parseDesign } from "./schema";
+import { MAX_PARTS, MAX_WIRES } from "./types";
+import { withParts, withWires } from "../test/limits";
 
 const at = { x: 10, y: 20 };
 function setup() {
   let d = newDesign();
   const u = addPart(d, "arduino-uno-r3", at);
   const m = addPart(u.design, "tt-gear-motor", at);
-  return { d: m.design, uno: u.partId, motor: m.partId };
+  return { d: m.design, uno: u.partId!, motor: m.partId! };
 }
 
 describe("commands", () => {
@@ -90,12 +92,12 @@ describe("commands", () => {
     const u = addPart(d, "arduino-uno-r3", at);
     const l = addPart(u.design, "lm2596", at);
     d = l.design;
-    expect(setSetting(d, u.partId, "usb", true).parts[0].settings.usb).toBe(true);
-    expect(setSetting(d, u.partId, "nope", true)).toBe(d);
-    expect(setSetting(d, u.partId, "usb", "yes")).toBe(d);
-    expect(setSetting(d, l.partId, "outVolts", 5).parts[1].settings.outVolts).toBe(5);
-    expect(setSetting(d, l.partId, "outVolts", 99)).toBe(d);
-    expect(setSetting(d, l.partId, "outVolts", NaN)).toBe(d);
+    expect(setSetting(d, u.partId!, "usb", true).parts[0].settings.usb).toBe(true);
+    expect(setSetting(d, u.partId!, "nope", true)).toBe(d);
+    expect(setSetting(d, u.partId!, "usb", "yes")).toBe(d);
+    expect(setSetting(d, l.partId!, "outVolts", 5).parts[1].settings.outVolts).toBe(5);
+    expect(setSetting(d, l.partId!, "outVolts", 99)).toBe(d);
+    expect(setSetting(d, l.partId!, "outVolts", NaN)).toBe(d);
   });
 
   it("movePart and duplicatePart", () => {
@@ -105,9 +107,66 @@ describe("commands", () => {
     expect(movePart(d, uno, { x: NaN, y: 2 })).toBe(d);
     const w = addWire(d, { part: uno, pin: "d9" }, { part: motor, pin: "m1" });
     const dup = duplicatePart(w.design, motor);
-    const copy = dup.design.parts.find((p) => p.id === dup.partId)!;
+    const copy = dup.design.parts.find((p) => p.id === dup.partId!)!;
     expect(copy.x).toBe(34);
     expect(copy.name).toBe("TT gear motor 2");
     expect(dup.design.wires).toHaveLength(1);
+  });
+});
+
+// Designs over the caps fail to load, so editing never goes past them.
+describe("part and wire caps", () => {
+  it("the caps are 200 parts and 600 wires", () => {
+    expect(MAX_PARTS).toBe(200);
+    expect(MAX_WIRES).toBe(600);
+  });
+
+  it("addPart adds the last part up to the cap, then refuses", () => {
+    const almost = withParts(newDesign(), MAX_PARTS - 1);
+    const last = addPart(almost, "sg90", at);
+    expect(last.design.parts).toHaveLength(MAX_PARTS);
+    expect(last.partId).not.toBeNull();
+    const over = addPart(last.design, "sg90", at);
+    expect(over.design).toBe(last.design);
+    expect(over.partId).toBeNull();
+  });
+
+  it("duplicatePart refuses at the cap", () => {
+    const full = withParts(newDesign(), MAX_PARTS);
+    const r = duplicatePart(full, full.parts[0].id);
+    expect(r.design).toBe(full);
+    expect(r.partId).toBeNull();
+    const below = withParts(newDesign(), MAX_PARTS - 1);
+    expect(duplicatePart(below, below.parts[0].id).design.parts).toHaveLength(MAX_PARTS);
+  });
+
+  it("addWire adds the last wire up to the cap, then refuses", () => {
+    const { d, uno, motor } = setup();
+    const almost = withWires(d, MAX_WIRES - 1);
+    const last = addWire(almost, { part: uno, pin: "d9" }, { part: motor, pin: "m1" });
+    expect(last.design.wires).toHaveLength(MAX_WIRES);
+    expect(last.wireId).not.toBeNull();
+    const over = addWire(last.design, { part: uno, pin: "d10" }, { part: motor, pin: "m2" });
+    expect(over.design).toBe(last.design);
+    expect(over.wireId).toBeNull();
+    expect(over.atLimit).toBe(true);
+  });
+
+  it("other refused wires aren't reported as the cap", () => {
+    const { d, uno } = setup();
+    expect(addWire(d, { part: uno, pin: "d9" }, { part: uno, pin: "d9" }).atLimit).toBeFalsy();
+  });
+
+  it("a design edited up to the caps still loads", () => {
+    const { d, uno, motor } = setup();
+    let full = withWires(d, MAX_WIRES - 1);
+    full = addWire(full, { part: uno, pin: "d9" }, { part: motor, pin: "m1" }).design;
+    full = withParts(full, MAX_PARTS - 1);
+    full = addPart(full, "sg90", at).design;
+    full = addPart(full, "sg90", at).design; // refused
+    full = duplicatePart(full, uno).design; // refused
+    const back = parseDesign(JSON.parse(JSON.stringify(full)));
+    expect(back.parts).toHaveLength(MAX_PARTS);
+    expect(back.wires).toHaveLength(MAX_WIRES);
   });
 });

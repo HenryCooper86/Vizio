@@ -7,7 +7,7 @@ import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
-import { addWire, deletePart, deleteWire, movePart } from "../design/commands";
+import { addWire, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
 import type { Design, PinRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { designBounds, pinPoint } from "./layout";
@@ -28,6 +28,8 @@ export type DiagramProps = {
   onPreview(d: Design): void;
   onCommit(): void;
   onApply(d: Design): void; // one undo step: wires, deletes, the selection card
+  /** Tells the maker why an edit was refused (the part or wire cap). */
+  onNotice?(text: string): void;
   /** Reports the canvas point at the middle of the view, for placing new parts. */
   onCenterChange?(p: { x: number; y: number }): void;
 };
@@ -288,6 +290,8 @@ export function Diagram(props: DiagramProps) {
         if (r.wireId) {
           props.onApply(r.design);
           props.onSelect({ kind: "wire", id: r.wireId });
+        } else if (r.atLimit) {
+          props.onNotice?.(WIRES_LIMIT_MESSAGE);
         }
       }
     }
@@ -319,6 +323,12 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     const r = addWire(design, first, ref);
+    if (r.atLimit) {
+      // The app's notice is announced itself; say it here only without one.
+      if (props.onNotice) props.onNotice(WIRES_LIMIT_MESSAGE);
+      setAnnouncement(props.onNotice ? "" : WIRES_LIMIT_MESSAGE);
+      return;
+    }
     if (!r.wireId) {
       const dup = design.wires.some(
         (w) => (sameRef(w.a, first) && sameRef(w.b, ref)) || (sameRef(w.a, ref) && sameRef(w.b, first)),
@@ -453,6 +463,7 @@ export function Diagram(props: DiagramProps) {
         readOnly={readOnly}
         onApply={props.onApply}
         onSelect={props.onSelect}
+        onNotice={props.onNotice}
         focusRequest={cardFocus}
       />
       {design.parts.length === 0 && !readOnly && (

@@ -9,7 +9,7 @@ export function obstacleCar(): Design {
   const add = (type: string, x: number, y: number): string => {
     const r = addPart(d, type, { x, y });
     d = r.design;
-    return r.partId;
+    return r.partId!; // a handful of parts, well under the cap
   };
   const wire = (a: [string, string], b: [string, string]) => {
     d = addWire(d, { part: a[0], pin: a[1] }, { part: b[0], pin: b[1] }).design;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
-import { addPart, renameDesign } from "./design/commands";
+import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
 import { newDesign } from "./design/schema";
 import { obstacleCar } from "./examples/obstacleCar";
@@ -275,7 +275,9 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
           onClose={() => setDrawer(false)}
           disabledReason={d.readOnly ? READ_ONLY_REASON : undefined}
           onAdd={(type) => {
-            d.apply(addPart(d.design, type, dropPoint(d.design, center.current)).design);
+            const r = addPart(d.design, type, dropPoint(d.design, center.current));
+            if (r.partId) d.apply(r.design);
+            else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE });
             setDrawer(false);
           }}
         />
@@ -292,6 +294,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
               onPreview={d.preview}
               onCommit={d.commit}
               onApply={d.apply}
+              onNotice={(text) => setNotice({ kind: "info", text })}
               onCenterChange={(p) => (center.current = p)}
             />
             <WarningsPanel warnings={warnings} onHighlight={setHighlight} onSelect={d.select} />

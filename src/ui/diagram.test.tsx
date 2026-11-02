@@ -348,8 +348,8 @@ describe("in the app", () => {
     let design = newDesign("T");
     const r = addPart(design, "tt-gear-motor", { x: 0, y: 0 });
     design = r.design;
-    expect(runChecks(design).some((w) => w.parts.includes(r.partId))).toBe(true);
+    expect(runChecks(design).some((w) => w.parts.includes(r.partId!))).toBe(true);
     const { container } = render(<App initial={design} store={okStore()} />);
-    expect(partEl(container, r.partId)).toHaveAttribute("data-warning", "true");
+    expect(partEl(container, r.partId!)).toHaveAttribute("data-warning", "true");
   });
 });

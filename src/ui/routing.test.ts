@@ -72,12 +72,12 @@ describe("cheap routing", () => {
     for (let i = 0; i < 20; i++) {
       const u = addPart(d, "arduino-uno-r3", { x: (i % 5) * 400, y: Math.floor(i / 5) * 400 });
       d = u.design;
-      unos.push(u.partId);
+      unos.push(u.partId!);
     }
     for (let i = 0; i < 180; i++) {
       const s = addPart(d, "sg90", { x: (i % 15) * 140, y: 1800 + Math.floor(i / 15) * 120 });
       d = s.design;
-      servos.push(s.partId);
+      servos.push(s.partId!);
     }
     const pins = ["vplus", "gnd", "signal"];
     let n = 0;

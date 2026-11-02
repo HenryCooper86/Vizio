@@ -23,3 +23,7 @@ export type Design = {
 
 export const NAME_MAX = 60;
 export const PRICE_MAX = 10_000;
+// Well above any hobby robot, and small enough that checks and drawing stay
+// quick. Loading rejects designs over these, so editing never goes past them.
+export const MAX_PARTS = 200;
+export const MAX_WIRES = 600;

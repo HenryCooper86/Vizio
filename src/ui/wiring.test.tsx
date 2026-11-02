@@ -322,8 +322,8 @@ describe("selection card", () => {
     const user = userEvent.setup();
     const r = addPart(newDesign("T"), "lm2596", { x: 0, y: 0 });
     const { container } = appSetup(r.design);
-    fireEvent.pointerDown(bodyOf(container, r.partId), ptr(10, 10));
-    fireEvent.pointerUp(bodyOf(container, r.partId), ptr(10, 10));
+    fireEvent.pointerDown(bodyOf(container, r.partId!), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, r.partId!), ptr(10, 10));
     const input = screen.getByRole("spinbutton", { name: /Output voltage/ });
     expect(input).toHaveValue(5);
     expect(input).toHaveAttribute("min", "1.25");
@@ -345,8 +345,8 @@ describe("selection card", () => {
     const user = userEvent.setup();
     const r = addPart(newDesign("T"), "aa-pack-4", { x: 0, y: 0 });
     const { container } = appSetup(r.design);
-    fireEvent.pointerDown(bodyOf(container, r.partId), ptr(10, 10));
-    fireEvent.pointerUp(bodyOf(container, r.partId), ptr(10, 10));
+    fireEvent.pointerDown(bodyOf(container, r.partId!), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, r.partId!), ptr(10, 10));
     const select = screen.getByRole("combobox", { name: "Cell type" });
     await user.selectOptions(select, "nimh");
     expect(select).toHaveValue("nimh");
@@ -587,7 +587,7 @@ describe("fix round 1 (R29)", () => {
   it("a number being typed is kept when another part is clicked", async () => {
     const user = userEvent.setup();
     let d = addPart(newDesign("T"), "lm2596", { x: 0, y: 0 });
-    const reg = d.partId;
+    const reg = d.partId!;
     d = addPart(d.design, "sg90", { x: 400, y: 0 });
     const { container } = appSetup(d.design);
     fireEvent.pointerDown(bodyOf(container, reg), ptr(10, 10));
@@ -595,8 +595,8 @@ describe("fix round 1 (R29)", () => {
     const input = screen.getByRole("spinbutton", { name: /Output voltage/ });
     await user.clear(input);
     await user.type(input, "6.5");
-    fireEvent.pointerDown(bodyOf(container, d.partId), ptr(410, 10));
-    fireEvent.pointerUp(bodyOf(container, d.partId), ptr(410, 10));
+    fireEvent.pointerDown(bodyOf(container, d.partId!), ptr(410, 10));
+    fireEvent.pointerUp(bodyOf(container, d.partId!), ptr(410, 10));
     expect(screen.queryByRole("spinbutton", { name: /Output voltage/ })).toBeNull();
     fireEvent.pointerDown(bodyOf(container, reg), ptr(10, 10));
     fireEvent.pointerUp(bodyOf(container, reg), ptr(10, 10));

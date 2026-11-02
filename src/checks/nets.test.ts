@@ -17,16 +17,16 @@ function builder() {
       const r = addPart(d, type, at);
       d = r.design;
       for (const [k, v] of Object.entries(settings)) {
-        const next = setSetting(d, r.partId, k, v);
+        const next = setSetting(d, r.partId!, k, v);
         if (
           next === d &&
-          d.parts.find((p) => p.id === r.partId)!.settings[k] !== v
+          d.parts.find((p) => p.id === r.partId!)!.settings[k] !== v
         ) {
           throw new Error(`setting ${k}=${String(v)} rejected`);
         }
         d = next;
       }
-      return r.partId;
+      return r.partId!;
     },
     wire(a: [string, string], b: [string, string]) {
       const r = addWire(

@@ -21,8 +21,8 @@ function troubled(): { design: Design; wireId: string; motorId: string } {
   const motor = addPart(d, "tt-gear-motor", { x: 400, y: 0 });
   d = motor.design;
   d = addPart(d, "hc-sr04", { x: 400, y: 300 }).design;
-  d = addWire(d, { part: uno.partId, pin: "d4" }, { part: motor.partId, pin: "m1" }).design;
-  return { design: d, wireId: d.wires[0].id, motorId: motor.partId };
+  d = addWire(d, { part: uno.partId!, pin: "d4" }, { part: motor.partId!, pin: "m1" }).design;
+  return { design: d, wireId: d.wires[0].id, motorId: motor.partId! };
 }
 
 function setup(design: Design = obstacleCar()) {

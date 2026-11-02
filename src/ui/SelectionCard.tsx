@@ -5,7 +5,7 @@
 import { Copy, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
-import { deletePart, deleteWire, duplicatePart, renamePart, setSetting } from "../design/commands";
+import { deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setSetting } from "../design/commands";
 import { NAME_MAX, type Design, type PinRef, type PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
@@ -115,6 +115,8 @@ type Props = {
   readOnly: boolean;
   onApply(d: Design): void;
   onSelect(s: Selection): void;
+  /** Tells the maker why an edit was refused (the part cap). */
+  onNotice?(text: string): void;
   /** Bump to move focus to the card's heading once it shows the new selection. */
   focusRequest?: number;
 };
@@ -354,6 +356,10 @@ function PartCard(props: Inner & { part: PlacedPart }) {
             className="icon-btn"
             onClick={() => {
               const r = duplicatePart(design, part.id);
+              if (!r.partId) {
+                props.onNotice?.(PARTS_LIMIT_MESSAGE);
+                return;
+              }
               onApply(r.design);
               onSelect({ kind: "part", id: r.partId });
             }}
