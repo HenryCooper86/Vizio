@@ -1,0 +1,25 @@
+import type { SettingValues } from "../parts/types";
+
+export type PinRef = { part: string; pin: string }; // placed-part id + pin id
+export type Wire = { id: string; a: PinRef; b: PinRef };
+export type PlacedPart = {
+  id: string;
+  type: string;
+  name: string;
+  x: number;
+  y: number;
+  settings: SettingValues;
+};
+export type Design = {
+  schema: 1;
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  parts: PlacedPart[];
+  wires: Wire[];
+  prices: Record<string, number>; // by part type
+};
+
+export const NAME_MAX = 60;
+export const PRICE_MAX = 10_000;
