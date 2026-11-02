@@ -1,0 +1,34 @@
+// Runs every warning rule over a design.
+
+import type { Design } from "../design/types";
+import { analyzePower, buildNets } from "./nets";
+import { motorOnPin } from "./rules/motorOnPin";
+import { outputsFighting } from "./rules/outputsFighting";
+import { pinCapability } from "./rules/pinCapability";
+import { voltageMismatch } from "./rules/voltageMismatch";
+import { RULE_ORDER } from "./types";
+import type { Rule, Warning } from "./types";
+
+export type { Rule, RuleContext, RuleId, Warning } from "./types";
+
+/** Every rule. Order doesn't matter: results are sorted by RULE_ORDER. */
+export const RULES: Rule[] = [
+  motorOnPin,
+  voltageMismatch,
+  outputsFighting,
+  pinCapability,
+];
+
+const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
+
+/** Problems first, then todos; within each, by rule order (1–8), then id. */
+export function runChecks(d: Design): Warning[] {
+  const nets = buildNets(d);
+  const ctx = { design: d, nets, power: analyzePower(d, nets) };
+  return RULES.flatMap((rule) => rule(ctx)).sort(
+    (a, b) =>
+      Number(a.severity === "todo") - Number(b.severity === "todo") ||
+      rank(a) - rank(b) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
