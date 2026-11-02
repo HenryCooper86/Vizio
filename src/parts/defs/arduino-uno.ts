@@ -1,0 +1,204 @@
+import type {
+  Capability,
+  Figure,
+  PartDef,
+  PinDef,
+  SettingValues,
+} from "../types";
+
+// Official Arduino documents for the Uno R3 (SKU A000066).
+const PINOUT =
+  "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf";
+const DATASHEET =
+  "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf";
+const SCHEMATIC =
+  "https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf";
+const STORE = "https://store.arduino.cc/products/arduino-uno-rev3";
+// Chip makers' datasheets for the parts on the board.
+const ATMEGA328P =
+  "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf";
+const NCP1117 = "https://www.onsemi.com/download/data-sheet/pdf/ncp1117-d.pdf";
+
+// "Operating Voltage 5V" (store tech specs). The ATmega328P runs at 5 V, so
+// every I/O pin is a 5 V logic pin and accepts 5 V signals.
+const LOGIC: Figure = { value: 5, source: STORE };
+
+// "MAXIMUM current per I/O pin is 20mA" (official pinout, page 1). The
+// ATmega328P's absolute maximum is 40 mA per pin (datasheet §29.1), but that is
+// the damage threshold, so the warnings use Arduino's 20 mA.
+const IO_MAX: Figure = { value: 20, source: PINOUT };
+
+// Estimate. No official document prints a current budget for the 5V pin.
+// On USB the board's 5 V comes through a 500 mA resettable fuse (MF-MSMF050-2
+// in the schematic; the store page says "If more than 500 mA is applied to the
+// USB port, the fuse will automatically break the connection"). The board
+// itself (ATmega328P, ATmega16U2, LEDs) uses roughly 50 mA of that, which
+// leaves about 450 mA for whatever is wired to 5V.
+const USB_5V_BUDGET: Figure = { value: 450, source: STORE, estimate: true };
+
+// Estimate. Off USB, the 5V pin is fed by the on-board NCP1117 5 V regulator
+// (schematic) from VIN/the barrel jack. The regulator is rated above 1.0 A, but
+// in a SOT-223 it is limited by heat: junction-to-ambient 160 °C/W on a minimum
+// pad, 150 °C junction maximum (NCP1117 datasheet). From a typical 9 V supply,
+// about 8.3 V reaches it after the input diode, so it drops about 3.3 V. With
+// the board's copper and a warm room, about 1.4 W (roughly 420 mA) is a fair
+// ceiling. Take off about 50 mA for the board itself and leave margin for 12 V
+// supplies, which allow less: about 300 mA for external loads.
+const VIN_5V_BUDGET: Figure = { value: 300, source: NCP1117, estimate: true };
+
+// Feeding the 5V pin directly bypasses the regulator, so it must be a clean
+// 5 V supply. The ATmega328P is specified for 0–20 MHz at 4.5–5.5 V (datasheet
+// features list), and the Uno runs it at 16 MHz.
+const RAIL_5V_MIN_IN: Figure = { value: 4.5, source: ATMEGA328P };
+const RAIL_5V_MAX_IN: Figure = { value: 5.5, source: ATMEGA328P };
+
+// "MAXIMUM current per +3.3V pin is 50mA" (official pinout, page 1).
+const MAX_3V3: Figure = { value: 50, source: PINOUT };
+// "+3V3 Power Rail" (datasheet §5.1).
+const VOLTS_3V3: Figure = { value: 3.3, source: DATASHEET };
+
+// VIN accepted range. The store page gives "Input Voltage (recommended) 7-12V"
+// and "Input Voltage (limit) 6-20V" (the pinout and datasheet print the same
+// 6–20 V limit). Warnings use the recommended range: below 7 V the regulator
+// can't hold 5 V, and above 12 V it overheats under load.
+const VIN_MIN: Figure = { value: 7, source: STORE };
+const VIN_MAX: Figure = { value: 12, source: STORE };
+
+const PWM = new Set([3, 5, 6, 9, 10, 11]);
+
+function digital(n: number): PinDef {
+  const caps: Capability[] = ["out"];
+  if (PWM.has(n)) caps.push("pwm");
+  if (n === 0) caps.push("uart-rx");
+  if (n === 1) caps.push("uart-tx");
+  return {
+    id: `d${n}`,
+    label: `D${n}`,
+    kind: "io",
+    group: "digital",
+    side: "top",
+    caps,
+    logic: LOGIC,
+    tolerant5V: true,
+    maxCurrentMa: IO_MAX,
+  };
+}
+
+function analog(n: number): PinDef {
+  const caps: Capability[] = ["out", "analog"];
+  if (n === 4) caps.push("i2c-sda");
+  if (n === 5) caps.push("i2c-scl");
+  return {
+    id: `a${n}`,
+    label: `A${n}`,
+    kind: "io",
+    group: "analog",
+    side: "bottom",
+    caps,
+    logic: LOGIC,
+    tolerant5V: true,
+    maxCurrentMa: IO_MAX,
+  };
+}
+
+function ground(id: string, group: string, side: PinDef["side"]): PinDef {
+  return { id, label: "GND", kind: "ground", group, side };
+}
+
+// Pins are listed in board order, left to right with the USB jack on the left:
+// the digital header along the top, the power and analog headers along the
+// bottom. The duplicate SDA/SCL pins next to AREF are the same signals as A4/A5
+// and aren't listed separately.
+function unoPins(s: SettingValues): PinDef[] {
+  return [
+    {
+      id: "aref",
+      label: "AREF",
+      kind: "reserved",
+      group: "digital",
+      side: "top",
+    },
+    ground("gnd3", "digital", "top"),
+    ...Array.from({ length: 14 }, (_, i) => digital(13 - i)),
+
+    {
+      id: "ioref",
+      label: "IOREF",
+      kind: "reserved",
+      group: "power",
+      side: "bottom",
+    },
+    {
+      id: "reset",
+      label: "RESET",
+      kind: "reserved",
+      group: "power",
+      side: "bottom",
+    },
+    {
+      id: "3v3",
+      label: "3.3V",
+      kind: "power-out",
+      group: "power",
+      side: "bottom",
+      volts: VOLTS_3V3,
+      maxCurrentMa: MAX_3V3,
+    },
+    {
+      id: "5v",
+      label: "5V",
+      kind: "power-rail",
+      group: "power",
+      side: "bottom",
+      volts: LOGIC,
+      maxCurrentMa: s.usb ? USB_5V_BUDGET : VIN_5V_BUDGET,
+      minInVolts: RAIL_5V_MIN_IN,
+      maxInVolts: RAIL_5V_MAX_IN,
+      powersPart: true,
+    },
+    ground("gnd1", "power", "bottom"),
+    ground("gnd2", "power", "bottom"),
+    {
+      id: "vin",
+      label: "VIN",
+      kind: "power-in",
+      group: "power",
+      side: "bottom",
+      minInVolts: VIN_MIN,
+      maxInVolts: VIN_MAX,
+      powersPart: true,
+    },
+
+    ...Array.from({ length: 6 }, (_, i) => analog(i)),
+  ];
+}
+
+export const arduinoUno: PartDef = {
+  id: "arduino-uno-r3",
+  name: "Arduino Uno R3",
+  category: "Boards",
+  description:
+    "The official Arduino Uno Rev3 with the ATmega328P chip, 5 V logic and a USB-B port.",
+  keywords: [
+    "arduino",
+    "uno",
+    "rev3",
+    "atmega328p",
+    "microcontroller",
+    "board",
+  ],
+  priceUsd: 27,
+  sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, NCP1117],
+  settings: [
+    {
+      id: "usb",
+      label: "Powered by USB",
+      type: "boolean",
+      default: true,
+      help: "Turn off when the board runs from a battery or the VIN pin.",
+    },
+  ],
+  ties: [["gnd1", "gnd2", "gnd3"]],
+  pins: unoPins,
+  poweredBySetting: "usb",
+};

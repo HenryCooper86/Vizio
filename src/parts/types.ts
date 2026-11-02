@@ -1,0 +1,102 @@
+// Part data model. Every later layer (warning rules, pin table, diagram) reads
+// these types. A part is one data file in ./defs with no new code needed.
+
+/** A number taken from a document. `source` must be one of the part's `sources`. */
+export type Figure = { value: number; source: string; estimate?: boolean };
+
+export type Capability =
+  "out" | "pwm" | "analog" | "i2c-sda" | "i2c-scl" | "uart-tx" | "uart-rx";
+
+export type PinKind =
+  | "ground"
+  | "power-out" // supplies power while its part is powered (regulator OUT, battery +, Uno 3.3V)
+  | "power-rail" // supplies power if the part is powered some other way, otherwise it can power the part (Uno 5V, ESP32 5V/3V3, Pi 5V)
+  | "power-in" // consumes power (sensor VCC, servo V+, Uno VIN, driver VS)
+  | "io" // general-purpose board pin (direction unknown)
+  | "input" // a part's signal input (driver IN1, servo signal, Trig)
+  | "output" // a part's signal output (Echo, IR DO)
+  | "shifted" // level-shifter channel side; level follows its rail
+  | "motor-out" // driver output terminal
+  | "motor-in" // motor terminal
+  | "reserved"; // exposed but not for user wiring (ESP32 flash pins, RESET, AREF…)
+
+export type PinDef = {
+  id: string; // stable across all settings
+  label: string; // as printed on the board: "D9", "5V", "IN1", "Trig"
+  kind: PinKind;
+  group: string; // layout grouping, e.g. "digital", "power", "analog"
+  side: "left" | "right" | "top" | "bottom";
+  caps?: Capability[]; // io pins
+  logic?: Figure | { followsPin: string }; // io/input/output/shifted level in volts
+  tolerant5V?: boolean; // io/input: accepts 5 V signals
+  volts?: Figure; // power-out/power-rail nominal
+  maxVolts?: Figure; // power-out max (e.g. LiPo full 8.4 V)
+  maxCurrentMa?: Figure; // power-out/power-rail budget; io per-pin limit
+  minInVolts?: Figure; // power-in/power-rail accepted range
+  maxInVolts?: Figure;
+  drawMa?: Figure; // power-in worst-case draw (stall/peak)
+  powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
+  required?: boolean; // must be connected for the part to work (rule 7)
+  needs?: Capability[]; // input: capabilities the connected board pin must have
+};
+
+export type SettingDef =
+  | {
+      id: string;
+      label: string;
+      type: "boolean";
+      default: boolean;
+      help: string;
+    }
+  | {
+      id: string;
+      label: string;
+      type: "number";
+      default: number;
+      min: number;
+      max: number;
+      step: number;
+      unit: string;
+      help: string;
+    }
+  | {
+      id: string;
+      label: string;
+      type: "choice";
+      default: string;
+      options: { value: string; label: string }[];
+      help: string;
+    };
+
+export type SettingValues = Record<string, boolean | number | string>;
+
+export type Category =
+  "Boards" | "Motors" | "Drivers" | "Sensors" | "Power" | "Helpers";
+
+export type PartDef = {
+  id: string; // "arduino-uno-r3"
+  name: string; // "Arduino Uno R3"
+  category: Category;
+  description: string; // states the exact variant
+  keywords: string[]; // search aliases
+  priceUsd: number; // approx typical
+  sources: string[]; // all URLs used
+  settings?: SettingDef[];
+  ties?: string[][]; // pin ids internally connected (e.g. all GND pins)
+  pins: PinDef[] | ((s: SettingValues) => PinDef[]);
+  alwaysPowered?: boolean; // batteries
+  poweredBySetting?: string; // boolean setting id that powers the part (USB)
+};
+
+/** Every setting of the part at its default value. */
+export function defaultSettings(part: PartDef): SettingValues {
+  const values: SettingValues = {};
+  for (const s of part.settings ?? []) values[s.id] = s.default;
+  return values;
+}
+
+/** The part's pins for the given settings. Missing settings take their defaults. */
+export function resolvePins(part: PartDef, settings: SettingValues): PinDef[] {
+  if (typeof part.pins !== "function") return part.pins;
+  return part.pins({ ...defaultSettings(part), ...settings });
+}
