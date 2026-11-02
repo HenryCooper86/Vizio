@@ -4,7 +4,7 @@
 import { CATALOG, getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, Figure, PinDef } from "../../parts/types";
-import type { NetPin } from "../nets";
+import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { RuleContext, RuleId } from "../types";
 
@@ -169,4 +169,32 @@ export function freePins(
     .slice(0, limit)
     .sort(naturalLabel);
   return { labels: best.map((p) => p.label), more: fits.length > limit };
+}
+
+// The level shifter's two rails (part data: "HV to the 5 V side, LV to the
+// 3.3 V side").
+const SHIFTER = "level-shifter-bss138";
+
+export type ShifterRails = {
+  lv: { net: Net; volts: NetVolts };
+  hv: { net: Net; volts: NetVolts };
+};
+
+/** A level shifter whose LV rail is at a higher voltage than its HV rail. */
+export function swappedShifter(
+  ctx: RuleContext,
+  partId: string,
+): ShifterRails | undefined {
+  const placed = ctx.design.parts.find((p) => p.id === partId);
+  if (placed?.type !== SHIFTER) return undefined;
+  const side = (pin: string) => {
+    const key = pinKey({ part: partId, pin });
+    const net = ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
+    const volts = net && ctx.power.netVolts.get(net.id);
+    return net && volts ? { net, volts } : undefined;
+  };
+  const lv = side("lv");
+  const hv = side("hv");
+  if (!lv || !hv || lv.volts.volts <= hv.volts.volts) return undefined;
+  return { lv, hv };
 }

@@ -6,11 +6,12 @@
 //   2. a supply above a power pin's maxInVolts;
 //   3. two live sources of different voltage tied together;
 //   4. a supply below a power pin's minInVolts ("may be too low", R16).
+// Separately, once per level shifter: its LV rail above its HV rail (I6).
 
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Figure, PinDef } from "../../parts/types";
-import type { Net, NetPin } from "../nets";
+import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
@@ -25,6 +26,7 @@ import {
   pinsOfPart,
   range,
   sourceVolts,
+  swappedShifter,
   volts,
   warningId,
 } from "./shared";
@@ -167,8 +169,9 @@ function short(
     return (live.has(a) && grounds.has(b)) || (live.has(b) && grounds.has(a));
   });
   const touching = onNet.filter((w) => ends(w).some((k) => grounds.has(k)));
-  const wires = (direct.length ? direct : touching.length ? touching : onNet)
-    .map((w) => w.id);
+  const wires = (
+    direct.length ? direct : touching.length ? touching : onNet
+  ).map((w) => w.id);
   return {
     id: warningId("power-wrong-place", [pinKey(src.ref), pinKey(ground.ref)]),
     rule: "power-wrong-place",
@@ -354,8 +357,51 @@ function tooLow(
   };
 }
 
+/** The level shifter's LV side at a higher voltage than its HV side. */
+function shifterSwapped(ctx: RuleContext, partId: string): Warning | undefined {
+  const rails = swappedShifter(ctx, partId);
+  if (!rails) return undefined;
+  const { lv, hv } = rails;
+  const at = (nv: NetVolts) => `${about(nv.estimate)}${volts(nv.volts)} V`;
+  const source = (nv: NetVolts) =>
+    nv.sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
+    nv.sources[0];
+  const estimate = lv.volts.estimate || hv.volts.estimate;
+  const name = partName(ctx, partId);
+  return {
+    id: warningId("power-wrong-place", [
+      pinKey({ part: partId, pin: "lv" }),
+      pinKey({ part: partId, pin: "hv" }),
+    ]),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${labelOn(ctx, partId, "LV")} side is at ${at(lv.volts)} and its HV side at ${at(hv.volts)} — they're swapped.`,
+    why: `${name} only works with the higher voltage on HV, so parts on its ${at(hv.volts)} side may get too much voltage on their signals.`,
+    fix: `Connect the higher voltage (${pinName(ctx, source(lv.volts))}) to HV and the lower (${pinName(ctx, source(hv.volts))}) to LV.`,
+    parts: [
+      ...new Set([
+        partId,
+        source(lv.volts).ref.part,
+        source(hv.volts).ref.part,
+      ]),
+    ],
+    wires: ctx.design.wires
+      .filter((w) =>
+        [w.a, w.b].some(
+          (e) => e.part === partId && (e.pin === "lv" || e.pin === "hv"),
+        ),
+      )
+      .map((w) => w.id),
+    estimate,
+  };
+}
+
 export const powerWrongPlace: Rule = (ctx) => {
   const out: Warning[] = [];
+  for (const placed of ctx.design.parts) {
+    const w = shifterSwapped(ctx, placed.id);
+    if (w) out.push(w);
+  }
   for (const net of ctx.nets) {
     const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
     if (!sources.length) continue;

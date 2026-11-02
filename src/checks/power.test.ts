@@ -137,6 +137,68 @@ describe("power-wrong-place", () => {
   });
 });
 
+// I6: the level shifter's rails swapped.
+describe("power-wrong-place: level shifter rails swapped", () => {
+  function swapped() {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const hc = b.add("hc-sr04");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "gnd"], [uno, "gnd1"]);
+    b.wire([esp, "gnd1"], [uno, "gnd2"]);
+    const lv = b.wire([ls, "lv"], [uno, "5v"]);
+    const hv = b.wire([ls, "hv"], [esp, "3v3"]);
+    b.wire([ls, "gnd1"], [uno, "gnd3"]);
+    b.wire([hc, "echo"], [ls, "lv1"]);
+    b.wire([ls, "hv1"], [esp, "gpio18"]);
+    return { b, lv, hv };
+  }
+
+  it("fires once and names both rails", () => {
+    const { b, lv, hv } = swapped();
+    const found = problems(b.design);
+    expect(found).toHaveLength(1);
+    const [p] = found;
+    expect(p.rule).toBe("power-wrong-place");
+    expect(p.what).toBe(
+      "Logic level shifter (4-channel)'s LV side is at 5 V and its HV side at 3.3 V — they're swapped.",
+    );
+    expect(p.fix).toBe(
+      "Connect the higher voltage (Arduino Uno R3's 5V) to HV and the lower (ESP32 DevKitC's 3V3) to LV.",
+    );
+    expect([...p.wires].sort()).toEqual([lv, hv].sort());
+  });
+
+  it("leaves the 5 V LV channel into the ESP32 to the swap warning", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([esp, "gnd1"], [uno, "gnd2"]);
+    b.wire([ls, "lv"], [uno, "5v"]);
+    b.wire([ls, "hv"], [esp, "3v3"]);
+    b.wire([ls, "gnd1"], [uno, "gnd3"]);
+    b.wire([ls, "lv1"], [esp, "gpio18"]);
+    b.wire([ls, "hv1"], [uno, "d4"]);
+    const found = problems(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["power-wrong-place"]);
+    expect(found[0].what).toContain("they're swapped");
+  });
+
+  it("is quiet when HV is on 5V and LV on 3V3", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([ls, "hv"], [uno, "5v"]);
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "gnd1"], [uno, "gnd1"]);
+    expect(problems(b.design)).toEqual([]);
+  });
+});
+
 describe("too-much-current", () => {
   function servoOnUno(type: string) {
     const b = builder();

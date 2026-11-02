@@ -12,6 +12,7 @@ import {
   partName,
   partsOf,
   pinName,
+  swappedShifter,
   volts,
   warningId,
 } from "./shared";
@@ -56,6 +57,8 @@ function sourcesOf(
   const drivesInput = net.pins.some((p) => p.def.kind === "input");
   for (const np of net.pins) {
     const k = np.def.kind;
+    // A shifter with its rails swapped is rule 3's (one mistake, one warning).
+    if (k === "shifted" && swappedShifter(ctx, np.ref.part)) continue;
     if (k === "output" || k === "shifted" || (k === "io" && drivesInput)) {
       const s = signalLevel(ctx, netOfPin, np);
       if (s) out.push(s);
