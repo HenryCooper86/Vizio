@@ -785,6 +785,8 @@ describe("pinned figures", () => {
       "raspberry-pi-5 [usb=false] pin4.maxInVolts": "5.25e",
       "raspberry-pi-5 [usb=false] pin17.volts": "3.3",
       "raspberry-pi-5 [usb=false] pin17.maxCurrentMa": "50e",
+      "tt-gear-motor [] m1.drawMa": "1500e",
+      "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
       "sg90 [] vplus.maxInVolts": "6",
       "sg90 [] vplus.drawMa": "825e",

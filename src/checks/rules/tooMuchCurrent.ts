@@ -7,6 +7,7 @@ import { getPart } from "../../parts/catalog";
 import type { Figure } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
+import { motorOnSupply } from "./motorOnPin";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
   about,
@@ -55,6 +56,8 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
     // A supply on ground is a short, which rule 3 reports.
     if (net.pins.some((p) => p.def.kind === "ground")) continue;
+    // A motor on a board's supply pin is rule 1's (one mistake, one warning).
+    if (motorOnSupply(net.pins)) continue;
     const sources = distinctSources(ctx, live);
     if (sources.length !== 1) continue;
     const src = sources[0];

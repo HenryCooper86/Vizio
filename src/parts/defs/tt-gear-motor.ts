@@ -1,4 +1,4 @@
-import type { PartDef } from "../types";
+import type { Figure, PartDef } from "../types";
 
 // Adafruit's listing for the common yellow TT gearbox motor (product 3777).
 const ADAFRUIT = "https://www.adafruit.com/product/3777";
@@ -6,8 +6,11 @@ const ADAFRUIT = "https://www.adafruit.com/product/3777";
 // "Rated Voltage: 3~6V" (Adafruit). Adafruit's bench measurements put the
 // stall current at about 1.1 A at 3 V, 1.2 A at 4.5 V and 1.5 A at 6 V. That
 // stall current is why a motor can't run from a board pin and needs a driver.
-// Motor current isn't passed through drivers in v1, so the terminals carry no
-// draw figure.
+// Estimate. Each terminal carries the stall figure at the top of the rated
+// range (1.5 A at 6 V, a bench measurement, not a datasheet maximum). It is
+// used only when a terminal sits on a board's own pins; motor current isn't
+// passed through drivers in v1 (R6).
+const STALL: Figure = { value: 1500, source: ADAFRUIT, estimate: true };
 export const ttGearMotor: PartDef = {
   id: "tt-gear-motor",
   name: "TT gear motor",
@@ -32,6 +35,7 @@ export const ttGearMotor: PartDef = {
       kind: "motor-in",
       group: "motor",
       side: "left",
+      drawMa: STALL,
       required: true,
     },
     {
@@ -40,6 +44,7 @@ export const ttGearMotor: PartDef = {
       kind: "motor-in",
       group: "motor",
       side: "left",
+      drawMa: STALL,
       required: true,
     },
   ],

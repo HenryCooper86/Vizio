@@ -84,6 +84,74 @@ describe("motor-on-pin", () => {
   });
 });
 
+// C2/I2: motors on a board's supply pins, and driver outputs on signal pins.
+describe("motor-on-pin: supply pins and driver outputs", () => {
+  it("fires once for a TT motor across the Uno's 5V and GND", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const motor = b.add("tt-gear-motor");
+    const w = b.wire([motor, "m1"], [uno, "5v"]);
+    b.wire([motor, "m2"], [uno, "gnd1"]);
+    const all = runChecks(b.design).filter((x) => x.severity === "problem");
+    expect(all).toHaveLength(1);
+    const [m] = all;
+    expect(m.rule).toBe("motor-on-pin");
+    expect(m.what).toBe(
+      "TT gear motor's M+ is wired straight to Arduino Uno R3's 5V.",
+    );
+    expect(m.why).toBe(
+      "A motor can draw up to about 1,500 mA when it stalls — far more than the board can supply — and its electrical noise can reset the board.",
+    );
+    expect(m.fix).toBe(
+      "Drive it through a motor driver (L298N) powered from a battery.",
+    );
+    expect(m.wires).toEqual([w]);
+    expect(m.estimate).toBe(true);
+  });
+
+  it("does not add too-much-current for a motor and a servo on 5V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const motor = b.add("tt-gear-motor");
+    const servo = b.add("sg90");
+    b.wire([motor, "m1"], [uno, "5v"]);
+    b.wire([motor, "m2"], [uno, "gnd1"]);
+    b.wire([servo, "vplus"], [uno, "5v"]);
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
+    expect(ofRule(b.design, "motor-on-pin")).toHaveLength(1);
+  });
+
+  it("fires once for an L298N OUT1 on an Uno pin", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const drv = b.add("l298n");
+    const w = b.wire([drv, "out1"], [uno, "d5"]);
+    const all = runChecks(b.design).filter((x) => x.severity === "problem");
+    expect(all).toHaveLength(1);
+    const [m] = all;
+    expect(m.rule).toBe("motor-on-pin");
+    expect(m.what).toBe(
+      "L298N motor driver's OUT1, a motor output, is wired to Arduino Uno R3's D5.",
+    );
+    expect(m.why).toBe(
+      "OUT1 carries motor power from the driver's supply, which may damage D5 or the whole Arduino Uno R3.",
+    );
+    expect(m.fix).toBe(
+      "Wire D5 → IN1 to control the motor, and OUT1 only to a motor terminal.",
+    );
+    expect(m.wires).toEqual([w]);
+  });
+
+  it("is quiet for a TT motor straight on a battery pack", () => {
+    const b = builder();
+    const pack = b.add("aa-pack-4");
+    const motor = b.add("tt-gear-motor");
+    b.wire([motor, "m1"], [pack, "plus"]);
+    b.wire([motor, "m2"], [pack, "minus"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+});
+
 describe("voltage-mismatch", () => {
   function hcOnUno() {
     const b = builder();
