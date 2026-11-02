@@ -38,13 +38,16 @@ const USB_5V_BUDGET: Figure = { value: 450, source: STORE, estimate: true };
 
 // Estimate. Off USB, the 5V pin is fed by the on-board NCP1117 5 V regulator
 // (schematic) from VIN/the barrel jack. The regulator is rated above 1.0 A, but
-// in a SOT-223 it is limited by heat: junction-to-ambient 160 °C/W on a minimum
-// pad, 150 °C junction maximum (NCP1117 datasheet). From a typical 9 V supply,
-// about 8.3 V reaches it after the input diode, so it drops about 3.3 V. With
-// the board's copper and a warm room, about 1.4 W (roughly 420 mA) is a fair
-// ceiling. Take off about 50 mA for the board itself and leave margin for 12 V
-// supplies, which allow less: about 300 mA for external loads.
-const VIN_5V_BUDGET: Figure = { value: 300, source: NCP1117, estimate: true };
+// in a SOT-223 it is limited by heat. Cautious arithmetic from the NCP1117
+// datasheet's own figures (junction-to-ambient 160 °C/W on a minimum pad,
+// 150 °C junction maximum), assuming 40 °C ambient (a warm room or a robot
+// body) and a typical 9 V robot supply on VIN, ignoring the input diode so the
+// regulator drops 9 − 5 = 4 V:
+//   (150 − 40) °C / 160 °C/W = 0.69 W;  0.69 W / 4 V = 172 mA through it.
+// Take off about 50 mA for the board itself: about 122 mA, rounded down to
+// 120 mA for external loads. The board's copper lowers the real θJA, so this
+// errs on the safe side; a 12 V supply (7 V drop) allows even less.
+const VIN_5V_BUDGET: Figure = { value: 120, source: NCP1117, estimate: true };
 
 // Feeding the 5V pin directly bypasses the regulator, so it must be a clean
 // 5 V supply. The ATmega328P is specified for 0–20 MHz at 4.5–5.5 V (datasheet

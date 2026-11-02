@@ -171,6 +171,35 @@ describe("part catalog", () => {
 
     expect(uno.poweredBySetting).toBe("usb");
     expect(defaultSettings(uno).usb).toBe(true);
+
+    // The figures the warning rules read. A wrong value should fail here.
+    const fig = (f: Figure | undefined) =>
+      f && { value: f.value, estimate: f.estimate ?? false };
+    for (const p of io) {
+      expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 20, estimate: false });
+    }
+    expect(fig(unoPin("3v3").volts)).toEqual({ value: 3.3, estimate: false });
+    expect(fig(unoPin("3v3").maxCurrentMa)).toEqual({
+      value: 50,
+      estimate: false,
+    });
+    expect(fig(unoPin("vin").minInVolts)).toEqual({
+      value: 7,
+      estimate: false,
+    });
+    expect(fig(unoPin("vin").maxInVolts)).toEqual({
+      value: 12,
+      estimate: false,
+    });
+    expect(fig(unoPin("5v").volts)).toEqual({ value: 5, estimate: false });
+    expect(fig(unoPin("5v", { usb: true }).maxCurrentMa)).toEqual({
+      value: 450,
+      estimate: true,
+    });
+    expect(fig(unoPin("5v", { usb: false }).maxCurrentMa)).toEqual({
+      value: 120,
+      estimate: true,
+    });
   });
 
   it("uno 5V budget depends on how the board is powered", () => {
