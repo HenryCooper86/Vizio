@@ -1,0 +1,190 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { runChecks } from "../checks";
+import { addPart, addWire } from "../design/commands";
+import { newDesign } from "../design/schema";
+import type { Design } from "../design/types";
+import { obstacleCar } from "../examples/obstacleCar";
+import { pinTable } from "../tables/pinTable";
+import type { SaveResult } from "../storage/store";
+
+const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
+const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
+
+/** A Uno with a motor wired straight to D4 (a problem) and a loose sensor (a to-do). */
+function troubled(): { design: Design; wireId: string; motorId: string } {
+  let d = newDesign("Troubled");
+  const uno = addPart(d, "arduino-uno-r3", { x: 0, y: 0 });
+  d = uno.design;
+  const motor = addPart(d, "tt-gear-motor", { x: 400, y: 0 });
+  d = motor.design;
+  d = addPart(d, "hc-sr04", { x: 400, y: 300 }).design;
+  d = addWire(d, { part: uno.partId, pin: "d4" }, { part: motor.partId, pin: "m1" }).design;
+  return { design: d, wireId: d.wires[0].id, motorId: motor.partId };
+}
+
+function setup(design: Design = obstacleCar()) {
+  const r = render(<App initial={design} store={okStore()} />);
+  return r;
+}
+
+describe("bottom panel", () => {
+  it("pin table lists the example car rows", () => {
+    const car = obstacleCar();
+    setup(car);
+    const panel = screen.getByRole("tabpanel", { name: "Pin table" });
+    const rows = within(panel).getAllByRole("row");
+    expect(rows).toHaveLength(pinTable(car).length + 1); // + header
+    const first = pinTable(car)[0];
+    expect(within(panel).getAllByText(first.from)[0]).toBeInTheDocument();
+    expect(within(panel).getByText(/Free pins/)).toBeInTheDocument();
+    expect(within(panel).getByText(/Free pins/).closest("p")).toHaveTextContent(/Arduino Uno R3: .*D3, D2/);
+  });
+
+  it("an empty design says no wires yet", () => {
+    setup(newDesign("Empty"));
+    expect(screen.getByText("No wires yet.")).toBeInTheDocument();
+  });
+
+  it("clicking a pin table row selects that wire", async () => {
+    const car = obstacleCar();
+    setup(car);
+    const panel = screen.getByRole("tabpanel", { name: "Pin table" });
+    await userEvent.click(within(panel).getAllByRole("row")[1]);
+    expect(screen.getByRole("heading", { level: 2, name: /wire/i })).toBeInTheDocument();
+  });
+
+  it("tabs switch with arrow keys", async () => {
+    setup();
+    const tab = screen.getByRole("tab", { name: "Pin table" });
+    tab.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Parts list" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Parts list" })).toBeInTheDocument();
+  });
+
+  it("separator resizes by keyboard and remembers", async () => {
+    localStorage.removeItem("vizio-maker-v1:panel-height");
+    setup();
+    const sep = screen.getByRole("separator");
+    const before = Number(sep.getAttribute("aria-valuenow"));
+    sep.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(Number(sep.getAttribute("aria-valuenow"))).toBe(before + 24);
+    expect(localStorage.getItem("vizio-maker-v1:panel-height")).toBe(String(before + 24));
+    for (let i = 0; i < 100; i++) await userEvent.keyboard("{ArrowDown}");
+    expect(Number(sep.getAttribute("aria-valuenow"))).toBe(120);
+  });
+
+  it("price edit updates total and undo restores", async () => {
+    const car = obstacleCar();
+    setup(car);
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" });
+    const total = () => screen.getByRole("row", { name: /^Total \(approx\.\)/ }).textContent!;
+    const t0 = total();
+    await userEvent.clear(input);
+    await userEvent.type(input, "100");
+    await userEvent.tab();
+    expect(total()).not.toBe(t0);
+    expect(screen.getByText("edited")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(total()).toBe(t0);
+    expect(screen.queryByText("edited")).toBeNull();
+  });
+
+  it("reset restores the catalog price", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" });
+    const original = (input as HTMLInputElement).value;
+    await userEvent.clear(input);
+    await userEvent.type(input, "99{Enter}");
+    await userEvent.click(screen.getByRole("button", { name: "Reset price for Arduino Uno R3" }));
+    expect((screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement).value).toBe(
+      original,
+    );
+  });
+
+  it("invalid price shows error and keeps value", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement;
+    const original = input.value;
+    await userEvent.clear(input);
+    await userEvent.type(input, "abc{Enter}");
+    expect(screen.getByText("Enter a price between $0 and $10,000.")).toBeInTheDocument();
+    expect(input.value).toBe(original);
+    expect(input).toHaveAttribute("aria-describedby");
+    expect(money(0)).toBe("$0.00");
+  });
+
+  it("escape reverts a price draft", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement;
+    const original = input.value;
+    await userEvent.type(input, "7{Escape}");
+    expect(input.value).toBe(original);
+    expect(screen.queryByText("edited")).toBeNull();
+  });
+});
+
+describe("warnings", () => {
+  it("badge counts problems and todos separately", () => {
+    const { design } = troubled();
+    const w = runChecks(design);
+    const problems = w.filter((x) => x.severity === "problem").length;
+    const todos = w.filter((x) => x.severity === "todo").length;
+    expect(problems).toBeGreaterThan(0);
+    expect(todos).toBeGreaterThan(0);
+    setup(design);
+    const badge = screen.getByRole("button", { name: /problem/ });
+    expect(badge).toHaveTextContent(`${problems} problem${problems === 1 ? "" : "s"}`);
+    expect(badge).toHaveTextContent(`${todos} to finish`);
+  });
+
+  it("badge is calm when there is nothing", () => {
+    let d = newDesign("Quiet");
+    d = addPart(d, "arduino-uno-r3", { x: 0, y: 0 }).design;
+    const w = runChecks(d);
+    setup(w.length ? newDesign("Empty") : d);
+    expect(screen.getByRole("button", { name: /No problems/ })).toBeInTheDocument();
+  });
+
+  it("clicking a warning highlights its wire and selects it", async () => {
+    const { design, wireId } = troubled();
+    const { container } = setup(design);
+    const badge = screen.getByRole("button", { name: /problem/ });
+    expect(badge).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(badge);
+    expect(badge).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText("These checks catch common mistakes. They don't guarantee a design is safe."),
+    ).toBeInTheDocument();
+    const list = screen.getByRole("region", { name: "Warnings" });
+    const item = within(list).getAllByRole("button").find((b) => /Fix:/.test(b.textContent ?? ""))!;
+    await userEvent.click(item);
+    expect(container.querySelector(`[data-wire="${wireId}"]`)).toHaveAttribute("data-highlighted", "true");
+    expect(screen.getByRole("heading", { level: 2, name: "Power wire" })).toBeInTheDocument();
+    expect(badge).toHaveAttribute("aria-expanded", "true");
+    // Closing clears the highlight.
+    await userEvent.click(badge);
+    expect(container.querySelector(`[data-wire="${wireId}"]`)).not.toHaveAttribute("data-highlighted");
+  });
+
+  it("escape closes the list and returns focus to the badge", async () => {
+    setup(troubled().design);
+    const badge = screen.getByRole("button", { name: /problem/ });
+    await userEvent.click(badge);
+    const item = within(screen.getByRole("region", { name: "Warnings" })).getAllByRole("button")[0];
+    item.focus();
+    await userEvent.keyboard("{Escape}");
+    expect(badge).toHaveAttribute("aria-expanded", "false");
+    expect(badge).toHaveFocus();
+    act(() => {});
+    fireEvent.keyDown(document.body, { key: "Escape" });
+  });
+});

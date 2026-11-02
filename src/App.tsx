@@ -3,9 +3,11 @@ import { runChecks } from "./checks";
 import { addPart, renameDesign } from "./design/commands";
 import type { Design } from "./design/types";
 import { obstacleCar } from "./examples/obstacleCar";
+import { BottomPanel } from "./ui/BottomPanel";
 import { Diagram } from "./ui/Diagram";
 import { Library } from "./ui/Library";
 import { TopBar } from "./ui/TopBar";
+import { WarningsPanel } from "./ui/WarningsPanel";
 import { useDesign, type StoreLike } from "./ui/useDesign";
 
 // Roughly half a part box, so a new part lands centered on the view.
@@ -27,6 +29,7 @@ export default function App({ initial, store }: { initial?: Design; store?: Stor
   const d = useDesign(start, { store });
   const [drawer, setDrawer] = useState(false);
   const warnings = useMemo(() => runChecks(d.design), [d.design]);
+  const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
 
   return (
@@ -58,7 +61,7 @@ export default function App({ initial, store }: { initial?: Design; store?: Stor
               design={d.design}
               warnings={warnings}
               selection={d.selection}
-              highlight={null}
+              highlight={highlight}
               readOnly={d.readOnly}
               onSelect={d.select}
               onPreview={d.preview}
@@ -66,10 +69,15 @@ export default function App({ initial, store }: { initial?: Design; store?: Stor
               onApply={d.apply}
               onCenterChange={(p) => (center.current = p)}
             />
+            <WarningsPanel warnings={warnings} onHighlight={setHighlight} onSelect={d.select} />
           </section>
-          <section className="bottom-panel" aria-label="Pin table and parts list">
-            <p className="placeholder">Pin table and parts list appear here.</p>
-          </section>
+          <BottomPanel
+            design={d.design}
+            selection={d.selection}
+            readOnly={d.readOnly}
+            onSelect={d.select}
+            onApply={d.apply}
+          />
         </main>
       </div>
     </div>

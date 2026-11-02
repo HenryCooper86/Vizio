@@ -1,0 +1,70 @@
+// The build checklist: every wire, pin to pin, then the board pins still free.
+
+import type { KeyboardEvent } from "react";
+import type { Design } from "../design/types";
+import { freePins, pinTable, type WireType } from "../tables/pinTable";
+import type { Selection } from "./useDesign";
+import { WIRE_STYLE } from "./WireView";
+
+const TYPE_WORD: Record<WireType, string> = { power: "Power", ground: "Ground", signal: "Signal" };
+
+/** A tiny line sample in the wire's color and dash, so type doesn't rely on color alone. */
+export function Swatch({ type }: { type: WireType }) {
+  const s = WIRE_STYLE[type];
+  return (
+    <svg className="swatch" width="28" height="8" viewBox="0 0 28 8" aria-hidden focusable="false">
+      <line x1="1" y1="4" x2="27" y2="4" stroke={s.stroke} strokeWidth="3" strokeDasharray={s.dash} />
+    </svg>
+  );
+}
+
+export function PinTable({ design, selection, onSelect }: { design: Design; selection: Selection; onSelect(s: Selection): void }) {
+  const rows = pinTable(design);
+  const free = freePins(design);
+  const key = (id: string) => (e: KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onSelect({ kind: "wire", id });
+    }
+  };
+  return (
+    <div className="pin-table">
+      {rows.length === 0 ? (
+        <p className="panel-empty">No wires yet.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">From</th>
+              <th scope="col">To</th>
+              <th scope="col">Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr
+                key={r.wireId}
+                tabIndex={0}
+                data-selected={selection?.kind === "wire" && selection.id === r.wireId ? "true" : undefined}
+                onClick={() => onSelect({ kind: "wire", id: r.wireId })}
+                onKeyDown={key(r.wireId)}
+              >
+                <td>{r.from}</td>
+                <td>{r.to}</td>
+                <td className="type-cell">
+                  <Swatch type={r.type} />
+                  {TYPE_WORD[r.type]}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {free.map((f) => (
+        <p key={f.part} className="free-pins">
+          <strong>Free pins</strong> · {f.part}: {f.pins.length ? f.pins.join(", ") : "none"}
+        </p>
+      ))}
+    </div>
+  );
+}
