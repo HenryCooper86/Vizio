@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${VIZIO_SSH_KEY:?Set VIZIO_SSH_KEY to your local PEM file path}"
-VIZIO_HOST="${VIZIO_HOST:-ubuntu@18.220.202.124}"
+VIZIO_HOST="${VIZIO_HOST:-ubuntu@13.125.192.196}"
 if [[ ! "$VIZIO_HOST" =~ ^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$ ]]; then
   echo 'Invalid SSH target.' >&2; exit 1
 fi
@@ -33,7 +33,7 @@ done
 previous="$(readlink /var/www/vizio/current || true)"
 ln -s "/var/www/vizio/releases/$release" /var/www/vizio/next
 mv -Tf /var/www/vizio/next /var/www/vizio/current
-if ! curl -fsS -H 'Host: 18.220.202.124' http://127.0.0.1/ | cmp -s - index.html; then
+if ! curl -fsS -H 'Host: 13.125.192.196' http://127.0.0.1/ | cmp -s - index.html; then
   if [[ -n "$previous" ]]; then
     ln -s "$previous" /var/www/vizio/next
     mv -Tf /var/www/vizio/next /var/www/vizio/current

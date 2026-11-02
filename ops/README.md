@@ -1,14 +1,16 @@
 # Lightsail deployment
 
-Target: `ubuntu@18.220.202.124`; public URL: **https://vizio.bionicloud.net/**.
+Target: `ubuntu@13.125.192.196`; public URL: **https://vizio.bionicloud.net/**.
 
-The Lightsail instance `Vizio` in `us-east-2` has static IP `Vizio-static-ip` (`18.220.202.124`). The `vizio` A record in the existing Lightsail DNS zone `bionicloud.net` points to it. The apex domain record is unchanged. The prior ephemeral address `3.147.52.84` is retired.
+The Lightsail instance `Vizio` in `ap-northeast-2` (Seoul) has static IP `Vizio-static-ip-seoul` (`13.125.192.196`). The `vizio` A record in the Lightsail DNS zone `bionicloud.net` points to it. The apex domain record is unchanged. The instance firewall allows TCP 22, 80 and 443. SSH uses the Lightsail default key for the Seoul region (download it from the instance's Connect page; keep it outside this repository).
 
-The server hosts only the static application; there is no server-side code, relay or service. The repository and SSH private key remain local/private. Designs are stored in each visitor’s browser. The domain redirects HTTP to HTTPS. Browser storage is specific to an origin: import your exported JSON backups at the new HTTPS domain to transfer existing designs. The user confirmed backups before the static IP switch.
+The earlier instance in `us-east-2` (`18.220.202.124`, with the AI relay) is no longer referenced by DNS and can be deleted.
+
+The server hosts only the static application; there is no server-side code, relay or service. The repository and SSH private key remain local/private. Designs are stored in each visitor’s browser. The domain redirects HTTP to HTTPS. Browser storage is specific to an origin: import your exported JSON backups at the new HTTPS domain to transfer existing designs.
 
 ## Server setup
 
-Nginx was installed from Ubuntu's package repository after inspection confirmed no existing web app. `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches its static IP and domain. The plain-HTTP IP endpoint answers only the deploy health check made on the server itself (`/` from 127.0.0.1 or ::1); every other request to it redirects to https://vizio.bionicloud.net/.
+Nginx 1.24 and certbot were installed from Ubuntu 24.04's package repository on a fresh instance (2026-11-02). `ops/nginx-vizio.conf` is installed at `/etc/nginx/sites-available/vizio` and linked from `sites-enabled`; the Ubuntu default site link was removed. The pre-certificate (plain-HTTP) config is kept at `/etc/nginx/vizio-stage1.conf`. Its site root is `/var/www/vizio/current`. The Ubuntu default site can coexist because the Vizio configuration explicitly matches its static IP and domain. The plain-HTTP IP endpoint answers only the deploy health check made on the server itself (`/` from 127.0.0.1 or ::1); every other request to it redirects to https://vizio.bionicloud.net/.
 
 `/var/www/vizio`, `/var/www/vizio/releases`, and `/var/www/vizio/shared/assets` are owned by `ubuntu`. Releases need no sudo. Fingerprint-named files from every release are copied into `/var/www/vizio/shared/assets` before switching HTML. Nginx serves this append-only directory so existing tabs can still load their original chunks, including after rollback. Do not prune shared files while their release may still be open in a browser. Nginx serves fingerprinted assets with long cache lifetimes and revalidates the HTML entry point. Apply changed site configuration with `sudo nginx -t` before reloading Nginx.
 
@@ -29,14 +31,14 @@ sudo certbot certonly --webroot -w /var/www/letsencrypt -d vizio.bionicloud.net 
   --non-interactive --agree-tos --register-unsafely-without-email
 ```
 
-The ACME account has no notification email. Renewal is handled by the system timer. After installing the final Nginx config, run `sudo nginx -t` before reloading. The pre-domain configuration backup is `/etc/nginx/vizio-before-domain.conf`; it references the retired IP and needs updating if used for recovery.
+The ACME account has no notification email. Renewal is handled by the system timer, and the deploy hook is installed and passes `certbot renew --dry-run`. After installing the final Nginx config, run `sudo nginx -t` before reloading. Note: Nginx 1.24 needs `listen 443 ssl http2;`; the newer `http2 on;` directive is unknown to it.
 
 ## Release
 
 Commit the code first. From the repository root:
 
 ```sh
-VIZIO_SSH_KEY=/absolute/path/to/your-key.pem ./ops/deploy-lightsail.sh
+VIZIO_SSH_KEY=/absolute/path/to/LightsailDefaultKey-ap-northeast-2.pem ./ops/deploy-lightsail.sh
 ```
 
 The script requires a clean working tree, runs all tests with two workers plus the production build, uploads `dist` and `THIRD_PARTY_NOTICES.md`, creates a timestamped release directory, switches the current symlink atomically, and compares the server response against the uploaded index. A failed health check restores the preceding release; on a first deployment it removes the current link. Set `VIZIO_HOST` only when intentionally deploying to a different configured host. Keep the SSH key outside this repository.
@@ -52,53 +54,9 @@ mv -Tf /var/www/vizio/next /var/www/vizio/current
 
 Run these commands on the server as `ubuntu`, replacing `CHOSEN_RELEASE` with an actual retained directory. Old release assets remain available for rollback. This does not alter browser-local project data.
 
-## One-time cutover (run only with the owner's go-ahead)
+## First release on a fresh server
 
-This retires the old AI relay. Run the steps in order. Commands marked **server** run over SSH on the server as `ubuntu`; commands marked **laptop** run in the repository on your own machine. Do not run any of it before the owner approves.
-
-1. Back up (**server**): note the current release and copy the live Nginx config.
-   ```sh
-   ls /var/www/vizio/releases
-   readlink /var/www/vizio/current
-   sudo cp /etc/nginx/sites-available/vizio /etc/nginx/vizio-before-static.conf
-   ```
-2. Upload the new config (**laptop**):
-   ```sh
-   scp -i "$VIZIO_SSH_KEY" ops/nginx-vizio.conf ubuntu@18.220.202.124:/tmp/vizio.conf
-   ```
-3. Stage and test it before touching the relay (**server**). Nginx isn't reloaded yet, so the live site doesn't change:
-   ```sh
-   sudo cp /tmp/vizio.conf /etc/nginx/sites-available/vizio
-   sudo nginx -t
-   ```
-   If `nginx -t` fails, restore the backup and stop:
-   ```sh
-   sudo cp /etc/nginx/vizio-before-static.conf /etc/nginx/sites-available/vizio
-   sudo nginx -t
-   ```
-4. Retire the relay (**server**):
-   ```sh
-   sudo systemctl disable --now vizio-ai.service
-   sudo rm /etc/systemd/system/vizio-ai.service
-   sudo systemctl daemon-reload
-   ```
-5. Apply the new config (**server**):
-   ```sh
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-6. Deploy the new app (**laptop**):
-   ```sh
-   VIZIO_SSH_KEY=/absolute/path/to/your-key.pem ./ops/deploy-lightsail.sh
-   ```
-7. Verify that **https://vizio.bionicloud.net/** shows the new app, and that `http://18.220.202.124/` redirects to it.
-8. Rollback (**server**): relink `current` to the release noted in step 1 (see Rollback above), then restore the old config:
-   ```sh
-   sudo cp /etc/nginx/vizio-before-static.conf /etc/nginx/sites-available/vizio
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-   The old config proxies `/api/ai` to a relay that no longer runs, so the AI routes stay dead after a rollback.
-
-The Node runtime at `/opt/node-v24.21.0-linux-x64` (linked at `/usr/local/bin/node`) can be removed later, but removal is not required.
+The first deploy replaces the `placeholder` release that the server setup left in `/var/www/vizio/releases` (it only shows "Vizio is being set up."). Nothing else is needed: the directories, Nginx config, certificate and renewal hook are already in place. The old `us-east-2` server was never cut over; its AI relay simply stopped being reachable when the `vizio` DNS record was recreated for the Seoul instance.
 
 ## Deployment regression check
 
