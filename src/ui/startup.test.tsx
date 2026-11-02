@@ -220,3 +220,73 @@ describe("read-only status (I8)", () => {
     }
   });
 });
+
+describe("shared links in an open tab (I9)", () => {
+  function mutableHash(start = "") {
+    let hash = start;
+    const clearHash = vi.fn(() => {
+      hash = "";
+    });
+    return {
+      props: { getHash: () => hash, clearHash },
+      clearHash,
+      go(next: string) {
+        hash = next;
+        act(() => {
+          window.dispatchEvent(new HashChangeEvent("hashchange"));
+        });
+      },
+    };
+  }
+
+  it("opens a shared link pasted into an open tab, saving the open design first", async () => {
+    const h = mutableHash();
+    render(<App {...h.props} />);
+    const id = lastOpenedId()!;
+    const input = screen.getByLabelText("Design name");
+    fireEvent.change(input, { target: { value: "Mine, edited" } });
+    fireEvent.blur(input);
+    const { hash } = await sharedHash();
+    h.go(hash);
+    expect(loadDesign(id)!.name).toBe("Mine, edited");
+    expect(await screen.findByText("You're viewing a shared design.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Design name")).toHaveAttribute("readonly"));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
+  });
+
+  it("shows an error for a bad link and clears the hash", async () => {
+    const h = mutableHash();
+    render(<App {...h.props} />);
+    h.go("#d=!!!");
+    expect(await screen.findByRole("alert")).toHaveTextContent(/This link/);
+    expect(h.clearHash).toHaveBeenCalled();
+    expect(screen.getByLabelText("Design name")).not.toHaveAttribute("readonly");
+  });
+
+  it("shows the legacy notice for an old link", () => {
+    const h = mutableHash();
+    render(<App {...h.props} />);
+    h.go("#c=abc");
+    expect(screen.getByText(LEGACY_LINK_MESSAGE)).toBeInTheDocument();
+  });
+
+  it("clears the hash when leaving the shared view through Designs", async () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    const { hash } = await sharedHash();
+    const h = mutableHash(hash);
+    render(<App {...h.props} />);
+    await screen.findByText("You're viewing a shared design.");
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Open Mine" }));
+    expect(h.clearHash).toHaveBeenCalled();
+    expect(screen.queryByText("You're viewing a shared design.")).toBeNull();
+  });
+
+  it("clears the hash after a bad link at startup", async () => {
+    const h = mutableHash("#d=!!!");
+    render(<App {...h.props} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/This link/);
+    expect(h.clearHash).toHaveBeenCalled();
+  });
+});

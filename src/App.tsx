@@ -83,28 +83,59 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     }
   }, [boot, initial]);
 
-  useEffect(() => {
-    if (boot.fragment.kind !== "design") return;
-    let live = true;
-    decodeShare(boot.fragment.payload).then(
+  // Opening a shared link: at startup, and when one is pasted into this tab
+  // (hashchange). Only the latest request counts.
+  const request = useRef(0);
+  const flushRef = useRef(d.flush);
+  flushRef.current = d.flush;
+  const hashRef = useRef({ getHash, clearHash });
+  hashRef.current = { getHash, clearHash };
+  const openShared = useRef((payload: string, atStartup: boolean) => {
+    const token = ++request.current;
+    decodeShare(payload).then(
       (design) => {
-        if (live) loadRef.current(design, { readOnly: true });
+        if (token !== request.current) return;
+        setShared(true);
+        loadRef.current(design, { readOnly: true });
       },
       (e: unknown) => {
-        if (!live) return;
-        setShared(false);
+        if (token !== request.current) return;
+        hashRef.current.clearHash();
         setNotice({ kind: "error", text: e instanceof Error ? e.message : "This link can't be opened." });
+        // At startup there's only the blank placeholder to replace.
+        if (!atStartup) return;
+        setShared(false);
         const fallback = pickSaved();
         persistOpened(fallback);
         loadRef.current(fallback, { readOnly: false });
       },
     );
+  });
+
+  useEffect(() => {
+    if (boot.fragment.kind !== "design") return;
+    openShared.current(boot.fragment.payload, true);
     return () => {
-      live = false;
+      request.current++;
     };
   }, [boot]);
 
+  useEffect(() => {
+    const onHash = () => {
+      const fragment = classifyFragment(hashRef.current.getHash());
+      if (fragment.kind === "legacy") setNotice({ kind: "info", text: LEGACY_LINK_MESSAGE });
+      if (fragment.kind !== "design") return;
+      flushRef.current();
+      openShared.current(fragment.payload, false);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   const openDesign = (design: Design, discardPending = false) => {
+    // Leaving a shared view: drop its link so a reload doesn't reopen it.
+    if (classifyFragment(getHash()).kind !== "none") clearHash();
+    request.current++;
     setShared(false);
     setLastOpened(design.id);
     d.load(design, { readOnly: false, discardPending });

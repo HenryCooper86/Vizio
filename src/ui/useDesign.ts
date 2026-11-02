@@ -199,6 +199,9 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     [flush, setHistory],
   );
 
+  /** Save any pending change now (before the app replaces the design). */
+  const flushPending = useCallback(() => flush(true), [flush]);
+
   /** Take the stored copy as this tab's latest (after the app stores the open design itself). */
   const rebase = useCallback(() => {
     base.current = storedAt(historyRef.current.present);
@@ -264,6 +267,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     select,
     load,
     rebase,
+    flush: flushPending,
     readOnly,
   };
 }
