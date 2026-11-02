@@ -1,7 +1,10 @@
 // Rule 8: a part's input on a board pin that lacks what the input needs: PWM
 // for a servo, the board's fixed I²C pins, or any output at all (ESP32
-// GPIO34–39 are input-only).
+// GPIO34–39 are input-only). Also an L298N enable pin driven while its jumper
+// still ties it to 5V (I3).
 
+import { getPart } from "../../parts/catalog";
+import { defaultSettings } from "../../parts/types";
 import type { Capability } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
@@ -58,12 +61,59 @@ function i2cFix(ctx: RuleContext, input: NetPin, board: string): string {
   return `Wire ${joinList(steps)}, the I²C pins on ${partName(ctx, board)}.`;
 }
 
+// The L298N's ENA/ENB jumpers tie the enable pins to the module's 5 V logic
+// supply, so a board pin driving one fights the jumper (see the part's
+// "ENA/ENB jumpers fitted" setting).
+const L298N = "l298n";
+const ENABLES = new Set(["ena", "enb"]);
+const JUMPERS = "enJumpers";
+
+function jumperFitted(ctx: RuleContext, input: NetPin): boolean {
+  if (input.partType !== L298N || !ENABLES.has(input.def.id)) return false;
+  const placed = ctx.design.parts.find((p) => p.id === input.ref.part);
+  const def = getPart(L298N);
+  if (!placed || !def) return false;
+  return { ...defaultSettings(def), ...placed.settings }[JUMPERS] === true;
+}
+
+function enableJumper(
+  ctx: RuleContext,
+  input: NetPin,
+  driver: NetPin,
+  wires: string[],
+): Warning {
+  const en = input.def.label;
+  const setting = getPart(L298N)?.settings?.find((s) => s.id === JUMPERS);
+  return {
+    id: warningId("pin-capability", [pinKey(input.ref), pinKey(driver.ref)]),
+    rule: "pin-capability",
+    severity: "problem",
+    what: `${pinName(ctx, input)} is wired to ${pinName(ctx, driver)}, but the ${en} jumper is still fitted.`,
+    why: `The jumper ties ${en} to 5V, so ${driver.def.label} fights it when it goes LOW.`,
+    fix: `Remove the ${en} jumper (turn off “${setting?.label ?? "ENA/ENB jumpers fitted"}” in the part's settings) to control speed from ${driver.def.label}, or remove this wire.`,
+    parts: partsOf([input, driver]),
+    wires,
+    estimate: false,
+  };
+}
+
 export const pinCapability: Rule = (ctx) => {
   const out: Warning[] = [];
   for (const net of ctx.nets) {
     const inputs = net.pins.filter((p) => p.def.kind === "input");
     const ios = net.pins.filter((p) => p.def.kind === "io");
     for (const input of inputs) {
+      if (jumperFitted(ctx, input)) {
+        const driver = net.pins.find(
+          (p) =>
+            p.ref.part !== input.ref.part &&
+            (p.def.kind === "io" || p.def.kind === "output"),
+        );
+        if (driver) {
+          out.push(enableJumper(ctx, input, driver, [...net.wireIds]));
+          continue;
+        }
+      }
       for (const io of ios) {
         // Driving an input needs an output, plus whatever the input asks for.
         const needed: Capability[] = [

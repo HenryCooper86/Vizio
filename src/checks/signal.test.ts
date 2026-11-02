@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { addWire, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
+import { obstacleCar } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
 import { runChecks } from "./index";
 import { builder } from "./testing";
@@ -347,6 +349,42 @@ describe("pin-capability", () => {
     b.wire([imu, "sda"], [uno, "a4"]);
     b.wire([imu, "scl"], [uno, "a5"]);
     expect(ofRule(b.design, "pin-capability")).toEqual([]);
+  });
+});
+
+// I3: an enable pin wired while its jumper still ties it to 5V.
+describe("pin-capability: L298N enable jumpers", () => {
+  function carWithEna(enJumpers: boolean) {
+    let d = obstacleCar();
+    const uno = d.parts.find((p) => p.type === "arduino-uno-r3")!.id;
+    const drv = d.parts.find((p) => p.type === "l298n")!.id;
+    d = setSetting(d, drv, "enJumpers", enJumpers);
+    const r = addWire(d, { part: uno, pin: "d9" }, { part: drv, pin: "ena" });
+    return { d: r.design, w: r.wireId! };
+  }
+
+  it("fires for D9 → ENA with the jumpers fitted", () => {
+    const { d, w } = carWithEna(true);
+    const all = runChecks(d).filter((x) => x.severity === "problem");
+    expect(all).toHaveLength(1);
+    const [p] = all;
+    expect(p.rule).toBe("pin-capability");
+    expect(p.what).toBe(
+      "L298N motor driver's ENA is wired to Arduino Uno R3's D9, but the ENA jumper is still fitted.",
+    );
+    expect(p.why).toBe(
+      "The jumper ties ENA to 5V, so D9 fights it when it goes LOW.",
+    );
+    expect(p.fix).toBe(
+      "Remove the ENA jumper (turn off “ENA/ENB jumpers fitted” in the part's settings) to control speed from D9, or remove this wire.",
+    );
+    expect(p.wires).toEqual([w]);
+  });
+
+  it("is quiet once the jumpers are removed", () => {
+    const { d } = carWithEna(false);
+    // ENB is still unwired, which is only a todo.
+    expect(runChecks(d).filter((x) => x.severity === "problem")).toEqual([]);
   });
 });
 
