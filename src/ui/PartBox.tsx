@@ -1,0 +1,184 @@
+// One placed part, as pure SVG (no hooks, no DOM APIs) so the SVG export can
+// render it with renderToStaticMarkup. All styling is inline attributes so the
+// exported file looks the same without the app's stylesheet. Every piece of
+// text is a React text node, so markup in a name shows as typed.
+
+import type { PlacedPart } from "../design/types";
+import { getPart } from "../parts/catalog";
+import { resolvePins, type PinDef } from "../parts/types";
+import { partBox, PIN_SPACING, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layout";
+
+export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
+const C = {
+  fill: "#FFFFFF",
+  border: "#AAB8C2",
+  boardHeader: "#E4EDF8",
+  text: "#263746",
+  sub: "#617583",
+  pin: "#546E7A",
+  muted: "#A3B1BB",
+  accent: "#246BCE",
+  warning: "#E48937",
+};
+const RADIUS = 6;
+const NAME_SIZE = 13;
+const SUB_SIZE = 10.5;
+const SIDE_LABEL = 10;
+const EDGE_LABEL = 9; // top/bottom labels share 20 px columns
+
+/** A rough width for system-ui text, by character class; enough to decide when to squeeze or cut. */
+export function textWidth(s: string, size: number, bold = false): number {
+  let em = 0;
+  for (const ch of s) {
+    if (ch === " " || ch === "." || ch === "," || ch === ":" || ch === "|" || ch === "i" || ch === "l") em += 0.3;
+    else if (/[A-Z0-9MW×−+%&@]/.test(ch)) em += /[MW@]/.test(ch) ? 0.85 : 0.68;
+    else em += 0.54;
+  }
+  return em * size * (bold ? 1.06 : 1);
+}
+
+/** Cut `s` with an ellipsis so it fits `max` pixels. */
+function cut(s: string, size: number, max: number, bold = false): string {
+  if (textWidth(s, size, bold) <= max) return s;
+  const chars = [...s];
+  while (chars.length > 1 && textWidth(chars.join("") + "…", size, bold) > max) chars.pop();
+  return chars.join("").trimEnd() + "…";
+}
+
+/** One or two lines that fit `max` pixels, breaking at a space when there is one. */
+function wrap2(s: string, size: number, max: number, bold = false): string[] {
+  if (textWidth(s, size, bold) <= max) return [s];
+  const words = s.split(" ");
+  let first = "";
+  let i = 0;
+  while (i < words.length) {
+    const next = first ? `${first} ${words[i]}` : words[i];
+    if (textWidth(next, size, bold) > max) break;
+    first = next;
+    i++;
+  }
+  if (!first) return [cut(s, size, max, bold)];
+  return [first, cut(words.slice(i).join(" "), size, max, bold)];
+}
+
+/** Squeeze a label into `max` pixels when it would run into its neighbor. */
+const squeeze = (s: string, size: number, max: number) =>
+  textWidth(s, size) > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" as const } : {};
+
+type Props = {
+  part: PlacedPart;
+  selected?: boolean;
+  highlighted?: boolean;
+  warning?: boolean;
+};
+
+export function PartBox({ part, selected = false, highlighted = false, warning = false }: Props) {
+  const def = getPart(part.type);
+  const isBoard = def?.category === "Boards";
+  const { width, height, pins } = partBox(part);
+  const defs = new Map<string, PinDef>((def ? resolvePins(def, part.settings) : []).map((p) => [p.id, p]));
+  const topH = pins.some((p) => p.side === "top") ? PIN_SPACING : 0;
+  const headerH = isBoard ? BOARD_HEADER_HEIGHT : HEADER_HEIGHT;
+  const hasLeft = pins.some((p) => p.side === "left");
+  const hasRight = pins.some((p) => p.side === "right");
+  const sideMax = hasLeft && hasRight ? width / 2 - 14 : width - 24;
+
+  const typeName = def?.name ?? part.type;
+  const showType = typeName !== part.name;
+  const nameMax = width - (warning ? 40 : 20);
+  // With a type line under it, the name gets one line; without, it may take two.
+  const nameLines = showType ? [cut(part.name, NAME_SIZE, nameMax, true)] : wrap2(part.name, NAME_SIZE, nameMax, true);
+  const sub = cut(typeName, SUB_SIZE, width - 20);
+  const lines = nameLines.length + (showType ? 1 : 0);
+  const nameY = topH + headerH / 2 - (lines - 1) * 7.5 + NAME_SIZE * 0.35;
+  const shown = nameLines.join(" ");
+
+  return (
+    <g
+      transform={`translate(${part.x} ${part.y})`}
+      data-part={part.id}
+      data-selected={selected ? "true" : undefined}
+      data-highlighted={highlighted ? "true" : undefined}
+      data-warning={warning ? "true" : undefined}
+      fontFamily={FONT}
+    >
+      {part.name !== shown && <title>{part.name}</title>}
+      {highlighted && (
+        <rect x={-3} y={-3} width={width + 6} height={height + 6} rx={RADIUS + 3}
+          fill="none" stroke={C.accent} strokeOpacity={0.3} strokeWidth={8} />
+      )}
+      {selected && (
+        <rect x={-5} y={-5} width={width + 10} height={height + 10} rx={RADIUS + 4}
+          fill="none" stroke={C.accent} strokeWidth={2} />
+      )}
+      <rect data-body="" width={width} height={height} rx={RADIUS} fill={C.fill}
+        stroke={warning ? C.warning : C.border} strokeWidth={warning ? 2.5 : 1} />
+      {isBoard &&
+        (topH === 0 ? (
+          <path
+            pointerEvents="none"
+            d={`M0 ${headerH} V${RADIUS} Q0 0 ${RADIUS} 0 H${width - RADIUS} Q${width} 0 ${width} ${RADIUS} V${headerH} Z`}
+            fill={C.boardHeader}
+          />
+        ) : (
+          <rect pointerEvents="none" x={0.5} y={topH} width={width - 1} height={headerH} fill={C.boardHeader} />
+        ))}
+
+      <g pointerEvents="none">
+        {nameLines.map((line, i) => (
+          <text key={i} x={10} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={C.text}>
+            {line}
+          </text>
+        ))}
+        {showType && (
+          <text x={10} y={nameY + 15} fontSize={SUB_SIZE} fill={C.sub}>
+            {sub}
+          </text>
+        )}
+      </g>
+
+      {warning && (
+        // Not color alone: a warning triangle in the header corner.
+        <g pointerEvents="none" transform={`translate(${width - 24} ${topH + 7})`}>
+          <path d="M8 0 L16 14 H0 Z" fill={C.warning} />
+          <text x={8} y={12.5} fontSize={10} fontWeight={700} textAnchor="middle" fill="#FFFFFF">
+            !
+          </text>
+        </g>
+      )}
+
+      {pins.map((pos) => {
+        const pin = defs.get(pos.pin);
+        const label = pin?.label ?? pos.pin;
+        const reserved = pin?.kind === "reserved";
+        const color = reserved ? C.muted : C.text;
+        let text;
+        if (pos.side === "left" || pos.side === "right") {
+          const left = pos.side === "left";
+          text = (
+            <text x={left ? pos.x + 8 : pos.x - 8} y={pos.y + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
+              textAnchor={left ? "start" : "end"} fill={color} {...squeeze(label, SIDE_LABEL, sideMax)}>
+              {label}
+            </text>
+          );
+        } else {
+          const top = pos.side === "top";
+          text = (
+            <text x={pos.x} y={top ? pos.y + 15 : pos.y - 8} fontSize={EDGE_LABEL} textAnchor="middle"
+              fill={color} {...squeeze(label, EDGE_LABEL, PIN_SPACING - 3)}>
+              {label}
+            </text>
+          );
+        }
+        return (
+          <g key={pos.pin} data-pin={`${part.id}:${pos.pin}`} data-reserved={reserved ? "true" : undefined}>
+            <circle cx={pos.x} cy={pos.y} r={8} fill="transparent" />
+            <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? "#ECEFF1" : C.fill}
+              stroke={reserved ? C.muted : C.pin} strokeWidth={1.5} />
+            {text}
+          </g>
+        );
+      })}
+    </g>
+  );
+}

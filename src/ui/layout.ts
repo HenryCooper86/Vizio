@@ -4,7 +4,7 @@
 
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
-import type { PlacedPart } from "../design/types";
+import type { Design, PinRef, PlacedPart } from "../design/types";
 
 export type PinPos = { pin: string; x: number; y: number; side: PinDef["side"] };
 
@@ -59,4 +59,25 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
     pins.push({ pin: p.id, side: "right", x: width, y: topH + header + EDGE + i * PIN_SPACING }),
   );
   return { width, height, pins };
+}
+
+/** A pin's position on the canvas, or null when the part or pin doesn't exist. */
+export function pinPoint(d: Design, ref: PinRef): PinPos | null {
+  const part = d.parts.find((p) => p.id === ref.part);
+  const pin = part && partBox(part).pins.find((p) => p.pin === ref.pin);
+  return part && pin ? { ...pin, x: part.x + pin.x, y: part.y + pin.y } : null;
+}
+
+/** The area the parts cover on the canvas, or null for an empty design. */
+export function designBounds(d: Design): { x: number; y: number; w: number; h: number } | null {
+  if (!d.parts.length) return null;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of d.parts) {
+    const { width, height } = partBox(p);
+    x0 = Math.min(x0, p.x);
+    y0 = Math.min(y0, p.y);
+    x1 = Math.max(x1, p.x + width);
+    y1 = Math.max(y1, p.y + height);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }

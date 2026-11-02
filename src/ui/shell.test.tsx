@@ -6,6 +6,7 @@ import { newDesign } from "../design/schema";
 import type { SaveResult } from "../storage/store";
 
 const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
+const partCount = () => document.querySelectorAll("[data-part]").length;
 
 describe("library", () => {
   it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers", () => {
@@ -27,12 +28,12 @@ describe("library", () => {
 
   it("clicking a part adds it, and Undo removes it", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
-    expect(screen.getByText("0 parts placed")).toBeInTheDocument();
+    expect(partCount()).toBe(0);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.click(within(lib).getByRole("button", { name: /Arduino Uno R3/ }));
-    expect(screen.getByText("1 part placed")).toBeInTheDocument();
+    expect(partCount()).toBe(1);
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getByText("0 parts placed")).toBeInTheDocument();
+    expect(partCount()).toBe(0);
   });
 });
 
@@ -46,18 +47,18 @@ describe("keyboard", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     await addOne();
     await userEvent.keyboard("{Control>}z{/Control}");
-    expect(screen.getByText("0 parts placed")).toBeInTheDocument();
+    expect(partCount()).toBe(0);
     await userEvent.keyboard("{Control>}{Shift>}z{/Shift}{/Control}");
-    expect(screen.getByText("1 part placed")).toBeInTheDocument();
+    expect(partCount()).toBe(1);
   });
 
   it("Cmd+Z undoes and Ctrl+Y redoes", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     await addOne();
     await userEvent.keyboard("{Meta>}z{/Meta}");
-    expect(screen.getByText("0 parts placed")).toBeInTheDocument();
+    expect(partCount()).toBe(0);
     await userEvent.keyboard("{Control>}y{/Control}");
-    expect(screen.getByText("1 part placed")).toBeInTheDocument();
+    expect(partCount()).toBe(1);
   });
 
   it("does not undo while typing in an input", async () => {
@@ -65,7 +66,7 @@ describe("keyboard", () => {
     await addOne();
     await userEvent.click(screen.getByRole("searchbox", { name: "Search parts" }));
     await userEvent.keyboard("{Control>}z{/Control}");
-    expect(screen.getByText("1 part placed")).toBeInTheDocument();
+    expect(partCount()).toBe(1);
   });
 });
 

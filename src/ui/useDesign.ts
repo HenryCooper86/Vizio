@@ -45,29 +45,52 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
     setHistoryState(h);
   }, []);
 
+  // A save is due (scheduled, or held back by a drag in progress).
+  const dirty = useRef(false);
+
+  const saveNow = useCallback((updateUi: boolean) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    dirty.current = false;
+    const result = storeRef.current.saveDesign(historyRef.current.present);
+    if (!updateUi) return;
+    if (result.ok) {
+      setSaveState("saved");
+      setSaveMessage(null);
+    } else {
+      setSaveState("error");
+      setSaveMessage(result.message);
+    }
+  }, []);
+
   const scheduleSave = useCallback(() => {
     if (readOnly) return;
     if (timer.current) clearTimeout(timer.current);
+    dirty.current = true;
     setSaveState("saving");
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      const result = storeRef.current.saveDesign(historyRef.current.present);
-      if (result.ok) {
-        setSaveState("saved");
-        setSaveMessage(null);
-      } else {
-        setSaveState("error");
-        setSaveMessage(result.message);
-      }
-    }, SAVE_DEBOUNCE_MS);
-  }, [readOnly]);
+    timer.current = setTimeout(() => saveNow(true), SAVE_DEBOUNCE_MS);
+  }, [readOnly, saveNow]);
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
+  /** Save now if anything is waiting, including a drag in progress. */
+  const flush = useCallback(
+    (updateUi: boolean) => {
+      if (readOnly) return;
+      const midDrag = dragBase.current !== null && dragBase.current !== historyRef.current.present;
+      if (dirty.current || midDrag) saveNow(updateUi);
     },
-    [],
+    [readOnly, saveNow],
   );
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
+
+  useEffect(() => {
+    const onHide = () => flushRef.current(true);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.removeEventListener("pagehide", onHide);
+      flushRef.current(false); // unmounting: no state to update
+    };
+  }, []);
 
   const apply = useCallback(
     (next: Design) => {
@@ -83,6 +106,9 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
     (next: Design) => {
       const h = historyRef.current;
       if (!dragBase.current) dragBase.current = h.present;
+      // Hold any pending save until the drag ends; commit reschedules it.
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
       setHistory({ ...h, present: next });
     },
     [setHistory],
@@ -96,34 +122,43 @@ export function useDesign(initial: Design, opts: { store?: StoreLike } = {}) {
     const present = h.present;
     const next = record({ ...h, present: base }, present);
     setHistory(next);
-    if (present !== base) scheduleSave();
+    if (present !== base || dirty.current) scheduleSave();
   }, [scheduleSave, setHistory]);
+
+  /** History with any drag in progress dropped (back at its start). */
+  const withoutDrag = useCallback((): History => {
+    const base = dragBase.current;
+    dragBase.current = null;
+    return base ? { ...historyRef.current, present: base } : historyRef.current;
+  }, []);
 
   const undo = useCallback(() => {
-    const h = undoH(historyRef.current);
+    const h = undoH(withoutDrag());
     if (h === historyRef.current) return;
     setHistory(h);
     scheduleSave();
-  }, [scheduleSave, setHistory]);
+  }, [scheduleSave, setHistory, withoutDrag]);
 
   const redo = useCallback(() => {
-    const h = redoH(historyRef.current);
+    const h = redoH(withoutDrag());
     if (h === historyRef.current) return;
     setHistory(h);
     scheduleSave();
-  }, [scheduleSave, setHistory]);
+  }, [scheduleSave, setHistory, withoutDrag]);
 
   const load = useCallback(
     (d: Design) => {
+      flush(true); // don't lose the last change to the design being replaced
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
+      dirty.current = false;
       dragBase.current = null;
       setHistory(createHistory(d));
       select(null);
       setSaveState("saved");
       setSaveMessage(null);
     },
-    [setHistory],
+    [flush, setHistory],
   );
 
   useEffect(() => {
