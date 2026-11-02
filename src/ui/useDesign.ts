@@ -15,7 +15,8 @@ export type SaveState = "saved" | "saving" | "error";
 export const SAVE_DEBOUNCE_MS = 400;
 const defaultStore: StoreLike = { saveDesign: (d) => saveDesign(d) };
 
-function isTypingTarget(t: EventTarget | null): boolean {
+/** True when keys typed at `t` belong to a text field, not to shortcuts. */
+export function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
   return (
     t instanceof HTMLInputElement ||

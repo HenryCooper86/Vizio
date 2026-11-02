@@ -1,0 +1,427 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { addPart, deletePart } from "../design/commands";
+import { newDesign } from "../design/schema";
+import type { Design } from "../design/types";
+import { obstacleCar } from "../examples/obstacleCar";
+import { getPart } from "../parts/catalog";
+import type { SaveResult } from "../storage/store";
+import { Diagram } from "./Diagram";
+import type { Selection } from "./useDesign";
+
+const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
+const ptr = (x: number, y: number) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, isPrimary: true });
+const partOf = (d: Design, type: string) => d.parts.find((p) => p.type === type)!;
+const partEl = (c: HTMLElement, id: string) => c.querySelector(`[data-part="${id}"]`) as SVGGElement;
+const bodyOf = (c: HTMLElement, id: string) => partEl(c, id).querySelector("[data-body]") as SVGRectElement;
+const pinEl = (c: HTMLElement, part: string, pin: string) =>
+  c.querySelector(`[data-pin="${part}:${pin}"]`) as SVGGElement;
+const wireCount = (c: HTMLElement) => c.querySelectorAll("[data-wire]").length;
+const undoBtn = () => screen.getByRole("button", { name: "Undo" });
+// The diagram's polite live region (the top bar has its own status for saving).
+const status = () => document.querySelector("[data-announce]")!;
+
+function appSetup(design: Design = obstacleCar()) {
+  const r = render(<App initial={design} store={okStore()} />);
+  const svg = r.container.querySelector("svg[data-canvas]") as SVGSVGElement;
+  return {
+    ...r,
+    design,
+    svg,
+    uno: partOf(design, "arduino-uno-r3"),
+    driver: partOf(design, "l298n"),
+  };
+}
+
+/** The part elements the diagram marks with a warning. */
+const warned = (c: HTMLElement) =>
+  [...c.querySelectorAll("[data-part][data-warning]")].map((e) => e.getAttribute("data-part")).sort();
+
+function diagramSetup(over: Partial<Parameters<typeof Diagram>[0]> = {}) {
+  const design = over.design ?? obstacleCar();
+  const props: Parameters<typeof Diagram>[0] = {
+    design,
+    warnings: [],
+    selection: null,
+    highlight: null,
+    readOnly: false,
+    onSelect: vi.fn(),
+    onPreview: vi.fn(),
+    onCommit: vi.fn(),
+    onApply: vi.fn(),
+    ...over,
+  };
+  const r = render(<Diagram {...props} />);
+  const svg = r.container.querySelector("svg[data-canvas]") as SVGSVGElement;
+  return { ...r, props, design, svg };
+}
+
+describe("keyboard wiring", () => {
+  it("keyboard connect creates one wire and one undo step", async () => {
+    const user = userEvent.setup();
+    const { container } = appSetup();
+    const before = wireCount(container);
+    const d9 = screen.getByRole("button", { name: "Arduino Uno R3, pin D9" });
+    act(() => d9.focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent("Choose the other pin");
+    const ena = screen.getByRole("button", { name: "L298N motor driver, pin ENA" });
+    act(() => ena.focus());
+    await user.keyboard(" ");
+    expect(wireCount(container)).toBe(before + 1);
+    expect(status()).toHaveTextContent(/Wire added/);
+    await user.click(undoBtn());
+    expect(wireCount(container)).toBe(before);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("Escape cancels a pending wire", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    const before = wireCount(container);
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("data-pending", "true");
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("{Escape}");
+    expect(pinEl(container, uno.id, "d9")).not.toHaveAttribute("data-pending");
+    expect(status()).toHaveTextContent("Wire cancelled");
+    // The next pin starts a new wire instead of finishing the old one.
+    act(() => screen.getByRole("button", { name: "L298N motor driver, pin ENA" }).focus());
+    await user.keyboard("{Enter}");
+    expect(wireCount(container)).toBe(before);
+    expect(status()).toHaveTextContent("Choose the other pin");
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("pins use a roving tabindex: one tab stop per part, arrows move within it", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    const pins = [...partEl(container, uno.id).querySelectorAll("[data-pin]")];
+    expect(pins.filter((p) => p.getAttribute("tabindex") === "0")).toHaveLength(1);
+    expect(pins.filter((p) => p.getAttribute("tabindex") === "-1")).toHaveLength(pins.length - 1);
+    act(() => (pins[0] as SVGGElement).focus());
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(pins[1]);
+    expect(pins[1]).toHaveAttribute("tabindex", "0");
+    expect(pins[0]).toHaveAttribute("tabindex", "-1");
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(pins[0]);
+  });
+
+  it("a pin to itself or a duplicate wire is a no-op", async () => {
+    const user = userEvent.setup();
+    const { container } = appSetup();
+    const before = wireCount(container);
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D4" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "L298N motor driver, pin IN1" }).focus());
+    await user.keyboard("{Enter}"); // D4–IN1 already exists
+    expect(wireCount(container)).toBe(before);
+    expect(undoBtn()).toBeDisabled();
+  });
+});
+
+describe("pointer wiring", () => {
+  it("dragging from one pin to another adds one wire", async () => {
+    const { container, svg, uno, driver } = appSetup();
+    const before = wireCount(container);
+    fireEvent.pointerDown(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    expect(container.querySelector("[data-draft]")).not.toBeNull();
+    fireEvent.pointerMove(pinEl(container, driver.id, "ena"), ptr(300, 200));
+    expect(pinEl(container, driver.id, "ena")).toHaveAttribute("data-target", "true");
+    fireEvent.pointerUp(pinEl(container, driver.id, "ena"), ptr(300, 200));
+    expect(wireCount(container)).toBe(before + 1);
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    await userEvent.click(undoBtn());
+    expect(wireCount(container)).toBe(before);
+  });
+
+  it("releasing on empty space cancels", () => {
+    const { container, svg, uno } = appSetup();
+    const before = wireCount(container);
+    fireEvent.pointerDown(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.pointerUp(svg, ptr(200, 150));
+    expect(wireCount(container)).toBe(before);
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("Escape cancels a wire drag", () => {
+    const { container, svg, uno, driver } = appSetup();
+    const before = wireCount(container);
+    fireEvent.pointerDown(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    fireEvent.pointerUp(pinEl(container, driver.id, "ena"), ptr(300, 200));
+    expect(wireCount(container)).toBe(before);
+  });
+
+  it("a click on a pin selects it", () => {
+    const { container, uno } = appSetup();
+    fireEvent.pointerDown(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    fireEvent.pointerUp(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    expect(screen.getByText("D9 · digital, PWM, 5 V logic")).toBeInTheDocument();
+  });
+});
+
+describe("lost pointer capture (R28)", () => {
+  it("pointercancel during a part drag puts the part back", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3");
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(360, 340));
+    fireEvent.pointerCancel(svg, ptr(360, 340));
+    expect(vi.mocked(props.onPreview).mock.lastCall![0]).toBe(design);
+    expect(props.onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("lostpointercapture ends every gesture so the canvas never sticks", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3");
+    const driver = partOf(design, "l298n");
+
+    // Part drag
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(360, 340));
+    fireEvent.lostPointerCapture(svg, { pointerId: 1 });
+    expect(vi.mocked(props.onPreview).mock.lastCall![0]).toBe(design);
+
+    // Wire
+    fireEvent.pointerDown(pinEl(container, uno.id, "d9"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    expect(container.querySelector("[data-draft]")).not.toBeNull();
+    fireEvent.lostPointerCapture(svg, { pointerId: 1 });
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    fireEvent.pointerUp(pinEl(container, driver.id, "ena"), ptr(300, 200));
+    expect(props.onApply).not.toHaveBeenCalled();
+
+    // Pan
+    fireEvent.pointerDown(svg, ptr(10, 10));
+    fireEvent.pointerMove(svg, ptr(60, 10));
+    expect(svg).toHaveClass("is-panning");
+    fireEvent.lostPointerCapture(svg, { pointerId: 1 });
+    expect(svg).not.toHaveClass("is-panning");
+
+    // A new gesture still starts.
+    vi.mocked(props.onPreview).mockClear();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(340, 300));
+    expect(props.onPreview).toHaveBeenCalled();
+  });
+});
+
+describe("deleting", () => {
+  it("Delete removes selected part and its wires", async () => {
+    const { container, driver, design } = appSetup();
+    const attached = design.wires.filter((w) => w.a.part === driver.id || w.b.part === driver.id).length;
+    expect(attached).toBeGreaterThan(0);
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(partEl(container, driver.id)).toBeNull();
+    expect(wireCount(container)).toBe(design.wires.length - attached);
+    await userEvent.click(undoBtn());
+    expect(partEl(container, driver.id)).not.toBeNull();
+    expect(wireCount(container)).toBe(design.wires.length);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("Backspace removes the selected wire", () => {
+    const { container, design } = appSetup();
+    const w = design.wires[0];
+    const hit = container.querySelector(`[data-wire="${w.id}"] [data-hit]`)!;
+    fireEvent.pointerDown(hit, ptr(1, 1));
+    fireEvent.pointerUp(hit, ptr(1, 1));
+    fireEvent.keyDown(document.body, { key: "Backspace" });
+    expect(container.querySelector(`[data-wire="${w.id}"]`)).toBeNull();
+  });
+
+  it("Delete does nothing while typing in a field", async () => {
+    const user = userEvent.setup();
+    const { container, driver } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    await user.click(screen.getByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Delete}{Backspace}");
+    expect(partEl(container, driver.id)).not.toBeNull();
+  });
+
+  it("Delete does nothing in read-only mode", () => {
+    const design = obstacleCar();
+    const driver = partOf(design, "l298n");
+    const { props } = diagramSetup({ design, readOnly: true, selection: { kind: "part", id: driver.id } });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(props.onApply).not.toHaveBeenCalled();
+  });
+});
+
+describe("selection card", () => {
+  it("rename commits on blur and reverts on Escape", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), ptr(300, 300));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    expect(name).toHaveValue("Arduino Uno R3");
+    await user.clear(name);
+    await user.type(name, "Brain");
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).queryByText("Brain")).toBeNull();
+    await user.tab(); // blur commits
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).getByText("Brain")).toBeInTheDocument();
+    expect(undoBtn()).toBeEnabled();
+
+    await user.click(name);
+    await user.clear(name);
+    await user.type(name, "Something else{Escape}");
+    expect(name).toHaveValue("Brain");
+    await user.tab();
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).getByText("Brain")).toBeInTheDocument();
+    await user.click(undoBtn());
+    expect(undoBtn()).toBeDisabled(); // only the one rename was recorded
+  });
+
+  it("rename commits on Enter", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), ptr(300, 300));
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Brain{Enter}");
+    expect(within(partEl(container, uno.id) as unknown as HTMLElement).getByText("Brain")).toBeInTheDocument();
+  });
+
+  it('toggling L298N "5V regulator jumper fitted" is one undo step and changes warnings', async () => {
+    const user = userEvent.setup();
+    const { container, driver } = appSetup();
+    const warnedBefore = warned(container);
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(300, 300));
+    const box = screen.getByRole("checkbox", { name: "5V regulator jumper fitted" });
+    const help = getPart("l298n")!.settings!.find((s) => s.id === "reg5v")!.help;
+    expect(box).toHaveAccessibleDescription(help);
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(box).not.toBeChecked();
+    expect(warned(container)).not.toEqual(warnedBefore);
+    await user.click(undoBtn());
+    expect(screen.getByRole("checkbox", { name: "5V regulator jumper fitted" })).toBeChecked();
+    expect(warned(container)).toEqual(warnedBefore);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("number settings commit valid input and revert invalid input", async () => {
+    const user = userEvent.setup();
+    const r = addPart(newDesign("T"), "lm2596", { x: 0, y: 0 });
+    const { container } = appSetup(r.design);
+    fireEvent.pointerDown(bodyOf(container, r.partId), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, r.partId), ptr(10, 10));
+    const input = screen.getByRole("spinbutton", { name: /Output voltage/ });
+    expect(input).toHaveValue(5);
+    expect(input).toHaveAttribute("min", "1.25");
+    expect(input).toHaveAttribute("max", "35");
+    expect(input).toHaveAttribute("step", "0.1");
+    expect(input).toHaveAccessibleDescription(/trimmer/);
+    await user.clear(input);
+    await user.type(input, "99{Enter}");
+    expect(input).toHaveValue(5);
+    expect(undoBtn()).toBeDisabled();
+    await user.clear(input);
+    await user.type(input, "6.5");
+    await user.tab();
+    expect(input).toHaveValue(6.5);
+    expect(undoBtn()).toBeEnabled();
+  });
+
+  it("choice settings use a select", async () => {
+    const user = userEvent.setup();
+    const r = addPart(newDesign("T"), "aa-pack-4", { x: 0, y: 0 });
+    const { container } = appSetup(r.design);
+    fireEvent.pointerDown(bodyOf(container, r.partId), ptr(10, 10));
+    fireEvent.pointerUp(bodyOf(container, r.partId), ptr(10, 10));
+    const select = screen.getByRole("combobox", { name: "Cell type" });
+    await user.selectOptions(select, "nimh");
+    expect(select).toHaveValue("nimh");
+    expect(undoBtn()).toBeEnabled();
+  });
+
+  it("Duplicate and Delete buttons", async () => {
+    const user = userEvent.setup();
+    const { container, uno, design } = appSetup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), ptr(300, 300));
+    await user.click(screen.getByRole("button", { name: "Duplicate" }));
+    expect(container.querySelectorAll("[data-part]")).toHaveLength(design.parts.length + 1);
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(container.querySelectorAll("[data-part]")).toHaveLength(design.parts.length);
+    expect(partEl(container, uno.id)).not.toBeNull(); // the copy was selected and deleted
+  });
+
+  it("pin card describes D9 as PWM", () => {
+    const design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    diagramSetup({ design, selection: { kind: "pin", ref: { part: uno.id, pin: "d9" } } });
+    expect(screen.getByText("D9 · digital, PWM, 5 V logic")).toBeInTheDocument();
+  });
+
+  it("pin card describes power and ground pins in plain words", () => {
+    const design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    const sel = (pin: string): Selection => ({ kind: "pin", ref: { part: uno.id, pin } });
+    const { rerender, props } = diagramSetup({ design, selection: sel("5v") });
+    expect(screen.getByText("5V · power, 5 V")).toBeInTheDocument();
+    rerender(<Diagram {...props} selection={sel("gnd1")} />);
+    expect(screen.getByText("GND · ground")).toBeInTheDocument();
+    rerender(<Diagram {...props} selection={sel("a4")} />);
+    expect(screen.getByText("A4 · digital, analog input, I2C SDA, 5 V logic")).toBeInTheDocument();
+  });
+
+  it("wire card shows from and to, and deletes", async () => {
+    const user = userEvent.setup();
+    const { container, design } = appSetup();
+    const w = design.wires.find((x) => x.b.pin === "in1")!; // Uno D4 → L298N IN1
+    const hit = container.querySelector(`[data-wire="${w.id}"] [data-hit]`)!;
+    fireEvent.pointerDown(hit, ptr(1, 1));
+    fireEvent.pointerUp(hit, ptr(1, 1));
+    expect(screen.getByText("Arduino Uno R3 · D4 → L298N motor driver · IN1")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(container.querySelector(`[data-wire="${w.id}"]`)).toBeNull();
+  });
+
+  it("read-only shows the information without editing controls", () => {
+    const design = obstacleCar();
+    const driver = partOf(design, "l298n");
+    diagramSetup({ design, readOnly: true, selection: { kind: "part", id: driver.id } });
+    expect(screen.getByRole("heading", { name: "L298N motor driver" })).toBeInTheDocument();
+    expect(screen.getByText("5V regulator jumper fitted")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Duplicate" })).toBeNull();
+  });
+
+  it("names with markup show as text in the card", () => {
+    let design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    design = { ...design, parts: design.parts.map((p) => (p.id === uno.id ? { ...p, name: "<b>x</b>" } : p)) };
+    const { container } = diagramSetup({ design, readOnly: true, selection: { kind: "part", id: uno.id } });
+    expect(screen.getByRole("heading", { name: "<b>x</b>" })).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("the card goes away when its part is deleted", () => {
+    let design = obstacleCar();
+    const uno = partOf(design, "arduino-uno-r3");
+    const { rerender, props } = diagramSetup({ design, selection: { kind: "part", id: uno.id } });
+    expect(screen.getByRole("textbox", { name: "Name" })).toBeInTheDocument();
+    design = deletePart(design, uno.id);
+    rerender(<Diagram {...props} design={design} />);
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+  });
+});

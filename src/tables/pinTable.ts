@@ -18,11 +18,20 @@ function pinOf(d: Design, ref: PinRef): PinDef | undefined {
   return p ? pinsOf(p).find((x) => x.id === ref.pin) : undefined;
 }
 
+const POWER_KINDS = new Set<PinDef["kind"] | undefined>([
+  "power-out",
+  "power-rail",
+  "power-in",
+  // Motor wires carry motor current, so they're drawn and listed as power.
+  "motor-out",
+  "motor-in",
+]);
+
+/** Ground first, then power (including motor wires), then signal. */
 export function wireType(d: Design, w: Wire): WireType {
   const kinds = [pinOf(d, w.a)?.kind, pinOf(d, w.b)?.kind];
   if (kinds.includes("ground")) return "ground";
-  if (kinds.some((k) => k === "power-out" || k === "power-rail" || k === "power-in"))
-    return "power";
+  if (kinds.some((k) => POWER_KINDS.has(k))) return "power";
   return "signal";
 }
 

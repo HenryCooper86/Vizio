@@ -41,6 +41,21 @@ describe("pinTable", () => {
     expect(wireType(b.design, w(p))).toBe("power");
   });
 
+  it("motor wires are power: ground first, then power (incl. motor), then signal (R27)", () => {
+    const b = builder();
+    const drv = b.add("l298n");
+    const motor = b.add("tt-gear-motor");
+    const uno = b.add("arduino-uno-r3");
+    const m = b.wire([drv, "out1"], [motor, "m1"]);
+    const g = b.wire([drv, "out2"], [uno, "gnd1"]); // nonsense, but ground wins
+    const s = b.wire([drv, "in1"], [uno, "d4"]);
+    const w = (id: string) => b.design.wires.find((x) => x.id === id)!;
+    expect(wireType(b.design, w(m))).toBe("power");
+    expect(wireType(b.design, w(g))).toBe("ground");
+    expect(wireType(b.design, w(s))).toBe("signal");
+    expect(pinTable(b.design).find((r) => r.wireId === m)!.type).toBe("power");
+  });
+
   it("freePins excludes reserved and wired pins", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

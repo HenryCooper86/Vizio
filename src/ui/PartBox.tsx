@@ -65,14 +65,25 @@ function wrap2(s: string, size: number, max: number, bold = false): string[] {
 const squeeze = (s: string, size: number, max: number) =>
   textWidth(s, size) > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" as const } : {};
 
+/**
+ * Screen-only pin state. Left out by the SVG export, so the exported file has
+ * no focus stops or ARIA. Key and focus handling is delegated to the diagram.
+ */
+export type PinInteraction = {
+  tabStop: string | null; // the one pin in this part with tabIndex 0 (roving tabindex); null for the first
+  pending: string | null; // a wire is waiting to be finished from this pin
+  target: string | null; // a wire being dragged would land on this pin
+};
+
 type Props = {
   part: PlacedPart;
   selected?: boolean;
   highlighted?: boolean;
   warning?: boolean;
+  interaction?: PinInteraction;
 };
 
-export function PartBox({ part, selected = false, highlighted = false, warning = false }: Props) {
+export function PartBox({ part, selected = false, highlighted = false, warning = false, interaction }: Props) {
   const def = getPart(part.type);
   const isBoard = def?.category === "Boards";
   const { width, height, pins } = partBox(part);
@@ -92,6 +103,8 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
   const lines = nameLines.length + (showType ? 1 : 0);
   const nameY = topH + headerH / 2 - (lines - 1) * 7.5 + NAME_SIZE * 0.35;
   const shown = nameLines.join(" ");
+  // The roving tab stop falls back to the first pin when unset or gone.
+  const tabStop = pins.some((p) => p.pin === interaction?.tabStop) ? interaction?.tabStop : pins[0]?.pin;
 
   return (
     <g
@@ -170,8 +183,23 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
             </text>
           );
         }
+        const pending = interaction?.pending === pos.pin;
+        const target = interaction?.target === pos.pin;
+        const a11y = interaction && {
+          tabIndex: tabStop === pos.pin ? 0 : -1,
+          role: "button",
+          "aria-label": `${part.name}, pin ${label}`,
+          "aria-pressed": pending,
+        };
         return (
-          <g key={pos.pin} data-pin={`${part.id}:${pos.pin}`} data-reserved={reserved ? "true" : undefined}>
+          <g key={pos.pin} data-pin={`${part.id}:${pos.pin}`} data-reserved={reserved ? "true" : undefined}
+            data-pending={pending ? "true" : undefined} data-target={target ? "true" : undefined} {...a11y}>
+            {interaction && (
+              // Focus, pending and drop-target ring; CSS styles it on focus.
+              <circle className="pin-ring" cx={pos.x} cy={pos.y} r={7}
+                fill={target ? C.accent : "none"} fillOpacity={target ? 0.2 : undefined}
+                stroke={pending || target ? C.accent : "none"} strokeWidth={2} />
+            )}
             <circle cx={pos.x} cy={pos.y} r={8} fill="transparent" />
             <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? "#ECEFF1" : C.fill}
               stroke={reserved ? C.muted : C.pin} strokeWidth={1.5} />

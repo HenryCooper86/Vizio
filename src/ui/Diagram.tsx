@@ -1,18 +1,20 @@
 // The wiring diagram: part boxes and wires on a pan/zoom canvas. Parts can be
-// dragged to move them (one undo step per drag). Wiring gestures on pins come
-// in Task 16; pins carry data-pin="<partId>:<pinId>" for that.
+// dragged to move them (one undo step per drag). Dragging from a pin to
+// another pin adds a wire; so does Enter/Space on one pin, then on another.
+// Pins carry data-pin="<partId>:<pinId>".
 
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
-import { movePart } from "../design/commands";
-import type { Design } from "../design/types";
+import { addWire, deletePart, deleteWire, movePart } from "../design/commands";
+import type { Design, PinRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { designBounds } from "./layout";
+import { designBounds, pinPoint } from "./layout";
 import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
-import type { Selection } from "./useDesign";
+import { pinName, SelectionCard } from "./SelectionCard";
+import { isTypingTarget, type Selection } from "./useDesign";
 import { fitTo, panBy, screenToCanvas, zoomAt, type Viewport } from "./viewport";
 import { WireView } from "./WireView";
 
@@ -25,7 +27,7 @@ export type DiagramProps = {
   onSelect(s: Selection): void;
   onPreview(d: Design): void;
   onCommit(): void;
-  onApply(d: Design): void; // used by wiring gestures (Task 16)
+  onApply(d: Design): void; // one undo step: wires, deletes, the selection card
   /** Reports the canvas point at the middle of the view, for placing new parts. */
   onCenterChange?(p: { x: number; y: number }): void;
 };
@@ -43,13 +45,35 @@ type Gesture =
       startDesign: Design;
       expected: Design; // the design we last asked for; anything else means it changed under us
       moved: boolean;
-    };
+    }
+  | { kind: "wire"; pointerId: number; from: PinRef; start: Point; moved: boolean };
 
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
 const SNAP = 10;
 const BUTTON_ZOOM = 1.25;
 const snap = (n: number) => Math.round(n / SNAP) * SNAP;
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= DRAG_THRESHOLD;
+const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
+const refKey = (r: PinRef) => `${r.part}:${r.pin}`;
+
+function refOf(el: Element | null | undefined): PinRef | null {
+  const v = el?.getAttribute("data-pin");
+  const i = v ? v.indexOf(":") : -1;
+  return v && i > 0 ? { part: v.slice(0, i), pin: v.slice(i + 1) } : null;
+}
+
+/**
+ * The pin under the pointer. With pointer capture the event's target is the
+ * canvas, so ask the document what's at that point; fall back to the target
+ * (jsdom has no layout, and without capture the target is what's under it).
+ */
+function pinAt(e: { clientX: number; clientY: number; target: EventTarget }): PinRef | null {
+  const hit = typeof document.elementFromPoint === "function" ? document.elementFromPoint(e.clientX, e.clientY) : null;
+  const target = e.target instanceof Element ? e.target : null;
+  return refOf(hit?.closest("[data-pin]") ?? target?.closest("[data-pin]"));
+}
+
+const canWire = (d: Design, a: PinRef, b: PinRef) => addWire(d, a, b).wireId !== null;
 
 export function Diagram(props: DiagramProps) {
   const { design, warnings, selection, highlight, readOnly } = props;
@@ -58,8 +82,21 @@ export function Diagram(props: DiagramProps) {
   const viewRef = useRef(view);
   const gesture = useRef<Gesture | null>(null);
   const [panning, setPanning] = useState(false);
+  // A wire being dragged: the live line (canvas points) and the pin it would land on.
+  const [draft, setDraft] = useState<{ from: Point; to: Point } | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // Keyboard wiring: the first pin, waiting for the second.
+  const [pending, setPendingState] = useState<PinRef | null>(null);
+  const pendingRef = useRef<PinRef | null>(null);
+  const [tabStops, setTabStops] = useState<Record<string, string>>({});
+  const [announcement, setAnnouncement] = useState("");
   const propsRef = useRef(props);
   propsRef.current = props;
+
+  const setPending = useCallback((r: PinRef | null) => {
+    pendingRef.current = r;
+    setPendingState(r);
+  }, []);
 
   const setView = useCallback((v: Viewport) => {
     viewRef.current = v;
@@ -112,6 +149,8 @@ export function Diagram(props: DiagramProps) {
   const endGesture = useCallback(() => {
     gesture.current = null;
     setPanning(false);
+    setDraft(null);
+    setDropTarget(null);
   }, []);
 
   /** Put things back as they were when the gesture started. */
@@ -128,14 +167,28 @@ export function Diagram(props: DiagramProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && gesture.current) {
-        e.preventDefault();
-        cancelGesture();
+      if (e.key === "Escape") {
+        if (gesture.current) {
+          e.preventDefault();
+          cancelGesture();
+        } else if (pendingRef.current) {
+          e.preventDefault();
+          setPending(null);
+          setAnnouncement("Wire cancelled.");
+        }
+        return;
       }
+      if (e.key !== "Delete" && e.key !== "Backspace") return;
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || gesture.current) return;
+      const { design: d, selection: sel, readOnly: ro, onApply, onSelect } = propsRef.current;
+      if (ro || !sel || sel.kind === "pin") return;
+      e.preventDefault();
+      onApply(sel.kind === "part" ? deletePart(d, sel.id) : deleteWire(d, sel.id));
+      onSelect(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cancelGesture]);
+  }, [cancelGesture, setPending]);
 
   const capture = (e: ReactPointerEvent<SVGSVGElement>) => {
     try {
@@ -148,8 +201,17 @@ export function Diagram(props: DiagramProps) {
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.button !== 0 || gesture.current) return;
     const target = e.target as Element;
-    if (target.closest("[data-pin]")) return; // wiring gestures: Task 16
     const p = local(e);
+    const from = refOf(target.closest("[data-pin]"));
+    if (from) {
+      if (readOnly) {
+        props.onSelect({ kind: "pin", ref: from });
+        return;
+      }
+      gesture.current = { kind: "wire", pointerId: e.pointerId, from, start: p, moved: false };
+      capture(e);
+      return;
+    }
     const wire = target.closest("[data-wire]");
     if (wire) {
       props.onSelect({ kind: "wire", id: wire.getAttribute("data-wire")! });
@@ -190,6 +252,14 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     const c = screenToCanvas(viewRef.current, p);
+    if (g.kind === "wire") {
+      const start = pinPoint(design, g.from);
+      if (!start) return cancelGesture(); // the pin went away (undo)
+      setDraft({ from: start, to: c });
+      const over = pinAt(e);
+      setDropTarget(over && canWire(design, g.from, over) ? refKey(over) : null);
+      return;
+    }
     const to = { x: snap(g.origin.x + c.x - g.startCanvas.x), y: snap(g.origin.y + c.y - g.startCanvas.y) };
     const next = movePart(g.startDesign, g.partId, to);
     if (next === g.expected) return;
@@ -202,11 +272,81 @@ export function Diagram(props: DiagramProps) {
     if (!g || e.pointerId !== g.pointerId) return;
     if (g.kind === "pan" && !g.moved) props.onSelect(null);
     if (g.kind === "move" && g.moved) props.onCommit();
+    if (g.kind === "wire") {
+      const to = g.moved ? pinAt(e) : null;
+      if (!g.moved) props.onSelect({ kind: "pin", ref: g.from });
+      else if (to) {
+        const r = addWire(design, g.from, to); // a no-op for self and duplicate wires
+        if (r.wireId) {
+          props.onApply(r.design);
+          props.onSelect({ kind: "wire", id: r.wireId });
+        }
+      }
+    }
     endGesture();
   };
 
-  const onPointerCancel = (e: ReactPointerEvent<SVGSVGElement>) => {
+  // A cancelled pointer, or capture lost without a pointerup (the element went
+  // away, the window lost focus): put things back, so the canvas never sticks
+  // in a gesture. After a normal pointerup the gesture is already over.
+  const onPointerLost = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (gesture.current && e.pointerId === gesture.current.pointerId) cancelGesture();
+  };
+
+  /** Enter/Space on a pin: start a wire, or finish the one waiting. */
+  const activatePin = (ref: PinRef) => {
+    if (readOnly) {
+      props.onSelect({ kind: "pin", ref });
+      return;
+    }
+    const first = pendingRef.current;
+    if (!first) {
+      setPending(ref);
+      setAnnouncement("Choose the other pin. Press Escape to cancel.");
+      return;
+    }
+    setPending(null);
+    if (sameRef(first, ref)) {
+      setAnnouncement("Wire cancelled.");
+      return;
+    }
+    const r = addWire(design, first, ref);
+    if (!r.wireId) {
+      const dup = design.wires.some(
+        (w) => (sameRef(w.a, first) && sameRef(w.b, ref)) || (sameRef(w.a, ref) && sameRef(w.b, first)),
+      );
+      setAnnouncement(dup ? "Those pins are already connected." : "Couldn't add that wire.");
+      return;
+    }
+    props.onApply(r.design);
+    props.onSelect({ kind: "wire", id: r.wireId });
+    setAnnouncement(`Wire added from ${pinName(design, first)} to ${pinName(design, ref)}.`);
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
+    const el = (e.target as Element).closest("[data-pin]");
+    const ref = refOf(el);
+    if (!el || !ref) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      activatePin(ref);
+      return;
+    }
+    // Roving tabindex: arrows move between this part's pins.
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (step === undefined && e.key !== "Home" && e.key !== "End") return;
+    const list = [...(el.closest("[data-part]")?.querySelectorAll<SVGGElement>("[data-pin]") ?? [])];
+    const i = list.indexOf(el as SVGGElement);
+    const next = e.key === "Home" ? 0 : e.key === "End" ? list.length - 1 : i + (step ?? 0);
+    e.preventDefault();
+    list[Math.max(0, Math.min(list.length - 1, next))]?.focus();
+  };
+
+  const onFocus = (e: FocusEvent<SVGSVGElement>) => {
+    const ref = refOf((e.target as Element).closest("[data-pin]"));
+    if (!ref) return;
+    setTabStops((s) => (s[ref.part] === ref.pin ? s : { ...s, [ref.part]: ref.pin }));
+    props.onSelect({ kind: "pin", ref });
   };
 
   const zoomBy = (factor: number) => {
@@ -231,7 +371,10 @@ export function Diagram(props: DiagramProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
+        onPointerCancel={onPointerLost}
+        onLostPointerCapture={onPointerLost}
+        onKeyDown={onKeyDown}
+        onFocus={onFocus}
       >
         <g data-viewport="" transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
           <g data-layer="wires">
@@ -259,11 +402,39 @@ export function Diagram(props: DiagramProps) {
                 selected={selection?.kind === "part" && selection.id === p.id}
                 highlighted={hiParts.has(p.id)}
                 warning={warnParts.has(p.id)}
+                interaction={{
+                  tabStop: tabStops[p.id] ?? null,
+                  pending: pending?.part === p.id ? pending.pin : null,
+                  target: dropTarget?.startsWith(`${p.id}:`) ? dropTarget.slice(p.id.length + 1) : null,
+                }}
               />
             ))}
           </g>
+          {draft && (
+            <line
+              data-draft=""
+              x1={draft.from.x}
+              y1={draft.from.y}
+              x2={draft.to.x}
+              y2={draft.to.y}
+              stroke="#246BCE"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              pointerEvents="none"
+            />
+          )}
         </g>
       </svg>
+      <p className="sr-only" aria-live="polite" aria-atomic="true" data-announce="">
+        {announcement}
+      </p>
+      <SelectionCard
+        design={design}
+        selection={selection}
+        readOnly={readOnly}
+        onApply={props.onApply}
+        onSelect={props.onSelect}
+      />
       {design.parts.length === 0 && (
         <p className="diagram-empty">No parts yet. Add parts from the parts library to start.</p>
       )}
