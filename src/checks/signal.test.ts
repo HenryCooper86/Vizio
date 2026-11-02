@@ -388,6 +388,54 @@ describe("pin-capability: L298N enable jumpers", () => {
   });
 });
 
+// I4: any wire to a pin the board keeps for itself.
+describe("pin-capability: reserved pins", () => {
+  it("fires for a servo signal on ESP32 GPIO6 (flash)", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const servo = b.add("sg90");
+    const w = b.wire([servo, "signal"], [esp, "gpio6"]);
+    const all = runChecks(b.design).filter((x) => x.severity === "problem");
+    expect(all).toHaveLength(1);
+    const [p] = all;
+    expect(p.rule).toBe("pin-capability");
+    expect(p.what).toBe(
+      "CLK (GPIO6) on ESP32 DevKitC is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+    );
+    expect(p.why).toBe(
+      "Wiring SG90 micro servo's Signal to it may stop ESP32 DevKitC working properly, or damage it.",
+    );
+    expect(p.fix).toMatch(/^Move the wire to a PWM pin, such as IO\d+/);
+    expect(p.wires).toEqual([w]);
+  });
+
+  it("gives one warning for a 6×AA pack's + on the Uno's AREF", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [uno, "aref"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const all = runChecks(b.design).filter((x) => x.severity === "problem");
+    expect(all).toHaveLength(1);
+    // The supply is the bigger danger, so power-wrong-place reports it.
+    expect(all[0].rule).toBe("power-wrong-place");
+    expect(all[0].what).toBe(
+      "6×AA battery pack's + is a power supply wired to Arduino Uno R3's AREF, a pin the board uses itself.",
+    );
+    expect(all[0].fix).toBe("Move this wire from AREF to VIN, which takes 7–12 V.");
+  });
+
+  it("fires for an Uno RESET wired to GND, suggesting removing the wire", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    b.wire([uno, "reset"], [uno, "gnd1"]);
+    const [p] = runChecks(b.design);
+    expect(p.rule).toBe("pin-capability");
+    expect(p.what).toContain("RESET on Arduino Uno R3");
+    expect(p.fix).toBe("Remove this wire.");
+  });
+});
+
 describe("warning copy", () => {
   it("keeps every field to one short sentence", () => {
     const b = builder();

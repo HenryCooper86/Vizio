@@ -1,7 +1,9 @@
 // Rule 8: a part's input on a board pin that lacks what the input needs: PWM
 // for a servo, the board's fixed I²C pins, or any output at all (ESP32
 // GPIO34–39 are input-only). Also an L298N enable pin driven while its jumper
-// still ties it to 5V (I3).
+// still ties it to 5V (I3), and any wire to a pin the board keeps for itself
+// (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a live supply is on
+// it, which power-wrong-place reports (I4: one mistake, one warning).
 
 import { getPart } from "../../parts/catalog";
 import { defaultSettings } from "../../parts/types";
@@ -10,6 +12,7 @@ import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
+  fits,
   freePins,
   joinList,
   partName,
@@ -97,8 +100,93 @@ function enableJumper(
   };
 }
 
-export const pinCapability: Rule = (ctx) => {
+/** A pin of the right kind to move the other end to. */
+function reservedFix(
+  ctx: RuleContext,
+  reserved: NetPin,
+  other: NetPin | undefined,
+): string {
+  const board = reserved.ref.part;
+  if (!other) return "Remove this wire.";
+  const k = other.def.kind;
+  if (k === "input") {
+    const needed: Capability[] = [
+      "out",
+      ...(other.def.needs ?? []).filter((c) => c !== "out"),
+    ];
+    const special = needed.find((c) => c !== "out");
+    if (special && isI2c(special)) return i2cFix(ctx, other, board);
+    return movePins(
+      ctx,
+      board,
+      needed,
+      special ? `a ${CAP_NAME[special]} pin` : "a pin that can send signals",
+    );
+  }
+  if (k === "output" || k === "shifted" || k === "io")
+    return movePins(ctx, board, [], "a free signal pin");
+  if (k === "power-in") {
+    const supply = pinsOfPart(ctx, board).find(
+      (p) =>
+        (p.kind === "power-out" || p.kind === "power-rail") &&
+        fits(p, other.def.minInVolts, other.def.maxInVolts),
+    );
+    if (supply) return `Move the wire to ${supply.label}.`;
+  }
+  if (k === "power-out" || k === "power-rail") {
+    const feed = pinsOfPart(ctx, board).find(
+      (p) =>
+        (p.kind === "power-in" || p.kind === "power-rail") &&
+        (p.minInVolts || p.maxInVolts) &&
+        fits(other.def, p.minInVolts, p.maxInVolts),
+    );
+    if (feed) return `Move the wire to ${feed.label}.`;
+  }
+  return "Remove this wire.";
+}
+
+function reservedPins(ctx: RuleContext): Warning[] {
   const out: Warning[] = [];
+  for (const net of ctx.nets) {
+    if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
+    for (const r of net.pins.filter((p) => p.def.kind === "reserved")) {
+      const wires = ctx.design.wires
+        .filter(
+          (w) =>
+            net.wireIds.includes(w.id) &&
+            [w.a, w.b].some(
+              (e) => e.part === r.ref.part && e.pin === r.ref.pin,
+            ),
+        )
+        .map((w) => w.id);
+      // Only pins wired directly, not ones a tie pulls into the net.
+      if (!wires.length) continue;
+      const other = net.pins.find(
+        (p) => p !== r && p.def.kind !== "reserved",
+      );
+      const board = partName(ctx, r.ref.part);
+      const keys = [r, ...(other ? [other] : [])];
+      out.push({
+        id: warningId(
+          "pin-capability",
+          keys.map((p) => pinKey(p.ref)),
+        ),
+        rule: "pin-capability",
+        severity: "problem",
+        what: `${r.def.label} on ${board} is used by the board itself (for example flash memory or reset) — don't connect parts to it.`,
+        why: `Wiring ${other ? pinName(ctx, other) : "anything"} to it may stop ${board} working properly, or damage it.`,
+        fix: reservedFix(ctx, r, other),
+        parts: partsOf(keys),
+        wires,
+        estimate: false,
+      });
+    }
+  }
+  return out;
+}
+
+export const pinCapability: Rule = (ctx) => {
+  const out: Warning[] = reservedPins(ctx);
   for (const net of ctx.nets) {
     const inputs = net.pins.filter((p) => p.def.kind === "input");
     const ios = net.pins.filter((p) => p.def.kind === "io");
