@@ -12,6 +12,7 @@ import { resolvePins } from "../parts/types";
 import type { SaveResult } from "../storage/store";
 import { wireType } from "../tables/pinTable";
 import { Diagram } from "./Diagram";
+import { pathOf, routeWires } from "./routing";
 import type { Selection } from "./useDesign";
 
 type Props = Parameters<typeof Diagram>[0];
@@ -222,6 +223,21 @@ describe("moving parts", () => {
     fireEvent.pointerUp(svg, ptr(350, 320));
     expect(props.onCommit).toHaveBeenCalledTimes(1);
     expect(viewportOf(container)).toEqual({ x: 0, y: 0, zoom: 1 }); // the drag didn't pan
+  });
+
+  it("draws simple routes while a part is dragged, full routes after", () => {
+    const { container, svg, design } = setup();
+    const uno = partOf(design, "arduino-uno-r3");
+    const full = routeWires(design);
+    const simple = routeWires(design, { simple: true });
+    const w = design.wires.find((x) => pathOf(full.get(x.id)!) !== pathOf(simple.get(x.id)!))!;
+    const drawn = () => container.querySelector(`[data-wire="${w.id}"] path[data-type]`)!.getAttribute("d");
+    expect(drawn()).toBe(pathOf(full.get(w.id)!));
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(340, 320));
+    expect(drawn()).toBe(pathOf(simple.get(w.id)!));
+    fireEvent.pointerUp(svg, ptr(340, 320));
+    expect(drawn()).toBe(pathOf(full.get(w.id)!));
   });
 
   it("Escape during a drag goes back to the start position", () => {

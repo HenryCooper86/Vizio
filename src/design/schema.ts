@@ -6,8 +6,9 @@ import { NAME_MAX, PRICE_MAX } from "./types";
 import type { Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
-const MAX_PARTS = 500;
-const MAX_WIRES = 2000;
+// Well above any hobby robot, and small enough that checks and drawing stay quick.
+const MAX_PARTS = 200;
+const MAX_WIRES = 600;
 
 const id = z.string().min(1).max(100);
 const name = z.string().transform((s) => s.trim().slice(0, NAME_MAX));
@@ -76,18 +77,27 @@ export function parseDesign(raw: unknown): Design {
   });
 
   const wireIds = new Set<string>();
-  for (const w of d.wires) {
+  const pairs = new Set<string>();
+  const wires = d.wires.filter((w) => {
     if (wireIds.has(w.id)) throw new Error(DAMAGED);
     wireIds.add(w.id);
     for (const end of [w.a, w.b]) {
       if (!pinsByPart.get(end.part)?.has(end.pin)) throw new Error(DAMAGED);
     }
-  }
+    // A pin wired to itself, or a second wire between the same two pins, does
+    // nothing: drop it, as addWire would never have made it.
+    const ends = [`${w.a.part}\0${w.a.pin}`, `${w.b.part}\0${w.b.pin}`].sort();
+    if (ends[0] === ends[1]) return false;
+    const pair = ends.join("\0\0");
+    if (pairs.has(pair)) return false;
+    pairs.add(pair);
+    return true;
+  });
 
   const prices: Record<string, number> = {};
   for (const [type, v] of Object.entries(d.prices)) {
     if (getPart(type)) prices[type] = v;
   }
 
-  return { ...d, name: d.name || "Untitled robot", parts, prices };
+  return { ...d, name: d.name || "Untitled robot", parts, wires, prices };
 }

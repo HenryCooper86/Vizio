@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { obstacleCar } from "../examples/obstacleCar";
 import { partBox, pinPoint } from "./layout";
-import { routeWire, routeWires, STUB, type Point } from "./routing";
+import { addPart, addWire } from "../design/commands";
+import { newDesign } from "../design/schema";
+import type { Design } from "../design/types";
+import { FULL_ROUTING_MAX_WIRES, routeWire, routeWires, simpleRoute, STUB, type Point } from "./routing";
 
 const segments = (pts: Point[]) => pts.slice(1).map((q, i) => [pts[i], q] as const);
 
@@ -56,5 +59,67 @@ describe("routeWires", () => {
   it("is deterministic", () => {
     // Part and wire ids are random, so compare the routes themselves.
     expect([...routeWires(obstacleCar()).values()]).toEqual([...routeWires(obstacleCar()).values()]);
+  });
+});
+
+// I10: big designs and drags use a cheap straight/L route.
+describe("cheap routing", () => {
+  /** A grid of servos and Unos with `wires` signal wires between them. */
+  function big(wires: number): Design {
+    let d = newDesign("Big");
+    const unos: string[] = [];
+    const servos: string[] = [];
+    for (let i = 0; i < 20; i++) {
+      const u = addPart(d, "arduino-uno-r3", { x: (i % 5) * 400, y: Math.floor(i / 5) * 400 });
+      d = u.design;
+      unos.push(u.partId);
+    }
+    for (let i = 0; i < 180; i++) {
+      const s = addPart(d, "sg90", { x: (i % 15) * 140, y: 1800 + Math.floor(i / 15) * 120 });
+      d = s.design;
+      servos.push(s.partId);
+    }
+    const pins = ["vplus", "gnd", "signal"];
+    let n = 0;
+    for (let i = 0; n < wires; i++) {
+      const r = addWire(
+        d,
+        { part: servos[i % servos.length], pin: pins[Math.floor(i / servos.length) % 3] },
+        { part: unos[i % unos.length], pin: `d${i % 14}` },
+      );
+      if (r.wireId) {
+        d = r.design;
+        n++;
+      }
+    }
+    return d;
+  }
+
+  it("a simple route is the pin stubs joined by at most one bend", () => {
+    const pts = simpleRoute({ x: 100, y: 100, side: "right" }, { x: 300, y: 200, side: "left" });
+    expect(pts[0]).toEqual({ x: 100, y: 100 });
+    expect(pts.at(-1)).toEqual({ x: 300, y: 200 });
+    expect(pts.length).toBeLessThanOrEqual(6);
+    for (const [p, q] of segments(pts)) expect(p.x === q.x || p.y === q.y).toBe(true);
+  });
+
+  it("uses full routing up to the limit and simple routes above it", () => {
+    const d = obstacleCar();
+    const simple = routeWires(d, { simple: true });
+    expect([...routeWires(d).values()]).not.toEqual([...simple.values()]);
+    const crowded = big(FULL_ROUTING_MAX_WIRES + 1);
+    const auto = routeWires(crowded);
+    const cheap = routeWires(crowded, { simple: true });
+    expect([...auto.values()]).toEqual([...cheap.values()]);
+  });
+
+  it("routes 600 wires quickly", () => {
+    const d = big(600);
+    expect(d.wires).toHaveLength(600);
+    const t0 = performance.now();
+    const routes = routeWires(d);
+    const ms = performance.now() - t0;
+    expect(routes.size).toBe(600);
+    expect(ms).toBeLessThan(200);
   });
 });

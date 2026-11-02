@@ -131,8 +131,30 @@ export function routeWire(
   return simplify([{ x: a.x, y: a.y }, ...best, { x: b.x, y: b.y }]);
 }
 
-/** Routes for every wire in the design, in wire order. Wires to missing pins are left out. */
-export function routeWires(d: Design): Map<string, Point[]> {
+/**
+ * The cheap route: straight out of each pin, then one bend (an L) between the
+ * stubs. Used for big designs and while a part is being dragged.
+ */
+export function simpleRoute(a: Pick<PinPos, "x" | "y" | "side">, b: Pick<PinPos, "x" | "y" | "side">): Point[] {
+  const da = DIR[a.side];
+  const db = DIR[b.side];
+  const A = { x: a.x + da.x * STUB, y: a.y + da.y * STUB };
+  const B = { x: b.x + db.x * STUB, y: b.y + db.y * STUB };
+  // Bend so the first run continues the way the pin points.
+  const corner = da.x !== 0 ? { x: B.x, y: A.y } : { x: A.x, y: B.y };
+  return simplify([{ x: a.x, y: a.y }, A, corner, B, { x: b.x, y: b.y }]);
+}
+
+/** Above this many wires, full routing is too slow to redo on every change. */
+export const FULL_ROUTING_MAX_WIRES = 150;
+
+/**
+ * Routes for every wire in the design, in wire order. Wires to missing pins
+ * are left out. `simple` (or a design with more than FULL_ROUTING_MAX_WIRES
+ * wires) uses the cheap straight/L route.
+ */
+export function routeWires(d: Design, opts: { simple?: boolean } = {}): Map<string, Point[]> {
+  const simple = opts.simple || d.wires.length > FULL_ROUTING_MAX_WIRES;
   const boxes = d.parts.map((p) => {
     const { width, height } = partBox(p);
     return { x0: p.x, y0: p.y, x1: p.x + width, y1: p.y + height };
@@ -143,6 +165,10 @@ export function routeWires(d: Design): Map<string, Point[]> {
     const a = pinPoint(d, w.a);
     const b = pinPoint(d, w.b);
     if (!a || !b) continue;
+    if (simple) {
+      out.set(w.id, simpleRoute(a, b));
+      continue;
+    }
     const pts = routeWire(a, b, boxes, taken);
     // Stubs are shared by every wire on a pin, so only the middle counts as taken.
     for (let i = 2; i < pts.length - 1; i++) taken.push(seg(pts[i - 1], pts[i]));

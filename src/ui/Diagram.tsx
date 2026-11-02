@@ -82,6 +82,8 @@ export function Diagram(props: DiagramProps) {
   const viewRef = useRef(view);
   const gesture = useRef<Gesture | null>(null);
   const [panning, setPanning] = useState(false);
+  // A part is being dragged: wires take the cheap route until it's dropped.
+  const [dragging, setDragging] = useState(false);
   // A wire being dragged: the live line (canvas points) and the pin it would land on.
   const [draft, setDraft] = useState<{ from: Point; to: Point } | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -131,7 +133,10 @@ export function Diagram(props: DiagramProps) {
   // Layout effect: it runs before the browser can deliver the next pointer event.
   useLayoutEffect(() => {
     const g = gesture.current;
-    if (g?.kind === "move" && design !== g.expected) gesture.current = null;
+    if (g?.kind === "move" && design !== g.expected) {
+      gesture.current = null;
+      setDragging(false);
+    }
   }, [design]);
 
   // React's onWheel is passive, so it can't stop the page from scrolling.
@@ -150,6 +155,7 @@ export function Diagram(props: DiagramProps) {
   const endGesture = useCallback(() => {
     gesture.current = null;
     setPanning(false);
+    setDragging(false);
     setDraft(null);
     setDropTarget(null);
   }, []);
@@ -247,6 +253,7 @@ export function Diagram(props: DiagramProps) {
     const p = local(e);
     if (!g.moved && !far(p, g.start)) return;
     if (!g.moved && g.kind === "pan") setPanning(true);
+    if (!g.moved && g.kind === "move") setDragging(true);
     g.moved = true;
     if (g.kind === "pan") {
       setView(panBy(g.view, p.x - g.start.x, p.y - g.start.y));
@@ -368,7 +375,7 @@ export function Diagram(props: DiagramProps) {
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
-  const routes = useMemo(() => routeWires(design), [design]);
+  const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
 

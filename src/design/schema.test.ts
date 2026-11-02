@@ -46,4 +46,33 @@ describe("parseDesign", () => {
     expect(out.parts[0].name).toHaveLength(60);
     expect(out.parts[0].settings).toEqual({ usb: true });
   });
+
+  // I10: lower caps, and wires that do nothing are dropped on load.
+  it("caps a design at 200 parts and 600 wires", () => {
+    const many = (n: number) => {
+      let d = newDesign("Big");
+      for (let i = 0; i < n; i++) d = addPart(d, "sg90", { x: i, y: 0 }).design;
+      return JSON.parse(JSON.stringify(d));
+    };
+    expect(parseDesign(many(200)).parts).toHaveLength(200);
+    expect(() => parseDesign(many(201))).toThrow(/damaged/);
+    const d = many(2);
+    const [a, b] = d.parts;
+    d.wires = Array.from({ length: 601 }, (_, i) => ({
+      id: `w${i}`,
+      a: { part: a.id, pin: "signal" },
+      b: { part: b.id, pin: "signal" },
+    }));
+    expect(() => parseDesign(d)).toThrow(/damaged/);
+  });
+
+  it("drops self-wires and duplicate pin pairs", () => {
+    const d = clone();
+    const w = d.wires[0];
+    d.wires.push({ id: "self", a: { ...w.a }, b: { ...w.a } });
+    d.wires.push({ id: "dup", a: { ...w.a }, b: { ...w.b } });
+    d.wires.push({ id: "flip", a: { ...w.b }, b: { ...w.a } });
+    expect(parseDesign(d).wires.map((x) => x.id)).toEqual([w.id]);
+  });
 });
+
