@@ -1,9 +1,9 @@
 // Helpers the warning rules share: naming parts and pins in copy, finding a
 // board's free pins, and building stable ids.
 
-import { getPart } from "../../parts/catalog";
+import { CATALOG, getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
-import type { Capability, PinDef } from "../../parts/types";
+import type { Capability, Figure, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { RuleContext, RuleId } from "../types";
@@ -12,10 +12,15 @@ export function partName(ctx: RuleContext, partId: string): string {
   return ctx.design.parts.find((p) => p.id === partId)?.name ?? "A part";
 }
 
+/** "Arduino Uno R3's GND": a placed part's name and a pin label. */
+export function labelOn(ctx: RuleContext, partId: string, label: string) {
+  const name = partName(ctx, partId);
+  return `${name}${name.endsWith("s") ? "'" : "'s"} ${label}`;
+}
+
 /** "Arduino Uno R3's D5": the placed part's name and the pin's label. */
 export function pinName(ctx: RuleContext, np: NetPin): string {
-  const name = partName(ctx, np.ref.part);
-  return `${name}${name.endsWith("s") ? "'" : "'s"} ${np.def.label}`;
+  return labelOn(ctx, np.ref.part, np.def.label);
 }
 
 /** "a", "a and b", "a, b and c" (or "or"). */
@@ -27,6 +32,63 @@ export function joinList(items: string[], word: "and" | "or" = "and"): string {
 /** 5 → "5", 3.3 → "3.3". */
 export function volts(v: number): string {
   return `${Math.round(v * 10) / 10}`;
+}
+
+/** 2500 → "2,500". */
+export function ma(n: number): string {
+  return Math.round(n).toLocaleString("en-US");
+}
+
+/** "about " when the figure is an estimate. */
+export const about = (estimate: boolean) => (estimate ? "about " : "");
+
+/** A source pin's nominal volts and its highest volts (a full LiPo). */
+export function sourceVolts(def: PinDef): { nominal?: Figure; top?: Figure } {
+  return {
+    nominal: def.volts ?? def.maxVolts,
+    top: def.maxVolts ?? def.volts,
+  };
+}
+
+/** "7–12 V", "at least 7 V", "at most 5.5 V", with "about" for estimates. */
+export function range(min?: Figure, max?: Figure): string {
+  const est = Boolean(min?.estimate || max?.estimate);
+  if (min && max)
+    return `${about(est)}${volts(min.value)}–${volts(max.value)} V`;
+  if (min) return `at least ${about(est)}${volts(min.value)} V`;
+  if (max) return `at most ${about(est)}${volts(max.value)} V`;
+  return "any voltage";
+}
+
+/** True when a source's voltage fits a pin's accepted range. */
+export function fits(def: PinDef, min?: Figure, max?: Figure): boolean {
+  const { nominal, top } = sourceVolts(def);
+  if (!nominal || !top) return false;
+  return (
+    (!min || nominal.value >= min.value) && (!max || top.value <= max.value)
+  );
+}
+
+/**
+ * Catalog batteries (at their default settings) whose voltage fits
+ * `min`–`max` and that can give `needMa`, leaving out `exceptType`.
+ */
+export function batteriesFor(
+  min: Figure | undefined,
+  max: Figure | undefined,
+  needMa: number,
+  exceptType?: string,
+): string[] {
+  const out: string[] = [];
+  for (const def of CATALOG) {
+    if (!def.alwaysPowered || def.id === exceptType) continue;
+    const pins = resolvePins(def, defaultSettings(def));
+    const plus = pins.find((p) => p.kind === "power-out");
+    if (!plus || !fits(plus, min, max)) continue;
+    if ((plus.maxCurrentMa?.value ?? 0) < needMa) continue;
+    out.push(`the ${def.name}`);
+  }
+  return out;
 }
 
 export function warningId(rule: RuleId, keys: string[]): string {
@@ -47,6 +109,16 @@ export function pinsOfPart(ctx: RuleContext, partId: string): PinDef[] {
   const def = p && getPart(p.type);
   if (!p || !def) return [];
   return resolvePins(def, { ...defaultSettings(def), ...p.settings });
+}
+
+/** The pin ids tied to this pin on its part (itself included). */
+export function tieGroup(
+  ctx: RuleContext,
+  partId: string,
+  pinId: string,
+): string[] {
+  const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
+  return getPart(type)?.ties?.find((g) => g.includes(pinId)) ?? [pinId];
 }
 
 const naturalLabel = (a: PinDef, b: PinDef) =>

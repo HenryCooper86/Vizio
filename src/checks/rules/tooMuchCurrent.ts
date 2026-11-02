@@ -1,0 +1,143 @@
+// Rule 4: more current drawn from a supply than it can give. On a net with one
+// live source that has a budget, the power-in pins' worst-case draw is added
+// up. A driver's supply pin counts only its own draw: motor current isn't
+// followed through the driver (R6).
+
+import { getPart } from "../../parts/catalog";
+import type { Figure } from "../../parts/types";
+import type { NetPin } from "../nets";
+import { pinKey } from "../nets";
+import type { Rule, RuleContext, Warning } from "../types";
+import {
+  about,
+  batteriesFor,
+  joinList,
+  labelOn,
+  ma,
+  partName,
+  partsOf,
+  pinName,
+  pinsOfPart,
+  tieGroup,
+  warningId,
+} from "./shared";
+
+/** Live sources, counting tied pins on one part (the Pi's two 5V) once. */
+function distinctSources(ctx: RuleContext, sources: NetPin[]): NetPin[] {
+  const seen = new Set<string>();
+  return sources.filter((s) => {
+    const key = `${s.ref.part}:${tieGroup(ctx, s.ref.part, s.def.id)[0]}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** The narrowest bound: the highest minimum or the lowest maximum. */
+function tightest(
+  figures: (Figure | undefined)[],
+  side: "min" | "max",
+): Figure | undefined {
+  let best: Figure | undefined;
+  for (const f of figures) {
+    if (!f) continue;
+    if (!best || (side === "min" ? f.value > best.value : f.value < best.value))
+      best = f;
+  }
+  return best;
+}
+
+const isMotor = (p: NetPin) => getPart(p.partType)?.category === "Motors";
+
+export const tooMuchCurrent: Rule = (ctx) => {
+  const out: Warning[] = [];
+  for (const net of ctx.nets) {
+    const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
+    const sources = distinctSources(ctx, live);
+    if (sources.length !== 1) continue;
+    const src = sources[0];
+    const budget = src.def.maxCurrentMa;
+    if (!budget) continue;
+    const loads = net.pins.filter(
+      (p) => p.def.kind === "power-in" && p.def.drawMa,
+    );
+    const total = loads.reduce((sum, p) => sum + p.def.drawMa!.value, 0);
+    if (total <= budget.value) continue;
+
+    const drawEst = loads.some((p) => p.def.drawMa!.estimate);
+    const budgetEst = Boolean(budget.estimate);
+    const estimate = drawEst || budgetEst;
+    const srcName = pinName(ctx, src);
+
+    const who =
+      loads.length > 2
+        ? `${loads.length} parts on ${srcName}`
+        : joinList(loads.map((p) => pinName(ctx, p)));
+    const when =
+      loads.length > 1
+        ? " together"
+        : isMotor(loads[0])
+          ? " when it stalls"
+          : "";
+    const what =
+      loads.length > 2
+        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than it can supply.`
+        : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
+
+    // Move the fewest, heaviest loads to their own supply, until what stays
+    // fits the budget.
+    const heaviest = [...loads].sort(
+      (a, b) => b.def.drawMa!.value - a.def.drawMa!.value,
+    );
+    const moved: NetPin[] = [];
+    let left = total;
+    for (const p of heaviest) {
+      if (left <= budget.value) break;
+      moved.push(p);
+      left -= p.def.drawMa!.value;
+    }
+    const need = total - left;
+    const needEst = moved.some((p) => p.def.drawMa!.estimate);
+    const ground = pinsOfPart(ctx, src.ref.part).find(
+      (p) => p.kind === "ground",
+    );
+    const join = ground
+      ? labelOn(ctx, src.ref.part, ground.label)
+      : `${partName(ctx, src.ref.part)}'s ground`;
+    const [battery] = batteriesFor(
+      tightest(
+        moved.map((p) => p.def.minInVolts),
+        "min",
+      ),
+      tightest(
+        moved.map((p) => p.def.maxInVolts),
+        "max",
+      ),
+      need,
+    );
+    const names = [...new Set(moved.map((p) => partName(ctx, p.ref.part)))];
+    const whom =
+      names.length > 2
+        ? `these ${names.length} parts from their`
+        : `${joinList(names)} from ${names.length > 1 ? "their" : "its"}`;
+    const fix = battery
+      ? `Power ${whom} own ${battery.replace(/^the /, "")}, and wire the battery's − to ${join}.`
+      : `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`;
+
+    out.push({
+      id: warningId(
+        "too-much-current",
+        [src, ...loads].map((p) => pinKey(p.ref)),
+      ),
+      rule: "too-much-current",
+      severity: "problem",
+      what,
+      why: `${srcName} can supply ${budgetEst ? "about " : "only "}${ma(budget.value)} mA, and drawing more ${estimate ? "may" : "can"} make parts reset or damage ${partName(ctx, src.ref.part)}.`,
+      fix,
+      parts: partsOf([src, ...loads]),
+      wires: [...net.wireIds],
+      estimate,
+    });
+  }
+  return out;
+};

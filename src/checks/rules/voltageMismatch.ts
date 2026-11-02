@@ -1,6 +1,6 @@
-// Rule 2: a 5 V signal (or supply) into a pin that isn't 5 V tolerant.
+// Rule 2: a 5 V signal into a pin that isn't 5 V tolerant. A live supply on a
+// signal net is power-wrong-place's (rule 3) to report, not this rule's (R20).
 
-import type { Figure } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -21,12 +21,7 @@ import {
 const HIGH = 3.6;
 const SHIFTER = "level-shifter-bss138";
 
-type Source = {
-  pin: NetPin;
-  volts: number;
-  estimate: boolean;
-  supply: boolean;
-};
+type Source = { pin: NetPin; volts: number; estimate: boolean };
 
 /** The level a signal pin drives, and whether that figure is an estimate. */
 function signalLevel(
@@ -45,7 +40,7 @@ function signalLevel(
     );
     estimate = Boolean(net && ctx.power.netVolts.get(net.id)?.estimate);
   }
-  return { pin: np, volts: v, estimate, supply: false };
+  return { pin: np, volts: v, estimate };
 }
 
 function sourcesOf(
@@ -64,17 +59,6 @@ function sourcesOf(
       if (s) out.push(s);
     }
   }
-  // A live supply on a signal net.
-  for (const np of ctx.power.netVolts.get(net.id)?.sources ?? []) {
-    const f: Figure | undefined = np.def.volts ?? np.def.maxVolts;
-    if (f && f.value > HIGH)
-      out.push({
-        pin: np,
-        volts: f.value,
-        estimate: Boolean(f.estimate),
-        supply: true,
-      });
-  }
   return out;
 }
 
@@ -85,6 +69,8 @@ export const voltageMismatch: Rule = (ctx) => {
 
   const out: Warning[] = [];
   for (const net of ctx.nets) {
+    // A live supply here is rule 3's: one mistake, one warning (R20).
+    if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
     // A pin that runs at a 5 V-class level itself (a TB6612 input with VCC on
     // 5 V) takes that level fine, even though it isn't marked 5 V tolerant.
     const victims = net.pins.filter((p) => {
@@ -96,7 +82,7 @@ export const voltageMismatch: Rule = (ctx) => {
     if (!victims.length) continue;
     const sources = sourcesOf(ctx, netOfPin, net);
     if (!sources.length) continue;
-    // Highest first; on a tie, a signal before a supply.
+    // The highest level wins.
     const src = sources.reduce((best, s) => (s.volts > best.volts ? s : best));
 
     const about = src.estimate ? "about " : "";
@@ -106,12 +92,8 @@ export const voltageMismatch: Rule = (ctx) => {
     const lv = ctx.power.levels.get(pinKey(victim.ref));
     const shifter = catalogName(SHIFTER);
 
-    const what = src.supply
-      ? `${pinName(ctx, src.pin)} supply pin is wired to ${victimNames}, which can't take ${v}.`
-      : `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which can't take ${v}.`;
-    const fix = src.supply
-      ? `Take this wire off ${victim.def.label}, since supply pins don't go to signal pins. For a ${volts(src.volts)} V signal, use the ${shifter}.`
-      : `Put the ${shifter} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
+    const what = `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which can't take ${v}.`;
+    const fix = `Put the ${shifter} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
 
     out.push({
       id: warningId(

@@ -1,0 +1,320 @@
+// Rule 3: power into the wrong place. On each net with a live source, the
+// first of these that applies (one mistake, one warning):
+//   1. a supply on a signal pin (io/input);
+//   2. a supply above a power pin's maxInVolts;
+//   3. two live sources of different voltage tied together;
+//   4. a supply below a power pin's minInVolts ("may be too low", R16).
+
+import { getPart } from "../../parts/catalog";
+import { defaultSettings, resolvePins } from "../../parts/types";
+import type { Figure, PinDef } from "../../parts/types";
+import type { Net, NetPin } from "../nets";
+import { pinKey } from "../nets";
+import type { Rule, RuleContext, Warning } from "../types";
+import {
+  about,
+  batteriesFor,
+  fits,
+  joinList,
+  labelOn,
+  partName,
+  partsOf,
+  pinName,
+  pinsOfPart,
+  range,
+  sourceVolts,
+  volts,
+  warningId,
+} from "./shared";
+
+const BUCK = "lm2596";
+const BUCK_SETTING = "outVolts";
+
+const isPower = (p: NetPin) =>
+  p.def.kind === "power-in" || p.def.kind === "power-rail";
+const est = (...f: (Figure | undefined)[]) => f.some((x) => x?.estimate);
+const partNames = (ctx: RuleContext, pins: NetPin[]) =>
+  joinList(partsOf(pins).map((id) => partName(ctx, id)));
+
+type Fix = { text: string; estimate: boolean };
+
+/** Another power pin on the victim's part that takes this source's voltage. */
+function otherPowerPin(
+  ctx: RuleContext,
+  src: NetPin,
+  victim: NetPin,
+): Fix | undefined {
+  const alt = pinsOfPart(ctx, victim.ref.part).find(
+    (p) =>
+      (p.kind === "power-in" || p.kind === "power-rail") &&
+      p.id !== victim.def.id &&
+      (p.minInVolts || p.maxInVolts) &&
+      fits(src.def, p.minInVolts, p.maxInVolts),
+  );
+  if (!alt) return undefined;
+  return {
+    text: `Move this wire from ${victim.def.label} to ${alt.label}, which takes ${range(alt.minInVolts, alt.maxInVolts)}.`,
+    estimate: est(alt.minInVolts, alt.maxInVolts),
+  };
+}
+
+/** The LM2596 set to a voltage the victim takes, if the source can feed it. */
+function buckFix(src: NetPin, victim: NetPin): Fix | undefined {
+  const def = getPart(BUCK);
+  const { nominal } = sourceVolts(src.def);
+  if (!def || !nominal) return undefined;
+  const min = victim.def.minInVolts?.value ?? -Infinity;
+  const max = victim.def.maxInVolts?.value ?? Infinity;
+  const target = [victim.def.volts?.value, 5, 3.3].find(
+    (v) => v !== undefined && v >= min && v <= max,
+  );
+  if (target === undefined) return undefined;
+  const pins = resolvePins(def, {
+    ...defaultSettings(def),
+    [BUCK_SETTING]: target,
+  });
+  const inPlus = pins.find((p) => p.kind === "power-in");
+  const outPlus = pins.find((p) => p.kind === "power-out");
+  if (!inPlus || !outPlus) return undefined;
+  if (inPlus.minInVolts && nominal.value < inPlus.minInVolts.value)
+    return undefined;
+  return {
+    text: `Put the ${def.name} between them, set to ${volts(target)} V: ${src.def.label} → ${inPlus.label} and ${outPlus.label} → ${victim.def.label}.`,
+    estimate: false,
+  };
+}
+
+/**
+ * A supply elsewhere in the design that suits the victim: a live source on
+ * another net, or an unwired supply pin on a part that is powered by USB or
+ * is a battery (so the pin is sure to be live).
+ */
+function designSupply(
+  ctx: RuleContext,
+  net: Net,
+  victim: NetPin,
+): Fix | undefined {
+  const candidates: { part: string; def: PinDef }[] = [];
+  for (const [id, nv] of ctx.power.netVolts)
+    if (id !== net.id)
+      for (const s of nv.sources)
+        candidates.push({ part: s.ref.part, def: s.def });
+  const wired = new Set<string>();
+  for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
+  for (const placed of ctx.design.parts) {
+    const def = getPart(placed.type);
+    const settings = {
+      ...(def ? defaultSettings(def) : {}),
+      ...placed.settings,
+    };
+    const selfPowered =
+      def?.alwaysPowered ||
+      (def?.poweredBySetting && settings[def.poweredBySetting] === true);
+    if (!selfPowered) continue;
+    for (const p of pinsOfPart(ctx, placed.id))
+      if (
+        (p.kind === "power-out" || p.kind === "power-rail") &&
+        !wired.has(pinKey({ part: placed.id, pin: p.id }))
+      )
+        candidates.push({ part: placed.id, def: p });
+  }
+  const need = victim.def.drawMa?.value ?? 0;
+  for (const c of candidates) {
+    if (c.part === victim.ref.part) continue;
+    if (!fits(c.def, victim.def.minInVolts, victim.def.maxInVolts)) continue;
+    if ((c.def.maxCurrentMa?.value ?? 0) < need) continue;
+    const v = sourceVolts(c.def).nominal!;
+    return {
+      text: `Move this wire to ${labelOn(ctx, c.part, c.def.label)}, which gives ${about(Boolean(v.estimate))}${volts(v.value)} V.`,
+      estimate: Boolean(v.estimate),
+    };
+  }
+  return undefined;
+}
+
+function suppliesFix(src: NetPin, victim: NetPin): Fix {
+  const { minInVolts: min, maxInVolts: max, drawMa } = victim.def;
+  const names = batteriesFor(min, max, drawMa?.value ?? 0, src.partType);
+  if (names.length)
+    return { text: `Use ${joinList(names, "or")} instead.`, estimate: false };
+  return {
+    text: `Use a supply of ${range(min, max)} instead.`,
+    estimate: est(min, max),
+  };
+}
+
+function signalPin(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  const signals = net.pins.filter(
+    (p) => p.def.kind === "io" || p.def.kind === "input",
+  );
+  if (!signals.length) return undefined;
+  const src = sources[0];
+  const first = signals[0];
+  // A part's input (a servo's Signal) sits next to the power pin the supply
+  // was likely meant for. A board pin's purpose can't be guessed.
+  const move =
+    first.def.kind === "input" ? otherPowerPin(ctx, src, first) : undefined;
+  const plural = signals.length > 1;
+  return {
+    id: warningId(
+      "power-wrong-place",
+      [src, ...signals].map((p) => pinKey(p.ref)),
+    ),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${pinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${plural ? "which are signal pins" : "a signal pin"}.`,
+    why: `Signal pins aren't made to carry power, and a supply here can damage ${partNames(ctx, signals)}.`,
+    fix:
+      move?.text ??
+      `Take this wire off ${first.def.label}, since a supply only goes to power pins, never to signal pins.`,
+    parts: partsOf([src, ...signals]),
+    wires: [...net.wireIds],
+    estimate: Boolean(move?.estimate),
+  };
+}
+
+function tooHigh(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  const top = (p: NetPin) => sourceVolts(p.def).top?.value ?? -Infinity;
+  const src = sources.reduce((a, b) => (top(b) > top(a) ? b : a));
+  const { nominal, top: high } = sourceVolts(src.def);
+  if (!high) return undefined;
+  const victims = net.pins.filter(
+    (p) =>
+      isPower(p) &&
+      p !== src &&
+      p.def.maxInVolts &&
+      high.value > p.def.maxInVolts.value,
+  );
+  if (!victims.length) return undefined;
+  const victim = victims[0];
+  const limit = victim.def.maxInVolts!;
+  const fix = otherPowerPin(ctx, src, victim) ??
+    buckFix(src, victim) ?? {
+      text: `Power ${victim.def.label} from a supply of ${range(victim.def.minInVolts, limit)} instead.`,
+      estimate: est(victim.def.minInVolts, limit),
+    };
+  const figureEst = est(high, ...victims.map((v) => v.def.maxInVolts));
+  const upTo = nominal && nominal.value !== high.value ? "up to " : "";
+  const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
+  const limitText =
+    victims.length > 1
+      ? "which can't take that much"
+      : `which takes at most ${about(Boolean(limit.estimate))}${volts(limit.value)} V`;
+  return {
+    id: warningId(
+      "power-wrong-place",
+      [src, ...victims].map((p) => pinKey(p.ref)),
+    ),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${pinName(ctx, src)} (${upTo}${about(Boolean(high.estimate))}${volts(high.value)} V) is wired to ${victimNames}, ${limitText}.`,
+    why: `Too much voltage ${figureEst ? "may" : "can"} permanently damage ${partNames(ctx, victims)}.`,
+    fix: fix.text,
+    parts: partsOf([src, ...victims]),
+    wires: [...net.wireIds],
+    estimate: figureEst || fix.estimate,
+  };
+}
+
+function tiedTogether(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  const nominal = (p: NetPin) => sourceVolts(p.def).nominal;
+  const levels = new Set(sources.map((p) => nominal(p)?.value));
+  if (levels.size < 2) return undefined;
+  const sorted = [...sources].sort(
+    (a, b) => (nominal(b)?.value ?? 0) - (nominal(a)?.value ?? 0),
+  );
+  const estimate = est(...sorted.map(nominal));
+  const list = joinList(
+    sorted.map((p) => {
+      const v = nominal(p)!;
+      return `${pinName(ctx, p)} at ${about(Boolean(v.estimate))}${volts(v.value)} V`;
+    }),
+  );
+  return {
+    id: warningId(
+      "power-wrong-place",
+      sorted.map((p) => pinKey(p.ref)),
+    ),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${sorted.length > 2 ? "Several" : "Two"} power sources are tied together: ${list}.`,
+    why: `The higher one pushes current back into the lower one, which ${estimate ? "may" : "can"} damage ${partNames(ctx, sorted)}.`,
+    fix: `Power these parts from one source only: take the wire off ${joinList(
+      sorted.map((p) => pinName(ctx, p)),
+      "or",
+    )}.`,
+    parts: partsOf(sorted),
+    wires: [...net.wireIds],
+    estimate,
+  };
+}
+
+function tooLow(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  const nv = ctx.power.netVolts.get(net.id)!;
+  const live = new Set(sources.map((p) => pinKey(p.ref)));
+  // A live rail makes its own voltage, so only sinks can be under-fed.
+  const victims = net.pins.filter(
+    (p) =>
+      isPower(p) &&
+      !live.has(pinKey(p.ref)) &&
+      p.def.minInVolts &&
+      nv.volts < p.def.minInVolts.value,
+  );
+  if (!victims.length) return undefined;
+  const src =
+    sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
+    sources[0];
+  const victim = victims[0];
+  const need = Math.min(...victims.map((p) => p.def.minInVolts!.value));
+  const needEst = victims.some(
+    (p) => p.def.minInVolts!.value === need && p.def.minInVolts!.estimate,
+  );
+  const fix = designSupply(ctx, net, victim) ?? suppliesFix(src, victim);
+  const figureEst = nv.estimate || needEst;
+  const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
+  return {
+    id: warningId(
+      "power-wrong-place",
+      [src, ...victims].map((p) => pinKey(p.ref)),
+    ),
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: `${pinName(ctx, src)} gives ${about(nv.estimate)}${volts(nv.volts)} V, which may be too low for ${victimNames}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(needEst)}${volts(need)} V.`,
+    why: `With too little voltage, ${partNames(ctx, victims)} may not start, or may reset at random.`,
+    fix: fix.text,
+    parts: partsOf([src, ...victims]),
+    wires: [...net.wireIds],
+    estimate: figureEst || fix.estimate,
+  };
+}
+
+export const powerWrongPlace: Rule = (ctx) => {
+  const out: Warning[] = [];
+  for (const net of ctx.nets) {
+    const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
+    if (!sources.length) continue;
+    const w =
+      signalPin(ctx, net, sources) ??
+      tooHigh(ctx, net, sources) ??
+      tiedTogether(ctx, net, sources) ??
+      tooLow(ctx, net, sources);
+    if (w) out.push(w);
+  }
+  return out;
+};

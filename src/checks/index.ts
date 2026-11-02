@@ -2,9 +2,13 @@
 
 import type { Design } from "../design/types";
 import { analyzePower, buildNets } from "./nets";
+import { missingGround } from "./rules/missingGround";
 import { motorOnPin } from "./rules/motorOnPin";
 import { outputsFighting } from "./rules/outputsFighting";
 import { pinCapability } from "./rules/pinCapability";
+import { powerWrongPlace } from "./rules/powerWrongPlace";
+import { tooMuchCurrent } from "./rules/tooMuchCurrent";
+import { unfinished } from "./rules/unfinished";
 import { voltageMismatch } from "./rules/voltageMismatch";
 import { RULE_ORDER } from "./types";
 import type { Rule, Warning } from "./types";
@@ -15,7 +19,11 @@ export type { Rule, RuleContext, RuleId, Warning } from "./types";
 export const RULES: Rule[] = [
   motorOnPin,
   voltageMismatch,
+  powerWrongPlace,
+  tooMuchCurrent,
+  missingGround,
   outputsFighting,
+  unfinished,
   pinCapability,
 ];
 

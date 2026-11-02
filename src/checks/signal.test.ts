@@ -1,52 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { addPart, addWire, renamePart, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { runChecks } from "./index";
+import { builder } from "./testing";
 import type { Warning } from "./types";
-
-// Small builder over the design commands so each test reads as a wiring list.
-function builder() {
-  let d: Design = newDesign();
-  const at = { x: 0, y: 0 };
-  return {
-    add(
-      type: string,
-      settings: Record<string, boolean | number | string> = {},
-    ) {
-      const r = addPart(d, type, at);
-      d = r.design;
-      for (const [k, v] of Object.entries(settings)) {
-        const next = setSetting(d, r.partId, k, v);
-        if (
-          next === d &&
-          d.parts.find((p) => p.id === r.partId)!.settings[k] !== v
-        ) {
-          throw new Error(`setting ${k}=${String(v)} rejected`);
-        }
-        d = next;
-      }
-      return r.partId;
-    },
-    wire(a: [string, string], b: [string, string]) {
-      const r = addWire(
-        d,
-        { part: a[0], pin: a[1] },
-        { part: b[0], pin: b[1] },
-      );
-      if (!r.wireId)
-        throw new Error(`wire ${a.join(":")} → ${b.join(":")} rejected`);
-      d = r.design;
-      return r.wireId;
-    },
-    rename(partId: string, name: string) {
-      d = renamePart(d, partId, name);
-    },
-    get design() {
-      return d;
-    },
-  };
-}
 
 const ofRule = (d: Design, rule: Warning["rule"]) =>
   runChecks(d).filter((w) => w.rule === rule);
@@ -67,10 +24,13 @@ describe("runChecks", () => {
     const second = runChecks(b.design);
     expect(first.map((w) => w.id)).toEqual(second.map((w) => w.id));
     expect(new Set(first.map((w) => w.id)).size).toBe(first.length);
-    // Rule order: motor-on-pin (1) before pin-capability (8).
+    // Rule order: motor-on-pin (1) before pin-capability (8), then the
+    // motor's and servo's unfinished todos after every problem.
     expect(first.map((w) => w.rule)).toEqual([
       "motor-on-pin",
       "pin-capability",
+      "unfinished",
+      "unfinished",
     ]);
   });
 });
@@ -170,15 +130,15 @@ describe("voltage-mismatch", () => {
     expect(ofRule(b.design, "voltage-mismatch")).toEqual([]);
   });
 
-  it("fires for a 5 V supply pin on an ESP32 pin", () => {
+  // R20: a live supply on a signal pin is one mistake, reported only by
+  // power-wrong-place (power.test.ts checks that warning's text).
+  it("leaves a 5 V supply pin on an ESP32 pin to power-wrong-place", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");
     const esp = b.add("esp32-devkitc");
     b.wire([uno, "5v"], [esp, "gpio18"]);
-    const [v] = ofRule(b.design, "voltage-mismatch");
-    expect(v.what).toContain("5V");
-    expect(v.what).toContain("IO18");
-    expect(v.fix).toContain("level shifter");
+    expect(ofRule(b.design, "voltage-mismatch")).toEqual([]);
+    expect(ofRule(b.design, "power-wrong-place")).toHaveLength(1);
   });
 
   it("fires for a 5 V board pin driving a 3.3 V input", () => {
@@ -311,6 +271,7 @@ describe("warning copy", () => {
         "motor-on-pin",
         "voltage-mismatch",
         "outputs-fighting",
+        "unfinished",
         "pin-capability",
       ]),
     );

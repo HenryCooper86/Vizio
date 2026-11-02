@@ -1,0 +1,466 @@
+import { describe, expect, it } from "vitest";
+import type { Design } from "../design/types";
+import { runChecks } from "./index";
+import { builder } from "./testing";
+import type { Warning } from "./types";
+
+const ofRule = (d: Design, rule: Warning["rule"]) =>
+  runChecks(d).filter((w) => w.rule === rule);
+const problems = (d: Design) =>
+  runChecks(d).filter((w) => w.severity === "problem");
+const todos = (d: Design) => runChecks(d).filter((w) => w.severity === "todo");
+const text = (w: Warning) => `${w.what} ${w.why} ${w.fix}`;
+
+describe("power-wrong-place", () => {
+  it("fires for a 2S LiPo on the Uno's 5V pin", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const lipo = b.add("lipo-2s");
+    const w = b.wire([lipo, "plus"], [uno, "5v"]);
+    b.wire([lipo, "minus"], [uno, "gnd1"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    const [p] = found;
+    expect(p.severity).toBe("problem");
+    expect(p.what).toContain("2S LiPo battery's +");
+    expect(p.what).toContain("8.4 V");
+    expect(p.what).toContain("Arduino Uno R3's 5V");
+    expect(p.what).toContain("5.5 V");
+    // The board's own pin that takes a LiPo.
+    expect(p.fix).toContain("VIN");
+    expect(p.fix).toContain("7–12 V");
+    expect(p.wires).toEqual([w]);
+    expect([...p.parts].sort()).toEqual([uno, lipo].sort());
+    expect(p.estimate).toBe(false);
+    expect(text(p)).not.toMatch(/\babout\b/);
+  });
+
+  it("is quiet for a 2S LiPo on VIN", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const lipo = b.add("lipo-2s");
+    b.wire([lipo, "plus"], [uno, "vin"]);
+    b.wire([lipo, "minus"], [uno, "gnd1"]);
+    expect(ofRule(b.design, "power-wrong-place")).toEqual([]);
+    expect(problems(b.design)).toEqual([]);
+  });
+
+  it("fires for a battery on a board signal pin, and nothing else", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pack = b.add("aa-pack-4");
+    b.wire([pack, "plus"], [uno, "d3"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const all = runChecks(b.design);
+    expect(all.map((w) => w.rule)).toEqual(["power-wrong-place"]);
+    const [p] = all;
+    expect(p.what).toContain("4×AA battery pack's +");
+    expect(p.what).toContain("Arduino Uno R3's D3");
+    expect(p.what).toContain("signal pin");
+    expect(p.fix).toContain("D3");
+  });
+
+  it("replaces voltage-mismatch for a 5 V supply on an ESP32 pin", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    b.wire([uno, "5v"], [esp, "gpio18"]);
+    expect(ofRule(b.design, "voltage-mismatch")).toEqual([]);
+    const [p] = ofRule(b.design, "power-wrong-place");
+    expect(p.what).toContain("Arduino Uno R3's 5V");
+    expect(p.what).toContain("IO18");
+  });
+
+  it("fires 'may be too low' for a 4×AA pack on VIN", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-4");
+    b.wire([pack, "plus"], [uno, "vin"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    const [p] = found;
+    expect(p.severity).toBe("problem");
+    expect(p.what).toContain("may be too low");
+    expect(p.what).toContain("6 V");
+    expect(p.what).toContain("VIN");
+    expect(p.what).toContain("7 V");
+    expect(p.fix).toContain("6×AA battery pack");
+    expect(p.fix).toContain("2S LiPo battery");
+  });
+
+  it("suggests a part's own power pin for a supply on its input", () => {
+    const b = builder();
+    const servo = b.add("sg90");
+    const pack = b.add("aa-pack-4");
+    b.wire([pack, "plus"], [servo, "signal"]);
+    const [p] = ofRule(b.design, "power-wrong-place");
+    expect(p.fix).toBe(
+      "Move this wire from Signal to V+, which takes 4.8–6 V.",
+    );
+  });
+
+  it("suggests a supply already in the design when one is too low", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [esp, "3v3"]);
+    const [p] = ofRule(b.design, "power-wrong-place");
+    expect(p.what).toContain("may be too low");
+    expect(p.what).toContain("about 4.5 V");
+    expect(p.fix).toBe(
+      "Move this wire to ESP32 DevKitC's 5V, which gives 5 V.",
+    );
+    expect(p.estimate).toBe(true);
+  });
+
+  it("fires for two different power sources tied together", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pack = b.add("aa-pack-4", { cells: "nimh" });
+    b.wire([pack, "plus"], [uno, "5v"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "Two power sources are tied together: Arduino Uno R3's 5V at 5 V and 4×AA battery pack's + at 4.8 V.",
+    );
+  });
+
+  it("is quiet for two 5 V rails on one net", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    b.wire([uno, "5v"], [esp, "5v"]);
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    expect(problems(b.design)).toEqual([]);
+  });
+});
+
+describe("too-much-current", () => {
+  function servoOnUno(type: string) {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const servo = b.add(type);
+    const w = b.wire([servo, "vplus"], [uno, "5v"]);
+    b.wire([servo, "gnd"], [uno, "gnd1"]);
+    b.wire([servo, "signal"], [uno, "d9"]);
+    return { b, uno, servo, w };
+  }
+
+  // The SG90's 825 mA stall estimate (part data) is above the USB Uno's
+  // 400 mA 5V budget, so even one fires.
+  it("fires for one SG90 on the USB-powered Uno's 5V", () => {
+    const { b, uno, servo, w } = servoOnUno("sg90");
+    const found = ofRule(b.design, "too-much-current");
+    expect(found).toHaveLength(1);
+    const [c] = found;
+    expect(c.severity).toBe("problem");
+    expect(c.what).toContain("SG90 micro servo's V+");
+    expect(c.what).toContain("can draw up to about 825 mA when it stalls");
+    expect(c.what).toContain("Arduino Uno R3's 5V");
+    expect(c.why).toContain("about 400 mA");
+    expect(c.fix).toContain("4×AA battery pack");
+    expect(c.fix).toContain("GND");
+    expect(c.wires).toEqual([w]);
+    expect([...c.parts].sort()).toEqual([uno, servo].sort());
+    expect(c.estimate).toBe(true);
+  });
+
+  it("fires for two SG90s and adds their draw", () => {
+    const { b, uno } = servoOnUno("sg90");
+    const s2 = b.add("sg90");
+    b.wire([s2, "vplus"], [uno, "5v"]);
+    const [c] = ofRule(b.design, "too-much-current");
+    expect(c.what).toContain("1,650 mA");
+    expect(c.what).toContain("together");
+  });
+
+  it("moves enough servos off the board to fit its budget", () => {
+    const { b, uno } = servoOnUno("sg90");
+    for (let i = 0; i < 2; i++) b.wire([b.add("sg90"), "vplus"], [uno, "5v"]);
+    const [c] = ofRule(b.design, "too-much-current");
+    expect(c.what).toContain("3 parts on Arduino Uno R3's 5V");
+    expect(c.what).toContain("about 2,475 mA");
+    expect(c.fix).toContain("these 3 parts");
+    expect(c.fix).toContain("at least about 2,475 mA");
+  });
+
+  it("fires for one MG996R", () => {
+    const { b } = servoOnUno("mg996r");
+    const [c] = ofRule(b.design, "too-much-current");
+    expect(c.what).toContain("MG996R servo's V+");
+    expect(c.what).toContain("can draw up to 2,500 mA when it stalls");
+    // The budget is still an estimate.
+    expect(c.why).toContain("about 400 mA");
+    expect(c.estimate).toBe(true);
+  });
+
+  it("is quiet for an HC-SR04 on the Uno's 5V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
+  });
+
+  it("checks only live sources: a rail fed from outside is a sink", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-4");
+    const servo = b.add("sg90");
+    b.wire([pack, "plus"], [uno, "5v"]);
+    b.wire([servo, "vplus"], [uno, "5v"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    b.wire([servo, "gnd"], [uno, "gnd2"]);
+    // 4×AA (about 1,000 mA) is the only live source; 825 mA fits.
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
+  });
+});
+
+describe("missing-ground", () => {
+  function unoToDriver() {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const drv = b.add("l298n");
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [drv, "vs"]);
+    b.wire([drv, "gnd"], [pack, "minus"]);
+    const w = b.wire([uno, "d7"], [drv, "in1"]);
+    return { b, uno, drv, pack, w };
+  }
+
+  it("fires when parts exchange signals without a shared ground", () => {
+    const { b, uno, drv, w } = unoToDriver();
+    const found = ofRule(b.design, "missing-ground");
+    expect(found).toHaveLength(1);
+    const [g] = found;
+    expect(g.severity).toBe("problem");
+    expect(g.what).toContain("Arduino Uno R3");
+    expect(g.what).toContain("L298N motor driver");
+    expect(g.fix).toBe(
+      "Connect a GND pin on Arduino Uno R3 to a GND pin on L298N motor driver.",
+    );
+    expect(g.wires).toEqual([w]);
+    expect([...g.parts].sort()).toEqual([uno, drv].sort());
+  });
+
+  it("is quiet once the Uno's GND joins the battery's −", () => {
+    const { b, uno, pack } = unoToDriver();
+    b.wire([uno, "gnd1"], [pack, "minus"]);
+    expect(ofRule(b.design, "missing-ground")).toEqual([]);
+  });
+
+  it("gives one warning per pair of parts", () => {
+    const { b, uno, drv } = unoToDriver();
+    b.wire([uno, "d8"], [drv, "in2"]);
+    expect(ofRule(b.design, "missing-ground")).toHaveLength(1);
+  });
+});
+
+describe("unfinished", () => {
+  it("lists a lone HC-SR04's missing pins in one todo, with no problems", () => {
+    const b = builder();
+    const hc = b.add("hc-sr04");
+    const all = runChecks(b.design);
+    expect(problems(b.design)).toEqual([]);
+    expect(all).toHaveLength(1);
+    const [t] = all;
+    expect(t.rule).toBe("unfinished");
+    expect(t.severity).toBe("todo");
+    expect(t.what).toBe(
+      "HC-SR04 ultrasonic sensor still needs: VCC, GND, Trig, Echo.",
+    );
+    expect(t.parts).toEqual([hc]);
+    expect(t.wires).toEqual([]);
+    expect(t.id).toBe(`unfinished:${hc}`);
+  });
+
+  it("drops pins as they get wired", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    const w = b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "echo"], [uno, "d12"]);
+    const [t] = todos(b.design);
+    expect(t.what).toBe("HC-SR04 ultrasonic sensor still needs: GND, Trig.");
+    expect(t.wires).toContain(w);
+  });
+
+  it("says an ESP32 with USB off and nothing on 5V/3V3 has no power", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: false });
+    const all = runChecks(b.design);
+    expect(all).toHaveLength(1);
+    const [t] = all;
+    expect(t.rule).toBe("unfinished");
+    expect(t.severity).toBe("todo");
+    expect(t.what).toContain("has no power");
+    expect(t.what).toContain("ESP32 DevKitC");
+    expect(t.fix).toContain("Powered by USB");
+    expect(t.parts).toEqual([esp]);
+  });
+
+  it("counts a tied GND as wired when another GND in its group is", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const uno = b.add("arduino-uno-r3");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([ls, "hv"], [uno, "5v"]);
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "gnd1"], [uno, "gnd1"]);
+    // gnd2 is tied to gnd1, so it isn't listed.
+    expect(todos(b.design)).toEqual([]);
+  });
+
+  it("says a part has no power when its supply is dead", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "gnd"], [uno, "gnd1"]);
+    b.wire([hc, "trig"], [uno, "d11"]);
+    b.wire([hc, "echo"], [uno, "d12"]);
+    const found = todos(b.design);
+    expect(found.map((t) => t.what).sort()).toEqual([
+      "Arduino Uno R3 has no power.",
+      "HC-SR04 ultrasonic sensor has no power.",
+    ]);
+  });
+});
+
+// R22: real wiring that should raise no problems with every rule running.
+describe("quiet regressions (all rules)", () => {
+  it("HC-SR04 on Uno 5V/GND, Echo → D12, Trig → D11", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "gnd"], [uno, "gnd1"]);
+    b.wire([hc, "echo"], [uno, "d12"]);
+    b.wire([hc, "trig"], [uno, "d11"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("SG90 on Uno D9 powered from its own 4×AA pack with common ground", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const servo = b.add("sg90");
+    const pack = b.add("aa-pack-4");
+    b.wire([servo, "signal"], [uno, "d9"]);
+    b.wire([servo, "vplus"], [pack, "plus"]);
+    b.wire([servo, "gnd"], [pack, "minus"]);
+    b.wire([uno, "gnd1"], [pack, "minus"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("L298N IN1 driven from an ESP32 GPIO with common ground", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const drv = b.add("l298n");
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [drv, "vs"]);
+    b.wire([drv, "gnd"], [pack, "minus"]);
+    b.wire([esp, "gnd1"], [pack, "minus"]);
+    b.wire([esp, "gpio25"], [drv, "in1"]);
+    expect(problems(b.design)).toEqual([]);
+    // IN2–IN4 aren't wired yet.
+    expect(todos(b.design).map((t) => t.what)).toEqual([
+      "L298N motor driver still needs: IN2, IN3, IN4.",
+    ]);
+  });
+
+  it("TCRT5000 on ESP32 with VCC on 3V3 and DO → a GPIO", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "vcc"], [esp, "3v3"]);
+    b.wire([ir, "gnd"], [esp, "gnd1"]);
+    b.wire([ir, "do"], [esp, "gpio27"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("GY-521 on Uno A4/A5 with VCC on 5V", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const imu = b.add("mpu6050-gy521");
+    b.wire([imu, "vcc"], [uno, "5v"]);
+    b.wire([imu, "gnd"], [uno, "gnd1"]);
+    b.wire([imu, "sda"], [uno, "a4"]);
+    b.wire([imu, "scl"], [uno, "a5"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+});
+
+describe("power warning copy", () => {
+  // One design that trips every rule at least once.
+  function messy() {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const motor = b.add("tt-gear-motor");
+    const lipo = b.add("lipo-2s");
+    const pack = b.add("aa-pack-4");
+    const drv = b.add("l298n");
+    const hc = b.add("hc-sr04");
+    const hc2 = b.add("hc-sr04");
+    const servo = b.add("sg90");
+    const big = b.add("mg996r");
+    const imu = b.add("mpu6050-gy521");
+    b.add("tcrt5000");
+    b.wire([motor, "m1"], [uno, "d5"]); // 1
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "gnd"], [uno, "gnd1"]);
+    b.wire([hc, "echo"], [esp, "gpio18"]); // 2 and 5
+    b.wire([hc2, "echo"], [esp, "gpio18"]); // 6
+    b.wire([lipo, "plus"], [esp, "5v"]); // 3: 8.4 V over 6 V
+    b.wire([pack, "plus"], [uno, "d3"]); // 3: supply on a signal pin
+    b.wire([servo, "vplus"], [uno, "5v"]); // 4
+    b.wire([big, "vplus"], [esp, "3v3"]);
+    b.wire([servo, "signal"], [uno, "d4"]); // 8
+    b.wire([imu, "sda"], [uno, "d2"]); // 8
+    b.wire([drv, "in1"], [uno, "d7"]);
+    b.wire([drv, "vs"], [lipo, "plus"]);
+    return b.design;
+  }
+
+  it("trips every rule", () => {
+    expect(new Set(runChecks(messy()).map((w) => w.rule)).size).toBe(8);
+  });
+
+  it("keeps every field to one short sentence", () => {
+    for (const w of runChecks(messy())) {
+      for (const t of [w.what, w.why, w.fix]) {
+        expect(t.length).toBeLessThanOrEqual(160);
+        expect(t).toMatch(/^[A-Z0-9].*\.$/);
+        expect(t).not.toMatch(/\.\s+[A-Z]/);
+      }
+      expect(w.parts.length).toBeGreaterThan(0);
+      if (w.severity === "problem") expect(w.wires.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("says 'about' or 'may' exactly when a figure is an estimate", () => {
+    const all = runChecks(messy());
+    expect(all.some((w) => w.estimate)).toBe(true);
+    for (const w of all) {
+      if (w.estimate) expect(text(w)).toMatch(/\b(about|may)\b/);
+      // "about" is only ever used for an estimated figure.
+      if (/\babout\b/.test(text(w))) expect(w.estimate).toBe(true);
+    }
+  });
+
+  it("flags warnings caused by an estimate figure as estimates", () => {
+    // SG90 stall (825 mA) and the Uno's USB 5V budget (400 mA) are estimates.
+    const sg = ofRule(messy(), "too-much-current").find((w) =>
+      w.what.includes("SG90"),
+    )!;
+    expect(sg.estimate).toBe(true);
+    // ESP32 5V accepts up to about 6 V (estimate).
+    const lipo = ofRule(messy(), "power-wrong-place").find((w) =>
+      w.what.includes("2S LiPo"),
+    )!;
+    expect(lipo.estimate).toBe(true);
+    expect(lipo.what).toContain("about 6 V");
+  });
+});
