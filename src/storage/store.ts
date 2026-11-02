@@ -2,12 +2,14 @@ import type { Design } from "../design/types";
 import { parseDesign } from "../design/schema";
 
 export type DesignSummary = { id: string; name: string; updatedAt: string };
-export type SaveResult = { ok: true } | { ok: false; message: string };
+export type SaveResult = { ok: true; updatedAt?: string } | { ok: false; message: string };
 
 const PREFIX = "vizio-maker-v1:";
 const INDEX_KEY = `${PREFIX}index`;
 const LAST_KEY = `${PREFIX}last`;
 const designKey = (id: string) => `${PREFIX}design:${id}`;
+/** The storage key a design is saved under (for `storage` events). */
+export const designStorageKey = designKey;
 const SAVE_FAILED = "Couldn't save on this device. Export a JSON backup to keep your work.";
 
 function defaultStorage(): Storage | null {
@@ -69,6 +71,20 @@ export function loadDesign(id: string, storage?: Storage): Design | null {
   }
 }
 
+/** The stored copy's `updatedAt`, without parsing the whole design. */
+export function storedUpdatedAt(id: string, storage?: Storage): string | null {
+  try {
+    const s = storage ?? defaultStorage();
+    const raw = s?.getItem(designKey(id));
+    if (!raw) return null;
+    const v: unknown = JSON.parse(raw);
+    const at = v && typeof v === "object" ? (v as { updatedAt?: unknown }).updatedAt : undefined;
+    return typeof at === "string" ? at : null;
+  } catch {
+    return null;
+  }
+}
+
 export function listDesigns(storage?: Storage): DesignSummary[] {
   try {
     const s = storage ?? defaultStorage();
@@ -96,7 +112,7 @@ export function saveDesign(d: Design, storage?: Storage): SaveResult {
     const next = r.entries.filter((e) => e.id !== saved.id);
     next.push(summary);
     writeIndex(s, r, next);
-    return { ok: true };
+    return { ok: true, updatedAt: saved.updatedAt };
   } catch {
     return { ok: false, message: SAVE_FAILED };
   }

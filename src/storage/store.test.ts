@@ -20,9 +20,9 @@ describe("storage", () => {
     const s = memory();
     const a = newDesign("A");
     const b = newDesign("B");
-    expect(saveDesign(a, s)).toEqual({ ok: true });
+    expect(saveDesign(a, s)).toMatchObject({ ok: true });
     await new Promise((r) => setTimeout(r, 5));
-    expect(saveDesign(b, s)).toEqual({ ok: true });
+    expect(saveDesign(b, s)).toMatchObject({ ok: true });
     expect(listDesigns(s).map((x) => x.name)).toEqual(["B", "A"]);
     expect(loadDesign(a.id, s)?.name).toBe("A");
     setLastOpened(a.id, s);
@@ -97,7 +97,7 @@ describe("storage", () => {
     it("keeps every design listed after a save, and backs up the corrupt value", () => {
       const { s, a, b } = seeded();
       const c = newDesign("C");
-      expect(saveDesign(c, s)).toEqual({ ok: true });
+      expect(saveDesign(c, s)).toMatchObject({ ok: true });
       expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id, c.id].sort());
       expect(s.getItem("vizio-maker-v1:index.corrupt")).toBe("{broken");
     });

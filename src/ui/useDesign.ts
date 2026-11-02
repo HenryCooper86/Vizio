@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createHistory, record, redo as redoH, undo as undoH, type History } from "../design/history";
+import { parseDesign } from "../design/schema";
 import type { Design, PinRef } from "../design/types";
-import { saveDesign, type SaveResult } from "../storage/store";
+import { designStorageKey, saveDesign, storedUpdatedAt, type SaveResult } from "../storage/store";
 
 export type Selection =
   | { kind: "part"; id: string }
@@ -9,11 +10,20 @@ export type Selection =
   | { kind: "pin"; ref: PinRef }
   | null;
 
-export type StoreLike = { saveDesign(d: Design): SaveResult };
+export type StoreLike = {
+  saveDesign(d: Design): SaveResult;
+  /** The stored copy's updatedAt, so a save never overwrites a newer one from another tab. */
+  updatedAtOf?(id: string): string | null;
+};
 export type SaveState = "saved" | "saving" | "error";
 
 export const SAVE_DEBOUNCE_MS = 400;
-const defaultStore: StoreLike = { saveDesign: (d) => saveDesign(d) };
+export const CONFLICT_MESSAGE =
+  "This design was changed in another tab. Reload to see the latest — your edits here are kept until you close this tab.";
+const defaultStore: StoreLike = {
+  saveDesign: (d) => saveDesign(d),
+  updatedAtOf: (id) => storedUpdatedAt(id),
+};
 
 /** True when keys typed at `t` belong to a text field, not to shortcuts. */
 export function isTypingTarget(t: EventTarget | null): boolean {
@@ -41,6 +51,11 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [readOnly, setReadOnly] = useState(opts.readOnly ?? false);
   const readOnlyRef = useRef(readOnly);
+  // The stored updatedAt this tab last loaded or saved. A stored copy newer
+  // than this was saved by another tab.
+  const storedAt = (d: Design) => storeRef.current.updatedAtOf?.(d.id) ?? d.updatedAt;
+  const base = useRef<string | null>(null);
+  if (base.current === null) base.current = storedAt(initial);
 
   const setHistory = useCallback((h: History) => {
     historyRef.current = h;
@@ -54,7 +69,18 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     dirty.current = false;
-    const result = storeRef.current.saveDesign(historyRef.current.present);
+    const present = historyRef.current.present;
+    const stored = storeRef.current.updatedAtOf?.(present.id) ?? null;
+    if (stored !== null && base.current !== null && stored > base.current) {
+      // Another tab saved since this one loaded: keep both, overwrite neither.
+      if (updateUi) {
+        setSaveState("error");
+        setSaveMessage(CONFLICT_MESSAGE);
+      }
+      return;
+    }
+    const result = storeRef.current.saveDesign(present);
+    if (result.ok && result.updatedAt) base.current = result.updatedAt;
     if (!updateUi) return;
     if (result.ok) {
       setSaveState("saved");
@@ -164,6 +190,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       timer.current = null;
       dirty.current = false;
       dragBase.current = null;
+      base.current = storedAt(d);
       setHistory(createHistory(d));
       select(null);
       setSaveState("saved");
@@ -171,6 +198,40 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     },
     [flush, setHistory],
   );
+
+  /** Take the stored copy as this tab's latest (after the app stores the open design itself). */
+  const rebase = useCallback(() => {
+    base.current = storedAt(historyRef.current.present);
+  }, []);
+
+  // Another tab saved this design: show its version if nothing here is waiting
+  // to be saved. Pending edits stay, and their save reports the conflict.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      const present = historyRef.current.present;
+      if (readOnlyRef.current || e.key !== designStorageKey(present.id) || !e.newValue) return;
+      if (dirty.current || dragBase.current) return;
+      let next: Design;
+      try {
+        next = parseDesign(JSON.parse(e.newValue));
+      } catch {
+        return;
+      }
+      if (next.id !== present.id || (base.current !== null && next.updatedAt <= base.current)) return;
+      base.current = next.updatedAt;
+      setHistory(createHistory(next));
+      select((s) => {
+        if (s?.kind === "part") return next.parts.some((p) => p.id === s.id) ? s : null;
+        if (s?.kind === "wire") return next.wires.some((w) => w.id === s.id) ? s : null;
+        if (s?.kind === "pin") return next.parts.some((p) => p.id === s.ref.part) ? s : null;
+        return s;
+      });
+      setSaveState("saved");
+      setSaveMessage(null);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [setHistory]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -202,6 +263,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     redo,
     select,
     load,
+    rebase,
     readOnly,
   };
 }

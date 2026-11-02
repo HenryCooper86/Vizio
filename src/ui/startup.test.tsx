@@ -190,3 +190,16 @@ describe("deleting the open design", () => {
     expect(loadDesign(openId)).toBeNull();
   });
 });
+
+describe("startup and other tabs (I7)", () => {
+  it("first visit then an edit saves without a false conflict", async () => {
+    render(<App {...noHash} />);
+    const id = lastOpenedId()!;
+    await new Promise((r) => setTimeout(r, 5));
+    const input = screen.getByLabelText("Design name");
+    fireEvent.change(input, { target: { value: "Edited" } });
+    fireEvent.blur(input);
+    await waitFor(() => expect(loadDesign(id)!.name).toBe("Edited"));
+    expect(screen.getByRole("status")).toHaveTextContent("Saved on this device");
+  });
+});

@@ -70,12 +70,17 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   const designsBtn = useRef<HTMLButtonElement>(null);
   const loadRef = useRef(d.load);
   loadRef.current = d.load;
+  const rebaseRef = useRef(d.rebase);
+  rebaseRef.current = d.rebase;
 
   const persisted = useRef(false);
   useEffect(() => {
     if (persisted.current) return;
     persisted.current = true;
-    if (!initial && boot.fragment.kind !== "design") persistOpened(boot.design);
+    if (!initial && boot.fragment.kind !== "design") {
+      persistOpened(boot.design);
+      rebaseRef.current();
+    }
   }, [boot, initial]);
 
   useEffect(() => {
