@@ -31,6 +31,6 @@ export function partsListCsv(d: Design): string {
 export function pinTableCsv(d: Design): string {
   return toCsv([
     ["From", "To", "Type"],
-    ...pinTable(d).map((r) => [textCell(r.from), textCell(r.to), r.type]),
+    ...pinTable(d).map((r) => [textCell(r.from), textCell(r.to), r.kind === "cable" ? textCell(r.name) : r.type]),
   ]);
 }

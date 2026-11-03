@@ -141,7 +141,18 @@ describe("cables in the tables", () => {
       from: "Test camera Camera ribbon",
       to: "Test board CAM 1",
       type: "cable",
+      name: "Test csi-15 cable",
     });
+  });
+
+  it("a cable with no cable type joining its ports is named just Cable", () => {
+    const b = builder();
+    const hub = b.add("test-hub");
+    const load = b.add("test-load");
+    b.cable([hub, "a"], [load, "usb"]); // no fixture cable type joins USB-C
+    expect(pinTable(b.design)).toEqual([
+      expect.objectContaining({ kind: "cable", type: "cable", name: "Cable" }),
+    ]);
   });
 
   it("a cable not in the box is a parts-list line; one in the box is not", () => {

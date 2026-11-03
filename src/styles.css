@@ -290,6 +290,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .pin-table tbody tr:hover { background: var(--panel-2); }
 .pin-table tbody tr[data-selected="true"] { background: var(--accent-soft); }
 .type-cell { white-space: nowrap; }
+.type-cell.cable-name { white-space: normal; }
 .swatch { vertical-align: middle; margin-right: 6px; }
 .free-pins { margin: 10px 0 0; font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; line-height: 1.5; }
 .panel-empty { margin: 4px 0; color: var(--muted); font-size: 0.9rem; }

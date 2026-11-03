@@ -36,7 +36,7 @@ export function summaryHtml(d: Design): string {
   const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
   const pinRows = pins.length
-    ? pins.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.type)}</td></tr>`).join("")
+    ? pins.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.kind === "cable" ? r.name : r.type)}</td></tr>`).join("")
     : `<tr><td colspan="3">No wires yet.</td></tr>`;
   const freeItems = free.length
     ? free.map((f) => `<li>${esc(f.part)}: ${f.pins.length ? esc(f.pins.join(", ")) : "none"}</li>`).join("")

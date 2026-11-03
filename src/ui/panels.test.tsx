@@ -194,6 +194,20 @@ describe("warnings on cables", () => {
   beforeAll(installTestPorts);
   afterAll(removeTestPorts);
 
+  it("the pin table names a cable in its Type column", () => {
+    const board = addPart(newDesign("Ribbon"), "test-board", { x: 0, y: 0 });
+    const cam = addPart(board.design, "test-camera", { x: 400, y: 0 });
+    const d = addCable(cam.design, { part: cam.partId!, port: "cam" }, { part: board.partId!, port: "cam1" }).design;
+    setup(d);
+    const panel = screen.getByRole("tabpanel", { name: "Pin table" });
+    const [, row] = within(panel).getAllByRole("row");
+    expect(within(row).getAllByRole("cell").map((c) => c.textContent)).toEqual([
+      "Test camera Camera ribbon",
+      "Test board CAM 1",
+      "Test csi-15 cable",
+    ]);
+  });
+
   it("a warning on a cable's net highlights the cable and selects it on click", async () => {
     // A 15-pin camera ribbon in a 22-pin socket: the plug doesn't fit.
     let d = newDesign("Ribbon");

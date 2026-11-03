@@ -63,7 +63,7 @@ describe("csv with cables", () => {
     const board = b.add("test-board");
     const cam = b.add("test-camera");
     b.cable([cam, "cam"], [board, "cam1"]);
-    expect(pinTableCsv(b.design).split("\r\n")[1]).toBe("Test camera Camera ribbon,Test board CAM 1,cable");
+    expect(pinTableCsv(b.design).split("\r\n")[1]).toBe("Test camera Camera ribbon,Test board CAM 1,Test csi-15 cable");
     expect(partsListCsv(b.design)).toContain("Test csi-15 cable,1,2.50,2.50");
   });
 });

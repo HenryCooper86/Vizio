@@ -741,6 +741,20 @@ describe("cables", () => {
     expect(undoBtn()).toBeDisabled();
   });
 
+  // Like wires, cables aren't tab stops (a busy design would have dozens); the
+  // pin table and a click select them, and Enter still works on one in focus.
+  it("a cable isn't a tab stop, but Enter on it in focus selects it", () => {
+    const { design } = ported(true);
+    const { container } = appSetup(design);
+    const id = design.cables[0].id;
+    const cable = container.querySelector(`[data-cable="${id}"]`) as SVGGElement;
+    expect(cable).toHaveAttribute("tabindex", "-1");
+    expect(cable).toHaveAttribute("role", "button");
+    act(() => cable.focus());
+    fireEvent.keyDown(cable, { key: "Enter" });
+    expect(container.querySelector(`[data-cable="${id}"]`)).toHaveAttribute("data-selected", "true");
+  });
+
   it("Delete removes a selected cable", async () => {
     const { design } = ported(true);
     const { container } = appSetup(design);

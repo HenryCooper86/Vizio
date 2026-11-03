@@ -79,7 +79,8 @@ export function CableView(props: Props) {
   const { id, from, to, color, name, ariaLabel, showLabel = true, selected = false } = props;
   const { highlighted = false, warning = false, exporting = false } = props;
   const { d, mid } = cablePath(from, to);
-  const a11y = !exporting && { role: "button", tabIndex: 0, "aria-label": ariaLabel };
+  // Not a tab stop, like a wire: the pin table and a click select a cable.
+  const a11y = !exporting && { role: "button", tabIndex: -1, "aria-label": ariaLabel };
   return (
     <g
       data-cable={id}

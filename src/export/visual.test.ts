@@ -101,10 +101,15 @@ describe("cables in the exports", () => {
     expect(svg).not.toContain("tabindex");
   });
 
-  it("the summary lists cables in the pin table", () => {
+  it("the summary lists cables in the pin table, by name", () => {
     const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
     const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
     const d = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" }).design;
-    expect(summaryHtml(d)).toContain("<td>cable</td>");
+    // No fixture cable type joins two USB-C ports, so it is just "Cable".
+    expect(summaryHtml(d)).toContain("<td>Cable</td>");
+    const board = addPart(newDesign("y"), "test-board", { x: 0, y: 0 });
+    const cam = addPart(board.design, "test-camera", { x: 400, y: 0 });
+    const e = addCable(cam.design, { part: cam.partId!, port: "cam" }, { part: board.partId!, port: "cam1" }).design;
+    expect(summaryHtml(e)).toContain("<td>Test csi-15 cable</td>");
   });
 });

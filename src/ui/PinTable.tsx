@@ -6,7 +6,7 @@ import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTab
 import type { Selection } from "./useDesign";
 import { WIRE_STYLE } from "./WireView";
 
-const TYPE_WORD: Record<WireType | "cable", string> = { power: "Power", ground: "Ground", signal: "Signal", cable: "Cable" };
+const TYPE_WORD: Record<WireType, string> = { power: "Power", ground: "Ground", signal: "Signal" };
 
 /** A tiny line sample in the wire's color and dash, so type doesn't rely on color alone. */
 export function Swatch({ type }: { type: WireType }) {
@@ -52,10 +52,15 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
               >
                 <td>{r.from}</td>
                 <td>{r.to}</td>
-                <td className="type-cell">
-                  {r.type !== "cable" && <Swatch type={r.type} />}
-                  {TYPE_WORD[r.type]}
-                </td>
+                {r.kind === "cable" ? (
+                  // A cable is named, as on the diagram; long names wrap.
+                  <td className="type-cell cable-name">{r.name}</td>
+                ) : (
+                  <td className="type-cell">
+                    <Swatch type={r.type} />
+                    {TYPE_WORD[r.type]}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

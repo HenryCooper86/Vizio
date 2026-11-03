@@ -2,18 +2,22 @@
 
 import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import { getPart } from "../parts/catalog";
+import { cableTypeFor } from "../parts/ports";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
 import type { Design, PinRef, PlacedPart, PortRef, Wire } from "../design/types";
 
 export type WireType = "power" | "ground" | "signal";
-export type PinRow = {
-  wireId: string; // the cable's id when kind is "cable"
-  kind: "wire" | "cable";
-  from: string;
-  to: string;
-  type: WireType | "cable";
-};
+export type PinRow =
+  | { wireId: string; kind: "wire"; from: string; to: string; type: WireType }
+  | {
+      wireId: string; // the cable's id
+      kind: "cable";
+      from: string;
+      to: string;
+      type: "cable";
+      name: string; // the cable type's name, or "Cable" when none joins its ports
+    };
 
 function pinsOf(p: PlacedPart): PinDef[] {
   const def = getPart(p.type);
@@ -73,10 +77,21 @@ function label(d: Design, ref: PinRef): string {
   return `${p?.name ?? ref.part} · ${pin?.label ?? ref.pin}`;
 }
 
+function portOf(d: Design, ref: PortRef) {
+  const p = d.parts.find((x) => x.id === ref.part);
+  return p && getPart(p.type)?.ports?.find((x) => x.id === ref.port);
+}
+
 function portLabel(d: Design, ref: PortRef): string {
   const p = d.parts.find((x) => x.id === ref.part);
-  const port = p && getPart(p.type)?.ports?.find((x) => x.id === ref.port);
-  return `${p?.name ?? ref.part} ${port?.label ?? ref.port}`;
+  return `${p?.name ?? ref.part} ${portOf(d, ref)?.label ?? ref.port}`;
+}
+
+/** The cable type's name, as the diagram labels the cable. */
+function cableName(d: Design, a: PortRef, b: PortRef): string {
+  const pa = portOf(d, a);
+  const pb = portOf(d, b);
+  return (pa && pb && cableTypeFor(pa.type, pb.type)?.name) || "Cable";
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -133,6 +148,7 @@ export function pinTable(d: Design): PinRow[] {
     from: portLabel(d, c.a),
     to: portLabel(d, c.b),
     type: "cable",
+    name: cableName(d, c.a, c.b),
   }));
   return [...withBoard, ...others].map((i) => i.row).concat(cables);
 }

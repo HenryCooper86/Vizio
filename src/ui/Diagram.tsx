@@ -509,7 +509,7 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
-  const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables, design.parts]);
+  const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
 
