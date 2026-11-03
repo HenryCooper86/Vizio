@@ -7,8 +7,7 @@ const DATASHEET =
 // "Raspberry Pi Pico Pinout, for Raspberry Pi Pico 1 and Raspberry Pi Pico 2".
 const PINOUT = "https://datasheets.raspberrypi.com/pico/Pico-2-Pinout.pdf";
 // The board's chip.
-const RP2350 =
-  "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf";
+const RP2350 = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf";
 
 // "The Raspberry Pi Pico 2′s GPIO is powered from the on-board 3.3 V rail and
 // is therefore fixed at 3.3 V" (datasheet §5.2).
@@ -110,10 +109,12 @@ function gpio(n: number, pin: number): Omit<PinDef, "id" | "side"> {
 function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
   const label = `${name} (pin ${pin})`;
   switch (name) {
-    // "AGND is the ground reference for GPIO26-29 … If the ADC is not used or
-    // ADC performance is not critical, this pin can be connected to digital
-    // ground" (datasheet §3.1); the schematic gives it its own AGND net, so it
-    // isn't tied to the GND pins.
+    // Pin 33 is a ground like the others: the official pinout draws it as
+    // "GND" in the Ground colour, with "AGND" beside it, and the schematic
+    // (datasheet Appendix B, J0) ends it in a ground symbol. "AGND is the
+    // ground reference for GPIO26-29, there is a separate analog ground plane
+    // running under these signals and terminating at this pin" (datasheet
+    // §3.1), so it is tied to the GND pins and keeps its AGND label.
     case "GND":
     case "AGND":
       return { label, kind: "ground", group: "power" };
@@ -201,7 +202,9 @@ export const piPico2: PartDef = {
     },
   ],
   // Each tie starts with the lowest pin: warnings name a tie by its first pin.
-  ties: [["pin3", "pin8", "pin13", "pin18", "pin23", "pin28", "pin38"]],
+  ties: [
+    ["pin3", "pin8", "pin13", "pin18", "pin23", "pin28", "pin33", "pin38"],
+  ],
   pins: picoPins(),
   poweredBySetting: "usb",
 };

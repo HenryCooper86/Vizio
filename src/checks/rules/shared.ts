@@ -154,10 +154,15 @@ const BUS: Capability[] = ["uart-tx", "uart-rx", "i2c-sda", "i2c-scl"];
 // file's note, from https://documentation.espressif.com/esp32_datasheet_en.pdf).
 // ESP32-S3 strapping pins 0, 3, 45 and 46 "need to be at certain logic levels
 // at startup" (https://documentation.espressif.com/esp32-s3_datasheet_en.pdf).
+// The Nano's A6 and A7 reach only the ADC: the official pinout gives them
+// "ADC[6]" and "ADC[7]" with no port pin and no digital number
+// (https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf), so they
+// can't read a digital signal.
 // This only orders suggestions; it never makes a warning fire.
 const LAST: Record<string, Set<string>> = {
   "esp32-devkitc": new Set(["gpio0", "gpio2", "gpio5", "gpio12", "gpio15"]),
   "esp32-s3-devkitc-1": new Set(["gpio0", "gpio3", "gpio45", "gpio46"]),
+  "arduino-nano": new Set(["a6", "a7"]),
 };
 
 /**

@@ -370,6 +370,18 @@ describe("outputs-fighting", () => {
     expect(f.wires).toHaveLength(2);
   });
 
+  it("never suggests the Nano's analog-only A6/A7 for a digital signal", () => {
+    const b = builder();
+    const nano = b.add("arduino-nano");
+    const hc1 = b.add("hc-sr04");
+    const hc2 = b.add("hc-sr04");
+    b.wire([hc1, "echo"], [nano, "d12"]);
+    b.wire([hc2, "echo"], [nano, "d12"]);
+    const [f] = ofRule(b.design, "outputs-fighting");
+    expect(f.fix).toContain("on Arduino Nano");
+    expect(f.fix).not.toMatch(/\bA[67]\b/);
+  });
+
   it("is quiet for one output and a board pin", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

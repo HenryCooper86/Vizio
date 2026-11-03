@@ -205,8 +205,9 @@ export const esp32S3DevkitC1: PartDef = {
     "microcontroller",
     "board",
   ],
-  // Espressif publishes no list price; distributors sell the DevKitC-1 boards
-  // for about $15.
+  // Approximate. Espressif publishes no list price for the N16R8 board. The
+  // only distributor price found is DigiKey UK's £11.23 for the
+  // ESP32-S3-DevKitC-1-N8R8 (about $15), so $15 is used.
   priceUsd: 15,
   sources: [GUIDE, SCHEMATIC, ESP32S3, WROOM1, ARDUINO_PINS, SGM2212],
   settings: [

@@ -1243,14 +1243,14 @@ describe("board facts", () => {
     for (const n of [30, 35, 37])
       expect(pinOf("pi-pico-2", `pin${n}`).kind, `pin${n}`).toBe("reserved");
 
-    // The seven GND pins are one ground; AGND is the ADC's own ground.
+    // All eight ground pins, AGND (pin 33) included, are one ground.
     const grounds = pins.filter((p) => p.kind === "ground").map((p) => p.id);
     expect(grounds.sort()).toEqual(
       [3, 8, 13, 18, 23, 28, 33, 38].map((n) => `pin${n}`).sort(),
     );
-    const gnd = [3, 8, 13, 18, 23, 28, 38].map((n) => `pin${n}`);
-    expect(sameTie("pi-pico-2", gnd)).toBe(true);
-    expect(sameTie("pi-pico-2", ["pin3", "pin33"])).toBe(false);
+    expect(sameTie("pi-pico-2", grounds)).toBe(true);
+    expect(sameTie("pi-pico-2", ["pin3", "pin33"])).toBe(true);
+    expect(pico.ties![0][0]).toBe("pin3");
 
     const vbus = pinOf("pi-pico-2", "pin40");
     const vsys = pinOf("pi-pico-2", "pin39");

@@ -372,6 +372,23 @@ describe("missing-ground", () => {
     b.wire([uno, "d8"], [drv, "in2"]);
     expect(ofRule(b.design, "missing-ground")).toHaveLength(1);
   });
+
+  it("counts the Pico 2's AGND (pin 33) as the same ground as its GND pins", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const hc = b.add("hc-sr04");
+    const drv = b.add("l298n");
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [drv, "vs"]);
+    b.wire([drv, "gnd"], [pack, "minus"]);
+    b.wire([pico, "pin40"], [hc, "vcc"]);
+    // The sensor is grounded on AGND, the driver on a GND pin, and the two
+    // exchange a signal.
+    b.wire([hc, "gnd"], [pico, "pin33"]);
+    b.wire([pack, "minus"], [pico, "pin38"]);
+    b.wire([hc, "echo"], [drv, "in1"]);
+    expect(ofRule(b.design, "missing-ground")).toEqual([]);
+  });
 });
 
 describe("unfinished", () => {
