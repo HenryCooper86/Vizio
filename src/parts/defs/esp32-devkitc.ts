@@ -122,13 +122,20 @@ const LABELS: Record<number, string> = {
 // list them last (src/checks/rules/shared.ts).
 const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
 const SERIAL_IN: Capability[] = ["uart-rx"];
+// GPIO1 and GPIO3 are UART0, wired to the board's USB-UART bridge
+// (schematic: "TXD0" → R17 "0R" → the "CP2102N-A01-GQFN28"'s "RXD", and
+// "RXD0" → R18 "0R" → its "TXD"). The bridge drives GPIO3 and listens on
+// GPIO1, so they keep only their fixed direction and get no routable serial:
+// a part's TX on TX (GPIO1) still warns.
+const UART0 = new Set([1, 3]);
 
 // Every pin that can output can also be a PWM pin: the LED PWM controller is
 // routed to any output-capable GPIO through the GPIO matrix (datasheet §4.8.8).
 // I²C and UART can be routed to any GPIO too, but sketches using the Arduino
 // core's defaults ("SDA = 21; SCL = 22; TX = 1; RX = 3") need these pins, so
 // only those carry the I²C/UART capability. Serial elsewhere is `routable`
-// (above), so warnings accept it but suggest the defaults first.
+// (above), so warnings accept it but suggest the defaults first; the default
+// pins themselves carry only their fixed direction (UART0, above).
 // Strapping pins 0, 2, 5, 12 and 15 are ordinary GPIOs here; GPIO12 pulled high
 // at boot selects 1.8 V flash and stops the board booting.
 function gpio(n: number, side: PinDef["side"]): PinDef {
@@ -146,7 +153,9 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     group: "gpio",
     side,
     caps,
-    routable: INPUT_ONLY.has(n) ? SERIAL_IN : SERIAL,
+    ...(UART0.has(n)
+      ? {}
+      : { routable: INPUT_ONLY.has(n) ? SERIAL_IN : SERIAL }),
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,

@@ -118,12 +118,20 @@ const LABELS: Record<number, string> = {
 // (the flash) aren't on the headers. Strapping pins can be routed as on the
 // chip; suggestions list them last (src/checks/rules/shared.ts).
 const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
+// GPIO43 and GPIO44 are UART0, wired to the board's USB-UART bridge
+// (schematic: the module's "TXD0"/"RXD0" are "U0TXD"/"U0RXD", which go
+// through R9 and R7, "0(1%)", to the "CP2102N-A02-GQFN28"'s "RXD" and
+// "TXD"). The bridge drives GPIO44 and listens on GPIO43, so they keep only
+// their fixed direction and get no routable serial: a part's TX on TX
+// (GPIO43) still warns.
+const UART0 = new Set([43, 44]);
 
 // Every GPIO can be a PWM pin: the pin layout marks each one "PWM Capable
 // Pin". I²C and UART can be routed to any GPIO too, but sketches using the
 // Arduino core's defaults ("TX = 43; RX = 44; SDA = 8; SCL = 9") need these
 // pins, so only those carry the I²C/UART capability. Serial elsewhere is
-// `routable` (above), so warnings accept it but suggest the defaults first.
+// `routable` (above), so warnings accept it but suggest the defaults first;
+// the default pins themselves carry only their fixed direction (UART0, above).
 // GPIO19/20 are also the ESP32-S3 USB port's D−/D+, and GPIO38 drives the RGB
 // LED (v1.1); they work as GPIOs while that port or LED isn't in use.
 function gpio(n: number, side: PinDef["side"]): PinDef {
@@ -143,7 +151,7 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     group: "gpio",
     side,
     caps,
-    routable: SERIAL,
+    ...(UART0.has(n) ? {} : { routable: SERIAL }),
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,

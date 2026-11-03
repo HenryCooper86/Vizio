@@ -873,6 +873,75 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     );
   });
 
+  // GPIO1/3 (ESP32) and GPIO43/44 (S3) are UART0, wired to the board's
+  // USB-UART bridge, so they carry only their fixed direction: TX on the
+  // board's TX warns as before routable serial. The what and why below are
+  // the texts from the code at 4b20737; the fix now lists routable pins too.
+  function swapTexts(d: Design) {
+    return ofRule(d, "pin-capability").map(({ what, why, fix }) => ({
+      what,
+      why,
+      fix,
+    }));
+  }
+
+  it("an LD19's Tx on the ESP32's TX (GPIO1) warns, as before routable serial", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "tx"], [esp, "gpio1"]);
+    expect(swapTexts(b.design)).toEqual([
+      {
+        what: "LD19 LiDAR's Tx is on ESP32 DevKitC's TX (GPIO1), which isn't a serial RX pin.",
+        why: "LD19 LiDAR sends serial data on Tx, and TX (GPIO1) can't receive it.",
+        fix: "Move the wire to a serial RX pin, such as RX (GPIO3), IO4, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
+      },
+    ]);
+  });
+
+  it("a bus servo adapter with TX and RX swapped on the ESP32's GPIO3/GPIO1 warns twice", () => {
+    expect(swapTexts(adapterOn("esp32-devkitc", "gpio3", "gpio1"))).toEqual([
+      {
+        what: "Bus Servo Adapter (A)'s RX is on ESP32 DevKitC's TX (GPIO1), which isn't a serial RX pin.",
+        why: "Bus Servo Adapter (A) sends serial data on RX, and TX (GPIO1) can't receive it.",
+        fix: "Move the wire to a serial RX pin, such as IO4, IO13, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
+      },
+      {
+        what: "Bus Servo Adapter (A)'s TX is on ESP32 DevKitC's RX (GPIO3), which has no serial TX.",
+        why: "Bus Servo Adapter (A) needs serial TX on TX, and RX (GPIO3) can't provide it.",
+        fix: "Move the wire to a serial TX pin, such as IO4, IO13, IO14, IO16, IO17 or IO18.",
+      },
+    ]);
+  });
+
+  it("on the ESP32-S3, an LD19's Tx on TX (GPIO43) and a swap on GPIO44/GPIO43 warn", () => {
+    const b = builder();
+    const esp = b.add("esp32-s3-devkitc-1");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "tx"], [esp, "gpio43"]);
+    expect(swapTexts(b.design)).toEqual([
+      {
+        what: "LD19 LiDAR's Tx is on ESP32-S3-DevKitC-1's TX (GPIO43), which isn't a serial RX pin.",
+        why: "LD19 LiDAR sends serial data on Tx, and TX (GPIO43) can't receive it.",
+        fix: "Move the wire to a serial RX pin, such as RX (GPIO44), GPIO11, GPIO12, GPIO13, GPIO14 or GPIO15.",
+      },
+    ]);
+    expect(
+      swapTexts(adapterOn("esp32-s3-devkitc-1", "gpio44", "gpio43")),
+    ).toEqual([
+      {
+        what: "Bus Servo Adapter (A)'s RX is on ESP32-S3-DevKitC-1's TX (GPIO43), which isn't a serial RX pin.",
+        why: "Bus Servo Adapter (A) sends serial data on RX, and TX (GPIO43) can't receive it.",
+        fix: "Move the wire to a serial RX pin, such as GPIO11, GPIO12, GPIO13, GPIO14, GPIO15 or GPIO16.",
+      },
+      {
+        what: "Bus Servo Adapter (A)'s TX is on ESP32-S3-DevKitC-1's RX (GPIO44), which has no serial TX.",
+        why: "Bus Servo Adapter (A) needs serial TX on TX, and RX (GPIO44) can't provide it.",
+        fix: "Move the wire to a serial TX pin, such as GPIO11, GPIO12, GPIO13, GPIO14, GPIO15 or GPIO16.",
+      },
+    ]);
+  });
+
   it("every v1 ESP32 warning and fix text is unchanged", () => {
     // The obstacle car on an ESP32, with a second Echo on the first one's pin
     // and Trig on an input-only pin. Texts from the code at 4b20737, before
