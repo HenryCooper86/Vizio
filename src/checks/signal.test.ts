@@ -523,6 +523,55 @@ describe("pin-capability: reserved pins", () => {
   });
 });
 
+// R9: the RDK S100's SW6 switch connects either I2C5 (pins 3/5, as shipped)
+// or UART2 (pins 8/10); the other pair is reserved.
+describe("pin-capability: the RDK S100's SW6 switch", () => {
+  function design(sw: string) {
+    const b = builder();
+    const s100 = b.add("rdk-s100", { sw });
+    const mpu = b.add("mpu6050-gy521");
+    b.wire([mpu, "vcc"], [s100, "pin1"]);
+    b.wire([mpu, "gnd"], [s100, "pin9"]);
+    const i2c = [
+      b.wire([mpu, "sda"], [s100, "pin3"]),
+      b.wire([mpu, "scl"], [s100, "pin5"]),
+    ];
+    // An ESP32's UART0 crossed over to the header's UART2.
+    const esp = b.add("esp32-devkitc");
+    b.wire([esp, "gnd1"], [s100, "pin6"]);
+    const uart = [
+      b.wire([esp, "gpio1"], [s100, "pin10"]),
+      b.wire([esp, "gpio3"], [s100, "pin8"]),
+    ];
+    return {
+      found: ofRule(b.design, "pin-capability"),
+      i2c,
+      uart,
+    };
+  }
+
+  it("as shipped (I2C), I²C on pins 3/5 is fine and UART on pins 8/10 is warned about", () => {
+    const { found, uart } = design("i2c");
+    expect(found.map((w) => w.what).sort()).toEqual([
+      "UART2_RX (pin 10, off: switch on I2C) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+      "UART2_TX (pin 8, off: switch on I2C) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+    ]);
+    expect(found.flatMap((w) => w.wires).sort()).toEqual([...uart].sort());
+    for (const w of found) expect(w.severity).toBe("problem");
+  });
+
+  it("on UART, UART on pins 8/10 is fine and I²C on pins 3/5 is warned about", () => {
+    const { found, i2c } = design("uart");
+    expect(found.map((w) => w.what).sort()).toEqual([
+      "I2C5_SCL (pin 5, off: switch on UART) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+      "I2C5_SDA (pin 3, off: switch on UART) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+    ]);
+    expect(found.flatMap((w) => w.wires).sort()).toEqual([...i2c].sort());
+    // The fix sends the I²C wires to the I²C pins still on: I2C4.
+    for (const w of found) expect(w.fix).toContain("I2C4_");
+  });
+});
+
 describe("warning copy", () => {
   it("keeps every field to one short sentence", () => {
     const b = builder();

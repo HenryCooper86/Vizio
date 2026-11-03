@@ -929,10 +929,18 @@ describe("board facts", () => {
     for (const k of ["d-robotics", "rdk", "horizon", "s100", "mcu"])
       expect(s.keywords, k).toContain(k);
     expect(s.settings?.map((x) => [x.id, x.label, x.type, x.default])).toEqual(
-      [["supply", "Powered by its own supply", "boolean", true]],
+      [
+        ["sw", "40PIN switch (SW6)", "choice", "i2c"],
+        ["supply", "Powered by its own supply", "boolean", true],
+      ],
     );
+    const sw = s.settings![0];
+    expect(sw.type === "choice" && sw.options.map((o) => o.value)).toEqual([
+      "i2c",
+      "uart",
+    ]);
     expect(s.poweredBySetting).toBe("supply");
-    expect(s.settings![0].help).toMatch(/12–20 V/);
+    expect(s.settings![1].help).toMatch(/12–20 V/);
     // Only the DC input powers it: no ports (no catalog adapter fits the DC
     // jack, and the USB-C is for flashing and debugging only).
     expect(s.ports ?? []).toEqual([]);
@@ -946,13 +954,15 @@ describe("board facts", () => {
       const n = Number(p.id.slice(3));
       expect(p.port, p.id).toBeUndefined();
       expect(p.group, p.id).not.toBe("mcu");
-      expect(p.label, p.id).toMatch(new RegExp(`\\(pin ${n}\\)$`));
+      expect(p.label, p.id).toMatch(
+        new RegExp(`\\(pin ${n}(, off: switch on I2C)?\\)$`),
+      );
       expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
     }
     // The "S100 RDK 40-Pin Function Comparison Table" ("CVM Function Name"),
     // without the "_3V3" every signal name ends in.
     // prettier-ignore
-    expect(header.map((p) => p.label.replace(/ \(pin \d+\)$/, ""))).toEqual([
+    expect(header.map((p) => p.label.replace(/ \(pin \d+(, off: .*)?\)$/, ""))).toEqual([
       "3V3", "5V",
       "I2C5_SDA", "5V",
       "I2C5_SCL", "GND",
@@ -979,7 +989,7 @@ describe("board facts", () => {
       header
         .filter((p) => p.caps?.includes(cap as never))
         .map((p) => Number(p.id.slice(3)));
-    // I2C5 and I2C4 are on by default; UART2 is off by default.
+    // As shipped, SW6 is on I2C5: I2C5 and I2C4 are on; UART2 is off.
     expect(withCap("i2c-sda")).toEqual([3, 27]);
     expect(withCap("i2c-scl")).toEqual([5, 28]);
     expect(withCap("uart-tx")).toEqual([]);
@@ -987,7 +997,7 @@ describe("board facts", () => {
     expect(withCap("pwm")).toEqual([32, 33]);
 
     const io = header.filter((p) => p.kind === "io");
-    expect(io).toHaveLength(28);
+    expect(io).toHaveLength(26);
     for (const p of io) {
       expect(p.tolerant5V, p.id).toBe(false);
       expect(logicVolts(p), p.id).toBe(3.3);
@@ -1017,6 +1027,45 @@ describe("board facts", () => {
     expect(sameTie("rdk-s100", ["pin2", "pin4"])).toBe(true);
     expect(sameTie("rdk-s100", ["pin1", "pin17"])).toBe(true);
     expect(sameTie("rdk-s100", ["pin1", "pin2"])).toBe(false);
+  });
+
+  it("rdk s100's SW6 switch connects I2C5 to pins 3/5 or UART2 to pins 8/10", () => {
+    const at = (sw: string) =>
+      Object.fromEntries(
+        pinsOf("rdk-s100", { sw })
+          .filter((p) => [3, 5, 8, 10].includes(Number(p.id.slice(3))))
+          .filter((p) => /^pin\d+$/.test(p.id))
+          .map((p) => [p.id, [p.label, p.kind, p.caps ?? []]]),
+      );
+    expect(at("i2c")).toEqual({
+      pin3: ["I2C5_SDA (pin 3)", "io", ["out", "i2c-sda"]],
+      pin5: ["I2C5_SCL (pin 5)", "io", ["out", "i2c-scl"]],
+      pin8: ["UART2_TX (pin 8, off: switch on I2C)", "reserved", []],
+      pin10: ["UART2_RX (pin 10, off: switch on I2C)", "reserved", []],
+    });
+    expect(at("uart")).toEqual({
+      pin3: ["I2C5_SDA (pin 3, off: switch on UART)", "reserved", []],
+      pin5: ["I2C5_SCL (pin 5, off: switch on UART)", "reserved", []],
+      pin8: ["UART2_TX (pin 8)", "io", ["out", "uart-tx"]],
+      pin10: ["UART2_RX (pin 10)", "io", ["out", "uart-rx"]],
+    });
+    // The reserved pins carry no figures, and every other pin is the same
+    // in both positions.
+    for (const p of pinsOf("rdk-s100", { sw: "uart" }))
+      if (p.kind === "reserved") {
+        expect(p.logic, p.id).toBeUndefined();
+        expect(p.tolerant5V, p.id).toBeUndefined();
+      }
+    const others = (sw: string) =>
+      pinsOf("rdk-s100", { sw }).filter(
+        (p) => !["pin3", "pin5", "pin8", "pin10"].includes(p.id),
+      );
+    expect(others("uart")).toEqual(others("i2c"));
+    // I2C4 stays on pins 27/28 with the switch on UART2.
+    const i2c = pinsOf("rdk-s100", { sw: "uart" })
+      .filter((p) => p.caps?.includes("i2c-sda") || p.caps?.includes("i2c-scl"))
+      .map((p) => p.id);
+    expect(i2c).toEqual(["pin27", "pin28", "mcu5", "mcu7"]);
   });
 
   it("rdk s100 has a 16-pin MCU header and a 12–20 V DC input", () => {
@@ -1708,36 +1757,66 @@ describe("pinned figures", () => {
       "rdk-x3-module [io=1.8,supply=false] cam2-3v3.maxCurrentMa": "300",
       "rdk-s100 io.maxCurrentMa": "none",
       "rdk-s100 io.logic": "3.3",
-      "rdk-s100 [supply=true] pin1.volts": "3.3",
-      "rdk-s100 [supply=true] pin1.maxCurrentMa": "1000",
-      "rdk-s100 [supply=true] pin2.volts": "5",
-      "rdk-s100 [supply=true] pin2.maxCurrentMa": "1000",
-      "rdk-s100 [supply=true] pin4.volts": "5",
-      "rdk-s100 [supply=true] pin4.maxCurrentMa": "1000",
-      "rdk-s100 [supply=true] pin17.volts": "3.3",
-      "rdk-s100 [supply=true] pin17.maxCurrentMa": "1000",
-      "rdk-s100 [supply=true] mcu1.volts": "3.3",
-      "rdk-s100 [supply=true] mcu1.maxCurrentMa": "300",
-      "rdk-s100 [supply=true] mcu2.volts": "5",
-      "rdk-s100 [supply=true] mcu2.maxCurrentMa": "200",
-      "rdk-s100 [supply=true] dc-in.minInVolts": "12",
-      "rdk-s100 [supply=true] dc-in.maxInVolts": "20",
-      "rdk-s100 [supply=true] dc-in.drawMa": "5500e",
-      "rdk-s100 [supply=false] pin1.volts": "3.3",
-      "rdk-s100 [supply=false] pin1.maxCurrentMa": "1000",
-      "rdk-s100 [supply=false] pin2.volts": "5",
-      "rdk-s100 [supply=false] pin2.maxCurrentMa": "1000",
-      "rdk-s100 [supply=false] pin4.volts": "5",
-      "rdk-s100 [supply=false] pin4.maxCurrentMa": "1000",
-      "rdk-s100 [supply=false] pin17.volts": "3.3",
-      "rdk-s100 [supply=false] pin17.maxCurrentMa": "1000",
-      "rdk-s100 [supply=false] mcu1.volts": "3.3",
-      "rdk-s100 [supply=false] mcu1.maxCurrentMa": "300",
-      "rdk-s100 [supply=false] mcu2.volts": "5",
-      "rdk-s100 [supply=false] mcu2.maxCurrentMa": "200",
-      "rdk-s100 [supply=false] dc-in.minInVolts": "12",
-      "rdk-s100 [supply=false] dc-in.maxInVolts": "20",
-      "rdk-s100 [supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,supply=true] pin1.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=true] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=true] pin2.volts": "5",
+      "rdk-s100 [sw=i2c,supply=true] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=true] pin4.volts": "5",
+      "rdk-s100 [sw=i2c,supply=true] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=true] pin17.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=true] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=true] mcu1.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=true] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [sw=i2c,supply=true] mcu2.volts": "5",
+      "rdk-s100 [sw=i2c,supply=true] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [sw=i2c,supply=true] dc-in.minInVolts": "12",
+      "rdk-s100 [sw=i2c,supply=true] dc-in.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,supply=false] pin1.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=false] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=false] pin2.volts": "5",
+      "rdk-s100 [sw=i2c,supply=false] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=false] pin4.volts": "5",
+      "rdk-s100 [sw=i2c,supply=false] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=false] pin17.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=false] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [sw=i2c,supply=false] mcu1.volts": "3.3",
+      "rdk-s100 [sw=i2c,supply=false] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [sw=i2c,supply=false] mcu2.volts": "5",
+      "rdk-s100 [sw=i2c,supply=false] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [sw=i2c,supply=false] dc-in.minInVolts": "12",
+      "rdk-s100 [sw=i2c,supply=false] dc-in.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,supply=true] pin1.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=true] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=true] pin2.volts": "5",
+      "rdk-s100 [sw=uart,supply=true] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=true] pin4.volts": "5",
+      "rdk-s100 [sw=uart,supply=true] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=true] pin17.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=true] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=true] mcu1.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=true] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [sw=uart,supply=true] mcu2.volts": "5",
+      "rdk-s100 [sw=uart,supply=true] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [sw=uart,supply=true] dc-in.minInVolts": "12",
+      "rdk-s100 [sw=uart,supply=true] dc-in.maxInVolts": "20",
+      "rdk-s100 [sw=uart,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,supply=false] pin1.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=false] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=false] pin2.volts": "5",
+      "rdk-s100 [sw=uart,supply=false] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=false] pin4.volts": "5",
+      "rdk-s100 [sw=uart,supply=false] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=false] pin17.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=false] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [sw=uart,supply=false] mcu1.volts": "3.3",
+      "rdk-s100 [sw=uart,supply=false] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [sw=uart,supply=false] mcu2.volts": "5",
+      "rdk-s100 [sw=uart,supply=false] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [sw=uart,supply=false] dc-in.minInVolts": "12",
+      "rdk-s100 [sw=uart,supply=false] dc-in.maxInVolts": "20",
+      "rdk-s100 [sw=uart,supply=false] dc-in.drawMa": "5500e",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",

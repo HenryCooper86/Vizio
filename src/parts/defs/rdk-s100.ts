@@ -1,4 +1,10 @@
-import type { Capability, Figure, PartDef, PinDef } from "../types";
+import type {
+  Capability,
+  Figure,
+  PartDef,
+  PinDef,
+  SettingValues,
+} from "../types";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK S100 readers to the
@@ -48,15 +54,21 @@ const MCU_LOGIC: Figure = { value: 3.3, source: PINLIST_EN };
 // No per-pin current is given. No D-Robotics page gives one, the S100's pin
 // register data is only on the commercial FTP server, and ten of the header's
 // GPIOs come from a separate GPIO expander chip ("U21") that no page names.
-// So the io pins have no maxCurrentMa rather than a guessed one; a motor on a
-// pin is still warned about, in general terms.
+// So the io pins have no maxCurrentMa rather than a guessed one (ruling R10);
+// a motor on a pin is still warned about, in general terms. The pinctrl
+// page's debugfs example prints "output drive strength (1 mA)" for some
+// header pins, but the same page sets drive strength as a register code
+// ("drive-strength = <7>"), so that reading isn't used.
 
 // The 40-pin header's power pins. The pin list gives pins 1 and 17
 // "VDD_PERI_3V3 | POWER | 3.3V" and pins 2 and 4 "VDD_PERI2_5V | POWER | 5V",
 // both "AO" (an output). The hardware introduction (Main Expansion Header,
 // J24): "The maximum supply current for VDD_PERI_3V3 and VDD_PERI_5V is
-// 1000mA each." No other S100 page gives a header budget, so there is nothing
-// lower to take (ruling R7). Both rails are off in light and deep sleep.
+// 1000mA each." That sentence names the 5 V rail VDD_PERI_5V, while the pin
+// list and the pinout name the header's 5V pins VDD_PERI2_5V; the sentence is
+// in the J24 (40-pin header) section, so its 1000 mA is used for pins 2 and 4.
+// No other S100 page gives a header budget, so there is nothing lower to take
+// (ruling R7). Both rails are off in light and deep sleep.
 const VOLTS_5V: Figure = { value: 5, source: PINLIST_EN };
 const BUDGET_5V: Figure = { value: 1000, source: HW_INTRO };
 const VOLTS_3V3: Figure = { value: 3.3, source: PINLIST_EN };
@@ -104,6 +116,21 @@ const HEADER: string[] = [
 // supporting PWM: 32 and 33" (PWM page).
 const PWM = new Set([32, 33]);
 
+// The SW6 DIP switch's "40PIN" position. "I2C5 and UART2 interface pins are
+// multiplexed on the 40-Pin header … which can be switched via the SW6 DIP
+// switch": "1 | Pins 3 and 5 on 40-Pin are active, for I2C5" and "0 | Pins 8
+// and 10 on 40-Pin are active, for UART2" (hardware introduction, Function
+// Selection SW6); the switch photo says "Slide left to connect I2C5, Slide
+// right to connect UART2, 40pin internal switching" (I2C and UART pages). The
+// pin list confirms it is one pair of chip pins: pins 3 and 8 are both
+// GPIO_PERI[16], pins 5 and 10 both GPIO_PERI[15]. As shipped it is on I2C5:
+// "By default, the RDX S100 enables I2C5 (physical pins 3 and 5)" (I2C page),
+// while UART2 "is disabled by default" and "After toggling the DIP switch, you
+// also need to modify the device tree file" (UART page). The pair the switch
+// leaves unconnected is "reserved" (ruling R9): wiring to it is warned about.
+type Sw = "i2c" | "uart";
+const SWITCHED: Record<number, Sw> = { 3: "i2c", 5: "i2c", 8: "uart", 10: "uart" };
+
 function caps(n: number): Capability[] {
   const c: Capability[] = ["out"];
   if (PWM.has(n)) c.push("pwm");
@@ -113,24 +140,32 @@ function caps(n: number): Capability[] {
   // (0x2F) (hardware introduction).
   if (n === 3 || n === 27) c.push("i2c-sda");
   if (n === 5 || n === 28) c.push("i2c-scl");
-  // UART2 (pins 8 and 10) "is disabled by default" (UART page): it takes the
-  // SW6 DIP switch and a device-tree change. The switch routes one pair of
-  // chip pins to either pins 3 and 5 (I2C5, as shipped) or pins 8 and 10
-  // (UART2) (hardware introduction), so it gets no UART capability, as the
-  // RDK X3 leaves out its off-by-default I2C3. SPI0 is on "physical pins 19,
-  // 21, 23, 24, 26" (SPI page); SPI isn't a capability, so it shows only in
-  // the labels.
+  // "The RDK S100 supports UART2 on the 40-pin header … The physical pin
+  // numbers are 8 and 10" (UART page), with the switch on UART2. SPI0 is on
+  // "physical pins 19, 21, 23, 24, 26" (SPI page); SPI isn't a capability, so
+  // it shows only in the labels.
+  if (n === 8) c.push("uart-tx");
+  if (n === 10) c.push("uart-rx");
   return c;
 }
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function headerPins(): PinDef[] {
+function headerPins(sw: Sw): PinDef[] {
   return HEADER.map((what, i): PinDef => {
     const n = i + 1;
     const id = `pin${n}`;
     const label = `${what} (pin ${n})`;
     const side = n % 2 === 1 ? "left" : "right";
+    // The pair SW6 leaves unconnected; its label says why.
+    if (SWITCHED[n] && SWITCHED[n] !== sw)
+      return {
+        id,
+        label: `${what} (pin ${n}, off: switch on ${sw === "i2c" ? "I2C" : "UART"})`,
+        kind: "reserved",
+        group: "gpio",
+        side,
+      };
     if (what === "GND")
       return { id, label, kind: "ground", group: "power", side };
     // The board runs only from its DC input, so the header's 5V and 3V3 are
@@ -309,6 +344,17 @@ export const rdkS100: PartDef = {
   ],
   settings: [
     {
+      id: "sw",
+      label: "40PIN switch (SW6)",
+      type: "choice",
+      default: "i2c",
+      options: [
+        { value: "i2c", label: "I2C5 on pins 3 and 5" },
+        { value: "uart", label: "UART2 on pins 8 and 10" },
+      ],
+      help: "The 40PIN position of the SW6 DIP switch. Left (as shipped) connects I2C5 to pins 3 and 5; right connects UART2 to pins 8 and 10, which also needs UART2 turned on in the device tree. The other pair is then not connected.",
+    },
+    {
       id: "supply",
       label: "Powered by its own supply",
       type: "boolean",
@@ -337,6 +383,10 @@ export const rdkS100: PartDef = {
     ["pin2", "pin4"],
     ["pin1", "pin17"],
   ],
-  pins: [...headerPins(), ...mcuPins(), ...dcPins()],
+  pins: (s: SettingValues) => [
+    ...headerPins(s.sw === "uart" ? "uart" : "i2c"),
+    ...mcuPins(),
+    ...dcPins(),
+  ],
   poweredBySetting: "supply",
 };
