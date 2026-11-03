@@ -246,6 +246,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
 
   const [drawer, setDrawer] = useState(false);
   const warnings = useMemo(() => runChecks(d.design), [d.design]);
+  // `wires` holds wire and cable ids alike, as warnings do.
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
   const diagram = useRef<DiagramControls>(null);
@@ -353,7 +354,12 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
               controls={diagram}
               onZoomChange={setZoom}
             />
-            <WarningsPanel warnings={warnings} onHighlight={setHighlight} onSelect={d.select} />
+            <WarningsPanel
+              warnings={warnings}
+              cables={d.design.cables}
+              onHighlight={setHighlight}
+              onSelect={d.select}
+            />
           </section>
           <BottomPanel
             design={d.design}

@@ -80,6 +80,8 @@ export type PinInteraction = {
   tabStop: string | null; // the one pin in this part with tabIndex 0 (roving tabindex); null for the first
   pending: string | null; // a wire is waiting to be finished from this pin
   target: string | null; // a wire being dragged would land on this pin
+  pendingPort: string | null; // a cable is waiting to be finished from this port
+  targetPort: string | null; // a cable being dragged would land on this port
 };
 
 type Props = {
@@ -250,13 +252,22 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
         if (!portDef) return null;
         const empty = !usedPorts?.has(pos.port);
         // Like pins, the focus stop and role are screen-only; exports stay plain.
-        const a11y = interaction && { role: "button", tabIndex: 0, "aria-label": `${portDef.label} port` };
+        const pending = interaction?.pendingPort === pos.port;
+        const target = interaction?.targetPort === pos.port;
+        const a11y = interaction && {
+          role: "button",
+          tabIndex: 0,
+          "aria-label": `${portDef.label} port`,
+          "aria-pressed": pending,
+        };
         return (
-          <g key={pos.port} data-port={`${part.id}:${pos.port}`} {...a11y}>
+          <g key={pos.port} data-port={`${part.id}:${pos.port}`} data-pending={pending ? "true" : undefined}
+            data-target={target ? "true" : undefined} {...a11y}>
             <rect className="port-pill" x={pos.x - pos.w / 2} y={pos.y - PORT_PILL_H} width={pos.w}
-              height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={C.fill}
-              stroke={empty ? C.muted : PORT_LOOK[portDef.type].color} strokeWidth={1.5}
-              strokeDasharray={empty ? "3 2" : undefined} />
+              height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={target ? C.accent : C.fill}
+              fillOpacity={target ? 0.2 : undefined}
+              stroke={pending || target ? C.accent : empty ? C.muted : PORT_LOOK[portDef.type].color}
+              strokeWidth={pending || target ? 2 : 1.5} strokeDasharray={empty ? "3 2" : undefined} />
             <text x={pos.x} y={pos.y - PORT_PILL_H / 2 + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
               textAnchor="middle" fill={C.text} pointerEvents="none"
               {...squeeze(portDef.label, SIDE_LABEL, pos.w - 12)}>

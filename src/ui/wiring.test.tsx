@@ -1,15 +1,17 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { addPart, deletePart } from "../design/commands";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
+import { addCable, addPart, deletePart } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { getPart } from "../parts/catalog";
 import type { SaveResult } from "../storage/store";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Diagram } from "./Diagram";
+import { createRef } from "react";
+import { Diagram, type DiagramControls } from "./Diagram";
 import { PartBox } from "./PartBox";
 import type { Selection } from "./useDesign";
 
@@ -618,3 +620,174 @@ describe("fix round 1 (R29)", () => {
 });
 
 const svgOf = (c: HTMLElement) => c.querySelector("svg[data-canvas]") as SVGSVGElement;
+
+describe("cables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  const portEl = (c: HTMLElement, part: string, port: string) =>
+    c.querySelector(`[data-port="${part}:${port}"]`) as SVGGElement;
+  const cableCount = (c: HTMLElement) => c.querySelectorAll("[data-cable]").length;
+
+  /** A test supply and a test load, each with one free USB-C port, and a four-port hub. */
+  function ported(cabled = false) {
+    let d = newDesign("Ports");
+    const supply = addPart(d, "test-supply", { x: 0, y: 0 });
+    const load = addPart(supply.design, "test-load", { x: 400, y: 0 });
+    const hub = addPart(load.design, "test-hub", { x: 0, y: 300 });
+    d = hub.design;
+    if (cabled) d = addCable(d, { part: supply.partId!, port: "usb" }, { part: load.partId!, port: "usb" }).design;
+    return { design: d, supply: supply.partId!, load: load.partId!, hub: hub.partId! };
+  }
+
+  it("dragging from a port to a port adds one cable (one undo step)", async () => {
+    const { design, supply, load } = ported();
+    const { container, svg } = appSetup(design);
+    fireEvent.pointerDown(portEl(container, supply, "usb"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    expect(container.querySelector("[data-draft]")).not.toBeNull();
+    fireEvent.pointerMove(portEl(container, load, "usb"), ptr(300, 200));
+    expect(portEl(container, load, "usb")).toHaveAttribute("data-target", "true");
+    fireEvent.pointerUp(portEl(container, load, "usb"), ptr(300, 200));
+    expect(cableCount(container)).toBe(1);
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    const cable = container.querySelector("[data-cable]")!;
+    expect(cable).toHaveAttribute("role", "button");
+    expect(cable).toHaveAttribute("aria-label", "Cable: Test supply USB-C out to Test load USB-C in");
+    expect(cable).toHaveAttribute("data-selected", "true");
+    // Both sockets now show as plugged in.
+    expect(portEl(container, supply, "usb").querySelector("rect")).not.toHaveAttribute("stroke-dasharray");
+    await userEvent.click(undoBtn());
+    expect(cableCount(container)).toBe(0);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("keyboard: Enter on a port, then another, adds a cable", async () => {
+    const user = userEvent.setup();
+    const { design, supply } = ported();
+    const { container } = appSetup(design);
+    act(() => screen.getByRole("button", { name: "USB-C out port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent("Choose the other port");
+    expect(portEl(container, supply, "usb")).toHaveAttribute("aria-pressed", "true");
+    act(() => screen.getByRole("button", { name: "USB-C in port" }).focus());
+    await user.keyboard(" ");
+    expect(cableCount(container)).toBe(1);
+    expect(status()).toHaveTextContent("Cable added from Test supply USB-C out to Test load USB-C in.");
+    expect(portEl(container, supply, "usb")).toHaveAttribute("aria-pressed", "false");
+    await user.click(undoBtn());
+    expect(cableCount(container)).toBe(0);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("port to pin is refused with the message", async () => {
+    const user = userEvent.setup();
+    const { design, supply, load } = ported();
+    const { container, svg } = appSetup(design);
+    const message = "Ports connect to ports, pins to pins.";
+    // Keyboard, port first.
+    act(() => screen.getByRole("button", { name: "USB-C out port" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "Test load, pin GND" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent(message);
+    // Keyboard, pin first.
+    act(() => screen.getByRole("button", { name: "Test supply, pin OUT" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "USB-C in port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent(message);
+    expect(screen.getByRole("button", { name: "USB-C in port" })).toHaveAttribute("aria-pressed", "false");
+    // Dragging either way: no drop target, nothing added.
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.pointerDown(portEl(container, supply, "usb"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.pointerMove(pinEl(container, load, "gnd"), ptr(300, 200));
+    expect(pinEl(container, load, "gnd")).not.toHaveAttribute("data-target");
+    fireEvent.pointerUp(pinEl(container, load, "gnd"), ptr(300, 200));
+    fireEvent.pointerDown(pinEl(container, supply, "out"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.pointerMove(portEl(container, load, "usb"), ptr(300, 200));
+    expect(portEl(container, load, "usb")).not.toHaveAttribute("data-target");
+    fireEvent.pointerUp(portEl(container, load, "usb"), ptr(300, 200));
+    expect(status()).toHaveTextContent(message);
+    expect(cableCount(container)).toBe(0);
+    expect(wireCount(container)).toBe(0);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("a busy port is refused with the message", async () => {
+    const user = userEvent.setup();
+    const { design, hub, load } = ported(true);
+    const { container, svg } = appSetup(design);
+    act(() => screen.getByRole("button", { name: "USB-C a port" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "USB-C in port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent("That port already has a cable.");
+    expect(cableCount(container)).toBe(1);
+    // Escape a pending cable, then drag onto the busy port: it says the same.
+    act(() => screen.getByRole("button", { name: "USB-C b port" }).focus());
+    await user.keyboard("{Enter}{Escape}");
+    expect(status()).toHaveTextContent("Cable cancelled.");
+    act(() => (document.activeElement as HTMLElement).blur());
+    fireEvent.pointerDown(portEl(container, hub, "b"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.pointerMove(portEl(container, load, "usb"), ptr(300, 200));
+    expect(portEl(container, load, "usb")).not.toHaveAttribute("data-target");
+    fireEvent.pointerUp(portEl(container, load, "usb"), ptr(300, 200));
+    expect(status()).toHaveTextContent("That port already has a cable.");
+    expect(cableCount(container)).toBe(1);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("Delete removes a selected cable", async () => {
+    const { design } = ported(true);
+    const { container } = appSetup(design);
+    const id = design.cables[0].id;
+    const hit = container.querySelector(`[data-cable="${id}"] [data-hit]`)!;
+    fireEvent.pointerDown(hit, ptr(1, 1));
+    fireEvent.pointerUp(hit, ptr(1, 1));
+    expect(container.querySelector(`[data-cable="${id}"]`)).toHaveAttribute("data-selected", "true");
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(container.querySelector(`[data-cable="${id}"]`)).toBeNull();
+    await userEvent.click(undoBtn());
+    expect(container.querySelector(`[data-cable="${id}"]`)).not.toBeNull();
+  });
+
+  it("read-only: no cables can be made", async () => {
+    const user = userEvent.setup();
+    const { design, supply, load } = ported();
+    const { container, svg, props } = diagramSetup({ design, readOnly: true });
+    fireEvent.pointerDown(portEl(container, supply, "usb"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    expect(container.querySelector("[data-draft]")).toBeNull();
+    fireEvent.pointerUp(portEl(container, load, "usb"), ptr(300, 200));
+    expect(props.onSelect).toHaveBeenLastCalledWith({ kind: "port", ref: { part: supply, port: "usb" } });
+    act(() => screen.getByRole("button", { name: "USB-C out port" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "USB-C in port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(props.onApply).not.toHaveBeenCalled();
+    // Nor deleted.
+    const cabled = ported(true).design;
+    const ro = diagramSetup({ design: cabled, readOnly: true, selection: { kind: "cable", id: cabled.cables[0].id } });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(ro.props.onApply).not.toHaveBeenCalled();
+  });
+
+  it("a cable is drawn above the wires and below the parts, named only when zoomed in", () => {
+    const { design } = ported(true);
+    const controls = createRef<DiagramControls>();
+    const { container } = diagramSetup({ design, controls });
+    const layers = [...container.querySelectorAll("[data-layer]")].map((l) => l.getAttribute("data-layer"));
+    expect(layers).toEqual(["wires", "cables", "parts"]);
+    const cable = () => container.querySelector("[data-cable]")!;
+    // No fixture cable type joins two USB-C ports, so it is just "Cable".
+    expect(cable().querySelector("[data-label]")).toHaveTextContent("Cable");
+    act(() => controls.current!.zoomOut()); // 0.8
+    expect(cable().querySelector("[data-label]")).not.toBeNull();
+    act(() => controls.current!.zoomOut()); // 0.64
+    expect(cable().querySelector("[data-label]")).toBeNull();
+  });
+});

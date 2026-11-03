@@ -174,12 +174,18 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .diagram-canvas.is-readonly [data-part] { cursor: pointer; }
 .diagram-canvas [data-pin] { cursor: crosshair; }
 .diagram-canvas [data-wire] { cursor: pointer; }
+.diagram-canvas [data-cable] { cursor: pointer; }
+.diagram-canvas [data-port] { cursor: crosshair; }
+/* A focused cable shows the selection halo along its hit line. */
+.diagram-canvas [data-cable]:focus { outline: none; }
+.diagram-canvas [data-cable]:focus-visible [data-hit] { stroke: var(--accent); stroke-opacity: 0.3; }
 /* Pins: the ring shows keyboard focus (SVG outlines are unreliable). */
 .diagram-canvas [data-pin]:focus { outline: none; }
 .diagram-canvas [data-port]:focus-visible { outline: none; }
 .diagram-canvas [data-port]:focus-visible .port-pill { stroke: var(--accent); stroke-width: 2.5; }
 .diagram-canvas [data-pin]:focus-visible .pin-ring { stroke: var(--accent); stroke-width: 2.5; }
-.diagram-canvas.is-readonly [data-pin] { cursor: pointer; }
+.diagram-canvas.is-readonly [data-pin],
+.diagram-canvas.is-readonly [data-port] { cursor: pointer; }
 /* The part's header is its keyboard "select part" button; focus outlines it. */
 .diagram-canvas .part-select { outline: none; }
 .diagram-canvas .part-select:focus-visible { stroke: var(--accent); stroke-width: 2.5; }

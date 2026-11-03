@@ -1,16 +1,27 @@
-// The wiring diagram: part boxes and wires on a pan/zoom canvas. Parts can be
-// dragged to move them (one undo step per drag). Dragging from a pin to
+// The wiring diagram: part boxes, wires and cables on a pan/zoom canvas. Parts
+// can be dragged to move them (one undo step per drag). Dragging from a pin to
 // another pin adds a wire; so does Enter/Space on one pin, then on another.
-// Pins carry data-pin="<partId>:<pinId>".
+// Ports work the same way and add a cable. Pins carry
+// data-pin="<partId>:<pinId>", ports data-port="<partId>:<portId>".
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
-import { addWire, deleteCable, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
-import type { Design, PinRef } from "../design/types";
+import {
+  addCable,
+  addWire,
+  CABLES_LIMIT_MESSAGE,
+  deleteCable,
+  deletePart,
+  deleteWire,
+  movePart,
+  WIRES_LIMIT_MESSAGE,
+} from "../design/commands";
+import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { designBounds, pinPoint, usedPortsByPart } from "./layout";
+import { CableView, cableShape, portName } from "./CableView";
+import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
@@ -47,6 +58,8 @@ export type DiagramControls = {
 };
 
 type Point = { x: number; y: number };
+/** One end of a connection being made: a pin (for a wire) or a port (for a cable). */
+type End = { kind: "pin"; ref: PinRef } | { kind: "port"; ref: PortRef };
 type Gesture =
   | { kind: "pan"; pointerId: number; start: Point; view: Viewport; moved: boolean }
   | {
@@ -60,34 +73,54 @@ type Gesture =
       expected: Design; // the design we last asked for; anything else means it changed under us
       moved: boolean;
     }
-  | { kind: "wire"; pointerId: number; from: PinRef; start: Point; moved: boolean };
+  | { kind: "connect"; pointerId: number; from: End; start: Point; moved: boolean }; // a wire or cable
 
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
 const SNAP = 10;
 const BUTTON_ZOOM = 1.25;
 const snap = (n: number) => Math.round(n / SNAP) * SNAP;
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= DRAG_THRESHOLD;
+const LABEL_ZOOM = 0.75; // cable names show from this zoom up
+const MIXED_MESSAGE = "Ports connect to ports, pins to pins.";
+const BUSY_MESSAGE = "That port already has a cable.";
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
-const refKey = (r: PinRef) => `${r.part}:${r.pin}`;
+const sameEnd = (a: End, b: End) =>
+  a.kind === "pin"
+    ? b.kind === "pin" && sameRef(a.ref, b.ref)
+    : b.kind === "port" && a.ref.part === b.ref.part && a.ref.port === b.ref.port;
+const endId = (e: End) => (e.kind === "pin" ? e.ref.pin : e.ref.port);
+const ENDS = "[data-pin], [data-port]";
 
-function refOf(el: Element | null | undefined): PinRef | null {
-  const v = el?.getAttribute("data-pin");
+/** The pin or port an element is, if any. */
+function endOf(el: Element | null | undefined): End | null {
+  const pin = el?.getAttribute("data-pin");
+  const v = pin ?? el?.getAttribute("data-port");
   const i = v ? v.indexOf(":") : -1;
-  return v && i > 0 ? { part: v.slice(0, i), pin: v.slice(i + 1) } : null;
+  if (!v || i <= 0) return null;
+  const part = v.slice(0, i);
+  const id = v.slice(i + 1);
+  return pin ? { kind: "pin", ref: { part, pin: id } } : { kind: "port", ref: { part, port: id } };
 }
 
 /**
- * The pin under the pointer. With pointer capture the event's target is the
- * canvas, so ask the document what's at that point; fall back to the target
- * (jsdom has no layout, and without capture the target is what's under it).
+ * The pin or port under the pointer. With pointer capture the event's target
+ * is the canvas, so ask the document what's at that point; fall back to the
+ * target (jsdom has no layout, and without capture the target is what's under it).
  */
-function pinAt(e: { clientX: number; clientY: number; target: EventTarget }): PinRef | null {
+function endAt(e: { clientX: number; clientY: number; target: EventTarget }): End | null {
   const hit = typeof document.elementFromPoint === "function" ? document.elementFromPoint(e.clientX, e.clientY) : null;
   const target = e.target instanceof Element ? e.target : null;
-  return refOf(hit?.closest("[data-pin]") ?? target?.closest("[data-pin]"));
+  return endOf(hit?.closest(ENDS) ?? target?.closest(ENDS));
 }
 
-const canWire = (d: Design, a: PinRef, b: PinRef) => addWire(d, a, b).wireId !== null;
+/** Would joining these two ends add a wire or a cable? */
+function canConnect(d: Design, a: End, b: End): boolean {
+  if (a.kind === "pin" && b.kind === "pin") return addWire(d, a.ref, b.ref).wireId !== null;
+  if (a.kind === "port" && b.kind === "port") return addCable(d, a.ref, b.ref).cableId !== null;
+  return false;
+}
+
+const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoint(d, e.ref) : portPoint(d, e.ref));
 
 export function Diagram(props: DiagramProps) {
   const { design, warnings, selection, highlight, readOnly } = props;
@@ -98,19 +131,19 @@ export function Diagram(props: DiagramProps) {
   const [panning, setPanning] = useState(false);
   // A part is being dragged: wires take the cheap route until it's dropped.
   const [dragging, setDragging] = useState(false);
-  // A wire being dragged: the live line (canvas points) and the pin it would land on.
+  // A wire or cable being dragged: the live line (canvas points) and the end it would land on.
   const [draft, setDraft] = useState<{ from: Point; to: Point } | null>(null);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
-  // Keyboard wiring: the first pin, waiting for the second.
-  const [pending, setPendingState] = useState<PinRef | null>(null);
-  const pendingRef = useRef<PinRef | null>(null);
+  const [dropTarget, setDropTarget] = useState<End | null>(null);
+  // Keyboard wiring: the first pin or port, waiting for the second.
+  const [pending, setPendingState] = useState<End | null>(null);
+  const pendingRef = useRef<End | null>(null);
   const [tabStops, setTabStops] = useState<Record<string, string>>({});
   const [announcement, setAnnouncement] = useState("");
   const [cardFocus, setCardFocus] = useState(0); // bumped to focus the selection card
   const propsRef = useRef(props);
   propsRef.current = props;
 
-  const setPending = useCallback((r: PinRef | null) => {
+  const setPending = useCallback((r: End | null) => {
     pendingRef.current = r;
     setPendingState(r);
   }, []);
@@ -197,8 +230,8 @@ export function Diagram(props: DiagramProps) {
           cancelGesture();
         } else if (pendingRef.current) {
           e.preventDefault();
+          setAnnouncement(pendingRef.current.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
           setPending(null);
-          setAnnouncement("Wire cancelled.");
         }
         return;
       }
@@ -232,19 +265,24 @@ export function Diagram(props: DiagramProps) {
     if (e.button !== 0 || gesture.current) return;
     const target = e.target as Element;
     const p = local(e);
-    const from = refOf(target.closest("[data-pin]"));
+    const from = endOf(target.closest(ENDS));
     if (from) {
       if (readOnly) {
-        props.onSelect({ kind: "pin", ref: from });
+        props.onSelect(from);
         return;
       }
-      gesture.current = { kind: "wire", pointerId: e.pointerId, from, start: p, moved: false };
+      gesture.current = { kind: "connect", pointerId: e.pointerId, from, start: p, moved: false };
       capture(e);
       return;
     }
     const wire = target.closest("[data-wire]");
     if (wire) {
       props.onSelect({ kind: "wire", id: wire.getAttribute("data-wire")! });
+      return;
+    }
+    const cable = target.closest("[data-cable]");
+    if (cable) {
+      props.onSelect({ kind: "cable", id: cable.getAttribute("data-cable")! });
       return;
     }
     const partEl = target.closest("[data-part]");
@@ -283,12 +321,12 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     const c = screenToCanvas(viewRef.current, p);
-    if (g.kind === "wire") {
-      const start = pinPoint(design, g.from);
-      if (!start) return cancelGesture(); // the pin went away (undo)
+    if (g.kind === "connect") {
+      const start = endPoint(design, g.from);
+      if (!start) return cancelGesture(); // the pin or port went away (undo)
       setDraft({ from: start, to: c });
-      const over = pinAt(e);
-      setDropTarget(over && canWire(design, g.from, over) ? refKey(over) : null);
+      const over = endAt(e);
+      setDropTarget(over && canConnect(design, g.from, over) ? over : null);
       return;
     }
     const to = { x: snap(g.origin.x + c.x - g.startCanvas.x), y: snap(g.origin.y + c.y - g.startCanvas.y) };
@@ -303,16 +341,28 @@ export function Diagram(props: DiagramProps) {
     if (!g || e.pointerId !== g.pointerId) return;
     if (g.kind === "pan" && !g.moved) props.onSelect(null);
     if (g.kind === "move" && g.moved) props.onCommit();
-    if (g.kind === "wire") {
-      const to = g.moved ? pinAt(e) : null;
-      if (!g.moved) props.onSelect({ kind: "pin", ref: g.from });
-      else if (to) {
-        const r = addWire(design, g.from, to); // a no-op for self and duplicate wires
+    if (g.kind === "connect") {
+      const to = g.moved ? endAt(e) : null;
+      const from = g.from;
+      if (!g.moved) props.onSelect(from);
+      else if (to && from.kind !== to.kind) setAnnouncement(MIXED_MESSAGE);
+      else if (to?.kind === "pin" && from.kind === "pin") {
+        const r = addWire(design, from.ref, to.ref); // a no-op for self and duplicate wires
         if (r.wireId) {
           props.onApply(r.design);
           props.onSelect({ kind: "wire", id: r.wireId });
         } else if (r.atLimit) {
           props.onNotice?.(WIRES_LIMIT_MESSAGE);
+        }
+      } else if (to?.kind === "port" && from.kind === "port") {
+        const r = addCable(design, from.ref, to.ref); // a no-op for the same port or part
+        if (r.cableId) {
+          props.onApply(r.design);
+          props.onSelect({ kind: "cable", id: r.cableId });
+        } else if (r.atLimit) {
+          props.onNotice?.(CABLES_LIMIT_MESSAGE);
+        } else if (r.busy) {
+          setAnnouncement(BUSY_MESSAGE);
         }
       }
     }
@@ -326,23 +376,29 @@ export function Diagram(props: DiagramProps) {
     if (gesture.current && e.pointerId === gesture.current.pointerId) cancelGesture();
   };
 
-  /** Enter/Space on a pin: start a wire, or finish the one waiting. */
-  const activatePin = (ref: PinRef) => {
+  /** Enter/Space on a pin or port: start a wire or cable, or finish the one waiting. */
+  const activateEnd = (end: End) => {
     if (readOnly) {
-      props.onSelect({ kind: "pin", ref });
+      props.onSelect(end);
       return;
     }
     const first = pendingRef.current;
     if (!first) {
-      setPending(ref);
-      setAnnouncement("Choose the other pin. Press Escape to cancel.");
+      setPending(end);
+      setAnnouncement(`Choose the other ${end.kind}. Press Escape to cancel.`);
       return;
     }
     setPending(null);
-    if (sameRef(first, ref)) {
-      setAnnouncement("Wire cancelled.");
+    if (sameEnd(first, end)) {
+      setAnnouncement(end.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
       return;
     }
+    if (first.kind === "pin" && end.kind === "pin") wirePins(first.ref, end.ref);
+    else if (first.kind === "port" && end.kind === "port") cablePorts(first.ref, end.ref);
+    else setAnnouncement(MIXED_MESSAGE);
+  };
+
+  const wirePins = (first: PinRef, ref: PinRef) => {
     const r = addWire(design, first, ref);
     if (r.atLimit) {
       // The app's notice is announced itself; say it here only without one.
@@ -362,6 +418,26 @@ export function Diagram(props: DiagramProps) {
     setAnnouncement(`Wire added from ${pinName(design, first)} to ${pinName(design, ref)}.`);
   };
 
+  const cablePorts = (first: PortRef, ref: PortRef) => {
+    const r = addCable(design, first, ref);
+    if (r.atLimit) {
+      if (props.onNotice) props.onNotice(CABLES_LIMIT_MESSAGE);
+      setAnnouncement(props.onNotice ? "" : CABLES_LIMIT_MESSAGE);
+      return;
+    }
+    if (r.busy) {
+      setAnnouncement(BUSY_MESSAGE);
+      return;
+    }
+    if (!r.cableId) {
+      setAnnouncement("Couldn't add that cable.");
+      return;
+    }
+    props.onApply(r.design);
+    props.onSelect({ kind: "cable", id: r.cableId });
+    setAnnouncement(`Cable added from ${portName(design, first)} to ${portName(design, ref)}.`);
+  };
+
   const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
     // A part's header button: select the part and move into its card.
     const partBtn = (e.target as Element).closest("[data-part-select]");
@@ -374,14 +450,21 @@ export function Diagram(props: DiagramProps) {
       }
       return;
     }
-    const el = (e.target as Element).closest("[data-pin]");
-    const ref = refOf(el);
-    if (!el || !ref) return;
-    if (e.key === "Enter" || e.key === " ") {
+    const cable = (e.target as Element).closest("[data-cable]");
+    if (cable && (e.key === "Enter" || e.key === " ")) {
       e.preventDefault();
-      activatePin(ref);
+      props.onSelect({ kind: "cable", id: cable.getAttribute("data-cable")! });
       return;
     }
+    const el = (e.target as Element).closest(ENDS);
+    const end = endOf(el);
+    if (!el || !end) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      activateEnd(end);
+      return;
+    }
+    if (end.kind === "port") return; // each port is its own tab stop
     // Roving tabindex: arrows move between this part's pins.
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
     if (step === undefined && e.key !== "Home" && e.key !== "End") return;
@@ -393,10 +476,13 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onFocus = (e: FocusEvent<SVGSVGElement>) => {
-    const ref = refOf((e.target as Element).closest("[data-pin]"));
-    if (!ref) return;
-    setTabStops((s) => (s[ref.part] === ref.pin ? s : { ...s, [ref.part]: ref.pin }));
-    props.onSelect({ kind: "pin", ref });
+    const end = endOf((e.target as Element).closest(ENDS));
+    if (!end) return;
+    if (end.kind === "pin") {
+      const { ref } = end;
+      setTabStops((s) => (s[ref.part] === ref.pin ? s : { ...s, [ref.part]: ref.pin }));
+    }
+    props.onSelect(end);
   };
 
   const zoomBy = useCallback(
@@ -461,6 +547,23 @@ export function Diagram(props: DiagramProps) {
               );
             })}
           </g>
+          <g data-layer="cables">
+            {design.cables.map((c) => {
+              const shape = cableShape(design, c);
+              if (!shape) return null;
+              return (
+                <CableView
+                  key={c.id}
+                  id={c.id}
+                  {...shape}
+                  showLabel={view.zoom >= LABEL_ZOOM}
+                  selected={selection?.kind === "cable" && selection.id === c.id}
+                  highlighted={hiWires.has(c.id)}
+                  warning={warnWires.has(c.id)}
+                />
+              );
+            })}
+          </g>
           <g data-layer="parts">
             {design.parts.map((p) => (
               <PartBox
@@ -472,8 +575,10 @@ export function Diagram(props: DiagramProps) {
                 usedPorts={usedPorts.get(p.id)}
                 interaction={{
                   tabStop: tabStops[p.id] ?? null,
-                  pending: pending?.part === p.id ? pending.pin : null,
-                  target: dropTarget?.startsWith(`${p.id}:`) ? dropTarget.slice(p.id.length + 1) : null,
+                  pending: pending?.kind === "pin" && pending.ref.part === p.id ? endId(pending) : null,
+                  target: dropTarget?.kind === "pin" && dropTarget.ref.part === p.id ? endId(dropTarget) : null,
+                  pendingPort: pending?.kind === "port" && pending.ref.part === p.id ? endId(pending) : null,
+                  targetPort: dropTarget?.kind === "port" && dropTarget.ref.part === p.id ? endId(dropTarget) : null,
                 }}
               />
             ))}

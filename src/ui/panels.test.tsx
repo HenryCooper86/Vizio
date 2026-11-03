@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { runChecks } from "../checks";
-import { addPart, addWire } from "../design/commands";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
+import { addCable, addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
@@ -186,5 +187,30 @@ describe("warnings", () => {
     expect(badge).toHaveFocus();
     act(() => {});
     fireEvent.keyDown(document.body, { key: "Escape" });
+  });
+});
+
+describe("warnings on cables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  it("a warning on a cable's net highlights the cable and selects it on click", async () => {
+    // A 15-pin camera ribbon in a 22-pin socket: the plug doesn't fit.
+    let d = newDesign("Ribbon");
+    const board = addPart(d, "test-board", { x: 0, y: 0 });
+    const cam = addPart(board.design, "test-camera", { x: 400, y: 0 });
+    const c = addCable(cam.design, { part: board.partId!, port: "cam0" }, { part: cam.partId!, port: "cam" });
+    d = c.design;
+    const warning = runChecks(d).find((w) => w.wires[0] === c.cableId)!;
+    expect(warning).toBeDefined();
+    const { container } = setup(d);
+    const cable = () => container.querySelector(`[data-cable="${c.cableId}"]`)!;
+    expect(cable()).toHaveAttribute("data-warning", "true");
+    expect(cable()).not.toHaveAttribute("data-highlighted");
+    await userEvent.click(screen.getByRole("button", { name: /problem/ }));
+    const list = screen.getByRole("region", { name: "Warnings" });
+    await userEvent.click(within(list).getByText(warning.what).closest("button")!);
+    expect(cable()).toHaveAttribute("data-highlighted", "true");
+    expect(cable()).toHaveAttribute("data-selected", "true");
   });
 });

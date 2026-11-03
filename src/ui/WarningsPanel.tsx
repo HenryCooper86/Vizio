@@ -1,9 +1,11 @@
 // The warnings badge and its list. Clicking an item points at the problem on
-// the diagram (highlight) and selects its first wire, else its first part.
+// the diagram (highlight) and selects its first wire or cable, else its first
+// part. A warning's `wires` hold wire ids, then cable ids.
 
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
+import type { Cable } from "../design/types";
 import type { Selection } from "./useDesign";
 
 export const WARNINGS_FOOTER = "These checks catch common mistakes. They don't guarantee a design is safe.";
@@ -17,11 +19,12 @@ export function badgeText(problems: number, todos: number): string {
 
 type Props = {
   warnings: Warning[];
+  cables: readonly Cable[]; // to tell a warning's cable ids from its wire ids
   onHighlight(h: { parts: string[]; wires: string[] } | null): void;
   onSelect(s: Selection): void;
 };
 
-export function WarningsPanel({ warnings, onHighlight, onSelect }: Props) {
+export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const badge = useRef<HTMLButtonElement>(null);
@@ -49,7 +52,8 @@ export function WarningsPanel({ warnings, onHighlight, onSelect }: Props) {
   };
   const pick = (w: Warning) => {
     setActiveId(w.id);
-    if (w.wires[0]) onSelect({ kind: "wire", id: w.wires[0] });
+    const first = w.wires[0];
+    if (first) onSelect({ kind: cables.some((c) => c.id === first) ? "cable" : "wire", id: first });
     else if (w.parts[0]) onSelect({ kind: "part", id: w.parts[0] });
   };
 
