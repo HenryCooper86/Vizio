@@ -635,6 +635,71 @@ describe("pin-capability: the RDK S100's SW6 levers", () => {
   });
 });
 
+// The LD19 LiDAR on an RDK X5, wired as LDROBOT wires it to a Raspberry Pi:
+// Tx → the board's UART RX, PWM → a PWM pin (or ground), P5V → 5V, GND → GND.
+describe("LD19 LiDAR on an RDK X5", () => {
+  function wired() {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "tx"], [x5, "pin10"]);
+    b.wire([lidar, "p5v"], [x5, "pin2"]);
+    b.wire([lidar, "gnd"], [x5, "pin6"]);
+    return { b, x5, lidar };
+  }
+
+  it("gives no warnings on UART RX, 5V and GND", () => {
+    expect(runChecks(wired().b.design)).toEqual([]);
+  });
+
+  it("gives no warnings with PWM on a PWM pin or on ground", () => {
+    const onPwm = wired();
+    onPwm.b.wire([onPwm.lidar, "pwm"], [onPwm.x5, "pin32"]);
+    expect(runChecks(onPwm.b.design)).toEqual([]);
+    const grounded = wired();
+    grounded.b.wire([grounded.lidar, "pwm"], [grounded.x5, "pin9"]);
+    expect(runChecks(grounded.b.design)).toEqual([]);
+  });
+
+  it("fires pin-capability for PWM on a pin without PWM", () => {
+    const { b, x5, lidar } = wired();
+    const w = b.wire([lidar, "pwm"], [x5, "pin11"]);
+    const found = runChecks(b.design);
+    expect(found).toHaveLength(1);
+    const [p] = found;
+    expect(p.rule).toBe("pin-capability");
+    expect(p.what).toBe(
+      "LD19 LiDAR's PWM is on RDK X5's GPIO17 (pin 11), which isn't a PWM pin.",
+    );
+    expect(p.wires).toEqual([w]);
+  });
+
+  it("fires voltage-mismatch for a 5 V board driving PWM", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "p5v"], [uno, "5v"]);
+    b.wire([lidar, "gnd"], [uno, "gnd1"]);
+    b.wire([lidar, "tx"], [uno, "d0"]);
+    b.wire([lidar, "pwm"], [uno, "d9"]);
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["voltage-mismatch"]);
+    expect(found[0].what).toContain("D9");
+    expect(found[0].what).toContain("PWM");
+  });
+
+  it("fits the X5's 500 mA 5V budget alone (300 mA at start-up), but two don't", () => {
+    const { b, x5 } = wired();
+    const second = b.add("ld19-lidar");
+    b.wire([second, "tx"], [x5, "pin8"]);
+    b.wire([second, "p5v"], [x5, "pin4"]);
+    b.wire([second, "gnd"], [x5, "pin14"]);
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["too-much-current"]);
+    expect(found[0].what).toContain("600");
+  });
+});
+
 describe("warning copy", () => {
   it("keeps every field to one short sentence", () => {
     const b = builder();

@@ -4,6 +4,7 @@ import { arduinoUno } from "./defs/arduino-uno";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
 import { hcSr04 } from "./defs/hc-sr04";
 import { l298n } from "./defs/l298n";
+import { ld19Lidar } from "./defs/ld19-lidar";
 import { levelShifterBss138 } from "./defs/level-shifter-bss138";
 import { lipo2s } from "./defs/lipo-2s";
 import { lm2596 } from "./defs/lm2596";
@@ -50,6 +51,7 @@ export const CATALOG: PartDef[] = [
   rdkX3CameraRs400w,
   rdkX3CameraRs800w,
   rdkStereoCamera,
+  ld19Lidar,
   aaPack4,
   aaPack6,
   lipo2s,

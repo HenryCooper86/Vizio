@@ -196,6 +196,7 @@ describe("part catalog", () => {
         "rdk-x3-camera-adapter",
         "rdk-x5-power-adapter",
         "rdk-x5-poe-module",
+        "ld19-lidar",
       ].sort(),
     );
   });
@@ -1467,6 +1468,38 @@ describe("sensor facts", () => {
     ]);
   });
 
+  it("ld19 lidar", () => {
+    const part = getPart("ld19-lidar")!;
+    expect(part.name).toBe("LD19 LiDAR");
+    expect(part.category).toBe("Sensors");
+    expect(part.description).toMatch(/LDROBOT LD19/);
+    expect(part.settings).toBeUndefined();
+    expect(part.ports).toBeUndefined();
+    // The datasheet's four pins, in its order, labelled as printed.
+    expect(pinsOf("ld19-lidar").map((p) => [p.id, p.label, p.kind])).toEqual([
+      ["tx", "Tx", "output"],
+      ["pwm", "PWM", "input"],
+      ["gnd", "GND", "ground"],
+      ["p5v", "P5V", "power-in"],
+    ]);
+    const tx = pinOf("ld19-lidar", "tx");
+    expect(logicVolts(tx)).toBe(3.3);
+    expect(tx.required).toBe(true);
+    const pwm = pinOf("ld19-lidar", "pwm");
+    expect(logicVolts(pwm)).toBe(3.3);
+    expect(pwm.tolerant5V).toBe(false);
+    expect(pwm.needs).toEqual(["pwm"]);
+    expect(pwm.required).toBeFalsy();
+    const required = pinsOf("ld19-lidar")
+      .filter((p) => p.required)
+      .map((p) => p.id)
+      .sort();
+    expect(required).toEqual(["gnd", "p5v", "tx"]);
+    expect(searchParts("lidar").map((p) => p.id)).toEqual(["ld19-lidar"]);
+    expect(searchParts("ldrobot").map((p) => p.id)).toEqual(["ld19-lidar"]);
+    expect(part.keywords).not.toContain("d500");
+  });
+
   it("mpu6050 gy-521", () => {
     expect(getPart("mpu6050-gy521")!.category).toBe("Sensors");
     const sda = pinOf("mpu6050-gy521", "sda");
@@ -2228,6 +2261,11 @@ describe("pinned figures", () => {
       "mpu6050-gy521 [] xcl.logic": "3.3",
       "mpu6050-gy521 [] ad0.logic": "3.3",
       "mpu6050-gy521 [] int.logic": "3.3",
+      "ld19-lidar [] tx.logic": "3.3",
+      "ld19-lidar [] pwm.logic": "3.3",
+      "ld19-lidar [] p5v.minInVolts": "4.5",
+      "ld19-lidar [] p5v.maxInVolts": "5.5",
+      "ld19-lidar [] p5v.drawMa": "300",
       "aa-pack-4 [cells=alkaline] plus.volts": "6",
       "aa-pack-4 [cells=alkaline] plus.maxCurrentMa": "1000e",
       "aa-pack-4 [cells=nimh] plus.volts": "4.8",
