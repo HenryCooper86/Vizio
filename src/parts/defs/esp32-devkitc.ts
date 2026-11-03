@@ -15,6 +15,10 @@ const SCHEMATIC =
 const ESP32 = "https://documentation.espressif.com/esp32_datasheet_en.pdf";
 const WROOM =
   "https://documentation.espressif.com/esp32-wroom-32_datasheet_en.pdf";
+// Espressif's ESP32 Technical Reference Manual (v5.9), chapter 6, "IO MUX and
+// GPIO Matrix".
+const TRM =
+  "https://documentation.espressif.com/esp32_technical_reference_manual_en.pdf";
 // Default pin numbers in the Arduino core for ESP32 (variants/esp32).
 const ARDUINO_PINS =
   "https://github.com/espressif/arduino-esp32/blob/master/variants/esp32/pins_arduino.h";
@@ -102,11 +106,29 @@ const LABELS: Record<number, string> = {
   39: "SVN (GPIO39)",
 };
 
+// Serial through the GPIO matrix (TRM chapter 6): "The GPIO Matrix is a
+// full-switching matrix between the peripheral input/output signals and the
+// pins. For input to the chip: Each of the 162 internal peripheral inputs can
+// select any GPIO pin as the input source. For output from the chip: The
+// output signal of each of the 34 GPIO pins can be from one of the 176
+// peripheral output signals" (§6.1). Inputs come "from one of the 34 GPIOs
+// (0-19, 21-23, 25-27, 32-39)" (§6.2.1); outputs go "to one of the 28 GPIOs
+// (0-19, 21-23, 25-27, 32-33)" (§6.3.1). The UARTs are among those signals:
+// "U0RXD_in … U0TXD_out", "U1RXD_in … U1TXD_out" and "U2RXD_in … U2TXD_out"
+// (Table 6.9-1). So every GPIO on the headers can be a serial RX, and every
+// one but the input-only GPIO34–39 a serial TX ("GPIO pins 34-39 are
+// input-only", §6.1 and the datasheet). The flash pins and EN are reserved,
+// so they get none. Strapping pins can be routed as on the chip; suggestions
+// list them last (src/checks/rules/shared.ts).
+const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
+const SERIAL_IN: Capability[] = ["uart-rx"];
+
 // Every pin that can output can also be a PWM pin: the LED PWM controller is
 // routed to any output-capable GPIO through the GPIO matrix (datasheet §4.8.8).
 // I²C and UART can be routed to any GPIO too, but sketches using the Arduino
 // core's defaults ("SDA = 21; SCL = 22; TX = 1; RX = 3") need these pins, so
-// only those carry the I²C/UART capability.
+// only those carry the I²C/UART capability. Serial elsewhere is `routable`
+// (above), so warnings accept it but suggest the defaults first.
 // Strapping pins 0, 2, 5, 12 and 15 are ordinary GPIOs here; GPIO12 pulled high
 // at boot selects 1.8 V flash and stops the board booting.
 function gpio(n: number, side: PinDef["side"]): PinDef {
@@ -124,6 +146,7 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     group: "gpio",
     side,
     caps,
+    routable: INPUT_ONLY.has(n) ? SERIAL_IN : SERIAL,
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,
@@ -234,7 +257,7 @@ export const esp32DevkitC: PartDef = {
     "board",
   ],
   priceUsd: 10,
-  sources: [GUIDE, SCHEMATIC, ESP32, WROOM, ARDUINO_PINS, AMS1117],
+  sources: [GUIDE, SCHEMATIC, ESP32, WROOM, ARDUINO_PINS, AMS1117, TRM],
   settings: [
     {
       id: "usb",

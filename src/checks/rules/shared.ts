@@ -165,11 +165,18 @@ const LAST: Record<string, Set<string>> = {
   "arduino-nano": new Set(["a6", "a7"]),
 };
 
+const UART: Capability[] = ["uart-tx", "uart-rx"];
+
 /**
  * A board's unwired io pins that have every capability in `caps`, best first:
  * ordinary pins before boot-sensitive ones, then the fewest extra
  * capabilities (so dedicated pins stay free),
  * at most `limit`, listed in label order. `more` says whether others were left out.
+ *
+ * Only a pin's fixed `caps` count, except for serial: when `caps` asks for a
+ * UART capability, pins the chip can route it to (`routable`, the ESP32's
+ * GPIO matrix) fit too. They rank after the pins that have it fixed, and are
+ * listed after them, so the board's default serial pins come first.
  */
 export function freePins(
   ctx: RuleContext,
@@ -179,23 +186,34 @@ export function freePins(
 ): { labels: string[]; more: boolean } {
   const wired = new Set<string>();
   for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
+  const serial = caps.some((c) => UART.includes(c));
+  const fixed = (pin: PinDef) => caps.every((c) => pin.caps?.includes(c));
+  const has = (pin: PinDef, c: Capability) =>
+    Boolean(pin.caps?.includes(c) || (serial && pin.routable?.includes(c)));
   const fits = pinsOfPart(ctx, partId).filter(
     (pin) =>
       pin.kind === "io" &&
       !wired.has(pinKey({ part: partId, pin: pin.id })) &&
-      caps.every((c) => pin.caps?.includes(c)) &&
+      caps.every((c) => has(pin, c)) &&
       !(pin.caps ?? []).some((c) => BUS.includes(c) && !caps.includes(c)),
   );
   const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
   const last = (pin: PinDef) => Number(LAST[type]?.has(pin.id) ?? false);
+  // 0 for every pin unless serial was asked for, so other suggestions are
+  // unchanged.
+  const routed = (pin: PinDef) => Number(!fixed(pin));
   const extra = (pin: PinDef) =>
     (pin.caps ?? []).filter((c) => !caps.includes(c)).length;
   const best = [...fits]
     .sort(
-      (a, b) => last(a) - last(b) || extra(a) - extra(b) || naturalLabel(a, b),
+      (a, b) =>
+        last(a) - last(b) ||
+        routed(a) - routed(b) ||
+        extra(a) - extra(b) ||
+        naturalLabel(a, b),
     )
     .slice(0, limit)
-    .sort(naturalLabel);
+    .sort((a, b) => routed(a) - routed(b) || naturalLabel(a, b));
   return { labels: best.map((p) => p.label), more: fits.length > limit };
 }
 

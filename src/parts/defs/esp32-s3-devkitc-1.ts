@@ -14,6 +14,10 @@ const SCHEMATIC =
 const ESP32S3 = "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf";
 const WROOM1 =
   "https://documentation.espressif.com/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf";
+// Espressif's ESP32-S3 Technical Reference Manual (v1.8), chapter 6, "IO MUX
+// and GPIO Matrix".
+const TRM =
+  "https://documentation.espressif.com/esp32-s3_technical_reference_manual_en.pdf";
 // Default pin numbers in the Arduino core for ESP32-S3 (variants/esp32s3).
 const ARDUINO_PINS =
   "https://github.com/espressif/arduino-esp32/blob/master/variants/esp32s3/pins_arduino.h";
@@ -103,12 +107,25 @@ const LABELS: Record<number, string> = {
   44: "RX (GPIO44)",
 };
 
+// Serial through the GPIO matrix (TRM chapter 6): "Through GPIO matrix, IO
+// MUX, and RTC IO MUX, peripheral input signals can be from any GPIO pin, and
+// peripheral output signals can be routed to any GPIO pin", and "the 45 GPIO
+// pins are numbered from 0 ~ 21 and 26 ~ 48. All these pins can be configured
+// either as input or output" (§6.1). The UARTs are among those signals:
+// "U0RXD_in … U0TXD_out", "U1RXD_in … U1TXD_out" and "U2RXD_in … U2TXD_out"
+// (Table 6.11-1). So every GPIO on the headers can be a serial TX or RX. The
+// octal PSRAM pins (35–37) and RST are reserved, so they get none; GPIO26–32
+// (the flash) aren't on the headers. Strapping pins can be routed as on the
+// chip; suggestions list them last (src/checks/rules/shared.ts).
+const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
+
 // Every GPIO can be a PWM pin: the pin layout marks each one "PWM Capable
 // Pin". I²C and UART can be routed to any GPIO too, but sketches using the
 // Arduino core's defaults ("TX = 43; RX = 44; SDA = 8; SCL = 9") need these
-// pins, so only those carry the I²C/UART capability. GPIO19/20 are also the
-// ESP32-S3 USB port's D−/D+, and GPIO38 drives the RGB LED (v1.1); they work
-// as GPIOs while that port or LED isn't in use.
+// pins, so only those carry the I²C/UART capability. Serial elsewhere is
+// `routable` (above), so warnings accept it but suggest the defaults first.
+// GPIO19/20 are also the ESP32-S3 USB port's D−/D+, and GPIO38 drives the RGB
+// LED (v1.1); they work as GPIOs while that port or LED isn't in use.
 function gpio(n: number, side: PinDef["side"]): PinDef {
   const id = `gpio${n}`;
   const label = LABELS[n] ?? `GPIO${n}`;
@@ -126,6 +143,7 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     group: "gpio",
     side,
     caps,
+    routable: SERIAL,
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,
@@ -209,7 +227,7 @@ export const esp32S3DevkitC1: PartDef = {
   // only distributor price found is DigiKey UK's £11.23 for the
   // ESP32-S3-DevKitC-1-N8R8 (about $15), so $15 is used.
   priceUsd: 15,
-  sources: [GUIDE, SCHEMATIC, ESP32S3, WROOM1, ARDUINO_PINS, SGM2212],
+  sources: [GUIDE, SCHEMATIC, ESP32S3, WROOM1, ARDUINO_PINS, SGM2212, TRM],
   settings: [
     {
       id: "usb",

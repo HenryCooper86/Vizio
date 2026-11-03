@@ -342,6 +342,18 @@ describe("board facts", () => {
     expect(pinOf("esp32-devkitc", "gpio22").caps).toContain("i2c-scl");
     expect(pinOf("esp32-devkitc", "gpio1").caps).toContain("uart-tx");
     expect(pinOf("esp32-devkitc", "gpio3").caps).toContain("uart-rx");
+    // Serial routes to any GPIO through the GPIO matrix. GPIO34–39 are
+    // input-only, so they can receive but not transmit. Flash pins and EN get
+    // nothing.
+    for (const p of io) {
+      const inputOnly = Number(p.id.slice(4)) >= 34;
+      expect(p.routable, p.id).toEqual(
+        inputOnly ? ["uart-rx"] : ["uart-tx", "uart-rx"],
+      );
+    }
+    for (const p of pins.filter((p) => p.kind !== "io")) {
+      expect(p.routable, p.id).toBeUndefined();
+    }
 
     for (const id of ["5v", "3v3"]) {
       const rail = pinOf("esp32-devkitc", id);
@@ -1345,6 +1357,14 @@ describe("board facts", () => {
     expect(withCap("i2c-scl")).toEqual([9]);
     expect(withCap("uart-tx")).toEqual([43]);
     expect(withCap("uart-rx")).toEqual([44]);
+    // Serial routes to any GPIO through the GPIO matrix; the PSRAM pins and
+    // RST get nothing.
+    for (const p of io) {
+      expect(p.routable, p.id).toEqual(["uart-tx", "uart-rx"]);
+    }
+    for (const p of pins.filter((p) => p.kind !== "io")) {
+      expect(p.routable, p.id).toBeUndefined();
+    }
 
     for (const p of ["3v3_1", "3v3_2", "5v"].map((p) => pinOf(id, p))) {
       expect(p.kind, p.id).toBe("power-rail");

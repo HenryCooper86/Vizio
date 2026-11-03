@@ -29,6 +29,10 @@ export type PinDef = {
   group: string; // layout grouping, e.g. "digital", "power", "analog"
   side: "left" | "right" | "top" | "bottom";
   caps?: Capability[]; // io pins
+  // io pins: capabilities the chip's routing matrix can give the pin besides
+  // its fixed `caps` (ESP32 serial on most GPIOs). Warnings accept them, but
+  // suggestions keep to `caps` except for serial (see freePins).
+  routable?: Capability[];
   logic?: Figure | { followsPin: string }; // io/input/output/shifted level in volts
   tolerant5V?: boolean; // io/input: accepts 5 V signals
   volts?: Figure; // power-out/power-rail nominal

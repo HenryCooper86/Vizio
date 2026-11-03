@@ -2501,6 +2501,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2521,6 +2524,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2541,6 +2547,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2561,6 +2570,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2583,6 +2595,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2605,6 +2621,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2626,6 +2646,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2647,6 +2671,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2668,6 +2696,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2689,6 +2721,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2710,6 +2746,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2738,6 +2778,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -2818,6 +2862,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2840,6 +2888,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2862,6 +2914,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2884,6 +2940,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2906,6 +2966,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2934,6 +2998,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2955,6 +3023,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2976,6 +3048,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -2997,6 +3073,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3018,6 +3098,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3039,6 +3123,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3060,6 +3148,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3081,6 +3173,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3102,6 +3198,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3182,6 +3282,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3202,6 +3305,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3222,6 +3328,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3242,6 +3351,9 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3264,6 +3376,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3286,6 +3402,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3307,6 +3427,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3328,6 +3452,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3349,6 +3477,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3370,6 +3502,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3391,6 +3527,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3419,6 +3559,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3499,6 +3643,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3521,6 +3669,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3543,6 +3695,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3565,6 +3721,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3587,6 +3747,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3615,6 +3779,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3636,6 +3804,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3657,6 +3829,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3678,6 +3854,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3699,6 +3879,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3720,6 +3904,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3741,6 +3929,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3762,6 +3954,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3783,6 +3979,10 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -3907,6 +4107,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3929,6 +4133,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3951,6 +4159,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3973,6 +4185,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -3994,6 +4210,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4015,6 +4235,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4036,6 +4260,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4057,6 +4285,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4080,6 +4312,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4102,6 +4338,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4123,6 +4363,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4146,6 +4390,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4168,6 +4416,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4189,6 +4441,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4210,6 +4466,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4231,6 +4491,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4252,6 +4516,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4319,6 +4587,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4341,6 +4613,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4363,6 +4639,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4385,6 +4665,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4406,6 +4690,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4427,6 +4715,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4448,6 +4740,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4469,6 +4765,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4490,6 +4790,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4532,6 +4836,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4553,6 +4861,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4574,6 +4886,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4595,6 +4911,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4616,6 +4936,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4637,6 +4961,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4658,6 +4986,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -4763,6 +5095,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4785,6 +5121,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4807,6 +5147,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4829,6 +5173,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4850,6 +5198,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4871,6 +5223,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4892,6 +5248,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4913,6 +5273,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4936,6 +5300,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4958,6 +5326,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -4979,6 +5351,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5002,6 +5378,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5024,6 +5404,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5045,6 +5429,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5066,6 +5454,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5087,6 +5479,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5108,6 +5504,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "left",
           "tolerant5V": false
         },
@@ -5175,6 +5575,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5197,6 +5601,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5219,6 +5627,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5241,6 +5653,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5262,6 +5678,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5283,6 +5703,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5304,6 +5728,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5325,6 +5753,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5346,6 +5778,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5388,6 +5824,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5409,6 +5849,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5430,6 +5874,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5451,6 +5899,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5472,6 +5924,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5493,6 +5949,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },
@@ -5514,6 +5974,10 @@
             "source": "https://documentation.espressif.com/esp32-s3_datasheet_en.pdf",
             "value": 20
           },
+          "routable": [
+            "uart-tx",
+            "uart-rx"
+          ],
           "side": "right",
           "tolerant5V": false
         },

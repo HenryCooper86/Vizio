@@ -1155,22 +1155,24 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     return { b, esp, adapter, bat, servos, cables };
   }
 
+  // On an Uno: the ESP32 can route serial to any GPIO, so it has no such pin
+  // (signal.test.ts covers that).
   it("the adapter's RX on a pin that isn't a serial RX warns", () => {
     const b = builder();
-    const esp = b.add("esp32-devkitc");
+    const uno = b.add("arduino-uno-r3");
     const adapter = b.add(ADAPTER);
-    b.wire([esp, "gpio1"], [adapter, "tx"]);
-    const w = b.wire([esp, "gpio18"], [adapter, "rx"]);
-    b.wire([esp, "gnd1"], [adapter, "gnd"]);
+    b.wire([uno, "d1"], [adapter, "tx"]);
+    const w = b.wire([uno, "d2"], [adapter, "rx"]);
+    b.wire([uno, "gnd1"], [adapter, "gnd"]);
     const found = runChecks(b.design).filter(
       (x) => x.rule === "pin-capability",
     );
     expect(found).toEqual([
       expect.objectContaining({
-        what: "Bus Servo Adapter (A)'s RX is on ESP32 DevKitC's IO18, which isn't a serial RX pin.",
-        why: "Bus Servo Adapter (A) sends serial data on RX, and IO18 can't receive it.",
-        fix: "Move the wire to a serial RX pin: RX (GPIO3).",
-        parts: [adapter, esp],
+        what: "Bus Servo Adapter (A)'s RX is on Arduino Uno R3's D2, which isn't a serial RX pin.",
+        why: "Bus Servo Adapter (A) sends serial data on RX, and D2 can't receive it.",
+        fix: "Move the wire to a serial RX pin: D0.",
+        parts: [adapter, uno],
         wires: [w],
       }),
     ]);
@@ -1270,17 +1272,18 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     ]);
   });
 
+  // On an Uno, for the same reason as the RX test above.
   it("the adapter's TX on a board pin with no serial TX is a pin-capability warning", () => {
     const b = builder();
-    const esp = b.add("esp32-devkitc");
+    const uno = b.add("arduino-uno-r3");
     const adapter = b.add(ADAPTER);
-    b.wire([esp, "gpio4"], [adapter, "tx"]);
+    b.wire([uno, "d4"], [adapter, "tx"]);
     expect(
       runChecks(b.design)
         .filter((w) => w.rule === "pin-capability")
         .map((w) => w.what),
     ).toEqual([
-      "Bus Servo Adapter (A)'s TX is on ESP32 DevKitC's IO4, which has no serial TX.",
+      "Bus Servo Adapter (A)'s TX is on Arduino Uno R3's D4, which has no serial TX.",
     ]);
   });
 

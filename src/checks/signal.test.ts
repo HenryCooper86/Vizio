@@ -801,6 +801,153 @@ describe("LD19 LiDAR on an RDK X5", () => {
   });
 });
 
+// The ESP32 and ESP32-S3 route a UART to most GPIOs through the GPIO matrix,
+// so serial works off the default pins too. ESP32 GPIO34–39 are input-only:
+// they can receive serial but never transmit it (R2).
+describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
+  function adapterOn(board: string, tx: string, rx: string) {
+    const b = builder();
+    const esp = b.add(board);
+    const adapter = b.add("bus-servo-adapter");
+    // The adapter's TX takes the board's serial TX; its RX feeds the board's
+    // serial RX.
+    b.wire([adapter, "tx"], [esp, tx]);
+    b.wire([adapter, "rx"], [esp, rx]);
+    return b.design;
+  }
+
+  it("a bus servo adapter on ESP32 IO18/IO19 gives no serial warning", () => {
+    const d = adapterOn("esp32-devkitc", "gpio18", "gpio19");
+    expect(ofRule(d, "pin-capability")).toEqual([]);
+  });
+
+  it("on the ESP32-S3 GPIO17/18, same", () => {
+    const d = adapterOn("esp32-s3-devkitc-1", "gpio17", "gpio18");
+    expect(ofRule(d, "pin-capability")).toEqual([]);
+  });
+
+  it("an LD19's Tx on ESP32 GPIO34 is fine (input-only RX), but the adapter's TX there warns: GPIO34 can't transmit", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "tx"], [esp, "gpio34"]);
+    expect(ofRule(b.design, "pin-capability")).toEqual([]);
+
+    const d = adapterOn("esp32-devkitc", "gpio35", "gpio36");
+    const found = ofRule(d, "pin-capability");
+    expect(found.map((w) => w.what)).toEqual([
+      "ESP32 DevKitC's IO35 is input-only, so it can't drive Bus Servo Adapter (A)'s TX.",
+    ]);
+  });
+
+  it("a serial fix on an ESP32 suggests the default UART pins first", () => {
+    // TX from the board: GPIO34 can't send.
+    const tx = ofRule(
+      adapterOn("esp32-devkitc", "gpio34", "gpio19"),
+      "pin-capability",
+    );
+    expect(tx.map((w) => w.fix)).toEqual([
+      "Move the wire to a serial TX pin, such as TX (GPIO1), IO4, IO13, IO14, IO16 or IO17.",
+    ]);
+    // RX on the board: an LD19's Tx on a flash pin. Input-only pins have the
+    // fewest extra capabilities, so they come next; strapping pins never.
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const lidar = b.add("ld19-lidar");
+    b.wire([lidar, "tx"], [esp, "gpio6"]);
+    const [rx] = ofRule(b.design, "pin-capability");
+    expect(rx.what).toContain("used by the board itself");
+    expect(rx.fix).toBe(
+      "Move the wire to a serial RX pin, such as RX (GPIO3), IO4, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
+    );
+  });
+
+  it("a serial fix on an ESP32-S3 suggests the default UART pins first", () => {
+    // GPIO35 belongs to the N16R8's octal PSRAM.
+    const [p] = ofRule(
+      adapterOn("esp32-s3-devkitc-1", "gpio35", "gpio18"),
+      "pin-capability",
+    );
+    expect(p.fix).toBe(
+      "Move the wire to a serial TX pin, such as TX (GPIO43), GPIO11, GPIO12, GPIO13, GPIO14 or GPIO15.",
+    );
+  });
+
+  it("every v1 ESP32 warning and fix text is unchanged", () => {
+    // The obstacle car on an ESP32, with a second Echo on the first one's pin
+    // and Trig on an input-only pin. Texts from the code at 4b20737, before
+    // routable serial pins.
+    const b = builder();
+    const pack = b.add("aa-pack-6");
+    const esp = b.add("esp32-devkitc");
+    const sensor = b.add("hc-sr04");
+    const sensor2 = b.add("hc-sr04");
+    const driver = b.add("l298n");
+    const left = b.add("tt-gear-motor");
+    const right = b.add("tt-gear-motor");
+    b.wire([pack, "plus"], [driver, "vs"]);
+    b.wire([pack, "minus"], [driver, "gnd"]);
+    b.wire([pack, "minus"], [esp, "gnd1"]);
+    b.wire([esp, "gpio16"], [driver, "in1"]);
+    b.wire([esp, "gpio17"], [driver, "in2"]);
+    b.wire([esp, "gpio18"], [driver, "in3"]);
+    b.wire([esp, "gpio19"], [driver, "in4"]);
+    b.wire([driver, "out1"], [left, "m1"]);
+    b.wire([driver, "out2"], [left, "m2"]);
+    b.wire([driver, "out3"], [right, "m1"]);
+    b.wire([driver, "out4"], [right, "m2"]);
+    b.wire([sensor, "vcc"], [esp, "5v"]);
+    b.wire([sensor, "gnd"], [esp, "gnd2"]);
+    b.wire([sensor, "trig"], [esp, "gpio35"]);
+    b.wire([sensor, "echo"], [esp, "gpio23"]);
+    b.wire([sensor2, "echo"], [esp, "gpio23"]);
+    const texts = runChecks(b.design).map(
+      ({ rule, severity, what, why, fix, estimate }) => ({
+        rule,
+        severity,
+        what,
+        why,
+        fix,
+        estimate,
+      }),
+    );
+    expect(texts).toEqual([
+      {
+        rule: "voltage-mismatch",
+        severity: "problem",
+        what: "HC-SR04 ultrasonic sensor's Echo sends 5 V into ESP32 DevKitC's IO23, which can't take 5 V.",
+        why: "Too much voltage can permanently damage IO23, or the whole ESP32 DevKitC.",
+        fix: "Put the Logic level shifter (4-channel) between them: Echo → HV1 and LV1 → IO23, with HV on 5 V and LV on 3.3 V.",
+        estimate: false,
+      },
+      {
+        rule: "outputs-fighting",
+        severity: "problem",
+        what: "HC-SR04 ultrasonic sensor's Echo and HC-SR04 ultrasonic sensor 2's Echo are outputs wired together.",
+        why: "When one drives the wire high and another drives it low, the signal can't be read and the parts may be damaged.",
+        fix: "Give each output its own board pin: move HC-SR04 ultrasonic sensor 2's Echo to IO34 on ESP32 DevKitC.",
+        estimate: false,
+      },
+      {
+        rule: "pin-capability",
+        severity: "problem",
+        what: "ESP32 DevKitC's IO35 is input-only, so it can't drive HC-SR04 ultrasonic sensor's Trig.",
+        why: "IO35 can read signals but never send them, so HC-SR04 ultrasonic sensor won't respond.",
+        fix: "Move the wire to a pin that can send signals, such as IO4, IO13, IO14, IO25, IO26 or IO27.",
+        estimate: false,
+      },
+      {
+        rule: "unfinished",
+        severity: "todo",
+        what: "HC-SR04 ultrasonic sensor 2 still needs: VCC, GND, Trig.",
+        why: "HC-SR04 ultrasonic sensor 2 won't work until these pins are connected.",
+        fix: "Wire VCC to a power source, GND to a GND pin and Trig to a board pin.",
+        estimate: false,
+      },
+    ]);
+  });
+});
+
 describe("warning copy", () => {
   it("keeps every field to one short sentence", () => {
     const b = builder();

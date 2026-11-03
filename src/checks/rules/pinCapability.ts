@@ -2,17 +2,19 @@
 // for a servo, the board's fixed I²C pins, or any output at all (ESP32
 // GPIO34–39 are input-only). Likewise a part's output on a board pin that
 // lacks what it needs: a serial TX (the LD19's Tx) needs the board's serial
-// RX. Also an L298N enable pin driven while its jumper still ties it to 5V
-// (I3), and any wire to a pin the board keeps for itself
-// (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a live supply is on
-// it, which power-wrong-place reports (I4: one mistake, one warning). A
+// RX. A pin has what's in its `caps` plus what the chip can route to it
+// (`routable`: serial on most ESP32 GPIOs). Also an L298N enable pin driven
+// while its jumper still ties it to 5V (I3), and any wire to a pin the board
+// keeps for itself (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a
+// live supply is on it, which power-wrong-place reports (I4: one mistake, one
+// warning). A
 // reserved pin that another position of one of the board's choice settings
 // connects (a switch lever) is reported as not connected, with the setting
 // to change (R11).
 
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
-import type { Capability } from "../../parts/types";
+import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -38,6 +40,12 @@ const CAP_NAME: Record<Capability, string> = {
 };
 
 const isI2c = (c: Capability) => c === "i2c-sda" || c === "i2c-scl";
+
+/** What a board pin can do: its fixed capabilities and what the chip can route to it. */
+const offers = (def: PinDef): Capability[] => [
+  ...(def.caps ?? []),
+  ...(def.routable ?? []),
+];
 
 /** "Move the wire to a PWM pin: D3, D5 or D6." */
 function movePins(
@@ -259,7 +267,7 @@ function outputNeeds(
   wires: string[],
 ): Warning | undefined {
   const needed = output.def.needs ?? [];
-  const has = io.def.caps ?? [];
+  const has = offers(io.def);
   const missing = needed.find((c) => !has.includes(c));
   if (!missing) return undefined;
   const label = io.def.label;
@@ -311,7 +319,7 @@ export const pinCapability: Rule = (ctx) => {
           "out",
           ...(input.def.needs ?? []).filter((c) => c !== "out"),
         ];
-        const has = io.def.caps ?? [];
+        const has = offers(io.def);
         const missing = needed.filter((c) => !has.includes(c));
         if (!missing.length) continue;
 
