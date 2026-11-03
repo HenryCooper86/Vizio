@@ -1,6 +1,7 @@
 import { aaPack4 } from "./defs/aa-pack-4";
 import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoUno } from "./defs/arduino-uno";
+import { busServoAdapter } from "./defs/bus-servo-adapter";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
 import { hcSr04 } from "./defs/hc-sr04";
 import { l298n } from "./defs/l298n";
@@ -24,6 +25,7 @@ import { rdkX5CameraRs800w } from "./defs/rdk-x5-camera-rs800w";
 import { rdkX5PoeModule } from "./defs/rdk-x5-poe-module";
 import { rdkX5PowerAdapter } from "./defs/rdk-x5-power-adapter";
 import { sg90 } from "./defs/sg90";
+import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
@@ -41,8 +43,10 @@ export const CATALOG: PartDef[] = [
   ttGearMotor,
   sg90,
   mg996r,
+  sts3215,
   l298n,
   tb6612fng,
+  busServoAdapter,
   hcSr04,
   tcrt5000,
   mpu6050Gy521,

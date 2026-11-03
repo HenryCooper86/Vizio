@@ -176,6 +176,26 @@ export const TEST_STRICT: PartDef = {
   ports: [{ id: "usb", label: "USB-C in", type: "usb-c", required: true }],
 };
 
+// A 12 V bench supply that can give 10 A, more than any catalog battery: for
+// tests that need a supply strong enough for several servos. Not in
+// installTestPorts; a test sets it with setTestParts.
+export const TEST_BENCH_SUPPLY: PartDef = {
+  ...bare("test-bench-supply", "Test bench supply", "Power"),
+  alwaysPowered: true,
+  pins: [
+    {
+      id: "plus",
+      label: "+",
+      kind: "power-out",
+      group: "leads",
+      side: "right",
+      volts: fig(12),
+      maxCurrentMa: fig(10000),
+    },
+    { id: "minus", label: "−", kind: "ground", group: "leads", side: "right" },
+  ],
+};
+
 // Right-side pins and five ports: the pills wrap rather than widen the box.
 export const TEST_WIDE: PartDef = {
   ...bare("test-wide", "Test wide", "Helpers"),

@@ -8,7 +8,13 @@ import {
   type SettingValues,
 } from "./types";
 
-export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24" | "poe-header";
+export type PortType =
+  | "usb-c"
+  | "csi-15"
+  | "csi-22"
+  | "csi-24"
+  | "poe-header"
+  | "feetech-bus";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -17,13 +23,17 @@ export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24" | "poe-header";
 // (AFC01-S24FCA-00), and sells a camera adapter that "converts the native CSI
 // interface of the RDK X3 into a 15-pin, 2-lane CSI interface" (see rdk-x3.ts).
 // The RDK X5 has "a 4-pin header for AC power output" next to its Ethernet
-// port, for a PoE board (PoE page; see rdk-x5.ts).
+// port, for a PoE board (PoE page; see rdk-x5.ts). Feetech's bus servos have a
+// "5264-3P" connector (GND, Vcc, signal; ST-3215-C018 specification), "a
+// 5264/2.54 3P connector" (Waveshare's ST3215 FAQ), and "two interfaces on
+// each servo, which can be used in series" (see sts3215.ts).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
   "csi-22": "22-pin CSI camera connector",
   "csi-24": "24-pin CSI camera connector",
   "poe-header": "PoE header",
+  "feetech-bus": "3-pin bus servo connector",
 };
 
 export type CableType = {
@@ -77,6 +87,17 @@ const RDK_X5_POE_MODULE =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20X5%20PoE%20Module.pdf";
 const RDK_X5_SCHEMATIC =
   "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_IO_CONN_PUBLIC_V1.1.pdf";
+// Feetech's specification for the STS3215 12 V servo: "Connector and Cable |
+// Type 5264-3P | Length 15CM". Waveshare's package photo for the same servo
+// (sold as the ST3215) shows it boxed with one 3-wire cable with a 3-pin plug
+// at each end.
+const STS3215_SPEC =
+  "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf";
+const ST3215_PAGE = "https://www.waveshare.com/st3215-servo.htm?sku=22414";
+const ST3215_PACK =
+  "https://www.waveshare.com/img/devkit/accessories/ST3215-Servo/ST3215-Servo-details-pack.jpg";
+const SERVO_CABLE =
+  "https://www.waveshare.com/product/modules/sr-cable-5264-3pin.htm";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -171,6 +192,19 @@ export const CABLE_TYPES: CableType[] = [
     priceUsd: 0,
     inBoxWith: ["rdk-x5-poe-module"],
     sources: [RDK_X5_POE_MODULE, RDK_X5_SCHEMATIC],
+  },
+  {
+    id: "bus-servo-cable",
+    name: "3-pin bus servo cable",
+    ends: ["feetech-bus", "feetech-bus"],
+    // One comes in the box with every servo (Waveshare's package photo), so
+    // each link of a chain, adapter to servo or servo to servo, has its own.
+    // Waveshare also sells it: "5264-3PIN Servo Cable (6PCS) … Compatible
+    // with ST / SC / CF series servos", $1.99 for six 300 mm cables (SKU
+    // 34171), about $0.33 each.
+    priceUsd: 0.33,
+    inBoxWith: ["sts3215"],
+    sources: [STS3215_SPEC, ST3215_PAGE, ST3215_PACK, SERVO_CABLE],
   },
 ];
 

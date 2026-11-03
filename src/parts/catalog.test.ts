@@ -197,6 +197,8 @@ describe("part catalog", () => {
         "rdk-x5-power-adapter",
         "rdk-x5-poe-module",
         "ld19-lidar",
+        "sts3215",
+        "bus-servo-adapter",
       ].sort(),
     );
   });
@@ -1210,6 +1212,49 @@ describe("motor facts", () => {
     expect(vplus.maxInVolts).toBeDefined();
     expect(pinOf(id, "gnd").kind).toBe("ground");
   });
+
+  it("sts3215 is a 12 V bus servo with two daisy-chain sockets", () => {
+    const part = getPart("sts3215")!;
+    expect(part.name).toBe("STS3215 bus servo");
+    expect(part.category).toBe("Motors");
+    expect(part.description).toMatch(/Feetech STS3215/);
+    expect(part.description).toMatch(/12 V/);
+    expect(part.description).toMatch(/ST-3215-C018/);
+    expect(part.settings).toBeUndefined();
+    expect(part.alwaysPowered).toBeUndefined();
+    // Two sockets, neither required on its own: the last servo in a chain
+    // uses only one.
+    expect(part.ports).toEqual([
+      { id: "bus1", label: "Bus 1", type: "feetech-bus" },
+      { id: "bus2", label: "Bus 2", type: "feetech-bus" },
+    ]);
+    // Only the power lines are modelled; the data line isn't.
+    expect(
+      pinsOf("sts3215").map((p) => [p.id, p.label, p.kind, p.port]),
+    ).toEqual([
+      ["bus1-vplus", "Bus 1 Vcc", "power-in", { id: "bus1", line: "vplus" }],
+      ["bus1-gnd", "Bus 1 GND", "ground", { id: "bus1", line: "gnd" }],
+      ["bus2-vplus", "Bus 2 Vcc", "power-in", { id: "bus2", line: "vplus" }],
+      ["bus2-gnd", "Bus 2 GND", "ground", { id: "bus2", line: "gnd" }],
+    ]);
+    for (const id of ["bus1-vplus", "bus2-vplus"]) {
+      const v = pinOf("sts3215", id);
+      expect(v.required, id).toBe(true);
+      // Not a power input of its own: a servo-to-servo cable carries power.
+      expect(v.powersPart, id).toBeUndefined();
+      expect(fig(v.drawMa), id).toEqual({ value: 2700, estimate: false });
+      expect(fig(v.minInVolts), id).toEqual({ value: 4, estimate: false });
+      expect(fig(v.maxInVolts), id).toEqual({ value: 14, estimate: false });
+    }
+    expect(sameTie("sts3215", ["bus1-vplus", "bus2-vplus"])).toBe(true);
+    expect(sameTie("sts3215", ["bus1-gnd", "bus2-gnd"])).toBe(true);
+    expect(part.priceUsd).toBe(22);
+    for (const q of ["feetech", "sts3215", "st3215", "bus servo"])
+      expect(
+        searchParts(q).map((p) => p.id),
+        q,
+      ).toContain("sts3215");
+  });
 });
 
 describe("driver facts", () => {
@@ -1307,6 +1352,76 @@ describe("driver facts", () => {
       .map((p) => p.id);
     expect(grounds.length).toBeGreaterThan(1);
     expect(sameTie("tb6612fng", grounds)).toBe(true);
+  });
+
+  it("bus servo adapter is Waveshare's Bus Servo Adapter (A)", () => {
+    const part = getPart("bus-servo-adapter")!;
+    expect(part.name).toBe("Bus Servo Adapter (A)");
+    expect(part.category).toBe("Drivers");
+    expect(part.description).toMatch(/Waveshare Bus Servo Adapter \(A\)/);
+    expect(part.alwaysPowered).toBeUndefined();
+    expect(defaultSettings(part)).toEqual({ jumper: "a" });
+    expect(part.ports).toEqual([
+      { id: "servo1", label: "Servo 1", type: "feetech-bus" },
+      { id: "servo2", label: "Servo 2", type: "feetech-bus" },
+    ]);
+    // Jumper on A: the TX/RX header drives the bus. The pins are named from
+    // the board's side: "the connection must be RX-RX, TX-TX".
+    expect(
+      pinsOf("bus-servo-adapter").map((p) => [p.id, p.label, p.kind]),
+    ).toEqual([
+      ["dc-plus", "DC+", "power-in"],
+      ["dc-minus", "DC−", "ground"],
+      ["tx", "TX", "input"],
+      ["rx", "RX", "output"],
+      ["gnd", "GND", "ground"],
+      ["servo1-vplus", "Servo 1 V", "power-in"],
+      ["servo1-gnd", "Servo 1 G", "ground"],
+      ["servo2-vplus", "Servo 2 V", "power-in"],
+      ["servo2-gnd", "Servo 2 G", "ground"],
+    ]);
+    const tx = pinOf("bus-servo-adapter", "tx");
+    expect(tx.needs).toEqual(["uart-tx"]);
+    expect(logicVolts(tx)).toBe(3.3);
+    expect(tx.tolerant5V).toBe(true);
+    expect(tx.required).toBe(true);
+    const rx = pinOf("bus-servo-adapter", "rx");
+    expect(logicVolts(rx)).toBe(3.3);
+    expect(rx.required).toBe(true);
+    const dc = pinOf("bus-servo-adapter", "dc-plus");
+    expect(dc.required).toBe(true);
+    expect(dc.drawMa).toBeUndefined();
+    expect(fig(dc.maxInVolts)).toEqual({ value: 12.6, estimate: false });
+    expect(pinOf("bus-servo-adapter", "dc-minus").required).toBe(true);
+    // The bus sockets' V is the DC input itself; their lines pass it through.
+    for (const id of ["servo1-vplus", "servo2-vplus"]) {
+      expect(pinOf("bus-servo-adapter", id).drawMa, id).toBeUndefined();
+      expect(pinOf("bus-servo-adapter", id).required, id).toBeFalsy();
+    }
+    expect(
+      sameTie("bus-servo-adapter", ["dc-plus", "servo1-vplus", "servo2-vplus"]),
+    ).toBe(true);
+    expect(
+      sameTie("bus-servo-adapter", [
+        "dc-minus",
+        "gnd",
+        "servo1-gnd",
+        "servo2-gnd",
+      ]),
+    ).toBe(true);
+    // Jumper on B: a computer drives the bus over USB, and TX/RX aren't
+    // connected.
+    for (const id of ["tx", "rx"]) {
+      const p = pinOf("bus-servo-adapter", id, { jumper: "b" });
+      expect(p.kind, id).toBe("reserved");
+      expect(p.required, id).toBeFalsy();
+    }
+    expect(part.priceUsd).toBe(5);
+    for (const q of ["waveshare", "bus servo", "servo adapter"])
+      expect(
+        searchParts(q).map((p) => p.id),
+        q,
+      ).toContain("bus-servo-adapter");
   });
 });
 
@@ -2266,6 +2381,16 @@ describe("pinned figures", () => {
       "ld19-lidar [] p5v.minInVolts": "4.5",
       "ld19-lidar [] p5v.maxInVolts": "5.5",
       "ld19-lidar [] p5v.drawMa": "300",
+      "sts3215 [] bus1-vplus.minInVolts": "4",
+      "sts3215 [] bus1-vplus.maxInVolts": "14",
+      "sts3215 [] bus1-vplus.drawMa": "2700",
+      "sts3215 [] bus2-vplus.minInVolts": "4",
+      "sts3215 [] bus2-vplus.maxInVolts": "14",
+      "sts3215 [] bus2-vplus.drawMa": "2700",
+      "bus-servo-adapter [jumper=a] dc-plus.maxInVolts": "12.6",
+      "bus-servo-adapter [jumper=a] tx.logic": "3.3",
+      "bus-servo-adapter [jumper=a] rx.logic": "3.3",
+      "bus-servo-adapter [jumper=b] dc-plus.maxInVolts": "12.6",
       "aa-pack-4 [cells=alkaline] plus.volts": "6",
       "aa-pack-4 [cells=alkaline] plus.maxCurrentMa": "1000e",
       "aa-pack-4 [cells=nimh] plus.volts": "4.8",
@@ -2487,6 +2612,13 @@ describe("ports", () => {
         0,
         ["rdk-x5-poe-module"],
       ],
+      [
+        "bus-servo-cable",
+        "3-pin bus servo cable",
+        ["feetech-bus", "feetech-bus"],
+        0.33,
+        ["sts3215"],
+      ],
     ]);
   });
 
@@ -2503,6 +2635,10 @@ describe("ports", () => {
       "rdk-x5-poe-mount",
     );
     expect(cableTypeFor("poe-header", "usb-c")).toBeUndefined();
+    expect(cableTypeFor("feetech-bus", "feetech-bus")?.id).toBe(
+      "bus-servo-cable",
+    );
+    expect(cableTypeFor("feetech-bus", "usb-c")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();
   });

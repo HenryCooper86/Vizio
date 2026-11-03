@@ -31,14 +31,14 @@ describe("library", () => {
     expect(tile.style.getPropertyValue("--tint")).toBe(KIND_LOOK.Drivers.tint);
   });
 
-  it('search filters ("servo" shows SG90 and MG996R only)', async () => {
+  it('search filters ("servo" shows the servos and the bus servo adapter only)', async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
     const names = within(lib).getAllByRole("button", { name: /^(?!Close parts)/ }).map((b) => b.textContent ?? "");
-    expect(names).toHaveLength(2);
-    expect(names.some((n) => n.includes("SG90"))).toBe(true);
-    expect(names.some((n) => n.includes("MG996R"))).toBe(true);
+    expect(names).toHaveLength(4);
+    for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)"])
+      expect(names.some((n) => n.includes(name)), name).toBe(true);
   });
 
   it("clicking a part adds it, and Undo removes it", async () => {

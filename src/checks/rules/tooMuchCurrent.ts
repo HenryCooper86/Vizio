@@ -2,7 +2,9 @@
 // live source that has a budget, the power-in pins' worst-case draw is added
 // up. A driver's supply pin counts only its own draw: motor current isn't
 // followed through the driver (R6). A board fed through one of its rails (a
-// rail that isn't live, so a sink) counts its own draw, once per tie group.
+// rail that isn't live, so a sink) counts its own draw. Each load counts once
+// per tie group: a bus servo's two tied Vcc lines, both on the net when the
+// chain runs through it, are one servo's draw.
 
 import { getPart } from "../../parts/catalog";
 import type { Figure } from "../../parts/types";
@@ -70,12 +72,11 @@ export const tooMuchCurrent: Rule = (ctx) => {
       if (!p.def.drawMa) return false;
       if (p.def.kind === "power-rail") {
         if (liveKeys.has(pinKey(p.ref))) return false;
-        const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
-        if (counted.has(key)) return false;
-        counted.add(key);
-        return true;
-      }
-      return p.def.kind === "power-in";
+      } else if (p.def.kind !== "power-in") return false;
+      const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
+      if (counted.has(key)) return false;
+      counted.add(key);
+      return true;
     });
     const total = loads.reduce((sum, p) => sum + p.def.drawMa!.value, 0);
     if (total <= budget.value) continue;

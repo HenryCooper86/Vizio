@@ -11,6 +11,7 @@ import {
   TEST_BOARD,
   TEST_BRIDGE,
   TEST_CAMERA,
+  TEST_BENCH_SUPPLY,
   TEST_HUB_CSI,
   builder,
   installTestPorts,
@@ -963,5 +964,181 @@ describe("the RDK X5 PoE Module", () => {
     const ws = plugFit(b.design);
     expect(ws).toHaveLength(1);
     expect(ws[0].why).toBe("A PoE header can't connect to a USB-C port.");
+  });
+});
+
+describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
+  // The real cable types, plus a supply strong enough for three servos.
+  beforeAll(() => {
+    removeTestPorts();
+    setTestParts([TEST_BENCH_SUPPLY]);
+  });
+  afterAll(installTestPorts);
+
+  const SERVO = "sts3215";
+  const ADAPTER = "bus-servo-adapter";
+
+  /**
+   * An ESP32 drives the adapter over its UART pins; `supply` (+ and −) feeds
+   * the adapter's screw terminal; `count` servos hang off Servo 1, each next
+   * one on the previous servo's Bus 2. The last servo is plugged in by its
+   * Bus 2, so both sockets are exercised.
+   */
+  function chain(count: number, supply: string, settings = {}) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER, settings);
+    const bat = b.add(supply);
+    b.wire([esp, "gpio1"], [adapter, "tx"]);
+    b.wire([esp, "gpio3"], [adapter, "rx"]);
+    b.wire([esp, "gnd1"], [adapter, "gnd"]);
+    b.wire([bat, "plus"], [adapter, "dc-plus"]);
+    b.wire([bat, "minus"], [adapter, "dc-minus"]);
+    const servos: string[] = [];
+    const cables: string[] = [];
+    let from: [string, string] = [adapter, "servo1"];
+    for (let i = 0; i < count; i++) {
+      const s = b.add(SERVO);
+      const last = i === count - 1 && count > 1;
+      cables.push(b.cable(from, [s, last ? "bus2" : "bus1"]));
+      servos.push(s);
+      from = [s, "bus2"];
+    }
+    return { b, esp, adapter, bat, servos, cables };
+  }
+
+  it("three servos on a 2S LiPo: one too-much-current warning, counting each servo's stall once", () => {
+    const { b, bat, servos, cables } = chain(3, "lipo-2s");
+    const ws = runChecks(b.design);
+    expect(ws).toEqual([
+      expect.objectContaining({
+        rule: "too-much-current",
+        severity: "problem",
+        what: "3 parts on 2S LiPo battery's + can draw up to 8,100 mA together, more than it can supply.",
+        why: "2S LiPo battery's + can supply about 5,000 mA, and drawing more may make parts reset or damage 2S LiPo battery.",
+        parts: [bat, ...servos],
+        estimate: true,
+      }),
+    ]);
+    for (const c of cables) expect(ws[0].wires).toContain(c);
+
+    // Every servo is powered through the chain.
+    const state = analyzePower(b.design, buildNets(b.design));
+    for (const s of servos) expect(state.poweredParts.has(s), s).toBe(true);
+  });
+
+  it("three servos on a supply that can give their stall current: no warnings", () => {
+    const { b } = chain(3, TEST_BENCH_SUPPLY.id);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("one servo on a 2S LiPo: no warnings, and its cable comes in its box", () => {
+    const { b } = chain(1, "lipo-2s");
+    expect(runChecks(b.design)).toEqual([]);
+    expect(
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+    ).toEqual([
+      ["part", "esp32-devkitc", 10],
+      ["part", SERVO, 22],
+      ["part", ADAPTER, 5],
+      ["part", "lipo-2s", 12],
+    ]);
+  });
+
+  it("a servo with nothing plugged in has one todo: it needs power", () => {
+    const b = builder();
+    const s = b.add(SERVO);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "unfinished",
+        severity: "todo",
+        what: "STS3215 bus servo has no power.",
+        fix: "Plug a power supply into Bus 1 or Bus 2.",
+        parts: [s],
+      }),
+    ]);
+  });
+
+  it("two servos joined to each other carry no power and aren't two power inputs", () => {
+    const b = builder();
+    const a = b.add(SERVO);
+    const c = b.add(SERVO);
+    b.cable([a, "bus2"], [c, "bus1"]);
+    const ws = runChecks(b.design);
+    expect(ws.map((w) => [w.rule, w.parts, w.what]).sort()).toEqual(
+      [
+        ["unfinished", [a], "STS3215 bus servo has no power."],
+        ["unfinished", [c], "STS3215 bus servo 2 has no power."],
+      ].sort(),
+    );
+  });
+
+  it("an adapter with no supply on its terminal asks for one", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER);
+    b.wire([esp, "gpio1"], [adapter, "tx"]);
+    b.wire([esp, "gpio3"], [adapter, "rx"]);
+    b.wire([esp, "gnd1"], [adapter, "gnd"]);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "unfinished",
+        what: "Bus Servo Adapter (A) still needs: DC+.",
+        parts: [adapter],
+      }),
+    ]);
+  });
+
+  it("the adapter's TX on a board pin with no serial TX is a pin-capability warning", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER);
+    b.wire([esp, "gpio4"], [adapter, "tx"]);
+    expect(
+      runChecks(b.design)
+        .filter((w) => w.rule === "pin-capability")
+        .map((w) => w.what),
+    ).toEqual([
+      "Bus Servo Adapter (A)'s TX is on ESP32 DevKitC's IO4, which has no serial TX.",
+    ]);
+  });
+
+  it("an Arduino Uno's 5 V TX is fine on the adapter's TX", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const adapter = b.add(ADAPTER);
+    b.wire([uno, "d1"], [adapter, "tx"]);
+    expect(
+      runChecks(b.design).filter((w) => w.rule === "voltage-mismatch"),
+    ).toEqual([]);
+  });
+
+  it("with the jumper on B, TX and RX aren't connected", () => {
+    const b = builder();
+    b.add(ADAPTER, { jumper: "b" });
+    // Nothing asks for TX and RX.
+    expect(runChecks(b.design).map((w) => w.what)).toEqual([
+      "Bus Servo Adapter (A) still needs: DC+, DC−.",
+    ]);
+    const { b: wired } = chain(1, "lipo-2s", { jumper: "b" });
+    expect(
+      runChecks(wired.design)
+        .filter((w) => w.rule === "pin-capability")
+        .map((w) => w.what)
+        .sort(),
+    ).toEqual([
+      "RX on Bus Servo Adapter (A) isn't connected while “Jumper” is set to “B: USB ~ SERVO”.",
+      "TX on Bus Servo Adapter (A) isn't connected while “Jumper” is set to “B: USB ~ SERVO”.",
+    ]);
+  });
+
+  it("a servo cable into a USB-C port doesn't fit", () => {
+    const b = builder();
+    const s = b.add(SERVO);
+    const x5 = b.add("rdk-x5");
+    b.cable([s, "bus1"], [x5, "usb"]);
+    expect(plugFit(b.design).map((w) => w.why)).toEqual([
+      "A 3-pin bus servo connector can't connect to a USB-C port.",
+    ]);
   });
 });
