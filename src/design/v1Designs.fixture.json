@@ -1555,6 +1555,450 @@
           ]
         }
       }
+    },
+    {
+      "design": {
+        "schema": 1,
+        "id": "v1-tb6612-vcc-1v8",
+        "name": "v1-tb6612-vcc-1.8",
+        "createdAt": "2026-11-01T10:00:00.000Z",
+        "updatedAt": "2026-11-01T10:00:00.000Z",
+        "prices": {},
+        "parts": [
+          {
+            "id": "bat",
+            "type": "lipo-2s",
+            "name": "bat",
+            "x": 40,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "buck",
+            "type": "lm2596",
+            "name": "buck",
+            "x": 300,
+            "y": 40,
+            "settings": {
+              "outVolts": 1.8
+            }
+          },
+          {
+            "id": "tb",
+            "type": "tb6612fng",
+            "name": "tb",
+            "x": 600,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "esp",
+            "type": "esp32-devkitc",
+            "name": "esp",
+            "x": 900,
+            "y": 40,
+            "settings": {
+              "usb": true
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "a": {
+              "part": "bat",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_plus"
+            }
+          },
+          {
+            "id": "w2",
+            "a": {
+              "part": "bat",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_minus"
+            }
+          },
+          {
+            "id": "w3",
+            "a": {
+              "part": "buck",
+              "pin": "out_plus"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "vcc"
+            }
+          },
+          {
+            "id": "w4",
+            "a": {
+              "part": "buck",
+              "pin": "out_minus"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w5",
+            "a": {
+              "part": "esp",
+              "pin": "gpio18"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "ain1"
+            }
+          },
+          {
+            "id": "w6",
+            "a": {
+              "part": "esp",
+              "pin": "gnd1"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "gnd2"
+            }
+          }
+        ]
+      },
+      "warnings": [
+        {
+          "id": "power-wrong-place:buck:out_plus,tb:vcc",
+          "rule": "power-wrong-place",
+          "severity": "problem",
+          "what": "buck's OUT+ gives 1.8 V, which may be too low for tb's VCC: it needs at least 2.7 V.",
+          "why": "With too little voltage, tb may not start, or may reset at random.",
+          "fix": "Move this wire to esp's 3V3, which gives 3.3 V.",
+          "parts": ["buck", "tb"],
+          "wires": ["w3"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:tb",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "tb still needs: VM, PWMA, AIN2, STBY, BIN1, BIN2, PWMB.",
+          "why": "tb won't work until these pins are connected.",
+          "fix": "Wire VM to a power source and PWMA, AIN2, STBY, BIN1, BIN2 and PWMB to board pins.",
+          "parts": ["tb"],
+          "wires": ["w3", "w4", "w5", "w6"],
+          "estimate": false
+        }
+      ],
+      "boxes": {
+        "bat": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "buck": {
+          "width": 168,
+          "pins": [
+            ["in_plus", "left", 0, 46],
+            ["in_minus", "left", 0, 66],
+            ["out_plus", "right", 168, 46],
+            ["out_minus", "right", 168, 66]
+          ]
+        },
+        "tb": {
+          "width": 168,
+          "pins": [
+            ["pwma", "left", 0, 46],
+            ["ain2", "left", 0, 66],
+            ["ain1", "left", 0, 86],
+            ["stby", "left", 0, 106],
+            ["bin1", "left", 0, 126],
+            ["bin2", "left", 0, 146],
+            ["pwmb", "left", 0, 166],
+            ["gnd3", "left", 0, 186],
+            ["vm", "right", 168, 46],
+            ["vcc", "right", 168, 66],
+            ["gnd1", "right", 168, 86],
+            ["gnd2", "right", 168, 106],
+            ["ao1", "right", 168, 126],
+            ["ao2", "right", 168, 146],
+            ["bo2", "right", 168, 166],
+            ["bo1", "right", 168, 186]
+          ]
+        },
+        "esp": {
+          "width": 200,
+          "pins": [
+            ["3v3", "left", 0, 58],
+            ["en", "left", 0, 78],
+            ["gnd1", "left", 0, 98],
+            ["5v", "left", 0, 118],
+            ["gpio36", "left", 0, 138],
+            ["gpio39", "left", 0, 158],
+            ["gpio34", "left", 0, 178],
+            ["gpio35", "left", 0, 198],
+            ["gpio32", "left", 0, 218],
+            ["gpio33", "left", 0, 238],
+            ["gpio25", "left", 0, 258],
+            ["gpio26", "left", 0, 278],
+            ["gpio27", "left", 0, 298],
+            ["gpio14", "left", 0, 318],
+            ["gpio12", "left", 0, 338],
+            ["gpio13", "left", 0, 358],
+            ["gpio9", "left", 0, 378],
+            ["gpio10", "left", 0, 398],
+            ["gpio11", "left", 0, 418],
+            ["gnd2", "right", 200, 58],
+            ["gnd3", "right", 200, 78],
+            ["gpio23", "right", 200, 98],
+            ["gpio22", "right", 200, 118],
+            ["gpio1", "right", 200, 138],
+            ["gpio3", "right", 200, 158],
+            ["gpio21", "right", 200, 178],
+            ["gpio19", "right", 200, 198],
+            ["gpio18", "right", 200, 218],
+            ["gpio5", "right", 200, 238],
+            ["gpio17", "right", 200, 258],
+            ["gpio16", "right", 200, 278],
+            ["gpio4", "right", 200, 298],
+            ["gpio0", "right", 200, 318],
+            ["gpio2", "right", 200, 338],
+            ["gpio15", "right", 200, 358],
+            ["gpio8", "right", 200, 378],
+            ["gpio7", "right", 200, 398],
+            ["gpio6", "right", 200, 418]
+          ]
+        }
+      }
+    },
+    {
+      "design": {
+        "schema": 1,
+        "id": "v1-tb6612-vcc-2",
+        "name": "v1-tb6612-vcc-2",
+        "createdAt": "2026-11-01T10:00:00.000Z",
+        "updatedAt": "2026-11-01T10:00:00.000Z",
+        "prices": {},
+        "parts": [
+          {
+            "id": "bat",
+            "type": "lipo-2s",
+            "name": "bat",
+            "x": 40,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "buck",
+            "type": "lm2596",
+            "name": "buck",
+            "x": 300,
+            "y": 40,
+            "settings": {
+              "outVolts": 2
+            }
+          },
+          {
+            "id": "tb",
+            "type": "tb6612fng",
+            "name": "tb",
+            "x": 600,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "esp",
+            "type": "esp32-devkitc",
+            "name": "esp",
+            "x": 900,
+            "y": 40,
+            "settings": {
+              "usb": true
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "a": {
+              "part": "bat",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_plus"
+            }
+          },
+          {
+            "id": "w2",
+            "a": {
+              "part": "bat",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_minus"
+            }
+          },
+          {
+            "id": "w3",
+            "a": {
+              "part": "buck",
+              "pin": "out_plus"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "vcc"
+            }
+          },
+          {
+            "id": "w4",
+            "a": {
+              "part": "buck",
+              "pin": "out_minus"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w5",
+            "a": {
+              "part": "esp",
+              "pin": "gpio18"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "ain1"
+            }
+          },
+          {
+            "id": "w6",
+            "a": {
+              "part": "esp",
+              "pin": "gnd1"
+            },
+            "b": {
+              "part": "tb",
+              "pin": "gnd2"
+            }
+          }
+        ]
+      },
+      "warnings": [
+        {
+          "id": "power-wrong-place:buck:out_plus,tb:vcc",
+          "rule": "power-wrong-place",
+          "severity": "problem",
+          "what": "buck's OUT+ gives 2 V, which may be too low for tb's VCC: it needs at least 2.7 V.",
+          "why": "With too little voltage, tb may not start, or may reset at random.",
+          "fix": "Move this wire to esp's 3V3, which gives 3.3 V.",
+          "parts": ["buck", "tb"],
+          "wires": ["w3"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:tb",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "tb still needs: VM, PWMA, AIN2, STBY, BIN1, BIN2, PWMB.",
+          "why": "tb won't work until these pins are connected.",
+          "fix": "Wire VM to a power source and PWMA, AIN2, STBY, BIN1, BIN2 and PWMB to board pins.",
+          "parts": ["tb"],
+          "wires": ["w3", "w4", "w5", "w6"],
+          "estimate": false
+        }
+      ],
+      "boxes": {
+        "bat": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "buck": {
+          "width": 168,
+          "pins": [
+            ["in_plus", "left", 0, 46],
+            ["in_minus", "left", 0, 66],
+            ["out_plus", "right", 168, 46],
+            ["out_minus", "right", 168, 66]
+          ]
+        },
+        "tb": {
+          "width": 168,
+          "pins": [
+            ["pwma", "left", 0, 46],
+            ["ain2", "left", 0, 66],
+            ["ain1", "left", 0, 86],
+            ["stby", "left", 0, 106],
+            ["bin1", "left", 0, 126],
+            ["bin2", "left", 0, 146],
+            ["pwmb", "left", 0, 166],
+            ["gnd3", "left", 0, 186],
+            ["vm", "right", 168, 46],
+            ["vcc", "right", 168, 66],
+            ["gnd1", "right", 168, 86],
+            ["gnd2", "right", 168, 106],
+            ["ao1", "right", 168, 126],
+            ["ao2", "right", 168, 146],
+            ["bo2", "right", 168, 166],
+            ["bo1", "right", 168, 186]
+          ]
+        },
+        "esp": {
+          "width": 200,
+          "pins": [
+            ["3v3", "left", 0, 58],
+            ["en", "left", 0, 78],
+            ["gnd1", "left", 0, 98],
+            ["5v", "left", 0, 118],
+            ["gpio36", "left", 0, 138],
+            ["gpio39", "left", 0, 158],
+            ["gpio34", "left", 0, 178],
+            ["gpio35", "left", 0, 198],
+            ["gpio32", "left", 0, 218],
+            ["gpio33", "left", 0, 238],
+            ["gpio25", "left", 0, 258],
+            ["gpio26", "left", 0, 278],
+            ["gpio27", "left", 0, 298],
+            ["gpio14", "left", 0, 318],
+            ["gpio12", "left", 0, 338],
+            ["gpio13", "left", 0, 358],
+            ["gpio9", "left", 0, 378],
+            ["gpio10", "left", 0, 398],
+            ["gpio11", "left", 0, 418],
+            ["gnd2", "right", 200, 58],
+            ["gnd3", "right", 200, 78],
+            ["gpio23", "right", 200, 98],
+            ["gpio22", "right", 200, 118],
+            ["gpio1", "right", 200, 138],
+            ["gpio3", "right", 200, 158],
+            ["gpio21", "right", 200, 178],
+            ["gpio19", "right", 200, 198],
+            ["gpio18", "right", 200, 218],
+            ["gpio5", "right", 200, 238],
+            ["gpio17", "right", 200, 258],
+            ["gpio16", "right", 200, 278],
+            ["gpio4", "right", 200, 298],
+            ["gpio0", "right", 200, 318],
+            ["gpio2", "right", 200, 338],
+            ["gpio15", "right", 200, 358],
+            ["gpio8", "right", 200, 378],
+            ["gpio7", "right", 200, 398],
+            ["gpio6", "right", 200, 418]
+          ]
+        }
+      }
     }
   ]
 }
