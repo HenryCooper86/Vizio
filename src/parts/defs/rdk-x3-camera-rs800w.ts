@@ -34,11 +34,14 @@ const PI_POWER_DOC =
 const DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
 
 // "The module connects directly via a 24-pin MIPI CSI interface" and
-// "Connection | 24-pin flat cable direct connection" (datasheet). It is
-// listed for the "RDK X3 Series" (download page), which includes the RDK X3
-// Module, whose CAM1 is a 24-pin FFC socket. The datasheet asks for "5V
-// ±5%", but the RDK X3's 24-pin socket carries only VDD_3V3 (pins 21 and 23
-// in its schematic), so the line is the socket's 3.3 V.
+// "Connection | 24-pin flat cable direct connection" (datasheet). The
+// datasheet says "RDK X3 platform"; `rdk-x3-module` in worksWith rests only on
+// the download page listing it in the "RDK X3 Series" column, which covers
+// the RDK X3 Module (whose CAM1 is a 24-pin FFC socket). The X3 hardware
+// introduction doesn't name IMX219 among CAM1's sensors (it lists F37,
+// GC4663 and IMX415), so that support is not confirmed. The datasheet asks
+// for "5V ±5%", but the RDK X3's 24-pin socket carries only VDD_3V3 (pins 21
+// and 23 in its schematic), so the line is the socket's 3.3 V.
 const PORT: PortDef = {
   id: "cam",
   label: "Camera connector",
