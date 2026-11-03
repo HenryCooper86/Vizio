@@ -15,7 +15,7 @@ const SCHEMATIC =
   "https://docs.arduino.cc/resources/schematics/A000066-schematics.pdf";
 const STORE = "https://store.arduino.cc/products/arduino-uno-rev3";
 // Chip makers' datasheets for the parts on the board.
-const ATMEGA328P =
+export const ATMEGA328P =
   "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf";
 const NCP1117 = "https://www.onsemi.com/download/data-sheet/pdf/ncp1117-d.pdf";
 
@@ -60,8 +60,8 @@ const VIN_5V_BUDGET: Figure = { value: 120, source: NCP1117, estimate: true };
 // Feeding the 5V pin directly bypasses the regulator, so it must be a clean
 // 5 V supply. The ATmega328P is specified for 0–20 MHz at 4.5–5.5 V (datasheet
 // features list), and the Uno runs it at 16 MHz.
-const RAIL_5V_MIN_IN: Figure = { value: 4.5, source: ATMEGA328P };
-const RAIL_5V_MAX_IN: Figure = { value: 5.5, source: ATMEGA328P };
+export const RAIL_5V_MIN_IN: Figure = { value: 4.5, source: ATMEGA328P };
+export const RAIL_5V_MAX_IN: Figure = { value: 5.5, source: ATMEGA328P };
 
 // "MAXIMUM current per +3.3V pin is 50mA" (official pinout, page 1).
 const MAX_3V3: Figure = { value: 50, source: PINOUT };

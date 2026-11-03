@@ -201,6 +201,7 @@ describe("part catalog", () => {
         "bus-servo-adapter",
         "pi-pico-2",
         "esp32-s3-devkitc-1",
+        "arduino-nano",
       ].sort(),
     );
   });
@@ -1367,6 +1368,96 @@ describe("board facts", () => {
     // Off USB, the 3.3 V regulator's heat limit sets the 3V3 budget.
     expect(pinOf(id, "3v3_1", { usb: false }).maxCurrentMa!.source).toContain(
       "sg-micro",
+    );
+  });
+
+  it("arduino nano", () => {
+    const id = "arduino-nano";
+    const nano = getPart(id)!;
+    expect(nano).toBeDefined();
+    expect(nano.name).toBe("Arduino Nano");
+    expect(nano.category).toBe("Boards");
+    expect(nano.poweredBySetting).toBe("usb");
+    expect(defaultSettings(nano).usb).toBe(true);
+    expect(nano.ports).toBeUndefined();
+    expect(nano.description).toContain("ATmega328P");
+
+    // J2 down the left side, J1 down the right, USB end first (schematic and
+    // official pinout).
+    const pins = pinsOf(id);
+    const side = (s: string) =>
+      pins.filter((p) => p.side === s).map((p) => p.label);
+    // prettier-ignore
+    expect(side("left")).toEqual([
+      "D13", "+3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7",
+      "+5V", "RESET", "GND", "VIN",
+    ]);
+    // prettier-ignore
+    expect(side("right")).toEqual([
+      "D12", "D11", "D10", "D9", "D8", "D7", "D6", "D5", "D4", "D3", "D2",
+      "GND", "RESET", "D0/RX", "D1/TX",
+    ]);
+    expect(pins).toHaveLength(30);
+
+    const byCap = (cap: string) =>
+      pins
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => p.label)
+        .sort();
+    expect(byCap("pwm")).toEqual(["D10", "D11", "D3", "D5", "D6", "D9"]);
+    expect(byCap("i2c-sda")).toEqual(["A4"]);
+    expect(byCap("i2c-scl")).toEqual(["A5"]);
+    expect(byCap("uart-rx")).toEqual(["D0/RX"]);
+    expect(byCap("uart-tx")).toEqual(["D1/TX"]);
+    expect(byCap("analog")).toEqual(
+      ["A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7"].sort(),
+    );
+
+    const io = pins.filter((p) => p.kind === "io");
+    expect(io.map((p) => p.id).sort()).toEqual(
+      [
+        ...Array.from({ length: 14 }, (_, i) => `d${i}`),
+        ...Array.from({ length: 8 }, (_, i) => `a${i}`),
+      ].sort(),
+    );
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(true);
+      expect(logicVolts(p), p.id).toBe(5);
+      expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 20, estimate: false });
+    }
+    // A6 and A7 are analog inputs only: they can't output.
+    for (const a of ["a6", "a7"])
+      expect(pinOf(id, a).caps, a).toEqual(["analog"]);
+    for (const p of io.filter((p) => p.id !== "a6" && p.id !== "a7"))
+      expect(p.caps, p.id).toContain("out");
+
+    for (const r of ["aref", "reset1", "reset2"])
+      expect(pinOf(id, r).kind, r).toBe("reserved");
+    expect(sameTie(id, ["reset1", "reset2"])).toBe(true);
+    const grounds = pins.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds.sort()).toEqual(["gnd1", "gnd2"]);
+    expect(sameTie(id, grounds)).toBe(true);
+
+    expect(pinOf(id, "vin").kind).toBe("power-in");
+    expect(pinOf(id, "vin").powersPart).toBe(true);
+    expect(pinOf(id, "5v").kind).toBe("power-rail");
+    expect(pinOf(id, "5v").powersPart).toBe(true);
+    expect(pinOf(id, "3v3").kind).toBe("power-out");
+
+    // Same ATmega328P as the Uno, so the same chip figures.
+    const uno5v = pinOf("arduino-uno-r3", "5v");
+    expect(pinOf(id, "5v").minInVolts).toEqual(uno5v.minInVolts);
+    expect(pinOf(id, "5v").maxInVolts).toEqual(uno5v.maxInVolts);
+
+    // On USB the 500 mA fuse feeds the board, the 3V3 pin and the 5V pin.
+    const usb = (pin: string) => pinOf(id, pin, { usb: true });
+    expect(
+      usb("5v").maxCurrentMa!.value +
+        usb("3v3").maxCurrentMa!.value +
+        usb("5v").drawMa!.value,
+    ).toBeLessThanOrEqual(500);
+    expect(pinOf(id, "5v", { usb: false }).maxCurrentMa!.source).toContain(
+      "lm1117",
     );
   });
 });
@@ -2661,6 +2752,28 @@ describe("pinned figures", () => {
       "esp32-s3-devkitc-1 [usb=false] 5v.minInVolts": "3.7",
       "esp32-s3-devkitc-1 [usb=false] 5v.maxInVolts": "5.5e",
       "esp32-s3-devkitc-1 [usb=false] 5v.drawMa": "370e",
+      "arduino-nano io.maxCurrentMa": "20",
+      "arduino-nano io.logic": "5",
+      "arduino-nano [usb=true] 3v3.volts": "3.3",
+      "arduino-nano [usb=true] 3v3.maxCurrentMa": "50",
+      "arduino-nano [usb=true] 5v.volts": "5",
+      "arduino-nano [usb=true] 5v.maxCurrentMa": "430e",
+      "arduino-nano [usb=true] 5v.minInVolts": "4.5",
+      "arduino-nano [usb=true] 5v.maxInVolts": "5.5",
+      "arduino-nano [usb=true] 5v.drawMa": "19e",
+      "arduino-nano [usb=true] vin.minInVolts": "7",
+      "arduino-nano [usb=true] vin.maxInVolts": "12",
+      "arduino-nano [usb=true] vin.drawMa": "19e",
+      "arduino-nano [usb=false] 3v3.volts": "3.3",
+      "arduino-nano [usb=false] 3v3.maxCurrentMa": "50",
+      "arduino-nano [usb=false] 5v.volts": "5",
+      "arduino-nano [usb=false] 5v.maxCurrentMa": "270e",
+      "arduino-nano [usb=false] 5v.minInVolts": "4.5",
+      "arduino-nano [usb=false] 5v.maxInVolts": "5.5",
+      "arduino-nano [usb=false] 5v.drawMa": "19e",
+      "arduino-nano [usb=false] vin.minInVolts": "7",
+      "arduino-nano [usb=false] vin.maxInVolts": "12",
+      "arduino-nano [usb=false] vin.drawMa": "19e",
     });
   });
 
@@ -2674,6 +2787,7 @@ describe("pinned figures", () => {
       "rdk-s100",
       "pi-pico-2",
       "esp32-s3-devkitc-1",
+      "arduino-nano",
     ]) {
       const io = pinsOf(id).filter((p) => p.kind === "io");
       const keys = new Set(

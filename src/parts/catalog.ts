@@ -1,5 +1,6 @@
 import { aaPack4 } from "./defs/aa-pack-4";
 import { aaPack6 } from "./defs/aa-pack-6";
+import { arduinoNano } from "./defs/arduino-nano";
 import { arduinoUno } from "./defs/arduino-uno";
 import { busServoAdapter } from "./defs/bus-servo-adapter";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
@@ -44,6 +45,7 @@ export const CATALOG: PartDef[] = [
   rdkS100,
   piPico2,
   esp32S3DevkitC1,
+  arduinoNano,
   ttGearMotor,
   sg90,
   mg996r,
