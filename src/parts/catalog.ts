@@ -11,6 +11,7 @@ import { mg996r } from "./defs/mg996r";
 import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
+import { rdkX5 } from "./defs/rdk-x5";
 import { sg90 } from "./defs/sg90";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
@@ -22,6 +23,7 @@ export const CATALOG: PartDef[] = [
   arduinoUno,
   esp32DevkitC,
   raspberryPi5,
+  rdkX5,
   ttGearMotor,
   sg90,
   mg996r,
