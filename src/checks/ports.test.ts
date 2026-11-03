@@ -1675,6 +1675,59 @@ describe("the RDK S100 Camera Expansion Board", () => {
     expect(runChecks(b.design)).toEqual([]);
   });
 
+  // A lead from the S100's own DC jack into the board's jack gives the board
+  // nothing: both jacks take power. The GMSL cameras stay on J25's 12 V, so
+  // they never get "Power RDK S100 first".
+  it("a lead between the S100's DC jack and the board's DC jack: one plug-fit warning, and the GMSL stays fed from J25", () => {
+    const { b, s100, board } = mounted();
+    const cam = b.add(TEST_GMSL_CAMERA.id);
+    b.cable([cam, "gmsl"], [board, "gmsl1"]);
+    const lead = b.cable([s100, "jack"], [board, "jack"]);
+    expect(runChecks(b.design)).toEqual([
+      {
+        id: `plug-fit:${lead}`,
+        rule: "plug-fit",
+        severity: "problem",
+        what: "RDK S100 DC jack and RDK S100 Camera Expansion Board DC jack are both power inputs.",
+        why: "Neither one supplies power, so connecting them powers nothing and may let one board back-feed the other.",
+        fix: "Plug a power supply, such as the 12 V Power Supply, into one of them instead.",
+        parts: [s100, board],
+        wires: [lead],
+        estimate: false,
+      },
+    ]);
+    const nets = buildNets(b.design);
+    const state = analyzePower(b.design, nets);
+    expect(state.poweredParts.has(cam)).toBe(true);
+    const gmsl = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cam && p.def.id === "gmsl-12v"),
+    )!;
+    expect(
+      state.netVolts.get(gmsl.id)!.sources.map((p) => [p.ref.part, p.def.id]),
+    ).toEqual([[board, "gmsl1-12v"]]);
+    // Only the grounds are joined: the S100's DC+ isn't on the GMSL 12 V.
+    expect(
+      gmsl.pins.some((p) => p.ref.part === s100 && p.def.id === "dc-in"),
+    ).toBe(false);
+  });
+
+  it("a supply in the board's jack still takes the GMSL feed over from J25", () => {
+    const { b, board } = mounted();
+    const cam = b.add(TEST_GMSL_CAMERA.id);
+    b.cable([cam, "gmsl"], [board, "gmsl1"]);
+    const psu = b.add("dc-power-supply-12v");
+    b.cable([psu, "dc"], [board, "jack"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const nets = buildNets(b.design);
+    const state = analyzePower(b.design, nets);
+    const gmsl = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cam && p.def.id === "gmsl-12v"),
+    )!;
+    expect(
+      state.netVolts.get(gmsl.id)!.sources.map((p) => [p.ref.part, p.def.id]),
+    ).toEqual([[psu, "dc-vplus"]]);
+  });
+
   it("the board fits only the S100's camera connector", () => {
     const b = builder();
     const x5 = b.add("rdk-x5");

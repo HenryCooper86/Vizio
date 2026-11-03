@@ -4,7 +4,7 @@
 
 import type { Design, PinRef } from "../design/types";
 import { getPart } from "../parts/catalog";
-import { isPowerInput } from "../parts/ports";
+import { takesPower } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
 
@@ -56,8 +56,9 @@ function partInfos(d: Design): PartInfo[] {
  * Union-find over wires, cables and each part's tie groups. A net is every pin
  * joined to at least one wired pin; unwired, untied pins are in no net. A cable
  * joins the line pins with the same line name on its two ports; a line with no
- * partner stays unjoined. A cable between two power inputs (two boards' power
- * sockets) joins only their ground lines: neither end gives power, so it
+ * partner stays unjoined. A cable between two ports that take power (two
+ * boards' power sockets, or an S100's DC jack and its camera board's:
+ * `takesPower`) joins only their ground lines: neither end gives power, so it
  * carries none (R19; plug-fit warns about it). Ends on missing parts or ports
  * are ignored. The lines of a port with no cable carry nothing, so they are
  * left out of ties and nets (a Pi 5 with an empty USB-C port has the same 5V
@@ -110,7 +111,11 @@ export function buildNets(d: Design): Net[] {
     const la = portLines(c.a);
     const lb = portLines(c.b);
     const da = lineDefs(c.a);
-    const groundOnly = isPowerInput(da) && isPowerInput(lineDefs(c.b));
+    const takes = (r: { part: string; port: string }) => {
+      const p = infos.find((x) => x.id === r.part);
+      return !!p && takesPower(p.pins, p.def.ties, r.port);
+    };
+    const groundOnly = takes(c.a) && takes(c.b);
     const keys: string[] = [];
     for (const [line, ka] of la) {
       const kb = lb.get(line);
@@ -211,8 +216,8 @@ function netVoltsOf(sources: NetPin[]): NetVolts | undefined {
  * Fixed point over the set of live source pins, starting from none:
  *   powered(part) ← intrinsic reasons + feeding pins on a net with another live pin
  *   live(pin)     ← power-out on a powered part (unless its untilPlugged port
- *                   has a cable, R4), or power-rail on a part powered by a
- *                   reason that can produce it (R19; else it's a sink)
+ *                   has a supply's cable, R4), or power-rail on a part powered
+ *                   by a reason that can produce it (R19; else it's a sink)
  * The L298N +5V reads the +12V net's voltage from the previous pass. Stops when
  * the live set no longer changes, after at most parts.length + 1 passes.
  */
@@ -234,14 +239,26 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
     );
   }
   const infoById = new Map(infos.map((p) => [p.id, p]));
-  // Ports with a cable, for lines that give power only until one is plugged.
-  const plugged = new Set<string>();
+  // Ports with a cable from a port that gives power out (a supply's lead),
+  // for lines that give power only until a supply is plugged in. A cable
+  // from a port that only takes power (the S100's own DC jack) hands
+  // nothing over.
+  const supplied = new Set<string>();
   for (const c of d.cables)
-    for (const e of [c.a, c.b]) plugged.add(`${e.part}\0${e.port}`);
-  /** A power-out line whose `untilPlugged` port has a cable: it gives nothing. */
+    for (const [e, far] of [
+      [c.a, c.b],
+      [c.b, c.a],
+    ])
+      if (
+        infoById
+          .get(far.part)
+          ?.pins.some((p) => p.port?.id === far.port && p.kind === "power-out")
+      )
+        supplied.add(`${e.part}\0${e.port}`);
+  /** A power-out line whose `untilPlugged` port has a supply's cable: it gives nothing. */
   const handedOver = (np: NetPin) =>
     np.def.untilPlugged !== undefined &&
-    plugged.has(`${np.ref.part}\0${np.def.untilPlugged}`);
+    supplied.has(`${np.ref.part}\0${np.def.untilPlugged}`);
 
   const voltsByNet = (live: Set<string>) => {
     const out = new Map<string, NetVolts>();

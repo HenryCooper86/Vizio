@@ -262,8 +262,8 @@ export const CABLE_TYPES: CableType[] = [
     ends: ["dc-6025", "dc-6025"],
     // A wall adapter's lead is part of it, ending in the barrel plug. It
     // isn't sold on its own, so it has no price of its own. Like the
-    // USB-C lead, joining two boards' DC jacks with it is a plug-fit warning
-    // (ruling R19).
+    // USB-C lead, joining two DC jacks with it (two S100s, or an S100 and
+    // its camera board) is a plug-fit warning (ruling R19, `takesPower`).
     priceUsd: 0,
     inBoxWith: ["dc-power-supply-12v"],
     sources: [RDK_S100_HW_INTRO, RDK_S100_KIT],
@@ -326,6 +326,40 @@ export function isPowerInput(lines: PinDef[]): boolean {
     lines.some(
       (p) => p.powersPart && (p.kind === "power-in" || p.kind === "power-rail"),
     )
+  );
+}
+
+/**
+ * A port of a part takes power: it is a power input (above), or a socket for
+ * a supply that powers only some of the part, like the S100 camera board's
+ * DC jack, which feeds the GMSL sockets. Such a socket has a power-in line
+ * with an input voltage range that isn't passed through to another port's
+ * power-in line (a servo's second bus socket passes the first one's power on,
+ * so a servo chain isn't two inputs). Either way, none of its lines gives
+ * power out. A camera's 3.3 V line has no input range, so a camera isn't one.
+ */
+export function takesPower(
+  pins: PinDef[],
+  ties: string[][] | undefined,
+  portId: string,
+): boolean {
+  const lines = pins.filter((p) => p.port?.id === portId);
+  if (lines.some((p) => p.kind === "power-out")) return false;
+  if (isPowerInput(lines)) return true;
+  const passedOn = (line: PinDef) =>
+    (ties ?? []).some(
+      (group) =>
+        group.includes(line.id) &&
+        pins.some(
+          (q) =>
+            group.includes(q.id) &&
+            q.kind === "power-in" &&
+            q.port !== undefined &&
+            q.port.id !== portId,
+        ),
+    );
+  return lines.some(
+    (p) => p.kind === "power-in" && p.maxInVolts !== undefined && !passedOn(p),
   );
 }
 

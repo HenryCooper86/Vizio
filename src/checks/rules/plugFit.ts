@@ -1,13 +1,13 @@
 // Rule 9: a cable between ports that don't take the same plug, between two
-// power inputs (two boards' power sockets, R19), or between a plug that fits
-// and an accessory its maker lists for other boards only. One warning per
-// cable, in that order.
+// power inputs (two boards' power sockets, or an S100's DC jack and its
+// camera board's, R19), or between a plug that fits and an accessory its
+// maker lists for other boards only. One warning per cable, in that order.
 
 import { allParts, getPart } from "../../parts/catalog";
 import {
   PORT_TYPE_LABEL,
   cableTypeFor,
-  isPowerInput,
+  takesPower,
   type PortType,
 } from "../../parts/ports";
 import { defaultSettings, resolvePins, type PortDef } from "../../parts/types";
@@ -91,7 +91,7 @@ function doesntFit(
 }
 
 const powerInput = (ctx: RuleContext, e: End) =>
-  isPowerInput(pinsOfPart(ctx, e.part).filter((p) => p.port?.id === e.port.id));
+  takesPower(pinsOfPart(ctx, e.part), getPart(e.type)?.ties, e.port.id);
 
 /** A catalog power supply whose port gives power and takes `a` or `b`. */
 function supplyFor(a: End, b: End) {
