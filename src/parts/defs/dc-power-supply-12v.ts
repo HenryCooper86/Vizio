@@ -26,10 +26,9 @@ const CAMERA_BOARD =
 // ThinkRobotics lists an S100 supply, or any 6.0 × 2.5 mm 12 V adapter, on its
 // own. The one S100 supply that is sold comes in the kit. D-Robotics calls it
 // "90W" but publishes neither its output voltage nor its current. So this
-// part is the supply the S100 runs from in typical use, with the rating
-// D-Robotics gives for it: 12 V and 5.5 A. These are D-Robotics' own figures
-// for that supply, not guesses. A 90 W adapter at 12 V would give 7.5 A, so
-// 5.5 A is the cautious figure.
+// part models the supply D-Robotics recommends for the S100 in typical use,
+// 12 V at 5.5 A, the documented figure, rather than the kit adapter's own
+// unpublished rating.
 const VOLTS: Figure = { value: 12, source: S100_HW_INTRO };
 const MAX_CURRENT: Figure = { value: 5500, source: S100_HW_INTRO };
 
@@ -42,7 +41,7 @@ export const dcPowerSupply12v: PartDef = {
   name: "12 V Power Supply",
   category: "Power",
   description:
-    "12 V DC wall adapter for the D-Robotics RDK S100: 12 V at up to 5.5 A (70 W), the supply D-Robotics recommends for typical use, with its lead attached and a 6.0 × 2.5 mm barrel plug. The RDK S100 kit comes with a supply for its DC jack, so it costs nothing extra.",
+    "12 V DC wall adapter for the D-Robotics RDK S100: 12 V at up to 5.5 A (70 W), the supply D-Robotics recommends for typical use, with its lead attached and a 6.0 × 2.5 mm barrel plug. One comes in the RDK S100 kit, which is why it costs nothing here; a second one, for example for the camera board, is bought separately.",
   keywords: [
     "power supply",
     "power adapter",
@@ -63,7 +62,9 @@ export const dcPowerSupply12v: PartDef = {
   // Price rule, second branch: no listing sells the RDK S100 board without
   // its supply (Waveshare, Switch Science and LCSC all sell the kit with
   // it), so the S100 keeps the kit price and this supply, which comes with
-  // the S100 kit, is $0.
+  // the S100 kit, is $0. A second one (the camera board's) is the same part
+  // at the same $0 (ruling R3); the description says it is bought
+  // separately.
   priceUsd: 0,
   sources: [S100_HW_INTRO, S100_KIT, CAMERA_BOARD],
   pins: [

@@ -52,6 +52,10 @@ const DATASHEET =
 // power adapter included". So the S100 keeps the kit price, and the 12 V
 // Power Supply, which comes in the kit, is $0 (dc-power-supply-12v.ts).
 const PRICE = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
+// J1's connector, G-Switch DC-044B-D025 (Connector Models table), at LCSC:
+// "Inside Contact Diameter 2.5mm, Outside Contact Diameter 6mm".
+const JACK_PART =
+  "https://lcsc.com/product-detail/DC-Power-Connectors_G-Switch-DC-044B-D025_C3001296.html";
 // The S100 SIP (the module on the board) power workbook, linked from the
 // hardware introduction's model table.
 const SIP_POWER =
@@ -314,8 +318,10 @@ function dcPins(): PinDef[] {
 // adapter with an inner diameter of 2.5mm and an outer diameter of 6mm to
 // power the S100 system" (hardware introduction, DC Jack J1; Waveshare's
 // listing says the same). The datasheet's spec table says only "5.5mm DC
-// Power Jack"; the hardware introduction, in English and Chinese, and the
-// distributor give both sizes, so 6.0 × 2.5 mm is used. Its lines are tied
+// Power Jack". The connector itself settles it: J1 is G-Switch DC-044B-D025
+// (hardware introduction, Connector Models), and its listing (LCSC C3001296)
+// gives "Inside Contact Diameter 2.5mm, Outside Contact Diameter 6mm". So
+// 6.0 × 2.5 mm is used. Its lines are tied
 // to DC+ and DC−. An empty jack's lines carry nothing (nets.ts), so a design
 // that wires a supply to DC+ and DC− is unchanged.
 const JACK: PortDef = { id: "jack", label: "DC jack", type: "dc-6025" };
@@ -334,7 +340,7 @@ export const rdkS100: PartDef = {
   name: "RDK S100",
   category: "Boards",
   description:
-    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input, a 6.0 × 2.5 mm DC jack. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply.",
+    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input, a 6.0 × 2.5 mm DC jack. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply, the 12 V Power Supply.",
   keywords: [
     "d-robotics",
     "rdk",
@@ -367,6 +373,7 @@ export const rdkS100: PartDef = {
     DATASHEET,
     SIP_POWER,
     PRICE,
+    JACK_PART,
   ],
   settings: [
     {

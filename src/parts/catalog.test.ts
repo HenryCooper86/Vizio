@@ -2210,7 +2210,12 @@ describe("12 V power supply", () => {
     ])
       expect(part.keywords, k).toContain(k);
     expect(part.description).toMatch(/6\.0 × 2\.5 mm/);
-    expect(part.description).toMatch(/RDK S100 kit/);
+    // Ruling R3: one comes in the S100 kit, a second is bought separately.
+    expect(part.description).toMatch(/One comes in the RDK S100 kit/);
+    expect(part.description).toMatch(
+      /a second one, for example for the camera board, is bought separately/,
+    );
+    expect(getPart("rdk-s100")!.description).toMatch(/12 V Power Supply/);
     // No bare-board listing exists, so the S100 keeps its kit price and the
     // supply that comes in the kit is $0 (spec price rule, second branch).
     expect(part.priceUsd).toBe(0);
