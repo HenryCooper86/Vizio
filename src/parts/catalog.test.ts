@@ -2138,6 +2138,52 @@ describe("searchParts", () => {
         .sort(),
     ).toEqual(["l298n", "tb6612fng"]);
   });
+
+  const ids = (q: string) =>
+    searchParts(q)
+      .map((p) => p.id)
+      .sort();
+
+  it('searchParts("rdk") returns the RDK boards and the D-Robotics accessories', () => {
+    expect(ids("rdk")).toEqual([
+      "rdk-s100",
+      "rdk-stereo-camera",
+      "rdk-x3",
+      "rdk-x3-camera-adapter",
+      "rdk-x3-camera-rs400w",
+      "rdk-x3-camera-rs800w",
+      "rdk-x3-module",
+      "rdk-x5",
+      "rdk-x5-camera-rs800w",
+      "rdk-x5-poe-module",
+      "rdk-x5-power-adapter",
+    ]);
+  });
+
+  it('searchParts("camera") returns every camera, plus the RDK X3 Camera Adapter', () => {
+    // The adapter is not a camera, but its name and keywords say "camera".
+    expect(ids("camera")).toEqual([
+      "pi-camera-module-3",
+      "rdk-stereo-camera",
+      "rdk-x3-camera-adapter",
+      "rdk-x3-camera-rs400w",
+      "rdk-x3-camera-rs800w",
+      "rdk-x5-camera-rs800w",
+    ]);
+  });
+
+  it('searchParts("lidar") returns the LD19 only', () => {
+    expect(ids("lidar")).toEqual(["ld19-lidar"]);
+  });
+
+  it('searchParts("servo") returns the hobby servos, the STS3215 and its adapter', () => {
+    expect(ids("servo")).toEqual([
+      "bus-servo-adapter",
+      "mg996r",
+      "sg90",
+      "sts3215",
+    ]);
+  });
 });
 
 // Every load-bearing number the warning rules read, for every part and every
