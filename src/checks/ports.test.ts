@@ -701,6 +701,74 @@ describe("the RDK X5 Power Adapter", () => {
     ]);
   });
 
+  // Ruling R19: a USB-C cable fits any two USB-C ports, but two boards' power
+  // sockets joined by one power nothing.
+  it("a cable between two boards' USB-C power ports warns that both are power inputs", () => {
+    const cases: [string, string, string][] = [
+      [
+        "raspberry-pi-5",
+        "rdk-x5",
+        "Raspberry Pi 5 USB-C power and RDK X5 USB-C power are both power inputs.",
+      ],
+      [
+        "rdk-x5",
+        "rdk-x3",
+        "RDK X5 USB-C power and RDK X3 USB-C power are both power inputs.",
+      ],
+    ];
+    for (const [one, two, what] of cases) {
+      for (const usb of [true, false]) {
+        const tag = `${one} ↔ ${two} usb=${usb}`;
+        const b = builder();
+        const a = b.add(one, { usb });
+        const c = b.add(two, { usb });
+        const id = b.cable([a, "usb"], [c, "usb"]);
+        const want = {
+          id: `plug-fit:${id}`,
+          rule: "plug-fit",
+          severity: "problem",
+          what,
+          why: "Neither one supplies power, so connecting them powers nothing and may let one board back-feed the other.",
+          fix: "Plug a power supply, such as the RDK X5 Power Adapter, into one of them instead.",
+          parts: [a, c],
+          wires: [id],
+          estimate: false,
+        };
+        expect(plugFit(b.design), tag).toEqual([want]);
+        // The cable carries no power, so it's one mistake, one warning, and
+        // a board that isn't powered by USB gets nothing from the other.
+        if (usb) expect(runChecks(b.design), tag).toEqual([want]);
+        const nets = buildNets(b.design);
+        const vbusNet = (part: string) =>
+          nets.find((n) =>
+            n.pins.some((p) => p.ref.part === part && p.def.id === "usb-vbus"),
+          );
+        expect(vbusNet(a), tag).toBeUndefined();
+        expect(vbusNet(c), tag).toBeUndefined();
+        const gnd = nets.find((n) =>
+          n.pins.some((p) => p.ref.part === a && p.def.id === "usb-gnd"),
+        )!;
+        expect(
+          gnd.pins.some((p) => p.ref.part === c && p.def.id === "usb-gnd"),
+          tag,
+        ).toBe(true);
+        const state = analyzePower(b.design, nets);
+        expect(state.poweredParts.has(a), tag).toBe(usb);
+        expect(state.poweredParts.has(c), tag).toBe(usb);
+      }
+    }
+  });
+
+  it("a cable from the adapter to a board's power port is not two power inputs", () => {
+    for (const board of ["raspberry-pi-5", "rdk-x3", "rdk-x5"]) {
+      const b = builder();
+      const brd = b.add(board);
+      const adapter = b.add("rdk-x5-power-adapter");
+      b.cable([brd, "usb"], [adapter, "usb"]);
+      expect(plugFit(b.design), board).toEqual([]);
+    }
+  });
+
   // Review Focus 5, as far as the catalog allows: the S100's 12–20 V input is
   // a pair of pins on a DC jack with no port, and the adapter's only output
   // is its USB-C cable. Cables join ports only, and port lines take no wire,
@@ -815,6 +883,8 @@ describe("the RDK X5 Power Adapter", () => {
         rule: "power-wrong-place",
         severity: "problem",
         what: "RDK X5 Power Adapter's USB-C VBUS gives 5 V, which may be too low for Test 12 V board's USB-C VBUS: it needs at least 12 V.",
+        why: "With too little voltage, Test 12 V board may not start, or may reset at random.",
+        fix: "Use a supply of 12–20 V instead.",
         parts: [adapter, board],
         wires: [id],
       });

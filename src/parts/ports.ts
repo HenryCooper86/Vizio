@@ -150,11 +150,13 @@ export const CABLE_TYPES: CableType[] = [
     ],
   },
   {
-    id: "usb-c-cable",
-    name: "USB-C cable",
+    id: "usb-c-lead",
+    name: "Attached USB-C lead",
     ends: ["usb-c", "usb-c"],
     // The RDK X5 Power Adapter's cable is fixed to it. It isn't sold on its
-    // own, so it has no price of its own.
+    // own, so it has no price of its own. It is the only USB-C cable in the
+    // catalog; joining two boards' power sockets with it is a plug-fit
+    // warning (ruling R19).
     priceUsd: 0,
     inBoxWith: ["rdk-x5-power-adapter"],
     sources: [RDK_X5_POWER_ADAPTER],
@@ -190,6 +192,22 @@ export function cableTypeFor(a: PortType, b: PortType): CableType | undefined {
     (c) =>
       (c.ends[0] === a && c.ends[1] === b) ||
       (c.ends[0] === b && c.ends[1] === a),
+  );
+}
+
+/**
+ * Given one port's line pins: the port is a power input. One of its lines
+ * powers its part (a board's USB-C power socket) and none gives power out.
+ * Only lines that power the whole part count, so a camera's 3.3 V line or an
+ * adapter's pass-through line isn't one. A cable between two power inputs
+ * carries no power (ruling R19).
+ */
+export function isPowerInput(lines: PinDef[]): boolean {
+  return (
+    !lines.some((p) => p.kind === "power-out") &&
+    lines.some(
+      (p) => p.powersPart && (p.kind === "power-in" || p.kind === "power-rail"),
+    )
   );
 }
 

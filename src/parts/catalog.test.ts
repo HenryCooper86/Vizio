@@ -2436,8 +2436,8 @@ describe("ports", () => {
         ],
       ],
       [
-        "usb-c-cable",
-        "USB-C cable",
+        "usb-c-lead",
+        "Attached USB-C lead",
         ["usb-c", "usb-c"],
         0,
         ["rdk-x5-power-adapter"],
@@ -2460,7 +2460,7 @@ describe("ports", () => {
     expect(cableTypeFor("csi-24", "csi-24")?.id).toBe("rdk-camera-ribbon-24");
     expect(cableTypeFor("csi-24", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-24", "csi-22")).toBeUndefined();
-    expect(cableTypeFor("usb-c", "usb-c")?.id).toBe("usb-c-cable");
+    expect(cableTypeFor("usb-c", "usb-c")?.id).toBe("usb-c-lead");
     expect(cableTypeFor("poe-header", "poe-header")?.id).toBe(
       "rdk-x5-poe-mount",
     );

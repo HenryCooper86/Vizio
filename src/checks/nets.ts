@@ -4,6 +4,7 @@
 
 import type { Design, PinRef } from "../design/types";
 import { getPart } from "../parts/catalog";
+import { isPowerInput } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
 
@@ -55,9 +56,12 @@ function partInfos(d: Design): PartInfo[] {
  * Union-find over wires, cables and each part's tie groups. A net is every pin
  * joined to at least one wired pin; unwired, untied pins are in no net. A cable
  * joins the line pins with the same line name on its two ports; a line with no
- * partner stays unjoined. Ends on missing parts or ports are ignored. The lines
- * of a port with no cable carry nothing, so they are left out of ties and nets
- * (a Pi 5 with an empty USB-C port has the same 5V net as before it had one).
+ * partner stays unjoined. A cable between two power inputs (two boards' power
+ * sockets) joins only their ground lines: neither end gives power, so it
+ * carries none (R19; plug-fit warns about it). Ends on missing parts or ports
+ * are ignored. The lines of a port with no cable carry nothing, so they are
+ * left out of ties and nets (a Pi 5 with an empty USB-C port has the same 5V
+ * net as before it had one).
  */
 export function buildNets(d: Design): Net[] {
   const infos = partInfos(d);
@@ -91,22 +95,31 @@ export function buildNets(d: Design): Net[] {
     for (const k of ends) wired.add(k);
     if (ends.length === 2) union(ends[0], ends[1]);
   }
+  const lineDefs = (r: { part: string; port: string }) =>
+    (infos.find((p) => p.id === r.part)?.pins ?? []).filter(
+      (pin) => pin.port?.id === r.port,
+    );
   const portLines = (r: { part: string; port: string }) => {
-    const info = infos.find((p) => p.id === r.part);
     const lines = new Map<string, string>(); // line name → pin key
-    for (const pin of info?.pins ?? [])
-      if (pin.port?.id === r.port)
-        lines.set(pin.port.line, pinKey({ part: r.part, pin: pin.id }));
+    for (const pin of lineDefs(r))
+      lines.set(pin.port!.line, pinKey({ part: r.part, pin: pin.id }));
     return lines;
   };
   const cableEnds = new Map<string, string[]>(); // cable id → joined pin keys
   for (const c of d.cables) {
     const la = portLines(c.a);
     const lb = portLines(c.b);
+    const da = lineDefs(c.a);
+    const groundOnly = isPowerInput(da) && isPowerInput(lineDefs(c.b));
     const keys: string[] = [];
     for (const [line, ka] of la) {
       const kb = lb.get(line);
       if (!kb) continue;
+      if (
+        groundOnly &&
+        da.find((p) => p.port!.line === line)?.kind !== "ground"
+      )
+        continue;
       wired.add(ka);
       wired.add(kb);
       union(ka, kb);

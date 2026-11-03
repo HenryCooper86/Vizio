@@ -70,7 +70,46 @@ describe("old designs", () => {
       ).toEqual(WANT_BOXES[p.id].pins);
     }
   });
+
+  // The RDK X5 gained its PoE header port (Task 17) after boards had ports.
+  // Its header pins and its other ports stay where they were (checked against
+  // the layout before the PoE port), and the box keeps its size: the PoE pill
+  // fits beside CAM2 on the second pill row.
+  it("an RDK X5 keeps its pin and port positions after gaining its PoE port", () => {
+    const box = partBox({
+      id: "x5",
+      type: "rdk-x5",
+      name: "RDK X5",
+      x: 300,
+      y: 40,
+      settings: { usb: true },
+    });
+    expect([box.width, box.height]).toEqual([200, 516]);
+    expect(box.pins.map((q): Pin => [q.pin, q.side, q.x, q.y])).toEqual(
+      WANT_X5_PINS,
+    );
+    expect(box.ports.map((q) => [q.port, q.x, q.y, q.w])).toEqual([
+      ["usb", 53, 482, 86],
+      ["cam1", 130, 482, 52],
+      ["cam2", 36, 516, 52],
+      ["poe", 96, 516, 52],
+    ]);
+  });
 });
+
+// prettier-ignore
+const WANT_X5_PINS: Pin[] = [
+  ["pin1", "left", 0, 58], ["pin9", "left", 0, 78], ["pin17", "left", 0, 98], ["pin25", "left", 0, 118],
+  ["pin39", "left", 0, 138], ["pin3", "left", 0, 158], ["pin5", "left", 0, 178], ["pin7", "left", 0, 198],
+  ["pin11", "left", 0, 218], ["pin13", "left", 0, 238], ["pin15", "left", 0, 258], ["pin19", "left", 0, 278],
+  ["pin21", "left", 0, 298], ["pin23", "left", 0, 318], ["pin27", "left", 0, 338], ["pin29", "left", 0, 358],
+  ["pin31", "left", 0, 378], ["pin33", "left", 0, 398], ["pin35", "left", 0, 418], ["pin37", "left", 0, 438],
+  ["pin2", "right", 200, 58], ["pin4", "right", 200, 78], ["pin6", "right", 200, 98], ["pin14", "right", 200, 118],
+  ["pin20", "right", 200, 138], ["pin30", "right", 200, 158], ["pin34", "right", 200, 178], ["pin8", "right", 200, 198],
+  ["pin10", "right", 200, 218], ["pin12", "right", 200, 238], ["pin16", "right", 200, 258], ["pin18", "right", 200, 278],
+  ["pin22", "right", 200, 298], ["pin24", "right", 200, 318], ["pin26", "right", 200, 338], ["pin28", "right", 200, 358],
+  ["pin32", "right", 200, 378], ["pin36", "right", 200, 398], ["pin38", "right", 200, 418], ["pin40", "right", 200, 438],
+];
 
 // What the design gave before boards had ports.
 const WANT_WARNINGS = [

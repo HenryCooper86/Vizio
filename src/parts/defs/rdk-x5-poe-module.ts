@@ -51,7 +51,7 @@ export const rdkX5PoeModule: PartDef = {
   name: "RDK X5 PoE Module",
   category: "Power",
   description:
-    "D-Robotics RDK X5 PoE Module (made by Waveshare): a board with a fan that sits on the RDK X5's 40-pin header and its 4-pin PoE header. Its power comes from a PoE switch (IEEE 802.3af/at, 38–57 V) over the Ethernet cable, and it gives the X5 5 V at up to 4.5 A on the header's 5V pins: wire 5V to pin 2 or 4 and GND to a ground pin. Its 12 V 2-pin output isn't shown.",
+    "D-Robotics RDK X5 PoE Module (made by Waveshare): a board with a fan that sits on the RDK X5's 40-pin header and its 4-pin PoE header. Its power comes from a PoE switch (IEEE 802.3af/at, 38–57 V) over the Ethernet cable, and it gives the X5 5 V at up to 4.5 A. On the board its 5 V reaches the X5 through the 40-pin header it sits on; in Vizio, draw its 5V to pin 2 or 4 and GND to a ground pin. Its 12 V 2-pin output isn't shown.",
   keywords: [
     "d-robotics",
     "rdk",

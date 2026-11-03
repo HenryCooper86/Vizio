@@ -1,15 +1,25 @@
-// Rule 9: a cable between ports that don't take the same plug, or between a
-// plug that fits and an accessory its maker lists for other boards only.
+// Rule 9: a cable between ports that don't take the same plug, between two
+// power inputs (two boards' power sockets, R19), or between a plug that fits
+// and an accessory its maker lists for other boards only. One warning per
+// cable, in that order.
 
 import { allParts, getPart } from "../../parts/catalog";
 import {
   PORT_TYPE_LABEL,
   cableTypeFor,
+  isPowerInput,
   type PortType,
 } from "../../parts/ports";
-import type { PortDef } from "../../parts/types";
+import { defaultSettings, resolvePins, type PortDef } from "../../parts/types";
 import type { Rule, RuleContext, Warning } from "../types";
-import { catalogName, joinList, labelOn, partName, warningId } from "./shared";
+import {
+  catalogName,
+  joinList,
+  labelOn,
+  partName,
+  pinsOfPart,
+  warningId,
+} from "./shared";
 
 type End = { part: string; type: string; port: PortDef };
 
@@ -80,6 +90,38 @@ function doesntFit(
   };
 }
 
+const powerInput = (ctx: RuleContext, e: End) =>
+  isPowerInput(pinsOfPart(ctx, e.part).filter((p) => p.port?.id === e.port.id));
+
+/** A catalog power supply whose port gives power and takes `a` or `b`. */
+function supplyFor(a: End, b: End) {
+  return allParts().find((def) => {
+    if (def.category !== "Power") return false;
+    const pins = resolvePins(def, defaultSettings(def));
+    return (def.ports ?? []).some(
+      (p) =>
+        (takes(p, a) || takes(p, b)) &&
+        pins.some((x) => x.port?.id === p.id && x.kind === "power-out"),
+    );
+  });
+}
+
+function bothInputs(
+  ctx: RuleContext,
+  a: End,
+  b: End,
+): Pick<Warning, "what" | "why" | "fix"> {
+  const label = (e: End) => `${partName(ctx, e.part)} ${e.port.label}`;
+  const supply = supplyFor(a, b);
+  return {
+    what: `${label(a)} and ${label(b)} are both power inputs.`,
+    why: "Neither one supplies power, so connecting them powers nothing and may let one board back-feed the other.",
+    fix: supply
+      ? `Plug a power supply, such as the ${supply.name}, into one of them instead.`
+      : "Plug a power supply into one of them instead.",
+  };
+}
+
 /**
  * The accessory end and the board end, when the board isn't in worksWith.
  * worksWith names boards, so only a board at the other end is checked: a
@@ -117,6 +159,8 @@ export const plugFit: Rule = (ctx) => {
     let text: Pick<Warning, "what" | "why" | "fix"> | undefined;
     if (!cableTypeFor(a.port.type, b.port.type)) {
       text = doesntFit(ctx, a, b);
+    } else if (powerInput(ctx, a) && powerInput(ctx, b)) {
+      text = bothInputs(ctx, a, b);
     } else {
       const bad = unsupported(a, b);
       if (bad) {

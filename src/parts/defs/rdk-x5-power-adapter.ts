@@ -25,12 +25,13 @@ const KIT = "https://www.waveshare.com/rdk-x5.htm?sku=31496";
 // them over USB Power Delivery; the RDK X5 takes "5V (MAX 5.2V)" (PoE page),
 // so the adapter is modelled on its 5 V output.
 //
-// That output is the 5 V USB supply the X5 asks for ("requires a 5V/5A power
-// adapter", hardware introduction), set to 5.1 V. Vizio compares supplies by
-// their nominal voltage, and the X5's own 5V rail (on while "Powered by USB"
-// is on) is 5 V, so the adapter is 5 V nominal and 5.1 V at most, as a LiPo
-// pack is 7.4 V nominal and 8.4 V at most. The 5.1 V is what is checked
-// against the input's maximum.
+// Ruling R18: the nominal 5 V is the board's stated requirement ("requires a
+// 5V/5A power adapter", RDK X5 hardware introduction), not the adapter's own
+// figure; the adapter's own rating, 5.1 V, is its maximum, as a LiPo pack is
+// 7.4 V nominal and 8.4 V at most. Vizio compares supplies by their nominal
+// voltage, and the X5's own 5V rail (on while "Powered by USB" is on) is 5 V,
+// so a 5.1 V nominal would show the board and its own adapter as two supplies
+// tied together. The 5.1 V is what is checked against an input's maximum.
 const VOLTS: Figure = { value: 5, source: HW_INTRO };
 const MAX_VOLTS: Figure = { value: 5.1, source: DATASHEET };
 const MAX_CURRENT: Figure = { value: 5000, source: DATASHEET };
