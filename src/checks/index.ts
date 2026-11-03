@@ -6,6 +6,7 @@ import { missingGround } from "./rules/missingGround";
 import { motorOnPin } from "./rules/motorOnPin";
 import { outputsFighting } from "./rules/outputsFighting";
 import { pinCapability } from "./rules/pinCapability";
+import { plugFit } from "./rules/plugFit";
 import { powerWrongPlace } from "./rules/powerWrongPlace";
 import { tooMuchCurrent } from "./rules/tooMuchCurrent";
 import { unfinished } from "./rules/unfinished";
@@ -25,11 +26,12 @@ export const RULES: Rule[] = [
   outputsFighting,
   unfinished,
   pinCapability,
+  plugFit,
 ];
 
 const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
 
-/** Problems first, then todos; within each, by rule order (1–8), then id. */
+/** Problems first, then todos; within each, by rule order (1–9), then id. */
 export function runChecks(d: Design): Warning[] {
   const nets = buildNets(d);
   const ctx = { design: d, nets, power: analyzePower(d, nets) };

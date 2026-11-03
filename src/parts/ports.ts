@@ -27,9 +27,16 @@ export type CableType = {
 
 export const CABLE_TYPES: CableType[] = [];
 
+// Test-only: cable types that stand in for CABLE_TYPES. Production never sets
+// it, so cableTypeFor is the real list alone.
+let testCableTypes: CableType[] | null = null;
+export function setTestCableTypes(types: CableType[] | null): void {
+  testCableTypes = types;
+}
+
 /** The cable that joins two port types, whichever way round they are given. */
 export function cableTypeFor(a: PortType, b: PortType): CableType | undefined {
-  return CABLE_TYPES.find(
+  return (testCableTypes ?? CABLE_TYPES).find(
     (c) =>
       (c.ends[0] === a && c.ends[1] === b) ||
       (c.ends[0] === b && c.ends[1] === a),

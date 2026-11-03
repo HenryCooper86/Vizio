@@ -100,6 +100,27 @@ export const unfinished: Rule = (ctx) => {
 
   const out: Warning[] = [];
   for (const part of ctx.design.parts) {
+    // A required port with no cable is its own todo.
+    for (const port of getPart(part.type)?.ports ?? []) {
+      if (!port.required) continue;
+      const plugged = ctx.design.cables.some((c) =>
+        [c.a, c.b].some((e) => e.part === part.id && e.port === port.id),
+      );
+      if (plugged) continue;
+      const name = partName(ctx, part.id);
+      out.push({
+        id: warningId("unfinished", [part.id, port.id]),
+        rule: "unfinished",
+        severity: "todo",
+        what: `${name} ${port.label} isn't connected yet.`,
+        why: `${name} won't work until a cable is plugged into ${port.label}.`,
+        fix: `Plug a cable into ${port.label}, from a part with a matching socket.`,
+        parts: [part.id],
+        wires: [],
+        estimate: false,
+      });
+    }
+
     const pins = pinsOfPart(ctx, part.id);
     if (!pins.length) continue;
 

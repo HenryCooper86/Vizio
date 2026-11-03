@@ -47,6 +47,11 @@ export function getPart(id: string): PartDef | undefined {
   return testParts?.find((p) => p.id === id) ?? CATALOG.find((p) => p.id === id);
 }
 
+/** Every part getPart can find: the test override parts, then the catalog. */
+export function allParts(): PartDef[] {
+  return [...(testParts ?? []), ...CATALOG];
+}
+
 /** Parts whose name or a keyword contains every word of the query, ignoring case. */
 export function searchParts(query: string): PartDef[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);

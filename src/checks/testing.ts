@@ -11,6 +11,7 @@ import {
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { setTestParts } from "../parts/catalog";
+import { setTestCableTypes, type CableType } from "../parts/ports";
 import type { PartDef, PinDef } from "../parts/types";
 
 // Fixture parts with ports, for tests of cables. No catalog part has ports
@@ -95,11 +96,90 @@ export const TEST_HUB: PartDef = {
   })),
 };
 
+const bare = (id: string, name: string, category: PartDef["category"]) => ({
+  id,
+  name,
+  category,
+  description: `Test fixture: ${name}.`,
+  keywords: [],
+  priceUsd: 0,
+  sources: [SRC],
+});
+
+// A board with a 22-pin and a 15-pin camera socket.
+export const TEST_BOARD: PartDef = {
+  ...bare("test-board", "Test board", "Boards"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: [
+    { id: "cam0", label: "CAM 0", type: "csi-22" },
+    { id: "cam1", label: "CAM 1", type: "csi-15" },
+  ],
+};
+
+// A camera with a 15-pin ribbon that must be plugged in, made for TEST_BOARD.
+export const TEST_CAMERA: PartDef = {
+  ...bare("test-camera", "Test camera", "Sensors"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: [
+    {
+      id: "cam",
+      label: "Camera ribbon",
+      type: "csi-15",
+      required: true,
+      worksWith: ["test-board"],
+    },
+  ],
+};
+
+// A board that is not TEST_BOARD, for an accessory it isn't made for.
+export const TEST_OTHER_BOARD: PartDef = {
+  ...bare("test-other-board", "Other board", "Boards"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: [{ id: "cam", label: "CAM", type: "csi-15" }],
+};
+
+// An adapter with a 15-pin and a 22-pin camera socket.
+export const TEST_BRIDGE: PartDef = {
+  ...bare("test-bridge", "Test bridge", "Helpers"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: [
+    { id: "small", label: "15-pin side", type: "csi-15" },
+    { id: "big", label: "22-pin side", type: "csi-22" },
+  ],
+};
+
+const TEST_CABLES: CableType[] = (["csi-15", "csi-22"] as const).map((t) => ({
+  id: `test-${t}`,
+  name: `Test ${t} cable`,
+  ends: [t, t],
+  priceUsd: 0,
+  inBoxWith: [],
+  sources: [SRC],
+}));
+
 export function installTestPorts(): void {
-  setTestParts([TEST_SUPPLY, TEST_LOAD, TEST_HUB]);
+  setTestParts([
+    TEST_SUPPLY,
+    TEST_LOAD,
+    TEST_HUB,
+    TEST_BOARD,
+    TEST_CAMERA,
+    TEST_OTHER_BOARD,
+    TEST_BRIDGE,
+  ]);
+  setTestCableTypes(TEST_CABLES);
 }
 export function removeTestPorts(): void {
   setTestParts(null);
+  setTestCableTypes(null);
 }
 
 export function builder() {
