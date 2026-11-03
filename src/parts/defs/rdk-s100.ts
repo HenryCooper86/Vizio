@@ -335,12 +335,42 @@ const JACK_PINS: PinDef[] = [
   portLine(JACK.id, "gnd", `${JACK.label} −`, "ground"),
 ];
 
+// The camera expansion connector (J25), "a 100-pin expansion interface"
+// (hardware introduction, Camera Expansion Connector J25; Connector Models:
+// Amphenol 10165431-310000LF). It carries "Power signals: VDD_PERI_3V3,
+// VDD_PERI_12V, VDDIO_TOP_1V8" and "The maximum supply current for the 3.3V
+// power supply is 1700mA, and the maximum supply current for the 12V power
+// supply is 800mA"; the three rails are off in light and deep sleep. The
+// RDK S100 Camera Expansion Board is the only part that plugs in, mounted
+// straight on it. Its 3.3 V and 12 V are outputs with those budgets.
+// VDDIO_TOP_1V8 ("The maximum supply current for VDDIO_TOP_1V8 is 50mA, only
+// for low-power applications such as level shifting") feeds only the camera
+// board's level shifters, so it isn't a line. The camera board's own document
+// caps the 12 V it passes on to its GMSL cameras at 700 mA, below these
+// 800 mA (rdk-s100-camera-board.ts).
+const J25: PortDef = {
+  id: "j25",
+  label: "Camera connector (J25)",
+  type: "s100-camera-b2b",
+};
+const J25_PINS: PinDef[] = [
+  portLine(J25.id, "3v3", "J25 3V3", "power-out", {
+    volts: { value: 3.3, source: HW_INTRO },
+    maxCurrentMa: { value: 1700, source: HW_INTRO },
+  }),
+  portLine(J25.id, "12v", "J25 12V", "power-out", {
+    volts: { value: 12, source: HW_INTRO },
+    maxCurrentMa: { value: 800, source: HW_INTRO },
+  }),
+  portLine(J25.id, "gnd", "J25 GND", "ground"),
+];
+
 export const rdkS100: PartDef = {
   id: "rdk-s100",
   name: "RDK S100",
   category: "Boards",
   description:
-    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input, a 6.0 × 2.5 mm DC jack. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply, the 12 V Power Supply.",
+    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain), its 12–20 V DC input, a 6.0 × 2.5 mm DC jack, and its camera expansion connector (J25), which takes the RDK S100 Camera Expansion Board. All header signals are 3.3 V and not 5 V tolerant. The price is the 80 TOPS kit with its power supply, the 12 V Power Supply.",
   keywords: [
     "d-robotics",
     "rdk",
@@ -408,8 +438,8 @@ export const rdkS100: PartDef = {
   ],
   // Each tie starts with a main header pin, or DC+: warnings name a tie by
   // its first pin. The 40-pin and 16-pin headers' power pins are separate
-  // rails with their own budgets, so they aren't tied to each other. The
-  // jack's lines are tied to DC+ and DC−.
+  // rails with their own budgets, so they aren't tied to each other, nor to
+  // J25's. The jack's lines are tied to DC+ and DC−.
   ties: [
     [
       "pin6",
@@ -425,6 +455,7 @@ export const rdkS100: PartDef = {
       "mcu6",
       "dc-gnd",
       "jack-gnd",
+      "j25-gnd",
     ],
     ["pin2", "pin4"],
     ["pin1", "pin17"],
@@ -438,7 +469,8 @@ export const rdkS100: PartDef = {
     ...MCU_PINS,
     ...dcPins(),
     ...JACK_PINS,
+    ...J25_PINS,
   ],
-  ports: [JACK],
+  ports: [JACK, J25],
   poweredBySetting: "supply",
 };

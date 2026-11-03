@@ -15,7 +15,10 @@ export type PortType =
   | "csi-24"
   | "poe-header"
   | "feetech-bus"
-  | "dc-6025";
+  | "dc-6025"
+  | "s100-camera-b2b"
+  | "csi-22-s100"
+  | "gmsl-mini-fakra";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -30,7 +33,15 @@ export type PortType =
 // each servo, which can be used in series" (see sts3215.ts). The RDK S100's DC
 // jack takes "an adapter with an inner diameter of 2.5mm and an outer diameter
 // of 6mm" (S100 hardware introduction; see rdk-s100.ts), a 6.0 × 2.5 mm barrel
-// plug.
+// plug. The S100's camera expansion connector (J25) is "a 100-pin expansion
+// interface", and the camera board's J2000 "100-Pin Connector" mates with it
+// (see rdk-s100-camera-board.ts). The camera board's two 22-pin MIPI sockets
+// have 3.3 V on pin 1, the Raspberry Pi 5's pinout mirrored, and D-Robotics
+// asks makers to "Note the position and pin definition of pin 1 … and
+// purchase or customize compatible flex cables", naming no cable; so they are
+// their own type, and a Pi 5 or RDK X5 ribbon doesn't fit them (ruling R5).
+// Its GMSL connector is "a mini Fakra 4-in-1 z code connector", one camera's
+// coax per position.
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
@@ -39,6 +50,9 @@ export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "poe-header": "PoE header",
   "feetech-bus": "3-pin bus servo connector",
   "dc-6025": "6.0 × 2.5 mm DC barrel jack",
+  "s100-camera-b2b": "100-pin camera expansion connector",
+  "csi-22-s100": "mirrored 22-pin CSI camera connector (3.3 V on pin 1)",
+  "gmsl-mini-fakra": "GMSL mini-Fakra connector",
 };
 
 export type CableType = {
@@ -109,6 +123,14 @@ const SERVO_CABLE =
 const RDK_S100_HW_INTRO =
   "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md";
 const RDK_S100_KIT = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
+// The RDK S100 Camera Expansion Board's hardware page ("J2000 | 100-Pin
+// Connector", "The connection port between the Camera Expansion Board and the
+// RDK S100") and datasheet ("Contents List: RDK S100 Camera Expansion Board,
+// Accessory kit").
+const RDK_S100_CAMERA_BOARD =
+  "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md";
+const RDK_S100_CAMERA_BOARD_SHEET =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100_camera_expansion_board/d_robotics_rdk_s100_camera_expansion_board_en_v1_1.pdf";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -228,6 +250,23 @@ export const CABLE_TYPES: CableType[] = [
     priceUsd: 0,
     inBoxWith: ["dc-power-supply-12v"],
     sources: [RDK_S100_HW_INTRO, RDK_S100_KIT],
+  },
+  {
+    id: "rdk-s100-camera-board-mount",
+    name: "Camera board mount",
+    ends: ["s100-camera-b2b", "s100-camera-b2b"],
+    // No cable at all: the camera board's J2000 pushes straight onto the
+    // S100's J25 ("ensure that the development board and the daughter board
+    // remain parallel", assembly instructions) and is screwed down with the
+    // support pillars from its accessory kit. It comes with the board, so it
+    // has no price of its own.
+    priceUsd: 0,
+    inBoxWith: ["rdk-s100-camera-board"],
+    sources: [
+      RDK_S100_CAMERA_BOARD,
+      RDK_S100_CAMERA_BOARD_SHEET,
+      RDK_S100_HW_INTRO,
+    ],
   },
 ];
 

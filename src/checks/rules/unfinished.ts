@@ -123,8 +123,10 @@ function suppliersThrough(types: PortType[]): PartDef[] {
  * The fix for a part powered only through its ports' lines (a bus servo, a
  * camera). Cabled to a part that is fed by a wire (the bus servo adapter's
  * DC+) or that gives the power but has none (a board's camera socket): power
- * that part first. Cabled through a part with an empty required port (the
- * camera adapter's 24PIN): connect that port first. Otherwise, when a catalog
+ * that part first, or, when that part's power comes through an empty
+ * required port (the S100 camera board's J2000), connect that port first.
+ * Cabled through a part with an empty required port (the camera adapter's
+ * 24PIN): connect that port first. Otherwise, when a catalog
  * power supply fits the socket: plug one in; when only boards give power
  * through it: plug it into a board's socket. Otherwise: name the catalog parts
  * with that socket, for the free ones.
@@ -142,6 +144,17 @@ function portPowerFix(
     ctx.design.cables.some((c) =>
       [c.a, c.b].some((e) => e.part === partId && e.port === id),
     );
+  /** A required port of a placed part with no cable in it. */
+  const emptyRequired = (placedId: string) => {
+    const placed = ctx.design.parts.find((x) => x.id === placedId)!;
+    return (getPart(placed.type)?.ports ?? []).find(
+      (q) =>
+        q.required &&
+        !ctx.design.cables.some((c) =>
+          [c.a, c.b].some((e) => e.part === placed.id && e.port === q.id),
+        ),
+    );
+  };
   for (const f of portFeeds) {
     if (!plugged(f.port!.id)) continue;
     const net = netOfPin.get(pinKey({ part: partId, pin: f.id }));
@@ -153,20 +166,28 @@ function portPowerFix(
           (p.def.kind === "power-out" || p.def.kind === "power-rail") &&
           !ctx.power.poweredParts.has(p.ref.part),
       );
-    if (feed)
-      return `Power ${partName(ctx, feed.ref.part)} first, since ${label(f.port!.id)} gets its power from it.`;
+    const connect = (placedId: string) => {
+      const empty = emptyRequired(placedId);
+      return (
+        empty &&
+        `Connect ${partName(ctx, placedId)}'s ${empty.label} first, since ${label(f.port!.id)} gets its power through it.`
+      );
+    };
+    if (feed) {
+      // A socket that gives power: its part may itself wait on a cable.
+      const first =
+        feed.def.port && feed.def.kind === "power-out"
+          ? connect(feed.ref.part)
+          : undefined;
+      return (
+        first ||
+        `Power ${partName(ctx, feed.ref.part)} first, since ${label(f.port!.id)} gets its power from it.`
+      );
+    }
     for (const p of others) {
       if (!p.def.port) continue;
-      const placed = ctx.design.parts.find((x) => x.id === p.ref.part)!;
-      const empty = (getPart(placed.type)?.ports ?? []).find(
-        (q) =>
-          q.required &&
-          !ctx.design.cables.some((c) =>
-            [c.a, c.b].some((e) => e.part === placed.id && e.port === q.id),
-          ),
-      );
-      if (empty)
-        return `Connect ${partName(ctx, placed.id)}'s ${empty.label} first, since ${label(f.port!.id)} gets its power through it.`;
+      const text = connect(p.ref.part);
+      if (text) return text;
     }
   }
   const types = portsToPlug.map(

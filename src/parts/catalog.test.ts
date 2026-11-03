@@ -197,6 +197,7 @@ describe("part catalog", () => {
         "rdk-x5-power-adapter",
         "rdk-x5-poe-module",
         "dc-power-supply-12v",
+        "rdk-s100-camera-board",
         "ld19-lidar",
         "sts3215",
         "bus-servo-adapter",
@@ -971,10 +972,12 @@ describe("board facts", () => {
     expect(s.poweredBySetting).toBe("supply");
     expect(s.settings![2].help).toMatch(/12–20 V/);
     expect(s.settings![2].help).toMatch(/DC jack/);
-    // Only the DC input powers it: one port, the DC jack (J1), for a
-    // 6.0 × 2.5 mm barrel plug. The USB-C is for flashing and debugging only.
+    // Only the DC input powers it: the DC jack (J1), for a 6.0 × 2.5 mm
+    // barrel plug. The USB-C is for flashing and debugging only. The camera
+    // expansion connector (J25) takes the camera board.
     expect(s.ports).toEqual([
       { id: "jack", label: "DC jack", type: "dc-6025" },
+      { id: "j25", label: "Camera connector (J25)", type: "s100-camera-b2b" },
     ]);
 
     // The 40-pin main header (J24).
@@ -1185,7 +1188,7 @@ describe("board facts", () => {
 
     // The DC jack (J1) as a pin pair on top, kept with the same ids so
     // saved wires still work, and as a port whose lines are tied to them.
-    const dc = pinsOf("rdk-s100").slice(56);
+    const dc = pinsOf("rdk-s100").slice(56, 60);
     expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
       ["dc-in", "DC+", "power-in", "top", undefined],
       ["dc-gnd", "DC−", "ground", "top", undefined],
@@ -1227,6 +1230,31 @@ describe("board facts", () => {
     // Warnings name a tie by its first pin, so main header pins come first,
     // and DC+ before the jack's line.
     expect(s.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1", "dc-in"]);
+  });
+
+  it("rdk s100's camera expansion connector (J25) gives 3.3 V and 12 V to the camera board", () => {
+    const j25 = pinsOf("rdk-s100").slice(60);
+    expect(
+      j25.map((p) => [p.id, p.label, p.kind, p.side, p.port]),
+    ).toEqual([
+      ["j25-3v3", "J25 3V3", "power-out", "bottom", { id: "j25", line: "3v3" }],
+      ["j25-12v", "J25 12V", "power-out", "bottom", { id: "j25", line: "12v" }],
+      ["j25-gnd", "J25 GND", "ground", "bottom", { id: "j25", line: "gnd" }],
+    ]);
+    const v3 = pinOf("rdk-s100", "j25-3v3");
+    expect(fig(v3.volts)).toEqual({ value: 3.3, estimate: false });
+    expect(fig(v3.maxCurrentMa)).toEqual({ value: 1700, estimate: false });
+    const v12 = pinOf("rdk-s100", "j25-12v");
+    expect(fig(v12.volts)).toEqual({ value: 12, estimate: false });
+    expect(fig(v12.maxCurrentMa)).toEqual({ value: 800, estimate: false });
+    for (const p of j25) expect(p.required, p.id).toBeUndefined();
+    // J25's rails are their own, apart from the ground.
+    expect(sameTie("rdk-s100", ["pin6", "j25-gnd"])).toBe(true);
+    for (const id of ["j25-3v3", "j25-12v"])
+      expect(
+        (getPart("rdk-s100")!.ties ?? []).some((t) => t.includes(id)),
+        id,
+      ).toBe(false);
   });
 
   it("raspberry pi pico 2", () => {
@@ -1905,6 +1933,7 @@ describe("sensor facts", () => {
       "rdk-x3-camera-rs800w",
       "rdk-stereo-camera",
       "rdk-x3-camera-adapter",
+      "rdk-s100-camera-board",
     ]);
     expect(ids("stereo")).toEqual(["rdk-stereo-camera"]);
     expect(ids("rs800w")).toEqual([
@@ -2229,6 +2258,145 @@ describe("12 V power supply", () => {
   });
 });
 
+describe("rdk s100 camera expansion board", () => {
+  const ID = "rdk-s100-camera-board";
+
+  it("mounts on the S100's J25 and has two MIPI sockets, four GMSL sockets and a 12 V jack", () => {
+    const part = getPart(ID)!;
+    expect(part.name).toBe("RDK S100 Camera Expansion Board");
+    expect(part.category).toBe("Helpers");
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.alwaysPowered).toBeUndefined();
+    expect(part.priceUsd).toBe(50);
+    expect(part.ports).toEqual([
+      {
+        id: "j25",
+        label: "S100 connector (J2000)",
+        type: "s100-camera-b2b",
+        required: true,
+        worksWith: ["rdk-s100"],
+      },
+      { id: "cam0", label: "MIPI 1", type: "csi-22-s100" },
+      { id: "cam1", label: "MIPI 2", type: "csi-22-s100" },
+      { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra" },
+      { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra" },
+      { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra" },
+      { id: "gmsl4", label: "GMSL 4", type: "gmsl-mini-fakra" },
+      { id: "jack", label: "DC jack", type: "dc-6025" },
+    ]);
+    expect(PORT_TYPE_LABEL["s100-camera-b2b"]).toBe(
+      "100-pin camera expansion connector",
+    );
+    expect(PORT_TYPE_LABEL["csi-22-s100"]).toBe(
+      "mirrored 22-pin CSI camera connector (3.3 V on pin 1)",
+    );
+    expect(PORT_TYPE_LABEL["gmsl-mini-fakra"]).toBe(
+      "GMSL mini-Fakra connector",
+    );
+
+    const lines = pinsOf(ID);
+    expect(
+      lines.map((p) => [p.id, p.label, p.kind, p.port?.id, p.port?.line]),
+    ).toEqual([
+      ["j25-3v3", "J2000 3V3", "power-in", "j25", "3v3"],
+      ["j25-12v", "J2000 12V", "power-in", "j25", "12v"],
+      ["j25-gnd", "J2000 GND", "ground", "j25", "gnd"],
+      ["cam0-3v3", "MIPI 1 3V3", "power-out", "cam0", "3v3"],
+      ["cam0-gnd", "MIPI 1 GND", "ground", "cam0", "gnd"],
+      ["cam1-3v3", "MIPI 2 3V3", "power-out", "cam1", "3v3"],
+      ["cam1-gnd", "MIPI 2 GND", "ground", "cam1", "gnd"],
+      ["gmsl1-12v", "GMSL 1 12V", "power-out", "gmsl1", "12v"],
+      ["gmsl1-gnd", "GMSL 1 GND", "ground", "gmsl1", "gnd"],
+      ["gmsl2-12v", "GMSL 2 12V", "power-out", "gmsl2", "12v"],
+      ["gmsl2-gnd", "GMSL 2 GND", "ground", "gmsl2", "gnd"],
+      ["gmsl3-12v", "GMSL 3 12V", "power-out", "gmsl3", "12v"],
+      ["gmsl3-gnd", "GMSL 3 GND", "ground", "gmsl3", "gnd"],
+      ["gmsl4-12v", "GMSL 4 12V", "power-out", "gmsl4", "12v"],
+      ["gmsl4-gnd", "GMSL 4 GND", "ground", "gmsl4", "gnd"],
+      ["jack-vplus", "DC jack +", "power-in", "jack", "vplus"],
+      ["jack-gnd", "DC jack −", "ground", "jack", "gnd"],
+    ]);
+    for (const p of lines) expect(p.required, p.id).toBeUndefined();
+
+    // The S100's 3.3 V powers the board (its power LED); its 12 V passes
+    // through to the GMSL sockets and draws nothing of its own.
+    expect(
+      lines.filter((p) => p.powersPart).map((p) => p.id),
+    ).toEqual(["j25-3v3"]);
+    for (const p of lines) expect(p.drawMa, p.id).toBeUndefined();
+
+    // 500 mA at 3.3 V shared by both MIPI sockets.
+    for (const id of ["cam0-3v3", "cam1-3v3"]) {
+      const p = pinOf(ID, id);
+      expect(fig(p.volts), id).toEqual({ value: 3.3, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 500, estimate: false });
+      expect(p.untilPlugged, id).toBeUndefined();
+    }
+    expect(sameTie(ID, ["cam0-3v3", "cam1-3v3"])).toBe(true);
+
+    // 700 mA at 12 V from J25 for all four GMSL sockets, until a supply is
+    // in the jack (ruling R4); the jack's + is tied to them.
+    for (const n of [1, 2, 3, 4]) {
+      const id = `gmsl${n}-12v`;
+      const p = pinOf(ID, id);
+      expect(fig(p.volts), id).toEqual({ value: 12, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 700, estimate: false });
+      expect(p.untilPlugged, id).toBe("jack");
+    }
+    expect(
+      sameTie(ID, [
+        "gmsl1-12v",
+        "gmsl2-12v",
+        "gmsl3-12v",
+        "gmsl4-12v",
+        "jack-vplus",
+      ]),
+    ).toBe(true);
+    // The jack takes a 12 V adapter.
+    const jack = pinOf(ID, "jack-vplus");
+    expect(fig(jack.minInVolts)).toEqual({ value: 12, estimate: false });
+    expect(fig(jack.maxInVolts)).toEqual({ value: 12, estimate: false });
+    expect(jack.powersPart).toBeUndefined();
+
+    // J25's 3.3 V and 12 V aren't tied to the sockets: the board's own
+    // budgets apply there.
+    for (const id of ["j25-3v3", "j25-12v"])
+      expect(
+        (part.ties ?? []).some((t) => t.includes(id)),
+        id,
+      ).toBe(false);
+    expect(
+      sameTie(ID, [
+        "j25-gnd",
+        "cam0-gnd",
+        "cam1-gnd",
+        "gmsl1-gnd",
+        "gmsl2-gnd",
+        "gmsl3-gnd",
+        "gmsl4-gnd",
+        "jack-gnd",
+      ]),
+    ).toBe(true);
+
+    // Ruling R7: no level-switch setting, but the description names it.
+    expect(part.description).toMatch(/SW2201/);
+    expect(part.description).toMatch(/700 mA/);
+    for (const k of [
+      "d-robotics",
+      "rdk",
+      "rdk s100",
+      "s100",
+      "camera",
+      "expansion board",
+      "gmsl",
+      "mipi",
+      "csi",
+      "max96712",
+    ])
+      expect(part.keywords, k).toContain(k);
+  });
+});
+
 describe("searchParts", () => {
   it("matches name and keywords, case-insensitive, every word must match", () => {
     expect(searchParts("uno").map((p) => p.id)).toContain("arduino-uno-r3");
@@ -2263,6 +2431,7 @@ describe("searchParts", () => {
     expect(ids("rdk")).toEqual([
       "dc-power-supply-12v",
       "rdk-s100",
+      "rdk-s100-camera-board",
       "rdk-stereo-camera",
       "rdk-x3",
       "rdk-x3-camera-adapter",
@@ -2276,10 +2445,12 @@ describe("searchParts", () => {
     ]);
   });
 
-  it('searchParts("camera") returns every camera, plus the RDK X3 Camera Adapter', () => {
-    // The adapter is not a camera, but its name and keywords say "camera".
+  it('searchParts("camera") returns every camera, plus the RDK X3 Camera Adapter and the S100 camera board', () => {
+    // The adapter and the board are not cameras, but their names and
+    // keywords say "camera".
     expect(ids("camera")).toEqual([
       "pi-camera-module-3",
+      "rdk-s100-camera-board",
       "rdk-stereo-camera",
       "rdk-x3-camera-adapter",
       "rdk-x3-camera-rs400w",
@@ -2633,6 +2804,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] j25-12v.volts": "12",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin2.volts": "5",
@@ -2651,6 +2826,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] j25-12v.volts": "12",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin2.volts": "5",
@@ -2669,6 +2848,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] j25-12v.volts": "12",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin2.volts": "5",
@@ -2687,6 +2870,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] j25-12v.volts": "12",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin2.volts": "5",
@@ -2705,6 +2892,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] j25-12v.volts": "12",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin2.volts": "5",
@@ -2723,6 +2914,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] j25-12v.volts": "12",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin2.volts": "5",
@@ -2741,6 +2936,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] j25-12v.volts": "12",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] j25-12v.maxCurrentMa": "800",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin2.volts": "5",
@@ -2759,6 +2958,10 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] j25-3v3.volts": "3.3",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] j25-3v3.maxCurrentMa": "1700",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] j25-12v.volts": "12",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] j25-12v.maxCurrentMa": "800",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -2882,6 +3085,20 @@ describe("pinned figures", () => {
       "dc-power-supply-12v [] dc-vplus.maxCurrentMa": "5500",
       "rdk-x5-poe-module [] 5v.volts": "5",
       "rdk-x5-poe-module [] 5v.maxCurrentMa": "4500",
+      "rdk-s100-camera-board [] cam0-3v3.volts": "3.3",
+      "rdk-s100-camera-board [] cam0-3v3.maxCurrentMa": "500",
+      "rdk-s100-camera-board [] cam1-3v3.volts": "3.3",
+      "rdk-s100-camera-board [] cam1-3v3.maxCurrentMa": "500",
+      "rdk-s100-camera-board [] gmsl1-12v.volts": "12",
+      "rdk-s100-camera-board [] gmsl1-12v.maxCurrentMa": "700",
+      "rdk-s100-camera-board [] gmsl2-12v.volts": "12",
+      "rdk-s100-camera-board [] gmsl2-12v.maxCurrentMa": "700",
+      "rdk-s100-camera-board [] gmsl3-12v.volts": "12",
+      "rdk-s100-camera-board [] gmsl3-12v.maxCurrentMa": "700",
+      "rdk-s100-camera-board [] gmsl4-12v.volts": "12",
+      "rdk-s100-camera-board [] gmsl4-12v.maxCurrentMa": "700",
+      "rdk-s100-camera-board [] jack-vplus.minInVolts": "12",
+      "rdk-s100-camera-board [] jack-vplus.maxInVolts": "12",
       "pi-pico-2 io.maxCurrentMa": "12",
       "pi-pico-2 io.logic": "3.3",
       "pi-pico-2 [usb=true] pin36.volts": "3.3",
@@ -3175,6 +3392,13 @@ describe("ports", () => {
         0,
         ["dc-power-supply-12v"],
       ],
+      [
+        "rdk-s100-camera-board-mount",
+        "Camera board mount",
+        ["s100-camera-b2b", "s100-camera-b2b"],
+        0,
+        ["rdk-s100-camera-board"],
+      ],
     ]);
   });
 
@@ -3199,6 +3423,12 @@ describe("ports", () => {
       "dc-power-supply-12v-lead",
     );
     expect(cableTypeFor("dc-6025", "usb-c")).toBeUndefined();
+    expect(cableTypeFor("s100-camera-b2b", "s100-camera-b2b")?.id).toBe(
+      "rdk-s100-camera-board-mount",
+    );
+    // Ruling R5: the board's mirrored sockets take no Pi 5 or X5 ribbon.
+    expect(cableTypeFor("csi-22-s100", "csi-22")).toBeUndefined();
+    expect(cableTypeFor("csi-22-s100", "csi-15")).toBeUndefined();
     expect(cableTypeFor("usb-c", "dc-6025")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();

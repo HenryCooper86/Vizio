@@ -46,6 +46,12 @@ export type PinDef = {
   needs?: Capability[]; // input or output: capabilities the connected board pin must have
   pullUp?: boolean; // input: an open-drain line the part pulls up to its own logic level (an I²C breakout's pull-ups)
   port?: { id: string; line: string }; // a line inside port `id` (e.g. "vbus"); never drawn on an edge, takes no wire
+  // power-out: the id of a port of the same part. The line gives power only
+  // while that port has no cable: plugging a supply into it hands the line's
+  // net over to the supply (the S100 camera board's GMSL 12 V comes from J25
+  // until its DC jack is used). Tie the line to the port's power line so the
+  // supply reaches it.
+  untilPlugged?: string;
 };
 
 /** A socket a cable plugs into. One cable per port. */

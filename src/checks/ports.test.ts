@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { CATALOG, getPart, setTestParts } from "../parts/catalog";
+import { CABLE_TYPES, setTestCableTypes } from "../parts/ports";
 import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { runChecks } from "./index";
@@ -12,7 +13,10 @@ import {
   TEST_BRIDGE,
   TEST_CAMERA,
   TEST_BENCH_SUPPLY,
+  TEST_GMSL_CAMERA,
   TEST_HUB_CSI,
+  TEST_S100_CABLES,
+  TEST_S100_MIPI_CAMERA,
   builder,
   installTestPorts,
   removeTestPorts,
@@ -1537,6 +1541,156 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     b.cable([s, "bus1"], [x5, "usb"]);
     expect(plugFit(b.design).map((w) => w.why)).toEqual([
       "A 3-pin bus servo connector can't connect to a USB-C port.",
+    ]);
+  });
+});
+
+describe("the RDK S100 Camera Expansion Board", () => {
+  // The real cable types plus stand-ins for the cameras' cables, and
+  // stand-in cameras, until the catalog has the IMX219 and the D457.
+  beforeAll(() => {
+    setTestParts([TEST_GMSL_CAMERA, TEST_S100_MIPI_CAMERA]);
+    setTestCableTypes([...CABLE_TYPES, ...TEST_S100_CABLES]);
+  });
+  afterAll(installTestPorts);
+
+  const BOARD = "rdk-s100-camera-board";
+
+  function mounted() {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const board = b.add(BOARD);
+    const mount = b.cable([board, "j25"], [s100, "j25"]);
+    return { b, s100, board, mount };
+  }
+
+  it("camera board on the S100 alone: no warnings", () => {
+    const { b, board } = mounted();
+    expect(runChecks(b.design)).toEqual([]);
+    const state = analyzePower(b.design, buildNets(b.design));
+    expect(state.poweredParts.has(board)).toBe(true);
+    // The mount comes with the board.
+    expect(
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+    ).toEqual([
+      ["part", "rdk-s100", 600],
+      ["part", BOARD, 50],
+    ]);
+  });
+
+  // Review Focus 3.
+  it("camera board not on an S100: one todo", () => {
+    const b = builder();
+    const board = b.add(BOARD);
+    expect(runChecks(b.design)).toEqual([
+      {
+        id: `unfinished:${[board, "j25"].sort().join(",")}`,
+        rule: "unfinished",
+        severity: "todo",
+        what: "RDK S100 Camera Expansion Board S100 connector (J2000) isn't connected yet.",
+        why: "RDK S100 Camera Expansion Board won't work until a cable is plugged into S100 connector (J2000).",
+        fix: "Plug a cable into S100 connector (J2000), from a part with a matching socket.",
+        parts: [board],
+        wires: [],
+        estimate: false,
+      },
+    ]);
+  });
+
+  // Review Focus 3: the board's own todo, plus the camera's one todo that
+  // points to it, as for a camera on the RDK X3 Camera Adapter with its
+  // 24PIN unplugged. Never "no problems".
+  it("a camera on an unmounted camera board: one todo, not 'no problems'", () => {
+    for (const [type, port] of [
+      [TEST_S100_MIPI_CAMERA.id, "cam0"],
+      [TEST_GMSL_CAMERA.id, "gmsl1"],
+    ]) {
+      const b = builder();
+      const board = b.add(BOARD);
+      const cam = b.add(type);
+      const camPort = getPart(type)!.ports![0];
+      b.cable([cam, camPort.id], [board, port]);
+      const ws = runChecks(b.design);
+      expect(
+        ws.every((w) => w.severity === "todo"),
+        type,
+      ).toBe(true);
+      expect(ws.map((w) => [w.parts, w.what]).sort(), type).toEqual(
+        [
+          [
+            [board],
+            "RDK S100 Camera Expansion Board S100 connector (J2000) isn't connected yet.",
+          ],
+          [[cam], `${getPart(type)!.name} has no power.`],
+        ].sort(),
+      );
+      expect(ws.find((w) => w.parts[0] === cam)?.fix, type).toBe(
+        `Connect RDK S100 Camera Expansion Board's S100 connector (J2000) first, since ${camPort.label} gets its power through it.`,
+      );
+    }
+  });
+
+  it("a MIPI and a GMSL camera on the mounted board: no warnings", () => {
+    const { b, board } = mounted();
+    const mipi = b.add(TEST_S100_MIPI_CAMERA.id);
+    const gmsl = b.add(TEST_GMSL_CAMERA.id);
+    b.cable([mipi, "cam"], [board, "cam1"]);
+    b.cable([gmsl, "gmsl"], [board, "gmsl3"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const state = analyzePower(b.design, buildNets(b.design));
+    for (const p of [mipi, gmsl]) expect(state.poweredParts.has(p)).toBe(true);
+  });
+
+  // Spec success test 4: two 400 mA stand-ins are 800 mA, over the board's
+  // 700 mA from J25.
+  function overBudget() {
+    const m = mounted();
+    const cams = [1, 2].map((n) => {
+      const cam = m.b.add(TEST_GMSL_CAMERA.id);
+      m.b.cable([cam, "gmsl"], [m.board, `gmsl${n}`]);
+      return cam;
+    });
+    return { ...m, cams };
+  }
+
+  it("GMSL draw over 700 mA with no jack supply: one too-much-current warning with the exact fix text", () => {
+    const { b, board, cams } = overBudget();
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "too-much-current",
+        severity: "problem",
+        what: "Test GMSL camera's GMSL 12V and Test GMSL camera 2's GMSL 12V can draw up to 800 mA together, more than RDK S100 Camera Expansion Board's GMSL 1 12V can supply.",
+        why: "RDK S100 Camera Expansion Board's GMSL 1 12V can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
+        fix: "Plug a 12 V supply into RDK S100 Camera Expansion Board's DC jack.",
+        parts: [board, ...cams],
+        estimate: false,
+      }),
+    ]);
+  });
+
+  it("the same with a supply in the jack: no warnings", () => {
+    const { b, board } = overBudget();
+    const psu = b.add("dc-power-supply-12v");
+    b.cable([psu, "dc"], [board, "jack"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("the board fits only the S100's camera connector", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const board = b.add(BOARD);
+    b.cable([board, "j25"], [x5, "cam1"]);
+    expect(plugFit(b.design).map((w) => w.why)).toEqual([
+      "A 100-pin camera expansion connector can't connect to a 22-pin CSI camera connector.",
+    ]);
+  });
+
+  it("a Pi 5–style 22-pin ribbon doesn't fit the board's mirrored sockets", () => {
+    const { b, board } = mounted();
+    const stereo = b.add("rdk-stereo-camera");
+    b.cable([stereo, "j1"], [board, "cam0"]);
+    expect(plugFit(b.design).map((w) => w.why)).toEqual([
+      "A 22-pin CSI camera connector can't connect to a mirrored 22-pin CSI camera connector (3.3 V on pin 1).",
     ]);
   });
 });

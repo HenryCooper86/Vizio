@@ -23,6 +23,7 @@ import {
   pinName,
   pinsOfPart,
   tieGroup,
+  volts,
   warningId,
 } from "./shared";
 
@@ -101,6 +102,20 @@ function feedFix(
     ? `to a ${pack} instead`
     : `to a supply that can give at least ${about(drawEst)}${ma(total)} mA`;
   return `${wire} ${to}; ${who} power through ${feed.def.label}.`;
+}
+
+/**
+ * A source that gives power only until a supply is plugged into one of its
+ * part's ports (the S100 camera board's GMSL 12 V, ruling R4): the fix is to
+ * plug one in.
+ */
+function handoverFix(ctx: RuleContext, src: NetPin): string | undefined {
+  const portId = src.def.untilPlugged;
+  if (!portId || !src.def.volts) return undefined;
+  const placed = ctx.design.parts.find((p) => p.id === src.ref.part);
+  const port = getPart(placed?.type ?? "")?.ports?.find((q) => q.id === portId);
+  if (!port) return undefined;
+  return `Plug a ${volts(src.def.volts.value)} V supply into ${labelOn(ctx, src.ref.part, port.label)}.`;
 }
 
 export const tooMuchCurrent: Rule = (ctx) => {
@@ -194,6 +209,7 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const movedNames =
       names.length > 2 ? `these ${names.length} parts` : joinList(names);
     const fix =
+      handoverFix(ctx, src) ??
       feedFix(ctx, net, loads, total, drawEst) ??
       (!pack
         ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`

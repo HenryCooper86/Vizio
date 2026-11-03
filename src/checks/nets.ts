@@ -210,8 +210,9 @@ function netVoltsOf(sources: NetPin[]): NetVolts | undefined {
 /**
  * Fixed point over the set of live source pins, starting from none:
  *   powered(part) ← intrinsic reasons + feeding pins on a net with another live pin
- *   live(pin)     ← power-out on a powered part, or power-rail on a part powered
- *                   by a reason that can produce it (R19; else it's a sink)
+ *   live(pin)     ← power-out on a powered part (unless its untilPlugged port
+ *                   has a cable, R4), or power-rail on a part powered by a
+ *                   reason that can produce it (R19; else it's a sink)
  * The L298N +5V reads the +12V net's voltage from the previous pass. Stops when
  * the live set no longer changes, after at most parts.length + 1 passes.
  */
@@ -233,6 +234,14 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
     );
   }
   const infoById = new Map(infos.map((p) => [p.id, p]));
+  // Ports with a cable, for lines that give power only until one is plugged.
+  const plugged = new Set<string>();
+  for (const c of d.cables)
+    for (const e of [c.a, c.b]) plugged.add(`${e.part}\0${e.port}`);
+  /** A power-out line whose `untilPlugged` port has a cable: it gives nothing. */
+  const handedOver = (np: NetPin) =>
+    np.def.untilPlugged !== undefined &&
+    plugged.has(`${np.ref.part}\0${np.def.untilPlugged}`);
 
   const voltsByNet = (live: Set<string>) => {
     const out = new Map<string, NetVolts>();
@@ -315,7 +324,7 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
             !!supply &&
             supply.maxVolts <= L298N_MAX_VS;
         } else if (np.def.kind === "power-out") {
-          on = !!r;
+          on = !!r && !handedOver(np);
         } else if (np.def.kind === "power-rail") {
           on = !!r && canProduce(np, r, prev);
         }

@@ -11174,6 +11174,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=header,supply=true": [
@@ -11988,6 +12037,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=wifi,supply=false": [
@@ -12770,6 +12868,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=wifi,supply=true": [
@@ -13549,6 +13696,55 @@
           "label": "DC jack −",
           "port": {
             "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
             "line": "gnd"
           },
           "side": "bottom"
@@ -14366,6 +14562,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=header,supply=true": [
@@ -15180,6 +15425,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=wifi,supply=false": [
@@ -15959,6 +16253,55 @@
           "label": "DC jack −",
           "port": {
             "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
             "line": "gnd"
           },
           "side": "bottom"
@@ -16744,6 +17087,55 @@
             "line": "gnd"
           },
           "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-out",
+          "label": "J25 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 1700
+          },
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-out",
+          "label": "J25 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 800
+          },
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J25 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ]
     },
@@ -16752,6 +17144,11 @@
         "id": "jack",
         "label": "DC jack",
         "type": "dc-6025"
+      },
+      {
+        "id": "j25",
+        "label": "Camera connector (J25)",
+        "type": "s100-camera-b2b"
       }
     ],
     "ties": [
@@ -16768,7 +17165,8 @@
         "mcu4",
         "mcu6",
         "dc-gnd",
-        "jack-gnd"
+        "jack-gnd",
+        "j25-gnd"
       ],
       [
         "pin2",
@@ -16780,6 +17178,329 @@
       ],
       [
         "dc-in",
+        "jack-vplus"
+      ]
+    ]
+  },
+  "rdk-s100-camera-board": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "port",
+          "id": "j25-3v3",
+          "kind": "power-in",
+          "label": "J2000 3V3",
+          "port": {
+            "id": "j25",
+            "line": "3v3"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-12v",
+          "kind": "power-in",
+          "label": "J2000 12V",
+          "port": {
+            "id": "j25",
+            "line": "12v"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "j25-gnd",
+          "kind": "ground",
+          "label": "J2000 GND",
+          "port": {
+            "id": "j25",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam0-3v3",
+          "kind": "power-out",
+          "label": "MIPI 1 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 500
+          },
+          "port": {
+            "id": "cam0",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/en/hardware/rdk_s100/rdk_s100_camera_expansion_board/drobotics_rdk_s100_camera_expansion_board_pinlist_v1p0-eng.xlsx",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam0-gnd",
+          "kind": "ground",
+          "label": "MIPI 1 GND",
+          "port": {
+            "id": "cam0",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam1-3v3",
+          "kind": "power-out",
+          "label": "MIPI 2 3V3",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 500
+          },
+          "port": {
+            "id": "cam1",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/en/hardware/rdk_s100/rdk_s100_camera_expansion_board/drobotics_rdk_s100_camera_expansion_board_pinlist_v1p0-eng.xlsx",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam1-gnd",
+          "kind": "ground",
+          "label": "MIPI 2 GND",
+          "port": {
+            "id": "cam1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "gmsl1-12v",
+          "kind": "power-out",
+          "label": "GMSL 1 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 700
+          },
+          "port": {
+            "id": "gmsl1",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "untilPlugged": "jack",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "gmsl1-gnd",
+          "kind": "ground",
+          "label": "GMSL 1 GND",
+          "port": {
+            "id": "gmsl1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "gmsl2-12v",
+          "kind": "power-out",
+          "label": "GMSL 2 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 700
+          },
+          "port": {
+            "id": "gmsl2",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "untilPlugged": "jack",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "gmsl2-gnd",
+          "kind": "ground",
+          "label": "GMSL 2 GND",
+          "port": {
+            "id": "gmsl2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "gmsl3-12v",
+          "kind": "power-out",
+          "label": "GMSL 3 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 700
+          },
+          "port": {
+            "id": "gmsl3",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "untilPlugged": "jack",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "gmsl3-gnd",
+          "kind": "ground",
+          "label": "GMSL 3 GND",
+          "port": {
+            "id": "gmsl3",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "gmsl4-12v",
+          "kind": "power-out",
+          "label": "GMSL 4 12V",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 700
+          },
+          "port": {
+            "id": "gmsl4",
+            "line": "12v"
+          },
+          "side": "bottom",
+          "untilPlugged": "jack",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "gmsl4-gnd",
+          "kind": "ground",
+          "label": "GMSL 4 GND",
+          "port": {
+            "id": "gmsl4",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": [
+      {
+        "id": "j25",
+        "label": "S100 connector (J2000)",
+        "required": true,
+        "type": "s100-camera-b2b",
+        "worksWith": [
+          "rdk-s100"
+        ]
+      },
+      {
+        "id": "cam0",
+        "label": "MIPI 1",
+        "type": "csi-22-s100"
+      },
+      {
+        "id": "cam1",
+        "label": "MIPI 2",
+        "type": "csi-22-s100"
+      },
+      {
+        "id": "gmsl1",
+        "label": "GMSL 1",
+        "type": "gmsl-mini-fakra"
+      },
+      {
+        "id": "gmsl2",
+        "label": "GMSL 2",
+        "type": "gmsl-mini-fakra"
+      },
+      {
+        "id": "gmsl3",
+        "label": "GMSL 3",
+        "type": "gmsl-mini-fakra"
+      },
+      {
+        "id": "gmsl4",
+        "label": "GMSL 4",
+        "type": "gmsl-mini-fakra"
+      },
+      {
+        "id": "jack",
+        "label": "DC jack",
+        "type": "dc-6025"
+      }
+    ],
+    "ties": [
+      [
+        "j25-gnd",
+        "cam0-gnd",
+        "cam1-gnd",
+        "gmsl1-gnd",
+        "gmsl2-gnd",
+        "gmsl3-gnd",
+        "gmsl4-gnd",
+        "jack-gnd"
+      ],
+      [
+        "cam0-3v3",
+        "cam1-3v3"
+      ],
+      [
+        "gmsl1-12v",
+        "gmsl2-12v",
+        "gmsl3-12v",
+        "gmsl4-12v",
         "jack-vplus"
       ]
     ]

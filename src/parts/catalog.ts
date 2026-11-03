@@ -18,6 +18,7 @@ import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { rdkS100 } from "./defs/rdk-s100";
+import { rdkS100CameraBoard } from "./defs/rdk-s100-camera-board";
 import { rdkStereoCamera } from "./defs/rdk-stereo-camera";
 import { rdkX3 } from "./defs/rdk-x3";
 import { rdkX3CameraAdapter } from "./defs/rdk-x3-camera-adapter";
@@ -72,6 +73,7 @@ export const CATALOG: PartDef[] = [
   dcPowerSupply12v,
   levelShifterBss138,
   rdkX3CameraAdapter,
+  rdkS100CameraBoard,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production

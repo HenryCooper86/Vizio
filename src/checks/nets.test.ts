@@ -4,7 +4,9 @@ import { newDesign } from "../design/schema";
 import type { Design, PinRef } from "../design/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
 import type { Net, PowerState } from "./nets";
+import { setTestParts } from "../parts/catalog";
 import {
+  TEST_GMSL_CAMERA,
   builder as portBuilder,
   installTestPorts,
   removeTestPorts,
@@ -423,5 +425,55 @@ describe("cables", () => {
     expect(vbus.wireIds).toEqual([c]);
     const out = nets.find((n) => n.pins.some((p) => p.ref.pin === "out"))!;
     expect(out.wireIds).toEqual([w]);
+  });
+});
+
+// Ruling R4: a line with `untilPlugged` gives power only while that port of
+// its part is empty. The S100 camera board's GMSL 12 V comes from J25 until a
+// supply is plugged into its DC jack, and then from the supply alone.
+describe("a line that gives power until a port is plugged", () => {
+  beforeAll(() => setTestParts([TEST_GMSL_CAMERA]));
+  afterAll(() => setTestParts(null));
+
+  function mounted() {
+    const b = portBuilder();
+    const s100 = b.add("rdk-s100");
+    const board = b.add("rdk-s100-camera-board");
+    const cam = b.add(TEST_GMSL_CAMERA.id);
+    b.cable([board, "j25"], [s100, "j25"]);
+    b.cable([cam, "gmsl"], [board, "gmsl1"]);
+    return { b, s100, board, cam };
+  }
+  const gmslSources = (d: Design, cam: string) => {
+    const nets = buildNets(d);
+    const power = analyzePower(d, nets);
+    return {
+      power,
+      net: nets.find((n) =>
+        n.pins.some((p) => pinKey(p.ref) === `${cam}:gmsl-12v`),
+      )!,
+      sources: sourceKeys(voltsOn(nets, power, ref(cam, "gmsl-12v"))),
+    };
+  };
+
+  it("with the jack empty, the board's GMSL 12 V (fed from J25) is the only source", () => {
+    const { b, s100, board, cam } = mounted();
+    const { power, net, sources } = gmslSources(b.design, cam);
+    expect(sources).toEqual([`${board}:gmsl1-12v`]);
+    expect(power.poweredParts.has(cam)).toBe(true);
+    // The S100's J25 12 V isn't on the cameras' net.
+    expect(net.pins.some((p) => p.ref.part === s100)).toBe(false);
+  });
+
+  it("with a supply in the jack, only the supply feeds the cameras", () => {
+    const { b, s100, board, cam } = mounted();
+    const psu = b.add("dc-power-supply-12v");
+    b.cable([psu, "dc"], [board, "jack"]);
+    const { power, net, sources } = gmslSources(b.design, cam);
+    expect(sources).toEqual([`${psu}:dc-vplus`]);
+    expect(power.poweredParts.has(cam)).toBe(true);
+    // The board's GMSL line is on the net, but it no longer gives power.
+    expect(net.pins.map((p) => pinKey(p.ref))).toContain(`${board}:gmsl1-12v`);
+    expect(net.pins.some((p) => p.ref.part === s100)).toBe(false);
   });
 });
