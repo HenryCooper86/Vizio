@@ -423,6 +423,15 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
+  const usedPorts = useMemo(() => {
+    const m = new Map<string, Set<string>>();
+    for (const c of design.cables)
+      for (const end of [c.a, c.b]) {
+        if (!m.has(end.part)) m.set(end.part, new Set());
+        m.get(end.part)!.add(end.port);
+      }
+    return m;
+  }, [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
 
@@ -468,6 +477,7 @@ export function Diagram(props: DiagramProps) {
                 selected={selection?.kind === "part" && selection.id === p.id}
                 highlighted={hiParts.has(p.id)}
                 warning={warnParts.has(p.id)}
+                usedPorts={usedPorts.get(p.id)}
                 interaction={{
                   tabStop: tabStops[p.id] ?? null,
                   pending: pending?.part === p.id ? pending.pin : null,

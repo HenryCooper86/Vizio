@@ -6,8 +6,8 @@
 import type { PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
-import { partBox, PIN_SPACING, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layout";
-import { ICON_STROKE, IconShapes, partLook } from "./partLook";
+import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layout";
+import { ICON_STROKE, IconShapes, PORT_LOOK, partLook } from "./partLook";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const C = {
@@ -88,13 +88,14 @@ type Props = {
   highlighted?: boolean;
   warning?: boolean;
   interaction?: PinInteraction;
+  usedPorts?: ReadonlySet<string>; // ids of this part's ports that have a cable
 };
 
-export function PartBox({ part, selected = false, highlighted = false, warning = false, interaction }: Props) {
+export function PartBox({ part, selected = false, highlighted = false, warning = false, interaction, usedPorts }: Props) {
   const def = getPart(part.type);
   const isBoard = def?.category === "Boards";
-  const { width, height, pins } = partBox(part);
-  const defs = new Map<string, PinDef>((def ? resolvePins(def, part.settings) : []).map((p) => [p.id, p]));
+  const { width, height, pins, ports } = partBox(part);
+  const defs = new Map<string, PinDef>((def ? resolvePins(def, part.settings) : []).filter((p) => !p.port).map((p) => [p.id, p]));
   const topH = pins.some((p) => p.side === "top") ? PIN_SPACING : 0;
   const headerH = isBoard ? BOARD_HEADER_HEIGHT : HEADER_HEIGHT;
   const hasLeft = pins.some((p) => p.side === "left");
@@ -240,6 +241,27 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
             <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? "#ECEFF1" : C.fill}
               stroke={reserved ? C.muted : C.pin} strokeWidth={1.5} />
             {text}
+          </g>
+        );
+      })}
+
+      {ports.map((pos) => {
+        const portDef = def?.ports?.find((p) => p.id === pos.port);
+        if (!portDef) return null;
+        const empty = !usedPorts?.has(pos.port);
+        // Like pins, the focus stop and role are screen-only; exports stay plain.
+        const a11y = interaction && { role: "button", tabIndex: 0, "aria-label": `${portDef.label} port` };
+        return (
+          <g key={pos.port} data-port={`${part.id}:${pos.port}`} {...a11y}>
+            <rect className="port-pill" x={pos.x - pos.w / 2} y={pos.y - PORT_PILL_H} width={pos.w}
+              height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={C.fill}
+              stroke={empty ? C.muted : PORT_LOOK[portDef.type].color} strokeWidth={1.5}
+              strokeDasharray={empty ? "3 2" : undefined} />
+            <text x={pos.x} y={pos.y - PORT_PILL_H / 2 + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
+              textAnchor="middle" fill={C.text} pointerEvents="none"
+              {...squeeze(portDef.label, SIDE_LABEL, pos.w - 12)}>
+              {portDef.label}
+            </text>
           </g>
         );
       })}

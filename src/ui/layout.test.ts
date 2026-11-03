@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
-import { CATALOG, getPart } from "../parts/catalog";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CATALOG, getPart, setTestParts } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PlacedPart } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { newDesign } from "../design/schema";
-import { designBounds, MIN_BOARD_WIDTH, MIN_WIDTH, partBox, PIN_SPACING, pinPoint } from "./layout";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
+import { designBounds, MIN_BOARD_WIDTH, MIN_WIDTH, partBox, PIN_SPACING, pinPoint, portPoint, PORT_STRIP, PORT_PILL_H } from "./layout";
 
 const placed = (type: string): PlacedPart => ({
   id: "p",
@@ -102,5 +103,63 @@ describe("pinPoint and designBounds", () => {
     }
     expect(Math.min(...d.parts.map((p) => p.x))).toBe(b.x);
     expect(designBounds(newDesign("Empty"))).toBeNull();
+  });
+});
+
+describe("ports", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  const without = (type: string) => {
+    const def = getPart(type)!;
+    setTestParts([{ ...def, ports: undefined }]);
+    const box = partBox(placed(type));
+    installTestPorts();
+    return box;
+  };
+
+  it("a part with ports grows by PORT_STRIP and keeps every pin position", () => {
+    for (const type of ["test-hub", "test-supply", "test-board"]) {
+      const plain = without(type);
+      const box = partBox(placed(type));
+      expect(box.ports.length).toBeGreaterThan(0);
+      expect(box.height).toBe(plain.height + PORT_STRIP);
+      expect(box.pins).toEqual(plain.pins);
+    }
+  });
+
+  it("pills wrap rather than move right-side pins", () => {
+    const plain = without("test-wide");
+    const box = partBox(placed("test-wide"));
+    expect(box.width).toBe(plain.width);
+    expect(box.pins).toEqual(plain.pins);
+    const rows = new Set(box.ports.map((p) => p.y));
+    expect(rows.size).toBeGreaterThan(1);
+    expect(box.height).toBe(plain.height + rows.size * PORT_STRIP);
+    for (const p of box.ports) expect(p.x + p.w / 2).toBeLessThanOrEqual(box.width);
+  });
+
+  it("widens for pills on a part with no right-side pins", () => {
+    const box = partBox(placed("test-hub"));
+    expect(Math.max(...box.ports.map((p) => p.x + p.w / 2))).toBeLessThanOrEqual(box.width);
+    expect(new Set(box.ports.map((p) => p.y)).size).toBe(1);
+  });
+
+  it("portPoint is the pill's bottom centre", () => {
+    const d = { ...newDesign(), parts: [{ ...placed("test-hub"), id: "h", x: 100, y: 50 }] };
+    const box = partBox(d.parts[0]);
+    const pt = portPoint(d, { part: "h", port: "b" })!;
+    expect(pt.x).toBe(100 + box.ports[1].x);
+    expect(pt.y).toBe(50 + box.height);
+    expect(pt.w).toBeGreaterThanOrEqual(52);
+    expect(PORT_PILL_H).toBeLessThan(PORT_STRIP);
+    expect(portPoint(d, { part: "h", port: "zz" })).toBeNull();
+    expect(portPoint(d, { part: "nope", port: "a" })).toBeNull();
+  });
+
+  it("port line pins are not on any edge", () => {
+    const ids = partBox(placed("test-supply")).pins.map((p) => p.pin);
+    expect(ids).toEqual(["out"]);
+    expect(pinPoint({ ...newDesign(), parts: [placed("test-supply")] }, { part: "p", pin: "usb-vbus" })).toBeNull();
   });
 });

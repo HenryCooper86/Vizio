@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { runChecks, type Warning } from "../checks";
-import { addPart, renamePart } from "../design/commands";
+import { addCable, addPart, renamePart } from "../design/commands";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
@@ -390,5 +391,27 @@ describe("in the app", () => {
     expect(runChecks(design).some((w) => w.parts.includes(r.partId!))).toBe(true);
     const { container } = render(<App initial={design} store={okStore()} />);
     expect(partEl(container, r.partId!)).toHaveAttribute("data-warning", "true");
+  });
+});
+
+describe("ports", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  it("a port renders as a labelled socket, dashed when empty", () => {
+    let d = newDesign();
+    const a = addPart(d, "test-hub", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
+    const c = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" });
+    d = c.design;
+    const { container } = setup({ design: d });
+    const used = container.querySelector(`[data-port="${a.partId}:a"]`)!;
+    const empty = container.querySelector(`[data-port="${a.partId}:b"]`)!;
+    expect(used.getAttribute("role")).toBe("button");
+    expect(used.getAttribute("tabindex")).toBe("0");
+    expect(used.getAttribute("aria-label")).toBe("USB-C a port");
+    expect(within(used as unknown as HTMLElement).getByText("USB-C a")).toBeInTheDocument();
+    expect(used.querySelector("rect")!.getAttribute("stroke-dasharray")).toBeNull();
+    expect(empty.querySelector("rect")!.getAttribute("stroke-dasharray")).toBe("3 2");
   });
 });

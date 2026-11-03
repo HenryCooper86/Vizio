@@ -7,6 +7,7 @@
 
 import { createElement } from "react";
 import { getPart } from "../parts/catalog";
+import type { PortType } from "../parts/ports";
 import type { Category } from "../parts/types";
 import { ICON_NODES, PART_ICON_NAMES, type IconNode } from "./partIcons";
 
@@ -19,6 +20,13 @@ export const KIND_LOOK: Readonly<Record<Category, KindLook>> = {
   Sensors: { color: "#0E7A84", tint: "#E0F3F4" },
   Power: { color: "#1E7F4A", tint: "#E3F4EA" },
   Helpers: { color: "#64538A", tint: "#EEEBF3" },
+};
+
+/** The colour of a port type's outline; the label always shows too, so colour is never the only cue. */
+export const PORT_LOOK: Readonly<Record<PortType, { color: string }>> = {
+  "usb-c": { color: KIND_LOOK.Power.color },
+  "csi-15": { color: KIND_LOOK.Sensors.color },
+  "csi-22": { color: KIND_LOOK.Sensors.color },
 };
 
 /** A part type's colours and icon; an unknown type gets the Helpers colours and a plain box. */

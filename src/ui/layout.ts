@@ -4,7 +4,7 @@
 
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
-import type { Design, PinRef, PlacedPart } from "../design/types";
+import type { Design, PinRef, PlacedPart, PortRef } from "../design/types";
 
 export type PinPos = { pin: string; x: number; y: number; side: PinDef["side"] };
 
@@ -13,13 +13,47 @@ export const HEADER_HEIGHT = 36;
 export const BOARD_HEADER_HEIGHT = 48;
 export const MIN_WIDTH = 168; // room for the icon tile plus a 120 px name
 export const MIN_BOARD_WIDTH = 200;
+export const PORT_STRIP = 34; // height of one row of port pills
+export const PORT_PILL_H = 22;
+export const PORT_GAP = 8;
+export const PORT_PAD = 10;
 const EDGE = 10; // gap between a side's first pin and the corner
 
-export function partBox(part: PlacedPart): { width: number; height: number; pins: PinPos[] } {
+/** Where a port's socket is: its bottom centre (where cables attach) and the pill's width. */
+export type PortPos = { port: string; x: number; y: number; w: number };
+
+/** A pill's width: its label plus padding, never under 52, rounded up to even. */
+export function pillWidth(label: string): number {
+  const w = Math.max(52, label.length * 6.2 + 16);
+  return Math.ceil(w / 2) * 2;
+}
+
+/**
+ * Lay pills out left to right from PORT_PAD, starting a new row whenever the
+ * next pill would pass `maxWidth` (a pill alone on a row may overflow).
+ * Returns each pill's left edge and row.
+ */
+export function wrapPills(widths: number[], maxWidth: number): { x: number; row: number }[] {
+  const out: { x: number; row: number }[] = [];
+  let x = PORT_PAD;
+  let row = 0;
+  for (const w of widths) {
+    if (x > PORT_PAD && x + w > maxWidth - PORT_PAD) {
+      row++;
+      x = PORT_PAD;
+    }
+    out.push({ x, row });
+    x += w + PORT_GAP;
+  }
+  return out;
+}
+
+export function partBox(part: PlacedPart): { width: number; height: number; pins: PinPos[]; ports: PortPos[] } {
   const def = getPart(part.type);
   const isBoard = def?.category === "Boards";
   const header = isBoard ? BOARD_HEADER_HEIGHT : HEADER_HEIGHT;
-  const defs = def ? resolvePins(def, part.settings) : [];
+  // Port line pins are not drawn or wired; only the port is.
+  const defs = def ? resolvePins(def, part.settings).filter((p) => !p.port) : [];
 
   // Order by group (first appearance), then by the order in the definition.
   const groupOrder: string[] = [];
@@ -39,18 +73,36 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
   const topH = top.length ? PIN_SPACING : 0;
   const bottomH = bottom.length ? PIN_SPACING : 0;
 
-  const width = Math.max(
+  let width = Math.max(
     isBoard ? MIN_BOARD_WIDTH : MIN_WIDTH,
     span(top.length),
     span(bottom.length),
   );
   const bodyH = Math.max(span(left.length), span(right.length));
-  const height = topH + header + bodyH + bottomH;
+  const bodyEnd = topH + header + bodyH + bottomH; // where the box ends without ports
+
+  // Ports: pills below the body. Right-side pins keep their x, so pills wrap
+  // instead of widening the box; without right-side pins the box may widen.
+  const portDefs = def?.ports ?? [];
+  const pillW = portDefs.map((p) => pillWidth(p.label));
+  if (portDefs.length && !right.length) {
+    const need = pillW.reduce((a, w) => a + w, 0) + PORT_GAP * (pillW.length - 1) + 2 * PORT_PAD;
+    width = Math.max(width, need);
+  }
+  const laid = wrapPills(pillW, width);
+  const rows = portDefs.length ? Math.max(...laid.map((l) => l.row)) + 1 : 0;
+  const height = bodyEnd + rows * PORT_STRIP;
+  const ports: PortPos[] = portDefs.map((p, i) => ({
+    port: p.id,
+    x: laid[i].x + pillW[i] / 2,
+    y: bodyEnd + (laid[i].row + 1) * PORT_STRIP,
+    w: pillW[i],
+  }));
 
   const pins: PinPos[] = [];
   top.forEach((p, i) => pins.push({ pin: p.id, side: "top", x: EDGE + i * PIN_SPACING, y: 0 }));
   bottom.forEach((p, i) =>
-    pins.push({ pin: p.id, side: "bottom", x: EDGE + i * PIN_SPACING, y: height }),
+    pins.push({ pin: p.id, side: "bottom", x: EDGE + i * PIN_SPACING, y: bodyEnd }),
   );
   left.forEach((p, i) =>
     pins.push({ pin: p.id, side: "left", x: 0, y: topH + header + EDGE + i * PIN_SPACING }),
@@ -58,7 +110,7 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
   right.forEach((p, i) =>
     pins.push({ pin: p.id, side: "right", x: width, y: topH + header + EDGE + i * PIN_SPACING }),
   );
-  return { width, height, pins };
+  return { width, height, pins, ports };
 }
 
 /** A pin's position on the canvas, or null when the part or pin doesn't exist. */
@@ -66,6 +118,13 @@ export function pinPoint(d: Design, ref: PinRef): PinPos | null {
   const part = d.parts.find((p) => p.id === ref.part);
   const pin = part && partBox(part).pins.find((p) => p.pin === ref.pin);
   return part && pin ? { ...pin, x: part.x + pin.x, y: part.y + pin.y } : null;
+}
+
+/** A port's socket on the canvas, or null when the part or port doesn't exist. */
+export function portPoint(d: Design, ref: PortRef): PortPos | null {
+  const part = d.parts.find((p) => p.id === ref.part);
+  const port = part && partBox(part).ports.find((p) => p.port === ref.port);
+  return part && port ? { ...port, x: part.x + port.x, y: part.y + port.y } : null;
 }
 
 /** The area the parts cover on the canvas, or null for an empty design. */

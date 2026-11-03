@@ -176,6 +176,21 @@ export const TEST_STRICT: PartDef = {
   ports: [{ id: "usb", label: "USB-C in", type: "usb-c", required: true }],
 };
 
+// Right-side pins and five ports: the pills wrap rather than widen the box.
+export const TEST_WIDE: PartDef = {
+  ...bare("test-wide", "Test wide", "Helpers"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+    { id: "r1", label: "R1", kind: "ground", group: "header", side: "right" },
+    { id: "r2", label: "R2", kind: "ground", group: "header", side: "right" },
+  ],
+  ports: ["a", "b", "c", "d", "e"].map((id) => ({
+    id,
+    label: `USB-C port ${id}`,
+    type: "usb-c" as const,
+  })),
+};
+
 const TEST_CABLES: CableType[] = (["csi-15", "csi-22"] as const).map((t) => ({
   id: `test-${t}`,
   name: `Test ${t} cable`,
@@ -195,6 +210,7 @@ export function installTestPorts(): void {
     TEST_OTHER_BOARD,
     TEST_BRIDGE,
     TEST_STRICT,
+    TEST_WIDE,
   ]);
   setTestCableTypes(TEST_CABLES);
 }

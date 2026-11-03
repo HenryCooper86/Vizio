@@ -176,6 +176,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .diagram-canvas [data-wire] { cursor: pointer; }
 /* Pins: the ring shows keyboard focus (SVG outlines are unreliable). */
 .diagram-canvas [data-pin]:focus { outline: none; }
+.diagram-canvas [data-port]:focus-visible { outline: none; }
+.diagram-canvas [data-port]:focus-visible .port-pill { stroke: var(--accent); stroke-width: 2.5; }
 .diagram-canvas [data-pin]:focus-visible .pin-ring { stroke: var(--accent); stroke-width: 2.5; }
 .diagram-canvas.is-readonly [data-pin] { cursor: pointer; }
 /* The part's header is its keyboard "select part" button; focus outlines it. */
