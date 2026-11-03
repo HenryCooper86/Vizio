@@ -187,6 +187,7 @@ describe("part catalog", () => {
         "pi-camera-module-3",
         "rdk-x5",
         "rdk-x3",
+        "rdk-x3-module",
       ].sort(),
     );
   });
@@ -741,6 +742,182 @@ describe("board facts", () => {
     // is not the header's 3V3 pins.
     expect(sameTie("rdk-x3", ["pin1", "cam-3v3"])).toBe(false);
   });
+
+  it("rdk x3 module", () => {
+    const md = getPart("rdk-x3-module")!;
+    expect(md).toBeDefined();
+    expect(md.name).toBe("RDK X3 Module");
+    expect(md.category).toBe("Boards");
+    expect(md.description).toMatch(/carrier board/);
+    for (const k of [
+      "d-robotics",
+      "rdk",
+      "horizon",
+      "x3",
+      "module",
+      "carrier",
+      "sunrise",
+    ])
+      expect(md.keywords, k).toContain(k);
+    expect(md.settings?.map((s) => [s.id, s.label, s.type, s.default])).toEqual(
+      [
+        ["io", "Header logic level", "choice", "3.3"],
+        ["supply", "Powered by its own supply", "boolean", true],
+      ],
+    );
+    const io = md.settings![0];
+    expect(io.type === "choice" && io.options.map((o) => o.value)).toEqual([
+      "3.3",
+      "1.8",
+    ]);
+    expect(md.poweredBySetting).toBe("supply");
+    expect(md.settings![1].help).toMatch(/12 V/);
+
+    // The carrier's 40-pin header; the DC input and ports are checked below.
+    const header = pinsOf("rdk-x3-module").slice(0, 40);
+    expect(header.map((p) => p.id)).toEqual(
+      Array.from({ length: 40 }, (_, i) => `pin${i + 1}`),
+    );
+    for (const p of header) {
+      const n = Number(p.id.slice(3));
+      expect(p.port, p.id).toBeUndefined();
+      expect(p.label, p.id).toMatch(new RegExp(`\\(pin ${n}\\)$`));
+      expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
+    }
+    // The names on the "X3 CM 40Pin Pinout Diagram" ("CVM Function Name").
+    // prettier-ignore
+    expect(header.map((p) => p.label.replace(/ \(pin \d+\)$/, ""))).toEqual([
+      "3V3", "5V",
+      "I2C0_SDA", "5V",
+      "I2C0_SCL", "GND",
+      "I2S0_MCLK", "UART_TXD",
+      "GND", "UART_RXD",
+      "GPIO17", "I2S0_BCLK",
+      "GPIO27", "GND",
+      "GPIO22", "GPIO23",
+      "3V3", "GPIO24",
+      "SPI1_MOSI", "GND",
+      "SPI1_MISO", "GPIO25",
+      "SPI1_SCLK", "SPI1_CSN",
+      "GND", "GPIO7",
+      "I2C3_SDA", "I2C3_SCL",
+      "GPIO5", "GND",
+      "GPIO6", "PWM4",
+      "PWM0", "GND",
+      "I2S0_LRCK", "GPIO16",
+      "GPIO26", "I2S1_SDIO",
+      "GND", "I2S0_SDIO",
+    ]);
+
+    const withCap = (cap: string) =>
+      header
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => Number(p.id.slice(3)));
+    expect(withCap("i2c-sda")).toEqual([3]);
+    expect(withCap("i2c-scl")).toEqual([5]);
+    expect(withCap("uart-tx")).toEqual([8]);
+    expect(withCap("uart-rx")).toEqual([10]);
+    expect(withCap("pwm")).toEqual([32, 33]);
+
+    // The io pins' level follows the setting; nothing else changes with it.
+    for (const level of ["3.3", "1.8"]) {
+      const pins = pinsOf("rdk-x3-module", { io: level });
+      const io = pins.filter((p) => p.kind === "io");
+      expect(io).toHaveLength(28);
+      for (const p of io) {
+        expect(p.tolerant5V, p.id).toBe(false);
+        expect(logicVolts(p), p.id).toBe(Number(level));
+        expect(p.caps, p.id).toContain("out");
+        expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 3, estimate: true });
+      }
+      expect(pins.filter((p) => p.kind !== "io")).toEqual(
+        pinsOf("rdk-x3-module", { io: "3.3" }).filter((p) => p.kind !== "io"),
+      );
+    }
+    expect(
+      logicVolts(pinOf("rdk-x3-module", "pin3")), // default
+    ).toBe(3.3);
+
+    const grounds = header.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds).toEqual(
+      [6, 9, 14, 20, 25, 30, 34, 39].map((n) => `pin${n}`),
+    );
+    // The header's 5V is the carrier's VDD_5V_INTER, an output: the core
+    // module's own 5 V joins it only through a jumper that is off by default.
+    for (const id of ["pin2", "pin4"]) {
+      const p = pinOf("rdk-x3-module", id);
+      expect(p.kind, id).toBe("power-out");
+      expect(p.powersPart, id).toBeUndefined();
+      expect(fig(p.volts), id).toEqual({ value: 5, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 500, estimate: false });
+    }
+    for (const id of ["pin1", "pin17"]) {
+      const p = pinOf("rdk-x3-module", id);
+      expect(p.kind, id).toBe("power-out");
+      expect(fig(p.volts), id).toEqual({ value: 3.3, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 800, estimate: false });
+    }
+    expect(sameTie("rdk-x3-module", ["pin2", "pin4"])).toBe(true);
+    expect(sameTie("rdk-x3-module", ["pin1", "pin17"])).toBe(true);
+    expect(sameTie("rdk-x3-module", ["pin1", "pin2"])).toBe(false);
+  });
+
+  it("rdk x3 module has a 12 V DC input and three camera ports", () => {
+    const md = getPart("rdk-x3-module")!;
+    expect(md.ports).toEqual([
+      { id: "cam0", label: "CAM0", type: "csi-15" },
+      { id: "cam1", label: "CAM1", type: "csi-24" },
+      { id: "cam2", label: "CAM2", type: "csi-15" },
+    ]);
+
+    // The DC jack as a pin pair, on top (the ports are at the bottom).
+    const dc = pinsOf("rdk-x3-module").slice(40, 42);
+    expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
+      ["dc-12v", "DC 12V", "power-in", "top", undefined],
+      ["dc-gnd", "DC GND", "ground", "top", undefined],
+    ]);
+    const vin = pinOf("rdk-x3-module", "dc-12v");
+    expect(vin.powersPart).toBe(true);
+    expect(fig(vin.minInVolts)).toEqual({ value: 11.4, estimate: true });
+    expect(fig(vin.maxInVolts)).toEqual({ value: 12.6, estimate: true });
+    expect(fig(vin.drawMa)).toEqual({ value: 2000, estimate: true });
+
+    expect(
+      pinsOf("rdk-x3-module")
+        .filter((p) => p.port)
+        .map((p) => [p.id, p.label, p.port!.id, p.port!.line, p.kind]),
+    ).toEqual([
+      ["cam0-3v3", "CAM0 3V3", "cam0", "3v3", "power-out"],
+      ["cam0-gnd", "CAM0 GND", "cam0", "gnd", "ground"],
+      ["cam1-3v3", "CAM1 3V3", "cam1", "3v3", "power-out"],
+      ["cam1-gnd", "CAM1 GND", "cam1", "gnd", "ground"],
+      ["cam2-3v3", "CAM2 3V3", "cam2", "3v3", "power-out"],
+      ["cam2-gnd", "CAM2 GND", "cam2", "gnd", "ground"],
+    ]);
+    // The carrier brief's per-socket figures: 300 mA on the 15-pin sockets,
+    // 500 mA on the 24-pin one.
+    const camBudget = (id: string) =>
+      fig(pinOf("rdk-x3-module", id).maxCurrentMa);
+    expect(camBudget("cam0-3v3")).toEqual({ value: 300, estimate: false });
+    expect(camBudget("cam1-3v3")).toEqual({ value: 500, estimate: false });
+    expect(camBudget("cam2-3v3")).toEqual({ value: 300, estimate: false });
+
+    expect(
+      sameTie("rdk-x3-module", [
+        "pin6",
+        "dc-gnd",
+        "cam0-gnd",
+        "cam1-gnd",
+        "cam2-gnd",
+      ]),
+    ).toBe(true);
+    // Warnings name a tie by its first pin, so header pins stay first.
+    expect(md.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+    // Each socket keeps its own budget, and none is the header's fused 3V3.
+    expect(sameTie("rdk-x3-module", ["cam0-3v3", "cam2-3v3"])).toBe(false);
+    expect(sameTie("rdk-x3-module", ["pin1", "cam1-3v3"])).toBe(false);
+    expect(sameTie("rdk-x3-module", ["pin2", "dc-12v"])).toBe(false);
+  });
 });
 
 describe("motor facts", () => {
@@ -1054,16 +1231,23 @@ describe("pinned figures", () => {
     const out: Record<string, string> = {};
     const show = (f: Figure) => `${f.value}${f.estimate ? "e" : ""}`;
     for (const part of CATALOG) {
+      // io pin figures per settings combination; one entry for the part when
+      // every combination agrees, one per combination when a setting changes
+      // them (the RDK X3 Module's header level).
+      const io: Record<string, Record<string, string>> = {
+        maxCurrentMa: {},
+        logic: {},
+      };
       for (const s of settingsCombos(part)) {
         const tag = Object.entries(s)
           .map(([k, v]) => `${k}=${v}`)
           .join(",");
         for (const pin of resolvePins(part, s)) {
           if (pin.kind === "io") {
-            out[`${part.id} io.maxCurrentMa`] = pin.maxCurrentMa
+            io.maxCurrentMa[tag] = pin.maxCurrentMa
               ? show(pin.maxCurrentMa)
               : "none";
-            out[`${part.id} io.logic`] = String(logicVolts(pin));
+            io.logic[tag] = String(logicVolts(pin));
             continue;
           }
           for (const f of FIELDS) {
@@ -1074,6 +1258,13 @@ describe("pinned figures", () => {
           if (lv !== undefined)
             out[`${part.id} [${tag}] ${pin.id}.logic`] = String(lv);
         }
+      }
+      for (const [field, byTag] of Object.entries(io)) {
+        const values = new Set(Object.values(byTag));
+        if (values.size === 1) out[`${part.id} io.${field}`] = [...values][0];
+        else if (values.size > 1)
+          for (const [tag, v] of Object.entries(byTag))
+            out[`${part.id} [${tag}] io.${field}`] = v;
       }
     }
     return out;
@@ -1261,6 +1452,79 @@ describe("pinned figures", () => {
       "rdk-x3 [usb=false] usb-vbus.drawMa": "2000e",
       "rdk-x3 [usb=false] cam-3v3.volts": "3.3",
       "rdk-x3 [usb=false] cam-3v3.maxCurrentMa": "500e",
+      "rdk-x3-module io.maxCurrentMa": "3e",
+      "rdk-x3-module [io=3.3,supply=true] io.logic": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] pin1.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] pin1.maxCurrentMa": "800",
+      "rdk-x3-module [io=3.3,supply=true] pin2.volts": "5",
+      "rdk-x3-module [io=3.3,supply=true] pin2.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=true] pin4.volts": "5",
+      "rdk-x3-module [io=3.3,supply=true] pin4.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=true] pin17.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] pin17.maxCurrentMa": "800",
+      "rdk-x3-module [io=3.3,supply=true] dc-12v.minInVolts": "11.4e",
+      "rdk-x3-module [io=3.3,supply=true] dc-12v.maxInVolts": "12.6e",
+      "rdk-x3-module [io=3.3,supply=true] dc-12v.drawMa": "2000e",
+      "rdk-x3-module [io=3.3,supply=true] cam0-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] cam0-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=3.3,supply=true] cam1-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] cam1-3v3.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=true] cam2-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=true] cam2-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=3.3,supply=false] io.logic": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] pin1.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] pin1.maxCurrentMa": "800",
+      "rdk-x3-module [io=3.3,supply=false] pin2.volts": "5",
+      "rdk-x3-module [io=3.3,supply=false] pin2.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=false] pin4.volts": "5",
+      "rdk-x3-module [io=3.3,supply=false] pin4.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=false] pin17.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] pin17.maxCurrentMa": "800",
+      "rdk-x3-module [io=3.3,supply=false] dc-12v.minInVolts": "11.4e",
+      "rdk-x3-module [io=3.3,supply=false] dc-12v.maxInVolts": "12.6e",
+      "rdk-x3-module [io=3.3,supply=false] dc-12v.drawMa": "2000e",
+      "rdk-x3-module [io=3.3,supply=false] cam0-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] cam0-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=3.3,supply=false] cam1-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] cam1-3v3.maxCurrentMa": "500",
+      "rdk-x3-module [io=3.3,supply=false] cam2-3v3.volts": "3.3",
+      "rdk-x3-module [io=3.3,supply=false] cam2-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=1.8,supply=true] io.logic": "1.8",
+      "rdk-x3-module [io=1.8,supply=true] pin1.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=true] pin1.maxCurrentMa": "800",
+      "rdk-x3-module [io=1.8,supply=true] pin2.volts": "5",
+      "rdk-x3-module [io=1.8,supply=true] pin2.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=true] pin4.volts": "5",
+      "rdk-x3-module [io=1.8,supply=true] pin4.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=true] pin17.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=true] pin17.maxCurrentMa": "800",
+      "rdk-x3-module [io=1.8,supply=true] dc-12v.minInVolts": "11.4e",
+      "rdk-x3-module [io=1.8,supply=true] dc-12v.maxInVolts": "12.6e",
+      "rdk-x3-module [io=1.8,supply=true] dc-12v.drawMa": "2000e",
+      "rdk-x3-module [io=1.8,supply=true] cam0-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=true] cam0-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=1.8,supply=true] cam1-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=true] cam1-3v3.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=true] cam2-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=true] cam2-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=1.8,supply=false] io.logic": "1.8",
+      "rdk-x3-module [io=1.8,supply=false] pin1.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=false] pin1.maxCurrentMa": "800",
+      "rdk-x3-module [io=1.8,supply=false] pin2.volts": "5",
+      "rdk-x3-module [io=1.8,supply=false] pin2.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=false] pin4.volts": "5",
+      "rdk-x3-module [io=1.8,supply=false] pin4.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=false] pin17.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=false] pin17.maxCurrentMa": "800",
+      "rdk-x3-module [io=1.8,supply=false] dc-12v.minInVolts": "11.4e",
+      "rdk-x3-module [io=1.8,supply=false] dc-12v.maxInVolts": "12.6e",
+      "rdk-x3-module [io=1.8,supply=false] dc-12v.drawMa": "2000e",
+      "rdk-x3-module [io=1.8,supply=false] cam0-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=false] cam0-3v3.maxCurrentMa": "300",
+      "rdk-x3-module [io=1.8,supply=false] cam1-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=false] cam1-3v3.maxCurrentMa": "500",
+      "rdk-x3-module [io=1.8,supply=false] cam2-3v3.volts": "3.3",
+      "rdk-x3-module [io=1.8,supply=false] cam2-3v3.maxCurrentMa": "300",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
