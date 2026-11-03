@@ -199,6 +199,7 @@ describe("part catalog", () => {
         "ld19-lidar",
         "sts3215",
         "bus-servo-adapter",
+        "pi-pico-2",
       ].sort(),
     );
   });
@@ -1181,6 +1182,101 @@ describe("board facts", () => {
     ).toBe(true);
     // Warnings name a tie by its first pin, so main header pins come first.
     expect(s.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+  });
+
+  it("raspberry pi pico 2", () => {
+    const pico = getPart("pi-pico-2")!;
+    expect(pico).toBeDefined();
+    expect(pico.name).toBe("Raspberry Pi Pico 2");
+    expect(pico.category).toBe("Boards");
+    expect(pico.poweredBySetting).toBe("usb");
+    expect(defaultSettings(pico).usb).toBe(true);
+    expect(pico.ports).toBeUndefined();
+    for (const k of ["pico", "rp2350", "raspberry", "microcontroller"])
+      expect(pico.keywords, k).toContain(k);
+
+    // All 40 edge pins, labelled as on the official pinout.
+    const pins = pinsOf("pi-pico-2");
+    expect(pins.map((p) => p.id).sort()).toEqual(
+      Array.from({ length: 40 }, (_, i) => `pin${i + 1}`).sort(),
+    );
+    const label = (n: number) => pinOf("pi-pico-2", `pin${n}`).label;
+    // prettier-ignore
+    expect(Array.from({ length: 40 }, (_, i) => label(i + 1))).toEqual([
+      "GP0 (pin 1)", "GP1 (pin 2)", "GND (pin 3)", "GP2 (pin 4)", "GP3 (pin 5)",
+      "GP4 (pin 6)", "GP5 (pin 7)", "GND (pin 8)", "GP6 (pin 9)", "GP7 (pin 10)",
+      "GP8 (pin 11)", "GP9 (pin 12)", "GND (pin 13)", "GP10 (pin 14)", "GP11 (pin 15)",
+      "GP12 (pin 16)", "GP13 (pin 17)", "GND (pin 18)", "GP14 (pin 19)", "GP15 (pin 20)",
+      "GP16 (pin 21)", "GP17 (pin 22)", "GND (pin 23)", "GP18 (pin 24)", "GP19 (pin 25)",
+      "GP20 (pin 26)", "GP21 (pin 27)", "GND (pin 28)", "GP22 (pin 29)", "RUN (pin 30)",
+      "GP26 (pin 31)", "GP27 (pin 32)", "AGND (pin 33)", "GP28 (pin 34)", "ADC_VREF (pin 35)",
+      "3V3(OUT) (pin 36)", "3V3_EN (pin 37)", "GND (pin 38)", "VSYS (pin 39)", "VBUS (pin 40)",
+    ]);
+    // Pins 1–20 down the left edge, 21–40 down the right.
+    for (const p of pins) {
+      const n = Number(p.id.slice(3));
+      expect(p.side, p.id).toBe(n <= 20 ? "left" : "right");
+    }
+
+    // The 26 GPIOs: 3.3 V, not 5 V tolerant, every one can output and PWM.
+    const io = pins.filter((p) => p.kind === "io");
+    expect(io).toHaveLength(26);
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(false);
+      expect(logicVolts(p), p.id).toBe(3.3);
+      expect(p.caps, p.id).toContain("out");
+      expect(p.caps, p.id).toContain("pwm");
+      expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 12, estimate: false });
+    }
+    const withCap = (cap: string) =>
+      io
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => p.label.replace(/ \(pin \d+\)$/, ""));
+    expect(withCap("analog")).toEqual(["GP26", "GP27", "GP28"]);
+    expect(withCap("i2c-sda")).toEqual(["GP4"]);
+    expect(withCap("i2c-scl")).toEqual(["GP5"]);
+    expect(withCap("uart-tx")).toEqual(["GP0"]);
+    expect(withCap("uart-rx")).toEqual(["GP1"]);
+
+    for (const n of [30, 35, 37])
+      expect(pinOf("pi-pico-2", `pin${n}`).kind, `pin${n}`).toBe("reserved");
+
+    // The seven GND pins are one ground; AGND is the ADC's own ground.
+    const grounds = pins.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds.sort()).toEqual(
+      [3, 8, 13, 18, 23, 28, 33, 38].map((n) => `pin${n}`).sort(),
+    );
+    const gnd = [3, 8, 13, 18, 23, 28, 38].map((n) => `pin${n}`);
+    expect(sameTie("pi-pico-2", gnd)).toBe(true);
+    expect(sameTie("pi-pico-2", ["pin3", "pin33"])).toBe(false);
+
+    const vbus = pinOf("pi-pico-2", "pin40");
+    const vsys = pinOf("pi-pico-2", "pin39");
+    const out3v3 = pinOf("pi-pico-2", "pin36");
+    for (const p of [vbus, vsys]) {
+      expect(p.kind, p.id).toBe("power-rail");
+      expect(p.powersPart, p.id).toBe(true);
+    }
+    expect(out3v3.kind).toBe("power-out");
+    // VBUS 5 V ± 10 %; VSYS 1.8–5.5 V; 3V3 under 300 mA (Pico 2 datasheet).
+    expect(fig(vbus.volts)).toEqual({ value: 5, estimate: false });
+    expect(fig(vbus.minInVolts)).toEqual({ value: 4.5, estimate: false });
+    expect(fig(vbus.maxInVolts)).toEqual({ value: 5.5, estimate: false });
+    expect(fig(vsys.minInVolts)).toEqual({ value: 1.8, estimate: false });
+    expect(fig(vsys.maxInVolts)).toEqual({ value: 5.5, estimate: false });
+    expect(fig(out3v3.volts)).toEqual({ value: 3.3, estimate: false });
+    expect(fig(out3v3.maxCurrentMa)).toEqual({ value: 300, estimate: false });
+    // VSYS sits one Schottky drop below VBUS, so feeding VSYS can't make VBUS.
+    expect(vsys.volts!.value).toBeLessThan(vbus.volts!.value);
+    // On USB, VBUS and VSYS share what the port has left after the board and
+    // a fully loaded 3V3 pin.
+    expect(
+      vbus.maxCurrentMa!.value +
+        vsys.maxCurrentMa!.value +
+        out3v3.maxCurrentMa!.value +
+        vbus.drawMa!.value,
+    ).toBeLessThanOrEqual(500);
+    expect(sameTie("pi-pico-2", ["pin39", "pin40"])).toBe(false);
   });
 });
 
@@ -2416,6 +2512,32 @@ describe("pinned figures", () => {
       "rdk-x5-power-adapter [] usb-vbus.maxCurrentMa": "5000",
       "rdk-x5-poe-module [] 5v.volts": "5",
       "rdk-x5-poe-module [] 5v.maxCurrentMa": "4500",
+      "pi-pico-2 io.maxCurrentMa": "12",
+      "pi-pico-2 io.logic": "3.3",
+      "pi-pico-2 [usb=true] pin36.volts": "3.3",
+      "pi-pico-2 [usb=true] pin36.maxCurrentMa": "300",
+      "pi-pico-2 [usb=true] pin39.volts": "4.7e",
+      "pi-pico-2 [usb=true] pin39.maxCurrentMa": "60e",
+      "pi-pico-2 [usb=true] pin39.minInVolts": "1.8",
+      "pi-pico-2 [usb=true] pin39.maxInVolts": "5.5",
+      "pi-pico-2 [usb=true] pin39.drawMa": "20e",
+      "pi-pico-2 [usb=true] pin40.volts": "5",
+      "pi-pico-2 [usb=true] pin40.maxCurrentMa": "120e",
+      "pi-pico-2 [usb=true] pin40.minInVolts": "4.5",
+      "pi-pico-2 [usb=true] pin40.maxInVolts": "5.5",
+      "pi-pico-2 [usb=true] pin40.drawMa": "20e",
+      "pi-pico-2 [usb=false] pin36.volts": "3.3",
+      "pi-pico-2 [usb=false] pin36.maxCurrentMa": "300",
+      "pi-pico-2 [usb=false] pin39.volts": "4.7e",
+      "pi-pico-2 [usb=false] pin39.maxCurrentMa": "60e",
+      "pi-pico-2 [usb=false] pin39.minInVolts": "1.8",
+      "pi-pico-2 [usb=false] pin39.maxInVolts": "5.5",
+      "pi-pico-2 [usb=false] pin39.drawMa": "20e",
+      "pi-pico-2 [usb=false] pin40.volts": "5",
+      "pi-pico-2 [usb=false] pin40.maxCurrentMa": "120e",
+      "pi-pico-2 [usb=false] pin40.minInVolts": "4.5",
+      "pi-pico-2 [usb=false] pin40.maxInVolts": "5.5",
+      "pi-pico-2 [usb=false] pin40.drawMa": "20e",
     });
   });
 
@@ -2427,6 +2549,7 @@ describe("pinned figures", () => {
       "rdk-x5",
       "rdk-x3",
       "rdk-s100",
+      "pi-pico-2",
     ]) {
       const io = pinsOf(id).filter((p) => p.kind === "io");
       const keys = new Set(
