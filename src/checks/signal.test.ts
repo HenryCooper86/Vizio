@@ -416,6 +416,18 @@ describe("pin-capability", () => {
     expect(p.fix).not.toContain("IO12");
   });
 
+  it("suggests ESP32-S3 strapping pins last, like the ESP32's", () => {
+    const b = builder();
+    const s3 = b.add("esp32-s3-devkitc-1");
+    const servo = b.add("sg90");
+    // GPIO35 belongs to the N16R8's octal PSRAM.
+    b.wire([servo, "signal"], [s3, "gpio35"]);
+    const [p] = ofRule(b.design, "pin-capability");
+    expect(p.what).toContain("GPIO35");
+    expect(p.fix).toMatch(/GPIO\d/);
+    expect(p.fix).not.toMatch(/GPIO(0|3|45|46)\b/);
+  });
+
   it("fires for I²C on a non-I²C pin and names the board's SDA pin", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

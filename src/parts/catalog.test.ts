@@ -1311,18 +1311,18 @@ describe("board facts", () => {
     ]);
     expect(pins).toHaveLength(44);
 
-    // Strapping pins (0, 3, 45, 46) and the octal PSRAM pins (35–37) are kept
-    // for the board.
+    // The octal PSRAM pins (35–37) are kept for the board. Strapping pins
+    // (0, 3, 45, 46) stay usable, as on the ESP32 DevKitC.
     const reserved = pins.filter((p) => p.kind === "reserved").map((p) => p.id);
     expect(reserved.sort()).toEqual(
-      ["rst", ...[0, 3, 35, 36, 37, 45, 46].map((n) => `gpio${n}`)].sort(),
+      ["rst", ...[35, 36, 37].map((n) => `gpio${n}`)].sort(),
     );
 
     const io = pins.filter((p) => p.kind === "io");
     expect(io.map((p) => p.id).sort()).toEqual(
       [
-        1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-        38, 39, 40, 41, 42, 43, 44, 47, 48,
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+        20, 21, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
       ]
         .map((n) => `gpio${n}`)
         .sort(),
@@ -1340,7 +1340,7 @@ describe("board facts", () => {
         .map((p) => Number(p.id.slice(4)))
         .sort((a, b) => a - b);
     // ADC1 channels only: ADC2 can't be read while Wi-Fi is on.
-    expect(withCap("analog")).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10]);
+    expect(withCap("analog")).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(withCap("i2c-sda")).toEqual([8]);
     expect(withCap("i2c-scl")).toEqual([9]);
     expect(withCap("uart-tx")).toEqual([43]);

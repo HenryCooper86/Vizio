@@ -78,12 +78,14 @@ const VOLTS_3V3: Figure = { value: 3.3, source: GUIDE };
 const RAIL_3V3_MIN_IN: Figure = { value: 3.0, source: WROOM1 };
 const RAIL_3V3_MAX_IN: Figure = { value: 3.6, source: WROOM1 };
 
-// Strapping pins: "GPIO0, GPIO3, GPIO45, GPIO46: Strapping pins" (datasheet).
+// Strapping pins 0, 3, 45 and 46 are ordinary GPIOs here, as on the ESP32
+// DevKitC. Espressif: "GPIO0, GPIO3, GPIO45, GPIO46: Strapping pins", which
+// "need to be at certain logic levels at startup" (datasheet, pin overview).
 // They set the boot mode (GPIO0, GPIO46), the flash voltage (GPIO45: high at
 // boot selects 1.8 V for the module's 3.3 V flash) and the JTAG source
-// (GPIO3), and GPIO0 carries the Boot button, so a part pulling one of them
-// can stop the board starting.
-const STRAPPING = new Set([0, 3, 45, 46]);
+// (GPIO3), and GPIO0 carries the Boot button. Warnings suggest them last
+// (src/checks/rules/shared.ts).
+
 // "For modules with Octal SPI PSRAM, i.e., modules embedded with ESP32-S3R8
 // … pins IO35, IO36, and IO37 are connected to the Octal SPI PSRAM and are
 // not available for other uses" (WROOM-1 datasheet); the N16R8 has "8 MB
@@ -110,8 +112,7 @@ const LABELS: Record<number, string> = {
 function gpio(n: number, side: PinDef["side"]): PinDef {
   const id = `gpio${n}`;
   const label = LABELS[n] ?? `GPIO${n}`;
-  if (STRAPPING.has(n) || PSRAM.has(n))
-    return { id, label, kind: "reserved", group: "gpio", side };
+  if (PSRAM.has(n)) return { id, label, kind: "reserved", group: "gpio", side };
   const caps: Capability[] = ["out", "pwm"];
   if (ADC1.has(n)) caps.push("analog");
   if (n === 8) caps.push("i2c-sda");

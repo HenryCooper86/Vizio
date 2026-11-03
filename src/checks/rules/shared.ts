@@ -152,9 +152,12 @@ const BUS: Capability[] = ["uart-tx", "uart-rx", "i2c-sda", "i2c-scl"];
 // ESP32 strapping pins 0, 2, 5, 12 and 15 set the boot mode: "GPIO12 pulled
 // high at boot selects 1.8 V flash and stops the board booting" (the part
 // file's note, from https://documentation.espressif.com/esp32_datasheet_en.pdf).
+// ESP32-S3 strapping pins 0, 3, 45 and 46 "need to be at certain logic levels
+// at startup" (https://documentation.espressif.com/esp32-s3_datasheet_en.pdf).
 // This only orders suggestions; it never makes a warning fire.
 const LAST: Record<string, Set<string>> = {
   "esp32-devkitc": new Set(["gpio0", "gpio2", "gpio5", "gpio12", "gpio15"]),
+  "esp32-s3-devkitc-1": new Set(["gpio0", "gpio3", "gpio45", "gpio46"]),
 };
 
 /**
