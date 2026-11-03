@@ -1,0 +1,342 @@
+import type { Capability, Figure, PartDef, PinDef } from "../types";
+
+// D-Robotics' own documentation. The resource centre
+// (developer.d-robotics.cc/rdk_doc_center/en) sends RDK S100 readers to the
+// rdk_s_doc site, which is built from these source files; that is where the
+// quotes below were read. The older rdk_doc repository says the same.
+const DOCS =
+  "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current";
+const HW_INTRO = `${DOCS}/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md`;
+const FAQ = `${DOCS}/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md`;
+const PIN_DOC = `${DOCS}/03_Basic_Application/03_40pin_user_guide/01_s100/01_40pin_define.md`;
+const PWM_DOC = `${DOCS}/03_Basic_Application/03_40pin_user_guide/01_s100/03_pwm.md`;
+const UART_DOC = `${DOCS}/03_Basic_Application/03_40pin_user_guide/01_s100/04_uart.md`;
+const I2C_DOC = `${DOCS}/03_Basic_Application/03_40pin_user_guide/01_s100/05_i2c.md`;
+const SPI_DOC = `${DOCS}/03_Basic_Application/03_40pin_user_guide/01_s100/06_spi.md`;
+const MCU_DOCS = `${DOCS}/07_Advanced_development/05_mcu_development`;
+const MCU_INFO = `${MCU_DOCS}/01_basic_information.md`;
+const MCU_UART = `${MCU_DOCS}/04_mcu_uart.md`;
+const MCU_PWM = `${MCU_DOCS}/05_mcu_pwm.md`;
+// The "S100 RDK 40-Pin Function Comparison Table" on the 40-pin page: pin
+// names ("CVM Function Name"), BCM numbers and alternate functions.
+const PINOUT =
+  "https://rdk-doc.oss-cn-beijing.aliyuncs.com/doc/img/01_Quick_start/image/hardware_interface/image-rdk_100_mainboard_40pin-en.png";
+// The board's pin list ("Interface Definition"): one sheet per connector,
+// with each pin's signal name, IO voltage, functions and direction. The
+// hardware introduction links V1P1 (in Chinese); D-Robotics' English folder
+// has the V1P0 translation. The two agree on the J22 and J24 sheets (V1P1
+// changes only the M.2 Key E sheet). Quotes are from the English one.
+const PINLIST =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100/drobotics_rdk_s100_pinlist_v1p1_20261022.xlsx";
+const PINLIST_EN =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_s100/rdk_s100/drobotics_rdk_s100_pinlist_v1p0-eng.xlsx";
+// The board's datasheet (from the download page).
+const DATASHEET =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100/d_robotics_rdk_s100_board_en_v1_2.pdf";
+// D-Robotics publishes no price. Waveshare, "the official distributor of
+// D-Robotics RDK series", sells the "RDK S100 (80 TOPS)" kit (SKU 31641,
+// with its power supply and case) at $599.99.
+const PRICE = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
+
+// "The RDKS100 provides a 40-pin header for user peripheral expansion, with
+// digital I/O pins designed for 3.3V logic levels" (40-pin page), and the pin
+// list gives every signal pin of the 40-pin and 16-pin headers "IO Voltage
+// 3.3V". No page says they take 5 V, so they aren't 5 V tolerant.
+const LOGIC: Figure = { value: 3.3, source: PIN_DOC };
+const MCU_LOGIC: Figure = { value: 3.3, source: PINLIST_EN };
+
+// No per-pin current is given. No D-Robotics page gives one, the S100's pin
+// register data is only on the commercial FTP server, and ten of the header's
+// GPIOs come from a separate GPIO expander chip ("U21") that no page names.
+// So the io pins have no maxCurrentMa rather than a guessed one; a motor on a
+// pin is still warned about, in general terms.
+
+// The 40-pin header's power pins. The pin list gives pins 1 and 17
+// "VDD_PERI_3V3 | POWER | 3.3V" and pins 2 and 4 "VDD_PERI2_5V | POWER | 5V",
+// both "AO" (an output). The hardware introduction (Main Expansion Header,
+// J24): "The maximum supply current for VDD_PERI_3V3 and VDD_PERI_5V is
+// 1000mA each." No other S100 page gives a header budget, so there is nothing
+// lower to take (ruling R7). Both rails are off in light and deep sleep.
+const VOLTS_5V: Figure = { value: 5, source: PINLIST_EN };
+const BUDGET_5V: Figure = { value: 1000, source: HW_INTRO };
+const VOLTS_3V3: Figure = { value: 3.3, source: PINLIST_EN };
+const BUDGET_3V3: Figure = { value: 1000, source: HW_INTRO };
+
+// The MCU header's power pins: "VDD_AON_PERI_MCU_3V3" (pin 1) and
+// "VDD_AON_PERI_MCU_5V" (pin 2), both "AO". "The maximum supply currents for
+// VDD_AON_PERI_MCU_3V3 and VDD_AON_PERI_MCU_5V are 300mA and 200mA
+// respectively" (hardware introduction, MCU Expansion Header, J22). The pin
+// list's "IO Voltage" column says 3.3V for pin 2 as well, but the rail is
+// named 5V in both documents, so 5 V is used.
+const VOLTS_MCU_3V3: Figure = { value: 3.3, source: PINLIST_EN };
+const BUDGET_MCU_3V3: Figure = { value: 300, source: HW_INTRO };
+const VOLTS_MCU_5V: Figure = { value: 5, source: HW_INTRO };
+const BUDGET_MCU_5V: Figure = { value: 200, source: HW_INTRO };
+
+// The DC input. "The S100 main board accepts 12~20V power input" (hardware
+// introduction, DC Jack J1); "Exceeding 20V may damage the RDK S100
+// development board; going below 12V may cause abnormal startup" (FAQ).
+const VIN_MIN: Figure = { value: 12, source: HW_INTRO };
+const VIN_MAX: Figure = { value: 20, source: FAQ };
+// Estimate. No page gives the board's own current. "For typical scenarios, a
+// 70W power supply (12V@5.5A) is recommended" (hardware introduction), and
+// the datasheet gives the power input as "12–20V ≈ 5.5–7.5A". The current at
+// the lowest input voltage, 5,500 mA, is taken as what the board and its
+// peripherals may draw.
+const BOARD_DRAW: Figure = { value: 5500, source: HW_INTRO, estimate: true };
+
+// Header pin → the name D-Robotics prints for it (the pinout's "CVM Function
+// Name"), less the "_3V3" every signal name ends in (Vizio shows the level
+// separately), or a power/ground name. The pinout prints pins 1 and 17
+// "VDD_40PIN_3V3" (the pin list's VDD_PERI_3V3), pins 2 and 4 "VDD_PERI2_5V",
+// and pin 12 "PCM0_BCLk_3V3"; the pin list has "PCM0_BCLK_3V3". The pin list
+// agrees with every other name, except that it spells pin 35 "PCM0_FYSNC_3V3"
+// where the pinout has "PCM0_FSYNC_3V3".
+// prettier-ignore
+const HEADER: string[] = [
+  "3V3", "5V", "I2C5_SDA", "5V", "I2C5_SCL", "GND", "PCM0_MCLK", "UART2_TX", "GND", "UART2_RX", // pins 1–10
+  "40PIN_GPIO0", "PCM0_BCLK", "40PIN_GPIO1", "GND", "40PIN_GPIO2", "40PIN_GPIO6", "3V3", "40PIN_GPIO7", "SPI0_MOSI", "GND", // pins 11–20
+  "SPI0_MISO", "40PIN_GPIO8", "SPI0_CLK", "SPI0_CS0", "GND", "SPI0_CS1", "I2C4_SDA", "I2C4_SCL", "40PIN_GPIO3", "GND", // pins 21–30
+  "40PIN_GPIO4", "GPIO_CAM_5", "GPIO_CAM_4", "GND", "PCM0_FSYNC", "40PIN_GPIO9", "40PIN_GPIO5", "PCM0_DATA0", "GND", "PCM0_DATA1", // pins 31–40
+];
+
+// "The RDK S100 40-pin hardware supports two LPWM channels" and "Pins
+// supporting PWM: 32 and 33" (PWM page).
+const PWM = new Set([32, 33]);
+
+function caps(n: number): Capability[] {
+  const c: Capability[] = ["out"];
+  if (PWM.has(n)) c.push("pwm");
+  // "By default, the RDX S100 enables I2C5 (physical pins 3 and 5) and I2C4
+  // (physical pins 27 and 28) on the 40-pin header" (I2C page). I2C4 is
+  // shared with the board's M.2 Key M slot, RTC (0x32) and fan controller
+  // (0x2F) (hardware introduction).
+  if (n === 3 || n === 27) c.push("i2c-sda");
+  if (n === 5 || n === 28) c.push("i2c-scl");
+  // UART2 (pins 8 and 10) "is disabled by default" (UART page): it takes the
+  // SW6 DIP switch and a device-tree change. The switch routes one pair of
+  // chip pins to either pins 3 and 5 (I2C5, as shipped) or pins 8 and 10
+  // (UART2) (hardware introduction), so it gets no UART capability, as the
+  // RDK X3 leaves out its off-by-default I2C3. SPI0 is on "physical pins 19,
+  // 21, 23, 24, 26" (SPI page); SPI isn't a capability, so it shows only in
+  // the labels.
+  return c;
+}
+
+// Odd pins on the left, even pins on the right, pin 1 at the top, as on the
+// pinout table.
+function headerPins(): PinDef[] {
+  return HEADER.map((what, i): PinDef => {
+    const n = i + 1;
+    const id = `pin${n}`;
+    const label = `${what} (pin ${n})`;
+    const side = n % 2 === 1 ? "left" : "right";
+    if (what === "GND")
+      return { id, label, kind: "ground", group: "power", side };
+    // The board runs only from its DC input, so the header's 5V and 3V3 are
+    // outputs of rails it makes itself.
+    if (what === "5V")
+      return {
+        id,
+        label,
+        kind: "power-out",
+        group: "power",
+        side,
+        volts: VOLTS_5V,
+        maxCurrentMa: BUDGET_5V,
+      };
+    if (what === "3V3")
+      return {
+        id,
+        label,
+        kind: "power-out",
+        group: "power",
+        side,
+        volts: VOLTS_3V3,
+        maxCurrentMa: BUDGET_3V3,
+      };
+    return {
+      id,
+      label,
+      kind: "io",
+      group: "gpio",
+      side,
+      caps: caps(n),
+      logic: LOGIC,
+      tolerant5V: false,
+    };
+  });
+}
+
+// MCU header pin → its "Signal Name" in the pin list's "J22 MCU 16-PIN"
+// sheet, less the "_3V3" suffix, or a power/ground name. These pins belong to
+// the S100's real-time MCU domain (Cortex-R52+, programmed with the MCU SDK),
+// not to Linux.
+// prettier-ignore
+const MCU_HEADER: string[] = [
+  "3V3", "5V", "GND", "GND", "I2C9_SDA", "GND", "I2C9_SCL", "SPI3_MISO", // pins 1–8
+  "GPIO_MCU_37", "SPI3_MOSI", "GPIO_MCU_36", "SPI3_SCLK", "UART5_TXD", "SPI3_CSN0", "UART5_RXD", "SPI3_CSN1", // pins 9–16
+];
+
+function mcuCaps(n: number): Capability[] {
+  const c: Capability[] = ["out"];
+  // "pwm6 | Mainboard MCU expansion Header" and "pwm7 | Mainboard MCU
+  // expansion Header" (MCU PWM page); the pin list gives pin 9
+  // (GPIO_MCU_37) "PWM7_IO" and pin 11 (GPIO_MCU_36) "PWM6_IO".
+  if (n === 9 || n === 11) c.push("pwm");
+  // I2C9 on pins 5 and 7, "configured with equivalent 3.2K pull-up resistors
+  // on the motherboard" (hardware introduction); MCU1, the MCU core left for
+  // users, runs "i2c8, i2c9" (MCU basic information).
+  if (n === 5) c.push("i2c-sda");
+  if (n === 7) c.push("i2c-scl");
+  // "The S100 development board exposes Uart5 for user development and
+  // learning. The PIN is located at the MCU Expansion Header(J22)" (MCU UART
+  // page): pin 13 UART5_TXD, pin 15 UART5_RXD.
+  if (n === 13) c.push("uart-tx");
+  if (n === 15) c.push("uart-rx");
+  return c;
+}
+
+// Odd pins on the left, even on the right, as on the pin list. Group "mcu"
+// sorts the whole header after the 40-pin one on each side (the box orders
+// pins by group), so the two headers read as two blocks, and the labels'
+// "(MCU pin N)" tells them apart.
+function mcuPins(): PinDef[] {
+  return MCU_HEADER.map((what, i): PinDef => {
+    const n = i + 1;
+    const id = `mcu${n}`;
+    const label = `${what} (MCU pin ${n})`;
+    const side = n % 2 === 1 ? "left" : "right";
+    const group = "mcu";
+    if (what === "GND") return { id, label, kind: "ground", group, side };
+    if (what === "5V")
+      return {
+        id,
+        label,
+        kind: "power-out",
+        group,
+        side,
+        volts: VOLTS_MCU_5V,
+        maxCurrentMa: BUDGET_MCU_5V,
+      };
+    if (what === "3V3")
+      return {
+        id,
+        label,
+        kind: "power-out",
+        group,
+        side,
+        volts: VOLTS_MCU_3V3,
+        maxCurrentMa: BUDGET_MCU_3V3,
+      };
+    return {
+      id,
+      label,
+      kind: "io",
+      group,
+      side,
+      caps: mcuCaps(n),
+      logic: MCU_LOGIC,
+      tolerant5V: false,
+    };
+  });
+}
+
+// The DC jack (J1, "DC-044B-D025") as a pin pair on top. No catalog adapter
+// fits it, so it isn't a port. The USB-C (J16) "is only used for flashing and
+// debugging" (hardware introduction); its VBUS only feeds the debug chips
+// (pin list, "J16 Type-C"), so it isn't a power input or a port either.
+function dcPins(): PinDef[] {
+  return [
+    {
+      id: "dc-in",
+      label: "DC IN",
+      kind: "power-in",
+      group: "power",
+      side: "top",
+      minInVolts: VIN_MIN,
+      maxInVolts: VIN_MAX,
+      drawMa: BOARD_DRAW,
+      powersPart: true,
+    },
+    {
+      id: "dc-gnd",
+      label: "DC GND",
+      kind: "ground",
+      group: "power",
+      side: "top",
+    },
+  ];
+}
+
+export const rdkS100: PartDef = {
+  id: "rdk-s100",
+  name: "RDK S100",
+  category: "Boards",
+  description:
+    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply.",
+  keywords: [
+    "d-robotics",
+    "rdk",
+    "rdk s100",
+    "horizon",
+    "s100",
+    "s100p",
+    "mcu",
+    "cortex-r52",
+    "real-time",
+    "gpio",
+    "computer",
+    "board",
+  ],
+  priceUsd: 600, // Waveshare, RDK S100 (80 TOPS) kit, $599.99 (see PRICE)
+  sources: [
+    HW_INTRO,
+    FAQ,
+    PIN_DOC,
+    PWM_DOC,
+    UART_DOC,
+    I2C_DOC,
+    SPI_DOC,
+    MCU_INFO,
+    MCU_UART,
+    MCU_PWM,
+    PINOUT,
+    PINLIST,
+    PINLIST_EN,
+    DATASHEET,
+    PRICE,
+  ],
+  settings: [
+    {
+      id: "supply",
+      label: "Powered by its own supply",
+      type: "boolean",
+      default: true,
+      help: "On when the RDK S100 runs from its own 12–20 V DC adapter. Turn off when a supply in this design feeds its DC IN and DC GND pins.",
+    },
+  ],
+  // Each tie starts with a main header pin: warnings name a tie by its first
+  // pin. The 40-pin and 16-pin headers' power pins are separate rails with
+  // their own budgets, so they aren't tied to each other.
+  ties: [
+    [
+      "pin6",
+      "pin9",
+      "pin14",
+      "pin20",
+      "pin25",
+      "pin30",
+      "pin34",
+      "pin39",
+      "mcu3",
+      "mcu4",
+      "mcu6",
+      "dc-gnd",
+    ],
+    ["pin2", "pin4"],
+    ["pin1", "pin17"],
+  ],
+  pins: [...headerPins(), ...mcuPins(), ...dcPins()],
+  poweredBySetting: "supply",
+};

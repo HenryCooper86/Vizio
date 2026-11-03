@@ -11,6 +11,7 @@ import { mg996r } from "./defs/mg996r";
 import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
+import { rdkS100 } from "./defs/rdk-s100";
 import { rdkX3 } from "./defs/rdk-x3";
 import { rdkX3Module } from "./defs/rdk-x3-module";
 import { rdkX5 } from "./defs/rdk-x5";
@@ -28,6 +29,7 @@ export const CATALOG: PartDef[] = [
   rdkX5,
   rdkX3,
   rdkX3Module,
+  rdkS100,
   ttGearMotor,
   sg90,
   mg996r,

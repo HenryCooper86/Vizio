@@ -188,6 +188,7 @@ describe("part catalog", () => {
         "rdk-x5",
         "rdk-x3",
         "rdk-x3-module",
+        "rdk-s100",
       ].sort(),
     );
   });
@@ -918,6 +919,186 @@ describe("board facts", () => {
     expect(sameTie("rdk-x3-module", ["pin1", "cam1-3v3"])).toBe(false);
     expect(sameTie("rdk-x3-module", ["pin2", "dc-12v"])).toBe(false);
   });
+
+  it("rdk s100", () => {
+    const s = getPart("rdk-s100")!;
+    expect(s).toBeDefined();
+    expect(s.name).toBe("RDK S100");
+    expect(s.category).toBe("Boards");
+    expect(s.description).toMatch(/16-pin MCU/);
+    for (const k of ["d-robotics", "rdk", "horizon", "s100", "mcu"])
+      expect(s.keywords, k).toContain(k);
+    expect(s.settings?.map((x) => [x.id, x.label, x.type, x.default])).toEqual(
+      [["supply", "Powered by its own supply", "boolean", true]],
+    );
+    expect(s.poweredBySetting).toBe("supply");
+    expect(s.settings![0].help).toMatch(/12–20 V/);
+    // Only the DC input powers it: no ports (no catalog adapter fits the DC
+    // jack, and the USB-C is for flashing and debugging only).
+    expect(s.ports ?? []).toEqual([]);
+
+    // The 40-pin main header (J24).
+    const header = pinsOf("rdk-s100").slice(0, 40);
+    expect(header.map((p) => p.id)).toEqual(
+      Array.from({ length: 40 }, (_, i) => `pin${i + 1}`),
+    );
+    for (const p of header) {
+      const n = Number(p.id.slice(3));
+      expect(p.port, p.id).toBeUndefined();
+      expect(p.group, p.id).not.toBe("mcu");
+      expect(p.label, p.id).toMatch(new RegExp(`\\(pin ${n}\\)$`));
+      expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
+    }
+    // The "S100 RDK 40-Pin Function Comparison Table" ("CVM Function Name"),
+    // without the "_3V3" every signal name ends in.
+    // prettier-ignore
+    expect(header.map((p) => p.label.replace(/ \(pin \d+\)$/, ""))).toEqual([
+      "3V3", "5V",
+      "I2C5_SDA", "5V",
+      "I2C5_SCL", "GND",
+      "PCM0_MCLK", "UART2_TX",
+      "GND", "UART2_RX",
+      "40PIN_GPIO0", "PCM0_BCLK",
+      "40PIN_GPIO1", "GND",
+      "40PIN_GPIO2", "40PIN_GPIO6",
+      "3V3", "40PIN_GPIO7",
+      "SPI0_MOSI", "GND",
+      "SPI0_MISO", "40PIN_GPIO8",
+      "SPI0_CLK", "SPI0_CS0",
+      "GND", "SPI0_CS1",
+      "I2C4_SDA", "I2C4_SCL",
+      "40PIN_GPIO3", "GND",
+      "40PIN_GPIO4", "GPIO_CAM_5",
+      "GPIO_CAM_4", "GND",
+      "PCM0_FSYNC", "40PIN_GPIO9",
+      "40PIN_GPIO5", "PCM0_DATA0",
+      "GND", "PCM0_DATA1",
+    ]);
+
+    const withCap = (cap: string) =>
+      header
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => Number(p.id.slice(3)));
+    // I2C5 and I2C4 are on by default; UART2 is off by default.
+    expect(withCap("i2c-sda")).toEqual([3, 27]);
+    expect(withCap("i2c-scl")).toEqual([5, 28]);
+    expect(withCap("uart-tx")).toEqual([]);
+    expect(withCap("uart-rx")).toEqual([]);
+    expect(withCap("pwm")).toEqual([32, 33]);
+
+    const io = header.filter((p) => p.kind === "io");
+    expect(io).toHaveLength(28);
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(false);
+      expect(logicVolts(p), p.id).toBe(3.3);
+      expect(p.caps, p.id).toContain("out");
+      // No document gives a per-pin current.
+      expect(p.maxCurrentMa, p.id).toBeUndefined();
+    }
+
+    const grounds = header.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds).toEqual(
+      [6, 9, 14, 20, 25, 30, 34, 39].map((n) => `pin${n}`),
+    );
+    // The header's power pins are outputs of the board's own rails: only the
+    // DC input powers the board.
+    for (const id of ["pin2", "pin4"]) {
+      const p = pinOf("rdk-s100", id);
+      expect(p.kind, id).toBe("power-out");
+      expect(fig(p.volts), id).toEqual({ value: 5, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 1000, estimate: false });
+    }
+    for (const id of ["pin1", "pin17"]) {
+      const p = pinOf("rdk-s100", id);
+      expect(p.kind, id).toBe("power-out");
+      expect(fig(p.volts), id).toEqual({ value: 3.3, estimate: false });
+      expect(fig(p.maxCurrentMa), id).toEqual({ value: 1000, estimate: false });
+    }
+    expect(sameTie("rdk-s100", ["pin2", "pin4"])).toBe(true);
+    expect(sameTie("rdk-s100", ["pin1", "pin17"])).toBe(true);
+    expect(sameTie("rdk-s100", ["pin1", "pin2"])).toBe(false);
+  });
+
+  it("rdk s100 has a 16-pin MCU header and a 12–20 V DC input", () => {
+    const s = getPart("rdk-s100")!;
+    // The 16-pin MCU header (J22), after the main header.
+    const mcu = pinsOf("rdk-s100").slice(40, 56);
+    expect(mcu.map((p) => p.id)).toEqual(
+      Array.from({ length: 16 }, (_, i) => `mcu${i + 1}`),
+    );
+    for (const p of mcu) {
+      const n = Number(p.id.slice(3));
+      expect(p.port, p.id).toBeUndefined();
+      expect(p.group, p.id).toBe("mcu");
+      expect(p.label, p.id).toMatch(new RegExp(` \\(MCU pin ${n}\\)$`));
+      expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
+    }
+    // The pin list's "Signal Name" column, without the "_3V3" suffix.
+    // prettier-ignore
+    expect(mcu.map((p) => p.label.replace(/ \(MCU pin \d+\)$/, ""))).toEqual([
+      "3V3", "5V",
+      "GND", "GND",
+      "I2C9_SDA", "GND",
+      "I2C9_SCL", "SPI3_MISO",
+      "GPIO_MCU_37", "SPI3_MOSI",
+      "GPIO_MCU_36", "SPI3_SCLK",
+      "UART5_TXD", "SPI3_CSN0",
+      "UART5_RXD", "SPI3_CSN1",
+    ]);
+    // No label is shared with a main header pin.
+    const labels = pinsOf("rdk-s100").map((p) => p.label);
+    expect(new Set(labels).size).toBe(labels.length);
+
+    const withCap = (cap: string) =>
+      mcu
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => Number(p.id.slice(3)));
+    expect(withCap("i2c-sda")).toEqual([5]);
+    expect(withCap("i2c-scl")).toEqual([7]);
+    expect(withCap("uart-tx")).toEqual([13]);
+    expect(withCap("uart-rx")).toEqual([15]);
+    expect(withCap("pwm")).toEqual([9, 11]);
+    const io = mcu.filter((p) => p.kind === "io");
+    expect(io).toHaveLength(11);
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(false);
+      expect(logicVolts(p), p.id).toBe(3.3);
+      expect(p.caps, p.id).toContain("out");
+      expect(p.maxCurrentMa, p.id).toBeUndefined();
+    }
+    expect(
+      mcu.filter((p) => p.kind === "ground").map((p) => p.id),
+    ).toEqual(["mcu3", "mcu4", "mcu6"]);
+    const mcu3v3 = pinOf("rdk-s100", "mcu1");
+    expect(mcu3v3.kind).toBe("power-out");
+    expect(fig(mcu3v3.volts)).toEqual({ value: 3.3, estimate: false });
+    expect(fig(mcu3v3.maxCurrentMa)).toEqual({ value: 300, estimate: false });
+    const mcu5v = pinOf("rdk-s100", "mcu2");
+    expect(mcu5v.kind).toBe("power-out");
+    expect(fig(mcu5v.volts)).toEqual({ value: 5, estimate: false });
+    expect(fig(mcu5v.maxCurrentMa)).toEqual({ value: 200, estimate: false });
+    // The MCU header's rails are its own, with their own budgets.
+    expect(sameTie("rdk-s100", ["pin1", "mcu1"])).toBe(false);
+    expect(sameTie("rdk-s100", ["pin2", "mcu2"])).toBe(false);
+
+    // The DC jack (J1) as a pin pair on top.
+    const dc = pinsOf("rdk-s100").slice(56);
+    expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
+      ["dc-in", "DC IN", "power-in", "top", undefined],
+      ["dc-gnd", "DC GND", "ground", "top", undefined],
+    ]);
+    const vin = pinOf("rdk-s100", "dc-in");
+    expect(vin.powersPart).toBe(true);
+    expect(fig(vin.minInVolts)).toEqual({ value: 12, estimate: false });
+    expect(fig(vin.maxInVolts)).toEqual({ value: 20, estimate: false });
+    expect(fig(vin.drawMa)).toEqual({ value: 5500, estimate: true });
+
+    expect(
+      sameTie("rdk-s100", ["pin6", "pin39", "mcu3", "mcu4", "mcu6", "dc-gnd"]),
+    ).toBe(true);
+    // Warnings name a tie by its first pin, so main header pins come first.
+    expect(s.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+  });
 });
 
 describe("motor facts", () => {
@@ -1525,6 +1706,38 @@ describe("pinned figures", () => {
       "rdk-x3-module [io=1.8,supply=false] cam1-3v3.maxCurrentMa": "500",
       "rdk-x3-module [io=1.8,supply=false] cam2-3v3.volts": "3.3",
       "rdk-x3-module [io=1.8,supply=false] cam2-3v3.maxCurrentMa": "300",
+      "rdk-s100 io.maxCurrentMa": "none",
+      "rdk-s100 io.logic": "3.3",
+      "rdk-s100 [supply=true] pin1.volts": "3.3",
+      "rdk-s100 [supply=true] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [supply=true] pin2.volts": "5",
+      "rdk-s100 [supply=true] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [supply=true] pin4.volts": "5",
+      "rdk-s100 [supply=true] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [supply=true] pin17.volts": "3.3",
+      "rdk-s100 [supply=true] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [supply=true] mcu1.volts": "3.3",
+      "rdk-s100 [supply=true] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [supply=true] mcu2.volts": "5",
+      "rdk-s100 [supply=true] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [supply=true] dc-in.minInVolts": "12",
+      "rdk-s100 [supply=true] dc-in.maxInVolts": "20",
+      "rdk-s100 [supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [supply=false] pin1.volts": "3.3",
+      "rdk-s100 [supply=false] pin1.maxCurrentMa": "1000",
+      "rdk-s100 [supply=false] pin2.volts": "5",
+      "rdk-s100 [supply=false] pin2.maxCurrentMa": "1000",
+      "rdk-s100 [supply=false] pin4.volts": "5",
+      "rdk-s100 [supply=false] pin4.maxCurrentMa": "1000",
+      "rdk-s100 [supply=false] pin17.volts": "3.3",
+      "rdk-s100 [supply=false] pin17.maxCurrentMa": "1000",
+      "rdk-s100 [supply=false] mcu1.volts": "3.3",
+      "rdk-s100 [supply=false] mcu1.maxCurrentMa": "300",
+      "rdk-s100 [supply=false] mcu2.volts": "5",
+      "rdk-s100 [supply=false] mcu2.maxCurrentMa": "200",
+      "rdk-s100 [supply=false] dc-in.minInVolts": "12",
+      "rdk-s100 [supply=false] dc-in.maxInVolts": "20",
+      "rdk-s100 [supply=false] dc-in.drawMa": "5500e",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -1631,6 +1844,7 @@ describe("pinned figures", () => {
       "raspberry-pi-5",
       "rdk-x5",
       "rdk-x3",
+      "rdk-s100",
     ]) {
       const io = pinsOf(id).filter((p) => p.kind === "io");
       const keys = new Set(

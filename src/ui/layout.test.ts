@@ -78,6 +78,22 @@ describe("partBox", () => {
     }
   });
 
+  it("puts the RDK S100's MCU header below its 40-pin header, odd pins left", () => {
+    const box = partBox(placed("rdk-s100"));
+    for (const side of ["left", "right"] as const) {
+      const ids = box.pins
+        .filter((p) => p.side === side)
+        .sort((a, b) => a.y - b.y)
+        .map((p) => p.pin);
+      expect(ids).toHaveLength(28);
+      expect(ids.slice(0, 20).every((id) => /^pin\d+$/.test(id)), side).toBe(true);
+      expect(ids.slice(20), side).toEqual(
+        Array.from({ length: 8 }, (_, i) => `mcu${2 * i + (side === "left" ? 1 : 2)}`),
+      );
+    }
+    expect(box.pins.filter((p) => p.side === "top").map((p) => p.pin)).toEqual(["dc-in", "dc-gnd"]);
+  });
+
   it("gives an unknown part an empty box at minimum size", () => {
     const box = partBox({ ...placed("hc-sr04"), type: "nope" });
     expect(box.pins).toEqual([]);
