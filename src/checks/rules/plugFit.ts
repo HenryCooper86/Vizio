@@ -15,10 +15,15 @@ type End = { part: string; type: string; port: PortDef };
 
 const portsOf = (type: string): PortDef[] => getPart(type)?.ports ?? [];
 
-/** A catalog part with one port that fits `a` and another that fits `b`. */
+/**
+ * A catalog part with one port that fits `a` and another that fits `b`. Boards
+ * are never a bridge: a board with two kinds of camera socket isn't an
+ * adapter.
+ */
 function bridgeFor(a: End, b: End) {
   return allParts().find((def) => {
     if (def.id === a.type || def.id === b.type) return false;
+    if (def.category === "Boards") return false;
     const ports = def.ports ?? [];
     return ports.some(
       (p, i) =>

@@ -133,6 +133,21 @@ describe("plug fit", () => {
     }
   });
 
+  it("a board with both kinds of socket is never named as the part to put between", () => {
+    // TEST_BOARD has a 15-pin and a 22-pin socket, but it is a board.
+    setTestParts([TEST_BOARD, TEST_CAMERA, TEST_HUB_CSI]);
+    try {
+      const b = builder();
+      const hub = b.add("test-csi-only");
+      const cam = b.add("test-camera");
+      b.cable([cam, "cam"], [hub, "big"]);
+      const [w] = plugFit(b.design);
+      expect(w.fix).toBe("Plug it into a 15-pin CSI camera connector instead.");
+    } finally {
+      installTestPorts();
+    }
+  });
+
   it("warnings sort plug-fit after pin-capability", () => {
     const b = builder();
     const board = b.add("test-board");
