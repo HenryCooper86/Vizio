@@ -414,6 +414,28 @@ describe("the D-Robotics cameras", () => {
     );
   });
 
+  it("an RDK X5 camera on the RDK X3 Module's 15-pin socket lists the Standard camera cable at $0", () => {
+    // Its own ribbon is 15-pin to 22-pin, so a 15-pin to 15-pin one is needed;
+    // that cable only ships in a box, so it has no price of its own.
+    const { b, brd, cam } = plugged("rdk-x3-module", "rdk-x5-camera-rs800w", [
+      ["cam", "cam0"],
+    ]);
+    expect(
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.name, r.unitUsd]),
+    ).toEqual([
+      ["part", "rdk-x3-module", "RDK X3 Module", 138],
+      ["part", "rdk-x5-camera-rs800w", "RDK X5 Camera RS800W", 23],
+      ["cable", "pi-camera-ribbon", "Standard camera cable", 0],
+    ]);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "plug-fit",
+        what: "RDK X5 Camera RS800W isn't made for RDK X3 Module.",
+        parts: [cam, brd],
+      }),
+    ]);
+  });
+
   it("an RDK X5 camera on a Raspberry Pi 5 fits but isn't made for it", () => {
     const { b, brd, cam, ids } = plugged(
       "raspberry-pi-5",

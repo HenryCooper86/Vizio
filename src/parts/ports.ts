@@ -66,19 +66,17 @@ const RDK_X3_RS800W_DATASHEET =
 export const CABLE_TYPES: CableType[] = [
   {
     id: "pi-camera-ribbon",
-    name: "15-pin camera ribbon",
+    name: "Standard camera cable",
     ends: ["csi-15", "csi-15"],
-    // It ships with the camera; Raspberry Pi's camera cable page offers only
-    // Standard–Mini cables. The price shown is the 200 mm Standard–Mini
-    // cable's, the nearest official price, for designs where neither end came
-    // with one.
-    priceUsd: 1,
+    // It only ships in the box with the camera; Raspberry Pi's camera cable
+    // page offers only Standard–Mini cables, so it has no price of its own.
+    priceUsd: 0,
     inBoxWith: ["pi-camera-module-3"],
-    sources: [CAMERA_DOCS, CAMERA_PAGE, PI5_LAUNCH],
+    sources: [CAMERA_DOCS, CAMERA_PAGE],
   },
   {
     id: "pi-5-camera-cable",
-    name: "Camera cable for Pi 5 (22-pin to 15-pin)",
+    name: "Standard–Mini camera cable",
     ends: ["csi-22", "csi-15"],
     priceUsd: 1,
     // The Pi 5 launch post (2023) said Camera Module 3 "will all ship with
@@ -107,13 +105,11 @@ export const CABLE_TYPES: CableType[] = [
     name: "22-pin camera ribbon",
     ends: ["csi-22", "csi-22"],
     // Two ship with the RDK Stereo Camera Module ("2 x 22ピン CSI FFC",
-    // Switch Science's box contents), one per socket. No D-Robotics price
-    // for it alone was found; the price shown is the 200 mm Standard–Mini
-    // cable's, the nearest official price, for designs where neither end came
-    // with one.
-    priceUsd: 1,
+    // Switch Science's box contents), one per socket. It only ships in the
+    // box; no listing sells it alone, so it has no price of its own.
+    priceUsd: 0,
     inBoxWith: ["rdk-stereo-camera"],
-    sources: [RDK_STEREO_BOX, RDK_STEREO_DATASHEET, PI5_LAUNCH],
+    sources: [RDK_STEREO_BOX, RDK_STEREO_DATASHEET],
   },
   {
     id: "rdk-camera-ribbon-24",
@@ -121,13 +117,11 @@ export const CABLE_TYPES: CableType[] = [
     ends: ["csi-24", "csi-24"],
     // Ships with the RDK X3 cameras ("24-pin flat cable direct connection",
     // datasheets; the RS800W's drawing shows the 150 mm ribbon, and
-    // D-Robotics' product photos show each camera with it). No D-Robotics
-    // price for it alone was found; the price shown is the 200 mm
-    // Standard–Mini cable's, the nearest official price, for designs where
-    // neither end came with one.
-    priceUsd: 1,
+    // D-Robotics' product photos show each camera with it). It only ships in
+    // the box; no listing sells it alone, so it has no price of its own.
+    priceUsd: 0,
     inBoxWith: ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
-    sources: [RDK_X3_RS400W_DATASHEET, RDK_X3_RS800W_DATASHEET, PI5_LAUNCH],
+    sources: [RDK_X3_RS400W_DATASHEET, RDK_X3_RS800W_DATASHEET],
   },
 ];
 

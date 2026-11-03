@@ -2253,14 +2253,14 @@ describe("ports", () => {
     ).toEqual([
       [
         "pi-camera-ribbon",
-        "15-pin camera ribbon",
+        "Standard camera cable",
         ["csi-15", "csi-15"],
-        1,
+        0,
         ["pi-camera-module-3"],
       ],
       [
         "pi-5-camera-cable",
-        "Camera cable for Pi 5 (22-pin to 15-pin)",
+        "Standard–Mini camera cable",
         ["csi-22", "csi-15"],
         1,
         ["rdk-x5-camera-rs800w"],
@@ -2269,14 +2269,14 @@ describe("ports", () => {
         "rdk-camera-ribbon-22",
         "22-pin camera ribbon",
         ["csi-22", "csi-22"],
-        1,
+        0,
         ["rdk-stereo-camera"],
       ],
       [
         "rdk-camera-ribbon-24",
         "24-pin camera ribbon",
         ["csi-24", "csi-24"],
-        1,
+        0,
         ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
       ],
     ]);
