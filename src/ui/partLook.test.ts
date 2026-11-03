@@ -26,6 +26,25 @@ describe("part look", () => {
     expect(new Set(used).size).toBe(used.length);
   });
 
+  it("has an icon for every planned part", () => {
+    const planned: Record<string, string> = {
+      "rdk-x5": "brain-circuit", "rdk-x3": "brain", "rdk-x3-module": "layers", "rdk-s100": "server-cog",
+      "pi-pico-2": "memory-stick", "esp32-s3-devkitc-1": "radio-tower", "arduino-nano": "component",
+      "pi-camera-module-3": "focus", "rdk-x5-camera-rs800w": "camera", "rdk-x3-camera-rs400w": "webcam",
+      "rdk-x3-camera-rs800w": "aperture", "rdk-stereo-camera": "glasses", "rdk-s100-mipi-camera": "video",
+      "rdk-s100-gmsl-camera": "cctv", "ld19-lidar": "orbit", "sts3215": "refresh-cw",
+      "bus-servo-adapter": "git-merge", "rdk-x5-power-adapter": "plug-zap", "rdk-x5-poe-module": "ethernet-port",
+      "rdk-x3-camera-adapter": "split",
+    };
+    for (const [id, icon] of Object.entries(planned)) {
+      expect(PART_ICON_NAMES[id], id).toBe(icon);
+      expect(ICON_NODES[icon], id).toBeDefined();
+    }
+    const existing = CATALOG.filter((p) => !(p.id in planned)).map((p) => PART_ICON_NAMES[p.id]);
+    const all = [...Object.values(planned), ...existing];
+    expect(new Set(all).size).toBe(all.length);
+  });
+
   it("gives every kind a colour that reads as small text on white and on its tint", () => {
     for (const c of CATEGORY_ORDER) {
       const { color, tint } = KIND_LOOK[c];
