@@ -113,6 +113,24 @@ describe("cables in the exports", () => {
     expect(svg).not.toContain("aria-");
   });
 
+  it("the exported viewBox holds every cable label's backing", () => {
+    // The supply sits below and right of the S100, so the cable sags below
+    // both parts and its label lands outside their boxes.
+    const s100 = addPart(newDesign("x"), "rdk-s100", { x: 0, y: 0 });
+    const psu = addPart(s100.design, "dc-power-supply-12v", { x: 700, y: 592 });
+    const d = addCable(psu.design, { part: s100.partId!, port: "jack" }, { part: psu.partId!, port: "dc" }).design;
+    expect(d.cables).toHaveLength(1);
+    const svg = diagramSvg(d);
+    const [vx, vy, vw, vh] = svg.match(/viewBox="([^"]+)"/)![1].split(" ").map(Number);
+    const label = svg.match(/data-cable-label="[^"]+"[^>]*><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/);
+    expect(label).not.toBeNull();
+    const [x, y, w, h] = label!.slice(1).map(Number);
+    expect(x).toBeGreaterThanOrEqual(vx);
+    expect(y).toBeGreaterThanOrEqual(vy);
+    expect(x + w).toBeLessThanOrEqual(vx + vw);
+    expect(y + h).toBeLessThanOrEqual(vy + vh);
+  });
+
   it("the summary lists cables in the pin table, by name", () => {
     const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
     const b = addPart(a.design, "test-hub", { x: 400, y: 0 });

@@ -42,8 +42,12 @@ export function cableShape(d: Design, cable: Cable): CableShape | null {
   };
 }
 
-/** The cable's curve, and the point halfway along it (for the label). */
-export function cablePath(from: Point, to: Point): { d: string; mid: Point } {
+/**
+ * The cable's curve, the point halfway along it (for the label), and the
+ * points that bound it: its two ends, the ends of the straight drops and the
+ * curve's control points (a cubic lies inside its control points' hull).
+ */
+export function cablePath(from: Point, to: Point): { d: string; mid: Point; hull: Point[] } {
   const a = { x: from.x, y: from.y + DROP };
   const b = { x: to.x, y: to.y + DROP };
   // The further apart, the deeper the sag, so the curve stays smooth.
@@ -55,7 +59,7 @@ export function cablePath(from: Point, to: Point): { d: string; mid: Point } {
     `C ${c1.x} ${c1.y} ${c2.x} ${c2.y} ${b.x} ${b.y} L ${to.x} ${to.y}`;
   // A cubic's point at t = 1/2.
   const mid = { x: (a.x + 3 * c1.x + 3 * c2.x + b.x) / 8, y: (a.y + 3 * c1.y + 3 * c2.y + b.y) / 8 };
-  return { d, mid };
+  return { d, mid, hull: [from, a, c1, c2, b, to] };
 }
 
 type Props = CableShape & {
@@ -104,12 +108,19 @@ type LabelProps = Pick<CableShape, "from" | "to" | "name"> & {
   warning?: boolean;
 };
 
+/** Where a cable label's white backing sits: centred on the cable's midpoint. */
+export function cableLabelBox(from: Point, to: Point, name: string): { x: number; y: number; w: number; h: number } {
+  const { mid } = cablePath(from, to);
+  const w = textWidth(name, LABEL_SIZE) + 2 * LABEL_PAD;
+  const h = LABEL_SIZE + 2 * LABEL_PAD;
+  return { x: mid.x - w / 2, y: mid.y - h / 2, w, h };
+}
+
 /** A cable's name on a white backing, drawn above the part boxes so none can hide it. */
 export function CableLabel(props: LabelProps) {
   const { id, from, to, name, selected = false, highlighted = false, warning = false } = props;
   const { mid } = cablePath(from, to);
-  const w = textWidth(name, LABEL_SIZE) + 2 * LABEL_PAD;
-  const h = LABEL_SIZE + 2 * LABEL_PAD;
+  const box = cableLabelBox(from, to, name);
   // The backing's outline says which cable this is when it is picked or flagged.
   const outline = warning ? WARNING : selected || highlighted ? ACCENT : "none";
   return (
@@ -121,10 +132,10 @@ export function CableLabel(props: LabelProps) {
       pointerEvents="none"
     >
       <rect
-        x={mid.x - w / 2}
-        y={mid.y - h / 2}
-        width={w}
-        height={h}
+        x={box.x}
+        y={box.y}
+        width={box.w}
+        height={box.h}
         rx={4}
         fill="#FFFFFF"
         stroke={outline}
