@@ -1971,7 +1971,8 @@ describe("sensor facts", () => {
   it("yahboom imx219 camera", () => {
     const id = "yahboom-imx219-camera";
     const cam = getPart(id)!;
-    expect(cam.name).toBe("Yahboom RDK MIPI Camera (IMX219)");
+    // "IMX219" leads the name, so a narrow part box never cuts it off.
+    expect(cam.name).toBe("Yahboom IMX219 Camera");
     expect(cam.category).toBe("Sensors");
     expect(cam.settings ?? []).toEqual([]);
     expect(cam.ties ?? []).toEqual([]);

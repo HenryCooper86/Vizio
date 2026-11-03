@@ -826,7 +826,7 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     expect(ofRule(d, "pin-capability")).toEqual([]);
   });
 
-  it("an LD19's Tx on ESP32 GPIO34 is fine (input-only RX), but the adapter's TX there warns: GPIO34 can't transmit", () => {
+  it("an LD19's Tx on ESP32 GPIO34 is fine (input-only RX), but the adapter's TX on input-only IO35 warns: it can't transmit", () => {
     const b = builder();
     const esp = b.add("esp32-devkitc");
     const lidar = b.add("ld19-lidar");
@@ -942,7 +942,7 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     ]);
   });
 
-  it("every v1 ESP32 warning and fix text is unchanged", () => {
+  it("every v1 ESP32 non-serial warning and fix text is unchanged", () => {
     // The obstacle car on an ESP32, with a second Echo on the first one's pin
     // and Trig on an input-only pin. Texts from the code at 4b20737, before
     // routable serial pins.

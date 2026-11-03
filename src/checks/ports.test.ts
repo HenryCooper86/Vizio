@@ -1600,7 +1600,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
   // Review Focus 3: the board's own todo, plus the camera's one todo that
   // points to it, as for a camera on the RDK X3 Camera Adapter with its
   // 24PIN unplugged. Never "no problems".
-  it("a camera on an unmounted camera board: one todo, not 'no problems'", () => {
+  it("a camera on an unmounted camera board: one todo per part, the camera's pointing to J2000", () => {
     for (const [type, port] of [
       [TEST_S100_MIPI_CAMERA.id, "cam0"],
       [TEST_GMSL_CAMERA.id, "gmsl1"],
@@ -1829,7 +1829,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
         id: `plug-fit:${id}`,
         rule: "plug-fit",
         severity: "problem",
-        what: "Yahboom RDK MIPI Camera (IMX219) isn't made for Raspberry Pi 5.",
+        what: "Yahboom IMX219 Camera isn't made for Raspberry Pi 5.",
         why: "Its maker's documents list it for RDK X5 and RDK S100 only.",
         fix: "Use it with RDK X5, or pick a camera made for Raspberry Pi 5.",
         parts: [cam, pi],
@@ -1846,7 +1846,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     b.cable([cam, "cam"], [x3, "cam"]);
     expect(plugFit(b.design).map((w) => [w.what, w.why, w.fix])).toEqual([
       [
-        "Yahboom RDK MIPI Camera (IMX219) Camera connector and RDK X3 MIPI CSI don't take the same plug.",
+        "Yahboom IMX219 Camera Camera connector and RDK X3 MIPI CSI don't take the same plug.",
         "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
         "Plug it into a 15-pin CSI camera connector instead.",
       ],
@@ -1865,7 +1865,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
         id: `plug-fit:${id}`,
         rule: "plug-fit",
         severity: "problem",
-        what: "Yahboom RDK MIPI Camera (IMX219) Camera connector and RDK S100 Camera connector (J25) don't take the same plug.",
+        what: "Yahboom IMX219 Camera Camera connector and RDK S100 Camera connector (J25) don't take the same plug.",
         why: "A 15-pin CSI camera connector can't connect to a 100-pin camera expansion connector.",
         fix: "Put the RDK S100 Camera Expansion Board between them.",
         parts: [cam, s100],

@@ -62,7 +62,7 @@ const PORT: PortDef = {
 
 export const yahboomImx219Camera: PartDef = {
   id: "yahboom-imx219-camera",
-  name: "Yahboom RDK MIPI Camera (IMX219)",
+  name: "Yahboom IMX219 Camera",
   category: "Sensors",
   description:
     "Yahboom RDK MIPI HD Camera Module, 77° version: an 8-megapixel Sony IMX219 camera made for the D-Robotics RDK X5 and RDK S100. On the S100 it plugs into the RDK S100 Camera Expansion Board's MIPI sockets (set the board's SW2201 to 1.8 V). It comes with its 22-pin ribbon; 120° and 160° versions are also sold.",

@@ -672,6 +672,9 @@ describe("cables", () => {
     expect(labels).not.toBeNull();
     expect(parts.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(labels.querySelector("[data-label]")).toHaveTextContent("Cable");
+    // Screen readers hear the cable's own aria-label, not its name again as
+    // loose text.
+    expect(labels).toHaveAttribute("aria-hidden", "true");
   });
 
   it("a label over a pin doesn't block wiring", () => {

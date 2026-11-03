@@ -583,7 +583,7 @@ export function Diagram(props: DiagramProps) {
             ))}
           </g>
           {view.zoom >= LABEL_ZOOM && (
-            <g data-layer="cable-labels" pointerEvents="none">
+            <g data-layer="cable-labels" pointerEvents="none" aria-hidden="true">
               {design.cables.map((c) => {
                 const shape = cableShape(design, c);
                 if (!shape) return null;
