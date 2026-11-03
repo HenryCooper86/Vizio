@@ -7,7 +7,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import type { Ref } from "react";
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
-import { addWire, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
+import { addWire, deleteCable, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
 import type { Design, PinRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { designBounds, pinPoint } from "./layout";
@@ -205,9 +205,15 @@ export function Diagram(props: DiagramProps) {
       if (e.key !== "Delete" && e.key !== "Backspace") return;
       if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || gesture.current) return;
       const { design: d, selection: sel, readOnly: ro, onApply, onSelect } = propsRef.current;
-      if (ro || !sel || sel.kind === "pin") return;
+      if (ro || !sel || sel.kind === "pin" || sel.kind === "port") return;
       e.preventDefault();
-      onApply(sel.kind === "part" ? deletePart(d, sel.id) : deleteWire(d, sel.id));
+      onApply(
+        sel.kind === "part"
+          ? deletePart(d, sel.id)
+          : sel.kind === "cable"
+            ? deleteCable(d, sel.id)
+            : deleteWire(d, sel.id),
+      );
       onSelect(null);
     };
     window.addEventListener("keydown", onKey);

@@ -1,7 +1,7 @@
 // Test helper: a small builder over the design commands so each test reads as
 // a wiring list. Used only by the checks tests.
 
-import { addPart, addWire, renamePart, setSetting } from "../design/commands";
+import { addCable, addPart, addWire, renamePart, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { setTestParts } from "../parts/catalog";
@@ -106,6 +106,12 @@ export function builder() {
         throw new Error(`wire ${a.join(":")} → ${b.join(":")} rejected`);
       d = r.design;
       return r.wireId;
+    },
+    cable(a: [string, string], b: [string, string]) {
+      const r = addCable(d, { part: a[0], port: a[1] }, { part: b[0], port: b[1] });
+      if (!r.cableId) throw new Error(`cable ${a.join(":")} → ${b.join(":")} rejected`);
+      d = r.design;
+      return r.cableId;
     },
     rename(partId: string, name: string) {
       d = renamePart(d, partId, name);

@@ -1,10 +1,11 @@
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
-import type { Design, PinRef, PlacedPart } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
+import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 
 export const PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_PARTS} parts.`;
 export const WIRES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_WIRES} wires.`;
+export const CABLES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_CABLES} cables.`;
 
 const touch = (d: Design, patch: Partial<Design>): Design => ({
   ...d,
@@ -85,6 +86,7 @@ export function deletePart(d: Design, partId: string): Design {
   return touch(d, {
     parts: d.parts.filter((p) => p.id !== partId),
     wires: d.wires.filter((w) => w.a.part !== partId && w.b.part !== partId),
+    cables: d.cables.filter((c) => c.a.part !== partId && c.b.part !== partId),
   });
 }
 
@@ -93,6 +95,12 @@ function pinExists(d: Design, ref: PinRef): boolean {
   const def = p && getPart(p.type);
   if (!p || !def) return false;
   return resolvePins(def, p.settings).some((pin) => pin.id === ref.pin);
+}
+
+function isPortLine(d: Design, ref: PinRef): boolean {
+  const p = d.parts.find((x) => x.id === ref.part);
+  const def = p && getPart(p.type);
+  return !!def && resolvePins(def, p.settings).some((pin) => pin.id === ref.pin && pin.port);
 }
 
 const same = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
@@ -107,6 +115,7 @@ export function addWire(
   b: PinRef,
 ): { design: Design; wireId: string | null; atLimit?: true } {
   if (same(a, b) || !pinExists(d, a) || !pinExists(d, b)) return { design: d, wireId: null };
+  if (isPortLine(d, a) || isPortLine(d, b)) return { design: d, wireId: null }; // ports take cables, not wires
   if (d.wires.some((w) => (same(w.a, a) && same(w.b, b)) || (same(w.a, b) && same(w.b, a)))) {
     return { design: d, wireId: null };
   }
@@ -122,6 +131,44 @@ export function addWire(
 export function deleteWire(d: Design, wireId: string): Design {
   if (!d.wires.some((w) => w.id === wireId)) return d;
   return touch(d, { wires: d.wires.filter((w) => w.id !== wireId) });
+}
+
+function portExists(d: Design, ref: PortRef): boolean {
+  const p = d.parts.find((x) => x.id === ref.part);
+  return !!getPart(p?.type ?? "")?.ports?.some((x) => x.id === ref.port);
+}
+
+const samePort = (a: PortRef, b: PortRef) => a.part === b.part && a.port === b.port;
+
+/**
+ * Adds a cable. A missing port, the same port twice, or two ports on one part
+ * return the same design and no cable id. A port that already has a cable
+ * sets `busy`; a new cable at MAX_CABLES sets `atLimit`. A plug that does not
+ * fit is allowed: warnings never block.
+ */
+export function addCable(
+  d: Design,
+  a: PortRef,
+  b: PortRef,
+): { design: Design; cableId: string | null; atLimit?: true; busy?: true } {
+  if (a.part === b.part || !portExists(d, a) || !portExists(d, b)) {
+    return { design: d, cableId: null };
+  }
+  if (d.cables.some((c) => [c.a, c.b].some((e) => samePort(e, a) || samePort(e, b)))) {
+    return { design: d, cableId: null, busy: true };
+  }
+  if (d.cables.length >= MAX_CABLES) return { design: d, cableId: null, atLimit: true };
+  const cable = {
+    id: crypto.randomUUID(),
+    a: { part: a.part, port: a.port },
+    b: { part: b.part, port: b.port },
+  };
+  return { design: touch(d, { cables: [...d.cables, cable] }), cableId: cable.id };
+}
+
+export function deleteCable(d: Design, cableId: string): Design {
+  if (!d.cables.some((c) => c.id === cableId)) return d;
+  return touch(d, { cables: d.cables.filter((c) => c.id !== cableId) });
 }
 
 export function setSetting(

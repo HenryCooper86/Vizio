@@ -182,6 +182,7 @@ function CardFor(props: Inner) {
       </Card>
     );
   }
+  if (selection.kind !== "wire") return null; // cable and port cards come with the diagram work
   const row = pinTable(design).find((r) => r.wireId === selection.id);
   if (!row) return null;
   return (

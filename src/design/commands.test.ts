@@ -1,12 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPart } from "../parts/catalog";
 import { defaultSettings } from "../parts/types";
 import {
-  addPart, addWire, deletePart, deleteWire, duplicatePart, movePart,
+  addCable, addPart, addWire, deleteCable, deletePart, deleteWire, duplicatePart, movePart,
   renameDesign, renamePart, setPrice, setSetting,
 } from "./commands";
 import { newDesign, parseDesign } from "./schema";
-import { MAX_PARTS, MAX_WIRES } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES } from "./types";
+import { createHistory, record, undo } from "./history";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
 import { withParts, withWires } from "../test/limits";
 
 const at = { x: 10, y: 20 };
@@ -168,5 +170,115 @@ describe("part and wire caps", () => {
     const back = parseDesign(JSON.parse(JSON.stringify(full)));
     expect(back.parts).toHaveLength(MAX_PARTS);
     expect(back.wires).toHaveLength(MAX_WIRES);
+  });
+});
+
+describe("cables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  function rig() {
+    let d = newDesign();
+    const add = (type: string) => {
+      const r = addPart(d, type, at);
+      d = r.design;
+      return r.partId!;
+    };
+    const supply = add("test-supply");
+    const load = add("test-load");
+    const hub = add("test-hub");
+    return { d, supply, load, hub };
+  }
+
+  it("addCable joins two free ports", () => {
+    const { d, supply, load } = rig();
+    const r = addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    expect(r.cableId).not.toBeNull();
+    expect(r.design.cables).toEqual([
+      { id: r.cableId, a: { part: supply, port: "usb" }, b: { part: load, port: "usb" } },
+    ]);
+  });
+
+  it("addCable refuses a busy port and says so", () => {
+    const { d, supply, load, hub } = rig();
+    const first = addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    const r = addCable(first.design, { part: supply, port: "usb" }, { part: hub, port: "a" });
+    expect(r.cableId).toBeNull();
+    expect(r.busy).toBe(true);
+    expect(r.design).toBe(first.design);
+    const other = addCable(first.design, { part: hub, port: "a" }, { part: load, port: "usb" });
+    expect(other.busy).toBe(true);
+  });
+
+  it("addCable refuses the same part, the same port and missing ports", () => {
+    const { d, hub, supply } = rig();
+    const same = addCable(d, { part: hub, port: "a" }, { part: hub, port: "b" });
+    expect(same.cableId).toBeNull();
+    expect(same.design).toBe(d);
+    expect(addCable(d, { part: hub, port: "a" }, { part: hub, port: "a" }).cableId).toBeNull();
+    expect(addCable(d, { part: hub, port: "a" }, { part: supply, port: "zzz" }).cableId).toBeNull();
+    expect(addCable(d, { part: hub, port: "a" }, { part: "nope", port: "usb" }).cableId).toBeNull();
+  });
+
+  it("addCable at the limit", () => {
+    const { d, supply, load } = rig();
+    const full = {
+      ...d,
+      cables: Array.from({ length: MAX_CABLES }, (_, i) => ({
+        id: `pad-c-${i}`,
+        a: { part: `pad-a-${i}`, port: "usb" },
+        b: { part: `pad-b-${i}`, port: "usb" },
+      })),
+    };
+    const r = addCable(full, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    expect(r.cableId).toBeNull();
+    expect(r.atLimit).toBe(true);
+    expect(r.design).toBe(full);
+  });
+
+  it("addCable allows a plug that does not fit", () => {
+    const { d, supply, load } = rig();
+    // no cable type joins these yet is not a reason to refuse: warnings never block
+    expect(addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" }).cableId).not.toBeNull();
+  });
+
+  it("deletePart removes its cables, and undo restores both", () => {
+    const { d, supply, load, hub } = rig();
+    const c1 = addCable(d, { part: supply, port: "usb" }, { part: hub, port: "a" });
+    const c2 = addCable(c1.design, { part: hub, port: "b" }, { part: load, port: "usb" });
+    const h = record(createHistory(c2.design), deletePart(c2.design, hub));
+    expect(h.present.cables).toHaveLength(0);
+    expect(h.present.parts).toHaveLength(2);
+    const back = undo(h);
+    expect(back.present.cables).toHaveLength(2);
+    expect(back.present.parts).toHaveLength(3);
+  });
+
+  it("deletePart keeps cables of other parts", () => {
+    const { d, supply, load, hub } = rig();
+    const c = addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    expect(deletePart(c.design, hub).cables).toHaveLength(1);
+  });
+
+  it("duplicatePart copies no cables", () => {
+    const { d, supply, load } = rig();
+    const c = addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    expect(duplicatePart(c.design, supply).design.cables).toHaveLength(1);
+  });
+
+  it("deleteCable", () => {
+    const { d, supply, load } = rig();
+    const c = addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" });
+    expect(deleteCable(c.design, c.cableId!).cables).toHaveLength(0);
+    expect(deleteCable(c.design, "nope")).toBe(c.design);
+  });
+
+  it("addWire refuses a port line pin", () => {
+    const { d, supply, load } = rig();
+    const toLine = addWire(d, { part: supply, pin: "usb-vbus" }, { part: load, pin: "gnd" });
+    expect(toLine.wireId).toBeNull();
+    expect(toLine.design).toBe(d);
+    expect(addWire(d, { part: load, pin: "gnd" }, { part: supply, pin: "usb-gnd" }).wireId).toBeNull();
+    expect(addWire(d, { part: supply, pin: "out" }, { part: load, pin: "gnd" }).wireId).not.toBeNull();
   });
 });

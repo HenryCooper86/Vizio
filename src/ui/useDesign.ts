@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createHistory, record, redo as redoH, undo as undoH, type History } from "../design/history";
 import { parseDesign } from "../design/schema";
-import type { Design, PinRef } from "../design/types";
+import { getPart } from "../parts/catalog";
+import type { Design, PinRef, PortRef } from "../design/types";
 import { designStorageKey, saveDesign, storedUpdatedAt, type SaveResult } from "../storage/store";
 
 export type Selection =
   | { kind: "part"; id: string }
   | { kind: "wire"; id: string }
   | { kind: "pin"; ref: PinRef }
+  | { kind: "cable"; id: string }
+  | { kind: "port"; ref: PortRef }
   | null;
 
 export type StoreLike = {
@@ -256,6 +259,12 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
         if (s?.kind === "part") return next.parts.some((p) => p.id === s.id) ? s : null;
         if (s?.kind === "wire") return next.wires.some((w) => w.id === s.id) ? s : null;
         if (s?.kind === "pin") return next.parts.some((p) => p.id === s.ref.part) ? s : null;
+        if (s?.kind === "cable") return next.cables.some((c) => c.id === s.id) ? s : null;
+        if (s?.kind === "port") {
+          const ref = s.ref;
+          const part = next.parts.find((p) => p.id === ref.part);
+          return getPart(part?.type ?? "")?.ports?.some((x) => x.id === ref.port) ? s : null;
+        }
         return s;
       });
       setSaveState("saved");
