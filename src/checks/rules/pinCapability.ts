@@ -126,8 +126,10 @@ function reservedFix(
   if (k === "output" || k === "shifted" || k === "io")
     return movePins(ctx, board, [], "a free signal pin");
   if (k === "power-in") {
+    // A port's lines take a cable, so they're never offered for a wire.
     const supply = pinsOfPart(ctx, board).find(
       (p) =>
+        !p.port &&
         (p.kind === "power-out" || p.kind === "power-rail") &&
         fits(p, other.def.minInVolts, other.def.maxInVolts),
     );
@@ -136,6 +138,7 @@ function reservedFix(
   if (k === "power-out" || k === "power-rail") {
     const feed = pinsOfPart(ctx, board).find(
       (p) =>
+        !p.port &&
         (p.kind === "power-in" || p.kind === "power-rail") &&
         (p.minInVolts || p.maxInVolts) &&
         fits(other.def, p.minInVolts, p.maxInVolts),

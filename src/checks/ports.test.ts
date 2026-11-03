@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setTestParts } from "../parts/catalog";
+import { partsList } from "../tables/partsList";
 import { runChecks } from "./index";
+import { analyzePower, buildNets } from "./nets";
 import {
   TEST_BOARD,
   TEST_CAMERA,
@@ -36,7 +38,7 @@ describe("plug fit", () => {
       id: `plug-fit:${id}`,
       severity: "problem",
       what: "Test camera Camera ribbon and Test board CAM 0 don't take the same plug.",
-      why: "A 15-pin MIPI CSI camera socket can't connect to a 22-pin MIPI CSI camera socket.",
+      why: "A 15-pin CSI camera connector can't connect to a 22-pin CSI camera connector.",
       fix: "Put the Test bridge between them.",
       parts: [cam, board],
       wires: [id],
@@ -52,7 +54,7 @@ describe("plug fit", () => {
       b.cable([cam, "cam"], [board, "cam0"]);
       const [w] = plugFit(b.design);
       expect(w.fix).toBe(
-        "Plug it into a 15-pin MIPI CSI camera socket instead, like Test board's CAM 1.",
+        "Plug it into a 15-pin CSI camera connector instead, like Test board's CAM 1.",
       );
     } finally {
       installTestPorts();
@@ -125,9 +127,7 @@ describe("plug fit", () => {
       const cam = b.add("test-camera");
       b.cable([cam, "cam"], [hub, "big"]);
       const [w] = plugFit(b.design);
-      expect(w.fix).toBe(
-        "Plug it into a 15-pin MIPI CSI camera socket instead.",
-      );
+      expect(w.fix).toBe("Plug it into a 15-pin CSI camera connector instead.");
     } finally {
       installTestPorts();
     }
@@ -146,5 +146,115 @@ describe("plug fit", () => {
     expect(rules.indexOf("plug-fit")).toBeGreaterThan(
       rules.indexOf("pin-capability"),
     );
+  });
+});
+
+// Real catalog parts and cable types, without the fixtures.
+describe("a Raspberry Pi camera on a Pi 5", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  it("Pi Camera Module 3 on a Pi 5 camera port fits, is powered, and adds the 22-to-15 cable to the parts list", () => {
+    for (const port of ["cam0", "cam1"]) {
+      const b = builder();
+      const pi = b.add("raspberry-pi-5");
+      const cam = b.add("pi-camera-module-3");
+      const id = b.cable([cam, "cam"], [pi, port]);
+      expect(runChecks(b.design), port).toEqual([]);
+
+      const nets = buildNets(b.design);
+      const power = analyzePower(b.design, nets);
+      expect(power.poweredParts.has(cam), port).toBe(true);
+      const supply = nets.find((n) =>
+        n.pins.some((p) => p.ref.part === cam && p.def.id === "cam-3v3"),
+      )!;
+      expect(supply.wireIds).toEqual([id]);
+      expect(power.netVolts.get(supply.id)?.volts).toBe(3.3);
+      // The camera's ground is the Pi's ground.
+      const ground = nets.find((n) =>
+        n.pins.some((p) => p.ref.part === cam && p.def.id === "cam-gnd"),
+      )!;
+      expect(
+        ground.pins.some((p) => p.ref.part === pi && p.def.id === "pin6"),
+      ).toBe(true);
+
+      expect(
+        partsList(b.design).rows.map((r) => [r.kind, r.type, r.qty, r.unitUsd]),
+      ).toEqual([
+        ["part", "raspberry-pi-5", 1, 110],
+        ["part", "pi-camera-module-3", 1, 25],
+        ["cable", "pi-5-camera-cable", 1, 1],
+      ]);
+    }
+  });
+
+  it("two cameras on one Pi need two cables", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const a = b.add("pi-camera-module-3");
+    const c = b.add("pi-camera-module-3");
+    b.cable([a, "cam"], [pi, "cam0"]);
+    b.cable([c, "cam"], [pi, "cam1"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const row = partsList(b.design).rows.find((r) => r.kind === "cable");
+    expect(row).toMatchObject({ type: "pi-5-camera-cable", qty: 2 });
+  });
+
+  it("an unplugged camera is unfinished", () => {
+    const b = builder();
+    b.add("raspberry-pi-5");
+    const cam = b.add("pi-camera-module-3");
+    const ws = runChecks(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({
+      rule: "unfinished",
+      severity: "todo",
+      what: "Raspberry Pi Camera Module 3 Camera connector isn't connected yet.",
+      parts: [cam],
+    });
+    expect(partsList(b.design).rows.map((r) => r.kind)).toEqual([
+      "part",
+      "part",
+    ]);
+  });
+
+  it("an empty port's lines stay out of the Pi's nets", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const servo = b.add("sg90");
+    b.wire([servo, "vplus"], [pi, "pin2"]);
+    b.wire([servo, "gnd"], [pi, "pin6"]);
+    const onPi = (pin: string) =>
+      buildNets(b.design)
+        .find((n) => n.pins.some((p) => p.ref.part === pi && p.def.id === pin))!
+        .pins.filter((p) => p.ref.part === pi)
+        .map((p) => p.def.id);
+    expect(onPi("pin2")).toEqual(["pin2", "pin4"]);
+    expect(onPi("pin6")).not.toContain("cam0-gnd");
+
+    // A plugged port's lines join through the Pi's ties.
+    const cam = b.add("pi-camera-module-3");
+    b.cable([cam, "cam"], [pi, "cam0"]);
+    expect(onPi("pin6")).toContain("cam0-gnd");
+    expect(onPi("pin6")).not.toContain("cam1-gnd");
+    expect(onPi("pin6")).not.toContain("usb-gnd");
+    expect(onPi("pin2")).toEqual(["pin2", "pin4"]);
+  });
+
+  it("a camera socket's 3V3 is never offered as a place to wire to", () => {
+    // The camera comes first so its socket's net is the first supply found.
+    const b = builder();
+    const cam = b.add("pi-camera-module-3");
+    const pi = b.add("raspberry-pi-5");
+    b.cable([cam, "cam"], [pi, "cam0"]);
+    const buck = b.add("lm2596", { outVolts: 1.25 });
+    const imu = b.add("mpu6050-gy521");
+    b.wire([buck, "in_plus"], [pi, "pin2"]);
+    b.wire([buck, "in_minus"], [pi, "pin6"]);
+    b.wire([imu, "vcc"], [buck, "out_plus"]);
+    b.wire([imu, "gnd"], [buck, "out_minus"]);
+    const low = runChecks(b.design).find((w) => w.parts.includes(imu));
+    expect(low?.rule).toBe("power-wrong-place");
+    expect(low?.fix).not.toMatch(/CAM\/DISP|VBUS/);
   });
 });

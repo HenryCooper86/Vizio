@@ -1,0 +1,245 @@
+// Designs saved before boards had ports must open as they were: same warnings,
+// same pin positions. A board that gains ports grows at the bottom only.
+
+import { describe, expect, it } from "vitest";
+import { runChecks } from "../checks";
+import { partBox } from "../ui/layout";
+import { parseDesign } from "./schema";
+
+const wire = (id: string, a: string, b: string) => {
+  const [ap, apin] = a.split(":");
+  const [bp, bpin] = b.split(":");
+  return { id, a: { part: ap, pin: apin }, b: { part: bp, pin: bpin } };
+};
+
+// A version-1 file with two Raspberry Pi 5 boards and enough mistakes to touch
+// most rules: a servo on a 5V pin, a 5 V sensor output on a 3.3 V pin, a
+// sensor without ground, a 5 V sensor on 3V3, a Pi fed from a battery through its 5V pins, and a
+// servo signal on a pin without PWM.
+const V1_PI5_DESIGN = {
+  schema: 1,
+  id: "v1-pi5",
+  name: "Old Pi 5 robot",
+  createdAt: "2026-11-01T10:00:00.000Z",
+  updatedAt: "2026-11-01T10:00:00.000Z",
+  parts: [
+    { id: "pi", type: "raspberry-pi-5", name: "Raspberry Pi 5", x: 300, y: 40, settings: { usb: true } },
+    { id: "pi2", type: "raspberry-pi-5", name: "Second Pi", x: 900, y: 40, settings: { usb: false } },
+    { id: "big", type: "mg996r", name: "Arm servo", x: 40, y: 40, settings: {} },
+    { id: "sonar", type: "hc-sr04", name: "HC-SR04", x: 40, y: 260, settings: {} },
+    { id: "imu", type: "mpu6050-gy521", name: "IMU", x: 40, y: 480, settings: {} },
+    { id: "pack", type: "aa-pack-4", name: "Pack", x: 700, y: 600, settings: { cells: "alkaline" } },
+    { id: "small", type: "sg90", name: "Pan servo", x: 1300, y: 40, settings: {} },
+    { id: "sonar2", type: "hc-sr04", name: "Rear sonar", x: 40, y: 700, settings: {} },
+  ],
+  wires: [
+    wire("w1", "big:vplus", "pi:pin2"),
+    wire("w2", "big:gnd", "pi:pin6"),
+    wire("w3", "big:signal", "pi:pin12"),
+    wire("w4", "sonar:vcc", "pi:pin4"),
+    wire("w5", "sonar:gnd", "pi:pin9"),
+    wire("w6", "sonar:trig", "pi:pin16"),
+    wire("w7", "sonar:echo", "pi:pin18"),
+    wire("w8", "imu:vcc", "pi:pin1"),
+    wire("w9", "imu:sda", "pi:pin3"),
+    wire("w10", "imu:scl", "pi:pin5"),
+    wire("w11", "pack:plus", "pi2:pin2"),
+    wire("w12", "pack:minus", "pi2:pin6"),
+    wire("w13", "small:vplus", "pi2:pin4"),
+    wire("w14", "small:gnd", "pi2:pin14"),
+    wire("w15", "small:signal", "pi2:pin11"),
+    wire("w16", "sonar2:vcc", "pi:pin17"),
+    wire("w17", "sonar2:gnd", "pi:pin20"),
+  ],
+  prices: {},
+};
+
+describe("old designs", () => {
+  it("a version-1 Pi 5 design opens with identical warnings and pin positions", () => {
+    const d = parseDesign(JSON.parse(JSON.stringify(V1_PI5_DESIGN)));
+    expect(d.cables).toEqual([]);
+    expect(runChecks(d)).toEqual(WANT_WARNINGS);
+    for (const p of d.parts) {
+      const saved = V1_PI5_DESIGN.parts.find((q) => q.id === p.id)!;
+      expect([p.x, p.y], p.id).toEqual([saved.x, saved.y]);
+      const box = partBox(p);
+      expect(box.width, p.id).toBe(WANT_BOXES[p.id].width);
+      expect(
+        box.pins.map((q): Pin => [q.pin, q.side, q.x, q.y]),
+        p.id,
+      ).toEqual(WANT_BOXES[p.id].pins);
+    }
+  });
+});
+
+// What the design gave before boards had ports.
+const WANT_WARNINGS = [
+  {
+    id: "voltage-mismatch:pi:pin18,sonar:echo",
+    rule: "voltage-mismatch",
+    severity: "problem",
+    what: "HC-SR04's Echo sends 5 V into Raspberry Pi 5's GPIO24 (pin 18), which can't take 5 V.",
+    why: "Too much voltage can permanently damage GPIO24 (pin 18), or the whole Raspberry Pi 5.",
+    fix: "Put the Logic level shifter (4-channel) between them: Echo → HV1 and LV1 → GPIO24 (pin 18), with HV on 5 V and LV on 3.3 V.",
+    parts: ["sonar", "pi"],
+    wires: ["w7"],
+    estimate: false,
+  },
+  {
+    id: "power-wrong-place:pack:plus,pi2:pin2,pi2:pin4",
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: "Pack's + (6 V) is wired to Second Pi's 5V (pin 2) and Second Pi's 5V (pin 4), which can't take that much.",
+    why: "Too much voltage may permanently damage Second Pi.",
+    fix: "Power 5V (pin 2) from a supply of about 4.8–5.3 V instead.",
+    parts: ["pack", "pi2"],
+    wires: ["w11", "w13"],
+    estimate: true,
+  },
+  {
+    id: "power-wrong-place:pi:pin1,sonar2:vcc",
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: "Raspberry Pi 5's 3V3 (pin 1) gives 3.3 V, which may be too low for Rear sonar's VCC: it needs at least about 4.5 V.",
+    why: "With too little voltage, Rear sonar may not start, or may reset at random.",
+    fix: "Move this wire to Raspberry Pi 5's 5V (pin 2), which gives 5 V.",
+    parts: ["pi", "sonar2"],
+    wires: ["w8", "w16"],
+    estimate: true,
+  },
+  {
+    id: "too-much-current:big:vplus,pi:pin2,sonar:vcc",
+    rule: "too-much-current",
+    severity: "problem",
+    what: "Arm servo's V+ and HC-SR04's VCC can draw up to 2,515 mA together, more than Raspberry Pi 5's 5V (pin 2) can supply.",
+    why: "Raspberry Pi 5's 5V (pin 2) can supply about 1,000 mA, and drawing more may make parts reset or damage Raspberry Pi 5.",
+    fix: "Power Arm servo from its own supply that can give at least 2,500 mA, and join its ground to Raspberry Pi 5's GND (pin 6).",
+    parts: ["pi", "big", "sonar"],
+    wires: ["w1", "w4"],
+    estimate: true,
+  },
+  {
+    id: "too-much-current:pack:plus,pi2:pin2,small:vplus",
+    rule: "too-much-current",
+    severity: "problem",
+    what: "Second Pi's 5V (pin 2) and Pan servo's V+ can draw up to about 1,625 mA together, more than Pack's + can supply.",
+    why: "Pack's + can supply about 1,000 mA, and drawing more may make parts reset or damage Pack.",
+    fix: "Power Pan servo from a second 4×AA battery pack, and wire the new pack's − to Pack's −.",
+    parts: ["pack", "pi2", "small"],
+    wires: ["w11", "w13"],
+    estimate: true,
+  },
+  {
+    id: "pin-capability:pi2:pin11,small:signal",
+    rule: "pin-capability",
+    severity: "problem",
+    what: "Pan servo's Signal is on Second Pi's GPIO17 (pin 11), which isn't a PWM pin.",
+    why: "Pan servo needs a pulse signal (PWM) on Signal, and GPIO17 (pin 11) can't make one.",
+    fix: "Move the wire to a PWM pin: GPIO12 (pin 32), GPIO13 (pin 33), GPIO18 (pin 12) or GPIO19 (pin 35).",
+    parts: ["small", "pi2"],
+    wires: ["w15"],
+    estimate: false,
+  },
+  {
+    id: "unfinished:imu",
+    rule: "unfinished",
+    severity: "todo",
+    what: "IMU still needs: GND.",
+    why: "IMU won't work until this pin is connected.",
+    fix: "Wire GND to a GND pin.",
+    parts: ["imu"],
+    wires: ["w8", "w9", "w10"],
+    estimate: false,
+  },
+  {
+    id: "unfinished:sonar2",
+    rule: "unfinished",
+    severity: "todo",
+    what: "Rear sonar still needs: Trig, Echo.",
+    why: "Rear sonar won't work until these pins are connected.",
+    fix: "Wire Trig and Echo to board pins.",
+    parts: ["sonar2"],
+    wires: ["w16", "w17"],
+    estimate: false,
+  },
+];
+
+type Pin = [string, string, number, number]; // id, side, x, y
+
+const WANT_BOXES: Record<string, { width: number; pins: Pin[] }> = {
+  pi: {
+    width: 200,
+    // prettier-ignore
+    pins: [
+      ["pin1", "left", 0, 58], ["pin9", "left", 0, 78], ["pin17", "left", 0, 98], ["pin25", "left", 0, 118],
+      ["pin39", "left", 0, 138], ["pin3", "left", 0, 158], ["pin5", "left", 0, 178], ["pin7", "left", 0, 198],
+      ["pin11", "left", 0, 218], ["pin13", "left", 0, 238], ["pin15", "left", 0, 258], ["pin19", "left", 0, 278],
+      ["pin21", "left", 0, 298], ["pin23", "left", 0, 318], ["pin27", "left", 0, 338], ["pin29", "left", 0, 358],
+      ["pin31", "left", 0, 378], ["pin33", "left", 0, 398], ["pin35", "left", 0, 418], ["pin37", "left", 0, 438],
+      ["pin2", "right", 200, 58], ["pin4", "right", 200, 78], ["pin6", "right", 200, 98], ["pin14", "right", 200, 118],
+      ["pin20", "right", 200, 138], ["pin30", "right", 200, 158], ["pin34", "right", 200, 178], ["pin8", "right", 200, 198],
+      ["pin10", "right", 200, 218], ["pin12", "right", 200, 238], ["pin16", "right", 200, 258], ["pin18", "right", 200, 278],
+      ["pin22", "right", 200, 298], ["pin24", "right", 200, 318], ["pin26", "right", 200, 338], ["pin28", "right", 200, 358],
+      ["pin32", "right", 200, 378], ["pin36", "right", 200, 398], ["pin38", "right", 200, 418], ["pin40", "right", 200, 438],
+    ],
+  },
+  pi2: {
+    width: 200,
+    // prettier-ignore
+    pins: [
+      ["pin1", "left", 0, 58], ["pin9", "left", 0, 78], ["pin17", "left", 0, 98], ["pin25", "left", 0, 118],
+      ["pin39", "left", 0, 138], ["pin3", "left", 0, 158], ["pin5", "left", 0, 178], ["pin7", "left", 0, 198],
+      ["pin11", "left", 0, 218], ["pin13", "left", 0, 238], ["pin15", "left", 0, 258], ["pin19", "left", 0, 278],
+      ["pin21", "left", 0, 298], ["pin23", "left", 0, 318], ["pin27", "left", 0, 338], ["pin29", "left", 0, 358],
+      ["pin31", "left", 0, 378], ["pin33", "left", 0, 398], ["pin35", "left", 0, 418], ["pin37", "left", 0, 438],
+      ["pin2", "right", 200, 58], ["pin4", "right", 200, 78], ["pin6", "right", 200, 98], ["pin14", "right", 200, 118],
+      ["pin20", "right", 200, 138], ["pin30", "right", 200, 158], ["pin34", "right", 200, 178], ["pin8", "right", 200, 198],
+      ["pin10", "right", 200, 218], ["pin12", "right", 200, 238], ["pin16", "right", 200, 258], ["pin18", "right", 200, 278],
+      ["pin22", "right", 200, 298], ["pin24", "right", 200, 318], ["pin26", "right", 200, 338], ["pin28", "right", 200, 358],
+      ["pin32", "right", 200, 378], ["pin36", "right", 200, 398], ["pin38", "right", 200, 418], ["pin40", "right", 200, 438],
+    ],
+  },
+  big: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["gnd", "left", 0, 46], ["vplus", "left", 0, 66], ["signal", "left", 0, 86],
+    ],
+  },
+  sonar: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["vcc", "bottom", 10, 56], ["trig", "bottom", 30, 56], ["echo", "bottom", 50, 56], ["gnd", "bottom", 70, 56],
+    ],
+  },
+  imu: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["vcc", "bottom", 10, 56], ["gnd", "bottom", 30, 56], ["scl", "bottom", 50, 56], ["sda", "bottom", 70, 56],
+      ["xda", "bottom", 90, 56], ["xcl", "bottom", 110, 56], ["ad0", "bottom", 130, 56], ["int", "bottom", 150, 56],
+    ],
+  },
+  pack: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["plus", "right", 168, 46], ["minus", "right", 168, 66],
+    ],
+  },
+  small: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["gnd", "left", 0, 46], ["vplus", "left", 0, 66], ["signal", "left", 0, 86],
+    ],
+  },
+  sonar2: {
+    width: 168,
+    // prettier-ignore
+    pins: [
+      ["vcc", "bottom", 10, 56], ["trig", "bottom", 30, 56], ["echo", "bottom", 50, 56], ["gnd", "bottom", 70, 56],
+    ],
+  },
+};

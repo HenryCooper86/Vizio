@@ -55,7 +55,9 @@ function partInfos(d: Design): PartInfo[] {
  * Union-find over wires, cables and each part's tie groups. A net is every pin
  * joined to at least one wired pin; unwired, untied pins are in no net. A cable
  * joins the line pins with the same line name on its two ports; a line with no
- * partner stays unjoined. Ends on missing parts or ports are ignored.
+ * partner stays unjoined. Ends on missing parts or ports are ignored. The lines
+ * of a port with no cable carry nothing, so they are left out of ties and nets
+ * (a Pi 5 with an empty USB-C port has the same 5V net as before it had one).
  */
 export function buildNets(d: Design): Net[] {
   const infos = partInfos(d);
@@ -112,11 +114,20 @@ export function buildNets(d: Design): Net[] {
     }
     if (keys.length) cableEnds.set(c.id, keys);
   }
+  const plugged = new Set<string>();
+  for (const c of d.cables)
+    for (const e of [c.a, c.b]) plugged.add(`${e.part}\0${e.port}`);
+  const idle = new Set<string>(); // line pins of ports with no cable
+  for (const p of infos)
+    for (const pin of p.pins)
+      if (pin.port && !plugged.has(`${p.id}\0${pin.port.id}`))
+        idle.add(pinKey({ part: p.id, pin: pin.id }));
+
   for (const p of infos) {
     for (const group of p.def.ties ?? []) {
       const keys = group
         .map((pin) => pinKey({ part: p.id, pin }))
-        .filter((k) => known.has(k));
+        .filter((k) => known.has(k) && !idle.has(k));
       for (let i = 1; i < keys.length; i++) union(keys[0], keys[i]);
     }
   }
@@ -127,6 +138,7 @@ export function buildNets(d: Design): Net[] {
   for (const p of infos) {
     for (const def of p.pins) {
       const ref = { part: p.id, pin: def.id };
+      if (idle.has(pinKey(ref))) continue;
       const root = find(pinKey(ref));
       if (!liveRoots.has(root)) continue;
       let net = byRoot.get(root);

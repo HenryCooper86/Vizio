@@ -33,9 +33,13 @@ describe("partBox", () => {
   it("includes every pin, reserved ones too, with no duplicates", () => {
     for (const def of CATALOG) {
       const part = placed(def.id);
-      const ids = partBox(part).pins.map((p) => p.pin);
+      const box = partBox(part);
+      const ids = box.pins.map((p) => p.pin);
       expect(new Set(ids).size).toBe(ids.length);
-      expect(ids.sort()).toEqual(resolvePins(def, part.settings).map((p) => p.id).sort());
+      // A port's lines aren't drawn; the port is.
+      const edge = resolvePins(def, part.settings).filter((p) => !p.port);
+      expect(ids.sort()).toEqual(edge.map((p) => p.id).sort());
+      expect(box.ports.map((p) => p.port)).toEqual((def.ports ?? []).map((p) => p.id));
     }
   });
 

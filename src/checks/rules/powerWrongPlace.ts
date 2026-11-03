@@ -42,7 +42,10 @@ const partNames = (ctx: RuleContext, pins: NetPin[]) =>
 
 type Fix = { text: string; estimate: boolean };
 
-/** Another power pin on the victim's part that takes this source's voltage. */
+/**
+ * Another power pin on the victim's part that takes this source's voltage.
+ * A port's lines take a cable, never a wire, so they're never offered.
+ */
 function otherPowerPin(
   ctx: RuleContext,
   src: NetPin,
@@ -50,6 +53,7 @@ function otherPowerPin(
 ): Fix | undefined {
   const alt = pinsOfPart(ctx, victim.ref.part).find(
     (p) =>
+      !p.port &&
       (p.kind === "power-in" || p.kind === "power-rail") &&
       p.id !== victim.def.id &&
       (p.minInVolts || p.maxInVolts) &&
@@ -91,7 +95,8 @@ function buckFix(src: NetPin, victim: NetPin): Fix | undefined {
 /**
  * A supply elsewhere in the design that suits the victim: a live source on
  * another net, or an unwired supply pin on a part that is powered by USB or
- * is a battery (so the pin is sure to be live).
+ * is a battery (so the pin is sure to be live). Never a port's line: those
+ * take a cable, not a wire.
  */
 function designSupply(
   ctx: RuleContext,
@@ -102,7 +107,7 @@ function designSupply(
   for (const [id, nv] of ctx.power.netVolts)
     if (id !== net.id)
       for (const s of nv.sources)
-        candidates.push({ part: s.ref.part, def: s.def });
+        if (!s.def.port) candidates.push({ part: s.ref.part, def: s.def });
   const wired = new Set<string>();
   for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
   for (const placed of ctx.design.parts) {
@@ -117,6 +122,7 @@ function designSupply(
     if (!selfPowered) continue;
     for (const p of pinsOfPart(ctx, placed.id))
       if (
+        !p.port &&
         (p.kind === "power-out" || p.kind === "power-rail") &&
         !wired.has(pinKey({ part: placed.id, pin: p.id }))
       )

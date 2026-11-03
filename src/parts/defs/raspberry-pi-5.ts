@@ -1,4 +1,4 @@
-import type { Capability, Figure, PartDef, PinDef } from "../types";
+import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
 
 // Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
 // these source files, which is where the quotes below were read.
@@ -16,6 +16,23 @@ const BRIEF =
 // April 2026 product brief. The October 2026 rise changed only 2GB boards.
 const PRICES =
   "https://www.raspberrypi.com/news/a-new-3gb-raspberry-pi-4-for-83-75-and-more-memory-driven-price-increases/";
+// The camera sockets: "On Raspberry Pi 5, the two camera and display
+// connectors … are labelled CAM/DISP0 and CAM/DISP1" and "Raspberry Pi 5 …
+// use[s] the mini, 22-pin connector" (install page). The launch post's board
+// photo is captioned "labelled CAM/DISP 0 and CAM/DISP 1", and lists "2 ×
+// 4-lane MIPI camera/display transceivers".
+const CAMERA_INSTALL =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/accessories/camera/install.adoc";
+const LAUNCH = "https://www.raspberrypi.com/news/introducing-raspberry-pi-5/";
+// The 22-pin connector, "used on … flagship models since Raspberry Pi 5":
+// pins 1, 4, 7, 10, 13, 16 and 19 are "GND", pin 22 is "3V3 | 3.3 V Supply |
+// Output" (pinout page).
+const CAMERA_PINOUT =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/accessories/camera/pinouts.adoc";
+const CAMERA_INTRO =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/accessories/camera/intro.adoc";
+const SETUP =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/getting-started/setting-up.adoc";
 
 // "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant" (GPIO doc).
 const LOGIC: Figure = { value: 3.3, source: GPIO_DOC };
@@ -67,11 +84,25 @@ const BOARD_DRAW: Figure = { value: 800, source: POWER_DOC, estimate: true };
 
 // "Transmits power as output to attached peripherals at 3.3 V" (GPIO doc).
 const VOLTS_3V3: Figure = { value: 3.3, source: GPIO_DOC };
+// Camera socket pin 22: "3V3 | 3.3 V Supply | Output" (pinout page).
+const VOLTS_3V3_CAM: Figure = { value: 3.3, source: CAMERA_PINOUT };
 // Estimate. No Raspberry Pi document gives a 3V3 budget for the Pi 5, and the
 // docs only say the power pins are for "compatible, low-current peripherals".
 // We use 50 mA for both 3V3 pins together, the figure the docs give for all
 // GPIO pins combined and the long-standing advice for the 3.3 V pin.
 const BUDGET_3V3: Figure = { value: 50, source: GPIO_DOC, estimate: true };
+
+// Estimate. No Raspberry Pi document gives a current budget for pin 22 (3V3)
+// of the camera sockets. The power doc's table of "typical current draw" for
+// official accessories gives "Camera Module | 250 mA", and "Raspberry Pi
+// Camera Modules are compatible with all Raspberry Pi computers with Camera
+// Serial Interface (CSI) connectors" (CAMERA_INTRO), so each
+// socket can give at least that. 250 mA per socket is assumed.
+const CAM_3V3_BUDGET: Figure = {
+  value: 250,
+  source: POWER_DOC,
+  estimate: true,
+};
 
 // Header pin → GPIO number (GPIO doc pin table), or a power/ground name.
 // prettier-ignore
@@ -162,12 +193,66 @@ function piPins(): PinDef[] {
   });
 }
 
+// The USB-C power port ("Raspberry Pi 4, Raspberry Pi 400, and Raspberry Pi 5
+// use a USB-C connector", power doc; "plug the power supply into the USB-C …
+// power port", SETUP) and the two camera sockets.
+const PORTS: PortDef[] = [
+  { id: "usb", label: "USB-C power", type: "usb-c" },
+  { id: "cam0", label: "CAM/DISP 0", type: "csi-22" },
+  { id: "cam1", label: "CAM/DISP 1", type: "csi-22" },
+];
+
+const line = (
+  port: PortDef,
+  name: string,
+  kind: PinDef["kind"],
+  extra: Partial<PinDef> = {},
+): PinDef => ({
+  id: `${port.id}-${name}`,
+  label: `${port.id === "usb" ? "USB-C" : port.label} ${name.toUpperCase()}`,
+  kind,
+  group: "port",
+  side: "bottom",
+  port: { id: port.id, line: name },
+  ...extra,
+});
+
+// The ports' power and ground lines, after the header so its pins keep their
+// order. VBUS is the board's 5 V input: the 5V header pins sit on it ("anything
+// else connected directly to 5V … bypasses the PMIC", power doc), so it has
+// the 5V pins' figures and is tied to them. No document says how the camera
+// sockets' 3V3 relates to the header's 3V3, so each socket keeps its own
+// budget and isn't tied to anything.
+function portLines(): PinDef[] {
+  const [usb, cam0, cam1] = PORTS;
+  const camLines = (cam: PortDef) => [
+    line(cam, "3v3", "power-out", {
+      volts: VOLTS_3V3_CAM,
+      maxCurrentMa: CAM_3V3_BUDGET,
+    }),
+    line(cam, "gnd", "ground"),
+  ];
+  return [
+    line(usb, "vbus", "power-rail", {
+      volts: VOLTS_5V,
+      maxCurrentMa: RAIL_5V_BUDGET,
+      minInVolts: RAIL_5V_MIN_IN,
+      maxInVolts: RAIL_5V_MAX_IN,
+      drawMa: BOARD_DRAW,
+      powersPart: true,
+    }),
+    line(usb, "gnd", "ground"),
+    ...camLines(cam0),
+    ...camLines(cam1),
+  ];
+}
+
 export const raspberryPi5: PartDef = {
   id: "raspberry-pi-5",
   name: "Raspberry Pi 5",
   category: "Boards",
   description:
-    "Raspberry Pi 5 (any memory size) with its 40-pin GPIO header. Its GPIO pins are 3.3 V and not 5 V tolerant.",
+    "Raspberry Pi 5 (any memory size) with its 40-pin GPIO header, its USB-C power port and its two 22-pin camera/display sockets (CAM/DISP 0 and 1). Its GPIO pins are 3.3 V and not 5 V tolerant.",
   keywords: [
     "raspberry",
     "pi",
@@ -180,7 +265,18 @@ export const raspberryPi5: PartDef = {
     "board",
   ],
   priceUsd: 110, // 4GB list price (product brief, April 2026; see PRICES)
-  sources: [GPIO_DOC, POWER_DOC, RP1, BRIEF, PRICES],
+  sources: [
+    GPIO_DOC,
+    POWER_DOC,
+    RP1,
+    BRIEF,
+    PRICES,
+    CAMERA_INSTALL,
+    LAUNCH,
+    CAMERA_PINOUT,
+    CAMERA_INTRO,
+    SETUP,
+  ],
   settings: [
     {
       id: "usb",
@@ -190,11 +286,25 @@ export const raspberryPi5: PartDef = {
       help: "On when the Pi runs from its USB-C power supply. Turn off when it is powered through the 5V header pins.",
     },
   ],
+  // Each tie starts with a header pin: warnings name a tie by its first pin.
   ties: [
-    ["pin6", "pin9", "pin14", "pin20", "pin25", "pin30", "pin34", "pin39"],
-    ["pin2", "pin4"],
+    [
+      "pin6",
+      "pin9",
+      "pin14",
+      "pin20",
+      "pin25",
+      "pin30",
+      "pin34",
+      "pin39",
+      "usb-gnd",
+      "cam0-gnd",
+      "cam1-gnd",
+    ],
+    ["pin2", "pin4", "usb-vbus"],
     ["pin1", "pin17"],
   ],
-  pins: piPins(),
+  pins: [...piPins(), ...portLines()],
+  ports: PORTS,
   poweredBySetting: "usb",
 };

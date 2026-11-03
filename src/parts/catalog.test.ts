@@ -1,5 +1,5 @@
 import { CATALOG, getPart, searchParts } from "./catalog";
-import { CABLE_TYPES, PORT_TYPE_LABEL } from "./ports";
+import { CABLE_TYPES, PORT_TYPE_LABEL, cableTypeFor } from "./ports";
 import {
   defaultSettings,
   resolvePins,
@@ -165,7 +165,7 @@ describe("part catalog", () => {
     });
   });
 
-  it("contains every v1 part", () => {
+  it("contains every part", () => {
     expect(CATALOG.map((p) => p.id).sort()).toEqual(
       [
         "arduino-uno-r3",
@@ -184,6 +184,7 @@ describe("part catalog", () => {
         "lipo-2s",
         "lm2596",
         "level-shifter-bss138",
+        "pi-camera-module-3",
       ].sort(),
     );
   });
@@ -351,7 +352,8 @@ describe("board facts", () => {
     expect(defaultSettings(pi).usb).toBe(true);
     expect(pi.settings?.[0].help).toMatch(/USB-C/);
 
-    const pins = pinsOf("raspberry-pi-5");
+    // The 40-pin header; the ports' lines are checked below.
+    const pins = pinsOf("raspberry-pi-5").filter((p) => !p.port);
     expect(pins.map((p) => p.id)).toEqual(
       Array.from({ length: 40 }, (_, i) => `pin${i + 1}`),
     );
@@ -412,6 +414,57 @@ describe("board facts", () => {
     }
     expect(sameTie("raspberry-pi-5", ["pin2", "pin4"])).toBe(true);
     expect(sameTie("raspberry-pi-5", ["pin1", "pin17"])).toBe(true);
+  });
+
+  it("raspberry pi 5 has two csi-22 camera ports and a usb-c power port", () => {
+    const pi = getPart("raspberry-pi-5")!;
+    expect(pi.ports).toEqual([
+      { id: "usb", label: "USB-C power", type: "usb-c" },
+      { id: "cam0", label: "CAM/DISP 0", type: "csi-22" },
+      { id: "cam1", label: "CAM/DISP 1", type: "csi-22" },
+    ]);
+    const all = pinsOf("raspberry-pi-5");
+    const lines = all.filter((p) => p.port);
+    // After the header, so the header pins keep their order.
+    expect(all.slice(0, 40).every((p) => !p.port)).toBe(true);
+    expect(
+      lines.map((p) => [p.id, p.label, p.port!.id, p.port!.line, p.kind]),
+    ).toEqual([
+      ["usb-vbus", "USB-C VBUS", "usb", "vbus", "power-rail"],
+      ["usb-gnd", "USB-C GND", "usb", "gnd", "ground"],
+      ["cam0-3v3", "CAM/DISP 0 3V3", "cam0", "3v3", "power-out"],
+      ["cam0-gnd", "CAM/DISP 0 GND", "cam0", "gnd", "ground"],
+      ["cam1-3v3", "CAM/DISP 1 3V3", "cam1", "3v3", "power-out"],
+      ["cam1-gnd", "CAM/DISP 1 GND", "cam1", "gnd", "ground"],
+    ]);
+    for (const p of lines) {
+      expect(p.side, p.id).toBe("bottom");
+      expect(p.group, p.id).toBe("port");
+    }
+
+    // VBUS is the 5V pins' rail, with the same figures, in both settings.
+    for (const usb of [true, false]) {
+      const vbus = pinOf("raspberry-pi-5", "usb-vbus", { usb });
+      const five = pinOf("raspberry-pi-5", "pin2", { usb });
+      for (const f of [
+        "volts",
+        "maxCurrentMa",
+        "minInVolts",
+        "maxInVolts",
+        "drawMa",
+      ] as const)
+        expect(vbus[f], f).toEqual(five[f]);
+      expect(vbus.powersPart).toBe(true);
+    }
+    expect(sameTie("raspberry-pi-5", ["pin2", "pin4", "usb-vbus"])).toBe(true);
+    expect(
+      sameTie("raspberry-pi-5", ["pin6", "usb-gnd", "cam0-gnd", "cam1-gnd"]),
+    ).toBe(true);
+    // Warnings name a tie by its first pin, so the header pin stays first.
+    expect(pi.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+    // The camera sockets' 3.3 V is its own supply, not the header's 3V3.
+    expect(sameTie("raspberry-pi-5", ["pin1", "cam0-3v3"])).toBe(false);
+    expect(sameTie("raspberry-pi-5", ["cam0-3v3", "cam1-3v3"])).toBe(false);
   });
 });
 
@@ -573,6 +626,35 @@ describe("sensor facts", () => {
     expect(a.required).toBeFalsy();
     expect(pinOf("tcrt5000", "vcc").required).toBe(true);
     expect(pinOf("tcrt5000", "gnd").required).toBe(true);
+  });
+
+  it("pi camera module 3", () => {
+    const cam = getPart("pi-camera-module-3")!;
+    expect(cam.name).toBe("Raspberry Pi Camera Module 3");
+    expect(cam.category).toBe("Sensors");
+    expect(cam.description).toMatch(/standard field of view/);
+    expect(cam.description).not.toMatch(/\bwide\b|NoIR/i);
+    expect(cam.priceUsd).toBe(25);
+    expect(cam.settings ?? []).toEqual([]);
+    expect(cam.ports).toEqual([
+      { id: "cam", label: "Camera connector", type: "csi-15", required: true },
+    ]);
+    const pins = pinsOf("pi-camera-module-3");
+    expect(pins.map((p) => [p.id, p.label, p.port?.line, p.kind])).toEqual([
+      ["cam-3v3", "3V3", "3v3", "power-in"],
+      ["cam-gnd", "GND", "gnd", "ground"],
+    ]);
+    for (const p of pins) expect(p.port?.id, p.id).toBe("cam");
+    expect(fig(pinOf("pi-camera-module-3", "cam-3v3").drawMa)).toEqual({
+      value: 250,
+      estimate: true,
+    });
+    expect(searchParts("camera").map((p) => p.id)).toContain(
+      "pi-camera-module-3",
+    );
+    expect(searchParts("raspberry pi camera").map((p) => p.id)).toEqual([
+      "pi-camera-module-3",
+    ]);
   });
 
   it("mpu6050 gy-521", () => {
@@ -784,6 +866,15 @@ describe("pinned figures", () => {
       "raspberry-pi-5 [usb=true] pin4.drawMa": "800e",
       "raspberry-pi-5 [usb=true] pin17.volts": "3.3",
       "raspberry-pi-5 [usb=true] pin17.maxCurrentMa": "50e",
+      "raspberry-pi-5 [usb=true] usb-vbus.volts": "5",
+      "raspberry-pi-5 [usb=true] usb-vbus.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=true] usb-vbus.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=true] usb-vbus.maxInVolts": "5.25e",
+      "raspberry-pi-5 [usb=true] usb-vbus.drawMa": "800e",
+      "raspberry-pi-5 [usb=true] cam0-3v3.volts": "3.3",
+      "raspberry-pi-5 [usb=true] cam0-3v3.maxCurrentMa": "250e",
+      "raspberry-pi-5 [usb=true] cam1-3v3.volts": "3.3",
+      "raspberry-pi-5 [usb=true] cam1-3v3.maxCurrentMa": "250e",
       "raspberry-pi-5 [usb=false] pin1.volts": "3.3",
       "raspberry-pi-5 [usb=false] pin1.maxCurrentMa": "50e",
       "raspberry-pi-5 [usb=false] pin2.volts": "5",
@@ -798,6 +889,15 @@ describe("pinned figures", () => {
       "raspberry-pi-5 [usb=false] pin4.drawMa": "800e",
       "raspberry-pi-5 [usb=false] pin17.volts": "3.3",
       "raspberry-pi-5 [usb=false] pin17.maxCurrentMa": "50e",
+      "raspberry-pi-5 [usb=false] usb-vbus.volts": "5",
+      "raspberry-pi-5 [usb=false] usb-vbus.maxCurrentMa": "1000e",
+      "raspberry-pi-5 [usb=false] usb-vbus.minInVolts": "4.75e",
+      "raspberry-pi-5 [usb=false] usb-vbus.maxInVolts": "5.25e",
+      "raspberry-pi-5 [usb=false] usb-vbus.drawMa": "800e",
+      "raspberry-pi-5 [usb=false] cam0-3v3.volts": "3.3",
+      "raspberry-pi-5 [usb=false] cam0-3v3.maxCurrentMa": "250e",
+      "raspberry-pi-5 [usb=false] cam1-3v3.volts": "3.3",
+      "raspberry-pi-5 [usb=false] cam1-3v3.maxCurrentMa": "250e",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -864,6 +964,7 @@ describe("pinned figures", () => {
       "tcrt5000 [] vcc.minInVolts": "3.3",
       "tcrt5000 [] vcc.maxInVolts": "5",
       "tcrt5000 [] vcc.drawMa": "20",
+      "pi-camera-module-3 [] cam-3v3.drawMa": "250e",
       "mpu6050-gy521 [] vcc.minInVolts": "3.3e",
       "mpu6050-gy521 [] vcc.maxInVolts": "5.5e",
       "mpu6050-gy521 [] vcc.drawMa": "10e",
@@ -1025,6 +1126,41 @@ describe("ports", () => {
         expect(getPart(id), `${cable.id}/${id}`).toBeDefined();
       }
     }
+  });
+
+  it("cable type ids are unique", () => {
+    const ids = CABLE_TYPES.map((c) => c.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("the Raspberry Pi camera cables", () => {
+    expect(
+      CABLE_TYPES.map((c) => [c.id, c.name, c.ends, c.priceUsd, c.inBoxWith]),
+    ).toEqual([
+      [
+        "pi-camera-ribbon",
+        "15-pin camera ribbon",
+        ["csi-15", "csi-15"],
+        1,
+        ["pi-camera-module-3"],
+      ],
+      [
+        "pi-5-camera-cable",
+        "Camera cable for Pi 5 (22-pin to 15-pin)",
+        ["csi-22", "csi-15"],
+        1,
+        [],
+      ],
+    ]);
+  });
+
+  it("cableTypeFor is order-insensitive", () => {
+    expect(cableTypeFor("csi-22", "csi-15")?.id).toBe("pi-5-camera-cable");
+    expect(cableTypeFor("csi-15", "csi-22")?.id).toBe("pi-5-camera-cable");
+    expect(cableTypeFor("csi-15", "csi-15")?.id).toBe("pi-camera-ribbon");
+    expect(cableTypeFor("csi-22", "csi-22")).toBeUndefined();
+    expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
+    expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();
   });
 
   it("worksWith names catalog boards", () => {
