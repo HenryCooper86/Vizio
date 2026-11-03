@@ -1977,10 +1977,16 @@ describe("power and helper facts", () => {
     expect(part.category).toBe("Helpers");
     expect(part.settings ?? []).toEqual([]);
     expect(part.poweredBySetting).toBeUndefined();
-    // Neither side is required: an adapter with one side empty does nothing.
+    // Both sides are required: the adapter only works with both plugged in.
     expect(part.ports).toEqual([
-      { id: "csi24", label: "24PIN", type: "csi-24", worksWith: ["rdk-x3"] },
-      { id: "csi15", label: "15PIN", type: "csi-15" },
+      {
+        id: "csi24",
+        label: "24PIN",
+        type: "csi-24",
+        required: true,
+        worksWith: ["rdk-x3"],
+      },
+      { id: "csi15", label: "15PIN", type: "csi-15", required: true },
     ]);
     const lines = pinsOf(part.id);
     expect(

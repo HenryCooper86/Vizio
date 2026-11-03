@@ -90,7 +90,7 @@ export const rdkStereoCamera: PartDef = {
     PI_POWER_DOC,
   ],
   pins: PORTS.flatMap((p) => [
-    line(p, "3v3", "power-in", { drawMa: DRAW }),
+    line(p, "3v3", "power-in", { drawMa: DRAW, required: true }),
     line(p, "gnd", "ground"),
   ]),
   ports: PORTS,

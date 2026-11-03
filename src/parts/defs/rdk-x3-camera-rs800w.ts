@@ -84,6 +84,6 @@ export const rdkX3CameraRs800w: PartDef = {
   ],
   priceUsd: 18, // Kubii, €18.95 incl. VAT (see PRICE)
   sources: [DOWNLOADS, ACCESSORIES, DATASHEET, PHOTO, PRICE, FX, PI_POWER_DOC],
-  pins: [line("3v3", "power-in", { drawMa: DRAW }), line("gnd", "ground")],
+  pins: [line("3v3", "power-in", { drawMa: DRAW, required: true }), line("gnd", "ground")],
   ports: [PORT],
 };

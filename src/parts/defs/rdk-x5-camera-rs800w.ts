@@ -91,6 +91,6 @@ export const rdkX5CameraRs800w: PartDef = {
     FX,
     PI_POWER_DOC,
   ],
-  pins: [line("3v3", "power-in", { drawMa: DRAW }), line("gnd", "ground")],
+  pins: [line("3v3", "power-in", { drawMa: DRAW, required: true }), line("gnd", "ground")],
   ports: [PORT],
 };

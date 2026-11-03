@@ -69,6 +69,6 @@ export const piCameraModule3: PartDef = {
   // "Available from $25" (product page): the standard field of view variants.
   priceUsd: 25,
   sources: [PRODUCT, BRIEF, CM3_DOC, INSTALL, PINOUT, POWER_DOC],
-  pins: [line("3v3", "power-in", { drawMa: DRAW }), line("gnd", "ground")],
+  pins: [line("3v3", "power-in", { drawMa: DRAW, required: true }), line("gnd", "ground")],
   ports: [PORT],
 };

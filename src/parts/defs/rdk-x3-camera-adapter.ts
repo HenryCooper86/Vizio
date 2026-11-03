@@ -53,8 +53,14 @@ const SWITCH_SCIENCE =
 // port joined to the X3 by the 24-pin camera ribbon, which counts as in the
 // adapter's box (ports.ts).
 const PORTS: PortDef[] = [
-  { id: "csi24", label: "24PIN", type: "csi-24", worksWith: ["rdk-x3"] },
-  { id: "csi15", label: "15PIN", type: "csi-15" },
+  {
+    id: "csi24",
+    label: "24PIN",
+    type: "csi-24",
+    required: true,
+    worksWith: ["rdk-x3"],
+  },
+  { id: "csi15", label: "15PIN", type: "csi-15", required: true },
 ];
 
 const line = (port: PortDef, name: string, kind: PinDef["kind"]): PinDef => ({

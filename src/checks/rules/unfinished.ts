@@ -5,9 +5,9 @@
 // (R18).
 
 import { allParts, getPart } from "../../parts/catalog";
-import type { PortType } from "../../parts/ports";
+import { PORT_TYPE_LABEL, type PortType } from "../../parts/ports";
 import { defaultSettings, resolvePins } from "../../parts/types";
-import type { PinDef, PinKind, PortDef } from "../../parts/types";
+import type { PartDef, PinDef, PinKind, PortDef } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -107,9 +107,9 @@ function powerFix(
 const article = (name: string) =>
   /^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(name) ? `an ${name}` : `a ${name}`;
 
-/** Some catalog part gives power out through a port of one of these types (a USB-C power adapter). */
-function supplyFits(types: PortType[]): boolean {
-  return allParts().some((def) => {
+/** Catalog parts that give power out through a port of one of these types (a USB-C power adapter, a board's camera socket). */
+function suppliersThrough(types: PortType[]): PartDef[] {
+  return allParts().filter((def) => {
     const pins = resolvePins(def, defaultSettings(def));
     return (def.ports ?? []).some(
       (q) =>
@@ -120,10 +120,14 @@ function supplyFits(types: PortType[]): boolean {
 }
 
 /**
- * The fix for a part powered only through its ports' lines (a bus servo).
- * Cabled to a part that is fed by a wire (the bus servo adapter's DC+): power
- * that part first. Otherwise, when a catalog supply fits the socket: plug one
- * in. Otherwise: name the catalog parts with that socket, for the free ones.
+ * The fix for a part powered only through its ports' lines (a bus servo, a
+ * camera). Cabled to a part that is fed by a wire (the bus servo adapter's
+ * DC+) or that gives the power but has none (a board's camera socket): power
+ * that part first. Cabled through a part with an empty required port (the
+ * camera adapter's 24PIN): connect that port first. Otherwise, when a catalog
+ * power supply fits the socket: plug one in; when only boards give power
+ * through it: plug it into a board's socket. Otherwise: name the catalog parts
+ * with that socket, for the free ones.
  */
 function portPowerFix(
   ctx: RuleContext,
@@ -141,17 +145,41 @@ function portPowerFix(
   for (const f of portFeeds) {
     if (!plugged(f.port!.id)) continue;
     const net = netOfPin.get(pinKey({ part: partId, pin: f.id }));
-    const feed = net?.pins.find(
-      (p) => p.ref.part !== partId && !p.def.port && p.def.kind === "power-in",
-    );
+    const others = net?.pins.filter((p) => p.ref.part !== partId) ?? [];
+    const feed =
+      others.find((p) => !p.def.port && p.def.kind === "power-in") ??
+      others.find(
+        (p) =>
+          (p.def.kind === "power-out" || p.def.kind === "power-rail") &&
+          !ctx.power.poweredParts.has(p.ref.part),
+      );
     if (feed)
       return `Power ${partName(ctx, feed.ref.part)} first, since ${label(f.port!.id)} gets its power from it.`;
+    for (const p of others) {
+      if (!p.def.port) continue;
+      const placed = ctx.design.parts.find((x) => x.id === p.ref.part)!;
+      const empty = (getPart(placed.type)?.ports ?? []).find(
+        (q) =>
+          q.required &&
+          !ctx.design.cables.some((c) =>
+            [c.a, c.b].some((e) => e.part === placed.id && e.port === q.id),
+          ),
+      );
+      if (empty)
+        return `Connect ${partName(ctx, placed.id)}'s ${empty.label} first, since ${label(f.port!.id)} gets its power through it.`;
+    }
   }
   const types = portsToPlug.map(
     (id) => portDefs.find((q) => q.id === id)!.type,
   );
-  if (supplyFits(types))
+  const suppliers = suppliersThrough(types);
+  if (suppliers.some((d) => d.category === "Power"))
     return `Plug a power supply into ${joinList(portsToPlug.map(label), "or")}.`;
+  if (suppliers.length)
+    return `Plug ${joinList(portsToPlug.map(label), "or")} into a board's ${joinList(
+      [...new Set(types)].map((t) => PORT_TYPE_LABEL[t]),
+      "or",
+    )}.`;
   const free = portsToPlug.filter((id) => !plugged(id));
   const own = ctx.design.parts.find((p) => p.id === partId)!.type;
   const withSocket = allParts().filter((def) =>

@@ -560,14 +560,84 @@ describe("the RDK X3 Camera Adapter", () => {
     ]);
   });
 
-  it("an adapter with a side empty is not a warning", () => {
+  // The adapter only works with both sides plugged in, so each empty side is
+  // a todo (spec: an accessory whose only way to work is its cable).
+  it("an adapter with a side empty asks for that side", () => {
     const b = builder();
     expect(runChecks(b.design)).toEqual([]);
     const x3 = b.add("rdk-x3");
     const adapter = b.add("rdk-x3-camera-adapter");
-    expect(runChecks(b.design)).toEqual([]);
+    const todo = (port: string, label: string) =>
+      expect.objectContaining({
+        id: `unfinished:${[adapter, port].sort().join(",")}`,
+        rule: "unfinished",
+        severity: "todo",
+        what: `RDK X3 Camera Adapter ${label} isn't connected yet.`,
+        why: `RDK X3 Camera Adapter won't work until a cable is plugged into ${label}.`,
+        fix: `Plug a cable into ${label}, from a part with a matching socket.`,
+        parts: [adapter],
+      });
+    // Warnings come in id order, which follows the generated part ids.
+    const ws = runChecks(b.design);
+    expect(ws).toHaveLength(2);
+    expect(ws).toEqual(
+      expect.arrayContaining([todo("csi24", "24PIN"), todo("csi15", "15PIN")]),
+    );
     b.cable([adapter, "csi24"], [x3, "cam"]);
+    expect(runChecks(b.design)).toEqual([todo("csi15", "15PIN")]);
+  });
+
+  it("a camera on the adapter with its 24PIN unplugged: the adapter asks for it, and the camera points to it", () => {
+    const b = builder();
+    const cam = b.add("pi-camera-module-3");
+    const adapter = b.add("rdk-x3-camera-adapter");
+    b.cable([cam, "cam"], [adapter, "csi15"]);
+    const ws = runChecks(b.design);
+    expect(ws).toHaveLength(2);
+    expect(ws).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          rule: "unfinished",
+          what: "RDK X3 Camera Adapter 24PIN isn't connected yet.",
+          parts: [adapter],
+        }),
+        {
+          id: `unfinished:${cam}`,
+          rule: "unfinished",
+          severity: "todo",
+          what: "Raspberry Pi Camera Module 3 has no power.",
+          why: "Raspberry Pi Camera Module 3 won't run until it gets power.",
+          fix: "Connect RDK X3 Camera Adapter's 24PIN first, since Camera connector gets its power through it.",
+          parts: [cam],
+          wires: [],
+          estimate: false,
+        },
+      ]),
+    );
+  });
+
+  it("the full chain on a powered RDK X3 still gives no warnings", () => {
+    const { b } = through("rdk-x3", "pi-camera-module-3");
     expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("the full chain on an RDK X3 with no power points the camera to the X3", () => {
+    const b = builder();
+    const x3 = b.add("rdk-x3", { usb: false });
+    const cam = b.add("pi-camera-module-3");
+    const adapter = b.add("rdk-x3-camera-adapter");
+    b.cable([cam, "cam"], [adapter, "csi15"]);
+    b.cable([adapter, "csi24"], [x3, "cam"]);
+    const ws = runChecks(b.design);
+    expect(ws.map((w) => [w.rule, w.parts]).sort()).toEqual(
+      [
+        ["unfinished", [x3]],
+        ["unfinished", [cam]],
+      ].sort(),
+    );
+    expect(ws.find((w) => w.parts[0] === cam)?.fix).toBe(
+      "Power RDK X3 first, since Camera connector gets its power from it.",
+    );
   });
 
   it("an RDK X5 camera on the adapter isn't told it isn't made for the adapter", () => {
@@ -635,6 +705,84 @@ describe("the RDK X3 Camera Adapter", () => {
         wires: [toBoard],
       }),
     ]);
+  });
+});
+
+// Cameras take their 3.3 V through their ribbon, so a camera that is plugged
+// in but gets no power is a todo, and one on a powered board is fine.
+describe("a camera's power", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  const CAMERAS: [string, string, string][] = [
+    ["pi-camera-module-3", "cam", "rdk-x3-module:cam0"],
+    ["rdk-x5-camera-rs800w", "cam", "rdk-x5:cam1"],
+    ["rdk-x3-camera-rs400w", "cam", "rdk-x3:cam"],
+    ["rdk-x3-camera-rs800w", "cam", "rdk-x3:cam"],
+    ["rdk-stereo-camera", "j1", "rdk-x5:cam1"],
+  ];
+
+  it("every camera's 3.3 V line is required", () => {
+    for (const [type, port] of CAMERAS) {
+      const def = getPart(type)!;
+      const line = resolvePins(def, defaultSettings(def)).find(
+        (p) => p.port?.id === port && p.port.line === "3v3",
+      );
+      expect(line?.required, type).toBe(true);
+    }
+  });
+
+  it("a camera on a powered board gets no todo", () => {
+    for (const [type, port, at] of CAMERAS) {
+      const [board, boardPort] = at.split(":");
+      const b = builder();
+      const brd = b.add(board);
+      const cam = b.add(type);
+      b.cable([cam, port], [brd, boardPort]);
+      if (type === "rdk-stereo-camera") b.cable([cam, "j2"], [brd, "cam2"]);
+      expect(runChecks(b.design), type).toEqual([]);
+    }
+  });
+
+  it("a camera on a board with no power points to the board", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5", { usb: false });
+    const cam = b.add("pi-camera-module-3");
+    b.cable([cam, "cam"], [pi, "cam0"]);
+    const ws = runChecks(b.design);
+    expect(ws.map((w) => [w.rule, w.parts, w.what]).sort()).toEqual(
+      [
+        ["unfinished", [pi], "Raspberry Pi 5 has no power."],
+        ["unfinished", [cam], "Raspberry Pi Camera Module 3 has no power."],
+      ].sort(),
+    );
+    expect(ws.find((w) => w.parts[0] === cam)?.fix).toBe(
+      "Power Raspberry Pi 5 first, since Camera connector gets its power from it.",
+    );
+  });
+
+  it("two cameras cabled to each other each get one todo that points to a board", () => {
+    const b = builder();
+    const a = b.add("pi-camera-module-3");
+    const c = b.add("pi-camera-module-3");
+    b.cable([a, "cam"], [c, "cam"]);
+    const ws = runChecks(b.design);
+    expect(ws.map((w) => [w.rule, w.parts, w.what, w.fix]).sort()).toEqual(
+      [
+        [
+          "unfinished",
+          [a],
+          "Raspberry Pi Camera Module 3 has no power.",
+          "Plug Camera connector into a board's 15-pin CSI camera connector.",
+        ],
+        [
+          "unfinished",
+          [c],
+          "Raspberry Pi Camera Module 3 2 has no power.",
+          "Plug Camera connector into a board's 15-pin CSI camera connector.",
+        ],
+      ].sort(),
+    );
   });
 });
 
@@ -1158,9 +1306,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
 
   it("one servo on a 6×AA pack: the fix moves the adapter's DC+ to a pack that can power it", () => {
     const { b } = chain(1, "aa-pack-6");
-    const ws = runChecks(b.design).filter(
-      (w) => w.rule === "too-much-current",
-    );
+    const ws = runChecks(b.design).filter((w) => w.rule === "too-much-current");
     expect(ws.map((w) => w.fix)).toEqual([
       "Wire Bus Servo Adapter (A)'s DC+ and DC− to a 2S LiPo battery instead; STS3215 bus servo gets its power through DC+.",
     ]);
