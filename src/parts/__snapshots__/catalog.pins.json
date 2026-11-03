@@ -24470,6 +24470,56 @@
     ],
     "ties": null
   },
+  "realsense-d457": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://realsenseai.com/wp-content/uploads/2025/08/RealSense-D457-Datasheet-Aug_2025.pdf",
+            "value": 300
+          },
+          "group": "port",
+          "id": "gmsl-12v",
+          "kind": "power-in",
+          "label": "GMSL 12V",
+          "maxInVolts": {
+            "source": "https://realsenseai.com/wp-content/uploads/2025/08/RealSense-D457-Datasheet-Aug_2025.pdf",
+            "value": 13.2
+          },
+          "minInVolts": {
+            "source": "https://realsenseai.com/wp-content/uploads/2025/08/RealSense-D457-Datasheet-Aug_2025.pdf",
+            "value": 10.8
+          },
+          "port": {
+            "id": "gmsl",
+            "line": "12v"
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "gmsl-gnd",
+          "kind": "ground",
+          "label": "GMSL GND",
+          "port": {
+            "id": "gmsl",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": [
+      {
+        "id": "gmsl",
+        "label": "GMSL (FAKRA)",
+        "required": true,
+        "type": "fakra-c"
+      }
+    ],
+    "ties": null
+  },
   "sg90": {
     "pins": {
       "(no settings)": [
@@ -24903,6 +24953,53 @@
       ]
     },
     "ports": null,
+    "ties": null
+  },
+  "yahboom-imx219-camera": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          },
+          "group": "port",
+          "id": "cam-3v3",
+          "kind": "power-in",
+          "label": "3V3",
+          "port": {
+            "id": "cam",
+            "line": "3v3"
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam-gnd",
+          "kind": "ground",
+          "label": "GND",
+          "port": {
+            "id": "cam",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": [
+      {
+        "id": "cam",
+        "label": "Camera connector",
+        "required": true,
+        "type": "csi-15-mirrored",
+        "worksWith": [
+          "rdk-x5",
+          "rdk-s100"
+        ]
+      }
+    ],
     "ties": null
   }
 }

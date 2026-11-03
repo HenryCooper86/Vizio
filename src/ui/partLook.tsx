@@ -34,6 +34,8 @@ export const PORT_LOOK: Readonly<Record<PortType, { color: string }>> = {
   "s100-camera-b2b": { color: KIND_LOOK.Helpers.color },
   "csi-22-s100": { color: KIND_LOOK.Sensors.color },
   "gmsl-mini-fakra": { color: KIND_LOOK.Sensors.color },
+  "csi-15-mirrored": { color: KIND_LOOK.Sensors.color },
+  "fakra-c": { color: KIND_LOOK.Sensors.color },
 };
 
 /** A part type's colours and icon; an unknown type gets the Helpers colours and a plain box. */

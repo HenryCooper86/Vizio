@@ -17,6 +17,7 @@ import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
+import { realsenseD457 } from "./defs/realsense-d457";
 import { rdkS100 } from "./defs/rdk-s100";
 import { rdkS100CameraBoard } from "./defs/rdk-s100-camera-board";
 import { rdkStereoCamera } from "./defs/rdk-stereo-camera";
@@ -34,6 +35,7 @@ import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
+import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
 import type { PartDef } from "./types";
 
 // In library order: boards, motors, drivers, sensors, power, helpers.
@@ -63,6 +65,8 @@ export const CATALOG: PartDef[] = [
   rdkX3CameraRs400w,
   rdkX3CameraRs800w,
   rdkStereoCamera,
+  yahboomImx219Camera,
+  realsenseD457,
   ld19Lidar,
   aaPack4,
   aaPack6,

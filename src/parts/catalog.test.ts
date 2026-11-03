@@ -1,5 +1,10 @@
 import { CATALOG, getPart, searchParts } from "./catalog";
-import { CABLE_TYPES, PORT_TYPE_LABEL, cableTypeFor } from "./ports";
+import {
+  CABLE_TYPES,
+  PORT_TYPE_LABEL,
+  cableTypeFor,
+  type PortType,
+} from "./ports";
 import {
   defaultSettings,
   resolvePins,
@@ -198,6 +203,8 @@ describe("part catalog", () => {
         "rdk-x5-poe-module",
         "dc-power-supply-12v",
         "rdk-s100-camera-board",
+        "yahboom-imx219-camera",
+        "realsense-d457",
         "ld19-lidar",
         "sts3215",
         "bus-servo-adapter",
@@ -1932,14 +1939,92 @@ describe("sensor facts", () => {
       "rdk-x3-camera-rs400w",
       "rdk-x3-camera-rs800w",
       "rdk-stereo-camera",
+      // Yahboom's camera is made for the RDK boards too.
+      "yahboom-imx219-camera",
       "rdk-x3-camera-adapter",
       "rdk-s100-camera-board",
     ]);
     expect(ids("stereo")).toEqual(["rdk-stereo-camera"]);
+    expect(ids("imx219")).toEqual([
+      "rdk-x5-camera-rs800w",
+      "rdk-x3-camera-rs800w",
+      "yahboom-imx219-camera",
+    ]);
     expect(ids("rs800w")).toEqual([
       "rdk-x5-camera-rs800w",
       "rdk-x3-camera-rs800w",
     ]);
+  });
+
+  // Ruling R9: Yahboom's IMX219, the variant whose maker documents the RDK
+  // S100. Its own 15-pin socket has power on pin 1, and its 22-pin to 15-pin
+  // ribbon comes with it.
+  it("yahboom imx219 camera", () => {
+    const id = "yahboom-imx219-camera";
+    const cam = getPart(id)!;
+    expect(cam.name).toBe("Yahboom RDK MIPI Camera (IMX219)");
+    expect(cam.category).toBe("Sensors");
+    expect(cam.settings ?? []).toEqual([]);
+    expect(cam.ties ?? []).toEqual([]);
+    expect(cam.priceUsd).toBe(18);
+    expect(cam.description).toMatch(/IMX219/);
+    expect(cam.description).toMatch(/77°/);
+    expect(cam.ports).toEqual([
+      {
+        id: "cam",
+        label: "Camera connector",
+        type: "csi-15-mirrored",
+        required: true,
+        worksWith: ["rdk-x5", "rdk-s100"],
+      },
+    ]);
+    expect(PORT_TYPE_LABEL["csi-15-mirrored"]).toBe(
+      "mirrored 15-pin CSI camera connector (power on pin 1)",
+    );
+    expect(
+      pinsOf(id).map((p) => [p.id, p.label, p.kind, p.port?.id, p.port?.line]),
+    ).toEqual([
+      ["cam-3v3", "3V3", "power-in", "cam", "3v3"],
+      ["cam-gnd", "GND", "ground", "cam", "gnd"],
+    ]);
+    expect(pinOf(id, "cam-3v3").required).toBe(true);
+    expect(fig(pinOf(id, "cam-3v3").drawMa)).toEqual({
+      value: 250,
+      estimate: true,
+    });
+    for (const k of ["yahboom", "imx219", "camera", "rdk", "s100", "x5"])
+      expect(cam.keywords, k).toContain(k);
+  });
+
+  // Ruling R10: the D457 as documented. Its FAKRA C plug fits nothing in the
+  // catalog yet.
+  it("realsense d457", () => {
+    const id = "realsense-d457";
+    const cam = getPart(id)!;
+    expect(cam.name).toBe("Intel RealSense Depth Camera D457");
+    expect(cam.category).toBe("Sensors");
+    expect(cam.settings ?? []).toEqual([]);
+    expect(cam.ties ?? []).toEqual([]);
+    expect(cam.priceUsd).toBe(599);
+    expect(cam.ports).toEqual([
+      { id: "gmsl", label: "GMSL (FAKRA)", type: "fakra-c", required: true },
+    ]);
+    expect(PORT_TYPE_LABEL["fakra-c"]).toBe("FAKRA connector (C-code, blue)");
+    expect(
+      pinsOf(id).map((p) => [p.id, p.label, p.kind, p.port?.id, p.port?.line]),
+    ).toEqual([
+      ["gmsl-12v", "GMSL 12V", "power-in", "gmsl", "12v"],
+      ["gmsl-gnd", "GMSL GND", "ground", "gmsl", "gnd"],
+    ]);
+    const v = pinOf(id, "gmsl-12v");
+    expect(v.required).toBe(true);
+    expect(fig(v.drawMa)).toEqual({ value: 300, estimate: false });
+    expect(fig(v.minInVolts)).toEqual({ value: 10.8, estimate: false });
+    expect(fig(v.maxInVolts)).toEqual({ value: 13.2, estimate: false });
+    // No USB-C port: it plugs into nothing in the catalog.
+    expect((cam.ports ?? []).some((p) => p.type === "usb-c")).toBe(false);
+    for (const k of ["intel", "realsense", "d457", "depth", "gmsl", "fakra"])
+      expect(cam.keywords, k).toContain(k);
   });
 
   it("ld19 lidar", () => {
@@ -2442,6 +2527,7 @@ describe("searchParts", () => {
       "rdk-x5-camera-rs800w",
       "rdk-x5-poe-module",
       "rdk-x5-power-adapter",
+      "yahboom-imx219-camera",
     ]);
   });
 
@@ -2456,6 +2542,16 @@ describe("searchParts", () => {
       "rdk-x3-camera-rs400w",
       "rdk-x3-camera-rs800w",
       "rdk-x5-camera-rs800w",
+      "realsense-d457",
+      "yahboom-imx219-camera",
+    ]);
+  });
+
+  it('searchParts("realsense") returns the D457 only', () => {
+    expect(ids("realsense")).toEqual(["realsense-d457"]);
+    expect(ids("depth camera")).toEqual([
+      "rdk-stereo-camera",
+      "realsense-d457",
     ]);
   });
 
@@ -3034,6 +3130,10 @@ describe("pinned figures", () => {
       "rdk-x3-camera-rs800w [] cam-3v3.drawMa": "250e",
       "rdk-stereo-camera [] j1-3v3.drawMa": "250e",
       "rdk-stereo-camera [] j2-3v3.drawMa": "250e",
+      "yahboom-imx219-camera [] cam-3v3.drawMa": "250e",
+      "realsense-d457 [] gmsl-12v.minInVolts": "10.8",
+      "realsense-d457 [] gmsl-12v.maxInVolts": "13.2",
+      "realsense-d457 [] gmsl-12v.drawMa": "300",
       "mpu6050-gy521 [] vcc.minInVolts": "3.3e",
       "mpu6050-gy521 [] vcc.maxInVolts": "5.5e",
       "mpu6050-gy521 [] vcc.drawMa": "10e",
@@ -3399,6 +3499,20 @@ describe("ports", () => {
         0,
         ["rdk-s100-camera-board"],
       ],
+      [
+        "yahboom-camera-ribbon-s100",
+        "Yahboom 22-pin camera ribbon",
+        ["csi-22-s100", "csi-15-mirrored"],
+        0,
+        ["yahboom-imx219-camera"],
+      ],
+      [
+        "yahboom-camera-ribbon-x5",
+        "Yahboom 22-pin camera ribbon",
+        ["csi-22", "csi-15-mirrored"],
+        0,
+        ["yahboom-imx219-camera"],
+      ],
     ]);
   });
 
@@ -3429,6 +3543,19 @@ describe("ports", () => {
     // Ruling R5: the board's mirrored sockets take no Pi 5 or X5 ribbon.
     expect(cableTypeFor("csi-22-s100", "csi-22")).toBeUndefined();
     expect(cableTypeFor("csi-22-s100", "csi-15")).toBeUndefined();
+    // Ruling R9: Yahboom's ribbon joins its camera to the board's sockets
+    // and to the RDK X5's.
+    expect(cableTypeFor("csi-15-mirrored", "csi-22-s100")?.id).toBe(
+      "yahboom-camera-ribbon-s100",
+    );
+    expect(cableTypeFor("csi-15-mirrored", "csi-22")?.id).toBe(
+      "yahboom-camera-ribbon-x5",
+    );
+    expect(cableTypeFor("csi-15-mirrored", "csi-15")).toBeUndefined();
+    expect(cableTypeFor("csi-15-mirrored", "csi-24")).toBeUndefined();
+    // Ruling R10: nothing joins the D457's FAKRA C to the board's mini-FAKRA.
+    for (const t of Object.keys(PORT_TYPE_LABEL) as PortType[])
+      expect(cableTypeFor("fakra-c", t), t).toBeUndefined();
     expect(cableTypeFor("usb-c", "dc-6025")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();

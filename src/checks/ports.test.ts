@@ -1694,3 +1694,140 @@ describe("the RDK S100 Camera Expansion Board", () => {
     ]);
   });
 });
+
+describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  const BOARD = "rdk-s100-camera-board";
+  const IMX219 = "yahboom-imx219-camera";
+  const D457 = "realsense-d457";
+
+  const rows = (d: ReturnType<typeof builder>["design"]) =>
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+
+  /** The S100 on the 12 V supply, with the camera board on its J25. */
+  function mounted() {
+    const b = builder();
+    const s100 = b.add("rdk-s100", { supply: false });
+    const psu = b.add("dc-power-supply-12v");
+    b.cable([psu, "dc"], [s100, "jack"]);
+    const board = b.add(BOARD);
+    b.cable([board, "j25"], [s100, "j25"]);
+    return { b, s100, board };
+  }
+
+  // Spec success test 3, the IMX219 half (ruling R9).
+  it("an S100 on the 12 V supply, the camera board and the IMX219 on MIPI 1: no warnings", () => {
+    const { b, board } = mounted();
+    const cam = b.add(IMX219);
+    b.cable([cam, "cam"], [board, "cam0"]);
+    expect(runChecks(b.design)).toEqual([]);
+
+    const nets = buildNets(b.design);
+    const state = analyzePower(b.design, nets);
+    expect(state.poweredParts.has(cam)).toBe(true);
+    const supply = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cam && p.def.id === "cam-3v3"),
+    )!;
+    expect(state.netVolts.get(supply.id)?.volts).toBe(3.3);
+    // Its ribbon comes with it; the mount with the board; the lead with the
+    // supply. Rows follow the catalog's order.
+    expect(rows(b.design)).toEqual([
+      ["part", "rdk-s100", 600],
+      ["part", IMX219, 18],
+      ["part", "dc-power-supply-12v", 0],
+      ["part", BOARD, 50],
+    ]);
+  });
+
+  it("two IMX219s, one on each MIPI socket: no warnings", () => {
+    const { b, board } = mounted();
+    for (const port of ["cam0", "cam1"]) {
+      const cam = b.add(IMX219);
+      b.cable([cam, "cam"], [board, port]);
+    }
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  // Yahboom made it for the RDK X5 and shows it there with the same ribbon.
+  it("the IMX219 on the RDK X5: no warnings", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const cam = b.add(IMX219);
+    b.cable([cam, "cam"], [x5, "cam1"]);
+    expect(runChecks(b.design)).toEqual([]);
+    expect(rows(b.design)).toEqual([
+      ["part", "rdk-x5", 139],
+      ["part", IMX219, 18],
+    ]);
+  });
+
+  it("the IMX219 on a Raspberry Pi 5 isn't made for it", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const cam = b.add(IMX219);
+    const id = b.cable([cam, "cam"], [pi, "cam0"]);
+    expect(runChecks(b.design)).toEqual([
+      {
+        id: `plug-fit:${id}`,
+        rule: "plug-fit",
+        severity: "problem",
+        what: "Yahboom RDK MIPI Camera (IMX219) isn't made for Raspberry Pi 5.",
+        why: "Its maker's documents list it for RDK X5 and RDK S100 only.",
+        fix: "Use it with RDK X5, or pick a camera made for Raspberry Pi 5.",
+        parts: [cam, pi],
+        wires: [id],
+        estimate: false,
+      },
+    ]);
+  });
+
+  it("the IMX219 doesn't fit the RDK X3's 24-pin socket", () => {
+    const b = builder();
+    const x3 = b.add("rdk-x3");
+    const cam = b.add(IMX219);
+    b.cable([cam, "cam"], [x3, "cam"]);
+    expect(plugFit(b.design).map((w) => [w.what, w.why, w.fix])).toEqual([
+      [
+        "Yahboom RDK MIPI Camera (IMX219) Camera connector and RDK X3 MIPI CSI don't take the same plug.",
+        "A mirrored 15-pin CSI camera connector (power on pin 1) can't connect to a 24-pin CSI camera connector.",
+        "Plug it into a mirrored 15-pin CSI camera connector (power on pin 1) instead.",
+      ],
+    ]);
+  });
+
+  // Spec success test 3, the D457 half: deferred (ruling R10). The D457's
+  // FAKRA C plug doesn't fit the board's mini-FAKRA, and no documented cable
+  // joins them.
+  it("the D457 on a GMSL socket doesn't fit: one plug-fit warning", () => {
+    const { b, board } = mounted();
+    const cam = b.add(D457);
+    const id = b.cable([cam, "gmsl"], [board, "gmsl1"]);
+    expect(runChecks(b.design)).toEqual([
+      {
+        id: `plug-fit:${id}`,
+        rule: "plug-fit",
+        severity: "problem",
+        what: "Intel RealSense Depth Camera D457 GMSL (FAKRA) and RDK S100 Camera Expansion Board GMSL 1 don't take the same plug.",
+        why: "A FAKRA connector (C-code, blue) can't connect to a GMSL mini-Fakra connector.",
+        fix: "Plug it into a FAKRA connector (C-code, blue) instead.",
+        parts: [cam, board],
+        wires: [id],
+        estimate: false,
+      },
+    ]);
+  });
+
+  it("the D457 alone asks for its GMSL cable", () => {
+    const b = builder();
+    b.add(D457);
+    expect(runChecks(b.design).map((w) => [w.rule, w.what])).toEqual([
+      [
+        "unfinished",
+        "Intel RealSense Depth Camera D457 GMSL (FAKRA) isn't connected yet.",
+      ],
+    ]);
+    expect(rows(b.design)).toEqual([["part", D457, 599]]);
+  });
+});

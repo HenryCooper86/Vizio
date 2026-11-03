@@ -18,7 +18,9 @@ export type PortType =
   | "dc-6025"
   | "s100-camera-b2b"
   | "csi-22-s100"
-  | "gmsl-mini-fakra";
+  | "gmsl-mini-fakra"
+  | "csi-15-mirrored"
+  | "fakra-c";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -41,7 +43,12 @@ export type PortType =
 // purchase or customize compatible flex cables", naming no cable; so they are
 // their own type, and a Pi 5 or RDK X5 ribbon doesn't fit them (ruling R5).
 // Its GMSL connector is "a mini Fakra 4-in-1 z code connector", one camera's
-// coax per position.
+// coax per position. Yahboom's RDK MIPI camera has a 15-pin socket whose
+// "Line sequence" starts "1 | 3.3 ~ 5V", "2 | SDA", "3 | SCL" and ends
+// "15 | GND": the Raspberry Pi 15-pin layout mirrored, so it is its own type
+// (see yahboom-imx219-camera.ts). The RealSense D457 "has a C-Coding (blue)"
+// FAKRA connector (D457 datasheet, 3.7.8), a full-size FAKRA, not the camera
+// board's mini-FAKRA (see realsense-d457.ts).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
@@ -53,6 +60,8 @@ export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "s100-camera-b2b": "100-pin camera expansion connector",
   "csi-22-s100": "mirrored 22-pin CSI camera connector (3.3 V on pin 1)",
   "gmsl-mini-fakra": "GMSL mini-Fakra connector",
+  "csi-15-mirrored": "mirrored 15-pin CSI camera connector (power on pin 1)",
+  "fakra-c": "FAKRA connector (C-code, blue)",
 };
 
 export type CableType = {
@@ -131,6 +140,17 @@ const RDK_S100_CAMERA_BOARD =
   "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md";
 const RDK_S100_CAMERA_BOARD_SHEET =
   "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100_camera_expansion_board/d_robotics_rdk_s100_camera_expansion_board_en_v1_1.pdf";
+// Yahboom's RDK MIPI camera: its store page ("Customized for the RDK X5 board,
+// support RDK S100(P)/S600", "22-pin FPC flexible cable"), its shipping list
+// photo (the camera with its ribbon fitted, and an acrylic bracket), and its
+// photos of the camera on the RDK X5 and on the S100 camera board.
+const YAHBOOM_CAMERA = "https://www.yahboom.store/products/rdk-x5-camera";
+const YAHBOOM_SHIPPING_LIST =
+  "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_10.jpg";
+const YAHBOOM_ON_X5 =
+  "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_12.jpg";
+const YAHBOOM_ON_S100 =
+  "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDK_MIPI_HD_camera_5.jpg";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -268,6 +288,33 @@ export const CABLE_TYPES: CableType[] = [
       RDK_S100_HW_INTRO,
     ],
   },
+  // Ruling R9. Yahboom's camera ships with one ribbon, 22-pin at the board
+  // end and 15-pin at the camera (its shipping list photo), and Yahboom shows
+  // that one ribbon on both boards it names: the S100 camera board's MIPI
+  // sockets and the RDK X5's. So it is two cable types, one per board socket
+  // type, both in the camera's box. It only ships in the box; no listing sells
+  // it alone, so it has no price of its own.
+  {
+    id: "yahboom-camera-ribbon-s100",
+    name: "Yahboom 22-pin camera ribbon",
+    ends: ["csi-22-s100", "csi-15-mirrored"],
+    priceUsd: 0,
+    inBoxWith: ["yahboom-imx219-camera"],
+    sources: [YAHBOOM_CAMERA, YAHBOOM_SHIPPING_LIST, YAHBOOM_ON_S100],
+  },
+  {
+    id: "yahboom-camera-ribbon-x5",
+    name: "Yahboom 22-pin camera ribbon",
+    ends: ["csi-22", "csi-15-mirrored"],
+    priceUsd: 0,
+    inBoxWith: ["yahboom-imx219-camera"],
+    sources: [YAHBOOM_CAMERA, YAHBOOM_SHIPPING_LIST, YAHBOOM_ON_X5],
+  },
+  // Ruling R10: no cable joins the D457's FAKRA C to anything. Its box holds
+  // "a GMSL cable" (Intel's FAKRA/GMSL Q&A), "a length of 1000 mm"
+  // (librealsense#10984), but no document gives its far end; and the camera
+  // board's mini-FAKRA 4-in-1 needs a cable D-Robotics recommends only in its
+  // login-gated list. See realsense-d457.ts.
 ];
 
 // Test-only: cable types that stand in for CABLE_TYPES. Production never sets
