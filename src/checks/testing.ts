@@ -1,7 +1,13 @@
 // Test helper: a small builder over the design commands so each test reads as
 // a wiring list. Used only by the checks tests.
 
-import { addCable, addPart, addWire, renamePart, setSetting } from "../design/commands";
+import {
+  addCable,
+  addPart,
+  addWire,
+  renamePart,
+  setSetting,
+} from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { setTestParts } from "../parts/catalog";
@@ -10,15 +16,22 @@ import type { PartDef, PinDef } from "../parts/types";
 // Fixture parts with ports, for tests of cables. No catalog part has ports
 // until the later tasks add them. Call installTestPorts() in a beforeAll and
 // removeTestPorts() in an afterAll.
-const usbLine = (port: string, id: string, kind: PinDef["kind"]): PinDef => ({
+const SRC = "https://example.com/test-fixture";
+const fig = (value: number) => ({ value, source: SRC });
+const usbLine = (
+  port: string,
+  id: string,
+  kind: PinDef["kind"],
+  extra: Partial<PinDef> = {},
+): PinDef => ({
   id: `${port}-${id}`,
   label: id.toUpperCase(),
   kind,
   group: "port",
   side: "bottom",
   port: { id: port, line: id },
+  ...extra,
 });
-const SRC = "https://example.com/test-fixture";
 
 export const TEST_SUPPLY: PartDef = {
   id: "test-supply",
@@ -28,9 +41,20 @@ export const TEST_SUPPLY: PartDef = {
   keywords: [],
   priceUsd: 0,
   sources: [SRC],
+  alwaysPowered: true,
   pins: [
-    { id: "out", label: "OUT", kind: "power-out", group: "header", side: "left" },
-    usbLine("usb", "vbus", "power-out"),
+    {
+      id: "out",
+      label: "OUT",
+      kind: "power-out",
+      group: "header",
+      side: "left",
+    },
+    usbLine("usb", "vbus", "power-out", {
+      volts: fig(5),
+      maxVolts: fig(5),
+      maxCurrentMa: fig(3000),
+    }),
     usbLine("usb", "gnd", "ground"),
   ],
   ports: [{ id: "usb", label: "USB-C out", type: "usb-c" }],
@@ -46,7 +70,7 @@ export const TEST_LOAD: PartDef = {
   sources: [SRC],
   pins: [
     { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
-    usbLine("usb", "vbus", "power-in"),
+    usbLine("usb", "vbus", "power-in", { powersPart: true }),
     usbLine("usb", "gnd", "ground"),
   ],
   ports: [{ id: "usb", label: "USB-C in", type: "usb-c" }],
@@ -61,8 +85,14 @@ export const TEST_HUB: PartDef = {
   keywords: [],
   priceUsd: 0,
   sources: [SRC],
-  pins: [{ id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" }],
-  ports: ["a", "b", "c", "d"].map((id) => ({ id, label: `USB-C ${id}`, type: "usb-c" as const })),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: ["a", "b", "c", "d"].map((id) => ({
+    id,
+    label: `USB-C ${id}`,
+    type: "usb-c" as const,
+  })),
 };
 
 export function installTestPorts(): void {
@@ -108,8 +138,13 @@ export function builder() {
       return r.wireId;
     },
     cable(a: [string, string], b: [string, string]) {
-      const r = addCable(d, { part: a[0], port: a[1] }, { part: b[0], port: b[1] });
-      if (!r.cableId) throw new Error(`cable ${a.join(":")} → ${b.join(":")} rejected`);
+      const r = addCable(
+        d,
+        { part: a[0], port: a[1] },
+        { part: b[0], port: b[1] },
+      );
+      if (!r.cableId)
+        throw new Error(`cable ${a.join(":")} → ${b.join(":")} rejected`);
       d = r.design;
       return r.cableId;
     },

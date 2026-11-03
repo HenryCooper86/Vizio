@@ -23,7 +23,7 @@ export type Warning = {
   why: string; // one sentence
   fix: string; // a concrete step
   parts: string[]; // placed-part ids involved
-  wires: string[]; // ids of the wires on the offending net(s)
+  wires: string[]; // ids of the wires, then cables, on the offending net(s)
   estimate: boolean; // a figure in the text is an estimate
 };
 

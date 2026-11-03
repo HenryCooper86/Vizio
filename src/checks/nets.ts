@@ -8,6 +8,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
 
 export type NetPin = { ref: PinRef; def: PinDef; partType: string };
+// wireIds: ids of the wires on the net, then the cables (wires first).
 export type Net = { id: string; pins: NetPin[]; wireIds: string[] };
 export type NetVolts = {
   volts: number;
@@ -51,8 +52,10 @@ function partInfos(d: Design): PartInfo[] {
 }
 
 /**
- * Union-find over wires and each part's tie groups. A net is every pin joined
- * to at least one wired pin; unwired, untied pins are in no net.
+ * Union-find over wires, cables and each part's tie groups. A net is every pin
+ * joined to at least one wired pin; unwired, untied pins are in no net. A cable
+ * joins the line pins with the same line name on its two ports; a line with no
+ * partner stays unjoined. Ends on missing parts or ports are ignored.
  */
 export function buildNets(d: Design): Net[] {
   const infos = partInfos(d);
@@ -86,6 +89,29 @@ export function buildNets(d: Design): Net[] {
     for (const k of ends) wired.add(k);
     if (ends.length === 2) union(ends[0], ends[1]);
   }
+  const portLines = (r: { part: string; port: string }) => {
+    const info = infos.find((p) => p.id === r.part);
+    const lines = new Map<string, string>(); // line name → pin key
+    for (const pin of info?.pins ?? [])
+      if (pin.port?.id === r.port)
+        lines.set(pin.port.line, pinKey({ part: r.part, pin: pin.id }));
+    return lines;
+  };
+  const cableEnds = new Map<string, string[]>(); // cable id → joined pin keys
+  for (const c of d.cables) {
+    const la = portLines(c.a);
+    const lb = portLines(c.b);
+    const keys: string[] = [];
+    for (const [line, ka] of la) {
+      const kb = lb.get(line);
+      if (!kb) continue;
+      wired.add(ka);
+      wired.add(kb);
+      union(ka, kb);
+      keys.push(ka);
+    }
+    if (keys.length) cableEnds.set(c.id, keys);
+  }
   for (const p of infos) {
     for (const group of p.def.ties ?? []) {
       const keys = group
@@ -114,6 +140,10 @@ export function buildNets(d: Design): Net[] {
   for (const w of d.wires) {
     const end = [pinKey(w.a), pinKey(w.b)].find((k) => known.has(k));
     if (end) byRoot.get(find(end))!.wireIds.push(w.id);
+  }
+  for (const c of d.cables) {
+    for (const root of new Set((cableEnds.get(c.id) ?? []).map(find)))
+      byRoot.get(root)!.wireIds.push(c.id);
   }
   return [...byRoot.values()];
 }

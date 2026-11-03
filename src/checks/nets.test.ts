@@ -1,9 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { addPart, addWire, setSetting } from "../design/commands";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addPart, addWire, deleteCable, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design, PinRef } from "../design/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
 import type { Net, PowerState } from "./nets";
+import {
+  builder as portBuilder,
+  installTestPorts,
+  removeTestPorts,
+} from "./testing";
 
 // Small builder over the design commands so each test reads as a wiring list.
 function builder() {
@@ -356,5 +361,67 @@ describe("analyzePower", () => {
     expect(v3?.volts).toBe(3.3);
     expect(sourceKeys(v3)).toEqual([`${esp}:3v3`]);
     expect(power.levels.get(`${ls}:lv1`)).toBe(3.3);
+  });
+});
+
+describe("cables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  it("a cable joins matching lines only", () => {
+    const b = portBuilder();
+    const s = b.add("test-supply");
+    const l = b.add("test-load");
+    b.cable([s, "usb"], [l, "usb"]);
+    const nets = buildNets(b.design);
+    const of = (part: string, pin: string) =>
+      nets.find((n) => n.pins.some((p) => pinKey(p.ref) === `${part}:${pin}`));
+    const vbus = of(s, "usb-vbus");
+    const gnd = of(s, "usb-gnd");
+    expect(vbus?.pins.map((p) => pinKey(p.ref)).sort()).toEqual(
+      [`${s}:usb-vbus`, `${l}:usb-vbus`].sort(),
+    );
+    expect(gnd?.pins.map((p) => pinKey(p.ref)).sort()).toEqual(
+      [`${s}:usb-gnd`, `${l}:usb-gnd`].sort(),
+    );
+    expect(vbus).not.toBe(gnd);
+    expect(nets).toHaveLength(2);
+  });
+
+  it("a supply powers a load through a cable", () => {
+    const b = portBuilder();
+    const s = b.add("test-supply");
+    const l = b.add("test-load");
+    b.cable([s, "usb"], [l, "usb"]);
+    const nets = buildNets(b.design);
+    const power = analyzePower(b.design, nets);
+    expect(power.poweredParts.has(l)).toBe(true);
+    expect(voltsOn(nets, power, ref(l, "usb-vbus"))).toBeDefined();
+  });
+
+  it("unplugging the cable unpowers the load", () => {
+    const b = portBuilder();
+    const s = b.add("test-supply");
+    const l = b.add("test-load");
+    const c = b.cable([s, "usb"], [l, "usb"]);
+    const d = deleteCable(b.design, c);
+    const nets = buildNets(d);
+    expect(nets).toEqual([]);
+    expect(analyzePower(d, nets).poweredParts.has(l)).toBe(false);
+  });
+
+  it("net.wireIds lists the cable", () => {
+    const b = portBuilder();
+    const s = b.add("test-supply");
+    const l = b.add("test-load");
+    const c = b.cable([s, "usb"], [l, "usb"]);
+    const w = b.wire([s, "out"], [l, "gnd"]);
+    const nets = buildNets(b.design);
+    const vbus = nets.find((n) =>
+      n.pins.some((p) => p.ref.pin === "usb-vbus"),
+    )!;
+    expect(vbus.wireIds).toEqual([c]);
+    const out = nets.find((n) => n.pins.some((p) => p.ref.pin === "out"))!;
+    expect(out.wireIds).toEqual([w]);
   });
 });
