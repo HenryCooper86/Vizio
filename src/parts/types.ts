@@ -1,6 +1,8 @@
 // Part data model. Every later layer (warning rules, pin table, diagram) reads
 // these types. A part is one data file in ./defs with no new code needed.
 
+import type { PortType } from "./ports";
+
 /** A number taken from a document. `source` must be one of the part's `sources`. */
 export type Figure = { value: number; source: string; estimate?: boolean };
 
@@ -38,6 +40,16 @@ export type PinDef = {
   powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
   required?: boolean; // must be connected for the part to work (rule 7)
   needs?: Capability[]; // input: capabilities the connected board pin must have
+  port?: { id: string; line: string }; // a line inside port `id` (e.g. "vbus"); never drawn on an edge, takes no wire
+};
+
+/** A socket a cable plugs into. One cable per port. */
+export type PortDef = {
+  id: string;
+  label: string; // as printed: "CAM 0", "USB-C power"
+  type: PortType;
+  required?: boolean; // the part can't work without this cable
+  worksWith?: string[]; // board part ids the maker documents this accessory for; absent = any board
 };
 
 export type SettingDef =
@@ -84,6 +96,7 @@ export type PartDef = {
   settings?: SettingDef[];
   ties?: string[][]; // pin ids internally connected (e.g. all GND pins)
   pins: PinDef[] | ((s: SettingValues) => PinDef[]);
+  ports?: PortDef[]; // static, not setting-dependent
   alwaysPowered?: boolean; // batteries
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
 };

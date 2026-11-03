@@ -1,4 +1,5 @@
 import { CATALOG, getPart, searchParts } from "./catalog";
+import { CABLE_TYPES, PORT_TYPE_LABEL } from "./ports";
 import {
   defaultSettings,
   resolvePins,
@@ -967,5 +968,74 @@ describe("review fixes", () => {
     expect(label("gpio8")).toBe("SD1 (GPIO8)");
     expect(label("gpio7")).toBe("SD0 (GPIO7)");
     expect(getPart("esp32-devkitc")!.description).toContain("ESP32-WROOM-32E");
+  });
+});
+
+describe("ports", () => {
+  const withPorts = CATALOG.filter((p) => p.ports?.length);
+
+  it("port ids are unique per part and never collide with pin ids", () => {
+    for (const part of withPorts) {
+      const ids = part.ports!.map((p) => p.id);
+      expect(new Set(ids).size, part.id).toBe(ids.length);
+      for (const s of settingsCombos(part)) {
+        const pinIds = new Set(resolvePins(part, s).map((p) => p.id));
+        for (const id of ids)
+          expect(pinIds.has(id), `${part.id}/${id}`).toBe(false);
+      }
+    }
+  });
+
+  it("every port line pin names an existing port, and no port line pin has a side-only role", () => {
+    const roles = ["ground", "power-in", "power-out", "power-rail"];
+    for (const part of CATALOG) {
+      const portIds = new Set((part.ports ?? []).map((p) => p.id));
+      for (const s of settingsCombos(part)) {
+        for (const pin of resolvePins(part, s)) {
+          if (!pin.port) continue;
+          expect(portIds.has(pin.port.id), `${part.id}/${pin.id}`).toBe(true);
+          expect(roles, `${part.id}/${pin.id}`).toContain(pin.kind);
+        }
+      }
+    }
+  });
+
+  it("no part has both bottom-side pins and ports", () => {
+    for (const part of withPorts) {
+      for (const s of settingsCombos(part)) {
+        const bottom = resolvePins(part, s).filter(
+          (p) => !p.port && p.side === "bottom",
+        );
+        expect(
+          bottom.map((p) => p.id),
+          part.id,
+        ).toEqual([]);
+      }
+    }
+  });
+
+  it("every cable type joins known port types, has a source, and inBoxWith names catalog parts", () => {
+    for (const cable of CABLE_TYPES) {
+      for (const end of cable.ends) {
+        expect(PORT_TYPE_LABEL[end], `${cable.id}/${end}`).toBeTruthy();
+      }
+      expect(cable.sources.length, cable.id).toBeGreaterThan(0);
+      for (const url of cable.sources) expect(url).toMatch(/^https?:\/\//);
+      for (const id of cable.inBoxWith) {
+        expect(getPart(id), `${cable.id}/${id}`).toBeDefined();
+      }
+    }
+  });
+
+  it("worksWith names catalog boards", () => {
+    for (const part of withPorts) {
+      for (const port of part.ports!) {
+        for (const id of port.worksWith ?? []) {
+          expect(getPart(id)?.category, `${part.id}/${port.id}/${id}`).toBe(
+            "Boards",
+          );
+        }
+      }
+    }
   });
 });
