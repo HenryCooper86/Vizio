@@ -23,10 +23,12 @@ import {
 // https://documentation.espressif.com/esp32_datasheet_en.pdf). A level above
 // it is a 5 V-class level for this rule.
 const HIGH = 3.6;
-// R8: a pin takes up to its own level plus the same 0.3 V margin. That is the
-// datasheet figure for a 3.3 V pin (3.6 V, as above), and a generic one for any
-// other level (2.1 V for a 1.8 V pin), so warnings there say "may".
+// R8: a pin below the 3.3 V class (a 1.8 V pin) takes up to its own level plus
+// the same 0.3 V margin, a generic figure (2.1 V for a 1.8 V pin), so warnings
+// there say "may". A pin above LOW_CLASS keeps the firm 3.6 V limit, as in
+// version 1.
 const MARGIN = 0.3;
+const LOW_CLASS = 2.5;
 const SHIFTER = "level-shifter-bss138";
 
 type Source = { pin: NetPin; volts: number; estimate: boolean };
@@ -35,7 +37,8 @@ type Limit = { volts: number; estimate: boolean };
 /** The highest level a victim pin can take, and whether that's an estimate. */
 function limitOf(ctx: RuleContext, victim: NetPin): Limit {
   const own = ctx.power.levels.get(pinKey(victim.ref));
-  if (own === undefined || own === 3.3) return { volts: HIGH, estimate: false };
+  if (own === undefined || own > LOW_CLASS)
+    return { volts: HIGH, estimate: false };
   return { volts: own + MARGIN, estimate: true };
 }
 

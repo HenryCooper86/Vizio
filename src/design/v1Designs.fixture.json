@@ -1,0 +1,1560 @@
+{
+  "generatedFrom": "46bbffa",
+  "cases": [
+    {
+      "design": {
+        "schema": 1,
+        "id": "v1-uno-car",
+        "name": "v1-uno-car",
+        "createdAt": "2026-11-01T10:00:00.000Z",
+        "updatedAt": "2026-11-01T10:00:00.000Z",
+        "prices": {},
+        "parts": [
+          {
+            "id": "uno",
+            "type": "arduino-uno-r3",
+            "name": "uno",
+            "x": 400,
+            "y": 40,
+            "settings": {
+              "usb": true
+            }
+          },
+          {
+            "id": "drv",
+            "type": "l298n",
+            "name": "drv",
+            "x": 40,
+            "y": 40,
+            "settings": {
+              "reg5v": true,
+              "enJumpers": false
+            }
+          },
+          {
+            "id": "m1",
+            "type": "tt-gear-motor",
+            "name": "m1",
+            "x": 40,
+            "y": 400,
+            "settings": {}
+          },
+          {
+            "id": "m2",
+            "type": "tt-gear-motor",
+            "name": "m2",
+            "x": 40,
+            "y": 500,
+            "settings": {}
+          },
+          {
+            "id": "m3",
+            "type": "tt-gear-motor",
+            "name": "m3",
+            "x": 40,
+            "y": 600,
+            "settings": {}
+          },
+          {
+            "id": "pack6",
+            "type": "aa-pack-6",
+            "name": "pack6",
+            "x": 40,
+            "y": 700,
+            "settings": {
+              "cells": "nimh"
+            }
+          },
+          {
+            "id": "ir1",
+            "type": "tcrt5000",
+            "name": "ir1",
+            "x": 700,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "ir2",
+            "type": "tcrt5000",
+            "name": "ir2",
+            "x": 700,
+            "y": 200,
+            "settings": {}
+          },
+          {
+            "id": "bat",
+            "type": "lipo-2s",
+            "name": "bat",
+            "x": 700,
+            "y": 400,
+            "settings": {}
+          },
+          {
+            "id": "buck",
+            "type": "lm2596",
+            "name": "buck",
+            "x": 900,
+            "y": 400,
+            "settings": {
+              "outVolts": 3
+            }
+          },
+          {
+            "id": "tb",
+            "type": "tb6612fng",
+            "name": "tb",
+            "x": 1100,
+            "y": 400,
+            "settings": {}
+          },
+          {
+            "id": "ls",
+            "type": "level-shifter-bss138",
+            "name": "ls",
+            "x": 700,
+            "y": 700,
+            "settings": {}
+          },
+          {
+            "id": "esp",
+            "type": "esp32-devkitc",
+            "name": "esp",
+            "x": 1100,
+            "y": 40,
+            "settings": {
+              "usb": true
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "a": {
+              "part": "pack6",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "drv",
+              "pin": "vs"
+            }
+          },
+          {
+            "id": "w2",
+            "a": {
+              "part": "pack6",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "drv",
+              "pin": "gnd"
+            }
+          },
+          {
+            "id": "w3",
+            "a": {
+              "part": "drv",
+              "pin": "gnd"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w4",
+            "a": {
+              "part": "drv",
+              "pin": "out1"
+            },
+            "b": {
+              "part": "m1",
+              "pin": "m1"
+            }
+          },
+          {
+            "id": "w5",
+            "a": {
+              "part": "drv",
+              "pin": "out2"
+            },
+            "b": {
+              "part": "m1",
+              "pin": "m2"
+            }
+          },
+          {
+            "id": "w6",
+            "a": {
+              "part": "drv",
+              "pin": "out3"
+            },
+            "b": {
+              "part": "m2",
+              "pin": "m1"
+            }
+          },
+          {
+            "id": "w7",
+            "a": {
+              "part": "drv",
+              "pin": "out4"
+            },
+            "b": {
+              "part": "m2",
+              "pin": "m2"
+            }
+          },
+          {
+            "id": "w8",
+            "a": {
+              "part": "drv",
+              "pin": "ena"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d5"
+            }
+          },
+          {
+            "id": "w9",
+            "a": {
+              "part": "drv",
+              "pin": "in1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d7"
+            }
+          },
+          {
+            "id": "w10",
+            "a": {
+              "part": "drv",
+              "pin": "in2"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d8"
+            }
+          },
+          {
+            "id": "w11",
+            "a": {
+              "part": "drv",
+              "pin": "in3"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d9"
+            }
+          },
+          {
+            "id": "w12",
+            "a": {
+              "part": "drv",
+              "pin": "in4"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d10"
+            }
+          },
+          {
+            "id": "w13",
+            "a": {
+              "part": "drv",
+              "pin": "enb"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d4"
+            }
+          },
+          {
+            "id": "w14",
+            "a": {
+              "part": "m3",
+              "pin": "m1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d6"
+            }
+          },
+          {
+            "id": "w15",
+            "a": {
+              "part": "ir1",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w16",
+            "a": {
+              "part": "ir1",
+              "pin": "gnd"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd2"
+            }
+          },
+          {
+            "id": "w17",
+            "a": {
+              "part": "ir1",
+              "pin": "do"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d2"
+            }
+          },
+          {
+            "id": "w18",
+            "a": {
+              "part": "ir2",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w19",
+            "a": {
+              "part": "ir2",
+              "pin": "do"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d2"
+            }
+          },
+          {
+            "id": "w20",
+            "a": {
+              "part": "bat",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_plus"
+            }
+          },
+          {
+            "id": "w21",
+            "a": {
+              "part": "bat",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "in_minus"
+            }
+          },
+          {
+            "id": "w22",
+            "a": {
+              "part": "tb",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "out_plus"
+            }
+          },
+          {
+            "id": "w23",
+            "a": {
+              "part": "tb",
+              "pin": "gnd1"
+            },
+            "b": {
+              "part": "buck",
+              "pin": "out_minus"
+            }
+          },
+          {
+            "id": "w24",
+            "a": {
+              "part": "tb",
+              "pin": "ain1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d11"
+            }
+          },
+          {
+            "id": "w25",
+            "a": {
+              "part": "ls",
+              "pin": "hv"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w26",
+            "a": {
+              "part": "ls",
+              "pin": "lv"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "3v3"
+            }
+          },
+          {
+            "id": "w27",
+            "a": {
+              "part": "ls",
+              "pin": "gnd1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd3"
+            }
+          },
+          {
+            "id": "w28",
+            "a": {
+              "part": "ls",
+              "pin": "gnd2"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w29",
+            "a": {
+              "part": "ls",
+              "pin": "hv1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d12"
+            }
+          },
+          {
+            "id": "w30",
+            "a": {
+              "part": "ls",
+              "pin": "lv1"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio18"
+            }
+          },
+          {
+            "id": "w31",
+            "a": {
+              "part": "esp",
+              "pin": "gpio19"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d13"
+            }
+          },
+          {
+            "id": "w32",
+            "a": {
+              "part": "ir1",
+              "pin": "ao"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio4"
+            }
+          }
+        ]
+      },
+      "warnings": [
+        {
+          "id": "motor-on-pin:m3:m1,uno:d6",
+          "rule": "motor-on-pin",
+          "severity": "problem",
+          "what": "m3's M+ is wired straight to uno's D6.",
+          "why": "D6 can supply only 20 mA, far too little for a motor, and the board may be damaged.",
+          "fix": "Put an L298N motor driver between them: wire D6 → IN1 and OUT1 → M+, and power the driver from a battery.",
+          "estimate": false,
+          "parts": ["m3", "uno"],
+          "wires": ["w14"]
+        },
+        {
+          "id": "voltage-mismatch:esp:gpio19,uno:d13",
+          "rule": "voltage-mismatch",
+          "severity": "problem",
+          "what": "If uno's D13 sends signals to esp's IO19, its 5 V level may damage esp.",
+          "why": "Either pin may be set as an output in code, and esp's pins can't take 5 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D13 → HV1 and LV1 → IO19, with HV on 5 V and LV on 3.3 V.",
+          "parts": ["uno", "esp"],
+          "wires": ["w31"],
+          "estimate": false
+        },
+        {
+          "id": "voltage-mismatch:esp:gpio4,ir1:ao",
+          "rule": "voltage-mismatch",
+          "severity": "problem",
+          "what": "ir1's AO sends 5 V into esp's IO4, which can't take 5 V.",
+          "why": "Too much voltage can permanently damage IO4, or the whole esp.",
+          "fix": "Put the Logic level shifter (4-channel) between them: AO → HV1 and LV1 → IO4, with HV on 5 V and LV on 3.3 V.",
+          "parts": ["ir1", "esp"],
+          "wires": ["w32"],
+          "estimate": false
+        },
+        {
+          "id": "voltage-mismatch:tb:ain1,uno:d11",
+          "rule": "voltage-mismatch",
+          "severity": "problem",
+          "what": "uno's D11 sends 5 V into tb's AIN1, which can't take 5 V.",
+          "why": "Too much voltage can permanently damage AIN1, or the whole tb.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D11 → HV1 and LV1 → AIN1, with HV on 5 V and LV on 3 V.",
+          "parts": ["uno", "tb"],
+          "wires": ["w24"],
+          "estimate": false
+        },
+        {
+          "id": "missing-ground:tb,uno",
+          "rule": "missing-ground",
+          "severity": "problem",
+          "what": "uno and tb share a signal wire but no ground.",
+          "why": "A signal is measured against ground, so without a shared ground the parts can't read each other and may act at random.",
+          "fix": "Connect a GND pin on uno to a GND pin on tb.",
+          "parts": ["uno", "tb"],
+          "wires": ["w24"],
+          "estimate": false
+        },
+        {
+          "id": "outputs-fighting:ir1:do,ir2:do",
+          "rule": "outputs-fighting",
+          "severity": "problem",
+          "what": "ir1's DO and ir2's DO are outputs wired together.",
+          "why": "When one drives the wire high and another drives it low, the signal can't be read and the parts may be damaged.",
+          "fix": "Give each output its own board pin: move ir2's DO to A0 on uno.",
+          "parts": ["ir1", "ir2"],
+          "wires": ["w17", "w19"],
+          "estimate": false
+        },
+        {
+          "id": "pin-capability:drv:enb,uno:d4",
+          "rule": "pin-capability",
+          "severity": "problem",
+          "what": "drv's ENB is on uno's D4, which isn't a PWM pin.",
+          "why": "drv needs a pulse signal (PWM) on ENB, and D4 can't make one.",
+          "fix": "Move the wire to a PWM pin: D3.",
+          "parts": ["drv", "uno"],
+          "wires": ["w13"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:ir2",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "ir2 still needs: GND.",
+          "why": "ir2 won't work until this pin is connected.",
+          "fix": "Wire GND to a GND pin.",
+          "parts": ["ir2"],
+          "wires": ["w18", "w19"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:m3",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "m3 still needs: M−.",
+          "why": "m3 won't work until this pin is connected.",
+          "fix": "Wire M− to a motor driver's output.",
+          "parts": ["m3"],
+          "wires": ["w14"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:tb",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "tb still needs: VM, PWMA, AIN2, STBY, BIN1, BIN2, PWMB.",
+          "why": "tb won't work until these pins are connected.",
+          "fix": "Wire VM to a power source and PWMA, AIN2, STBY, BIN1, BIN2 and PWMB to board pins.",
+          "parts": ["tb"],
+          "wires": ["w22", "w23", "w24"],
+          "estimate": false
+        }
+      ],
+      "boxes": {
+        "uno": {
+          "width": 320,
+          "pins": [
+            ["aref", "top", 10, 0],
+            ["gnd3", "top", 30, 0],
+            ["d13", "top", 50, 0],
+            ["d12", "top", 70, 0],
+            ["d11", "top", 90, 0],
+            ["d10", "top", 110, 0],
+            ["d9", "top", 130, 0],
+            ["d8", "top", 150, 0],
+            ["d7", "top", 170, 0],
+            ["d6", "top", 190, 0],
+            ["d5", "top", 210, 0],
+            ["d4", "top", 230, 0],
+            ["d3", "top", 250, 0],
+            ["d2", "top", 270, 0],
+            ["d1", "top", 290, 0],
+            ["d0", "top", 310, 0],
+            ["ioref", "bottom", 10, 88],
+            ["reset", "bottom", 30, 88],
+            ["3v3", "bottom", 50, 88],
+            ["5v", "bottom", 70, 88],
+            ["gnd1", "bottom", 90, 88],
+            ["gnd2", "bottom", 110, 88],
+            ["vin", "bottom", 130, 88],
+            ["a0", "bottom", 150, 88],
+            ["a1", "bottom", 170, 88],
+            ["a2", "bottom", 190, 88],
+            ["a3", "bottom", 210, 88],
+            ["a4", "bottom", 230, 88],
+            ["a5", "bottom", 250, 88]
+          ]
+        },
+        "drv": {
+          "width": 180,
+          "pins": [
+            ["vs", "bottom", 10, 96],
+            ["gnd", "bottom", 30, 96],
+            ["5v", "bottom", 50, 96],
+            ["ena", "bottom", 70, 96],
+            ["in1", "bottom", 90, 96],
+            ["in2", "bottom", 110, 96],
+            ["in3", "bottom", 130, 96],
+            ["in4", "bottom", 150, 96],
+            ["enb", "bottom", 170, 96],
+            ["out1", "left", 0, 46],
+            ["out2", "left", 0, 66],
+            ["out3", "right", 180, 46],
+            ["out4", "right", 180, 66]
+          ]
+        },
+        "m1": {
+          "width": 168,
+          "pins": [
+            ["m1", "left", 0, 46],
+            ["m2", "left", 0, 66]
+          ]
+        },
+        "m2": {
+          "width": 168,
+          "pins": [
+            ["m1", "left", 0, 46],
+            ["m2", "left", 0, 66]
+          ]
+        },
+        "m3": {
+          "width": 168,
+          "pins": [
+            ["m1", "left", 0, 46],
+            ["m2", "left", 0, 66]
+          ]
+        },
+        "pack6": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "ir1": {
+          "width": 168,
+          "pins": [
+            ["vcc", "bottom", 10, 56],
+            ["gnd", "bottom", 30, 56],
+            ["do", "bottom", 50, 56],
+            ["ao", "bottom", 70, 56]
+          ]
+        },
+        "ir2": {
+          "width": 168,
+          "pins": [
+            ["vcc", "bottom", 10, 56],
+            ["gnd", "bottom", 30, 56],
+            ["do", "bottom", 50, 56],
+            ["ao", "bottom", 70, 56]
+          ]
+        },
+        "bat": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "buck": {
+          "width": 168,
+          "pins": [
+            ["in_plus", "left", 0, 46],
+            ["in_minus", "left", 0, 66],
+            ["out_plus", "right", 168, 46],
+            ["out_minus", "right", 168, 66]
+          ]
+        },
+        "tb": {
+          "width": 168,
+          "pins": [
+            ["pwma", "left", 0, 46],
+            ["ain2", "left", 0, 66],
+            ["ain1", "left", 0, 86],
+            ["stby", "left", 0, 106],
+            ["bin1", "left", 0, 126],
+            ["bin2", "left", 0, 146],
+            ["pwmb", "left", 0, 166],
+            ["gnd3", "left", 0, 186],
+            ["vm", "right", 168, 46],
+            ["vcc", "right", 168, 66],
+            ["gnd1", "right", 168, 86],
+            ["gnd2", "right", 168, 106],
+            ["ao1", "right", 168, 126],
+            ["ao2", "right", 168, 146],
+            ["bo2", "right", 168, 166],
+            ["bo1", "right", 168, 186]
+          ]
+        },
+        "ls": {
+          "width": 168,
+          "pins": [
+            ["lv1", "left", 0, 46],
+            ["lv2", "left", 0, 66],
+            ["lv", "left", 0, 86],
+            ["gnd2", "left", 0, 106],
+            ["lv3", "left", 0, 126],
+            ["lv4", "left", 0, 146],
+            ["hv1", "right", 168, 46],
+            ["hv2", "right", 168, 66],
+            ["hv", "right", 168, 86],
+            ["gnd1", "right", 168, 106],
+            ["hv3", "right", 168, 126],
+            ["hv4", "right", 168, 146]
+          ]
+        },
+        "esp": {
+          "width": 200,
+          "pins": [
+            ["3v3", "left", 0, 58],
+            ["en", "left", 0, 78],
+            ["gnd1", "left", 0, 98],
+            ["5v", "left", 0, 118],
+            ["gpio36", "left", 0, 138],
+            ["gpio39", "left", 0, 158],
+            ["gpio34", "left", 0, 178],
+            ["gpio35", "left", 0, 198],
+            ["gpio32", "left", 0, 218],
+            ["gpio33", "left", 0, 238],
+            ["gpio25", "left", 0, 258],
+            ["gpio26", "left", 0, 278],
+            ["gpio27", "left", 0, 298],
+            ["gpio14", "left", 0, 318],
+            ["gpio12", "left", 0, 338],
+            ["gpio13", "left", 0, 358],
+            ["gpio9", "left", 0, 378],
+            ["gpio10", "left", 0, 398],
+            ["gpio11", "left", 0, 418],
+            ["gnd2", "right", 200, 58],
+            ["gnd3", "right", 200, 78],
+            ["gpio23", "right", 200, 98],
+            ["gpio22", "right", 200, 118],
+            ["gpio1", "right", 200, 138],
+            ["gpio3", "right", 200, 158],
+            ["gpio21", "right", 200, 178],
+            ["gpio19", "right", 200, 198],
+            ["gpio18", "right", 200, 218],
+            ["gpio5", "right", 200, 238],
+            ["gpio17", "right", 200, 258],
+            ["gpio16", "right", 200, 278],
+            ["gpio4", "right", 200, 298],
+            ["gpio0", "right", 200, 318],
+            ["gpio2", "right", 200, 338],
+            ["gpio15", "right", 200, 358],
+            ["gpio8", "right", 200, 378],
+            ["gpio7", "right", 200, 398],
+            ["gpio6", "right", 200, 418]
+          ]
+        }
+      }
+    },
+    {
+      "design": {
+        "schema": 1,
+        "id": "v1-bench",
+        "name": "v1-bench",
+        "createdAt": "2026-11-01T10:00:00.000Z",
+        "updatedAt": "2026-11-01T10:00:00.000Z",
+        "prices": {},
+        "parts": [
+          {
+            "id": "esp",
+            "type": "esp32-devkitc",
+            "name": "esp",
+            "x": 40,
+            "y": 40,
+            "settings": {
+              "usb": false
+            }
+          },
+          {
+            "id": "uno",
+            "type": "arduino-uno-r3",
+            "name": "uno",
+            "x": 400,
+            "y": 40,
+            "settings": {
+              "usb": false
+            }
+          },
+          {
+            "id": "lipo",
+            "type": "lipo-2s",
+            "name": "lipo",
+            "x": 40,
+            "y": 600,
+            "settings": {}
+          },
+          {
+            "id": "pack4",
+            "type": "aa-pack-4",
+            "name": "pack4",
+            "x": 400,
+            "y": 600,
+            "settings": {
+              "cells": "alkaline"
+            }
+          },
+          {
+            "id": "servo",
+            "type": "sg90",
+            "name": "servo",
+            "x": 700,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "arm",
+            "type": "mg996r",
+            "name": "arm",
+            "x": 700,
+            "y": 200,
+            "settings": {}
+          },
+          {
+            "id": "drv",
+            "type": "l298n",
+            "name": "drv",
+            "x": 700,
+            "y": 400,
+            "settings": {
+              "reg5v": true,
+              "enJumpers": true
+            }
+          },
+          {
+            "id": "sonar",
+            "type": "hc-sr04",
+            "name": "sonar",
+            "x": 1000,
+            "y": 40,
+            "settings": {}
+          },
+          {
+            "id": "imu",
+            "type": "mpu6050-gy521",
+            "name": "imu",
+            "x": 1000,
+            "y": 200,
+            "settings": {}
+          },
+          {
+            "id": "ir",
+            "type": "tcrt5000",
+            "name": "ir",
+            "x": 1000,
+            "y": 400,
+            "settings": {}
+          },
+          {
+            "id": "ls",
+            "type": "level-shifter-bss138",
+            "name": "ls",
+            "x": 1000,
+            "y": 600,
+            "settings": {}
+          },
+          {
+            "id": "motor",
+            "type": "tt-gear-motor",
+            "name": "motor",
+            "x": 700,
+            "y": 700,
+            "settings": {}
+          },
+          {
+            "id": "pi",
+            "type": "raspberry-pi-5",
+            "name": "pi",
+            "x": 1300,
+            "y": 40,
+            "settings": {
+              "usb": true
+            }
+          }
+        ],
+        "wires": [
+          {
+            "id": "w1",
+            "a": {
+              "part": "lipo",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w2",
+            "a": {
+              "part": "lipo",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gnd2"
+            }
+          },
+          {
+            "id": "w3",
+            "a": {
+              "part": "pack4",
+              "pin": "plus"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "vin"
+            }
+          },
+          {
+            "id": "w4",
+            "a": {
+              "part": "pack4",
+              "pin": "minus"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w5",
+            "a": {
+              "part": "servo",
+              "pin": "signal"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio34"
+            }
+          },
+          {
+            "id": "w6",
+            "a": {
+              "part": "servo",
+              "pin": "vplus"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w7",
+            "a": {
+              "part": "servo",
+              "pin": "gnd"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gnd1"
+            }
+          },
+          {
+            "id": "w8",
+            "a": {
+              "part": "arm",
+              "pin": "signal"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d3"
+            }
+          },
+          {
+            "id": "w9",
+            "a": {
+              "part": "arm",
+              "pin": "vplus"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w10",
+            "a": {
+              "part": "drv",
+              "pin": "in1"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio25"
+            }
+          },
+          {
+            "id": "w11",
+            "a": {
+              "part": "drv",
+              "pin": "out1"
+            },
+            "b": {
+              "part": "motor",
+              "pin": "m1"
+            }
+          },
+          {
+            "id": "w12",
+            "a": {
+              "part": "sonar",
+              "pin": "echo"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio26"
+            }
+          },
+          {
+            "id": "w13",
+            "a": {
+              "part": "sonar",
+              "pin": "trig"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio27"
+            }
+          },
+          {
+            "id": "w14",
+            "a": {
+              "part": "sonar",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w15",
+            "a": {
+              "part": "sonar",
+              "pin": "gnd"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd2"
+            }
+          },
+          {
+            "id": "w16",
+            "a": {
+              "part": "imu",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "5v"
+            }
+          },
+          {
+            "id": "w17",
+            "a": {
+              "part": "imu",
+              "pin": "gnd"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd3"
+            }
+          },
+          {
+            "id": "w18",
+            "a": {
+              "part": "imu",
+              "pin": "sda"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "a4"
+            }
+          },
+          {
+            "id": "w19",
+            "a": {
+              "part": "imu",
+              "pin": "scl"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "a5"
+            }
+          },
+          {
+            "id": "w20",
+            "a": {
+              "part": "ir",
+              "pin": "vcc"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "3v3"
+            }
+          },
+          {
+            "id": "w21",
+            "a": {
+              "part": "ir",
+              "pin": "do"
+            },
+            "b": {
+              "part": "esp",
+              "pin": "gpio32"
+            }
+          },
+          {
+            "id": "w22",
+            "a": {
+              "part": "ls",
+              "pin": "lv"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "3v3"
+            }
+          },
+          {
+            "id": "w23",
+            "a": {
+              "part": "ls",
+              "pin": "hv1"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d2"
+            }
+          },
+          {
+            "id": "w24",
+            "a": {
+              "part": "pi",
+              "pin": "pin8"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "d0"
+            }
+          },
+          {
+            "id": "w25",
+            "a": {
+              "part": "pi",
+              "pin": "pin6"
+            },
+            "b": {
+              "part": "uno",
+              "pin": "gnd2"
+            }
+          }
+        ]
+      },
+      "warnings": [
+        {
+          "id": "voltage-mismatch:esp:gpio26,sonar:echo",
+          "rule": "voltage-mismatch",
+          "severity": "problem",
+          "what": "sonar's Echo sends 5 V into esp's IO26, which can't take 5 V.",
+          "why": "Too much voltage can permanently damage IO26, or the whole esp.",
+          "fix": "Put the Logic level shifter (4-channel) between them: Echo → HV1 and LV1 → IO26, with HV on 5 V and LV on 3.3 V.",
+          "parts": ["sonar", "esp"],
+          "wires": ["w12"],
+          "estimate": false
+        },
+        {
+          "id": "voltage-mismatch:pi:pin8,uno:d0",
+          "rule": "voltage-mismatch",
+          "severity": "problem",
+          "what": "If uno's D0 sends signals to pi's GPIO14 (pin 8), its 5 V level may damage pi.",
+          "why": "Either pin may be set as an output in code, and pi's pins can't take 5 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D0 → HV1 and LV1 → GPIO14 (pin 8), with HV on 5 V and LV on 3.3 V.",
+          "parts": ["uno", "pi"],
+          "wires": ["w24"],
+          "estimate": false
+        },
+        {
+          "id": "power-wrong-place:esp:5v,lipo:plus,servo:vplus",
+          "rule": "power-wrong-place",
+          "severity": "problem",
+          "what": "lipo's + (up to 8.4 V) is wired to esp's 5V and servo's V+, which can't take that much.",
+          "why": "Too much voltage may permanently damage esp and servo.",
+          "fix": "Put the LM2596 buck converter between them, set to 5 V: + → IN+ and OUT+ → 5V.",
+          "parts": ["lipo", "esp", "servo"],
+          "wires": ["w1", "w6"],
+          "estimate": true
+        },
+        {
+          "id": "power-wrong-place:pack4:plus,uno:vin",
+          "rule": "power-wrong-place",
+          "severity": "problem",
+          "what": "pack4's + gives 6 V, which may be too low for uno's VIN: it needs at least 7 V.",
+          "why": "With too little voltage, uno may not start, or may reset at random.",
+          "fix": "Move this wire to lipo's +, which gives 7.4 V.",
+          "parts": ["pack4", "uno"],
+          "wires": ["w3"],
+          "estimate": false
+        },
+        {
+          "id": "too-much-current:arm:vplus,imu:vcc,sonar:vcc,uno:5v",
+          "rule": "too-much-current",
+          "severity": "problem",
+          "what": "3 parts on uno's 5V can draw up to about 2,525 mA together, more than it can supply.",
+          "why": "uno's 5V can supply about 120 mA, and drawing more may make parts reset or damage uno.",
+          "fix": "Power arm from its own supply that can give at least 2,500 mA, and join its ground to uno's GND.",
+          "parts": ["uno", "arm", "sonar", "imu"],
+          "wires": ["w9", "w14", "w16"],
+          "estimate": true
+        },
+        {
+          "id": "missing-ground:esp,sonar",
+          "rule": "missing-ground",
+          "severity": "problem",
+          "what": "esp and sonar share a signal wire but no ground.",
+          "why": "A signal is measured against ground, so without a shared ground the parts can't read each other and may act at random.",
+          "fix": "Connect a GND pin on esp to a GND pin on sonar.",
+          "parts": ["esp", "sonar"],
+          "wires": ["w12", "w13"],
+          "estimate": false
+        },
+        {
+          "id": "pin-capability:esp:gpio34,servo:signal",
+          "rule": "pin-capability",
+          "severity": "problem",
+          "what": "esp's IO34 is input-only, so it can't drive servo's Signal.",
+          "why": "IO34 can read signals but never send them, so servo won't respond.",
+          "fix": "Move the wire to a PWM pin, such as IO4, IO13, IO14, IO16, IO17 or IO18.",
+          "parts": ["servo", "esp"],
+          "wires": ["w5"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:arm",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "arm still needs: GND.",
+          "why": "arm won't work until this pin is connected.",
+          "fix": "Wire GND to a GND pin.",
+          "parts": ["arm"],
+          "wires": ["w8", "w9"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:drv",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "drv still needs: +12V, GND, IN2, IN3, IN4.",
+          "why": "drv won't work until these pins are connected.",
+          "fix": "Wire +12V to a power source, GND to a GND pin and IN2, IN3 and IN4 to board pins.",
+          "parts": ["drv"],
+          "wires": ["w10", "w11"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:ir",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "ir still needs: GND.",
+          "why": "ir won't work until this pin is connected.",
+          "fix": "Wire GND to a GND pin.",
+          "parts": ["ir"],
+          "wires": ["w20", "w21"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:ls",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "ls still needs: HV, GND.",
+          "why": "ls won't work until these pins are connected.",
+          "fix": "Wire HV to a power source and GND to a GND pin.",
+          "parts": ["ls"],
+          "wires": ["w22", "w23"],
+          "estimate": false
+        },
+        {
+          "id": "unfinished:motor",
+          "rule": "unfinished",
+          "severity": "todo",
+          "what": "motor still needs: M−.",
+          "why": "motor won't work until this pin is connected.",
+          "fix": "Wire M− to a motor driver's output.",
+          "parts": ["motor"],
+          "wires": ["w11"],
+          "estimate": false
+        }
+      ],
+      "boxes": {
+        "esp": {
+          "width": 200,
+          "pins": [
+            ["3v3", "left", 0, 58],
+            ["en", "left", 0, 78],
+            ["gnd1", "left", 0, 98],
+            ["5v", "left", 0, 118],
+            ["gpio36", "left", 0, 138],
+            ["gpio39", "left", 0, 158],
+            ["gpio34", "left", 0, 178],
+            ["gpio35", "left", 0, 198],
+            ["gpio32", "left", 0, 218],
+            ["gpio33", "left", 0, 238],
+            ["gpio25", "left", 0, 258],
+            ["gpio26", "left", 0, 278],
+            ["gpio27", "left", 0, 298],
+            ["gpio14", "left", 0, 318],
+            ["gpio12", "left", 0, 338],
+            ["gpio13", "left", 0, 358],
+            ["gpio9", "left", 0, 378],
+            ["gpio10", "left", 0, 398],
+            ["gpio11", "left", 0, 418],
+            ["gnd2", "right", 200, 58],
+            ["gnd3", "right", 200, 78],
+            ["gpio23", "right", 200, 98],
+            ["gpio22", "right", 200, 118],
+            ["gpio1", "right", 200, 138],
+            ["gpio3", "right", 200, 158],
+            ["gpio21", "right", 200, 178],
+            ["gpio19", "right", 200, 198],
+            ["gpio18", "right", 200, 218],
+            ["gpio5", "right", 200, 238],
+            ["gpio17", "right", 200, 258],
+            ["gpio16", "right", 200, 278],
+            ["gpio4", "right", 200, 298],
+            ["gpio0", "right", 200, 318],
+            ["gpio2", "right", 200, 338],
+            ["gpio15", "right", 200, 358],
+            ["gpio8", "right", 200, 378],
+            ["gpio7", "right", 200, 398],
+            ["gpio6", "right", 200, 418]
+          ]
+        },
+        "uno": {
+          "width": 320,
+          "pins": [
+            ["aref", "top", 10, 0],
+            ["gnd3", "top", 30, 0],
+            ["d13", "top", 50, 0],
+            ["d12", "top", 70, 0],
+            ["d11", "top", 90, 0],
+            ["d10", "top", 110, 0],
+            ["d9", "top", 130, 0],
+            ["d8", "top", 150, 0],
+            ["d7", "top", 170, 0],
+            ["d6", "top", 190, 0],
+            ["d5", "top", 210, 0],
+            ["d4", "top", 230, 0],
+            ["d3", "top", 250, 0],
+            ["d2", "top", 270, 0],
+            ["d1", "top", 290, 0],
+            ["d0", "top", 310, 0],
+            ["ioref", "bottom", 10, 88],
+            ["reset", "bottom", 30, 88],
+            ["3v3", "bottom", 50, 88],
+            ["5v", "bottom", 70, 88],
+            ["gnd1", "bottom", 90, 88],
+            ["gnd2", "bottom", 110, 88],
+            ["vin", "bottom", 130, 88],
+            ["a0", "bottom", 150, 88],
+            ["a1", "bottom", 170, 88],
+            ["a2", "bottom", 190, 88],
+            ["a3", "bottom", 210, 88],
+            ["a4", "bottom", 230, 88],
+            ["a5", "bottom", 250, 88]
+          ]
+        },
+        "lipo": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "pack4": {
+          "width": 168,
+          "pins": [
+            ["plus", "right", 168, 46],
+            ["minus", "right", 168, 66]
+          ]
+        },
+        "servo": {
+          "width": 168,
+          "pins": [
+            ["gnd", "left", 0, 46],
+            ["vplus", "left", 0, 66],
+            ["signal", "left", 0, 86]
+          ]
+        },
+        "arm": {
+          "width": 168,
+          "pins": [
+            ["gnd", "left", 0, 46],
+            ["vplus", "left", 0, 66],
+            ["signal", "left", 0, 86]
+          ]
+        },
+        "drv": {
+          "width": 180,
+          "pins": [
+            ["vs", "bottom", 10, 96],
+            ["gnd", "bottom", 30, 96],
+            ["5v", "bottom", 50, 96],
+            ["ena", "bottom", 70, 96],
+            ["in1", "bottom", 90, 96],
+            ["in2", "bottom", 110, 96],
+            ["in3", "bottom", 130, 96],
+            ["in4", "bottom", 150, 96],
+            ["enb", "bottom", 170, 96],
+            ["out1", "left", 0, 46],
+            ["out2", "left", 0, 66],
+            ["out3", "right", 180, 46],
+            ["out4", "right", 180, 66]
+          ]
+        },
+        "sonar": {
+          "width": 168,
+          "pins": [
+            ["vcc", "bottom", 10, 56],
+            ["trig", "bottom", 30, 56],
+            ["echo", "bottom", 50, 56],
+            ["gnd", "bottom", 70, 56]
+          ]
+        },
+        "imu": {
+          "width": 168,
+          "pins": [
+            ["vcc", "bottom", 10, 56],
+            ["gnd", "bottom", 30, 56],
+            ["scl", "bottom", 50, 56],
+            ["sda", "bottom", 70, 56],
+            ["xda", "bottom", 90, 56],
+            ["xcl", "bottom", 110, 56],
+            ["ad0", "bottom", 130, 56],
+            ["int", "bottom", 150, 56]
+          ]
+        },
+        "ir": {
+          "width": 168,
+          "pins": [
+            ["vcc", "bottom", 10, 56],
+            ["gnd", "bottom", 30, 56],
+            ["do", "bottom", 50, 56],
+            ["ao", "bottom", 70, 56]
+          ]
+        },
+        "ls": {
+          "width": 168,
+          "pins": [
+            ["lv1", "left", 0, 46],
+            ["lv2", "left", 0, 66],
+            ["lv", "left", 0, 86],
+            ["gnd2", "left", 0, 106],
+            ["lv3", "left", 0, 126],
+            ["lv4", "left", 0, 146],
+            ["hv1", "right", 168, 46],
+            ["hv2", "right", 168, 66],
+            ["hv", "right", 168, 86],
+            ["gnd1", "right", 168, 106],
+            ["hv3", "right", 168, 126],
+            ["hv4", "right", 168, 146]
+          ]
+        },
+        "motor": {
+          "width": 168,
+          "pins": [
+            ["m1", "left", 0, 46],
+            ["m2", "left", 0, 66]
+          ]
+        },
+        "pi": {
+          "width": 200,
+          "pins": [
+            ["pin1", "left", 0, 58],
+            ["pin9", "left", 0, 78],
+            ["pin17", "left", 0, 98],
+            ["pin25", "left", 0, 118],
+            ["pin39", "left", 0, 138],
+            ["pin3", "left", 0, 158],
+            ["pin5", "left", 0, 178],
+            ["pin7", "left", 0, 198],
+            ["pin11", "left", 0, 218],
+            ["pin13", "left", 0, 238],
+            ["pin15", "left", 0, 258],
+            ["pin19", "left", 0, 278],
+            ["pin21", "left", 0, 298],
+            ["pin23", "left", 0, 318],
+            ["pin27", "left", 0, 338],
+            ["pin29", "left", 0, 358],
+            ["pin31", "left", 0, 378],
+            ["pin33", "left", 0, 398],
+            ["pin35", "left", 0, 418],
+            ["pin37", "left", 0, 438],
+            ["pin2", "right", 200, 58],
+            ["pin4", "right", 200, 78],
+            ["pin6", "right", 200, 98],
+            ["pin14", "right", 200, 118],
+            ["pin20", "right", 200, 138],
+            ["pin30", "right", 200, 158],
+            ["pin34", "right", 200, 178],
+            ["pin8", "right", 200, 198],
+            ["pin10", "right", 200, 218],
+            ["pin12", "right", 200, 238],
+            ["pin16", "right", 200, 258],
+            ["pin18", "right", 200, 278],
+            ["pin22", "right", 200, 298],
+            ["pin24", "right", 200, 318],
+            ["pin26", "right", 200, 338],
+            ["pin28", "right", 200, 358],
+            ["pin32", "right", 200, 378],
+            ["pin36", "right", 200, 398],
+            ["pin38", "right", 200, 418],
+            ["pin40", "right", 200, 438]
+          ]
+        }
+      }
+    }
+  ]
+}

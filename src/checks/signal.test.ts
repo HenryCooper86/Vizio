@@ -352,6 +352,44 @@ describe("voltage-mismatch: the RDK X3 Module's 1.8 V header", () => {
   });
 });
 
+// A pin in the 3.3 V class (above 2.5 V) keeps the firm 3.6 V limit, as in
+// version 1: these warnings are what they were before R8.
+describe("voltage-mismatch: a TB6612 on an LM2596 below 3.3 V", () => {
+  function tbOnBuck(outVolts: number) {
+    const b = builder();
+    const bat = b.add("lipo-2s");
+    const buck = b.add("lm2596", { outVolts });
+    const drv = b.add("tb6612fng");
+    b.wire([bat, "plus"], [buck, "in_plus"]);
+    b.wire([bat, "minus"], [buck, "in_minus"]);
+    b.wire([drv, "vcc"], [buck, "out_plus"]);
+    return { b, drv };
+  }
+
+  it("says 'can't' with no estimate for an Uno pin at 3.0 V", () => {
+    const { b, drv } = tbOnBuck(3.0);
+    const uno = b.add("arduino-uno-r3");
+    b.wire([drv, "ain1"], [uno, "d7"]);
+    const found = ofRule(b.design, "voltage-mismatch");
+    expect(found).toHaveLength(1);
+    const [v] = found;
+    expect(v.what).toBe(
+      "Arduino Uno R3's D7 sends 5 V into TB6612FNG motor driver's AIN1, which can't take 5 V.",
+    );
+    expect(v.why).toBe(
+      "Too much voltage can permanently damage AIN1, or the whole TB6612FNG motor driver.",
+    );
+    expect(v.estimate).toBe(false);
+  });
+
+  it("is quiet for an ESP32 pin at 2.9 V", () => {
+    const { b, drv } = tbOnBuck(2.9);
+    const esp = b.add("esp32-devkitc");
+    b.wire([drv, "ain1"], [esp, "gpio18"]);
+    expect(ofRule(b.design, "voltage-mismatch")).toEqual([]);
+  });
+});
+
 describe("outputs-fighting", () => {
   it("fires for two Echo pins on one net", () => {
     const b = builder();
