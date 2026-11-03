@@ -88,7 +88,7 @@ function pins(s: SettingValues): PinDef[] {
           required: true,
           ...(kind === "input"
             ? { tolerant5V: true, needs: ["uart-tx" as const] }
-            : {}),
+            : { needs: ["uart-rx" as const] }),
         }
       : { id, label, kind: "reserved", group: "uart", side: "right" };
   return [

@@ -1155,6 +1155,27 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     return { b, esp, adapter, bat, servos, cables };
   }
 
+  it("the adapter's RX on a pin that isn't a serial RX warns", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER);
+    b.wire([esp, "gpio1"], [adapter, "tx"]);
+    const w = b.wire([esp, "gpio18"], [adapter, "rx"]);
+    b.wire([esp, "gnd1"], [adapter, "gnd"]);
+    const found = runChecks(b.design).filter(
+      (x) => x.rule === "pin-capability",
+    );
+    expect(found).toEqual([
+      expect.objectContaining({
+        what: "Bus Servo Adapter (A)'s RX is on ESP32 DevKitC's IO18, which isn't a serial RX pin.",
+        why: "Bus Servo Adapter (A) sends serial data on RX, and IO18 can't receive it.",
+        fix: "Move the wire to a serial RX pin: RX (GPIO3).",
+        parts: [adapter, esp],
+        wires: [w],
+      }),
+    ]);
+  });
+
   it("three servos on a 2S LiPo: one too-much-current warning, counting each servo's stall once", () => {
     const { b, bat, servos, cables } = chain(3, "lipo-2s");
     const ws = runChecks(b.design);

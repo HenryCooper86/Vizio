@@ -214,7 +214,9 @@ describe("voltage-mismatch", () => {
       "Put the Logic level shifter (4-channel) between them: D1 → HV1 and LV1 → RX (GPIO3), with HV on 5 V and LV on 3.3 V.",
     );
     expect(v.wires).toEqual([w]);
-    expect(runChecks(b.design).filter((x) => x.severity === "problem")).toHaveLength(1);
+    expect(
+      runChecks(b.design).filter((x) => x.severity === "problem"),
+    ).toHaveLength(1);
   });
 
   it("fires 'may' for the Uno's TX wired to the Pi's pin 10", () => {
@@ -571,7 +573,9 @@ describe("pin-capability: reserved pins", () => {
     expect(all[0].what).toBe(
       "6×AA battery pack's + is a power supply wired to Arduino Uno R3's AREF, a pin the board uses itself.",
     );
-    expect(all[0].fix).toBe("Move this wire from AREF to VIN, which takes 7–12 V.");
+    expect(all[0].fix).toBe(
+      "Move this wire from AREF to VIN, which takes 7–12 V.",
+    );
   });
 
   it("fires for an Uno RESET wired to GND, suggesting removing the wire", () => {
@@ -736,6 +740,33 @@ describe("LD19 LiDAR on an RDK X5", () => {
     expect(p.wires).toEqual([w]);
   });
 
+  it("fires pin-capability for Tx on a pin that isn't a serial RX", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const lidar = b.add("ld19-lidar");
+    const w = b.wire([lidar, "tx"], [x5, "pin11"]);
+    b.wire([lidar, "p5v"], [x5, "pin2"]);
+    b.wire([lidar, "gnd"], [x5, "pin6"]);
+    expect(runChecks(b.design)).toEqual([
+      {
+        id: `pin-capability:${[`${lidar}:tx`, `${x5}:pin11`].sort().join(",")}`,
+        rule: "pin-capability",
+        severity: "problem",
+        what: "LD19 LiDAR's Tx is on RDK X5's GPIO17 (pin 11), which isn't a serial RX pin.",
+        why: "LD19 LiDAR sends serial data on Tx, and GPIO17 (pin 11) can't receive it.",
+        fix: "Move the wire to a serial RX pin: UART_RXD (pin 10).",
+        parts: [lidar, x5],
+        wires: [w],
+        estimate: false,
+      },
+    ]);
+  });
+
+  it("is quiet for Tx on the X5's UART RX (pin 10)", () => {
+    const { b } = wired();
+    expect(ofRule(b.design, "pin-capability")).toEqual([]);
+  });
+
   it("fires voltage-mismatch for a 5 V board driving PWM", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");
@@ -757,8 +788,16 @@ describe("LD19 LiDAR on an RDK X5", () => {
     b.wire([second, "p5v"], [x5, "pin4"]);
     b.wire([second, "gnd"], [x5, "pin14"]);
     const found = runChecks(b.design);
-    expect(found.map((w) => w.rule)).toEqual(["too-much-current"]);
+    // The X5's header has one serial RX (pin 10), so the second Tx, on
+    // UART_TXD (pin 8), is also on a pin that can't receive it.
+    expect(found.map((w) => w.rule)).toEqual([
+      "too-much-current",
+      "pin-capability",
+    ]);
     expect(found[0].what).toContain("600");
+    expect(found[1].what).toBe(
+      "LD19 LiDAR 2's Tx is on RDK X5's UART_TXD (pin 8), which isn't a serial RX pin.",
+    );
   });
 });
 

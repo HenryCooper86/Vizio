@@ -1,7 +1,9 @@
 // Rule 8: a part's input on a board pin that lacks what the input needs: PWM
 // for a servo, the board's fixed I²C pins, or any output at all (ESP32
-// GPIO34–39 are input-only). Also an L298N enable pin driven while its jumper
-// still ties it to 5V (I3), and any wire to a pin the board keeps for itself
+// GPIO34–39 are input-only). Likewise a part's output on a board pin that
+// lacks what it needs: a serial TX (the LD19's Tx) needs the board's serial
+// RX. Also an L298N enable pin driven while its jumper still ties it to 5V
+// (I3), and any wire to a pin the board keeps for itself
 // (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a live supply is on
 // it, which power-wrong-place reports (I4: one mistake, one warning). A
 // reserved pin that another position of one of the board's choice settings
@@ -126,6 +128,10 @@ function reservedFix(
       special ? `a ${CAP_NAME[special]} pin` : "a pin that can send signals",
     );
   }
+  if (k === "output" && other.def.needs?.length) {
+    const needed = other.def.needs;
+    return movePins(ctx, board, needed, `a ${CAP_NAME[needed[0]]} pin`);
+  }
   if (k === "output" || k === "shifted" || k === "io")
     return movePins(ctx, board, [], "a free signal pin");
   if (k === "power-in") {
@@ -245,11 +251,48 @@ function reservedPins(ctx: RuleContext): Warning[] {
   return out;
 }
 
+/** A part's output on a board pin that can't take what it sends (a serial TX on a pin that isn't a serial RX). */
+function outputNeeds(
+  ctx: RuleContext,
+  output: NetPin,
+  io: NetPin,
+  wires: string[],
+): Warning | undefined {
+  const needed = output.def.needs ?? [];
+  const has = io.def.caps ?? [];
+  const missing = needed.find((c) => !has.includes(c));
+  if (!missing) return undefined;
+  const label = io.def.label;
+  const part = partName(ctx, output.ref.part);
+  return {
+    id: warningId("pin-capability", [pinKey(output.ref), pinKey(io.ref)]),
+    rule: "pin-capability",
+    severity: "problem",
+    what: `${pinName(ctx, output)} is on ${pinName(ctx, io)}, which isn't a ${CAP_NAME[missing]} pin.`,
+    why:
+      missing === "uart-rx"
+        ? `${part} sends serial data on ${output.def.label}, and ${label} can't receive it.`
+        : `${part} needs ${CAP_NAME[missing]} on ${output.def.label}, and ${label} can't provide it.`,
+    fix: movePins(ctx, io.ref.part, needed, `a ${CAP_NAME[missing]} pin`),
+    parts: partsOf([output, io]),
+    wires,
+    estimate: false,
+  };
+}
+
 export const pinCapability: Rule = (ctx) => {
   const out: Warning[] = reservedPins(ctx);
   for (const net of ctx.nets) {
     const inputs = net.pins.filter((p) => p.def.kind === "input");
     const ios = net.pins.filter((p) => p.def.kind === "io");
+    // No version-1 output has needs, so version-1 designs are unchanged.
+    for (const output of net.pins) {
+      if (output.def.kind !== "output" || !output.def.needs?.length) continue;
+      for (const io of ios) {
+        const w = outputNeeds(ctx, output, io, [...net.wireIds]);
+        if (w) out.push(w);
+      }
+    }
     for (const input of inputs) {
       if (jumperFitted(ctx, input)) {
         const driver = net.pins.find(

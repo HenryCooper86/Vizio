@@ -64,6 +64,7 @@ export const ld19Lidar: PartDef = {
       side: "bottom",
       logic: TX_LOGIC,
       required: true,
+      needs: ["uart-rx"],
     },
     // Motor speed. "When the PWM pin is grounded, the internal speed
     // regulation is available by default, at the speed of 10Hz"; external

@@ -1664,6 +1664,7 @@ describe("driver facts", () => {
     expect(tx.tolerant5V).toBe(true);
     expect(tx.required).toBe(true);
     const rx = pinOf("bus-servo-adapter", "rx");
+    expect(rx.needs).toEqual(["uart-rx"]);
     expect(logicVolts(rx)).toBe(3.3);
     expect(rx.required).toBe(true);
     const dc = pinOf("bus-servo-adapter", "dc-plus");
@@ -1876,6 +1877,7 @@ describe("sensor facts", () => {
       ["p5v", "P5V", "power-in"],
     ]);
     const tx = pinOf("ld19-lidar", "tx");
+    expect(tx.needs).toEqual(["uart-rx"]);
     expect(logicVolts(tx)).toBe(3.3);
     expect(tx.required).toBe(true);
     const pwm = pinOf("ld19-lidar", "pwm");
