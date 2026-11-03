@@ -106,6 +106,16 @@ describe("pinPoint and designBounds", () => {
   });
 });
 
+describe("a part without ports", () => {
+  it("keeps its old height and bottom-pin y (hc-sr04)", () => {
+    const box = partBox(placed("hc-sr04"));
+    expect(box.height).toBe(56);
+    expect(box.width).toBe(168);
+    expect(box.ports).toEqual([]);
+    expect(box.pins.map((p) => p.y)).toEqual([56, 56, 56, 56]);
+  });
+});
+
 describe("ports", () => {
   beforeAll(installTestPorts);
   afterAll(removeTestPorts);
@@ -141,6 +151,7 @@ describe("ports", () => {
 
   it("widens for pills on a part with no right-side pins", () => {
     const box = partBox(placed("test-hub"));
+    expect(box.width).toBeGreaterThan(without("test-hub").width);
     expect(Math.max(...box.ports.map((p) => p.x + p.w / 2))).toBeLessThanOrEqual(box.width);
     expect(new Set(box.ports.map((p) => p.y)).size).toBe(1);
   });
@@ -155,6 +166,14 @@ describe("ports", () => {
     expect(PORT_PILL_H).toBeLessThan(PORT_STRIP);
     expect(portPoint(d, { part: "h", port: "zz" })).toBeNull();
     expect(portPoint(d, { part: "nope", port: "a" })).toBeNull();
+  });
+
+  it("clamps a pill wider than the box on a part with right-side pins", () => {
+    const def = getPart("test-wide")!;
+    setTestParts([{ ...def, ports: [{ id: "a", label: "A very long port label indeed, longer than any box", type: "usb-c" }] }]);
+    const box = partBox(placed("test-wide"));
+    installTestPorts();
+    expect(box.ports[0].w).toBeLessThanOrEqual(box.width - 20);
   });
 
   it("port line pins are not on any edge", () => {

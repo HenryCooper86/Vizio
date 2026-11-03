@@ -6,7 +6,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Design } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { designBounds } from "../ui/layout";
+import { designBounds, usedPortsByPart } from "../ui/layout";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
 import { WireView } from "../ui/WireView";
@@ -33,6 +33,7 @@ export function diagramSvg(d: Design): string {
   const w = Math.ceil(x1 - x0 + 2 * MARGIN);
   const ht = Math.ceil(y1 - y0 + 2 * MARGIN);
 
+  const used = usedPortsByPart(d);
   const tree = h(
     "svg",
     {
@@ -49,7 +50,7 @@ export function diagramSvg(d: Design): string {
             const points = routes.get(wire.id);
             return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire) })] : [];
           }),
-          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p })),
+          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id) })),
         ]
       : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, "Empty design"),
   );

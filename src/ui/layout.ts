@@ -84,11 +84,12 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
   // Ports: pills below the body. Right-side pins keep their x, so pills wrap
   // instead of widening the box; without right-side pins the box may widen.
   const portDefs = def?.ports ?? [];
-  const pillW = portDefs.map((p) => pillWidth(p.label));
+  let pillW = portDefs.map((p) => pillWidth(p.label));
   if (portDefs.length && !right.length) {
     const need = pillW.reduce((a, w) => a + w, 0) + PORT_GAP * (pillW.length - 1) + 2 * PORT_PAD;
     width = Math.max(width, need);
   }
+  pillW = pillW.map((w) => Math.min(w, width - 2 * PORT_PAD)); // the label squeezes to fit
   const laid = wrapPills(pillW, width);
   const rows = portDefs.length ? Math.max(...laid.map((l) => l.row)) + 1 : 0;
   const height = bodyEnd + rows * PORT_STRIP;
@@ -118,6 +119,17 @@ export function pinPoint(d: Design, ref: PinRef): PinPos | null {
   const part = d.parts.find((p) => p.id === ref.part);
   const pin = part && partBox(part).pins.find((p) => p.pin === ref.pin);
   return part && pin ? { ...pin, x: part.x + pin.x, y: part.y + pin.y } : null;
+}
+
+/** Per part id, the ids of its ports that have a cable. */
+export function usedPortsByPart(d: Design): Map<string, ReadonlySet<string>> {
+  const m = new Map<string, Set<string>>();
+  for (const c of d.cables)
+    for (const end of [c.a, c.b]) {
+      if (!m.has(end.part)) m.set(end.part, new Set());
+      m.get(end.part)!.add(end.port);
+    }
+  return m;
 }
 
 /** A port's socket on the canvas, or null when the part or port doesn't exist. */

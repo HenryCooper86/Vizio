@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { renamePart, renameDesign } from "../design/commands";
-import { builder } from "../checks/testing";
+import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
+import { addCable, addPart } from "../design/commands";
 import { pinTable } from "../tables/pinTable";
 import { partsList } from "../tables/partsList";
 import { WARNINGS_FOOTER } from "../ui/WarningsPanel";
@@ -64,5 +65,21 @@ describe("summary", () => {
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("&lt;img");
+  });
+});
+
+describe("ports in the svg export", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  it("draws a cabled port solid and a free port dashed, with no aria", () => {
+    const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
+    const d = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" }).design;
+    const doc = new DOMParser().parseFromString(`<root xmlns:x="x">${diagramSvg(d)}</root>`, "text/html");
+    const pill = (port: string) => doc.querySelector(`[data-port="${a.partId}:${port}"] rect`)!;
+    expect(pill("a").getAttribute("stroke-dasharray")).toBeNull();
+    expect(pill("b").getAttribute("stroke-dasharray")).toBe("3 2");
+    expect(diagramSvg(d)).not.toContain("aria-");
   });
 });

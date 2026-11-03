@@ -10,7 +10,7 @@ import type { Warning } from "../checks";
 import { addWire, deleteCable, deletePart, deleteWire, movePart, WIRES_LIMIT_MESSAGE } from "../design/commands";
 import type { Design, PinRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { designBounds, pinPoint } from "./layout";
+import { designBounds, pinPoint, usedPortsByPart } from "./layout";
 import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
@@ -423,15 +423,7 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
-  const usedPorts = useMemo(() => {
-    const m = new Map<string, Set<string>>();
-    for (const c of design.cables)
-      for (const end of [c.a, c.b]) {
-        if (!m.has(end.part)) m.set(end.part, new Set());
-        m.get(end.part)!.add(end.port);
-      }
-    return m;
-  }, [design.cables]);
+  const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables, design.parts]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
 
