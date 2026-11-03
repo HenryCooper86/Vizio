@@ -186,6 +186,7 @@ describe("part catalog", () => {
         "level-shifter-bss138",
         "pi-camera-module-3",
         "rdk-x5",
+        "rdk-x3",
       ].sort(),
     );
   });
@@ -609,6 +610,136 @@ describe("board facts", () => {
     // Both sockets' pin 22 is VDD_CAM_3V3, not the header's VDD_3V3.
     expect(sameTie("rdk-x5", ["cam1-3v3", "cam2-3v3"])).toBe(true);
     expect(sameTie("rdk-x5", ["pin1", "cam1-3v3"])).toBe(false);
+  });
+
+  it("rdk x3", () => {
+    const x3 = getPart("rdk-x3")!;
+    expect(x3).toBeDefined();
+    expect(x3.name).toBe("RDK X3");
+    expect(x3.category).toBe("Boards");
+    for (const k of ["d-robotics", "rdk", "horizon", "x3", "sunrise"])
+      expect(x3.keywords, k).toContain(k);
+    expect(x3.poweredBySetting).toBe("usb");
+    expect(x3.settings?.map((s) => [s.id, s.label, s.type])).toEqual([
+      ["usb", "Powered by USB", "boolean"],
+    ]);
+    expect(defaultSettings(x3).usb).toBe(true);
+    expect(x3.settings?.[0].help).toMatch(/USB-C/);
+
+    // The 40-pin header; the ports' lines are checked below.
+    const pins = pinsOf("rdk-x3").filter((p) => !p.port);
+    expect(pins.map((p) => p.id)).toEqual(
+      Array.from({ length: 40 }, (_, i) => `pin${i + 1}`),
+    );
+    for (const p of pins) {
+      const n = Number(p.id.slice(3));
+      expect(p.label, p.id).toMatch(new RegExp(`\\(pin ${n}\\)$`));
+      expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
+    }
+    // The pin names D-Robotics prints (the "RDK X3 40Pin Pinout Diagram"'s
+    // "CVM Function Name" column).
+    // prettier-ignore
+    expect(pins.map((p) => p.label.replace(/ \(pin \d+\)$/, ""))).toEqual([
+      "3V3", "5V",
+      "I2C0_SDA", "5V",
+      "I2C0_SCL", "GND",
+      "I2S0_MCLK", "UART_TXD",
+      "GND", "UART_RXD",
+      "GPIO17", "I2S0_BCLK",
+      "GPIO27", "GND",
+      "GPIO22", "GPIO23",
+      "3V3", "GPIO24",
+      "SPI1_MOSI", "GND",
+      "SPI1_MISO", "GPIO25",
+      "SPI1_SCLK", "SPI1_CSN",
+      "GND", "GPIO7",
+      "I2C3_SDA", "I2C3_SCL",
+      "GPIO5", "GND",
+      "GPIO6", "PWM4",
+      "PWM0", "GND",
+      "I2S0_LRCK", "GPIO16",
+      "GPIO26", "I2S1_SDIO",
+      "GND", "I2S0_SDIO",
+    ]);
+
+    const withCap = (cap: string) =>
+      pins
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => Number(p.id.slice(3)));
+    // Only the buses on by default: I2C0, UART3 and the two PWM channels.
+    expect(withCap("i2c-sda")).toEqual([3]);
+    expect(withCap("i2c-scl")).toEqual([5]);
+    expect(withCap("uart-tx")).toEqual([8]);
+    expect(withCap("uart-rx")).toEqual([10]);
+    expect(withCap("pwm")).toEqual([32, 33]);
+
+    const io = pins.filter((p) => p.kind === "io");
+    expect(io).toHaveLength(28);
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(false);
+      expect(logicVolts(p), p.id).toBe(3.3);
+      expect(p.caps, p.id).toContain("out");
+      expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 3, estimate: true });
+    }
+
+    const grounds = pins.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds).toEqual(
+      [6, 9, 14, 20, 25, 30, 34, 39].map((n) => `pin${n}`),
+    );
+    expect(sameTie("rdk-x3", grounds)).toBe(true);
+
+    for (const id of ["pin2", "pin4"]) {
+      const p = pinOf("rdk-x3", id);
+      expect(p.kind, id).toBe("power-rail");
+      expect(p.powersPart, id).toBe(true);
+      expect(p.volts?.value, id).toBe(5);
+    }
+    for (const id of ["pin1", "pin17"]) {
+      const p = pinOf("rdk-x3", id);
+      expect(p.kind, id).toBe("power-out");
+      expect(p.volts?.value, id).toBe(3.3);
+    }
+    expect(sameTie("rdk-x3", ["pin2", "pin4"])).toBe(true);
+    expect(sameTie("rdk-x3", ["pin1", "pin17"])).toBe(true);
+    expect(sameTie("rdk-x3", ["pin1", "pin2"])).toBe(false);
+  });
+
+  it("rdk x3 has a csi-24 camera port and a usb-c power port", () => {
+    const x3 = getPart("rdk-x3")!;
+    expect(x3.ports).toEqual([
+      { id: "usb", label: "USB-C power", type: "usb-c" },
+      { id: "cam", label: "MIPI CSI", type: "csi-24" },
+    ]);
+    expect(PORT_TYPE_LABEL["csi-24"]).toBe("24-pin CSI camera connector");
+    const all = pinsOf("rdk-x3");
+    expect(all.slice(0, 40).every((p) => !p.port)).toBe(true);
+    expect(
+      all
+        .filter((p) => p.port)
+        .map((p) => [p.id, p.label, p.port!.id, p.port!.line, p.kind]),
+    ).toEqual([
+      ["usb-vbus", "USB-C VBUS", "usb", "vbus", "power-in"],
+      ["usb-gnd", "USB-C GND", "usb", "gnd", "ground"],
+      ["cam-3v3", "MIPI CSI 3V3", "cam", "3v3", "power-out"],
+      ["cam-gnd", "MIPI CSI GND", "cam", "gnd", "ground"],
+    ]);
+
+    // No X3 document shows VBUS (USB_5V) and the 5V pins (VDD_5V_IN) on one
+    // net, so VBUS is its own input that powers the board, not tied to them.
+    for (const usb of [true, false]) {
+      const vbus = pinOf("rdk-x3", "usb-vbus", { usb });
+      const five = pinOf("rdk-x3", "pin2", { usb });
+      expect(vbus.powersPart).toBe(true);
+      for (const f of ["minInVolts", "maxInVolts", "drawMa"] as const)
+        expect(vbus[f], f).toEqual(five[f]);
+    }
+    expect(sameTie("rdk-x3", ["pin2", "usb-vbus"])).toBe(false);
+    expect(sameTie("rdk-x3", ["pin6", "usb-gnd", "cam-gnd"])).toBe(true);
+    // Warnings name a tie by its first pin, so header pins stay first.
+    expect(x3.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+    // The socket's 3.3 V is VDD_3V3 before the header's 1 A fuse (F4), so it
+    // is not the header's 3V3 pins.
+    expect(sameTie("rdk-x3", ["pin1", "cam-3v3"])).toBe(false);
   });
 });
 
@@ -1090,6 +1221,46 @@ describe("pinned figures", () => {
       "rdk-x5 [usb=false] cam1-3v3.maxCurrentMa": "500e",
       "rdk-x5 [usb=false] cam2-3v3.volts": "3.3",
       "rdk-x5 [usb=false] cam2-3v3.maxCurrentMa": "500e",
+      "rdk-x3 [usb=true] pin1.volts": "3.3",
+      "rdk-x3 [usb=true] pin1.maxCurrentMa": "800",
+      "rdk-x3 [usb=true] pin2.volts": "5",
+      "rdk-x3 [usb=true] pin2.maxCurrentMa": "500",
+      "rdk-x3 [usb=true] pin2.minInVolts": "4.75e",
+      "rdk-x3 [usb=true] pin2.maxInVolts": "5.25e",
+      "rdk-x3 [usb=true] pin2.drawMa": "2000e",
+      "rdk-x3 io.maxCurrentMa": "3e",
+      "rdk-x3 io.logic": "3.3",
+      "rdk-x3 [usb=true] pin4.volts": "5",
+      "rdk-x3 [usb=true] pin4.maxCurrentMa": "500",
+      "rdk-x3 [usb=true] pin4.minInVolts": "4.75e",
+      "rdk-x3 [usb=true] pin4.maxInVolts": "5.25e",
+      "rdk-x3 [usb=true] pin4.drawMa": "2000e",
+      "rdk-x3 [usb=true] pin17.volts": "3.3",
+      "rdk-x3 [usb=true] pin17.maxCurrentMa": "800",
+      "rdk-x3 [usb=true] usb-vbus.minInVolts": "4.75e",
+      "rdk-x3 [usb=true] usb-vbus.maxInVolts": "5.25e",
+      "rdk-x3 [usb=true] usb-vbus.drawMa": "2000e",
+      "rdk-x3 [usb=true] cam-3v3.volts": "3.3",
+      "rdk-x3 [usb=true] cam-3v3.maxCurrentMa": "500e",
+      "rdk-x3 [usb=false] pin1.volts": "3.3",
+      "rdk-x3 [usb=false] pin1.maxCurrentMa": "800",
+      "rdk-x3 [usb=false] pin2.volts": "5",
+      "rdk-x3 [usb=false] pin2.maxCurrentMa": "500",
+      "rdk-x3 [usb=false] pin2.minInVolts": "4.75e",
+      "rdk-x3 [usb=false] pin2.maxInVolts": "5.25e",
+      "rdk-x3 [usb=false] pin2.drawMa": "2000e",
+      "rdk-x3 [usb=false] pin4.volts": "5",
+      "rdk-x3 [usb=false] pin4.maxCurrentMa": "500",
+      "rdk-x3 [usb=false] pin4.minInVolts": "4.75e",
+      "rdk-x3 [usb=false] pin4.maxInVolts": "5.25e",
+      "rdk-x3 [usb=false] pin4.drawMa": "2000e",
+      "rdk-x3 [usb=false] pin17.volts": "3.3",
+      "rdk-x3 [usb=false] pin17.maxCurrentMa": "800",
+      "rdk-x3 [usb=false] usb-vbus.minInVolts": "4.75e",
+      "rdk-x3 [usb=false] usb-vbus.maxInVolts": "5.25e",
+      "rdk-x3 [usb=false] usb-vbus.drawMa": "2000e",
+      "rdk-x3 [usb=false] cam-3v3.volts": "3.3",
+      "rdk-x3 [usb=false] cam-3v3.maxCurrentMa": "500e",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -1195,6 +1366,7 @@ describe("pinned figures", () => {
       "esp32-devkitc",
       "raspberry-pi-5",
       "rdk-x5",
+      "rdk-x3",
     ]) {
       const io = pinsOf(id).filter((p) => p.kind === "io");
       const keys = new Set(

@@ -8,15 +8,19 @@ import {
   type SettingValues,
 } from "./types";
 
-export type PortType = "usb-c" | "csi-15" | "csi-22";
+export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
-// "22-pin Camera Serial Interface (CSI) connector" (PINOUTS).
+// "22-pin Camera Serial Interface (CSI) connector" (PINOUTS). D-Robotics'
+// RDK X3 has a "MIPI CSI camera interface" on a 24-pin FPC connector
+// (AFC01-S24FCA-00), and sells a camera adapter that "converts the native CSI
+// interface of the RDK X3 into a 15-pin, 2-lane CSI interface" (see rdk-x3.ts).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
   "csi-22": "22-pin CSI camera connector",
+  "csi-24": "24-pin CSI camera connector",
 };
 
 export type CableType = {
