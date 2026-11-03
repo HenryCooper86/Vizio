@@ -196,6 +196,7 @@ describe("part catalog", () => {
         "rdk-x3-camera-adapter",
         "rdk-x5-power-adapter",
         "rdk-x5-poe-module",
+        "dc-power-supply-12v",
         "ld19-lidar",
         "sts3215",
         "bus-servo-adapter",
@@ -969,9 +970,12 @@ describe("board facts", () => {
     expect(values(1)).toEqual(["wifi", "header"]);
     expect(s.poweredBySetting).toBe("supply");
     expect(s.settings![2].help).toMatch(/12–20 V/);
-    // Only the DC input powers it: no ports (no catalog adapter fits the DC
-    // jack, and the USB-C is for flashing and debugging only).
-    expect(s.ports ?? []).toEqual([]);
+    expect(s.settings![2].help).toMatch(/DC jack/);
+    // Only the DC input powers it: one port, the DC jack (J1), for a
+    // 6.0 × 2.5 mm barrel plug. The USB-C is for flashing and debugging only.
+    expect(s.ports).toEqual([
+      { id: "jack", label: "DC jack", type: "dc-6025" },
+    ]);
 
     // The 40-pin main header (J24).
     const header = pinsOf("rdk-s100").slice(0, 40);
@@ -1179,23 +1183,50 @@ describe("board facts", () => {
     expect(sameTie("rdk-s100", ["pin1", "mcu1"])).toBe(false);
     expect(sameTie("rdk-s100", ["pin2", "mcu2"])).toBe(false);
 
-    // The DC jack (J1) as a pin pair on top.
+    // The DC jack (J1) as a pin pair on top, kept with the same ids so
+    // saved wires still work, and as a port whose lines are tied to them.
     const dc = pinsOf("rdk-s100").slice(56);
     expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
       ["dc-in", "DC+", "power-in", "top", undefined],
       ["dc-gnd", "DC−", "ground", "top", undefined],
+      [
+        "jack-vplus",
+        "DC jack +",
+        "power-in",
+        "bottom",
+        { id: "jack", line: "vplus" },
+      ],
+      [
+        "jack-gnd",
+        "DC jack −",
+        "ground",
+        "bottom",
+        { id: "jack", line: "gnd" },
+      ],
     ]);
-    const vin = pinOf("rdk-s100", "dc-in");
-    expect(vin.powersPart).toBe(true);
-    expect(fig(vin.minInVolts)).toEqual({ value: 12, estimate: false });
-    expect(fig(vin.maxInVolts)).toEqual({ value: 20, estimate: false });
-    expect(fig(vin.drawMa)).toEqual({ value: 5500, estimate: true });
+    for (const id of ["dc-in", "jack-vplus"]) {
+      const vin = pinOf("rdk-s100", id);
+      expect(vin.powersPart, id).toBe(true);
+      expect(fig(vin.minInVolts), id).toEqual({ value: 12, estimate: false });
+      expect(fig(vin.maxInVolts), id).toEqual({ value: 20, estimate: false });
+      expect(fig(vin.drawMa), id).toEqual({ value: 5500, estimate: true });
+    }
 
     expect(
-      sameTie("rdk-s100", ["pin6", "pin39", "mcu3", "mcu4", "mcu6", "dc-gnd"]),
+      sameTie("rdk-s100", [
+        "pin6",
+        "pin39",
+        "mcu3",
+        "mcu4",
+        "mcu6",
+        "dc-gnd",
+        "jack-gnd",
+      ]),
     ).toBe(true);
-    // Warnings name a tie by its first pin, so main header pins come first.
-    expect(s.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1"]);
+    expect(sameTie("rdk-s100", ["dc-in", "jack-vplus"])).toBe(true);
+    // Warnings name a tie by its first pin, so main header pins come first,
+    // and DC+ before the jack's line.
+    expect(s.ties!.map((t) => t[0])).toEqual(["pin6", "pin2", "pin1", "dc-in"]);
   });
 
   it("raspberry pi pico 2", () => {
@@ -2142,6 +2173,57 @@ describe("rdk x5 power parts", () => {
   });
 });
 
+describe("12 V power supply", () => {
+  it("gives 12 V, 5.5 A on its attached lead with a 6.0 × 2.5 mm barrel plug, in the S100 kit", () => {
+    const part = getPart("dc-power-supply-12v")!;
+    expect(part.name).toBe("12 V Power Supply");
+    expect(part.category).toBe("Power");
+    expect(part.alwaysPowered).toBe(true);
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.poweredBySetting).toBeUndefined();
+    // Not required: a supply on the bench is not a mistake.
+    expect(part.ports).toEqual([
+      { id: "dc", label: "DC plug", type: "dc-6025" },
+    ]);
+    expect(PORT_TYPE_LABEL["dc-6025"]).toBe("6.0 × 2.5 mm DC barrel jack");
+    const lines = pinsOf(part.id);
+    expect(
+      lines.map((p) => [p.id, p.label, p.port?.id, p.port?.line, p.kind]),
+    ).toEqual([
+      ["dc-vplus", "DC plug +", "dc", "vplus", "power-out"],
+      ["dc-gnd", "DC plug −", "dc", "gnd", "ground"],
+    ]);
+    const plus = pinOf(part.id, "dc-vplus");
+    expect(fig(plus.volts)).toEqual({ value: 12, estimate: false });
+    expect(plus.maxVolts).toBeUndefined();
+    expect(fig(plus.maxCurrentMa)).toEqual({ value: 5500, estimate: false });
+    for (const p of lines) expect(p.required, p.id).toBeUndefined();
+    for (const k of [
+      "power supply",
+      "power adapter",
+      "psu",
+      "12v",
+      "dc",
+      "barrel",
+      "rdk s100",
+      "s100",
+    ])
+      expect(part.keywords, k).toContain(k);
+    expect(part.description).toMatch(/6\.0 × 2\.5 mm/);
+    expect(part.description).toMatch(/RDK S100 kit/);
+    // No bare-board listing exists, so the S100 keeps its kit price and the
+    // supply that comes in the kit is $0 (spec price rule, second branch).
+    expect(part.priceUsd).toBe(0);
+    expect(getPart("rdk-s100")!.priceUsd).toBe(600);
+    expect(searchParts("12v power supply").map((p) => p.id)).toEqual([
+      "dc-power-supply-12v",
+    ]);
+    expect(searchParts("s100 power").map((p) => p.id)).toEqual([
+      "dc-power-supply-12v",
+    ]);
+  });
+});
+
 describe("searchParts", () => {
   it("matches name and keywords, case-insensitive, every word must match", () => {
     expect(searchParts("uno").map((p) => p.id)).toContain("arduino-uno-r3");
@@ -2174,6 +2256,7 @@ describe("searchParts", () => {
 
   it('searchParts("rdk") returns the RDK boards and the D-Robotics accessories', () => {
     expect(ids("rdk")).toEqual([
+      "dc-power-supply-12v",
       "rdk-s100",
       "rdk-stereo-camera",
       "rdk-x3",
@@ -2542,6 +2625,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] dc-in.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=true] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] pin2.volts": "5",
@@ -2557,6 +2643,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] dc-in.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=wifi,supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,pcm=wifi,supply=false] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] pin2.volts": "5",
@@ -2572,6 +2661,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=header,supply=true] dc-in.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=header,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,pcm=header,supply=true] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] pin2.volts": "5",
@@ -2587,6 +2679,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=i2c,pcm=header,supply=false] dc-in.minInVolts": "12",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=i2c,pcm=header,supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=i2c,pcm=header,supply=false] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] pin2.volts": "5",
@@ -2602,6 +2697,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] dc-in.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=wifi,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=true] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] pin2.volts": "5",
@@ -2617,6 +2715,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] dc-in.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=wifi,supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=uart,pcm=wifi,supply=false] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=header,supply=true] pin2.volts": "5",
@@ -2632,6 +2733,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=header,supply=true] dc-in.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=header,supply=true] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=header,supply=true] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=uart,pcm=header,supply=true] jack-vplus.drawMa": "5500e",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin1.volts": "3.3",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin1.maxCurrentMa": "1000",
       "rdk-s100 [sw=uart,pcm=header,supply=false] pin2.volts": "5",
@@ -2647,6 +2751,9 @@ describe("pinned figures", () => {
       "rdk-s100 [sw=uart,pcm=header,supply=false] dc-in.minInVolts": "12",
       "rdk-s100 [sw=uart,pcm=header,supply=false] dc-in.maxInVolts": "20",
       "rdk-s100 [sw=uart,pcm=header,supply=false] dc-in.drawMa": "5500e",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.minInVolts": "12",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.maxInVolts": "20",
+      "rdk-s100 [sw=uart,pcm=header,supply=false] jack-vplus.drawMa": "5500e",
       "tt-gear-motor [] m1.drawMa": "1500e",
       "tt-gear-motor [] m2.drawMa": "1500e",
       "sg90 [] vplus.minInVolts": "4.8",
@@ -2766,6 +2873,8 @@ describe("pinned figures", () => {
       "rdk-x5-power-adapter [] usb-vbus.volts": "5",
       "rdk-x5-power-adapter [] usb-vbus.maxVolts": "5.1",
       "rdk-x5-power-adapter [] usb-vbus.maxCurrentMa": "5000",
+      "dc-power-supply-12v [] dc-vplus.volts": "12",
+      "dc-power-supply-12v [] dc-vplus.maxCurrentMa": "5500",
       "rdk-x5-poe-module [] 5v.volts": "5",
       "rdk-x5-poe-module [] 5v.maxCurrentMa": "4500",
       "pi-pico-2 io.maxCurrentMa": "12",
@@ -3054,6 +3163,13 @@ describe("ports", () => {
         0.33,
         ["sts3215"],
       ],
+      [
+        "dc-power-supply-12v-lead",
+        "Attached DC lead",
+        ["dc-6025", "dc-6025"],
+        0,
+        ["dc-power-supply-12v"],
+      ],
     ]);
   });
 
@@ -3074,6 +3190,11 @@ describe("ports", () => {
       "bus-servo-cable",
     );
     expect(cableTypeFor("feetech-bus", "usb-c")).toBeUndefined();
+    expect(cableTypeFor("dc-6025", "dc-6025")?.id).toBe(
+      "dc-power-supply-12v-lead",
+    );
+    expect(cableTypeFor("dc-6025", "usb-c")).toBeUndefined();
+    expect(cableTypeFor("usb-c", "dc-6025")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();
   });

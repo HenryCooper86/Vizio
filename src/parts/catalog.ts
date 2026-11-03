@@ -3,6 +3,7 @@ import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoNano } from "./defs/arduino-nano";
 import { arduinoUno } from "./defs/arduino-uno";
 import { busServoAdapter } from "./defs/bus-servo-adapter";
+import { dcPowerSupply12v } from "./defs/dc-power-supply-12v";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
 import { esp32S3DevkitC1 } from "./defs/esp32-s3-devkitc-1";
 import { hcSr04 } from "./defs/hc-sr04";
@@ -68,6 +69,7 @@ export const CATALOG: PartDef[] = [
   lm2596,
   rdkX5PowerAdapter,
   rdkX5PoeModule,
+  dcPowerSupply12v,
   levelShifterBss138,
   rdkX3CameraAdapter,
 ];

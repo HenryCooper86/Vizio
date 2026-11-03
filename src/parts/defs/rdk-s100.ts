@@ -1,9 +1,11 @@
 import { headerPins } from "../headers";
+import { portLine } from "../ports";
 import type {
   Capability,
   Figure,
   PartDef,
   PinDef,
+  PortDef,
   SettingValues,
 } from "../types";
 
@@ -43,6 +45,12 @@ const DATASHEET =
 // D-Robotics publishes no price. Waveshare, "the official distributor of
 // D-Robotics RDK series", sells the "RDK S100 (80 TOPS)" kit (SKU 31641,
 // with its power supply and case) at $599.99.
+// Price rule (follow-ups spec), second branch: no listing sells the board
+// without its supply. Waveshare's only options are the S100 and S100P kits,
+// each with "Power supply (CN plug) × 1"; Switch Science sells the kits with
+// a Japan-compliant adapter swapped in; LCSC's "RDK S100 12GB" says "90W
+// power adapter included". So the S100 keeps the kit price, and the 12 V
+// Power Supply, which comes in the kit, is $0 (dc-power-supply-12v.ts).
 const PRICE = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
 // The S100 SIP (the module on the board) power workbook, linked from the
 // hardware introduction's model table.
@@ -274,10 +282,11 @@ const MCU_PINS = headerPins({
 });
 
 // The DC jack (J1, "DC-044B-D025") as a pin pair on top, "DC+" and "DC−" to
-// fit the top edge's 20 px label columns. No catalog adapter fits it, so it
-// isn't a port. The USB-C (J16) "is only used for flashing and
-// debugging" (hardware introduction); its VBUS only feeds the debug chips
-// (pin list, "J16 Type-C"), so it isn't a power input or a port either.
+// fit the top edge's 20 px label columns. Designs saved before the jack was a
+// port wire a supply to these pins, so they stay, with the same ids. The
+// USB-C (J16) "is only used for flashing and debugging" (hardware
+// introduction); its VBUS only feeds the debug chips (pin list, "J16
+// Type-C"), so it isn't a power input or a port.
 function dcPins(): PinDef[] {
   return [
     {
@@ -301,12 +310,31 @@ function dcPins(): PinDef[] {
   ];
 }
 
+// The same jack as a port, so a supply's lead plugs into it. "You can use an
+// adapter with an inner diameter of 2.5mm and an outer diameter of 6mm to
+// power the S100 system" (hardware introduction, DC Jack J1; Waveshare's
+// listing says the same). The datasheet's spec table says only "5.5mm DC
+// Power Jack"; the hardware introduction, in English and Chinese, and the
+// distributor give both sizes, so 6.0 × 2.5 mm is used. Its lines are tied
+// to DC+ and DC−. An empty jack's lines carry nothing (nets.ts), so a design
+// that wires a supply to DC+ and DC− is unchanged.
+const JACK: PortDef = { id: "jack", label: "DC jack", type: "dc-6025" };
+const JACK_PINS: PinDef[] = [
+  portLine(JACK.id, "vplus", `${JACK.label} +`, "power-in", {
+    minInVolts: VIN_MIN,
+    maxInVolts: VIN_MAX,
+    drawMa: BOARD_DRAW,
+    powersPart: true,
+  }),
+  portLine(JACK.id, "gnd", `${JACK.label} −`, "ground"),
+];
+
 export const rdkS100: PartDef = {
   id: "rdk-s100",
   name: "RDK S100",
   category: "Boards",
   description:
-    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply.",
+    "D-Robotics RDK S100 developer kit (S100 chip; the 80 TOPS, 12GB board, or the S100P with 24GB, which has the same headers) with its 40-pin main header, its 16-pin MCU header (pins of the real-time MCU domain) and its 12–20 V DC input, a 6.0 × 2.5 mm DC jack. All header signals are 3.3 V and not 5 V tolerant. The camera expansion connector is left out. The price is the 80 TOPS kit with its power supply.",
   keywords: [
     "d-robotics",
     "rdk",
@@ -368,12 +396,13 @@ export const rdkS100: PartDef = {
       label: "Powered by its own supply",
       type: "boolean",
       default: true,
-      help: "On when the RDK S100 runs from its own 12–20 V DC adapter. Turn off when a supply in this design feeds its DC+ and DC− pins.",
+      help: "On when the RDK S100 runs from its own 12–20 V DC adapter that isn't in this design. Turn off when a supply in this design feeds its DC jack, or its DC+ and DC− pins.",
     },
   ],
-  // Each tie starts with a main header pin: warnings name a tie by its first
-  // pin. The 40-pin and 16-pin headers' power pins are separate rails with
-  // their own budgets, so they aren't tied to each other.
+  // Each tie starts with a main header pin, or DC+: warnings name a tie by
+  // its first pin. The 40-pin and 16-pin headers' power pins are separate
+  // rails with their own budgets, so they aren't tied to each other. The
+  // jack's lines are tied to DC+ and DC−.
   ties: [
     [
       "pin6",
@@ -388,9 +417,11 @@ export const rdkS100: PartDef = {
       "mcu4",
       "mcu6",
       "dc-gnd",
+      "jack-gnd",
     ],
     ["pin2", "pin4"],
     ["pin1", "pin17"],
+    ["dc-in", "jack-vplus"],
   ],
   pins: (s: SettingValues) => [
     ...header({
@@ -399,6 +430,8 @@ export const rdkS100: PartDef = {
     }),
     ...MCU_PINS,
     ...dcPins(),
+    ...JACK_PINS,
   ],
+  ports: [JACK],
   poweredBySetting: "supply",
 };

@@ -14,7 +14,8 @@ export type PortType =
   | "csi-22"
   | "csi-24"
   | "poe-header"
-  | "feetech-bus";
+  | "feetech-bus"
+  | "dc-6025";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -26,7 +27,10 @@ export type PortType =
 // port, for a PoE board (PoE page; see rdk-x5.ts). Feetech's bus servos have a
 // "5264-3P" connector (GND, Vcc, signal; ST-3215-C018 specification), "a
 // 5264/2.54 3P connector" (Waveshare's ST3215 FAQ), and "two interfaces on
-// each servo, which can be used in series" (see sts3215.ts).
+// each servo, which can be used in series" (see sts3215.ts). The RDK S100's DC
+// jack takes "an adapter with an inner diameter of 2.5mm and an outer diameter
+// of 6mm" (S100 hardware introduction; see rdk-s100.ts), a 6.0 × 2.5 mm barrel
+// plug.
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
@@ -34,6 +38,7 @@ export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "csi-24": "24-pin CSI camera connector",
   "poe-header": "PoE header",
   "feetech-bus": "3-pin bus servo connector",
+  "dc-6025": "6.0 × 2.5 mm DC barrel jack",
 };
 
 export type CableType = {
@@ -98,6 +103,12 @@ const ST3215_PACK =
   "https://www.waveshare.com/img/devkit/accessories/ST3215-Servo/ST3215-Servo-details-pack.jpg";
 const SERVO_CABLE =
   "https://www.waveshare.com/product/modules/sr-cable-5264-3pin.htm";
+// The RDK S100 hardware introduction ("DC Jack (J1)") and Waveshare's RDK S100
+// kit listing, whose box holds "Power supply (CN plug) × 1" (see
+// dc-power-supply-12v.ts).
+const RDK_S100_HW_INTRO =
+  "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md";
+const RDK_S100_KIT = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -205,6 +216,18 @@ export const CABLE_TYPES: CableType[] = [
     priceUsd: 0.33,
     inBoxWith: ["sts3215"],
     sources: [STS3215_SPEC, ST3215_PAGE, ST3215_PACK, SERVO_CABLE],
+  },
+  {
+    id: "dc-power-supply-12v-lead",
+    name: "Attached DC lead",
+    ends: ["dc-6025", "dc-6025"],
+    // A wall adapter's lead is part of it, ending in the barrel plug. It
+    // isn't sold on its own, so it has no price of its own. Like the
+    // USB-C lead, joining two boards' DC jacks with it is a plug-fit warning
+    // (ruling R19).
+    priceUsd: 0,
+    inBoxWith: ["dc-power-supply-12v"],
+    sources: [RDK_S100_HW_INTRO, RDK_S100_KIT],
   },
 ];
 

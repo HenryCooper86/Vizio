@@ -30,6 +30,7 @@ export const PORT_LOOK: Readonly<Record<PortType, { color: string }>> = {
   "csi-24": { color: KIND_LOOK.Sensors.color },
   "poe-header": { color: KIND_LOOK.Power.color },
   "feetech-bus": { color: KIND_LOOK.Motors.color },
+  "dc-6025": { color: KIND_LOOK.Power.color },
 };
 
 /** A part type's colours and icon; an unknown type gets the Helpers colours and a plain box. */

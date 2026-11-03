@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addCable, addPart, addWire } from "../design/commands";
+import { addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { CATALOG, getPart, setTestParts } from "../parts/catalog";
 import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
@@ -918,47 +918,53 @@ describe("the RDK X5 Power Adapter", () => {
     }
   });
 
-  // Review Focus 5, as far as the catalog allows: the S100's 12–20 V input is
-  // a pair of pins on a DC jack with no port, and the adapter's only output
-  // is its USB-C cable. Cables join ports only, and port lines take no wire,
-  // so the adapter can't be connected to the S100 at all.
-  it("the adapter can't be connected to the RDK S100's 12–20 V input", () => {
-    const s100 = getPart("rdk-s100")!;
-    expect(s100.ports ?? []).toEqual([]);
-    const dcIn = resolvePins(s100, defaultSettings(s100)).filter(
-      (p) => p.kind === "power-in",
-    );
-    expect(dcIn.length).toBeGreaterThan(0);
-    for (const p of dcIn) {
-      expect(p.port, p.id).toBeUndefined();
-      expect(p.minInVolts?.value, p.id).toBe(12);
+  // Spec success test 2, the real version of last round's Review Focus 5:
+  // the S100's DC jack takes a 6.0 × 2.5 mm barrel plug, not USB-C.
+  it("the X5 Power Adapter into the S100's DC jack doesn't fit", () => {
+    for (const supply of [true, false]) {
+      const tag = `supply=${supply}`;
+      const b = builder();
+      const adapter = b.add("rdk-x5-power-adapter");
+      const s100 = b.add("rdk-s100", { supply });
+      const id = b.cable([adapter, "usb"], [s100, "jack"]);
+      const want = {
+        id: `plug-fit:${id}`,
+        rule: "plug-fit",
+        severity: "problem",
+        what: "RDK X5 Power Adapter USB-C and RDK S100 DC jack don't take the same plug.",
+        why: "A USB-C port can't connect to a 6.0 × 2.5 mm DC barrel jack.",
+        fix: "Plug it into a USB-C port instead.",
+        parts: [adapter, s100],
+        wires: [id],
+        estimate: false,
+      };
+      expect(plugFit(b.design), tag).toEqual([want]);
+      // The plug doesn't fit, so nothing flows: the adapter's 5 V never
+      // reaches the S100's 12–20 V input.
+      const nets = buildNets(b.design);
+      expect(
+        nets.some((n) =>
+          n.pins.some((p) => p.ref.part === s100 && p.def.id === "dc-in"),
+        ),
+        tag,
+      ).toBe(false);
+      expect(analyzePower(b.design, nets).poweredParts.has(s100), tag).toBe(
+        supply,
+      );
     }
-
+    // And no wire: the adapter's VBUS is a line inside its USB-C plug.
     let d = newDesign();
     const a = addPart(d, "rdk-x5-power-adapter", { x: 0, y: 0 });
     d = a.design;
     const s = addPart(d, "rdk-s100", { x: 400, y: 0 });
     d = s.design;
-    for (const p of dcIn) {
-      // No cable: the S100 has no port with that (or any) id.
-      expect(
-        addCable(
-          d,
-          { part: a.partId!, port: "usb" },
-          { part: s.partId!, port: p.id },
-        ).cableId,
-      ).toBeNull();
-      // No wire: the adapter's VBUS is a line inside its USB-C plug.
-      expect(
-        addWire(
-          d,
-          { part: a.partId!, pin: "usb-vbus" },
-          { part: s.partId!, pin: p.id },
-        ).wireId,
-      ).toBeNull();
-    }
-    // No catalog part with a USB-C port takes 12 V or more on it, so the
-    // adapter's voltage can't be wrong for any port it can reach (below).
+    expect(
+      addWire(
+        d,
+        { part: a.partId!, pin: "usb-vbus" },
+        { part: s.partId!, pin: "dc-in" },
+      ).wireId,
+    ).toBeNull();
   });
 
   // The nearest real case: the adapter in every catalog USB-C power port. Its
@@ -1039,6 +1045,100 @@ describe("the RDK X5 Power Adapter", () => {
       });
     } finally {
       setTestParts(null);
+    }
+  });
+});
+
+describe("the 12 V Power Supply", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  const rows = (d: ReturnType<typeof builder>["design"]) =>
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+
+  // Spec success test 1.
+  it("the S100 on the 12 V supply by cable has no warnings, with supply off", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100", { supply: false });
+    const psu = b.add("dc-power-supply-12v");
+    const power = b.cable([psu, "dc"], [s100, "jack"]);
+    expect(runChecks(b.design)).toEqual([]);
+
+    const nets = buildNets(b.design);
+    const state = analyzePower(b.design, nets);
+    expect(state.poweredParts.has(s100)).toBe(true);
+    // The supply's + reaches DC+ through the cable and the jack's tie, and
+    // is the live source there.
+    const plus = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === s100 && p.def.id === "dc-in"),
+    )!;
+    expect(plus.pins.map((p) => [p.ref.part, p.def.id]).sort()).toEqual(
+      [
+        [s100, "dc-in"],
+        [s100, "jack-vplus"],
+        [psu, "dc-vplus"],
+      ].sort(),
+    );
+    expect(plus.wireIds).toEqual([power]);
+    const volts = state.netVolts.get(plus.id)!;
+    expect(volts.sources.map((p) => [p.ref.part, p.def.id])).toEqual([
+      [psu, "dc-vplus"],
+    ]);
+    expect(volts.volts).toBe(12);
+    // The board's ground and the supply's are one net.
+    const gnd = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === s100 && p.def.id === "dc-gnd"),
+    )!;
+    expect(
+      gnd.pins.some((p) => p.ref.part === psu && p.def.id === "dc-gnd"),
+    ).toBe(true);
+
+    // The lead comes with the supply, and the supply with the S100 kit.
+    expect(rows(b.design)).toEqual([
+      ["part", "rdk-s100", 600],
+      ["part", "dc-power-supply-12v", 0],
+    ]);
+  });
+
+  it("with supply off and nothing in its jack, the S100 has no power", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100", { supply: false });
+    const state = analyzePower(b.design, buildNets(b.design));
+    expect(state.poweredParts.has(s100)).toBe(false);
+  });
+
+  it("a cable between two S100 DC jacks warns that both are power inputs and names the supply", () => {
+    const b = builder();
+    const one = b.add("rdk-s100");
+    const two = b.add("rdk-s100", { supply: false });
+    const id = b.cable([one, "jack"], [two, "jack"]);
+    expect(plugFit(b.design)).toEqual([
+      expect.objectContaining({
+        id: `plug-fit:${id}`,
+        what: "RDK S100 DC jack and RDK S100 2 DC jack are both power inputs.",
+        fix: "Plug a power supply, such as the 12 V Power Supply, into one of them instead.",
+      }),
+    ]);
+    // Only the grounds are joined: the second board gets no power.
+    const state = analyzePower(b.design, buildNets(b.design));
+    expect(state.poweredParts.has(two)).toBe(false);
+  });
+
+  it("the supply fits nothing but a DC jack of its size", () => {
+    for (const [board, port] of [
+      ["rdk-x5", "usb"],
+      ["raspberry-pi-5", "usb"],
+      ["rdk-x3", "usb"],
+    ]) {
+      const b = builder();
+      const brd = b.add(board);
+      const psu = b.add("dc-power-supply-12v");
+      b.cable([psu, "dc"], [brd, port]);
+      expect(plugFit(b.design), board).toEqual([
+        expect.objectContaining({
+          why: "A 6.0 × 2.5 mm DC barrel jack can't connect to a USB-C port.",
+        }),
+      ]);
     }
   });
 });

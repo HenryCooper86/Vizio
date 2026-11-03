@@ -2444,6 +2444,50 @@
       ]
     ]
   },
+  "dc-power-supply-12v": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "port",
+          "id": "dc-vplus",
+          "kind": "power-out",
+          "label": "DC plug +",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "port": {
+            "id": "dc",
+            "line": "vplus"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          }
+        },
+        {
+          "group": "port",
+          "id": "dc-gnd",
+          "kind": "ground",
+          "label": "DC plug −",
+          "port": {
+            "id": "dc",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": [
+      {
+        "id": "dc",
+        "label": "DC plug",
+        "type": "dc-6025"
+      }
+    ],
+    "ties": null
+  },
   "esp32-devkitc": {
     "pins": {
       "usb=false": [
@@ -11094,6 +11138,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=header,supply=true": [
@@ -11872,6 +11952,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=wifi,supply=false": [
@@ -12618,6 +12734,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=i2c,pcm=wifi,supply=true": [
@@ -13364,6 +13516,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=header,supply=false": [
@@ -14142,6 +14330,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=header,supply=true": [
@@ -14920,6 +15144,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=wifi,supply=false": [
@@ -15666,6 +15926,42 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ],
       "sw=uart,pcm=wifi,supply=true": [
@@ -16412,10 +16708,52 @@
           "kind": "ground",
           "label": "DC−",
           "side": "top"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 5500
+          },
+          "group": "port",
+          "id": "jack-vplus",
+          "kind": "power-in",
+          "label": "DC jack +",
+          "maxInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/04_FAQ.md",
+            "value": 20
+          },
+          "minInVolts": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/01_rdk_s100.md",
+            "value": 12
+          },
+          "port": {
+            "id": "jack",
+            "line": "vplus"
+          },
+          "powersPart": true,
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "jack-gnd",
+          "kind": "ground",
+          "label": "DC jack −",
+          "port": {
+            "id": "jack",
+            "line": "gnd"
+          },
+          "side": "bottom"
         }
       ]
     },
-    "ports": null,
+    "ports": [
+      {
+        "id": "jack",
+        "label": "DC jack",
+        "type": "dc-6025"
+      }
+    ],
     "ties": [
       [
         "pin6",
@@ -16429,7 +16767,8 @@
         "mcu3",
         "mcu4",
         "mcu6",
-        "dc-gnd"
+        "dc-gnd",
+        "jack-gnd"
       ],
       [
         "pin2",
@@ -16438,6 +16777,10 @@
       [
         "pin1",
         "pin17"
+      ],
+      [
+        "dc-in",
+        "jack-vplus"
       ]
     ]
   },

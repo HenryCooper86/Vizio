@@ -97,7 +97,104 @@ describe("old designs", () => {
       ["poe", 36, 516, 52],
     ]);
   });
+
+  // An RDK S100 design saved since 2026-11-04, before the S100 had its DC jack
+  // port: a 2S LiPo wired to DC+ and DC−, and a sonar on the header. The
+  // warnings and pin positions are what base 4b20737 gave. The empty jack's
+  // lines stay out of the nets, so nothing changes; the port grows the box at
+  // the bottom only.
+  it("an S100 design with a 2S LiPo wired to DC+/DC− keeps the same warnings", () => {
+    const d = parseDesign(JSON.parse(JSON.stringify(S100_LIPO_DESIGN)));
+    expect(d.cables).toEqual([]);
+    expect(runChecks(d)).toEqual(WANT_S100_WARNINGS);
+    const s100 = d.parts.find((p) => p.id === "s100")!;
+    const box = partBox(s100);
+    expect(box.width).toBe(298);
+    expect(box.pins.map((q): Pin => [q.pin, q.side, q.x, q.y])).toEqual(
+      WANT_S100_PINS,
+    );
+  });
 });
+
+// An RDK S100 robot saved before the S100 had its DC jack port.
+const S100_LIPO_DESIGN = {
+  schema: 2,
+  id: "s100-lipo",
+  name: "S100 on a LiPo",
+  createdAt: "2026-11-04T09:00:00.000Z",
+  updatedAt: "2026-11-04T09:00:00.000Z",
+  parts: [
+    { id: "s100", type: "rdk-s100", name: "RDK S100", x: 300, y: 40, settings: { sw: "i2c", pcm: "wifi", supply: false } },
+    { id: "lipo", type: "lipo-2s", name: "LiPo", x: 40, y: 40, settings: {} },
+    { id: "sonar", type: "hc-sr04", name: "HC-SR04", x: 40, y: 400, settings: {} },
+  ],
+  wires: [
+    wire("w1", "lipo:plus", "s100:dc-in"),
+    wire("w2", "lipo:minus", "s100:dc-gnd"),
+    wire("w3", "sonar:vcc", "s100:pin2"),
+    wire("w4", "sonar:gnd", "s100:pin6"),
+    wire("w5", "sonar:trig", "s100:pin11"),
+    wire("w6", "sonar:echo", "s100:pin13"),
+  ],
+  cables: [],
+  prices: {},
+};
+
+// What base 4b20737 gave for it.
+const WANT_S100_WARNINGS = [
+  {
+    id: "voltage-mismatch:s100:pin13,sonar:echo",
+    rule: "voltage-mismatch",
+    severity: "problem",
+    what: "HC-SR04's Echo sends 5 V into RDK S100's 40PIN_GPIO1 (pin 13), which can't take 5 V.",
+    why: "Too much voltage can permanently damage 40PIN_GPIO1 (pin 13), or the whole RDK S100.",
+    fix: "Put the Logic level shifter (4-channel) between them: Echo → HV1 and LV1 → 40PIN_GPIO1 (pin 13), with HV on 5 V and LV on 3.3 V.",
+    parts: ["sonar", "s100"],
+    wires: ["w6"],
+    estimate: false,
+  },
+  {
+    id: "power-wrong-place:lipo:plus,s100:dc-in",
+    rule: "power-wrong-place",
+    severity: "problem",
+    what: "LiPo's + gives 7.4 V, which may be too low for RDK S100's DC+: it needs at least 12 V.",
+    why: "With too little voltage, RDK S100 may not start, or may reset at random.",
+    fix: "Use a supply of 12–20 V instead.",
+    parts: ["lipo", "s100"],
+    wires: ["w1"],
+    estimate: false,
+  },
+  {
+    id: "too-much-current:lipo:plus,s100:dc-in",
+    rule: "too-much-current",
+    severity: "problem",
+    what: "RDK S100's DC+ can draw up to about 5,500 mA, more than LiPo's + can supply.",
+    why: "LiPo's + can supply about 5,000 mA, and drawing more may make parts reset or damage LiPo.",
+    fix: "Power RDK S100 from its own supply that can give at least about 5,500 mA, and join its ground to LiPo's −.",
+    parts: ["lipo", "s100"],
+    wires: ["w1"],
+    estimate: true,
+  },
+];
+
+// prettier-ignore
+const WANT_S100_PINS: Pin[] = [
+  ["dc-in", "top", 10, 0], ["dc-gnd", "top", 30, 0], ["pin1", "left", 0, 78], ["pin9", "left", 0, 98],
+  ["pin17", "left", 0, 118], ["pin25", "left", 0, 138], ["pin39", "left", 0, 158], ["pin3", "left", 0, 178],
+  ["pin5", "left", 0, 198], ["pin7", "left", 0, 218], ["pin11", "left", 0, 238], ["pin13", "left", 0, 258],
+  ["pin15", "left", 0, 278], ["pin19", "left", 0, 298], ["pin21", "left", 0, 318], ["pin23", "left", 0, 338],
+  ["pin27", "left", 0, 358], ["pin29", "left", 0, 378], ["pin31", "left", 0, 398], ["pin33", "left", 0, 418],
+  ["pin35", "left", 0, 438], ["pin37", "left", 0, 458], ["mcu1", "left", 0, 478], ["mcu3", "left", 0, 498],
+  ["mcu5", "left", 0, 518], ["mcu7", "left", 0, 538], ["mcu9", "left", 0, 558], ["mcu11", "left", 0, 578],
+  ["mcu13", "left", 0, 598], ["mcu15", "left", 0, 618], ["pin2", "right", 298, 78], ["pin4", "right", 298, 98],
+  ["pin6", "right", 298, 118], ["pin14", "right", 298, 138], ["pin20", "right", 298, 158], ["pin30", "right", 298, 178],
+  ["pin34", "right", 298, 198], ["pin8", "right", 298, 218], ["pin10", "right", 298, 238], ["pin12", "right", 298, 258],
+  ["pin16", "right", 298, 278], ["pin18", "right", 298, 298], ["pin22", "right", 298, 318], ["pin24", "right", 298, 338],
+  ["pin26", "right", 298, 358], ["pin28", "right", 298, 378], ["pin32", "right", 298, 398], ["pin36", "right", 298, 418],
+  ["pin38", "right", 298, 438], ["pin40", "right", 298, 458], ["mcu2", "right", 298, 478], ["mcu4", "right", 298, 498],
+  ["mcu6", "right", 298, 518], ["mcu8", "right", 298, 538], ["mcu10", "right", 298, 558], ["mcu12", "right", 298, 578],
+  ["mcu14", "right", 298, 598], ["mcu16", "right", 298, 618],
+];
 
 // prettier-ignore
 const WANT_X5_PINS: Pin[] = [

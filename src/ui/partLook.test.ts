@@ -34,6 +34,7 @@ describe("part look", () => {
       "rdk-x3-camera-rs800w": "aperture", "rdk-stereo-camera": "glasses", "rdk-s100-mipi-camera": "video",
       "rdk-s100-gmsl-camera": "cctv", "ld19-lidar": "orbit", "sts3215": "refresh-cw",
       "bus-servo-adapter": "git-merge", "rdk-x5-power-adapter": "plug-zap", "rdk-x5-poe-module": "ethernet-port",
+      "dc-power-supply-12v": "plug",
       "rdk-x3-camera-adapter": "split",
     };
     for (const [id, icon] of Object.entries(planned)) {
