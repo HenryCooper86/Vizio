@@ -17,9 +17,7 @@ export type PortType =
   | "feetech-bus"
   | "dc-6025"
   | "s100-camera-b2b"
-  | "csi-22-s100"
   | "gmsl-mini-fakra"
-  | "csi-15-mirrored"
   | "fakra-c";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
@@ -38,15 +36,17 @@ export type PortType =
 // plug. The S100's camera expansion connector (J25) is "a 100-pin expansion
 // interface", and the camera board's J2000 "100-Pin Connector" mates with it
 // (see rdk-s100-camera-board.ts). The camera board's two 22-pin MIPI sockets
-// have 3.3 V on pin 1, the Raspberry Pi 5's pinout mirrored, and D-Robotics
-// asks makers to "Note the position and pin definition of pin 1 … and
-// purchase or customize compatible flex cables", naming no cable; so they are
-// their own type, and a Pi 5 or RDK X5 ribbon doesn't fit them (ruling R5).
-// Its GMSL connector is "a mini Fakra 4-in-1 z code connector", one camera's
-// coax per position. Yahboom's RDK MIPI camera has a 15-pin socket whose
-// "Line sequence" starts "1 | 3.3 ~ 5V", "2 | SDA", "3 | SCL" and ends
-// "15 | GND": the Raspberry Pi 15-pin layout mirrored, so it is its own type
-// (see yahboom-imx219-camera.ts). The RealSense D457 "has a C-Coding (blue)"
+// are the Raspberry Pi 5's 22-pin socket, numbered from the other end (ruling
+// R11, which overturns R5): its pin list's pin n is the Pi 5's pin 23 − n
+// (3.3 V on pin 1 is the Pi 5's pin 22; GND on 4 … 22 is its 19 … 1).
+// D-Robotics lists "IMX219 Camera (Raspberry Pi 5 compatible)" for them, and
+// the same "HBV…Raspberry" ribbon appears on the RDK X5 and in the board's
+// sockets (Yahboom's photos). So they are `csi-22`. Likewise Yahboom's RDK
+// MIPI camera numbers its 15-pin socket from the other end ("1 | 3.3 ~ 5V",
+// "2 | SDA", "3 | SCL" … "15 | GND": its pin n is the Raspberry Pi's pin
+// 16 − n), so it is `csi-15` (see yahboom-imx219-camera.ts). The board's GMSL
+// connector is "a mini Fakra 4-in-1 z code connector", one camera's coax per
+// position. The RealSense D457 "has a C-Coding (blue)"
 // FAKRA connector (D457 datasheet, 3.7.8), a full-size FAKRA, not the camera
 // board's mini-FAKRA (see realsense-d457.ts).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
@@ -58,9 +58,7 @@ export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "feetech-bus": "3-pin bus servo connector",
   "dc-6025": "6.0 × 2.5 mm DC barrel jack",
   "s100-camera-b2b": "100-pin camera expansion connector",
-  "csi-22-s100": "mirrored 22-pin CSI camera connector (3.3 V on pin 1)",
   "gmsl-mini-fakra": "GMSL mini-Fakra connector",
-  "csi-15-mirrored": "mirrored 15-pin CSI camera connector (power on pin 1)",
   "fakra-c": "FAKRA connector (C-code, blue)",
 };
 
@@ -140,17 +138,11 @@ const RDK_S100_CAMERA_BOARD =
   "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md";
 const RDK_S100_CAMERA_BOARD_SHEET =
   "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100_camera_expansion_board/d_robotics_rdk_s100_camera_expansion_board_en_v1_1.pdf";
-// Yahboom's RDK MIPI camera: its store page ("Customized for the RDK X5 board,
-// support RDK S100(P)/S600", "22-pin FPC flexible cable"), its shipping list
-// photo (the camera with its ribbon fitted, and an acrylic bracket), and its
-// photos of the camera on the RDK X5 and on the S100 camera board.
+// Yahboom's RDK MIPI camera: its store page ("uses a 22-pin FPC flexible
+// cable") and its shipping list photo (the camera with that ribbon fitted).
 const YAHBOOM_CAMERA = "https://www.yahboom.store/products/rdk-x5-camera";
 const YAHBOOM_SHIPPING_LIST =
   "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_10.jpg";
-const YAHBOOM_ON_X5 =
-  "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_12.jpg";
-const YAHBOOM_ON_S100 =
-  "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDK_MIPI_HD_camera_5.jpg";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -178,8 +170,11 @@ export const CABLE_TYPES: CableType[] = [
     // safer mistake. The RDK X5 Camera RS800W ships with its 15-pin to 22-pin
     // ribbon ("Camera module (with an FFC about 190 mm long)", Switch
     // Science's box contents; the X5's "22-pin same-direction flexible
-    // cable").
-    inBoxWith: ["rdk-x5-camera-rs800w"],
+    // cable"). Yahboom's IMX219 camera ships with its "22-pin FPC flexible
+    // cable", 22-pin at the board end and 15-pin at the camera (store page,
+    // shipping list photo), for the RDK X5 and the S100 camera board's
+    // 22-pin sockets (ruling R11).
+    inBoxWith: ["rdk-x5-camera-rs800w", "yahboom-imx219-camera"],
     sources: [
       CAMERA_DOCS,
       PINOUTS,
@@ -187,6 +182,8 @@ export const CABLE_TYPES: CableType[] = [
       PI5_LAUNCH,
       RDK_X5_CAMERA_BOX,
       RDK_X5_HW_INTRO,
+      YAHBOOM_CAMERA,
+      YAHBOOM_SHIPPING_LIST,
     ],
   },
   {
@@ -287,28 +284,6 @@ export const CABLE_TYPES: CableType[] = [
       RDK_S100_CAMERA_BOARD_SHEET,
       RDK_S100_HW_INTRO,
     ],
-  },
-  // Ruling R9. Yahboom's camera ships with one ribbon, 22-pin at the board
-  // end and 15-pin at the camera (its shipping list photo), and Yahboom shows
-  // that one ribbon on both boards it names: the S100 camera board's MIPI
-  // sockets and the RDK X5's. So it is two cable types, one per board socket
-  // type, both in the camera's box. It only ships in the box; no listing sells
-  // it alone, so it has no price of its own.
-  {
-    id: "yahboom-camera-ribbon-s100",
-    name: "Yahboom 22-pin camera ribbon",
-    ends: ["csi-22-s100", "csi-15-mirrored"],
-    priceUsd: 0,
-    inBoxWith: ["yahboom-imx219-camera"],
-    sources: [YAHBOOM_CAMERA, YAHBOOM_SHIPPING_LIST, YAHBOOM_ON_S100],
-  },
-  {
-    id: "yahboom-camera-ribbon-x5",
-    name: "Yahboom 22-pin camera ribbon",
-    ends: ["csi-22", "csi-15-mirrored"],
-    priceUsd: 0,
-    inBoxWith: ["yahboom-imx219-camera"],
-    sources: [YAHBOOM_CAMERA, YAHBOOM_SHIPPING_LIST, YAHBOOM_ON_X5],
   },
   // Ruling R10: no cable joins the D457's FAKRA C to anything. Its box holds
   // "a GMSL cable" (Intel's FAKRA/GMSL Q&A), "a length of 1000 mm"

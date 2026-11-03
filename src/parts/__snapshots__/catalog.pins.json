@@ -17448,12 +17448,12 @@
       {
         "id": "cam0",
         "label": "MIPI 1",
-        "type": "csi-22-s100"
+        "type": "csi-22"
       },
       {
         "id": "cam1",
         "label": "MIPI 2",
-        "type": "csi-22-s100"
+        "type": "csi-22"
       },
       {
         "id": "gmsl1",
@@ -24993,7 +24993,7 @@
         "id": "cam",
         "label": "Camera connector",
         "required": true,
-        "type": "csi-15-mirrored",
+        "type": "csi-15",
         "worksWith": [
           "rdk-x5",
           "rdk-s100"

@@ -1685,13 +1685,16 @@ describe("the RDK S100 Camera Expansion Board", () => {
     ]);
   });
 
-  it("a Pi 5–style 22-pin ribbon doesn't fit the board's mirrored sockets", () => {
+  // Ruling R11 (overturning R5): the board's MIPI sockets are the Pi 5's
+  // 22-pin socket numbered from the other end, so a Pi-style camera fits on
+  // the Standard–Mini cable.
+  it("a Pi-style camera fits the board's 22-pin sockets", () => {
     const { b, board } = mounted();
-    const stereo = b.add("rdk-stereo-camera");
-    b.cable([stereo, "j1"], [board, "cam0"]);
-    expect(plugFit(b.design).map((w) => w.why)).toEqual([
-      "A 22-pin CSI camera connector can't connect to a mirrored 22-pin CSI camera connector (3.3 V on pin 1).",
-    ]);
+    const cam = b.add("pi-camera-module-3");
+    b.cable([cam, "cam"], [board, "cam0"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const state = analyzePower(b.design, buildNets(b.design));
+    expect(state.poweredParts.has(cam)).toBe(true);
   });
 });
 
@@ -1791,9 +1794,31 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     expect(plugFit(b.design).map((w) => [w.what, w.why, w.fix])).toEqual([
       [
         "Yahboom RDK MIPI Camera (IMX219) Camera connector and RDK X3 MIPI CSI don't take the same plug.",
-        "A mirrored 15-pin CSI camera connector (power on pin 1) can't connect to a 24-pin CSI camera connector.",
-        "Plug it into a mirrored 15-pin CSI camera connector (power on pin 1) instead.",
+        "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
+        "Plug it into a 15-pin CSI camera connector instead.",
       ],
+    ]);
+  });
+
+  // worksWith lists the S100, so a camera cabled straight to it is pointed
+  // to the camera board.
+  it("the IMX219 cabled straight to the S100's J25 is told to use the camera board", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const cam = b.add(IMX219);
+    const id = b.cable([cam, "cam"], [s100, "j25"]);
+    expect(plugFit(b.design)).toEqual([
+      {
+        id: `plug-fit:${id}`,
+        rule: "plug-fit",
+        severity: "problem",
+        what: "Yahboom RDK MIPI Camera (IMX219) Camera connector and RDK S100 Camera connector (J25) don't take the same plug.",
+        why: "A 15-pin CSI camera connector can't connect to a 100-pin camera expansion connector.",
+        fix: "Put the RDK S100 Camera Expansion Board between them.",
+        parts: [cam, s100],
+        wires: [id],
+        estimate: false,
+      },
     ]);
   });
 

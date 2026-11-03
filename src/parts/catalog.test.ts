@@ -1973,14 +1973,11 @@ describe("sensor facts", () => {
       {
         id: "cam",
         label: "Camera connector",
-        type: "csi-15-mirrored",
+        type: "csi-15",
         required: true,
         worksWith: ["rdk-x5", "rdk-s100"],
       },
     ]);
-    expect(PORT_TYPE_LABEL["csi-15-mirrored"]).toBe(
-      "mirrored 15-pin CSI camera connector (power on pin 1)",
-    );
     expect(
       pinsOf(id).map((p) => [p.id, p.label, p.kind, p.port?.id, p.port?.line]),
     ).toEqual([
@@ -2361,8 +2358,8 @@ describe("rdk s100 camera expansion board", () => {
         required: true,
         worksWith: ["rdk-s100"],
       },
-      { id: "cam0", label: "MIPI 1", type: "csi-22-s100" },
-      { id: "cam1", label: "MIPI 2", type: "csi-22-s100" },
+      { id: "cam0", label: "MIPI 1", type: "csi-22" },
+      { id: "cam1", label: "MIPI 2", type: "csi-22" },
       { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra" },
       { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra" },
       { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra" },
@@ -2371,9 +2368,6 @@ describe("rdk s100 camera expansion board", () => {
     ]);
     expect(PORT_TYPE_LABEL["s100-camera-b2b"]).toBe(
       "100-pin camera expansion connector",
-    );
-    expect(PORT_TYPE_LABEL["csi-22-s100"]).toBe(
-      "mirrored 22-pin CSI camera connector (3.3 V on pin 1)",
     );
     expect(PORT_TYPE_LABEL["gmsl-mini-fakra"]).toBe(
       "GMSL mini-Fakra connector",
@@ -3444,7 +3438,7 @@ describe("ports", () => {
         "Standard–Mini camera cable",
         ["csi-22", "csi-15"],
         1,
-        ["rdk-x5-camera-rs800w"],
+        ["rdk-x5-camera-rs800w", "yahboom-imx219-camera"],
       ],
       [
         "rdk-camera-ribbon-22",
@@ -3499,20 +3493,6 @@ describe("ports", () => {
         0,
         ["rdk-s100-camera-board"],
       ],
-      [
-        "yahboom-camera-ribbon-s100",
-        "Yahboom 22-pin camera ribbon",
-        ["csi-22-s100", "csi-15-mirrored"],
-        0,
-        ["yahboom-imx219-camera"],
-      ],
-      [
-        "yahboom-camera-ribbon-x5",
-        "Yahboom 22-pin camera ribbon",
-        ["csi-22", "csi-15-mirrored"],
-        0,
-        ["yahboom-imx219-camera"],
-      ],
     ]);
   });
 
@@ -3540,19 +3520,6 @@ describe("ports", () => {
     expect(cableTypeFor("s100-camera-b2b", "s100-camera-b2b")?.id).toBe(
       "rdk-s100-camera-board-mount",
     );
-    // Ruling R5: the board's mirrored sockets take no Pi 5 or X5 ribbon.
-    expect(cableTypeFor("csi-22-s100", "csi-22")).toBeUndefined();
-    expect(cableTypeFor("csi-22-s100", "csi-15")).toBeUndefined();
-    // Ruling R9: Yahboom's ribbon joins its camera to the board's sockets
-    // and to the RDK X5's.
-    expect(cableTypeFor("csi-15-mirrored", "csi-22-s100")?.id).toBe(
-      "yahboom-camera-ribbon-s100",
-    );
-    expect(cableTypeFor("csi-15-mirrored", "csi-22")?.id).toBe(
-      "yahboom-camera-ribbon-x5",
-    );
-    expect(cableTypeFor("csi-15-mirrored", "csi-15")).toBeUndefined();
-    expect(cableTypeFor("csi-15-mirrored", "csi-24")).toBeUndefined();
     // Ruling R10: nothing joins the D457's FAKRA C to the board's mini-FAKRA.
     for (const t of Object.keys(PORT_TYPE_LABEL) as PortType[])
       expect(cableTypeFor("fakra-c", t), t).toBeUndefined();

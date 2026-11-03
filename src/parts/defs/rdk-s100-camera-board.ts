@@ -31,8 +31,12 @@ const PRICE = "https://www.waveshare.com/rdk-s100-camera-expansion-board.htm";
 //
 // J2200 and J2201 are the "MIPI Camera Interface 1" and "2" (AFC01-S22FCA-00,
 // 22-pin). The pin list gives pin 1 "VDD_PERI_3V3 | MIPI Camera 3.3V Power
-// Supply | AO" and GND on pins 4, 7, 10, 13, 16, 19 and 22: the Raspberry
-// Pi 5's pinout mirrored, so they are their own port type (ruling R5).
+// Supply | AO" and GND on pins 4, 7, 10, 13, 16, 19 and 22. That is the
+// Raspberry Pi 5's 22-pin socket numbered from the other end (pin n here is
+// the Pi 5's pin 23 − n), not a different socket: D-Robotics lists "IMX219
+// Camera (Raspberry Pi 5 compatible)" for J2200/J2201, and the same
+// "HBV…Raspberry" ribbon appears on the RDK X5 and in these sockets
+// (Yahboom's photos). So they are `csi-22` (ruling R11, overturning R5).
 //
 // J2100 is the GMSL camera interface, "a mini Fakra 4-in-1 z code connector"
 // behind a MAX96712 deserializer that "supports connecting 4 GMSL2 cameras,
@@ -50,8 +54,8 @@ const PORTS: PortDef[] = [
     required: true,
     worksWith: ["rdk-s100"],
   },
-  { id: "cam0", label: "MIPI 1", type: "csi-22-s100" },
-  { id: "cam1", label: "MIPI 2", type: "csi-22-s100" },
+  { id: "cam0", label: "MIPI 1", type: "csi-22" },
+  { id: "cam1", label: "MIPI 2", type: "csi-22" },
   { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra" },
   { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra" },
   { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra" },
@@ -134,7 +138,7 @@ export const rdkS100CameraBoard: PartDef = {
   name: "RDK S100 Camera Expansion Board",
   category: "Helpers",
   description:
-    "D-Robotics RDK S100 Camera Expansion Board (V1.1, model ES1XC1Y) for the RDK S100 only: it mounts on the S100's camera expansion connector (J25) and gives two 22-pin MIPI camera sockets (3.3 V on pin 1, the Raspberry Pi 5's pinout mirrored) and a 4-in-1 mini-Fakra GMSL connector for four GMSL2 cameras (MAX96712). The S100 gives the GMSL cameras up to 700 mA at 12 V; above that, plug a 12 V supply into its DC jack. Set its SW2201 level switch to each MIPI camera's 1.8 V or 3.3 V logic.",
+    "D-Robotics RDK S100 Camera Expansion Board (V1.1, model ES1XC1Y) for the RDK S100 only: it mounts on the S100's camera expansion connector (J25) and gives two 22-pin MIPI camera sockets (the Raspberry Pi 5's camera socket, so Pi 5 camera ribbons fit) and a 4-in-1 mini-Fakra GMSL connector for four GMSL2 cameras (MAX96712). The S100 gives the GMSL cameras up to 700 mA at 12 V; above that, plug a 12 V supply into its DC jack. Set its SW2201 level switch to each MIPI camera's 1.8 V or 3.3 V logic.",
   keywords: [
     "d-robotics",
     "rdk",

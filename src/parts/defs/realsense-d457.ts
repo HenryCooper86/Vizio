@@ -23,8 +23,8 @@ const BOARD_PAGE =
   "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md";
 
 // "VCC | Supply Voltage | FAKRA | 10.8 | 12 | 13.2 | V" and "ICC | Supply
-// Current | FAKRA | 300 | mA" (Table 3-16). The 300 mA is the table's only
-// FAKRA current. Table 7-3 gives "All Components | 3720 mW" at its maximum
+// Current | FAKRA | 300 | mA" (Table 3-16). The 300 mA is the nominal
+// figure; the table has no maximum for it. Table 7-3 gives "All Components | 3720 mW" at its maximum
 // operating mode, about 310 mA at 12 V: the same figure within rounding.
 // Either is under the camera board's "maximum current of 550mA@12V per GMSL
 // camera channel".

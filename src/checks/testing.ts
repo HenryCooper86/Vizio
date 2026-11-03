@@ -198,8 +198,9 @@ export const TEST_BENCH_SUPPLY: PartDef = {
 
 // Stand-ins for the S100 camera board's cameras until the catalog has them: a
 // GMSL camera that draws 400 mA at 12 V through its coax, and a camera with a
-// ribbon for the board's mirrored 22-pin sockets. Not in installTestPorts; a
-// test sets them with setTestParts, and their cables with TEST_S100_CABLES.
+// ribbon for the board's 22-pin sockets (the real 22-pin ribbon fits it). Not
+// in installTestPorts; a test sets them with setTestParts, and the GMSL
+// coax with TEST_S100_CABLES.
 export const TEST_GMSL_CAMERA: PartDef = {
   ...bare("test-gmsl-camera", "Test GMSL camera", "Sensors"),
   pins: [
@@ -231,22 +232,22 @@ export const TEST_S100_MIPI_CAMERA: PartDef = {
     {
       id: "cam",
       label: "Camera ribbon",
-      type: "csi-22-s100",
+      type: "csi-22",
       required: true,
     },
   ],
 };
 
-export const TEST_S100_CABLES: CableType[] = (
-  ["csi-22-s100", "gmsl-mini-fakra"] as const
-).map((t) => ({
-  id: `test-${t}`,
-  name: `Test ${t} cable`,
-  ends: [t, t],
-  priceUsd: 0,
-  inBoxWith: [],
-  sources: [SRC],
-}));
+export const TEST_S100_CABLES: CableType[] = (["gmsl-mini-fakra"] as const).map(
+  (t) => ({
+    id: `test-${t}`,
+    name: `Test ${t} cable`,
+    ends: [t, t],
+    priceUsd: 0,
+    inBoxWith: [],
+    sources: [SRC],
+  }),
+);
 
 // Right-side pins and five ports: the pills wrap rather than widen the box.
 export const TEST_WIDE: PartDef = {

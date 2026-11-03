@@ -39,21 +39,23 @@ const DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
 // The camera's own socket has 15 lines: "1 | 3.3 ~ 5V", "2 | SDA",
 // "3 | SCL", "4 | LED", "5 | LDO-PW", GND on 6, 9, 12 and 15, and the two
 // lanes and clock between (Camera Interface Description). That is the
-// Raspberry Pi 15-pin layout mirrored, Yahboom's "optimized MIPI pin layout",
-// so it is its own port type. Its ribbon (22-pin at the board end) comes with
-// it and fits the camera board's MIPI sockets and the RDK X5's (ports.ts).
+// Raspberry Pi 15-pin socket numbered from the other end (pin n here is the
+// Pi's pin 16 − n), not a different socket, so it is `csi-15` (ruling R11).
+// Its 22-pin to 15-pin ribbon comes with it and fits the camera board's MIPI
+// sockets and the RDK X5's (the Standard–Mini camera cable, ports.ts).
 //
 // worksWith names the boards Yahboom lists that are in the catalog. Only a
 // board at the other end of the ribbon is checked against it (ruling R16), so
 // on the camera board the plug fit alone decides. The S100 itself has no
-// camera socket: the camera reaches it through the camera board.
+// camera socket: listing it makes a camera cabled straight to the S100's J25
+// get "Put the RDK S100 Camera Expansion Board between them".
 //
 // The module's 1.8 V I/O is set on the camera board's SW2201, which Vizio
 // leaves out (ruling R7). Its supply is the board's 3.3 V on pin 1.
 const PORT: PortDef = {
   id: "cam",
   label: "Camera connector",
-  type: "csi-15-mirrored",
+  type: "csi-15",
   required: true,
   worksWith: ["rdk-x5", "rdk-s100"],
 };
