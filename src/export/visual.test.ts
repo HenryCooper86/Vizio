@@ -83,3 +83,28 @@ describe("ports in the svg export", () => {
     expect(diagramSvg(d)).not.toContain("aria-");
   });
 });
+
+describe("cables in the exports", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  it("the SVG export draws cables", () => {
+    const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
+    const none = diagramSvg(b.design);
+    const d = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" }).design;
+    expect(d.cables).toHaveLength(1);
+    const svg = diagramSvg(d);
+    expect(svg).toContain("data-cable=");
+    expect(none).not.toContain("data-cable=");
+    expect(svg).not.toContain("aria-");
+    expect(svg).not.toContain("tabindex");
+  });
+
+  it("the summary lists cables in the pin table", () => {
+    const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
+    const d = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" }).design;
+    expect(summaryHtml(d)).toContain("<td>cable</td>");
+  });
+});

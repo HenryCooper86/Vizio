@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { setPrice } from "../design/commands";
-import { builder } from "../checks/testing";
+import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
 import { freePins, pinTable, wireType } from "./pinTable";
 import { partsList } from "./partsList";
 
@@ -80,7 +80,7 @@ describe("partsList", () => {
     const d = setPrice(b.design, "sg90", "4.5").design;
     const { rows } = partsList(d);
     expect(rows).toEqual([
-      { type: "arduino-uno-r3", name: "Arduino Uno R3", qty: 1, unitUsd: 27, lineUsd: 27, overridden: false },
+      { kind: "part", type: "arduino-uno-r3", name: "Arduino Uno R3", qty: 1, unitUsd: 27, lineUsd: 27, overridden: false },
       expect.objectContaining({ type: "sg90", qty: 2, unitUsd: 4.5, lineUsd: 9, overridden: true }),
     ]);
   });
@@ -112,5 +112,70 @@ describe("wireType on a short", () => {
     const s = b.wire([uno, "5v"], [uno, "gnd1"]);
     const w = b.design.wires.find((x) => x.id === s)!;
     expect(wireType(b.design, w)).toBe("ground");
+  });
+});
+
+describe("cables in the tables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  function rig() {
+    const b = builder();
+    const board = b.add("test-board");
+    const cam = b.add("test-camera");
+    const bridge = b.add("test-bridge");
+    const uno = b.add("arduino-uno-r3");
+    const sonar = b.add("hc-sr04");
+    b.wire([sonar, "trig"], [uno, "d5"]);
+    return { b, board, cam, bridge };
+  }
+
+  it("cables are listed after wires in the pin table", () => {
+    const { b, board, cam } = rig();
+    const c = b.cable([cam, "cam"], [board, "cam1"]);
+    const rows = pinTable(b.design);
+    expect(rows.map((r) => r.kind)).toEqual(["wire", "cable"]);
+    expect(rows[1]).toEqual({
+      wireId: c,
+      kind: "cable",
+      from: "Test camera Camera ribbon",
+      to: "Test board CAM 1",
+      type: "cable",
+    });
+  });
+
+  it("a cable not in the box is a parts-list line; one in the box is not", () => {
+    const { b, board, cam, bridge } = rig();
+    b.cable([cam, "cam"], [board, "cam1"]); // csi-15: sold separately
+    b.cable([bridge, "big"], [board, "cam0"]); // csi-22: ships with the bridge
+    const { rows, totalUsd } = partsList(b.design);
+    const cables = rows.filter((r) => r.kind === "cable");
+    expect(cables).toEqual([
+      { kind: "cable", type: "test-csi-15", name: "Test csi-15 cable", qty: 1, unitUsd: 2.5, lineUsd: 2.5, overridden: false },
+    ]);
+    expect(rows.slice(-1)[0].kind).toBe("cable");
+    expect(rows.filter((r) => r.kind === "part").every((r) => r.type !== "test-csi-15")).toBe(true);
+    expect(totalUsd).toBeCloseTo(rows.reduce((t, r) => t + r.lineUsd, 0), 2);
+  });
+
+  it("a plug that doesn't fit adds no row", () => {
+    const { b, board, cam } = rig();
+    b.cable([cam, "cam"], [board, "cam0"]); // 15-pin into a 22-pin socket: no cable joins them
+    expect(partsList(b.design).rows.some((r) => r.kind === "cable")).toBe(false);
+  });
+
+  it("price overrides apply to cables", () => {
+    const { b, board, cam } = rig();
+    b.cable([cam, "cam"], [board, "cam1"]);
+    const r = setPrice(b.design, "test-csi-15", "6");
+    expect(r.error).toBeNull();
+    const row = partsList(r.design).rows.find((x) => x.type === "test-csi-15")!;
+    expect(row).toMatchObject({ unitUsd: 6, lineUsd: 6, overridden: true });
+  });
+
+  it("free pins ignore port line pins", () => {
+    const b = builder();
+    b.add("test-strict");
+    expect(freePins(b.design)).toEqual([]);
   });
 });

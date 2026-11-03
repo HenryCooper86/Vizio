@@ -34,6 +34,11 @@ export function setTestCableTypes(types: CableType[] | null): void {
   testCableTypes = types;
 }
 
+/** A cable type by id (for price overrides). */
+export function cableTypeById(id: string): CableType | undefined {
+  return (testCableTypes ?? CABLE_TYPES).find((c) => c.id === id);
+}
+
 /** The cable that joins two port types, whichever way round they are given. */
 export function cableTypeFor(a: PortType, b: PortType): CableType | undefined {
   return (testCableTypes ?? CABLE_TYPES).find(

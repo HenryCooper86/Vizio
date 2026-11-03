@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getPart } from "../parts/catalog";
+import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { SettingValues } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
@@ -123,7 +124,7 @@ export function parseDesign(raw: unknown): Design {
 
   const prices: Record<string, number> = {};
   for (const [type, v] of Object.entries(d.prices)) {
-    if (getPart(type)) prices[type] = v;
+    if (getPart(type) || cableTypeById(type)) prices[type] = v;
   }
 
   return { ...d, name: d.name || "Untitled robot", parts, wires, prices };

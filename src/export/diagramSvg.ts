@@ -6,6 +6,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Design } from "../design/types";
 import { wireType } from "../tables/pinTable";
+import { CableView, cableShape } from "../ui/CableView";
 import { designBounds, usedPortsByPart } from "../ui/layout";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
@@ -49,6 +50,10 @@ export function diagramSvg(d: Design): string {
           ...d.wires.flatMap((wire) => {
             const points = routes.get(wire.id);
             return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire) })] : [];
+          }),
+          ...d.cables.flatMap((c) => {
+            const shape = cableShape(d, c);
+            return shape ? [h(CableView, { key: c.id, id: c.id, ...shape, exporting: true })] : [];
           }),
           ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id) })),
         ]

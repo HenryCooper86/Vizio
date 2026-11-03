@@ -2,11 +2,11 @@
 
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
-import { freePins, pinTable, type WireType } from "../tables/pinTable";
+import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTable";
 import type { Selection } from "./useDesign";
 import { WIRE_STYLE } from "./WireView";
 
-const TYPE_WORD: Record<WireType, string> = { power: "Power", ground: "Ground", signal: "Signal" };
+const TYPE_WORD: Record<WireType | "cable", string> = { power: "Power", ground: "Ground", signal: "Signal", cable: "Cable" };
 
 /** A tiny line sample in the wire's color and dash, so type doesn't rely on color alone. */
 export function Swatch({ type }: { type: WireType }) {
@@ -21,10 +21,11 @@ export function Swatch({ type }: { type: WireType }) {
 export function PinTable({ design, selection, onSelect }: { design: Design; selection: Selection; onSelect(s: Selection): void }) {
   const rows = pinTable(design);
   const free = freePins(design);
-  const key = (id: string) => (e: KeyboardEvent) => {
+  const pick = (r: PinRow): Selection => ({ kind: r.kind, id: r.wireId });
+  const key = (r: PinRow) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onSelect({ kind: "wire", id });
+      onSelect(pick(r));
     }
   };
   return (
@@ -45,14 +46,14 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
               <tr
                 key={r.wireId}
                 tabIndex={0}
-                data-selected={selection?.kind === "wire" && selection.id === r.wireId ? "true" : undefined}
-                onClick={() => onSelect({ kind: "wire", id: r.wireId })}
-                onKeyDown={key(r.wireId)}
+                data-selected={selection?.kind === r.kind && selection.id === r.wireId ? "true" : undefined}
+                onClick={() => onSelect(pick(r))}
+                onKeyDown={key(r)}
               >
                 <td>{r.from}</td>
                 <td>{r.to}</td>
                 <td className="type-cell">
-                  <Swatch type={r.type} />
+                  {r.type !== "cable" && <Swatch type={r.type} />}
                   {TYPE_WORD[r.type]}
                 </td>
               </tr>

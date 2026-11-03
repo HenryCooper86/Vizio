@@ -5,9 +5,11 @@
 import { Copy, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
-import { deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setSetting } from "../design/commands";
-import { NAME_MAX, type Design, type PinRef, type PlacedPart } from "../design/types";
+import { deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setSetting } from "../design/commands";
+import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
+import { PORT_TYPE_LABEL } from "../parts/ports";
+import { cableShape, portName } from "./CableView";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
 import { pinTable, type WireType } from "../tables/pinTable";
 import { fieldKeys, useDraft } from "./useDraft";
@@ -101,6 +103,7 @@ const WIRE_TITLE: Record<WireType, string> = {
   signal: "Signal wire",
 };
 
+const samePort = (a: PortRef, b: PortRef) => a.part === b.part && a.port === b.port;
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 
 /** "L298N motor driver · IN1": the other end of a wire, as the pin table writes it. */
@@ -182,9 +185,52 @@ function CardFor(props: Inner) {
       </Card>
     );
   }
-  if (selection.kind !== "wire") return null; // cable and port cards come with the diagram work
-  const row = pinTable(design).find((r) => r.wireId === selection.id);
-  if (!row) return null;
+  if (selection.kind === "port") {
+    const ref = selection.ref;
+    const part = design.parts.find((p) => p.id === ref.part);
+    const port = part && getPart(part.type)?.ports?.find((p) => p.id === ref.port);
+    if (!part || !port) return null;
+    const cable = design.cables.find((c) => samePort(c.a, ref) || samePort(c.b, ref));
+    const other = cable && (samePort(cable.a, ref) ? cable.b : cable.a);
+    return (
+      <Card kind="Port" title={part.name} onClose={() => props.onSelect(null)}>
+        <p className="card-line">
+          {port.label} · {PORT_TYPE_LABEL[port.type]}
+        </p>
+        <p className="card-line card-sub">{other ? `Plugged into ${portName(design, other)}` : "Empty"}</p>
+      </Card>
+    );
+  }
+  if (selection.kind === "cable") {
+    const cable = design.cables.find((c) => c.id === selection.id);
+    const shape = cable && cableShape(design, cable);
+    if (!cable || !shape) return null;
+    return (
+      <Card kind="Cable" title={shape.name} onClose={() => props.onSelect(null)}>
+        <p className="card-line">
+          {portName(design, cable.a)} → {portName(design, cable.b)}
+        </p>
+        {!props.readOnly && (
+          <div className="card-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => {
+                props.onApply(deleteCable(design, cable.id));
+                props.onSelect(null);
+              }}
+            >
+              <Trash2 aria-hidden size={16} />
+              Delete
+            </button>
+          </div>
+        )}
+      </Card>
+    );
+  }
+  if (selection.kind !== "wire") return null;
+  const row = pinTable(design).find((r) => r.kind === "wire" && r.wireId === selection.id);
+  if (!row || row.type === "cable") return null;
   return (
     <Card kind="Wire" title={WIRE_TITLE[row.type]} onClose={() => props.onSelect(null)}>
       <p className="card-line">

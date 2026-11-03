@@ -4,10 +4,16 @@ import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
-import type { Design, PinRef, PlacedPart, Wire } from "../design/types";
+import type { Design, PinRef, PlacedPart, PortRef, Wire } from "../design/types";
 
 export type WireType = "power" | "ground" | "signal";
-export type PinRow = { wireId: string; from: string; to: string; type: WireType };
+export type PinRow = {
+  wireId: string; // the cable's id when kind is "cable"
+  kind: "wire" | "cable";
+  from: string;
+  to: string;
+  type: WireType | "cable";
+};
 
 function pinsOf(p: PlacedPart): PinDef[] {
   const def = getPart(p.type);
@@ -67,6 +73,12 @@ function label(d: Design, ref: PinRef): string {
   return `${p?.name ?? ref.part} · ${pin?.label ?? ref.pin}`;
 }
 
+function portLabel(d: Design, ref: PortRef): string {
+  const p = d.parts.find((x) => x.id === ref.part);
+  const port = p && getPart(p.type)?.ports?.find((x) => x.id === ref.port);
+  return `${p?.name ?? ref.part} ${port?.label ?? ref.port}`;
+}
+
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function pinTable(d: Design): PinRow[] {
@@ -100,6 +112,7 @@ export function pinTable(d: Design): PinRow[] {
     return {
       row: {
         wireId: w.id,
+        kind: "wire",
         from: label(d, from),
         to: label(d, to),
         type: wireType(d, w),
@@ -114,7 +127,14 @@ export function pinTable(d: Design): PinRow[] {
   const others = items
     .filter((i) => i.board < 0)
     .sort((x, y) => cmp(x.row.from, y.row.from) || cmp(x.row.to, y.row.to));
-  return [...withBoard, ...others].map((i) => i.row);
+  const cables = d.cables.map((c): PinRow => ({
+    wireId: c.id,
+    kind: "cable",
+    from: portLabel(d, c.a),
+    to: portLabel(d, c.b),
+    type: "cable",
+  }));
+  return [...withBoard, ...others].map((i) => i.row).concat(cables);
 }
 
 export function freePins(d: Design): { part: string; pins: string[] }[] {
@@ -127,7 +147,7 @@ export function freePins(d: Design): { part: string; pins: string[] }[] {
   for (const p of d.parts) {
     if (!isBoard(p)) continue;
     const pins = pinsOf(p)
-      .filter((x) => x.kind === "io" && !wired.has(`${p.id}\0${x.id}`))
+      .filter((x) => x.kind === "io" && !x.port && !wired.has(`${p.id}\0${x.id}`))
       .map((x) => x.label);
     out.push({ part: p.name, pins });
   }

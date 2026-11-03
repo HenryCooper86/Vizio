@@ -191,12 +191,13 @@ export const TEST_WIDE: PartDef = {
   })),
 };
 
+// The 15-pin cable is sold separately; the 22-pin one ships with the bridge.
 const TEST_CABLES: CableType[] = (["csi-15", "csi-22"] as const).map((t) => ({
   id: `test-${t}`,
   name: `Test ${t} cable`,
   ends: [t, t],
-  priceUsd: 0,
-  inBoxWith: [],
+  priceUsd: t === "csi-15" ? 2.5 : 4,
+  inBoxWith: t === "csi-22" ? ["test-bridge"] : [],
   sources: [SRC],
 }));
 

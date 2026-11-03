@@ -1,4 +1,5 @@
 import { getPart } from "../parts/catalog";
+import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
@@ -204,7 +205,7 @@ export function setPrice(
 ): { design: Design; error: string | null } {
   const error = "Enter a price between $0 and $10,000.";
   const text = input.trim();
-  if (!getPart(type)) return { design: d, error };
+  if (!getPart(type) && !cableTypeById(type)) return { design: d, error };
   if (text === "") {
     if (!(type in d.prices)) return { design: d, error: null };
     const prices = { ...d.prices };
