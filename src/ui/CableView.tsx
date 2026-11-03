@@ -5,7 +5,7 @@
 
 import type { Cable, Design, PortRef } from "../design/types";
 import { cableTypeFor } from "../parts/ports";
-import { portPoint } from "./layout";
+import { portPoint, textWidth } from "./layout";
 import { FONT } from "./PartBox";
 import { PORT_LOOK } from "./partLook";
 import { findPort } from "./ports";
@@ -60,7 +60,6 @@ export function cablePath(from: Point, to: Point): { d: string; mid: Point } {
 
 type Props = CableShape & {
   id: string;
-  showLabel?: boolean;
   selected?: boolean;
   highlighted?: boolean;
   warning?: boolean;
@@ -69,9 +68,9 @@ type Props = CableShape & {
 };
 
 export function CableView(props: Props) {
-  const { id, from, to, color, name, ariaLabel, showLabel = true, selected = false } = props;
+  const { id, from, to, color, ariaLabel, selected = false } = props;
   const { highlighted = false, warning = false, exporting = false } = props;
-  const { d, mid } = cablePath(from, to);
+  const { d } = cablePath(from, to);
   // Not a tab stop, like a wire: the pin table and a click select a cable.
   const a11y = !exporting && { role: "button", tabIndex: -1, "aria-label": ariaLabel };
   return (
@@ -92,24 +91,56 @@ export function CableView(props: Props) {
       <path d={d} fill="none" stroke={color} strokeWidth={selected ? 3 : 2} strokeLinecap="round" />
       {/* A wider invisible line makes the cable easy to click. */}
       <path d={d} data-hit="" fill="none" stroke="transparent" strokeWidth={14} pointerEvents="stroke" />
-      {showLabel && (
-        <text
-          data-label=""
-          x={mid.x}
-          y={mid.y + LABEL_SIZE * 0.35}
-          fontFamily={FONT}
-          fontSize={LABEL_SIZE}
-          textAnchor="middle"
-          fill="#263238"
-          stroke="#FFFFFF"
-          strokeWidth={3}
-          strokeLinejoin="round"
-          paintOrder="stroke"
-          pointerEvents="none"
-        >
-          {name}
-        </text>
-      )}
+    </g>
+  );
+}
+
+const LABEL_PAD = 3;
+
+type LabelProps = Pick<CableShape, "from" | "to" | "name"> & {
+  id: string;
+  selected?: boolean;
+  highlighted?: boolean;
+  warning?: boolean;
+};
+
+/** A cable's name on a white backing, drawn above the part boxes so none can hide it. */
+export function CableLabel(props: LabelProps) {
+  const { id, from, to, name, selected = false, highlighted = false, warning = false } = props;
+  const { mid } = cablePath(from, to);
+  const w = textWidth(name, LABEL_SIZE) + 2 * LABEL_PAD;
+  const h = LABEL_SIZE + 2 * LABEL_PAD;
+  // The backing's outline says which cable this is when it is picked or flagged.
+  const outline = warning ? WARNING : selected || highlighted ? ACCENT : "none";
+  return (
+    <g
+      data-cable-label={id}
+      data-selected={selected ? "true" : undefined}
+      data-highlighted={highlighted ? "true" : undefined}
+      data-warning={warning ? "true" : undefined}
+      pointerEvents="none"
+    >
+      <rect
+        x={mid.x - w / 2}
+        y={mid.y - h / 2}
+        width={w}
+        height={h}
+        rx={4}
+        fill="#FFFFFF"
+        stroke={outline}
+        strokeWidth={1.5}
+      />
+      <text
+        data-label=""
+        x={mid.x}
+        y={mid.y + LABEL_SIZE * 0.35}
+        fontFamily={FONT}
+        fontSize={LABEL_SIZE}
+        textAnchor="middle"
+        fill="#263238"
+      >
+        {name}
+      </text>
     </g>
   );
 }

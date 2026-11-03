@@ -101,6 +101,18 @@ describe("cables in the exports", () => {
     expect(svg).not.toContain("tabindex");
   });
 
+  it("export draws cable labels above parts", () => {
+    const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-hub", { x: 400, y: 0 });
+    const d = addCable(b.design, { part: a.partId!, port: "a" }, { part: b.partId!, port: "a" }).design;
+    const svg = diagramSvg(d);
+    const lastPart = svg.lastIndexOf("data-part=");
+    const layer = svg.indexOf('data-layer="cable-labels"');
+    expect(layer).toBeGreaterThan(lastPart);
+    expect(svg.indexOf("data-cable-label=")).toBeGreaterThan(layer);
+    expect(svg).not.toContain("aria-");
+  });
+
   it("the summary lists cables in the pin table, by name", () => {
     const a = addPart(newDesign("x"), "test-hub", { x: 0, y: 0 });
     const b = addPart(a.design, "test-hub", { x: 400, y: 0 });

@@ -12,6 +12,8 @@ import type { SaveResult } from "../storage/store";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createRef } from "react";
 import { Diagram, type DiagramControls } from "./Diagram";
+import { cablePath } from "./CableView";
+import { partBox, portPoint, pinPoint } from "./layout";
 import { PartBox } from "./PartBox";
 import type { Selection } from "./useDesign";
 
@@ -662,6 +664,39 @@ describe("cables", () => {
     expect(undoBtn()).toBeDisabled();
   });
 
+  it("cable labels are drawn after the part boxes", () => {
+    const { design } = ported(true);
+    const { container } = appSetup(design);
+    const parts = container.querySelector('[data-layer="parts"]')!;
+    const labels = container.querySelector('[data-layer="cable-labels"]')!;
+    expect(labels).not.toBeNull();
+    expect(parts.compareDocumentPosition(labels) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(labels.querySelector("[data-label]")).toHaveTextContent("Cable");
+  });
+
+  it("a label over a pin doesn't block wiring", () => {
+    const { design: cabled, supply, load } = ported(true);
+    const a = portPoint(cabled, { part: supply, port: "usb" })!;
+    const b = portPoint(cabled, { part: load, port: "usb" })!;
+    const { mid } = cablePath(a, b);
+    // Put a third part so that its GND pin sits exactly under the label's centre.
+    const probe = addPart(cabled, "test-load", { x: 0, y: 0 });
+    const off = pinPoint(probe.design, { part: probe.partId!, pin: "gnd" })!;
+    const third = addPart(cabled, "test-load", { x: mid.x - off.x, y: mid.y - off.y });
+    const pin = pinPoint(third.design, { part: third.partId!, pin: "gnd" })!;
+    expect(pin).toMatchObject({ x: mid.x, y: mid.y });
+    expect(partBox(third.design.parts[3]).pins.length).toBeGreaterThan(0);
+    const { container, svg } = appSetup(third.design);
+    const label = container.querySelector("[data-cable-label]")!;
+    expect(label).toHaveAttribute("pointer-events", "none");
+    const before = wireCount(container);
+    fireEvent.pointerDown(pinEl(container, third.partId!, "gnd"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(150, 150));
+    fireEvent.pointerMove(pinEl(container, supply, "out"), ptr(200, 200));
+    fireEvent.pointerUp(pinEl(container, supply, "out"), ptr(200, 200));
+    expect(wireCount(container)).toBe(before + 1);
+  });
+
   it("keyboard: Enter on a port, then another, adds a cable", async () => {
     const user = userEvent.setup();
     const { design, supply } = ported();
@@ -790,18 +825,19 @@ describe("cables", () => {
     expect(ro.props.onApply).not.toHaveBeenCalled();
   });
 
-  it("a cable is drawn above the wires and below the parts, named only when zoomed in", () => {
+  it("a cable is drawn above the wires and below the parts, labelled above them only when zoomed in", () => {
     const { design } = ported(true);
     const controls = createRef<DiagramControls>();
     const { container } = diagramSetup({ design, controls });
     const layers = [...container.querySelectorAll("[data-layer]")].map((l) => l.getAttribute("data-layer"));
-    expect(layers).toEqual(["wires", "cables", "parts"]);
-    const cable = () => container.querySelector("[data-cable]")!;
+    expect(layers).toEqual(["wires", "cables", "parts", "cable-labels"]);
+    const label = () => container.querySelector("[data-cable-label]");
     // No fixture cable type joins two USB-C ports, so it is just "Cable".
-    expect(cable().querySelector("[data-label]")).toHaveTextContent("Cable");
+    expect(label()).toHaveTextContent("Cable");
     act(() => controls.current!.zoomOut()); // 0.8
-    expect(cable().querySelector("[data-label]")).not.toBeNull();
+    expect(label()).not.toBeNull();
     act(() => controls.current!.zoomOut()); // 0.64
-    expect(cable().querySelector("[data-label]")).toBeNull();
+    expect(label()).toBeNull();
+    expect(container.querySelector("[data-cable]")).not.toBeNull();
   });
 });

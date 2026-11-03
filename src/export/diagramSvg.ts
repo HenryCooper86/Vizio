@@ -6,7 +6,7 @@ import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Design } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { CableView, cableShape } from "../ui/CableView";
+import { CableLabel, CableView, cableShape } from "../ui/CableView";
 import { designBounds, usedPortsByPart } from "../ui/layout";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
@@ -56,6 +56,14 @@ export function diagramSvg(d: Design): string {
             return shape ? [h(CableView, { key: c.id, id: c.id, ...shape, exporting: true })] : [];
           }),
           ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id) })),
+          h(
+            "g",
+            { key: "cable-labels", "data-layer": "cable-labels" },
+            d.cables.flatMap((c) => {
+              const shape = cableShape(d, c);
+              return shape ? [h(CableLabel, { key: c.id, id: c.id, from: shape.from, to: shape.to, name: shape.name })] : [];
+            }),
+          ),
         ]
       : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, "Empty design"),
   );

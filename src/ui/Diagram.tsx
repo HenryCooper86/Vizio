@@ -20,7 +20,7 @@ import {
 } from "../design/commands";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
-import { CableView, cableShape, portName } from "./CableView";
+import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { PartBox } from "./PartBox";
 import { routeWires } from "./routing";
@@ -556,7 +556,6 @@ export function Diagram(props: DiagramProps) {
                   key={c.id}
                   id={c.id}
                   {...shape}
-                  showLabel={view.zoom >= LABEL_ZOOM}
                   selected={selection?.kind === "cable" && selection.id === c.id}
                   highlighted={hiWires.has(c.id)}
                   warning={warnWires.has(c.id)}
@@ -583,6 +582,26 @@ export function Diagram(props: DiagramProps) {
               />
             ))}
           </g>
+          {view.zoom >= LABEL_ZOOM && (
+            <g data-layer="cable-labels" pointerEvents="none">
+              {design.cables.map((c) => {
+                const shape = cableShape(design, c);
+                if (!shape) return null;
+                return (
+                  <CableLabel
+                    key={c.id}
+                    id={c.id}
+                    from={shape.from}
+                    to={shape.to}
+                    name={shape.name}
+                    selected={selection?.kind === "cable" && selection.id === c.id}
+                    highlighted={hiWires.has(c.id)}
+                    warning={warnWires.has(c.id)}
+                  />
+                );
+              })}
+            </g>
+          )}
           {draft && (
             <line
               data-draft=""
