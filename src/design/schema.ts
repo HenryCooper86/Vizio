@@ -2,7 +2,7 @@ import { z } from "zod";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { SettingValues } from "../parts/types";
-import { MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
 import type { Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
@@ -11,9 +11,9 @@ const id = z.string().min(1).max(100);
 const name = z.string().transform((s) => s.trim().slice(0, NAME_MAX));
 const coord = z.number().finite();
 const pinRef = z.object({ part: id, pin: id });
+const portRef = z.object({ part: id, port: id });
 
-const schema = z.object({
-  schema: z.literal(1),
+const body = {
   id,
   name,
   createdAt: z.string().max(100),
@@ -32,18 +32,25 @@ const schema = z.object({
     .max(MAX_PARTS),
   wires: z.array(z.object({ id, a: pinRef, b: pinRef })).max(MAX_WIRES),
   prices: z.record(z.string(), z.number().finite().min(0).max(PRICE_MAX)),
-});
+};
+
+// Version 1 designs have no cables; they open as version 2 with none.
+const schema = z.union([
+  z.object({ schema: z.literal(2), ...body, cables: z.array(z.object({ id, a: portRef, b: portRef })).max(MAX_CABLES) }),
+  z.object({ schema: z.literal(1), ...body }).transform((v) => ({ ...v, schema: 2 as const, cables: [] })),
+]);
 
 export function newDesign(name = "Untitled robot"): Design {
   const now = new Date().toISOString();
   return {
-    schema: 1,
+    schema: 2,
     id: crypto.randomUUID(),
     name: name.trim().slice(0, NAME_MAX) || "Untitled robot",
     createdAt: now,
     updatedAt: now,
     parts: [],
     wires: [],
+    cables: [],
     prices: {},
   };
 }
@@ -56,6 +63,8 @@ export function parseDesign(raw: unknown): Design {
 
   const partIds = new Set<string>();
   const pinsByPart = new Map<string, Set<string>>();
+  const portPinsByPart = new Map<string, Set<string>>(); // line pins inside ports: no wire may end on them
+  const portsByPart = new Map<string, Set<string>>();
   const parts = d.parts.map((p) => {
     if (partIds.has(p.id)) throw new Error(DAMAGED);
     partIds.add(p.id);
@@ -69,7 +78,10 @@ export function parseDesign(raw: unknown): Design {
       else if (s.type === "number" && typeof v === "number" && Number.isFinite(v) && v >= s.min && v <= s.max) settings[s.id] = v;
       else if (s.type === "choice" && typeof v === "string" && s.options.some((o) => o.value === v)) settings[s.id] = v;
     }
-    pinsByPart.set(p.id, new Set(resolvePins(def, settings).map((x) => x.id)));
+    const resolved = resolvePins(def, settings);
+    pinsByPart.set(p.id, new Set(resolved.map((x) => x.id)));
+    portPinsByPart.set(p.id, new Set(resolved.filter((x) => x.port).map((x) => x.id)));
+    portsByPart.set(p.id, new Set((def.ports ?? []).map((x) => x.id)));
     return { ...p, name: p.name || def.name, settings };
   });
 
@@ -80,6 +92,7 @@ export function parseDesign(raw: unknown): Design {
     wireIds.add(w.id);
     for (const end of [w.a, w.b]) {
       if (!pinsByPart.get(end.part)?.has(end.pin)) throw new Error(DAMAGED);
+      if (portPinsByPart.get(end.part)?.has(end.pin)) throw new Error(DAMAGED);
     }
     // A pin wired to itself, or a second wire between the same two pins, does
     // nothing: drop it, as addWire would never have made it.
@@ -90,6 +103,23 @@ export function parseDesign(raw: unknown): Design {
     pairs.add(pair);
     return true;
   });
+
+  // Cables join two different ports that exist; each port takes one cable.
+  const cableIds = new Set<string>();
+  const usedPorts = new Set<string>();
+  for (const c of d.cables) {
+    if (cableIds.has(c.id) || wireIds.has(c.id)) throw new Error(DAMAGED);
+    cableIds.add(c.id);
+    const keys = [c.a, c.b].map((end) => {
+      if (!portsByPart.get(end.part)?.has(end.port)) throw new Error(DAMAGED);
+      return `${end.part}\0${end.port}`;
+    });
+    if (keys[0] === keys[1]) throw new Error(DAMAGED);
+    for (const k of keys) {
+      if (usedPorts.has(k)) throw new Error(DAMAGED);
+      usedPorts.add(k);
+    }
+  }
 
   const prices: Record<string, number> = {};
   for (const [type, v] of Object.entries(d.prices)) {

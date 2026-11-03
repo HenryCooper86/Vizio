@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addPart, addWire } from "./commands";
 import { newDesign, parseDesign } from "./schema";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
+import { MAX_CABLES } from "./types";
 
 function sample() {
   const u = addPart(newDesign("Rover"), "arduino-uno-r3", { x: 0, y: 0 });
@@ -21,7 +23,7 @@ describe("parseDesign", () => {
     ["wire to an unknown pin", (d) => { d.wires[0].b.pin = "zzz"; return d; }],
     ["duplicate part ids", (d) => { d.parts[1].id = d.parts[0].id; return d; }],
     ["duplicate wire ids", (d) => { d.wires.push({ ...d.wires[0] }); return d; }],
-    ["schema 2", (d) => { d.schema = 2; return d; }],
+    ["schema 3", (d) => { d.schema = 3; return d; }],
     ["non-finite x (null)", (d) => { d.parts[0].x = null; return d; }],
     ["null input", () => null],
     ["string input", () => "x"],
@@ -30,7 +32,7 @@ describe("parseDesign", () => {
     expect(() => parseDesign(mutate(clone()))).toThrow(/\S/);
   });
   it("rejects with a friendly message", () => {
-    const v2 = clone(); v2.schema = 2;
+    const v2 = clone(); v2.schema = 3;
     expect(() => parseDesign(v2)).toThrow(
       "This design file is damaged or from a newer version of Vizio.",
     );
@@ -78,3 +80,59 @@ describe("parseDesign", () => {
   });
 });
 
+
+describe("cables", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+
+  const cabled = () => {
+    const a = addPart(newDesign("C"), "test-supply", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-load", { x: 9, y: 0 });
+    const c = addPart(b.design, "test-load", { x: 18, y: 0 });
+    const d = JSON.parse(JSON.stringify(c.design));
+    d.cables = [{ id: "k1", a: { part: a.partId, port: "usb" }, b: { part: b.partId, port: "usb" } }];
+    return { d, s: a.partId!, l1: b.partId!, l2: c.partId! };
+  };
+
+  it("opens a version-1 design unchanged, with no cables", () => {
+    const v1 = clone();
+    v1.schema = 1;
+    delete v1.cables;
+    const out = parseDesign(v1);
+    expect(out.schema).toBe(2);
+    expect(out.cables).toEqual([]);
+    const { schema: _s, cables: _c, ...rest } = out;
+    const { schema: _s1, ...want } = v1;
+    expect(rest).toEqual(want);
+  });
+
+  it("round-trips cables", () => {
+    const { d } = cabled();
+    expect(parseDesign(JSON.parse(JSON.stringify(d)))).toEqual(d);
+    expect(parseDesign(d).cables).toHaveLength(1);
+  });
+
+  const bad: [string, (x: ReturnType<typeof cabled>) => void][] = [
+    ["duplicate cable ids", ({ d, s, l2 }) => d.cables.push({ id: "k1", a: { part: s, port: "usb" }, b: { part: l2, port: "usb" } })],
+    ["a cable id equal to a wire id", ({ d }) => { d.wires = [{ id: "k1", a: { part: d.parts[0].id, pin: "out" }, b: { part: d.parts[1].id, pin: "gnd" } }]; }],
+    ["a cable to an unknown part", ({ d }) => { d.cables[0].b.part = "nope"; }],
+    ["a cable to an unknown port", ({ d }) => { d.cables[0].b.port = "nope"; }],
+    ["both ends on the same port", ({ d }) => { d.cables[0].b = { ...d.cables[0].a }; }],
+    ["two cables on one port", ({ d, s, l2 }) => d.cables.push({ id: "k2", a: { part: s, port: "usb" }, b: { part: l2, port: "usb" } })],
+    ["a wire to a port line pin", ({ d }) => { d.wires = [{ id: "w1", a: { part: d.parts[0].id, pin: "out" }, b: { part: d.parts[1].id, pin: "usb-vbus" } }]; }],
+    ["a bad cable shape", ({ d }) => { d.cables[0].a = { part: d.parts[0].id, pin: "usb" }; }],
+  ];
+  it.each(bad)("rejects %s", (_n, mutate) => {
+    const x = cabled();
+    mutate(x);
+    expect(() => parseDesign(x.d)).toThrow(/damaged/);
+  });
+
+  it("rejects more than MAX_CABLES", () => {
+    const { d, s, l1 } = cabled();
+    d.cables = Array.from({ length: MAX_CABLES + 1 }, (_, i) => ({
+      id: `k${i}`, a: { part: s, port: "usb" }, b: { part: l1, port: "usb" },
+    }));
+    expect(() => parseDesign(d)).toThrow(/damaged/);
+  });
+});

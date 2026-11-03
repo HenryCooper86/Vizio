@@ -4,6 +4,60 @@
 import { addPart, addWire, renamePart, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
+import { setTestParts } from "../parts/catalog";
+import type { PartDef, PinDef } from "../parts/types";
+
+// Fixture parts with ports, for tests of cables. No catalog part has ports
+// until the later tasks add them. Call installTestPorts() in a beforeAll and
+// removeTestPorts() in an afterAll.
+const usbLine = (port: string, id: string, kind: PinDef["kind"]): PinDef => ({
+  id: `${port}-${id}`,
+  label: id.toUpperCase(),
+  kind,
+  group: "port",
+  side: "bottom",
+  port: { id: port, line: id },
+});
+const SRC = "https://example.com/test-fixture";
+
+export const TEST_SUPPLY: PartDef = {
+  id: "test-supply",
+  name: "Test supply",
+  category: "Power",
+  description: "Test fixture: one USB-C port.",
+  keywords: [],
+  priceUsd: 0,
+  sources: [SRC],
+  pins: [
+    { id: "out", label: "OUT", kind: "power-out", group: "header", side: "left" },
+    usbLine("usb", "vbus", "power-out"),
+    usbLine("usb", "gnd", "ground"),
+  ],
+  ports: [{ id: "usb", label: "USB-C out", type: "usb-c" }],
+};
+
+export const TEST_LOAD: PartDef = {
+  id: "test-load",
+  name: "Test load",
+  category: "Helpers",
+  description: "Test fixture: one USB-C port.",
+  keywords: [],
+  priceUsd: 0,
+  sources: [SRC],
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+    usbLine("usb", "vbus", "power-in"),
+    usbLine("usb", "gnd", "ground"),
+  ],
+  ports: [{ id: "usb", label: "USB-C in", type: "usb-c" }],
+};
+
+export function installTestPorts(): void {
+  setTestParts([TEST_SUPPLY, TEST_LOAD]);
+}
+export function removeTestPorts(): void {
+  setTestParts(null);
+}
 
 export function builder() {
   let d: Design = newDesign();

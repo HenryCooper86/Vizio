@@ -36,8 +36,15 @@ export const CATALOG: PartDef[] = [
   levelShifterBss138,
 ];
 
+// Test-only: extra parts that getPart finds before the catalog. Production
+// never sets it, so getPart is the catalog lookup alone.
+let testParts: PartDef[] | null = null;
+export function setTestParts(parts: PartDef[] | null): void {
+  testParts = parts;
+}
+
 export function getPart(id: string): PartDef | undefined {
-  return CATALOG.find((p) => p.id === id);
+  return testParts?.find((p) => p.id === id) ?? CATALOG.find((p) => p.id === id);
 }
 
 /** Parts whose name or a keyword contains every word of the query, ignoring case. */

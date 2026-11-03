@@ -7,6 +7,9 @@ import {
   SHARE_PREFIX,
 } from "./share";
 import { obstacleCar } from "../examples/obstacleCar";
+import { addPart } from "../design/commands";
+import { newDesign } from "../design/schema";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
 import { bytesToBase64Url } from "./base64url";
 
 const b64 = (s: string) => bytesToBase64Url(new TextEncoder().encode(s));
@@ -40,6 +43,26 @@ describe("share links", () => {
     expect(await decodeShare(link.slice(link.indexOf("#d=") + 3))).toEqual(car);
   });
 
+  it("a share link carries cables", async () => {
+    installTestPorts();
+    try {
+      let d = addPart(newDesign("Cabled"), "test-supply", { x: 0, y: 0 }).design;
+      const l = addPart(d, "test-load", { x: 9, y: 0 });
+      d = { ...l.design, cables: [{ id: "k1", a: { part: d.parts[0].id, port: "usb" }, b: { part: l.partId!, port: "usb" } }] };
+      const link = await encodeShare(d, BASE);
+      expect(await decodeShare(link.slice(link.indexOf("#d=") + 3))).toEqual(d);
+    } finally {
+      removeTestPorts();
+    }
+  });
+
+  it("a version-1 share payload still opens", async () => {
+    const car = obstacleCar();
+    const { schema: _s, cables: _c, ...rest } = structuredClone(car);
+    const out = await decodeShare("p." + b64(JSON.stringify({ schema: 1, ...rest })));
+    expect(out).toEqual(car);
+  });
+
   it("keeps the example car link short", async () => {
     const link = await encodeShare(obstacleCar(), BASE);
     expect(link.length).toBeLessThan(8000);
@@ -58,7 +81,7 @@ describe("share links", () => {
     const car = obstacleCar();
     const badPart = structuredClone(car) as any;
     badPart.parts[0].type = "warp-drive";
-    const schema2 = { ...structuredClone(car), schema: 2 };
+    const schema3 = { ...structuredClone(car), schema: 3 };
     const cases: string[] = [
       "p.!!!not base64!!!",
       "z.@@@",
@@ -68,7 +91,7 @@ describe("share links", () => {
       "p." + b64("garbage"),
       "z." + b64("not deflate data"),
       "p." + b64(JSON.stringify(badPart)),
-      "p." + b64(JSON.stringify(schema2)),
+      "p." + b64(JSON.stringify(schema3)),
     ];
     for (const c of cases) {
       const msg = await failure(c);
