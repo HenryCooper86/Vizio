@@ -5,7 +5,7 @@ import type { PlacedPart } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { newDesign } from "../design/schema";
 import { installTestPorts, removeTestPorts } from "../checks/testing";
-import { designBounds, MIN_BOARD_WIDTH, MIN_WIDTH, partBox, PIN_SPACING, pinPoint, portPoint, PORT_STRIP, PORT_PILL_H } from "./layout";
+import { designBounds, EDGE_LABEL, EDGE_LABEL_MAX, MIN_BOARD_WIDTH, MIN_WIDTH, partBox, pillLabelMax, PIN_SPACING, pinPoint, portPoint, PORT_STRIP, PORT_PILL_H, SIDE_LABEL, sideLabelMax, textWidth } from "./layout";
 
 const placed = (type: string): PlacedPart => ({
   id: "p",
@@ -98,6 +98,77 @@ describe("partBox", () => {
     const box = partBox({ ...placed("hc-sr04"), type: "nope" });
     expect(box.pins).toEqual([]);
     expect(box.width).toBe(MIN_WIDTH);
+  });
+});
+
+// Spec anti-goal: "show fewer, not a smaller font". A label is squeezed (SVG
+// textLength) only when it would run into its neighbour, so boxes are made
+// wide enough that left and right labels never are.
+describe("labels fit", () => {
+  // The parts from before ports; the rest are this round's.
+  const V1 = new Set([
+    "arduino-uno-r3", "esp32-devkitc", "raspberry-pi-5", "tt-gear-motor", "sg90", "mg996r", "l298n", "tb6612fng",
+    "hc-sr04", "tcrt5000", "mpu6050-gy521", "aa-pack-4", "aa-pack-6", "lipo-2s", "lm2596", "level-shifter-bss138",
+  ]);
+  // Every settings combination worth checking: booleans both ways, each choice option, numbers at their default.
+  const combos = (type: string) => {
+    let out: Record<string, boolean | number | string>[] = [{}];
+    for (const s of getPart(type)!.settings ?? []) {
+      const values = s.type === "boolean" ? [true, false] : s.type === "choice" ? s.options.map((o) => o.value) : [s.default];
+      out = out.flatMap((c) => values.map((v) => ({ ...c, [s.id]: v })));
+    }
+    return out.map((c) => ({ ...placed(type), settings: { ...placed(type).settings, ...c } }));
+  };
+
+  it("no part's left or right label is squeezed, in any setting", () => {
+    for (const def of CATALOG) {
+      for (const part of combos(def.id)) {
+        const box = partBox(part);
+        const labels = new Map(resolvePins(def, part.settings).map((p) => [p.id, p.label]));
+        const side = box.pins.filter((p) => p.side === "left" || p.side === "right");
+        const both = side.some((p) => p.side === "left") && side.some((p) => p.side === "right");
+        for (const p of side) {
+          const label = labels.get(p.pin)!;
+          expect(textWidth(label, SIDE_LABEL), `${def.id} ${label}`).toBeLessThanOrEqual(sideLabelMax(box.width, both));
+        }
+      }
+    }
+  });
+
+  it("a part's width doesn't change with its settings", () => {
+    for (const def of CATALOG) {
+      const widths = new Set(combos(def.id).map((p) => partBox(p).width));
+      expect(widths.size, def.id).toBe(1);
+    }
+  });
+
+  it("no port label is squeezed", () => {
+    for (const def of CATALOG) {
+      for (const pos of partBox(placed(def.id)).ports) {
+        const label = def.ports!.find((q) => q.id === pos.port)!.label;
+        expect(textWidth(label, SIDE_LABEL), `${def.id} ${label}`).toBeLessThanOrEqual(pillLabelMax(pos.w));
+      }
+    }
+  });
+
+  // Top and bottom labels share fixed 20 px columns, as in version 1 (the
+  // HC-SR04's Echo is squeezed to 82%), so their pins can't spread out without
+  // moving version-1 pins. The LD19's PWM is in the same kind of 4-pin header
+  // as the HC-SR04's, at 79%.
+  it("no new part's top or bottom label is squeezed below 90%", () => {
+    for (const def of CATALOG) {
+      if (V1.has(def.id)) continue;
+      for (const part of combos(def.id)) {
+        const labels = new Map(resolvePins(def, part.settings).map((p) => [p.id, p.label]));
+        for (const p of partBox(part).pins) {
+          if (p.side !== "top" && p.side !== "bottom") continue;
+          const label = labels.get(p.pin)!;
+          if (def.id === "ld19-lidar" && label === "PWM") continue;
+          const fit = EDGE_LABEL_MAX / textWidth(label, EDGE_LABEL);
+          expect(Math.min(1, fit), `${def.id} ${label}`).toBeGreaterThanOrEqual(0.9);
+        }
+      }
+    }
   });
 });
 

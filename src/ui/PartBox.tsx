@@ -6,7 +6,7 @@
 import type { PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
-import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT } from "./layout";
+import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
 import { ICON_STROKE, IconShapes, PORT_LOOK, partLook } from "./partLook";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -25,23 +25,10 @@ const C = {
 const RADIUS = 4;
 const NAME_SIZE = 13;
 const SUB_SIZE = 10.5;
-const SIDE_LABEL = 10;
-const EDGE_LABEL = 9; // top/bottom labels share 20 px columns
 // The icon tile in the header's top-left corner; the name starts after it.
 const TILE = { x: 10, size: 24, boardSize: 28, radius: 6 };
 const ICON = 16;
 const textX = (isBoard: boolean) => TILE.x + (isBoard ? TILE.boardSize : TILE.size) + 8;
-
-/** A rough width for system-ui text, by character class; enough to decide when to squeeze or cut. */
-export function textWidth(s: string, size: number, bold = false): number {
-  let em = 0;
-  for (const ch of s) {
-    if (ch === " " || ch === "." || ch === "," || ch === ":" || ch === "|" || ch === "i" || ch === "l") em += 0.3;
-    else if (/[A-Z0-9MW×−+%&@]/.test(ch)) em += /[MW@]/.test(ch) ? 0.85 : 0.68;
-    else em += 0.54;
-  }
-  return em * size * (bold ? 1.06 : 1);
-}
 
 /** Cut `s` with an ellipsis so it fits `max` pixels. */
 function cut(s: string, size: number, max: number, bold = false): string {
@@ -102,7 +89,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
   const headerH = isBoard ? BOARD_HEADER_HEIGHT : HEADER_HEIGHT;
   const hasLeft = pins.some((p) => p.side === "left");
   const hasRight = pins.some((p) => p.side === "right");
-  const sideMax = hasLeft && hasRight ? width / 2 - 14 : width - 24;
+  const sideMax = sideLabelMax(width, hasLeft && hasRight);
 
   const look = partLook(part.type);
   const tileSize = isBoard ? TILE.boardSize : TILE.size;
@@ -217,7 +204,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
           const top = pos.side === "top";
           text = (
             <text x={pos.x} y={top ? pos.y + 15 : pos.y - 8} fontSize={EDGE_LABEL} textAnchor="middle"
-              fill={color} {...squeeze(label, EDGE_LABEL, PIN_SPACING - 3)}>
+              fill={color} {...squeeze(label, EDGE_LABEL, EDGE_LABEL_MAX)}>
               {label}
             </text>
           );
@@ -270,7 +257,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
               strokeWidth={pending || target ? 2 : 1.5} strokeDasharray={empty ? "3 2" : undefined} />
             <text x={pos.x} y={pos.y - PORT_PILL_H / 2 + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
               textAnchor="middle" fill={C.text} pointerEvents="none"
-              {...squeeze(portDef.label, SIDE_LABEL, pos.w - 12)}>
+              {...squeeze(portDef.label, SIDE_LABEL, pillLabelMax(pos.w))}>
               {portDef.label}
             </text>
           </g>

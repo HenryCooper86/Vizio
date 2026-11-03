@@ -3,7 +3,7 @@
 // the part's top-left corner.
 
 import { getPart } from "../parts/catalog";
-import { resolvePins, type PinDef } from "../parts/types";
+import { resolvePins, type PartDef, type PinDef, type SettingValues } from "../parts/types";
 import type { Design, PinRef, PlacedPart, PortRef } from "../design/types";
 
 export type PinPos = { pin: string; x: number; y: number; side: PinDef["side"] };
@@ -18,6 +18,31 @@ export const PORT_PILL_H = 22;
 export const PORT_GAP = 8;
 export const PORT_PAD = 10;
 const EDGE = 10; // gap between a side's first pin and the corner
+export const SIDE_LABEL = 10; // font size of left/right pin labels and port pills
+export const EDGE_LABEL = 9; // font size of top/bottom labels, which share 20 px columns
+export const EDGE_LABEL_MAX = PIN_SPACING - 3; // room for one top/bottom label
+
+const SIDE_LABEL_GAP = 14; // between a label and the middle, with pins on both sides
+const ONE_SIDE_LABEL_GAP = 24; // with pins on one side: the pin inset and a margin
+
+/** The room a left or right pin label has before it runs into the other side's labels or the box edge. */
+export function sideLabelMax(width: number, bothSides: boolean): number {
+  return bothSides ? width / 2 - SIDE_LABEL_GAP : width - ONE_SIDE_LABEL_GAP;
+}
+
+/** The room a port pill's label has inside the pill. */
+export const pillLabelMax = (pillW: number) => pillW - 12;
+
+/** A rough width for system-ui text, by character class; enough to decide when to squeeze or cut. */
+export function textWidth(s: string, size: number, bold = false): number {
+  let em = 0;
+  for (const ch of s) {
+    if (ch === " " || ch === "." || ch === "," || ch === ":" || ch === "|" || ch === "i" || ch === "l") em += 0.3;
+    else if (/[A-Z0-9MW×−+%&@]/.test(ch)) em += /[MW@]/.test(ch) ? 0.85 : 0.68;
+    else em += 0.54;
+  }
+  return em * size * (bold ? 1.06 : 1);
+}
 
 /** Where a port's socket is: its bottom centre (where cables attach) and the pill's width. */
 export type PortPos = { port: string; x: number; y: number; w: number };
@@ -48,6 +73,38 @@ export function wrapPills(widths: number[], maxWidth: number): { x: number; row:
   return out;
 }
 
+/** Every settings combination worth checking: booleans both ways, each choice option, numbers at their default. */
+function settingsCombos(def: PartDef): SettingValues[] {
+  let combos: SettingValues[] = [{}];
+  for (const s of def.settings ?? []) {
+    const values = s.type === "boolean" ? [true, false] : s.type === "choice" ? s.options.map((o) => o.value) : [s.default];
+    combos = combos.flatMap((c) => values.map((v) => ({ ...c, [s.id]: v })));
+  }
+  return combos;
+}
+
+// Per definition, the narrowest width at which no left or right label is
+// squeezed, in any setting: a label can change with a setting (the RDK S100's
+// "(pin 35, off)"), and the box mustn't, or its right-side pins would move.
+const labelWidths = new WeakMap<PartDef, number>();
+function labelWidth(def: PartDef): number {
+  let need = labelWidths.get(def);
+  if (need !== undefined) return need;
+  need = 0;
+  for (const settings of settingsCombos(def)) {
+    const pins = resolvePins(def, settings).filter((p) => !p.port);
+    const left = pins.filter((p) => p.side === "left");
+    const right = pins.filter((p) => p.side === "right");
+    const longest = Math.max(0, ...[...left, ...right].map((p) => textWidth(p.label, SIDE_LABEL)));
+    if (!longest) continue;
+    // sideLabelMax(width) >= longest, rounded up to an even width.
+    const w = left.length && right.length ? 2 * (longest + SIDE_LABEL_GAP) : longest + ONE_SIDE_LABEL_GAP;
+    need = Math.max(need, Math.ceil(w / 2) * 2);
+  }
+  labelWidths.set(def, need);
+  return need;
+}
+
 export function partBox(part: PlacedPart): { width: number; height: number; pins: PinPos[]; ports: PortPos[] } {
   const def = getPart(part.type);
   const isBoard = def?.category === "Boards";
@@ -73,10 +130,14 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
   const topH = top.length ? PIN_SPACING : 0;
   const bottomH = bottom.length ? PIN_SPACING : 0;
 
+  // Wide enough for the longest left or right label, so it's never squeezed
+  // (spec anti-goal: show fewer, not a smaller font). Version-1 parts' labels
+  // all fit their old widths, so their boxes don't change.
   let width = Math.max(
     isBoard ? MIN_BOARD_WIDTH : MIN_WIDTH,
     span(top.length),
     span(bottom.length),
+    def ? labelWidth(def) : 0,
   );
   const bodyH = Math.max(span(left.length), span(right.length));
   const bodyEnd = topH + header + bodyH + bottomH; // where the box ends without ports

@@ -202,12 +202,13 @@ function headerPins(logic: Figure): PinDef[] {
 
 // The DC jack (interface 1, "DC-470-2-1GP" J31 in the schematic) as a pin
 // pair on top, after the header so its pins keep their order. No catalog
-// adapter fits it, so it isn't a port.
+// adapter fits it, so it isn't a port. "DC+" and "DC−" are short enough for
+// the top edge's 20 px label columns.
 function dcPins(): PinDef[] {
   return [
     {
       id: "dc-12v",
-      label: "DC 12V",
+      label: "DC+",
       kind: "power-in",
       group: "power",
       side: "top",
@@ -218,7 +219,7 @@ function dcPins(): PinDef[] {
     },
     {
       id: "dc-gnd",
-      label: "DC GND",
+      label: "DC−",
       kind: "ground",
       group: "power",
       side: "top",
@@ -338,7 +339,7 @@ export const rdkX3Module: PartDef = {
       label: "Powered by its own supply",
       type: "boolean",
       default: true,
-      help: "On when the carrier board runs from its own 12 V DC adapter. Turn off when a supply in this design feeds its DC 12V and DC GND pins.",
+      help: "On when the carrier board runs from its own 12 V DC adapter. Turn off when a supply in this design feeds its DC+ and DC− pins.",
     },
   ],
   // Each header tie starts with a header pin: warnings name a tie by its

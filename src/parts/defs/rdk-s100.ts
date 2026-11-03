@@ -280,12 +280,12 @@ function mcuCaps(n: number): Capability[] {
 // Odd pins on the left, even on the right, as on the pin list. Group "mcu"
 // sorts the whole header after the 40-pin one on each side (the box orders
 // pins by group), so the two headers read as two blocks, and the labels'
-// "(MCU pin N)" tells them apart.
+// "(MCU N)" tells them apart.
 function mcuPins(): PinDef[] {
   return MCU_HEADER.map((what, i): PinDef => {
     const n = i + 1;
     const id = `mcu${n}`;
-    const label = `${what} (MCU pin ${n})`;
+    const label = `${what} (MCU ${n})`;
     const side = n % 2 === 1 ? "left" : "right";
     const group = "mcu";
     if (what === "GND") return { id, label, kind: "ground", group, side };
@@ -322,15 +322,16 @@ function mcuPins(): PinDef[] {
   });
 }
 
-// The DC jack (J1, "DC-044B-D025") as a pin pair on top. No catalog adapter
-// fits it, so it isn't a port. The USB-C (J16) "is only used for flashing and
+// The DC jack (J1, "DC-044B-D025") as a pin pair on top, "DC+" and "DC−" to
+// fit the top edge's 20 px label columns. No catalog adapter fits it, so it
+// isn't a port. The USB-C (J16) "is only used for flashing and
 // debugging" (hardware introduction); its VBUS only feeds the debug chips
 // (pin list, "J16 Type-C"), so it isn't a power input or a port either.
 function dcPins(): PinDef[] {
   return [
     {
       id: "dc-in",
-      label: "DC IN",
+      label: "DC+",
       kind: "power-in",
       group: "power",
       side: "top",
@@ -341,7 +342,7 @@ function dcPins(): PinDef[] {
     },
     {
       id: "dc-gnd",
-      label: "DC GND",
+      label: "DC−",
       kind: "ground",
       group: "power",
       side: "top",
@@ -416,7 +417,7 @@ export const rdkS100: PartDef = {
       label: "Powered by its own supply",
       type: "boolean",
       default: true,
-      help: "On when the RDK S100 runs from its own 12–20 V DC adapter. Turn off when a supply in this design feeds its DC IN and DC GND pins.",
+      help: "On when the RDK S100 runs from its own 12–20 V DC adapter. Turn off when a supply in this design feeds its DC+ and DC− pins.",
     },
   ],
   // Each tie starts with a main header pin: warnings name a tie by its first

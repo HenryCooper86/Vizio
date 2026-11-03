@@ -888,8 +888,8 @@ describe("board facts", () => {
     // The DC jack as a pin pair, on top (the ports are at the bottom).
     const dc = pinsOf("rdk-x3-module").slice(40, 42);
     expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
-      ["dc-12v", "DC 12V", "power-in", "top", undefined],
-      ["dc-gnd", "DC GND", "ground", "top", undefined],
+      ["dc-12v", "DC+", "power-in", "top", undefined],
+      ["dc-gnd", "DC−", "ground", "top", undefined],
     ]);
     const vin = pinOf("rdk-x3-module", "dc-12v");
     expect(vin.powersPart).toBe(true);
@@ -1116,12 +1116,12 @@ describe("board facts", () => {
       const n = Number(p.id.slice(3));
       expect(p.port, p.id).toBeUndefined();
       expect(p.group, p.id).toBe("mcu");
-      expect(p.label, p.id).toMatch(new RegExp(` \\(MCU pin ${n}\\)$`));
+      expect(p.label, p.id).toMatch(new RegExp(` \\(MCU ${n}\\)$`));
       expect(p.side, p.id).toBe(n % 2 === 1 ? "left" : "right");
     }
     // The pin list's "Signal Name" column, without the "_3V3" suffix.
     // prettier-ignore
-    expect(mcu.map((p) => p.label.replace(/ \(MCU pin \d+\)$/, ""))).toEqual([
+    expect(mcu.map((p) => p.label.replace(/ \(MCU \d+\)$/, ""))).toEqual([
       "3V3", "5V",
       "GND", "GND",
       "I2C9_SDA", "GND",
@@ -1170,8 +1170,8 @@ describe("board facts", () => {
     // The DC jack (J1) as a pin pair on top.
     const dc = pinsOf("rdk-s100").slice(56);
     expect(dc.map((p) => [p.id, p.label, p.kind, p.side, p.port])).toEqual([
-      ["dc-in", "DC IN", "power-in", "top", undefined],
-      ["dc-gnd", "DC GND", "ground", "top", undefined],
+      ["dc-in", "DC+", "power-in", "top", undefined],
+      ["dc-gnd", "DC−", "ground", "top", undefined],
     ]);
     const vin = pinOf("rdk-s100", "dc-in");
     expect(vin.powersPart).toBe(true);
