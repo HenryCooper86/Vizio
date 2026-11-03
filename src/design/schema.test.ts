@@ -80,7 +80,6 @@ describe("parseDesign", () => {
   });
 });
 
-
 describe("cables", () => {
   beforeAll(installTestPorts);
   afterAll(removeTestPorts);
@@ -113,7 +112,12 @@ describe("cables", () => {
   });
 
   const bad: [string, (x: ReturnType<typeof cabled>) => void][] = [
-    ["duplicate cable ids", ({ d, s, l2 }) => d.cables.push({ id: "k1", a: { part: s, port: "usb" }, b: { part: l2, port: "usb" } })],
+    ["duplicate cable ids", ({ d, s, l2 }) => {
+      // Fresh ports on a new hub, so only the repeated id is wrong.
+      d.parts.push({ id: "h", type: "test-hub", name: "Hub", x: 0, y: 0, settings: {} });
+      d.cables.push({ id: "k1", a: { part: "h", port: "a" }, b: { part: "h", port: "b" } });
+      void s; void l2;
+    }],
     ["a cable id equal to a wire id", ({ d }) => { d.wires = [{ id: "k1", a: { part: d.parts[0].id, pin: "out" }, b: { part: d.parts[1].id, pin: "gnd" } }]; }],
     ["a cable to an unknown part", ({ d }) => { d.cables[0].b.part = "nope"; }],
     ["a cable to an unknown port", ({ d }) => { d.cables[0].b.port = "nope"; }],
@@ -128,11 +132,18 @@ describe("cables", () => {
     expect(() => parseDesign(x.d)).toThrow(/damaged/);
   });
 
-  it("rejects more than MAX_CABLES", () => {
-    const { d, s, l1 } = cabled();
-    d.cables = Array.from({ length: MAX_CABLES + 1 }, (_, i) => ({
-      id: `k${i}`, a: { part: s, port: "usb" }, b: { part: l1, port: "usb" },
-    }));
-    expect(() => parseDesign(d)).toThrow(/damaged/);
+  it("loads exactly MAX_CABLES and rejects one more", () => {
+    // Each hub has 4 ports, so every cable gets two ports no other cable uses.
+    const hubs = Math.ceil(((MAX_CABLES + 1) * 2) / 4);
+    const ports = Array.from({ length: hubs * 4 }, (_, i) => ({ part: `h${Math.floor(i / 4)}`, port: "abcd"[i % 4] }));
+    const cable = (i: number) => ({ id: `k${i}`, a: ports[2 * i], b: ports[2 * i + 1] });
+    const big = (n: number) => ({
+      ...newDesign("Hubs"),
+      parts: Array.from({ length: hubs }, (_, i) => ({ id: `h${i}`, type: "test-hub", name: "Hub", x: i, y: 0, settings: {} })),
+      cables: Array.from({ length: n }, (_, i) => cable(i)),
+    });
+    expect(hubs).toBeLessThanOrEqual(200);
+    expect(parseDesign(JSON.parse(JSON.stringify(big(MAX_CABLES)))).cables).toHaveLength(MAX_CABLES);
+    expect(() => parseDesign(JSON.parse(JSON.stringify(big(MAX_CABLES + 1))))).toThrow(/damaged/);
   });
 });

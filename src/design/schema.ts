@@ -3,7 +3,7 @@ import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { SettingValues } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
-import type { Design } from "./types";
+import type { Cable, Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
 
@@ -37,7 +37,7 @@ const body = {
 // Version 1 designs have no cables; they open as version 2 with none.
 const schema = z.union([
   z.object({ schema: z.literal(2), ...body, cables: z.array(z.object({ id, a: portRef, b: portRef })).max(MAX_CABLES) }),
-  z.object({ schema: z.literal(1), ...body }).transform((v) => ({ ...v, schema: 2 as const, cables: [] })),
+  z.object({ schema: z.literal(1), ...body }).transform((v) => ({ ...v, schema: 2 as const, cables: [] as Cable[] })),
 ]);
 
 export function newDesign(name = "Untitled robot"): Design {

@@ -52,8 +52,21 @@ export const TEST_LOAD: PartDef = {
   ports: [{ id: "usb", label: "USB-C in", type: "usb-c" }],
 };
 
+// Four USB-C ports on one part, for tests that need many cables.
+export const TEST_HUB: PartDef = {
+  id: "test-hub",
+  name: "Test hub",
+  category: "Helpers",
+  description: "Test fixture: four USB-C ports.",
+  keywords: [],
+  priceUsd: 0,
+  sources: [SRC],
+  pins: [{ id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" }],
+  ports: ["a", "b", "c", "d"].map((id) => ({ id, label: `USB-C ${id}`, type: "usb-c" as const })),
+};
+
 export function installTestPorts(): void {
-  setTestParts([TEST_SUPPLY, TEST_LOAD]);
+  setTestParts([TEST_SUPPLY, TEST_LOAD, TEST_HUB]);
 }
 export function removeTestPorts(): void {
   setTestParts(null);
