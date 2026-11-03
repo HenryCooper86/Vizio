@@ -1,4 +1,5 @@
-import type { Figure, PartDef, PinDef, PortDef } from "../types";
+import { portLine } from "../ports";
+import type { Figure, PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -47,20 +48,6 @@ const PORT: PortDef = {
   worksWith: ["rdk-x3", "rdk-x3-module"],
 };
 
-const line = (
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${PORT.id}-${name}`,
-  label: name.toUpperCase(),
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: PORT.id, line: name },
-  ...extra,
-});
-
 export const rdkX3CameraRs400w: PartDef = {
   id: "rdk-x3-camera-rs400w",
   name: "RDK X3 Camera RS400W",
@@ -90,6 +77,12 @@ export const rdkX3CameraRs400w: PartDef = {
     FX,
     PI_POWER_DOC,
   ],
-  pins: [line("3v3", "power-in", { drawMa: DRAW, required: true }), line("gnd", "ground")],
+  pins: [
+    portLine(PORT.id, "3v3", "3V3", "power-in", {
+      drawMa: DRAW,
+      required: true,
+    }),
+    portLine(PORT.id, "gnd", "GND", "ground"),
+  ],
   ports: [PORT],
 };

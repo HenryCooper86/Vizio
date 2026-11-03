@@ -1,4 +1,5 @@
-import type { PartDef, PinDef, PortDef } from "../types";
+import { portLine } from "../ports";
+import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -63,15 +64,6 @@ const PORTS: PortDef[] = [
   { id: "csi15", label: "15PIN", type: "csi-15", required: true },
 ];
 
-const line = (port: PortDef, name: string, kind: PinDef["kind"]): PinDef => ({
-  id: `${port.id}-${name}`,
-  label: `${port.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: port.id, line: name },
-});
-
 // No pinout or schematic of the adapter is published. The 24PIN tail meets
 // the RDK X3 socket's pins, whose only supply is VDD_3V3 (pins 21 and 23) with
 // ground on 3, 6, 9, 11 and 20 (X3_SCHEMATIC). The 15PIN side is the standard
@@ -119,10 +111,10 @@ export const rdkX3CameraAdapter: PartDef = {
     ["csi24-gnd", "csi15-gnd"],
   ],
   pins: [
-    line(p24, "3v3", "power-in"),
-    line(p24, "gnd", "ground"),
-    line(p15, "3v3", "power-in"),
-    line(p15, "gnd", "ground"),
+    portLine(p24.id, "3v3", `${p24.label} 3V3`, "power-in"),
+    portLine(p24.id, "gnd", `${p24.label} GND`, "ground"),
+    portLine(p15.id, "3v3", `${p15.label} 3V3`, "power-in"),
+    portLine(p15.id, "gnd", `${p15.label} GND`, "ground"),
   ],
   ports: PORTS,
 };

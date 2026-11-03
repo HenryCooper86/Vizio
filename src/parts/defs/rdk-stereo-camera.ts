@@ -1,4 +1,5 @@
-import type { Figure, PartDef, PinDef, PortDef } from "../types";
+import { portLine } from "../ports";
+import type { Figure, PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
@@ -43,21 +44,6 @@ const PORTS: PortDef[] = ["J1", "J2"].map((label) => ({
   worksWith: ["rdk-x5"],
 }));
 
-const line = (
-  port: PortDef,
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${port.id}-${name}`,
-  label: `${port.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: port.id, line: name },
-  ...extra,
-});
-
 export const rdkStereoCamera: PartDef = {
   id: "rdk-stereo-camera",
   name: "RDK Stereo Camera Module",
@@ -90,8 +76,11 @@ export const rdkStereoCamera: PartDef = {
     PI_POWER_DOC,
   ],
   pins: PORTS.flatMap((p) => [
-    line(p, "3v3", "power-in", { drawMa: DRAW, required: true }),
-    line(p, "gnd", "ground"),
+    portLine(p.id, "3v3", `${p.label} 3V3`, "power-in", {
+      drawMa: DRAW,
+      required: true,
+    }),
+    portLine(p.id, "gnd", `${p.label} GND`, "ground"),
   ]),
   ports: PORTS,
 };

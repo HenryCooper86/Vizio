@@ -1,3 +1,4 @@
+import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef, SettingValues } from "../types";
 
 // Waveshare's wiki and schematic for the Bus Servo Adapter (A), "a serial bus
@@ -50,22 +51,8 @@ const PORTS: PortDef[] = [
 ];
 
 const lines = (port: PortDef): PinDef[] => [
-  {
-    id: `${port.id}-vplus`,
-    label: `${port.label} V`,
-    kind: "power-in",
-    group: "port",
-    side: "bottom",
-    port: { id: port.id, line: "vplus" },
-  },
-  {
-    id: `${port.id}-gnd`,
-    label: `${port.label} G`,
-    kind: "ground",
-    group: "port",
-    side: "bottom",
-    port: { id: port.id, line: "gnd" },
-  },
+  portLine(port.id, "vplus", `${port.label} V`, "power-in"),
+  portLine(port.id, "gnd", `${port.label} G`, "ground"),
 ];
 
 function pins(s: SettingValues): PinDef[] {

@@ -6,6 +6,7 @@ import { cableTypeFor } from "../parts/ports";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
 import type { Design, PinRef, PlacedPart, PortRef, Wire } from "../design/types";
+import { findPort } from "../ui/ports";
 
 export type WireType = "power" | "ground" | "signal";
 export type PinRow =
@@ -78,8 +79,7 @@ function label(d: Design, ref: PinRef): string {
 }
 
 function portOf(d: Design, ref: PortRef) {
-  const p = d.parts.find((x) => x.id === ref.part);
-  return p && getPart(p.type)?.ports?.find((x) => x.id === ref.port);
+  return findPort(d, ref)?.port;
 }
 
 function portLabel(d: Design, ref: PortRef): string {

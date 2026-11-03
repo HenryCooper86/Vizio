@@ -3,13 +3,12 @@
 // band in its port type's colour with a thin core, so it never reads as a
 // pin wire. Each end leaves its socket straight down before curving.
 
-import type { Cable, Design, PlacedPart, PortRef } from "../design/types";
-import { getPart } from "../parts/catalog";
+import type { Cable, Design, PortRef } from "../design/types";
 import { cableTypeFor } from "../parts/ports";
-import type { PortDef } from "../parts/types";
 import { portPoint } from "./layout";
 import { FONT } from "./PartBox";
 import { PORT_LOOK } from "./partLook";
+import { findPort } from "./ports";
 
 const ACCENT = "#4A3FBF";
 const WARNING = "#D9731A";
@@ -20,12 +19,6 @@ type Point = { x: number; y: number };
 
 /** What it takes to draw one cable: its ends, colour, name and spoken label. */
 export type CableShape = { from: Point; to: Point; color: string; name: string; ariaLabel: string };
-
-function findPort(d: Design, ref: PortRef): { part: PlacedPart; port: PortDef } | null {
-  const part = d.parts.find((p) => p.id === ref.part);
-  const port = part && getPart(part.type)?.ports?.find((p) => p.id === ref.port);
-  return part && port ? { part, port } : null;
-}
 
 /** "<part name> <port label>", as the maker reads it. */
 export function portName(d: Design, ref: PortRef): string {

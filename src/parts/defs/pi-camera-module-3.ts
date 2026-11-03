@@ -1,4 +1,5 @@
-import type { Figure, PartDef, PinDef, PortDef } from "../types";
+import { portLine } from "../ports";
+import type { Figure, PartDef, PortDef } from "../types";
 
 // Raspberry Pi's own documentation (the pages on raspberrypi.com are built
 // from these source files) and product pages.
@@ -32,20 +33,6 @@ const PORT: PortDef = {
   required: true,
 };
 
-const line = (
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${PORT.id}-${name}`,
-  label: name.toUpperCase(),
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: PORT.id, line: name },
-  ...extra,
-});
-
 export const piCameraModule3: PartDef = {
   id: "pi-camera-module-3",
   name: "Raspberry Pi Camera Module 3",
@@ -69,6 +56,12 @@ export const piCameraModule3: PartDef = {
   // "Available from $25" (product page): the standard field of view variants.
   priceUsd: 25,
   sources: [PRODUCT, BRIEF, CM3_DOC, INSTALL, PINOUT, POWER_DOC],
-  pins: [line("3v3", "power-in", { drawMa: DRAW, required: true }), line("gnd", "ground")],
+  pins: [
+    portLine(PORT.id, "3v3", "3V3", "power-in", {
+      drawMa: DRAW,
+      required: true,
+    }),
+    portLine(PORT.id, "gnd", "GND", "ground"),
+  ],
   ports: [PORT],
 };

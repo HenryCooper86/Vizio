@@ -1,3 +1,4 @@
+import { headerPins } from "../headers";
 import type {
   Capability,
   Figure,
@@ -196,55 +197,21 @@ function caps(n: number): Capability[] {
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function headerPins(levers: Levers): PinDef[] {
-  return HEADER.map((what, i): PinDef => {
-    const n = i + 1;
-    const id = `pin${n}`;
-    const label = `${what} (pin ${n})`;
-    const side = n % 2 === 1 ? "left" : "right";
-    // A pin SW6 leaves unconnected; the warning on it says why.
-    if (!connected(n, levers))
-      return {
-        id,
-        label: `${what} (pin ${n}, off)`,
-        kind: "reserved",
-        group: "gpio",
-        side,
-      };
-    if (what === "GND")
-      return { id, label, kind: "ground", group: "power", side };
+function header(levers: Levers): PinDef[] {
+  return headerPins({
+    names: HEADER,
     // The board runs only from its DC input, so the header's 5V and 3V3 are
     // outputs of rails it makes itself.
-    if (what === "5V")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_5V,
-        maxCurrentMa: BUDGET_5V,
-      };
-    if (what === "3V3")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_3V3,
-        maxCurrentMa: BUDGET_3V3,
-      };
-    return {
-      id,
-      label,
-      kind: "io",
-      group: "gpio",
-      side,
-      caps: caps(n),
-      logic: LOGIC,
-      tolerant5V: false,
-    };
+    power: {
+      "5V": { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
+      "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+    },
+    // SW6 switches only signal pins. A pin it leaves unconnected is reserved;
+    // the warning on it says why.
+    io: (n, name) =>
+      connected(n, levers)
+        ? { kind: "io", caps: caps(n), logic: LOGIC, tolerant5V: false }
+        : { kind: "reserved", label: `${name} (pin ${n}, off)` },
   });
 }
 
@@ -281,46 +248,30 @@ function mcuCaps(n: number): Capability[] {
 // sorts the whole header after the 40-pin one on each side (the box orders
 // pins by group), so the two headers read as two blocks, and the labels'
 // "(MCU N)" tells them apart.
-function mcuPins(): PinDef[] {
-  return MCU_HEADER.map((what, i): PinDef => {
-    const n = i + 1;
-    const id = `mcu${n}`;
-    const label = `${what} (MCU ${n})`;
-    const side = n % 2 === 1 ? "left" : "right";
-    const group = "mcu";
-    if (what === "GND") return { id, label, kind: "ground", group, side };
-    if (what === "5V")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group,
-        side,
-        volts: VOLTS_MCU_5V,
-        maxCurrentMa: BUDGET_MCU_5V,
-      };
-    if (what === "3V3")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group,
-        side,
-        volts: VOLTS_MCU_3V3,
-        maxCurrentMa: BUDGET_MCU_3V3,
-      };
-    return {
-      id,
-      label,
-      kind: "io",
-      group,
-      side,
-      caps: mcuCaps(n),
-      logic: MCU_LOGIC,
-      tolerant5V: false,
-    };
-  });
-}
+const MCU_PINS = headerPins({
+  names: MCU_HEADER,
+  idPrefix: "mcu",
+  labelPrefix: "MCU",
+  group: "mcu",
+  power: {
+    "5V": {
+      kind: "power-out",
+      volts: VOLTS_MCU_5V,
+      maxCurrentMa: BUDGET_MCU_5V,
+    },
+    "3V3": {
+      kind: "power-out",
+      volts: VOLTS_MCU_3V3,
+      maxCurrentMa: BUDGET_MCU_3V3,
+    },
+  },
+  io: (n) => ({
+    kind: "io",
+    caps: mcuCaps(n),
+    logic: MCU_LOGIC,
+    tolerant5V: false,
+  }),
+});
 
 // The DC jack (J1, "DC-044B-D025") as a pin pair on top, "DC+" and "DC−" to
 // fit the top edge's 20 px label columns. No catalog adapter fits it, so it
@@ -442,11 +393,11 @@ export const rdkS100: PartDef = {
     ["pin1", "pin17"],
   ],
   pins: (s: SettingValues) => [
-    ...headerPins({
+    ...header({
       sw: s.sw === "uart" ? "uart" : "i2c",
       pcm: s.pcm === "header" ? "header" : "wifi",
     }),
-    ...mcuPins(),
+    ...MCU_PINS,
     ...dcPins(),
   ],
   poweredBySetting: "supply",

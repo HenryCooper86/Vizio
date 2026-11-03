@@ -1,4 +1,5 @@
-import type { Figure, PartDef, PinDef, PortDef } from "../types";
+import { portLine } from "../ports";
+import type { Figure, PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The download page (rdk_x_doc) links the power
 // adapter's sheet, "Official power adapter specifications and electrical
@@ -43,20 +44,6 @@ const MAX_CURRENT: Figure = { value: 5000, source: DATASHEET };
 // USB-C board can take it.
 const PORT: PortDef = { id: "usb", label: "USB-C", type: "usb-c" };
 
-const line = (
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${PORT.id}-${name}`,
-  label: `${PORT.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: PORT.id, line: name },
-  ...extra,
-});
-
 export const rdkX5PowerAdapter: PartDef = {
   id: "rdk-x5-power-adapter",
   name: "RDK X5 Power Adapter",
@@ -82,12 +69,12 @@ export const rdkX5PowerAdapter: PartDef = {
   priceUsd: 7, // Waveshare, the same 27 W supply alone, $6.99 (see PRICE)
   sources: [HW_INTRO, DOWNLOADS, DATASHEET, PRICE, KIT],
   pins: [
-    line("vbus", "power-out", {
+    portLine(PORT.id, "vbus", `${PORT.label} VBUS`, "power-out", {
       volts: VOLTS,
       maxVolts: MAX_VOLTS,
       maxCurrentMa: MAX_CURRENT,
     }),
-    line("gnd", "ground"),
+    portLine(PORT.id, "gnd", `${PORT.label} GND`, "ground"),
   ],
   ports: [PORT],
   alwaysPowered: true,

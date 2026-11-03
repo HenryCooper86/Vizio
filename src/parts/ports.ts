@@ -253,3 +253,26 @@ export function portPins(
 ): PinDef[] {
   return resolvePins(def, settings).filter((p) => p.port?.id === portId);
 }
+
+/**
+ * One line of a port (its power or ground), as a pin with id
+ * "<port id>-<line>". It sits on the bottom edge in group "port"; `extra`
+ * adds its figures.
+ */
+export function portLine(
+  portId: string,
+  line: string,
+  label: string,
+  kind: PinDef["kind"],
+  extra: Partial<PinDef> = {},
+): PinDef {
+  return {
+    id: `${portId}-${line}`,
+    label,
+    kind,
+    group: "port",
+    side: "bottom",
+    port: { id: portId, line },
+    ...extra,
+  };
+}

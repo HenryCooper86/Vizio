@@ -1,3 +1,4 @@
+import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef } from "../types";
 
 // Feetech's own product page and specification for the 12 V 30 kg·cm STS3215,
@@ -43,26 +44,13 @@ const PORTS: PortDef[] = [
 // not be read as two power inputs. Both Vcc lines carry the stall current;
 // they are tied, so the servo's draw is counted once.
 const lines = (port: PortDef): PinDef[] => [
-  {
-    id: `${port.id}-vplus`,
-    label: `${port.label} Vcc`,
-    kind: "power-in",
-    group: "port",
-    side: "bottom",
-    port: { id: port.id, line: "vplus" },
+  portLine(port.id, "vplus", `${port.label} Vcc`, "power-in", {
     minInVolts: MIN_IN,
     maxInVolts: MAX_IN,
     drawMa: STALL,
     required: true,
-  },
-  {
-    id: `${port.id}-gnd`,
-    label: `${port.label} GND`,
-    kind: "ground",
-    group: "port",
-    side: "bottom",
-    port: { id: port.id, line: "gnd" },
-  },
+  }),
+  portLine(port.id, "gnd", `${port.label} GND`, "ground"),
 ];
 
 export const sts3215: PartDef = {

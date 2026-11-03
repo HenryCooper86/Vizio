@@ -1,3 +1,5 @@
+import { headerPins } from "../headers";
+import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
 
 // D-Robotics' own documentation. The resource centre
@@ -141,51 +143,28 @@ function caps(n: number): Capability[] {
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function headerPins(): PinDef[] {
-  return HEADER.map((what, i): PinDef => {
-    const n = i + 1;
-    const id = `pin${n}`;
-    const label = `${what} (pin ${n})`;
-    const side = n % 2 === 1 ? "left" : "right";
-    if (what === "GND")
-      return { id, label, kind: "ground", group: "power", side };
-    if (what === "5V")
-      return {
-        id,
-        label,
-        kind: "power-rail",
-        group: "power",
-        side,
-        volts: VOLTS_5V,
-        maxCurrentMa: RAIL_5V_BUDGET,
-        minInVolts: RAIL_5V_MIN_IN,
-        maxInVolts: RAIL_5V_MAX_IN,
-        drawMa: BOARD_DRAW,
-        powersPart: true,
-      };
-    if (what === "3V3")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_3V3,
-        maxCurrentMa: BUDGET_3V3,
-      };
-    return {
-      id,
-      label,
-      kind: "io",
-      group: "gpio",
-      side,
-      caps: caps(n),
-      logic: LOGIC,
-      tolerant5V: false,
-      maxCurrentMa: IO_MAX,
-    };
-  });
-}
+const HEADER_PINS = headerPins({
+  names: HEADER,
+  power: {
+    "5V": {
+      kind: "power-rail",
+      volts: VOLTS_5V,
+      maxCurrentMa: RAIL_5V_BUDGET,
+      minInVolts: RAIL_5V_MIN_IN,
+      maxInVolts: RAIL_5V_MAX_IN,
+      drawMa: BOARD_DRAW,
+      powersPart: true,
+    },
+    "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+  },
+  io: (n) => ({
+    kind: "io",
+    caps: caps(n),
+    logic: LOGIC,
+    tolerant5V: false,
+    maxCurrentMa: IO_MAX,
+  }),
+});
 
 // The "USB Type C power interface" (interface 1) and the "MIPI CSI camera
 // interface" (interface 2), which has no silkscreen name in the board photo.
@@ -202,21 +181,6 @@ const PORTS: PortDef[] = [
   { id: "cam", label: "MIPI CSI", type: "csi-24" },
 ];
 
-const line = (
-  port: PortDef,
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${port.id}-${name}`,
-  label: `${port.id === "usb" ? "USB-C" : port.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: port.id, line: name },
-  ...extra,
-});
-
 // The ports' power and ground lines, after the header so its pins keep their
 // order. The schematic's "USB Type-C Power In 5V3A" block puts the VBUS pins
 // on USB_5V, and the header's 5V pins are on VDD_5V_IN; the public schematic
@@ -230,18 +194,18 @@ const line = (
 function portLines(): PinDef[] {
   const [usb, cam] = PORTS;
   return [
-    line(usb, "vbus", "power-in", {
+    portLine(usb.id, "vbus", "USB-C VBUS", "power-in", {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
       powersPart: true,
     }),
-    line(usb, "gnd", "ground"),
-    line(cam, "3v3", "power-out", {
+    portLine(usb.id, "gnd", "USB-C GND", "ground"),
+    portLine(cam.id, "3v3", `${cam.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: CAM_3V3_BUDGET,
     }),
-    line(cam, "gnd", "ground"),
+    portLine(cam.id, "gnd", `${cam.label} GND`, "ground"),
   ];
 }
 
@@ -308,7 +272,7 @@ export const rdkX3: PartDef = {
     ["pin2", "pin4"],
     ["pin1", "pin17"],
   ],
-  pins: [...headerPins(), ...portLines()],
+  pins: [...HEADER_PINS, ...portLines()],
   ports: PORTS,
   poweredBySetting: "usb",
 };

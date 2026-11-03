@@ -1,3 +1,5 @@
+import { headerPins } from "../headers";
+import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
 
 // Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
@@ -132,66 +134,37 @@ function caps(n: number): Capability[] {
 // pin 1 at the top, like the docs' pinout diagram turned upright.
 // The budgets are the same whether or not the Pi is on USB, so the pins don't
 // depend on settings.
-function piPins(): PinDef[] {
-  return HEADER.map((what, i): PinDef => {
-    const n = i + 1;
-    const id = `pin${n}`;
-    const side = n % 2 === 1 ? "left" : "right";
-    if (what === "GND")
-      return {
-        id,
-        label: `GND (pin ${n})`,
-        kind: "ground",
-        group: "power",
-        side,
-      };
-    if (what === "5V")
-      return {
-        id,
-        label: `5V (pin ${n})`,
-        kind: "power-rail",
-        group: "power",
-        side,
-        volts: VOLTS_5V,
-        maxCurrentMa: RAIL_5V_BUDGET,
-        minInVolts: RAIL_5V_MIN_IN,
-        maxInVolts: RAIL_5V_MAX_IN,
-        drawMa: BOARD_DRAW,
-        powersPart: true,
-      };
-    if (what === "3V3")
-      return {
-        id,
-        label: `3V3 (pin ${n})`,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_3V3,
-        maxCurrentMa: BUDGET_3V3,
-      };
+const HEADER_PINS = headerPins({
+  names: HEADER.map((what) =>
+    typeof what === "number" ? `GPIO${what}` : what,
+  ),
+  power: {
+    "5V": {
+      kind: "power-rail",
+      volts: VOLTS_5V,
+      maxCurrentMa: RAIL_5V_BUDGET,
+      minInVolts: RAIL_5V_MIN_IN,
+      maxInVolts: RAIL_5V_MAX_IN,
+      drawMa: BOARD_DRAW,
+      powersPart: true,
+    },
+    "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+  },
+  io: (n) => {
+    // Only the GPIO pins reach here, so this is a GPIO number.
+    const gpio = HEADER[n - 1] as number;
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
-    if (what === 0 || what === 1)
-      return {
-        id,
-        label: `GPIO${what} (pin ${n})`,
-        kind: "reserved",
-        group: "gpio",
-        side,
-      };
+    if (gpio === 0 || gpio === 1) return { kind: "reserved" };
     return {
-      id,
-      label: `GPIO${what} (pin ${n})`,
       kind: "io",
-      group: "gpio",
-      side,
-      caps: caps(what),
+      caps: caps(gpio),
       logic: LOGIC,
       tolerant5V: false,
       maxCurrentMa: IO_MAX,
     };
-  });
-}
+  },
+});
 
 // The USB-C power port ("Raspberry Pi 4, Raspberry Pi 400, and Raspberry Pi 5
 // use a USB-C connector", power doc; "plug the power supply into the USB-C …
@@ -202,21 +175,6 @@ const PORTS: PortDef[] = [
   { id: "cam1", label: "CAM/DISP 1", type: "csi-22" },
 ];
 
-const line = (
-  port: PortDef,
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${port.id}-${name}`,
-  label: `${port.id === "usb" ? "USB-C" : port.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: port.id, line: name },
-  ...extra,
-});
-
 // The ports' power and ground lines, after the header so its pins keep their
 // order. VBUS is the board's 5 V input: the 5V header pins sit on it ("anything
 // else connected directly to 5V … bypasses the PMIC", power doc), so it has
@@ -226,14 +184,14 @@ const line = (
 function portLines(): PinDef[] {
   const [usb, cam0, cam1] = PORTS;
   const camLines = (cam: PortDef) => [
-    line(cam, "3v3", "power-out", {
+    portLine(cam.id, "3v3", `${cam.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: CAM_3V3_BUDGET,
     }),
-    line(cam, "gnd", "ground"),
+    portLine(cam.id, "gnd", `${cam.label} GND`, "ground"),
   ];
   return [
-    line(usb, "vbus", "power-rail", {
+    portLine(usb.id, "vbus", "USB-C VBUS", "power-rail", {
       volts: VOLTS_5V,
       maxCurrentMa: RAIL_5V_BUDGET,
       minInVolts: RAIL_5V_MIN_IN,
@@ -241,7 +199,7 @@ function portLines(): PinDef[] {
       drawMa: BOARD_DRAW,
       powersPart: true,
     }),
-    line(usb, "gnd", "ground"),
+    portLine(usb.id, "gnd", "USB-C GND", "ground"),
     ...camLines(cam0),
     ...camLines(cam1),
   ];
@@ -304,7 +262,7 @@ export const raspberryPi5: PartDef = {
     ["pin2", "pin4", "usb-vbus"],
     ["pin1", "pin17"],
   ],
-  pins: [...piPins(), ...portLines()],
+  pins: [...HEADER_PINS, ...portLines()],
   ports: PORTS,
   poweredBySetting: "usb",
 };

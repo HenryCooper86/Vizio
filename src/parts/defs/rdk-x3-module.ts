@@ -1,3 +1,5 @@
+import { headerPins } from "../headers";
+import { portLine } from "../ports";
 import type {
   Capability,
   Figure,
@@ -152,51 +154,26 @@ function caps(n: number): Capability[] {
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function headerPins(logic: Figure): PinDef[] {
-  return HEADER.map((what, i): PinDef => {
-    const n = i + 1;
-    const id = `pin${n}`;
-    const label = `${what} (pin ${n})`;
-    const side = n % 2 === 1 ? "left" : "right";
-    if (what === "GND")
-      return { id, label, kind: "ground", group: "power", side };
-    // The header's 5V is VDD_5V_INTER, the 5 V the carrier makes from its
-    // 12 V input for its own peripherals. The core module's 5 V (VDD_5V)
-    // joins it only through jumper U112: "Do not connect U112 by default.
-    // When using external 5V power with the 40-pin connector, please connect
-    // U112 with a jumper cap" (schematic). So by default these pins are an
-    // output, and feeding them doesn't power the module.
-    if (what === "5V")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_5V,
-        maxCurrentMa: BUDGET_5V,
-      };
-    if (what === "3V3")
-      return {
-        id,
-        label,
-        kind: "power-out",
-        group: "power",
-        side,
-        volts: VOLTS_3V3,
-        maxCurrentMa: BUDGET_3V3,
-      };
-    return {
-      id,
-      label,
+function header(logic: Figure): PinDef[] {
+  return headerPins({
+    names: HEADER,
+    power: {
+      // The header's 5V is VDD_5V_INTER, the 5 V the carrier makes from its
+      // 12 V input for its own peripherals. The core module's 5 V (VDD_5V)
+      // joins it only through jumper U112: "Do not connect U112 by default.
+      // When using external 5V power with the 40-pin connector, please
+      // connect U112 with a jumper cap" (schematic). So by default these pins
+      // are an output, and feeding them doesn't power the module.
+      "5V": { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
+      "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+    },
+    io: (n) => ({
       kind: "io",
-      group: "gpio",
-      side,
       caps: caps(n),
       logic,
       tolerant5V: false,
       maxCurrentMa: IO_MAX,
-    };
+    }),
   });
 }
 
@@ -245,32 +222,17 @@ const PORTS: PortDef[] = [
   { id: "cam2", label: "CAM2", type: "csi-15" },
 ];
 
-const line = (
-  port: PortDef,
-  name: string,
-  kind: PinDef["kind"],
-  extra: Partial<PinDef> = {},
-): PinDef => ({
-  id: `${port.id}-${name}`,
-  label: `${port.label} ${name.toUpperCase()}`,
-  kind,
-  group: "port",
-  side: "bottom",
-  port: { id: port.id, line: name },
-  ...extra,
-});
-
 // The sockets' power and ground lines, last. The three 3.3 V lines are one
 // rail (VDD_3V3), but the carrier brief gives each socket its own figure, so
 // they aren't tied and each socket is checked against its own.
 function portLines(): PinDef[] {
   const [cam0, cam1, cam2] = PORTS;
   const cam = (port: PortDef, budget: Figure) => [
-    line(port, "3v3", "power-out", {
+    portLine(port.id, "3v3", `${port.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: budget,
     }),
-    line(port, "gnd", "ground"),
+    portLine(port.id, "gnd", `${port.label} GND`, "ground"),
   ];
   return [
     ...cam(cam0, CAM_15_BUDGET),
@@ -363,7 +325,7 @@ export const rdkX3Module: PartDef = {
     ["pin1", "pin17"],
   ],
   pins: (s: SettingValues) => [
-    ...headerPins(LOGIC[String(s.io)] ?? LOGIC["3.3"]),
+    ...header(LOGIC[String(s.io)] ?? LOGIC["3.3"]),
     ...dcPins(),
     ...portLines(),
   ],

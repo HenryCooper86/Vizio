@@ -10,6 +10,7 @@ import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } fro
 import { getPart } from "../parts/catalog";
 import { PORT_TYPE_LABEL } from "../parts/ports";
 import { cableShape, portName } from "./CableView";
+import { findPort } from "./ports";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
 import { pinTable, type WireType } from "../tables/pinTable";
 import { fieldKeys, useDraft } from "./useDraft";
@@ -187,9 +188,9 @@ function CardFor(props: Inner) {
   }
   if (selection.kind === "port") {
     const ref = selection.ref;
-    const part = design.parts.find((p) => p.id === ref.part);
-    const port = part && getPart(part.type)?.ports?.find((p) => p.id === ref.port);
-    if (!part || !port) return null;
+    const end = findPort(design, ref);
+    if (!end) return null;
+    const { part, port } = end;
     const cable = design.cables.find((c) => samePort(c.a, ref) || samePort(c.b, ref));
     const other = cable && (samePort(cable.a, ref) ? cable.b : cable.a);
     return (
