@@ -3,6 +3,7 @@ import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoUno } from "./defs/arduino-uno";
 import { busServoAdapter } from "./defs/bus-servo-adapter";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
+import { esp32S3DevkitC1 } from "./defs/esp32-s3-devkitc-1";
 import { hcSr04 } from "./defs/hc-sr04";
 import { l298n } from "./defs/l298n";
 import { ld19Lidar } from "./defs/ld19-lidar";
@@ -42,6 +43,7 @@ export const CATALOG: PartDef[] = [
   rdkX3Module,
   rdkS100,
   piPico2,
+  esp32S3DevkitC1,
   ttGearMotor,
   sg90,
   mg996r,

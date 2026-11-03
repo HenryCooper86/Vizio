@@ -200,6 +200,7 @@ describe("part catalog", () => {
         "sts3215",
         "bus-servo-adapter",
         "pi-pico-2",
+        "esp32-s3-devkitc-1",
       ].sort(),
     );
   });
@@ -1277,6 +1278,96 @@ describe("board facts", () => {
         vbus.drawMa!.value,
     ).toBeLessThanOrEqual(500);
     expect(sameTie("pi-pico-2", ["pin39", "pin40"])).toBe(false);
+  });
+
+  it("esp32-s3-devkitc-1", () => {
+    const id = "esp32-s3-devkitc-1";
+    const s3 = getPart(id)!;
+    expect(s3).toBeDefined();
+    expect(s3.name).toBe("ESP32-S3-DevKitC-1");
+    expect(s3.category).toBe("Boards");
+    expect(s3.poweredBySetting).toBe("usb");
+    expect(defaultSettings(s3).usb).toBe(true);
+    expect(s3.ports).toBeUndefined();
+    expect(s3.description).toContain("ESP32-S3-WROOM-1-N16R8");
+
+    // J1 down the left side, J3 down the right, 22 pins each (user guide).
+    const pins = pinsOf(id);
+    const side = (s: string) =>
+      pins.filter((p) => p.side === s).map((p) => p.label);
+    // prettier-ignore
+    expect(side("left")).toEqual([
+      "3V3", "3V3", "RST", "GPIO4", "GPIO5", "GPIO6", "GPIO7", "GPIO15",
+      "GPIO16", "GPIO17", "GPIO18", "GPIO8", "GPIO3", "GPIO46", "GPIO9",
+      "GPIO10", "GPIO11", "GPIO12", "GPIO13", "GPIO14", "5V", "GND",
+    ]);
+    // prettier-ignore
+    expect(side("right")).toEqual([
+      "GND", "TX (GPIO43)", "RX (GPIO44)", "GPIO1", "GPIO2", "GPIO42",
+      "GPIO41", "GPIO40", "GPIO39", "GPIO38", "GPIO37", "GPIO36", "GPIO35",
+      "GPIO0", "GPIO45", "GPIO48", "GPIO47", "GPIO21", "GPIO20", "GPIO19",
+      "GND", "GND",
+    ]);
+    expect(pins).toHaveLength(44);
+
+    // Strapping pins (0, 3, 45, 46) and the octal PSRAM pins (35–37) are kept
+    // for the board.
+    const reserved = pins.filter((p) => p.kind === "reserved").map((p) => p.id);
+    expect(reserved.sort()).toEqual(
+      ["rst", ...[0, 3, 35, 36, 37, 45, 46].map((n) => `gpio${n}`)].sort(),
+    );
+
+    const io = pins.filter((p) => p.kind === "io");
+    expect(io.map((p) => p.id).sort()).toEqual(
+      [
+        1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+        38, 39, 40, 41, 42, 43, 44, 47, 48,
+      ]
+        .map((n) => `gpio${n}`)
+        .sort(),
+    );
+    for (const p of io) {
+      expect(p.tolerant5V, p.id).toBe(false);
+      expect(logicVolts(p), p.id).toBe(3.3);
+      expect(p.caps, p.id).toContain("out");
+      expect(p.caps, p.id).toContain("pwm");
+      expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 20, estimate: true });
+    }
+    const withCap = (cap: string) =>
+      io
+        .filter((p) => p.caps?.includes(cap as never))
+        .map((p) => Number(p.id.slice(4)))
+        .sort((a, b) => a - b);
+    // ADC1 channels only: ADC2 can't be read while Wi-Fi is on.
+    expect(withCap("analog")).toEqual([1, 2, 4, 5, 6, 7, 8, 9, 10]);
+    expect(withCap("i2c-sda")).toEqual([8]);
+    expect(withCap("i2c-scl")).toEqual([9]);
+    expect(withCap("uart-tx")).toEqual([43]);
+    expect(withCap("uart-rx")).toEqual([44]);
+
+    for (const p of ["3v3_1", "3v3_2", "5v"].map((p) => pinOf(id, p))) {
+      expect(p.kind, p.id).toBe("power-rail");
+      expect(p.powersPart, p.id).toBe(true);
+    }
+    expect(sameTie(id, ["3v3_1", "3v3_2"])).toBe(true);
+    const grounds = pins.filter((p) => p.kind === "ground").map((p) => p.id);
+    expect(grounds.sort()).toEqual(["gnd1", "gnd2", "gnd3", "gnd4"]);
+    expect(sameTie(id, grounds)).toBe(true);
+
+    // On USB both rails share one port: 500 mA less the board's own draw.
+    const usb = (pin: string) => pinOf(id, pin, { usb: true });
+    expect(
+      usb("5v").maxCurrentMa!.value +
+        usb("3v3_1").maxCurrentMa!.value +
+        usb("5v").drawMa!.value,
+    ).toBeLessThanOrEqual(500);
+    expect(usb("3v3_1").maxCurrentMa!.source).toBe(
+      usb("5v").maxCurrentMa!.source,
+    );
+    // Off USB, the 3.3 V regulator's heat limit sets the 3V3 budget.
+    expect(pinOf(id, "3v3_1", { usb: false }).maxCurrentMa!.source).toContain(
+      "sg-micro",
+    );
   });
 });
 
@@ -2538,6 +2629,38 @@ describe("pinned figures", () => {
       "pi-pico-2 [usb=false] pin40.minInVolts": "4.5",
       "pi-pico-2 [usb=false] pin40.maxInVolts": "5.5",
       "pi-pico-2 [usb=false] pin40.drawMa": "20e",
+      "esp32-s3-devkitc-1 io.maxCurrentMa": "20e",
+      "esp32-s3-devkitc-1 io.logic": "3.3",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_1.volts": "3.3",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_1.maxCurrentMa": "50e",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_1.minInVolts": "3",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_1.maxInVolts": "3.6",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_1.drawMa": "370e",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_2.volts": "3.3",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_2.maxCurrentMa": "50e",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_2.minInVolts": "3",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_2.maxInVolts": "3.6",
+      "esp32-s3-devkitc-1 [usb=true] 3v3_2.drawMa": "370e",
+      "esp32-s3-devkitc-1 [usb=true] 5v.volts": "5",
+      "esp32-s3-devkitc-1 [usb=true] 5v.maxCurrentMa": "80e",
+      "esp32-s3-devkitc-1 [usb=true] 5v.minInVolts": "3.7",
+      "esp32-s3-devkitc-1 [usb=true] 5v.maxInVolts": "5.5e",
+      "esp32-s3-devkitc-1 [usb=true] 5v.drawMa": "370e",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_1.volts": "3.3",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_1.maxCurrentMa": "50e",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_1.minInVolts": "3",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_1.maxInVolts": "3.6",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_1.drawMa": "370e",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_2.volts": "3.3",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_2.maxCurrentMa": "50e",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_2.minInVolts": "3",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_2.maxInVolts": "3.6",
+      "esp32-s3-devkitc-1 [usb=false] 3v3_2.drawMa": "370e",
+      "esp32-s3-devkitc-1 [usb=false] 5v.volts": "5",
+      "esp32-s3-devkitc-1 [usb=false] 5v.maxCurrentMa": "80e",
+      "esp32-s3-devkitc-1 [usb=false] 5v.minInVolts": "3.7",
+      "esp32-s3-devkitc-1 [usb=false] 5v.maxInVolts": "5.5e",
+      "esp32-s3-devkitc-1 [usb=false] 5v.drawMa": "370e",
     });
   });
 
@@ -2550,6 +2673,7 @@ describe("pinned figures", () => {
       "rdk-x3",
       "rdk-s100",
       "pi-pico-2",
+      "esp32-s3-devkitc-1",
     ]) {
       const io = pinsOf(id).filter((p) => p.kind === "io");
       const keys = new Set(
