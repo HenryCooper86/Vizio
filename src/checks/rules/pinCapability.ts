@@ -3,10 +3,13 @@
 // GPIO34–39 are input-only). Also an L298N enable pin driven while its jumper
 // still ties it to 5V (I3), and any wire to a pin the board keeps for itself
 // (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a live supply is on
-// it, which power-wrong-place reports (I4: one mistake, one warning).
+// it, which power-wrong-place reports (I4: one mistake, one warning). A
+// reserved pin that another position of one of the board's choice settings
+// connects (a switch lever) is reported as not connected, with the setting
+// to change (R11).
 
 import { getPart } from "../../parts/catalog";
-import { defaultSettings } from "../../parts/types";
+import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
@@ -148,6 +151,41 @@ function reservedFix(
   return "Remove this wire.";
 }
 
+/**
+ * A reserved pin that another position of one of the board's choice settings
+ * connects (the RDK S100's SW6 levers): that setting, its current option's
+ * label, the option that connects the pin, and the pin as it is there.
+ */
+function switchedOff(
+  ctx: RuleContext,
+  reserved: NetPin,
+):
+  | { setting: string; current: string; enable: string; label: string }
+  | undefined {
+  const placed = ctx.design.parts.find((p) => p.id === reserved.ref.part);
+  const def = placed && getPart(placed.type);
+  if (!placed || !def) return undefined;
+  const values = { ...defaultSettings(def), ...placed.settings };
+  for (const s of def.settings ?? []) {
+    if (s.type !== "choice") continue;
+    const current = s.options.find((o) => o.value === values[s.id]);
+    for (const o of s.options) {
+      if (o.value === values[s.id]) continue;
+      const pin = resolvePins(def, { ...values, [s.id]: o.value }).find(
+        (p) => p.id === reserved.ref.pin,
+      );
+      if (pin && pin.kind !== "reserved")
+        return {
+          setting: s.label,
+          current: current?.label ?? String(values[s.id]),
+          enable: o.label,
+          label: pin.label,
+        };
+    }
+  }
+  return undefined;
+}
+
 function reservedPins(ctx: RuleContext): Warning[] {
   const out: Warning[] = [];
   for (const net of ctx.nets) {
@@ -169,6 +207,24 @@ function reservedPins(ctx: RuleContext): Warning[] {
       );
       const board = partName(ctx, r.ref.part);
       const keys = [r, ...(other ? [other] : [])];
+      const off = switchedOff(ctx, r);
+      if (off) {
+        out.push({
+          id: warningId(
+            "pin-capability",
+            keys.map((p) => pinKey(p.ref)),
+          ),
+          rule: "pin-capability",
+          severity: "problem",
+          what: `${off.label} on ${board} isn't connected while “${off.setting}” is set to “${off.current}”.`,
+          why: `Signals on this pin never reach ${board}, so ${other ? pinName(ctx, other) : "a part wired to it"} can't talk to it.`,
+          fix: `Set “${off.setting}” to “${off.enable}” in the part's settings and slide the switch to match, or remove this wire.`,
+          parts: partsOf(keys),
+          wires,
+          estimate: false,
+        });
+        continue;
+      }
       out.push({
         id: warningId(
           "pin-capability",

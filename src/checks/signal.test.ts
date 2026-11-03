@@ -523,12 +523,14 @@ describe("pin-capability: reserved pins", () => {
   });
 });
 
-// R9: the RDK S100's SW6 switch connects either I2C5 (pins 3/5, as shipped)
-// or UART2 (pins 8/10); the other pair is reserved.
-describe("pin-capability: the RDK S100's SW6 switch", () => {
-  function design(sw: string) {
+// R9, R11, R12: the RDK S100's SW6 levers connect either I2C5 (pins 3/5, as
+// shipped) or UART2 (pins 8/10), and PCM0 to the Wi-Fi slot (as shipped) or
+// to header pins 12/35/38/40. A wire to a pin a lever leaves unconnected is
+// reported as not connected, naming the setting that connects it.
+describe("pin-capability: the RDK S100's SW6 levers", () => {
+  function design(settings: Record<string, string>) {
     const b = builder();
-    const s100 = b.add("rdk-s100", { sw });
+    const s100 = b.add("rdk-s100", settings);
     const mpu = b.add("mpu6050-gy521");
     b.wire([mpu, "vcc"], [s100, "pin1"]);
     b.wire([mpu, "gnd"], [s100, "pin9"]);
@@ -550,25 +552,86 @@ describe("pin-capability: the RDK S100's SW6 switch", () => {
     };
   }
 
-  it("as shipped (I2C), I²C on pins 3/5 is fine and UART on pins 8/10 is warned about", () => {
-    const { found, uart } = design("i2c");
+  /** One short sentence per field, as every warning. */
+  function oneSentence(w: Warning) {
+    for (const text of [w.what, w.why, w.fix]) {
+      expect(text.length).toBeLessThanOrEqual(160);
+      expect(text).toMatch(/^[A-Z0-9].*\.$/);
+    }
+  }
+
+  it("as shipped (I2C), I²C on pins 3/5 is fine and UART on pins 8/10 isn't connected", () => {
+    const { found, uart } = design({});
     expect(found.map((w) => w.what).sort()).toEqual([
-      "UART2_RX (pin 10, off: switch on I2C) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
-      "UART2_TX (pin 8, off: switch on I2C) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+      "UART2_RX (pin 10) on RDK S100 isn't connected while “40PIN switch (SW6)” is set to “I2C5 on pins 3 and 5”.",
+      "UART2_TX (pin 8) on RDK S100 isn't connected while “40PIN switch (SW6)” is set to “I2C5 on pins 3 and 5”.",
     ]);
+    for (const w of found) {
+      expect(w.severity).toBe("problem");
+      expect(w.why).toMatch(
+        /^Signals on this pin never reach RDK S100, so ESP32 DevKitC's .+ can't talk to it\.$/,
+      );
+      expect(w.fix).toBe(
+        "Set “40PIN switch (SW6)” to “UART2 on pins 8 and 10” in the part's settings and slide the switch to match, or remove this wire.",
+      );
+      oneSentence(w);
+    }
     expect(found.flatMap((w) => w.wires).sort()).toEqual([...uart].sort());
-    for (const w of found) expect(w.severity).toBe("problem");
   });
 
-  it("on UART, UART on pins 8/10 is fine and I²C on pins 3/5 is warned about", () => {
-    const { found, i2c } = design("uart");
+  it("on UART, UART on pins 8/10 is fine and I²C on pins 3/5 isn't connected", () => {
+    const { found, i2c } = design({ sw: "uart" });
     expect(found.map((w) => w.what).sort()).toEqual([
-      "I2C5_SCL (pin 5, off: switch on UART) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
-      "I2C5_SDA (pin 3, off: switch on UART) on RDK S100 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+      "I2C5_SCL (pin 5) on RDK S100 isn't connected while “40PIN switch (SW6)” is set to “UART2 on pins 8 and 10”.",
+      "I2C5_SDA (pin 3) on RDK S100 isn't connected while “40PIN switch (SW6)” is set to “UART2 on pins 8 and 10”.",
     ]);
+    expect(found.map((w) => w.why).sort()).toEqual([
+      "Signals on this pin never reach RDK S100, so MPU-6050 gyro and accelerometer's SCL can't talk to it.",
+      "Signals on this pin never reach RDK S100, so MPU-6050 gyro and accelerometer's SDA can't talk to it.",
+    ]);
+    for (const w of found) {
+      expect(w.fix).toBe(
+        "Set “40PIN switch (SW6)” to “I2C5 on pins 3 and 5” in the part's settings and slide the switch to match, or remove this wire.",
+      );
+      oneSentence(w);
+    }
     expect(found.flatMap((w) => w.wires).sort()).toEqual([...i2c].sort());
-    // The fix sends the I²C wires to the I²C pins still on: I2C4.
-    for (const w of found) expect(w.fix).toContain("I2C4_");
+  });
+
+  it("finds the lever among several settings: a wire on PCM0 pin 12 names the PCM0 lever", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const esp = b.add("esp32-devkitc");
+    b.wire([esp, "gnd1"], [s100, "pin6"]);
+    const w = b.wire([esp, "gpio18"], [s100, "pin12"]);
+    const found = ofRule(b.design, "pin-capability");
+    expect(found).toHaveLength(1);
+    const [p] = found;
+    expect(p.what).toBe(
+      "PCM0_BCLK (pin 12) on RDK S100 isn't connected while “PCM0 switch (SW6)” is set to “M.2 E Key (Wi-Fi module)”.",
+    );
+    expect(p.fix).toBe(
+      "Set “PCM0 switch (SW6)” to “40PIN (pins 12, 35, 38, 40)” in the part's settings and slide the switch to match, or remove this wire.",
+    );
+    expect(p.wires).toEqual([w]);
+    oneSentence(p);
+
+    // With the lever on the header, the pin is a plain GPIO.
+    const h = builder();
+    const s = h.add("rdk-s100", { pcm: "header" });
+    const e = h.add("esp32-devkitc");
+    h.wire([e, "gnd1"], [s, "pin6"]);
+    h.wire([e, "gpio18"], [s, "pin12"]);
+    expect(ofRule(h.design, "pin-capability")).toEqual([]);
+  });
+
+  it("keeps the old copy for a reserved pin no setting connects", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const servo = b.add("sg90");
+    b.wire([servo, "signal"], [esp, "gpio6"]);
+    const [p] = ofRule(b.design, "pin-capability");
+    expect(p.what).toMatch(/is used by the board itself/);
   });
 });
 

@@ -43,6 +43,10 @@ const DATASHEET =
 // D-Robotics RDK series", sells the "RDK S100 (80 TOPS)" kit (SKU 31641,
 // with its power supply and case) at $599.99.
 const PRICE = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
+// The S100 SIP (the module on the board) power workbook, linked from the
+// hardware introduction's model table.
+const SIP_POWER =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100/S100_SIP_Typical_Scenario_Power_Consumption_V1P0_20251015-en.xlsx";
 
 // "The RDKS100 provides a 40-pin header for user peripheral expansion, with
 // digital I/O pins designed for 3.3V logic levels" (40-pin page), and the pin
@@ -95,6 +99,9 @@ const VIN_MAX: Figure = { value: 20, source: FAQ };
 // the datasheet gives the power input as "12–20V ≈ 5.5–7.5A". The current at
 // the lowest input voltage, 5,500 mA, is taken as what the board and its
 // peripherals may draw.
+// The SIP power workbook gives "Power@5V | Normal | 20W" (S100E SIP; 25W for
+// the S100P), but that is the module alone, before the board's converters,
+// USB ports, headers and slots, so it isn't the board's draw.
 const BOARD_DRAW: Figure = { value: 5500, source: HW_INTRO, estimate: true };
 
 // Header pin → the name D-Robotics prints for it (the pinout's "CVM Function
@@ -116,20 +123,58 @@ const HEADER: string[] = [
 // supporting PWM: 32 and 33" (PWM page).
 const PWM = new Set([32, 33]);
 
-// The SW6 DIP switch's "40PIN" position. "I2C5 and UART2 interface pins are
-// multiplexed on the 40-Pin header … which can be switched via the SW6 DIP
-// switch": "1 | Pins 3 and 5 on 40-Pin are active, for I2C5" and "0 | Pins 8
-// and 10 on 40-Pin are active, for UART2" (hardware introduction, Function
-// Selection SW6); the switch photo says "Slide left to connect I2C5, Slide
-// right to connect UART2, 40pin internal switching" (I2C and UART pages). The
-// pin list confirms it is one pair of chip pins: pins 3 and 8 are both
-// GPIO_PERI[16], pins 5 and 10 both GPIO_PERI[15]. As shipped it is on I2C5:
-// "By default, the RDX S100 enables I2C5 (physical pins 3 and 5)" (I2C page),
-// while UART2 "is disabled by default" and "After toggling the DIP switch, you
-// also need to modify the device tree file" (UART page). The pair the switch
-// leaves unconnected is "reserved" (ruling R9): wiring to it is warned about.
+// The SW6 DIP switch has two levers, and each one decides which pins are
+// connected. The lever's position is a setting; the pins it leaves unconnected
+// are "reserved", labelled "(pin N, off)" (rulings R9 and R12), and wiring to
+// them is warned about.
+//
+// The "40PIN" lever. "I2C5 and UART2 interface pins are multiplexed on the
+// 40-Pin header … which can be switched via the SW6 DIP switch": "1 | Pins 3
+// and 5 on 40-Pin are active, for I2C5" and "0 | Pins 8 and 10 on 40-Pin are
+// active, for UART2" (hardware introduction, Function Selection SW6); the
+// switch photo says "Slide left to connect I2C5, Slide right to connect UART2,
+// 40pin internal switching" (I2C and UART pages). The pin list shows one pair
+// of chip pins: pins 3 and 8 are both GPIO_PERI[16], pins 5 and 10 both
+// GPIO_PERI[15]. The lever only routes those chip pins; the device tree picks
+// whether they run as I2C5 or UART2. As shipped it is on I2C5: "By default,
+// the RDX S100 enables I2C5 (physical pins 3 and 5)" (I2C page), while UART2
+// "is disabled by default" and "After toggling the DIP switch, you also need
+// to modify the device tree file" (UART page).
+//
+// The "PCM0" lever. "The 40-Pin (J24) and M.2 KEY E connector (J17) share the
+// PCM0 interface, which can be switched via the SW6 DIP switch", "PCM0 | PCM0
+// used for M.2 E Key | PCM0 used for 40PIN" (hardware introduction); the
+// photo says "Slide left PCM0 to connect WiFi module, Slide right PCM0 to
+// connect 40pin". The pin list's J17 sheet carries PCM0_BCLK, FSYNC, DATA0
+// and DATA1, which are header pins 12, 35, 38 and 40. Pin 7 (PCM0_MCLK) has
+// no J17 counterpart, so as far as the documents show it isn't behind the
+// lever and stays a GPIO. As shipped it is taken to be on the Wi-Fi slot
+// (inferred): "For PCM0, if you do not need the Bluetooth audio function of
+// the Wi-Fi module, you can default to switching the DIP switch to the right"
+// (hardware introduction), and the switch photo shows both levers on the left.
 type Sw = "i2c" | "uart";
-const SWITCHED: Record<number, Sw> = { 3: "i2c", 5: "i2c", 8: "uart", 10: "uart" };
+type Pcm = "wifi" | "header";
+type Levers = { sw: Sw; pcm: Pcm };
+// Header pin → the lever position that connects it.
+const SWITCHED: Record<number, Partial<Levers>> = {
+  3: { sw: "i2c" },
+  5: { sw: "i2c" },
+  8: { sw: "uart" },
+  10: { sw: "uart" },
+  12: { pcm: "header" },
+  35: { pcm: "header" },
+  38: { pcm: "header" },
+  40: { pcm: "header" },
+};
+
+function connected(n: number, levers: Levers): boolean {
+  const need = SWITCHED[n];
+  if (!need) return true;
+  return (
+    (need.sw === undefined || need.sw === levers.sw) &&
+    (need.pcm === undefined || need.pcm === levers.pcm)
+  );
+}
 
 function caps(n: number): Capability[] {
   const c: Capability[] = ["out"];
@@ -151,17 +196,17 @@ function caps(n: number): Capability[] {
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function headerPins(sw: Sw): PinDef[] {
+function headerPins(levers: Levers): PinDef[] {
   return HEADER.map((what, i): PinDef => {
     const n = i + 1;
     const id = `pin${n}`;
     const label = `${what} (pin ${n})`;
     const side = n % 2 === 1 ? "left" : "right";
-    // The pair SW6 leaves unconnected; its label says why.
-    if (SWITCHED[n] && SWITCHED[n] !== sw)
+    // A pin SW6 leaves unconnected; the warning on it says why.
+    if (!connected(n, levers))
       return {
         id,
-        label: `${what} (pin ${n}, off: switch on ${sw === "i2c" ? "I2C" : "UART"})`,
+        label: `${what} (pin ${n}, off)`,
         kind: "reserved",
         group: "gpio",
         side,
@@ -340,6 +385,7 @@ export const rdkS100: PartDef = {
     PINLIST,
     PINLIST_EN,
     DATASHEET,
+    SIP_POWER,
     PRICE,
   ],
   settings: [
@@ -353,6 +399,17 @@ export const rdkS100: PartDef = {
         { value: "uart", label: "UART2 on pins 8 and 10" },
       ],
       help: "The 40PIN position of the SW6 DIP switch. Left (as shipped) connects I2C5 to pins 3 and 5; right connects UART2 to pins 8 and 10, which also needs UART2 turned on in the device tree. The other pair is then not connected.",
+    },
+    {
+      id: "pcm",
+      label: "PCM0 switch (SW6)",
+      type: "choice",
+      default: "wifi",
+      options: [
+        { value: "wifi", label: "M.2 E Key (Wi-Fi module)" },
+        { value: "header", label: "40PIN (pins 12, 35, 38, 40)" },
+      ],
+      help: "The PCM0 position of the SW6 DIP switch. Left (taken as shipped) gives PCM0 to the Wi-Fi module's Bluetooth audio; right connects it to header pins 12, 35, 38 and 40, which are otherwise not connected.",
     },
     {
       id: "supply",
@@ -384,7 +441,10 @@ export const rdkS100: PartDef = {
     ["pin1", "pin17"],
   ],
   pins: (s: SettingValues) => [
-    ...headerPins(s.sw === "uart" ? "uart" : "i2c"),
+    ...headerPins({
+      sw: s.sw === "uart" ? "uart" : "i2c",
+      pcm: s.pcm === "header" ? "header" : "wifi",
+    }),
     ...mcuPins(),
     ...dcPins(),
   ],
