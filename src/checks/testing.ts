@@ -156,6 +156,26 @@ export const TEST_BRIDGE: PartDef = {
   ],
 };
 
+// A part with a single 22-pin camera socket, so nothing else on it fits.
+export const TEST_HUB_CSI: PartDef = {
+  ...bare("test-csi-only", "Test CSI only", "Boards"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+  ],
+  ports: [{ id: "big", label: "CAM", type: "csi-22" }],
+};
+
+// A part whose one USB-C port is required and whose VBUS line is required.
+export const TEST_STRICT: PartDef = {
+  ...bare("test-strict", "Test strict", "Helpers"),
+  pins: [
+    { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+    usbLine("usb", "vbus", "power-in", { required: true, powersPart: true }),
+    usbLine("usb", "gnd", "ground", { required: true }),
+  ],
+  ports: [{ id: "usb", label: "USB-C in", type: "usb-c", required: true }],
+};
+
 const TEST_CABLES: CableType[] = (["csi-15", "csi-22"] as const).map((t) => ({
   id: `test-${t}`,
   name: `Test ${t} cable`,
@@ -174,6 +194,7 @@ export function installTestPorts(): void {
     TEST_CAMERA,
     TEST_OTHER_BOARD,
     TEST_BRIDGE,
+    TEST_STRICT,
   ]);
   setTestCableTypes(TEST_CABLES);
 }

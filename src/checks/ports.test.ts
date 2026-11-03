@@ -4,7 +4,7 @@ import { runChecks } from "./index";
 import {
   TEST_BOARD,
   TEST_CAMERA,
-  TEST_OTHER_BOARD,
+  TEST_HUB_CSI,
   builder,
   installTestPorts,
   removeTestPorts,
@@ -75,7 +75,6 @@ describe("plug fit", () => {
       parts: [cam, other],
       wires: [id],
     });
-    expect(TEST_OTHER_BOARD.id).toBe("test-other-board");
   });
 
   it("an unplugged required port is unfinished; an empty board port is not", () => {
@@ -91,6 +90,47 @@ describe("plug fit", () => {
       what: "Test camera Camera ribbon isn't connected yet.",
       parts: [cam],
     });
+  });
+
+  it("an unplugged required port with required lines gives one todo", () => {
+    const b = builder();
+    const part = b.add("test-strict");
+    const ws = runChecks(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({
+      rule: "unfinished",
+      what: "Test strict USB-C in isn't connected yet.",
+      parts: [part],
+    });
+  });
+
+  it("a part fed only through a port line asks for a supply, not a wire", () => {
+    const b = builder();
+    const load = b.add("test-load");
+    const [w] = runChecks(b.design);
+    expect(w).toMatchObject({
+      rule: "unfinished",
+      what: "Test load has no power.",
+      fix: "Plug a power supply into USB-C in.",
+      parts: [load],
+    });
+    expect(w.fix).not.toMatch(/wire/i);
+  });
+
+  it("with no free port that fits, it names only the socket type", () => {
+    setTestParts([TEST_CAMERA, TEST_HUB_CSI]);
+    try {
+      const b = builder();
+      const hub = b.add("test-csi-only");
+      const cam = b.add("test-camera");
+      b.cable([cam, "cam"], [hub, "big"]);
+      const [w] = plugFit(b.design);
+      expect(w.fix).toBe(
+        "Plug it into a 15-pin MIPI CSI camera socket instead.",
+      );
+    } finally {
+      installTestPorts();
+    }
   });
 
   it("warnings sort plug-fit after pin-capability", () => {

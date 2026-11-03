@@ -128,7 +128,7 @@ export const unfinished: Rule = (ctx) => {
     const missing: PinDef[] = [];
     const seen = new Set<string>();
     for (const p of pins) {
-      if (!p.required) continue;
+      if (!p.required || p.port) continue; // a port's lines are joined by its cable
       if (netOfPin.has(pinKey({ part: part.id, pin: p.id }))) continue;
       const key = tieGroup(ctx, part.id, p.id).join(",");
       if (seen.has(key)) continue;
@@ -138,10 +138,24 @@ export const unfinished: Rule = (ctx) => {
     missing.sort((a, b) => groupOf(a) - groupOf(b));
 
     const marked = pins.filter((p) => p.powersPart && isFeed(p));
-    const feeds = marked.length
+    const allFeeds = marked.length
       ? marked
       : pins.filter((p) => p.required && p.kind === "power-in");
-    const unpowered = feeds.length > 0 && !ctx.power.poweredParts.has(part.id);
+    // Port line pins can't be wired: they get power from a cable's far end.
+    const feeds = allFeeds.filter((p) => !p.port);
+    const portFeeds = allFeeds.filter((p) => p.port);
+    const portDefs = getPart(part.type)?.ports ?? [];
+    // A required port with no cable already has its own todo.
+    const pluggedOrOptional = (id: string) =>
+      !portDefs.find((q) => q.id === id)?.required ||
+      ctx.design.cables.some((c) =>
+        [c.a, c.b].some((e) => e.part === part.id && e.port === id),
+      );
+    const portsToPlug = [
+      ...new Set(portFeeds.map((p) => p.port!.id).filter(pluggedOrOptional)),
+    ];
+    const needsPower = feeds.length > 0 || portsToPlug.length > 0;
+    const unpowered = needsPower && !ctx.power.poweredParts.has(part.id);
     // A missing power pin already explains the lack of power.
     const noPower = unpowered && !missing.some(isFeed);
     if (!missing.length && !noPower) continue;
@@ -158,7 +172,12 @@ export const unfinished: Rule = (ctx) => {
       : `${name} won't run until it gets power.`;
     const fix = missing.length
       ? wiringFix(missing)
-      : powerFix(ctx, netOfPin, part.id, feeds);
+      : feeds.length
+        ? powerFix(ctx, netOfPin, part.id, feeds)
+        : `Plug a power supply into ${joinList(
+            portsToPlug.map((id) => portDefs.find((q) => q.id === id)!.label),
+            "or",
+          )}.`;
 
     out.push({
       id: warningId("unfinished", [part.id]),
