@@ -71,7 +71,10 @@ export function fits(def: PinDef, min?: Figure, max?: Figure): boolean {
 
 /**
  * Catalog batteries (at their default settings) whose voltage fits
- * `min`–`max` and that can give `needMa`, leaving out `exceptType`.
+ * `min`–`max` and that can give `needMa`, leaving out `exceptType`. A supply
+ * whose output is a port's line (a power adapter's USB-C plug) takes a cable,
+ * not a wire, and one with a required port (the PoE module on its board's
+ * header) can't work alone, so neither is a battery to wire up.
  */
 export function batteriesFor(
   min: Figure | undefined,
@@ -82,9 +85,10 @@ export function batteriesFor(
   const out: string[] = [];
   for (const def of CATALOG) {
     if (!def.alwaysPowered || def.id === exceptType) continue;
+    if (def.ports?.some((p) => p.required)) continue;
     const pins = resolvePins(def, defaultSettings(def));
     const plus = pins.find((p) => p.kind === "power-out");
-    if (!plus || !fits(plus, min, max)) continue;
+    if (!plus || plus.port || !fits(plus, min, max)) continue;
     if ((plus.maxCurrentMa?.value ?? 0) < needMa) continue;
     out.push(`the ${def.name}`);
   }

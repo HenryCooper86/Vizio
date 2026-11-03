@@ -20,6 +20,8 @@ import { rdkX3CameraRs800w } from "./defs/rdk-x3-camera-rs800w";
 import { rdkX3Module } from "./defs/rdk-x3-module";
 import { rdkX5 } from "./defs/rdk-x5";
 import { rdkX5CameraRs800w } from "./defs/rdk-x5-camera-rs800w";
+import { rdkX5PoeModule } from "./defs/rdk-x5-poe-module";
+import { rdkX5PowerAdapter } from "./defs/rdk-x5-power-adapter";
 import { sg90 } from "./defs/sg90";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
@@ -52,6 +54,8 @@ export const CATALOG: PartDef[] = [
   aaPack6,
   lipo2s,
   lm2596,
+  rdkX5PowerAdapter,
+  rdkX5PoeModule,
   levelShifterBss138,
   rdkX3CameraAdapter,
 ];

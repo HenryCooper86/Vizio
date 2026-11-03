@@ -182,10 +182,23 @@ function headerPins(): PinDef[] {
 // development board via a 22-pin same-direction flexible cable", and the
 // schematic's 22-pin sockets (J14, J15) have the same ground pins (1, 4, 7,
 // 10, 13, 16, 19) and 3.3 V pin (22) as the Raspberry Pi 5's.
+//
+// The PoE header, for the RDK X5 PoE Module. The "Gigabit Ethernet Port with
+// PoE" (interface 6): "The RJ45 connector on the RDK X5 has an integrated
+// transformer that outputs AC power", and next to the Ethernet port is "a
+// 4-pin header for AC power output", which "users should connect … to an
+// external third-party PoE Hat" (PoE page). In the
+// schematic it is J23, "HEADER_2X2P": pin 1 POE_AC1, pin 2 POE_AC0, pin 3
+// POE_AC3 and pin 4 POE_AC2, wired straight to the RJ45's VCC1–VCC4 pins.
+// Those carry the Ethernet pairs' PoE voltage before the module rectifies it,
+// and only from a PoE switch; none of Vizio's line kinds describes that, so
+// the port has no lines (the module is the power source, see
+// rdk-x5-poe-module.ts). It comes last, so the other ports keep their places.
 const PORTS: PortDef[] = [
   { id: "usb", label: "USB-C power", type: "usb-c" },
   { id: "cam1", label: "CAM1", type: "csi-22" },
   { id: "cam2", label: "CAM2", type: "csi-22" },
+  { id: "poe", label: "PoE", type: "poe-header" },
 ];
 
 const line = (
@@ -239,7 +252,7 @@ export const rdkX5: PartDef = {
   name: "RDK X5",
   category: "Boards",
   description:
-    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter) and its two 22-pin MIPI camera sockets (CAM1 and CAM2). Its GPIO pins are 3.3 V and not 5 V tolerant.",
+    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter), its two 22-pin MIPI camera sockets (CAM1 and CAM2) and its 4-pin PoE header. Its GPIO pins are 3.3 V and not 5 V tolerant.",
   keywords: [
     "d-robotics",
     "rdk",

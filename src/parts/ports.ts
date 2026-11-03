@@ -8,7 +8,7 @@ import {
   type SettingValues,
 } from "./types";
 
-export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24";
+export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24" | "poe-header";
 
 // In Raspberry Pi's documentation: "No USB-C port on a Raspberry Pi can be
 // used to connect a monitor" (getting-started page), and the "15-pin" and
@@ -16,11 +16,14 @@ export type PortType = "usb-c" | "csi-15" | "csi-22" | "csi-24";
 // RDK X3 has a "MIPI CSI camera interface" on a 24-pin FPC connector
 // (AFC01-S24FCA-00), and sells a camera adapter that "converts the native CSI
 // interface of the RDK X3 into a 15-pin, 2-lane CSI interface" (see rdk-x3.ts).
+// The RDK X5 has "a 4-pin header for AC power output" next to its Ethernet
+// port, for a PoE board (PoE page; see rdk-x5.ts).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
   "csi-22": "22-pin CSI camera connector",
   "csi-24": "24-pin CSI camera connector",
+  "poe-header": "PoE header",
 };
 
 export type CableType = {
@@ -64,6 +67,16 @@ const RDK_X3_RS800W_DATASHEET =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Module%20RS800w.pdf";
 const RDK_X3_CAMERA_ADAPTER =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Adapter.pdf";
+// The RDK X5 Power Adapter's sheet ("Cable | Approx. 1.2m, 18AWG, USB Type-C
+// connector", fixed to the adapter in its drawing), and the RDK X5 PoE
+// Module's sheet (its photos show the 2×2 socket that pushes onto the X5's
+// PoE header) with the X5 schematic's header, J23 "HEADER_2X2P".
+const RDK_X5_POWER_ADAPTER =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDX%20X5%20Power%20Adapter.pdf";
+const RDK_X5_POE_MODULE =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20X5%20PoE%20Module.pdf";
+const RDK_X5_SCHEMATIC =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_IO_CONN_PUBLIC_V1.1.pdf";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -135,6 +148,27 @@ export const CABLE_TYPES: CableType[] = [
       RDK_X3_RS800W_DATASHEET,
       RDK_X3_CAMERA_ADAPTER,
     ],
+  },
+  {
+    id: "usb-c-cable",
+    name: "USB-C cable",
+    ends: ["usb-c", "usb-c"],
+    // The RDK X5 Power Adapter's cable is fixed to it. It isn't sold on its
+    // own, so it has no price of its own.
+    priceUsd: 0,
+    inBoxWith: ["rdk-x5-power-adapter"],
+    sources: [RDK_X5_POWER_ADAPTER],
+  },
+  {
+    id: "rdk-x5-poe-mount",
+    name: "PoE header mount",
+    ends: ["poe-header", "poe-header"],
+    // No cable at all: the PoE module's socket sits straight on the X5's
+    // header when the module is screwed on (its sheet's installation photo).
+    // It comes with the module, so it has no price of its own.
+    priceUsd: 0,
+    inBoxWith: ["rdk-x5-poe-module"],
+    sources: [RDK_X5_POE_MODULE, RDK_X5_SCHEMATIC],
   },
 ];
 

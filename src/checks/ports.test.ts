@@ -1,8 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { setTestParts } from "../parts/catalog";
+import { addCable, addPart, addWire } from "../design/commands";
+import { newDesign } from "../design/schema";
+import { CATALOG, getPart, setTestParts } from "../parts/catalog";
+import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { runChecks } from "./index";
 import { analyzePower, buildNets } from "./nets";
+import { batteriesFor } from "./rules/shared";
 import {
   TEST_BOARD,
   TEST_BRIDGE,
@@ -630,5 +634,264 @@ describe("the RDK X3 Camera Adapter", () => {
         wires: [toBoard],
       }),
     ]);
+  });
+});
+
+describe("the RDK X5 Power Adapter", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  const rows = (d: ReturnType<typeof builder>["design"]) =>
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+
+  // Spec success test 1.
+  it("an RDK X5 with its camera on CAM1 and the adapter in its USB-C port gives no warnings, powered through the cable", () => {
+    for (const usb of [true, false]) {
+      const b = builder();
+      const x5 = b.add("rdk-x5", { usb });
+      const cam = b.add("rdk-x5-camera-rs800w");
+      const adapter = b.add("rdk-x5-power-adapter");
+      b.cable([cam, "cam"], [x5, "cam1"]);
+      const power = b.cable([adapter, "usb"], [x5, "usb"]);
+      expect(runChecks(b.design), `usb=${usb}`).toEqual([]);
+
+      const nets = buildNets(b.design);
+      const state = analyzePower(b.design, nets);
+      expect(state.poweredParts.has(x5), `usb=${usb}`).toBe(true);
+      expect(state.poweredParts.has(cam), `usb=${usb}`).toBe(true);
+      // The adapter's VBUS is on the X5's 5V net (VBUS and header pins 2
+      // and 4), through the cable, and is a live source there.
+      const five = nets.find((n) =>
+        n.pins.some((p) => p.ref.part === x5 && p.def.id === "usb-vbus"),
+      )!;
+      expect(
+        five.pins.map((p) => [p.ref.part, p.def.id]).sort(),
+        `usb=${usb}`,
+      ).toEqual(
+        [
+          [x5, "pin2"],
+          [x5, "pin4"],
+          [x5, "usb-vbus"],
+          [adapter, "usb-vbus"],
+        ].sort(),
+      );
+      expect(five.wireIds, `usb=${usb}`).toEqual([power]);
+      const volts = state.netVolts.get(five.id)!;
+      expect(
+        volts.sources.map((p) => [p.ref.part, p.def.id]),
+        `usb=${usb}`,
+      ).toContainEqual([adapter, "usb-vbus"]);
+      expect(volts.maxVolts, `usb=${usb}`).toBe(5.1);
+
+      // Both cables ship with their parts, so only the three parts are listed.
+      expect(rows(b.design), `usb=${usb}`).toEqual([
+        ["part", "rdk-x5", 139],
+        ["part", "rdk-x5-camera-rs800w", 23],
+        ["part", "rdk-x5-power-adapter", 7],
+      ]);
+    }
+  });
+
+  it("with the USB setting off and no adapter, the X5 has no power", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    const ws = runChecks(b.design);
+    expect(ws).toEqual([
+      expect.objectContaining({ rule: "unfinished", parts: [x5] }),
+    ]);
+  });
+
+  // Review Focus 5, as far as the catalog allows: the S100's 12–20 V input is
+  // a pair of pins on a DC jack with no port, and the adapter's only output
+  // is its USB-C cable. Cables join ports only, and port lines take no wire,
+  // so the adapter can't be connected to the S100 at all.
+  it("the adapter can't be connected to the RDK S100's 12–20 V input", () => {
+    const s100 = getPart("rdk-s100")!;
+    expect(s100.ports ?? []).toEqual([]);
+    const dcIn = resolvePins(s100, defaultSettings(s100)).filter(
+      (p) => p.kind === "power-in",
+    );
+    expect(dcIn.length).toBeGreaterThan(0);
+    for (const p of dcIn) {
+      expect(p.port, p.id).toBeUndefined();
+      expect(p.minInVolts?.value, p.id).toBe(12);
+    }
+
+    let d = newDesign();
+    const a = addPart(d, "rdk-x5-power-adapter", { x: 0, y: 0 });
+    d = a.design;
+    const s = addPart(d, "rdk-s100", { x: 400, y: 0 });
+    d = s.design;
+    for (const p of dcIn) {
+      // No cable: the S100 has no port with that (or any) id.
+      expect(
+        addCable(
+          d,
+          { part: a.partId!, port: "usb" },
+          { part: s.partId!, port: p.id },
+        ).cableId,
+      ).toBeNull();
+      // No wire: the adapter's VBUS is a line inside its USB-C plug.
+      expect(
+        addWire(
+          d,
+          { part: a.partId!, pin: "usb-vbus" },
+          { part: s.partId!, pin: p.id },
+        ).wireId,
+      ).toBeNull();
+    }
+    // No catalog part with a USB-C port takes 12 V or more on it, so the
+    // adapter's voltage can't be wrong for any port it can reach (below).
+  });
+
+  // The nearest real case: the adapter in every catalog USB-C power port. Its
+  // 5 V (up to 5.1 V) and 5 A suit them all, so there is no warning.
+  it("the adapter suits every catalog USB-C power port", () => {
+    const usbParts = CATALOG.filter(
+      (p) =>
+        p.id !== "rdk-x5-power-adapter" &&
+        p.ports?.some((q) => q.type === "usb-c"),
+    ).map((p) => p.id);
+    expect(usbParts.sort()).toEqual(["raspberry-pi-5", "rdk-x3", "rdk-x5"]);
+    for (const id of usbParts) {
+      for (const usb of [true, false]) {
+        const b = builder();
+        const board = b.add(id, { usb });
+        const adapter = b.add("rdk-x5-power-adapter");
+        b.cable([adapter, "usb"], [board, "usb"]);
+        expect(runChecks(b.design), `${id} usb=${usb}`).toEqual([]);
+        const state = analyzePower(b.design, buildNets(b.design));
+        expect(state.poweredParts.has(board), `${id} usb=${usb}`).toBe(true);
+      }
+    }
+  });
+
+  // Review Focus 5's warning itself, on a stand-in board whose USB-C input
+  // takes 12–20 V like the S100's DC jack: one warning, naming the adapter
+  // and its port.
+  it("on a 12–20 V USB-C input the adapter gives exactly one warning naming it and its port", () => {
+    const SRC = "https://example.com/test-fixture";
+    const HIGH_IN: PartDef = {
+      id: "test-12v-board",
+      name: "Test 12 V board",
+      category: "Boards",
+      description: "Test fixture: a 12–20 V USB-C input.",
+      keywords: [],
+      priceUsd: 0,
+      sources: [SRC],
+      pins: [
+        {
+          id: "usb-vbus",
+          label: "USB-C VBUS",
+          kind: "power-in",
+          group: "port",
+          side: "bottom",
+          port: { id: "usb", line: "vbus" },
+          minInVolts: { value: 12, source: SRC },
+          maxInVolts: { value: 20, source: SRC },
+          drawMa: { value: 1000, source: SRC },
+          powersPart: true,
+        },
+        {
+          id: "usb-gnd",
+          label: "USB-C GND",
+          kind: "ground",
+          group: "port",
+          side: "bottom",
+          port: { id: "usb", line: "gnd" },
+        },
+      ],
+      ports: [{ id: "usb", label: "DC in", type: "usb-c" }],
+    };
+    setTestParts([HIGH_IN]);
+    try {
+      const b = builder();
+      const board = b.add("test-12v-board");
+      const adapter = b.add("rdk-x5-power-adapter");
+      const id = b.cable([adapter, "usb"], [board, "usb"]);
+      const ws = runChecks(b.design);
+      expect(ws).toHaveLength(1);
+      expect(ws[0]).toMatchObject({
+        rule: "power-wrong-place",
+        severity: "problem",
+        what: "RDK X5 Power Adapter's USB-C VBUS gives 5 V, which may be too low for Test 12 V board's USB-C VBUS: it needs at least 12 V.",
+        parts: [adapter, board],
+        wires: [id],
+      });
+    } finally {
+      setTestParts(null);
+    }
+  });
+});
+
+describe("the RDK X5 PoE Module", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  it("on the X5's PoE header, wired to its 5V and GND pins, it powers the X5 with no warnings", () => {
+    for (const usb of [true, false]) {
+      const b = builder();
+      const x5 = b.add("rdk-x5", { usb });
+      const poe = b.add("rdk-x5-poe-module");
+      b.cable([poe, "poe"], [x5, "poe"]);
+      b.wire([poe, "5v"], [x5, "pin2"]);
+      b.wire([poe, "gnd"], [x5, "pin6"]);
+      expect(runChecks(b.design), `usb=${usb}`).toEqual([]);
+      const state = analyzePower(b.design, buildNets(b.design));
+      expect(state.poweredParts.has(x5), `usb=${usb}`).toBe(true);
+      // The mount comes with the module.
+      expect(
+        partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+        `usb=${usb}`,
+      ).toEqual([
+        ["part", "rdk-x5", 139],
+        ["part", "rdk-x5-poe-module", 20],
+      ]);
+    }
+  });
+
+  it("off the PoE header it is unfinished", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const poe = b.add("rdk-x5-poe-module");
+    b.wire([poe, "5v"], [x5, "pin2"]);
+    b.wire([poe, "gnd"], [x5, "pin6"]);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "unfinished",
+        severity: "todo",
+        what: "RDK X5 PoE Module PoE isn't connected yet.",
+        parts: [poe],
+      }),
+    ]);
+  });
+
+  // A fix that says "power it from its own …" names a battery to wire up. The
+  // adapter's 5 V is inside its USB-C plug, and the PoE module only works on
+  // an X5's PoE header, so neither is one.
+  it("neither the adapter nor the PoE module is offered as a battery", () => {
+    const SRC = "https://example.com/test-fixture";
+    const names = batteriesFor(
+      { value: 4.8, source: SRC },
+      { value: 6, source: SRC },
+      2500,
+    );
+    expect(names).not.toContain("the RDK X5 Power Adapter");
+    expect(names).not.toContain("the RDK X5 PoE Module");
+    expect(batteriesFor(undefined, undefined, 0)).toEqual([
+      "the 4×AA battery pack",
+      "the 6×AA battery pack",
+      "the 2S LiPo battery",
+    ]);
+  });
+
+  it("its header fits no other socket", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const poe = b.add("rdk-x5-poe-module");
+    b.cable([poe, "poe"], [x5, "usb"]);
+    const ws = plugFit(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].why).toBe("A PoE header can't connect to a USB-C port.");
   });
 });

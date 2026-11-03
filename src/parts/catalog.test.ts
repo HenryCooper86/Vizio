@@ -194,6 +194,8 @@ describe("part catalog", () => {
         "rdk-x3-camera-rs800w",
         "rdk-stereo-camera",
         "rdk-x3-camera-adapter",
+        "rdk-x5-power-adapter",
+        "rdk-x5-poe-module",
       ].sort(),
     );
   });
@@ -566,12 +568,13 @@ describe("board facts", () => {
     expect(sameTie("rdk-x5", ["pin1", "pin2"])).toBe(false);
   });
 
-  it("rdk x5 has two csi-22 camera ports and a usb-c power port", () => {
+  it("rdk x5 has two csi-22 camera ports, a usb-c power port and a PoE header", () => {
     const x5 = getPart("rdk-x5")!;
     expect(x5.ports).toEqual([
       { id: "usb", label: "USB-C power", type: "usb-c" },
       { id: "cam1", label: "CAM1", type: "csi-22" },
       { id: "cam2", label: "CAM2", type: "csi-22" },
+      { id: "poe", label: "PoE", type: "poe-header" },
     ]);
     const all = pinsOf("rdk-x5");
     expect(all.slice(0, 40).every((p) => !p.port)).toBe(true);
@@ -1591,6 +1594,100 @@ describe("power and helper facts", () => {
   });
 });
 
+describe("rdk x5 power parts", () => {
+  it("rdk x5 power adapter gives 5 V, up to 5.1 V, 5 A on its attached USB-C cable", () => {
+    const part = getPart("rdk-x5-power-adapter")!;
+    expect(part.name).toBe("RDK X5 Power Adapter");
+    expect(part.category).toBe("Power");
+    expect(part.alwaysPowered).toBe(true);
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.poweredBySetting).toBeUndefined();
+    // Not required: an adapter lying on the bench is not a mistake. Any
+    // USB-C board may take it.
+    expect(part.ports).toEqual([{ id: "usb", label: "USB-C", type: "usb-c" }]);
+    const lines = pinsOf(part.id);
+    expect(
+      lines.map((p) => [p.id, p.label, p.port?.id, p.port?.line, p.kind]),
+    ).toEqual([
+      ["usb-vbus", "USB-C VBUS", "usb", "vbus", "power-out"],
+      ["usb-gnd", "USB-C GND", "usb", "gnd", "ground"],
+    ]);
+    const vbus = pinOf(part.id, "usb-vbus");
+    expect(fig(vbus.volts)).toEqual({ value: 5, estimate: false });
+    expect(fig(vbus.maxVolts)).toEqual({ value: 5.1, estimate: false });
+    expect(fig(vbus.maxCurrentMa)).toEqual({ value: 5000, estimate: false });
+    for (const p of lines) expect(p.required, p.id).toBeUndefined();
+    for (const k of [
+      "d-robotics",
+      "rdk",
+      "horizon",
+      "x5",
+      "power adapter",
+      "power supply",
+      "usb-c",
+      "charger",
+    ])
+      expect(part.keywords, k).toContain(k);
+    expect(part.description).toMatch(/27 W/);
+    expect(part.description).toMatch(/CN, US, EU or UK plug/);
+    expect(part.priceUsd).toBe(7);
+    expect(searchParts("x5 power adapter").map((p) => p.id)).toEqual([
+      "rdk-x5-power-adapter",
+    ]);
+  });
+
+  it("rdk x5 poe module mounts on the X5's PoE header and gives 5 V, 4.5 A", () => {
+    const part = getPart("rdk-x5-poe-module")!;
+    expect(part.name).toBe("RDK X5 PoE Module");
+    expect(part.category).toBe("Power");
+    expect(part.alwaysPowered).toBe(true);
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.description).toMatch(/PoE switch/);
+    expect(part.description).toMatch(/Ethernet/);
+    // Its 2×2 socket must sit on the X5's PoE header to get any power.
+    expect(part.ports).toEqual([
+      {
+        id: "poe",
+        label: "PoE",
+        type: "poe-header",
+        required: true,
+        worksWith: ["rdk-x5"],
+      },
+    ]);
+    const pins = pinsOf(part.id);
+    expect(pins.map((p) => [p.id, p.label, p.kind, p.port])).toEqual([
+      ["5v", "5V", "power-out", undefined],
+      ["gnd", "GND", "ground", undefined],
+    ]);
+    const five = pinOf(part.id, "5v");
+    expect(fig(five.volts)).toEqual({ value: 5, estimate: false });
+    expect(fig(five.maxCurrentMa)).toEqual({ value: 4500, estimate: false });
+    expect(five.required).toBeUndefined();
+    for (const k of [
+      "d-robotics",
+      "rdk",
+      "horizon",
+      "x5",
+      "poe",
+      "power over ethernet",
+      "ethernet",
+      "hat",
+    ])
+      expect(part.keywords, k).toContain(k);
+    expect(part.priceUsd).toBe(20);
+    expect(searchParts("poe").map((p) => p.id)).toEqual(["rdk-x5-poe-module"]);
+  });
+
+  it("the X5's PoE header has no lines: its four pins carry the Ethernet pairs' PoE voltage, which only the module uses", () => {
+    expect(PORT_TYPE_LABEL["poe-header"]).toBe("PoE header");
+    for (const id of ["rdk-x5", "rdk-x5-poe-module"])
+      expect(
+        pinsOf(id).filter((p) => p.port?.id === "poe"),
+        id,
+      ).toEqual([]);
+  });
+});
+
 describe("searchParts", () => {
   it("matches name and keywords, case-insensitive, every word must match", () => {
     expect(searchParts("uno").map((p) => p.id)).toContain("arduino-uno-r3");
@@ -2151,6 +2248,11 @@ describe("pinned figures", () => {
       "level-shifter-bss138 [] lv.drawMa": "1.3e",
       "level-shifter-bss138 [] hv.maxInVolts": "10",
       "level-shifter-bss138 [] hv.drawMa": "2e",
+      "rdk-x5-power-adapter [] usb-vbus.volts": "5",
+      "rdk-x5-power-adapter [] usb-vbus.maxVolts": "5.1",
+      "rdk-x5-power-adapter [] usb-vbus.maxCurrentMa": "5000",
+      "rdk-x5-poe-module [] 5v.volts": "5",
+      "rdk-x5-poe-module [] 5v.maxCurrentMa": "4500",
     });
   });
 
@@ -2297,7 +2399,7 @@ describe("ports", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("the camera cables", () => {
+  it("the cable types", () => {
     expect(
       CABLE_TYPES.map((c) => [c.id, c.name, c.ends, c.priceUsd, c.inBoxWith]),
     ).toEqual([
@@ -2333,6 +2435,20 @@ describe("ports", () => {
           "rdk-x3-camera-adapter",
         ],
       ],
+      [
+        "usb-c-cable",
+        "USB-C cable",
+        ["usb-c", "usb-c"],
+        0,
+        ["rdk-x5-power-adapter"],
+      ],
+      [
+        "rdk-x5-poe-mount",
+        "PoE header mount",
+        ["poe-header", "poe-header"],
+        0,
+        ["rdk-x5-poe-module"],
+      ],
     ]);
   });
 
@@ -2344,6 +2460,11 @@ describe("ports", () => {
     expect(cableTypeFor("csi-24", "csi-24")?.id).toBe("rdk-camera-ribbon-24");
     expect(cableTypeFor("csi-24", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-24", "csi-22")).toBeUndefined();
+    expect(cableTypeFor("usb-c", "usb-c")?.id).toBe("usb-c-cable");
+    expect(cableTypeFor("poe-header", "poe-header")?.id).toBe(
+      "rdk-x5-poe-mount",
+    );
+    expect(cableTypeFor("poe-header", "usb-c")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();
   });
