@@ -8,7 +8,7 @@
 
 import { getPart } from "../../parts/catalog";
 import type { Figure } from "../../parts/types";
-import type { NetPin } from "../nets";
+import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import { motorOnSupply } from "./motorOnPin";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -52,6 +52,56 @@ function tightest(
 }
 
 const isMotor = (p: NetPin) => getPart(p.partType)?.category === "Motors";
+
+/**
+ * Loads that get their power only through a cable (bus servos on their
+ * sockets) can't be wired to a supply of their own. When every load is a
+ * port line and the net has a wireable power input on a part that also has a
+ * port line here (the bus servo adapter's DC+), that input is the feed: the
+ * fix puts a supply big enough for all of them on it.
+ */
+function feedFix(
+  ctx: RuleContext,
+  net: Net,
+  loads: NetPin[],
+  total: number,
+  drawEst: boolean,
+): string | undefined {
+  if (!loads.every((p) => p.def.port)) return undefined;
+  const lineParts = new Set(
+    net.pins.filter((p) => p.def.port).map((p) => p.ref.part),
+  );
+  const feed = net.pins.find(
+    (p) =>
+      !p.def.port && p.def.kind === "power-in" && lineParts.has(p.ref.part),
+  );
+  if (!feed) return undefined;
+  const ground = pinsOfPart(ctx, feed.ref.part).find(
+    (p) => !p.port && p.kind === "ground",
+  );
+  const [battery] = batteriesFor(
+    tightest(
+      [...loads.map((p) => p.def.minInVolts), feed.def.minInVolts],
+      "min",
+    ),
+    tightest(
+      [...loads.map((p) => p.def.maxInVolts), feed.def.maxInVolts],
+      "max",
+    ),
+    total,
+  );
+  const pack = battery?.replace(/^the /, "");
+  const names = [...new Set(loads.map((p) => partName(ctx, p.ref.part)))];
+  const who =
+    names.length > 2
+      ? `these ${names.length} parts get their`
+      : `${joinList(names)} ${names.length > 1 ? "get their" : "gets its"}`;
+  const wire = `Wire ${pinName(ctx, feed)}${ground ? ` and ${ground.label}` : ""}`;
+  const to = pack
+    ? `to a ${pack} instead`
+    : `to a supply that can give at least ${about(drawEst)}${ma(total)} mA`;
+  return `${wire} ${to}; ${who} power through ${feed.def.label}.`;
+}
 
 export const tooMuchCurrent: Rule = (ctx) => {
   const out: Warning[] = [];
@@ -102,7 +152,7 @@ export const tooMuchCurrent: Rule = (ctx) => {
         : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
 
     // Move the fewest, heaviest loads to their own supply, until what stays
-    // fits the budget.
+    // fits the budget. Loads fed through a cable get the fix on their feed.
     const heaviest = [...loads].sort(
       (a, b) => b.def.drawMa!.value - a.def.drawMa!.value,
     );
@@ -143,11 +193,13 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const again = pack !== undefined && pack === getPart(src.partType)?.name;
     const movedNames =
       names.length > 2 ? `these ${names.length} parts` : joinList(names);
-    const fix = !pack
-      ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
-      : again
-        ? `Power ${movedNames} from a second ${pack}, and wire the new pack's − to ${join}.`
-        : `Power ${whom} own ${pack}, and wire the battery's − to ${join}.`;
+    const fix =
+      feedFix(ctx, net, loads, total, drawEst) ??
+      (!pack
+        ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
+        : again
+          ? `Power ${movedNames} from a second ${pack}, and wire the new pack's − to ${join}.`
+          : `Power ${whom} own ${pack}, and wire the battery's − to ${join}.`);
 
     out.push({
       id: warningId(

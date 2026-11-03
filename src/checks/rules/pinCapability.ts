@@ -218,7 +218,8 @@ function reservedPins(ctx: RuleContext): Warning[] {
           severity: "problem",
           what: `${off.label} on ${board} isn't connected while “${off.setting}” is set to “${off.current}”.`,
           why: `Signals on this pin never reach ${board}, so ${other ? pinName(ctx, other) : "a part wired to it"} can't talk to it.`,
-          fix: `Set “${off.setting}” to “${off.enable}” in the part's settings and slide the switch to match, or remove this wire.`,
+          // A jumper's caps move; a switch (the RDK S100's SW6) slides.
+          fix: `Set “${off.setting}” to “${off.enable}” in the part's settings and ${/jumper/i.test(off.setting) ? "move the jumper caps" : "slide the switch"} to match, or remove this wire.`,
           parts: partsOf(keys),
           wires,
           estimate: false,

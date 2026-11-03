@@ -27,6 +27,7 @@ import {
   range,
   sourceVolts,
   swappedShifter,
+  tieGroup,
   volts,
   warningId,
 } from "./shared";
@@ -41,6 +42,21 @@ const partNames = (ctx: RuleContext, pins: NetPin[]) =>
   joinList(partsOf(pins).map((id) => partName(ctx, id)));
 
 type Fix = { text: string; estimate: boolean };
+
+/**
+ * A part's tied port lines once each: a bus servo's two Vcc lines are one
+ * input, so it is named once. Other pins are kept as they are.
+ */
+function onePerTiedLine(ctx: RuleContext, pins: NetPin[]): NetPin[] {
+  const seen = new Set<string>();
+  return pins.filter((p) => {
+    if (!p.def.port) return true;
+    const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 /**
  * Another power pin on the victim's part that takes this source's voltage.
@@ -250,12 +266,15 @@ function tooHigh(
   const src = sources.reduce((a, b) => (top(b) > top(a) ? b : a));
   const { nominal, top: high } = sourceVolts(src.def);
   if (!high) return undefined;
-  const victims = net.pins.filter(
-    (p) =>
-      isPower(p) &&
-      p !== src &&
-      p.def.maxInVolts &&
-      high.value > p.def.maxInVolts.value,
+  const victims = onePerTiedLine(
+    ctx,
+    net.pins.filter(
+      (p) =>
+        isPower(p) &&
+        p !== src &&
+        p.def.maxInVolts &&
+        high.value > p.def.maxInVolts.value,
+    ),
   );
   if (!victims.length) return undefined;
   const victim = victims[0];
@@ -333,12 +352,15 @@ function tooLow(
   const nv = ctx.power.netVolts.get(net.id)!;
   const live = new Set(sources.map((p) => pinKey(p.ref)));
   // A live rail makes its own voltage, so only sinks can be under-fed.
-  const victims = net.pins.filter(
-    (p) =>
-      isPower(p) &&
-      !live.has(pinKey(p.ref)) &&
-      p.def.minInVolts &&
-      nv.volts < p.def.minInVolts.value,
+  const victims = onePerTiedLine(
+    ctx,
+    net.pins.filter(
+      (p) =>
+        isPower(p) &&
+        !live.has(pinKey(p.ref)) &&
+        p.def.minInVolts &&
+        nv.volts < p.def.minInVolts.value,
+    ),
   );
   if (!victims.length) return undefined;
   const src =

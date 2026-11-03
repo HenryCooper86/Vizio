@@ -1016,6 +1016,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         severity: "problem",
         what: "3 parts on 2S LiPo battery's + can draw up to 8,100 mA together, more than it can supply.",
         why: "2S LiPo battery's + can supply about 5,000 mA, and drawing more may make parts reset or damage 2S LiPo battery.",
+        fix: "Wire Bus Servo Adapter (A)'s DC+ and DC− to a supply that can give at least 8,100 mA; these 3 parts get their power through DC+.",
         parts: [bat, ...servos],
         estimate: true,
       }),
@@ -1053,7 +1054,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         rule: "unfinished",
         severity: "todo",
         what: "STS3215 bus servo has no power.",
-        fix: "Plug a power supply into Bus 1 or Bus 2.",
+        fix: "Plug Bus 1 or Bus 2 into a Bus Servo Adapter (A), or into the free socket of an STS3215 bus servo that has power.",
         parts: [s],
       }),
     ]);
@@ -1065,10 +1066,21 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     const c = b.add(SERVO);
     b.cable([a, "bus2"], [c, "bus1"]);
     const ws = runChecks(b.design);
-    expect(ws.map((w) => [w.rule, w.parts, w.what]).sort()).toEqual(
+    // Each is pointed at its free socket.
+    expect(ws.map((w) => [w.rule, w.parts, w.what, w.fix]).sort()).toEqual(
       [
-        ["unfinished", [a], "STS3215 bus servo has no power."],
-        ["unfinished", [c], "STS3215 bus servo 2 has no power."],
+        [
+          "unfinished",
+          [a],
+          "STS3215 bus servo has no power.",
+          "Plug Bus 1 into a Bus Servo Adapter (A), or into the free socket of an STS3215 bus servo that has power.",
+        ],
+        [
+          "unfinished",
+          [c],
+          "STS3215 bus servo 2 has no power.",
+          "Plug Bus 2 into a Bus Servo Adapter (A), or into the free socket of an STS3215 bus servo that has power.",
+        ],
       ].sort(),
     );
   });
@@ -1129,6 +1141,122 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     ).toEqual([
       "RX on Bus Servo Adapter (A) isn't connected while “Jumper” is set to “B: USB ~ SERVO”.",
       "TX on Bus Servo Adapter (A) isn't connected while “Jumper” is set to “B: USB ~ SERVO”.",
+    ]);
+    // Jumper caps, not a switch.
+    expect(
+      new Set(
+        runChecks(wired.design)
+          .filter((w) => w.rule === "pin-capability")
+          .map((w) => w.fix),
+      ),
+    ).toEqual(
+      new Set([
+        "Set “Jumper” to “A: UART ~ SERVO” in the part's settings and move the jumper caps to match, or remove this wire.",
+      ]),
+    );
+  });
+
+  it("one servo on a 6×AA pack: the fix moves the adapter's DC+ to a pack that can power it", () => {
+    const { b } = chain(1, "aa-pack-6");
+    const ws = runChecks(b.design).filter(
+      (w) => w.rule === "too-much-current",
+    );
+    expect(ws.map((w) => w.fix)).toEqual([
+      "Wire Bus Servo Adapter (A)'s DC+ and DC− to a 2S LiPo battery instead; STS3215 bus servo gets its power through DC+.",
+    ]);
+  });
+
+  it("two servos on a 2S LiPo: the fix names both and the current they need", () => {
+    const { b } = chain(2, "lipo-2s");
+    expect(
+      runChecks(b.design)
+        .filter((w) => w.rule === "too-much-current")
+        .map((w) => w.fix),
+    ).toEqual([
+      "Wire Bus Servo Adapter (A)'s DC+ and DC− to a supply that can give at least 5,400 mA; STS3215 bus servo and STS3215 bus servo 2 get their power through DC+.",
+    ]);
+  });
+
+  it("servos on an adapter with no supply are told to power the adapter first", () => {
+    const b = builder();
+    const adapter = b.add(ADAPTER);
+    const s1 = b.add(SERVO);
+    const s2 = b.add(SERVO);
+    b.cable([adapter, "servo1"], [s1, "bus1"]);
+    b.cable([s1, "bus2"], [s2, "bus1"]);
+    const ws = runChecks(b.design);
+    expect(ws.map((w) => [w.parts, w.what, w.fix]).sort()).toEqual(
+      [
+        [
+          [adapter],
+          "Bus Servo Adapter (A) still needs: DC+, DC−, TX, RX.",
+          "Wire DC+ to a power source, DC− to a GND pin and TX and RX to board pins.",
+        ],
+        [
+          [s1],
+          "STS3215 bus servo has no power.",
+          "Power Bus Servo Adapter (A) first, since Bus 1 gets its power from it.",
+        ],
+        [
+          [s2],
+          "STS3215 bus servo 2 has no power.",
+          "Power Bus Servo Adapter (A) first, since Bus 1 gets its power from it.",
+        ],
+      ].sort(),
+    );
+  });
+
+  it("an adapter with a servo cabled still asks for DC+ and DC−", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER);
+    const s = b.add(SERVO);
+    b.wire([esp, "gpio1"], [adapter, "tx"]);
+    b.wire([esp, "gpio3"], [adapter, "rx"]);
+    b.cable([adapter, "servo1"], [s, "bus1"]);
+    // One mistake, one warning: while DC− is asked for, no missing-ground
+    // between the ESP32 and the adapter.
+    expect(
+      runChecks(b.design)
+        .map((w) => [w.rule, w.parts, w.what, w.fix])
+        .sort(),
+    ).toEqual(
+      [
+        [
+          "unfinished",
+          [adapter],
+          "Bus Servo Adapter (A) still needs: DC+, DC−.",
+          "Wire DC+ to a power source and DC− to a GND pin.",
+        ],
+        [
+          "unfinished",
+          [s],
+          "STS3215 bus servo has no power.",
+          "Power Bus Servo Adapter (A) first, since Bus 1 gets its power from it.",
+        ],
+      ].sort(),
+    );
+  });
+
+  it("a supply too low for the servos names each servo once", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const adapter = b.add(ADAPTER);
+    b.wire([esp, "gpio1"], [adapter, "tx"]);
+    b.wire([esp, "gpio3"], [adapter, "rx"]);
+    b.wire([esp, "gnd1"], [adapter, "gnd"]);
+    b.wire([esp, "3v3"], [adapter, "dc-plus"]);
+    const s1 = b.add(SERVO);
+    const s2 = b.add(SERVO);
+    const s3 = b.add(SERVO);
+    b.cable([adapter, "servo1"], [s1, "bus1"]);
+    b.cable([s1, "bus2"], [s2, "bus1"]);
+    b.cable([s2, "bus2"], [s3, "bus1"]);
+    const low = runChecks(b.design).filter(
+      (w) => w.rule === "power-wrong-place",
+    );
+    expect(low.map((w) => w.what)).toEqual([
+      "ESP32 DevKitC's 3V3 gives 3.3 V, which may be too low for STS3215 bus servo's Bus 1 Vcc, STS3215 bus servo 2's Bus 1 Vcc and STS3215 bus servo 3's Bus 1 Vcc: they need at least 4 V.",
     ]);
   });
 

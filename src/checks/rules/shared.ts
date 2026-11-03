@@ -125,6 +125,22 @@ export function tieGroup(
   return getPart(type)?.ties?.find((g) => g.includes(pinId)) ?? [pinId];
 }
 
+/**
+ * A wire ends on this pin or on a pin tied to it (R7). A tie to a port line
+ * doesn't count: the bus servo adapter's DC+ isn't wired just because a servo
+ * is cabled to the socket it feeds.
+ */
+export function tieWired(
+  ctx: RuleContext,
+  partId: string,
+  pinId: string,
+): boolean {
+  const group = tieGroup(ctx, partId, pinId);
+  return ctx.design.wires.some((w) =>
+    [w.a, w.b].some((e) => e.part === partId && group.includes(e.pin)),
+  );
+}
+
 const naturalLabel = (a: PinDef, b: PinDef) =>
   a.label.localeCompare(b.label, "en", { numeric: true });
 

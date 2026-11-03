@@ -9,7 +9,7 @@ import type { PinKind } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
-import { partName, pinsOfPart, warningId } from "./shared";
+import { partName, pinsOfPart, tieWired, warningId } from "./shared";
 
 const SIGNAL = new Set<PinKind>(["io", "input", "output", "shifted"]);
 
@@ -31,7 +31,12 @@ function groundsOf(
     if (net) {
       nets.add(net.id);
       if (ctx.power.netVolts.has(net.id)) live = true;
-    } else if (p.required) pending = true;
+    }
+    // A port's ground line is joined by its cable; any other required
+    // ground waits for a wire on it or a pin tied to it, as the "unfinished"
+    // todo asks (the bus servo adapter's DC− with only a servo cabled).
+    if (p.required && (p.port ? !net : !tieWired(ctx, partId, p.id)))
+      pending = true;
   }
   return { nets, pending, live };
 }

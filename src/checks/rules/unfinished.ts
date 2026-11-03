@@ -1,14 +1,24 @@
 // Rule 7 (a todo, not a problem): a part still missing required pins, or one
-// that needs power and has none. A required pin counts as connected when any
-// pin tied to it is wired (R7). Only parts with powersPart pins or required
-// power-in pins need power (R18).
+// that needs power and has none. A required pin counts as connected when a
+// wire ends on it or on a pin tied to it (R7); a tie to a port line doesn't
+// count. Only parts with powersPart pins or required power-in pins need power
+// (R18).
 
-import { getPart } from "../../parts/catalog";
-import type { PinDef, PinKind } from "../../parts/types";
+import { allParts, getPart } from "../../parts/catalog";
+import type { PortType } from "../../parts/ports";
+import { defaultSettings, resolvePins } from "../../parts/types";
+import type { PinDef, PinKind, PortDef } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
-import { joinList, partName, pinsOfPart, tieGroup, warningId } from "./shared";
+import {
+  joinList,
+  partName,
+  pinsOfPart,
+  tieGroup,
+  tieWired,
+  warningId,
+} from "./shared";
 
 // Listing order and the fix's wording, by pin kind.
 const GROUPS: { kinds: PinKind[]; one: string; many: string }[] = [
@@ -93,6 +103,69 @@ function powerFix(
   return `Wire ${labels} to a battery or regulator, or to a board pin that has power.`;
 }
 
+/** "a Bus Servo Adapter (A)", "an STS3215 bus servo": "an" before a vowel sound. */
+const article = (name: string) =>
+  /^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(name) ? `an ${name}` : `a ${name}`;
+
+/** Some catalog part gives power out through a port of one of these types (a USB-C power adapter). */
+function supplyFits(types: PortType[]): boolean {
+  return allParts().some((def) => {
+    const pins = resolvePins(def, defaultSettings(def));
+    return (def.ports ?? []).some(
+      (q) =>
+        types.includes(q.type) &&
+        pins.some((x) => x.port?.id === q.id && x.kind === "power-out"),
+    );
+  });
+}
+
+/**
+ * The fix for a part powered only through its ports' lines (a bus servo).
+ * Cabled to a part that is fed by a wire (the bus servo adapter's DC+): power
+ * that part first. Otherwise, when a catalog supply fits the socket: plug one
+ * in. Otherwise: name the catalog parts with that socket, for the free ones.
+ */
+function portPowerFix(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  partId: string,
+  portFeeds: PinDef[],
+  portsToPlug: string[],
+  portDefs: PortDef[],
+): string {
+  const label = (id: string) => portDefs.find((q) => q.id === id)!.label;
+  const plugged = (id: string) =>
+    ctx.design.cables.some((c) =>
+      [c.a, c.b].some((e) => e.part === partId && e.port === id),
+    );
+  for (const f of portFeeds) {
+    if (!plugged(f.port!.id)) continue;
+    const net = netOfPin.get(pinKey({ part: partId, pin: f.id }));
+    const feed = net?.pins.find(
+      (p) => p.ref.part !== partId && !p.def.port && p.def.kind === "power-in",
+    );
+    if (feed)
+      return `Power ${partName(ctx, feed.ref.part)} first, since ${label(f.port!.id)} gets its power from it.`;
+  }
+  const types = portsToPlug.map(
+    (id) => portDefs.find((q) => q.id === id)!.type,
+  );
+  if (supplyFits(types))
+    return `Plug a power supply into ${joinList(portsToPlug.map(label), "or")}.`;
+  const free = portsToPlug.filter((id) => !plugged(id));
+  const own = ctx.design.parts.find((p) => p.id === partId)!.type;
+  const withSocket = allParts().filter((def) =>
+    (def.ports ?? []).some((q) => types.includes(q.type)),
+  );
+  const into = [
+    ...withSocket.filter((d) => d.id !== own).map((d) => article(d.name)),
+    ...withSocket
+      .filter((d) => d.id === own)
+      .map((d) => `the free socket of ${article(d.name)} that has power`),
+  ];
+  return `Plug ${joinList((free.length ? free : portsToPlug).map(label), "or")} ${into.map((x) => `into ${x}`).join(", or ")}.`;
+}
+
 export const unfinished: Rule = (ctx) => {
   const netOfPin = new Map<string, Net>();
   for (const n of ctx.nets)
@@ -129,7 +202,7 @@ export const unfinished: Rule = (ctx) => {
     const seen = new Set<string>();
     for (const p of pins) {
       if (!p.required || p.port) continue; // a port's lines are joined by its cable
-      if (netOfPin.has(pinKey({ part: part.id, pin: p.id }))) continue;
+      if (tieWired(ctx, part.id, p.id)) continue;
       const key = tieGroup(ctx, part.id, p.id).join(",");
       if (seen.has(key)) continue;
       seen.add(key);
@@ -174,10 +247,14 @@ export const unfinished: Rule = (ctx) => {
       ? wiringFix(missing)
       : feeds.length
         ? powerFix(ctx, netOfPin, part.id, feeds)
-        : `Plug a power supply into ${joinList(
-            portsToPlug.map((id) => portDefs.find((q) => q.id === id)!.label),
-            "or",
-          )}.`;
+        : portPowerFix(
+            ctx,
+            netOfPin,
+            part.id,
+            portFeeds,
+            portsToPlug,
+            portDefs,
+          );
 
     out.push({
       id: warningId("unfinished", [part.id]),
