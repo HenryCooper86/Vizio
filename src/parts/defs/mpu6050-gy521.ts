@@ -30,7 +30,9 @@ const VCC_DRAW: Figure = { value: 10, source: MPU6050, estimate: true };
 // weak internal pull-ups to 5 V lift it a little, which these boards are
 // commonly run with.) This is safe only with no pull-ups to 5 V on the bus:
 // the chip's limit is "VIH … 0.7*VLOGIC to VLOGIC + 0.5V" (MPU-6050), at most
-// 3.8 V, so a strong 5 V pull-up from another device could exceed it.
+// 3.8 V, so a strong 5 V pull-up from another device could exceed it. The
+// pull-ups do put 3.3 V on the bus, which is too much for a board whose pins
+// run lower (`pullUp`).
 function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
   return {
     id,
@@ -42,6 +44,7 @@ function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
     tolerant5V: true,
     needs: [need],
     required: true,
+    pullUp: true,
   };
 }
 

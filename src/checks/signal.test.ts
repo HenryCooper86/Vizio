@@ -265,6 +265,93 @@ describe("voltage-mismatch", () => {
   });
 });
 
+// R8: a source above the victim's own level + 0.3 V. The RDK X3 Module's
+// header can run at 1.8 V, so 3.3 V parts are too much for it then.
+describe("voltage-mismatch: the RDK X3 Module's 1.8 V header", () => {
+  function tcrt(io: string) {
+    const b = builder();
+    const md = b.add("rdk-x3-module", { io });
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "vcc"], [md, "pin1"]);
+    b.wire([ir, "gnd"], [md, "pin6"]);
+    const w = b.wire([ir, "do"], [md, "pin11"]);
+    return { b, w };
+  }
+
+  function imu(io: string) {
+    const b = builder();
+    const md = b.add("rdk-x3-module", { io });
+    const mpu = b.add("mpu6050-gy521");
+    b.wire([mpu, "vcc"], [md, "pin1"]);
+    b.wire([mpu, "gnd"], [md, "pin9"]);
+    b.wire([mpu, "sda"], [md, "pin3"]);
+    b.wire([mpu, "scl"], [md, "pin5"]);
+    return b;
+  }
+
+  function esp(io: string) {
+    const b = builder();
+    const md = b.add("rdk-x3-module", { io });
+    const board = b.add("esp32-devkitc");
+    b.wire([board, "gnd1"], [md, "pin6"]);
+    const w = b.wire([board, "gpio18"], [md, "pin11"]);
+    return { b, w };
+  }
+
+  it("fires 'may' for a 3.3 V TCRT5000 DO into a 1.8 V header pin", () => {
+    const { b, w } = tcrt("1.8");
+    const found = ofRule(b.design, "voltage-mismatch");
+    expect(found).toHaveLength(1);
+    const [v] = found;
+    expect(v.what).toBe(
+      "TCRT5000 IR line sensor's DO sends 3.3 V into RDK X3 Module's GPIO17 (pin 11), which may not take 3.3 V.",
+    );
+    expect(v.why).toMatch(/^Too much voltage may permanently damage/);
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: DO → HV1 and LV1 → GPIO17 (pin 11), with HV on 3.3 V and LV on 1.8 V.",
+    );
+    expect(v.wires).toEqual([w]);
+    expect(v.estimate).toBe(true);
+  });
+
+  it("fires for a 3.3 V MPU-6050 on a 1.8 V header's I²C pins", () => {
+    const found = ofRule(imu("1.8").design, "voltage-mismatch");
+    // Warnings come in id order, which follows the generated part ids.
+    expect(found.map((v) => v.what).sort()).toEqual([
+      "MPU-6050 gyro and accelerometer's SCL sends 3.3 V into RDK X3 Module's I2C0_SCL (pin 5), which may not take 3.3 V.",
+      "MPU-6050 gyro and accelerometer's SDA sends 3.3 V into RDK X3 Module's I2C0_SDA (pin 3), which may not take 3.3 V.",
+    ]);
+    for (const v of found) {
+      expect(v.estimate).toBe(true);
+      expect(v.fix).toContain("LV on 1.8 V");
+    }
+  });
+
+  it("fires 'may' for a 3.3 V board's pin on a 1.8 V header pin", () => {
+    const { b, w } = esp("1.8");
+    const found = ofRule(b.design, "voltage-mismatch");
+    expect(found).toHaveLength(1);
+    const [v] = found;
+    expect(v.what).toBe(
+      "If ESP32 DevKitC's IO18 sends signals to RDK X3 Module's GPIO17 (pin 11), its 3.3 V level may damage RDK X3 Module.",
+    );
+    expect(v.why).toBe(
+      "Either pin may be set as an output in code, and RDK X3 Module's pins may not take 3.3 V.",
+    );
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: IO18 → HV1 and LV1 → GPIO17 (pin 11), with HV on 3.3 V and LV on 1.8 V.",
+    );
+    expect(v.wires).toEqual([w]);
+    expect(v.estimate).toBe(true);
+  });
+
+  it("is quiet for the same three at 3.3 V", () => {
+    expect(ofRule(tcrt("3.3").b.design, "voltage-mismatch")).toEqual([]);
+    expect(ofRule(imu("3.3").design, "voltage-mismatch")).toEqual([]);
+    expect(ofRule(esp("3.3").b.design, "voltage-mismatch")).toEqual([]);
+  });
+});
+
 describe("outputs-fighting", () => {
   it("fires for two Echo pins on one net", () => {
     const b = builder();
