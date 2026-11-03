@@ -273,3 +273,162 @@ describe("a Raspberry Pi camera on a Pi 5", () => {
     expect(low?.fix).not.toMatch(/CAM\/DISP|VBUS/);
   });
 });
+
+// Real catalog parts and cable types, without the fixtures.
+describe("the D-Robotics cameras", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  /** A board with one camera on each of the given ports. */
+  function plugged(board: string, camera: string, ports: [string, string][]) {
+    const b = builder();
+    const brd = b.add(board);
+    const cam = b.add(camera);
+    const ids = ports.map(([c, p]) => b.cable([cam, c], [brd, p]));
+    return { b, brd, cam, ids };
+  }
+
+  const rows = (d: ReturnType<typeof builder>["design"]) =>
+    partsList(d).rows.map((r) => [r.kind, r.type]);
+
+  it("each camera fits its own board with no warnings, powered, its ribbon in the box", () => {
+    const cases: [string, string, [string, string][]][] = [
+      ["rdk-x5", "rdk-x5-camera-rs800w", [["cam", "cam1"]]],
+      ["rdk-x5", "rdk-x5-camera-rs800w", [["cam", "cam2"]]],
+      ["rdk-x3", "rdk-x3-camera-rs400w", [["cam", "cam"]]],
+      ["rdk-x3", "rdk-x3-camera-rs800w", [["cam", "cam"]]],
+      ["rdk-x3-module", "rdk-x3-camera-rs400w", [["cam", "cam1"]]],
+      ["rdk-x3-module", "rdk-x3-camera-rs800w", [["cam", "cam1"]]],
+      [
+        "rdk-x5",
+        "rdk-stereo-camera",
+        [
+          ["j1", "cam1"],
+          ["j2", "cam2"],
+        ],
+      ],
+    ];
+    for (const [board, camera, ports] of cases) {
+      const tag = `${camera} on ${board} ${ports.map((p) => p[1]).join("+")}`;
+      const { b, cam } = plugged(board, camera, ports);
+      expect(runChecks(b.design), tag).toEqual([]);
+
+      const nets = buildNets(b.design);
+      const power = analyzePower(b.design, nets);
+      expect(power.poweredParts.has(cam), tag).toBe(true);
+      for (const [c] of ports) {
+        const supply = nets.find((n) =>
+          n.pins.some((p) => p.ref.part === cam && p.def.id === `${c}-3v3`),
+        )!;
+        expect(power.netVolts.get(supply.id)?.volts, tag).toBe(3.3);
+      }
+      // The ribbon comes with the camera, so only the two parts are listed.
+      expect(rows(b.design), tag).toEqual([
+        ["part", board],
+        ["part", camera],
+      ]);
+    }
+  });
+
+  it("two RDK X5 cameras share the board's camera supply without a warning", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5");
+    const one = b.add("rdk-x5-camera-rs800w");
+    const two = b.add("rdk-x5-camera-rs800w");
+    b.cable([one, "cam"], [x5, "cam1"]);
+    b.cable([two, "cam"], [x5, "cam2"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("the stereo camera with one socket plugged is unfinished", () => {
+    const { b, cam } = plugged("rdk-x5", "rdk-stereo-camera", [["j1", "cam1"]]);
+    const ws = runChecks(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toMatchObject({
+      rule: "unfinished",
+      what: "RDK Stereo Camera Module J2 isn't connected yet.",
+      parts: [cam],
+    });
+  });
+
+  it("an RDK X5 camera on the RDK X3 doesn't fit", () => {
+    const { b, brd, cam, ids } = plugged("rdk-x3", "rdk-x5-camera-rs800w", [
+      ["cam", "cam"],
+    ]);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "plug-fit",
+        severity: "problem",
+        what: "RDK X5 Camera RS800W Camera connector and RDK X3 MIPI CSI don't take the same plug.",
+        why: "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
+        fix: "Plug it into a 15-pin CSI camera connector instead.",
+        parts: [cam, brd],
+        wires: ids,
+      }),
+    ]);
+  });
+
+  it("the stereo camera on the RDK X3 doesn't fit", () => {
+    const { b, brd, cam, ids } = plugged("rdk-x3", "rdk-stereo-camera", [
+      ["j1", "cam"],
+    ]);
+    expect(plugFit(b.design)).toEqual([
+      expect.objectContaining({
+        what: "RDK Stereo Camera Module J1 and RDK X3 MIPI CSI don't take the same plug.",
+        why: "A 22-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
+        fix: "Plug it into a 22-pin CSI camera connector instead.",
+        parts: [cam, brd],
+        wires: ids,
+      }),
+    ]);
+  });
+
+  it("an RDK X3 camera on the RDK X5 doesn't fit", () => {
+    for (const camera of ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"]) {
+      const { b, brd, cam, ids } = plugged("rdk-x5", camera, [["cam", "cam1"]]);
+      const name =
+        camera === "rdk-x3-camera-rs400w"
+          ? "RDK X3 Camera RS400W"
+          : "RDK X3 Camera RS800W";
+      expect(runChecks(b.design), camera).toEqual([
+        expect.objectContaining({
+          rule: "plug-fit",
+          severity: "problem",
+          what: `${name} Camera connector and RDK X5 CAM1 don't take the same plug.`,
+          why: "A 24-pin CSI camera connector can't connect to a 22-pin CSI camera connector.",
+          fix: "Plug it into a 24-pin CSI camera connector instead.",
+          parts: [cam, brd],
+          wires: ids,
+        }),
+      ]);
+    }
+  });
+
+  it("an RDK X3 camera on the RDK X3 Module's 15-pin socket points to its 24-pin one", () => {
+    const { b } = plugged("rdk-x3-module", "rdk-x3-camera-rs800w", [
+      ["cam", "cam0"],
+    ]);
+    const [w] = plugFit(b.design);
+    expect(w.fix).toBe(
+      "Plug it into a 24-pin CSI camera connector instead, like RDK X3 Module's CAM1.",
+    );
+  });
+
+  it("an RDK X5 camera on a Raspberry Pi 5 fits but isn't made for it", () => {
+    const { b, brd, cam, ids } = plugged(
+      "raspberry-pi-5",
+      "rdk-x5-camera-rs800w",
+      [["cam", "cam0"]],
+    );
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "plug-fit",
+        what: "RDK X5 Camera RS800W isn't made for Raspberry Pi 5.",
+        why: "Its maker's documents list it for RDK X5 only.",
+        fix: "Use it with RDK X5, or pick a camera made for Raspberry Pi 5.",
+        parts: [cam, brd],
+        wires: ids,
+      }),
+    ]);
+  });
+});

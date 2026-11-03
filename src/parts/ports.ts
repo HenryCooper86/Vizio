@@ -50,6 +50,18 @@ const PI5_LAUNCH =
 // "Ribbon cable length: 200mm", "Cable connector: 15 × 1mm FPC" (Camera
 // Module 3 product page and product brief).
 const CAMERA_PAGE = "https://www.raspberrypi.com/products/camera-module-3/";
+// D-Robotics' camera documents and the box contents a D-Robotics distributor
+// lists (see the camera part files).
+const RDK_X5_HW_INTRO =
+  "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md";
+const RDK_X5_CAMERA_BOX = "https://www.switch-science.com/products/10502";
+const RDK_STEREO_BOX = "https://www.switch-science.com/products/10503";
+const RDK_STEREO_DATASHEET =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20Stereo%20Camera%20Module.pdf";
+const RDK_X3_RS400W_DATASHEET =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Module%20RS400w.pdf";
+const RDK_X3_RS800W_DATASHEET =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Module%20RS800w.pdf";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -74,10 +86,48 @@ export const CABLE_TYPES: CableType[] = [
     // documentation today says only that "Our cameras come with the
     // Standard-Standard cable already attached" and sends Pi 5 owners to this
     // cable's product page, and the camera's product page and brief describe
-    // only the 15 × 1mm ribbon. So it is listed as sold separately: at $1,
-    // listing a cable the maker may already have is the safer mistake.
-    inBoxWith: [],
-    sources: [CAMERA_DOCS, PINOUTS, CABLE_PAGE, PI5_LAUNCH],
+    // only the 15 × 1mm ribbon. So it is listed as sold separately for the
+    // Pi camera: at $1, listing a cable the maker may already have is the
+    // safer mistake. The RDK X5 Camera RS800W ships with its 15-pin to 22-pin
+    // ribbon ("Camera module (with an FFC about 190 mm long)", Switch
+    // Science's box contents; the X5's "22-pin same-direction flexible
+    // cable").
+    inBoxWith: ["rdk-x5-camera-rs800w"],
+    sources: [
+      CAMERA_DOCS,
+      PINOUTS,
+      CABLE_PAGE,
+      PI5_LAUNCH,
+      RDK_X5_CAMERA_BOX,
+      RDK_X5_HW_INTRO,
+    ],
+  },
+  {
+    id: "rdk-camera-ribbon-22",
+    name: "22-pin camera ribbon",
+    ends: ["csi-22", "csi-22"],
+    // Two ship with the RDK Stereo Camera Module ("2 x 22ピン CSI FFC",
+    // Switch Science's box contents), one per socket. No D-Robotics price
+    // for it alone was found; the price shown is the 200 mm Standard–Mini
+    // cable's, the nearest official price, for designs where neither end came
+    // with one.
+    priceUsd: 1,
+    inBoxWith: ["rdk-stereo-camera"],
+    sources: [RDK_STEREO_BOX, RDK_STEREO_DATASHEET, PI5_LAUNCH],
+  },
+  {
+    id: "rdk-camera-ribbon-24",
+    name: "24-pin camera ribbon",
+    ends: ["csi-24", "csi-24"],
+    // Ships with the RDK X3 cameras ("24-pin flat cable direct connection",
+    // datasheets; the RS800W's drawing shows the 150 mm ribbon, and
+    // D-Robotics' product photos show each camera with it). No D-Robotics
+    // price for it alone was found; the price shown is the 200 mm
+    // Standard–Mini cable's, the nearest official price, for designs where
+    // neither end came with one.
+    priceUsd: 1,
+    inBoxWith: ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
+    sources: [RDK_X3_RS400W_DATASHEET, RDK_X3_RS800W_DATASHEET, PI5_LAUNCH],
   },
 ];
 

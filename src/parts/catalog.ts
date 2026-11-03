@@ -12,9 +12,13 @@ import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { rdkS100 } from "./defs/rdk-s100";
+import { rdkStereoCamera } from "./defs/rdk-stereo-camera";
 import { rdkX3 } from "./defs/rdk-x3";
+import { rdkX3CameraRs400w } from "./defs/rdk-x3-camera-rs400w";
+import { rdkX3CameraRs800w } from "./defs/rdk-x3-camera-rs800w";
 import { rdkX3Module } from "./defs/rdk-x3-module";
 import { rdkX5 } from "./defs/rdk-x5";
+import { rdkX5CameraRs800w } from "./defs/rdk-x5-camera-rs800w";
 import { sg90 } from "./defs/sg90";
 import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
@@ -39,6 +43,10 @@ export const CATALOG: PartDef[] = [
   tcrt5000,
   mpu6050Gy521,
   piCameraModule3,
+  rdkX5CameraRs800w,
+  rdkX3CameraRs400w,
+  rdkX3CameraRs800w,
+  rdkStereoCamera,
   aaPack4,
   aaPack6,
   lipo2s,

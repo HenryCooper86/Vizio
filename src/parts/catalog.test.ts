@@ -189,6 +189,10 @@ describe("part catalog", () => {
         "rdk-x3",
         "rdk-x3-module",
         "rdk-s100",
+        "rdk-x5-camera-rs800w",
+        "rdk-x3-camera-rs400w",
+        "rdk-x3-camera-rs800w",
+        "rdk-stereo-camera",
       ].sort(),
     );
   });
@@ -1362,6 +1366,102 @@ describe("sensor facts", () => {
     ]);
   });
 
+  // The D-Robotics cameras: one required socket per ribbon, a 3.3 V line
+  // (estimated draw) and a ground line, named like the boards' socket lines.
+  function cameraFacts(
+    id: string,
+    ports: { id: string; label: string; type: string; worksWith: string[] }[],
+  ) {
+    const cam = getPart(id)!;
+    expect(cam.category).toBe("Sensors");
+    expect(cam.settings ?? []).toEqual([]);
+    expect(cam.ties ?? []).toEqual([]);
+    expect(cam.ports).toEqual(ports.map((p) => ({ ...p, required: true })));
+    const lines = pinsOf(id);
+    expect(lines.map((p) => [p.id, p.port?.id, p.port?.line, p.kind])).toEqual(
+      ports.flatMap((p) => [
+        [`${p.id}-3v3`, p.id, "3v3", "power-in"],
+        [`${p.id}-gnd`, p.id, "gnd", "ground"],
+      ]),
+    );
+    for (const p of ports)
+      expect(fig(pinOf(id, `${p.id}-3v3`).drawMa), p.id).toEqual({
+        value: 250,
+        estimate: true,
+      });
+    for (const k of ["d-robotics", "rdk", "horizon", "camera"])
+      expect(cam.keywords, k).toContain(k);
+    return cam;
+  }
+
+  it("rdk x5 camera rs800w", () => {
+    const cam = cameraFacts("rdk-x5-camera-rs800w", [
+      {
+        id: "cam",
+        label: "Camera connector",
+        type: "csi-15",
+        worksWith: ["rdk-x5"],
+      },
+    ]);
+    expect(cam.name).toBe("RDK X5 Camera RS800W");
+    expect(cam.description).toMatch(/IMX219/);
+    expect(cam.description).toMatch(/120°/);
+    expect(cam.priceUsd).toBe(23);
+    expect(pinsOf(cam.id).map((p) => p.label)).toEqual(["3V3", "GND"]);
+  });
+
+  it("rdk x3 camera rs400w and rs800w", () => {
+    const x3 = (id: string) =>
+      cameraFacts(id, [
+        {
+          id: "cam",
+          label: "Camera connector",
+          type: "csi-24",
+          worksWith: ["rdk-x3", "rdk-x3-module"],
+        },
+      ]);
+    const rs400 = x3("rdk-x3-camera-rs400w");
+    expect(rs400.name).toBe("RDK X3 Camera RS400W");
+    expect(rs400.description).toMatch(/GC4663/);
+    expect(rs400.priceUsd).toBe(14);
+    const rs800 = x3("rdk-x3-camera-rs800w");
+    expect(rs800.name).toBe("RDK X3 Camera RS800W");
+    expect(rs800.description).toMatch(/IMX219/);
+    expect(rs800.description).toMatch(/77°/);
+    expect(rs800.priceUsd).toBe(18);
+  });
+
+  it("rdk stereo camera module takes both RDK X5 camera sockets", () => {
+    const cam = cameraFacts("rdk-stereo-camera", [
+      { id: "j1", label: "J1", type: "csi-22", worksWith: ["rdk-x5"] },
+      { id: "j2", label: "J2", type: "csi-22", worksWith: ["rdk-x5"] },
+    ]);
+    expect(cam.name).toBe("RDK Stereo Camera Module");
+    expect(cam.description).toMatch(/SC230AI/);
+    expect(cam.priceUsd).toBe(40);
+    expect(pinsOf(cam.id).map((p) => p.label)).toEqual([
+      "J1 3V3",
+      "J1 GND",
+      "J2 3V3",
+      "J2 GND",
+    ]);
+  });
+
+  it("searching finds the D-Robotics cameras", () => {
+    const ids = (q: string) => searchParts(q).map((p) => p.id);
+    expect(ids("rdk camera")).toEqual([
+      "rdk-x5-camera-rs800w",
+      "rdk-x3-camera-rs400w",
+      "rdk-x3-camera-rs800w",
+      "rdk-stereo-camera",
+    ]);
+    expect(ids("stereo")).toEqual(["rdk-stereo-camera"]);
+    expect(ids("rs800w")).toEqual([
+      "rdk-x5-camera-rs800w",
+      "rdk-x3-camera-rs800w",
+    ]);
+  });
+
   it("mpu6050 gy-521", () => {
     expect(getPart("mpu6050-gy521")!.category).toBe("Sensors");
     const sda = pinOf("mpu6050-gy521", "sda");
@@ -1967,6 +2067,11 @@ describe("pinned figures", () => {
       "tcrt5000 [] vcc.maxInVolts": "5",
       "tcrt5000 [] vcc.drawMa": "20",
       "pi-camera-module-3 [] cam-3v3.drawMa": "250e",
+      "rdk-x5-camera-rs800w [] cam-3v3.drawMa": "250e",
+      "rdk-x3-camera-rs400w [] cam-3v3.drawMa": "250e",
+      "rdk-x3-camera-rs800w [] cam-3v3.drawMa": "250e",
+      "rdk-stereo-camera [] j1-3v3.drawMa": "250e",
+      "rdk-stereo-camera [] j2-3v3.drawMa": "250e",
       "mpu6050-gy521 [] vcc.minInVolts": "3.3e",
       "mpu6050-gy521 [] vcc.maxInVolts": "5.5e",
       "mpu6050-gy521 [] vcc.drawMa": "10e",
@@ -2142,7 +2247,7 @@ describe("ports", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("the Raspberry Pi camera cables", () => {
+  it("the camera cables", () => {
     expect(
       CABLE_TYPES.map((c) => [c.id, c.name, c.ends, c.priceUsd, c.inBoxWith]),
     ).toEqual([
@@ -2158,7 +2263,21 @@ describe("ports", () => {
         "Camera cable for Pi 5 (22-pin to 15-pin)",
         ["csi-22", "csi-15"],
         1,
-        [],
+        ["rdk-x5-camera-rs800w"],
+      ],
+      [
+        "rdk-camera-ribbon-22",
+        "22-pin camera ribbon",
+        ["csi-22", "csi-22"],
+        1,
+        ["rdk-stereo-camera"],
+      ],
+      [
+        "rdk-camera-ribbon-24",
+        "24-pin camera ribbon",
+        ["csi-24", "csi-24"],
+        1,
+        ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
       ],
     ]);
   });
@@ -2167,7 +2286,10 @@ describe("ports", () => {
     expect(cableTypeFor("csi-22", "csi-15")?.id).toBe("pi-5-camera-cable");
     expect(cableTypeFor("csi-15", "csi-22")?.id).toBe("pi-5-camera-cable");
     expect(cableTypeFor("csi-15", "csi-15")?.id).toBe("pi-camera-ribbon");
-    expect(cableTypeFor("csi-22", "csi-22")).toBeUndefined();
+    expect(cableTypeFor("csi-22", "csi-22")?.id).toBe("rdk-camera-ribbon-22");
+    expect(cableTypeFor("csi-24", "csi-24")?.id).toBe("rdk-camera-ribbon-24");
+    expect(cableTypeFor("csi-24", "csi-15")).toBeUndefined();
+    expect(cableTypeFor("csi-24", "csi-22")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();
   });
