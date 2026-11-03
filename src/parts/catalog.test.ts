@@ -193,6 +193,7 @@ describe("part catalog", () => {
         "rdk-x3-camera-rs400w",
         "rdk-x3-camera-rs800w",
         "rdk-stereo-camera",
+        "rdk-x3-camera-adapter",
       ].sort(),
     );
   });
@@ -1454,6 +1455,7 @@ describe("sensor facts", () => {
       "rdk-x3-camera-rs400w",
       "rdk-x3-camera-rs800w",
       "rdk-stereo-camera",
+      "rdk-x3-camera-adapter",
     ]);
     expect(ids("stereo")).toEqual(["rdk-stereo-camera"]);
     expect(ids("rs800w")).toEqual([
@@ -1538,6 +1540,54 @@ describe("power and helper facts", () => {
       expect(lv.logic).toEqual({ followsPin: "lv" });
     }
     expect(sameTie("level-shifter-bss138", ["gnd1", "gnd2"])).toBe(true);
+  });
+
+  it("rdk x3 camera adapter passes 3.3 V and ground from its 24-pin tail to its 15-pin socket", () => {
+    const part = getPart("rdk-x3-camera-adapter")!;
+    expect(part.name).toBe("RDK X3 Camera Adapter");
+    expect(part.category).toBe("Helpers");
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.poweredBySetting).toBeUndefined();
+    // Neither side is required: an adapter with one side empty does nothing.
+    expect(part.ports).toEqual([
+      { id: "csi24", label: "24PIN", type: "csi-24", worksWith: ["rdk-x3"] },
+      { id: "csi15", label: "15PIN", type: "csi-15" },
+    ]);
+    const lines = pinsOf(part.id);
+    expect(
+      lines.map((p) => [p.id, p.label, p.port?.id, p.port?.line, p.kind]),
+    ).toEqual([
+      ["csi24-3v3", "24PIN 3V3", "csi24", "3v3", "power-in"],
+      ["csi24-gnd", "24PIN GND", "csi24", "gnd", "ground"],
+      ["csi15-3v3", "15PIN 3V3", "csi15", "3v3", "power-in"],
+      ["csi15-gnd", "15PIN GND", "csi15", "gnd", "ground"],
+    ]);
+    // A plain pass-through: no figures, nothing required, never powers itself.
+    for (const p of lines) {
+      expect(figures(p), p.id).toEqual([]);
+      expect(p.required, p.id).toBeUndefined();
+      expect(p.powersPart, p.id).toBeUndefined();
+    }
+    expect(part.ties).toEqual([
+      ["csi24-3v3", "csi15-3v3"],
+      ["csi24-gnd", "csi15-gnd"],
+    ]);
+    for (const k of [
+      "d-robotics",
+      "rdk",
+      "x3",
+      "camera",
+      "adapter",
+      "15-pin",
+      "24-pin",
+    ])
+      expect(part.keywords, k).toContain(k);
+    expect(part.description).toMatch(/24-pin/);
+    expect(part.description).toMatch(/15-pin/);
+    expect(part.priceUsd).toBe(4);
+    expect(searchParts("camera adapter").map((p) => p.id)).toEqual([
+      "rdk-x3-camera-adapter",
+    ]);
   });
 });
 
@@ -2277,7 +2327,11 @@ describe("ports", () => {
         "24-pin camera ribbon",
         ["csi-24", "csi-24"],
         0,
-        ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
+        [
+          "rdk-x3-camera-rs400w",
+          "rdk-x3-camera-rs800w",
+          "rdk-x3-camera-adapter",
+        ],
       ],
     ]);
   });

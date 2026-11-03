@@ -15,20 +15,27 @@ type End = { part: string; type: string; port: PortDef };
 
 const portsOf = (type: string): PortDef[] => getPart(type)?.ports ?? [];
 
+const isBoard = (type: string) => getPart(type)?.category === "Boards";
+
+/** A bridge's port can take `end`: the plug fits and its maker allows it. */
+const takes = (p: PortDef, end: End) =>
+  Boolean(cableTypeFor(p.type, end.port.type)) &&
+  (!p.worksWith || p.worksWith.includes(end.type));
+
 /**
- * A catalog part with one port that fits `a` and another that fits `b`. Boards
- * are never a bridge: a board with two kinds of camera socket isn't an
- * adapter.
+ * A catalog part with one port that takes `a` and another that takes `b`.
+ * Boards are never a bridge: a board with two kinds of camera socket isn't an
+ * adapter. No bridge is named for an accessory onto a board its maker doesn't
+ * list: the bridge would only lead to a setup the documents rule out.
  */
 function bridgeFor(a: End, b: End) {
+  if (unsupported(a, b)) return undefined;
   return allParts().find((def) => {
     if (def.id === a.type || def.id === b.type) return false;
     if (def.category === "Boards") return false;
     const ports = def.ports ?? [];
     return ports.some(
-      (p, i) =>
-        cableTypeFor(p.type, a.port.type) &&
-        ports.some((q, j) => j !== i && cableTypeFor(q.type, b.port.type)),
+      (p, i) => takes(p, a) && ports.some((q, j) => j !== i && takes(q, b)),
     );
   });
 }
@@ -73,13 +80,22 @@ function doesntFit(
   };
 }
 
-/** The accessory end and the board end, when the board isn't in worksWith. */
+/**
+ * The accessory end and the board end, when the board isn't in worksWith.
+ * worksWith names boards, so only a board at the other end is checked: a
+ * camera plugged into an adapter isn't held to its board list (ruling R16),
+ * while the adapter's own list is checked where it meets the board.
+ */
 function unsupported(a: End, b: End): { acc: End; board: End } | undefined {
   for (const [acc, board] of [
     [a, b],
     [b, a],
   ]) {
-    if (acc.port.worksWith && !acc.port.worksWith.includes(board.type))
+    if (
+      acc.port.worksWith &&
+      isBoard(board.type) &&
+      !acc.port.worksWith.includes(board.type)
+    )
       return { acc, board };
   }
   return undefined;
@@ -107,9 +123,12 @@ export const plugFit: Rule = (ctx) => {
         const names = joinList(
           bad.acc.port.worksWith!.map((t) => catalogName(t)),
         );
-        const kind = bad.acc.port.type.startsWith("csi-")
-          ? "a camera"
-          : "an accessory";
+        const kind =
+          getPart(bad.acc.type)?.category === "Helpers"
+            ? "an adapter"
+            : bad.acc.port.type.startsWith("csi-")
+              ? "a camera"
+              : "an accessory";
         text = {
           what: `${partName(ctx, bad.acc.part)} isn't made for ${partName(ctx, bad.board.part)}.`,
           why: `Its maker's documents list it for ${names} only.`,

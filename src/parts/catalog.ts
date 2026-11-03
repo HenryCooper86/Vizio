@@ -14,6 +14,7 @@ import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { rdkS100 } from "./defs/rdk-s100";
 import { rdkStereoCamera } from "./defs/rdk-stereo-camera";
 import { rdkX3 } from "./defs/rdk-x3";
+import { rdkX3CameraAdapter } from "./defs/rdk-x3-camera-adapter";
 import { rdkX3CameraRs400w } from "./defs/rdk-x3-camera-rs400w";
 import { rdkX3CameraRs800w } from "./defs/rdk-x3-camera-rs800w";
 import { rdkX3Module } from "./defs/rdk-x3-module";
@@ -52,6 +53,7 @@ export const CATALOG: PartDef[] = [
   lipo2s,
   lm2596,
   levelShifterBss138,
+  rdkX3CameraAdapter,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production

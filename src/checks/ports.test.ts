@@ -5,6 +5,7 @@ import { runChecks } from "./index";
 import { analyzePower, buildNets } from "./nets";
 import {
   TEST_BOARD,
+  TEST_BRIDGE,
   TEST_CAMERA,
   TEST_HUB_CSI,
   builder,
@@ -136,6 +137,30 @@ describe("plug fit", () => {
   it("a board with both kinds of socket is never named as the part to put between", () => {
     // TEST_BOARD has a 15-pin and a 22-pin socket, but it is a board.
     setTestParts([TEST_BOARD, TEST_CAMERA, TEST_HUB_CSI]);
+    try {
+      const b = builder();
+      const hub = b.add("test-csi-only");
+      const cam = b.add("test-camera");
+      b.cable([cam, "cam"], [hub, "big"]);
+      const [w] = plugFit(b.design);
+      expect(w.fix).toBe("Plug it into a 15-pin CSI camera connector instead.");
+    } finally {
+      installTestPorts();
+    }
+  });
+
+  it("an accessory on an adapter isn't checked against the adapter's name", () => {
+    // Test camera is made for Test board only; Test bridge is a helper, not a board.
+    const b = builder();
+    const bridge = b.add("test-bridge");
+    const cam = b.add("test-camera");
+    b.cable([cam, "cam"], [bridge, "small"]);
+    expect(plugFit(b.design)).toEqual([]);
+  });
+
+  it("no bridge is named for an accessory onto a board it isn't made for", () => {
+    // Test bridge could join them, but Test camera is made for Test board only.
+    setTestParts([TEST_CAMERA, TEST_HUB_CSI, TEST_BRIDGE]);
     try {
       const b = builder();
       const hub = b.add("test-csi-only");
@@ -450,6 +475,159 @@ describe("the D-Robotics cameras", () => {
         fix: "Use it with RDK X5, or pick a camera made for Raspberry Pi 5.",
         parts: [cam, brd],
         wires: ids,
+      }),
+    ]);
+  });
+});
+
+// Spec success test 2 (ruling R15): a 15-pin camera on the RDK X3's 24-pin
+// socket names the adapter, and putting the adapter between them clears it.
+describe("the RDK X3 Camera Adapter", () => {
+  beforeAll(removeTestPorts);
+  afterAll(installTestPorts);
+
+  /** Camera → adapter's 15-pin socket, adapter's 24-pin tail → board. */
+  function through(board: string, camera: string, boardPort = "cam") {
+    const b = builder();
+    const brd = b.add(board);
+    const cam = b.add(camera);
+    const adapter = b.add("rdk-x3-camera-adapter");
+    const toCam = b.cable([cam, "cam"], [adapter, "csi15"]);
+    const toBoard = b.cable([adapter, "csi24"], [brd, boardPort]);
+    return { b, brd, cam, adapter, toCam, toBoard };
+  }
+
+  it("a Pi camera on the RDK X3 doesn't fit and names the adapter", () => {
+    const b = builder();
+    const x3 = b.add("rdk-x3");
+    const cam = b.add("pi-camera-module-3");
+    const id = b.cable([cam, "cam"], [x3, "cam"]);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "plug-fit",
+        severity: "problem",
+        what: "Raspberry Pi Camera Module 3 Camera connector and RDK X3 MIPI CSI don't take the same plug.",
+        why: "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
+        fix: "Put the RDK X3 Camera Adapter between them.",
+        parts: [cam, x3],
+        wires: [id],
+      }),
+    ]);
+  });
+
+  it("with the adapter between them there are no warnings, and the camera runs on the X3's 3.3 V", () => {
+    const { b, brd, cam, adapter, toCam, toBoard } = through(
+      "rdk-x3",
+      "pi-camera-module-3",
+    );
+    expect(runChecks(b.design)).toEqual([]);
+
+    const nets = buildNets(b.design);
+    const power = analyzePower(b.design, nets);
+    expect(power.poweredParts.has(cam)).toBe(true);
+    const supply = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cam && p.def.id === "cam-3v3"),
+    )!;
+    expect(supply.pins.map((p) => [p.ref.part, p.def.id]).sort()).toEqual(
+      [
+        [brd, "cam-3v3"],
+        [cam, "cam-3v3"],
+        [adapter, "csi24-3v3"],
+        [adapter, "csi15-3v3"],
+      ].sort(),
+    );
+    expect(supply.wireIds.sort()).toEqual([toCam, toBoard].sort());
+    expect(power.netVolts.get(supply.id)?.volts).toBe(3.3);
+    const ground = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cam && p.def.id === "cam-gnd"),
+    )!;
+    expect(
+      ground.pins.some((p) => p.ref.part === brd && p.def.id === "cam-gnd"),
+    ).toBe(true);
+
+    // The camera's ribbon is in its box and the adapter's tail is part of it.
+    expect(
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+    ).toEqual([
+      ["part", "rdk-x3", 45],
+      ["part", "pi-camera-module-3", 25],
+      ["part", "rdk-x3-camera-adapter", 4],
+    ]);
+  });
+
+  it("an adapter with a side empty is not a warning", () => {
+    const b = builder();
+    expect(runChecks(b.design)).toEqual([]);
+    const x3 = b.add("rdk-x3");
+    const adapter = b.add("rdk-x3-camera-adapter");
+    expect(runChecks(b.design)).toEqual([]);
+    b.cable([adapter, "csi24"], [x3, "cam"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("an RDK X5 camera on the adapter isn't told it isn't made for the adapter", () => {
+    const { b, toCam } = through("rdk-x3", "rdk-x5-camera-rs800w");
+    expect(plugFit(b.design).filter((w) => w.wires.includes(toCam))).toEqual(
+      [],
+    );
+  });
+
+  it("an RDK X5 camera straight into a board it fits still isn't made for it", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module");
+    const cam = b.add("rdk-x5-camera-rs800w");
+    b.cable([cam, "cam"], [mod, "cam0"]);
+    expect(plugFit(b.design)).toEqual([
+      expect.objectContaining({
+        what: "RDK X5 Camera RS800W isn't made for RDK X3 Module.",
+      }),
+    ]);
+  });
+
+  it("the adapter isn't named for a camera its maker made for other boards", () => {
+    // The RDK X5 camera and the stereo camera are made for the RDK X5 only;
+    // the RDK X3 cameras would need the adapter backwards on the RDK X5.
+    const cases: [string, string, string, string][] = [
+      ["rdk-x3", "rdk-x5-camera-rs800w", "cam", "cam"],
+      ["rdk-x3", "rdk-stereo-camera", "j1", "cam"],
+      ["rdk-x5", "rdk-x3-camera-rs400w", "cam", "cam1"],
+      ["rdk-x5", "rdk-x3-camera-rs800w", "cam", "cam1"],
+    ];
+    for (const [board, camera, camPort, boardPort] of cases) {
+      const b = builder();
+      const brd = b.add(board);
+      const cam = b.add(camera);
+      b.cable([cam, camPort], [brd, boardPort]);
+      const [w] = plugFit(b.design);
+      expect(w.fix, `${camera} on ${board}`).not.toMatch(/Adapter/);
+    }
+  });
+
+  it("on the RDK X3 Module a Pi camera is pointed to a 15-pin socket, not the adapter", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module");
+    const cam = b.add("pi-camera-module-3");
+    b.cable([cam, "cam"], [mod, "cam1"]);
+    const [w] = plugFit(b.design);
+    expect(w.fix).toBe(
+      "Plug it into a 15-pin CSI camera connector instead, like RDK X3 Module's CAM0.",
+    );
+  });
+
+  it("the adapter on the RDK X3 Module's 24-pin socket isn't made for it", () => {
+    const { b, brd, adapter, toBoard } = through(
+      "rdk-x3-module",
+      "pi-camera-module-3",
+      "cam1",
+    );
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "plug-fit",
+        what: "RDK X3 Camera Adapter isn't made for RDK X3 Module.",
+        why: "Its maker's documents list it for RDK X3 only.",
+        fix: "Use it with RDK X3, or pick an adapter made for RDK X3 Module.",
+        parts: [adapter, brd],
+        wires: [toBoard],
       }),
     ]);
   });

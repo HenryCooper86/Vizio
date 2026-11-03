@@ -62,6 +62,8 @@ const RDK_X3_RS400W_DATASHEET =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Module%20RS400w.pdf";
 const RDK_X3_RS800W_DATASHEET =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Module%20RS800w.pdf";
+const RDK_X3_CAMERA_ADAPTER =
+  "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x3/RDK%20X3%20Camera%20Adapter.pdf";
 
 export const CABLE_TYPES: CableType[] = [
   {
@@ -118,10 +120,21 @@ export const CABLE_TYPES: CableType[] = [
     // Ships with the RDK X3 cameras ("24-pin flat cable direct connection",
     // datasheets; the RS800W's drawing shows the 150 mm ribbon, and
     // D-Robotics' product photos show each camera with it). It only ships in
-    // the box; no listing sells it alone, so it has no price of its own.
+    // the box; no listing sells it alone, so it has no price of its own. The
+    // RDK X3 Camera Adapter needs no ribbon: its 24-pin end is a flexible
+    // tail that pushes straight into the X3's socket (its sheet's photos), so
+    // that link counts as in the adapter's box.
     priceUsd: 0,
-    inBoxWith: ["rdk-x3-camera-rs400w", "rdk-x3-camera-rs800w"],
-    sources: [RDK_X3_RS400W_DATASHEET, RDK_X3_RS800W_DATASHEET],
+    inBoxWith: [
+      "rdk-x3-camera-rs400w",
+      "rdk-x3-camera-rs800w",
+      "rdk-x3-camera-adapter",
+    ],
+    sources: [
+      RDK_X3_RS400W_DATASHEET,
+      RDK_X3_RS800W_DATASHEET,
+      RDK_X3_CAMERA_ADAPTER,
+    ],
   },
 ];
 
