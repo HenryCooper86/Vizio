@@ -2,10 +2,14 @@
 // deploy) has a technical browser message, so the maker gets one plain line.
 
 export const LOAD_FAIL = "Couldn't load that export. Check your connection and try again.";
+export const IMPORT_LOAD_FAIL = "Couldn't load the importer. Check your connection and try again.";
 
-/** Wraps an `import()`: any failure to load becomes the plain message. */
-export function load<T>(p: Promise<T>): Promise<T> {
+/**
+ * Wraps an `import()`: any failure to load becomes the plain message, which
+ * says what couldn't load (an export by default).
+ */
+export function load<T>(p: Promise<T>, message: string = LOAD_FAIL): Promise<T> {
   return p.catch(() => {
-    throw new Error(LOAD_FAIL);
+    throw new Error(message);
   });
 }
