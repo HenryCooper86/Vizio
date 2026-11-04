@@ -311,9 +311,14 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const estimate = drawEst || budgetEst;
     const srcName = tiePinName(ctx, src);
 
+    // A count of parts takes in the loads on the rails made from this one,
+    // so it names those rails too: "3 parts on uno's 5V and 3.3V".
+    const railNames = fed.length
+      ? ` and ${joinList(fed.map((f) => f.rail.def.label))}`
+      : "";
     const who =
       loads.length > 2
-        ? `${loads.length} parts on ${srcName}`
+        ? `${loads.length} parts on ${srcName}${railNames}`
         : joinList(loads.map((p) => tiePinName(ctx, p)));
     const when =
       loads.length > 1
@@ -323,7 +328,7 @@ export const tooMuchCurrent: Rule = (ctx) => {
           : "";
     const what =
       loads.length > 2
-        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than it can supply.`
+        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${fed.length ? `its ${src.def.label}` : "it"} can supply.`
         : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
     // The rails made from this one, whose loads are counted here too.
     const fedText = fed.length

@@ -174,10 +174,11 @@ function wireable(f: PinDef): boolean {
  * The fix for a part with no power. Fed by a part that has no power itself:
  * power that part first. Otherwise its ways to get power, in order: a
  * catalog supply in its own power socket, its "powered by" setting, and a
- * wire to a feed pin from an unwired supply already on the diagram (B57), or
- * else from "a battery or regulator". When nothing in the catalog can power
- * it, by plug, battery or regulator, the wire goes to "a supply of" the
- * feed's range (B39).
+ * wire to a feed pin from an unwired supply already on the diagram (B57: a
+ * power part, or one with a port made for this board, backlog ruling R13),
+ * or else from "a battery or regulator". When no catalog battery or regulator
+ * can meet the feed's draw, the wire goes to "a supply of" the feed's range
+ * (B39), whether or not a supply also fits its socket (backlog ruling R14).
  */
 function powerFix(
   ctx: RuleContext,
@@ -222,6 +223,16 @@ function powerFix(
   let estimate = false;
   for (const c of placedSupplies(ctx)) {
     if (c.part === partId) continue;
+    // Only a power part, or one with a port made for this board, is a
+    // supply to suggest: not another board's header (backlog ruling R13).
+    const from = getPart(
+      ctx.design.parts.find((p) => p.id === c.part)?.type ?? "",
+    );
+    if (
+      from?.category !== "Power" &&
+      !from?.ports?.some((q) => q.madeFor?.includes(placed.type))
+    )
+      continue;
     const f = named.find(
       (x) =>
         fits(c.def, x.minInVolts, x.maxInVolts) &&
@@ -233,7 +244,7 @@ function powerFix(
   }
   if (!wire) {
     const ranged = named.filter((f) => f.minInVolts || f.maxInVolts);
-    if (plugIn || ranged.length < named.length || ranged.some(wireable))
+    if (ranged.length < named.length || ranged.some(wireable))
       wire = `wire ${labels} to a battery or regulator`;
     else {
       const each = named.map(

@@ -1213,6 +1213,24 @@ describe("pin-capability: the Nano's analog-only A6/A7 (B70)", () => {
     ]);
   });
 
+  it("I²C lines on A6/A7 are told the Nano's I²C pins", () => {
+    const { b, board } = nano();
+    const imu = b.add("mpu6050-gy521");
+    b.wire([imu, "vcc"], [board, "5v"]);
+    b.wire([imu, "gnd"], [board, "gnd1"]);
+    b.wire([imu, "sda"], [board, "a6"]);
+    b.wire([imu, "scl"], [board, "a7"]);
+    const fix = "Wire SDA → A4 and SCL → A5, the I²C pins on Arduino Nano.";
+    expect(
+      ofRule(b.design, "pin-capability")
+        .map((w) => [w.what, w.fix])
+        .sort(),
+    ).toEqual([
+      ["A6 is an analog input only, so it can't read or drive a digital signal.", fix],
+      ["A7 is an analog input only, so it can't read or drive a digital signal.", fix],
+    ]);
+  });
+
   it("an analog output on A6 is fine", () => {
     const { b, board } = nano();
     const ir = b.add("tcrt5000");

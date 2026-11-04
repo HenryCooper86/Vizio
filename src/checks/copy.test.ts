@@ -253,9 +253,13 @@ describe("an empty required port names where it goes (B14)", () => {
   });
 
   it("with no list, it names the catalog parts whose socket fits: boards first, and a camera for an adapter's camera side", () => {
+    // Backlog ruling R16: boards come before a socket of the camera's own
+    // type, so the Raspberry Pi 5 leads (catalog order) rather than the X3
+    // Module's 15-pin socket: no vendor source says the X3 Module takes the
+    // IMX708.
     expect(todos("pi-camera-module-3")).toEqual({
       "Raspberry Pi Camera Module 3 Camera connector isn't connected yet.":
-        "Plug Camera connector into an RDK X3 Module, a Raspberry Pi 5 or an RDK X5.",
+        "Plug Camera connector into a Raspberry Pi 5, an RDK X5 or an RDK X3 Module.",
     });
     expect(todos(D457)).toEqual({
       "Intel RealSense Depth Camera D457 GMSL (FAKRA) isn't connected yet.":
@@ -292,23 +296,29 @@ describe("an unpowered part's fix (S100 jack, B39, B57)", () => {
 
   it("an unpowered S100 is told to plug a 12 V Power Supply into its DC jack first", () => {
     expect(fixAlone("rdk-s100", { supply: false })).toBe(
-      "Plug a 12 V Power Supply into its DC jack, turn on “Powered by its own supply” in its settings, or wire DC+ to a battery or regulator.",
+      "Plug a 12 V Power Supply into its DC jack, turn on “Powered by its own supply” in its settings, or wire DC+ to a supply of 12–20 V.",
     );
   });
 
   // Ruling R8′: a supply made for the board (`madeFor`) is named; for any
   // other board it is "a USB-C power supply such as" it.
+  // Backlog ruling R14: the wire clause gives the feed's range whenever no
+  // catalog battery or regulator meets the draw (X5 4,500 mA, X3 2,500 mA,
+  // over the LM2596's 1,500 mA), whatever the socket. The Pi 5's 800 mA
+  // fits it.
   it("the RDK X5 is told to plug in its own power adapter", () => {
     expect(fixAlone("rdk-x5", { usb: false })).toBe(
-      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a supply of about 4.8–5.2 V.",
     );
   });
 
   it("other USB-C boards are told to plug in a USB-C power supply such as it", () => {
-    for (const board of ["raspberry-pi-5", "rdk-x3"])
-      expect(fixAlone(board, { usb: false }), board).toBe(
-        "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a battery or regulator.",
-      );
+    expect(fixAlone("raspberry-pi-5", { usb: false })).toBe(
+      "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a battery or regulator.",
+    );
+    expect(fixAlone("rdk-x3", { usb: false })).toBe(
+      "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a supply of about 4.8–5.3 V.",
+    );
   });
 
   it("a plugged power socket isn't suggested again", () => {
@@ -366,12 +376,24 @@ describe("an unpowered part's fix (S100 jack, B39, B57)", () => {
     );
   });
 
+  // Backlog ruling R13: only Power parts, and parts with a port made for the
+  // board, are suggested; a maker wouldn't power a Pi 5 from another Pi's
+  // header.
+  it("a second Pi 5 is never told to wire to the first Pi 5's 5V (R13)", () => {
+    const b = builder();
+    b.add("raspberry-pi-5", { usb: true });
+    const second = b.add("raspberry-pi-5", { usb: false });
+    expect(todoOf(b.design, second)?.fix).toBe(
+      "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a battery or regulator.",
+    );
+  });
+
   it("a PoE module that isn't mounted is never suggested as a supply (B56/B57)", () => {
     const b = builder();
     const x5 = b.add("rdk-x5", { usb: false });
     b.add("rdk-x5-poe-module");
     expect(todoOf(b.design, x5)?.fix).toBe(
-      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a supply of about 4.8–5.2 V.",
     );
   });
 });
@@ -741,6 +763,65 @@ describe("copy length over catalog combinations", () => {
         checked++;
       }
     expect(checked).toBeGreaterThan(50);
+  });
+
+  // Backlog ruling R17: tied power sources are capped like A107's victims.
+  // Every live supply pin of the parts whose names are longest, one per
+  // part, tied together three to six at a time.
+  it("three or more tied power sources stay within 160 characters (R17)", () => {
+    const cands: { type: string; pin: string; on: Record<string, boolean>; n: number }[] = [];
+    for (const def of CATALOG) {
+      const on = def.poweredBySetting ? { [def.poweredBySetting]: true } : {};
+      for (const p of resolvePins(def, { ...defaultSettings(def), ...on }))
+        if (
+          !p.port &&
+          (p.kind === "power-out" || p.kind === "power-rail") &&
+          p.volts
+        )
+          cands.push({ type: def.id, pin: p.id, on, n: def.name.length + p.label.length });
+    }
+    const seen = new Set<string>();
+    const top = cands
+      .sort((a, b) => b.n - a.n)
+      .filter((c) => !seen.has(c.type) && Boolean(seen.add(c.type)))
+      .slice(0, 9);
+    const combos = (k: number, from = 0): (typeof top)[] =>
+      k === 0
+        ? [[]]
+        : top
+            .slice(from)
+            .flatMap((c, i) => combos(k - 1, from + i + 1).map((r) => [c, ...r]));
+    let checked = 0;
+    for (const k of [3, 4, 5, 6])
+      for (const set of combos(k)) {
+        const b = builder();
+        const ids = set.map((c) => b.add(c.type, c.on));
+        for (let i = 1; i < ids.length; i++)
+          b.wire([ids[0], set[0].pin], [ids[i], set[i].pin]);
+        const ws = ofRule(b.design, "power-wrong-place").filter((w) =>
+          w.what.includes("tied together"),
+        );
+        within(ws, set.map((c) => `${c.type}:${c.pin}`).join(", "));
+        checked += ws.length;
+      }
+    expect(checked).toBeGreaterThan(100);
+  });
+
+  it("four tied sources name two and a count (R17)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const pack = b.add("aa-pack-4", { cells: "nimh" });
+    const pico = b.add("pi-pico-2");
+    const uno2 = b.add("arduino-uno-r3");
+    b.wire([pack, "plus"], [uno, "5v"]);
+    b.wire([pico, "pin36"], [uno, "5v"]);
+    b.wire([uno2, "3v3"], [uno, "5v"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "Several power sources are tied together: Arduino Uno R3's 5V at 5 V, 4×AA battery pack's + at 4.8 V and 2 others.",
+    );
+    expect(found[0].parts).toHaveLength(4);
   });
 
   it("three victims name their boards; more than three name two and a count", () => {

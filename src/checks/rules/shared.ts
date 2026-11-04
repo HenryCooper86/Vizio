@@ -250,7 +250,10 @@ export function portRole(def: PartDef, portId: string) {
  * - otherwise by power: a port that takes power goes to one that gives it,
  *   and the other way round (a camera to a board's socket, an adapter's
  *   camera side, which passes the board's power on, to a camera);
- * - then sockets of the port's own type, then boards, then catalog order.
+ * - then boards, in catalog order whatever their socket type (backlog
+ *   ruling R16: a Pi camera's 15-pin plug leads to the Raspberry Pi 5, not
+ *   to the RDK X3 Module just because its socket is also 15-pin), then
+ *   other parts' sockets of the port's own type, then catalog order.
  */
 export function socketsFor(
   own: string,
@@ -276,8 +279,8 @@ export function socketsFor(
         port: q,
         rank: [
           list ? list.indexOf(def.id) : 0,
-          q.type === port.type ? 0 : 1,
           def.category === "Boards" ? 0 : 1,
+          def.category === "Boards" || q.type === port.type ? 0 : 1,
           i,
         ],
       });

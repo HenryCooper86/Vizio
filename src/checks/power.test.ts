@@ -865,6 +865,19 @@ describe("too-much-current: the Uno's 3.3V counts against its 5V on VIN (A19)", 
     expect(w.estimate).toBe(true);
   });
 
+  it("a count of parts names both rails when one is on 3.3V", () => {
+    // Two 110 mA loads on 5V and the TCRT5000's 20 mA on 3.3V: the count
+    // takes in the 3.3V load, so the text names both rails.
+    const { b, uno } = onVin("tcrt5000");
+    const second = b.add(TEST_5V_LOAD.id);
+    b.wire([second, "vcc"], [uno, "5v"]);
+    b.wire([second, "gnd"], [uno, "gnd1"]);
+    const [w] = ofRule(b.design, "too-much-current");
+    expect(w.what).toBe(
+      "3 parts on Arduino Uno R3's 5V and 3.3V can draw up to 240 mA together, more than its 5V can supply.",
+    );
+  });
+
   it("the same loads under budget give none", () => {
     // 110 mA + the MPU-6050's 10 mA = 120 mA, exactly the budget.
     expect(ofRule(onVin("mpu6050-gy521").b.design, "too-much-current")).toEqual(

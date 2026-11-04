@@ -43,6 +43,9 @@ const BUCK_SETTING = "outVolts";
 const isPower = (p: NetPin) =>
   p.def.kind === "power-in" || p.def.kind === "power-rail";
 const est = (...f: (Figure | undefined)[]) => f.some((x) => x?.estimate);
+/** The longest a field of catalog copy may be (users' names aside, A31). */
+const COPY_MAX = 160;
+
 const partNames = (ctx: RuleContext, pins: NetPin[]) =>
   joinList(partsOf(pins).map((id) => partName(ctx, id)));
 
@@ -325,12 +328,29 @@ function tiedTogether(
     (a, b) => (nominal(b)?.value ?? 0) - (nominal(a)?.value ?? 0),
   );
   const estimate = est(...sorted.map(nominal));
-  const list = joinList(
-    sorted.map((p) => {
-      const v = nominal(p)!;
-      return `${pinName(ctx, p)} at ${about(Boolean(v.estimate))}${volts(v.value)} V`;
-    }),
+  const items = sorted.map((p) => {
+    const v = nominal(p)!;
+    return `${pinName(ctx, p)} at ${about(Boolean(v.estimate))}${volts(v.value)} V`;
+  });
+  // Up to three sources are named, as long as the copy stays within 160
+  // characters; otherwise the highest one or two and a count of the others,
+  // always two or more (backlog ruling R17, like A107's victims).
+  const lead = `${sorted.length > 2 ? "Several" : "Two"} power sources are tied together: `;
+  const counts = [
+    ...(items.length <= 3 ? [items.length] : []),
+    ...[2, 1].filter((n) => items.length - n >= 2),
+  ];
+  const lists = counts.map((n) =>
+    n === items.length
+      ? joinList(items)
+      : joinList([...items.slice(0, n), `${items.length - n} others`]),
   );
+  const list =
+    lists.find((l) => `${lead}${l}.`.length <= COPY_MAX) ??
+    lists[lists.length - 1];
+  const why = `The higher one pushes current back into the lower one, which ${estimate ? "may" : "can"} damage `;
+  const damaged = partNames(ctx, sorted);
+  const fix = `Power these parts from one source only: ${unhook(ctx, sorted)}.`;
   return {
     id: warningId(
       "power-wrong-place",
@@ -338,9 +358,16 @@ function tiedTogether(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${sorted.length > 2 ? "Several" : "Two"} power sources are tied together: ${list}.`,
-    why: `The higher one pushes current back into the lower one, which ${estimate ? "may" : "can"} damage ${partNames(ctx, sorted)}.`,
-    fix: `Power these parts from one source only: ${unhook(ctx, sorted)}.`,
+    what: `${lead}${list}.`,
+    // Too long to name every part: the warning highlights them.
+    why:
+      `${why}${damaged}.`.length <= COPY_MAX
+        ? `${why}${damaged}.`
+        : `${why}these parts.`,
+    fix:
+      fix.length <= COPY_MAX
+        ? fix
+        : `Power these parts from one source only: take the ${sorted.some((p) => p.def.port) ? "wires or cables" : "wires"} off all of these sources but one.`,
     parts: partsOf(sorted),
     wires: [...net.wireIds],
     estimate,

@@ -337,6 +337,18 @@ function analogOnly(
     ]),
   ];
   const many = digital.length > 1;
+  // An I²C line goes to the board's fixed I²C pins, as for input-only pins.
+  const special = needed.find((c) => c !== "out");
+  const fix =
+    special && isI2c(special)
+      ? i2cFix(
+          ctx,
+          digital.find((p) => p.def.needs?.includes(special))!,
+          board,
+        )
+      : many
+        ? movePins(ctx, board, needed, "digital pins", "the wires")
+        : movePins(ctx, board, needed, "a digital pin");
   return {
     id: warningId(
       "pin-capability",
@@ -346,9 +358,7 @@ function analogOnly(
     severity: "problem",
     what: `${label} is an analog input only, so it can't read or drive a digital signal.`,
     why: `${partName(ctx, board)} can only measure a voltage on ${label}, so ${joinList(digital.map((p) => pinName(ctx, p)))} won't work there.`,
-    fix: many
-      ? movePins(ctx, board, needed, "digital pins", "the wires")
-      : movePins(ctx, board, needed, "a digital pin"),
+    fix,
     parts: partsOf([io, ...digital]),
     wires,
     estimate: false,
