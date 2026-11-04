@@ -7,8 +7,9 @@
 // chain runs through it, are one servo's draw.
 //
 // A rail a regulator makes from the source (`fedFrom`: the Uno's 3.3V, made
-// from its 5V off USB) adds its loads to the source's while it is within its
-// own budget. Over it, the rail adds its budget (all it can take) under its
+// from its 5V off USB), or from a board's rail the source feeds (the Uno's
+// 5V pin on an outside 5 V supply), adds its loads to the source's while it
+// is within its own budget. Over it, the rail adds its budget (all it can take) under its
 // own name, since its warning already names its loads: each load is named
 // once, and the source still counts the rail (A19).
 //
@@ -25,7 +26,6 @@ import type { Rule, RuleContext, Warning } from "../types";
 import {
   about,
   batteriesFor,
-  catalogName,
   joinList,
   labelOn,
   ma,
@@ -214,8 +214,10 @@ function fedRails(
 
 /**
  * A supply whose output is a plug (a power supply's DC lead) feeding parts
- * that get their power through cables (GMSL cameras on the camera board): the
- * fix is a bigger supply in the same socket, whose part it names.
+ * that get their power through cables: the fix is a bigger supply in the same
+ * socket, whose part it names. It is general, for any plug-in supply and any
+ * cable-fed loads; in the catalog today only the S100 camera board's DC jack
+ * feeding GMSL cameras reaches it, which is what the tests cover.
  */
 function plugFix(
   ctx: RuleContext,
@@ -246,8 +248,8 @@ function plugFix(
 
 /**
  * Per socket: a port line's `lineMaxMa` against the draw of the line at the
- * far end of its cable. "GMSL 2" is a GMSL socket; the part is named as a
- * camera when its catalog name says it is one.
+ * far end of its cable. The socket's `socketNoun` says what kind it is and
+ * what plugs into it ("GMSL", "camera"); without one, its label and "part".
  */
 function socketLimits(ctx: RuleContext): Warning[] {
   const out: Warning[] = [];
@@ -266,13 +268,12 @@ function socketLimits(ctx: RuleContext): Warning[] {
         const draw = load?.drawMa;
         if (!load || !draw || draw.value <= limit.value) continue;
         const nearType = ctx.design.parts.find((p) => p.id === near.part)?.type;
-        const farType = ctx.design.parts.find((p) => p.id === far.part)?.type;
         const socket = getPart(nearType ?? "")?.ports?.find(
           (q) => q.id === near.port,
         );
-        if (!socket || !farType) continue;
-        const kind = socket.label.replace(/\s*\d+$/, "");
-        const noun = /camera/i.test(catalogName(farType)) ? "camera" : "part";
+        if (!socket) continue;
+        const kind = socket.socketNoun?.kind ?? socket.label;
+        const noun = socket.socketNoun?.takes ?? "part";
         const drawEst = Boolean(draw.estimate);
         const limitEst = Boolean(limit.estimate);
         out.push({
@@ -301,7 +302,12 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const supply = supplyOf(ctx, net);
     if (!supply) continue;
     const { src, budget } = supply;
-    const fed = fedRails(ctx, src);
+    // Rails made from the source, or from a board's rail it feeds (the Uno's
+    // 3.3V, made from its 5V pin when an outside supply is on it).
+    const fed = [
+      src,
+      ...supply.loads.filter((p) => p.def.kind === "power-rail"),
+    ].flatMap((p) => fedRails(ctx, p));
     const loads = [...supply.loads, ...fed.flatMap((f) => f.loads)];
     const total = drawOf(loads);
     if (total <= budget.value) continue;
@@ -311,11 +317,19 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const estimate = drawEst || budgetEst;
     const srcName = tiePinName(ctx, src);
 
-    // A count of parts takes in the loads on the rails made from this one,
-    // so it names those rails too: "3 parts on uno's 5V and 3.3V".
-    const railNames = fed.length
-      ? ` and ${joinList(fed.map((f) => f.rail.def.label))}`
-      : "";
+    // The rails whose loads are counted here too: "its 3.3V" on the source's
+    // own board, otherwise by their part's name.
+    const own = fed.every((f) => f.rail.ref.part === src.ref.part);
+    const railLabels = joinList(
+      fed.map((f) =>
+        own
+          ? f.rail.def.label
+          : labelOn(ctx, f.rail.ref.part, f.rail.def.label),
+      ),
+    );
+    // A count of parts takes in the loads on those rails, so it names them
+    // too: "3 parts on uno's 5V and 3.3V".
+    const railNames = fed.length ? ` and ${railLabels}` : "";
     const who =
       loads.length > 2
         ? `${loads.length} parts on ${srcName}${railNames}`
@@ -328,11 +342,11 @@ export const tooMuchCurrent: Rule = (ctx) => {
           : "";
     const what =
       loads.length > 2
-        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${fed.length ? `its ${src.def.label}` : "it"} can supply.`
+        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${!fed.length ? "it" : own ? `its ${src.def.label}` : srcName} can supply.`
         : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
     // The rails made from this one, whose loads are counted here too.
     const fedText = fed.length
-      ? `including what its ${joinList(fed.map((f) => f.rail.def.label))} ${fed.length > 1 ? "give" : "gives"} out, `
+      ? `including what ${own ? "its " : ""}${railLabels} ${fed.length > 1 ? "give" : "gives"} out, `
       : "";
     // Move the fewest, heaviest loads to their own supply, until what stays
     // fits the budget. Loads fed through a cable get the fix on their feed.

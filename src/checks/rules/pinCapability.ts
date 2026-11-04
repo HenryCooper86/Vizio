@@ -274,15 +274,20 @@ function inputOnlyWarning(
       ...inputs.flatMap((p) => p.def.needs ?? []),
     ]),
   ];
-  const special = needed.find((c) => c !== "out");
+  const specials = needed.filter((c) => c !== "out");
+  const special = specials[0];
   const many = inputs.length > 1;
-  const kind = special
-    ? many
-      ? `${CAP_NAME[special]} pins`
-      : `a ${CAP_NAME[special]} pin`
-    : many
-      ? "pins that can send signals"
-      : "a pin that can send signals";
+  // Every capability the pins must have is named, not only the first.
+  const kind =
+    specials.length > 1
+      ? `${many ? "pins that" : "a pin that"} can do ${joinList(specials.map((c) => CAP_NAME[c]))}`
+      : special
+        ? many
+          ? `${CAP_NAME[special]} pins`
+          : `a ${CAP_NAME[special]} pin`
+        : many
+          ? "pins that can send signals"
+          : "a pin that can send signals";
   const fix =
     special && isI2c(special)
       ? i2cFix(

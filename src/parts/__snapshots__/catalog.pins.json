@@ -17456,21 +17456,37 @@
       {
         "id": "gmsl1",
         "label": "GMSL 1",
+        "socketNoun": {
+          "kind": "GMSL",
+          "takes": "camera"
+        },
         "type": "gmsl-mini-fakra"
       },
       {
         "id": "gmsl2",
         "label": "GMSL 2",
+        "socketNoun": {
+          "kind": "GMSL",
+          "takes": "camera"
+        },
         "type": "gmsl-mini-fakra"
       },
       {
         "id": "gmsl3",
         "label": "GMSL 3",
+        "socketNoun": {
+          "kind": "GMSL",
+          "takes": "camera"
+        },
         "type": "gmsl-mini-fakra"
       },
       {
         "id": "gmsl4",
         "label": "GMSL 4",
+        "socketNoun": {
+          "kind": "GMSL",
+          "takes": "camera"
+        },
         "type": "gmsl-mini-fakra"
       },
       {

@@ -77,9 +77,7 @@ function wiringFix(missing: PinDef[]): string {
     (text) =>
       text.replace(
         "{pins}",
-        joinList(
-          missing.filter((p) => p.todoFix === text).map((p) => p.label),
-        ),
+        joinList(missing.filter((p) => p.todoFix === text).map((p) => p.label)),
       ),
   );
   const steps: string[] = [];

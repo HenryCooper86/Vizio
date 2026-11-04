@@ -98,9 +98,7 @@ export function buildNets(d: Design): Net[] {
   }
   const byId = new Map(infos.map((p) => [p.id, p]));
   const lineDefs = (r: { part: string; port: string }) =>
-    (byId.get(r.part)?.pins ?? []).filter(
-      (pin) => pin.port?.id === r.port,
-    );
+    (byId.get(r.part)?.pins ?? []).filter((pin) => pin.port?.id === r.port);
   const portLines = (r: { part: string; port: string }) => {
     const lines = new Map<string, string>(); // line name → pin key
     for (const pin of lineDefs(r))

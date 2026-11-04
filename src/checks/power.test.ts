@@ -908,6 +908,49 @@ describe("too-much-current: the Uno's 3.3V counts against its 5V on VIN (A19)", 
     );
   });
 
+  it("fed through its 5V pin, the Uno's 3.3V loads count against the outside supply (T5)", () => {
+    // A 5 V supply that gives 60 mA: the Uno's own 50 mA fits, but with the
+    // TCRT5000's 20 mA on 3.3V (made from 5V) it is 70 mA.
+    const small = {
+      ...TEST_BENCH_SUPPLY,
+      id: "test-5v-60ma",
+      name: "Test 5 V supply",
+      pins: (TEST_BENCH_SUPPLY.pins as PinDef[]).map((p) =>
+        p.kind === "power-out"
+          ? {
+              ...p,
+              volts: { ...p.volts!, value: 5 },
+              maxCurrentMa: { ...p.maxCurrentMa!, value: 60 },
+            }
+          : p,
+      ),
+    };
+    setTestParts([TEST_5V_LOAD, small]);
+    try {
+      const design = (load: string | null) => {
+        const b = builder();
+        const uno = b.add("arduino-uno-r3", { usb: false });
+        const psu = b.add(small.id);
+        b.wire([psu, "plus"], [uno, "5v"]);
+        b.wire([psu, "minus"], [uno, "gnd1"]);
+        if (load) {
+          const three = b.add(load);
+          b.wire([three, "vcc"], [uno, "3v3"]);
+          b.wire([three, "gnd"], [uno, "gnd2"]);
+        }
+        return b.design;
+      };
+      expect(ofRule(design(null), "too-much-current")).toEqual([]);
+      const [w] = ofRule(design("tcrt5000"), "too-much-current");
+      expect(w).toMatchObject({
+        what: "Arduino Uno R3's 5V and TCRT5000 IR line sensor's VCC can draw up to about 70 mA together, more than Test 5 V supply's + can supply.",
+        why: "Test 5 V supply's + can supply only 60 mA, including what Arduino Uno R3's 3.3V gives out, and drawing more may make parts reset or damage Test 5 V supply.",
+      });
+    } finally {
+      setTestParts([TEST_5V_LOAD]);
+    }
+  });
+
   it("the same loads under budget give none", () => {
     // 110 mA + the MPU-6050's 10 mA = 120 mA, exactly the budget.
     expect(ofRule(onVin("mpu6050-gy521").b.design, "too-much-current")).toEqual(

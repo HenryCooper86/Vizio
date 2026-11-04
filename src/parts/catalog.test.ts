@@ -171,6 +171,25 @@ describe("part catalog", () => {
     });
   });
 
+  // T5: a socket with its own limit says what kind it is and what plugs in,
+  // for the per-socket warning's copy, rather than the copy guessing it.
+  it("every socket with a per-socket limit names its kind and what it takes", () => {
+    let found = 0;
+    eachResolved((part, pins) => {
+      for (const pin of pins) {
+        if (!pin.lineMaxMa || !pin.port) continue;
+        const port = part.ports?.find((q) => q.id === pin.port!.id);
+        expect(port?.socketNoun, `${part.id} ${pin.id}`).toBeDefined();
+        found++;
+      }
+    });
+    expect(found).toBeGreaterThan(0);
+    expect(getPart("rdk-s100-camera-board")?.ports?.find((q) => q.id === "gmsl1")?.socketNoun).toEqual({
+      kind: "GMSL",
+      takes: "camera",
+    });
+  });
+
   it("contains every part", () => {
     expect(CATALOG.map((p) => p.id).sort()).toEqual(
       [
@@ -2453,6 +2472,7 @@ describe("rdk s100 camera expansion board", () => {
   const ID = "rdk-s100-camera-board";
 
   it("mounts on the S100's J25 and has two MIPI sockets, four GMSL sockets and a 12 V jack", () => {
+    const gmsl = { kind: "GMSL", takes: "camera" };
     const part = getPart(ID)!;
     expect(part.name).toBe("RDK S100 Camera Expansion Board");
     expect(part.category).toBe("Helpers");
@@ -2469,10 +2489,10 @@ describe("rdk s100 camera expansion board", () => {
       },
       { id: "cam0", label: "MIPI 1", type: "csi-22" },
       { id: "cam1", label: "MIPI 2", type: "csi-22" },
-      { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra" },
-      { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra" },
-      { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra" },
-      { id: "gmsl4", label: "GMSL 4", type: "gmsl-mini-fakra" },
+      { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra", socketNoun: gmsl },
+      { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra", socketNoun: gmsl },
+      { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra", socketNoun: gmsl },
+      { id: "gmsl4", label: "GMSL 4", type: "gmsl-mini-fakra", socketNoun: gmsl },
       { id: "jack", label: "DC jack", type: "dc-6025" },
     ]);
     expect(PORT_TYPE_LABEL["s100-camera-b2b"]).toBe(

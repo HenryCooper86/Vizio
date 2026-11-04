@@ -1160,6 +1160,19 @@ describe("pin-capability: several inputs on one input-only pin (A30)", () => {
     expect(w.wires).toHaveLength(2);
   });
 
+  it("inputs that need different things: the fix names each of them (T5)", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const servo = b.add("sg90");
+    const adapter = b.add("bus-servo-adapter");
+    b.wire([servo, "signal"], [esp, "gpio34"]);
+    b.wire([adapter, "tx"], [esp, "gpio34"]);
+    const [w] = ofRule(b.design, "pin-capability");
+    expect(w.fix).toMatch(
+      /^Move the wires to pins that can do PWM and serial TX(, such as|:) /,
+    );
+  });
+
   it("the row's probe: L298N IN1 and IN2 on GPIO34 give one warning", () => {
     const b = builder();
     const esp = b.add("esp32-devkitc");
@@ -1279,9 +1292,11 @@ describe("pin-capability: one setting at a time is enough (B49)", () => {
         combos = combos.flatMap((c) =>
           s.options.map((o) => ({ ...c, [s.id]: o.value })),
         );
-      const connects = (values: Record<string, string>, pin: string) =>
-        resolvePins(def, values).find((p) => p.id === pin)?.kind !==
-        "reserved";
+      // A pin missing from a combination isn't connected there either.
+      const connects = (values: Record<string, string>, pin: string) => {
+        const found = resolvePins(def, values).find((p) => p.id === pin);
+        return found !== undefined && found.kind !== "reserved";
+      };
       for (const c of combos) {
         for (const pin of resolvePins(def, c)) {
           if (pin.kind !== "reserved") continue;

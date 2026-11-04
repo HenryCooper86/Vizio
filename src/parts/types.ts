@@ -84,6 +84,10 @@ export type PortDef = {
   // for. Wording only, not a fit rule: a fix names this supply for these
   // boards, and "a … power supply such as" it for any other (ruling R8′).
   madeFor?: string[];
+  // A socket whose line has its own limit (`lineMaxMa`): what kind of socket
+  // it is and what plugs into it, for that warning's copy ("Each GMSL socket
+  // carries …", "Use a GMSL camera that draws …").
+  socketNoun?: { kind: string; takes: string };
 };
 
 export type SettingDef =

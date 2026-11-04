@@ -46,6 +46,9 @@ const PRICE = "https://www.waveshare.com/rdk-s100-camera-expansion-board.htm";
 // J2001 is the "DC Power Input" (ZX-DC-WC2.56.3): "Adapter plug
 // specification: 2.5mm inner diameter, 6mm outer diameter", the S100's
 // 6.0 × 2.5 mm plug, so the 12 V Power Supply fits it (ruling R3).
+// The GMSL sockets each take one camera: "550mA@12V per GMSL camera channel"
+// (hardware page, below).
+const GMSL = { kind: "GMSL", takes: "camera" };
 const PORTS: PortDef[] = [
   {
     id: "j25",
@@ -56,10 +59,10 @@ const PORTS: PortDef[] = [
   },
   { id: "cam0", label: "MIPI 1", type: "csi-22" },
   { id: "cam1", label: "MIPI 2", type: "csi-22" },
-  { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra" },
-  { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra" },
-  { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra" },
-  { id: "gmsl4", label: "GMSL 4", type: "gmsl-mini-fakra" },
+  { id: "gmsl1", label: "GMSL 1", type: "gmsl-mini-fakra", socketNoun: GMSL },
+  { id: "gmsl2", label: "GMSL 2", type: "gmsl-mini-fakra", socketNoun: GMSL },
+  { id: "gmsl3", label: "GMSL 3", type: "gmsl-mini-fakra", socketNoun: GMSL },
+  { id: "gmsl4", label: "GMSL 4", type: "gmsl-mini-fakra", socketNoun: GMSL },
   { id: "jack", label: "DC jack", type: "dc-6025" },
 ];
 const [J2000, CAM0, CAM1, GMSL1, GMSL2, GMSL3, GMSL4, JACK] = PORTS;
