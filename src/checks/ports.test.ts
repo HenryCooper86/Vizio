@@ -1472,7 +1472,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         [
           [adapter],
           "Bus Servo Adapter (A) still needs: DC+, DC−, TX, RX.",
-          "Wire DC+ to a power source, DC− to a GND pin and TX and RX to board pins.",
+          "Wire TX and RX to board pins. A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
         ],
         [
           [s1],
@@ -1508,7 +1508,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
           "unfinished",
           [adapter],
           "Bus Servo Adapter (A) still needs: DC+, DC−.",
-          "Wire DC+ to a power source and DC− to a GND pin.",
+          "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
         ],
         [
           "unfinished",

@@ -50,17 +50,23 @@ const groupOf = (p: PinDef) => {
 };
 const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
 
-/** "Wire VCC to a power source, GND to a GND pin and Trig and Echo to board pins." */
+/**
+ * "Wire VCC to a power source, GND to a GND pin and Trig and Echo to board
+ * pins." A pin with its own `todoFix` gives that sentence instead, after the
+ * generic steps, once per distinct text.
+ */
 function wiringFix(missing: PinDef[]): string {
+  const generic = missing.filter((p) => !p.todoFix);
+  const own = [...new Set(missing.flatMap((p) => p.todoFix ?? []))];
   const steps: string[] = [];
   GROUPS.forEach((g, i) => {
-    const labels = missing.filter((p) => groupOf(p) === i).map((p) => p.label);
+    const labels = generic.filter((p) => groupOf(p) === i).map((p) => p.label);
     if (labels.length)
       steps.push(`${joinList(labels)} ${labels.length > 1 ? (g.many ?? g.one) : g.one}`);
   });
-  const rest = missing.filter((p) => groupOf(p) === GROUPS.length);
+  const rest = generic.filter((p) => groupOf(p) === GROUPS.length);
   if (rest.length) steps.push(joinList(rest.map((p) => p.label)));
-  return `Wire ${joinList(steps)}.`;
+  return [...(steps.length ? [`Wire ${joinList(steps)}.`] : []), ...own].join(" ");
 }
 
 function powerFix(

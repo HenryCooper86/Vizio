@@ -1,4 +1,5 @@
 import { CATALOG, getPart, searchParts } from "./catalog";
+import { CELL_SETTING, packBudget, packVolts } from "./defs/aa-cells";
 import {
   CABLE_TYPES,
   PORT_TYPE_LABEL,
@@ -1426,6 +1427,12 @@ describe("board facts", () => {
     expect(defaultSettings(s3).usb).toBe(true);
     expect(s3.ports).toBeUndefined();
     expect(s3.description).toContain("ESP32-S3-WROOM-1-N16R8");
+    // B69: no N16R8 listing was found, so the price is DigiKey's N8R8 board,
+    // and its listing is a source.
+    expect(s3.priceUsd).toBe(15);
+    expect(s3.sources).toContain(
+      "https://www.digikey.com/en/products/detail/espressif-systems/ESP32-S3-DEVKITC-1-N8R8/15295894",
+    );
 
     // J1 down the left side, J3 down the right, 22 pins each (user guide).
     const pins = pinsOf(id);
@@ -1819,6 +1826,12 @@ describe("driver facts", () => {
     expect(dc.drawMa).toBeUndefined();
     expect(fig(dc.maxInVolts)).toEqual({ value: 12.6, estimate: false });
     expect(pinOf("bus-servo-adapter", "dc-minus").required).toBe(true);
+    // B63: the 5.5 × 2.1 mm jack is the same input, but no catalog supply
+    // has that plug, so the todo stays and says to draw the supply.
+    for (const id of ["dc-plus", "dc-minus"])
+      expect(pinOf("bus-servo-adapter", id).todoFix, id).toBe(
+        "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
+      );
     // The bus sockets' V is the DC input itself; their lines pass it through.
     for (const id of ["servo1-vplus", "servo2-vplus"]) {
       expect(pinOf("bus-servo-adapter", id).drawMa, id).toBeUndefined();
@@ -2110,12 +2123,25 @@ describe("sensor facts", () => {
     expect(logicVolts(pwm)).toBe(3.3);
     expect(pwm.tolerant5V).toBe(false);
     expect(pwm.needs).toEqual(["pwm"]);
-    expect(pwm.required).toBeFalsy();
+    // B62: "When external speed control is not used, the PWM pin must be
+    // grounded" (datasheet V2.5, 3.1), so a free PWM is a todo.
+    expect(pwm.required).toBe(true);
+    expect(pwm.todoFix).toBe(
+      "Ground PWM if you don't drive it: the LD19 datasheet says it must be grounded.",
+    );
     const required = pinsOf("ld19-lidar")
       .filter((p) => p.required)
       .map((p) => p.id)
       .sort();
-    expect(required).toEqual(["gnd", "p5v", "tx"]);
+    expect(required).toEqual(["gnd", "p5v", "pwm", "tx"]);
+    // B60: a live listing of the LD19 itself, not Waveshare's discontinued kit.
+    expect(part.priceUsd).toBe(141);
+    expect(part.sources).toContain(
+      "https://www.robotshop.com/products/dfrobot-dtof-ld19-laser-lidar-sensor-kit-12m",
+    );
+    expect(part.sources).not.toContain(
+      "https://www.waveshare.com/dtof-lidar-ld19.htm",
+    );
     expect(searchParts("lidar").map((p) => p.id)).toEqual(["ld19-lidar"]);
     expect(searchParts("ldrobot").map((p) => p.id)).toEqual(["ld19-lidar"]);
     expect(part.keywords).not.toContain("d500");
@@ -2156,6 +2182,17 @@ describe("power and helper facts", () => {
     expect(plus.volts?.value).toBeCloseTo(volts, 5);
     expect(plus.maxCurrentMa).toBeDefined();
     expect(pinOf(id, "minus", { cells }).kind).toBe("ground");
+  });
+
+  // A12: an unknown cell type is a programmer error, not a silent alkaline.
+  it("pack volts and budget throw on an unknown cell type", () => {
+    expect(() => packVolts(4, "lithium")).toThrow(/lithium/);
+    expect(() => packBudget(undefined)).toThrow(/undefined/);
+    expect(() => packVolts(4, "toString")).toThrow();
+    for (const o of CELL_SETTING.type === "choice" ? CELL_SETTING.options : []) {
+      expect(packVolts(4, o.value).value, o.value).toBeGreaterThan(0);
+      expect(packBudget(o.value).value, o.value).toBeGreaterThan(0);
+    }
   });
 
   it("lipo 2s", () => {

@@ -2237,7 +2237,8 @@
             "value": 12.6
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "todoFix": "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−."
         },
         {
           "group": "power",
@@ -2245,7 +2246,8 @@
           "kind": "ground",
           "label": "DC−",
           "required": true,
-          "side": "left"
+          "side": "left",
+          "todoFix": "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−."
         },
         {
           "group": "uart",
@@ -2341,7 +2343,8 @@
             "value": 12.6
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "todoFix": "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−."
         },
         {
           "group": "power",
@@ -2349,7 +2352,8 @@
           "kind": "ground",
           "label": "DC−",
           "required": true,
-          "side": "left"
+          "side": "left",
+          "todoFix": "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−."
         },
         {
           "group": "uart",
@@ -6746,7 +6750,9 @@
           "needs": [
             "pwm"
           ],
+          "required": true,
           "side": "bottom",
+          "todoFix": "Ground PWM if you don't drive it: the LD19 datasheet says it must be grounded.",
           "tolerant5V": false
         },
         {

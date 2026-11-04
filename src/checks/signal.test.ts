@@ -717,8 +717,29 @@ describe("LD19 LiDAR on an RDK X5", () => {
     return { b, x5, lidar };
   }
 
-  it("gives no warnings on UART RX, 5V and GND", () => {
-    expect(runChecks(wired().b.design)).toEqual([]);
+  // B62: the datasheet says PWM "must be grounded" when it isn't driven, so a
+  // free PWM is a todo with the datasheet's instruction as its fix.
+  const GROUND_PWM =
+    "Ground PWM if you don't drive it: the LD19 datasheet says it must be grounded.";
+
+  it("asks for PWM to be grounded when only UART RX, 5V and GND are wired", () => {
+    const { b, lidar } = wired();
+    expect(
+      runChecks(b.design).map((w) => [w.rule, w.severity, w.parts, w.what, w.fix]),
+    ).toEqual([
+      ["unfinished", "todo", [lidar], "LD19 LiDAR still needs: PWM.", GROUND_PWM],
+    ]);
+  });
+
+  it("puts the grounding step after the other pins' steps", () => {
+    const b = builder();
+    b.add("rdk-x5");
+    const lidar = b.add("ld19-lidar");
+    const [w] = runChecks(b.design).filter((x) => x.parts.includes(lidar));
+    expect(w.what).toBe("LD19 LiDAR still needs: P5V, GND, Tx, PWM.");
+    expect(w.fix).toBe(
+      `Wire P5V to a power source, GND to a GND pin and Tx to a board pin. ${GROUND_PWM}`,
+    );
   });
 
   it("gives no warnings with PWM on a PWM pin or on ground", () => {
@@ -750,6 +771,7 @@ describe("LD19 LiDAR on an RDK X5", () => {
     const w = b.wire([lidar, "tx"], [x5, "pin11"]);
     b.wire([lidar, "p5v"], [x5, "pin2"]);
     b.wire([lidar, "gnd"], [x5, "pin6"]);
+    b.wire([lidar, "pwm"], [x5, "pin9"]); // grounded (B62)
     expect(runChecks(b.design)).toEqual([
       {
         id: `pin-capability:${[`${lidar}:tx`, `${x5}:pin11`].sort().join(",")}`,
@@ -785,11 +807,14 @@ describe("LD19 LiDAR on an RDK X5", () => {
   });
 
   it("fits the X5's 500 mA 5V budget alone (300 mA at start-up), but two don't", () => {
-    const { b, x5 } = wired();
+    const { b, x5, lidar } = wired();
     const second = b.add("ld19-lidar");
     b.wire([second, "tx"], [x5, "pin8"]);
     b.wire([second, "p5v"], [x5, "pin4"]);
     b.wire([second, "gnd"], [x5, "pin14"]);
+    // Both PWMs grounded (B62), so neither gives a todo.
+    b.wire([lidar, "pwm"], [x5, "pin9"]);
+    b.wire([second, "pwm"], [x5, "pin20"]);
     const found = runChecks(b.design);
     // The X5's header has one serial RX (pin 10), so the second Tx, on
     // UART_TXD (pin 8), is also on a pin that can't receive it.

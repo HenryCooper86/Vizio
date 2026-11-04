@@ -19,6 +19,13 @@ const PRICE = "https://www.waveshare.com/bus-servo-adapter-a.htm";
 // accept voltages to 5.5V".
 const BUFFER = "https://www.ti.com/lit/ds/symlink/sn74lvc1g126.pdf";
 
+// "Power supply interface: 5.5*2.1mm DC" (wiki). No catalog supply has that
+// plug (the 12 V Power Supply's is 6.0 × 2.5 mm), so the jack isn't modelled
+// as a port: in Vizio the supply is drawn and wired to the terminal, and the
+// DC+/DC− todo says so.
+const DC_TODO =
+  "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.";
+
 // "Input voltage: 9~12.6V (should match servo voltage)" (wiki). Only the top
 // is modelled: the wiki adds that the input "can also accept the power voltage
 // for the SC series servos", which run lower, so 9 V isn't the board's floor.
@@ -91,6 +98,7 @@ function pins(s: SettingValues): PinDef[] {
       side: "left",
       maxInVolts: MAX_IN,
       required: true,
+      todoFix: DC_TODO,
     },
     {
       id: "dc-minus",
@@ -99,6 +107,7 @@ function pins(s: SettingValues): PinDef[] {
       group: "power",
       side: "left",
       required: true,
+      todoFix: DC_TODO,
     },
     // H2: pin 3 TXD, pin 2 RXD, pin 1 GND (schematic). They are named from
     // the board's side: "the connection must be RX-RX, TX-TX" (wiki), so TX

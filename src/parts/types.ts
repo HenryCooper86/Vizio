@@ -43,6 +43,11 @@ export type PinDef = {
   drawMa?: Figure; // power-in worst-case draw (stall/peak); motor-in stall; a board's own draw on its feeding rails
   powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
   required?: boolean; // must be connected for the part to work (rule 7)
+  // required pins: the todo's fix for this pin, in place of the generic "Wire
+  // X to …" step, when the maker's own instruction says more (the LD19's
+  // "the PWM pin must be grounded"). Pins with the same text share one copy,
+  // and these sentences come after the generic steps.
+  todoFix?: string;
   needs?: Capability[]; // input or output: capabilities the connected board pin must have
   pullUp?: boolean; // input: an open-drain line the part pulls up to its own logic level (an I²C breakout's pull-ups)
   port?: { id: string; line: string }; // a line inside port `id` (e.g. "vbus"); never drawn on an edge, takes no wire

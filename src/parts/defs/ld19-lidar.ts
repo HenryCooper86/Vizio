@@ -10,12 +10,20 @@ const DATASHEET =
 const REPO = "https://github.com/ldrobotSensorTeam/ld19";
 const DATASHEET_V1 = `${REPO}/blob/master/datasheet/LDROBOT_LD19_Datasheet_V1.0.pdf`;
 const PI_MANUAL = `${REPO}/blob/master/SBC_ROS_SDK/doc/LDRobot_LD19_Raspbian_User_manual_V2.3.pdf`;
-// Waveshare, an LDROBOT distributor: its wiki repeats the pin table, and its
-// shop sells the LD19 with a USB adapter board and cables (SKU 22098) at
-// $95.99. The listing is marked discontinued in favour of the D500 kit, a
-// different sensor (5,000 Hz, 290 mA).
+// Waveshare, an LDROBOT distributor: its wiki repeats the pin table. (Its
+// shop's LD19 kit, SKU 22098, is discontinued.)
 const WIKI = "https://www.waveshare.com/wiki/DTOF_LIDAR_LD19";
-const PRICE = "https://www.waveshare.com/dtof-lidar-ld19.htm";
+// Price. No current listing of the bare LD19 was found: no LDROBOT store
+// listing turned up, Waveshare's kit is "DISCONTINUED", and DFRobot's own page
+// for its kit (SEN0547) now sells the STL-19P instead. RobotShop still lists
+// "DFRobot DTOF LD19 Laser Lidar Sensor Kit (12m)" at "141.25 USD", "In
+// stock" (checked 2026-11-04). That is DFRobot's kit, so the price includes
+// what comes with the sensor: Switch Science's listing of the same kit
+// (DFROBOT-SEN0547) gives "1 x LD19 レーザー測距センサ", "1 x アダプタボード"
+// (adapter board), "1 x 4ピンケーブル" and "1 x USBケーブル"
+// (https://www.switch-science.com/collections/all/products/8599).
+const PRICE =
+  "https://www.robotshop.com/products/dfrobot-dtof-ld19-laser-lidar-sensor-kit-12m";
 
 // "Input voltage 4.5V 5V 5.5V" (datasheet, 2.1), and on the pin table "P5V
 // Power Positive pole supply 4.5V 5V 5.5V" (3.1).
@@ -49,7 +57,7 @@ export const ld19Lidar: PartDef = {
     "ros",
     "dtof",
   ],
-  priceUsd: 96, // Waveshare, $95.99 (see PRICE)
+  priceUsd: 141, // RobotShop, $141.25 for DFRobot's kit (see PRICE)
   sources: [DATASHEET, DATASHEET_V1, PI_MANUAL, WIKI, PRICE],
   // The datasheet's order: "1 Tx, 2 PWM, 3 GND, 4 P5V" (3.1).
   pins: [
@@ -70,8 +78,9 @@ export const ld19Lidar: PartDef = {
     // regulation is available by default, at the speed of 10Hz"; external
     // control needs "Input PWM frequency of 20-50K", and "When external
     // speed control is not used, the PWM pin must be grounded" (datasheet,
-    // 3.1). LDROBOT wires it to "BCM18(pwm0)" on a Pi (Pi manual). Optional:
-    // grounding it is just as right as driving it.
+    // 3.1, DATASHEET above). LDROBOT wires it to "BCM18(pwm0)" on a Pi (Pi
+    // manual). Required, so a free PWM is a todo: a wire to GND or to a PWM
+    // pin both clear it.
     {
       id: "pwm",
       label: "PWM",
@@ -81,6 +90,9 @@ export const ld19Lidar: PartDef = {
       logic: PWM_LOGIC,
       tolerant5V: false,
       needs: ["pwm"],
+      required: true,
+      todoFix:
+        "Ground PWM if you don't drive it: the LD19 datasheet says it must be grounded.",
     },
     {
       id: "gnd",

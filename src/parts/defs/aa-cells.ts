@@ -42,9 +42,21 @@ export const CELLS: Record<string, Cell> = {
   },
 };
 
+/**
+ * The chosen cell. Saved designs can't reach an unknown type (parseDesign and
+ * setSetting keep only CELL_SETTING's options), so one is a programmer error:
+ * it throws rather than quietly pricing the pack as alkaline.
+ */
+function cellOf(cells: unknown): Cell {
+  const key = String(cells);
+  if (!Object.hasOwn(CELLS, key))
+    throw new Error(`Unknown AA cell type: ${key}`);
+  return CELLS[key];
+}
+
 /** Pack voltage: cells × the chosen cell's nominal volts. */
 export function packVolts(count: number, cells: unknown): Figure {
-  const cell = CELLS[String(cells)] ?? CELLS.alkaline;
+  const cell = cellOf(cells);
   // Rounded so 4 × 1.2 is exactly 4.8, not 4.800000000000001.
   return {
     value: Math.round(count * cell.volts * 100) / 100,
@@ -53,5 +65,5 @@ export function packVolts(count: number, cells: unknown): Figure {
 }
 
 export function packBudget(cells: unknown): Figure {
-  return (CELLS[String(cells)] ?? CELLS.alkaline).maxCurrentMa;
+  return cellOf(cells).maxCurrentMa;
 }

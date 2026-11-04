@@ -31,9 +31,13 @@ export function obstacleCar(): Design {
   wire([pack, "plus"], [driver, "vs"]);
   wire([pack, "plus"], [uno, "vin"]);
   wire([pack, "minus"], [driver, "gnd"]);
+  // The Uno's GND pins are tied on the board, so any of them works; the pack
+  // and the sensor each get their own GND pin, one wire per pin.
   wire([pack, "minus"], [uno, "gnd1"]);
 
-  // Motor control.
+  // Motor control. The L298N's ENA/ENB jumpers stay fitted (its default), so
+  // both motors run at full speed: IN1–IN4 set direction only, with no PWM
+  // speed control.
   wire([uno, "d4"], [driver, "in1"]);
   wire([uno, "d5"], [driver, "in2"]);
   wire([uno, "d6"], [driver, "in3"]);

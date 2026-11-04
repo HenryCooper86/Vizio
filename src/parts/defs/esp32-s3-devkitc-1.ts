@@ -25,6 +25,14 @@ const ARDUINO_PINS =
 // schematic).
 const SGM2212 =
   "https://www.sg-micro.com/rect/assets/54089b71-cc25-4f36-af2e-34b07f00a108/SGM2212.pdf";
+// Price. Espressif publishes no list price, and no distributor listing of the
+// N16R8 board was found (DigiKey's search for "ESP32-S3-DEVKITC-1-N16R8"
+// says it "did not return any results"). DigiKey's listing of the N8R8 board,
+// the same DevKitC-1 with half the flash, gives "$15.00000" for one, "All
+// prices are in USD", "Active" (checked 2026-11-04), so this is the N8R8's
+// price.
+const PRICE =
+  "https://www.digikey.com/en/products/detail/espressif-systems/ESP32-S3-DEVKITC-1-N8R8/15295894";
 
 // The ESP32-S3 runs its I/O at VDD = 3.3 V. Inputs are not 5 V tolerant:
 // "VIH High-level input voltage … max VDD + 0.3" = 3.6 V (datasheet Table 5-4).
@@ -231,11 +239,17 @@ export const esp32S3DevkitC1: PartDef = {
     "microcontroller",
     "board",
   ],
-  // Approximate. Espressif publishes no list price for the N16R8 board. The
-  // only distributor price found is DigiKey UK's £11.23 for the
-  // ESP32-S3-DevKitC-1-N8R8 (about $15), so $15 is used.
-  priceUsd: 15,
-  sources: [GUIDE, SCHEMATIC, ESP32S3, WROOM1, ARDUINO_PINS, SGM2212, TRM],
+  priceUsd: 15, // DigiKey, $15.00 for the N8R8 board (see PRICE)
+  sources: [
+    GUIDE,
+    SCHEMATIC,
+    ESP32S3,
+    WROOM1,
+    ARDUINO_PINS,
+    SGM2212,
+    TRM,
+    PRICE,
+  ],
   settings: [
     {
       id: "usb",

@@ -28,6 +28,10 @@ const VOLTS_5V: Figure = { value: 5, source: STORE };
 // "MAXIMUM current per I/O pin is 20mA" (official pinout, page 1). The
 // ATmega328P's absolute maximum is 40 mA per pin (datasheet §29.1), but that is
 // the damage threshold, so the warnings use Arduino's 20 mA.
+// The same table gives the chip's total: "DC Current VCC and GND Pins . . .
+// 200.0mA" (§29.1), shared by all I/O pins at once. Vizio doesn't check it:
+// no catalog part draws real current from an I/O pin (they take signals
+// only), so a check that sums them could never fire.
 const IO_MAX: Figure = { value: 20, source: PINOUT };
 
 // Estimate. No official document prints a current budget for the 5V pin.
