@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
+import { LOAD_FAIL, load } from "../export/loadFail";
 
 export type ExportNotice = { kind: "info" | "error"; text: string };
 
@@ -54,7 +55,6 @@ export function ExportMenu({ design, onNotice }: Props) {
 
   // The export code loads on demand (it pulls in react-dom/server). A module
   // that fails to load shows a notice instead of doing nothing.
-  const LOAD_FAIL = "Couldn't load that export. Check your connection and try again.";
   const guarded = (fn: () => Promise<void>) => async () => {
     try {
       await fn();
@@ -67,28 +67,28 @@ export function ExportMenu({ design, onNotice }: Props) {
     {
       label: "Parts list (CSV)",
       run: guarded(async () => {
-        const { partsListCsv } = await import("../export/csv");
+        const { partsListCsv } = await load(import("../export/csv"));
         downloadBlob(text(partsListCsv(design), "text/csv"), `${slug}-parts.csv`);
       }),
     },
     {
       label: "Pin table (CSV)",
       run: guarded(async () => {
-        const { pinTableCsv } = await import("../export/csv");
+        const { pinTableCsv } = await load(import("../export/csv"));
         downloadBlob(text(pinTableCsv(design), "text/csv"), `${slug}-pins.csv`);
       }),
     },
     {
       label: "Diagram (PNG)",
       run: guarded(async () => {
-        const { diagramPng } = await import("../export/png");
+        const { diagramPng } = await load(import("../export/png"));
         downloadBlob(await diagramPng(design), `${slug}-diagram.png`);
       }),
     },
     {
       label: "Diagram (SVG)",
       run: guarded(async () => {
-        const { diagramSvg } = await import("../export/diagramSvg");
+        const { diagramSvg } = await load(import("../export/diagramSvg"));
         downloadBlob(text(diagramSvg(design), "image/svg+xml"), `${slug}-diagram.svg`);
       }),
     },
@@ -99,7 +99,7 @@ export function ExportMenu({ design, onNotice }: Props) {
         // The page is written into it once the code has loaded.
         const w = window.open("", "_blank");
         try {
-          const { summaryHtml } = await import("../export/summary");
+          const { summaryHtml } = await load(import("../export/summary"));
           const html = summaryHtml(design);
           if (w) {
             w.document.open();
@@ -118,7 +118,7 @@ export function ExportMenu({ design, onNotice }: Props) {
     {
       label: "Design backup (JSON)",
       run: guarded(async () => {
-        const { designJson } = await import("../export/json");
+        const { designJson } = await load(import("../export/json"));
         downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`);
       }),
     },

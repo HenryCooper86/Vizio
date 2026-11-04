@@ -67,7 +67,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertIn('THIRD_PARTY_NOTICES.md', package.getnames())
         for banned in ('vizio-ai', 'relay', 'systemctl', 'test:server'):
             self.assertNotIn(banned, script)
-        self.assertNotRegex(script, r'\bnode\b')
+        self.assertNotRegex(script, r'\b(node|nodejs)\b|node_modules')
 
     def test_asset_retention_and_healthcheck_rollback(self):
         for release in ("first", "second"):

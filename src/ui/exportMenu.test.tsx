@@ -41,17 +41,25 @@ describe("export menu", () => {
   it("downloads the summary and says so when the window is blocked", async () => {
     gate.release();
     vi.spyOn(window, "open").mockReturnValue(null);
-    URL.createObjectURL = vi.fn(() => "blob:x");
-    URL.revokeObjectURL = vi.fn();
+    const created: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (created.push(b as Blob), "blob:x"));
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
     const onNotice = vi.fn();
     render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
     await vi.waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "info", text: expect.stringContaining("Summary downloaded") }));
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(names).toEqual(["t-summary.html"]);
+    expect(created).toHaveLength(1);
   });
 
   it("keeps the export code out of the entry: ExportMenu imports it only dynamically", () => {
     const src = readFileSync("src/ui/ExportMenu.tsx", "utf8");
-    expect(src).not.toMatch(/^import .*\.\.\/export\//m);
+    expect(src).not.toMatch(/^import .*\.\.\/export\/(?!loadFail)/m);
   });
 });

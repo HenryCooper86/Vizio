@@ -1,0 +1,53 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "../App";
+import { newDesign } from "../design/schema";
+import { LOAD_FAIL } from "../export/loadFail";
+import { ExportMenu } from "./ExportMenu";
+
+// Chunks that can't be fetched (offline, a stale tab after a deploy).
+vi.mock("../export/csv", () => {
+  throw new Error("Failed to fetch dynamically imported module: https://x/assets/csv.js");
+});
+vi.mock("../export/summary", () => {
+  throw new Error("Failed to fetch dynamically imported module: https://x/assets/summary.js");
+});
+vi.mock("../export/json", () => {
+  throw new Error("Failed to fetch dynamically imported module: https://x/assets/json.js");
+});
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.restoreAllMocks());
+
+describe("export code that can't load", () => {
+  it("shows the plain message for a CSV export", async () => {
+    const onNotice = vi.fn();
+    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
+    await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
+  });
+
+  it("closes the blank summary window and shows the plain message", async () => {
+    const w = { document: { open: vi.fn(), write: vi.fn(), close: vi.fn() }, close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue(w as unknown as Window);
+    const onNotice = vi.fn();
+    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
+    await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
+    expect(w.close).toHaveBeenCalled();
+    expect(w.document.write).not.toHaveBeenCalled();
+  });
+
+  it("shows the plain message in the import alert", async () => {
+    render(<App getHash={() => ""} clearHash={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const input = screen.getByLabelText("Import JSON") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [new File(["{}"], "x.json")] } });
+    });
+    await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("alert")).toHaveTextContent(LOAD_FAIL));
+  });
+});

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { renameDesign } from "../design/commands";
 import { NAME_MAX } from "../design/types";
+import { load } from "../export/loadFail";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
@@ -151,7 +152,7 @@ export function DesignsDialog(p: Props) {
   const doImport = async (file: File | undefined) => {
     if (!file) return;
     try {
-      const { importDesignJson } = await import("../export/json");
+      const { importDesignJson } = await load(import("../export/json"));
       const d = importDesignJson(await file.text());
       const r = store.saveDesign(d);
       if (!r.ok) {
