@@ -21,11 +21,10 @@ import {
 } from "./shared";
 
 // Listing order and the fix's wording, by pin kind.
-const GROUPS: { kinds: PinKind[]; one: string; many: string }[] = [
+const GROUPS: { kinds: PinKind[]; one: string; many?: string }[] = [
   {
     kinds: ["power-in", "power-rail"],
     one: "to a power source",
-    many: "to a power source",
   },
   {
     kinds: ["power-out"],
@@ -43,7 +42,7 @@ const GROUPS: { kinds: PinKind[]; one: string; many: string }[] = [
     one: "to a motor driver's output",
     many: "to a motor driver's outputs",
   },
-  { kinds: ["motor-out"], one: "to a motor", many: "to a motor" },
+  { kinds: ["motor-out"], one: "to a motor" },
 ];
 const groupOf = (p: PinDef) => {
   const i = GROUPS.findIndex((g) => g.kinds.includes(p.kind));
@@ -57,7 +56,7 @@ function wiringFix(missing: PinDef[]): string {
   GROUPS.forEach((g, i) => {
     const labels = missing.filter((p) => groupOf(p) === i).map((p) => p.label);
     if (labels.length)
-      steps.push(`${joinList(labels)} ${labels.length > 1 ? g.many : g.one}`);
+      steps.push(`${joinList(labels)} ${labels.length > 1 ? (g.many ?? g.one) : g.one}`);
   });
   const rest = missing.filter((p) => groupOf(p) === GROUPS.length);
   if (rest.length) steps.push(joinList(rest.map((p) => p.label)));

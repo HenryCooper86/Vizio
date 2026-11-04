@@ -41,6 +41,16 @@ function comboKey(c: SettingValues): string {
   return key || "(no settings)";
 }
 
+/** A value with `undefined` and function values written as markers, since JSON would drop them. */
+function mark(value: unknown): unknown {
+  if (value === undefined) return "<undefined>";
+  if (typeof value === "function") return "<function>";
+  if (Array.isArray(value)) return value.map(mark);
+  if (value && typeof value === "object")
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, mark(v)]));
+  return value;
+}
+
 /** JSON with object keys sorted, so the snapshot compares data, not key order. */
 function stableJson(value: unknown): string {
   return JSON.stringify(
@@ -55,20 +65,25 @@ function stableJson(value: unknown): string {
   );
 }
 
+/**
+ * What the snapshot records of a part: its pins for every combination of its
+ * settings, its ports and its ties. A key whose value is `undefined` shows as
+ * "<undefined>" and a function as "<function>", so a refactor that drops or
+ * adds one is seen.
+ */
+export function snapshotOf(def: PartDef): unknown {
+  return mark({
+    pins: Object.fromEntries(
+      settingCombos(def).map((c) => [comboKey(c), resolvePins(def, c)]),
+    ),
+    ports: def.ports ?? null,
+    ties: def.ties ?? null,
+  });
+}
+
 describe("catalog snapshot", () => {
   it("every part's pins, ports and ties match the snapshot", async () => {
-    const snapshot = Object.fromEntries(
-      CATALOG.map((part) => [
-        part.id,
-        {
-          pins: Object.fromEntries(
-            settingCombos(part).map((c) => [comboKey(c), resolvePins(part, c)]),
-          ),
-          ports: part.ports ?? null,
-          ties: part.ties ?? null,
-        },
-      ]),
-    );
+    const snapshot = Object.fromEntries(CATALOG.map((part) => [part.id, snapshotOf(part)]));
     await expect(stableJson(snapshot) + "\n").toMatchFileSnapshot(
       "./__snapshots__/catalog.pins.json",
     );

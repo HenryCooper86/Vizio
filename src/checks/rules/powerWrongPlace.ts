@@ -363,9 +363,11 @@ function tooLow(
     ),
   );
   if (!victims.length) return undefined;
-  const src =
-    sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
-    sources[0];
+  // Always found: nv.volts is the nominal voltage (volts ?? maxVolts, as in
+  // sourceVolts) of one of these same sources.
+  const src = sources.find(
+    (p) => sourceVolts(p.def).nominal?.value === nv.volts,
+  )!;
   const victim = victims[0];
   const need = Math.min(...victims.map((p) => p.def.minInVolts!.value));
   const needEst = victims.some(
@@ -396,9 +398,10 @@ function shifterSwapped(ctx: RuleContext, partId: string): Warning | undefined {
   if (!rails) return undefined;
   const { lv, hv } = rails;
   const at = (nv: NetVolts) => `${about(nv.estimate)}${volts(nv.volts)} V`;
+  // Always found: nv.volts is the nominal voltage (volts ?? maxVolts, as in
+  // sourceVolts) of one of nv's own sources.
   const source = (nv: NetVolts) =>
-    nv.sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
-    nv.sources[0];
+    nv.sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts)!;
   const estimate = lv.volts.estimate || hv.volts.estimate;
   const name = partName(ctx, partId);
   return {

@@ -22,6 +22,8 @@ const NCP1117 = "https://www.onsemi.com/download/data-sheet/pdf/ncp1117-d.pdf";
 // "Operating Voltage 5V" (store tech specs). The ATmega328P runs at 5 V, so
 // every I/O pin is a 5 V logic pin and accepts 5 V signals.
 const LOGIC: Figure = { value: 5, source: STORE };
+// The same store spec gives the 5 V rail's voltage.
+const VOLTS_5V: Figure = { value: 5, source: STORE };
 
 // "MAXIMUM current per I/O pin is 20mA" (official pinout, page 1). The
 // ATmega328P's absolute maximum is 40 mA per pin (datasheet §29.1), but that is
@@ -167,7 +169,7 @@ function unoPins(s: SettingValues): PinDef[] {
       kind: "power-rail",
       group: "power",
       side: "bottom",
-      volts: LOGIC,
+      volts: VOLTS_5V,
       maxCurrentMa: s.usb ? USB_5V_BUDGET : VIN_5V_BUDGET,
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,

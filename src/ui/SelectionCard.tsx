@@ -10,7 +10,7 @@ import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } fro
 import { getPart } from "../parts/catalog";
 import { PORT_TYPE_LABEL } from "../parts/ports";
 import { cableShape, portName } from "./CableView";
-import { findPort } from "./ports";
+import { findPort } from "../design/ports";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
 import { pinTable, type WireType } from "../tables/pinTable";
 import { fieldKeys, useDraft } from "./useDraft";

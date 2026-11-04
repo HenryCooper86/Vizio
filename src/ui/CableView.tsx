@@ -4,11 +4,10 @@
 // pin wire. Each end leaves its socket straight down before curving.
 
 import type { Cable, Design, PortRef } from "../design/types";
-import { cableTypeFor } from "../parts/ports";
+import { cableName, findPort, portLabel } from "../design/ports";
 import { portPoint, textWidth } from "./layout";
 import { FONT } from "./PartBox";
 import { PORT_LOOK } from "./partLook";
-import { findPort } from "./ports";
 
 const ACCENT = "#4A3FBF";
 const WARNING = "#D9731A";
@@ -22,8 +21,7 @@ export type CableShape = { from: Point; to: Point; color: string; name: string; 
 
 /** "<part name> <port label>", as the maker reads it. */
 export function portName(d: Design, ref: PortRef): string {
-  const end = findPort(d, ref);
-  return end ? `${end.part.name} ${end.port.label}` : ref.port;
+  return findPort(d, ref) ? portLabel(d, ref) : ref.port;
 }
 
 /** A cable's shape in the design, or null when either end no longer exists. */
@@ -37,7 +35,7 @@ export function cableShape(d: Design, cable: Cable): CableShape | null {
     from,
     to,
     color: PORT_LOOK[a.port.type].color,
-    name: cableTypeFor(a.port.type, b.port.type)?.name ?? "Cable",
+    name: cableName(d, cable.a, cable.b),
     ariaLabel: `Cable: ${portName(d, cable.a)} to ${portName(d, cable.b)}`,
   };
 }
@@ -108,7 +106,12 @@ type LabelProps = Pick<CableShape, "from" | "to" | "name"> & {
   warning?: boolean;
 };
 
-/** Where a cable label's white backing sits: centred on the cable's midpoint. */
+/**
+ * Where a cable label's white backing sits: centred on the cable's midpoint.
+ * Its width is textWidth's per-character estimate, not a measured one: the
+ * SVG export renders without a DOM and jsdom cannot measure text, so a
+ * measured width could not be tested. A label may sit a few pixels loose.
+ */
 export function cableLabelBox(from: Point, to: Point, name: string): { x: number; y: number; w: number; h: number } {
   const { mid } = cablePath(from, to);
   const w = textWidth(name, LABEL_SIZE) + 2 * LABEL_PAD;

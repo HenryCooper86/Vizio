@@ -1,15 +1,12 @@
 import { portLine } from "../ports";
-import type { Figure, PartDef, PortDef } from "../types";
+import { CAMERA_DRAW, ECB_FX, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOWNLOADS } from "../sources";
+import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
 // rdk_x_doc site, which is built from these source files; its download page
 // links the camera's datasheet in the "RDK X3 Series" column, and the
 // accessories page names it "RDK X3 Camera RS800W", "8M / Rolling Shutter".
-const DOCS =
-  "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current";
-const DOWNLOADS = `${DOCS}/01_Quick_start/download.md`;
-const ACCESSORIES = "https://en.d-robotics.cc/accessories";
 // The datasheet's dimension page also draws the ribbon: 150 mm long, 12.5 mm
 // wide, blue stiffener at each end.
 const DATASHEET =
@@ -22,17 +19,10 @@ const PHOTO = "https://en.d-robotics.cc/_next/static/media/102.54b3cb55.png";
 // (2 November 2026).
 const PRICE =
   "https://www.kubii.com/en/cameras-sensors/4874-rdk-x3-camera-module-rs800w-3272496324305.html";
-const FX =
-  "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html";
-// Raspberry Pi's power documentation, for the estimate below.
-const PI_POWER_DOC =
-  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc";
-
 // Estimate. No D-Robotics document gives the camera's current. Raspberry Pi's
 // power documentation gives "Camera Module | 250 mA" as the typical draw of
 // its camera modules, whose v2 uses the same Sony IMX219 sensor; the same is
 // assumed here.
-const DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
 
 // "The module connects directly via a 24-pin MIPI CSI interface" and
 // "Connection | 24-pin flat cable direct connection" (datasheet). The
@@ -70,10 +60,10 @@ export const rdkX3CameraRs800w: PartDef = {
     "mipi",
   ],
   priceUsd: 18, // Kubii, €18.95 incl. VAT (see PRICE)
-  sources: [DOWNLOADS, ACCESSORIES, DATASHEET, PHOTO, PRICE, FX, PI_POWER_DOC],
+  sources: [RDK_X_DOWNLOADS, RDK_ACCESSORIES, DATASHEET, PHOTO, PRICE, ECB_FX, PI_POWER_DOC],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
-      drawMa: DRAW,
+      drawMa: CAMERA_DRAW,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

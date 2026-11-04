@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { renamePart, renameDesign } from "../design/commands";
+import { addCable, addPart, renameDesign, renamePart } from "../design/commands";
 import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
-import { addCable, addPart } from "../design/commands";
 import { pinTable } from "../tables/pinTable";
 import { partsList } from "../tables/partsList";
 import { WARNINGS_FOOTER } from "../ui/WarningsPanel";

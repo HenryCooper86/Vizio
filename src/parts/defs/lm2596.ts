@@ -1,4 +1,4 @@
-import type { Figure, PartDef, SettingValues } from "../types";
+import type { Figure, PartDef, PinDef, SettingValues } from "../types";
 
 // TI's LM2596 datasheet (the chip on the module).
 const LM2596 = "https://www.ti.com/lit/ds/symlink/lm2596.pdf";
@@ -30,15 +30,15 @@ const IN_DRAW: Figure = { value: 10, source: LM2596 };
 // The chip is rated 3 A, but the module's small board can't shed that heat.
 const OUT_BUDGET: Figure = { value: 1500, source: MODULE };
 
-function lm2596Pins(s: SettingValues) {
+function lm2596Pins(s: SettingValues): PinDef[] {
   const outVolts = Number(s.outVolts);
   return [
     {
       id: "in_plus",
       label: "IN+",
-      kind: "power-in" as const,
+      kind: "power-in",
       group: "input",
-      side: "left" as const,
+      side: "left",
       minInVolts: inMin(outVolts),
       maxInVolts: IN_MAX,
       drawMa: IN_DRAW,
@@ -47,9 +47,9 @@ function lm2596Pins(s: SettingValues) {
     {
       id: "in_minus",
       label: "IN−",
-      kind: "ground" as const,
+      kind: "ground",
       group: "input",
-      side: "left" as const,
+      side: "left",
       required: true,
     },
     // The output is whatever the maker has set the trimmer to: "1.25 – 35V
@@ -57,9 +57,9 @@ function lm2596Pins(s: SettingValues) {
     {
       id: "out_plus",
       label: "OUT+",
-      kind: "power-out" as const,
+      kind: "power-out",
       group: "output",
-      side: "right" as const,
+      side: "right",
       volts: { value: outVolts, source: MODULE },
       maxCurrentMa: OUT_BUDGET,
       required: true,
@@ -67,9 +67,9 @@ function lm2596Pins(s: SettingValues) {
     {
       id: "out_minus",
       label: "OUT−",
-      kind: "ground" as const,
+      kind: "ground",
       group: "output",
-      side: "right" as const,
+      side: "right",
       required: true,
     },
   ];

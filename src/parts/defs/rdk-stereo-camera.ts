@@ -1,17 +1,14 @@
 import { portLine } from "../ports";
-import type { Figure, PartDef, PortDef } from "../types";
+import { CAMERA_DRAW, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOCS, RDK_X_DOWNLOADS } from "../sources";
+import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
 // rdk_x_doc site, which is built from these source files; its accessory list
 // gives "RDK Stereo Camera Module | SmartSens SC230AI, 1/2.8-inch CMOS,
 // rolling shutter, 2MP", and the download page links the datasheet.
-const DOCS =
-  "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current";
-const ACCESSORY_LIST = `${DOCS}/01_Quick_start/accessory.md`;
-const HW_INTRO = `${DOCS}/01_Quick_start/hardware_introduction/rdk_x5.md`;
-const DOWNLOADS = `${DOCS}/01_Quick_start/download.md`;
-const ACCESSORIES = "https://en.d-robotics.cc/accessories";
+const ACCESSORY_LIST = `${RDK_X_DOCS}/01_Quick_start/accessory.md`;
+const HW_INTRO = `${RDK_X_DOCS}/01_Quick_start/hardware_introduction/rdk_x5.md`;
 const DATASHEET =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20Stereo%20Camera%20Module.pdf";
 // Switch Science, a D-Robotics distributor, lists the box contents: "1 x
@@ -22,14 +19,9 @@ const BOX = "https://www.switch-science.com/products/10503";
 // GS130W.
 const PRICE =
   "https://www.waveshare.com/product/ai/boards-kits/d-robotics/rdk-stereo-camera-module.htm";
-// Raspberry Pi's power documentation, for the estimate below.
-const PI_POWER_DOC =
-  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc";
-
 // Estimate. No D-Robotics document gives the module's current, or says how it
 // is fed from its two sockets. Raspberry Pi's "Camera Module | 250 mA" typical
 // draw is assumed for each of the two sensors, one per socket.
-const DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
 
 // "Interface | Dual 22-pin MIPI CSI": the datasheet drawing shows two
 // "0.5mm-22pin" sockets, J1 and J2, one per sensor, and the RDK X5 "provides
@@ -68,8 +60,8 @@ export const rdkStereoCamera: PartDef = {
   sources: [
     ACCESSORY_LIST,
     HW_INTRO,
-    DOWNLOADS,
-    ACCESSORIES,
+    RDK_X_DOWNLOADS,
+    RDK_ACCESSORIES,
     DATASHEET,
     BOX,
     PRICE,
@@ -77,7 +69,7 @@ export const rdkStereoCamera: PartDef = {
   ],
   pins: PORTS.flatMap((p) => [
     portLine(p.id, "3v3", `${p.label} 3V3`, "power-in", {
-      drawMa: DRAW,
+      drawMa: CAMERA_DRAW,
       required: true,
     }),
     portLine(p.id, "gnd", `${p.label} GND`, "ground"),

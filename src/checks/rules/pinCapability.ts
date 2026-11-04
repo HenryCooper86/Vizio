@@ -7,10 +7,9 @@
 // while its jumper still ties it to 5V (I3), and any wire to a pin the board
 // keeps for itself (reserved: ESP32 flash pins, EN, RESET, AREF…), unless a
 // live supply is on it, which power-wrong-place reports (I4: one mistake, one
-// warning). A
-// reserved pin that another position of one of the board's choice settings
-// connects (a switch lever) is reported as not connected, with the setting
-// to change (R11).
+// warning). A reserved pin that another position of one of the board's
+// choice settings connects (a switch lever) is reported as not connected,
+// with the setting to change (R11).
 
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";

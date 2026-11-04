@@ -28,13 +28,13 @@ export function headerPins(spec: HeaderSpec): PinDef[] {
   const { names, power, io, idPrefix = "pin", labelPrefix = "pin" } = spec;
   return names.map((name, i): PinDef => {
     const n = i + 1;
-    const supply = name === "GND" || Object.hasOwn(power, name);
+    const isPower = name === "GND" || Object.hasOwn(power, name);
     const fields: HeaderPinFields =
-      name === "GND" ? { kind: "ground" } : supply ? power[name] : io(n, name);
+      name === "GND" ? { kind: "ground" } : isPower ? power[name] : io(n, name);
     return {
       id: `${idPrefix}${n}`,
       label: `${name} (${labelPrefix} ${n})`,
-      group: spec.group ?? (supply ? "power" : "gpio"),
+      group: spec.group ?? (isPower ? "power" : "gpio"),
       side: n % 2 === 1 ? "left" : "right",
       ...fields,
     };

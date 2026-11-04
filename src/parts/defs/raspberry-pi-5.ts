@@ -151,8 +151,9 @@ const HEADER_PINS = headerPins({
     "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
   },
   io: (n) => {
+    const gpio = HEADER[n - 1];
     // Only the GPIO pins reach here, so this is a GPIO number.
-    const gpio = HEADER[n - 1] as number;
+    if (typeof gpio !== "number") throw new Error(`header pin ${n} is not a GPIO`);
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
     if (gpio === 0 || gpio === 1) return { kind: "reserved" };

@@ -3,7 +3,7 @@
 import { CATALOG } from "../parts/catalog";
 import { cableTypeFor } from "../parts/ports";
 import type { Design } from "../design/types";
-import { findPort } from "../ui/ports";
+import { findPort } from "../design/ports";
 
 export type PartRow = {
   kind: "part" | "cable";

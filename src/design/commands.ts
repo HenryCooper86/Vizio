@@ -1,6 +1,7 @@
 import { getPart } from "../parts/catalog";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
+import type { PinDef } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 
@@ -91,17 +92,12 @@ export function deletePart(d: Design, partId: string): Design {
   });
 }
 
-function pinExists(d: Design, ref: PinRef): boolean {
+/** The pin a reference names, or undefined when the part or pin is gone. */
+function findPinDef(d: Design, ref: PinRef): PinDef | undefined {
   const p = d.parts.find((x) => x.id === ref.part);
   const def = p && getPart(p.type);
-  if (!p || !def) return false;
-  return resolvePins(def, p.settings).some((pin) => pin.id === ref.pin);
-}
-
-function isPortLine(d: Design, ref: PinRef): boolean {
-  const p = d.parts.find((x) => x.id === ref.part);
-  const def = p && getPart(p.type);
-  return !!def && resolvePins(def, p.settings).some((pin) => pin.id === ref.pin && pin.port);
+  if (!p || !def) return undefined;
+  return resolvePins(def, p.settings).find((pin) => pin.id === ref.pin);
 }
 
 const same = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
@@ -115,8 +111,11 @@ export function addWire(
   a: PinRef,
   b: PinRef,
 ): { design: Design; wireId: string | null; atLimit?: true } {
-  if (same(a, b) || !pinExists(d, a) || !pinExists(d, b)) return { design: d, wireId: null };
-  if (isPortLine(d, a) || isPortLine(d, b)) return { design: d, wireId: null }; // ports take cables, not wires
+  if (same(a, b)) return { design: d, wireId: null };
+  const pa = findPinDef(d, a);
+  const pb = findPinDef(d, b);
+  if (!pa || !pb) return { design: d, wireId: null };
+  if (pa.port || pb.port) return { design: d, wireId: null }; // ports take cables, not wires
   if (d.wires.some((w) => (same(w.a, a) && same(w.b, b)) || (same(w.a, b) && same(w.b, a)))) {
     return { design: d, wireId: null };
   }

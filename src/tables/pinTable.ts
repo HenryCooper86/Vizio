@@ -2,11 +2,10 @@
 
 import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import { getPart } from "../parts/catalog";
-import { cableTypeFor } from "../parts/ports";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
-import type { Design, PinRef, PlacedPart, PortRef, Wire } from "../design/types";
-import { findPort } from "../ui/ports";
+import type { Design, PinRef, PlacedPart, Wire } from "../design/types";
+import { cableName, portLabel } from "../design/ports";
 
 export type WireType = "power" | "ground" | "signal";
 export type PinRow =
@@ -76,22 +75,6 @@ function label(d: Design, ref: PinRef): string {
   const p = d.parts.find((x) => x.id === ref.part);
   const pin = pinOf(d, ref);
   return `${p?.name ?? ref.part} · ${pin?.label ?? ref.pin}`;
-}
-
-function portOf(d: Design, ref: PortRef) {
-  return findPort(d, ref)?.port;
-}
-
-function portLabel(d: Design, ref: PortRef): string {
-  const p = d.parts.find((x) => x.id === ref.part);
-  return `${p?.name ?? ref.part} ${portOf(d, ref)?.label ?? ref.port}`;
-}
-
-/** The cable type's name, as the diagram labels the cable. */
-function cableName(d: Design, a: PortRef, b: PortRef): string {
-  const pa = portOf(d, a);
-  const pb = portOf(d, b);
-  return (pa && pb && cableTypeFor(pa.type, pb.type)?.name) || "Cable";
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);

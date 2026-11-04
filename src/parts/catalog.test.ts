@@ -8,6 +8,7 @@ import {
 import {
   defaultSettings,
   resolvePins,
+  type Capability,
   type Figure,
   type PartDef,
   type PinDef,
@@ -230,9 +231,9 @@ describe("part catalog", () => {
     expect(uno.category).toBe("Boards");
 
     const pins = resolvePins(uno, {});
-    const byCap = (cap: string) =>
+    const byCap = (cap: Capability) =>
       pins
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => p.label)
         .sort();
     expect(byCap("pwm")).toEqual(["D10", "D11", "D3", "D5", "D6", "D9"]);
@@ -559,9 +560,9 @@ describe("board facts", () => {
       "GND", "I2S1_SDOUT",
     ]);
 
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       pins
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(3)));
     expect(withCap("i2c-sda")).toEqual([3, 27]);
     expect(withCap("i2c-scl")).toEqual([5, 28]);
@@ -704,9 +705,9 @@ describe("board facts", () => {
       "GND", "I2S0_SDIO",
     ]);
 
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       pins
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(3)));
     // Only the buses on by default: I2C0, UART3 and the two PWM channels.
     expect(withCap("i2c-sda")).toEqual([3]);
@@ -850,9 +851,9 @@ describe("board facts", () => {
       "GND", "I2S0_SDIO",
     ]);
 
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       header
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(3)));
     expect(withCap("i2c-sda")).toEqual([3]);
     expect(withCap("i2c-scl")).toEqual([5]);
@@ -1032,9 +1033,9 @@ describe("board facts", () => {
       "GND", "PCM0_DATA1",
     ]);
 
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       header
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(3)));
     // As shipped, SW6 is on I2C5: I2C5 and I2C4 are on; UART2 is off.
     expect(withCap("i2c-sda")).toEqual([3, 27]);
@@ -1166,9 +1167,9 @@ describe("board facts", () => {
     const labels = pinsOf("rdk-s100").map((p) => p.label);
     expect(new Set(labels).size).toBe(labels.length);
 
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       mcu
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(3)));
     expect(withCap("i2c-sda")).toEqual([5]);
     expect(withCap("i2c-scl")).toEqual([7]);
@@ -1313,9 +1314,9 @@ describe("board facts", () => {
       expect(p.caps, p.id).toContain("pwm");
       expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 12, estimate: false });
     }
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       io
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => p.label.replace(/ \(pin \d+\)$/, ""));
     expect(withCap("analog")).toEqual(["GP26", "GP27", "GP28"]);
     expect(withCap("i2c-sda")).toEqual(["GP4"]);
@@ -1417,9 +1418,9 @@ describe("board facts", () => {
       expect(p.caps, p.id).toContain("pwm");
       expect(fig(p.maxCurrentMa), p.id).toEqual({ value: 20, estimate: true });
     }
-    const withCap = (cap: string) =>
+    const withCap = (cap: Capability) =>
       io
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => Number(p.id.slice(4)))
         .sort((a, b) => a - b);
     // ADC1 channels only: ADC2 can't be read while Wi-Fi is on.
@@ -1494,9 +1495,9 @@ describe("board facts", () => {
     ]);
     expect(pins).toHaveLength(30);
 
-    const byCap = (cap: string) =>
+    const byCap = (cap: Capability) =>
       pins
-        .filter((p) => p.caps?.includes(cap as never))
+        .filter((p) => p.caps?.includes(cap))
         .map((p) => p.label)
         .sort();
     expect(byCap("pwm")).toEqual(["D10", "D11", "D3", "D5", "D6", "D9"]);

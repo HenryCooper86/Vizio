@@ -96,8 +96,9 @@ export function buildNets(d: Design): Net[] {
     for (const k of ends) wired.add(k);
     if (ends.length === 2) union(ends[0], ends[1]);
   }
+  const byId = new Map(infos.map((p) => [p.id, p]));
   const lineDefs = (r: { part: string; port: string }) =>
-    (infos.find((p) => p.id === r.part)?.pins ?? []).filter(
+    (byId.get(r.part)?.pins ?? []).filter(
       (pin) => pin.port?.id === r.port,
     );
   const portLines = (r: { part: string; port: string }) => {
@@ -112,7 +113,7 @@ export function buildNets(d: Design): Net[] {
     const lb = portLines(c.b);
     const da = lineDefs(c.a);
     const takes = (r: { part: string; port: string }) => {
-      const p = infos.find((x) => x.id === r.part);
+      const p = byId.get(r.part);
       return !!p && takesPower(p.pins, p.def.ties, r.port);
     };
     const groundOnly = takes(c.a) && takes(c.b);

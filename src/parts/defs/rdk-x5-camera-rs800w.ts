@@ -1,16 +1,13 @@
 import { portLine } from "../ports";
-import type { Figure, PartDef, PortDef } from "../types";
+import { CAMERA_DRAW, ECB_FX, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOCS, RDK_X_DOWNLOADS } from "../sources";
+import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
 // rdk_x_doc site, which is built from these source files; the download page
 // links the camera's datasheet, and the accessories page names it
 // "RDK X5 Camera RS800W", "8M / Rolling Shutter".
-const DOCS =
-  "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current";
-const HW_INTRO = `${DOCS}/01_Quick_start/hardware_introduction/rdk_x5.md`;
-const DOWNLOADS = `${DOCS}/01_Quick_start/download.md`;
-const ACCESSORIES = "https://en.d-robotics.cc/accessories";
+const HW_INTRO = `${RDK_X_DOCS}/01_Quick_start/hardware_introduction/rdk_x5.md`;
 const DATASHEET =
   "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20X5%20Camera%20Module.pdf";
 // Switch Science, a D-Robotics distributor, lists the box contents: "1 x
@@ -23,17 +20,10 @@ const BOX = "https://www.switch-science.com/products/10502";
 // rate of 1.1216 USD per euro (2 November 2026).
 const PRICE =
   "https://www.kubii.com/en/cameras-sensors/4841-camera-module-for-rdk-x5-3272496324169.html";
-const FX =
-  "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/eurofxref-graph-usd.en.html";
-// Raspberry Pi's power documentation, for the estimate below.
-const PI_POWER_DOC =
-  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc";
-
 // Estimate. No D-Robotics document gives the camera's current. Raspberry Pi's
 // power documentation gives "Camera Module | 250 mA" as the typical draw of
 // its camera modules, whose v2 uses the same Sony IMX219 sensor; the same is
 // assumed here.
-const DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
 
 // The datasheet's dimension drawing shows a 15-pin connector on the camera
 // (pins 1 to 15) with the ribbon fitted, and the board end is the X5's 22-pin
@@ -70,17 +60,17 @@ export const rdkX5CameraRs800w: PartDef = {
   priceUsd: 23, // Kubii, €24.95 incl. VAT (see PRICE)
   sources: [
     HW_INTRO,
-    DOWNLOADS,
-    ACCESSORIES,
+    RDK_X_DOWNLOADS,
+    RDK_ACCESSORIES,
     DATASHEET,
     BOX,
     PRICE,
-    FX,
+    ECB_FX,
     PI_POWER_DOC,
   ],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
-      drawMa: DRAW,
+      drawMa: CAMERA_DRAW,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

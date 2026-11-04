@@ -25,6 +25,8 @@ const LM1117 = "https://www.ti.com/lit/ds/symlink/lm1117.pdf";
 // "Operating Voltage 5 V" (store tech specs). The ATmega328P runs at 5 V, so
 // every I/O pin is a 5 V logic pin and accepts 5 V signals.
 const LOGIC: Figure = { value: 5, source: STORE };
+// The same store spec gives the 5 V rail's voltage.
+const VOLTS_5V: Figure = { value: 5, source: STORE };
 
 // "MAXIMUM current per I/O pin is 20mA" (official pinout).
 const IO_MAX: Figure = { value: 20, source: PINOUT };
@@ -145,7 +147,7 @@ function nanoPins(s: SettingValues): PinDef[] {
       kind: "power-rail",
       group: "power",
       side: "left",
-      volts: LOGIC,
+      volts: VOLTS_5V,
       maxCurrentMa: s.usb ? USB_5V_BUDGET : VIN_5V_BUDGET,
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
