@@ -895,6 +895,44 @@ describe("too-much-current: the Uno's 3.3V counts against its 5V on VIN (A19)", 
     expect(found).toHaveLength(1);
     expect(found[0].what).toMatch(/more than Arduino Uno R3's 3\.3V can supply\.$/);
   });
+
+  // Fix round 1: a 3.3V rail over its own budget still takes at least its
+  // 50 mA out of 5V. Its loads are named only in 3.3V's own warning; 5V's
+  // warning names the rail itself.
+  it("a 3.3V rail over its own budget still counts its 50 mA against 5V", () => {
+    const { b, uno, five } = onVin(null);
+    const esp = b.add("esp32-devkitc", { usb: false });
+    b.wire([esp, "3v3"], [uno, "3v3"]);
+    b.wire([esp, "gnd1"], [uno, "gnd3"]);
+    const found = ofRule(b.design, "too-much-current");
+    // Warnings on one rule come in part-id order, so sort by text.
+    expect(
+      found
+        .map((w) => ({
+          what: w.what,
+          why: w.why,
+          fix: w.fix,
+          parts: w.parts,
+          estimate: w.estimate,
+        }))
+        .sort((x, y) => x.what.localeCompare(y.what)),
+    ).toEqual([
+      {
+        what: "ESP32 DevKitC's 3V3 can draw up to about 250 mA, more than Arduino Uno R3's 3.3V can supply.",
+        why: "Arduino Uno R3's 3.3V can supply only 50 mA, and drawing more may make parts reset or damage Arduino Uno R3.",
+        fix: "Power ESP32 DevKitC from its own supply that can give at least about 250 mA, and join its ground to Arduino Uno R3's GND.",
+        parts: [uno, esp],
+        estimate: true,
+      },
+      {
+        what: "Test 5 V load's VCC and Arduino Uno R3's 3.3V can draw up to 160 mA together, more than Arduino Uno R3's 5V can supply.",
+        why: "Arduino Uno R3's 5V can supply about 120 mA, including what its 3.3V gives out, and drawing more may make parts reset or damage Arduino Uno R3.",
+        fix: "Power Test 5 V load from its own supply that can give at least 110 mA, and join its ground to Arduino Uno R3's GND.",
+        parts: [uno, five],
+        estimate: true,
+      },
+    ]);
+  });
 });
 
 // A27: Arduino's power guide allows power into the 5V pin only "if no

@@ -7,9 +7,10 @@
 // chain runs through it, are one servo's draw.
 //
 // A rail a regulator makes from the source (`fedFrom`: the Uno's 3.3V, made
-// from its 5V off USB) adds its loads to the source's, as long as the rail is
-// within its own budget: over it, the rail's own warning already names them,
-// so each load is reported once (A19).
+// from its 5V off USB) adds its loads to the source's while it is within its
+// own budget. Over it, the rail adds its budget (all it can take) under its
+// own name, since its warning already names its loads: each load is named
+// once, and the source still counts the rail (A19).
 //
 // Separately, per socket: a port line with `lineMaxMa` (each of the S100
 // camera board's GMSL sockets) can carry only that much to the part on its
@@ -170,14 +171,19 @@ const drawOf = (loads: NetPin[]) =>
 
 /**
  * Rails of the source's part made from the source (`fedFrom`), each the only
- * source on its own net and within its own budget, with their loads.
+ * source on its own net, with what they take from the source. A rail within
+ * its own budget passes on its loads, named. A rail over it passes on only
+ * its budget (it can't give more), as a stand-in for the rail itself: its
+ * loads are named in its own warning, so each load is named once, but the
+ * source still counts what the rail takes.
  */
 function fedRails(
   ctx: RuleContext,
   src: NetPin,
-): { rail: NetPin; net: Net; loads: NetPin[] }[] {
+): { net: Net; rail: NetPin; loads: NetPin[]; standIn?: NetPin }[] {
   const feeds = tieGroup(ctx, src.ref.part, src.def.id);
-  const out: { rail: NetPin; net: Net; loads: NetPin[] }[] = [];
+  const out: { net: Net; rail: NetPin; loads: NetPin[]; standIn?: NetPin }[] =
+    [];
   for (const pin of pinsOfPart(ctx, src.ref.part)) {
     if (!pin.fedFrom || !feeds.includes(pin.fedFrom)) continue;
     const key = pinKey({ part: src.ref.part, pin: pin.id });
@@ -185,8 +191,16 @@ function fedRails(
     const fed = net && supplyOf(ctx, net);
     if (!net || !fed || fed.src.ref.part !== src.ref.part) continue;
     if (!tieGroup(ctx, src.ref.part, pin.id).includes(fed.src.def.id)) continue;
-    if (drawOf(fed.loads) > fed.budget.value) continue;
-    if (fed.loads.length) out.push({ rail: fed.src, net, loads: fed.loads });
+    if (!fed.loads.length) continue;
+    if (drawOf(fed.loads) <= fed.budget.value) {
+      out.push({ net, rail: fed.src, loads: fed.loads });
+      continue;
+    }
+    const standIn: NetPin = {
+      ...fed.src,
+      def: { ...fed.src.def, drawMa: fed.budget },
+    };
+    out.push({ net, rail: fed.src, loads: [standIn], standIn });
   }
   return out;
 }
@@ -307,9 +321,13 @@ export const tooMuchCurrent: Rule = (ctx) => {
       : "";
     // Move the fewest, heaviest loads to their own supply, until what stays
     // fits the budget. Loads fed through a cable get the fix on their feed.
-    const heaviest = [...loads].sort(
-      (a, b) => b.def.drawMa!.value - a.def.drawMa!.value,
-    );
+    // A rail's stand-in isn't a part to move: its own warning has the fix.
+    const standIns = new Set(fed.flatMap((f) => f.standIn ?? []));
+    const heaviest = loads
+      .filter((p) => !standIns.has(p))
+      .sort((a, b) => b.def.drawMa!.value - a.def.drawMa!.value);
+    // Only rails over their own budget: their own warnings cover it.
+    if (!heaviest.length) continue;
     const moved: NetPin[] = [];
     let left = total;
     for (const p of heaviest) {
