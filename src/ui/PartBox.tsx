@@ -23,6 +23,8 @@ const C = {
   warning: "#D9731A",
 };
 const RADIUS = 4;
+/** The dash of a pin or port waiting for its other end (focus is solid). */
+const PENDING_DASH = "2 2";
 const NAME_SIZE = 13;
 const SUB_SIZE = 10.5;
 // The icon tile in the header's top-left corner; the name starts after it.
@@ -222,16 +224,19 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
           tabIndex: tabStop === pos.pin ? 0 : -1,
           role: "button",
           "aria-label": `${part.name}, pin ${label}`,
-          "aria-pressed": pending,
+          // Only the pin waiting for its other end is a pressed toggle.
+          "aria-pressed": pending ? true : undefined,
         };
         return (
           <g key={pos.pin} data-pin={`${part.id}:${pos.pin}`} data-reserved={reserved ? "true" : undefined}
             data-pending={pending ? "true" : undefined} data-target={target ? "true" : undefined} {...a11y}>
             {interaction && (
               // Focus, pending and drop-target ring; CSS styles it on focus.
+              // Pending is dashed, so it never reads as the solid focus ring.
               <circle className="pin-ring" cx={pos.x} cy={pos.y} r={7}
                 fill={target ? C.accent : "none"} fillOpacity={target ? 0.2 : undefined}
-                stroke={pending || target ? C.accent : "none"} strokeWidth={2} />
+                stroke={pending || target ? C.accent : "none"} strokeWidth={2}
+                strokeDasharray={pending ? PENDING_DASH : undefined} />
             )}
             <circle cx={pos.x} cy={pos.y} r={8} fill="transparent" />
             <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? "#ECEFF1" : C.fill}
@@ -252,11 +257,17 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
           role: "button",
           tabIndex: 0,
           "aria-label": `${portDef.label} port`,
-          "aria-pressed": pending,
+          "aria-pressed": pending ? true : undefined,
         };
         return (
           <g key={pos.port} data-port={`${part.id}:${pos.port}`} data-pending={pending ? "true" : undefined}
             data-target={target ? "true" : undefined} {...a11y}>
+            {pending && (
+              // A dashed outline around the pill: its own look, apart from focus.
+              <rect className="port-pending" x={pos.x - pos.w / 2 - 3} y={pos.y - PORT_PILL_H - 3} width={pos.w + 6}
+                height={PORT_PILL_H + 6} rx={PORT_PILL_H / 2 + 3} fill="none" stroke={C.accent} strokeWidth={1.5}
+                strokeDasharray={PENDING_DASH} pointerEvents="none" />
+            )}
             <rect className="port-pill" x={pos.x - pos.w / 2} y={pos.y - PORT_PILL_H} width={pos.w}
               height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={target ? C.accent : C.fill}
               fillOpacity={target ? 0.2 : undefined}

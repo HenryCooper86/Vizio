@@ -16,7 +16,8 @@ describe("library", () => {
   it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
-    const headings = within(lib).getAllByRole("heading", { level: 3 }).map((h) => h.textContent);
+    // A56: the category headings sit under the page's h1, so they are h2s.
+    const headings = within(lib).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"]);
   });
 
@@ -72,6 +73,28 @@ describe("library", () => {
   });
 });
 
+describe("library drawer (A55)", () => {
+  it("focuses the search on open, closes on Escape and gives focus back to Parts", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const parts = screen.getByRole("button", { name: "Parts" });
+    await userEvent.click(parts);
+    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    expect(lib).toHaveClass("is-open");
+    expect(within(lib).getByRole("searchbox", { name: "Search parts" })).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(lib).not.toHaveClass("is-open");
+    expect(parts).toHaveFocus();
+  });
+
+  it("gives focus back to Parts when closed with its button", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const parts = screen.getByRole("button", { name: "Parts" });
+    await userEvent.click(parts);
+    await userEvent.click(screen.getByRole("button", { name: "Close parts" }));
+    expect(parts).toHaveFocus();
+  });
+});
+
 describe("keyboard", () => {
   async function addOne() {
     const lib = screen.getByRole("complementary", { name: "Parts library" });
@@ -109,16 +132,29 @@ describe("top bar", () => {
   it("holds the zoom controls: zoom in and out, reset to 100% and fit", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const bar = screen.getByRole("banner");
-    const level = () => within(bar).getByRole("button", { name: "Reset zoom to 100%" }).textContent;
+    const level = () => within(bar).getByRole("button", { name: /reset to 100%/ }).textContent;
     expect(level()).toBe("100%");
     await userEvent.click(within(bar).getByRole("button", { name: "Zoom in" }));
     expect(parseInt(level()!)).toBeGreaterThan(100);
-    await userEvent.click(within(bar).getByRole("button", { name: "Reset zoom to 100%" }));
+    await userEvent.click(within(bar).getByRole("button", { name: /reset to 100%/ }));
     expect(level()).toBe("100%");
     await userEvent.click(within(bar).getByRole("button", { name: "Zoom out" }));
     expect(parseInt(level()!)).toBeLessThan(100);
     await userEvent.click(within(bar).getByRole("button", { name: "Fit to content" }));
     expect(level()).toBe("100%"); // jsdom has no layout size, so fit lands on 100%
+  });
+
+  // A65: the zoom level is in the button's name, and changes are announced.
+  it("names the zoom level and announces changes politely", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const bar = screen.getByRole("banner");
+    expect(within(bar).getByRole("button", { name: "Zoom 100%, reset to 100%" })).toBeInTheDocument();
+    const live = bar.querySelector("[data-zoom-announce]")!;
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveTextContent("");
+    await userEvent.click(within(bar).getByRole("button", { name: "Zoom in" }));
+    expect(within(bar).getByRole("button", { name: "Zoom 125%, reset to 100%" })).toBeInTheDocument();
+    expect(live).toHaveTextContent("Zoom 125%");
   });
 
   it("shows a short ✓ Saved that still reads in full to a screen reader", () => {

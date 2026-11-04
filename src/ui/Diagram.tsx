@@ -175,20 +175,43 @@ export function Diagram(props: DiagramProps) {
   // same design opens as a shared (read-only) view or comes back from one.
   useLayoutEffect(fit, [design.id, readOnly, fit]);
 
-  useEffect(() => {
+  // The middle of the view moves when the view does, and when the canvas is resized.
+  const reportCenter = useCallback(() => {
     const s = size();
-    propsRef.current.onCenterChange?.(screenToCanvas(view, { x: s.w / 2, y: s.h / 2 }));
-  }, [view, size]);
+    propsRef.current.onCenterChange?.(screenToCanvas(viewRef.current, { x: s.w / 2, y: s.h / 2 }));
+  }, [size]);
+  useEffect(reportCenter, [view, reportCenter]);
+  useEffect(() => {
+    const el = svgRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(reportCenter);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [reportCenter]);
 
-  // A change we didn't ask for (undo, redo, load) during a drag ends the drag.
-  // Layout effect: it runs before the browser can deliver the next pointer event.
+  // A change we didn't ask for during a drag: one that leaves the dragged part
+  // as it was (a card's draft committed as this press unmounted the card)
+  // carries on from the new design; anything else (undo, redo, load) ends the
+  // drag. Layout effect: it runs before the browser can deliver the next pointer event.
   useLayoutEffect(() => {
     const g = gesture.current;
-    if (g?.kind === "move" && design !== g.expected) {
-      gesture.current = null;
-      setDragging(false);
+    if (g?.kind !== "move" || design === g.expected) return;
+    const dragged = (d: Design) => d.parts.find((p) => p.id === g.partId);
+    const part = dragged(design);
+    if (design.id === g.expected.id && part && part === dragged(g.expected)) {
+      g.startDesign = g.moved ? movePart(design, g.partId, g.origin) : design;
+      g.expected = design;
+      return;
     }
+    gesture.current = null;
+    setDragging(false);
   }, [design]);
+
+  // A wire or cable waiting for its second end loses it when that pin or port goes away (undo, another tab).
+  useEffect(() => {
+    const first = pendingRef.current;
+    if (first && !endPoint(design, first)) setPending(null);
+  }, [design, setPending]);
 
   // React's onWheel is passive, so it can't stop the page from scrolling.
   useEffect(() => {
@@ -196,6 +219,8 @@ export function Diagram(props: DiagramProps) {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      // Mid-gesture the view stays put: a drag measures from the view it started in.
+      if (gesture.current) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)));
     };
@@ -226,10 +251,11 @@ export function Diagram(props: DiagramProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (e.defaultPrevented) return; // a menu, drawer or field already took it
         if (gesture.current) {
           e.preventDefault();
           cancelGesture();
-        } else if (pendingRef.current) {
+        } else if (pendingRef.current && !isTypingTarget(e.target)) {
           e.preventDefault();
           setAnnouncement(pendingRef.current.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
           setPending(null);

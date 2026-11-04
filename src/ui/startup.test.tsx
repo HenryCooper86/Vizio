@@ -1,12 +1,13 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { StrictMode } from "react";
+import { StrictMode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
 import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened, storeFor } from "../storage/store";
 import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
+import { DesignsDialog } from "./DesignsDialog";
 
 beforeEach(() => localStorage.clear());
 
@@ -99,6 +100,17 @@ describe("startup", () => {
     }
   });
 
+  // A76: until the link has decoded there's only a blank placeholder, so no
+  // banner and no copy button to save it with.
+  it("shows the shared banner only once the design has decoded", async () => {
+    const { d, hash } = await sharedHash();
+    render(<App getHash={() => hash} clearHash={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Make my own copy" })).toBeNull();
+    expect(screen.getByLabelText("Design name")).toHaveAttribute("readonly");
+    fireEvent.click(await screen.findByRole("button", { name: "Make my own copy" }));
+    expect(listDesigns().map((x) => x.name)).toEqual([d.name]);
+  });
+
   it("make my own copy saves a new design and the original id is untouched", async () => {
     const { d, hash } = await sharedHash();
     const clearHash = vi.fn();
@@ -178,6 +190,36 @@ describe("designs dialog", () => {
     expect(listDesigns().map((d) => d.name)).toEqual(["Obstacle-avoiding car"]);
   });
 
+  // A79: Escape in the field is the field's; the dialog's own cancel doesn't run.
+  it("Escape in the rename field stops the dialog's cancel", async () => {
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Rename Obstacle-avoiding car" }));
+    const field = screen.getByLabelText("New name");
+    const e = createEvent.keyDown(field, { key: "Escape" });
+    fireEvent(field, e);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  // A81: focus moves into the confirm, and back to the list after it.
+  it("moves focus into the delete confirm and back to the list", async () => {
+    const other = newDesign("Other");
+    saveDesign(other);
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete Other" }));
+    const confirm = within(dlg).getByRole("group", { name: "Confirm delete" });
+    expect(within(confirm).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await userEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(within(dlg).getByRole("button", { name: "Delete Other" })).toHaveFocus();
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete Other" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    expect(loadDesign(other.id)).toBeNull();
+    expect(within(dlg).getByRole("button", { name: "Open Obstacle-avoiding car" })).toHaveFocus();
+  });
+
   it("deleting the open design closes the dialog and puts focus back on Designs", async () => {
     const other = newDesign("Other");
     saveDesign(other);
@@ -208,7 +250,86 @@ describe("designs dialog", () => {
   });
 });
 
+describe("designs dialog closing (A80)", () => {
+  // jsdom has no dialog methods; these behave like a browser's: close() fires "close".
+  beforeEach(() => {
+    Object.assign(HTMLDialogElement.prototype, {
+      showModal(this: HTMLDialogElement) {
+        this.setAttribute("open", "");
+      },
+      close(this: HTMLDialogElement) {
+        if (!this.hasAttribute("open")) return;
+        this.removeAttribute("open");
+        this.dispatchEvent(new Event("close"));
+      },
+    });
+  });
+  afterEach(() => {
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).showModal;
+    delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
+  });
+
+  function Harness(p: { onClose(): void; onOpenDesign?(): boolean }) {
+    const [open, setOpen] = useState(true);
+    return (
+      <DesignsDialog
+        open={open}
+        currentId="none"
+        onOpenDesign={p.onOpenDesign ?? (() => true)}
+        onRenameCurrent={() => {}}
+        onDeletedCurrent={() => {}}
+        onNotice={() => {}}
+        onClose={() => {
+          p.onClose();
+          setOpen(false);
+        }}
+      />
+    );
+  }
+
+  it("calls onClose once for the Close button", async () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onClose once for Escape (the dialog's cancel, then its close)", () => {
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    const dlg = screen.getByRole("dialog", { name: "Designs" }) as HTMLDialogElement;
+    const cancel = new Event("cancel", { cancelable: true });
+    act(() => {
+      dlg.dispatchEvent(cancel);
+      if (!cancel.defaultPrevented) dlg.close();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls onClose once after opening a design", async () => {
+    saveDesign(newDesign("Other"));
+    const onClose = vi.fn();
+    render(<Harness onClose={onClose} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open Other" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("share", () => {
+  // A82: the polite region is there before its text, so the text is announced.
+  it("announces Link copied in a region that was already mounted", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    render(<App {...noHash} />);
+    const region = document.querySelector("[data-notices]")!;
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveTextContent("");
+    await userEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(document.querySelector("[data-notices]")).toBe(region);
+    expect(region).toHaveTextContent("Link copied");
+  });
+
   it("copies a link", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });

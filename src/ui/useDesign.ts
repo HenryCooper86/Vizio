@@ -54,8 +54,15 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   const historyRef = useRef(history);
   const dragBase = useRef<Design | null>(null);
   const [selection, select] = useState<Selection>(null);
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const [saveState, setSaveStateRaw] = useState<SaveState>("saved");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  // The last status that wasn't "saving", for a drag to show while it holds the save back.
+  const settled = useRef<{ state: SaveState; message: string | null }>({ state: "saved", message: null });
+  const setSaveState = useCallback((state: SaveState, message: string | null = null) => {
+    if (state !== "saving") settled.current = { state, message };
+    setSaveStateRaw(state);
+    setSaveMessage(message);
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [readOnly, setReadOnly] = useState(opts.readOnly ?? false);
   const readOnlyRef = useRef(readOnly);
@@ -85,9 +92,8 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     timer.current = null;
     if (!updateUi) return;
     setConflictState(c);
-    setSaveState("error");
-    setSaveMessage(c === "deleted" ? DELETED_MESSAGE : CONFLICT_MESSAGE);
-  }, []);
+    setSaveState("error", c === "deleted" ? DELETED_MESSAGE : CONFLICT_MESSAGE);
+  }, [setSaveState]);
 
   const saveNow = useCallback((updateUi: boolean) => {
     if (timer.current) clearTimeout(timer.current);
@@ -104,14 +110,9 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     dirty.current = !result.ok; // a failed save stays due (a drag's too), so another tab's save can't replace it
     if (result.ok && result.updatedAt) base.current = result.updatedAt;
     if (!updateUi) return;
-    if (result.ok) {
-      setSaveState("saved");
-      setSaveMessage(null);
-    } else {
-      setSaveState("error");
-      setSaveMessage(result.message);
-    }
-  }, [enterConflict]);
+    if (result.ok) setSaveState("saved");
+    else setSaveState("error", result.message);
+  }, [enterConflict, setSaveState]);
 
   const scheduleSave = useCallback(() => {
     if (readOnlyRef.current) return;
@@ -120,7 +121,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     if (conflictRef.current) return; // the status keeps showing the conflict
     setSaveState("saving");
     timer.current = setTimeout(() => saveNow(true), SAVE_DEBOUNCE_MS);
-  }, [saveNow]);
+  }, [saveNow, setSaveState]);
 
   /** Save now if anything is waiting, including a drag in progress. */
   const flush = useCallback(
@@ -166,12 +167,16 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       if (readOnlyRef.current) return;
       const h = historyRef.current;
       if (!dragBase.current) dragBase.current = h.present;
-      // Hold any pending save until the drag ends; commit reschedules it.
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = null;
+      // Hold any pending save until the drag ends; commit reschedules it (and
+      // says "Saving…" again). Meanwhile the status is the last settled one.
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        setSaveState(settled.current.state, settled.current.message);
+      }
       setHistory({ ...h, present: next });
     },
-    [setHistory],
+    [setHistory, setSaveState],
   );
 
   const commit = useCallback(() => {
@@ -232,10 +237,9 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       setHistory(createHistory(d));
       select(null);
       setSaveState("saved");
-      setSaveMessage(null);
       return { ok: true };
     },
-    [flush, setHistory],
+    [flush, setHistory, setSaveState],
   );
 
   /** Save any pending change now (before the app replaces the design). */
@@ -284,11 +288,10 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
         return s;
       });
       setSaveState("saved");
-      setSaveMessage(null);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [enterConflict, setHistory]);
+  }, [enterConflict, setHistory, setSaveState]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

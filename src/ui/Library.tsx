@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CATALOG, searchParts } from "../parts/catalog";
 import type { Category, PartDef } from "../parts/types";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";
@@ -16,6 +16,11 @@ type Props = {
 
 export function Library({ open, onClose, onAdd, disabledReason }: Props) {
   const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  // Opening the drawer puts the maker in its search box.
+  useEffect(() => {
+    if (open) search.current?.focus();
+  }, [open]);
   const groups = useMemo(() => {
     const parts: PartDef[] = query.trim() ? searchParts(query) : CATALOG;
     return CATEGORY_ORDER.map((c) => ({ category: c, parts: parts.filter((p) => p.category === c) })).filter(
@@ -24,9 +29,18 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
   }, [query]);
 
   return (
-    <aside className={`library${open ? " is-open" : ""}`} aria-label="Parts library">
+    <aside
+      className={`library${open ? " is-open" : ""}`}
+      aria-label="Parts library"
+      onKeyDown={(e) => {
+        if (!open || e.key !== "Escape") return;
+        e.preventDefault(); // handled: the diagram leaves a waiting wire alone
+        onClose();
+      }}
+    >
       <div className="library-head">
         <input
+          ref={search}
           type="search"
           className="library-search"
           aria-label="Search parts"
@@ -42,7 +56,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
         {groups.length === 0 && <p className="empty">No parts match “{query}”.</p>}
         {groups.map((g) => (
           <section key={g.category}>
-            <h3>{g.category}</h3>
+            <h2>{g.category}</h2>
             <ul>
               {g.parts.map((p) => (
                 <li key={p.id}>

@@ -71,7 +71,7 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
         {badgeText(problems, todos)}
       </button>
       {open && (
-        <section id={listId} className="warn-list" role="region" aria-label="Warnings">
+        <section id={listId} className="warn-list" aria-label="Warnings">
           {calm ? (
             <p className="warn-none">No problems found.</p>
           ) : (

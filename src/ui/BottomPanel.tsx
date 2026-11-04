@@ -79,8 +79,13 @@ export function BottomPanel(p: Props) {
   const onMove = (e: PointerEvent) => {
     if (drag.current) resize(drag.current.h + (drag.current.y - e.clientY));
   };
-  const onUp = () => {
+  const onUp = (e: PointerEvent<HTMLDivElement>) => {
     drag.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* capture already gone */
+    }
   };
   const onTabKey = (e: KeyboardEvent) => {
     const i = TABS.findIndex((t) => t.id === tab);

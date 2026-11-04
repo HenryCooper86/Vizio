@@ -207,6 +207,33 @@ describe("opening another design while saving fails (A60)", () => {
   });
 });
 
+describe("the save status during a drag (A61)", () => {
+  it("shows the settled status while a drag holds the save, and Saving… again on release", () => {
+    const { result, initial } = setup();
+    const renamed = renameDesign(initial, "Renamed");
+    act(() => result.current.apply(renamed));
+    expect(result.current.saveState).toBe("saving");
+    act(() => result.current.preview(moved(renamed, 10)));
+    expect(result.current.saveState).toBe("saved");
+    act(() => result.current.commit());
+    expect(result.current.saveState).toBe("saving");
+    later();
+    expect(result.current.saveState).toBe("saved");
+  });
+
+  it("keeps showing a failed save during the drag", () => {
+    const store = { saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: false, message: "Nope." })) };
+    const { result } = renderHook(() => useDesign(obstacleCar(), { store }));
+    act(() => result.current.apply(renameDesign(result.current.design, "Renamed")));
+    later();
+    expect(result.current.saveState).toBe("error");
+    act(() => result.current.apply(renameDesign(result.current.design, "Again")));
+    act(() => result.current.preview(moved(result.current.design, 10)));
+    expect(result.current.saveState).toBe("error");
+    expect(result.current.saveMessage).toBe("Nope.");
+  });
+});
+
 describe("flushing when the page is hidden (A64)", () => {
   function hide() {
     const was = Object.getOwnPropertyDescriptor(document, "visibilityState");

@@ -215,6 +215,55 @@ describe("pan and zoom", () => {
     expect(viewportOf(container).zoom).toBe(0.25);
   });
 
+  // A62: the wheel waits while a gesture is under way, so a dragged part doesn't jump.
+  it("ignores the wheel during a drag", () => {
+    const { container, svg, props, design } = setup();
+    const uno = partOf(design, "arduino-uno-r3");
+    const v0 = viewportOf(container);
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(320, 300));
+    fireEvent.wheel(svg, { deltaY: -400, clientX: 320, clientY: 300 });
+    expect(viewportOf(container)).toEqual(v0);
+    fireEvent.pointerMove(svg, ptr(340, 300));
+    const last = vi.mocked(props.onPreview).mock.lastCall![0].parts.find((p) => p.id === uno.id)!;
+    expect(last.x).toBe(uno.x + 40);
+    fireEvent.pointerUp(svg, ptr(340, 300));
+    fireEvent.wheel(svg, { deltaY: -400, clientX: 320, clientY: 300 });
+    expect(viewportOf(container).zoom).toBeGreaterThan(v0.zoom);
+  });
+
+  // A63: a resized canvas reports its new middle, for placing new parts.
+  it("reports the middle of the view again when the canvas is resized", () => {
+    const observers: { cb: ResizeObserverCallback; el?: Element }[] = [];
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        cb: ResizeObserverCallback;
+        constructor(cb: ResizeObserverCallback) {
+          this.cb = cb;
+          observers.push({ cb });
+        }
+        observe(el: Element) {
+          observers.find((o) => o.cb === this.cb)!.el = el;
+        }
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    try {
+      const onCenterChange = vi.fn();
+      const { container, svg } = setup({ onCenterChange });
+      const o = observers.find((x) => x.el === svg)!;
+      expect(o).toBeTruthy();
+      svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 800, height: 600, right: 800, bottom: 600, x: 0, y: 0, toJSON() {} }) as DOMRect;
+      act(() => o.cb([], {} as ResizeObserver));
+      const v = viewportOf(container);
+      expect(onCenterChange).toHaveBeenLastCalledWith({ x: (400 - v.x) / v.zoom, y: (300 - v.y) / v.zoom });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("dragging empty space pans without changing the selection", () => {
     const { container, svg, props } = setup();
     const v0 = viewportOf(container);
@@ -341,7 +390,7 @@ describe("in the app", () => {
       const t = partEl(r.container, uno.id).getAttribute("transform")!;
       return t;
     };
-    return { ...r, svg, uno, pos };
+    return { ...r, svg, uno, pos, design };
   }
 
   it("a drag is one undo step", async () => {
@@ -367,6 +416,22 @@ describe("in the app", () => {
     expect(pos()).toBe(start);
     fireEvent.pointerUp(svg, ptr(360, 340));
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+
+  // A71: pressing another part unmounts the open card, which commits its
+  // draft; that change doesn't touch the pressed part, so its drag goes on.
+  it("a card's draft committed by pressing another part doesn't cancel that part's drag", () => {
+    const { container, svg, uno, pos, design } = appSetup();
+    const driver = partOf(design, "l298n");
+    fireEvent.pointerDown(bodyOf(container, driver.id), ptr(600, 300));
+    fireEvent.pointerUp(bodyOf(container, driver.id), ptr(600, 300));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Motor board" } });
+    fireEvent.pointerDown(bodyOf(container, uno.id), ptr(300, 300));
+    fireEvent.pointerMove(svg, ptr(320, 300));
+    fireEvent.pointerMove(svg, ptr(360, 340));
+    fireEvent.pointerUp(svg, ptr(360, 340));
+    expect(pos()).toBe(`translate(${uno.x + 60} ${uno.y + 40})`);
+    expect(within(partEl(container, driver.id) as unknown as HTMLElement).getByText("Motor board")).toBeInTheDocument();
   });
 
   it("undo during a drag ends the drag", async () => {

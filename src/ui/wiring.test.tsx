@@ -102,6 +102,80 @@ describe("keyboard wiring", () => {
     expect(undoBtn()).toBeDisabled();
   });
 
+  // A66: the pending ring is dashed, so it doesn't read as the (solid) focus ring.
+  it("draws the pending ring dashed", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    expect(pinEl(container, uno.id, "d9").querySelector(".pin-ring")).toHaveAttribute("stroke-dasharray");
+    expect(pinEl(container, uno.id, "d8").querySelector(".pin-ring")).not.toHaveAttribute("stroke-dasharray");
+  });
+
+  // A70: only the waiting pin is a pressed toggle; the others are plain buttons.
+  it("puts aria-pressed on the pending pin only", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    expect(container.querySelectorAll("[data-pin][aria-pressed]")).toHaveLength(0);
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("aria-pressed", "true");
+    expect(container.querySelectorAll("[data-pin][aria-pressed]")).toHaveLength(1);
+  });
+
+  // A67: Escape in a text field belongs to the field, not to the pending wire.
+  it("Escape in a text field leaves the pending wire waiting", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    fireEvent.keyDown(screen.getByLabelText("Design name"), { key: "Escape" });
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("data-pending", "true");
+  });
+
+  // A89: Escape that closes the Export menu stops there.
+  it("Escape that closes the Export menu leaves the pending wire waiting", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("data-pending", "true");
+  });
+
+  // A89: an Escape something else already handled (preventDefault) isn't the diagram's.
+  it("ignores an Escape that was already handled", async () => {
+    const user = userEvent.setup();
+    const { container, uno } = appSetup();
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    e.preventDefault();
+    act(() => {
+      window.dispatchEvent(e);
+    });
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("data-pending", "true");
+  });
+
+  // A68: a pending pin whose part went away (undo, another tab) is dropped.
+  it("drops the pending pin when its part goes away", async () => {
+    const user = userEvent.setup();
+    const { container, props, rerender, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3");
+    act(() => screen.getByRole("button", { name: "Arduino Uno R3, pin D9" }).focus());
+    await user.keyboard("{Enter}");
+    expect(pinEl(container, uno.id, "d9")).toHaveAttribute("data-pending", "true");
+    rerender(<Diagram {...props} design={deletePart(design, uno.id)} />);
+    rerender(<Diagram {...props} design={design} />);
+    expect(pinEl(container, uno.id, "d9")).not.toHaveAttribute("data-pending");
+    act(() => screen.getByRole("button", { name: "L298N motor driver, pin ENA" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent("Choose the other pin");
+  });
+
   it("pins use a roving tabindex: one tab stop per part, arrows move within it", async () => {
     const user = userEvent.setup();
     const { container, uno } = appSetup();
@@ -710,10 +784,22 @@ describe("cables", () => {
     await user.keyboard(" ");
     expect(cableCount(container)).toBe(1);
     expect(status()).toHaveTextContent("Cable added from Test supply USB-C out to Test load USB-C in.");
-    expect(portEl(container, supply, "usb")).toHaveAttribute("aria-pressed", "false");
+    expect(portEl(container, supply, "usb")).not.toHaveAttribute("aria-pressed");
     await user.click(undoBtn());
     expect(cableCount(container)).toBe(0);
     expect(undoBtn()).toBeDisabled();
+  });
+
+  // A66: a pending port gets its own dashed outline, apart from the focus look.
+  it("outlines a pending port with a dashed ring", async () => {
+    const user = userEvent.setup();
+    const { design, supply, load } = ported();
+    const { container } = appSetup(design);
+    expect(portEl(container, supply, "usb").querySelector(".port-pending")).toBeNull();
+    act(() => screen.getByRole("button", { name: "USB-C out port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(portEl(container, supply, "usb").querySelector(".port-pending")).toHaveAttribute("stroke-dasharray");
+    expect(portEl(container, load, "usb").querySelector(".port-pending")).toBeNull();
   });
 
   it("port to pin is refused with the message", async () => {
@@ -733,7 +819,7 @@ describe("cables", () => {
     act(() => screen.getByRole("button", { name: "USB-C in port" }).focus());
     await user.keyboard("{Enter}");
     expect(status()).toHaveTextContent(message);
-    expect(screen.getByRole("button", { name: "USB-C in port" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "USB-C in port" })).not.toHaveAttribute("aria-pressed");
     expect(cableCount(container)).toBe(0);
     expect(wireCount(container)).toBe(0);
     expect(undoBtn()).toBeDisabled();

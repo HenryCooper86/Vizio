@@ -131,7 +131,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .library-search:hover { border-color: var(--line-strong); }
 .library-list { flex: 1; overflow-y: auto; padding: 0 8px 16px; }
 /* Parts as tiles, two to a row: the part's icon on its kind's tint, then its name. */
-.library h3 {
+.library h2 {
   margin: 14px 4px 8px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--muted);
 }

@@ -25,6 +25,7 @@ type Props = {
   onOpenDesigns(): void;
   onShare(): void;
   designsRef?: React.Ref<HTMLButtonElement>;
+  partsRef?: React.Ref<HTMLButtonElement>;
   /** The diagram's zoom level (1 = 100%) and the controls that change it. */
   zoom: number;
   onZoomIn(): void;
@@ -50,6 +51,14 @@ export function TopBar(p: Props) {
     setShownName(p.name);
     setDraft(p.name);
   }
+  const percent = Math.round(p.zoom * 100);
+  // Say a new zoom level politely; the first one is just where the view starts.
+  const [zoomNews, setZoomNews] = useState("");
+  const [shownZoom, setShownZoom] = useState(percent);
+  if (percent !== shownZoom) {
+    setShownZoom(percent);
+    setZoomNews(`Zoom ${percent}%`);
+  }
   const commitName = () => {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);
@@ -57,7 +66,7 @@ export function TopBar(p: Props) {
 
   return (
     <header className="topbar">
-      <button type="button" className="icon-btn parts-toggle" onClick={p.onOpenLibrary}>
+      <button type="button" className="icon-btn parts-toggle" ref={p.partsRef} onClick={p.onOpenLibrary}>
         <PanelLeft aria-hidden size={16} />
         <span>Parts</span>
       </button>
@@ -87,8 +96,8 @@ export function TopBar(p: Props) {
         <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={p.onZoomOut}>
           <ZoomOut aria-hidden size={16} />
         </button>
-        <button type="button" className="icon-btn zoom-level" aria-label="Reset zoom to 100%" title="Reset zoom to 100%" onClick={p.onZoomReset}>
-          {Math.round(p.zoom * 100)}%
+        <button type="button" className="icon-btn zoom-level" aria-label={`Zoom ${percent}%, reset to 100%`} title="Reset zoom to 100%" onClick={p.onZoomReset}>
+          {percent}%
         </button>
         <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={p.onZoomIn}>
           <ZoomIn aria-hidden size={16} />
@@ -97,6 +106,9 @@ export function TopBar(p: Props) {
           <Maximize aria-hidden size={16} />
         </button>
       </div>
+      <span className="sr-only" aria-live="polite" data-zoom-announce="">
+        {zoomNews}
+      </span>
       <SaveStatus readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} />
       <div className="topbar-group topbar-actions">
         <button type="button" className="icon-btn" ref={p.designsRef} title="Your designs" onClick={p.onOpenDesigns}>

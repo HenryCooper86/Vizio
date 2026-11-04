@@ -59,6 +59,18 @@ function dropPoint(d: Design, type: string, center: { x: number; y: number }) {
 }
 
 type Notice = { kind: "info" | "error"; text: string };
+const SHARE_FAILED = "Couldn't make a share link. Try again, or export a JSON backup to send instead.";
+
+function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss(): void }) {
+  return (
+    <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
+      <p>{notice.text}</p>
+      <button type="button" className="icon-btn" onClick={onDismiss}>
+        Dismiss
+      </button>
+    </div>
+  );
+}
 type Props = {
   initial?: Design;
   store?: StoreLike;
@@ -104,13 +116,15 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     return { design, fragment };
   });
   const d = useDesign(boot.design, { store, readOnly: boot.fragment.kind === "design" });
-  const [shared, setShared] = useState(boot.fragment.kind === "design");
+  // True once a shared design has decoded and is showing; the placeholder before it gets no banner.
+  const [shared, setShared] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(
     boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE } : null,
   );
   const [designsOpen, setDesignsOpen] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
+  const partsBtn = useRef<HTMLButtonElement>(null);
   const loadRef = useRef(d.load);
   loadRef.current = d.load;
   const rebaseRef = useRef(d.rebase);
@@ -244,7 +258,14 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   };
 
   const share = async () => {
-    const link = await encodeShare(d.design, window.location.origin + window.location.pathname);
+    let link: string;
+    try {
+      link = await encodeShare(d.design, window.location.origin + window.location.pathname);
+    } catch {
+      setShareLink(null);
+      setNotice({ kind: "error", text: SHARE_FAILED });
+      return;
+    }
     try {
       if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
       await navigator.clipboard.writeText(link);
@@ -256,6 +277,12 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   };
 
   const [drawer, setDrawer] = useState(false);
+  /** Close the parts drawer; focus goes back to the Parts button that opened it. */
+  const closeDrawer = () => {
+    if (!drawer) return;
+    setDrawer(false);
+    partsBtn.current?.focus();
+  };
   const warnings = useMemo(() => runChecks(d.design), [d.design]);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
@@ -281,6 +308,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         onLoadTheirs={loadTheirs}
         onKeepCopy={keepMineAsCopy}
         onOpenLibrary={() => setDrawer(true)}
+        partsRef={partsBtn}
         onOpenDesigns={() => setDesignsOpen(true)}
         onShare={() => void share()}
         designsRef={designsBtn}
@@ -291,18 +319,11 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         onFit={() => diagram.current?.fit()}
       />
       {shared && <ShareBanner onCopy={makeCopy} />}
-      {notice && (
-        <div
-          className={`notice notice-${notice.kind}`}
-          role={notice.kind === "error" ? "alert" : undefined}
-          aria-live={notice.kind === "error" ? undefined : "polite"}
-        >
-          <p>{notice.text}</p>
-          <button type="button" className="icon-btn" onClick={() => setNotice(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
+      {/* Always mounted, so an info notice put in it later is announced. Errors are alerts of their own. */}
+      <div aria-live="polite" data-notices="">
+        {notice?.kind === "info" && <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />}
+      </div>
+      {notice?.kind === "error" && <NoticeBar notice={notice} onDismiss={() => setNotice(null)} />}
       {shareLink && (
         <div className="share-popover">
           <label>
@@ -339,16 +360,16 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
       <div className="body">
         <Library
           open={drawer}
-          onClose={() => setDrawer(false)}
+          onClose={closeDrawer}
           disabledReason={d.readOnly ? READ_ONLY_REASON : undefined}
           onAdd={(type) => {
             const r = addPart(d.design, type, dropPoint(d.design, type, center.current));
             if (r.partId) d.apply(r.design);
             else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE });
-            setDrawer(false);
+            closeDrawer();
           }}
         />
-        {drawer && <div className="scrim" onClick={() => setDrawer(false)} aria-hidden />}
+        {drawer && <div className="scrim" onClick={closeDrawer} aria-hidden />}
         <main className="main">
           <section className="diagram" aria-label="Wiring diagram">
             <Diagram

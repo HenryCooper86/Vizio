@@ -112,6 +112,33 @@ describe("bottom panel", () => {
     );
   });
 
+  // A72: Reset doesn't let the field's blur commit the typed draft first.
+  it("reset over a typed draft is one step back to the committed price", async () => {
+    setup();
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    const field = () => screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement;
+    const original = field().value;
+    await userEvent.clear(field());
+    await userEvent.type(field(), "99{Enter}");
+    await userEvent.clear(field());
+    await userEvent.type(field(), "50");
+    await userEvent.click(screen.getByRole("button", { name: "Reset price for Arduino Uno R3" }));
+    expect(field().value).toBe(original);
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(field().value).toBe("99.00");
+  });
+
+  // A73: the separator lets go of the pointer when the drag ends.
+  it("separator releases the pointer on release", () => {
+    setup();
+    const sep = screen.getByRole("separator");
+    const release = vi.fn();
+    Object.assign(sep, { setPointerCapture: vi.fn(), releasePointerCapture: release, hasPointerCapture: () => true });
+    fireEvent.pointerDown(sep, { pointerId: 7, clientY: 300 });
+    fireEvent.pointerUp(sep, { pointerId: 7, clientY: 280 });
+    expect(release).toHaveBeenCalledWith(7);
+  });
+
   it("invalid price shows error and keeps value", async () => {
     setup();
     await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
@@ -177,6 +204,15 @@ describe("warnings", () => {
     // Closing clears the highlight.
     await userEvent.click(badge);
     expect(container.querySelector(`[data-wire="${wireId}"]`)).not.toHaveAttribute("data-highlighted");
+  });
+
+  // A74: a labelled section is a region already; no explicit role.
+  it("the open list is a labelled region without a redundant role", async () => {
+    setup(troubled().design);
+    await userEvent.click(screen.getByRole("button", { name: /problem/ }));
+    const list = screen.getByRole("region", { name: "Warnings" });
+    expect(list.tagName).toBe("SECTION");
+    expect(list).not.toHaveAttribute("role");
   });
 
   it("escape closes the list and returns focus to the badge", async () => {

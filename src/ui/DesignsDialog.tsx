@@ -30,6 +30,22 @@ export function DesignsDialog(p: Props) {
   const [error, setError] = useState<string | null>(null);
   const store = p.store ?? storeFor();
   const refresh = () => setItems(store.listDesigns());
+  // Where focus goes once the list or the confirm has rendered.
+  const [focusNext, setFocusNext] = useState<{ id: string; action: "open" | "delete" } | { at: number } | null>(null);
+  const confirmCancel = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (confirming) confirmCancel.current?.focus();
+  }, [confirming]);
+
+  useEffect(() => {
+    if (!focusNext) return;
+    setFocusNext(null);
+    const rows = [...(ref.current?.querySelectorAll<HTMLLIElement>("li[data-id]") ?? [])];
+    const row = "at" in focusNext ? rows[Math.min(focusNext.at, rows.length - 1)] : rows.find((r) => r.dataset.id === focusNext.id);
+    const action = "at" in focusNext ? "open" : focusNext.action;
+    row?.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)?.focus();
+  }, [focusNext, items]);
 
   useEffect(() => {
     const el = ref.current;
@@ -47,6 +63,19 @@ export function DesignsDialog(p: Props) {
     }
   }, [p.open]);
 
+  /**
+   * Close the dialog. onClose runs from the dialog's own close event only, so
+   * it runs once however the dialog closes (a button, Escape, or the app).
+   */
+  const close = () => {
+    const el = ref.current;
+    if (el?.open && typeof el.close === "function") el.close();
+    else {
+      el?.removeAttribute("open"); // no dialog support (jsdom): no close event either
+      p.onClose();
+    }
+  };
+
   const open = (d: Design, discard = false) => {
     if (!p.onOpenDesign(d, discard)) {
       // The dialog stays, with the reason; the open design keeps its edits.
@@ -54,7 +83,7 @@ export function DesignsDialog(p: Props) {
       refresh();
       return;
     }
-    p.onClose();
+    close();
   };
 
   const commitRename = () => {
@@ -76,6 +105,7 @@ export function DesignsDialog(p: Props) {
   };
 
   const doDelete = (target: DesignSummary) => {
+    const at = items.findIndex((i) => i.id === target.id);
     store.deleteDesign(target.id);
     setConfirming(null);
     if (target.id === p.currentId) {
@@ -84,10 +114,11 @@ export function DesignsDialog(p: Props) {
       if (d) open(d, true);
       else {
         p.onDeletedCurrent();
-        p.onClose();
+        close();
       }
     } else {
       refresh();
+      setFocusNext({ at: Math.max(0, at) }); // the row that took its place
     }
   };
 
@@ -112,7 +143,6 @@ export function DesignsDialog(p: Props) {
       className="designs-dialog"
       aria-labelledby="designs-title"
       onClose={p.onClose}
-      onCancel={p.onClose}
     >
       <h2 id="designs-title">Designs</h2>
       {error && (
@@ -122,7 +152,7 @@ export function DesignsDialog(p: Props) {
       )}
       <ul className="design-list">
         {items.map((it) => (
-          <li key={it.id}>
+          <li key={it.id} data-id={it.id}>
             {renaming?.id === it.id ? (
               <input
                 aria-label="New name"
@@ -134,6 +164,8 @@ export function DesignsDialog(p: Props) {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") commitRename();
                   if (e.key === "Escape") {
+                    // The field's Escape: the dialog's own cancel mustn't close it too.
+                    e.preventDefault();
                     e.stopPropagation();
                     setRenaming(null);
                   }
@@ -146,13 +178,13 @@ export function DesignsDialog(p: Props) {
               </span>
             )}
             <span className="design-actions">
-              <button type="button" className="icon-btn" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design."); refresh(); } }}>
+              <button type="button" className="icon-btn" data-action="open" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design."); refresh(); } }}>
                 Open
               </button>
               <button type="button" className="icon-btn" aria-label={`Rename ${it.name}`} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
                 Rename
               </button>
-              <button type="button" className="icon-btn" aria-label={`Delete ${it.name}`} onClick={() => setConfirming(it)}>
+              <button type="button" className="icon-btn" data-action="delete" aria-label={`Delete ${it.name}`} onClick={() => setConfirming(it)}>
                 Delete
               </button>
             </span>
@@ -165,7 +197,15 @@ export function DesignsDialog(p: Props) {
           <button type="button" className="icon-btn danger" onClick={() => doDelete(confirming)}>
             Delete
           </button>
-          <button type="button" className="icon-btn" onClick={() => setConfirming(null)}>
+          <button
+            type="button"
+            className="icon-btn"
+            ref={confirmCancel}
+            onClick={() => {
+              setConfirming(null);
+              setFocusNext({ id: confirming.id, action: "delete" });
+            }}
+          >
             Cancel
           </button>
         </div>
@@ -194,7 +234,7 @@ export function DesignsDialog(p: Props) {
             }}
           />
         </label>
-        <button type="button" className="icon-btn" onClick={p.onClose}>
+        <button type="button" className="icon-btn" onClick={close}>
           Close
         </button>
       </div>

@@ -97,6 +97,7 @@ export function ExportMenu({ design, onNotice }: Props) {
   const onKeyDown = (e: KeyboardEvent) => {
     if (!open) return;
     if (e.key === "Escape") {
+      e.preventDefault(); // handled: the diagram leaves a waiting wire alone
       e.stopPropagation();
       close(true);
       return;

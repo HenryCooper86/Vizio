@@ -89,6 +89,8 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
                   type="button"
                   className="link-btn"
                   aria-label={`Reset price for ${row.name}`}
+                  // Keep focus in the field, so its blur doesn't commit the draft before Reset runs.
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     draft.revert();
                     run("");
