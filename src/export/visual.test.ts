@@ -58,6 +58,21 @@ describe("summary", () => {
     expect(html).toContain(WARNINGS_FOOTER.replace(/'/g, "&#39;"));
   });
 
+  // T9: defence in depth for a page written into a window of this origin:
+  // nothing may load or run, only its own inline styles and data images.
+  it("carries a content security policy that allows only inline styles and data images", () => {
+    const html = summaryHtml(sample("Sonar"));
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const csp = doc.head.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    expect(csp?.getAttribute("content")).toBe("default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+    // Before anything that could load, and the page needs nothing else.
+    expect(doc.head.firstElementChild?.getAttribute("charset")).toBe("utf-8");
+    expect(doc.head.children[1]).toBe(csp);
+    expect(doc.querySelector("script, link, iframe, object, embed, image, img:not([src^='data:'])")).toBeNull();
+    expect(doc.querySelector("style")?.textContent?.length).toBeGreaterThan(0);
+    expect(doc.querySelector(".diagram svg")).not.toBeNull();
+  });
+
   it("says so when there are no problems and no parts", () => {
     const html = summaryHtml(newDesign("Empty"));
     expect(html).toContain("<p>No problems found.</p>");

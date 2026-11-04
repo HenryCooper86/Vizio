@@ -1,6 +1,5 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { newDesign } from "../design/schema";
 import { ExportMenu } from "./ExportMenu";
@@ -10,6 +9,11 @@ const gate = vi.hoisted(() => {
   g.wait = new Promise<void>((r) => (g.release = r));
   return g;
 });
+
+vi.mock("../export/png", async (orig) => ({
+  ...(await orig<typeof import("../export/png")>()),
+  diagramPng: () => Promise.reject(new Error("Couldn't make the PNG. Try the SVG export instead.")),
+}));
 
 vi.mock("../export/summary", async () => {
   gate.calls.push("import started");
@@ -58,8 +62,18 @@ describe("export menu", () => {
     expect(created).toHaveLength(1);
   });
 
-  it("keeps the export code out of the entry: ExportMenu imports it only dynamically", () => {
-    const src = readFileSync("src/ui/ExportMenu.tsx", "utf8");
-    expect(src).not.toMatch(/^import .*\.\.\/export\/(?!loadFail)/m);
+  it("a PNG that fails to render shows its own message and downloads nothing", async () => {
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const onNotice = vi.fn();
+    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Diagram (PNG)" }));
+    await vi.waitFor(() =>
+      expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: "Couldn't make the PNG. Try the SVG export instead." }),
+    );
+    expect(click).not.toHaveBeenCalled();
   });
+
+  // That the export code stays out of the entry is checked on the module
+  // graph itself, in exportChunks.test.ts.
 });

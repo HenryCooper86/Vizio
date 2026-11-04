@@ -16,18 +16,29 @@ vi.mock("../export/summary", () => {
 vi.mock("../export/json", () => {
   throw new Error("Failed to fetch dynamically imported module: https://x/assets/json.js");
 });
+vi.mock("../export/png", () => {
+  throw new Error("Failed to fetch dynamically imported module: https://x/assets/png.js");
+});
+vi.mock("../export/diagramSvg", () => {
+  throw new Error("Failed to fetch dynamically imported module: https://x/assets/diagramSvg.js");
+});
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe("export code that can't load", () => {
-  it("shows the plain message for a CSV export", async () => {
-    const onNotice = vi.fn();
-    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
-    await userEvent.click(screen.getByRole("button", { name: "Export" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
-    await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
-  });
+  // T9: every guarded export, not only CSV, says the plain line and
+  // downloads nothing.
+  for (const item of ["Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Design backup (JSON)"])
+    it(`shows the plain message for ${item}`, async () => {
+      const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      const onNotice = vi.fn();
+      render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+      await userEvent.click(screen.getByRole("button", { name: "Export" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: item }));
+      await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
+      expect(click).not.toHaveBeenCalled();
+    });
 
   it("closes the blank summary window and shows the plain message", async () => {
     const w = { document: { open: vi.fn(), write: vi.fn(), close: vi.fn() }, close: vi.fn() };
