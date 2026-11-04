@@ -2492,6 +2492,9 @@
       {
         "id": "dc",
         "label": "DC plug",
+        "madeFor": [
+          "rdk-s100"
+        ],
         "type": "dc-6025"
       }
     ],
@@ -27792,6 +27795,9 @@
       {
         "id": "usb",
         "label": "USB-C",
+        "madeFor": [
+          "rdk-x5"
+        ],
         "type": "usb-c"
       }
     ],

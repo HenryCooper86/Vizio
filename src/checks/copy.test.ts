@@ -296,10 +296,18 @@ describe("an unpowered part's fix (S100 jack, B39, B57)", () => {
     );
   });
 
-  it("boards with a USB-C power socket name the catalog's USB-C power supply", () => {
-    for (const board of ["raspberry-pi-5", "rdk-x5", "rdk-x3"])
+  // Ruling R8′: a supply made for the board (`madeFor`) is named; for any
+  // other board it is "a USB-C power supply such as" it.
+  it("the RDK X5 is told to plug in its own power adapter", () => {
+    expect(fixAlone("rdk-x5", { usb: false })).toBe(
+      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+    );
+  });
+
+  it("other USB-C boards are told to plug in a USB-C power supply such as it", () => {
+    for (const board of ["raspberry-pi-5", "rdk-x3"])
       expect(fixAlone(board, { usb: false }), board).toBe(
-        "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+        "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a battery or regulator.",
       );
   });
 
@@ -636,6 +644,24 @@ describe("copy length over catalog combinations", () => {
         expect(field.length, `${label}: ${field}`).toBeLessThanOrEqual(160);
   };
   const boards = CATALOG.filter((d) => d.category === "Boards");
+
+  it("every board with its power setting off, alone (the plug-in fix)", () => {
+    let checked = 0;
+    for (const board of boards) {
+      const setting = board.settings?.find(
+        (x) => x.id === board.poweredBySetting,
+      );
+      if (!setting || setting.type !== "boolean") continue;
+      const b = builder();
+      b.add(board.id, { [setting.id]: !setting.default });
+      const ws = runChecks(b.design);
+      expect(ws.length, board.id).toBeGreaterThan(0);
+      within(ws, board.id);
+      checked++;
+    }
+    // The Raspberry Pi 5 and the RDK X3 among them.
+    expect(checked).toBeGreaterThanOrEqual(10);
+  });
 
   it("a motor on each board's supply pin fed by an LM2596 (A106)", () => {
     let checked = 0;

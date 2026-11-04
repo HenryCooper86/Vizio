@@ -33,8 +33,17 @@ const VOLTS: Figure = { value: 12, source: S100_HW_INTRO };
 const MAX_CURRENT: Figure = { value: 5500, source: S100_HW_INTRO };
 
 // The lead is fixed to the adapter and ends in the barrel plug. The port isn't
-// required, because a supply lying on the bench is not a mistake.
-const PORT: PortDef = { id: "dc", label: "DC plug", type: "dc-6025" };
+// required, because a supply lying on the bench is not a mistake. It is
+// `madeFor` the RDK S100 (wording only): it models the supply D-Robotics
+// recommends for it ("For typical scenarios, a 70W power supply (12V@5.5A) is
+// recommended", HW_INTRO), and Waveshare's S100 kit holds "Power supply (CN
+// plug) × 1" (S100_KIT).
+const PORT: PortDef = {
+  id: "dc",
+  label: "DC plug",
+  type: "dc-6025",
+  madeFor: ["rdk-s100"],
+};
 
 export const dcPowerSupply12v: PartDef = {
   id: "dc-power-supply-12v",

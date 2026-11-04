@@ -2301,7 +2301,9 @@ describe("rdk x5 power parts", () => {
     expect(part.poweredBySetting).toBeUndefined();
     // Not required: an adapter lying on the bench is not a mistake. Any
     // USB-C board may take it.
-    expect(part.ports).toEqual([{ id: "usb", label: "USB-C", type: "usb-c" }]);
+    expect(part.ports).toEqual([
+      { id: "usb", label: "USB-C", type: "usb-c", madeFor: ["rdk-x5"] },
+    ]);
     const lines = pinsOf(part.id);
     expect(
       lines.map((p) => [p.id, p.label, p.port?.id, p.port?.line, p.kind]),
@@ -2395,7 +2397,7 @@ describe("12 V power supply", () => {
     expect(part.poweredBySetting).toBeUndefined();
     // Not required: a supply on the bench is not a mistake.
     expect(part.ports).toEqual([
-      { id: "dc", label: "DC plug", type: "dc-6025" },
+      { id: "dc", label: "DC plug", type: "dc-6025", madeFor: ["rdk-s100"] },
     ]);
     expect(PORT_TYPE_LABEL["dc-6025"]).toBe("6.0 × 2.5 mm DC barrel jack");
     const lines = pinsOf(part.id);

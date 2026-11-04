@@ -41,8 +41,15 @@ const MAX_CURRENT: Figure = { value: 5000, source: DATASHEET };
 // Type-C connector" (sheet). Not required: an adapter that isn't plugged in
 // yet is not a mistake. "Specifically designed for the D-Robotics RDK X5
 // Developer Kit", but the sheet doesn't say it is for the X5 only, so any
-// USB-C board can take it.
-const PORT: PortDef = { id: "usb", label: "USB-C", type: "usb-c" };
+// USB-C board can take it. That line is why it is `madeFor` the RDK X5
+// (wording only): a fix names it for the X5 and calls it "a USB-C power
+// supply such as" it for other boards.
+const PORT: PortDef = {
+  id: "usb",
+  label: "USB-C",
+  type: "usb-c",
+  madeFor: ["rdk-x5"],
+};
 
 export const rdkX5PowerAdapter: PartDef = {
   id: "rdk-x5-power-adapter",

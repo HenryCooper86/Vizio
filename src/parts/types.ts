@@ -80,6 +80,10 @@ export type PortDef = {
   type: PortType;
   required?: boolean; // the part can't work without this cable
   worksWith?: string[]; // board part ids the maker documents this accessory for; absent = any board
+  // A supply's plug: the boards the maker sells or documents this supply
+  // for. Wording only, not a fit rule: a fix names this supply for these
+  // boards, and "a … power supply such as" it for any other (ruling R8′).
+  madeFor?: string[];
 };
 
 export type SettingDef =

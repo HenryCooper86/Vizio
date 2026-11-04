@@ -92,9 +92,14 @@ const cabled = (ctx: RuleContext, partId: string, portId: string) =>
 /**
  * "plug a 12 V Power Supply into its DC jack": an empty port of the part that
  * takes its power, and a catalog power supply whose plug fits it and gives a
- * voltage the port takes.
+ * voltage the port takes. A supply made for this board (`madeFor`) comes
+ * first and is named; any other is "a USB-C power supply such as" it (ruling
+ * R8′), and `generic` says so.
  */
-function plugInFix(ctx: RuleContext, partId: string): string | undefined {
+function plugInFix(
+  ctx: RuleContext,
+  partId: string,
+): { text: string; generic: boolean } | undefined {
   const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
   const def = getPart(type);
   const pins = pinsOfPart(ctx, partId);
@@ -106,22 +111,37 @@ function plugInFix(ctx: RuleContext, partId: string): string | undefined {
         p.port?.id === port.id &&
         (p.kind === "power-in" || p.kind === "power-rail"),
     );
-    const supply = allParts().find((s) => {
-      if (s.category !== "Power") return false;
+    const plugs = allParts().flatMap((s) => {
+      if (s.category !== "Power") return [];
       const out = resolvePins(s, defaultSettings(s));
-      return (s.ports ?? []).some(
-        (q) =>
-          cableTypeFor(q.type, port.type) &&
-          (!q.worksWith || q.worksWith.includes(type)) &&
-          out.some(
-            (x) =>
-              x.port?.id === q.id &&
-              x.kind === "power-out" &&
-              lines.every((l) => fits(x, l.minInVolts, l.maxInVolts)),
-          ),
-      );
+      return (s.ports ?? [])
+        .filter(
+          (q) =>
+            cableTypeFor(q.type, port.type) &&
+            (!q.worksWith || q.worksWith.includes(type)) &&
+            out.some(
+              (x) =>
+                x.port?.id === q.id &&
+                x.kind === "power-out" &&
+                lines.every((l) => fits(x, l.minInVolts, l.maxInVolts)),
+            ),
+        )
+        .map((q) => ({ s, q }));
     });
-    if (supply) return `plug ${article(supply.name)} into its ${port.label}`;
+    const made = plugs.find(({ q }) => q.madeFor?.includes(type));
+    if (made)
+      return {
+        text: `plug ${article(made.s.name)} into its ${port.label}`,
+        generic: false,
+      };
+    if (plugs.length) {
+      // Every port type's label takes "a"; "USB-C port" reads "USB-C".
+      const kind = PORT_TYPE_LABEL[port.type].replace(/ port$/, "");
+      return {
+        text: `plug a ${kind} power supply such as the ${plugs[0].s.name} into its ${port.label}`,
+        generic: true,
+      };
+    }
   }
   return undefined;
 }
@@ -226,9 +246,14 @@ function powerFix(
     }
     if (!setting) wire += ", or to a board pin that has power";
   }
+  // The longer "such as" lead drops "in its settings" (160-char copy).
   const ways = [
-    ...(plugIn ? [plugIn] : []),
-    ...(setting ? [`turn on “${setting.label}” in its settings`] : []),
+    ...(plugIn ? [plugIn.text] : []),
+    ...(setting
+      ? [
+          `turn on “${setting.label}”${plugIn?.generic ? "" : " in its settings"}`,
+        ]
+      : []),
     wire,
   ];
   const text =
