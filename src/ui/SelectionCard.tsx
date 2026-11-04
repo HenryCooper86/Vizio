@@ -13,6 +13,7 @@ import { cableShape, portName } from "./CableView";
 import { findPort } from "../design/ports";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
 import { pinTable, type WireType } from "../tables/pinTable";
+import { focusPartButton } from "./PartBox";
 import { fieldKeys, useDraft } from "./useDraft";
 import type { Selection } from "./useDesign";
 
@@ -42,6 +43,17 @@ const CAP_WORDS: Record<Capability, string | null> = {
   "uart-rx": "serial RX",
 };
 
+/** Serial the pin can be set to by routing, beyond what its caps already say. */
+function routableWords(pin: PinDef): string | null {
+  const extra = (pin.routable ?? []).filter((c) => !pin.caps?.includes(c));
+  const tx = extra.includes("uart-tx");
+  const rx = extra.includes("uart-rx");
+  if (tx && rx) return "serial TX/RX (any pin)";
+  if (tx) return "serial TX (any pin)";
+  if (rx) return "serial RX (any pin)";
+  return null;
+}
+
 const num = (n: number) => String(Math.round(n * 100) / 100);
 const volts = (f: Figure | undefined) => (f ? `${f.estimate ? "about " : ""}${num(f.value)} V` : null);
 
@@ -67,6 +79,7 @@ export function describePin(pin: PinDef, pins: PinDef[] = []): string {
     case "io":
       words.push(pin.caps?.includes("out") ? "digital" : "digital input only");
       for (const c of pin.caps ?? []) words.push(CAP_WORDS[c]);
+      words.push(routableWords(pin));
       break;
     case "input":
       words.push("signal input");
@@ -205,11 +218,11 @@ function CardFor(props: Inner) {
   if (selection.kind === "cable") {
     const cable = design.cables.find((c) => c.id === selection.id);
     const shape = cable && cableShape(design, cable);
-    if (!cable || !shape) return null;
+    if (!cable) return null;
     return (
-      <Card kind="Cable" title={shape.name} onClose={() => props.onSelect(null)}>
+      <Card kind="Cable" title={shape?.name ?? "Cable"} onClose={() => props.onSelect(null)}>
         <p className="card-line">
-          {portName(design, cable.a)} → {portName(design, cable.b)}
+          {shape ? `${portName(design, cable.a)} → ${portName(design, cable.b)}` : "This cable's other end is gone."}
         </p>
         {!props.readOnly && (
           <div className="card-actions">
@@ -219,6 +232,7 @@ function CardFor(props: Inner) {
               onClick={() => {
                 props.onApply(deleteCable(design, cable.id));
                 props.onSelect(null);
+                focusPartButton(cable.a.part);
               }}
             >
               <Trash2 aria-hidden size={16} />
@@ -243,8 +257,10 @@ function CardFor(props: Inner) {
             type="button"
             className="icon-btn"
             onClick={() => {
+              const wire = design.wires.find((w) => w.id === selection.id);
               props.onApply(deleteWire(design, selection.id));
               props.onSelect(null);
+              if (wire) focusPartButton(wire.a.part);
             }}
           >
             <Trash2 aria-hidden size={16} />

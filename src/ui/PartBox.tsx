@@ -63,6 +63,13 @@ const squeeze = (s: string, size: number, max: number) =>
  * part buttons, focus stops or ARIA. Key and focus handling is delegated to
  * the diagram.
  */
+/** Put keyboard focus on a part's select button (after deleting something attached to it). */
+export function focusPartButton(partId: string): void {
+  document
+    .querySelector<SVGElement>(`[data-part="${CSS.escape(partId)}"] [data-part-select]`)
+    ?.focus();
+}
+
 export type PinInteraction = {
   tabStop: string | null; // the one pin in this part with tabIndex 0 (roving tabindex); null for the first
   pending: string | null; // a wire is waiting to be finished from this pin

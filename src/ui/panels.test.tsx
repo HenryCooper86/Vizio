@@ -8,6 +8,9 @@ import { addCable, addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
+import { esp32DevkitC } from "../parts/defs/esp32-devkitc";
+import { resolvePins, type PartDef } from "../parts/types";
+import { describePin, SelectionCard } from "./SelectionCard";
 import { pinTable } from "../tables/pinTable";
 import type { SaveResult } from "../storage/store";
 
@@ -226,5 +229,37 @@ describe("warnings on cables", () => {
     await userEvent.click(within(list).getByText(warning.what).closest("button")!);
     expect(cable()).toHaveAttribute("data-highlighted", "true");
     expect(cable()).toHaveAttribute("data-selected", "true");
+  });
+});
+
+describe("pin card serial", () => {
+  const pin = (part: { pins: unknown }, label: string) =>
+    resolvePins(part as PartDef, {}).find((p) => p.label === label)!;
+
+  it("routable serial shows as any pin, fixed UART0 does not", () => {
+    expect(describePin(pin(esp32DevkitC, "IO18"))).toContain("serial TX/RX (any pin)");
+    expect(describePin(pin(esp32DevkitC, "IO35"))).toContain("serial RX (any pin)");
+    const uart0 = describePin(resolvePins(esp32DevkitC, {}).find((p) => p.id === "gpio1")!);
+    expect(uart0).toContain("serial TX");
+    expect(uart0).not.toContain("any pin");
+  });
+});
+
+describe("card for a broken cable", () => {
+  beforeAll(installTestPorts);
+  afterAll(removeTestPorts);
+  it("says the other end is gone and deletes through the command", async () => {
+    let d = newDesign("Broken");
+    const a = addPart(d, "test-supply", { x: 0, y: 0 });
+    const b = addPart(a.design, "test-load", { x: 400, y: 0 });
+    d = { ...b.design, cables: [{ id: "c1", a: { part: a.partId!, port: "usb" }, b: { part: "gone", port: "usb" } }] };
+    const onApply = vi.fn();
+    const onSelect = vi.fn();
+    render(
+      <SelectionCard design={d} selection={{ kind: "cable", id: "c1" }} readOnly={false} onApply={onApply} onSelect={onSelect} />,
+    );
+    expect(screen.getByText("This cable's other end is gone.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(onApply.mock.calls[0][0].cables).toEqual([]);
   });
 });

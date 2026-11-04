@@ -851,4 +851,51 @@ describe("cables", () => {
     expect(label()).toBeNull();
     expect(container.querySelector("[data-cable]")).not.toBeNull();
   });
+
+  const SAME = "A cable can't join two ports of the same part.";
+
+  it("two ports of one part by keyboard says so", async () => {
+    const user = userEvent.setup();
+    const { design } = ported();
+    const { container } = appSetup(design);
+    act(() => screen.getByRole("button", { name: "USB-C a port" }).focus());
+    await user.keyboard("{Enter}");
+    act(() => screen.getByRole("button", { name: "USB-C b port" }).focus());
+    await user.keyboard("{Enter}");
+    expect(status()).toHaveTextContent(SAME);
+    expect(cableCount(container)).toBe(0);
+  });
+
+  it("two ports of one part by drag says so", () => {
+    const { design, hub } = ported();
+    const { container, svg } = appSetup(design);
+    expect(status()).not.toHaveTextContent(SAME);
+    fireEvent.pointerDown(portEl(container, hub, "c"), ptr(100, 100));
+    fireEvent.pointerMove(svg, ptr(200, 150));
+    fireEvent.pointerMove(portEl(container, hub, "d"), ptr(300, 200));
+    fireEvent.pointerUp(portEl(container, hub, "d"), ptr(300, 200));
+    expect(status()).toHaveTextContent(SAME);
+    expect(cableCount(container)).toBe(0);
+  });
+
+  it("deleting a cable by keyboard focuses its first end's part button", () => {
+    const { design, supply } = ported(true);
+    const { container } = appSetup(design);
+    fireEvent.click(container.querySelector("[data-cable]")!);
+    fireEvent.pointerDown(container.querySelector("[data-cable]")!, ptr(10, 10));
+    fireEvent.pointerUp(container.querySelector("[data-cable]")!, ptr(10, 10));
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(cableCount(container)).toBe(0);
+    expect(document.activeElement).toBe(partEl(container, supply).querySelector("[data-part-select]"));
+  });
+
+  it("deleting a wire by keyboard focuses its first pin's part button", () => {
+    const { container, svg, design } = appSetup();
+    const wire = container.querySelector("[data-wire]")!;
+    const first = design.wires.find((w) => w.id === wire.getAttribute("data-wire"))!.a.part;
+    fireEvent.pointerDown(wire, ptr(10, 10));
+    fireEvent.pointerUp(svg, ptr(10, 10));
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(document.activeElement).toBe(partEl(container, first).querySelector("[data-part-select]"));
+  });
 });

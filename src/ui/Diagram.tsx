@@ -22,7 +22,7 @@ import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
-import { PartBox } from "./PartBox";
+import { focusPartButton, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { isTypingTarget, type Selection } from "./useDesign";
@@ -82,6 +82,7 @@ const snap = (n: number) => Math.round(n / SNAP) * SNAP;
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= DRAG_THRESHOLD;
 const LABEL_ZOOM = 0.75; // cable names show from this zoom up
 const MIXED_MESSAGE = "Ports connect to ports, pins to pins.";
+const SAME_PART_MESSAGE = "A cable can't join two ports of the same part.";
 const BUSY_MESSAGE = "That port already has a cable.";
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 const sameEnd = (a: End, b: End) =>
@@ -240,6 +241,13 @@ export function Diagram(props: DiagramProps) {
       const { design: d, selection: sel, readOnly: ro, onApply, onSelect } = propsRef.current;
       if (ro || !sel || sel.kind === "pin" || sel.kind === "port") return;
       e.preventDefault();
+      // Cables and wires hand focus to their first end's part button.
+      const heir =
+        sel.kind === "cable"
+          ? d.cables.find((c) => c.id === sel.id)?.a.part
+          : sel.kind === "wire"
+            ? d.wires.find((w) => w.id === sel.id)?.a.part
+            : undefined;
       onApply(
         sel.kind === "part"
           ? deletePart(d, sel.id)
@@ -248,6 +256,7 @@ export function Diagram(props: DiagramProps) {
             : deleteWire(d, sel.id),
       );
       onSelect(null);
+      if (heir) focusPartButton(heir);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -363,6 +372,8 @@ export function Diagram(props: DiagramProps) {
           props.onNotice?.(CABLES_LIMIT_MESSAGE);
         } else if (r.busy) {
           setAnnouncement(BUSY_MESSAGE);
+        } else if (from.ref.part === to.ref.part) {
+          setAnnouncement(SAME_PART_MESSAGE);
         }
       }
     }
@@ -430,7 +441,7 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     if (!r.cableId) {
-      setAnnouncement("Couldn't add that cable.");
+      setAnnouncement(first.part === ref.part ? SAME_PART_MESSAGE : "Couldn't add that cable.");
       return;
     }
     props.onApply(r.design);
