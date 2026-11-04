@@ -17578,7 +17578,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "power",
           "id": "pin2",
@@ -17630,7 +17630,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "power",
           "id": "pin4",
@@ -18277,7 +18277,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -18363,7 +18363,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "power",
           "id": "pin2",
@@ -18415,7 +18415,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "power",
           "id": "pin4",
@@ -19062,7 +19062,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
-            "value": 1500
+            "value": 2500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -25946,7 +25946,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "power",
           "id": "pin2",
@@ -25997,7 +25997,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "power",
           "id": "pin4",
@@ -26649,7 +26649,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -26773,7 +26773,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "power",
           "id": "pin2",
@@ -26824,7 +26824,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "power",
           "id": "pin4",
@@ -27476,7 +27476,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 3500
+            "value": 4500
           },
           "group": "port",
           "id": "usb-vbus",

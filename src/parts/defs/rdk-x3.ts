@@ -86,20 +86,19 @@ const VOLTS_3V3: Figure = { value: 3.3, source: PIN_DOC };
 const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 
 // Estimate. No D-Robotics page gives the board's own current. Both RDK boards
-// use one method: the maker's recommended adapter, less only the budgets
-// Vizio checks on the board's own pins, since the loads on those pins are
-// counted on their own. Outputs Vizio doesn't model (USB, CAN, DSI) stay in
-// the board's own draw, so the figure errs high.
+// use one method: the maker's recommended adapter, less only the header's 5V
+// budget. Loads on the 5V pins share the feed's net and are counted on it, so
+// taking their budget out avoids counting them twice. The 3.3 V budgets are
+// not taken out: Vizio doesn't count 3.3 V loads against the board's input,
+// so they stay in the board's own draw. So do the outputs Vizio doesn't model
+// (USB, and on the X5 CAN and DSI), so the figure errs high.
 // Adapter: "requires the use of a power adapter supporting 5V/3A" (hardware
 // introduction, X3 scope; the spec sheet: "Power Input 5V/3A DC"), 3,000 mA.
 // The FAQ also gives a minimum, "At least 5V DC 2A", but the RDK X5 has no
 // such figure, so the recommended rating is used for both boards.
-// Budgets: the header's 5V, 500 mA, and 3V3, 800 mA (40-pin page, above),
-// and the camera socket's 3V3, 500 mA (CAM_3V3_BUDGET, below). The 1,300 mA
-// at 3.3 V is about 858 mA at 5 V, more with regulator losses:
-//   3,000 − 500 − 858 ≈ 1,642 mA,
-// rounded down for those losses to about 1,500 mA for the board itself.
-const BOARD_DRAW: Figure = { value: 1500, source: HW_INTRO, estimate: true };
+// Budget: the header's 5V, 500 mA (40-pin page, RAIL_5V_BUDGET above):
+//   3,000 − 500 = 2,500 mA for the board itself.
+const BOARD_DRAW: Figure = { value: 2500, source: HW_INTRO, estimate: true };
 
 // The camera socket's two 3.3 V pins (21 and 23) are on VDD_3V3 (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };

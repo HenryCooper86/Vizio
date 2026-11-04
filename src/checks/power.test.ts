@@ -767,3 +767,50 @@ describe("RDK X3 Module U112 jumper (B42)", () => {
     expect(found[0].estimate).toBe(true);
   });
 });
+
+describe("RDK boards' own draw on a header 5V feed (B33/B38)", () => {
+  // A 5 V buck (1,500 mA) on the header's 5V pins, with USB off.
+  const onBuck = (board: "rdk-x3" | "rdk-x5") => {
+    const b = builder();
+    const brd = b.add(board, { usb: false });
+    const buck = b.add("lm2596");
+    const bat = b.add("lipo-2s");
+    b.wire([bat, "plus"], [buck, "in_plus"]);
+    b.wire([bat, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [brd, "pin2"]);
+    b.wire([buck, "out_minus"], [brd, "pin6"]);
+    return b.design;
+  };
+
+  it("an RDK X3 (about 2,500 mA) is too much for an LM2596", () => {
+    const found = runChecks(onBuck("rdk-x3"));
+    expect(found.map((w) => [w.rule, w.what])).toEqual([
+      [
+        "too-much-current",
+        "RDK X3's 5V (pin 2) can draw up to about 2,500 mA, more than LM2596 buck converter's OUT+ can supply.",
+      ],
+    ]);
+    expect(found[0].estimate).toBe(true);
+  });
+
+  it("an RDK X5 (about 4,500 mA) is too much for an LM2596", () => {
+    const found = runChecks(onBuck("rdk-x5"));
+    expect(found.map((w) => [w.rule, w.what])).toEqual([
+      [
+        "too-much-current",
+        "RDK X5's 5V (pin 2) can draw up to about 4,500 mA, more than LM2596 buck converter's OUT+ can supply.",
+      ],
+    ]);
+    expect(found[0].estimate).toBe(true);
+  });
+
+  it("the RDK X5 PoE Module (4,500 mA) is big enough for an RDK X5", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    const poe = b.add("rdk-x5-poe-module");
+    b.cable([poe, "poe"], [x5, "poe"]);
+    b.wire([poe, "5v"], [x5, "pin2"]);
+    b.wire([poe, "gnd"], [x5, "pin6"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+});

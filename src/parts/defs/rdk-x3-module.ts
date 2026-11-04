@@ -96,8 +96,9 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 // (hardware introduction); the carrier brief's power interface table gives
 // "1 | 12V | 电源输入 | 12V / 2A 输入" (power input, 12 V / 2 A input) and
 // "2 | GND". No input range is published. The carrier brief, the
-// schematic, its parts list, the interface page, the "RDK X3 MD" sheet, the
-// module design guide and the FAQ give only 12 V. The schematic's "12V
+// schematic, its parts list, the interface page and the FAQ give only 12 V;
+// the "RDK X3 MD" sheet ("Power Input 5V/3A DC") and the module design guide
+// give only the module's own 5 V input. The schematic's "12V
 // PLUG_IN 2.5A" page feeds three buck converters each marked "3A continuous
 // current/4V-24V", but that is the converters' range, not the board's.
 // Estimate: 12 V ± 5 %, as the RDK X3 takes 5 V ± 5 %.

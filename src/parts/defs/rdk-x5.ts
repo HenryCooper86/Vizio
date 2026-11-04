@@ -69,26 +69,26 @@ const RAIL_5V_MIN_IN: Figure = {
 // blocks). The hardware introduction's power table for the X5 alone (X5
 // scope) gives "40Pin Interface | 1A @ 3.3V/1A @ 5V" as the most "a single
 // interface" can give, less when several are in use. The two pages disagree;
-// the lower figures are used, so warnings come early rather than late. The budgets are the same whether or not the board is on
-// USB, so the pins don't depend on settings.
+// the lower figures are used, so warnings come early rather than late. The
+// budgets are the same whether or not the board is on USB, so the pins don't
+// depend on settings.
 const RAIL_5V_BUDGET: Figure = { value: 500, source: PIN_DOC };
 const VOLTS_3V3: Figure = { value: 3.3, source: PIN_DOC };
 const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 
 // Estimate. No D-Robotics page gives the board's own current. Both RDK boards
-// use one method: the maker's recommended adapter, less only the budgets
-// Vizio checks on the board's own pins, since the loads on those pins are
-// counted on their own. Outputs Vizio doesn't model (USB, CAN, DSI) stay in
-// the board's own draw, so the figure errs high.
+// use one method: the maker's recommended adapter, less only the header's 5V
+// budget. Loads on the 5V pins share the feed's net and are counted on it, so
+// taking their budget out avoids counting them twice. The 3.3 V budgets are
+// not taken out: Vizio doesn't count 3.3 V loads against the board's input,
+// so they stay in the board's own draw. So do the outputs Vizio doesn't model
+// (USB, and on the X5 CAN and DSI), so the figure errs high.
 // Adapter: "It requires a **5V/5A** power adapter" (hardware introduction,
 // X5 scope; the product manual: "5V / 5A DC input via Type-C connector"),
 // 5,000 mA.
-// Budgets: the header's 5V, 500 mA, and 3V3, 800 mA (40-pin page, above),
-// and the camera sockets' 3V3, 500 mA (CAM_3V3_BUDGET, below). The 1,300 mA
-// at 3.3 V is about 858 mA at 5 V, more with regulator losses:
-//   5,000 − 500 − 858 ≈ 3,642 mA,
-// rounded down for those losses to about 3,500 mA for the board itself.
-const BOARD_DRAW: Figure = { value: 3500, source: HW_INTRO, estimate: true };
+// Budget: the header's 5V, 500 mA (40-pin page, RAIL_5V_BUDGET above):
+//   5,000 − 500 = 4,500 mA for the board itself.
+const BOARD_DRAW: Figure = { value: 4500, source: HW_INTRO, estimate: true };
 
 // Camera socket pin 22 is VDD_CAM_3V3 on both sockets (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };
