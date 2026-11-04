@@ -264,3 +264,29 @@ describe("flushing when the page is hidden (A64)", () => {
     expect(store.saveDesign).not.toHaveBeenCalled();
   });
 });
+
+describe("a conflict found by the open's own save (fix round 1)", () => {
+  it("refuses with reason conflict, keeps the edits and enters the conflict", () => {
+    let stored = "2026-01-01T00:00:00.000Z";
+    const store = { ...okStore(), updatedAtOf: vi.fn(() => stored) };
+    const { result } = renderHook(() => useDesign(obstacleCar(), { store }));
+    const edited = renameDesign(result.current.design, "Edited");
+    act(() => result.current.apply(edited));
+    stored = "2026-01-02T00:00:00.000Z"; // another tab saved; its storage event hasn't come
+    let r: ReturnType<typeof result.current.load> | undefined;
+    act(() => {
+      r = result.current.load(newDesign("Other"));
+    });
+    expect(r).toEqual({ ok: false, reason: "conflict" });
+    expect(result.current.design).toBe(edited);
+    expect(result.current.conflict).toBe("changed");
+    expect(store.saveDesign).not.toHaveBeenCalled();
+    // A conflict from before the call: the app has kept a copy, so the open goes ahead.
+    const other = newDesign("Other");
+    act(() => {
+      r = result.current.load(other);
+    });
+    expect(r).toEqual({ ok: true });
+    expect(result.current.design).toBe(other);
+  });
+});

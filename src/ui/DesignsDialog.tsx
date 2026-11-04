@@ -5,15 +5,18 @@ import { importDesignJson } from "../export/json";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
-import { UNSAVED_OPEN_MESSAGE } from "./useDesign";
+import { OPEN_ANYWAY, refusalMessage, type LoadResult } from "./useDesign";
 
 type Props = {
   /** Where designs are listed, read and written (this device's storage when left out). */
   store?: Store;
   open: boolean;
   currentId: string;
-  /** Opens a design in the editor; false when it couldn't (the open design's edits aren't saved). */
-  onOpenDesign(d: Design, discardPending?: boolean): boolean;
+  /**
+   * Opens a design in the editor. Refused while the open design's edits exist
+   * nowhere else, unless `dropEdits` (the maker chose to drop them).
+   */
+  onOpenDesign(d: Design, discardPending?: boolean, dropEdits?: boolean): LoadResult;
   /** Rename the design that is currently open (goes through undo history). */
   onRenameCurrent(name: string): void;
   /** The open design was deleted and nothing else remains to open. */
@@ -28,6 +31,9 @@ export function DesignsDialog(p: Props) {
   const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null);
   const [confirming, setConfirming] = useState<DesignSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // An open the editor refused, waiting for the maker to drop the edits or not.
+  // `created`: a new or imported design, stored only once it is opened.
+  const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import"; reason: "unsaved" | "conflict" } | null>(null);
   const store = p.store ?? storeFor();
   const refresh = () => setItems(store.listDesigns());
   // Where focus goes once the list or the confirm has rendered.
@@ -55,6 +61,7 @@ export function DesignsDialog(p: Props) {
       setRenaming(null);
       setConfirming(null);
       setError(null);
+      setRefused(null);
       if (typeof el.showModal === "function") el.showModal();
       else el.setAttribute("open", "");
     } else if (!p.open && el.open) {
@@ -76,14 +83,34 @@ export function DesignsDialog(p: Props) {
     }
   };
 
-  const open = (d: Design, discard = false) => {
-    if (!p.onOpenDesign(d, discard)) {
-      // The dialog stays, with the reason; the open design keeps its edits.
-      setError(UNSAVED_OPEN_MESSAGE);
+  const open = (d: Design, discard = false, created?: "new" | "import") => {
+    const r = p.onOpenDesign(d, discard);
+    if (!r.ok) {
+      // The dialog stays, with the reason; the open design keeps its edits,
+      // and a design made just for this open isn't left behind in the list.
+      if (created) store.deleteDesign(d.id);
+      setError(null);
+      setRefused({ d, created, reason: r.reason });
       refresh();
       return;
     }
+    setRefused(null);
     close();
+  };
+
+  /** The maker chose to drop the open design's edits and open the refused one. */
+  const openAnyway = () => {
+    if (!refused) return;
+    const { d, created } = refused;
+    setRefused(null);
+    if (created) {
+      const r = store.saveDesign(d);
+      if (!r.ok && created === "import") {
+        setError(r.message);
+        return;
+      }
+    }
+    if (p.onOpenDesign(d, false, true).ok) close();
   };
 
   const commitRename = () => {
@@ -131,7 +158,7 @@ export function DesignsDialog(p: Props) {
         setError(r.message);
         return;
       }
-      open(d);
+      open(d, false, "import");
     } catch (e) {
       setError(e instanceof Error ? e.message : "This file isn't a Vizio design.");
     }
@@ -149,6 +176,14 @@ export function DesignsDialog(p: Props) {
         <p role="alert" className="dialog-error">
           {error}
         </p>
+      )}
+      {refused && (
+        <div role="alert" className="dialog-error">
+          <p>{refusalMessage(refused.reason)}</p>
+          <button type="button" className="icon-btn" onClick={openAnyway}>
+            {OPEN_ANYWAY}
+          </button>
+        </div>
       )}
       <ul className="design-list">
         {items.map((it) => (
@@ -217,7 +252,7 @@ export function DesignsDialog(p: Props) {
           onClick={() => {
             const d = newDesign();
             store.saveDesign(d);
-            open(d);
+            open(d, false, "new");
           }}
         >
           New design

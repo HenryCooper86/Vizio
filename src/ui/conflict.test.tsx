@@ -1,10 +1,11 @@
 // After a two-tab conflict the tab keeps its edits and offers two ways out:
 // load the other tab's version (after a confirmation), or keep this tab's
 // version as a copy. A design deleted in another tab is never brought back.
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { renameDesign } from "../design/commands";
+import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import { encodeShare } from "../share/share";
 import { deleteDesign, designStorageKey, listDesigns, loadDesign, saveDesign } from "../storage/store";
@@ -181,5 +182,58 @@ describe("a design deleted in another tab", () => {
     rename("Edited after");
     later();
     expect(loadDesign(id)).toBeNull();
+  });
+});
+
+describe("opening another design never drops edits that exist nowhere else (fix round 1)", () => {
+  const UNSAVED =
+    "Your edits here couldn't be saved. Export a JSON backup to keep them, or delete designs you don't need to make room, then try again.";
+  const CHANGED_ON_OPEN = "This design was changed in another tab, so it stays open. Try again to keep your edits here as a copy.";
+
+  function openOther() {
+    fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Designs" })).getByRole("button", { name: "Open Other" }));
+  }
+
+  // (a) In a conflict the edits are kept as a copy before an open; when that
+  // copy can't be saved, the open is refused instead of dropping them.
+  it("refuses when the conflict's rescue copy can't be saved", () => {
+    saveDesign(newDesign("Other"));
+    const id = conflicted();
+    expect(status()).toContain(CONFLICT);
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      openOther();
+      const dlg = screen.getByRole("dialog", { name: "Designs" });
+      expect(within(dlg).getByRole("alert")).toHaveTextContent(UNSAVED);
+      expect(nameInput().value).toBe("From A");
+      expect(loadDesign(id)!.name).toBe("From B");
+    } finally {
+      full.mockRestore();
+    }
+    expect(listDesigns().map((d) => d.name)).not.toContain("From A (copy)");
+  });
+
+  // (b) The open's own save finds another tab's newer version (its storage
+  // event hasn't arrived): refuse, and show the conflict and its choices.
+  it("refuses when the open's own save finds another tab's version, then keeps a copy on the next try", () => {
+    saveDesign(newDesign("Other"));
+    const id = openStored();
+    rename("From A");
+    act(() => vi.advanceTimersByTime(10));
+    saveDesign(renameDesign(loadDesign(id)!, "From B")); // no storage event yet
+    openOther();
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    expect(within(dlg).getByRole("alert")).toHaveTextContent(CHANGED_ON_OPEN);
+    expect(nameInput().value).toBe("From A");
+    expect(status()).toContain(CONFLICT);
+    expect(screen.getByRole("button", { name: "Keep mine as a copy" })).toBeInTheDocument();
+    expect(loadDesign(id)!.name).toBe("From B");
+    // Trying again keeps the edits as a copy, then opens.
+    fireEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+    expect(nameInput().value).toBe("Other");
+    expect(listDesigns().map((d) => d.name)).toContain("From A (copy)");
   });
 });

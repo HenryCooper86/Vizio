@@ -16,7 +16,7 @@ import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
 import { WarningsPanel } from "./ui/WarningsPanel";
-import { UNSAVED_OPEN_MESSAGE, useDesign, type StoreLike } from "./ui/useDesign";
+import { OPEN_ANYWAY, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -58,13 +58,19 @@ function dropPoint(d: Design, type: string, center: { x: number; y: number }) {
   return start;
 }
 
-type Notice = { kind: "info" | "error"; text: string };
+/** A notice, with an optional button for the one thing it offers (besides Dismiss). */
+type Notice = { kind: "info" | "error"; text: string; action?: { label: string; run(): void } };
 const SHARE_FAILED = "Couldn't make a share link. Try again, or export a JSON backup to send instead.";
 
 function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss(): void }) {
   return (
     <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
       <p>{notice.text}</p>
+      {notice.action && (
+        <button type="button" className="icon-btn" onClick={notice.action.run}>
+          {notice.action.label}
+        </button>
+      )}
       <button type="button" className="icon-btn" onClick={onDismiss}>
         Dismiss
       </button>
@@ -131,17 +137,15 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   rebaseRef.current = d.rebase;
   // After a conflict with another tab, this tab's edits live only in memory. If
   // something else is about to replace them (another design, a pasted link),
-  // keep them as a copy first, so the status text's promise holds.
-  const rescueRef = useRef(() => {});
+  // keep them as a copy first, so the status text's promise holds. False when
+  // the copy couldn't be saved: then nothing may replace them.
+  const rescueRef = useRef((): boolean => true);
   rescueRef.current = () => {
-    if (!d.conflict || d.history.past.length === 0) return;
+    if (!d.conflict || d.history.past.length === 0) return true;
     const copy = asCopy(d.design);
     const r = storeAll.saveDesign(copy);
-    setNotice(
-      r.ok
-        ? { kind: "info", text: `Your edits to "${d.design.name}" were kept as "${copy.name}".` }
-        : { kind: "error", text: r.message },
-    );
+    if (r.ok) setNotice({ kind: "info", text: `Your edits to "${d.design.name}" were kept as "${copy.name}".` });
+    return r.ok;
   };
 
   const persisted = useRef(false);
@@ -167,15 +171,32 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
       (design) => {
         if (token !== request.current) return;
         setNotice(null);
-        rescueRef.current(); // may set a notice of its own
-        if (!loadRef.current(design, { readOnly: true }).ok) {
-          // The open design's edits couldn't be saved: they stay, and the link isn't opened.
+        const showShared = () => {
+          setShared(true);
+          setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
+        };
+        const r: LoadResult = rescueRef.current() // may set a notice of its own
+          ? loadRef.current(design, { readOnly: true })
+          : { ok: false, reason: "unsaved" };
+        if (!r.ok) {
+          // The open design's edits exist nowhere else: they stay, and the link
+          // isn't opened unless the maker says to drop them.
           hashRef.current.clearHash();
-          setNotice({ kind: "error", text: UNSAVED_OPEN_MESSAGE });
+          setNotice({
+            kind: "error",
+            text: refusalMessage(r.reason),
+            action: {
+              label: OPEN_ANYWAY,
+              run: () => {
+                setNotice(null);
+                loadRef.current(design, { readOnly: true, discardPending: true });
+                showShared();
+              },
+            },
+          });
           return;
         }
-        setShared(true);
-        setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
+        showShared();
       },
       (e: unknown) => {
         if (token !== request.current) return;
@@ -211,17 +232,18 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  /** Opens `design`; false when the open design's edits couldn't be saved, so it stays open. */
-  const openDesign = (design: Design, discardPending = false, rescue = true): boolean => {
-    if (rescue) rescueRef.current();
-    if (!d.load(design, { readOnly: false, discardPending }).ok) return false;
+  /** Opens `design`, unless the open design's edits would be lost: then it stays open (see LoadResult). */
+  const openDesign = (design: Design, discardPending = false, rescue = true): LoadResult => {
+    if (rescue && !rescueRef.current()) return { ok: false, reason: "unsaved" };
+    const r = d.load(design, { readOnly: false, discardPending });
+    if (!r.ok) return r;
     // Leaving a shared view: drop its link so a reload doesn't reopen it.
     if (classifyFragment(getHash()).kind !== "none") clearHash();
     request.current++;
     setShared(false);
     setShareLink(null); // the link bar was for the design being left
     storeAll.setLastOpened(design.id);
-    return true;
+    return r;
   };
 
   const makeCopy = () => {
@@ -344,7 +366,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         store={storeAll}
         open={designsOpen}
         currentId={d.design.id}
-        onOpenDesign={(x, discard) => openDesign(x, discard)}
+        // Dropping the edits (the maker's explicit choice) also skips keeping a copy.
+        onOpenDesign={(x, discard, drop) => openDesign(x, discard || !!drop, !drop)}
         onRenameCurrent={(name) => d.apply(renameDesign(d.design, name))}
         onDeletedCurrent={() => {
           const car = obstacleCar();

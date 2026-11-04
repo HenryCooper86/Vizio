@@ -6,12 +6,26 @@ import App from "../App";
 import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
 import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened, storeFor } from "../storage/store";
 import { newDesign } from "../design/schema";
+import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { DesignsDialog } from "./DesignsDialog";
+import { CONFLICT_OPEN_MESSAGE, OPEN_ANYWAY, UNSAVED_OPEN_MESSAGE, type LoadResult } from "./useDesign";
 
 beforeEach(() => localStorage.clear());
 
 const noHash = { getHash: () => "", clearHash: vi.fn() };
+
+/** The page goes to the background (mobile Safari may never send pagehide). */
+function hidePage() {
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+  try {
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  } finally {
+    delete (document as { visibilityState?: string }).visibilityState;
+  }
+}
 
 async function sharedHash() {
   const d = obstacleCar();
@@ -58,7 +72,7 @@ describe("startup", () => {
     expect(lastOpenedId()).toBeNull();
   });
 
-  it("a shared design never reaches the store: not by timers, pagehide or unmount", async () => {
+  it("a shared design never reaches the store: not by timers, pagehide, a hidden page or unmount", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const { hash } = await sharedHash();
@@ -71,6 +85,7 @@ describe("startup", () => {
       act(() => {
         window.dispatchEvent(new Event("pagehide"));
       });
+      hidePage();
       unmount();
       act(() => {
         vi.advanceTimersByTime(10_000);
@@ -84,7 +99,7 @@ describe("startup", () => {
 
   // The positive control for the test above: the same spy store, an editable
   // design and a real edit. The spy is called, so its silence above means something.
-  it.each(["timers", "pagehide", "unmount"] as const)("an editable design reaches the store by %s after an edit", (how) => {
+  it.each(["timers", "pagehide", "visibilitychange hidden", "unmount"] as const)("an editable design reaches the store by %s after an edit", (how) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const store = { saveDesign: vi.fn(() => ({ ok: true }) as const) };
@@ -93,6 +108,7 @@ describe("startup", () => {
       fireEvent.blur(screen.getByLabelText("Design name"));
       if (how === "timers") act(() => { vi.advanceTimersByTime(10_000); });
       if (how === "pagehide") act(() => { window.dispatchEvent(new Event("pagehide")); });
+      if (how === "visibilitychange hidden") hidePage();
       if (how === "unmount") unmount();
       expect(store.saveDesign).toHaveBeenCalled();
     } finally {
@@ -269,13 +285,13 @@ describe("designs dialog closing (A80)", () => {
     delete (HTMLDialogElement.prototype as Partial<HTMLDialogElement>).close;
   });
 
-  function Harness(p: { onClose(): void; onOpenDesign?(): boolean }) {
+  function Harness(p: { onClose(): void; onOpenDesign?(): LoadResult }) {
     const [open, setOpen] = useState(true);
     return (
       <DesignsDialog
         open={open}
         currentId="none"
-        onOpenDesign={p.onOpenDesign ?? (() => true)}
+        onOpenDesign={p.onOpenDesign ?? (() => ({ ok: true }))}
         onRenameCurrent={() => {}}
         onDeletedCurrent={() => {}}
         onNotice={() => {}}
@@ -486,7 +502,92 @@ describe("opening another design while saving fails (A60)", () => {
   const failing = () => ({
     saveDesign: vi.fn(() => ({ ok: false, message: "Couldn't save on this device. Export a JSON backup to keep your work." }) as const),
   });
-  const UNSAVED = "Your edits here aren't saved yet, so this design stays open. Export a JSON backup to keep them, then try again.";
+  const UNSAVED = UNSAVED_OPEN_MESSAGE;
+  /** Saving fails for the open design only (its record is the one too big, say); others save. */
+  const failingFor = (id: string) => ({
+    saveDesign: vi.fn((d: Design) =>
+      d.id === id ? ({ ok: false, message: "Couldn't save on this device." } as const) : saveDesign(d),
+    ),
+  });
+  const names = () => listDesigns().map((x) => x.name).sort();
+
+  it("keeps the refusal copy within 160 characters", () => {
+    expect(UNSAVED_OPEN_MESSAGE.length).toBeLessThanOrEqual(160);
+    expect(CONFLICT_OPEN_MESSAGE.length).toBeLessThanOrEqual(160);
+  });
+
+  it("Open anyway opens the other design and drops the edits", async () => {
+    const mine = newDesign("Mine");
+    const other = newDesign("Other");
+    saveDesign(other);
+    render(<App initial={mine} store={failingFor(mine.id)} {...noHash} />);
+    editName("Mine, edited");
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Mine, edited");
+    await userEvent.click(within(dlg).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(screen.queryByRole("dialog", { name: "Designs" })).toBeNull();
+    expect(screen.getByLabelText("Design name")).toHaveValue("Other");
+    expect(screen.getByRole("status")).toHaveTextContent("Saved on this device");
+    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+  });
+
+  it("a refused New design leaves the list unchanged", async () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    render(<App initial={mine} store={failingFor(mine.id)} {...noHash} />);
+    editName("Mine, edited");
+    const before = names();
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "New design" }));
+    expect(within(dlg).getByRole("alert")).toHaveTextContent(UNSAVED);
+    expect(names()).toEqual(before);
+    expect(within(dlg).queryByText("Untitled robot")).toBeNull();
+    // Choosing to drop the edits makes and opens it after all.
+    await userEvent.click(within(dlg).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Untitled robot");
+    expect(names()).toEqual([...before, "Untitled robot"].sort());
+  });
+
+  it("a refused Import leaves the list unchanged", async () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    render(<App initial={mine} store={failingFor(mine.id)} {...noHash} />);
+    editName("Mine, edited");
+    const before = names();
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    const file = new File([JSON.stringify(newDesign("Imported"))], "y.json");
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Import JSON"), { target: { files: [file] } });
+    });
+    await waitFor(() => expect(within(dlg).getByRole("alert")).toHaveTextContent(UNSAVED));
+    expect(names()).toEqual(before);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Mine, edited");
+    await userEvent.click(within(dlg).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Imported");
+    expect(names()).toEqual([...before, "Imported"].sort());
+  });
+
+  it("Open anyway on a refused shared link opens it, dropping the edits", async () => {
+    const mine = newDesign("Mine");
+    let hash = "";
+    render(<App initial={mine} store={failingFor(mine.id)} getHash={() => hash} clearHash={() => (hash = "")} />);
+    editName("Mine, edited");
+    hash = (await sharedHash()).hash;
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(UNSAVED);
+    await userEvent.click(within(alert).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(await screen.findByText("You're viewing a shared design.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
+    expect(screen.getByLabelText("Design name")).toHaveAttribute("readonly");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
 
   function editName(to: string) {
     const input = screen.getByLabelText("Design name");

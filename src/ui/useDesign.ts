@@ -16,8 +16,12 @@ export type Selection =
 /** The store, or the part of it a caller stands in for; the app fills in the rest from this device. */
 export type StoreLike = Pick<Store, "saveDesign"> & Partial<Omit<Store, "saveDesign">>;
 export type SaveState = "saved" | "saving" | "error";
-/** Whether `load` opened the design. It refuses while the open design's edits can't be saved. */
-export type LoadResult = { ok: true } | { ok: false; reason: "unsaved" };
+/**
+ * Whether `load` opened the design. It refuses while the open design's edits
+ * exist nowhere else: their save failed ("unsaved"), or the save found another
+ * tab's newer version ("conflict"; the conflict bar then offers a copy).
+ */
+export type LoadResult = { ok: true } | { ok: false; reason: "unsaved" | "conflict" };
 /** Another tab saved a newer version of this design, or deleted it. */
 export type Conflict = "changed" | "deleted";
 
@@ -25,9 +29,16 @@ export const SAVE_DEBOUNCE_MS = 400;
 export const CONFLICT_MESSAGE =
   "This design was changed in another tab. Your edits here are kept until you close this tab.";
 export const DELETED_MESSAGE = "This design was deleted in another tab.";
-/** Shown where an open was asked for, when `load` refused it. */
+/** Shown where an open was asked for, when `load` refused it because saving failed. */
 export const UNSAVED_OPEN_MESSAGE =
-  "Your edits here aren't saved yet, so this design stays open. Export a JSON backup to keep them, then try again.";
+  "Your edits here couldn't be saved. Export a JSON backup to keep them, or delete designs you don't need to make room, then try again.";
+/** Shown where an open was asked for, when the save it tried found another tab's version. */
+export const CONFLICT_OPEN_MESSAGE =
+  "This design was changed in another tab, so it stays open. Try again to keep your edits here as a copy.";
+/** The explicit way past a refused open: it drops this design's unsaved edits. */
+export const OPEN_ANYWAY = "Open anyway (drop my edits)";
+export const refusalMessage = (reason: "unsaved" | "conflict") =>
+  reason === "conflict" ? CONFLICT_OPEN_MESSAGE : UNSAVED_OPEN_MESSAGE;
 const defaultStore: StoreLike = {
   saveDesign: (d) => saveDesign(d),
   updatedAtOf: (id) => storedUpdatedAt(id),
@@ -217,12 +228,15 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   const load = useCallback(
     (d: Design, o: { readOnly?: boolean; discardPending?: boolean } = {}): LoadResult => {
       // Don't lose the last change to the design being replaced, unless it was just deleted.
-      if (!o.discardPending) {
+      if (!o.discardPending && !readOnlyRef.current) {
+        // A conflict from before this call: the app has kept the edits as a
+        // copy already (or refused), and saving is off on purpose.
+        const wasConflict = conflictRef.current;
         flush(true);
-        // The save failed: keep this design, its edits and the save error,
-        // rather than drop edits that exist nowhere else. (In a conflict the
-        // app has kept them as a copy already, and saving is off on purpose.)
-        if (dirty.current && !conflictRef.current && !readOnlyRef.current) return { ok: false, reason: "unsaved" };
+        // Otherwise edits that exist nowhere else stay, with the status saying why:
+        // the save failed, or it found another tab's newer version just now.
+        if (!wasConflict && conflictRef.current) return { ok: false, reason: "conflict" };
+        if (!wasConflict && dirty.current) return { ok: false, reason: "unsaved" };
       }
       const ro = o.readOnly ?? false;
       readOnlyRef.current = ro;
