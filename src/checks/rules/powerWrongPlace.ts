@@ -492,10 +492,25 @@ function jumperOf(label: string): { has: string; offStep: string } {
     : { has: `has “${label}” on`, offStep: `to turn off “${label}”` };
 }
 
+/** The net holding one of a part's pins. */
+const netOf = (ctx: RuleContext, part: string, pin: string) => {
+  const key = pinKey({ part, pin });
+  return ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
+};
+
+/** The pin's net gets power from another part. */
+const fedFromOutside = (ctx: RuleContext, part: string, pin: string) => {
+  const net = netOf(ctx, part, pin);
+  const fed = net && ctx.power.netVolts.get(net.id);
+  return !!fed?.sources.some((p) => p.ref.part !== part);
+};
+
 /**
  * A setting its maker says must be off while the part runs from its own
  * supply (`offWithOwnSupply`: the RDK X3 Module's U112 jumper with its 12 V
- * adapter), with both on.
+ * adapter), with both on. A supply wired to the input that adapter feeds
+ * (the module's DC+) counts the same. When a supply is also on a rail the
+ * setting opens up, backFeed already says so with the maker's reason.
  */
 function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
   const placed = ctx.design.parts.find((p) => p.id === partId);
@@ -503,7 +518,36 @@ function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
   const own = def?.settings?.find((s) => s.id === def.poweredBySetting);
   if (!placed || !def || !own) return [];
   const values = { ...defaultSettings(def), ...placed.settings };
-  if (values[own.id] !== true) return [];
+  const pins = pinsOfPart(ctx, partId);
+  let from: { runs: string; inUse: string; undo: string; wires: string[] };
+  if (values[own.id] === true) {
+    from = {
+      runs: "its own supply",
+      inUse: `“${own.label}”`,
+      undo: `turn off “${own.label}”`,
+      wires: [],
+    };
+  } else {
+    const input = pins.find(
+      (p) =>
+        p.kind === "power-in" &&
+        p.powersPart &&
+        fedFromOutside(ctx, partId, p.id),
+    );
+    if (!input) return [];
+    if (
+      pins.some(
+        (p) => p.kind === "power-rail" && fedFromOutside(ctx, partId, p.id),
+      )
+    )
+      return [];
+    from = {
+      runs: input.label,
+      inUse: input.label,
+      undo: `take the wire off ${labelOn(ctx, partId, input.label)}`,
+      wires: [...(netOf(ctx, partId, input.id)?.wireIds ?? [])],
+    };
+  }
   const name = partName(ctx, partId);
   return (def.settings ?? [])
     .filter(
@@ -519,11 +563,11 @@ function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
         id: warningId("power-wrong-place", [`${partId}:${s.id}`]),
         rule: "power-wrong-place",
         severity: "problem",
-        what: `${name} ${j.has} while it runs from its own supply.`,
-        why: `Its maker says ${j.offStep} while “${own.label}” is in use.`,
-        fix: `${take}, or turn off “${own.label}”.`,
+        what: `${name} ${j.has} while it runs from ${from.runs}.`,
+        why: `Its maker says ${j.offStep} while ${from.inUse} is in use.`,
+        fix: `${take}, or ${from.undo}.`,
         parts: [partId],
-        wires: [],
+        wires: from.wires,
         estimate: false,
       };
     });

@@ -102,16 +102,22 @@ function bridgeFix(ctx: RuleContext, def: PartDef, a: End, b: End): string {
     : `Put the ${def.name} between them.`;
 }
 
-/** A port of `onto`'s part, free of cables, that `from`'s plug fits. */
+/**
+ * A port of `onto`'s part, free of cables, that `from`'s plug fits. Never a
+ * power input when `from` is one too: a lead between two jacks that take
+ * power powers nothing (the S100's DC jack and its camera board's).
+ */
 function freePortFor(
   ctx: RuleContext,
   from: End,
   onto: End,
 ): PortDef | undefined {
+  const fromTakesPower = powerInput(ctx, from);
   return portsOf(onto.type).find(
     (p) =>
       p.id !== onto.port.id &&
       cableTypeFor(p.type, from.port.type) &&
+      !(fromTakesPower && powerInput(ctx, { ...onto, port: p })) &&
       !ctx.design.cables.some((c) =>
         [c.a, c.b].some((e) => e.part === onto.part && e.port === p.id),
       ),

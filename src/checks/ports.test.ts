@@ -1750,6 +1750,21 @@ describe("the RDK S100 Camera Expansion Board", () => {
     ).toBe(false);
   });
 
+  // The board's free DC jack fits the S100 jack's plug size, but both take
+  // power, so a jack-to-jack lead is no fix: J2000 belongs on J25.
+  it("the S100's DC jack into the board's J2000 names J25, not the board's DC jack", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const board = b.add(BOARD);
+    const lead = b.cable([s100, "jack"], [board, "j25"]);
+    const [w] = plugFit(b.design);
+    expect(w).toMatchObject({
+      what: "RDK S100 DC jack and RDK S100 Camera Expansion Board S100 connector (J2000) don't take the same plug.",
+      fix: "Plug it into a 100-pin camera expansion connector instead, like RDK S100's Camera connector (J25).",
+      wires: [lead],
+    });
+  });
+
   it("a supply in the board's jack still takes the GMSL feed over from J25", () => {
     const { b, board } = mounted();
     const cam = b.add(D457);

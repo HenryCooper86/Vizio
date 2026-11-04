@@ -82,11 +82,16 @@ describe("library drawer (A55)", () => {
     vi.spyOn(window, "matchMedia").mockImplementation(
       (query: string) => ({ matches: fine && query === "(pointer: fine)", media: query }) as MediaQueryList,
     );
+  // jsdom has no matchMedia: stub one for this block only, so later tests
+  // still see jsdom as it is.
   beforeEach(() => {
-    if (!window.matchMedia) window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+    if (!window.matchMedia) vi.stubGlobal("matchMedia", () => ({ matches: false }));
     pointer(true);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
 
   it("with a touch pointer, focuses the drawer's heading, not the search", async () => {
     pointer(false);

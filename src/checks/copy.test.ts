@@ -568,6 +568,38 @@ describe("power-wrong-place copy", () => {
     }
   });
 
+  // The same rule with the 12 V wired to DC+ instead of the setting.
+  it("an X3 Module with U112 fitted and a supply on DC+ is told to take the jumper off", () => {
+    setTestParts([TEST_BENCH_SUPPLY]);
+    try {
+      const wired = (u112: boolean) => {
+        const b = builder();
+        const mod = b.add("rdk-x3-module", { supply: false, u112 });
+        const bench = b.add("test-bench-supply");
+        const plus = b.wire([bench, "plus"], [mod, "dc-12v"]);
+        b.wire([bench, "minus"], [mod, "dc-gnd"]);
+        return { b, mod, plus };
+      };
+      const { b, mod, plus } = wired(true);
+      expect(ofRule(b.design, "power-wrong-place")).toEqual([
+        {
+          id: `power-wrong-place:${mod}:u112`,
+          rule: "power-wrong-place",
+          severity: "problem",
+          what: "RDK X3 Module has its U112 jumper fitted while it runs from DC+.",
+          why: "Its maker says to take the U112 jumper off while DC+ is in use.",
+          fix: "Take the U112 jumper off and turn off “U112 jumper fitted” in its settings, or take the wire off RDK X3 Module's DC+.",
+          parts: [mod],
+          wires: [plus],
+          estimate: false,
+        },
+      ]);
+      expect(ofRule(wired(false).b.design, "power-wrong-place")).toEqual([]);
+    } finally {
+      setTestParts(null);
+    }
+  });
+
   it("an X3 Module on DC+ with U112 fitted and a supply on its 5V gets the maker's own reason", () => {
     setTestParts([TEST_BENCH_SUPPLY]);
     try {
@@ -651,10 +683,43 @@ describe("voltage-mismatch names every victim (A107, B43)", () => {
       expect.objectContaining({
         what: "HC-SR04 ultrasonic sensor's Echo sends 5 V into ESP32 DevKitC's IO23, which can't take 5 V, and RDK X3 Module's GPIO17 (pin 11), which may not.",
         why: "Too much voltage can permanently damage these pins, or the whole ESP32 DevKitC and RDK X3 Module.",
+        // One LV rail can't suit both levels: 3.3 V is too much for 1.8 V.
+        fix: "Put one Logic level shifter (4-channel) per level, each with HV on 5 V: LV on 3.3 V for IO23, LV on 1.8 V for GPIO17 (pin 11); Echo → HV, each pin → LV.",
         parts: [hc, esp, mod],
         estimate: true,
       }),
     ]);
+  });
+
+  it("board to board with victims at two levels: one shifter per level", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    b.wire([uno, "d1"], [esp, "gpio3"]);
+    b.wire([uno, "d1"], [mod, "pin11"]);
+    const ws = ofRule(b.design, "voltage-mismatch");
+    expect(ws).toEqual([
+      expect.objectContaining({
+        fix: "Put one Logic level shifter (4-channel) per level, each with HV on 5 V: LV on 3.3 V for RX (GPIO3), LV on 1.8 V for GPIO17 (pin 11); D1 → HV, each pin → LV.",
+      }),
+    ]);
+  });
+
+  it("victims at two levels with long pin names: the short form", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const esp2 = b.add("esp32-devkitc");
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    b.wire([uno, "d1"], [esp, "gpio36"]);
+    b.wire([uno, "d1"], [esp2, "gpio39"]);
+    b.wire([uno, "d1"], [mod, "pin3"]);
+    const [w] = ofRule(b.design, "voltage-mismatch");
+    expect(w.fix).toBe(
+      "Put one Logic level shifter (4-channel) per level, each with HV on 5 V and LV on that level (3.3 V or 1.8 V), one channel per pin: D1 → HV and the pin → LV.",
+    );
+    expect(w.fix.length).toBeLessThanOrEqual(160);
   });
 });
 
