@@ -13,6 +13,8 @@ import {
   TEST_CAMERA,
   TEST_BENCH_SUPPLY,
   TEST_HUB_CSI,
+  TEST_12V_SUPPLY_1A,
+  TEST_GMSL_CAMERA_600,
   builder,
   installTestPorts,
   removeTestPorts,
@@ -1667,8 +1669,8 @@ describe("the RDK S100 Camera Expansion Board", () => {
       expect.objectContaining({
         rule: "too-much-current",
         severity: "problem",
-        what: "3 parts on RDK S100 Camera Expansion Board's GMSL 1 12V can draw up to 900 mA together, more than it can supply.",
-        why: "RDK S100 Camera Expansion Board's GMSL 1 12V can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
+        what: "3 parts on RDK S100 Camera Expansion Board's GMSL 12 V feed can draw up to 900 mA together, more than it can supply.",
+        why: "RDK S100 Camera Expansion Board's GMSL 12 V feed can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
         fix: "Plug a 12 V supply into RDK S100 Camera Expansion Board's DC jack.",
         parts: [board, ...cams],
         estimate: false,
@@ -1734,6 +1736,73 @@ describe("the RDK S100 Camera Expansion Board", () => {
     expect(
       state.netVolts.get(gmsl.id)!.sources.map((p) => [p.ref.part, p.def.id]),
     ).toEqual([[psu, "dc-vplus"]]);
+  });
+
+  // The shared feed is named for what it is, not for whichever GMSL line
+  // comes first: with GMSL 1 empty, the warning is the same.
+  it("the over-700 mA warning names the shared GMSL 12 V feed, whichever sockets are used", () => {
+    const { b, board } = mounted();
+    for (const n of [2, 3, 4]) {
+      const cam = b.add(D457);
+      b.cable([cam, "gmsl"], [board, `gmsl${n}`]);
+    }
+    const found = runChecks(b.design);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toContain(
+      "RDK S100 Camera Expansion Board's GMSL 12 V feed",
+    );
+  });
+
+  // The hardware page's "a maximum current of 550mA@12V per GMSL camera
+  // channel" (`lineMaxMa`), and the supply in the jack's own budget.
+  describe("per-socket and supply limits", () => {
+    beforeAll(() => setTestParts([TEST_GMSL_CAMERA_600, TEST_12V_SUPPLY_1A]));
+    afterAll(() => setTestParts(null));
+
+    for (const jack of [true, false])
+      it(`a 600 mA camera on GMSL 2 (${jack ? "supply in the jack" : "fed from J25"}): one too-much-current warning`, () => {
+        const { b, board } = mounted();
+        const cam = b.add(TEST_GMSL_CAMERA_600.id);
+        const lead = b.cable([cam, "gmsl"], [board, "gmsl2"]);
+        if (jack) {
+          const psu = b.add("dc-power-supply-12v");
+          b.cable([psu, "dc"], [board, "jack"]);
+        }
+        expect(runChecks(b.design)).toEqual([
+          {
+            id: `too-much-current:${[`${board}:gmsl2-12v`, `${cam}:gmsl-12v`].sort().join(",")}`,
+            rule: "too-much-current",
+            severity: "problem",
+            what: "Test GMSL camera can draw up to 600 mA through RDK S100 Camera Expansion Board's GMSL 2, more than one socket can carry.",
+            why: "Each GMSL socket carries at most 550 mA.",
+            fix: "Use a GMSL camera that draws 550 mA or less.",
+            parts: [cam, board],
+            wires: [lead],
+            estimate: false,
+          },
+        ]);
+      });
+
+    it("four D457s on a 1,000 mA supply in the jack: one warning naming that supply", () => {
+      const { b, board } = mounted();
+      const cams = [1, 2, 3, 4].map((n) => {
+        const cam = b.add(D457);
+        b.cable([cam, "gmsl"], [board, `gmsl${n}`]);
+        return cam;
+      });
+      const psu = b.add(TEST_12V_SUPPLY_1A.id);
+      b.cable([psu, "dc"], [board, "jack"]);
+      expect(runChecks(b.design)).toEqual([
+        expect.objectContaining({
+          rule: "too-much-current",
+          severity: "problem",
+          what: "4 parts on Test 12 V supply's DC+ can draw up to 1,200 mA together, more than it can supply.",
+          why: "Test 12 V supply's DC+ can supply only 1,000 mA, and drawing more can make parts reset or damage Test 12 V supply.",
+          fix: "Plug a 12 V supply that can give at least 1,200 mA into RDK S100 Camera Expansion Board's DC jack instead.",
+          parts: [psu, ...cams],
+        }),
+      ]);
+    });
   });
 
   it("the board fits only the S100's camera connector", () => {

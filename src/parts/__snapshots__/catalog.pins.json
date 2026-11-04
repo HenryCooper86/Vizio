@@ -278,6 +278,7 @@
           "tolerant5V": true
         },
         {
+          "analogOnly": true,
           "caps": [
             "analog"
           ],
@@ -297,6 +298,7 @@
           "tolerant5V": true
         },
         {
+          "analogOnly": true,
           "caps": [
             "analog"
           ],
@@ -815,6 +817,7 @@
           "tolerant5V": true
         },
         {
+          "analogOnly": true,
           "caps": [
             "analog"
           ],
@@ -834,6 +837,7 @@
           "tolerant5V": true
         },
         {
+          "analogOnly": true,
           "caps": [
             "analog"
           ],
@@ -1506,6 +1510,7 @@
           "side": "bottom"
         },
         {
+          "fedFrom": "5v",
           "group": "power",
           "id": "3v3",
           "kind": "power-out",
@@ -17258,6 +17263,10 @@
           "id": "gmsl1-12v",
           "kind": "power-out",
           "label": "GMSL 1 12V",
+          "lineMaxMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 550
+          },
           "maxCurrentMa": {
             "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
             "value": 700
@@ -17289,6 +17298,10 @@
           "id": "gmsl2-12v",
           "kind": "power-out",
           "label": "GMSL 2 12V",
+          "lineMaxMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 550
+          },
           "maxCurrentMa": {
             "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
             "value": 700
@@ -17320,6 +17333,10 @@
           "id": "gmsl3-12v",
           "kind": "power-out",
           "label": "GMSL 3 12V",
+          "lineMaxMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 550
+          },
           "maxCurrentMa": {
             "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
             "value": 700
@@ -17351,6 +17368,10 @@
           "id": "gmsl4-12v",
           "kind": "power-out",
           "label": "GMSL 4 12V",
+          "lineMaxMa": {
+            "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
+            "value": 550
+          },
           "maxCurrentMa": {
             "source": "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md",
             "value": 700
@@ -17455,6 +17476,10 @@
         "type": "dc-6025"
       }
     ],
+    "tieNames": {
+      "cam0-3v3": "MIPI 3.3 V feed",
+      "gmsl1-12v": "GMSL 12 V feed"
+    },
     "ties": [
       [
         "j25-gnd",
@@ -28209,6 +28234,7 @@
           "side": "bottom"
         },
         {
+          "analogOut": true,
           "group": "header",
           "id": "ao",
           "kind": "output",

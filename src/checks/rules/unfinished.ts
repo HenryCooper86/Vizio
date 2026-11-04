@@ -16,6 +16,7 @@ import {
   partName,
   pinsOfPart,
   tieGroup,
+  tieName,
   tieWired,
   warningId,
 } from "./shared";
@@ -99,7 +100,7 @@ function powerFix(
         named.add(key);
         return true;
       })
-      .map((p) => p.label),
+      .map((p) => tieName(ctx, partId, p.id) ?? p.label),
     "or",
   );
   const setting = def?.settings?.find((s) => s.id === def.poweredBySetting);
@@ -260,7 +261,8 @@ export const unfinished: Rule = (ctx) => {
       const key = tieGroup(ctx, part.id, p.id).join(",");
       if (seen.has(key)) continue;
       seen.add(key);
-      missing.push(p);
+      // The pin stands for its tie group: a named group goes by its name.
+      missing.push({ ...p, label: tieName(ctx, part.id, p.id) ?? p.label });
     }
     missing.sort((a, b) => groupOf(a) - groupOf(b));
 

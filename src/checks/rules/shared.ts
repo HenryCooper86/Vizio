@@ -126,6 +126,29 @@ export function tieGroup(
 }
 
 /**
+ * The name of the tie group this pin is in (`PartDef.tieNames`, keyed by the
+ * group's first pin), or undefined when the group has none.
+ */
+export function tieName(
+  ctx: RuleContext,
+  partId: string,
+  pinId: string,
+): string | undefined {
+  const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
+  return getPart(type)?.tieNames?.[tieGroup(ctx, partId, pinId)[0]];
+}
+
+/**
+ * pinName for a pin that stands for its whole tie group (a tie's sources or
+ * loads counted once): the group's name when it has one ("RDK S100 Camera
+ * Expansion Board's GMSL 12 V feed"), else the pin's own label.
+ */
+export function tiePinName(ctx: RuleContext, np: NetPin): string {
+  const name = tieName(ctx, np.ref.part, np.def.id);
+  return name ? labelOn(ctx, np.ref.part, name) : pinName(ctx, np);
+}
+
+/**
  * A wire ends on this pin or on a pin tied to it (R7). A tie to a port line
  * doesn't count: the bus servo adapter's DC+ isn't wired just because a servo
  * is cabled to the socket it feeds.

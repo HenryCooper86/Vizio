@@ -92,7 +92,8 @@ function digital(n: number, side: PinDef["side"]): PinDef {
 
 // A0–A5 are full I/O pins ("A4 D18 … SDA", "A5 D19 … SCL" on the pinout). A6
 // and A7 only reach the ATmega328P's ADC ("ADC[6]", "ADC[7]", no port pin and
-// no digital number), so they are analog inputs only.
+// no digital number), so they are analog inputs only: a digital signal on
+// them is a problem (`analogOnly`).
 function analog(n: number): PinDef {
   const caps: Capability[] = n <= 5 ? ["out", "analog"] : ["analog"];
   if (n === 4) caps.push("i2c-sda");
@@ -107,6 +108,7 @@ function analog(n: number): PinDef {
     logic: LOGIC,
     tolerant5V: true,
     maxCurrentMa: IO_MAX,
+    ...(n <= 5 ? {} : { analogOnly: true }),
   };
 }
 

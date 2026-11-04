@@ -215,6 +215,60 @@ export const TEST_GMSL_CAMERA: PartDef = {
   ],
 };
 
+// A GMSL camera drawing 600 mA, more than the camera board's 550 mA per GMSL
+// socket: for the per-socket limit. Its FAKRA C plug, as the D457's, takes
+// Seeed's cable to the board's mini-FAKRA. Not in installTestPorts.
+export const TEST_GMSL_CAMERA_600: PartDef = {
+  ...TEST_GMSL_CAMERA,
+  id: "test-gmsl-camera-600",
+  ports: [{ id: "gmsl", label: "GMSL", type: "fakra-c", required: true }],
+  pins: [
+    usbLine("gmsl", "12v", "power-in", {
+      label: "GMSL 12V",
+      required: true,
+      powersPart: true,
+      drawMa: fig(600),
+    }),
+    usbLine("gmsl", "gnd", "ground", { label: "GMSL GND" }),
+  ],
+};
+
+// A 12 V supply with a 6.0 × 2.5 mm plug that can give only 1,000 mA: for a
+// supply in the camera board's jack that is too small for its cameras. Not
+// in installTestPorts.
+export const TEST_12V_SUPPLY_1A: PartDef = {
+  ...bare("test-12v-supply-1a", "Test 12 V supply", "Power"),
+  alwaysPowered: true,
+  pins: [
+    usbLine("dc", "vplus", "power-out", {
+      label: "DC+",
+      volts: fig(12),
+      maxCurrentMa: fig(1000),
+    }),
+    usbLine("dc", "gnd", "ground", { label: "DC−" }),
+  ],
+  ports: [{ id: "dc", label: "DC plug", type: "dc-6025" }],
+};
+
+// A 5 V part that draws 110 mA: with a 3.3 V load on the Uno's 3.3V, it
+// takes a VIN-fed Uno over its 120 mA 5V budget. Not in installTestPorts.
+export const TEST_5V_LOAD: PartDef = {
+  ...bare("test-5v-load", "Test 5 V load", "Sensors"),
+  pins: [
+    {
+      id: "vcc",
+      label: "VCC",
+      kind: "power-in",
+      group: "power",
+      side: "left",
+      minInVolts: fig(4.5),
+      maxInVolts: fig(5.5),
+      drawMa: fig(110),
+    },
+    { id: "gnd", label: "GND", kind: "ground", group: "power", side: "left" },
+  ],
+};
+
 // Right-side pins and five ports: the pills wrap rather than widen the box.
 export const TEST_WIDE: PartDef = {
   ...bare("test-wide", "Test wide", "Helpers"),

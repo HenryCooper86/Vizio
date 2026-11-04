@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
 import { runChecks } from "./index";
-import { builder } from "./testing";
+import { setTestParts } from "../parts/catalog";
+import { builder, TEST_5V_LOAD } from "./testing";
 import type { Warning } from "./types";
 
 const ofRule = (d: Design, rule: Warning["rule"]) =>
@@ -812,5 +813,142 @@ describe("RDK boards' own draw on a header 5V feed (B33/B38)", () => {
     b.wire([poe, "5v"], [x5, "pin2"]);
     b.wire([poe, "gnd"], [x5, "pin6"]);
     expect(runChecks(b.design)).toEqual([]);
+  });
+});
+
+// A19: off USB, the Uno's 3.3 V regulator runs from its 5 V, so loads on 3.3V
+// count against the 5V budget too (`fedFrom`).
+describe("too-much-current: the Uno's 3.3V counts against its 5V on VIN (A19)", () => {
+  beforeAll(() => setTestParts([TEST_5V_LOAD]));
+  afterAll(() => setTestParts(null));
+
+  /** A VIN-fed Uno (6×AA) with the 110 mA test load on 5V and `load` on 3.3V. */
+  function onVin(load: string | null, usb = false) {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb });
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [uno, "vin"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const five = b.add(TEST_5V_LOAD.id);
+    b.wire([five, "vcc"], [uno, "5v"]);
+    b.wire([five, "gnd"], [uno, "gnd2"]);
+    let three: string | undefined;
+    if (load) {
+      three = b.add(load);
+      b.wire([three, "vcc"], [uno, "3v3"]);
+      b.wire([three, "gnd"], [uno, "gnd3"]);
+    }
+    return { b, uno, five, three };
+  }
+
+  it("a 3.3 V and a 5 V load together over the 5V budget: one warning naming 5V", () => {
+    // 110 mA on 5V + 20 mA on 3.3V = 130 mA, over the 120 mA VIN budget.
+    const { b, uno, five, three } = onVin("tcrt5000");
+    const found = ofRule(b.design, "too-much-current");
+    expect(found).toHaveLength(1);
+    const [w] = found;
+    expect(w.what).toBe(
+      "Test 5 V load's VCC and TCRT5000 IR line sensor's VCC can draw up to 130 mA together, more than Arduino Uno R3's 5V can supply.",
+    );
+    expect(w.why).toBe(
+      "Arduino Uno R3's 5V can supply about 120 mA, including what its 3.3V gives out, and drawing more may make parts reset or damage Arduino Uno R3.",
+    );
+    expect(w.parts).toEqual([uno, five, three]);
+    // Both rails' wires: the 3.3V load's wire is part of the mistake.
+    expect(w.wires).toEqual(
+      expect.arrayContaining(
+        b.design.wires
+          .filter((x) => [x.a, x.b].some((e) => e.pin === "3v3"))
+          .map((x) => x.id),
+      ),
+    );
+    expect(w.estimate).toBe(true);
+  });
+
+  it("the same loads under budget give none", () => {
+    // 110 mA + the MPU-6050's 10 mA = 120 mA, exactly the budget.
+    expect(ofRule(onVin("mpu6050-gy521").b.design, "too-much-current")).toEqual(
+      [],
+    );
+    // The 5 V load alone is under it too.
+    expect(ofRule(onVin(null).b.design, "too-much-current")).toEqual([]);
+  });
+
+  it("on USB the 3.3V load is already taken off the 5V budget", () => {
+    expect(
+      ofRule(onVin("tcrt5000", true).b.design, "too-much-current"),
+    ).toEqual([]);
+  });
+
+  it("a load on 3.3V only is counted once", () => {
+    // An ESP32 (USB off) on 3.3V is over 3.3V's own 50 mA, and over 5V's
+    // 120 mA too: only 3.3V's warning names it.
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [uno, "vin"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    const esp = b.add("esp32-devkitc", { usb: false });
+    b.wire([esp, "3v3"], [uno, "3v3"]);
+    b.wire([esp, "gnd1"], [uno, "gnd2"]);
+    const found = ofRule(b.design, "too-much-current");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toMatch(/more than Arduino Uno R3's 3\.3V can supply\.$/);
+  });
+});
+
+// A27: Arduino's power guide allows power into the 5V pin only "if no
+// regulated power supply is connected through the other power inputs (USB
+// port, barrel jack connector or VIN pin)".
+describe("power-wrong-place: a VIN-fed board with an outside supply on its 5V (A27)", () => {
+  function design(usb = false) {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb });
+    const pack = b.add("aa-pack-6");
+    const buck = b.add("lm2596", { outVolts: 5 });
+    b.wire([pack, "plus"], [uno, "vin"]);
+    b.wire([pack, "minus"], [uno, "gnd1"]);
+    b.wire([pack, "plus"], [buck, "in_plus"]);
+    b.wire([pack, "minus"], [buck, "in_minus"]);
+    const out = b.wire([buck, "out_plus"], [uno, "5v"]);
+    b.wire([buck, "out_minus"], [uno, "gnd2"]);
+    return { b, uno, buck, pack, out };
+  }
+
+  it("one warning: power the board one way only", () => {
+    const { b, uno, buck, out } = design();
+    const found = runChecks(b.design);
+    expect(found).toEqual([
+      expect.objectContaining({
+        rule: "power-wrong-place",
+        severity: "problem",
+        what: "Arduino Uno R3's 5V gets power from LM2596 buck converter's OUT+, while Arduino Uno R3 also runs from VIN.",
+        why: "Arduino Uno R3 already makes 5V from VIN; if VIN drops below 5 V, the second supply pushes current back into its regulator and can damage it.",
+        fix: "Power Arduino Uno R3 one way only: take the wire off Arduino Uno R3's VIN or LM2596 buck converter's OUT+.",
+        parts: [uno, buck],
+        estimate: false,
+      }),
+    ]);
+    expect(found[0].wires).toContain(out);
+  });
+
+  it("the same on a USB-powered Uno also running from VIN", () => {
+    expect(
+      ofRule(design(true).b.design, "power-wrong-place").map((w) => w.what),
+    ).toEqual([
+      "Arduino Uno R3's 5V gets power from LM2596 buck converter's OUT+, while Arduino Uno R3 also runs from VIN.",
+    ]);
+  });
+
+  it("is quiet for the outside 5 V alone (VIN unwired)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const pack = b.add("aa-pack-6");
+    const buck = b.add("lm2596", { outVolts: 5 });
+    b.wire([pack, "plus"], [buck, "in_plus"]);
+    b.wire([pack, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [uno, "5v"]);
+    b.wire([buck, "out_minus"], [uno, "gnd2"]);
+    expect(ofRule(b.design, "power-wrong-place")).toEqual([]);
   });
 });

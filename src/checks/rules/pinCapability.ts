@@ -9,7 +9,10 @@
 // live supply is on it, which power-wrong-place reports (I4: one mistake, one
 // warning). A reserved pin that another position of one of the board's
 // choice settings connects (a switch lever) is reported as not connected,
-// with the setting to change (R11).
+// with the setting to change (R11). Several inputs on one input-only pin
+// give one warning that lists them all (A30). A digital signal (a part's
+// input or digital output) on a pin that reaches only the ADC (`analogOnly`:
+// the Nano's A6/A7) is a problem of its own, in place of the others (B70).
 
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
@@ -52,11 +55,12 @@ function movePins(
   board: string,
   needed: Capability[],
   kind: string,
+  wire = "the wire",
 ): string {
   const { labels, more } = freePins(ctx, board, needed);
   if (!labels.length)
-    return `Move the wire to ${kind}. Every one on ${partName(ctx, board)} is in use, so free one up first.`;
-  return `Move the wire to ${kind}${more ? ", such as" : ":"} ${joinList(labels, "or")}.`;
+    return `Move ${wire} to ${kind}. Every one on ${partName(ctx, board)} is in use, so free one up first.`;
+  return `Move ${wire} to ${kind}${more ? ", such as" : ":"} ${joinList(labels, "or")}.`;
 }
 
 /** "Wire SDA → A4 and SCL → A5, the I²C pins on Arduino Uno R3." */
@@ -168,6 +172,11 @@ function reservedFix(
  * A reserved pin that another position of one of the board's choice settings
  * connects (the RDK S100's SW6 levers): that setting, its current option's
  * label, the option that connects the pin, and the pin as it is there.
+ *
+ * Limit (B49): it changes one setting at a time, so a pin that only two
+ * settings changed together would connect is reported as reserved. No
+ * catalog part has one: the S100's two SW6 levers switch disjoint pins
+ * (3/5/8/10 and 12/35/38/40), and a signal test checks every part for it.
  */
 function switchedOff(
   ctx: RuleContext,
@@ -287,11 +296,116 @@ function outputNeeds(
   };
 }
 
+/**
+ * One or more parts' inputs on a board pin that can't send (ESP32
+ * GPIO34–39): one warning for the pin, naming every input on it. The fix
+ * asks for whatever else the inputs need too (PWM for a servo).
+ */
+function inputOnlyWarning(
+  ctx: RuleContext,
+  io: NetPin,
+  inputs: NetPin[],
+  wires: string[],
+): Warning {
+  const board = io.ref.part;
+  const label = io.def.label;
+  const needed = [
+    ...new Set<Capability>([
+      "out",
+      ...inputs.flatMap((p) => p.def.needs ?? []),
+    ]),
+  ];
+  const special = needed.find((c) => c !== "out");
+  const many = inputs.length > 1;
+  const kind = special
+    ? many
+      ? `${CAP_NAME[special]} pins`
+      : `a ${CAP_NAME[special]} pin`
+    : many
+      ? "pins that can send signals"
+      : "a pin that can send signals";
+  const fix =
+    special && isI2c(special)
+      ? i2cFix(
+          ctx,
+          inputs.find((p) => p.def.needs?.includes(special))!,
+          board,
+        )
+      : movePins(ctx, board, needed, kind, many ? "the wires" : "the wire");
+  const parts = [...new Set(inputs.map((p) => partName(ctx, p.ref.part)))];
+  return {
+    id: warningId(
+      "pin-capability",
+      [...inputs, io].map((p) => pinKey(p.ref)),
+    ),
+    rule: "pin-capability",
+    severity: "problem",
+    what: `${pinName(ctx, io)} is input-only, so it can't drive ${joinList(inputs.map((p) => pinName(ctx, p)))}.`,
+    why: `${label} can read signals but never send them, so ${joinList(parts)} won't respond.`,
+    fix,
+    parts: partsOf([...inputs, io]),
+    wires,
+    estimate: false,
+  };
+}
+
+/**
+ * A digital signal on a pin that reaches only the ADC (the Nano's A6/A7):
+ * parts' inputs, and outputs other than analog ones (the TCRT5000's AO). One
+ * warning per pin, listing them all.
+ */
+function analogOnly(
+  ctx: RuleContext,
+  io: NetPin,
+  pins: NetPin[],
+  wires: string[],
+): Warning | undefined {
+  const digital = pins.filter(
+    (p) =>
+      p.def.kind === "input" || (p.def.kind === "output" && !p.def.analogOut),
+  );
+  if (!digital.length) return undefined;
+  const label = io.def.label;
+  const board = io.ref.part;
+  // A pin that can drive a signal can read one too, so "out" finds the
+  // board's digital pins (on the Nano, every pin but A6/A7).
+  const needed = [
+    ...new Set<Capability>([
+      "out",
+      ...digital.flatMap((p) => p.def.needs ?? []),
+    ]),
+  ];
+  const many = digital.length > 1;
+  return {
+    id: warningId(
+      "pin-capability",
+      [io, ...digital].map((p) => pinKey(p.ref)),
+    ),
+    rule: "pin-capability",
+    severity: "problem",
+    what: `${label} is an analog input only, so it can't read or drive a digital signal.`,
+    why: `${partName(ctx, board)} can only measure a voltage on ${label}, so ${joinList(digital.map((p) => pinName(ctx, p)))} won't work there.`,
+    fix: many
+      ? movePins(ctx, board, needed, "digital pins", "the wires")
+      : movePins(ctx, board, needed, "a digital pin"),
+    parts: partsOf([io, ...digital]),
+    wires,
+    estimate: false,
+  };
+}
+
 export const pinCapability: Rule = (ctx) => {
   const out: Warning[] = reservedPins(ctx);
   for (const net of ctx.nets) {
     const inputs = net.pins.filter((p) => p.def.kind === "input");
-    const ios = net.pins.filter((p) => p.def.kind === "io");
+    const allIos = net.pins.filter((p) => p.def.kind === "io");
+    for (const io of allIos) {
+      if (!io.def.analogOnly) continue;
+      const w = analogOnly(ctx, io, net.pins, [...net.wireIds]);
+      if (w) out.push(w);
+    }
+    // An analog-only pin's digital signals have the warning above.
+    const ios = allIos.filter((p) => !p.def.analogOnly);
     // No version-1 output has needs, so version-1 designs are unchanged.
     for (const output of net.pins) {
       if (output.def.kind !== "output" || !output.def.needs?.length) continue;
@@ -300,6 +414,8 @@ export const pinCapability: Rule = (ctx) => {
         if (w) out.push(w);
       }
     }
+    // Inputs on an input-only pin, gathered per pin (A30).
+    const inputOnly = new Map<NetPin, NetPin[]>();
     for (const input of inputs) {
       if (jumperFitted(ctx, input)) {
         const driver = net.pins.find(
@@ -321,39 +437,32 @@ export const pinCapability: Rule = (ctx) => {
         const has = offers(io.def);
         const missing = needed.filter((c) => !has.includes(c));
         if (!missing.length) continue;
+        if (missing.includes("out")) {
+          inputOnly.set(io, [...(inputOnly.get(io) ?? []), input]);
+          continue;
+        }
 
         const board = io.ref.part;
         const ioName = pinName(ctx, io);
         const inName = pinName(ctx, input);
         const part = partName(ctx, input.ref.part);
         const label = io.def.label;
-        const special = missing.find((c) => c !== "out");
-        const fix =
-          special && isI2c(special)
-            ? i2cFix(ctx, input, board)
-            : movePins(
-                ctx,
-                board,
-                needed,
-                special
-                  ? `a ${CAP_NAME[special]} pin`
-                  : "a pin that can send signals",
-              );
+        const special = missing.find((c) => c !== "out")!;
+        const fix = isI2c(special)
+          ? i2cFix(ctx, input, board)
+          : movePins(ctx, board, needed, `a ${CAP_NAME[special]} pin`);
 
         let what: string;
         let why: string;
-        if (missing.includes("out")) {
-          what = `${ioName} is input-only, so it can't drive ${inName}.`;
-          why = `${label} can read signals but never send them, so ${part} won't respond.`;
-        } else if (isI2c(special!)) {
+        if (isI2c(special)) {
           what = `${inName} is on ${ioName}, which isn't an I²C pin.`;
           why = `I²C only works on the board's fixed SDA and SCL pins, so ${part} won't respond.`;
         } else if (special === "pwm") {
           what = `${inName} is on ${ioName}, which isn't a PWM pin.`;
           why = `${part} needs a pulse signal (PWM) on ${input.def.label}, and ${label} can't make one.`;
         } else {
-          what = `${inName} is on ${ioName}, which has no ${CAP_NAME[special!]}.`;
-          why = `${part} needs ${CAP_NAME[special!]} on ${input.def.label}, and ${label} can't provide it.`;
+          what = `${inName} is on ${ioName}, which has no ${CAP_NAME[special]}.`;
+          why = `${part} needs ${CAP_NAME[special]} on ${input.def.label}, and ${label} can't provide it.`;
         }
 
         out.push({
@@ -369,6 +478,8 @@ export const pinCapability: Rule = (ctx) => {
         });
       }
     }
+    for (const [io, ins] of inputOnly)
+      out.push(inputOnlyWarning(ctx, io, ins, [...net.wireIds]));
   }
   return out;
 };

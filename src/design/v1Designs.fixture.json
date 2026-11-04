@@ -1240,14 +1240,14 @@
           "estimate": false
         },
         {
-          "id": "too-much-current:arm:vplus,imu:vcc,sonar:vcc,uno:5v",
+          "id": "too-much-current:arm:vplus,imu:vcc,ls:lv,sonar:vcc,uno:5v",
           "rule": "too-much-current",
           "severity": "problem",
-          "what": "3 parts on uno's 5V can draw up to about 2,525 mA together, more than it can supply.",
-          "why": "uno's 5V can supply about 120 mA, and drawing more may make parts reset or damage uno.",
+          "what": "4 parts on uno's 5V can draw up to about 2,526 mA together, more than it can supply.",
+          "why": "uno's 5V can supply about 120 mA, including what its 3.3V gives out, and drawing more may make parts reset or damage uno.",
           "fix": "Power arm from its own supply that can give at least 2,500 mA, and join its ground to uno's GND.",
-          "parts": ["uno", "arm", "sonar", "imu"],
-          "wires": ["w9", "w14", "w16"],
+          "parts": ["uno", "arm", "sonar", "imu", "ls"],
+          "wires": ["w9", "w14", "w16", "w22"],
           "estimate": true
         },
         {

@@ -4,8 +4,9 @@ import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
 import { runChecks } from "./index";
-import { setTestParts } from "../parts/catalog";
+import { CATALOG, setTestParts } from "../parts/catalog";
 import { portLine } from "../parts/ports";
+import { resolvePins } from "../parts/types";
 import type { PartDef } from "../parts/types";
 import { builder, installTestPorts, removeTestPorts } from "./testing";
 import type { Warning } from "./types";
@@ -1133,5 +1134,148 @@ describe("pin-capability: a reserved pin's fix skips port lines", () => {
     b.wire([sink, "vin"], [board, "rsv"]);
     const w = runChecks(b.design).find((x) => x.rule === "pin-capability");
     expect(w?.fix).toBe("Move the wire to 5V.");
+  });
+});
+
+// A30: one warning per input-only pin, listing every input on it.
+describe("pin-capability: several inputs on one input-only pin (A30)", () => {
+  it("two parts' inputs on ESP32 GPIO34: one warning naming both", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const drv = b.add("l298n");
+    const hc = b.add("hc-sr04");
+    b.wire([drv, "in1"], [esp, "gpio34"]);
+    b.wire([hc, "trig"], [esp, "gpio34"]);
+    const found = ofRule(b.design, "pin-capability");
+    expect(found).toHaveLength(1);
+    const [w] = found;
+    expect(w.what).toBe(
+      "ESP32 DevKitC's IO34 is input-only, so it can't drive L298N motor driver's IN1 and HC-SR04 ultrasonic sensor's Trig.",
+    );
+    expect(w.why).toBe(
+      "IO34 can read signals but never send them, so L298N motor driver and HC-SR04 ultrasonic sensor won't respond.",
+    );
+    expect(w.fix).toMatch(/^Move the wires to pins that can send signals/);
+    expect(w.parts.sort()).toEqual([esp, drv, hc].sort());
+    expect(w.wires).toHaveLength(2);
+  });
+
+  it("the row's probe: L298N IN1 and IN2 on GPIO34 give one warning", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const drv = b.add("l298n");
+    b.wire([drv, "in1"], [esp, "gpio34"]);
+    b.wire([drv, "in2"], [esp, "gpio34"]);
+    expect(
+      ofRule(b.design, "pin-capability").map((w) => w.what),
+    ).toEqual([
+      "ESP32 DevKitC's IO34 is input-only, so it can't drive L298N motor driver's IN1 and L298N motor driver's IN2.",
+    ]);
+  });
+});
+
+// B70: the Nano's A6 and A7 reach only the ADC, so a digital signal on them
+// is a problem.
+describe("pin-capability: the Nano's analog-only A6/A7 (B70)", () => {
+  function nano() {
+    const b = builder();
+    const board = b.add("arduino-nano");
+    return { b, board };
+  }
+
+  it("A6 wired to a digital output: one problem", () => {
+    const { b, board } = nano();
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [board, "5v"]);
+    b.wire([hc, "gnd"], [board, "gnd1"]);
+    b.wire([hc, "trig"], [board, "d2"]);
+    const w = b.wire([hc, "echo"], [board, "a6"]);
+    const found = runChecks(b.design).filter((x) => x.severity === "problem");
+    expect(found).toEqual([
+      expect.objectContaining({
+        rule: "pin-capability",
+        what: "A6 is an analog input only, so it can't read or drive a digital signal.",
+        why: "Arduino Nano can only measure a voltage on A6, so HC-SR04 ultrasonic sensor's Echo won't work there.",
+        fix: "Move the wire to a digital pin, such as A0, D4, D7, D8, D12 or D13.",
+        parts: [board, hc],
+        wires: [w],
+        estimate: false,
+      }),
+    ]);
+  });
+
+  it("A7 driving an input: the same problem, not 'input-only'", () => {
+    const { b, board } = nano();
+    const drv = b.add("l298n");
+    b.wire([drv, "in1"], [board, "a7"]);
+    expect(ofRule(b.design, "pin-capability").map((w) => w.what)).toEqual([
+      "A7 is an analog input only, so it can't read or drive a digital signal.",
+    ]);
+  });
+
+  it("an analog output on A6 is fine", () => {
+    const { b, board } = nano();
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "ao"], [board, "a6"]);
+    expect(ofRule(b.design, "pin-capability")).toEqual([]);
+  });
+
+  it("the ESP32's input-only GPIO34 still reads a digital output", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "echo"], [esp, "gpio34"]);
+    expect(ofRule(b.design, "pin-capability")).toEqual([]);
+  });
+});
+
+// B49: pin-capability tries one choice setting at a time to find the one that
+// connects a reserved pin. That is enough while no catalog pin needs two
+// settings changed at once (the S100's two SW6 levers switch disjoint pins:
+// 3/5/8/10 and 12/35/38/40).
+describe("pin-capability: one setting at a time is enough (B49)", () => {
+  it("the S100 with a wire on each lever's unconnected pins: each names its own lever", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100", { sw: "uart", pcm: "wifi" });
+    const esp = b.add("esp32-devkitc");
+    b.wire([esp, "gnd1"], [s100, "pin6"]);
+    b.wire([esp, "gpio21"], [s100, "pin3"]);
+    b.wire([esp, "gpio18"], [s100, "pin12"]);
+    expect(
+      ofRule(b.design, "pin-capability")
+        .map((w) => w.fix)
+        .sort(),
+    ).toEqual([
+      "Set “40PIN switch (SW6)” to “I2C5 on pins 3 and 5” in the part's settings and slide the switch to match, or remove this wire.",
+      "Set “PCM0 switch (SW6)” to “40PIN (pins 12, 35, 38, 40)” in the part's settings and slide the switch to match, or remove this wire.",
+    ]);
+  });
+
+  it("no catalog pin needs two choice settings changed at once to connect", () => {
+    for (const def of CATALOG) {
+      const choices = (def.settings ?? []).filter((s) => s.type === "choice");
+      if (!choices.length) continue;
+      // Every combination of the choice settings, the rest at defaults.
+      let combos: Record<string, string>[] = [{}];
+      for (const s of choices)
+        combos = combos.flatMap((c) =>
+          s.options.map((o) => ({ ...c, [s.id]: o.value })),
+        );
+      const connects = (values: Record<string, string>, pin: string) =>
+        resolvePins(def, values).find((p) => p.id === pin)?.kind !==
+        "reserved";
+      for (const c of combos) {
+        for (const pin of resolvePins(def, c)) {
+          if (pin.kind !== "reserved") continue;
+          if (!combos.some((o) => connects(o, pin.id))) continue;
+          const oneAway = choices.some((s) =>
+            s.options.some((o) => connects({ ...c, [s.id]: o.value }, pin.id)),
+          );
+          expect(oneAway, `${def.id} ${pin.id} at ${JSON.stringify(c)}`).toBe(
+            true,
+          );
+        }
+      }
+    }
   });
 });

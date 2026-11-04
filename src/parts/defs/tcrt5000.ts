@@ -67,6 +67,7 @@ export const tcrt5000: PartDef = {
       group: "header",
       side: "bottom",
       logic: { followsPin: "vcc" },
+      analogOut: true,
     },
   ],
 };

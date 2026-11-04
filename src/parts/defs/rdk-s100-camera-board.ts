@@ -84,11 +84,17 @@ const CAM_BUDGET: Figure = { value: 500, source: HW_PAGE };
 // (`untilPlugged`, ruling R4) and the jack's + is tied to the sockets, so the
 // supply alone feeds them.
 //
-// Not modelled: "a maximum current of 550mA@12V per GMSL camera channel",
-// because the sockets share one net, and the external supply's "maximum 2.4A"
-// (spec table), which four channels at 550 mA (2,200 mA) never reach.
+// Each socket also has its own limit: "a maximum current of 550mA@12V per
+// GMSL camera channel" (hardware page), checked against the camera on that
+// socket (`lineMaxMa`). Warnings call the shared feed "GMSL 12 V feed"
+// (`tieNames`), not one socket's line.
+//
+// Not modelled: the external supply's "maximum 2.4A" (spec table), which four
+// channels at 550 mA (2,200 mA) never reach; a supply in the jack is checked
+// against its own budget.
 const GMSL_VOLTS: Figure = { value: 12, source: HW_PAGE };
 const GMSL_BUDGET: Figure = { value: 700, source: HW_PAGE };
+const GMSL_PER_SOCKET: Figure = { value: 550, source: HW_PAGE };
 
 // "The adapter rated voltage requirement is 12V" (DC Power Input).
 const JACK_VOLTS: Figure = { value: 12, source: HW_PAGE };
@@ -105,6 +111,7 @@ function pins(): PinDef[] {
     portLine(port.id, "12v", `${port.label} 12V`, "power-out", {
       volts: GMSL_VOLTS,
       maxCurrentMa: GMSL_BUDGET,
+      lineMaxMa: GMSL_PER_SOCKET,
       untilPlugged: JACK.id,
     }),
     portLine(port.id, "gnd", `${port.label} GND`, "ground"),
@@ -157,7 +164,7 @@ export const rdkS100CameraBoard: PartDef = {
   ],
   priceUsd: 50, // Waveshare, $49.99 (see PRICE)
   sources: [HW_PAGE, PINLIST_EN, SHEET, S100_HW_INTRO, PRICE],
-  // Warnings name a tie by its first pin.
+  // Warnings name a tie by its name in `tieNames`, else by its first pin.
   ties: [
     [
       "j25-gnd",
@@ -172,6 +179,10 @@ export const rdkS100CameraBoard: PartDef = {
     ["cam0-3v3", "cam1-3v3"],
     ["gmsl1-12v", "gmsl2-12v", "gmsl3-12v", "gmsl4-12v", "jack-vplus"],
   ],
+  tieNames: {
+    "gmsl1-12v": "GMSL 12 V feed",
+    "cam0-3v3": "MIPI 3.3 V feed",
+  },
   pins: pins(),
   ports: PORTS,
 };

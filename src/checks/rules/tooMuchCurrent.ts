@@ -5,9 +5,18 @@
 // rail that isn't live, so a sink) counts its own draw. Each load counts once
 // per tie group: a bus servo's two tied Vcc lines, both on the net when the
 // chain runs through it, are one servo's draw.
+//
+// A rail a regulator makes from the source (`fedFrom`: the Uno's 3.3V, made
+// from its 5V off USB) adds its loads to the source's, as long as the rail is
+// within its own budget: over it, the rail's own warning already names them,
+// so each load is reported once (A19).
+//
+// Separately, per socket: a port line with `lineMaxMa` (each of the S100
+// camera board's GMSL sockets) can carry only that much to the part on its
+// cable, whatever the shared budget behind it.
 
 import { getPart } from "../../parts/catalog";
-import type { Figure } from "../../parts/types";
+import type { Figure, PinDef } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import { motorOnSupply } from "./motorOnPin";
@@ -15,6 +24,7 @@ import type { Rule, RuleContext, Warning } from "../types";
 import {
   about,
   batteriesFor,
+  catalogName,
   joinList,
   labelOn,
   ma,
@@ -23,6 +33,7 @@ import {
   pinName,
   pinsOfPart,
   tieGroup,
+  tiePinName,
   volts,
   warningId,
 } from "./shared";
@@ -118,43 +129,168 @@ function handoverFix(ctx: RuleContext, src: NetPin): string | undefined {
   return `Plug a ${volts(src.def.volts.value)} V supply into ${labelOn(ctx, src.ref.part, port.label)}.`;
 }
 
+/**
+ * A net's supply: its single live source with a budget (tied pins of one
+ * part count once), and the loads that draw on it: power-in pins and sink
+ * rails with a draw, once per tie group. Undefined for nets without one, and
+ * for nets other rules report (a supply on ground, a motor on a board's
+ * supply pin).
+ */
+function supplyOf(
+  ctx: RuleContext,
+  net: Net,
+): { src: NetPin; budget: Figure; loads: NetPin[] } | undefined {
+  const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
+  // A supply on ground is a short, which rule 3 reports.
+  if (net.pins.some((p) => p.def.kind === "ground")) return undefined;
+  // A motor on a board's supply pin is rule 1's (one mistake, one warning).
+  if (motorOnSupply(net.pins)) return undefined;
+  const sources = distinctSources(ctx, live);
+  if (sources.length !== 1) return undefined;
+  const src = sources[0];
+  const budget = src.def.maxCurrentMa;
+  if (!budget) return undefined;
+  const liveKeys = new Set(live.map((p) => pinKey(p.ref)));
+  const counted = new Set<string>();
+  const loads = net.pins.filter((p) => {
+    if (!p.def.drawMa) return false;
+    if (p.def.kind === "power-rail") {
+      if (liveKeys.has(pinKey(p.ref))) return false;
+    } else if (p.def.kind !== "power-in") return false;
+    const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
+    if (counted.has(key)) return false;
+    counted.add(key);
+    return true;
+  });
+  return { src, budget, loads };
+}
+
+const drawOf = (loads: NetPin[]) =>
+  loads.reduce((sum, p) => sum + p.def.drawMa!.value, 0);
+
+/**
+ * Rails of the source's part made from the source (`fedFrom`), each the only
+ * source on its own net and within its own budget, with their loads.
+ */
+function fedRails(
+  ctx: RuleContext,
+  src: NetPin,
+): { rail: NetPin; net: Net; loads: NetPin[] }[] {
+  const feeds = tieGroup(ctx, src.ref.part, src.def.id);
+  const out: { rail: NetPin; net: Net; loads: NetPin[] }[] = [];
+  for (const pin of pinsOfPart(ctx, src.ref.part)) {
+    if (!pin.fedFrom || !feeds.includes(pin.fedFrom)) continue;
+    const key = pinKey({ part: src.ref.part, pin: pin.id });
+    const net = ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
+    const fed = net && supplyOf(ctx, net);
+    if (!net || !fed || fed.src.ref.part !== src.ref.part) continue;
+    if (!tieGroup(ctx, src.ref.part, pin.id).includes(fed.src.def.id)) continue;
+    if (drawOf(fed.loads) > fed.budget.value) continue;
+    if (fed.loads.length) out.push({ rail: fed.src, net, loads: fed.loads });
+  }
+  return out;
+}
+
+/**
+ * A supply whose output is a plug (a power supply's DC lead) feeding parts
+ * that get their power through cables (GMSL cameras on the camera board): the
+ * fix is a bigger supply in the same socket.
+ */
+function plugFix(
+  ctx: RuleContext,
+  src: NetPin,
+  loads: NetPin[],
+  total: number,
+  drawEst: boolean,
+): string | undefined {
+  const port = src.def.port?.id;
+  const v = src.def.volts;
+  if (!port || !v || !loads.every((p) => p.def.port)) return undefined;
+  const cable = ctx.design.cables.find((c) =>
+    [c.a, c.b].some((e) => e.part === src.ref.part && e.port === port),
+  );
+  if (!cable) return undefined;
+  const far =
+    cable.a.part === src.ref.part && cable.a.port === port ? cable.b : cable.a;
+  const placed = ctx.design.parts.find((p) => p.id === far.part);
+  const socket = getPart(placed?.type ?? "")?.ports?.find(
+    (q) => q.id === far.port,
+  );
+  if (!socket) return undefined;
+  return `Plug a ${volts(v.value)} V supply that can give at least ${about(drawEst)}${ma(total)} mA into ${labelOn(ctx, far.part, socket.label)} instead.`;
+}
+
+/**
+ * Per socket: a port line's `lineMaxMa` against the draw of the line at the
+ * far end of its cable. "GMSL 2" is a GMSL socket; the part is named as a
+ * camera when its catalog name says it is one.
+ */
+function socketLimits(ctx: RuleContext): Warning[] {
+  const out: Warning[] = [];
+  const line = (part: string, port: string): PinDef[] =>
+    pinsOfPart(ctx, part).filter((p) => p.port?.id === port);
+  for (const c of ctx.design.cables) {
+    for (const [near, far] of [
+      [c.a, c.b],
+      [c.b, c.a],
+    ]) {
+      const farLines = line(far.part, far.port);
+      for (const pin of line(near.part, near.port)) {
+        const limit = pin.lineMaxMa;
+        if (!limit) continue;
+        const load = farLines.find((p) => p.port!.line === pin.port!.line);
+        const draw = load?.drawMa;
+        if (!load || !draw || draw.value <= limit.value) continue;
+        const nearType = ctx.design.parts.find((p) => p.id === near.part)?.type;
+        const farType = ctx.design.parts.find((p) => p.id === far.part)?.type;
+        const socket = getPart(nearType ?? "")?.ports?.find(
+          (q) => q.id === near.port,
+        );
+        if (!socket || !farType) continue;
+        const kind = socket.label.replace(/\s*\d+$/, "");
+        const noun = /camera/i.test(catalogName(farType)) ? "camera" : "part";
+        const drawEst = Boolean(draw.estimate);
+        const limitEst = Boolean(limit.estimate);
+        out.push({
+          id: warningId("too-much-current", [
+            pinKey({ part: near.part, pin: pin.id }),
+            pinKey({ part: far.part, pin: load.id }),
+          ]),
+          rule: "too-much-current",
+          severity: "problem",
+          what: `${partName(ctx, far.part)} can draw up to ${about(drawEst)}${ma(draw.value)} mA through ${labelOn(ctx, near.part, socket.label)}, more than one socket can carry.`,
+          why: `Each ${kind} socket carries at most ${about(limitEst)}${ma(limit.value)} mA.`,
+          fix: `Use a ${kind} ${noun} that draws ${about(limitEst)}${ma(limit.value)} mA or less.`,
+          parts: [far.part, near.part],
+          wires: [c.id],
+          estimate: drawEst || limitEst,
+        });
+      }
+    }
+  }
+  return out;
+}
+
 export const tooMuchCurrent: Rule = (ctx) => {
   const out: Warning[] = [];
   for (const net of ctx.nets) {
-    const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
-    // A supply on ground is a short, which rule 3 reports.
-    if (net.pins.some((p) => p.def.kind === "ground")) continue;
-    // A motor on a board's supply pin is rule 1's (one mistake, one warning).
-    if (motorOnSupply(net.pins)) continue;
-    const sources = distinctSources(ctx, live);
-    if (sources.length !== 1) continue;
-    const src = sources[0];
-    const budget = src.def.maxCurrentMa;
-    if (!budget) continue;
-    const liveKeys = new Set(live.map((p) => pinKey(p.ref)));
-    const counted = new Set<string>();
-    const loads = net.pins.filter((p) => {
-      if (!p.def.drawMa) return false;
-      if (p.def.kind === "power-rail") {
-        if (liveKeys.has(pinKey(p.ref))) return false;
-      } else if (p.def.kind !== "power-in") return false;
-      const key = `${p.ref.part}:${tieGroup(ctx, p.ref.part, p.def.id)[0]}`;
-      if (counted.has(key)) return false;
-      counted.add(key);
-      return true;
-    });
-    const total = loads.reduce((sum, p) => sum + p.def.drawMa!.value, 0);
+    const supply = supplyOf(ctx, net);
+    if (!supply) continue;
+    const { src, budget } = supply;
+    const fed = fedRails(ctx, src);
+    const loads = [...supply.loads, ...fed.flatMap((f) => f.loads)];
+    const total = drawOf(loads);
     if (total <= budget.value) continue;
 
     const drawEst = loads.some((p) => p.def.drawMa!.estimate);
     const budgetEst = Boolean(budget.estimate);
     const estimate = drawEst || budgetEst;
-    const srcName = pinName(ctx, src);
+    const srcName = tiePinName(ctx, src);
 
     const who =
       loads.length > 2
         ? `${loads.length} parts on ${srcName}`
-        : joinList(loads.map((p) => pinName(ctx, p)));
+        : joinList(loads.map((p) => tiePinName(ctx, p)));
     const when =
       loads.length > 1
         ? " together"
@@ -165,7 +301,10 @@ export const tooMuchCurrent: Rule = (ctx) => {
       loads.length > 2
         ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than it can supply.`
         : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
-
+    // The rails made from this one, whose loads are counted here too.
+    const fedText = fed.length
+      ? `including what its ${joinList(fed.map((f) => f.rail.def.label))} ${fed.length > 1 ? "give" : "gives"} out, `
+      : "";
     // Move the fewest, heaviest loads to their own supply, until what stays
     // fits the budget. Loads fed through a cable get the fix on their feed.
     const heaviest = [...loads].sort(
@@ -210,6 +349,7 @@ export const tooMuchCurrent: Rule = (ctx) => {
       names.length > 2 ? `these ${names.length} parts` : joinList(names);
     const fix =
       handoverFix(ctx, src) ??
+      plugFix(ctx, src, loads, total, drawEst) ??
       feedFix(ctx, net, loads, total, drawEst) ??
       (!pack
         ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
@@ -225,12 +365,12 @@ export const tooMuchCurrent: Rule = (ctx) => {
       rule: "too-much-current",
       severity: "problem",
       what,
-      why: `${srcName} can supply ${budgetEst ? "about " : "only "}${ma(budget.value)} mA, and drawing more ${estimate ? "may" : "can"} make parts reset or damage ${partName(ctx, src.ref.part)}.`,
+      why: `${srcName} can supply ${budgetEst ? "about " : "only "}${ma(budget.value)} mA, ${fedText}and drawing more ${estimate ? "may" : "can"} make parts reset or damage ${partName(ctx, src.ref.part)}.`,
       fix,
       parts: partsOf([src, ...loads]),
-      wires: [...net.wireIds],
+      wires: [...net.wireIds, ...fed.flatMap((f) => f.net.wireIds)],
       estimate,
     });
   }
-  return out;
+  return [...out, ...socketLimits(ctx)];
 };

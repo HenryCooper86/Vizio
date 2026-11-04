@@ -5,7 +5,9 @@
 //      itself (reserved);
 //   2. a supply above a power pin's maxInVolts;
 //   3. two live sources of different voltage tied together;
-//   4. a supply below a power pin's minInVolts ("may be too low", R16).
+//   4. a board's rail that its regulator makes from VIN or its jack, with a
+//      second supply on it at the same voltage (A27);
+//   5. a supply below a power pin's minInVolts ("may be too low", R16).
 // Separately, once per level shifter: its LV rail above its HV rail (I6).
 
 import { getPart } from "../../parts/catalog";
@@ -28,6 +30,7 @@ import {
   sourceVolts,
   swappedShifter,
   tieGroup,
+  tiePinName,
   volts,
   warningId,
 } from "./shared";
@@ -203,7 +206,7 @@ function short(
     id: warningId("power-wrong-place", [pinKey(src.ref), pinKey(ground.ref)]),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${pinName(ctx, src)} is wired straight to ground (${pinName(ctx, ground)}).`,
+    what: `${tiePinName(ctx, src)} is wired straight to ground (${pinName(ctx, ground)}).`,
     why: "This is a short circuit: the battery or regulator can overheat, and LiPo packs can catch fire.",
     fix: "Remove this wire: power should reach ground only through a part's VCC → GND.",
     parts: partsOf([src, ground]),
@@ -246,7 +249,7 @@ function signalPin(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${pinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${kindText}.`,
+    what: `${tiePinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${kindText}.`,
     why: `${reserved ? (plural ? "These pins aren't" : "This pin isn't") : "Signal pins aren't"} made to carry power, and a supply here can damage ${partNames(ctx, signals)}.`,
     fix:
       move?.text ??
@@ -286,7 +289,8 @@ function tooHigh(
     };
   const figureEst = est(high, ...victims.map((v) => v.def.maxInVolts));
   const upTo = nominal && nominal.value !== high.value ? "up to " : "";
-  const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
+  // A tied port line stands for its group (onePerTiedLine).
+  const victimNames = joinList(victims.map((p) => tiePinName(ctx, p)));
   const limitText =
     victims.length > 1
       ? "which can't take that much"
@@ -298,7 +302,7 @@ function tooHigh(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${pinName(ctx, src)} (${upTo}${about(Boolean(high.estimate))}${volts(high.value)} V) is wired to ${victimNames}, ${limitText}.`,
+    what: `${tiePinName(ctx, src)} (${upTo}${about(Boolean(high.estimate))}${volts(high.value)} V) is wired to ${victimNames}, ${limitText}.`,
     why: `Too much voltage ${figureEst ? "may" : "can"} permanently damage ${partNames(ctx, victims)}.`,
     fix: fix.text,
     parts: partsOf([src, ...victims]),
@@ -344,6 +348,63 @@ function tiedTogether(
   };
 }
 
+/**
+ * A27: a board's rail that it makes with its own regulator from a higher
+ * input (the Uno's 5V from VIN), live because that input is fed, with another
+ * part's supply on the same rail. Arduino's power guide allows power into the
+ * 3V3 or 5V pins only "if no regulated power supply is connected through the
+ * other power inputs (USB port, barrel jack connector or VIN pin)", because
+ * "Suppose the voltage in the voltage regulator output pin becomes higher than
+ * the input voltage of the voltage regulator. In that case, a large current
+ * may flow into the voltage regulator from its output pin to its input pin.
+ * That large current can permanently damage your board's voltage regulator."
+ * (https://docs.arduino.cc/learn/electronics/power-pins, "3V3/5V Pin").
+ * Only inputs a regulator steps down from count (minInVolts above the rail),
+ * so a board whose 5V is its USB input passed through isn't flagged.
+ */
+function backFeed(
+  ctx: RuleContext,
+  net: Net,
+  sources: NetPin[],
+): Warning | undefined {
+  for (const rail of sources) {
+    if (rail.def.kind !== "power-rail" || !rail.def.volts) continue;
+    const other = sources.find((p) => p.ref.part !== rail.ref.part);
+    if (!other) continue;
+    const need = rail.def.volts.value;
+    const input = pinsOfPart(ctx, rail.ref.part).find((pin) => {
+      if (pin.kind !== "power-in" || !pin.minInVolts) return false;
+      if (pin.minInVolts.value <= need) return false;
+      const key = pinKey({ part: rail.ref.part, pin: pin.id });
+      const n = ctx.nets.find((x) => x.pins.some((p) => pinKey(p.ref) === key));
+      const fed = n && ctx.power.netVolts.get(n.id);
+      return !!fed?.sources.some((p) => p.ref.part !== rail.ref.part);
+    });
+    if (!input) continue;
+    const inRef = { part: rail.ref.part, pin: input.id };
+    const inNet = ctx.nets.find((x) =>
+      x.pins.some((p) => pinKey(p.ref) === pinKey(inRef)),
+    )!;
+    const board = partName(ctx, rail.ref.part);
+    return {
+      id: warningId("power-wrong-place", [
+        pinKey(rail.ref),
+        pinKey(other.ref),
+        pinKey(inRef),
+      ]),
+      rule: "power-wrong-place",
+      severity: "problem",
+      what: `${pinName(ctx, rail)} gets power from ${pinName(ctx, other)}, while ${board} also runs from ${input.label}.`,
+      why: `${board} already makes ${rail.def.label} from ${input.label}; if ${input.label} drops below ${volts(need)} V, the second supply pushes current back into its regulator and can damage it.`,
+      fix: `Power ${board} one way only: take the wire off ${labelOn(ctx, rail.ref.part, input.label)} or ${pinName(ctx, other)}.`,
+      parts: partsOf([rail, other]),
+      wires: [...new Set([...net.wireIds, ...inNet.wireIds])],
+      estimate: false,
+    };
+  }
+  return undefined;
+}
+
 function tooLow(
   ctx: RuleContext,
   net: Net,
@@ -375,7 +436,8 @@ function tooLow(
   );
   const fix = designSupply(ctx, net, victim) ?? suppliesFix(src, victim);
   const figureEst = nv.estimate || needEst;
-  const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
+  // A tied port line stands for its group (onePerTiedLine).
+  const victimNames = joinList(victims.map((p) => tiePinName(ctx, p)));
   return {
     id: warningId(
       "power-wrong-place",
@@ -383,7 +445,7 @@ function tooLow(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${pinName(ctx, src)} gives ${about(nv.estimate)}${volts(nv.volts)} V, which may be too low for ${victimNames}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(needEst)}${volts(need)} V.`,
+    what: `${tiePinName(ctx, src)} gives ${about(nv.estimate)}${volts(nv.volts)} V, which may be too low for ${victimNames}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(needEst)}${volts(need)} V.`,
     why: `With too little voltage, ${partNames(ctx, victims)} may not start, or may reset at random.`,
     fix: fix.text,
     parts: partsOf([src, ...victims]),
@@ -446,6 +508,7 @@ export const powerWrongPlace: Rule = (ctx) => {
       signalPin(ctx, net, sources) ??
       tooHigh(ctx, net, sources) ??
       tiedTogether(ctx, net, sources) ??
+      backFeed(ctx, net, sources) ??
       tooLow(ctx, net, sources);
     if (w) out.push(w);
   }

@@ -61,6 +61,10 @@ const USB_5V_BUDGET: Figure = { value: 400, source: STORE, estimate: true };
 // Some boards carry an SPX1117M3-L-5 instead (the official datasheet's parts
 // list); it has 46 °C/W junction-to-ambient with copper and a 125 °C limit, so
 // it handles more. The NCP1117 basis stays as the cautious choice.
+// Unlike the USB budget, this one doesn't take off the 3.3V pin's 50 mA:
+// off USB, the loads actually on 3.3V are counted against it instead (the
+// 3.3V pin's `fedFrom`, below), so a board with nothing on 3.3V keeps the
+// whole 120 mA for 5V.
 const VIN_5V_BUDGET: Figure = { value: 120, source: NCP1117, estimate: true };
 
 // Feeding the 5V pin directly bypasses the regulator, so it must be a clean
@@ -70,6 +74,12 @@ export const RAIL_5V_MIN_IN: Figure = { value: 4.5, source: ATMEGA328P };
 export const RAIL_5V_MAX_IN: Figure = { value: 5.5, source: ATMEGA328P };
 
 // "MAXIMUM current per +3.3V pin is 50mA" (official pinout, page 1).
+// The schematic's POWER section shows the 3.3 V regulator's IN on +5V and its
+// OUT on +3V3, so whatever the 3.3V pin gives out comes from the 5V rail. A
+// linear regulator passes its load current through (plus a little for
+// itself), so the 3.3V pin's loads are counted 1:1 against the 5V budget, an
+// estimate on top of the estimated VIN_5V_BUDGET. Only off USB: the USB
+// budget already takes off the full 50 mA.
 const MAX_3V3: Figure = { value: 50, source: PINOUT };
 // "+3V3 Power Rail" (datasheet §5.1).
 const VOLTS_3V3: Figure = { value: 3.3, source: DATASHEET };
@@ -166,6 +176,7 @@ function unoPins(s: SettingValues): PinDef[] {
       side: "bottom",
       volts: VOLTS_3V3,
       maxCurrentMa: MAX_3V3,
+      ...(s.usb ? {} : { fedFrom: "5v" }),
     },
     {
       id: "5v",

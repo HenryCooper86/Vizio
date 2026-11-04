@@ -57,6 +57,20 @@ export type PinDef = {
   // until its DC jack is used). Tie the line to the port's power line so the
   // supply reaches it.
   untilPlugged?: string;
+  // power-out/power-rail: the id of the power pin of the same part whose
+  // budget this rail's load also counts against (the Uno's 3.3 V regulator
+  // runs from its 5V, so off USB a load on 3.3V uses 5V's budget too).
+  fedFrom?: string;
+  // a port's power line: the most current this socket's line carries to the
+  // part at the cable's far end (each of the S100 camera board's GMSL
+  // sockets, 550 mA), checked per socket on top of any shared budget.
+  lineMaxMa?: Figure;
+  // io pins: reaches only the chip's analog-to-digital converter, so it can't
+  // read or drive a digital signal (the Nano's A6 and A7).
+  analogOnly?: boolean;
+  // output pins: gives a voltage to be measured, not a digital level (the
+  // TCRT5000's AO), so it belongs on an analog input, `analogOnly` ones too.
+  analogOut?: boolean;
 };
 
 /** A socket a cable plugs into. One cable per port. */
@@ -111,6 +125,9 @@ export type PartDef = {
   sources: string[]; // all URLs used
   settings?: SettingDef[];
   ties?: string[][]; // pin ids internally connected (e.g. all GND pins)
+  // A name for a tie group, keyed by its first pin id. Warnings that name the
+  // whole group by one of its pins use this instead of that pin's label.
+  tieNames?: Record<string, string>;
   pins: PinDef[] | ((s: SettingValues) => PinDef[]);
   ports?: PortDef[]; // static, not setting-dependent
   alwaysPowered?: boolean; // batteries
