@@ -81,6 +81,24 @@ describe("startup", () => {
     }
   });
 
+  // The positive control for the test above: the same spy store, an editable
+  // design and a real edit. The spy is called, so its silence above means something.
+  it.each(["timers", "pagehide", "unmount"] as const)("an editable design reaches the store by %s after an edit", (how) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const store = { saveDesign: vi.fn(() => ({ ok: true }) as const) };
+      const { unmount } = render(<App initial={newDesign("Mine")} store={store} />);
+      fireEvent.change(screen.getByLabelText("Design name"), { target: { value: "Edited" } });
+      fireEvent.blur(screen.getByLabelText("Design name"));
+      if (how === "timers") act(() => { vi.advanceTimersByTime(10_000); });
+      if (how === "pagehide") act(() => { window.dispatchEvent(new Event("pagehide")); });
+      if (how === "unmount") unmount();
+      expect(store.saveDesign).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("make my own copy saves a new design and the original id is untouched", async () => {
     const { d, hash } = await sharedHash();
     const clearHash = vi.fn();
