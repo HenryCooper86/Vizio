@@ -113,10 +113,14 @@ export function DesignsDialog(p: Props) {
     if (p.onOpenDesign(d, false, true).ok) close();
   };
 
+  /** A refused design renamed or deleted here: its "Open anyway" would open its old copy. */
+  const forgetRefused = (id: string) => setRefused((r) => (r?.d.id === id ? null : r));
+
   const commitRename = () => {
     if (!renaming) return;
     const { id, draft } = renaming;
     setRenaming(null);
+    forgetRefused(id);
     if (id === p.currentId) {
       p.onRenameCurrent(draft);
     } else {
@@ -135,6 +139,7 @@ export function DesignsDialog(p: Props) {
     const at = items.findIndex((i) => i.id === target.id);
     store.deleteDesign(target.id);
     setConfirming(null);
+    forgetRefused(target.id);
     if (target.id === p.currentId) {
       const next = store.listDesigns()[0];
       const d = next ? store.loadDesign(next.id) : null;

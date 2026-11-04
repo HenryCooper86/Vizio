@@ -3,7 +3,7 @@ import { createHistory, record, redo as redoH, undo as undoH, type History } fro
 import { parseDesign } from "../design/schema";
 import { getPart } from "../parts/catalog";
 import type { Design, PinRef, PortRef } from "../design/types";
-import { designStorageKey, saveDesign, storedUpdatedAt, type Store } from "../storage/store";
+import { designStorageKey, storeFor, type Store } from "../storage/store";
 
 export type Selection =
   | { kind: "part"; id: string }
@@ -39,10 +39,8 @@ export const CONFLICT_OPEN_MESSAGE =
 export const OPEN_ANYWAY = "Open anyway (drop my edits)";
 export const refusalMessage = (reason: "unsaved" | "conflict") =>
   reason === "conflict" ? CONFLICT_OPEN_MESSAGE : UNSAVED_OPEN_MESSAGE;
-const defaultStore: StoreLike = {
-  saveDesign: (d) => saveDesign(d),
-  updatedAtOf: (id) => storedUpdatedAt(id),
-};
+/** This device's store, for a caller that passes none (the app passes its own). */
+const defaultStore: StoreLike = storeFor();
 
 /** True when keys typed at `t` belong to a text field, not to shortcuts. */
 export function isTypingTarget(t: EventTarget | null): boolean {

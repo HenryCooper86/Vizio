@@ -189,7 +189,7 @@ describe("pan and zoom", () => {
     act(() => controls.current!.zoomIn());
     const z1 = viewportOf(container).zoom;
     expect(z1).toBeGreaterThan(z0);
-    expect(onZoomChange).toHaveBeenLastCalledWith(z1);
+    expect(onZoomChange).toHaveBeenLastCalledWith(z1, "control");
     act(() => controls.current!.zoomOut());
     act(() => controls.current!.zoomOut());
     expect(viewportOf(container).zoom).toBeLessThan(z1);
@@ -198,7 +198,7 @@ describe("pan and zoom", () => {
     act(() => controls.current!.zoomIn());
     act(() => controls.current!.fit());
     expect(viewportOf(container)).toEqual({ x: 0, y: 0, zoom: 1 }); // jsdom has no layout size
-    expect(onZoomChange).toHaveBeenLastCalledWith(1);
+    expect(onZoomChange).toHaveBeenLastCalledWith(1, "control");
   });
 
   it("wheel zooms at the pointer", () => {

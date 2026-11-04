@@ -967,12 +967,50 @@ describe("cables", () => {
   it("deleting a cable by keyboard focuses its first end's part button", () => {
     const { design, supply } = ported(true);
     const { container } = appSetup(design);
-    fireEvent.click(container.querySelector("[data-cable]")!);
     fireEvent.pointerDown(container.querySelector("[data-cable]")!, ptr(10, 10));
     fireEvent.pointerUp(container.querySelector("[data-cable]")!, ptr(10, 10));
     fireEvent.keyDown(document.body, { key: "Delete" });
     expect(cableCount(container)).toBe(0);
     expect(document.activeElement).toBe(partEl(container, supply).querySelector("[data-part-select]"));
+  });
+
+  it("the cable card's Delete focuses the cable's first end's part button", async () => {
+    const { design, supply } = ported(true);
+    const { container } = appSetup(design);
+    fireEvent.pointerDown(container.querySelector("[data-cable]")!, ptr(10, 10));
+    fireEvent.pointerUp(container.querySelector("[data-cable]")!, ptr(10, 10));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(cableCount(container)).toBe(0);
+    expect(document.activeElement).toBe(partEl(container, supply).querySelector("[data-part-select]"));
+  });
+
+  it("the wire card's Delete focuses its first pin's part button", async () => {
+    const { container, svg, design } = appSetup();
+    const wire = container.querySelector("[data-wire]")!;
+    const first = design.wires.find((w) => w.id === wire.getAttribute("data-wire"))!.a.part;
+    fireEvent.pointerDown(wire, ptr(10, 10));
+    fireEvent.pointerUp(svg, ptr(10, 10));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(container.querySelector(`[data-wire="${wire.getAttribute("data-wire")}"]`)).toBeNull();
+    expect(document.activeElement).toBe(partEl(container, first).querySelector("[data-part-select]"));
+  });
+
+  it("a broken cable whose first end is gone hands focus to the other end's part", async () => {
+    const { design: base, load } = ported();
+    const design = { ...base, cables: [{ id: "c1", a: { part: "gone", port: "usb" }, b: { part: load, port: "usb" } }] };
+    const button = (c: HTMLElement) => partEl(c, load).querySelector("[data-part-select]");
+    // By the card's Delete.
+    const card = diagramSetup({ design, selection: { kind: "cable", id: "c1" } });
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(card.props.onApply).toHaveBeenCalled();
+    expect(document.activeElement).toBe(button(card.container));
+    card.unmount();
+    // By the Delete key.
+    const key = diagramSetup({ design, selection: { kind: "cable", id: "c1" } });
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(key.props.onApply).toHaveBeenCalled();
+    expect(document.activeElement).toBe(button(key.container));
   });
 
   it("deleting a wire by keyboard focuses its first pin's part button", () => {

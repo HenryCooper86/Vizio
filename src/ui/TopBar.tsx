@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
+import type { ZoomSource } from "./Diagram";
 import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
@@ -26,13 +27,17 @@ type Props = {
   onShare(): void;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
-  /** The diagram's zoom level (1 = 100%) and the controls that change it. */
+  /** The diagram's zoom level (1 = 100%), what changed it, and the controls that change it. */
   zoom: number;
+  zoomSource?: ZoomSource;
   onZoomIn(): void;
   onZoomOut(): void;
   onZoomReset(): void;
   onFit(): void;
 };
+
+/** How long the wheel must rest before its zoom level is announced. */
+export const ZOOM_NEWS_DELAY_MS = 500;
 
 export const READ_ONLY_REASON = "Not saved — make your own copy to keep it.";
 
@@ -52,13 +57,25 @@ export function TopBar(p: Props) {
     setDraft(p.name);
   }
   const percent = Math.round(p.zoom * 100);
-  // Say a new zoom level politely; the first one is just where the view starts.
+  // Say a new zoom level politely. The fit a design opens with is just where
+  // the view starts, and wheel steps are said once they settle.
   const [zoomNews, setZoomNews] = useState("");
-  const [shownZoom, setShownZoom] = useState(percent);
-  if (percent !== shownZoom) {
-    setShownZoom(percent);
-    setZoomNews(`Zoom ${percent}%`);
-  }
+  const source = p.zoomSource ?? "control";
+  const said = useRef(percent);
+  useEffect(() => {
+    if (source === "load") {
+      said.current = percent;
+      return;
+    }
+    if (percent === said.current) return;
+    const say = () => {
+      said.current = percent;
+      setZoomNews(`Zoom ${percent}%`);
+    };
+    if (source !== "wheel") return say();
+    const t = setTimeout(say, ZOOM_NEWS_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [percent, source]);
   const commitName = () => {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);

@@ -1,8 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { newDesign } from "../design/schema";
+import { obstacleCar as obstacleCarDesign } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { partBox } from "./layout";
@@ -177,6 +178,42 @@ describe("top bar", () => {
     await userEvent.click(within(bar).getByRole("button", { name: "Zoom in" }));
     expect(within(bar).getByRole("button", { name: "Zoom 125%, reset to 100%" })).toBeInTheDocument();
     expect(live).toHaveTextContent("Zoom 125%");
+  });
+
+  // T8: the fit a design opens with isn't news, and wheel steps are said
+  // once they settle, not one by one.
+  describe("zoom announcements", () => {
+    const sized = () =>
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+        x: 0, y: 0, top: 0, left: 0, right: 400, bottom: 300, width: 400, height: 300, toJSON: () => ({}),
+      } as DOMRect);
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    it("doesn't announce the zoom a design opens at", () => {
+      sized();
+      render(<App initial={obstacleCarDesign()} store={okStore()} />);
+      const bar = screen.getByRole("banner");
+      expect(within(bar).getByRole("button", { name: /^Zoom \d+%, reset to 100%$/ })).not.toHaveAccessibleName(
+        "Zoom 100%, reset to 100%",
+      );
+      expect(bar.querySelector("[data-zoom-announce]")).toHaveTextContent("");
+    });
+
+    it("says the wheel's zoom once it settles", () => {
+      vi.useFakeTimers();
+      sized();
+      const { container } = render(<App initial={newDesign("T")} store={okStore()} />);
+      const live = screen.getByRole("banner").querySelector("[data-zoom-announce]")!;
+      const svg = container.querySelector("svg[data-canvas]")!;
+      for (let i = 0; i < 3; i++) fireEvent.wheel(svg, { deltaY: -100, clientX: 200, clientY: 150 });
+      expect(live).toHaveTextContent("");
+      act(() => vi.advanceTimersByTime(1000));
+      const level = screen.getByRole("button", { name: /reset to 100%$/ }).textContent;
+      expect(live).toHaveTextContent(`Zoom ${level}`);
+    });
   });
 
   it("shows a short ✓ Saved that still reads in full to a screen reader", () => {

@@ -13,7 +13,7 @@ import { cableShape, portName } from "./CableView";
 import { findPort } from "../design/ports";
 import { resolvePins, type Capability, type Figure, type PinDef, type SettingDef } from "../parts/types";
 import { pinTable, type WireType } from "../tables/pinTable";
-import { focusPartButton } from "./PartBox";
+import { focusPartButton, heirOf } from "./PartBox";
 import { fieldKeys, useDraft } from "./useDraft";
 import type { Selection } from "./useDesign";
 
@@ -230,9 +230,10 @@ function CardFor(props: Inner) {
               type="button"
               className="icon-btn"
               onClick={() => {
+                const heir = heirOf(design, [cable.a, cable.b]);
                 props.onApply(deleteCable(design, cable.id));
                 props.onSelect(null);
-                focusPartButton(cable.a.part);
+                if (heir) focusPartButton(heir);
               }}
             >
               <Trash2 aria-hidden size={16} />
@@ -258,9 +259,10 @@ function CardFor(props: Inner) {
             className="icon-btn"
             onClick={() => {
               const wire = design.wires.find((w) => w.id === selection.id);
+              const heir = wire && heirOf(design, [wire.a, wire.b]);
               props.onApply(deleteWire(design, selection.id));
               props.onSelect(null);
-              if (wire) focusPartButton(wire.a.part);
+              if (heir) focusPartButton(heir);
             }}
           >
             <Trash2 aria-hidden size={16} />

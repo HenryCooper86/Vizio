@@ -3,7 +3,7 @@
 // exported file looks the same without the app's stylesheet. Every piece of
 // text is a React text node, so markup in a name shows as typed.
 
-import type { PlacedPart } from "../design/types";
+import type { Design, PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
@@ -60,11 +60,6 @@ function wrap2(s: string, size: number, max: number, bold = false): string[] {
 const squeeze = (s: string, size: number, max: number) =>
   textWidth(s, size) > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" as const } : {};
 
-/**
- * Screen-only state. Left out by the SVG export, so the exported file has no
- * part buttons, focus stops or ARIA. Key and focus handling is delegated to
- * the diagram.
- */
 /** Put keyboard focus on a part's select button (after deleting something attached to it). */
 export function focusPartButton(partId: string): void {
   document
@@ -72,6 +67,19 @@ export function focusPartButton(partId: string): void {
     ?.focus();
 }
 
+/**
+ * The part a deleted wire's or cable's focus goes to: its first end's, or
+ * the other end's when the first end's part is gone (a broken cable).
+ */
+export function heirOf(d: Design, ends: { part: string }[]): string | undefined {
+  return ends.find((e) => d.parts.some((p) => p.id === e.part))?.part;
+}
+
+/**
+ * Screen-only state. Left out by the SVG export, so the exported file has no
+ * part buttons, focus stops or ARIA. Key and focus handling is delegated to
+ * the diagram.
+ */
 export type PinInteraction = {
   tabStop: string | null; // the one pin in this part with tabIndex 0 (roving tabindex); null for the first
   pending: string | null; // a wire is waiting to be finished from this pin

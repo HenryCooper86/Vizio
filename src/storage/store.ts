@@ -117,7 +117,13 @@ export function saveDesign(d: Design, storage?: Storage): SaveResult {
       writeIndex(s, r, next);
     } catch {
       // A failed save leaves the record as it was, so the stored copy never
-      // claims an edit the maker was told wasn't saved.
+      // claims an edit the maker was told wasn't saved (A43). Other tabs
+      // still get a storage event for each write: this tab's edit, then the
+      // old record put back. A tab with this design open and nothing pending
+      // shows the edit as saved and ignores the second event, which is older
+      // (useDesign), so it shows the rolled-back edit until it reloads; a
+      // design that was new shows there as deleted. Left as is: it needs a
+      // failed index write while two tabs have the same design open.
       try {
         if (previous === null) s.removeItem(key);
         else s.setItem(key, previous);

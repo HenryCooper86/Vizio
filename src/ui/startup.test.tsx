@@ -533,6 +533,36 @@ describe("opening another design while saving fails (A60)", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
   });
 
+  // T8: a refused design deleted or renamed in the dialog has no stale
+  // "Open anyway" left to bring back its old copy.
+  it("deleting or renaming the refused design clears its Open anyway", async () => {
+    const mine = newDesign("Mine");
+    for (const action of ["delete", "rename"] as const) {
+      localStorage.clear();
+      const other = newDesign("Other");
+      saveDesign(other);
+      const r = render(<App initial={mine} store={failingFor(mine.id)} {...noHash} />);
+      editName("Mine, edited");
+      await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+      const dlg = screen.getByRole("dialog", { name: "Designs" });
+      await userEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+      expect(within(dlg).getByRole("button", { name: OPEN_ANYWAY })).toBeInTheDocument();
+      if (action === "delete") {
+        await userEvent.click(within(dlg).getByRole("button", { name: "Delete Other" }));
+        await userEvent.click(within(within(dlg).getByRole("group", { name: "Confirm delete" })).getByRole("button", { name: "Delete" }));
+        expect(loadDesign(other.id)).toBeNull();
+      } else {
+        await userEvent.click(within(dlg).getByRole("button", { name: "Rename Other" }));
+        const field = within(dlg).getByRole("textbox", { name: "New name" });
+        await userEvent.clear(field);
+        await userEvent.type(field, "Renamed{Enter}");
+        expect(loadDesign(other.id)?.name).toBe("Renamed");
+      }
+      expect(within(dlg).queryByRole("button", { name: OPEN_ANYWAY }), action).toBeNull();
+      r.unmount();
+    }
+  });
+
   it("a refused New design leaves the list unchanged", async () => {
     const mine = newDesign("Mine");
     saveDesign(mine);
@@ -587,6 +617,50 @@ describe("opening another design while saving fails (A60)", () => {
     expect(screen.getByLabelText("Design name")).toHaveValue("Obstacle-avoiding car");
     expect(screen.getByLabelText("Design name")).toHaveAttribute("readonly");
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  // T8: the shared view opened by Open anyway keeps its link in the address,
+  // so a reload opens it again, as for any other shared view.
+  it("Open anyway on a refused pasted link puts the link back in the address", async () => {
+    const mine = newDesign("Mine");
+    let hash = "";
+    const setHash = vi.fn((h: string) => (hash = h));
+    render(
+      <App initial={mine} store={failingFor(mine.id)} getHash={() => hash} clearHash={() => (hash = "")} setHash={setHash} />,
+    );
+    editName("Mine, edited");
+    const link = (await sharedHash()).hash;
+    hash = link;
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    const alert = await screen.findByRole("alert");
+    expect(hash).toBe("");
+    await userEvent.click(within(alert).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(await screen.findByText("You're viewing a shared design.")).toBeInTheDocument();
+    expect(setHash).toHaveBeenCalledWith(link);
+    expect(hash).toBe(link);
+  });
+
+  it("a refused pasted link's Open anyway goes away when another design opens", async () => {
+    const mine = newDesign("Mine");
+    const other = newDesign("Other");
+    saveDesign(other);
+    let hash = "";
+    render(<App initial={mine} store={failingFor(mine.id)} getHash={() => hash} clearHash={() => (hash = "")} />);
+    editName("Mine, edited");
+    hash = (await sharedHash()).hash;
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await screen.findByRole("alert");
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: OPEN_ANYWAY }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Other");
+    expect(screen.queryByRole("button", { name: OPEN_ANYWAY })).toBeNull();
+    expect(screen.queryByText("You're viewing a shared design.")).toBeNull();
   });
 
   function editName(to: string) {

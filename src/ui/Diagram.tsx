@@ -22,7 +22,7 @@ import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
-import { focusPartButton, PartBox } from "./PartBox";
+import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { isTypingTarget, type Selection } from "./useDesign";
@@ -45,9 +45,15 @@ export type DiagramProps = {
   onCenterChange?(p: { x: number; y: number }): void;
   /** Zoom commands for controls outside the canvas (the top bar). */
   controls?: Ref<DiagramControls>;
-  /** Reports the zoom level whenever it changes (1 = 100%). */
-  onZoomChange?(zoom: number): void;
+  /** Reports the zoom level whenever it changes (1 = 100%), and what changed it. */
+  onZoomChange?(zoom: number, source: ZoomSource): void;
 };
+
+/**
+ * What changed the zoom: the fit a design opens with ("load"), the mouse
+ * wheel, or a control (the top bar's buttons, Fit).
+ */
+export type ZoomSource = "load" | "wheel" | "control";
 
 /** What the top bar can ask of the diagram. Each zooms about the middle of the view. */
 export type DiagramControls = {
@@ -149,11 +155,11 @@ export function Diagram(props: DiagramProps) {
     setPendingState(r);
   }, []);
 
-  const setView = useCallback((v: Viewport) => {
+  const setView = useCallback((v: Viewport, source: ZoomSource = "control") => {
     const zoomed = v.zoom !== viewRef.current.zoom;
     viewRef.current = v;
     setViewState(v);
-    if (zoomed) propsRef.current.onZoomChange?.(v.zoom);
+    if (zoomed) propsRef.current.onZoomChange?.(v.zoom, source);
   }, []);
 
   const local = useCallback((e: { clientX: number; clientY: number }): Point => {
@@ -166,14 +172,17 @@ export function Diagram(props: DiagramProps) {
     return { w: r?.width ?? 0, h: r?.height ?? 0 };
   }, []);
 
-  const fit = useCallback(() => {
-    const b = designBounds(propsRef.current.design) ?? { x: 0, y: 0, w: 0, h: 0 };
-    setView(fitTo(b, size()));
-  }, [setView, size]);
+  const fit = useCallback(
+    (source: ZoomSource = "control") => {
+      const b = designBounds(propsRef.current.design) ?? { x: 0, y: 0, w: 0, h: 0 };
+      setView(fitTo(b, size()), source);
+    },
+    [setView, size],
+  );
 
   // Fit on first render, whenever a different design is loaded, and when the
   // same design opens as a shared (read-only) view or comes back from one.
-  useLayoutEffect(fit, [design.id, readOnly, fit]);
+  useLayoutEffect(() => fit("load"), [design.id, readOnly, fit]);
 
   // The middle of the view moves when the view does, and when the canvas is resized.
   const reportCenter = useCallback(() => {
@@ -189,10 +198,13 @@ export function Diagram(props: DiagramProps) {
     return () => ro.disconnect();
   }, [reportCenter]);
 
-  // A change we didn't ask for during a drag: one that leaves the dragged part
-  // as it was (a card's draft committed as this press unmounted the card)
-  // carries on from the new design; anything else (undo, redo, load) ends the
-  // drag. Layout effect: it runs before the browser can deliver the next pointer event.
+  // A change we didn't ask for during a drag carries on from the new design
+  // when it is the same design and leaves the dragged part as it was: a
+  // card's draft committed as this press unmounted the card, and also an undo
+  // or redo of something else while the part hasn't moved yet. A change to
+  // the part itself (an undo once it has moved) or another design ends the
+  // drag. Layout effect: it runs before the browser can deliver the next
+  // pointer event.
   useLayoutEffect(() => {
     const g = gesture.current;
     if (g?.kind !== "move" || design === g.expected) return;
@@ -222,7 +234,7 @@ export function Diagram(props: DiagramProps) {
       // Mid-gesture the view stays put: a drag measures from the view it started in.
       if (gesture.current) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-      setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)));
+      setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)), "wheel");
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -267,13 +279,15 @@ export function Diagram(props: DiagramProps) {
       const { design: d, selection: sel, readOnly: ro, onApply, onSelect } = propsRef.current;
       if (ro || !sel || sel.kind === "pin" || sel.kind === "port") return;
       e.preventDefault();
-      // Cables and wires hand focus to their first end's part button.
-      const heir =
+      // Cables and wires hand focus to their first end's part button (the
+      // other end's, when a broken cable's first part is gone).
+      const line =
         sel.kind === "cable"
-          ? d.cables.find((c) => c.id === sel.id)?.a.part
+          ? d.cables.find((c) => c.id === sel.id)
           : sel.kind === "wire"
-            ? d.wires.find((w) => w.id === sel.id)?.a.part
+            ? d.wires.find((w) => w.id === sel.id)
             : undefined;
+      const heir = line && heirOf(d, [line.a, line.b]);
       onApply(
         sel.kind === "part"
           ? deletePart(d, sel.id)
@@ -538,7 +552,7 @@ export function Diagram(props: DiagramProps) {
         const sz = size();
         setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1));
       },
-      fit,
+      fit: () => fit(),
     }),
     [zoomBy, fit, setView, size],
   );

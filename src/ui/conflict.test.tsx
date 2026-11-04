@@ -237,3 +237,22 @@ describe("opening another design never drops edits that exist nowhere else (fix 
     expect(listDesigns().map((d) => d.name)).toContain("From A (copy)");
   });
 });
+
+// A84: the app hands useDesign its merged store, so a store that stands in
+// only for saving still checks this device's copy before a save.
+describe("a store that stands in only for saving", () => {
+  it("still finds another tab's newer version before saving over it", () => {
+    const car = obstacleCar();
+    saveDesign(car);
+    const save = vi.fn((d: Parameters<typeof saveDesign>[0]) => saveDesign(d));
+    render(<App initial={loadDesign(car.id)!} store={{ saveDesign: save }} />);
+    // Another tab's save, with no storage event yet.
+    act(() => vi.advanceTimersByTime(10));
+    saveDesign(renameDesign(loadDesign(car.id)!, "From B"));
+    rename("From A");
+    later();
+    expect(save).not.toHaveBeenCalledWith(expect.objectContaining({ name: "From A" }));
+    expect(loadDesign(car.id)!.name).toBe("From B");
+    expect(status()).toContain(CONFLICT);
+  });
+});

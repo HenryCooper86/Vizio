@@ -11,7 +11,7 @@ import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
-import { Diagram, type DiagramControls } from "./ui/Diagram";
+import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
@@ -82,10 +82,14 @@ type Props = {
   store?: StoreLike;
   getHash?: () => string;
   clearHash?: () => void;
+  /** Puts a link back in the address without opening it again (no hashchange). */
+  setHash?: (hash: string) => void;
 };
 
 const defaultGetHash = () => window.location.hash;
 const defaultClearHash = () => window.history.replaceState(null, "", window.location.pathname + window.location.search);
+const defaultSetHash = (hash: string) =>
+  window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
 
 const COPY_SUFFIX = " (copy)";
 /** "<name> (copy)", shortened to fit the name limit. */
@@ -109,7 +113,13 @@ function persistOpened(s: Store, d: Design) {
   s.setLastOpened(d.id);
 }
 
-export default function App({ initial, store, getHash = defaultGetHash, clearHash = defaultClearHash }: Props = {}) {
+export default function App({
+  initial,
+  store,
+  getHash = defaultGetHash,
+  clearHash = defaultClearHash,
+  setHash = defaultSetHash,
+}: Props = {}) {
   // Every read and write goes through the injected store; what it leaves out is this device's.
   const storeAll = useMemo<Store>(() => ({ ...storeFor(), ...store }), [store]);
   const storeRef = useRef(storeAll);
@@ -121,7 +131,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     const design = fragment.kind === "design" ? newDesign() : pickSaved(storeAll);
     return { design, fragment };
   });
-  const d = useDesign(boot.design, { store, readOnly: boot.fragment.kind === "design" });
+  // The merged store, so saving checks the same copy the app reads (A84).
+  const d = useDesign(boot.design, { store: storeAll, readOnly: boot.fragment.kind === "design" });
   // True once a shared design has decoded and is showing; the placeholder before it gets no banner.
   const [shared, setShared] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(
@@ -163,8 +174,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   const request = useRef(0);
   const flushRef = useRef(d.flush);
   flushRef.current = d.flush;
-  const hashRef = useRef({ getHash, clearHash });
-  hashRef.current = { getHash, clearHash };
+  const hashRef = useRef({ getHash, clearHash, setHash });
+  hashRef.current = { getHash, clearHash, setHash };
   const openShared = useRef((payload: string, atStartup: boolean) => {
     const token = ++request.current;
     decodeShare(payload).then(
@@ -181,6 +192,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         if (!r.ok) {
           // The open design's edits exist nowhere else: they stay, and the link
           // isn't opened unless the maker says to drop them.
+          const link = hashRef.current.getHash();
           hashRef.current.clearHash();
           setNotice({
             kind: "error",
@@ -189,8 +201,12 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
               label: OPEN_ANYWAY,
               run: () => {
                 setNotice(null);
+                // Another open since (a design, another link) makes this stale.
+                if (token !== request.current) return;
                 loadRef.current(design, { readOnly: true, discardPending: true });
                 showShared();
+                // The shared view keeps its link, as one opened straight away does.
+                hashRef.current.setHash(link);
               },
             },
           });
@@ -240,6 +256,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     // Leaving a shared view: drop its link so a reload doesn't reopen it.
     if (classifyFragment(getHash()).kind !== "none") clearHash();
     request.current++;
+    // A refused link's "Open anyway" is stale now (the only notice with a button).
+    setNotice((n) => (n?.action ? null : n));
     setShared(false);
     setShareLink(null); // the link bar was for the design being left
     storeAll.setLastOpened(design.id);
@@ -310,7 +328,9 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
   const diagram = useRef<DiagramControls>(null);
-  const [zoom, setZoom] = useState(1);
+  // The zoom level and what changed it: the top bar says it, but not the fit
+  // a design opens with, and wheel steps once they settle (A65).
+  const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
   return (
     <div className="app">
@@ -334,7 +354,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         onOpenDesigns={() => setDesignsOpen(true)}
         onShare={() => void share()}
         designsRef={designsBtn}
-        zoom={zoom}
+        zoom={zoom.value}
+        zoomSource={zoom.source}
         onZoomIn={() => diagram.current?.zoomIn()}
         onZoomOut={() => diagram.current?.zoomOut()}
         onZoomReset={() => diagram.current?.resetZoom()}
@@ -408,7 +429,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
               onNotice={(text) => setNotice({ kind: "info", text })}
               onCenterChange={(p) => (center.current = p)}
               controls={diagram}
-              onZoomChange={setZoom}
+              onZoomChange={(value, source) => setZoom({ value, source })}
             />
             <WarningsPanel
               warnings={warnings}
