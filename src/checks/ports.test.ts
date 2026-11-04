@@ -2069,16 +2069,17 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     ]);
   });
 
+  // Where else the D457's plug goes: the camera board's GMSL socket.
+  const GMSL_FIX =
+    "Plug it into a GMSL mini-Fakra connector instead, like RDK S100 Camera Expansion Board's GMSL 1.";
+
   it("the D457 on a Raspberry Pi 5 camera socket isn't told to use the camera board", () => {
     const b = builder();
     const pi = b.add("raspberry-pi-5");
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [pi, "cam0"]);
     const [w] = plugFit(b.design);
-    expect(w.fix).not.toMatch(/between them/);
-    expect(w.fix).toBe(
-      "Plug it into a GMSL mini-Fakra connector instead, like RDK S100 Camera Expansion Board's GMSL 1.",
-    );
+    expect(w.fix).toBe(GMSL_FIX);
   });
 
   it("the D457 on the S100's DC jack isn't told to use the camera board", () => {
@@ -2087,7 +2088,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [s100, "jack"]);
     const [w] = plugFit(b.design);
-    expect(w.fix).not.toMatch(/between them/);
+    expect(w.fix).toBe(GMSL_FIX);
   });
 
   it("a price override for the Seeed cable applies once per board", () => {

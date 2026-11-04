@@ -4,6 +4,8 @@
 // (R20). Two board pins wired together have no known direction, so a 5 V board
 // pin on another board's 3.3 V pin gets a "may" warning (I1).
 
+import { getPart } from "../../parts/catalog";
+import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -96,8 +98,32 @@ function sourcesOf(
   return out;
 }
 
-function shifterFix(src: Source, victim: NetPin, lv: number | undefined) {
-  return `Put the ${catalogName(SHIFTER)} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
+/**
+ * The level shifter between the source and its victims, one channel each:
+ * named while the fix fits within 160 characters and the shifter's four
+ * channels ("D1 → HV1 and HV2, LV1 → RX and LV2 → GPIO15"), otherwise
+ * "one channel per pin". The LV side is on the first victim's level.
+ */
+function shifterFix(src: Source, victims: NetPin[], lv: number | undefined) {
+  const from = src.pin.def.label;
+  const rails = `with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}`;
+  const shifter = `Put the ${catalogName(SHIFTER)} between them`;
+  if (victims.length === 1)
+    return `${shifter}: ${from} → HV1 and LV1 → ${victims[0].def.label}, ${rails}.`;
+  const n = victims.length;
+  // The shifter's channels: its LV1, LV2… pins.
+  const def = getPart(SHIFTER);
+  const channels = def
+    ? resolvePins(def, defaultSettings(def)).filter((p) =>
+        /^LV\d+$/.test(p.label),
+      ).length
+    : 0;
+  const hv = n === 2 ? "HV1 and HV2" : `HV1–HV${n}`;
+  const lvs = joinList(victims.map((p, i) => `LV${i + 1} → ${p.def.label}`));
+  const named = `${shifter}: ${from} → ${hv}, ${lvs}, ${rails}.`;
+  return n <= channels && named.length <= 160
+    ? named
+    : `${shifter}, one channel per pin: ${from} → HV and the pin → LV, ${rails}.`;
 }
 
 /** "Arduino Uno R3's", "Test parts'". */
@@ -177,7 +203,7 @@ function boardToBoard(
       why: `${victims.length > 1 ? "Any of these pins" : "Either pin"} may be set as an output in code, and ${boardsCant(boards(false), boards(true), v)}.`,
       fix: shifterFix(
         src,
-        victims[0],
+        victims,
         ctx.power.levels.get(pinKey(victims[0].ref)),
       ),
       parts: partsOf([src.pin, ...victims]),
@@ -234,7 +260,7 @@ export const voltageMismatch: Rule = (ctx) => {
       firm.length && est.length
         ? `${pinName(ctx, src.pin)} sends ${v} into ${names(firm)}, which can't take ${v}, and ${names(est)}, which may not.`
         : `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which ${limitEstimate ? "may not" : "can't"} take ${v}.`;
-    const fix = shifterFix(src, victim, lv);
+    const fix = shifterFix(src, victims, lv);
 
     out.push({
       id: warningId(

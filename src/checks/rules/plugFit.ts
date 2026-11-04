@@ -76,27 +76,30 @@ function bridgeFor(a: End, b: End) {
 }
 
 /**
- * A bridge part already on the diagram with both of the ports it would use
- * free (B12): "Put RDK X3 Camera Adapter 2 between them".
+ * Where the bridge comes from (B12): one already on the diagram with both of
+ * the ports it would use free, by its name ("Put RDK X3 Camera Adapter 2
+ * between them", "the" when it kept its catalog name); "another" when every
+ * placed one is busy; otherwise the catalog part.
  */
-function placedBridge(
-  ctx: RuleContext,
-  def: PartDef,
-  a: End,
-  b: End,
-): string | undefined {
+function bridgeFix(ctx: RuleContext, def: PartDef, a: End, b: End): string {
   const ports = def.ports ?? [];
   const free = (part: string, port: PortDef) =>
     !ctx.design.cables.some((c) =>
       [c.a, c.b].some((e) => e.part === part && e.port === port.id),
     );
-  return ctx.design.parts.find(
-    (placed) =>
-      placed.type === def.id &&
-      bridgePorts(def, a, b).some(
-        ([i, j]) => free(placed.id, ports[i]) && free(placed.id, ports[j]),
-      ),
-  )?.id;
+  const placed = ctx.design.parts.filter((p) => p.type === def.id);
+  const ready = placed.find((p) =>
+    bridgePorts(def, a, b).some(
+      ([i, j]) => free(p.id, ports[i]) && free(p.id, ports[j]),
+    ),
+  );
+  if (ready) {
+    const name = partName(ctx, ready.id);
+    return `Put ${name === def.name ? "the " : ""}${name} between them.`;
+  }
+  return placed.length
+    ? `Put another ${def.name} between them.`
+    : `Put the ${def.name} between them.`;
 }
 
 /** A port of `onto`'s part, free of cables, that `from`'s plug fits. */
@@ -125,12 +128,31 @@ const plural = (t: PortType) =>
  * never names a socket nothing in the catalog has (the D457's FAKRA, which
  * only the 4-in-1 cable's far end takes). With none, its own type. Every
  * port type's label takes "a" ("a USB-C port", "a FAKRA connector").
+ *
+ * A plug is never the example for a type the label calls a jack (the 12 V
+ * Power Supply's DC plug for a DC barrel jack). A socket that takes power
+ * (the S100's DC jack) is told to take a power supply whose plug fits, not
+ * another power input (R19). An example whose label only repeats the type
+ * ("Camera connector") is "the one on" its part.
  */
-function elsewhere(plug: End): string {
-  const [to] = socketsFor(plug.type, plug.port);
-  return to
-    ? `Plug it into a ${PORT_TYPE_LABEL[to.port.type]} instead, like ${catalogLabel(to.def.name, to.port.label)}.`
-    : `Plug it into a ${PORT_TYPE_LABEL[plug.port.type]} instead.`;
+function elsewhere(ctx: RuleContext, plug: End): string {
+  const all = socketsFor(plug.type, plug.port);
+  const isPlug = (x: (typeof all)[number]) =>
+    /\bjack\b/.test(PORT_TYPE_LABEL[x.port.type]) &&
+    /\bplug\b/i.test(x.port.label);
+  const supply = all.find((x) => isPlug(x) && x.def.category === "Power");
+  // A socket that takes power wants the supply, not another power input.
+  if (supply && powerInput(ctx, plug))
+    return `Plug a power supply, such as the ${supply.def.name}, into ${labelOn(ctx, plug.part, plug.port.label)} instead.`;
+  const to = all.find((x) => !isPlug(x));
+  if (to) {
+    const type = PORT_TYPE_LABEL[to.port.type];
+    const like = type.toLowerCase().endsWith(to.port.label.toLowerCase())
+      ? `the one on the ${to.def.name}`
+      : catalogLabel(to.def.name, to.port.label);
+    return `Plug it into a ${type} instead, like ${like}.`;
+  }
+  return `Plug it into a ${PORT_TYPE_LABEL[plug.port.type]} instead.`;
 }
 
 function doesntFit(
@@ -142,10 +164,7 @@ function doesntFit(
   const bridge = bridgeFor(a, b);
   let fix: string;
   if (bridge) {
-    const placed = placedBridge(ctx, bridge, a, b);
-    fix = placed
-      ? `Put ${partName(ctx, placed)} between them.`
-      : `Put the ${bridge.name} between them.`;
+    fix = bridgeFix(ctx, bridge, a, b);
   } else {
     const onB = freePortFor(ctx, a, b);
     const onA = freePortFor(ctx, b, a);
@@ -154,7 +173,7 @@ function doesntFit(
     const plug = isBoard(a.type) && !isBoard(b.type) ? b : a;
     fix = found
       ? `Plug it into a ${PORT_TYPE_LABEL[found.port.type]} instead, like ${labelOn(ctx, found.end.part, found.port.label)}.`
-      : elsewhere(plug);
+      : elsewhere(ctx, plug);
   }
   return {
     what: `${label(a)} and ${label(b)} don't take the same plug.`,

@@ -32,6 +32,7 @@ import {
   tieGroup,
   tieName,
   tieWired,
+  volts,
   warningId,
 } from "./shared";
 
@@ -103,7 +104,7 @@ const cabled = (ctx: RuleContext, partId: string, portId: string) =>
 /**
  * "plug a 12 V Power Supply into its DC jack": an empty port of the part that
  * takes its power, and a catalog power supply whose plug fits it and gives a
- * voltage the port takes. A supply made for this board (`madeFor`) comes
+ * voltage the port takes and the current it draws. A supply made for this board (`madeFor`) comes
  * first and is named; any other is "a USB-C power supply such as" it (ruling
  * R8′), and `generic` says so.
  */
@@ -122,6 +123,9 @@ function plugInFix(
         p.port?.id === port.id &&
         (p.kind === "power-in" || p.kind === "power-rail"),
     );
+    // What the supply must give: the port's draw (its lines are tied, as a
+    // USB-C port's VBUS, so the largest one, not their sum).
+    const need = Math.max(0, ...lines.map((l) => l.drawMa?.value ?? 0));
     const plugs = allParts().flatMap((s) => {
       if (s.category !== "Power") return [];
       const out = resolvePins(s, defaultSettings(s));
@@ -134,10 +138,15 @@ function plugInFix(
               (x) =>
                 x.port?.id === q.id &&
                 x.kind === "power-out" &&
+                (x.maxCurrentMa?.value ?? 0) >= need &&
                 lines.every((l) => fits(x, l.minInVolts, l.maxInVolts)),
             ),
         )
-        .map((q) => ({ s, q }));
+        .map((q) => ({
+          s,
+          q,
+          out: out.find((x) => x.port?.id === q.id && x.kind === "power-out")!,
+        }));
     });
     const made = plugs.find(({ q }) => q.madeFor?.includes(type));
     if (made)
@@ -146,10 +155,19 @@ function plugInFix(
         generic: false,
       };
     if (plugs.length) {
+      const [{ s, out }] = plugs;
+      // A barrel jack is the board's side: the supply has "a 12 V supply with
+      // a 6.0 × 2.5 mm plug", a plain spec with no example, for 160 chars.
+      const barrel = /^(.+?) DC barrel jack$/.exec(PORT_TYPE_LABEL[port.type]);
+      if (barrel && out.volts)
+        return {
+          text: `plug a ${volts(out.volts.value)} V supply with a ${barrel[1]} plug into its ${port.label}`,
+          generic: true,
+        };
       // Every port type's label takes "a"; "USB-C port" reads "USB-C".
       const kind = PORT_TYPE_LABEL[port.type].replace(/ port$/, "");
       return {
-        text: `plug a ${kind} power supply such as the ${plugs[0].s.name} into its ${port.label}`,
+        text: `plug a ${kind} power supply such as the ${s.name} into its ${port.label}`,
         generic: true,
       };
     }

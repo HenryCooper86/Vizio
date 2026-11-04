@@ -159,6 +159,22 @@ describe("a plug that fits nothing names a socket the catalog has (dead ends, D)
           const label = `${plug.def.id}:${plug.port.id} → ${target.def.id}:${target.port.id} (${plugFirst ? "plug first" : "board first"})`;
           expect(w, label).toBeDefined();
           if (/between them/.test(w.fix)) continue;
+          // A catalog power supply whose plug fits names no socket (T6).
+          const supply = /^Plug a power supply, such as the (.+?), into /.exec(
+            w.fix,
+          );
+          if (supply) {
+            const def = CATALOG.find((d) => d.name === supply[1]);
+            expect(def?.category, `${label}: ${w.fix}`).toBe("Power");
+            expect(
+              (def?.ports ?? []).some((p) =>
+                [plug, target].some((end) => cableTypeFor(end.port.type, p.type)),
+              ),
+              `${label}: ${w.fix}`,
+            ).toBe(true);
+            checked++;
+            continue;
+          }
           const types = named(w.fix);
           expect(types.length, `${label}: ${w.fix}`).toBe(1);
           const [u] = types;
@@ -193,13 +209,50 @@ describe("a bridge already on the diagram is named (B12)", () => {
     const fix = () =>
       ofRule(b.design, "plug-fit").find((w) => w.wires.includes(id))?.fix;
     expect(fix()).toBe("Put the RDK X3 Camera Adapter between them.");
-    // A first adapter already in use (its 24PIN on another X3), then a free one.
+    // A first adapter already in use (its 24PIN on another X3): another one.
     const used = b.add("rdk-x3-camera-adapter");
     const other = b.add("rdk-x3");
     b.cable([used, "csi24"], [other, "cam"]);
-    expect(fix()).toBe("Put the RDK X3 Camera Adapter between them.");
+    expect(fix()).toBe("Put another RDK X3 Camera Adapter between them.");
+    // Then a free one, by its name.
     b.add("rdk-x3-camera-adapter");
     expect(fix()).toBe("Put RDK X3 Camera Adapter 2 between them.");
+  });
+
+  it("a placed adapter that kept its catalog name takes “the”", () => {
+    const b = builder();
+    const x3 = b.add("rdk-x3");
+    const cam = b.add("pi-camera-module-3");
+    const adapter = b.add("rdk-x3-camera-adapter");
+    b.cable([cam, "cam"], [x3, "cam"]);
+    const [w] = ofRule(b.design, "plug-fit");
+    expect(w.fix).toBe("Put the RDK X3 Camera Adapter between them.");
+    b.rename(adapter, "Left adapter");
+    expect(ofRule(b.design, "plug-fit")[0].fix).toBe(
+      "Put Left adapter between them.",
+    );
+  });
+});
+
+describe("plug-fit's example socket (T6)", () => {
+  it("a jack is never shown a plug as its example: a supply goes into it", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const pi = b.add("raspberry-pi-5");
+    b.cable([s100, "jack"], [pi, "usb"]);
+    expect(ofRule(b.design, "plug-fit")[0].fix).toBe(
+      "Plug a power supply, such as the 12 V Power Supply, into RDK S100's DC jack instead.",
+    );
+  });
+
+  it("a camera's connector is “the one on” the camera", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const s100 = b.add("rdk-s100");
+    b.cable([pi, "cam0"], [s100, "jack"]);
+    expect(ofRule(b.design, "plug-fit")[0].fix).toBe(
+      "Plug it into a 15-pin CSI camera connector instead, like the one on the Raspberry Pi Camera Module 3.",
+    );
   });
 });
 
@@ -319,6 +372,41 @@ describe("an unpowered part's fix (S100 jack, B39, B57)", () => {
     expect(fixAlone("rdk-x3", { usb: false })).toBe(
       "Plug a USB-C power supply such as the RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB”, or wire 5V (pin 2) to a supply of about 4.8–5.3 V.",
     );
+  });
+
+  it("a supply that can't give the board's draw isn't suggested for its socket (T6)", () => {
+    // An RDK X5 that draws 6,000 mA: the X5 Power Adapter gives 5,000 mA.
+    const x5 = getPart("rdk-x5")!;
+    const hungry = {
+      ...x5,
+      id: "test-hungry-x5",
+      name: "Test hungry X5",
+      pins: (v: Record<string, string | number | boolean>) =>
+        resolvePins(x5, v).map((p) =>
+          p.drawMa ? { ...p, drawMa: { ...p.drawMa, value: 6000 } } : p,
+        ),
+    };
+    setTestParts([hungry]);
+    try {
+      expect(fixAlone(hungry.id, { usb: false })).toBe(
+        "Turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a supply of about 4.8–5.2 V.",
+      );
+    } finally {
+      setTestParts(null);
+    }
+  });
+
+  it("a DC jack's generic supply is a supply with that plug (T6)", () => {
+    // A twin of the S100 that the 12 V Power Supply isn't made for.
+    const twin = { ...getPart("rdk-s100")!, id: "test-s100-twin", name: "Test S100 twin" };
+    setTestParts([twin]);
+    try {
+      expect(fixAlone(twin.id, { supply: false })).toBe(
+        "Plug a 12 V supply with a 6.0 × 2.5 mm plug into its DC jack, turn on “Powered by its own supply”, or wire DC+ to a supply of 12–20 V.",
+      );
+    } finally {
+      setTestParts(null);
+    }
   });
 
   it("a plugged power socket isn't suggested again", () => {
@@ -542,7 +630,7 @@ describe("voltage-mismatch names every victim (A107, B43)", () => {
       expect.objectContaining({
         what: "If Arduino Uno R3's D1 sends signals to ESP32 DevKitC's RX (GPIO3) and Raspberry Pi 5's GPIO15 (pin 10), its 5 V level may damage both boards.",
         why: "Any of these pins may be set as an output in code, and ESP32 DevKitC's and Raspberry Pi 5's pins can't take 5 V.",
-        fix: "Put the Logic level shifter (4-channel) between them: D1 → HV1 and LV1 → RX (GPIO3), with HV on 5 V and LV on 3.3 V.",
+        fix: "Put the Logic level shifter (4-channel) between them: D1 → HV1 and HV2, LV1 → RX (GPIO3) and LV2 → GPIO15 (pin 10), with HV on 5 V and LV on 3.3 V.",
         parts: [uno, esp, pi],
         estimate: false,
       }),
@@ -746,7 +834,7 @@ describe("copy length over catalog combinations", () => {
     expect(checked).toBeGreaterThan(15);
   });
 
-  it("a 5 V board pin into three and four other boards' 3.3 V pins (A107)", () => {
+  it("a 5 V board pin into one to four other boards' 3.3 V pins (A107)", () => {
     const firstIo = (type: string) => {
       const def = getPart(type)!;
       return resolvePins(def, defaultSettings(def)).find(
@@ -771,7 +859,7 @@ describe("copy length over catalog combinations", () => {
             );
     let checked = 0;
     for (const src of ["arduino-uno-r3", "arduino-nano"])
-      for (const set of [...combos(3), ...combos(4)]) {
+      for (const set of [...combos(1), ...combos(2), ...combos(3), ...combos(4)]) {
         const b = builder();
         const s = b.add(src);
         const srcDef = getPart(src)!;
@@ -850,6 +938,21 @@ describe("copy length over catalog combinations", () => {
       "Several power sources are tied together: Arduino Uno R3's 5V at 5 V, 4×AA battery pack's + at 4.8 V and 2 others.",
     );
     expect(found[0].parts).toHaveLength(4);
+  });
+
+  it("each victim gets a shifter channel, named while the fix fits (T6)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const ids = ["esp32-devkitc", "raspberry-pi-5", "rdk-x5"].map((t) =>
+      b.add(t),
+    );
+    b.wire([uno, "d1"], [ids[0], "gpio3"]);
+    b.wire([uno, "d1"], [ids[1], "pin10"]);
+    b.wire([uno, "d1"], [ids[2], "pin10"]);
+    expect(ofRule(b.design, "voltage-mismatch")[0].fix).toBe(
+      // Named, it would be 166 characters.
+      "Put the Logic level shifter (4-channel) between them, one channel per pin: D1 → HV and the pin → LV, with HV on 5 V and LV on 3.3 V.",
+    );
   });
 
   it("three victims name their boards; more than three name two and a count", () => {
