@@ -85,12 +85,21 @@ const RAIL_5V_BUDGET: Figure = { value: 500, source: PIN_DOC };
 const VOLTS_3V3: Figure = { value: 3.3, source: PIN_DOC };
 const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 
-// Estimate. No D-Robotics page gives the board's own current. The FAQ says:
-// "RDK X3 is powered via USB Type-C" with "Minimum: At least 5V DC 2A. For
-// stable operation, especially with peripherals or high load, use 5V/3A or
-// higher." The 2 A minimum, for the board without peripherals, is taken as
-// what the board itself may draw: about 2,000 mA.
-const BOARD_DRAW: Figure = { value: 2000, source: FAQ, estimate: true };
+// Estimate. No D-Robotics page gives the board's own current. Both RDK boards
+// use one method: the maker's recommended adapter, less only the budgets
+// Vizio checks on the board's own pins, since the loads on those pins are
+// counted on their own. Outputs Vizio doesn't model (USB, CAN, DSI) stay in
+// the board's own draw, so the figure errs high.
+// Adapter: "requires the use of a power adapter supporting 5V/3A" (hardware
+// introduction, X3 scope; the spec sheet: "Power Input 5V/3A DC"), 3,000 mA.
+// The FAQ also gives a minimum, "At least 5V DC 2A", but the RDK X5 has no
+// such figure, so the recommended rating is used for both boards.
+// Budgets: the header's 5V, 500 mA, and 3V3, 800 mA (40-pin page, above),
+// and the camera socket's 3V3, 500 mA (CAM_3V3_BUDGET, below). The 1,300 mA
+// at 3.3 V is about 858 mA at 5 V, more with regulator losses:
+//   3,000 − 500 − 858 ≈ 1,642 mA,
+// rounded down for those losses to about 1,500 mA for the board itself.
+const BOARD_DRAW: Figure = { value: 1500, source: HW_INTRO, estimate: true };
 
 // The camera socket's two 3.3 V pins (21 and 23) are on VDD_3V3 (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };
@@ -214,7 +223,7 @@ export const rdkX3: PartDef = {
   name: "RDK X3",
   category: "Boards",
   description:
-    "D-Robotics RDK X3 development board (2.0 hardware, Sunrise 3 chip; 2GB or 4GB) with its 40-pin header, its USB-C power port (5 V, 3 A adapter) and its 24-pin MIPI CSI camera socket. Its GPIO pins are 3.3 V and not 5 V tolerant.",
+    "D-Robotics RDK X3 development board (2.0 hardware, Sunrise 3 chip; 2GB or 4GB) with its 40-pin header, its USB-C power port (5 V, 3 A adapter) and its 24-pin MIPI CSI camera socket. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 2GB board.",
   keywords: [
     "d-robotics",
     "rdk",

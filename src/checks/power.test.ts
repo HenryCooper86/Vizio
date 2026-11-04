@@ -734,3 +734,36 @@ describe("short points at the wire to remove", () => {
     expect(s.wires).toEqual([bad]);
   });
 });
+
+describe("RDK X3 Module U112 jumper (B42)", () => {
+  // A 5 V buck on the header's 5V pins, with the 12 V adapter off.
+  const fedFromHeader = (u112: boolean) => {
+    const b = builder();
+    const md = b.add("rdk-x3-module", { supply: false, u112 });
+    const buck = b.add("lm2596");
+    const bat = b.add("lipo-2s");
+    b.wire([bat, "plus"], [buck, "in_plus"]);
+    b.wire([bat, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [md, "pin2"]);
+    b.wire([buck, "out_minus"], [md, "pin6"]);
+    return b.design;
+  };
+
+  it("without the jumper (as shipped), the header 5V doesn't power the module", () => {
+    const found = runChecks(fedFromHeader(false));
+    expect(found.map((w) => [w.rule, w.what])).toEqual([
+      ["unfinished", "RDK X3 Module has no power."],
+    ]);
+  });
+
+  it("with the jumper, the header 5V powers the module and its draw is counted", () => {
+    const found = runChecks(fedFromHeader(true));
+    expect(found.map((w) => [w.rule, w.what])).toEqual([
+      [
+        "too-much-current",
+        "RDK X3 Module's 5V (pin 2) can draw up to about 3,000 mA, more than LM2596 buck converter's OUT+ can supply.",
+      ],
+    ]);
+    expect(found[0].estimate).toBe(true);
+  });
+});

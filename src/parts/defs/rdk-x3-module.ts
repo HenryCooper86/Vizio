@@ -36,7 +36,8 @@ const PINOUT =
 // From the hardware documents page: the carrier board's product brief (its
 // connector pin tables), the module's product brief, and the reference
 // design, whose RDK_X3_Module_Carrier_Board_1_b_Schematics.pdf is the
-// carrier's schematic.
+// carrier's schematic and RDK_X3_Module_Carrier_Board_1_b_BOM.xlsx its parts
+// list.
 const CARRIER_BRIEF =
   "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf";
 const MODULE_BRIEF =
@@ -94,9 +95,11 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 // interface, and it is recommended to use the recommended 12V/2A adapter"
 // (hardware introduction); the carrier brief's power interface table gives
 // "1 | 12V | 电源输入 | 12V / 2A 输入" (power input, 12 V / 2 A input) and
-// "2 | GND". No input range is published (the schematic's "12V PLUG_IN 2.5A"
-// page feeds three buck converters each marked "3A continuous
-// current/4V-24V", but that is the converters' range, not the board's).
+// "2 | GND". No input range is published. The carrier brief, the
+// schematic, its parts list, the interface page, the "RDK X3 MD" sheet, the
+// module design guide and the FAQ give only 12 V. The schematic's "12V
+// PLUG_IN 2.5A" page feeds three buck converters each marked "3A continuous
+// current/4V-24V", but that is the converters' range, not the board's.
 // Estimate: 12 V ± 5 %, as the RDK X3 takes 5 V ± 5 %.
 const VIN_MIN: Figure = { value: 11.4, source: CARRIER_BRIEF, estimate: true };
 const VIN_MAX: Figure = { value: 12.6, source: CARRIER_BRIEF, estimate: true };
@@ -108,6 +111,16 @@ const BOARD_DRAW: Figure = {
   source: CARRIER_BRIEF,
   estimate: true,
 };
+
+// The core module's own 5 V input, which the header's 5V pins reach only
+// through jumper U112 (see header()). The module brief gives its pins "+5V
+// (Input) 4.75V-5.25V. Main power input" and the module "电源输入： 5V/3A DC"
+// (power input 5V/3A DC). Estimate: the rated 3 A is taken as what the module
+// and carrier may draw through the header, about 3,000 mA, as the 12 V input's
+// rating is taken for the DC input.
+const U112_MIN: Figure = { value: 4.75, source: MODULE_BRIEF };
+const U112_MAX: Figure = { value: 5.25, source: MODULE_BRIEF };
+const U112_DRAW: Figure = { value: 3000, source: MODULE_BRIEF, estimate: true };
 
 // The camera sockets' 3.3 V, from the carrier brief's pin tables: CAM0 and
 // CAM2 pin 15 "VDD3V3 | 电源 3.3V 输出 | 供电电流 300mA" (supply current
@@ -154,17 +167,31 @@ function caps(n: number): Capability[] {
 
 // Odd pins on the left, even pins on the right, pin 1 at the top, as on the
 // pinout table.
-function header(logic: Figure): PinDef[] {
+function header(logic: Figure, u112: boolean): PinDef[] {
   return headerPins({
     names: HEADER,
     power: {
       // The header's 5V is VDD_5V_INTER, the 5 V the carrier makes from its
       // 12 V input for its own peripherals. The core module's 5 V (VDD_5V)
-      // joins it only through jumper U112: "Do not connect U112 by default.
-      // When using external 5V power with the 40-pin connector, please
-      // connect U112 with a jumper cap" (schematic). So by default these pins
-      // are an output, and feeding them doesn't power the module.
-      "5V": { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
+      // joins it only through jumper U112 (a 2-pin header, "CON_2P_2.54"):
+      // "Do not connect U112 by default. When using external 5V power with
+      // the 40-pin connector, please connect U112 with a jumper cap. When
+      // reverting to using 12VDC power, please disconnect the jumper cap from
+      // U112" (schematic). So by default these pins are an output, and
+      // feeding them doesn't power the module. With U112 fitted they are a
+      // rail, as on the RDK X3: an output while the 12 V adapter powers the
+      // board, otherwise the module's 5 V input.
+      "5V": u112
+        ? {
+            kind: "power-rail",
+            volts: VOLTS_5V,
+            maxCurrentMa: BUDGET_5V,
+            minInVolts: U112_MIN,
+            maxInVolts: U112_MAX,
+            drawMa: U112_DRAW,
+            powersPart: true,
+          }
+        : { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
       "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
     },
     io: (n) => ({
@@ -178,9 +205,13 @@ function header(logic: Figure): PinDef[] {
 }
 
 // The DC jack (interface 1, "DC-470-2-1GP" J31 in the schematic) as a pin
-// pair on top, after the header so its pins keep their order. No catalog
-// adapter fits it, so it isn't a port. "DC+" and "DC−" are short enough for
-// the top edge's 20 px label columns.
+// pair on top, after the header so its pins keep their order. The parts list
+// gives J31 as GANGYUAN "DC-470-2.1GP", "贴片电源12V电源插座，内芯2.1mm直径"
+// (surface-mount 12 V power socket, 2.1 mm centre pin), and D-Robotics' parts
+// list (ACCESSORIES) recommends Waveshare's "ORD-PSU-12V2A-5.5-2.1-US", a
+// 5.5 × 2.1 mm plug. The catalog's 12 V Power Supply has a 6.0 × 2.5 mm plug,
+// which doesn't fit it, so the jack isn't a port. "DC+" and "DC−" are short
+// enough for the top edge's 20 px label columns.
 function dcPins(): PinDef[] {
   return [
     {
@@ -246,7 +277,7 @@ export const rdkX3Module: PartDef = {
   name: "RDK X3 Module",
   category: "Boards",
   description:
-    "D-Robotics RDK X3 Module (Sunrise 3 chip; any RAM, eMMC or wireless option) on its official carrier board, the RDK X3 MD Carrier Board, with the carrier's 40-pin header, its 12 V DC input (12 V, 2 A adapter) and its three camera sockets: CAM0 and CAM2 (15-pin) and CAM1 (24-pin). The header's GPIO pins are 3.3 V by default, or 1.8 V with the level jumper and the 1.8 V boot firmware, and are not 5 V tolerant. The price is the module and the carrier together.",
+    "D-Robotics RDK X3 Module (Sunrise 3 chip) on its official carrier board, the RDK X3 MD Carrier Board, with the carrier's 40-pin header, its 12 V DC input (12 V, 2 A adapter) and its three camera sockets: CAM0 and CAM2 (15-pin) and CAM1 (24-pin). The header's GPIO pins are 3.3 V by default, or 1.8 V with the level jumper and the 1.8 V boot firmware, and are not 5 V tolerant. The price is the 2GB, 32GB eMMC wireless module (RDK X3 MD 102032) with the carrier.",
   keywords: [
     "d-robotics",
     "rdk",
@@ -303,6 +334,13 @@ export const rdkX3Module: PartDef = {
       default: true,
       help: "On when the carrier board runs from its own 12 V DC adapter. Turn off when a supply in this design feeds its DC+ and DC− pins.",
     },
+    {
+      id: "u112",
+      label: "U112 jumper fitted",
+      type: "boolean",
+      default: false,
+      help: "On when a jumper cap is on U112, so the 40-pin header's 5V pins can power the board from a 5 V supply. Take the jumper off before using the 12 V adapter.",
+    },
   ],
   // Each header tie starts with a header pin: warnings name a tie by its
   // first pin.
@@ -325,7 +363,7 @@ export const rdkX3Module: PartDef = {
     ["pin1", "pin17"],
   ],
   pins: (s: SettingValues) => [
-    ...header(LOGIC[String(s.io)] ?? LOGIC["3.3"]),
+    ...header(LOGIC[String(s.io)] ?? LOGIC["3.3"], s.u112 === true),
     ...dcPins(),
     ...portLines(),
   ],

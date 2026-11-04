@@ -49,7 +49,9 @@ const IO_MAX: Figure = { value: 9.4, source: PIN_REG, estimate: true };
 
 // The 5V pins. "For the RDK X5, the required DC power is 5V (MAX 5.2V)", fed
 // "to the 5V pin on the RDK X5's 40-pin header" (PoE page), and the USB-C
-// input "requires a 5V/5A power adapter" (hardware introduction).
+// input "requires a 5V/5A power adapter" (hardware introduction). The
+// product manual's spec table says the same: "5V / 5A DC input via Type-C
+// connector", and "Provides 5V and 3.3V output for external components".
 const VOLTS_5V: Figure = { value: 5, source: HW_INTRO };
 const RAIL_5V_MAX_IN: Figure = { value: 5.2, source: POE_DOC };
 // Estimate. No minimum is given; we accept down to 5 V − 5 %.
@@ -59,27 +61,34 @@ const RAIL_5V_MIN_IN: Figure = {
   estimate: true,
 };
 
-// "The 3.3V output supports a maximum of 800mA, and the 5V output supports a
-// maximum of 500mA. Under the above maximum output currents, the input adapter
-// for the RDK must support a minimum load capacity of 25W" (40-pin page). The
-// X5's hardware introduction lists "40Pin Interface | 1A @ 3.3V/1A @ 5V" as
-// the most "a single interface" can give, less when several are in use. The
-// two pages disagree; the lower figures are used, so warnings come early
-// rather than late. The budgets are the same whether or not the board is on
+// "For the 40PIN interface on the RDK, the 3.3V output supports a maximum of
+// 800mA, and the 5V output supports a maximum of 500mA. Under the above
+// maximum output currents, the input adapter for the RDK must support a
+// minimum load capacity of 25W" (40-pin page, written for all RDK boards: it
+// is in the page's "Hardware Usage Instructions", outside its per-board
+// blocks). The hardware introduction's power table for the X5 alone (X5
+// scope) gives "40Pin Interface | 1A @ 3.3V/1A @ 5V" as the most "a single
+// interface" can give, less when several are in use. The two pages disagree;
+// the lower figures are used, so warnings come early rather than late. The budgets are the same whether or not the board is on
 // USB, so the pins don't depend on settings.
 const RAIL_5V_BUDGET: Figure = { value: 500, source: PIN_DOC };
 const VOLTS_3V3: Figure = { value: 3.3, source: PIN_DOC };
 const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 
-// Estimate. No D-Robotics page gives the board's own current. The board needs
-// a "5V/5A" adapter (hardware introduction), 5,000 mA, and the same page lists
-// what its interfaces can give: "USB3 Interface | 1A @ 5V", "40Pin Interface |
-// 1A @ 3.3V/1A @ 5V", "CAN Interface | 500mA @ 3.3V" and "DSI Interface |
-// 500mA @ 3.3V". Taking those out of the adapter's 5,000 mA (the 2,000 mA at
-// 3.3 V is about 1,320 mA at 5 V, more with regulator losses):
-//   5,000 − 1,000 − 1,000 − 1,320 ≈ 1,680 mA,
-// rounded down for those losses to about 1,500 mA for the board itself.
-const BOARD_DRAW: Figure = { value: 1500, source: HW_INTRO, estimate: true };
+// Estimate. No D-Robotics page gives the board's own current. Both RDK boards
+// use one method: the maker's recommended adapter, less only the budgets
+// Vizio checks on the board's own pins, since the loads on those pins are
+// counted on their own. Outputs Vizio doesn't model (USB, CAN, DSI) stay in
+// the board's own draw, so the figure errs high.
+// Adapter: "It requires a **5V/5A** power adapter" (hardware introduction,
+// X5 scope; the product manual: "5V / 5A DC input via Type-C connector"),
+// 5,000 mA.
+// Budgets: the header's 5V, 500 mA, and 3V3, 800 mA (40-pin page, above),
+// and the camera sockets' 3V3, 500 mA (CAM_3V3_BUDGET, below). The 1,300 mA
+// at 3.3 V is about 858 mA at 5 V, more with regulator losses:
+//   5,000 − 500 − 858 ≈ 3,642 mA,
+// rounded down for those losses to about 3,500 mA for the board itself.
+const BOARD_DRAW: Figure = { value: 3500, source: HW_INTRO, estimate: true };
 
 // Camera socket pin 22 is VDD_CAM_3V3 on both sockets (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };
@@ -216,7 +225,7 @@ export const rdkX5: PartDef = {
   name: "RDK X5",
   category: "Boards",
   description:
-    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter), its two 22-pin MIPI camera sockets (CAM1 and CAM2) and its 4-pin PoE header. Its GPIO pins are 3.3 V and not 5 V tolerant.",
+    "D-Robotics RDK X5 development board (Sunrise 5 chip; 4GB or 8GB) with its 40-pin header, its USB-C power port (5 V, 5 A adapter), its two 22-pin MIPI camera sockets (CAM1 and CAM2) and its 4-pin PoE header. Its GPIO pins are 3.3 V and not 5 V tolerant. The price is the 4GB board.",
   keywords: [
     "d-robotics",
     "rdk",

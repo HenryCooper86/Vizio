@@ -17577,8 +17577,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "power",
           "id": "pin2",
@@ -17629,8 +17629,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "power",
           "id": "pin4",
@@ -18276,8 +18276,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -18362,8 +18362,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "power",
           "id": "pin2",
@@ -18414,8 +18414,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "power",
           "id": "pin4",
@@ -19061,8 +19061,8 @@
         {
           "drawMa": {
             "estimate": true,
-            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/08_FAQ/01_hardware_and_system.md",
-            "value": 2000
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x3.md",
+            "value": 1500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -19337,7 +19337,7 @@
   },
   "rdk-x3-module": {
     "pins": {
-      "io=1.8,supply=false": [
+      "io=1.8,supply=false,u112=false": [
         {
           "group": "power",
           "id": "pin1",
@@ -20141,7 +20141,839 @@
           "side": "bottom"
         }
       ],
-      "io=1.8,supply=true": [
+      "io=1.8,supply=false,u112=true": [
+        {
+          "group": "power",
+          "id": "pin1",
+          "kind": "power-out",
+          "label": "3V3 (pin 1)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin2",
+          "kind": "power-rail",
+          "label": "5V (pin 2)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-sda"
+          ],
+          "group": "gpio",
+          "id": "pin3",
+          "kind": "io",
+          "label": "I2C0_SDA (pin 3)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin4",
+          "kind": "power-rail",
+          "label": "5V (pin 4)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-scl"
+          ],
+          "group": "gpio",
+          "id": "pin5",
+          "kind": "io",
+          "label": "I2C0_SCL (pin 5)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin6",
+          "kind": "ground",
+          "label": "GND (pin 6)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin7",
+          "kind": "io",
+          "label": "I2S0_MCLK (pin 7)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "uart-tx"
+          ],
+          "group": "gpio",
+          "id": "pin8",
+          "kind": "io",
+          "label": "UART_TXD (pin 8)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin9",
+          "kind": "ground",
+          "label": "GND (pin 9)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out",
+            "uart-rx"
+          ],
+          "group": "gpio",
+          "id": "pin10",
+          "kind": "io",
+          "label": "UART_RXD (pin 10)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin11",
+          "kind": "io",
+          "label": "GPIO17 (pin 11)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin12",
+          "kind": "io",
+          "label": "I2S0_BCLK (pin 12)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin13",
+          "kind": "io",
+          "label": "GPIO27 (pin 13)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin14",
+          "kind": "ground",
+          "label": "GND (pin 14)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin15",
+          "kind": "io",
+          "label": "GPIO22 (pin 15)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin16",
+          "kind": "io",
+          "label": "GPIO23 (pin 16)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin17",
+          "kind": "power-out",
+          "label": "3V3 (pin 17)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin18",
+          "kind": "io",
+          "label": "GPIO24 (pin 18)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin19",
+          "kind": "io",
+          "label": "SPI1_MOSI (pin 19)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin20",
+          "kind": "ground",
+          "label": "GND (pin 20)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin21",
+          "kind": "io",
+          "label": "SPI1_MISO (pin 21)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin22",
+          "kind": "io",
+          "label": "GPIO25 (pin 22)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin23",
+          "kind": "io",
+          "label": "SPI1_SCLK (pin 23)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin24",
+          "kind": "io",
+          "label": "SPI1_CSN (pin 24)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin25",
+          "kind": "ground",
+          "label": "GND (pin 25)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin26",
+          "kind": "io",
+          "label": "GPIO7 (pin 26)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin27",
+          "kind": "io",
+          "label": "I2C3_SDA (pin 27)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin28",
+          "kind": "io",
+          "label": "I2C3_SCL (pin 28)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin29",
+          "kind": "io",
+          "label": "GPIO5 (pin 29)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin30",
+          "kind": "ground",
+          "label": "GND (pin 30)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin31",
+          "kind": "io",
+          "label": "GPIO6 (pin 31)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin32",
+          "kind": "io",
+          "label": "PWM4 (pin 32)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin33",
+          "kind": "io",
+          "label": "PWM0 (pin 33)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin34",
+          "kind": "ground",
+          "label": "GND (pin 34)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin35",
+          "kind": "io",
+          "label": "I2S0_LRCK (pin 35)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin36",
+          "kind": "io",
+          "label": "GPIO16 (pin 36)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin37",
+          "kind": "io",
+          "label": "GPIO26 (pin 37)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin38",
+          "kind": "io",
+          "label": "I2S1_SDIO (pin 38)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin39",
+          "kind": "ground",
+          "label": "GND (pin 39)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin40",
+          "kind": "io",
+          "label": "I2S0_SDIO (pin 40)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 2000
+          },
+          "group": "power",
+          "id": "dc-12v",
+          "kind": "power-in",
+          "label": "DC+",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 12.6
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 11.4
+          },
+          "powersPart": true,
+          "side": "top"
+        },
+        {
+          "group": "power",
+          "id": "dc-gnd",
+          "kind": "ground",
+          "label": "DC−",
+          "side": "top"
+        },
+        {
+          "group": "port",
+          "id": "cam0-3v3",
+          "kind": "power-out",
+          "label": "CAM0 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam0",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam0-gnd",
+          "kind": "ground",
+          "label": "CAM0 GND",
+          "port": {
+            "id": "cam0",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam1-3v3",
+          "kind": "power-out",
+          "label": "CAM1 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 500
+          },
+          "port": {
+            "id": "cam1",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam1-gnd",
+          "kind": "ground",
+          "label": "CAM1 GND",
+          "port": {
+            "id": "cam1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam2-3v3",
+          "kind": "power-out",
+          "label": "CAM2 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam2",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam2-gnd",
+          "kind": "ground",
+          "label": "CAM2 GND",
+          "port": {
+            "id": "cam2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ],
+      "io=1.8,supply=true,u112=false": [
         {
           "group": "power",
           "id": "pin1",
@@ -20945,7 +21777,839 @@
           "side": "bottom"
         }
       ],
-      "io=3.3,supply=false": [
+      "io=1.8,supply=true,u112=true": [
+        {
+          "group": "power",
+          "id": "pin1",
+          "kind": "power-out",
+          "label": "3V3 (pin 1)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin2",
+          "kind": "power-rail",
+          "label": "5V (pin 2)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-sda"
+          ],
+          "group": "gpio",
+          "id": "pin3",
+          "kind": "io",
+          "label": "I2C0_SDA (pin 3)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin4",
+          "kind": "power-rail",
+          "label": "5V (pin 4)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-scl"
+          ],
+          "group": "gpio",
+          "id": "pin5",
+          "kind": "io",
+          "label": "I2C0_SCL (pin 5)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin6",
+          "kind": "ground",
+          "label": "GND (pin 6)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin7",
+          "kind": "io",
+          "label": "I2S0_MCLK (pin 7)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "uart-tx"
+          ],
+          "group": "gpio",
+          "id": "pin8",
+          "kind": "io",
+          "label": "UART_TXD (pin 8)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin9",
+          "kind": "ground",
+          "label": "GND (pin 9)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out",
+            "uart-rx"
+          ],
+          "group": "gpio",
+          "id": "pin10",
+          "kind": "io",
+          "label": "UART_RXD (pin 10)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin11",
+          "kind": "io",
+          "label": "GPIO17 (pin 11)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin12",
+          "kind": "io",
+          "label": "I2S0_BCLK (pin 12)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin13",
+          "kind": "io",
+          "label": "GPIO27 (pin 13)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin14",
+          "kind": "ground",
+          "label": "GND (pin 14)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin15",
+          "kind": "io",
+          "label": "GPIO22 (pin 15)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin16",
+          "kind": "io",
+          "label": "GPIO23 (pin 16)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin17",
+          "kind": "power-out",
+          "label": "3V3 (pin 17)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin18",
+          "kind": "io",
+          "label": "GPIO24 (pin 18)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin19",
+          "kind": "io",
+          "label": "SPI1_MOSI (pin 19)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin20",
+          "kind": "ground",
+          "label": "GND (pin 20)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin21",
+          "kind": "io",
+          "label": "SPI1_MISO (pin 21)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin22",
+          "kind": "io",
+          "label": "GPIO25 (pin 22)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin23",
+          "kind": "io",
+          "label": "SPI1_SCLK (pin 23)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin24",
+          "kind": "io",
+          "label": "SPI1_CSN (pin 24)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin25",
+          "kind": "ground",
+          "label": "GND (pin 25)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin26",
+          "kind": "io",
+          "label": "GPIO7 (pin 26)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin27",
+          "kind": "io",
+          "label": "I2C3_SDA (pin 27)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin28",
+          "kind": "io",
+          "label": "I2C3_SCL (pin 28)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin29",
+          "kind": "io",
+          "label": "GPIO5 (pin 29)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin30",
+          "kind": "ground",
+          "label": "GND (pin 30)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin31",
+          "kind": "io",
+          "label": "GPIO6 (pin 31)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin32",
+          "kind": "io",
+          "label": "PWM4 (pin 32)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin33",
+          "kind": "io",
+          "label": "PWM0 (pin 33)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin34",
+          "kind": "ground",
+          "label": "GND (pin 34)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin35",
+          "kind": "io",
+          "label": "I2S0_LRCK (pin 35)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin36",
+          "kind": "io",
+          "label": "GPIO16 (pin 36)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin37",
+          "kind": "io",
+          "label": "GPIO26 (pin 37)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin38",
+          "kind": "io",
+          "label": "I2S1_SDIO (pin 38)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin39",
+          "kind": "ground",
+          "label": "GND (pin 39)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin40",
+          "kind": "io",
+          "label": "I2S0_SDIO (pin 40)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 1.8
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 2000
+          },
+          "group": "power",
+          "id": "dc-12v",
+          "kind": "power-in",
+          "label": "DC+",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 12.6
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 11.4
+          },
+          "powersPart": true,
+          "side": "top"
+        },
+        {
+          "group": "power",
+          "id": "dc-gnd",
+          "kind": "ground",
+          "label": "DC−",
+          "side": "top"
+        },
+        {
+          "group": "port",
+          "id": "cam0-3v3",
+          "kind": "power-out",
+          "label": "CAM0 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam0",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam0-gnd",
+          "kind": "ground",
+          "label": "CAM0 GND",
+          "port": {
+            "id": "cam0",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam1-3v3",
+          "kind": "power-out",
+          "label": "CAM1 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 500
+          },
+          "port": {
+            "id": "cam1",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam1-gnd",
+          "kind": "ground",
+          "label": "CAM1 GND",
+          "port": {
+            "id": "cam1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam2-3v3",
+          "kind": "power-out",
+          "label": "CAM2 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam2",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam2-gnd",
+          "kind": "ground",
+          "label": "CAM2 GND",
+          "port": {
+            "id": "cam2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ],
+      "io=3.3,supply=false,u112=false": [
         {
           "group": "power",
           "id": "pin1",
@@ -21749,7 +23413,839 @@
           "side": "bottom"
         }
       ],
-      "io=3.3,supply=true": [
+      "io=3.3,supply=false,u112=true": [
+        {
+          "group": "power",
+          "id": "pin1",
+          "kind": "power-out",
+          "label": "3V3 (pin 1)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin2",
+          "kind": "power-rail",
+          "label": "5V (pin 2)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-sda"
+          ],
+          "group": "gpio",
+          "id": "pin3",
+          "kind": "io",
+          "label": "I2C0_SDA (pin 3)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin4",
+          "kind": "power-rail",
+          "label": "5V (pin 4)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-scl"
+          ],
+          "group": "gpio",
+          "id": "pin5",
+          "kind": "io",
+          "label": "I2C0_SCL (pin 5)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin6",
+          "kind": "ground",
+          "label": "GND (pin 6)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin7",
+          "kind": "io",
+          "label": "I2S0_MCLK (pin 7)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "uart-tx"
+          ],
+          "group": "gpio",
+          "id": "pin8",
+          "kind": "io",
+          "label": "UART_TXD (pin 8)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin9",
+          "kind": "ground",
+          "label": "GND (pin 9)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out",
+            "uart-rx"
+          ],
+          "group": "gpio",
+          "id": "pin10",
+          "kind": "io",
+          "label": "UART_RXD (pin 10)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin11",
+          "kind": "io",
+          "label": "GPIO17 (pin 11)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin12",
+          "kind": "io",
+          "label": "I2S0_BCLK (pin 12)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin13",
+          "kind": "io",
+          "label": "GPIO27 (pin 13)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin14",
+          "kind": "ground",
+          "label": "GND (pin 14)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin15",
+          "kind": "io",
+          "label": "GPIO22 (pin 15)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin16",
+          "kind": "io",
+          "label": "GPIO23 (pin 16)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin17",
+          "kind": "power-out",
+          "label": "3V3 (pin 17)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin18",
+          "kind": "io",
+          "label": "GPIO24 (pin 18)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin19",
+          "kind": "io",
+          "label": "SPI1_MOSI (pin 19)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin20",
+          "kind": "ground",
+          "label": "GND (pin 20)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin21",
+          "kind": "io",
+          "label": "SPI1_MISO (pin 21)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin22",
+          "kind": "io",
+          "label": "GPIO25 (pin 22)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin23",
+          "kind": "io",
+          "label": "SPI1_SCLK (pin 23)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin24",
+          "kind": "io",
+          "label": "SPI1_CSN (pin 24)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin25",
+          "kind": "ground",
+          "label": "GND (pin 25)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin26",
+          "kind": "io",
+          "label": "GPIO7 (pin 26)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin27",
+          "kind": "io",
+          "label": "I2C3_SDA (pin 27)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin28",
+          "kind": "io",
+          "label": "I2C3_SCL (pin 28)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin29",
+          "kind": "io",
+          "label": "GPIO5 (pin 29)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin30",
+          "kind": "ground",
+          "label": "GND (pin 30)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin31",
+          "kind": "io",
+          "label": "GPIO6 (pin 31)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin32",
+          "kind": "io",
+          "label": "PWM4 (pin 32)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin33",
+          "kind": "io",
+          "label": "PWM0 (pin 33)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin34",
+          "kind": "ground",
+          "label": "GND (pin 34)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin35",
+          "kind": "io",
+          "label": "I2S0_LRCK (pin 35)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin36",
+          "kind": "io",
+          "label": "GPIO16 (pin 36)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin37",
+          "kind": "io",
+          "label": "GPIO26 (pin 37)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin38",
+          "kind": "io",
+          "label": "I2S1_SDIO (pin 38)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin39",
+          "kind": "ground",
+          "label": "GND (pin 39)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin40",
+          "kind": "io",
+          "label": "I2S0_SDIO (pin 40)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 2000
+          },
+          "group": "power",
+          "id": "dc-12v",
+          "kind": "power-in",
+          "label": "DC+",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 12.6
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 11.4
+          },
+          "powersPart": true,
+          "side": "top"
+        },
+        {
+          "group": "power",
+          "id": "dc-gnd",
+          "kind": "ground",
+          "label": "DC−",
+          "side": "top"
+        },
+        {
+          "group": "port",
+          "id": "cam0-3v3",
+          "kind": "power-out",
+          "label": "CAM0 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam0",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam0-gnd",
+          "kind": "ground",
+          "label": "CAM0 GND",
+          "port": {
+            "id": "cam0",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam1-3v3",
+          "kind": "power-out",
+          "label": "CAM1 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 500
+          },
+          "port": {
+            "id": "cam1",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam1-gnd",
+          "kind": "ground",
+          "label": "CAM1 GND",
+          "port": {
+            "id": "cam1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam2-3v3",
+          "kind": "power-out",
+          "label": "CAM2 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam2",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam2-gnd",
+          "kind": "ground",
+          "label": "CAM2 GND",
+          "port": {
+            "id": "cam2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ],
+      "io=3.3,supply=true,u112=false": [
         {
           "group": "power",
           "id": "pin1",
@@ -21810,6 +24306,838 @@
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
             "value": 500
           },
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-scl"
+          ],
+          "group": "gpio",
+          "id": "pin5",
+          "kind": "io",
+          "label": "I2C0_SCL (pin 5)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin6",
+          "kind": "ground",
+          "label": "GND (pin 6)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin7",
+          "kind": "io",
+          "label": "I2S0_MCLK (pin 7)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "uart-tx"
+          ],
+          "group": "gpio",
+          "id": "pin8",
+          "kind": "io",
+          "label": "UART_TXD (pin 8)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin9",
+          "kind": "ground",
+          "label": "GND (pin 9)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out",
+            "uart-rx"
+          ],
+          "group": "gpio",
+          "id": "pin10",
+          "kind": "io",
+          "label": "UART_RXD (pin 10)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin11",
+          "kind": "io",
+          "label": "GPIO17 (pin 11)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin12",
+          "kind": "io",
+          "label": "I2S0_BCLK (pin 12)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin13",
+          "kind": "io",
+          "label": "GPIO27 (pin 13)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin14",
+          "kind": "ground",
+          "label": "GND (pin 14)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin15",
+          "kind": "io",
+          "label": "GPIO22 (pin 15)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin16",
+          "kind": "io",
+          "label": "GPIO23 (pin 16)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin17",
+          "kind": "power-out",
+          "label": "3V3 (pin 17)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin18",
+          "kind": "io",
+          "label": "GPIO24 (pin 18)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin19",
+          "kind": "io",
+          "label": "SPI1_MOSI (pin 19)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin20",
+          "kind": "ground",
+          "label": "GND (pin 20)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin21",
+          "kind": "io",
+          "label": "SPI1_MISO (pin 21)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin22",
+          "kind": "io",
+          "label": "GPIO25 (pin 22)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin23",
+          "kind": "io",
+          "label": "SPI1_SCLK (pin 23)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin24",
+          "kind": "io",
+          "label": "SPI1_CSN (pin 24)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin25",
+          "kind": "ground",
+          "label": "GND (pin 25)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin26",
+          "kind": "io",
+          "label": "GPIO7 (pin 26)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin27",
+          "kind": "io",
+          "label": "I2C3_SDA (pin 27)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin28",
+          "kind": "io",
+          "label": "I2C3_SCL (pin 28)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin29",
+          "kind": "io",
+          "label": "GPIO5 (pin 29)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin30",
+          "kind": "ground",
+          "label": "GND (pin 30)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin31",
+          "kind": "io",
+          "label": "GPIO6 (pin 31)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin32",
+          "kind": "io",
+          "label": "PWM4 (pin 32)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out",
+            "pwm"
+          ],
+          "group": "gpio",
+          "id": "pin33",
+          "kind": "io",
+          "label": "PWM0 (pin 33)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin34",
+          "kind": "ground",
+          "label": "GND (pin 34)",
+          "side": "right"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin35",
+          "kind": "io",
+          "label": "I2S0_LRCK (pin 35)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin36",
+          "kind": "io",
+          "label": "GPIO16 (pin 36)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin37",
+          "kind": "io",
+          "label": "GPIO26 (pin 37)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin38",
+          "kind": "io",
+          "label": "I2S1_SDIO (pin 38)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "group": "power",
+          "id": "pin39",
+          "kind": "ground",
+          "label": "GND (pin 39)",
+          "side": "left"
+        },
+        {
+          "caps": [
+            "out"
+          ],
+          "group": "gpio",
+          "id": "pin40",
+          "kind": "io",
+          "label": "I2S0_SDIO (pin 40)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "right",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 2000
+          },
+          "group": "power",
+          "id": "dc-12v",
+          "kind": "power-in",
+          "label": "DC+",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 12.6
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 11.4
+          },
+          "powersPart": true,
+          "side": "top"
+        },
+        {
+          "group": "power",
+          "id": "dc-gnd",
+          "kind": "ground",
+          "label": "DC−",
+          "side": "top"
+        },
+        {
+          "group": "port",
+          "id": "cam0-3v3",
+          "kind": "power-out",
+          "label": "CAM0 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam0",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam0-gnd",
+          "kind": "ground",
+          "label": "CAM0 GND",
+          "port": {
+            "id": "cam0",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam1-3v3",
+          "kind": "power-out",
+          "label": "CAM1 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 500
+          },
+          "port": {
+            "id": "cam1",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam1-gnd",
+          "kind": "ground",
+          "label": "CAM1 GND",
+          "port": {
+            "id": "cam1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "group": "port",
+          "id": "cam2-3v3",
+          "kind": "power-out",
+          "label": "CAM2 3V3",
+          "maxCurrentMa": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 300
+          },
+          "port": {
+            "id": "cam2",
+            "line": "3v3"
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "port",
+          "id": "cam2-gnd",
+          "kind": "ground",
+          "label": "CAM2 GND",
+          "port": {
+            "id": "cam2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ],
+      "io=3.3,supply=true,u112=true": [
+        {
+          "group": "power",
+          "id": "pin1",
+          "kind": "power-out",
+          "label": "3V3 (pin 1)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 800
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 3.3
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin2",
+          "kind": "power-rail",
+          "label": "5V (pin 2)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
+          "side": "right",
+          "volts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
+            "value": 5
+          }
+        },
+        {
+          "caps": [
+            "out",
+            "i2c-sda"
+          ],
+          "group": "gpio",
+          "id": "pin3",
+          "kind": "io",
+          "label": "I2C0_SDA (pin 3)",
+          "logic": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/07_Advanced_development/01_hardware_development/rdk_x3_module/interface.md",
+            "value": 3.3
+          },
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/en/datasheets/PL-2500-3-X3%20PIN%20SW%20Reg-V1.2.xls",
+            "value": 3
+          },
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 3000
+          },
+          "group": "power",
+          "id": "pin4",
+          "kind": "power-rail",
+          "label": "5V (pin 4)",
+          "maxCurrentMa": {
+            "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/40pin_define.md",
+            "value": 500
+          },
+          "maxInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 5.25
+          },
+          "minInVolts": {
+            "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Product_Brief.pdf",
+            "value": 4.75
+          },
+          "powersPart": true,
           "side": "right",
           "volts": {
             "source": "https://archive.d-robotics.cc/downloads/hardware/rdk_x3_module/RDK_X3_Module_Carrier_Board_Product_Brief.pdf",
@@ -22618,7 +25946,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "power",
           "id": "pin2",
@@ -22669,7 +25997,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "power",
           "id": "pin4",
@@ -23321,7 +26649,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "port",
           "id": "usb-vbus",
@@ -23445,7 +26773,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "power",
           "id": "pin2",
@@ -23496,7 +26824,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "power",
           "id": "pin4",
@@ -24148,7 +27476,7 @@
           "drawMa": {
             "estimate": true,
             "source": "https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/hardware_introduction/rdk_x5.md",
-            "value": 1500
+            "value": 3500
           },
           "group": "port",
           "id": "usb-vbus",

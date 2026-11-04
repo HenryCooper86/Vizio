@@ -39,7 +39,9 @@ const PRICE = "https://www.waveshare.com/x3-pi-csi-adapter.htm";
 const SWITCH_SCIENCE =
   "https://www.switch-science.com/collections/d-robotics/products/9839";
 
-// The sheet: the adapter "converts the native CSI interface of the RDK X3
+// The sheet: "RDK X3 Camera Adapter is designed for compatibility with the
+// D-Robotics RDK X3 platform" ("转接板专为 D-Robotics RDK X3 平台设计",
+// Chinese sheet), and it "converts the native CSI interface of the RDK X3
 // into a 15-pin, 2-lane CSI interface, enabling seamless integration with
 // popular Raspberry Pi-compatible camera modules such as the OV5647, IMX219,
 // and IMX477" ("15-PIN、2 通道的标准 CSI 接口", a standard CSI interface, in
@@ -48,7 +50,11 @@ const SWITCH_SCIENCE =
 // to 24) that pushes straight into the RDK X3's 24-pin socket, and the 15PIN
 // end as an FPC socket (pins 1 to 15) for the camera's own ribbon. "This
 // product is intended for use exclusively with the RDK X[3]" ("此产品只能与
-// RDK X3 配合使用", Chinese sheet).
+// RDK X3 配合使用", "can only be used with the RDK X3", Chinese sheet).
+// "Platform" could be read as the whole RDK X3 series, but the warning names
+// the board, and it is the stricter of the two, so the 24PIN tail works with
+// the RDK X3 only. The RDK X3 Module doesn't need the adapter for these
+// cameras: its CAM0 and CAM2 are 15-pin sockets already (rdk-x3-module.ts).
 //
 // The tail is a cable that is part of the adapter: it is modelled as a 24-pin
 // port joined to the X3 by the 24-pin camera ribbon, which counts as in the
