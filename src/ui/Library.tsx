@@ -17,9 +17,14 @@ type Props = {
 export function Library({ open, onClose, onAdd, disabledReason }: Props) {
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
-  // Opening the drawer puts the maker in its search box.
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Opening the drawer puts the maker in its search box, with a mouse. On a
+  // touch screen that would raise the keyboard over the parts list, so focus
+  // goes to the drawer's heading instead (backlog ruling R15).
   useEffect(() => {
-    if (open) search.current?.focus();
+    if (!open) return;
+    if (window.matchMedia?.("(pointer: fine)").matches) search.current?.focus();
+    else heading.current?.focus();
   }, [open]);
   const groups = useMemo(() => {
     const parts: PartDef[] = query.trim() ? searchParts(query) : CATALOG;
@@ -38,6 +43,9 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
         onClose();
       }}
     >
+      <h2 ref={heading} className="sr-only" tabIndex={-1}>
+        Parts library
+      </h2>
       <div className="library-head">
         <input
           ref={search}

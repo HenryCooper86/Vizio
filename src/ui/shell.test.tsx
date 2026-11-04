@@ -16,9 +16,10 @@ describe("library", () => {
   it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
-    // A56: the category headings sit under the page's h1, so they are h2s.
+    // A56: the category headings sit under the page's h1, so they are h2s,
+    // after the drawer's own (hidden) heading (backlog ruling R15).
     const headings = within(lib).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"]);
+    expect(headings).toEqual(["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"]);
   });
 
   it("shows each part as a tile with its icon in its kind's colour, and its description as a tooltip", () => {
@@ -74,6 +75,27 @@ describe("library", () => {
 });
 
 describe("library drawer (A55)", () => {
+  // Backlog ruling R15: the search takes focus only with a fine pointer (a
+  // mouse); on touch, focusing it would raise the keyboard over the list.
+  const pointer = (fine: boolean) =>
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: fine && query === "(pointer: fine)", media: query }) as MediaQueryList,
+    );
+  beforeEach(() => {
+    if (!window.matchMedia) window.matchMedia = (() => ({ matches: false })) as unknown as typeof window.matchMedia;
+    pointer(true);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("with a touch pointer, focuses the drawer's heading, not the search", async () => {
+    pointer(false);
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Parts" }));
+    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    expect(within(lib).getByRole("heading", { name: "Parts library" })).toHaveFocus();
+    expect(window.matchMedia).toHaveBeenCalledWith("(pointer: fine)");
+  });
+
   it("focuses the search on open, closes on Escape and gives focus back to Parts", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const parts = screen.getByRole("button", { name: "Parts" });
