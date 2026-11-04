@@ -24,5 +24,5 @@ export function portLabel(d: Design, ref: PortRef): string {
 export function cableName(d: Design, a: PortRef, b: PortRef): string {
   const pa = findPort(d, a)?.port;
   const pb = findPort(d, b)?.port;
-  return (pa && pb && cableTypeFor(pa.type, pb.type)?.name) || "Cable";
+  return (pa && pb ? cableTypeFor(pa.type, pb.type)?.name : undefined) ?? "Cable";
 }

@@ -1,5 +1,11 @@
 import { portLine } from "../ports";
-import { CAMERA_DRAW, ECB_FX, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOWNLOADS } from "../sources";
+import {
+  CAMERA_DRAW,
+  ECB_FX,
+  PI_POWER_DOC,
+  RDK_ACCESSORIES,
+  RDK_X_DOWNLOADS,
+} from "../sources";
 import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
@@ -19,10 +25,6 @@ const PHOTO = "https://en.d-robotics.cc/_next/static/media/102.54b3cb55.png";
 // (2 November 2026).
 const PRICE =
   "https://www.kubii.com/en/cameras-sensors/4874-rdk-x3-camera-module-rs800w-3272496324305.html";
-// Estimate. No D-Robotics document gives the camera's current. Raspberry Pi's
-// power documentation gives "Camera Module | 250 mA" as the typical draw of
-// its camera modules, whose v2 uses the same Sony IMX219 sensor; the same is
-// assumed here.
 
 // "The module connects directly via a 24-pin MIPI CSI interface" and
 // "Connection | 24-pin flat cable direct connection" (datasheet). The
@@ -60,9 +62,21 @@ export const rdkX3CameraRs800w: PartDef = {
     "mipi",
   ],
   priceUsd: 18, // Kubii, €18.95 incl. VAT (see PRICE)
-  sources: [RDK_X_DOWNLOADS, RDK_ACCESSORIES, DATASHEET, PHOTO, PRICE, ECB_FX, PI_POWER_DOC],
+  sources: [
+    RDK_X_DOWNLOADS,
+    RDK_ACCESSORIES,
+    DATASHEET,
+    PHOTO,
+    PRICE,
+    ECB_FX,
+    PI_POWER_DOC,
+  ],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
+      // Estimate. No D-Robotics document gives the camera's current. Raspberry
+      // Pi's power documentation gives "Camera Module | 250 mA" as the typical
+      // draw of its camera modules, whose v2 uses the same Sony IMX219 sensor;
+      // the same is assumed here.
       drawMa: CAMERA_DRAW,
       required: true,
     }),

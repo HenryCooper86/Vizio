@@ -472,7 +472,7 @@ describe("cables", () => {
       expect(buildNets(d)).toEqual(none);
     });
 
-    it("a line that only one side has adds nothing", () => {
+    it("a cable between ports with no lines in common adds nothing", () => {
       // The hub's ports have no lines at all, so no line is on both sides.
       const { b, s, h } = rig();
       const none = buildNets(b.design);

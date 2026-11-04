@@ -1485,7 +1485,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         [
           [adapter],
           "Bus Servo Adapter (A) still needs: DC+, DC−, TX, RX.",
-          "Wire TX and RX to board pins. A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
+          "Wire TX and RX to board pins. A supply in its 5.5 × 2.1 mm DC jack is joined to DC+ and DC−. In Vizio, draw the supply and wire it to DC+ and DC−.",
         ],
         [
           [s1],
@@ -1499,6 +1499,24 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         ],
       ].sort(),
     );
+  });
+
+  it("with only one of DC+ and DC− wired, the fix names only the other (T4)", () => {
+    for (const [wired, missing] of [
+      ["dc-plus", "DC−"],
+      ["dc-minus", "DC+"],
+    ]) {
+      const b = builder();
+      const adapter = b.add(ADAPTER);
+      const pack = b.add("lipo-2s");
+      b.wire([pack, wired === "dc-plus" ? "plus" : "minus"], [adapter, wired]);
+      const todo = runChecks(b.design).find(
+        (w) => w.rule === "unfinished" && w.parts[0] === adapter,
+      );
+      expect(todo?.fix, wired).toBe(
+        `Wire TX and RX to board pins. A supply in its 5.5 × 2.1 mm DC jack is joined to DC+ and DC−. In Vizio, draw the supply and wire it to ${missing}.`,
+      );
+    }
   });
 
   it("an adapter with a servo cabled still asks for DC+ and DC−", () => {
@@ -1521,7 +1539,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
           "unfinished",
           [adapter],
           "Bus Servo Adapter (A) still needs: DC+, DC−.",
-          "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
+          "A supply in its 5.5 × 2.1 mm DC jack is joined to DC+ and DC−. In Vizio, draw the supply and wire it to DC+ and DC−.",
         ],
         [
           "unfinished",

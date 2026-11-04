@@ -22,9 +22,9 @@ const BUFFER = "https://www.ti.com/lit/ds/symlink/sn74lvc1g126.pdf";
 // "Power supply interface: 5.5*2.1mm DC" (wiki). No catalog supply has that
 // plug (the 12 V Power Supply's is 6.0 × 2.5 mm), so the jack isn't modelled
 // as a port: in Vizio the supply is drawn and wired to the terminal, and the
-// DC+/DC− todo says so.
+// DC+/DC− todo says so. "{pins}" is whichever of the two is still missing.
 const DC_TODO =
-  "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.";
+  "A supply in its 5.5 × 2.1 mm DC jack is joined to DC+ and DC−. In Vizio, draw the supply and wire it to {pins}.";
 
 // "Input voltage: 9~12.6V (should match servo voltage)" (wiki). Only the top
 // is modelled: the wiki adds that the input "can also accept the power voltage

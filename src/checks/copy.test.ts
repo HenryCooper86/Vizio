@@ -452,6 +452,34 @@ describe("power-wrong-place copy", () => {
 
   // D-Robotics' schematic: "When reverting to using 12VDC power, please
   // disconnect the jumper cap from U112" (rdk-x3-module.ts).
+  it("an X3 Module with U112 fitted that runs from its own supply is told to take the jumper off", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module", { u112: true });
+    expect(ofRule(b.design, "power-wrong-place")).toEqual([
+      {
+        id: `power-wrong-place:${mod}:u112`,
+        rule: "power-wrong-place",
+        severity: "problem",
+        what: "RDK X3 Module has its U112 jumper fitted while it runs from its own supply.",
+        why: "Its maker says to take the U112 jumper off while “Powered by its own supply” is in use.",
+        fix: "Take the U112 jumper off and turn off “U112 jumper fitted” in its settings, or turn off “Powered by its own supply”.",
+        parts: [mod],
+        wires: [],
+        estimate: false,
+      },
+    ]);
+    // Either setting off: nothing to say.
+    const quiet: Record<string, boolean>[] = [
+      { u112: false },
+      { u112: true, supply: false },
+    ];
+    for (const settings of quiet) {
+      const c = builder();
+      c.add("rdk-x3-module", settings);
+      expect(ofRule(c.design, "power-wrong-place"), JSON.stringify(settings)).toEqual([]);
+    }
+  });
+
   it("an X3 Module on DC+ with U112 fitted and a supply on its 5V gets the maker's own reason", () => {
     setTestParts([TEST_BENCH_SUPPLY]);
     try {
@@ -469,7 +497,7 @@ describe("power-wrong-place copy", () => {
       expect(ofRule(b.design, "power-wrong-place")).toEqual([
         expect.objectContaining({
           what: "RDK X3 Module's 5V (pin 2) gets power from LM2596 buck converter's OUT+, while RDK X3 Module also runs from DC+.",
-          why: "RDK X3 Module already makes 5V (pin 2) from DC+, and its maker says “U112 jumper fitted” must be off while DC+ is in use.",
+          why: "RDK X3 Module already makes 5V (pin 2) from DC+, and its maker says to take the U112 jumper off while DC+ is in use.",
           fix: "Power RDK X3 Module one way only: take the wire off RDK X3 Module's DC+ or LM2596 buck converter's OUT+.",
           parts: [mod, buck],
         }),

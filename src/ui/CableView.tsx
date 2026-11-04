@@ -4,7 +4,7 @@
 // pin wire. Each end leaves its socket straight down before curving.
 
 import type { Cable, Design, PortRef } from "../design/types";
-import { cableName, findPort, portLabel } from "../design/ports";
+import { cableName, findPort } from "../design/ports";
 import { portPoint, textWidth } from "./layout";
 import { FONT } from "./PartBox";
 import { PORT_LOOK } from "./partLook";
@@ -21,7 +21,8 @@ export type CableShape = { from: Point; to: Point; color: string; name: string; 
 
 /** "<part name> <port label>", as the maker reads it. */
 export function portName(d: Design, ref: PortRef): string {
-  return findPort(d, ref) ? portLabel(d, ref) : ref.port;
+  const end = findPort(d, ref);
+  return end ? `${end.part.name} ${end.port.label}` : ref.port;
 }
 
 /** A cable's shape in the design, or null when either end no longer exists. */

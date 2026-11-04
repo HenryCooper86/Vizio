@@ -458,7 +458,8 @@ function backFeed(
       x.pins.some((p) => pinKey(p.ref) === pinKey(inRef)),
     )!;
     const board = partName(ctx, rail.ref.part);
-    const jumper = railSetting(ctx, rail);
+    const setting = railSetting(ctx, rail);
+    const jumper = setting && jumperOf(setting);
     return {
       id: warningId("power-wrong-place", [
         pinKey(rail.ref),
@@ -469,7 +470,7 @@ function backFeed(
       severity: "problem",
       what: `${pinName(ctx, rail)} gets power from ${pinName(ctx, other)}, while ${board} also runs from ${input.label}.`,
       why: jumper
-        ? `${board} already makes ${rail.def.label} from ${input.label}, and its maker says “${jumper}” must be off while ${input.label} is in use.`
+        ? `${board} already makes ${rail.def.label} from ${input.label}, and its maker says ${jumper.offStep} while ${input.label} is in use.`
         : `${board} already makes ${rail.def.label} from ${input.label}; if ${input.label} drops below ${volts(need)} V, the second supply pushes current back into its regulator and can damage it.`,
       fix: `Power ${board} one way only: take the wire off ${labelOn(ctx, rail.ref.part, input.label)} or ${pinName(ctx, other)}.`,
       parts: partsOf([rail, other]),
@@ -478,6 +479,54 @@ function backFeed(
     };
   }
   return undefined;
+}
+
+/**
+ * A jumper setting's wording: "U112 jumper fitted" is "the U112 jumper", to
+ * take off; any other label is a setting to turn off.
+ */
+function jumperOf(label: string): { has: string; offStep: string } {
+  const m = /^(.+) fitted$/.exec(label);
+  return m
+    ? { has: `has its ${label}`, offStep: `to take the ${m[1]} off` }
+    : { has: `has “${label}” on`, offStep: `to turn off “${label}”` };
+}
+
+/**
+ * A setting its maker says must be off while the part runs from its own
+ * supply (`offWithOwnSupply`: the RDK X3 Module's U112 jumper with its 12 V
+ * adapter), with both on.
+ */
+function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
+  const placed = ctx.design.parts.find((p) => p.id === partId);
+  const def = placed && getPart(placed.type);
+  const own = def?.settings?.find((s) => s.id === def.poweredBySetting);
+  if (!placed || !def || !own) return [];
+  const values = { ...defaultSettings(def), ...placed.settings };
+  if (values[own.id] !== true) return [];
+  const name = partName(ctx, partId);
+  return (def.settings ?? [])
+    .filter(
+      (s) =>
+        s.type === "boolean" && s.offWithOwnSupply && values[s.id] === true,
+    )
+    .map((s) => {
+      const j = jumperOf(s.label);
+      const take = /^to take /.test(j.offStep)
+        ? `Take ${j.offStep.slice("to take ".length)} and turn off “${s.label}” in its settings`
+        : `Turn off “${s.label}” in its settings`;
+      return {
+        id: warningId("power-wrong-place", [`${partId}:${s.id}`]),
+        rule: "power-wrong-place",
+        severity: "problem",
+        what: `${name} ${j.has} while it runs from its own supply.`,
+        why: `Its maker says ${j.offStep} while “${own.label}” is in use.`,
+        fix: `${take}, or turn off “${own.label}”.`,
+        parts: [partId],
+        wires: [],
+        estimate: false,
+      };
+    });
 }
 
 /** The label of a boolean setting, on, without which this pin is no rail. */
@@ -589,6 +638,7 @@ export const powerWrongPlace: Rule = (ctx) => {
   for (const placed of ctx.design.parts) {
     const w = shifterSwapped(ctx, placed.id);
     if (w) out.push(w);
+    out.push(...offWithOwnSupply(ctx, placed.id));
   }
   for (const net of ctx.nets) {
     const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];

@@ -185,9 +185,7 @@ function reservedPins(ctx: RuleContext): Warning[] {
         .map((w) => w.id);
       // Only pins wired directly, not ones a tie pulls into the net.
       if (!wires.length) continue;
-      const other = net.pins.find(
-        (p) => p !== r && p.def.kind !== "reserved",
-      );
+      const other = net.pins.find((p) => p !== r && p.def.kind !== "reserved");
       const board = partName(ctx, r.ref.part);
       const keys = [r, ...(other ? [other] : [])];
       const off = switchedOff(ctx, r);

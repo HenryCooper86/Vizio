@@ -1,5 +1,12 @@
 import { portLine } from "../ports";
-import { CAMERA_DRAW, ECB_FX, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOCS, RDK_X_DOWNLOADS } from "../sources";
+import {
+  CAMERA_DRAW,
+  ECB_FX,
+  PI_POWER_DOC,
+  RDK_ACCESSORIES,
+  RDK_X_DOCS,
+  RDK_X_DOWNLOADS,
+} from "../sources";
 import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
@@ -20,10 +27,6 @@ const BOX = "https://www.switch-science.com/products/10502";
 // rate of 1.1216 USD per euro (2 November 2026).
 const PRICE =
   "https://www.kubii.com/en/cameras-sensors/4841-camera-module-for-rdk-x5-3272496324169.html";
-// Estimate. No D-Robotics document gives the camera's current. Raspberry Pi's
-// power documentation gives "Camera Module | 250 mA" as the typical draw of
-// its camera modules, whose v2 uses the same Sony IMX219 sensor; the same is
-// assumed here.
 
 // The datasheet's dimension drawing shows a 15-pin connector on the camera
 // (pins 1 to 15) with the ribbon fitted, and the board end is the X5's 22-pin
@@ -70,6 +73,10 @@ export const rdkX5CameraRs800w: PartDef = {
   ],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
+      // Estimate. No D-Robotics document gives the camera's current. Raspberry
+      // Pi's power documentation gives "Camera Module | 250 mA" as the typical
+      // draw of its camera modules, whose v2 uses the same Sony IMX219 sensor;
+      // the same is assumed here.
       drawMa: CAMERA_DRAW,
       required: true,
     }),

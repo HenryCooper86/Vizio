@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
+import type { PinDef } from "../parts/types";
 import { runChecks } from "./index";
 import { setTestParts } from "../parts/catalog";
-import { builder, TEST_5V_LOAD } from "./testing";
+import { builder, TEST_5V_LOAD, TEST_BENCH_SUPPLY } from "./testing";
 import type { Warning } from "./types";
 
 const ofRule = (d: Design, rule: Warning["rule"]) =>
@@ -803,6 +804,35 @@ describe("RDK boards' own draw on a header 5V feed (B33/B38)", () => {
       ],
     ]);
     expect(found[0].estimate).toBe(true);
+  });
+
+  it("a 5 V supply that gives 3,000 mA is big enough for an RDK X3 (about 2,500 mA)", () => {
+    // No catalog part feeds the X3's header with that much, so a test supply.
+    const supply = {
+      ...TEST_BENCH_SUPPLY,
+      id: "test-5v-3a",
+      name: "Test 5 V 3 A supply",
+      pins: (TEST_BENCH_SUPPLY.pins as PinDef[]).map((p) =>
+        p.kind === "power-out"
+          ? {
+              ...p,
+              volts: { ...p.volts!, value: 5 },
+              maxCurrentMa: { ...p.maxCurrentMa!, value: 3000 },
+            }
+          : p,
+      ),
+    };
+    setTestParts([supply]);
+    try {
+      const b = builder();
+      const x3 = b.add("rdk-x3", { usb: false });
+      const psu = b.add(supply.id);
+      b.wire([psu, "plus"], [x3, "pin2"]);
+      b.wire([psu, "minus"], [x3, "pin6"]);
+      expect(runChecks(b.design)).toEqual([]);
+    } finally {
+      setTestParts(null);
+    }
   });
 
   it("the RDK X5 PoE Module (4,500 mA) is big enough for an RDK X5", () => {

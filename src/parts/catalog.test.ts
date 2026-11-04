@@ -1830,7 +1830,7 @@ describe("driver facts", () => {
     // has that plug, so the todo stays and says to draw the supply.
     for (const id of ["dc-plus", "dc-minus"])
       expect(pinOf("bus-servo-adapter", id).todoFix, id).toBe(
-        "A supply in its 5.5 × 2.1 mm DC jack feeds the same input. In Vizio, draw the supply and wire it to DC+ and DC−.",
+        "A supply in its 5.5 × 2.1 mm DC jack is joined to DC+ and DC−. In Vizio, draw the supply and wire it to {pins}.",
       );
     // The bus sockets' V is the DC input itself; their lines pass it through.
     for (const id of ["servo1-vplus", "servo2-vplus"]) {
@@ -2134,7 +2134,8 @@ describe("sensor facts", () => {
       .map((p) => p.id)
       .sort();
     expect(required).toEqual(["gnd", "p5v", "pwm", "tx"]);
-    // B60: a live listing of the LD19 itself, not Waveshare's discontinued kit.
+    // B60: a live listing of DFRobot's LD19 kit (with adapter board), not
+    // Waveshare's discontinued kit.
     expect(part.priceUsd).toBe(141);
     expect(part.sources).toContain(
       "https://www.robotshop.com/products/dfrobot-dtof-ld19-laser-lidar-sensor-kit-12m",
@@ -2189,7 +2190,12 @@ describe("power and helper facts", () => {
     expect(() => packVolts(4, "lithium")).toThrow(/lithium/);
     expect(() => packBudget(undefined)).toThrow(/undefined/);
     expect(() => packVolts(4, "toString")).toThrow();
-    for (const o of CELL_SETTING.type === "choice" ? CELL_SETTING.options : []) {
+    // A cell setting that stopped being a choice would leave no options to
+    // try, and the loop below would pass on nothing.
+    expect(CELL_SETTING.type).toBe("choice");
+    if (CELL_SETTING.type !== "choice") return;
+    expect(CELL_SETTING.options.length).toBeGreaterThan(0);
+    for (const o of CELL_SETTING.options) {
       expect(packVolts(4, o.value).value, o.value).toBeGreaterThan(0);
       expect(packBudget(o.value).value, o.value).toBeGreaterThan(0);
     }

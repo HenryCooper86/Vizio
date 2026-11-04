@@ -1,5 +1,12 @@
 import { portLine } from "../ports";
-import { CAMERA_DRAW, ECB_FX, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOCS, RDK_X_DOWNLOADS } from "../sources";
+import {
+  CAMERA_DRAW,
+  ECB_FX,
+  PI_POWER_DOC,
+  RDK_ACCESSORIES,
+  RDK_X_DOCS,
+  RDK_X_DOWNLOADS,
+} from "../sources";
 import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
@@ -19,8 +26,6 @@ const PHOTO = "https://en.d-robotics.cc/_next/static/media/101.42e01983.png";
 // reference rate of 1.1216 USD per euro (2 November 2026).
 const PRICE =
   "https://www.kubii.com/en/cameras-sensors/4873-rdk-x3-camera-module-rs400w-3272496324299.html";
-// Estimate. No D-Robotics document gives the camera's current; Raspberry Pi's
-// "Camera Module | 250 mA" typical draw is assumed for this module too.
 
 // "Connection | 24-pin flat cable direct connection" and the drawing's
 // "0.5间距24p" (0.5 mm pitch, 24 pins) connector, pins #1 to #24 (datasheet).
@@ -69,6 +74,9 @@ export const rdkX3CameraRs400w: PartDef = {
   ],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
+      // Estimate. No D-Robotics document gives the camera's current; Raspberry
+      // Pi's "Camera Module | 250 mA" typical draw is assumed for this module
+      // too.
       drawMa: CAMERA_DRAW,
       required: true,
     }),

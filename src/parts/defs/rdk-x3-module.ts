@@ -95,12 +95,12 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 // interface, and it is recommended to use the recommended 12V/2A adapter"
 // (hardware introduction); the carrier brief's power interface table gives
 // "1 | 12V | 电源输入 | 12V / 2A 输入" (power input, 12 V / 2 A input) and
-// "2 | GND". No input range is published. The carrier brief, the
-// schematic, its parts list, the interface page and the FAQ give only 12 V;
-// the "RDK X3 MD" sheet ("Power Input 5V/3A DC") and the module design guide
-// give only the module's own 5 V input. The schematic's "12V
-// PLUG_IN 2.5A" page feeds three buck converters each marked "3A continuous
-// current/4V-24V", but that is the converters' range, not the board's.
+// "2 | GND". No input range is published. The carrier brief, the schematic,
+// its parts list, the interface page and the FAQ give only 12 V; the "RDK X3
+// MD" sheet ("Power Input 5V/3A DC") and the module design guide give only
+// the module's own 5 V input. The schematic's "12V PLUG_IN 2.5A" page feeds
+// three buck converters each marked "3A continuous current/4V-24V", but that
+// is the converters' range, not the board's.
 // Estimate: 12 V ± 5 %, as the RDK X3 takes 5 V ± 5 %.
 const VIN_MIN: Figure = { value: 11.4, source: CARRIER_BRIEF, estimate: true };
 const VIN_MAX: Figure = { value: 12.6, source: CARRIER_BRIEF, estimate: true };
@@ -119,6 +119,12 @@ const BOARD_DRAW: Figure = {
 // (power input 5V/3A DC). Estimate: the rated 3 A is taken as what the module
 // and carrier may draw through the header, about 3,000 mA, as the 12 V input's
 // rating is taken for the DC input.
+// This is not the RDK X3's and X5's method (the adapter D-Robotics recommends,
+// less the header's 5V budget, since loads on those pins are counted on the
+// same net). The 3 A here is the core module's own input rating, not an
+// adapter's for the whole board, so nothing says it covers the header's loads
+// and none is taken out. It errs high, as the DC input's figure does: a 5 V
+// supply on the header may be warned about a little early.
 const U112_MIN: Figure = { value: 4.75, source: MODULE_BRIEF };
 const U112_MAX: Figure = { value: 5.25, source: MODULE_BRIEF };
 const U112_DRAW: Figure = { value: 3000, source: MODULE_BRIEF, estimate: true };
@@ -341,6 +347,9 @@ export const rdkX3Module: PartDef = {
       type: "boolean",
       default: false,
       help: "On when a jumper cap is on U112, so the 40-pin header's 5V pins can power the board from a 5 V supply. Take the jumper off before using the 12 V adapter.",
+      // "When reverting to using 12VDC power, please disconnect the jumper
+      // cap from U112" (schematic, quoted in header()).
+      offWithOwnSupply: true,
     },
   ],
   // Each header tie starts with a header pin: warnings name a tie by its

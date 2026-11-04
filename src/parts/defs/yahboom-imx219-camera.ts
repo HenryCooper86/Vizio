@@ -27,10 +27,6 @@ const ON_X5 =
   "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDKX5MIPIHDCamera_12.jpg";
 const ON_S100 =
   "https://cdn.shopify.com/s/files/1/0066/9686/1780/files/RDK_MIPI_HD_camera_5.jpg";
-// Estimate. Yahboom gives no current. Raspberry Pi's power documentation
-// gives "Camera Module | 250 mA" as the typical draw of its camera modules,
-// whose v2 uses the same Sony IMX219 sensor; the same is assumed here, as for
-// the RDK X5 Camera RS800W.
 
 // The camera's own socket has 15 lines: "1 | 3.3 ~ 5V", "2 | SDA",
 // "3 | SCL", "4 | LED", "5 | LDO-PW", GND on 6, 9, 12 and 15, and the two
@@ -87,6 +83,10 @@ export const yahboomImx219Camera: PartDef = {
   ],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
+      // Estimate. Yahboom gives no current. Raspberry Pi's power documentation
+      // gives "Camera Module | 250 mA" as the typical draw of its camera
+      // modules, whose v2 uses the same Sony IMX219 sensor; the same is assumed
+      // here, as for the RDK X5 Camera RS800W.
       drawMa: CAMERA_DRAW,
       required: true,
     }),

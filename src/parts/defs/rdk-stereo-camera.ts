@@ -1,5 +1,11 @@
 import { portLine } from "../ports";
-import { CAMERA_DRAW, PI_POWER_DOC, RDK_ACCESSORIES, RDK_X_DOCS, RDK_X_DOWNLOADS } from "../sources";
+import {
+  CAMERA_DRAW,
+  PI_POWER_DOC,
+  RDK_ACCESSORIES,
+  RDK_X_DOCS,
+  RDK_X_DOWNLOADS,
+} from "../sources";
 import type { PartDef, PortDef } from "../types";
 
 // D-Robotics' own documents. The resource centre
@@ -19,9 +25,6 @@ const BOX = "https://www.switch-science.com/products/10503";
 // GS130W.
 const PRICE =
   "https://www.waveshare.com/product/ai/boards-kits/d-robotics/rdk-stereo-camera-module.htm";
-// Estimate. No D-Robotics document gives the module's current, or says how it
-// is fed from its two sockets. Raspberry Pi's "Camera Module | 250 mA" typical
-// draw is assumed for each of the two sensors, one per socket.
 
 // "Interface | Dual 22-pin MIPI CSI": the datasheet drawing shows two
 // "0.5mm-22pin" sockets, J1 and J2, one per sensor, and the RDK X5 "provides
@@ -69,6 +72,10 @@ export const rdkStereoCamera: PartDef = {
   ],
   pins: PORTS.flatMap((p) => [
     portLine(p.id, "3v3", `${p.label} 3V3`, "power-in", {
+      // Estimate. No D-Robotics document gives the module's current, or says
+      // how it is fed from its two sockets. Raspberry Pi's "Camera Module | 250
+      // mA" typical draw is assumed for each of the two sensors, one per
+      // socket.
       drawMa: CAMERA_DRAW,
       required: true,
     }),

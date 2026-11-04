@@ -82,10 +82,15 @@ describe("csv with cables", () => {
   // cable type's (setTestCableTypes).
   it("neutralizes formulas in the parts list", () => {
     setTestCableTypes([{ id: "test-csi-15", name: "=cmd", ends: ["csi-15", "csi-15"], priceUsd: 2.5, inBoxWith: [], sources: ["https://example.com/test-fixture"] }]);
-    const b = builder();
-    const board = b.add("test-board");
-    const cam = b.add("test-camera");
-    b.cable([cam, "cam"], [board, "cam1"]);
-    expect(partsListCsv(b.design)).toContain(`"'=cmd",1,2.50,2.50`);
+    try {
+      const b = builder();
+      const board = b.add("test-board");
+      const cam = b.add("test-camera");
+      b.cable([cam, "cam"], [board, "cam1"]);
+      expect(partsListCsv(b.design)).toContain(`"'=cmd",1,2.50,2.50`);
+    } finally {
+      // Back to the test cable types, for any test after this one.
+      installTestPorts();
+    }
   });
 });

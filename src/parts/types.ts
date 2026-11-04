@@ -93,6 +93,11 @@ export type SettingDef =
       type: "boolean";
       default: boolean;
       help: string;
+      /**
+       * The maker says this must be off while the part's `poweredBySetting`
+       * is on (the RDK X3 Module's U112 jumper with its 12 V adapter).
+       */
+      offWithOwnSupply?: boolean;
     }
   | {
       id: string;

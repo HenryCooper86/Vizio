@@ -68,20 +68,33 @@ const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
 /**
  * "Wire VCC to a power source, GND to a GND pin and Trig and Echo to board
  * pins." A pin with its own `todoFix` gives that sentence instead, after the
- * generic steps, once per distinct text.
+ * generic steps, once per distinct text; "{pins}" in it names the missing
+ * pins that share it ("DC−" when DC+ is already wired).
  */
 function wiringFix(missing: PinDef[]): string {
   const generic = missing.filter((p) => !p.todoFix);
-  const own = [...new Set(missing.flatMap((p) => p.todoFix ?? []))];
+  const own = [...new Set(missing.flatMap((p) => p.todoFix ?? []))].map(
+    (text) =>
+      text.replace(
+        "{pins}",
+        joinList(
+          missing.filter((p) => p.todoFix === text).map((p) => p.label),
+        ),
+      ),
+  );
   const steps: string[] = [];
   GROUPS.forEach((g, i) => {
     const labels = generic.filter((p) => groupOf(p) === i).map((p) => p.label);
     if (labels.length)
-      steps.push(`${joinList(labels)} ${labels.length > 1 ? (g.many ?? g.one) : g.one}`);
+      steps.push(
+        `${joinList(labels)} ${labels.length > 1 ? (g.many ?? g.one) : g.one}`,
+      );
   });
   const rest = generic.filter((p) => groupOf(p) === GROUPS.length);
   if (rest.length) steps.push(joinList(rest.map((p) => p.label)));
-  return [...(steps.length ? [`Wire ${joinList(steps)}.`] : []), ...own].join(" ");
+  return [...(steps.length ? [`Wire ${joinList(steps)}.`] : []), ...own].join(
+    " ",
+  );
 }
 
 const cabled = (ctx: RuleContext, partId: string, portId: string) =>
