@@ -48,7 +48,7 @@ export type PortType =
 // connector is "a mini Fakra 4-in-1 z code connector", one camera's coax per
 // position. The RealSense D457 "has a C-Coding (blue)"
 // FAKRA connector (D457 datasheet, 3.7.8), a full-size FAKRA, not the camera
-// board's mini-FAKRA (see realsense-d457.ts).
+// board's mini-FAKRA; Seeed's 4-in-1 cable joins them (see below).
 export const PORT_TYPE_LABEL: Record<PortType, string> = {
   "usb-c": "USB-C port",
   "csi-15": "15-pin CSI camera connector",
@@ -69,6 +69,10 @@ export type CableType = {
   priceUsd: number;
   inBoxWith: string[]; // part ids that ship with this cable
   sources: string[];
+  // One cable serves every port of this type on one part, like a 4-in-1
+  // GMSL cable with one leg per socket: the parts list counts one per part
+  // with such a port in use, not one per leg.
+  onePerPart?: PortType;
 };
 
 // Raspberry Pi's documentation: "All Raspberry Pi cameras use the standard,
@@ -136,6 +140,12 @@ const RDK_S100_KIT = "https://www.waveshare.com/rdk-s100.htm?sku=31641";
 // Accessory kit").
 const RDK_S100_CAMERA_BOARD =
   "https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/01_Quick_start/01_hardware_introduction/01_rdk_s100/02_rdk_s100_camera_expansion_board/01_rdk_s100_camera_expansion_board.md";
+// Seeed's 4-in-1 GMSL cable, and koax24's guide to FAKRA codes ("This
+// Z-coding serves as a universal connection that is compatible with all other
+// colors").
+const SEEED_CABLE =
+  "https://www.seeedstudio.com/Mini-fakra-Coaxial-Cable-4-in-1-0-5m-Female-to-Female-p-6484.html";
+const FAKRA_CODES = "https://blog.koax24.de/en/?p=19911";
 const RDK_S100_CAMERA_BOARD_SHEET =
   "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100_camera_expansion_board/d_robotics_rdk_s100_camera_expansion_board_en_v1_1.pdf";
 // Yahboom's RDK MIPI camera: its store page ("uses a 22-pin FPC flexible
@@ -285,11 +295,27 @@ export const CABLE_TYPES: CableType[] = [
       RDK_S100_HW_INTRO,
     ],
   },
-  // Ruling R10: no cable joins the D457's FAKRA C to anything. Its box holds
-  // "a GMSL cable" (Intel's FAKRA/GMSL Q&A), "a length of 1000 mm"
-  // (librealsense#10984), but no document gives its far end; and the camera
-  // board's mini-FAKRA 4-in-1 needs a cable D-Robotics recommends only in its
-  // login-gated list. See realsense-d457.ts.
+  {
+    id: "seeed-mini-fakra-4in1-cable",
+    name: "Seeed Mini-Fakra 4-in-1 Cable",
+    ends: ["gmsl-mini-fakra", "fakra-c"],
+    // The owner's choice for the D457 link (the D457's own 1 m cable has no
+    // documented far end, and D-Robotics' recommended cables are behind a
+    // login). Seeed's "Mini-Fakra 4-in-1 Cable 0.5m Female-to-Female" (SKU
+    // 114993704, $39.00) is "a 0.5m female-to-female Mini-Fakra to Fakra-Z
+    // cable" that "can connect 4 GMSL cameras simultaneously to one
+    // Mini-Fakra connector": the camera board's J2100, "a mini Fakra 4-in-1 z
+    // code connector". Its legs end in FAKRA Z, the unkeyed code, which "is
+    // compatible with all other colors" (koax24's FAKRA guide), so they fit
+    // the D457's C-coded (blue) connector. It is third-party: neither Seeed
+    // nor D-Robotics names the D457 or the S100 for it. The coax carries the
+    // board's 12 V to the camera, as any GMSL coax does. One cable serves all
+    // four sockets, so it is priced once per board.
+    priceUsd: 39,
+    inBoxWith: [],
+    sources: [SEEED_CABLE, FAKRA_CODES, RDK_S100_CAMERA_BOARD],
+    onePerPart: "gmsl-mini-fakra",
+  },
 ];
 
 // Test-only: cable types that stand in for CABLE_TYPES. Production never sets

@@ -1875,26 +1875,93 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     ]);
   });
 
-  // Spec success test 3, the D457 half: deferred (ruling R10). The D457's
-  // FAKRA C plug doesn't fit the board's mini-FAKRA, and no documented cable
-  // joins them.
-  it("the D457 on a GMSL socket doesn't fit: one plug-fit warning", () => {
-    const { b, board } = mounted();
-    const cam = b.add(D457);
-    const id = b.cable([cam, "gmsl"], [board, "gmsl1"]);
-    expect(runChecks(b.design)).toEqual([
-      {
-        id: `plug-fit:${id}`,
-        rule: "plug-fit",
-        severity: "problem",
-        what: "Intel RealSense Depth Camera D457 GMSL (FAKRA) and RDK S100 Camera Expansion Board GMSL 1 don't take the same plug.",
-        why: "A FAKRA connector (C-code, blue) can't connect to a GMSL mini-Fakra connector.",
-        fix: "Plug it into a FAKRA connector (C-code, blue) instead.",
-        parts: [cam, board],
-        wires: [id],
-        estimate: false,
-      },
+  // Spec success test 3, the D457 half. Seeed's Mini-Fakra 4-in-1 cable
+  // joins the board's mini-FAKRA to the D457's FAKRA C; one cable has four
+  // legs, so the parts list counts one per camera board.
+  const SEEED = "seeed-mini-fakra-4in1-cable";
+
+  /** `n` D457s on the board's GMSL 1…n. */
+  function withD457s(n: number) {
+    const m = mounted();
+    const cams = Array.from({ length: n }, (_, i) => {
+      const cam = m.b.add(D457);
+      m.b.cable([cam, "gmsl"], [m.board, `gmsl${i + 1}`]);
+      return cam;
+    });
+    return { ...m, cams };
+  }
+
+  it("an S100 on the 12 V supply, the camera board and the D457 on GMSL 1: no warnings", () => {
+    const { b, cams } = withD457s(1);
+    expect(runChecks(b.design)).toEqual([]);
+
+    const nets = buildNets(b.design);
+    const state = analyzePower(b.design, nets);
+    expect(state.poweredParts.has(cams[0])).toBe(true);
+    const feed = nets.find((n) =>
+      n.pins.some((p) => p.ref.part === cams[0] && p.def.id === "gmsl-12v"),
+    )!;
+    expect(state.netVolts.get(feed.id)?.volts).toBe(12);
+    expect(rows(b.design)).toEqual([
+      ["part", "rdk-s100", 600],
+      ["part", D457, 599],
+      ["part", "dc-power-supply-12v", 0],
+      ["part", BOARD, 50],
+      ["cable", SEEED, 39],
     ]);
+  });
+
+  it("two D457s (600 mA) stay within the board's 700 mA: no warnings, one Seeed cable", () => {
+    const { b } = withD457s(2);
+    expect(runChecks(b.design)).toEqual([]);
+    const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
+    expect([cable.qty, cable.lineUsd]).toEqual([1, 39]);
+  });
+
+  // Spec success test 4 with real cameras: three D457s draw 900 mA.
+  it("three D457s draw 900 mA, over the board's 700 mA: one too-much-current warning", () => {
+    const { b, board, cams } = withD457s(3);
+    expect(runChecks(b.design)).toEqual([
+      expect.objectContaining({
+        rule: "too-much-current",
+        severity: "problem",
+        what: "3 parts on RDK S100 Camera Expansion Board's GMSL 1 12V can draw up to 900 mA together, more than it can supply.",
+        why: "RDK S100 Camera Expansion Board's GMSL 1 12V can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
+        fix: "Plug a 12 V supply into RDK S100 Camera Expansion Board's DC jack.",
+        parts: [board, ...cams],
+        estimate: false,
+      }),
+    ]);
+  });
+
+  it("four D457s with a 12 V supply in the board's jack: no warnings, one Seeed cable", () => {
+    const { b, board } = withD457s(4);
+    const psu = b.add("dc-power-supply-12v");
+    b.cable([psu, "dc"], [board, "jack"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
+    expect([cable.qty, cable.unitUsd, cable.lineUsd]).toEqual([1, 39, 39]);
+  });
+
+  it("two camera boards, each with a D457: two Seeed cables", () => {
+    const one = withD457s(1);
+    const b = one.b;
+    const s100 = b.add("rdk-s100");
+    const board = b.add(BOARD);
+    b.cable([board, "j25"], [s100, "j25"]);
+    const cam = b.add(D457);
+    b.cable([cam, "gmsl"], [board, "gmsl3"]);
+    const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
+    expect([cable.qty, cable.lineUsd]).toEqual([2, 78]);
+  });
+
+  it("a price override for the Seeed cable applies once per board", () => {
+    const { b } = withD457s(3);
+    const d = { ...b.design, prices: { [SEEED]: 45 } };
+    const cable = partsList(d).rows.find((r) => r.type === SEEED)!;
+    expect([cable.qty, cable.unitUsd, cable.lineUsd, cable.overridden]).toEqual(
+      [1, 45, 45, true],
+    );
   });
 
   it("the D457 alone asks for its GMSL cable", () => {

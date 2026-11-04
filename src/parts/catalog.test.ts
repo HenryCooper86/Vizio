@@ -2003,13 +2003,15 @@ describe("sensor facts", () => {
       expect(cam.keywords, k).toContain(k);
   });
 
-  // Ruling R10: the D457 as documented. Its FAKRA C plug fits nothing in the
-  // catalog yet.
+  // Ruling R10: the D457 as documented. Seeed's 4-in-1 cable joins it to the
+  // RDK S100 camera board.
   it("realsense d457", () => {
     const id = "realsense-d457";
     const cam = getPart(id)!;
     expect(cam.name).toBe("Intel RealSense Depth Camera D457");
     expect(cam.category).toBe("Sensors");
+    expect(cam.description).toContain("Seeed Mini-Fakra 4-in-1 Cable");
+    expect(cam.description).not.toContain("isn't in the catalog");
     expect(cam.settings ?? []).toEqual([]);
     expect(cam.ties ?? []).toEqual([]);
     expect(cam.priceUsd).toBe(599);
@@ -3503,7 +3505,18 @@ describe("ports", () => {
         0,
         ["rdk-s100-camera-board"],
       ],
+      [
+        "seeed-mini-fakra-4in1-cable",
+        "Seeed Mini-Fakra 4-in-1 Cable",
+        ["gmsl-mini-fakra", "fakra-c"],
+        39,
+        [],
+      ],
     ]);
+    // One cable's four legs serve one camera board's four GMSL sockets.
+    expect(
+      CABLE_TYPES.filter((c) => c.onePerPart).map((c) => [c.id, c.onePerPart]),
+    ).toEqual([["seeed-mini-fakra-4in1-cable", "gmsl-mini-fakra"]]);
   });
 
   it("cableTypeFor is order-insensitive", () => {
@@ -3530,9 +3543,12 @@ describe("ports", () => {
     expect(cableTypeFor("s100-camera-b2b", "s100-camera-b2b")?.id).toBe(
       "rdk-s100-camera-board-mount",
     );
-    // Ruling R10: nothing joins the D457's FAKRA C to the board's mini-FAKRA.
+    // The D457's FAKRA C joins the camera board's mini-FAKRA through Seeed's
+    // 4-in-1 cable, and nothing else.
     for (const t of Object.keys(PORT_TYPE_LABEL) as PortType[])
-      expect(cableTypeFor("fakra-c", t), t).toBeUndefined();
+      expect(cableTypeFor("fakra-c", t)?.id, t).toBe(
+        t === "gmsl-mini-fakra" ? "seeed-mini-fakra-4in1-cable" : undefined,
+      );
     expect(cableTypeFor("usb-c", "dc-6025")).toBeUndefined();
     expect(cableTypeFor("usb-c", "csi-15")).toBeUndefined();
     expect(cableTypeFor("csi-15", "usb-c")).toBeUndefined();

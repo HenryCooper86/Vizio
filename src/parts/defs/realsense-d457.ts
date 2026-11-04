@@ -34,8 +34,9 @@ const MAX_IN: Figure = { value: 13.2, source: DATASHEET };
 
 // "D457 has a C-Coding (blue) connector" (3.7.8): a full-size FAKRA, which
 // doesn't mate with the camera board's mini-FAKRA. Its box's GMSL cable is a
-// 1 m FAKRA cable whose far end no document gives, so it is not a cable type,
-// and nothing in the catalog joins this port to the board (ruling R10).
+// 1 m FAKRA cable whose far end no document gives, so it is not a cable type
+// (ruling R10). Seeed's Mini-Fakra 4-in-1 Cable joins this port to the board
+// (ports.ts).
 //
 // No worksWith: RealSense lists it for any host "with GMSL de-serializer and
 // FAKRA connector support", and worksWith names boards only (ruling R16).
@@ -54,7 +55,7 @@ export const realsenseD457: PartDef = {
   name: "Intel RealSense Depth Camera D457",
   category: "Sensors",
   description:
-    "Intel RealSense Depth Camera D457: an IP65 active-stereo depth camera with an RGB camera, which sends its streams and takes its 12 V power over one GMSL2 coax with a blue FAKRA (C-code) connector. It comes with a 1 m GMSL cable. D-Robotics lists it for the RDK S100 Camera Expansion Board's GMSL connector, which is a mini-FAKRA and needs a cable D-Robotics recommends; that cable isn't in the catalog yet.",
+    "Intel RealSense Depth Camera D457: an IP65 active-stereo depth camera with an RGB camera, which sends its streams and takes its 12 V power over one GMSL2 coax with a blue FAKRA (C-code) connector. It comes with a 1 m GMSL cable. D-Robotics lists it for the RDK S100 Camera Expansion Board's GMSL connector, which is a mini-FAKRA: the Seeed Mini-Fakra 4-in-1 Cable (third-party, bought separately) joins up to four D457s to it.",
   keywords: [
     "intel",
     "realsense",
