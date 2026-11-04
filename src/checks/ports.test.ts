@@ -1955,6 +1955,49 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     expect([cable.qty, cable.lineUsd]).toEqual([2, 78]);
   });
 
+  it("cables given board end first still count one Seeed cable per board", () => {
+    const { b, board } = mounted();
+    for (const n of [1, 2]) {
+      const cam = b.add(D457);
+      b.cable([board, `gmsl${n}`], [cam, "gmsl"]);
+    }
+    const cam = b.add(D457);
+    b.cable([cam, "gmsl"], [board, "gmsl3"]);
+    const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
+    expect([cable.qty, cable.lineUsd]).toEqual([1, 39]);
+  });
+
+  // The camera board only sits on an S100, so it is named as the part to put
+  // between a D457 and the S100's J25, and nowhere else.
+  it("the D457 on the S100's J25 is told to use the camera board", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const cam = b.add(D457);
+    b.cable([cam, "gmsl"], [s100, "j25"]);
+    expect(plugFit(b.design).map((w) => w.fix)).toEqual([
+      "Put the RDK S100 Camera Expansion Board between them.",
+    ]);
+  });
+
+  it("the D457 on a Raspberry Pi 5 camera socket isn't told to use the camera board", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const cam = b.add(D457);
+    b.cable([cam, "gmsl"], [pi, "cam0"]);
+    const [w] = plugFit(b.design);
+    expect(w.fix).not.toContain("Camera Expansion Board");
+    expect(w.fix).toBe("Plug it into a FAKRA connector (C-code, blue) instead.");
+  });
+
+  it("the D457 on the S100's DC jack isn't told to use the camera board", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const cam = b.add(D457);
+    b.cable([cam, "gmsl"], [s100, "jack"]);
+    const [w] = plugFit(b.design);
+    expect(w.fix).not.toContain("Camera Expansion Board");
+  });
+
   it("a price override for the Seeed cable applies once per board", () => {
     const { b } = withD457s(3);
     const d = { ...b.design, prices: { [SEEED]: 45 } };

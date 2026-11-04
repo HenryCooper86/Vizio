@@ -307,10 +307,15 @@ export const CABLE_TYPES: CableType[] = [
     // Mini-Fakra connector": the camera board's J2100, "a mini Fakra 4-in-1 z
     // code connector". Its legs end in FAKRA Z, the unkeyed code, which "is
     // compatible with all other colors" (koax24's FAKRA guide), so they fit
-    // the D457's C-coded (blue) connector. It is third-party: neither Seeed
-    // nor D-Robotics names the D457 or the S100 for it. The coax carries the
-    // board's 12 V to the camera, as any GMSL coax does. One cable serves all
-    // four sockets, so it is priced once per board.
+    // the D457's C-coded (blue) connector. No source gives that connector's
+    // gender: the fit assumes it is a camera-side FAKRA like those of the
+    // GMSL cameras Seeed sells the cable for. It is third-party: neither
+    // Seeed nor D-Robotics names the D457 or the S100 for it, and it isn't on
+    // D-Robotics' (login-only) list of recommended cables. Seeed says nothing
+    // about power; the 12 V on the coax comes from the two ends, the board
+    // that "can provide 12V power to the GMSL cameras via coaxial cables" and
+    // the D457 that takes its "VCC … FAKRA" (datasheet Table 3-16). One cable
+    // serves all four sockets, so it is priced once per board.
     priceUsd: 39,
     inBoxWith: [],
     sources: [SEEED_CABLE, FAKRA_CODES, RDK_S100_CAMERA_BOARD],

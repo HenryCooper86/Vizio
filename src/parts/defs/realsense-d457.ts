@@ -55,7 +55,7 @@ export const realsenseD457: PartDef = {
   name: "Intel RealSense Depth Camera D457",
   category: "Sensors",
   description:
-    "Intel RealSense Depth Camera D457: an IP65 active-stereo depth camera with an RGB camera, which sends its streams and takes its 12 V power over one GMSL2 coax with a blue FAKRA (C-code) connector. It comes with a 1 m GMSL cable. D-Robotics lists it for the RDK S100 Camera Expansion Board's GMSL connector, which is a mini-FAKRA: the Seeed Mini-Fakra 4-in-1 Cable (third-party, bought separately) joins up to four D457s to it.",
+    "Intel RealSense Depth Camera D457: an IP65 active-stereo depth camera with an RGB camera, which sends its streams and takes its 12 V power over one GMSL2 coax with a blue FAKRA (C-code) connector. It comes with a 1 m GMSL cable. D-Robotics lists it for the RDK S100 Camera Expansion Board's GMSL connector, which is a mini-FAKRA: the Seeed Mini-Fakra 4-in-1 Cable (third-party, bought separately) joins up to four D457s to it. D-Robotics asks for cables it recommends, and that cable isn't on its list.",
   keywords: [
     "intel",
     "realsense",

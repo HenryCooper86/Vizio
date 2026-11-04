@@ -36,7 +36,10 @@ const takes = (p: PortDef, end: End) =>
  * A catalog part with one port that takes `a` and another that takes `b`.
  * Boards are never a bridge: a board with two kinds of camera socket isn't an
  * adapter. No bridge is named for an accessory onto a board its maker doesn't
- * list: the bridge would only lead to a setup the documents rule out.
+ * list: the bridge would only lead to a setup the documents rule out. A
+ * bridge with a required port made for certain boards (the S100 camera
+ * board's J2000) must use that port, so it is only named where it sits on
+ * one of those boards, not between a D457 and a Raspberry Pi 5.
  */
 function bridgeFor(a: End, b: End) {
   if (unsupported(a, b)) return undefined;
@@ -44,8 +47,12 @@ function bridgeFor(a: End, b: End) {
     if (def.id === a.type || def.id === b.type) return false;
     if (def.category === "Boards") return false;
     const ports = def.ports ?? [];
+    const anchored = (i: number, j: number) =>
+      ports.every((p, k) => !(p.required && p.worksWith) || k === i || k === j);
     return ports.some(
-      (p, i) => takes(p, a) && ports.some((q, j) => j !== i && takes(q, b)),
+      (p, i) =>
+        takes(p, a) &&
+        ports.some((q, j) => j !== i && takes(q, b) && anchored(i, j)),
     );
   });
 }
