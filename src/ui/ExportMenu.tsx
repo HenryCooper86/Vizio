@@ -4,11 +4,6 @@ import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
-import { partsListCsv, pinTableCsv } from "../export/csv";
-import { diagramSvg } from "../export/diagramSvg";
-import { designJson } from "../export/json";
-import { diagramPng } from "../export/png";
-import { summaryHtml } from "../export/summary";
 
 export type ExportNotice = { kind: "info" | "error"; text: string };
 
@@ -57,36 +52,76 @@ export function ExportMenu({ design, onNotice }: Props) {
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
+  // The export code loads on demand (it pulls in react-dom/server). A module
+  // that fails to load shows a notice instead of doing nothing.
+  const LOAD_FAIL = "Couldn't load that export. Check your connection and try again.";
+  const guarded = (fn: () => Promise<void>) => async () => {
+    try {
+      await fn();
+    } catch (e) {
+      onNotice({ kind: "error", text: e instanceof Error && e.message ? e.message : LOAD_FAIL });
+    }
+  };
+
   const items: { label: string; run(): void | Promise<void> }[] = [
-    { label: "Parts list (CSV)", run: () => downloadBlob(text(partsListCsv(design), "text/csv"), `${slug}-parts.csv`) },
-    { label: "Pin table (CSV)", run: () => downloadBlob(text(pinTableCsv(design), "text/csv"), `${slug}-pins.csv`) },
+    {
+      label: "Parts list (CSV)",
+      run: guarded(async () => {
+        const { partsListCsv } = await import("../export/csv");
+        downloadBlob(text(partsListCsv(design), "text/csv"), `${slug}-parts.csv`);
+      }),
+    },
+    {
+      label: "Pin table (CSV)",
+      run: guarded(async () => {
+        const { pinTableCsv } = await import("../export/csv");
+        downloadBlob(text(pinTableCsv(design), "text/csv"), `${slug}-pins.csv`);
+      }),
+    },
     {
       label: "Diagram (PNG)",
-      run: async () => {
-        try {
-          downloadBlob(await diagramPng(design), `${slug}-diagram.png`);
-        } catch (e) {
-          onNotice({ kind: "error", text: e instanceof Error ? e.message : "Couldn't make the PNG." });
-        }
-      },
+      run: guarded(async () => {
+        const { diagramPng } = await import("../export/png");
+        downloadBlob(await diagramPng(design), `${slug}-diagram.png`);
+      }),
     },
-    { label: "Diagram (SVG)", run: () => downloadBlob(text(diagramSvg(design), "image/svg+xml"), `${slug}-diagram.svg`) },
+    {
+      label: "Diagram (SVG)",
+      run: guarded(async () => {
+        const { diagramSvg } = await import("../export/diagramSvg");
+        downloadBlob(text(diagramSvg(design), "image/svg+xml"), `${slug}-diagram.svg`);
+      }),
+    },
     {
       label: "Printable summary",
-      run: () => {
-        const blob = text(summaryHtml(design), "text/html");
-        const url = URL.createObjectURL(blob);
-        const w = window.open(url, "_blank");
-        if (w) {
-          setTimeout(() => URL.revokeObjectURL(url), 60_000);
-        } else {
-          URL.revokeObjectURL(url);
-          downloadBlob(blob, `${slug}-summary.html`);
-          onNotice({ kind: "info", text: "Summary downloaded — open it and print to save as PDF." });
+      run: async () => {
+        // Open the window now, inside the click, so popup blockers allow it.
+        // The page is written into it once the code has loaded.
+        const w = window.open("", "_blank");
+        try {
+          const { summaryHtml } = await import("../export/summary");
+          const html = summaryHtml(design);
+          if (w) {
+            w.document.open();
+            w.document.write(html);
+            w.document.close();
+          } else {
+            downloadBlob(text(html, "text/html"), `${slug}-summary.html`);
+            onNotice({ kind: "info", text: "Summary downloaded — open it and print to save as PDF." });
+          }
+        } catch (e) {
+          w?.close();
+          onNotice({ kind: "error", text: e instanceof Error && e.message ? e.message : LOAD_FAIL });
         }
       },
     },
-    { label: "Design backup (JSON)", run: () => downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`) },
+    {
+      label: "Design backup (JSON)",
+      run: guarded(async () => {
+        const { designJson } = await import("../export/json");
+        downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`);
+      }),
+    },
   ];
 
   const close = (refocus: boolean) => {
