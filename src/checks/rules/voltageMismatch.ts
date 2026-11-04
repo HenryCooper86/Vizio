@@ -108,6 +108,12 @@ const owner = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
  * boards whose limit is firm, then those whose limit is an estimate (B43).
  */
 function boardsCant(firm: string[], est: string[], v: string): string {
+  // Three or more boards are named in `what`; here they are "these boards".
+  if (firm.length + est.length > 2) {
+    if (!est.length) return `these boards' pins can't take ${v}`;
+    if (!firm.length) return `these boards' pins may not take ${v}`;
+    return `some of these boards' pins can't take ${v}, and the rest may not`;
+  }
   const list = (names: string[]) => joinList(names.map(owner));
   if (!est.length) return `${list(firm)} pins can't take ${v}`;
   if (!firm.length) return `${list(est)} pins may not take ${v}`;
@@ -148,6 +154,16 @@ function boardToBoard(
       ),
     ];
     const all = [...new Set(victims.map((p) => partName(ctx, p.ref.part)))];
+    // One or two victim pins are named; three or more, the boards they are
+    // on, at most three by name, so the copy stays within 160 characters.
+    const to =
+      victims.length < 3
+        ? joinList(victims.map((p) => pinName(ctx, p)))
+        : `pins on ${
+            all.length <= 3
+              ? joinList(all)
+              : `${all.slice(0, 2).join(", ")} and ${all.length - 2} other boards`
+          }`;
     const limitEstimate = victims.some((p) => limitOf(ctx, p).estimate);
     return {
       id: warningId(
@@ -156,8 +172,8 @@ function boardToBoard(
       ),
       rule: "voltage-mismatch",
       severity: "problem",
-      // The pins already name the boards: more than one is "both boards".
-      what: `If ${pinName(ctx, src.pin)} sends signals to ${joinList(victims.map((p) => pinName(ctx, p)))}, its ${v} level may damage ${all.length === 1 ? all[0] : all.length === 2 ? "both boards" : "these boards"}.`,
+      // The boards are named already: more than one is "both boards".
+      what: `If ${pinName(ctx, src.pin)} sends signals to ${to}, its ${v} level may damage ${all.length === 1 ? all[0] : all.length === 2 ? "both boards" : "these boards"}.`,
       why: `${victims.length > 1 ? "Any of these pins" : "Either pin"} may be set as an output in code, and ${boardsCant(boards(false), boards(true), v)}.`,
       fix: shifterFix(
         src,

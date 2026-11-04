@@ -51,7 +51,9 @@ function onIo(
 /**
  * A motor terminal on a board's 5V or 3.3V pin. When the board's pin is a
  * rail fed from outside (an LM2596 on the Uno's 5V), the board isn't what
- * supplies the motor: the warning names the supply on the rail (A106).
+ * supplies the motor: the warning names the supply on the rail (A106). The
+ * board's pin is already in `what`, so the why doesn't repeat it (160-char
+ * copy).
  */
 function onSupply(
   ctx: RuleContext,
@@ -67,7 +69,7 @@ function onSupply(
     ? undefined
     : live.find((s) => !isBoardSupply(s));
   const why = outside
-    ? `A motor can draw ${draw ? `up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA` : "a lot of current"} when it stalls, all from ${pinName(ctx, outside)} through ${pinName(ctx, supplies[0])}, and its noise can reset the board.`
+    ? `A motor can draw ${draw ? `up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA` : "a lot of current"} when it stalls, all from ${pinName(ctx, outside)}, and its noise can reset the board.`
     : draw
       ? `A motor can draw up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA when it stalls — far more than the board can supply — and its electrical noise can reset the board.`
       : "A motor can draw far more current than the board can supply, and its electrical noise can reset the board.";

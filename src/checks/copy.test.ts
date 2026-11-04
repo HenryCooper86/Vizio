@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CATALOG, getPart, setTestParts } from "../parts/catalog";
+import { defaultSettings, resolvePins } from "../parts/types";
 import { PORT_TYPE_LABEL, cableTypeFor, type PortType } from "../parts/ports";
 import { runChecks } from "./index";
 import { article } from "./rules/shared";
@@ -464,7 +465,7 @@ describe("motor on a board rail fed from outside (A106)", () => {
     expect(ofRule(b.design, "motor-on-pin")).toEqual([
       expect.objectContaining({
         what: "TT gear motor's M+ is wired straight to Arduino Uno R3's 5V.",
-        why: "A motor can draw up to about 1,500 mA when it stalls, all from LM2596 buck converter's OUT+ through Arduino Uno R3's 5V, and its noise can reset the board.",
+        why: "A motor can draw up to about 1,500 mA when it stalls, all from LM2596 buck converter's OUT+, and its noise can reset the board.",
         fix: "Drive it through a motor driver (L298N) powered from a battery.",
       }),
     ]);
@@ -624,5 +625,115 @@ describe("names in copy", () => {
     expect(article("RDK X5")).toBe("an RDK X5");
     expect(article("Raspberry Pi 5")).toBe("a Raspberry Pi 5");
     expect(article("12 V Power Supply")).toBe("a 12 V Power Supply");
+  });
+});
+
+// Fix round 1: catalog names only, every field stays within 160 characters.
+describe("copy length over catalog combinations", () => {
+  const within = (ws: ReturnType<typeof runChecks>, label: string) => {
+    for (const w of ws)
+      for (const field of [w.what, w.why, w.fix])
+        expect(field.length, `${label}: ${field}`).toBeLessThanOrEqual(160);
+  };
+  const boards = CATALOG.filter((d) => d.category === "Boards");
+
+  it("a motor on each board's supply pin fed by an LM2596 (A106)", () => {
+    let checked = 0;
+    for (const board of boards) {
+      const pins = resolvePins(board, defaultSettings(board)).filter(
+        (p) =>
+          !p.port &&
+          (p.kind === "power-rail" || p.kind === "power-out") &&
+          p.volts,
+      );
+      for (const pin of pins) {
+        const b = builder();
+        const off = board.poweredBySetting
+          ? { [board.poweredBySetting]: false }
+          : {};
+        const brd = b.add(board.id, off);
+        const buck = b.add("lm2596", { outVolts: pin.volts!.value });
+        const pack = b.add("aa-pack-6");
+        const motor = b.add("tt-gear-motor");
+        b.wire([pack, "plus"], [buck, "in_plus"]);
+        b.wire([pack, "minus"], [buck, "in_minus"]);
+        b.wire([buck, "out_plus"], [brd, pin.id]);
+        b.wire([motor, "m1"], [brd, pin.id]);
+        const ws = ofRule(b.design, "motor-on-pin");
+        const label = `${board.id}:${pin.id}`;
+        expect(ws, label).toHaveLength(1);
+        expect(ws[0].why, label).toContain("LM2596 buck converter's OUT+");
+        within(ws, label);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(15);
+  });
+
+  it("a 5 V board pin into three and four other boards' 3.3 V pins (A107)", () => {
+    const firstIo = (type: string) => {
+      const def = getPart(type)!;
+      return resolvePins(def, defaultSettings(def)).find(
+        (p) => p.kind === "io" && p.tolerant5V === false,
+      )!.id;
+    };
+    const victims = boards.filter(
+      (d) =>
+        !["arduino-uno-r3", "arduino-nano"].includes(d.id) &&
+        resolvePins(d, defaultSettings(d)).some(
+          (p) => p.kind === "io" && p.tolerant5V === false,
+        ),
+    );
+    expect(victims.length).toBeGreaterThanOrEqual(4);
+    const combos = (n: number, from = 0): (typeof victims)[] =>
+      n === 0
+        ? [[]]
+        : victims
+            .slice(from)
+            .flatMap((d, i) =>
+              combos(n - 1, from + i + 1).map((rest) => [d, ...rest]),
+            );
+    let checked = 0;
+    for (const src of ["arduino-uno-r3", "arduino-nano"])
+      for (const set of [...combos(3), ...combos(4)]) {
+        const b = builder();
+        const s = b.add(src);
+        const srcDef = getPart(src)!;
+        const srcPin = resolvePins(srcDef, defaultSettings(srcDef)).find(
+          (p) => p.kind === "io",
+        )!.id;
+        const ids = set.map((d) => {
+          const id = b.add(d.id);
+          b.wire([s, srcPin], [id, firstIo(d.id)]);
+          return id;
+        });
+        const ws = ofRule(b.design, "voltage-mismatch");
+        const label = `${src} → ${set.map((d) => d.id).join(", ")}`;
+        expect(ws, label).toHaveLength(1);
+        expect(ws[0].parts, label).toEqual([s, ...ids]);
+        within(ws, label);
+        checked++;
+      }
+    expect(checked).toBeGreaterThan(50);
+  });
+
+  it("three victims name their boards; more than three name two and a count", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const ids = ["esp32-devkitc", "raspberry-pi-5", "rdk-x5"].map((t) =>
+      b.add(t),
+    );
+    b.wire([uno, "d1"], [ids[0], "gpio3"]);
+    b.wire([uno, "d1"], [ids[1], "pin10"]);
+    b.wire([uno, "d1"], [ids[2], "pin10"]);
+    expect(ofRule(b.design, "voltage-mismatch")[0]).toMatchObject({
+      what: "If Arduino Uno R3's D1 sends signals to pins on ESP32 DevKitC, Raspberry Pi 5 and RDK X5, its 5 V level may damage these boards.",
+      why: "Any of these pins may be set as an output in code, and these boards' pins can't take 5 V.",
+    });
+    const x3 = b.add("rdk-x3");
+    b.wire([uno, "d1"], [x3, "pin10"]);
+    expect(ofRule(b.design, "voltage-mismatch")[0].what).toBe(
+      "If Arduino Uno R3's D1 sends signals to pins on ESP32 DevKitC, Raspberry Pi 5 and 2 other boards, its 5 V level may damage these boards.",
+    );
   });
 });
