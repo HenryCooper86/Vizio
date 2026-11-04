@@ -1,9 +1,16 @@
 // Helpers the warning rules share: naming parts and pins in copy, finding a
 // board's free pins, and building stable ids.
 
-import { CATALOG, getPart } from "../../parts/catalog";
+import { CATALOG, allParts, getPart } from "../../parts/catalog";
+import { cableTypeFor, takesPower } from "../../parts/ports";
 import { defaultSettings, resolvePins } from "../../parts/types";
-import type { Capability, Figure, PinDef } from "../../parts/types";
+import type {
+  Capability,
+  Figure,
+  PartDef,
+  PinDef,
+  PortDef,
+} from "../../parts/types";
 import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { RuleContext, RuleId } from "../types";
@@ -14,14 +21,31 @@ export function partName(ctx: RuleContext, partId: string): string {
 
 /** "Arduino Uno R3's GND": a placed part's name and a pin label. */
 export function labelOn(ctx: RuleContext, partId: string, label: string) {
-  const name = partName(ctx, partId);
-  return `${name}${name.endsWith("s") ? "'" : "'s"} ${label}`;
+  return catalogLabel(partName(ctx, partId), label);
 }
 
 /** "Arduino Uno R3's D5": the placed part's name and the pin's label. */
 export function pinName(ctx: RuleContext, np: NetPin): string {
   return labelOn(ctx, np.ref.part, np.def.label);
 }
+
+/**
+ * "RDK S100 Camera Expansion Board's GMSL 1": a part's name and a label, for
+ * a catalog part that isn't placed.
+ */
+export function catalogLabel(name: string, label: string) {
+  return `${name}${name.endsWith("s") ? "'" : "'s"} ${label}`;
+}
+
+/**
+ * "a Bus Servo Adapter (A)", "an STS3215 bus servo", "an RDK X5": "an" before
+ * a vowel sound, including a letter said as its name (S, R, X…). A "U" said
+ * "you" takes "a": a capital after it (USB), or "Uni…"/"Use…" (B66).
+ */
+export const article = (name: string) =>
+  /^(U[A-Z]|Uni|Use)/.test(name) || !/^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(name)
+    ? `a ${name}`
+    : `an ${name}`;
 
 /** "a", "a and b", "a, b and c" (or "or"). */
 export function joinList(items: string[], word: "and" | "or" = "and"): string {
@@ -93,6 +117,177 @@ export function batteriesFor(
     out.push(`the ${def.name}`);
   }
   return out;
+}
+
+/**
+ * Unwired supply pins on placed parts that are sure to be live: a battery, or
+ * a part powered by its own supply (USB on). A port's line takes a cable, not
+ * a wire, so it is never one. A part with a required port that has no cable
+ * (a PoE module not yet on its board) can't work, so it gives nothing (B56).
+ */
+export function placedSupplies(
+  ctx: RuleContext,
+): { part: string; def: PinDef }[] {
+  const out: { part: string; def: PinDef }[] = [];
+  const wired = new Set<string>();
+  for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
+  for (const placed of ctx.design.parts) {
+    const def = getPart(placed.type);
+    if (!def) continue;
+    const settings = { ...defaultSettings(def), ...placed.settings };
+    const selfPowered =
+      def.alwaysPowered ||
+      (def.poweredBySetting && settings[def.poweredBySetting] === true);
+    if (!selfPowered) continue;
+    if (emptyRequiredPort(ctx, placed.id)) continue;
+    for (const p of pinsOfPart(ctx, placed.id))
+      if (
+        !p.port &&
+        (p.kind === "power-out" || p.kind === "power-rail") &&
+        !wired.has(pinKey({ part: placed.id, pin: p.id }))
+      )
+        out.push({ part: placed.id, def: p });
+  }
+  return out;
+}
+
+/** A required port of a placed part with no cable in it. */
+export function emptyRequiredPort(
+  ctx: RuleContext,
+  partId: string,
+): PortDef | undefined {
+  const placed = ctx.design.parts.find((x) => x.id === partId);
+  return (getPart(placed?.type ?? "")?.ports ?? []).find(
+    (q) =>
+      q.required &&
+      !ctx.design.cables.some((c) =>
+        [c.a, c.b].some((e) => e.part === partId && e.port === q.id),
+      ),
+  );
+}
+
+/**
+ * A reserved pin that another position of one of the board's choice settings
+ * connects (the RDK S100's SW6 levers): that setting, its current option's
+ * label, the option that connects the pin, and the pin as it is there.
+ *
+ * Limit (B49): it changes one setting at a time, so a pin that only two
+ * settings changed together would connect is reported as reserved. No
+ * catalog part has one: the S100's two SW6 levers switch disjoint pins
+ * (3/5/8/10 and 12/35/38/40), and a signal test checks every part for it.
+ */
+export function switchedOff(
+  ctx: RuleContext,
+  reserved: NetPin,
+):
+  | { setting: string; current: string; enable: string; label: string }
+  | undefined {
+  const placed = ctx.design.parts.find((p) => p.id === reserved.ref.part);
+  const def = placed && getPart(placed.type);
+  if (!placed || !def) return undefined;
+  const values = { ...defaultSettings(def), ...placed.settings };
+  for (const s of def.settings ?? []) {
+    if (s.type !== "choice") continue;
+    const current = s.options.find((o) => o.value === values[s.id]);
+    for (const o of s.options) {
+      if (o.value === values[s.id]) continue;
+      const pin = resolvePins(def, { ...values, [s.id]: o.value }).find(
+        (p) => p.id === reserved.ref.pin,
+      );
+      if (pin && pin.kind !== "reserved")
+        return {
+          setting: s.label,
+          current: current?.label ?? String(values[s.id]),
+          enable: o.label,
+          label: pin.label,
+        };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * How a port takes part in power: it takes power (a board's power socket, a
+ * camera's 3.3 V), gives it (a supply's plug, a board's camera socket, an
+ * adapter's side that passes the other side's power on), both (a board's
+ * USB-C, which is its 5 V rail) or neither.
+ */
+export function portRole(def: PartDef, portId: string) {
+  const pins = resolvePins(def, defaultSettings(def));
+  const lines = pins.filter((p) => p.port?.id === portId);
+  // A line tied to another port's line passes power through the part.
+  const passedOn = (line: PinDef) =>
+    (def.ties ?? []).some(
+      (g) =>
+        g.includes(line.id) &&
+        pins.some((q) => g.includes(q.id) && q.port && q.port.id !== portId),
+    );
+  return {
+    takes:
+      takesPower(pins, def.ties, portId) ||
+      // A line the part needs (a servo's Vcc), even when it passes it on too.
+      lines.some(
+        (l) =>
+          (l.kind === "power-in" || l.kind === "power-rail") &&
+          (l.powersPart || l.required),
+      ),
+    gives: lines.some(
+      (l) =>
+        l.kind === "power-out" ||
+        l.kind === "power-rail" ||
+        (l.kind === "power-in" && passedOn(l)),
+    ),
+  };
+}
+
+/**
+ * Catalog ports a cable from `port` (on a part of type `own`) can go to, best
+ * first, on parts other than `own`:
+ * - when the port names the boards it's made for (`worksWith`), only theirs,
+ *   in that order;
+ * - a port whose own list leaves `own` out is skipped (a camera made for the
+ *   RDK X5 isn't offered to an adapter);
+ * - otherwise by power: a port that takes power goes to one that gives it,
+ *   and the other way round (a camera to a board's socket, an adapter's
+ *   camera side, which passes the board's power on, to a camera);
+ * - then sockets of the port's own type, then boards, then catalog order.
+ */
+export function socketsFor(
+  own: string,
+  port: PortDef,
+): { def: PartDef; port: PortDef }[] {
+  const ownDef = getPart(own);
+  const role = ownDef ? portRole(ownDef, port.id) : undefined;
+  const list = port.worksWith;
+  const all = allParts();
+  const found: { def: PartDef; port: PortDef; rank: number[] }[] = [];
+  all.forEach((def, i) => {
+    if (def.id === own) return;
+    if (list && !list.includes(def.id)) return;
+    for (const q of def.ports ?? []) {
+      if (!cableTypeFor(port.type, q.type)) continue;
+      if (q.worksWith && !q.worksWith.includes(own)) continue;
+      // A list already says where it goes; without one, power decides.
+      const far = portRole(def, q.id);
+      if (!list && role?.takes && !role.gives && !far.gives) continue;
+      if (!list && role?.gives && !role.takes && !far.takes) continue;
+      found.push({
+        def,
+        port: q,
+        rank: [
+          list ? list.indexOf(def.id) : 0,
+          q.type === port.type ? 0 : 1,
+          def.category === "Boards" ? 0 : 1,
+          i,
+        ],
+      });
+    }
+  });
+  const order = (a: number[], b: number[]) =>
+    a.reduce((r, x, k) => r || x - b[k], 0);
+  return found
+    .sort((a, b) => order(a.rank, b.rank))
+    .map(({ def, port: q }) => ({ def, port: q }));
 }
 
 export function warningId(rule: RuleId, keys: string[]): string {

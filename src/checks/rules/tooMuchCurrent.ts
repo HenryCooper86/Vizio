@@ -71,7 +71,8 @@ const isMotor = (p: NetPin) => getPart(p.partType)?.category === "Motors";
  * sockets) can't be wired to a supply of their own. When every load is a
  * port line and the net has a wireable power input on a part that also has a
  * port line here (the bus servo adapter's DC+), that input is the feed: the
- * fix puts a supply big enough for all of them on it.
+ * fix puts a supply big enough for all of them on it, and names the feed's
+ * part, which the warning then highlights too (B65).
  */
 function feedFix(
   ctx: RuleContext,
@@ -79,7 +80,7 @@ function feedFix(
   loads: NetPin[],
   total: number,
   drawEst: boolean,
-): string | undefined {
+): Fix | undefined {
   if (!loads.every((p) => p.def.port)) return undefined;
   const lineParts = new Set(
     net.pins.filter((p) => p.def.port).map((p) => p.ref.part),
@@ -113,8 +114,14 @@ function feedFix(
   const to = pack
     ? `to a ${pack} instead`
     : `to a supply that can give at least ${about(drawEst)}${ma(total)} mA`;
-  return `${wire} ${to}; ${who} power through ${feed.def.label}.`;
+  return {
+    text: `${wire} ${to}; ${who} power through ${feed.def.label}.`,
+    part: feed.ref.part,
+  };
 }
+
+/** A fix, and the part it names that the warning doesn't already highlight. */
+type Fix = { text: string; part?: string };
 
 /**
  * A source that gives power only until a supply is plugged into one of its
@@ -208,7 +215,7 @@ function fedRails(
 /**
  * A supply whose output is a plug (a power supply's DC lead) feeding parts
  * that get their power through cables (GMSL cameras on the camera board): the
- * fix is a bigger supply in the same socket.
+ * fix is a bigger supply in the same socket, whose part it names.
  */
 function plugFix(
   ctx: RuleContext,
@@ -216,7 +223,7 @@ function plugFix(
   loads: NetPin[],
   total: number,
   drawEst: boolean,
-): string | undefined {
+): Fix | undefined {
   const port = src.def.port?.id;
   const v = src.def.volts;
   if (!port || !v || !loads.every((p) => p.def.port)) return undefined;
@@ -231,7 +238,10 @@ function plugFix(
     (q) => q.id === far.port,
   );
   if (!socket) return undefined;
-  return `Plug a ${volts(v.value)} V supply that can give at least ${about(drawEst)}${ma(total)} mA into ${labelOn(ctx, far.part, socket.label)} instead.`;
+  return {
+    text: `Plug a ${volts(v.value)} V supply that can give at least ${about(drawEst)}${ma(total)} mA into ${labelOn(ctx, far.part, socket.label)} instead.`,
+    part: far.part,
+  };
 }
 
 /**
@@ -365,10 +375,13 @@ export const tooMuchCurrent: Rule = (ctx) => {
     const again = pack !== undefined && pack === getPart(src.partType)?.name;
     const movedNames =
       names.length > 2 ? `these ${names.length} parts` : joinList(names);
-    const fix =
-      handoverFix(ctx, src) ??
+    const named =
       plugFix(ctx, src, loads, total, drawEst) ??
-      feedFix(ctx, net, loads, total, drawEst) ??
+      feedFix(ctx, net, loads, total, drawEst);
+    const handover = handoverFix(ctx, src);
+    const fix =
+      handover ??
+      named?.text ??
       (!pack
         ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
         : again
@@ -385,7 +398,12 @@ export const tooMuchCurrent: Rule = (ctx) => {
       what,
       why: `${srcName} can supply ${budgetEst ? "about " : "only "}${ma(budget.value)} mA, ${fedText}and drawing more ${estimate ? "may" : "can"} make parts reset or damage ${partName(ctx, src.ref.part)}.`,
       fix,
-      parts: partsOf([src, ...loads]),
+      parts: [
+        ...new Set([
+          ...partsOf([src, ...loads]),
+          ...(!handover && named?.part ? [named.part] : []),
+        ]),
+      ],
       wires: [...net.wireIds, ...fed.flatMap((f) => f.net.wireIds)],
       estimate,
     });

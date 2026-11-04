@@ -150,7 +150,10 @@ describe("plug fit", () => {
       const cam = b.add("test-camera");
       b.cable([cam, "cam"], [hub, "big"]);
       const [w] = plugFit(b.design);
-      expect(w.fix).toBe("Plug it into a 15-pin CSI camera connector instead.");
+      // It points to the board the camera is made for, by its catalog name.
+      expect(w.fix).toBe(
+        "Plug it into a 15-pin CSI camera connector instead, like Test board's CAM 1.",
+      );
     } finally {
       installTestPorts();
     }
@@ -393,7 +396,7 @@ describe("the D-Robotics cameras", () => {
         severity: "problem",
         what: "RDK X5 Camera RS800W Camera connector and RDK X3 MIPI CSI don't take the same plug.",
         why: "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
-        fix: "Plug it into a 15-pin CSI camera connector instead.",
+        fix: "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
         parts: [cam, brd],
         wires: ids,
       }),
@@ -408,7 +411,7 @@ describe("the D-Robotics cameras", () => {
       expect.objectContaining({
         what: "RDK Stereo Camera Module J1 and RDK X3 MIPI CSI don't take the same plug.",
         why: "A 22-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
-        fix: "Plug it into a 22-pin CSI camera connector instead.",
+        fix: "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
         parts: [cam, brd],
         wires: ids,
       }),
@@ -428,7 +431,7 @@ describe("the D-Robotics cameras", () => {
           severity: "problem",
           what: `${name} Camera connector and RDK X5 CAM1 don't take the same plug.`,
           why: "A 24-pin CSI camera connector can't connect to a 22-pin CSI camera connector.",
-          fix: "Plug it into a 24-pin CSI camera connector instead.",
+          fix: "Plug it into a 24-pin CSI camera connector instead, like RDK X3's MIPI CSI.",
           parts: [cam, brd],
           wires: ids,
         }),
@@ -569,24 +572,32 @@ describe("the RDK X3 Camera Adapter", () => {
     expect(runChecks(b.design)).toEqual([]);
     const x3 = b.add("rdk-x3");
     const adapter = b.add("rdk-x3-camera-adapter");
-    const todo = (port: string, label: string) =>
+    const todo = (port: string, label: string, fix: string) =>
       expect.objectContaining({
         id: `unfinished:${[adapter, port].sort().join(",")}`,
         rule: "unfinished",
         severity: "todo",
         what: `RDK X3 Camera Adapter ${label} isn't connected yet.`,
         why: `RDK X3 Camera Adapter won't work until a cable is plugged into ${label}.`,
-        fix: `Plug a cable into ${label}, from a part with a matching socket.`,
+        fix,
         parts: [adapter],
       });
+    const to24 = todo(
+      "csi24",
+      "24PIN",
+      "Plug 24PIN into an RDK X3's 24-pin CSI camera connector.",
+    );
+    const to15 = todo(
+      "csi15",
+      "15PIN",
+      "Plug a Raspberry Pi Camera Module 3 into 15PIN.",
+    );
     // Warnings come in id order, which follows the generated part ids.
     const ws = runChecks(b.design);
     expect(ws).toHaveLength(2);
-    expect(ws).toEqual(
-      expect.arrayContaining([todo("csi24", "24PIN"), todo("csi15", "15PIN")]),
-    );
+    expect(ws).toEqual(expect.arrayContaining([to24, to15]));
     b.cable([adapter, "csi24"], [x3, "cam"]);
-    expect(runChecks(b.design)).toEqual([todo("csi15", "15PIN")]);
+    expect(runChecks(b.design)).toEqual([to15]);
   });
 
   it("a camera on the adapter with its 24PIN unplugged: the adapter asks for it, and the camera points to it", () => {
@@ -665,10 +676,10 @@ describe("the RDK X3 Camera Adapter", () => {
     // The RDK X5 camera and the stereo camera are made for the RDK X5 only;
     // the RDK X3 cameras would need the adapter backwards on the RDK X5.
     const cases: [string, string, string, string, string][] = [
-      ["rdk-x3", "rdk-x5-camera-rs800w", "cam", "cam", "Plug it into a 15-pin CSI camera connector instead."],
-      ["rdk-x3", "rdk-stereo-camera", "j1", "cam", "Plug it into a 22-pin CSI camera connector instead."],
-      ["rdk-x5", "rdk-x3-camera-rs400w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead."],
-      ["rdk-x5", "rdk-x3-camera-rs800w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead."],
+      ["rdk-x3", "rdk-x5-camera-rs800w", "cam", "cam", "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1."],
+      ["rdk-x3", "rdk-stereo-camera", "j1", "cam", "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1."],
+      ["rdk-x5", "rdk-x3-camera-rs400w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead, like RDK X3's MIPI CSI."],
+      ["rdk-x5", "rdk-x3-camera-rs800w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead, like RDK X3's MIPI CSI."],
     ];
     for (const [board, camera, camPort, boardPort, fix] of cases) {
       const b = builder();
@@ -714,7 +725,7 @@ describe("the RDK X3 Camera Adapter", () => {
         rule: "plug-fit",
         what: "RDK X3 Camera Adapter isn't made for RDK X3 Module.",
         why: "Its maker's documents list it for RDK X3 only.",
-        fix: "Use it with RDK X3, or pick an adapter made for RDK X3 Module.",
+        fix: "Use it with RDK X3, or plug Raspberry Pi Camera Module 3 straight into RDK X3 Module's CAM0.",
         parts: [adapter, brd],
         wires: [toBoard],
       }),
@@ -947,7 +958,7 @@ describe("the RDK X5 Power Adapter", () => {
         severity: "problem",
         what: "RDK X5 Power Adapter USB-C and RDK S100 DC jack don't take the same plug.",
         why: "A USB-C port can't connect to a 6.0 × 2.5 mm DC barrel jack.",
-        fix: "Plug it into a USB-C port instead.",
+        fix: "Plug it into a USB-C port instead, like Raspberry Pi 5's USB-C power.",
         parts: [adapter, s100],
         wires: [id],
         estimate: false,
@@ -1293,7 +1304,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
   });
 
   it("three servos on a 2S LiPo: one too-much-current warning, counting each servo's stall once", () => {
-    const { b, bat, servos, cables } = chain(3, "lipo-2s");
+    const { b, bat, adapter, servos, cables } = chain(3, "lipo-2s");
     const ws = runChecks(b.design);
     expect(ws).toEqual([
       expect.objectContaining({
@@ -1302,7 +1313,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
         what: "3 parts on 2S LiPo battery's + can draw up to 8,100 mA together, more than it can supply.",
         why: "2S LiPo battery's + can supply about 5,000 mA, and drawing more may make parts reset or damage 2S LiPo battery.",
         fix: "Wire Bus Servo Adapter (A)'s DC+ and DC− to a supply that can give at least 8,100 mA; these 3 parts get their power through DC+.",
-        parts: [bat, ...servos],
+        parts: [bat, ...servos, adapter],
         estimate: true,
       }),
     ]);
@@ -1599,7 +1610,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
         severity: "todo",
         what: "RDK S100 Camera Expansion Board S100 connector (J2000) isn't connected yet.",
         why: "RDK S100 Camera Expansion Board won't work until a cable is plugged into S100 connector (J2000).",
-        fix: "Plug a cable into S100 connector (J2000), from a part with a matching socket.",
+        fix: "Plug S100 connector (J2000) into an RDK S100's 100-pin camera expansion connector.",
         parts: [board],
         wires: [],
         estimate: false,
@@ -1799,7 +1810,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
           what: "4 parts on Test 12 V supply's DC+ can draw up to 1,200 mA together, more than it can supply.",
           why: "Test 12 V supply's DC+ can supply only 1,000 mA, and drawing more can make parts reset or damage Test 12 V supply.",
           fix: "Plug a 12 V supply that can give at least 1,200 mA into RDK S100 Camera Expansion Board's DC jack instead.",
-          parts: [psu, ...cams],
+          parts: [psu, ...cams, board],
         }),
       ]);
     });
@@ -1925,7 +1936,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
       [
         "Yahboom IMX219 Camera Camera connector and RDK X3 MIPI CSI don't take the same plug.",
         "A 15-pin CSI camera connector can't connect to a 24-pin CSI camera connector.",
-        "Plug it into a 15-pin CSI camera connector instead.",
+        "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
       ],
     ]);
   });
@@ -2046,8 +2057,10 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [pi, "cam0"]);
     const [w] = plugFit(b.design);
-    expect(w.fix).not.toContain("Camera Expansion Board");
-    expect(w.fix).toBe("Plug it into a FAKRA connector (C-code, blue) instead.");
+    expect(w.fix).not.toMatch(/between them/);
+    expect(w.fix).toBe(
+      "Plug it into a GMSL mini-Fakra connector instead, like RDK S100 Camera Expansion Board's GMSL 1.",
+    );
   });
 
   it("the D457 on the S100's DC jack isn't told to use the camera board", () => {
@@ -2056,7 +2069,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [s100, "jack"]);
     const [w] = plugFit(b.design);
-    expect(w.fix).not.toContain("Camera Expansion Board");
+    expect(w.fix).not.toMatch(/between them/);
   });
 
   it("a price override for the Seeed cable applies once per board", () => {

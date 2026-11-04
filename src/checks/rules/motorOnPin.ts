@@ -2,7 +2,7 @@
 // own supply pin (5V, 3.3V), or a driver's motor output wired to a signal pin.
 
 import { getPart } from "../../parts/catalog";
-import type { NetPin } from "../nets";
+import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
@@ -48,16 +48,29 @@ function onIo(
   };
 }
 
-/** A motor terminal on a board's 5V or 3.3V pin. */
+/**
+ * A motor terminal on a board's 5V or 3.3V pin. When the board's pin is a
+ * rail fed from outside (an LM2596 on the Uno's 5V), the board isn't what
+ * supplies the motor: the warning names the supply on the rail (A106).
+ */
 function onSupply(
   ctx: RuleContext,
+  net: Net,
   motors: NetPin[],
   supplies: NetPin[],
 ): Pick<Warning, "what" | "why" | "fix" | "estimate"> {
   const draw = motors.find((p) => p.def.drawMa)?.def.drawMa;
-  const why = draw
-    ? `A motor can draw up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA when it stalls — far more than the board can supply — and its electrical noise can reset the board.`
-    : "A motor can draw far more current than the board can supply, and its electrical noise can reset the board.";
+  const live = ctx.power.netVolts.get(net.id)?.sources ?? [];
+  const isLive = (p: NetPin) =>
+    live.some((s) => pinKey(s.ref) === pinKey(p.ref));
+  const outside = supplies.some(isLive)
+    ? undefined
+    : live.find((s) => !isBoardSupply(s));
+  const why = outside
+    ? `A motor can draw ${draw ? `up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA` : "a lot of current"} when it stalls, all from ${pinName(ctx, outside)} through ${pinName(ctx, supplies[0])}, and its noise can reset the board.`
+    : draw
+      ? `A motor can draw up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA when it stalls — far more than the board can supply — and its electrical noise can reset the board.`
+      : "A motor can draw far more current than the board can supply, and its electrical noise can reset the board.";
   return {
     what: `${joinList(motors.map((p) => pinName(ctx, p)))} ${motors.length > 1 ? "are" : "is"} wired straight to ${joinList(supplies.map((p) => pinName(ctx, p)))}.`,
     why,
@@ -113,7 +126,7 @@ export const motorOnPin: Rule = (ctx) => {
       text = onIo(ctx, motors, io);
       pins = [...motors, ...io];
     } else if (motors.length && supplies.length) {
-      text = onSupply(ctx, motors, supplies);
+      text = onSupply(ctx, net, motors, supplies);
       pins = [...motors, ...supplies];
     } else if (outputs.length && signals.length) {
       text = outputOnSignal(ctx, outputs[0], signals);

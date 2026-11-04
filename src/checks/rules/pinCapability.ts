@@ -28,6 +28,7 @@ import {
   partsOf,
   pinName,
   pinsOfPart,
+  switchedOff,
   warningId,
 } from "./shared";
 
@@ -166,46 +167,6 @@ function reservedFix(
     if (feed) return `Move the wire to ${feed.label}.`;
   }
   return "Remove this wire.";
-}
-
-/**
- * A reserved pin that another position of one of the board's choice settings
- * connects (the RDK S100's SW6 levers): that setting, its current option's
- * label, the option that connects the pin, and the pin as it is there.
- *
- * Limit (B49): it changes one setting at a time, so a pin that only two
- * settings changed together would connect is reported as reserved. No
- * catalog part has one: the S100's two SW6 levers switch disjoint pins
- * (3/5/8/10 and 12/35/38/40), and a signal test checks every part for it.
- */
-function switchedOff(
-  ctx: RuleContext,
-  reserved: NetPin,
-):
-  | { setting: string; current: string; enable: string; label: string }
-  | undefined {
-  const placed = ctx.design.parts.find((p) => p.id === reserved.ref.part);
-  const def = placed && getPart(placed.type);
-  if (!placed || !def) return undefined;
-  const values = { ...defaultSettings(def), ...placed.settings };
-  for (const s of def.settings ?? []) {
-    if (s.type !== "choice") continue;
-    const current = s.options.find((o) => o.value === values[s.id]);
-    for (const o of s.options) {
-      if (o.value === values[s.id]) continue;
-      const pin = resolvePins(def, { ...values, [s.id]: o.value }).find(
-        (p) => p.id === reserved.ref.pin,
-      );
-      if (pin && pin.kind !== "reserved")
-        return {
-          setting: s.label,
-          current: current?.label ?? String(values[s.id]),
-          enable: o.label,
-          label: pin.label,
-        };
-    }
-  }
-  return undefined;
 }
 
 function reservedPins(ctx: RuleContext): Warning[] {

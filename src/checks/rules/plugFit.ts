@@ -2,6 +2,9 @@
 // power inputs (two boards' power sockets, or an S100's DC jack and its
 // camera board's, R19), or between a plug that fits and an accessory its
 // maker lists for other boards only. One warning per cable, in that order.
+// A fix names only sockets that exist: a bridge on the diagram or in the
+// catalog, a free socket on either part, or a catalog part with a socket the
+// plug can be cabled to.
 
 import { allParts, getPart } from "../../parts/catalog";
 import {
@@ -10,14 +13,21 @@ import {
   takesPower,
   type PortType,
 } from "../../parts/ports";
-import { defaultSettings, resolvePins, type PortDef } from "../../parts/types";
+import {
+  defaultSettings,
+  resolvePins,
+  type PartDef,
+  type PortDef,
+} from "../../parts/types";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
+  catalogLabel,
   catalogName,
   joinList,
   labelOn,
   partName,
   pinsOfPart,
+  socketsFor,
   warningId,
 } from "./shared";
 
@@ -31,6 +41,21 @@ const isBoard = (type: string) => getPart(type)?.category === "Boards";
 const takes = (p: PortDef, end: End) =>
   Boolean(cableTypeFor(p.type, end.port.type)) &&
   (!p.worksWith || p.worksWith.includes(end.type));
+
+/** Port index pairs (i, j) of `def` where port i takes `a` and port j takes `b`. */
+function bridgePorts(def: PartDef, a: End, b: End): [number, number][] {
+  const ports = def.ports ?? [];
+  const anchored = (i: number, j: number) =>
+    ports.every((p, k) => !(p.required && p.worksWith) || k === i || k === j);
+  const out: [number, number][] = [];
+  ports.forEach((p, i) => {
+    if (!takes(p, a)) return;
+    ports.forEach((q, j) => {
+      if (j !== i && takes(q, b) && anchored(i, j)) out.push([i, j]);
+    });
+  });
+  return out;
+}
 
 /**
  * A catalog part with one port that takes `a` and another that takes `b`.
@@ -46,15 +71,32 @@ function bridgeFor(a: End, b: End) {
   return allParts().find((def) => {
     if (def.id === a.type || def.id === b.type) return false;
     if (def.category === "Boards") return false;
-    const ports = def.ports ?? [];
-    const anchored = (i: number, j: number) =>
-      ports.every((p, k) => !(p.required && p.worksWith) || k === i || k === j);
-    return ports.some(
-      (p, i) =>
-        takes(p, a) &&
-        ports.some((q, j) => j !== i && takes(q, b) && anchored(i, j)),
-    );
+    return bridgePorts(def, a, b).length > 0;
   });
+}
+
+/**
+ * A bridge part already on the diagram with both of the ports it would use
+ * free (B12): "Put RDK X3 Camera Adapter 2 between them".
+ */
+function placedBridge(
+  ctx: RuleContext,
+  def: PartDef,
+  a: End,
+  b: End,
+): string | undefined {
+  const ports = def.ports ?? [];
+  const free = (part: string, port: PortDef) =>
+    !ctx.design.cables.some((c) =>
+      [c.a, c.b].some((e) => e.part === part && e.port === port.id),
+    );
+  return ctx.design.parts.find(
+    (placed) =>
+      placed.type === def.id &&
+      bridgePorts(def, a, b).some(
+        ([i, j]) => free(placed.id, ports[i]) && free(placed.id, ports[j]),
+      ),
+  )?.id;
 }
 
 /** A port of `onto`'s part, free of cables, that `from`'s plug fits. */
@@ -73,6 +115,24 @@ function freePortFor(
   );
 }
 
+/** "FAKRA connectors (C-code, blue)": the plural of a port type's label. */
+const plural = (t: PortType) =>
+  PORT_TYPE_LABEL[t].replace(/\b(port|connector|header|jack)\b/, "$1s");
+
+/**
+ * Where to plug a plug that fits neither part: a catalog socket a cable joins
+ * it to (`socketsFor`: its own boards first), named by an example, so the fix
+ * never names a socket nothing in the catalog has (the D457's FAKRA, which
+ * only the 4-in-1 cable's far end takes). With none, its own type. Every
+ * port type's label takes "a" ("a USB-C port", "a FAKRA connector").
+ */
+function elsewhere(plug: End): string {
+  const [to] = socketsFor(plug.type, plug.port);
+  return to
+    ? `Plug it into a ${PORT_TYPE_LABEL[to.port.type]} instead, like ${catalogLabel(to.def.name, to.port.label)}.`
+    : `Plug it into a ${PORT_TYPE_LABEL[plug.port.type]} instead.`;
+}
+
 function doesntFit(
   ctx: RuleContext,
   a: End,
@@ -81,20 +141,60 @@ function doesntFit(
   const label = (e: End) => `${partName(ctx, e.part)} ${e.port.label}`;
   const bridge = bridgeFor(a, b);
   let fix: string;
-  if (bridge) fix = `Put the ${bridge.name} between them.`;
-  else {
+  if (bridge) {
+    const placed = placedBridge(ctx, bridge, a, b);
+    fix = placed
+      ? `Put ${partName(ctx, placed)} between them.`
+      : `Put the ${bridge.name} between them.`;
+  } else {
     const onB = freePortFor(ctx, a, b);
     const onA = freePortFor(ctx, b, a);
     const found = onB ? { end: b, port: onB } : onA && { end: a, port: onA };
+    // The end that moves is the one that isn't a board.
+    const plug = isBoard(a.type) && !isBoard(b.type) ? b : a;
     fix = found
       ? `Plug it into a ${PORT_TYPE_LABEL[found.port.type]} instead, like ${labelOn(ctx, found.end.part, found.port.label)}.`
-      : `Plug it into a ${PORT_TYPE_LABEL[a.port.type]} instead.`;
+      : elsewhere(plug);
   }
   return {
     what: `${label(a)} and ${label(b)} don't take the same plug.`,
-    why: `A ${PORT_TYPE_LABEL[a.port.type as PortType]} can't connect to a ${PORT_TYPE_LABEL[b.port.type as PortType]}.`,
+    why:
+      a.port.type === b.port.type
+        ? `No cable joins two ${plural(a.port.type)}.`
+        : `A ${PORT_TYPE_LABEL[a.port.type as PortType]} can't connect to a ${PORT_TYPE_LABEL[b.port.type as PortType]}.`,
     fix,
   };
+}
+
+/**
+ * B54: the accessory on a board it isn't made for is a go-between (an
+ * adapter) whose other side holds a part that the board has a free socket
+ * for: "plug Raspberry Pi Camera Module 3 straight into RDK X3 Module's CAM0".
+ */
+function straightInto(
+  ctx: RuleContext,
+  acc: End,
+  board: End,
+): string | undefined {
+  for (const c of ctx.design.cables) {
+    const ends = [c.a, c.b];
+    const mine = ends.find(
+      (e) => e.part === acc.part && e.port !== acc.port.id,
+    );
+    if (!mine) continue;
+    const other = ends.find((e) => e !== mine)!;
+    if (other.part === board.part) continue;
+    const type = ctx.design.parts.find((p) => p.id === other.part)?.type;
+    const port = type
+      ? portsOf(type).find((p) => p.id === other.port)
+      : undefined;
+    if (!type || !port) continue;
+    if (port.worksWith && !port.worksWith.includes(board.type)) continue;
+    const socket = freePortFor(ctx, { part: other.part, type, port }, board);
+    if (socket)
+      return `plug ${partName(ctx, other.part)} straight into ${labelOn(ctx, board.part, socket.label)}`;
+  }
+  return undefined;
 }
 
 const powerInput = (ctx: RuleContext, e: End) =>
@@ -180,10 +280,13 @@ export const plugFit: Rule = (ctx) => {
             : bad.acc.port.type.startsWith("csi-")
               ? "a camera"
               : "an accessory";
+        const instead =
+          straightInto(ctx, bad.acc, bad.board) ??
+          `pick ${kind} made for ${partName(ctx, bad.board.part)}`;
         text = {
           what: `${partName(ctx, bad.acc.part)} isn't made for ${partName(ctx, bad.board.part)}.`,
           why: `Its maker's documents list it for ${names} only.`,
-          fix: `Use it with ${catalogName(bad.acc.port.worksWith![0])}, or pick ${kind} made for ${partName(ctx, bad.board.part)}.`,
+          fix: `Use it with ${catalogName(bad.acc.port.worksWith![0])}, or ${instead}.`,
         };
       }
     }

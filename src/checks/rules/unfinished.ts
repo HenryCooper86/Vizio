@@ -4,17 +4,31 @@
 // count. Only parts with powersPart pins or required power-in pins need power
 // (R18).
 
-import { allParts, getPart } from "../../parts/catalog";
-import { PORT_TYPE_LABEL, type PortType } from "../../parts/ports";
+import { CATALOG, allParts, getPart } from "../../parts/catalog";
+import {
+  PORT_TYPE_LABEL,
+  cableTypeFor,
+  takesPower,
+  type PortType,
+} from "../../parts/ports";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { PartDef, PinDef, PinKind, PortDef } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
+  article,
+  batteriesFor,
+  emptyRequiredPort,
+  fits,
   joinList,
+  labelOn,
   partName,
   pinsOfPart,
+  placedSupplies,
+  portRole,
+  range,
+  socketsFor,
   tieGroup,
   tieName,
   tieWired,
@@ -70,12 +84,87 @@ function wiringFix(missing: PinDef[]): string {
   return [...(steps.length ? [`Wire ${joinList(steps)}.`] : []), ...own].join(" ");
 }
 
+const cabled = (ctx: RuleContext, partId: string, portId: string) =>
+  ctx.design.cables.some((c) =>
+    [c.a, c.b].some((e) => e.part === partId && e.port === portId),
+  );
+
+/**
+ * "plug a 12 V Power Supply into its DC jack": an empty port of the part that
+ * takes its power, and a catalog power supply whose plug fits it and gives a
+ * voltage the port takes.
+ */
+function plugInFix(ctx: RuleContext, partId: string): string | undefined {
+  const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
+  const def = getPart(type);
+  const pins = pinsOfPart(ctx, partId);
+  for (const port of def?.ports ?? []) {
+    if (cabled(ctx, partId, port.id)) continue;
+    if (!takesPower(pins, def?.ties, port.id)) continue;
+    const lines = pins.filter(
+      (p) =>
+        p.port?.id === port.id &&
+        (p.kind === "power-in" || p.kind === "power-rail"),
+    );
+    const supply = allParts().find((s) => {
+      if (s.category !== "Power") return false;
+      const out = resolvePins(s, defaultSettings(s));
+      return (s.ports ?? []).some(
+        (q) =>
+          cableTypeFor(q.type, port.type) &&
+          (!q.worksWith || q.worksWith.includes(type)) &&
+          out.some(
+            (x) =>
+              x.port?.id === q.id &&
+              x.kind === "power-out" &&
+              lines.every((l) => fits(x, l.minInVolts, l.maxInVolts)),
+          ),
+      );
+    });
+    if (supply) return `plug ${article(supply.name)} into its ${port.label}`;
+  }
+  return undefined;
+}
+
+/**
+ * A catalog part can feed this pin by wire: a battery that fits, or a
+ * regulator set to a voltage in its range (the LM2596's output setting) and
+ * fed by a catalog battery. Nothing can feed the RDK X3 Module's 12 V input
+ * this way: the batteries give at most 9 V, and a buck converter only steps
+ * down (B39).
+ */
+function wireable(f: PinDef): boolean {
+  const need = f.drawMa?.value ?? 0;
+  if (batteriesFor(f.minInVolts, f.maxInVolts, need).length) return true;
+  return CATALOG.some((def) => {
+    const s = def.settings?.find((x) => x.type === "number" && x.unit === "V");
+    if (!s || s.type !== "number") return false;
+    const lo = Math.max(s.min, f.minInVolts?.value ?? s.min);
+    if (lo > Math.min(s.max, f.maxInVolts?.value ?? s.max)) return false;
+    const pins = resolvePins(def, { ...defaultSettings(def), [s.id]: lo });
+    const inp = pins.find((p) => p.kind === "power-in" && !p.port);
+    const out = pins.find((p) => p.kind === "power-out" && !p.port);
+    if (!inp || !out || !fits(out, f.minInVolts, f.maxInVolts)) return false;
+    if ((out.maxCurrentMa?.value ?? 0) < need) return false;
+    return batteriesFor(inp.minInVolts, inp.maxInVolts, 0).length > 0;
+  });
+}
+
+/**
+ * The fix for a part with no power. Fed by a part that has no power itself:
+ * power that part first. Otherwise its ways to get power, in order: a
+ * catalog supply in its own power socket, its "powered by" setting, and a
+ * wire to a feed pin from an unwired supply already on the diagram (B57), or
+ * else from "a battery or regulator". When nothing in the catalog can power
+ * it, by plug, battery or regulator, the wire goes to "a supply of" the
+ * feed's range (B39).
+ */
 function powerFix(
   ctx: RuleContext,
   netOfPin: Map<string, Net>,
   partId: string,
   feeds: PinDef[],
-): string {
+): { text: string; estimate: boolean } {
   const placed = ctx.design.parts.find((p) => p.id === partId)!;
   const def = getPart(placed.type);
   // Fed by a part that has no power itself: power that part first.
@@ -88,41 +177,114 @@ function powerFix(
         !ctx.power.poweredParts.has(p.ref.part),
     );
     if (supplier)
-      return `Power ${partName(ctx, supplier.ref.part)} first, since ${f.label} gets its power from it.`;
+      return {
+        text: `Power ${partName(ctx, supplier.ref.part)} first, since ${f.label} gets its power from it.`,
+        estimate: false,
+      };
   }
   // Tied feed pins (the Pi's two 5V pins) are named once.
-  const named = new Set<string>();
+  const seen = new Set<string>();
+  const named = feeds
+    .filter((f) => {
+      const key = tieGroup(ctx, partId, f.id).join(",");
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((p) => ({ ...p, label: tieName(ctx, partId, p.id) ?? p.label }));
   const labels = joinList(
-    feeds
-      .filter((f) => {
-        const key = tieGroup(ctx, partId, f.id).join(",");
-        if (named.has(key)) return false;
-        named.add(key);
-        return true;
-      })
-      .map((p) => tieName(ctx, partId, p.id) ?? p.label),
+    named.map((p) => p.label),
     "or",
   );
   const setting = def?.settings?.find((s) => s.id === def.poweredBySetting);
-  if (setting)
-    return `Turn on “${setting.label}” in its settings, or wire ${labels} to a battery or regulator.`;
-  return `Wire ${labels} to a battery or regulator, or to a board pin that has power.`;
+  const plugIn = plugInFix(ctx, partId);
+  let wire: string | undefined;
+  let estimate = false;
+  for (const c of placedSupplies(ctx)) {
+    if (c.part === partId) continue;
+    const f = named.find(
+      (x) =>
+        fits(c.def, x.minInVolts, x.maxInVolts) &&
+        (c.def.maxCurrentMa?.value ?? 0) >= (x.drawMa?.value ?? 0),
+    );
+    if (!f) continue;
+    wire = `wire ${labelOn(ctx, c.part, c.def.label)} to ${f.label}`;
+    break;
+  }
+  if (!wire) {
+    const ranged = named.filter((f) => f.minInVolts || f.maxInVolts);
+    if (plugIn || ranged.length < named.length || ranged.some(wireable))
+      wire = `wire ${labels} to a battery or regulator`;
+    else {
+      const each = named.map(
+        (f) => `${f.label} to a supply of ${range(f.minInVolts, f.maxInVolts)}`,
+      );
+      wire = `wire ${joinList(each, "or")}`;
+      estimate = named.some(
+        (f) => f.minInVolts?.estimate || f.maxInVolts?.estimate,
+      );
+    }
+    if (!setting) wire += ", or to a board pin that has power";
+  }
+  const ways = [
+    ...(plugIn ? [plugIn] : []),
+    ...(setting ? [`turn on “${setting.label}” in its settings`] : []),
+    wire,
+  ];
+  const text =
+    ways.length > 1
+      ? `${ways.slice(0, -1).join(", ")}, or ${ways[ways.length - 1]}.`
+      : `${ways[0]}.`;
+  return { text: text[0].toUpperCase() + text.slice(1), estimate };
 }
 
-/** "a Bus Servo Adapter (A)", "an STS3215 bus servo": "an" before a vowel sound. */
-const article = (name: string) =>
-  /^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(name) ? `an ${name}` : `a ${name}`;
-
-/** Catalog parts that give power out through a port of one of these types (a USB-C power adapter, a board's camera socket). */
-function suppliersThrough(types: PortType[]): PartDef[] {
-  return allParts().filter((def) => {
+/**
+ * Catalog parts that give power out through a port a cable joins to one of
+ * these types (a USB-C power adapter, a board's camera socket, the camera
+ * board's GMSL socket for a D457), with that port.
+ */
+function suppliersThrough(
+  types: PortType[],
+): { def: PartDef; port: PortDef }[] {
+  const out: { def: PartDef; port: PortDef }[] = [];
+  for (const def of allParts()) {
     const pins = resolvePins(def, defaultSettings(def));
-    return (def.ports ?? []).some(
+    const q = (def.ports ?? []).find(
       (q) =>
-        types.includes(q.type) &&
+        types.some((t) => t === q.type || cableTypeFor(t, q.type)) &&
         pins.some((x) => x.port?.id === q.id && x.kind === "power-out"),
     );
-  });
+    if (q) out.push({ def, port: q });
+  }
+  return out;
+}
+
+/**
+ * The fix for an empty required port (B14): the first board it's made for
+ * with a socket that fits ("Plug PoE into an RDK X5's PoE header"). With no
+ * list, the catalog parts it can be cabled to (`socketsFor`), boards only if
+ * any is one; a side that gives power (an adapter's camera side) takes the
+ * other part's plug. With none, the socket type.
+ */
+function portFix(type: string, port: PortDef): string {
+  const to = socketsFor(type, port);
+  if (port.worksWith && to.length)
+    return `Plug ${port.label} into ${article(to[0].def.name)}'s ${PORT_TYPE_LABEL[to[0].port.type]}.`;
+  if (to.length) {
+    const boards = to.filter((x) => x.def.category === "Boards");
+    const names = joinList(
+      [...new Set((boards.length ? boards : to).map((x) => x.def.name))].map(
+        article,
+      ),
+      "or",
+    );
+    const own = getPart(type);
+    const role = own && portRole(own, port.id);
+    return role?.gives && !role.takes
+      ? `Plug ${names} into ${port.label}.`
+      : `Plug ${port.label} into ${names}.`;
+  }
+  return `Plug ${port.label} into a ${PORT_TYPE_LABEL[port.type]}.`;
 }
 
 /**
@@ -150,17 +312,6 @@ function portPowerFix(
     ctx.design.cables.some((c) =>
       [c.a, c.b].some((e) => e.part === partId && e.port === id),
     );
-  /** A required port of a placed part with no cable in it. */
-  const emptyRequired = (placedId: string) => {
-    const placed = ctx.design.parts.find((x) => x.id === placedId)!;
-    return (getPart(placed.type)?.ports ?? []).find(
-      (q) =>
-        q.required &&
-        !ctx.design.cables.some((c) =>
-          [c.a, c.b].some((e) => e.part === placed.id && e.port === q.id),
-        ),
-    );
-  };
   for (const f of portFeeds) {
     if (!plugged(f.port!.id)) continue;
     const net = netOfPin.get(pinKey({ part: partId, pin: f.id }));
@@ -173,7 +324,7 @@ function portPowerFix(
           !ctx.power.poweredParts.has(p.ref.part),
       );
     const connect = (placedId: string) => {
-      const empty = emptyRequired(placedId);
+      const empty = emptyRequiredPort(ctx, placedId);
       return (
         empty &&
         `Connect ${partName(ctx, placedId)}'s ${empty.label} first, since ${label(f.port!.id)} gets its power through it.`
@@ -200,17 +351,26 @@ function portPowerFix(
     (id) => portDefs.find((q) => q.id === id)!.type,
   );
   const suppliers = suppliersThrough(types);
-  if (suppliers.some((d) => d.category === "Power"))
-    return `Plug a power supply into ${joinList(portsToPlug.map(label), "or")}.`;
-  if (suppliers.length)
-    return `Plug ${joinList(portsToPlug.map(label), "or")} into a board's ${joinList(
+  const ports = joinList(portsToPlug.map(label), "or");
+  if (suppliers.some((s) => s.def.category === "Power"))
+    return `Plug a power supply into ${ports}.`;
+  // Given through a socket of the port's own type: a board's. Only through a
+  // cable to another type (the D457's FAKRA to the camera board's
+  // mini-FAKRA): the parts that give it.
+  if (suppliers.some((s) => types.includes(s.port.type)))
+    return `Plug ${ports} into a board's ${joinList(
       [...new Set(types)].map((t) => PORT_TYPE_LABEL[t]),
+      "or",
+    )}.`;
+  if (suppliers.length)
+    return `Plug ${ports} into ${joinList(
+      suppliers.map((s) => article(s.def.name)),
       "or",
     )}.`;
   const free = portsToPlug.filter((id) => !plugged(id));
   const own = ctx.design.parts.find((p) => p.id === partId)!.type;
   const withSocket = allParts().filter((def) =>
-    (def.ports ?? []).some((q) => types.includes(q.type)),
+    (def.ports ?? []).some((q) => types.some((t) => cableTypeFor(t, q.type))),
   );
   const into = [
     ...withSocket.filter((d) => d.id !== own).map((d) => article(d.name)),
@@ -242,7 +402,7 @@ export const unfinished: Rule = (ctx) => {
         severity: "todo",
         what: `${name} ${port.label} isn't connected yet.`,
         why: `${name} won't work until a cable is plugged into ${port.label}.`,
-        fix: `Plug a cable into ${port.label}, from a part with a matching socket.`,
+        fix: portFix(part.type, port),
         parts: [part.id],
         wires: [],
         estimate: false,
@@ -299,10 +459,14 @@ export const unfinished: Rule = (ctx) => {
     const why = missing.length
       ? `${name} won't work until ${missing.length > 1 ? "these pins are" : "this pin is"} connected.`
       : `${name} won't run until it gets power.`;
+    const power =
+      !missing.length && feeds.length
+        ? powerFix(ctx, netOfPin, part.id, feeds)
+        : undefined;
     const fix = missing.length
       ? wiringFix(missing)
-      : feeds.length
-        ? powerFix(ctx, netOfPin, part.id, feeds)
+      : power
+        ? power.text
         : portPowerFix(
             ctx,
             netOfPin,
@@ -323,7 +487,7 @@ export const unfinished: Rule = (ctx) => {
       wires: ctx.design.wires
         .filter((w) => w.a.part === part.id || w.b.part === part.id)
         .map((w) => w.id),
-      estimate: false,
+      estimate: Boolean(power?.estimate),
     });
   }
   return out;

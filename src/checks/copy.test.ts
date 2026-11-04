@@ -1,0 +1,628 @@
+// Warning copy (the backlog's Task 6): fixes name parts and sockets that
+// exist, a supply that plugs into a part's own socket, cables as cables,
+// every victim, and the supply actually on a rail.
+
+import { describe, expect, it } from "vitest";
+import { CATALOG, getPart, setTestParts } from "../parts/catalog";
+import { PORT_TYPE_LABEL, cableTypeFor, type PortType } from "../parts/ports";
+import { runChecks } from "./index";
+import { article } from "./rules/shared";
+import {
+  TEST_BENCH_SUPPLY,
+  TEST_BOARD,
+  TEST_BRIDGE,
+  TEST_CAMERA,
+  TEST_OTHER_BOARD,
+  builder,
+} from "./testing";
+
+type Design = ReturnType<typeof builder>["design"];
+const ofRule = (d: Design, rule: string) =>
+  runChecks(d).filter((w) => w.rule === rule);
+const todoOf = (d: Design, part: string) =>
+  runChecks(d).find((w) => w.rule === "unfinished" && w.parts[0] === part);
+
+const D457 = "realsense-d457";
+const S100_BOARD = "rdk-s100-camera-board";
+const GMSL_FIX =
+  "Plug it into a GMSL mini-Fakra connector instead, like RDK S100 Camera Expansion Board's GMSL 1.";
+
+describe("a plug that fits nothing names a socket the catalog has (dead ends, D)", () => {
+  it("a D457 on a Raspberry Pi 5's CAM/DISP 0 is pointed to a GMSL socket, either way round", () => {
+    for (const camFirst of [true, false]) {
+      const b = builder();
+      const pi = b.add("raspberry-pi-5");
+      const cam = b.add(D457);
+      if (camFirst) b.cable([cam, "gmsl"], [pi, "cam0"]);
+      else b.cable([pi, "cam0"], [cam, "gmsl"]);
+      const [w] = ofRule(b.design, "plug-fit");
+      expect(w.fix, `camera first: ${camFirst}`).toBe(GMSL_FIX);
+      // "Has no power" matches sockets through the cables that join them.
+      expect(todoOf(b.design, cam)).toMatchObject({
+        what: "Intel RealSense Depth Camera D457 has no power.",
+        fix: "Plug GMSL (FAKRA) into an RDK S100 Camera Expansion Board.",
+      });
+    }
+  });
+
+  it("two D457s cabled together: no cable joins two FAKRA connectors", () => {
+    const b = builder();
+    const one = b.add(D457);
+    const two = b.add(D457);
+    b.cable([one, "gmsl"], [two, "gmsl"]);
+    const [w] = ofRule(b.design, "plug-fit");
+    expect(w).toMatchObject({
+      what: "Intel RealSense Depth Camera D457 GMSL (FAKRA) and Intel RealSense Depth Camera D457 2 GMSL (FAKRA) don't take the same plug.",
+      why: "No cable joins two FAKRA connectors (C-code, blue).",
+      fix: GMSL_FIX,
+    });
+    for (const cam of [one, two])
+      expect(todoOf(b.design, cam)?.fix).toBe(
+        "Plug GMSL (FAKRA) into an RDK S100 Camera Expansion Board.",
+      );
+  });
+
+  it("two camera boards' GMSL sockets cabled together: no cable joins two GMSL sockets", () => {
+    const b = builder();
+    const one = b.add(S100_BOARD);
+    const two = b.add(S100_BOARD);
+    b.cable([one, "gmsl1"], [two, "gmsl1"]);
+    const [w] = ofRule(b.design, "plug-fit");
+    expect(w.why).toBe("No cable joins two GMSL mini-Fakra connectors.");
+    expect(w.fix).toBe(
+      "Plug it into a FAKRA connector (C-code, blue) instead, like Intel RealSense Depth Camera D457's GMSL (FAKRA).",
+    );
+  });
+
+  it("a camera made for one board is pointed to that board's socket, through the cable that joins them", () => {
+    const cases: [string, string, string, string, string][] = [
+      [
+        "rdk-x3",
+        "rdk-stereo-camera",
+        "j1",
+        "cam",
+        "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
+      ],
+      [
+        "rdk-x3",
+        "rdk-x5-camera-rs800w",
+        "cam",
+        "cam",
+        "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
+      ],
+      [
+        "rdk-x3",
+        "yahboom-imx219-camera",
+        "cam",
+        "cam",
+        "Plug it into a 22-pin CSI camera connector instead, like RDK X5's CAM1.",
+      ],
+      [
+        "rdk-x5",
+        "rdk-x3-camera-rs400w",
+        "cam",
+        "cam1",
+        "Plug it into a 24-pin CSI camera connector instead, like RDK X3's MIPI CSI.",
+      ],
+    ];
+    for (const [board, camera, camPort, boardPort, fix] of cases) {
+      const b = builder();
+      const brd = b.add(board);
+      const cam = b.add(camera);
+      b.cable([cam, camPort], [brd, boardPort]);
+      expect(ofRule(b.design, "plug-fit")[0].fix, `${camera} on ${board}`).toBe(
+        fix,
+      );
+    }
+  });
+
+  // Ruling R2: every catalog port type, cabled to a board port of a type no
+  // cable joins it to, either way round. The fix may name only a socket that
+  // some other catalog part has and that a cable joins to the plug.
+  it("sweep: no plug-fit fix names a socket nothing in the catalog offers the plug", () => {
+    const types = Object.keys(PORT_TYPE_LABEL) as PortType[];
+    // Longest label first, so "FAKRA connector" isn't found inside "GMSL mini-Fakra connector".
+    const byLength = [...types].sort(
+      (x, y) => PORT_TYPE_LABEL[y].length - PORT_TYPE_LABEL[x].length,
+    );
+    const named = (fix: string) => {
+      let rest = fix;
+      const found: PortType[] = [];
+      for (const t of byLength)
+        if (rest.includes(PORT_TYPE_LABEL[t])) {
+          found.push(t);
+          rest = rest.split(PORT_TYPE_LABEL[t]).join("");
+        }
+      return found;
+    };
+    let checked = 0;
+    for (const t of types) {
+      const plugs = CATALOG.flatMap((def) =>
+        (def.ports ?? [])
+          .filter((p) => p.type === t)
+          .map((p) => ({ def, port: p })),
+      );
+      expect(plugs.length, t).toBeGreaterThan(0);
+      const target = CATALOG.filter((d) => d.category === "Boards")
+        .flatMap((def) => (def.ports ?? []).map((p) => ({ def, port: p })))
+        .find((x) => x.port.type !== t && !cableTypeFor(t, x.port.type))!;
+      for (const plug of plugs) {
+        if (plug.def.id === target.def.id) continue;
+        for (const plugFirst of [true, false]) {
+          const b = builder();
+          const x = b.add(plug.def.id);
+          const y = b.add(target.def.id);
+          if (plugFirst) b.cable([x, plug.port.id], [y, target.port.id]);
+          else b.cable([y, target.port.id], [x, plug.port.id]);
+          const [w] = ofRule(b.design, "plug-fit");
+          const label = `${plug.def.id}:${plug.port.id} → ${target.def.id}:${target.port.id} (${plugFirst ? "plug first" : "board first"})`;
+          expect(w, label).toBeDefined();
+          if (/between them/.test(w.fix)) continue;
+          const types = named(w.fix);
+          expect(types.length, `${label}: ${w.fix}`).toBe(1);
+          const [u] = types;
+          // One end's plug can be cabled to that socket, and another catalog
+          // part has one.
+          expect(
+            [plug, target].some(
+              (end) =>
+                cableTypeFor(end.port.type, u) &&
+                CATALOG.some(
+                  (d) =>
+                    d.id !== end.def.id &&
+                    (d.ports ?? []).some((p) => p.type === u),
+                ),
+            ),
+            `${label}: ${w.fix}`,
+          ).toBe(true);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+});
+
+describe("a bridge already on the diagram is named (B12)", () => {
+  it("names a placed adapter with both sides free, else the catalog part", () => {
+    const b = builder();
+    const x3 = b.add("rdk-x3");
+    const cam = b.add("pi-camera-module-3");
+    const id = b.cable([cam, "cam"], [x3, "cam"]);
+    const fix = () =>
+      ofRule(b.design, "plug-fit").find((w) => w.wires.includes(id))?.fix;
+    expect(fix()).toBe("Put the RDK X3 Camera Adapter between them.");
+    // A first adapter already in use (its 24PIN on another X3), then a free one.
+    const used = b.add("rdk-x3-camera-adapter");
+    const other = b.add("rdk-x3");
+    b.cable([used, "csi24"], [other, "cam"]);
+    expect(fix()).toBe("Put the RDK X3 Camera Adapter between them.");
+    b.add("rdk-x3-camera-adapter");
+    expect(fix()).toBe("Put RDK X3 Camera Adapter 2 between them.");
+  });
+});
+
+describe("an empty required port names where it goes (B14)", () => {
+  const todos = (type: string) => {
+    const b = builder();
+    const part = b.add(type);
+    return Object.fromEntries(
+      runChecks(b.design)
+        .filter((w) => w.rule === "unfinished" && w.parts[0] === part)
+        .map((w) => [w.what, w.fix]),
+    );
+  };
+
+  it("a part made for certain boards names the first one with a socket that fits", () => {
+    expect(todos("rdk-x5-poe-module")).toEqual({
+      "RDK X5 PoE Module PoE isn't connected yet.":
+        "Plug PoE into an RDK X5's PoE header.",
+    });
+    expect(todos(S100_BOARD)).toEqual({
+      "RDK S100 Camera Expansion Board S100 connector (J2000) isn't connected yet.":
+        "Plug S100 connector (J2000) into an RDK S100's 100-pin camera expansion connector.",
+    });
+    expect(todos("rdk-stereo-camera")).toEqual({
+      "RDK Stereo Camera Module J1 isn't connected yet.":
+        "Plug J1 into an RDK X5's 22-pin CSI camera connector.",
+      "RDK Stereo Camera Module J2 isn't connected yet.":
+        "Plug J2 into an RDK X5's 22-pin CSI camera connector.",
+    });
+    // The Yahboom camera's list starts with the RDK X5; its RDK S100 has no
+    // camera socket of its own (the camera board has).
+    for (const [camera, fix] of [
+      [
+        "rdk-x5-camera-rs800w",
+        "Plug Camera connector into an RDK X5's 22-pin CSI camera connector.",
+      ],
+      [
+        "yahboom-imx219-camera",
+        "Plug Camera connector into an RDK X5's 22-pin CSI camera connector.",
+      ],
+      [
+        "rdk-x3-camera-rs400w",
+        "Plug Camera connector into an RDK X3's 24-pin CSI camera connector.",
+      ],
+      [
+        "rdk-x3-camera-rs800w",
+        "Plug Camera connector into an RDK X3's 24-pin CSI camera connector.",
+      ],
+    ])
+      expect(Object.values(todos(camera)), camera).toEqual([fix]);
+  });
+
+  it("with no list, it names the catalog parts whose socket fits: boards first, and a camera for an adapter's camera side", () => {
+    expect(todos("pi-camera-module-3")).toEqual({
+      "Raspberry Pi Camera Module 3 Camera connector isn't connected yet.":
+        "Plug Camera connector into an RDK X3 Module, a Raspberry Pi 5 or an RDK X5.",
+    });
+    expect(todos(D457)).toEqual({
+      "Intel RealSense Depth Camera D457 GMSL (FAKRA) isn't connected yet.":
+        "Plug GMSL (FAKRA) into an RDK S100 Camera Expansion Board.",
+    });
+    expect(todos("rdk-x3-camera-adapter")).toEqual({
+      "RDK X3 Camera Adapter 24PIN isn't connected yet.":
+        "Plug 24PIN into an RDK X3's 24-pin CSI camera connector.",
+      "RDK X3 Camera Adapter 15PIN isn't connected yet.":
+        "Plug a Raspberry Pi Camera Module 3 into 15PIN.",
+    });
+  });
+
+  it("with nothing that fits, it names the socket type", () => {
+    // Test camera is made for Test board only, and Test board isn't here.
+    setTestParts([TEST_CAMERA]);
+    try {
+      expect(todos("test-camera")).toEqual({
+        "Test camera Camera ribbon isn't connected yet.":
+          "Plug Camera ribbon into a 15-pin CSI camera connector.",
+      });
+    } finally {
+      setTestParts(null);
+    }
+  });
+});
+
+describe("an unpowered part's fix (S100 jack, B39, B57)", () => {
+  const fixAlone = (type: string, settings: Record<string, boolean>) => {
+    const b = builder();
+    const part = b.add(type, settings);
+    return todoOf(b.design, part)?.fix;
+  };
+
+  it("an unpowered S100 is told to plug a 12 V Power Supply into its DC jack first", () => {
+    expect(fixAlone("rdk-s100", { supply: false })).toBe(
+      "Plug a 12 V Power Supply into its DC jack, turn on “Powered by its own supply” in its settings, or wire DC+ to a battery or regulator.",
+    );
+  });
+
+  it("boards with a USB-C power socket name the catalog's USB-C power supply", () => {
+    for (const board of ["raspberry-pi-5", "rdk-x5", "rdk-x3"])
+      expect(fixAlone(board, { usb: false }), board).toBe(
+        "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+      );
+  });
+
+  it("a plugged power socket isn't suggested again", () => {
+    // A USB-C lead between two boards' power sockets fills the socket. Then
+    // nothing in the catalog can give the X5's 4,500 mA by wire (no battery,
+    // and the LM2596 gives 1,500 mA), so the fix gives the range it needs.
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    const pi = b.add("raspberry-pi-5", { usb: false });
+    b.cable([x5, "usb"], [pi, "usb"]);
+    expect(todoOf(b.design, x5)?.fix).toBe(
+      "Turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a supply of about 4.8–5.2 V.",
+    );
+    expect(todoOf(b.design, pi)?.fix).toBe(
+      "Turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+    );
+  });
+
+  // B39: no catalog supply plugs in, no catalog battery fits 12 V, and a
+  // buck converter can't make 12 V from any catalog battery.
+  it("an unpowered X3 Module is told the supply it needs", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module", { supply: false });
+    expect(todoOf(b.design, mod)).toMatchObject({
+      fix: "Turn on “Powered by its own supply” in its settings, or wire DC+ to a supply of about 11.4–12.6 V.",
+      estimate: true,
+    });
+  });
+
+  it("boards a battery or a buck converter can feed keep “battery or regulator”", () => {
+    for (const [board, fix] of [
+      [
+        "arduino-uno-r3",
+        "Turn on “Powered by USB” in its settings, or wire 5V or VIN to a battery or regulator.",
+      ],
+      [
+        "esp32-devkitc",
+        "Turn on “Powered by USB” in its settings, or wire 3V3 or 5V to a battery or regulator.",
+      ],
+      [
+        "pi-pico-2",
+        "Turn on “Powered by USB” in its settings, or wire VSYS (pin 39) or VBUS (pin 40) to a battery or regulator.",
+      ],
+    ])
+      expect(fixAlone(board, { usb: false }), board).toBe(fix);
+  });
+
+  it("an unpowered X5 with its PoE module mounted names the module's 5V (B57)", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    const poe = b.add("rdk-x5-poe-module");
+    b.cable([poe, "poe"], [x5, "poe"]);
+    expect(todoOf(b.design, x5)?.fix).toBe(
+      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire RDK X5 PoE Module's 5V to 5V (pin 2).",
+    );
+  });
+
+  it("a PoE module that isn't mounted is never suggested as a supply (B56/B57)", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    b.add("rdk-x5-poe-module");
+    expect(todoOf(b.design, x5)?.fix).toBe(
+      "Plug an RDK X5 Power Adapter into its USB-C power, turn on “Powered by USB” in its settings, or wire 5V (pin 2) to a battery or regulator.",
+    );
+  });
+});
+
+describe("power-wrong-place copy", () => {
+  // A105: the source's own pin is never where to move the wire.
+  it("a board's 3V3 on its own EN isn't told to move the wire to 3V3", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    b.wire([esp, "3v3"], [esp, "en"]);
+    expect(ofRule(b.design, "power-wrong-place").map((w) => w.fix)).toEqual([
+      "Take this wire off EN, since a supply only goes to power pins, never to signal pins.",
+    ]);
+  });
+
+  it("a supply on a pin a switch leaves unconnected is on a signal pin (B48)", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const pack = b.add("aa-pack-4");
+    b.wire([pack, "plus"], [s100, "pin8"]);
+    expect(ofRule(b.design, "power-wrong-place")).toEqual([
+      expect.objectContaining({
+        what: "4×AA battery pack's + is a power supply wired to RDK S100's UART2_TX (pin 8, off), a signal pin that “40PIN switch (SW6)” leaves unconnected.",
+        why: "Signal pins aren't made to carry power, and a supply here can damage RDK S100.",
+        fix: "Take this wire off UART2_TX (pin 8, off), since a supply only goes to power pins, never to signal pins.",
+      }),
+    ]);
+  });
+
+  it("a part with an unplugged required port is never a supply to move to (B56)", () => {
+    const b = builder();
+    b.add("rdk-x5-poe-module");
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    b.wire([hc, "vcc"], [uno, "3v3"]);
+    expect(ofRule(b.design, "power-wrong-place").map((w) => w.fix)).toEqual([
+      "Move this wire to Arduino Uno R3's 5V, which gives 5 V.",
+    ]);
+  });
+
+  it("two sources joined through a cable: take the cable out (C)", () => {
+    const b = builder();
+    const x5 = b.add("rdk-x5", { usb: false });
+    const psu = b.add("rdk-x5-power-adapter");
+    const pack = b.add("aa-pack-4", { cells: "nimh" });
+    b.cable([psu, "usb"], [x5, "usb"]);
+    b.wire([pack, "plus"], [x5, "pin2"]);
+    b.wire([pack, "minus"], [x5, "pin6"]);
+    expect(ofRule(b.design, "power-wrong-place")).toEqual([
+      expect.objectContaining({
+        what: "Two power sources are tied together: RDK X5 Power Adapter's USB-C VBUS at 5 V and 4×AA battery pack's + at 4.8 V.",
+        fix: "Power these parts from one source only: take the cable out of RDK X5's USB-C power or the wire off 4×AA battery pack's +.",
+      }),
+    ]);
+  });
+
+  // D-Robotics' schematic: "When reverting to using 12VDC power, please
+  // disconnect the jumper cap from U112" (rdk-x3-module.ts).
+  it("an X3 Module on DC+ with U112 fitted and a supply on its 5V gets the maker's own reason", () => {
+    setTestParts([TEST_BENCH_SUPPLY]);
+    try {
+      const b = builder();
+      const mod = b.add("rdk-x3-module", { supply: false, u112: true });
+      const bench = b.add("test-bench-supply");
+      const pack = b.add("aa-pack-6");
+      const buck = b.add("lm2596", { outVolts: 5 });
+      b.wire([bench, "plus"], [mod, "dc-12v"]);
+      b.wire([bench, "minus"], [mod, "dc-gnd"]);
+      b.wire([pack, "plus"], [buck, "in_plus"]);
+      b.wire([pack, "minus"], [buck, "in_minus"]);
+      b.wire([buck, "out_plus"], [mod, "pin2"]);
+      b.wire([buck, "out_minus"], [mod, "pin6"]);
+      expect(ofRule(b.design, "power-wrong-place")).toEqual([
+        expect.objectContaining({
+          what: "RDK X3 Module's 5V (pin 2) gets power from LM2596 buck converter's OUT+, while RDK X3 Module also runs from DC+.",
+          why: "RDK X3 Module already makes 5V (pin 2) from DC+, and its maker says “U112 jumper fitted” must be off while DC+ is in use.",
+          fix: "Power RDK X3 Module one way only: take the wire off RDK X3 Module's DC+ or LM2596 buck converter's OUT+.",
+          parts: [mod, buck],
+        }),
+      ]);
+    } finally {
+      setTestParts(null);
+    }
+  });
+});
+
+describe("motor on a board rail fed from outside (A106)", () => {
+  it("names the supply actually on the rail", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const buck = b.add("lm2596");
+    const pack = b.add("aa-pack-6");
+    const motor = b.add("tt-gear-motor");
+    b.wire([pack, "plus"], [buck, "in_plus"]);
+    b.wire([pack, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [uno, "5v"]);
+    b.wire([buck, "out_minus"], [uno, "gnd1"]);
+    b.wire([motor, "m1"], [uno, "5v"]);
+    expect(ofRule(b.design, "motor-on-pin")).toEqual([
+      expect.objectContaining({
+        what: "TT gear motor's M+ is wired straight to Arduino Uno R3's 5V.",
+        why: "A motor can draw up to about 1,500 mA when it stalls, all from LM2596 buck converter's OUT+ through Arduino Uno R3's 5V, and its noise can reset the board.",
+        fix: "Drive it through a motor driver (L298N) powered from a battery.",
+      }),
+    ]);
+  });
+});
+
+describe("voltage-mismatch names every victim (A107, B43)", () => {
+  it("board to board: every board the level is too high for", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const pi = b.add("raspberry-pi-5");
+    b.wire([uno, "d1"], [esp, "gpio3"]);
+    b.wire([uno, "d1"], [pi, "pin10"]);
+    expect(ofRule(b.design, "voltage-mismatch")).toEqual([
+      expect.objectContaining({
+        what: "If Arduino Uno R3's D1 sends signals to ESP32 DevKitC's RX (GPIO3) and Raspberry Pi 5's GPIO15 (pin 10), its 5 V level may damage both boards.",
+        why: "Any of these pins may be set as an output in code, and ESP32 DevKitC's and Raspberry Pi 5's pins can't take 5 V.",
+        fix: "Put the Logic level shifter (4-channel) between them: D1 → HV1 and LV1 → RX (GPIO3), with HV on 5 V and LV on 3.3 V.",
+        parts: [uno, esp, pi],
+        estimate: false,
+      }),
+    ]);
+  });
+
+  it("an output into a firm and an estimated victim: two clauses", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const hc = b.add("hc-sr04");
+    const esp = b.add("esp32-devkitc");
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    b.wire([hc, "vcc"], [uno, "5v"]);
+    b.wire([hc, "gnd"], [uno, "gnd1"]);
+    b.wire([hc, "echo"], [esp, "gpio23"]);
+    b.wire([hc, "echo"], [mod, "pin11"]);
+    expect(ofRule(b.design, "voltage-mismatch")).toEqual([
+      expect.objectContaining({
+        what: "HC-SR04 ultrasonic sensor's Echo sends 5 V into ESP32 DevKitC's IO23, which can't take 5 V, and RDK X3 Module's GPIO17 (pin 11), which may not.",
+        why: "Too much voltage can permanently damage these pins, or the whole ESP32 DevKitC and RDK X3 Module.",
+        parts: [hc, esp, mod],
+        estimate: true,
+      }),
+    ]);
+  });
+});
+
+describe("too-much-current highlights the part its fix names (B65)", () => {
+  it("the bus servo adapter whose DC+ the fix names is highlighted", () => {
+    const b = builder();
+    const bat = b.add("lipo-2s");
+    const adapter = b.add("bus-servo-adapter");
+    b.wire([bat, "plus"], [adapter, "dc-plus"]);
+    b.wire([bat, "minus"], [adapter, "dc-minus"]);
+    let prev: [string, string] = [adapter, "servo1"];
+    const servos = [1, 2, 3].map(() => {
+      const s = b.add("sts3215");
+      b.cable(prev, [s, "bus1"]);
+      prev = [s, "bus2"];
+      return s;
+    });
+    const [w] = ofRule(b.design, "too-much-current");
+    expect(w.fix).toMatch(/^Wire Bus Servo Adapter \(A\)'s DC\+/);
+    expect(w.parts).toEqual([bat, ...servos, adapter]);
+  });
+});
+
+describe("plug-fit for an accessory on a board it isn't made for", () => {
+  // B54: the RDK X3 Module has 15-pin sockets of its own.
+  it("an adapter on the X3 Module points its camera straight to the free 15-pin socket", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module");
+    const cam = b.add("pi-camera-module-3");
+    const adapter = b.add("rdk-x3-camera-adapter");
+    b.cable([cam, "cam"], [adapter, "csi15"]);
+    b.cable([adapter, "csi24"], [mod, "cam1"]);
+    expect(ofRule(b.design, "plug-fit")).toEqual([
+      expect.objectContaining({
+        what: "RDK X3 Camera Adapter isn't made for RDK X3 Module.",
+        fix: "Use it with RDK X3, or plug Raspberry Pi Camera Module 3 straight into RDK X3 Module's CAM0.",
+      }),
+    ]);
+  });
+
+  // B53: the noun follows the accessory's category, then its socket. The
+  // S100 camera board is a helper too, but only the S100 has its socket, so
+  // it never reaches this warning.
+  it("a helper is an adapter, a camera socket a camera, anything else an accessory", () => {
+    const usbAccessory = {
+      ...TEST_CAMERA,
+      id: "test-usb-accessory",
+      name: "Test USB accessory",
+      category: "Sensors" as const,
+      ports: [
+        {
+          id: "usb",
+          label: "USB-C",
+          type: "usb-c" as const,
+          worksWith: ["test-board"],
+        },
+      ],
+    };
+    const helper = {
+      ...TEST_BRIDGE,
+      ports: [{ ...TEST_BRIDGE.ports![0], worksWith: ["test-board"] }],
+    };
+    const otherWithUsb = {
+      ...TEST_OTHER_BOARD,
+      ports: [
+        ...TEST_OTHER_BOARD.ports!,
+        { id: "usb", label: "USB-C", type: "usb-c" as const },
+      ],
+    };
+    setTestParts([TEST_BOARD, TEST_CAMERA, otherWithUsb, helper, usbAccessory]);
+    try {
+      const fixFor = (type: string, port: string, boardPort: string) => {
+        const b = builder();
+        const other = b.add("test-other-board");
+        const acc = b.add(type);
+        b.cable([acc, port], [other, boardPort]);
+        return ofRule(b.design, "plug-fit")[0]?.fix;
+      };
+      expect(fixFor("test-bridge", "small", "cam")).toBe(
+        "Use it with Test board, or pick an adapter made for Other board.",
+      );
+      expect(fixFor("test-camera", "cam", "cam")).toBe(
+        "Use it with Test board, or pick a camera made for Other board.",
+      );
+      expect(fixFor("test-usb-accessory", "usb", "usb")).toBe(
+        "Use it with Test board, or pick an accessory made for Other board.",
+      );
+    } finally {
+      setTestParts(null);
+    }
+    expect(getPart(S100_BOARD)?.category).toBe("Helpers");
+  });
+});
+
+describe("names in copy", () => {
+  // A31: users' names stay whole; the 160-character limit is for catalog copy.
+  it("a part renamed to 60 characters appears whole in what", () => {
+    const b = builder();
+    const hc = b.add("hc-sr04");
+    const name = "Front bumper ultrasonic distance sensor, left side, mount 12";
+    expect(name).toHaveLength(60);
+    b.rename(hc, name);
+    expect(todoOf(b.design, hc)?.what).toBe(
+      `${name} still needs: VCC, GND, Trig, Echo.`,
+    );
+  });
+
+  it("“a” or “an” follows the sound (B66)", () => {
+    expect(article("USB hub")).toBe("a USB hub");
+    expect(article("Universal joint")).toBe("a Universal joint");
+    expect(article("User button")).toBe("a User button");
+    expect(article("Umbrella")).toBe("an Umbrella");
+    expect(article("STS3215 bus servo")).toBe("an STS3215 bus servo");
+    expect(article("RDK X5")).toBe("an RDK X5");
+    expect(article("Raspberry Pi 5")).toBe("a Raspberry Pi 5");
+    expect(article("12 V Power Supply")).toBe("a 12 V Power Supply");
+  });
+});

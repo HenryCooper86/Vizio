@@ -100,36 +100,73 @@ function shifterFix(src: Source, victim: NetPin, lv: number | undefined) {
   return `Put the ${catalogName(SHIFTER)} between them: ${src.pin.def.label} → HV1 and LV1 → ${victim.def.label}, with HV on ${volts(src.volts)} V and LV on ${lv === undefined ? "the lower supply" : `${volts(lv)} V`}.`;
 }
 
-/** A board io pin wired to a lower-level io pin on another board (5 V on 3.3 V, or 3.3 V on 1.8 V). */
+/** "Arduino Uno R3's", "Test parts'". */
+const owner = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
+
+/**
+ * "ESP32 DevKitC's pins can't take 5 V, and RDK X3 Module's may not": the
+ * boards whose limit is firm, then those whose limit is an estimate (B43).
+ */
+function boardsCant(firm: string[], est: string[], v: string): string {
+  const list = (names: string[]) => joinList(names.map(owner));
+  if (!est.length) return `${list(firm)} pins can't take ${v}`;
+  if (!firm.length) return `${list(est)} pins may not take ${v}`;
+  return `${list(firm)} pins can't take ${v}, and ${list(est)} may not`;
+}
+
+/**
+ * A board io pin wired to a lower-level io pin on another board (5 V on 3.3
+ * V, or 3.3 V on 1.8 V). Every other board's pin that level is too high for
+ * is a victim too (A107).
+ */
 function boardToBoard(
   ctx: RuleContext,
   netOfPin: Map<string, Net>,
   net: Net,
-  victims: NetPin[],
+  candidates: NetPin[],
 ): Warning | undefined {
-  for (const victim of victims) {
-    if (victim.def.kind !== "io") continue;
-    const limit = limitOf(ctx, victim);
+  for (const first of candidates) {
+    if (first.def.kind !== "io") continue;
+    const limit = limitOf(ctx, first);
     const src = net.pins
-      .filter((p) => p.def.kind === "io" && p.ref.part !== victim.ref.part)
+      .filter((p) => p.def.kind === "io" && p.ref.part !== first.ref.part)
       .map((p) => signalLevel(ctx, netOfPin, p, limit.volts))
       .find((x): x is Source => !!x);
     if (!src) continue;
+    const victims = candidates.filter(
+      (p) =>
+        p.def.kind === "io" &&
+        p.ref.part !== src.pin.ref.part &&
+        src.volts > limitOf(ctx, p).volts,
+    );
     const v = `${src.estimate ? "about " : ""}${volts(src.volts)} V`;
-    const board = partName(ctx, victim.ref.part);
+    const boards = (estimate: boolean) => [
+      ...new Set(
+        victims
+          .filter((p) => limitOf(ctx, p).estimate === estimate)
+          .map((p) => partName(ctx, p.ref.part)),
+      ),
+    ];
+    const all = [...new Set(victims.map((p) => partName(ctx, p.ref.part)))];
+    const limitEstimate = victims.some((p) => limitOf(ctx, p).estimate);
     return {
-      id: warningId("voltage-mismatch", [
-        pinKey(src.pin.ref),
-        pinKey(victim.ref),
-      ]),
+      id: warningId(
+        "voltage-mismatch",
+        [src.pin, ...victims].map((p) => pinKey(p.ref)),
+      ),
       rule: "voltage-mismatch",
       severity: "problem",
-      what: `If ${pinName(ctx, src.pin)} sends signals to ${pinName(ctx, victim)}, its ${v} level may damage ${board}.`,
-      why: `Either pin may be set as an output in code, and ${board}${board.endsWith("s") ? "'" : "'s"} pins ${limit.estimate ? "may not" : "can't"} take ${v}.`,
-      fix: shifterFix(src, victim, ctx.power.levels.get(pinKey(victim.ref))),
-      parts: partsOf([src.pin, victim]),
+      // The pins already name the boards: more than one is "both boards".
+      what: `If ${pinName(ctx, src.pin)} sends signals to ${joinList(victims.map((p) => pinName(ctx, p)))}, its ${v} level may damage ${all.length === 1 ? all[0] : all.length === 2 ? "both boards" : "these boards"}.`,
+      why: `${victims.length > 1 ? "Any of these pins" : "Either pin"} may be set as an output in code, and ${boardsCant(boards(false), boards(true), v)}.`,
+      fix: shifterFix(
+        src,
+        victims[0],
+        ctx.power.levels.get(pinKey(victims[0].ref)),
+      ),
+      parts: partsOf([src.pin, ...victims]),
       wires: [...net.wireIds],
-      estimate: src.estimate || limit.estimate,
+      estimate: src.estimate || limitEstimate,
     };
   }
   return undefined;
@@ -173,7 +210,14 @@ export const voltageMismatch: Rule = (ctx) => {
     const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
     const lv = ctx.power.levels.get(pinKey(victim.ref));
 
-    const what = `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which ${limitEstimate ? "may not" : "can't"} take ${v}.`;
+    // B43: firm and estimated victims in two clauses.
+    const firm = victims.filter((p) => !limitOf(ctx, p).estimate);
+    const est = victims.filter((p) => limitOf(ctx, p).estimate);
+    const names = (ps: NetPin[]) => joinList(ps.map((p) => pinName(ctx, p)));
+    const what =
+      firm.length && est.length
+        ? `${pinName(ctx, src.pin)} sends ${v} into ${names(firm)}, which can't take ${v}, and ${names(est)}, which may not.`
+        : `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which ${limitEstimate ? "may not" : "can't"} take ${v}.`;
     const fix = shifterFix(src, victim, lv);
 
     out.push({
@@ -184,7 +228,7 @@ export const voltageMismatch: Rule = (ctx) => {
       rule: "voltage-mismatch",
       severity: "problem",
       what,
-      why: `Too much voltage ${estimate ? "may" : "can"} permanently damage ${victims.length > 1 ? "these pins" : victim.def.label}, or the whole ${joinList([...new Set(victims.map((p) => partName(ctx, p.ref.part)))])}.`,
+      why: `Too much voltage ${src.estimate || !firm.length ? "may" : "can"} permanently damage ${victims.length > 1 ? "these pins" : victim.def.label}, or the whole ${joinList([...new Set(victims.map((p) => partName(ctx, p.ref.part)))])}.`,
       fix,
       parts: partsOf([src.pin, ...victims]),
       wires: [...net.wireIds],

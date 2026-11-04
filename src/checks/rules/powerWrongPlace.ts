@@ -26,9 +26,11 @@ import {
   partsOf,
   pinName,
   pinsOfPart,
+  placedSupplies,
   range,
   sourceVolts,
   swappedShifter,
+  switchedOff,
   tieGroup,
   tiePinName,
   volts,
@@ -63,18 +65,28 @@ function onePerTiedLine(ctx: RuleContext, pins: NetPin[]): NetPin[] {
 
 /**
  * Another power pin on the victim's part that takes this source's voltage.
- * A port's lines take a cable, never a wire, so they're never offered.
+ * A port's lines take a cable, never a wire, so they're never offered. Nor is
+ * the source itself, a pin tied to it, or a pin already on this net (A105: a
+ * board's 3V3 wired to its own EN isn't told to move the wire to 3V3).
  */
 function otherPowerPin(
   ctx: RuleContext,
+  net: Net,
   src: NetPin,
   victim: NetPin,
 ): Fix | undefined {
+  const onNet = new Set(net.pins.map((p) => pinKey(p.ref)));
+  const srcTie =
+    src.ref.part === victim.ref.part
+      ? tieGroup(ctx, src.ref.part, src.def.id)
+      : [];
   const alt = pinsOfPart(ctx, victim.ref.part).find(
     (p) =>
       !p.port &&
       (p.kind === "power-in" || p.kind === "power-rail") &&
       p.id !== victim.def.id &&
+      !srcTie.includes(p.id) &&
+      !onNet.has(pinKey({ part: victim.ref.part, pin: p.id })) &&
       (p.minInVolts || p.maxInVolts) &&
       fits(src.def, p.minInVolts, p.maxInVolts),
   );
@@ -114,8 +126,9 @@ function buckFix(src: NetPin, victim: NetPin): Fix | undefined {
 /**
  * A supply elsewhere in the design that suits the victim: a live source on
  * another net, or an unwired supply pin on a part that is powered by USB or
- * is a battery (so the pin is sure to be live). Never a port's line: those
- * take a cable, not a wire.
+ * is a battery (so the pin is sure to be live), but not on a part waiting
+ * for a cable in a required port (B56, `placedSupplies`). Never a port's
+ * line: those take a cable, not a wire.
  */
 function designSupply(
   ctx: RuleContext,
@@ -127,26 +140,7 @@ function designSupply(
     if (id !== net.id)
       for (const s of nv.sources)
         if (!s.def.port) candidates.push({ part: s.ref.part, def: s.def });
-  const wired = new Set<string>();
-  for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
-  for (const placed of ctx.design.parts) {
-    const def = getPart(placed.type);
-    const settings = {
-      ...(def ? defaultSettings(def) : {}),
-      ...placed.settings,
-    };
-    const selfPowered =
-      def?.alwaysPowered ||
-      (def?.poweredBySetting && settings[def.poweredBySetting] === true);
-    if (!selfPowered) continue;
-    for (const p of pinsOfPart(ctx, placed.id))
-      if (
-        !p.port &&
-        (p.kind === "power-out" || p.kind === "power-rail") &&
-        !wired.has(pinKey({ part: placed.id, pin: p.id }))
-      )
-        candidates.push({ part: placed.id, def: p });
-  }
+  candidates.push(...placedSupplies(ctx));
   const need = victim.def.drawMa?.value ?? 0;
   for (const c of candidates) {
     if (c.part === victim.ref.part) continue;
@@ -226,22 +220,30 @@ function signalPin(
   if (!signals.length) return undefined;
   const src = sources[0];
   const first = signals[0];
+  // A reserved pin that a switch position connects (the RDK S100's SW6) is a
+  // signal pin the switch leaves unconnected (B48).
+  const off = (p: NetPin) =>
+    p.def.kind === "reserved" ? switchedOff(ctx, p) : undefined;
+  const isReserved = (p: NetPin) => p.def.kind === "reserved" && !off(p);
   // A part's input (a servo's Signal) sits next to the power pin the supply
   // was likely meant for, and a board's reserved pin (AREF) sits by the
   // board's own power pins. An io pin's purpose can't be guessed.
   const move =
-    first.def.kind === "input" || first.def.kind === "reserved"
-      ? otherPowerPin(ctx, src, first)
+    first.def.kind === "input" || isReserved(first)
+      ? otherPowerPin(ctx, net, src, first)
       : undefined;
   const plural = signals.length > 1;
-  const reserved = signals.every((p) => p.def.kind === "reserved");
+  const reserved = signals.every(isReserved);
+  const switched = !plural && off(first);
   const kindText = reserved
     ? plural
       ? "which are pins the board uses itself"
       : "a pin the board uses itself"
     : plural
       ? "which are signal pins"
-      : "a signal pin";
+      : switched
+        ? `a signal pin that “${switched.setting}” leaves unconnected`
+        : "a signal pin";
   return {
     id: warningId(
       "power-wrong-place",
@@ -282,7 +284,7 @@ function tooHigh(
   if (!victims.length) return undefined;
   const victim = victims[0];
   const limit = victim.def.maxInVolts!;
-  const fix = otherPowerPin(ctx, src, victim) ??
+  const fix = otherPowerPin(ctx, net, src, victim) ??
     buckFix(src, victim) ?? {
       text: `Power ${victim.def.label} from a supply of ${range(victim.def.minInVolts, limit)} instead.`,
       estimate: est(victim.def.minInVolts, limit),
@@ -338,14 +340,51 @@ function tiedTogether(
     severity: "problem",
     what: `${sorted.length > 2 ? "Several" : "Two"} power sources are tied together: ${list}.`,
     why: `The higher one pushes current back into the lower one, which ${estimate ? "may" : "can"} damage ${partNames(ctx, sorted)}.`,
-    fix: `Power these parts from one source only: take the wire off ${joinList(
-      sorted.map((p) => pinName(ctx, p)),
-      "or",
-    )}.`,
+    fix: `Power these parts from one source only: ${unhook(ctx, sorted)}.`,
     parts: partsOf(sorted),
     wires: [...net.wireIds],
     estimate,
   };
+}
+
+/**
+ * "take the wire off A's 5V or B's +": how to part these pins from the net.
+ * A port's line is joined by a cable, so it is "the cable out of" the socket
+ * at the cable's other end, where it is unplugged (C: "take the cable out").
+ */
+function unhook(ctx: RuleContext, pins: NetPin[]): string {
+  const items = pins.map((p) => {
+    if (!p.def.port) return { cable: false, name: pinName(ctx, p) };
+    const cable = ctx.design.cables.find((c) =>
+      [c.a, c.b].some(
+        (e) => e.part === p.ref.part && e.port === p.def.port!.id,
+      ),
+    );
+    const far =
+      cable &&
+      (cable.a.part === p.ref.part && cable.a.port === p.def.port.id
+        ? cable.b
+        : cable.a);
+    const type = far && ctx.design.parts.find((x) => x.id === far.part)?.type;
+    const port =
+      far && getPart(type ?? "")?.ports?.find((q) => q.id === far.port);
+    // A line with no cable (a board's USB-C live from its setting) is named
+    // as before.
+    return far && port
+      ? { cable: true, name: labelOn(ctx, far.part, port.label) }
+      : { cable: false, name: pinName(ctx, p) };
+  });
+  const verb = (cable: boolean) =>
+    cable ? "the cable out of" : "the wire off";
+  if (items.every((x) => x.cable === items[0].cable))
+    return `take ${verb(items[0].cable)} ${joinList(
+      items.map((x) => x.name),
+      "or",
+    )}`;
+  return `take ${joinList(
+    items.map((x) => `${verb(x.cable)} ${x.name}`),
+    "or",
+  )}`;
 }
 
 /**
@@ -361,6 +400,12 @@ function tiedTogether(
  * (https://docs.arduino.cc/learn/electronics/power-pins, "3V3/5V Pin").
  * Only inputs a regulator steps down from count (minInVolts above the rail),
  * so a board whose 5V is its USB input passed through isn't flagged.
+ *
+ * A rail that takes power only because of a setting (the RDK X3 Module's 5V
+ * with “U112 jumper fitted”) is the maker's documented way in, and only
+ * without the other input: "When reverting to using 12VDC power, please
+ * disconnect the jumper cap from U112" (the carrier's schematic, quoted in
+ * rdk-x3-module.ts). Its warning gives that reason, not Arduino's.
  */
 function backFeed(
   ctx: RuleContext,
@@ -386,6 +431,7 @@ function backFeed(
       x.pins.some((p) => pinKey(p.ref) === pinKey(inRef)),
     )!;
     const board = partName(ctx, rail.ref.part);
+    const jumper = railSetting(ctx, rail);
     return {
       id: warningId("power-wrong-place", [
         pinKey(rail.ref),
@@ -395,7 +441,9 @@ function backFeed(
       rule: "power-wrong-place",
       severity: "problem",
       what: `${pinName(ctx, rail)} gets power from ${pinName(ctx, other)}, while ${board} also runs from ${input.label}.`,
-      why: `${board} already makes ${rail.def.label} from ${input.label}; if ${input.label} drops below ${volts(need)} V, the second supply pushes current back into its regulator and can damage it.`,
+      why: jumper
+        ? `${board} already makes ${rail.def.label} from ${input.label}, and its maker says “${jumper}” must be off while ${input.label} is in use.`
+        : `${board} already makes ${rail.def.label} from ${input.label}; if ${input.label} drops below ${volts(need)} V, the second supply pushes current back into its regulator and can damage it.`,
       fix: `Power ${board} one way only: take the wire off ${labelOn(ctx, rail.ref.part, input.label)} or ${pinName(ctx, other)}.`,
       parts: partsOf([rail, other]),
       wires: [...new Set([...net.wireIds, ...inNet.wireIds])],
@@ -403,6 +451,21 @@ function backFeed(
     };
   }
   return undefined;
+}
+
+/** The label of a boolean setting, on, without which this pin is no rail. */
+function railSetting(ctx: RuleContext, rail: NetPin): string | undefined {
+  const placed = ctx.design.parts.find((p) => p.id === rail.ref.part);
+  const def = placed && getPart(placed.type);
+  if (!placed || !def) return undefined;
+  const values = { ...defaultSettings(def), ...placed.settings };
+  return def.settings?.find((s) => {
+    if (s.type !== "boolean" || values[s.id] !== true) return false;
+    const pin = resolvePins(def, { ...values, [s.id]: false }).find(
+      (p) => p.id === rail.def.id,
+    );
+    return pin?.kind !== "power-rail";
+  })?.label;
 }
 
 function tooLow(
