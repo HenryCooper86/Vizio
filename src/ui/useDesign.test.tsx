@@ -159,3 +159,81 @@ describe("history changes during a drag", () => {
     expect(result.current.history.past).toHaveLength(0);
   });
 });
+
+describe("opening another design while saving fails (A60)", () => {
+  const failing = () => ({
+    saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: false, message: "Couldn't save on this device." })),
+  });
+
+  it("refuses, keeps the edits and keeps the save error shown", () => {
+    const store = failing();
+    const { result } = renderHook(() => useDesign(obstacleCar(), { store }));
+    const edited = renameDesign(result.current.design, "Edited");
+    act(() => result.current.apply(edited));
+    let r: ReturnType<typeof result.current.load> | undefined;
+    act(() => {
+      r = result.current.load(newDesign("Other"));
+    });
+    expect(r).toEqual({ ok: false, reason: "unsaved" });
+    expect(result.current.design).toBe(edited);
+    expect(result.current.history.past).toHaveLength(1);
+    expect(result.current.saveState).toBe("error");
+    expect(result.current.saveMessage).toBe("Couldn't save on this device.");
+  });
+
+  it("opens once a save gets through", () => {
+    const store = failing();
+    const { result } = renderHook(() => useDesign(obstacleCar(), { store }));
+    act(() => result.current.apply(renameDesign(result.current.design, "Edited")));
+    store.saveDesign.mockImplementation(() => ({ ok: true }));
+    const other = newDesign("Other");
+    let r: ReturnType<typeof result.current.load> | undefined;
+    act(() => {
+      r = result.current.load(other);
+    });
+    expect(r).toEqual({ ok: true });
+    expect(result.current.design).toBe(other);
+  });
+
+  it("still opens when the pending edits are being dropped on purpose", () => {
+    const store = failing();
+    const { result } = renderHook(() => useDesign(obstacleCar(), { store }));
+    act(() => result.current.apply(renameDesign(result.current.design, "Edited")));
+    const other = newDesign("Other");
+    act(() => {
+      result.current.load(other, { discardPending: true });
+    });
+    expect(result.current.design).toBe(other);
+  });
+});
+
+describe("flushing when the page is hidden (A64)", () => {
+  function hide() {
+    const was = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    if (was) Object.defineProperty(document, "visibilityState", was);
+    else delete (document as { visibilityState?: string }).visibilityState;
+  }
+
+  it("saves right away when the page goes hidden", () => {
+    const { result, store } = setup();
+    const next = renameDesign(result.current.design, "Renamed");
+    act(() => result.current.apply(next));
+    hide();
+    expect(store.saveDesign).toHaveBeenCalledTimes(1);
+    expect(store.saveDesign.mock.lastCall![0]).toBe(next);
+    expect(result.current.saveState).toBe("saved");
+  });
+
+  it("doesn't save when the page becomes visible", () => {
+    const { result, store } = setup();
+    act(() => result.current.apply(renameDesign(result.current.design, "Renamed")));
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(store.saveDesign).not.toHaveBeenCalled();
+  });
+});

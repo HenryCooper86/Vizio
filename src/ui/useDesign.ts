@@ -3,7 +3,7 @@ import { createHistory, record, redo as redoH, undo as undoH, type History } fro
 import { parseDesign } from "../design/schema";
 import { getPart } from "../parts/catalog";
 import type { Design, PinRef, PortRef } from "../design/types";
-import { designStorageKey, saveDesign, storedUpdatedAt, type SaveResult } from "../storage/store";
+import { designStorageKey, saveDesign, storedUpdatedAt, type Store } from "../storage/store";
 
 export type Selection =
   | { kind: "part"; id: string }
@@ -13,12 +13,11 @@ export type Selection =
   | { kind: "port"; ref: PortRef }
   | null;
 
-export type StoreLike = {
-  saveDesign(d: Design): SaveResult;
-  /** The stored copy's updatedAt, so a save never overwrites a newer one from another tab. */
-  updatedAtOf?(id: string): string | null;
-};
+/** The store, or the part of it a caller stands in for; the app fills in the rest from this device. */
+export type StoreLike = Pick<Store, "saveDesign"> & Partial<Omit<Store, "saveDesign">>;
 export type SaveState = "saved" | "saving" | "error";
+/** Whether `load` opened the design. It refuses while the open design's edits can't be saved. */
+export type LoadResult = { ok: true } | { ok: false; reason: "unsaved" };
 /** Another tab saved a newer version of this design, or deleted it. */
 export type Conflict = "changed" | "deleted";
 
@@ -26,6 +25,9 @@ export const SAVE_DEBOUNCE_MS = 400;
 export const CONFLICT_MESSAGE =
   "This design was changed in another tab. Your edits here are kept until you close this tab.";
 export const DELETED_MESSAGE = "This design was deleted in another tab.";
+/** Shown where an open was asked for, when `load` refused it. */
+export const UNSAVED_OPEN_MESSAGE =
+  "Your edits here aren't saved yet, so this design stays open. Export a JSON backup to keep them, then try again.";
 const defaultStore: StoreLike = {
   saveDesign: (d) => saveDesign(d),
   updatedAtOf: (id) => storedUpdatedAt(id),
@@ -99,7 +101,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       return;
     }
     const result = storeRef.current.saveDesign(present);
-    if (result.ok) dirty.current = false; // a failed save stays due, so another tab's save can't replace it
+    dirty.current = !result.ok; // a failed save stays due (a drag's too), so another tab's save can't replace it
     if (result.ok && result.updatedAt) base.current = result.updatedAt;
     if (!updateUi) return;
     if (result.ok) {
@@ -132,11 +134,18 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
+  // pagehide doesn't always fire (mobile Safari switching apps), so a page
+  // going hidden saves too.
   useEffect(() => {
     const onHide = () => flushRef.current(true);
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushRef.current(true);
+    };
     window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibility);
       flushRef.current(false); // unmounting: no state to update
     };
   }, []);
@@ -201,9 +210,15 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   }, [scheduleSave, setHistory, withoutDrag]);
 
   const load = useCallback(
-    (d: Design, o: { readOnly?: boolean; discardPending?: boolean } = {}) => {
+    (d: Design, o: { readOnly?: boolean; discardPending?: boolean } = {}): LoadResult => {
       // Don't lose the last change to the design being replaced, unless it was just deleted.
-      if (!o.discardPending) flush(true);
+      if (!o.discardPending) {
+        flush(true);
+        // The save failed: keep this design, its edits and the save error,
+        // rather than drop edits that exist nowhere else. (In a conflict the
+        // app has kept them as a copy already, and saving is off on purpose.)
+        if (dirty.current && !conflictRef.current && !readOnlyRef.current) return { ok: false, reason: "unsaved" };
+      }
       const ro = o.readOnly ?? false;
       readOnlyRef.current = ro;
       setReadOnly(ro);
@@ -218,6 +233,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       select(null);
       setSaveState("saved");
       setSaveMessage(null);
+      return { ok: true };
     },
     [flush, setHistory],
   );

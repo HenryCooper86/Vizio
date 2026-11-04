@@ -23,7 +23,8 @@ export function importDesignJson(text: string): Design {
   try {
     d = parseDesign(raw);
   } catch (e) {
-    throw new Error(`${NOT_VIZIO} ${e instanceof Error ? e.message : ""}`.trim());
+    const why = e instanceof Error ? e.message : "";
+    throw new Error(why ? `${NOT_VIZIO} ${why}` : NOT_VIZIO);
   }
   const now = new Date().toISOString();
   return { ...d, id: crypto.randomUUID(), createdAt: now, updatedAt: now };

@@ -66,7 +66,10 @@ async function deflate(text: string): Promise<Uint8Array | null> {
   }
 }
 
-/** Inflates, stopping as soon as the text would exceed the cap. */
+/**
+ * Inflates, checking the text against the cap after each chunk: it may pass
+ * the cap by at most one chunk before decoding stops.
+ */
 async function inflate(bytes: Uint8Array): Promise<string> {
   const ds = new DecompressionStream("deflate-raw");
   const writer = ds.writable.getWriter();
@@ -75,14 +78,18 @@ async function inflate(bytes: Uint8Array): Promise<string> {
   const reader = ds.readable.getReader();
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    text += decoder.decode(value, { stream: true });
-    if (text.length > MAX_INFLATED_CHARS) {
-      await reader.cancel().catch(() => undefined);
-      throw Error(TOO_LONG);
+  let finished = false;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      if (text.length > MAX_INFLATED_CHARS) throw Error(TOO_LONG);
     }
+    finished = true;
+  } finally {
+    // Any throw (too long, or not UTF-8) stops the stream instead of leaving it running.
+    if (!finished) await reader.cancel().catch(() => undefined);
   }
   return text + decoder.decode();
 }

@@ -129,6 +129,31 @@ describe("share links", () => {
     );
   });
 
+  // A47: a decode error inside the read loop still cancels the stream.
+  it("cancels the inflate stream when the text isn't UTF-8", async () => {
+    const cs = new CompressionStream("deflate-raw");
+    const w = cs.writable.getWriter();
+    void w.write(new Uint8Array([0xff, 0xfe, 0xfd, ...new Uint8Array(1000)]));
+    void w.close();
+    const chunks: Uint8Array[] = [];
+    const r = cs.readable.getReader();
+    for (;;) {
+      const { done, value } = await r.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let at = 0;
+    for (const c of chunks) (bytes.set(c, at), (at += c.length));
+    const cancel = vi.spyOn(ReadableStreamDefaultReader.prototype, "cancel");
+    try {
+      expect(await failure("z." + bytesToBase64Url(bytes))).toBe("This link is damaged.");
+      expect(cancel).toHaveBeenCalled();
+    } finally {
+      cancel.mockRestore();
+    }
+  });
+
   it("explains when decompression is unavailable", async () => {
     const link = await encodeShare(obstacleCar(), BASE);
     vi.stubGlobal("DecompressionStream", undefined);

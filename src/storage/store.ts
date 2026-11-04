@@ -107,11 +107,25 @@ export function saveDesign(d: Design, storage?: Storage): SaveResult {
     if (!s) return { ok: false, message: SAVE_FAILED };
     const saved: Design = { ...d, updatedAt: new Date().toISOString() };
     const r = readIndex(s);
-    s.setItem(designKey(saved.id), JSON.stringify(saved));
+    const key = designKey(saved.id);
+    const previous = s.getItem(key);
+    s.setItem(key, JSON.stringify(saved));
     const summary = { id: saved.id, name: saved.name, updatedAt: saved.updatedAt };
     const next = r.entries.filter((e) => e.id !== saved.id);
     next.push(summary);
-    writeIndex(s, r, next);
+    try {
+      writeIndex(s, r, next);
+    } catch {
+      // A failed save leaves the record as it was, so the stored copy never
+      // claims an edit the maker was told wasn't saved.
+      try {
+        if (previous === null) s.removeItem(key);
+        else s.setItem(key, previous);
+      } catch {
+        /* nothing more to undo with */
+      }
+      return { ok: false, message: SAVE_FAILED };
+    }
     return { ok: true, updatedAt: saved.updatedAt };
   } catch {
     return { ok: false, message: SAVE_FAILED };
@@ -144,4 +158,29 @@ export function setLastOpened(id: string, storage?: Storage): void {
   } catch {
     /* ignore */
   }
+}
+
+/** Everything the app stores, in one place, so a test (or another backend) can stand in for it. */
+export type Store = {
+  saveDesign(d: Design): SaveResult;
+  loadDesign(id: string): Design | null;
+  listDesigns(): DesignSummary[];
+  deleteDesign(id: string): void;
+  /** The stored copy's updatedAt, so a save never overwrites a newer one from another tab. */
+  updatedAtOf(id: string): string | null;
+  lastOpenedId(): string | null;
+  setLastOpened(id: string): void;
+};
+
+/** The store kept in `storage` (this device's localStorage when none is given). */
+export function storeFor(storage?: Storage): Store {
+  return {
+    saveDesign: (d) => saveDesign(d, storage),
+    loadDesign: (id) => loadDesign(id, storage),
+    listDesigns: () => listDesigns(storage),
+    deleteDesign: (id) => deleteDesign(id, storage),
+    updatedAtOf: (id) => storedUpdatedAt(id, storage),
+    lastOpenedId: () => lastOpenedId(storage),
+    setLastOpened: (id) => setLastOpened(id, storage),
+  };
 }

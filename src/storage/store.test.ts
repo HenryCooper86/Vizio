@@ -61,6 +61,36 @@ describe("storage", () => {
     });
   });
 
+  // A43: the record is written before the index; an index write that fails
+  // must not leave a record behind that a failed save reported as unsaved.
+  describe("an index write that fails", () => {
+    const failIndex = (s: ReturnType<typeof memory>) => {
+      const set = s.setItem;
+      s.setItem = (k: string, v: string) => {
+        if (k === "vizio-maker-v1:index") throw new DOMException("full", "QuotaExceededError");
+        set(k, v);
+      };
+    };
+
+    it("puts the previous record back", () => {
+      const s = memory();
+      const a = newDesign("A");
+      saveDesign(a, s);
+      const before = s.getItem(`vizio-maker-v1:design:${a.id}`);
+      failIndex(s);
+      expect(saveDesign({ ...a, name: "A, edited" }, s)).toMatchObject({ ok: false });
+      expect(s.getItem(`vizio-maker-v1:design:${a.id}`)).toBe(before);
+    });
+
+    it("removes a new record", () => {
+      const s = memory();
+      failIndex(s);
+      const a = newDesign("A");
+      expect(saveDesign(a, s)).toMatchObject({ ok: false });
+      expect(s.getItem(`vizio-maker-v1:design:${a.id}`)).toBeNull();
+    });
+  });
+
   it("never touches keys outside the prefix", () => {
     const originals: Record<string, string> = { "old-app:thing": "1", "other": "2", "c": "3" };
     const s = memory({ ...originals });

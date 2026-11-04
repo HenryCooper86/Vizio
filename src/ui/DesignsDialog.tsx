@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from "react";
 import { renameDesign } from "../design/commands";
 import { NAME_MAX } from "../design/types";
 import { importDesignJson } from "../export/json";
-import { deleteDesign, listDesigns, loadDesign, saveDesign, type DesignSummary } from "../storage/store";
+import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
+import { UNSAVED_OPEN_MESSAGE } from "./useDesign";
 
 type Props = {
+  /** Where designs are listed, read and written (this device's storage when left out). */
+  store?: Store;
   open: boolean;
   currentId: string;
-  /** Opens a design in the editor. */
-  onOpenDesign(d: Design, discardPending?: boolean): void;
+  /** Opens a design in the editor; false when it couldn't (the open design's edits aren't saved). */
+  onOpenDesign(d: Design, discardPending?: boolean): boolean;
   /** Rename the design that is currently open (goes through undo history). */
   onRenameCurrent(name: string): void;
   /** The open design was deleted and nothing else remains to open. */
@@ -25,7 +28,8 @@ export function DesignsDialog(p: Props) {
   const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null);
   const [confirming, setConfirming] = useState<DesignSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const refresh = () => setItems(listDesigns());
+  const store = p.store ?? storeFor();
+  const refresh = () => setItems(store.listDesigns());
 
   useEffect(() => {
     const el = ref.current;
@@ -44,7 +48,12 @@ export function DesignsDialog(p: Props) {
   }, [p.open]);
 
   const open = (d: Design, discard = false) => {
-    p.onOpenDesign(d, discard);
+    if (!p.onOpenDesign(d, discard)) {
+      // The dialog stays, with the reason; the open design keeps its edits.
+      setError(UNSAVED_OPEN_MESSAGE);
+      refresh();
+      return;
+    }
     p.onClose();
   };
 
@@ -55,9 +64,9 @@ export function DesignsDialog(p: Props) {
     if (id === p.currentId) {
       p.onRenameCurrent(draft);
     } else {
-      const d = loadDesign(id);
+      const d = store.loadDesign(id);
       if (d) {
-        const r = saveDesign(renameDesign(d, draft));
+        const r = store.saveDesign(renameDesign(d, draft));
         if (!r.ok) setError(r.message);
       }
     }
@@ -67,11 +76,11 @@ export function DesignsDialog(p: Props) {
   };
 
   const doDelete = (target: DesignSummary) => {
-    deleteDesign(target.id);
+    store.deleteDesign(target.id);
     setConfirming(null);
     if (target.id === p.currentId) {
-      const next = listDesigns()[0];
-      const d = next ? loadDesign(next.id) : null;
+      const next = store.listDesigns()[0];
+      const d = next ? store.loadDesign(next.id) : null;
       if (d) open(d, true);
       else {
         p.onDeletedCurrent();
@@ -86,7 +95,7 @@ export function DesignsDialog(p: Props) {
     if (!file) return;
     try {
       const d = importDesignJson(await file.text());
-      const r = saveDesign(d);
+      const r = store.saveDesign(d);
       if (!r.ok) {
         setError(r.message);
         return;
@@ -137,7 +146,7 @@ export function DesignsDialog(p: Props) {
               </span>
             )}
             <span className="design-actions">
-              <button type="button" className="icon-btn" aria-label={`Open ${it.name}`} onClick={() => { const d = loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design."); refresh(); } }}>
+              <button type="button" className="icon-btn" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design."); refresh(); } }}>
                 Open
               </button>
               <button type="button" className="icon-btn" aria-label={`Rename ${it.name}`} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
@@ -167,7 +176,7 @@ export function DesignsDialog(p: Props) {
           className="icon-btn"
           onClick={() => {
             const d = newDesign();
-            saveDesign(d);
+            store.saveDesign(d);
             open(d);
           }}
         >

@@ -4,7 +4,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
-import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened } from "../storage/store";
+import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened, storeFor } from "../storage/store";
 import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 
@@ -358,5 +358,111 @@ describe("shared links in an open tab (I9)", () => {
     render(<App {...h.props} />);
     expect(await screen.findByRole("alert")).toHaveTextContent(/This link/);
     expect(h.clearHash).toHaveBeenCalled();
+  });
+});
+
+describe("opening another design while saving fails (A60)", () => {
+  const failing = () => ({
+    saveDesign: vi.fn(() => ({ ok: false, message: "Couldn't save on this device. Export a JSON backup to keep your work." }) as const),
+  });
+  const UNSAVED = "Your edits here aren't saved yet, so this design stays open. Export a JSON backup to keep them, then try again.";
+
+  function editName(to: string) {
+    const input = screen.getByLabelText("Design name");
+    fireEvent.change(input, { target: { value: to } });
+    fireEvent.blur(input);
+  }
+
+  it("the designs dialog stays open, says why, and the edits stay", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const other = newDesign("Other");
+      saveDesign(other);
+      render(<App initial={newDesign("Mine")} store={failing()} {...noHash} />);
+      editName("Mine, edited");
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't save");
+      fireEvent.click(screen.getByRole("button", { name: "Designs" }));
+      const dlg = screen.getByRole("dialog", { name: "Designs" });
+      fireEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+      expect(screen.getByRole("dialog", { name: "Designs" })).toHaveAttribute("open");
+      expect(within(dlg).getByRole("alert")).toHaveTextContent(UNSAVED);
+      expect(screen.getByLabelText("Design name")).toHaveValue("Mine, edited");
+      expect(screen.getByRole("status")).toHaveTextContent("Couldn't save");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a shared link pasted into the tab isn't opened over the edits, and says why", async () => {
+    let hash = "";
+    const clearHash = vi.fn(() => {
+      hash = "";
+    });
+    render(<App initial={newDesign("Mine")} store={failing()} getHash={() => hash} clearHash={clearHash} />);
+    editName("Mine, edited");
+    hash = (await sharedHash()).hash;
+    act(() => {
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNSAVED);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Mine, edited");
+    expect(screen.getByLabelText("Design name")).not.toHaveAttribute("readonly");
+    expect(screen.queryByText("You're viewing a shared design.")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn't save");
+    expect(clearHash).toHaveBeenCalled();
+  });
+});
+
+describe("an injected store (A84)", () => {
+  function memoryStore() {
+    const data = new Map<string, string>();
+    const mem: Storage = {
+      get length() {
+        return data.size;
+      },
+      key: (i) => [...data.keys()][i] ?? null,
+      getItem: (k) => (data.has(k) ? data.get(k)! : null),
+      setItem: (k, v) => void data.set(k, String(v)),
+      removeItem: (k) => void data.delete(k),
+      clear: () => data.clear(),
+    };
+    return { mem, store: storeFor(mem) };
+  }
+
+  it("is the only storage the app reads and writes", async () => {
+    const { mem, store } = memoryStore();
+    const mine = newDesign("Mine");
+    const other = newDesign("Other");
+    store.saveDesign(mine);
+    store.saveDesign(other);
+    store.setLastOpened(mine.id);
+    render(<App store={store} {...noHash} />);
+    expect(screen.getByLabelText("Design name")).toHaveValue("Mine");
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    expect(within(dlg).getByRole("button", { name: "Open Other" })).toBeInTheDocument();
+    await userEvent.click(within(dlg).getByRole("button", { name: "Open Other" }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Other");
+    expect(store.lastOpenedId()).toBe(other.id);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "New design" }));
+    expect(store.listDesigns()).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete Mine" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    expect(store.loadDesign(mine.id)).toBeNull();
+    expect(mem.length).toBeGreaterThan(0);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("starts a first visit in the injected store", () => {
+    const { store } = memoryStore();
+    render(<App store={store} {...noHash} />);
+    expect(store.listDesigns().map((d) => d.name)).toEqual(["Obstacle-avoiding car"]);
+    expect(store.lastOpenedId()).toBe(store.listDesigns()[0].id);
+    expect(localStorage.length).toBe(0);
   });
 });

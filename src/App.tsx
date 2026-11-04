@@ -7,7 +7,7 @@ import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
 import { defaultSettings } from "./parts/types";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
-import { lastOpenedId, loadDesign, saveDesign, setLastOpened } from "./storage/store";
+import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
@@ -16,7 +16,7 @@ import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
 import { WarningsPanel } from "./ui/WarningsPanel";
-import { useDesign, type StoreLike } from "./ui/useDesign";
+import { UNSAVED_OPEN_MESSAGE, useDesign, type StoreLike } from "./ui/useDesign";
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -80,23 +80,27 @@ function asCopy(d: Design): Design {
 }
 
 /** Reads the design to show on startup; writes nothing (the initializer may run twice). */
-function pickSaved(): Design {
-  const id = lastOpenedId();
-  return (id ? loadDesign(id) : null) ?? obstacleCar();
+function pickSaved(s: Store): Design {
+  const id = s.lastOpenedId();
+  return (id ? s.loadDesign(id) : null) ?? obstacleCar();
 }
 
 /** Makes sure the design shown on startup is stored and marked as last opened. */
-function persistOpened(d: Design) {
-  if (!loadDesign(d.id)) saveDesign(d);
-  setLastOpened(d.id);
+function persistOpened(s: Store, d: Design) {
+  if (!s.loadDesign(d.id)) s.saveDesign(d);
+  s.setLastOpened(d.id);
 }
 
 export default function App({ initial, store, getHash = defaultGetHash, clearHash = defaultClearHash }: Props = {}) {
+  // Every read and write goes through the injected store; what it leaves out is this device's.
+  const storeAll = useMemo<Store>(() => ({ ...storeFor(), ...store }), [store]);
+  const storeRef = useRef(storeAll);
+  storeRef.current = storeAll;
   const [boot] = useState(() => {
     if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment> };
     const fragment = classifyFragment(getHash());
     // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
-    const design = fragment.kind === "design" ? newDesign() : pickSaved();
+    const design = fragment.kind === "design" ? newDesign() : pickSaved(storeAll);
     return { design, fragment };
   });
   const d = useDesign(boot.design, { store, readOnly: boot.fragment.kind === "design" });
@@ -118,7 +122,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   rescueRef.current = () => {
     if (!d.conflict || d.history.past.length === 0) return;
     const copy = asCopy(d.design);
-    const r = saveDesign(copy);
+    const r = storeAll.saveDesign(copy);
     setNotice(
       r.ok
         ? { kind: "info", text: `Your edits to "${d.design.name}" were kept as "${copy.name}".` }
@@ -131,7 +135,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     if (persisted.current) return;
     persisted.current = true;
     if (!initial && boot.fragment.kind !== "design") {
-      persistOpened(boot.design);
+      persistOpened(storeRef.current, boot.design);
       rebaseRef.current();
     }
   }, [boot, initial]);
@@ -148,11 +152,16 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     decodeShare(payload).then(
       (design) => {
         if (token !== request.current) return;
-        setShared(true);
-        setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
         setNotice(null);
         rescueRef.current(); // may set a notice of its own
-        loadRef.current(design, { readOnly: true });
+        if (!loadRef.current(design, { readOnly: true }).ok) {
+          // The open design's edits couldn't be saved: they stay, and the link isn't opened.
+          hashRef.current.clearHash();
+          setNotice({ kind: "error", text: UNSAVED_OPEN_MESSAGE });
+          return;
+        }
+        setShared(true);
+        setShareLink(null); // the old design's link bar and "Link copied" don't belong on the new one
       },
       (e: unknown) => {
         if (token !== request.current) return;
@@ -161,8 +170,8 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         // At startup there's only the blank placeholder to replace.
         if (!atStartup) return;
         setShared(false);
-        const fallback = pickSaved();
-        persistOpened(fallback);
+        const fallback = pickSaved(storeRef.current);
+        persistOpened(storeRef.current, fallback);
         loadRef.current(fallback, { readOnly: false });
       },
     );
@@ -188,21 +197,23 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const openDesign = (design: Design, discardPending = false, rescue = true) => {
+  /** Opens `design`; false when the open design's edits couldn't be saved, so it stays open. */
+  const openDesign = (design: Design, discardPending = false, rescue = true): boolean => {
     if (rescue) rescueRef.current();
+    if (!d.load(design, { readOnly: false, discardPending }).ok) return false;
     // Leaving a shared view: drop its link so a reload doesn't reopen it.
     if (classifyFragment(getHash()).kind !== "none") clearHash();
     request.current++;
     setShared(false);
     setShareLink(null); // the link bar was for the design being left
-    setLastOpened(design.id);
-    d.load(design, { readOnly: false, discardPending });
+    storeAll.setLastOpened(design.id);
+    return true;
   };
 
   const makeCopy = () => {
     const now = new Date().toISOString();
     const copy: Design = { ...d.design, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
-    const r = saveDesign(copy);
+    const r = storeAll.saveDesign(copy);
     if (!r.ok) {
       setNotice({ kind: "error", text: r.message });
       return;
@@ -214,7 +225,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
   // After a conflict with another tab: take the stored version, dropping this
   // tab's edits (the maker confirmed), or save this tab's version as a new design.
   const loadTheirs = () => {
-    const stored = loadDesign(d.design.id);
+    const stored = storeAll.loadDesign(d.design.id);
     if (!stored) {
       setNotice({ kind: "error", text: "Couldn't open the other tab's version." });
       return;
@@ -224,7 +235,7 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
 
   const keepMineAsCopy = () => {
     const copy = asCopy(d.design);
-    const r = saveDesign(copy);
+    const r = storeAll.saveDesign(copy);
     if (!r.ok) {
       setNotice({ kind: "error", text: r.message });
       return;
@@ -309,13 +320,14 @@ export default function App({ initial, store, getHash = defaultGetHash, clearHas
         </div>
       )}
       <DesignsDialog
+        store={storeAll}
         open={designsOpen}
         currentId={d.design.id}
         onOpenDesign={(x, discard) => openDesign(x, discard)}
         onRenameCurrent={(name) => d.apply(renameDesign(d.design, name))}
         onDeletedCurrent={() => {
           const car = obstacleCar();
-          saveDesign(car);
+          storeAll.saveDesign(car);
           openDesign(car, true);
         }}
         onNotice={(text) => setNotice({ kind: "error", text })}
