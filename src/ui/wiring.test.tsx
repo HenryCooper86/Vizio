@@ -144,6 +144,7 @@ describe("pointer wiring", () => {
     expect(container.querySelector("[data-draft]")).toBeNull();
     await userEvent.click(undoBtn());
     expect(wireCount(container)).toBe(before);
+    expect(undoBtn()).toBeDisabled();
   });
 
   it("releasing on empty space cancels", () => {
@@ -677,7 +678,7 @@ describe("cables", () => {
     expect(labels).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("a label over a pin doesn't block wiring", () => {
+  it("a label over a pin lets the pointer through to it", () => {
     const { design: cabled, supply, load } = ported(true);
     const a = portPoint(cabled, { part: supply, port: "usb" })!;
     const b = portPoint(cabled, { part: load, port: "usb" })!;
@@ -688,16 +689,13 @@ describe("cables", () => {
     const third = addPart(cabled, "test-load", { x: mid.x - off.x, y: mid.y - off.y });
     const pin = pinPoint(third.design, { part: third.partId!, pin: "gnd" })!;
     expect(pin).toMatchObject({ x: mid.x, y: mid.y });
-    expect(partBox(third.design.parts[3]).pins.length).toBeGreaterThan(0);
-    const { container, svg } = appSetup(third.design);
+    const { container } = appSetup(third.design);
+    // jsdom has no hit testing, so a drag fired at the pin would pass either
+    // way. What lets the pointer through is pointer-events: none, on the
+    // label and on the layer that holds it.
     const label = container.querySelector("[data-cable-label]")!;
     expect(label).toHaveAttribute("pointer-events", "none");
-    const before = wireCount(container);
-    fireEvent.pointerDown(pinEl(container, third.partId!, "gnd"), ptr(100, 100));
-    fireEvent.pointerMove(svg, ptr(150, 150));
-    fireEvent.pointerMove(pinEl(container, supply, "out"), ptr(200, 200));
-    fireEvent.pointerUp(pinEl(container, supply, "out"), ptr(200, 200));
-    expect(wireCount(container)).toBe(before + 1);
+    expect(container.querySelector('[data-layer="cable-labels"]')).toHaveAttribute("pointer-events", "none");
   });
 
   it("keyboard: Enter on a port, then another, adds a cable", async () => {
@@ -736,18 +734,28 @@ describe("cables", () => {
     await user.keyboard("{Enter}");
     expect(status()).toHaveTextContent(message);
     expect(screen.getByRole("button", { name: "USB-C in port" })).toHaveAttribute("aria-pressed", "false");
-    // Dragging either way: no drop target, nothing added.
-    act(() => (document.activeElement as HTMLElement).blur());
-    fireEvent.pointerDown(portEl(container, supply, "usb"), ptr(100, 100));
+    expect(cableCount(container)).toBe(0);
+    expect(wireCount(container)).toBe(0);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  // Its own tests, so the status holds the message only if the drag set it.
+  it.each([
+    ["a port onto a pin", "supply", "usb", "load", "gnd"],
+    ["a pin onto a port", "supply", "out", "load", "usb"],
+  ] as const)("dragging %s is refused with the message", (_n, from, fromId, to, toId) => {
+    const { design, supply, load } = ported();
+    const ends = { supply, load };
+    const { container, svg } = appSetup(design);
+    const message = "Ports connect to ports, pins to pins.";
+    const el = (side: "supply" | "load", id: string) =>
+      id === "usb" ? portEl(container, ends[side], id) : pinEl(container, ends[side], id);
+    expect(status()).not.toHaveTextContent(message);
+    fireEvent.pointerDown(el(from, fromId), ptr(100, 100));
     fireEvent.pointerMove(svg, ptr(200, 150));
-    fireEvent.pointerMove(pinEl(container, load, "gnd"), ptr(300, 200));
-    expect(pinEl(container, load, "gnd")).not.toHaveAttribute("data-target");
-    fireEvent.pointerUp(pinEl(container, load, "gnd"), ptr(300, 200));
-    fireEvent.pointerDown(pinEl(container, supply, "out"), ptr(100, 100));
-    fireEvent.pointerMove(svg, ptr(200, 150));
-    fireEvent.pointerMove(portEl(container, load, "usb"), ptr(300, 200));
-    expect(portEl(container, load, "usb")).not.toHaveAttribute("data-target");
-    fireEvent.pointerUp(portEl(container, load, "usb"), ptr(300, 200));
+    fireEvent.pointerMove(el(to, toId), ptr(300, 200));
+    expect(el(to, toId)).not.toHaveAttribute("data-target");
+    fireEvent.pointerUp(el(to, toId), ptr(300, 200));
     expect(status()).toHaveTextContent(message);
     expect(cableCount(container)).toBe(0);
     expect(wireCount(container)).toBe(0);

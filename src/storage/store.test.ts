@@ -62,18 +62,18 @@ describe("storage", () => {
   });
 
   it("never touches keys outside the prefix", () => {
-    const s = memory({ "old-app:thing": "1", "other": "2", "c": "3" });
+    const originals: Record<string, string> = { "old-app:thing": "1", "other": "2", "c": "3" };
+    const s = memory({ ...originals });
     const d = newDesign();
     saveDesign(d, s);
     setLastOpened(d.id, s);
     listDesigns(s);
     deleteDesign(d.id, s);
-    expect(s.getItem("old-app:thing")).toBe("1");
-    expect(s.getItem("other")).toBe("2");
-    expect(s.getItem("c")).toBe("3");
-    for (const k of s.data.keys()) {
-      if (!k.startsWith("vizio-maker-v1:")) expect(["old-app:thing", "other", "c"]).toContain(k);
+    // Every key outside the prefix is one of the originals, with its value.
+    for (const [k, v] of s.data.entries()) {
+      if (!k.startsWith("vizio-maker-v1:")) expect(originals[k], k).toBe(v);
     }
+    for (const [k, v] of Object.entries(originals)) expect(s.getItem(k)).toBe(v);
   });
 
   describe("unreadable index", () => {

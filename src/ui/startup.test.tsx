@@ -57,6 +57,30 @@ describe("startup", () => {
     expect(lastOpenedId()).toBeNull();
   });
 
+  it("a shared design never reaches the store: not by timers, pagehide or unmount", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { hash } = await sharedHash();
+      const store = { saveDesign: vi.fn(() => ({ ok: true }) as const) };
+      const { unmount } = render(<App getHash={() => hash} clearHash={vi.fn()} store={store} />);
+      expect(await screen.findByText("You're viewing a shared design.")).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      act(() => {
+        window.dispatchEvent(new Event("pagehide"));
+      });
+      unmount();
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(store.saveDesign).not.toHaveBeenCalled();
+      expect(listDesigns()).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("make my own copy saves a new design and the original id is untouched", async () => {
     const { d, hash } = await sharedHash();
     const clearHash = vi.fn();
@@ -119,6 +143,34 @@ describe("designs dialog", () => {
     await userEvent.clear(field);
     await userEvent.type(field, "Bot{Enter}");
     expect(listDesigns().map((d) => d.name)).toContain("Bot");
+  });
+
+  it("Escape in the rename field cancels the rename and leaves the dialog open", async () => {
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Rename Obstacle-avoiding car" }));
+    const field = screen.getByLabelText("New name");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Nope{Escape}");
+    expect(screen.queryByLabelText("New name")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Designs" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Designs" })).toHaveAttribute("open");
+    expect(within(dlg).getByText("Obstacle-avoiding car")).toBeInTheDocument();
+    expect(listDesigns().map((d) => d.name)).toEqual(["Obstacle-avoiding car"]);
+  });
+
+  it("deleting the open design closes the dialog and puts focus back on Designs", async () => {
+    const other = newDesign("Other");
+    saveDesign(other);
+    render(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Designs" }));
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete Obstacle-avoiding car" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    expect(screen.queryByRole("dialog", { name: "Designs" })).toBeNull();
+    expect(screen.getByLabelText("Design name")).toHaveValue("Other");
+    expect(screen.getByRole("button", { name: "Designs" })).toHaveFocus();
   });
 
   it("imports a JSON file and shows errors inline", async () => {

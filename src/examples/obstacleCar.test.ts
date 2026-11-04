@@ -7,10 +7,6 @@ import { partBox, pinPoint } from "../ui/layout";
 import { obstacleCar } from "./obstacleCar";
 
 describe("obstacleCar", () => {
-  it("has no warnings and no todos", () => {
-    expect(runChecks(obstacleCar())).toEqual([]);
-  });
-
   it("the example still has no warnings and identical pin positions", () => {
     const d = obstacleCar();
     expect(runChecks(d)).toEqual([]);

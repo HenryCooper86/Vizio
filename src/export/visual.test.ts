@@ -58,6 +58,16 @@ describe("summary", () => {
     expect(html).toContain(WARNINGS_FOOTER.replace(/'/g, "&#39;"));
   });
 
+  it("says so when there are no problems and no parts", () => {
+    const html = summaryHtml(newDesign("Empty"));
+    expect(html).toContain("<p>No problems found.</p>");
+    expect(html).toContain("No wires yet.");
+    expect(html).toContain("No boards in this design.");
+    const parts = html.split("<h2>Parts list</h2>")[1];
+    expect(parts).not.toMatch(/<td>/);
+    expect(parts).toContain("0.00");
+  });
+
   it("escapes names", () => {
     const html = summaryHtml(renameDesign(sample("<script>alert(1)</script>"), "<img src=x onerror=1>"));
     expect(html).not.toContain("<script>alert");

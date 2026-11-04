@@ -7,6 +7,9 @@ import type { Net, PowerState } from "./nets";
 import { setTestParts } from "../parts/catalog";
 import {
   TEST_GMSL_CAMERA,
+  TEST_HUB,
+  TEST_LOAD,
+  TEST_SUPPLY,
   builder as portBuilder,
   installTestPorts,
   removeTestPorts,
@@ -305,6 +308,19 @@ describe("analyzePower", () => {
     expect(voltsOn(nets, power, ref(a, "5v"))).toBeUndefined();
   });
 
+  it("terminates on two rails each powering the other", () => {
+    const b = builder();
+    const a = b.add("esp32-devkitc", { usb: false });
+    const c = b.add("esp32-devkitc", { usb: false });
+    b.wire([a, "5v"], [c, "5v"]);
+    b.wire([a, "3v3"], [c, "3v3"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(a)).toBe(false);
+    expect(power.poweredParts.has(c)).toBe(false);
+    expect(voltsOn(nets, power, ref(a, "5v"))).toBeUndefined();
+    expect(voltsOn(nets, power, ref(a, "3v3"))).toBeUndefined();
+  });
+
   it("a board powered elsewhere feeds a board powered only by its rail", () => {
     const b = builder();
     const a = b.add("arduino-uno-r3");
@@ -425,6 +441,65 @@ describe("cables", () => {
     expect(vbus.wireIds).toEqual([c]);
     const out = nets.find((n) => n.pins.some((p) => p.ref.pin === "out"))!;
     expect(out.wireIds).toEqual([w]);
+  });
+
+  // B10: a cable that names a missing part or port, or whose ports share no
+  // line, joins nothing.
+  describe("ignored cables", () => {
+    function rig() {
+      const b = portBuilder();
+      const s = b.add("test-supply");
+      const l = b.add("test-load");
+      const h = b.add("test-hub");
+      return { b, s, l, h };
+    }
+    const withCable = (d: Design, a: { part: string; port: string }, b: { part: string; port: string }): Design => ({
+      ...d,
+      cables: [...d.cables, { id: "k1", a, b }],
+    });
+
+    it("a cable to a missing part adds nothing", () => {
+      const { b, s } = rig();
+      const none = buildNets(b.design);
+      const d = withCable(b.design, { part: s, port: "usb" }, { part: "ghost", port: "usb" });
+      expect(buildNets(d)).toEqual(none);
+    });
+
+    it("a cable to a missing port adds nothing", () => {
+      const { b, s, l } = rig();
+      const none = buildNets(b.design);
+      const d = withCable(b.design, { part: s, port: "usb" }, { part: l, port: "ghost" });
+      expect(buildNets(d)).toEqual(none);
+    });
+
+    it("a line that only one side has adds nothing", () => {
+      // The hub's ports have no lines at all, so no line is on both sides.
+      const { b, s, h } = rig();
+      const none = buildNets(b.design);
+      const d = withCable(b.design, { part: s, port: "usb" }, { part: h, port: "a" });
+      expect(buildNets(d)).toEqual(none);
+    });
+
+    it("lists a net's wires before its cables", () => {
+      // The load ties its header GND to its USB-C ground line, so a wire to
+      // that GND and a cable to the supply are on one net.
+      const tied = { ...TEST_LOAD, id: "test-tied-load", ties: [["gnd", "usb-gnd"]] };
+      setTestParts([TEST_SUPPLY, tied, TEST_HUB]);
+      try {
+        const b = portBuilder();
+        const s = b.add("test-supply");
+        const l = b.add("test-tied-load");
+        const h = b.add("test-hub");
+        const c = b.cable([s, "usb"], [l, "usb"]); // the cable is added first
+        const w = b.wire([l, "gnd"], [h, "gnd"]);
+        const nets = buildNets(b.design);
+        const net = nets.find((n) => n.pins.some((p) => pinKey(p.ref) === `${l}:gnd`))!;
+        expect(net.pins.map((p) => pinKey(p.ref))).toContain(`${s}:usb-gnd`);
+        expect(net.wireIds).toEqual([w, c]);
+      } finally {
+        installTestPorts();
+      }
+    });
   });
 });
 

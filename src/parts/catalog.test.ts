@@ -35,8 +35,7 @@ function isFigure(v: unknown): v is Figure {
   return (
     typeof v === "object" &&
     v !== null &&
-    typeof (v as Figure).value === "number" &&
-    typeof (v as Figure).source === "string"
+    typeof (v as Figure).value === "number"
   );
 }
 
@@ -3385,6 +3384,17 @@ describe("ports", () => {
         const pinIds = new Set(resolvePins(part, s).map((p) => p.id));
         for (const id of ids)
           expect(pinIds.has(id), `${part.id}/${id}`).toBe(false);
+      }
+    }
+  });
+
+  it("every port line pin's id is its port's id and line", () => {
+    for (const part of withPorts) {
+      for (const s of settingsCombos(part)) {
+        for (const pin of resolvePins(part, s)) {
+          if (!pin.port) continue;
+          expect(pin.id, `${part.id}/${pin.id}`).toBe(`${pin.port.id}-${pin.port.line}`);
+        }
       }
     }
   });

@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getPart } from "../parts/catalog";
+import { cableTypeFor } from "../parts/ports";
 import { defaultSettings } from "../parts/types";
 import {
   addCable, addPart, addWire, deleteCable, deletePart, deleteWire, duplicatePart, movePart,
   renameDesign, renamePart, setPrice, setSetting,
 } from "./commands";
 import { newDesign, parseDesign } from "./schema";
-import { MAX_CABLES, MAX_PARTS, MAX_WIRES } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, type Design } from "./types";
 import { createHistory, record, undo } from "./history";
 import { installTestPorts, removeTestPorts } from "../checks/testing";
 import { withParts, withWires } from "../test/limits";
@@ -221,15 +222,28 @@ describe("cables", () => {
   });
 
   it("addCable at the limit", () => {
-    const { d, supply, load } = rig();
-    const full = {
-      ...d,
-      cables: Array.from({ length: MAX_CABLES }, (_, i) => ({
-        id: `pad-c-${i}`,
-        a: { part: `pad-a-${i}`, port: "usb" },
-        b: { part: `pad-b-${i}`, port: "usb" },
-      })),
-    };
+    // Real cables between real hub ports (4 ports per hub), so the design is valid.
+    const base = rig();
+    const { supply, load } = base;
+    let d = base.d;
+    const hubs = MAX_CABLES / 2;
+    const ids: string[] = [];
+    for (let i = 0; i < hubs; i++) {
+      const r = addPart(d, "test-hub", at);
+      d = r.design;
+      ids.push(r.partId!);
+    }
+    // A cable may not join a part to itself, so pair the hubs instead.
+    const cables: Design["cables"] = [];
+    for (let i = 0; i < ids.length; i += 2) {
+      cables.push({ id: `pad-${i}-1`, a: { part: ids[i], port: "a" }, b: { part: ids[i + 1], port: "a" } });
+      cables.push({ id: `pad-${i}-2`, a: { part: ids[i], port: "b" }, b: { part: ids[i + 1], port: "b" } });
+      cables.push({ id: `pad-${i}-3`, a: { part: ids[i], port: "c" }, b: { part: ids[i + 1], port: "c" } });
+      cables.push({ id: `pad-${i}-4`, a: { part: ids[i], port: "d" }, b: { part: ids[i + 1], port: "d" } });
+    }
+    const full = { ...d, cables: cables.slice(0, MAX_CABLES) };
+    expect(full.cables).toHaveLength(MAX_CABLES);
+    expect(() => parseDesign(JSON.parse(JSON.stringify(full)))).not.toThrow();
     const r = addCable(full, { part: supply, port: "usb" }, { part: load, port: "usb" });
     expect(r.cableId).toBeNull();
     expect(r.atLimit).toBe(true);
@@ -237,9 +251,17 @@ describe("cables", () => {
   });
 
   it("addCable allows a plug that does not fit", () => {
-    const { d, supply, load } = rig();
-    // no cable type joins these yet is not a reason to refuse: warnings never block
-    expect(addCable(d, { part: supply, port: "usb" }, { part: load, port: "usb" }).cableId).not.toBeNull();
+    let d = newDesign();
+    const board = addPart(d, "test-board", at);
+    const cam = addPart(board.design, "test-camera", at);
+    d = cam.design;
+    // csi-22 to csi-15: no cable type joins them, and warnings never block.
+    const a = getPart("test-board")!.ports!.find((p) => p.id === "cam0")!;
+    const b = getPart("test-camera")!.ports!.find((p) => p.id === "cam")!;
+    expect(cableTypeFor(a.type, b.type)).toBeUndefined();
+    const r = addCable(d, { part: board.partId!, port: "cam0" }, { part: cam.partId!, port: "cam" });
+    expect(r.cableId).not.toBeNull();
+    expect(r.design.cables).toHaveLength(1);
   });
 
   it("deletePart removes its cables, and undo restores both", () => {

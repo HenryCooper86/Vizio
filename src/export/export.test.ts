@@ -3,6 +3,7 @@ import { renamePart } from "../design/commands";
 import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
 import { designJson, importDesignJson } from "./json";
 import { partsListCsv, pinTableCsv } from "./csv";
+import { setTestCableTypes } from "../parts/ports";
 
 function withSonarNamed(name: string) {
   const b = builder();
@@ -29,6 +30,9 @@ describe("csv", () => {
 
   it("writes headers, CRLF and a total row", () => {
     const d = withSonarNamed("Sonar");
+    // Every line break is CRLF: no bare LF in either file.
+    expect(pinTableCsv(d)).not.toMatch(/[^\r]\n/);
+    expect(partsListCsv(d)).not.toMatch(/[^\r]\n/);
     const pins = pinTableCsv(d).split("\r\n");
     expect(pins[0]).toBe("From,To,Type");
     expect(pins[1].endsWith(",signal")).toBe(true);
@@ -45,6 +49,13 @@ describe("json", () => {
     expect(back.id).not.toBe(d.id);
     expect(back.name).toBe(d.name);
     expect(back.parts).toEqual(d.parts);
+  });
+
+  it("accepts a file of exactly 5,000,000 characters", () => {
+    const json = designJson(withSonarNamed("Sonar"));
+    const padded = json + " ".repeat(5_000_000 - json.length);
+    expect(padded).toHaveLength(5_000_000);
+    expect(importDesignJson(padded).name).toBe("Untitled robot");
   });
 
   it("rejects bad json", () => {
@@ -65,5 +76,16 @@ describe("csv with cables", () => {
     b.cable([cam, "cam"], [board, "cam1"]);
     expect(pinTableCsv(b.design).split("\r\n")[1]).toBe("Test camera Camera ribbon,Test board CAM 1,Test csi-15 cable");
     expect(partsListCsv(b.design)).toContain("Test csi-15 cable,1,2.50,2.50");
+  });
+
+  // partsList reads CATALOG for parts, so the one name a test can set is a
+  // cable type's (setTestCableTypes).
+  it("neutralizes formulas in the parts list", () => {
+    setTestCableTypes([{ id: "test-csi-15", name: "=cmd", ends: ["csi-15", "csi-15"], priceUsd: 2.5, inBoxWith: [], sources: ["https://example.com/test-fixture"] }]);
+    const b = builder();
+    const board = b.add("test-board");
+    const cam = b.add("test-camera");
+    b.cable([cam, "cam"], [board, "cam1"]);
+    expect(partsListCsv(b.design)).toContain(`"'=cmd",1,2.50,2.50`);
   });
 });

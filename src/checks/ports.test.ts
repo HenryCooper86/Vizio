@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { CATALOG, getPart, setTestParts } from "../parts/catalog";
-import { CABLE_TYPES, setTestCableTypes } from "../parts/ports";
 import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { runChecks } from "./index";
@@ -13,10 +12,7 @@ import {
   TEST_BRIDGE,
   TEST_CAMERA,
   TEST_BENCH_SUPPLY,
-  TEST_GMSL_CAMERA,
   TEST_HUB_CSI,
-  TEST_S100_CABLES,
-  TEST_S100_MIPI_CAMERA,
   builder,
   installTestPorts,
   removeTestPorts,
@@ -666,19 +662,19 @@ describe("the RDK X3 Camera Adapter", () => {
   it("the adapter isn't named for a camera its maker made for other boards", () => {
     // The RDK X5 camera and the stereo camera are made for the RDK X5 only;
     // the RDK X3 cameras would need the adapter backwards on the RDK X5.
-    const cases: [string, string, string, string][] = [
-      ["rdk-x3", "rdk-x5-camera-rs800w", "cam", "cam"],
-      ["rdk-x3", "rdk-stereo-camera", "j1", "cam"],
-      ["rdk-x5", "rdk-x3-camera-rs400w", "cam", "cam1"],
-      ["rdk-x5", "rdk-x3-camera-rs800w", "cam", "cam1"],
+    const cases: [string, string, string, string, string][] = [
+      ["rdk-x3", "rdk-x5-camera-rs800w", "cam", "cam", "Plug it into a 15-pin CSI camera connector instead."],
+      ["rdk-x3", "rdk-stereo-camera", "j1", "cam", "Plug it into a 22-pin CSI camera connector instead."],
+      ["rdk-x5", "rdk-x3-camera-rs400w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead."],
+      ["rdk-x5", "rdk-x3-camera-rs800w", "cam", "cam1", "Plug it into a 24-pin CSI camera connector instead."],
     ];
-    for (const [board, camera, camPort, boardPort] of cases) {
+    for (const [board, camera, camPort, boardPort, fix] of cases) {
       const b = builder();
       const brd = b.add(board);
       const cam = b.add(camera);
       b.cable([cam, camPort], [brd, boardPort]);
       const [w] = plugFit(b.design);
-      expect(w.fix, `${camera} on ${board}`).not.toMatch(/Adapter/);
+      expect(w.fix, `${camera} on ${board}`).toBe(fix);
     }
   });
 
@@ -687,6 +683,18 @@ describe("the RDK X3 Camera Adapter", () => {
     const mod = b.add("rdk-x3-module");
     const cam = b.add("pi-camera-module-3");
     b.cable([cam, "cam"], [mod, "cam1"]);
+    const [w] = plugFit(b.design);
+    expect(w.fix).toBe(
+      "Plug it into a 15-pin CSI camera connector instead, like RDK X3 Module's CAM0.",
+    );
+  });
+
+  // The board end is cable.a here, so the free socket comes from the other branch.
+  it("with the board's end first, a Pi camera is still pointed to a 15-pin socket", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module");
+    const cam = b.add("pi-camera-module-3");
+    b.cable([mod, "cam1"], [cam, "cam"]);
     const [w] = plugFit(b.design);
     expect(w.fix).toBe(
       "Plug it into a 15-pin CSI camera connector instead, like RDK X3 Module's CAM0.",
@@ -1546,15 +1554,15 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
 });
 
 describe("the RDK S100 Camera Expansion Board", () => {
-  // The real cable types plus stand-ins for the cameras' cables, and
-  // stand-in cameras, until the catalog has the IMX219 and the D457.
-  beforeAll(() => {
-    setTestParts([TEST_GMSL_CAMERA, TEST_S100_MIPI_CAMERA]);
-    setTestCableTypes([...CABLE_TYPES, ...TEST_S100_CABLES]);
-  });
+  // Real parts and cables only: the IMX219 and the D457 stand for the two
+  // kinds of camera. (The S100's 12 V budget needs more than 700 mA, which
+  // three D457s give.)
+  beforeAll(removeTestPorts);
   afterAll(installTestPorts);
 
   const BOARD = "rdk-s100-camera-board";
+  const IMX219 = "yahboom-imx219-camera";
+  const D457 = "realsense-d457";
 
   function mounted() {
     const b = builder();
@@ -1602,8 +1610,8 @@ describe("the RDK S100 Camera Expansion Board", () => {
   // 24PIN unplugged. Never "no problems".
   it("a camera on an unmounted camera board: one todo per part, the camera's pointing to J2000", () => {
     for (const [type, port] of [
-      [TEST_S100_MIPI_CAMERA.id, "cam0"],
-      [TEST_GMSL_CAMERA.id, "gmsl1"],
+      [IMX219, "cam0"],
+      [D457, "gmsl1"],
     ]) {
       const b = builder();
       const board = b.add(BOARD);
@@ -1632,8 +1640,8 @@ describe("the RDK S100 Camera Expansion Board", () => {
 
   it("a MIPI and a GMSL camera on the mounted board: no warnings", () => {
     const { b, board } = mounted();
-    const mipi = b.add(TEST_S100_MIPI_CAMERA.id);
-    const gmsl = b.add(TEST_GMSL_CAMERA.id);
+    const mipi = b.add(IMX219);
+    const gmsl = b.add(D457);
     b.cable([mipi, "cam"], [board, "cam1"]);
     b.cable([gmsl, "gmsl"], [board, "gmsl3"]);
     expect(runChecks(b.design)).toEqual([]);
@@ -1641,12 +1649,12 @@ describe("the RDK S100 Camera Expansion Board", () => {
     for (const p of [mipi, gmsl]) expect(state.poweredParts.has(p)).toBe(true);
   });
 
-  // Spec success test 4: two 400 mA stand-ins are 800 mA, over the board's
-  // 700 mA from J25.
+  // Spec success test 4: three D457s (300 mA each) are 900 mA, over the
+  // board's 700 mA from J25.
   function overBudget() {
     const m = mounted();
-    const cams = [1, 2].map((n) => {
-      const cam = m.b.add(TEST_GMSL_CAMERA.id);
+    const cams = [1, 2, 3].map((n) => {
+      const cam = m.b.add(D457);
       m.b.cable([cam, "gmsl"], [m.board, `gmsl${n}`]);
       return cam;
     });
@@ -1659,7 +1667,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
       expect.objectContaining({
         rule: "too-much-current",
         severity: "problem",
-        what: "Test GMSL camera's GMSL 12V and Test GMSL camera 2's GMSL 12V can draw up to 800 mA together, more than RDK S100 Camera Expansion Board's GMSL 1 12V can supply.",
+        what: "3 parts on RDK S100 Camera Expansion Board's GMSL 1 12V can draw up to 900 mA together, more than it can supply.",
         why: "RDK S100 Camera Expansion Board's GMSL 1 12V can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
         fix: "Plug a 12 V supply into RDK S100 Camera Expansion Board's DC jack.",
         parts: [board, ...cams],
@@ -1680,7 +1688,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
   // they never get "Power RDK S100 first".
   it("a lead between the S100's DC jack and the board's DC jack: one plug-fit warning, and the GMSL stays fed from J25", () => {
     const { b, s100, board } = mounted();
-    const cam = b.add(TEST_GMSL_CAMERA.id);
+    const cam = b.add(D457);
     b.cable([cam, "gmsl"], [board, "gmsl1"]);
     const lead = b.cable([s100, "jack"], [board, "jack"]);
     expect(runChecks(b.design)).toEqual([
@@ -1713,7 +1721,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
 
   it("a supply in the board's jack still takes the GMSL feed over from J25", () => {
     const { b, board } = mounted();
-    const cam = b.add(TEST_GMSL_CAMERA.id);
+    const cam = b.add(D457);
     b.cable([cam, "gmsl"], [board, "gmsl1"]);
     const psu = b.add("dc-power-supply-12v");
     b.cable([psu, "dc"], [board, "jack"]);
@@ -1916,22 +1924,6 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     expect(runChecks(b.design)).toEqual([]);
     const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
     expect([cable.qty, cable.lineUsd]).toEqual([1, 39]);
-  });
-
-  // Spec success test 4 with real cameras: three D457s draw 900 mA.
-  it("three D457s draw 900 mA, over the board's 700 mA: one too-much-current warning", () => {
-    const { b, board, cams } = withD457s(3);
-    expect(runChecks(b.design)).toEqual([
-      expect.objectContaining({
-        rule: "too-much-current",
-        severity: "problem",
-        what: "3 parts on RDK S100 Camera Expansion Board's GMSL 1 12V can draw up to 900 mA together, more than it can supply.",
-        why: "RDK S100 Camera Expansion Board's GMSL 1 12V can supply only 700 mA, and drawing more can make parts reset or damage RDK S100 Camera Expansion Board.",
-        fix: "Plug a 12 V supply into RDK S100 Camera Expansion Board's DC jack.",
-        parts: [board, ...cams],
-        estimate: false,
-      }),
-    ]);
   });
 
   it("four D457s with a 12 V supply in the board's jack: no warnings, one Seeed cable", () => {

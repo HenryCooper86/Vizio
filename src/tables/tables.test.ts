@@ -30,6 +30,50 @@ describe("pinTable", () => {
     ]);
   });
 
+  it("the board placed first is the from end of a board-to-board wire, whichever way it was drawn", () => {
+    for (const flip of [false, true]) {
+      const b = builder();
+      const uno = b.add("arduino-uno-r3");
+      const esp = b.add("esp32-devkitc");
+      if (flip) b.wire([esp, "gnd1"], [uno, "gnd1"]);
+      else b.wire([uno, "gnd1"], [esp, "gnd1"]);
+      const [row] = pinTable(b.design);
+      expect(row.from.startsWith("Arduino Uno R3 · "), String(flip)).toBe(true);
+      expect(row.to.startsWith("ESP32 DevKitC"), String(flip)).toBe(true);
+    }
+    // Place the ESP32 first and it becomes the from end.
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const uno = b.add("arduino-uno-r3");
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    expect(pinTable(b.design)[0].from.startsWith("ESP32 DevKitC")).toBe(true);
+  });
+
+  it("rows of wires with no board end sort by from, then to", () => {
+    const b = builder();
+    const sonar = b.add("hc-sr04");
+    const servo = b.add("sg90");
+    b.wire([servo, "vplus"], [sonar, "vcc"]); // from "SG90…" is last
+    b.wire([sonar, "trig"], [servo, "signal"]);
+    b.wire([sonar, "echo"], [servo, "signal"]);
+    b.wire([sonar, "echo"], [servo, "gnd"]);
+    const rows = pinTable(b.design);
+    const key = rows.map((r) => `${r.from} -> ${r.to}`);
+    expect(key).toEqual([...key].sort());
+    expect(rows.map((r) => r.from.split(" · ")[1])).toEqual(["Echo", "Echo", "Trig", "V+"]);
+    expect(rows[0].to.split(" · ")[1] < rows[1].to.split(" · ")[1]).toBe(true);
+  });
+
+  it("a wire with a power-in end and a signal end is typed power", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const servo = b.add("sg90");
+    const id = b.wire([servo, "vplus"], [uno, "d9"]);
+    const w = b.design.wires.find((x) => x.id === id)!;
+    expect(wireType(b.design, w)).toBe("power");
+    expect(pinTable(b.design)[0].type).toBe("power");
+  });
+
   it("ground wire typed ground", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

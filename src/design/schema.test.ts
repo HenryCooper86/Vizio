@@ -25,6 +25,8 @@ describe("parseDesign", () => {
     ["duplicate wire ids", (d) => { d.wires.push({ ...d.wires[0] }); return d; }],
     ["schema 3", (d) => { d.schema = 3; return d; }],
     ["non-finite x (null)", (d) => { d.parts[0].x = null; return d; }],
+    ["non-finite x (Infinity)", (d) => { d.parts[0].x = Infinity; return d; }],
+    ["a bare number as the root", () => 5],
     ["null input", () => null],
     ["string input", () => "x"],
   ];
@@ -47,6 +49,23 @@ describe("parseDesign", () => {
     expect(out.name).toHaveLength(60);
     expect(out.parts[0].name).toHaveLength(60);
     expect(out.parts[0].settings).toEqual({ usb: true });
+  });
+
+  // A22: a known setting with a value of the wrong type or range resets to its default.
+  it("resets a known setting with a bad value to its default", () => {
+    const d = clone();
+    d.parts[0].settings = { usb: "yes" };
+    d.parts.push({ id: "buck", type: "lm2596", name: "Buck", x: 9, y: 9, settings: { outVolts: 99 } });
+    const out = parseDesign(d);
+    expect(out.parts[0].settings).toEqual({ usb: true });
+    expect(out.parts[2].settings).toEqual({ outVolts: 5 });
+  });
+
+  // B22: prices keep part ids and cable type ids, and drop anything else.
+  it("keeps prices for cable type ids and drops unknown ones", () => {
+    const d = clone();
+    d.prices = { "pi-5-camera-cable": 2, "warp-core": 9 };
+    expect(parseDesign(d).prices).toEqual({ "pi-5-camera-cable": 2 });
   });
 
   // I10: lower caps, and wires that do nothing are dropped on load.
@@ -112,11 +131,10 @@ describe("cables", () => {
   });
 
   const bad: [string, (x: ReturnType<typeof cabled>) => void][] = [
-    ["duplicate cable ids", ({ d, s, l2 }) => {
+    ["duplicate cable ids", ({ d }) => {
       // Fresh ports on a new hub, so only the repeated id is wrong.
       d.parts.push({ id: "h", type: "test-hub", name: "Hub", x: 0, y: 0, settings: {} });
       d.cables.push({ id: "k1", a: { part: "h", port: "a" }, b: { part: "h", port: "b" } });
-      void s; void l2;
     }],
     ["a cable id equal to a wire id", ({ d }) => { d.wires = [{ id: "k1", a: { part: d.parts[0].id, pin: "out" }, b: { part: d.parts[1].id, pin: "gnd" } }]; }],
     ["a cable to an unknown part", ({ d }) => { d.cables[0].b.part = "nope"; }],

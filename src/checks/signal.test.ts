@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addWire, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
 import { runChecks } from "./index";
-import { builder } from "./testing";
+import { setTestParts } from "../parts/catalog";
+import { portLine } from "../parts/ports";
+import type { PartDef } from "../parts/types";
+import { builder, installTestPorts, removeTestPorts } from "./testing";
 import type { Warning } from "./types";
 
 const ofRule = (d: Design, rule: Warning["rule"]) =>
@@ -855,8 +858,11 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     const esp = b.add("esp32-devkitc");
     const lidar = b.add("ld19-lidar");
     b.wire([lidar, "tx"], [esp, "gpio6"]);
-    const [rx] = ofRule(b.design, "pin-capability");
-    expect(rx.what).toContain("used by the board itself");
+    const found = ofRule(b.design, "pin-capability");
+    expect(found.map((w) => w.what)).toEqual([
+      "CLK (GPIO6) on ESP32 DevKitC is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+    ]);
+    const [rx] = found;
     expect(rx.fix).toBe(
       "Move the wire to a serial RX pin, such as RX (GPIO3), IO4, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
     );
@@ -864,10 +870,14 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
 
   it("a serial fix on an ESP32-S3 suggests the default UART pins first", () => {
     // GPIO35 belongs to the N16R8's octal PSRAM.
-    const [p] = ofRule(
+    const found = ofRule(
       adapterOn("esp32-s3-devkitc-1", "gpio35", "gpio18"),
       "pin-capability",
     );
+    expect(found.map((w) => w.what)).toEqual([
+      "GPIO35 on ESP32-S3-DevKitC-1 is used by the board itself (for example flash memory or reset) — don't connect parts to it.",
+    ]);
+    const [p] = found;
     expect(p.fix).toBe(
       "Move the wire to a serial TX pin, such as TX (GPIO43), GPIO11, GPIO12, GPIO13, GPIO14 or GPIO15.",
     );
@@ -1049,8 +1059,54 @@ describe("warning copy", () => {
         expect(text.length).toBeLessThanOrEqual(160);
         expect(text).toMatch(/^[A-Z0-9].*\.$/);
       }
-      expect(w.wires.length).toBeGreaterThan(0);
+      // A todo about an unwired part has no wires; a problem always has some.
+      if (w.severity === "problem") expect(w.wires.length).toBeGreaterThan(0);
       expect(w.parts.length).toBeGreaterThan(0);
     }
+  });
+});
+
+// B30: the fix for a power-in wired to a reserved pin offers a header supply
+// pin, never a port's line. The fixture lists its USB-C VBUS line first, so a
+// lookup that forgot to skip port lines would name it.
+describe("pin-capability: a reserved pin's fix skips port lines", () => {
+  const SRC = "https://example.com/test-fixture";
+  const fig = (value: number) => ({ value, source: SRC });
+  const base = { category: "Boards" as const, keywords: [], priceUsd: 0, sources: [SRC] };
+  const BOARD: PartDef = {
+    ...base,
+    id: "test-port-first",
+    name: "Port-first board",
+    description: "Test fixture: a USB-C port before its header pins.",
+    pins: [
+      portLine("usb", "vbus", "VBUS", "power-out", { volts: fig(5), maxVolts: fig(5), maxCurrentMa: fig(500) }),
+      portLine("usb", "gnd", "GND", "ground"),
+      { id: "rsv", label: "RSV", kind: "reserved", group: "header", side: "left" },
+      { id: "v5", label: "5V", kind: "power-out", group: "header", side: "left", volts: fig(5), maxVolts: fig(5), maxCurrentMa: fig(500) },
+      { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+    ],
+    ports: [{ id: "usb", label: "USB-C", type: "usb-c" }],
+  };
+  const SINK: PartDef = {
+    ...base,
+    id: "test-5v-sink",
+    name: "5 V sink",
+    category: "Helpers",
+    description: "Test fixture: a 5 V input.",
+    pins: [
+      { id: "vin", label: "VIN", kind: "power-in", group: "header", side: "left", minInVolts: fig(4.5), maxInVolts: fig(5.5), powersPart: true },
+      { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+    ],
+  };
+  beforeAll(() => setTestParts([BOARD, SINK]));
+  afterAll(installTestPorts);
+
+  it("names the header 5V pin, not VBUS", () => {
+    const b = builder();
+    const board = b.add(BOARD.id);
+    const sink = b.add(SINK.id);
+    b.wire([sink, "vin"], [board, "rsv"]);
+    const w = runChecks(b.design).find((x) => x.rule === "pin-capability");
+    expect(w?.fix).toBe("Move the wire to 5V.");
   });
 });

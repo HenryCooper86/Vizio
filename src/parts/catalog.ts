@@ -81,7 +81,9 @@ export const CATALOG: PartDef[] = [
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production
-// never sets it, so getPart is the catalog lookup alone.
+// never sets it, so getPart is the catalog lookup alone. Only getPart and
+// allParts see these parts; searchParts, partsList (src/tables) and
+// batteriesFor (src/checks/rules/shared.ts) read CATALOG alone.
 let testParts: PartDef[] | null = null;
 export function setTestParts(parts: PartDef[] | null): void {
   testParts = parts;
