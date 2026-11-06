@@ -29,6 +29,9 @@ const BOARD_PAGE =
 // Either is under the camera board's "maximum current of 550mA@12V per GMSL
 // camera channel".
 const DRAW: Figure = { value: 300, source: DATASHEET };
+// The same "ICC | Supply Current | FAKRA | 300 | mA" is the only operating
+// figure the datasheet prints for this input (rulings R49).
+const TYPICAL: Figure = { value: 300, source: DATASHEET };
 const MIN_IN: Figure = { value: 10.8, source: DATASHEET };
 const MAX_IN: Figure = { value: 13.2, source: DATASHEET };
 
@@ -72,6 +75,7 @@ export const realsenseD457: PartDef = {
   pins: [
     portLine(PORT.id, "12v", "GMSL 12V", "power-in", {
       drawMa: DRAW,
+      typicalMa: TYPICAL,
       minInVolts: MIN_IN,
       maxInVolts: MAX_IN,
       required: true,

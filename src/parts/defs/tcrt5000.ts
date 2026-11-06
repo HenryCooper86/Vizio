@@ -8,6 +8,9 @@ const MANUAL =
 const VCC_MIN: Figure = { value: 3.3, source: MANUAL };
 const VCC_MAX: Figure = { value: 5, source: MANUAL };
 const VCC_DRAW: Figure = { value: 20, source: MANUAL };
+// "~20 mA" is the only operating figure the manual prints, so it is also the
+// typical one (rulings R49).
+const VCC_TYPICAL: Figure = { value: 20, source: MANUAL };
 
 export const tcrt5000: PartDef = {
   id: "tcrt5000",
@@ -37,6 +40,7 @@ export const tcrt5000: PartDef = {
       minInVolts: VCC_MIN,
       maxInVolts: VCC_MAX,
       drawMa: VCC_DRAW,
+      typicalMa: VCC_TYPICAL,
       required: true,
     },
     {

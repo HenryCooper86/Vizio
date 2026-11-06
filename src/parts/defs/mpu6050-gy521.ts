@@ -23,6 +23,12 @@ const VCC_MAX: Figure = { value: 5.5, source: PLAYGROUND, estimate: true };
 // DMP are enabled" (MPU-6050), plus the board's power LED: about 10 mA.
 const VCC_DRAW: Figure = { value: 10, source: MPU6050, estimate: true };
 
+// Estimate. The same "3.9mA operating current when all 6 motion sensing axes
+// and the DMP are enabled" (MPU-6050), plus an allowance of about 1 mA for the
+// board's power LED, whose current no document gives (rulings R50):
+//   3.9 + 1 = 4.9, rounded to 5 mA.
+const VCC_TYPICAL: Figure = { value: 5, source: MPU6050, estimate: true };
+
 // SDA and SCL are open-drain: no device drives them high, the board's
 // pull-ups (to 3.3 V, "sometimes 10k and sometimes 2k2", Playground) do. A
 // 5 V board only pulls the lines low, so it can share the bus with a GY-521;
@@ -93,6 +99,7 @@ export const mpu6050Gy521: PartDef = {
       minInVolts: VCC_MIN,
       maxInVolts: VCC_MAX,
       drawMa: VCC_DRAW,
+      typicalMa: VCC_TYPICAL,
       required: true,
     },
     {

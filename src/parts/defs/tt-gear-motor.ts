@@ -11,6 +11,12 @@ const ADAFRUIT = "https://www.adafruit.com/product/3777";
 // used only when a terminal sits on a board's own pins; motor current isn't
 // passed through drivers in v1 (R6).
 const STALL: Figure = { value: 1500, source: ADAFRUIT, estimate: true };
+// "At 6VDC we measured 160mA @ 250 RPM no-load" (Adafruit); the page's
+// Technical Details also print "Continuous No-Load Current: 150mA +/- 10%".
+// Typical means running at the top of the rated range with a light load, and
+// the printed no-load figure at 6 V is the closest the page gives (rulings R44).
+const NO_LOAD: Figure = { value: 160, source: ADAFRUIT };
+
 export const ttGearMotor: PartDef = {
   id: "tt-gear-motor",
   name: "TT gear motor",
@@ -36,6 +42,7 @@ export const ttGearMotor: PartDef = {
       group: "motor",
       side: "left",
       drawMa: STALL,
+      typicalMa: NO_LOAD,
       required: true,
     },
     {
@@ -45,6 +52,7 @@ export const ttGearMotor: PartDef = {
       group: "motor",
       side: "left",
       drawMa: STALL,
+      typicalMa: NO_LOAD,
       required: true,
     },
   ],

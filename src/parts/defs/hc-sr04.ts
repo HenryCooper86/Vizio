@@ -10,6 +10,9 @@ const VCC_MIN: Figure = { value: 4.5, source: DATASHEET, estimate: true };
 const VCC_MAX: Figure = { value: 5.5, source: DATASHEET, estimate: true };
 // "Working Current 15mA" (datasheet).
 const VCC_DRAW: Figure = { value: 15, source: DATASHEET };
+// The same "Working Current 15mA" is the only operating figure printed, so it
+// is also the typical one (rulings R49).
+const VCC_TYPICAL: Figure = { value: 15, source: DATASHEET };
 
 export const hcSr04: PartDef = {
   id: "hc-sr04",
@@ -38,6 +41,7 @@ export const hcSr04: PartDef = {
       minInVolts: VCC_MIN,
       maxInVolts: VCC_MAX,
       drawMa: VCC_DRAW,
+      typicalMa: VCC_TYPICAL,
       required: true,
     },
     // "Trigger Input Signal 10uS TTL pulse" (datasheet). TTL reads 2 V and up

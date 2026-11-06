@@ -12,6 +12,11 @@ const MAX_IN: Figure = { value: 7.2, source: DATASHEET };
 // 900 mA (6V)" is more than an Uno's or ESP32's 5V pin can give.
 const STALL: Figure = { value: 2500, source: DATASHEET };
 
+// Estimate. "Running Current 500 mA – 900 mA (6V)" (datasheet) is the range
+// while the servo runs; no single typical figure is printed. We take the middle:
+//   (500 + 900) / 2 = 700 mA (rulings R45).
+const TYPICAL: Figure = { value: 700, source: DATASHEET, estimate: true };
+
 export const mg996r: PartDef = {
   id: "mg996r",
   name: "MG996R servo",
@@ -47,6 +52,7 @@ export const mg996r: PartDef = {
       minInVolts: MIN_IN,
       maxInVolts: MAX_IN,
       drawMa: STALL,
+      typicalMa: TYPICAL,
       required: true,
     },
     // A hobby-servo pulse input (1–2 ms every 20 ms). No maker figure gives

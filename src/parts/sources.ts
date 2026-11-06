@@ -19,3 +19,14 @@ export const PI_POWER_DOC =
 
 /** An estimate: the Raspberry Pi camera module's typical draw, 250 mA. */
 export const CAMERA_DRAW: Figure = { value: 250, source: PI_POWER_DOC, estimate: true };
+
+/**
+ * An estimate: the same table's "typical current draw" for a Raspberry Pi
+ * camera module, 250 mA, used as the camera's typical figure too. None of the
+ * D-Robotics or Yahboom camera documents print an operating current (rulings R52).
+ */
+export const CAMERA_TYPICAL: Figure = {
+  value: 250,
+  source: PI_POWER_DOC,
+  estimate: true,
+};

@@ -1,6 +1,7 @@
 import { portLine } from "../ports";
 import {
   CAMERA_DRAW,
+  CAMERA_TYPICAL,
   ECB_FX,
   PI_POWER_DOC,
   RDK_ACCESSORIES,
@@ -78,6 +79,7 @@ export const rdkX3CameraRs400w: PartDef = {
       // Pi's "Camera Module | 250 mA" typical draw is assumed for this module
       // too.
       drawMa: CAMERA_DRAW,
+      typicalMa: CAMERA_TYPICAL,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

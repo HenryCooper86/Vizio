@@ -21,6 +21,10 @@ const POWER_DOC =
 // one, so it is marked as an estimate (as the Pi 5's typical board draw is).
 // The product page and brief give no current.
 const DRAW: Figure = { value: 250, source: POWER_DOC, estimate: true };
+// Estimate. The same table's "typical current draw" is already what that
+// figure is, and no document for this camera prints an operating current, so
+// typical is the same 250 mA (rulings R52).
+const TYPICAL: Figure = { value: 250, source: POWER_DOC, estimate: true };
 
 // "All Raspberry Pi cameras use the standard, 15-pin connector" (install
 // page), whose pin 15 is the "3.3 V Supply" from the board and pins 1, 4, 7
@@ -59,6 +63,7 @@ export const piCameraModule3: PartDef = {
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {
       drawMa: DRAW,
+      typicalMa: TYPICAL,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

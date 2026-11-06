@@ -1,6 +1,7 @@
 import { portLine } from "../ports";
 import {
   CAMERA_DRAW,
+  CAMERA_TYPICAL,
   ECB_FX,
   PI_POWER_DOC,
   RDK_ACCESSORIES,
@@ -78,6 +79,7 @@ export const rdkX5CameraRs800w: PartDef = {
       // draw of its camera modules, whose v2 uses the same Sony IMX219 sensor;
       // the same is assumed here.
       drawMa: CAMERA_DRAW,
+      typicalMa: CAMERA_TYPICAL,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

@@ -18,6 +18,13 @@ const HV_MAX: Figure = { value: 10, source: ADAFRUIT };
 const HV_DRAW: Figure = { value: 2, source: ADAFRUIT, estimate: true };
 const LV_DRAW: Figure = { value: 1.3, source: ADAFRUIT, estimate: true };
 
+// Estimate. The figures above assume all four channels held low at once. In
+// use a bus is mostly high, and the pull-ups only conduct while a line is low,
+// so we take one channel low at a time: a quarter of the figures above, 0.5 mA
+// on HV at 5 V and 0.33 mA on LV at 3.3 V (rulings R51).
+const HV_TYPICAL: Figure = { value: 0.5, source: ADAFRUIT, estimate: true };
+const LV_TYPICAL: Figure = { value: 0.33, source: ADAFRUIT, estimate: true };
+
 function channel(side: "hv" | "lv", n: number): PinDef {
   return {
     id: `${side}${n}`,
@@ -60,6 +67,7 @@ export const levelShifterBss138: PartDef = {
       side: "left",
       minInVolts: LV_MIN,
       drawMa: LV_DRAW,
+      typicalMa: LV_TYPICAL,
       required: true,
     },
     {
@@ -82,6 +90,7 @@ export const levelShifterBss138: PartDef = {
       side: "right",
       maxInVolts: HV_MAX,
       drawMa: HV_DRAW,
+      typicalMa: HV_TYPICAL,
       required: true,
     },
     {

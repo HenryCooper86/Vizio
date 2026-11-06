@@ -38,6 +38,16 @@ const VS_MAX_NO_REG: Figure = { value: 35, source: MODULE };
 const VS_DRAW_REG: Figure = { value: 106, source: L298 };
 const VS_DRAW_NO_REG: Figure = { value: 70, source: L298 };
 
+// Typical quiescent currents, from the same table: "IS … Ven = H; Vi = H … typ
+// 50 mA" and "ISS … Ven = H; Vi = L … typ 24 mA". They are the datasheet's
+// typical column for the same worst-case input states as the maxima above, so
+// their sum is the module's typical draw from +12V with the 5V jumper fitted
+// (rulings R47):
+//   50 + 24 = 74 mA.
+const VS_TYPICAL_REG: Figure = { value: 74, source: L298 };
+const VS_TYPICAL_NO_REG: Figure = { value: 50, source: L298 };
+const VSS_TYPICAL: Figure = { value: 24, source: L298 };
+
 // The 78M05 output: "Precision 500 mA regulators" (L78M), 5 V.
 const VOLTS_5V: Figure = { value: 5, source: L78M };
 
@@ -89,8 +99,22 @@ function enable(id: string, label: string, jumpers: boolean): PinDef {
   };
 }
 
+const FROM_VS: NonNullable<PinDef["drawsFrom"]> = {
+  pins: ["vs"],
+  converter: "linear",
+};
+
 function out(id: string, label: string, side: PinDef["side"]): PinDef {
-  return { id, label, kind: "motor-out", group: "motors", side };
+  // Motor current comes from the +12V supply pin, as the datasheet's output
+  // stage runs from VS and passes it on unchanged.
+  return {
+    id,
+    label,
+    kind: "motor-out",
+    group: "motors",
+    side,
+    drawsFrom: FROM_VS,
+  };
 }
 
 // Pins as laid out on the module, heatsink at the top: OUT1/OUT2 on the left
@@ -111,6 +135,7 @@ function l298nPins(s: SettingValues): PinDef[] {
       minInVolts: reg ? VS_MIN_REG : VS_MIN_NO_REG,
       maxInVolts: reg ? VS_MAX_REG : VS_MAX_NO_REG,
       drawMa: reg ? VS_DRAW_REG : VS_DRAW_NO_REG,
+      typicalMa: reg ? VS_TYPICAL_REG : VS_TYPICAL_NO_REG,
       required: true,
     },
     {
@@ -130,6 +155,7 @@ function l298nPins(s: SettingValues): PinDef[] {
           side: "bottom",
           volts: VOLTS_5V,
           maxCurrentMa: BUDGET_5V,
+          drawsFrom: FROM_VS,
         }
       : {
           id: "5v",
@@ -140,6 +166,7 @@ function l298nPins(s: SettingValues): PinDef[] {
           minInVolts: VSS_MIN,
           maxInVolts: VSS_MAX,
           drawMa: VSS_DRAW,
+          typicalMa: VSS_TYPICAL,
           required: true,
         },
     enable("ena", "ENA", jumpers),

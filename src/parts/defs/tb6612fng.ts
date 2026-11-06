@@ -15,11 +15,17 @@ const VM_MAX: Figure = { value: 13.5, source: DATASHEET };
 // draw is tiny. We use a cautious 5 mA.
 const VM_DRAW: Figure = { value: 5, source: DATASHEET, estimate: true };
 
+// Estimate. The datasheet prints no VM current except standby, so there is
+// nothing to lower the figure to: typical stays at the same 5 mA (rulings R48).
+const VM_TYPICAL: Figure = { value: 5, source: DATASHEET, estimate: true };
+
 // "Supply voltage … Vcc … 2.7 … 5.5 V" (Operating Range) and "Icc(5.5V) …
 // max 2.2 mA" (Electrical Characteristics).
 const VCC_MIN: Figure = { value: 2.7, source: DATASHEET };
 const VCC_MAX: Figure = { value: 5.5, source: DATASHEET };
 const VCC_DRAW: Figure = { value: 2.2, source: DATASHEET };
+// "Icc(5.5V) … STBY=Vcc=5.5V, VM=5V … typ 1.5 mA" (Electrical Characteristics).
+const VCC_TYPICAL: Figure = { value: 1.5, source: DATASHEET };
 
 // Control inputs: "VIH … Vcc×0.7 … Vcc+0.2" (datasheet). Their level follows
 // VCC, so they take 5 V signals only when VCC is 5 V; with VCC at 3.3 V a 5 V
@@ -52,7 +58,15 @@ function ground(id: string, side: PinDef["side"]): PinDef {
 }
 
 function out(id: string, label: string): PinDef {
-  return { id, label, kind: "motor-out", group: "motors", side: "right" };
+  // Motor current comes from the VM pin.
+  return {
+    id,
+    label,
+    kind: "motor-out",
+    group: "motors",
+    side: "right",
+    drawsFrom: { pins: ["vm"], converter: "linear" },
+  };
 }
 
 export const tb6612fng: PartDef = {
@@ -100,6 +114,7 @@ export const tb6612fng: PartDef = {
       minInVolts: VM_MIN,
       maxInVolts: VM_MAX,
       drawMa: VM_DRAW,
+      typicalMa: VM_TYPICAL,
       required: true,
     },
     {
@@ -111,6 +126,7 @@ export const tb6612fng: PartDef = {
       minInVolts: VCC_MIN,
       maxInVolts: VCC_MAX,
       drawMa: VCC_DRAW,
+      typicalMa: VCC_TYPICAL,
       required: true,
     },
     ground("gnd1", "right"),

@@ -3794,9 +3794,7 @@ describe("ports", () => {
 // Parts whose power-budget data is not written yet. Tasks 2-4 remove ids;
 // Task 4 deletes this set.
 const PENDING_POWER = new Set<string>(
-  CATALOG.map((p) => p.id).filter(
-    (id) => !["aa-pack-4", "aa-pack-6", "lipo-2s"].includes(id),
-  ),
+  CATALOG.filter((p) => p.category === "Boards").map((p) => p.id),
 );
 
 describe("power budget data", () => {
@@ -3888,6 +3886,77 @@ describe("power budget data", () => {
     }
     const lipo = pinOf("lipo-2s", "plus").usableFraction!;
     expect([lipo.value, lipo.estimate]).toEqual([0.8, true]);
+  });
+
+  it("typical draws of non-board parts are pinned", () => {
+    // [part, pin, settings, value, estimate]
+    const rows: [string, string, SettingValues, number, boolean][] = [
+      ["tt-gear-motor", "m1", {}, 160, false],
+      ["tt-gear-motor", "m2", {}, 160, false],
+      ["sg90", "vplus", {}, 175, true],
+      ["mg996r", "vplus", {}, 700, true],
+      ["sts3215", "bus1-vplus", {}, 180, false],
+      ["sts3215", "bus2-vplus", {}, 180, false],
+      ["l298n", "vs", { reg5v: true }, 74, false],
+      ["l298n", "vs", { reg5v: false }, 50, false],
+      ["l298n", "5v", { reg5v: false }, 24, false],
+      ["tb6612fng", "vm", {}, 5, true],
+      ["tb6612fng", "vcc", {}, 1.5, false],
+      ["hc-sr04", "vcc", {}, 15, false],
+      ["tcrt5000", "vcc", {}, 20, false],
+      ["mpu6050-gy521", "vcc", {}, 5, true],
+      ["ld19-lidar", "p5v", {}, 180, false],
+      ["pi-camera-module-3", "cam-3v3", {}, 250, true],
+      ["rdk-x5-camera-rs800w", "cam-3v3", {}, 250, true],
+      ["rdk-x3-camera-rs400w", "cam-3v3", {}, 250, true],
+      ["rdk-x3-camera-rs800w", "cam-3v3", {}, 250, true],
+      ["rdk-stereo-camera", "j1-3v3", {}, 250, true],
+      ["rdk-stereo-camera", "j2-3v3", {}, 250, true],
+      ["yahboom-imx219-camera", "cam-3v3", {}, 250, true],
+      ["realsense-d457", "gmsl-12v", {}, 300, false],
+      ["lm2596", "in_plus", {}, 5, false],
+      ["level-shifter-bss138", "lv", {}, 0.33, true],
+      ["level-shifter-bss138", "hv", {}, 0.5, true],
+    ];
+    for (const [id, pin, s, value, estimate] of rows) {
+      const f = pinOf(id, pin, s).typicalMa!;
+      expect([f.value, !!f.estimate], `${id} ${pin}`).toEqual([
+        value,
+        estimate,
+      ]);
+    }
+  });
+
+  it("pass-through feeds of non-board parts are pinned", () => {
+    const from = (id: string, pin: string, s: SettingValues = {}) =>
+      pinOf(id, pin, s).drawsFrom;
+    for (const o of ["out1", "out2", "out3", "out4"])
+      expect(from("l298n", o)).toEqual({ pins: ["vs"], converter: "linear" });
+    expect(from("l298n", "5v", { reg5v: true })).toEqual({
+      pins: ["vs"],
+      converter: "linear",
+    });
+    for (const o of ["ao1", "ao2", "bo1", "bo2"])
+      expect(from("tb6612fng", o)).toEqual({
+        pins: ["vm"],
+        converter: "linear",
+      });
+    const lm = from("lm2596", "out_plus")!;
+    expect([lm.pins, lm.converter]).toEqual([["in_plus"], "switching"]);
+    expect([lm.efficiency!.value, lm.efficiency!.estimate]).toEqual([
+      0.73,
+      true,
+    ]);
+    for (const l of ["cam0-3v3", "cam1-3v3"])
+      expect(from("rdk-s100-camera-board", l)).toEqual({
+        pins: ["j25-3v3"],
+        converter: "linear",
+      });
+    for (const n of [1, 2, 3, 4])
+      expect(from("rdk-s100-camera-board", `gmsl${n}-12v`)).toEqual({
+        pins: ["j25-12v", "jack-vplus"],
+        converter: "linear",
+      });
   });
 
   it("every new power figure's source is listed in part.sources", () => {

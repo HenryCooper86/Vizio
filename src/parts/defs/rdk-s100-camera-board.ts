@@ -102,11 +102,17 @@ const GMSL_PER_SOCKET: Figure = { value: 550, source: HW_PAGE };
 // "The adapter rated voltage requirement is 12V" (DC Power Input).
 const JACK_VOLTS: Figure = { value: 12, source: HW_PAGE };
 
+const J2000_3V3 = `${J2000.id}-3v3`;
+const J2000_12V = `${J2000.id}-12v`;
+const JACK_PLUS = `${JACK.id}-vplus`;
+
 function pins(): PinDef[] {
   const cam = (port: PortDef) => [
     portLine(port.id, "3v3", `${port.label} 3V3`, "power-out", {
       volts: CAM_VOLTS,
       maxCurrentMa: CAM_BUDGET,
+      // From the S100's 3.3 V on J2000; nothing else feeds the MIPI sockets.
+      drawsFrom: { pins: [J2000_3V3], converter: "linear" as const },
     }),
     portLine(port.id, "gnd", `${port.label} GND`, "ground"),
   ];
@@ -115,6 +121,12 @@ function pins(): PinDef[] {
       volts: GMSL_VOLTS,
       maxCurrentMa: GMSL_BUDGET,
       lineMaxMa: GMSL_PER_SOCKET,
+      // From J2000's 12 V, or from the DC jack when a supply is plugged in
+      // (see `untilPlugged`); whichever is on the net feeds it.
+      drawsFrom: {
+        pins: [J2000_12V, JACK_PLUS],
+        converter: "linear" as const,
+      },
       untilPlugged: JACK.id,
     }),
     portLine(port.id, "gnd", `${port.label} GND`, "ground"),

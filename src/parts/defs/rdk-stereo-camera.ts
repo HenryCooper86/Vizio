@@ -1,6 +1,7 @@
 import { portLine } from "../ports";
 import {
   CAMERA_DRAW,
+  CAMERA_TYPICAL,
   PI_POWER_DOC,
   RDK_ACCESSORIES,
   RDK_X_DOCS,
@@ -77,6 +78,7 @@ export const rdkStereoCamera: PartDef = {
       // mA" typical draw is assumed for each of the two sensors, one per
       // socket.
       drawMa: CAMERA_DRAW,
+      typicalMa: CAMERA_TYPICAL,
       required: true,
     }),
     portLine(p.id, "gnd", `${p.label} GND`, "ground"),

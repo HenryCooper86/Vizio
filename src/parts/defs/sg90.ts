@@ -23,6 +23,13 @@ const MAX_IN: Figure = { value: 6, source: KJELL };
 //   750 mA × 1.10 = 825 mA.
 const STALL: Figure = { value: 825, source: SPEC_SHEET, estimate: true };
 
+// Estimate. ProtoSupplies prints "10mA (typical)" at idle and "100-250mA" while
+// the servo is commanded to move. A robot's servo spends its time moving under
+// light load, so we take the middle of the moving range:
+//   (100 + 250) / 2 = 175 mA.
+// It is not measured under this robot's load (rulings R45).
+const TYPICAL: Figure = { value: 175, source: PROTOSUPPLIES, estimate: true };
+
 export const sg90: PartDef = {
   id: "sg90",
   name: "SG90 micro servo",
@@ -50,6 +57,7 @@ export const sg90: PartDef = {
       minInVolts: MIN_IN,
       maxInVolts: MAX_IN,
       drawMa: STALL,
+      typicalMa: TYPICAL,
       required: true,
     },
     // A hobby-servo pulse input (1–2 ms every 20 ms). No maker figure gives

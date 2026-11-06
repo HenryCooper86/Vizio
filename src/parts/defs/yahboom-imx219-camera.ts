@@ -1,5 +1,5 @@
 import { portLine } from "../ports";
-import { CAMERA_DRAW, PI_POWER_DOC } from "../sources";
+import { CAMERA_DRAW, CAMERA_TYPICAL, PI_POWER_DOC } from "../sources";
 import type { PartDef, PortDef } from "../types";
 
 // Ruling R9. The RDK S100 Camera Expansion Board's camera table lists
@@ -88,6 +88,7 @@ export const yahboomImx219Camera: PartDef = {
       // modules, whose v2 uses the same Sony IMX219 sensor; the same is assumed
       // here, as for the RDK X5 Camera RS800W.
       drawMa: CAMERA_DRAW,
+      typicalMa: CAMERA_TYPICAL,
       required: true,
     }),
     portLine(PORT.id, "gnd", "GND", "ground"),

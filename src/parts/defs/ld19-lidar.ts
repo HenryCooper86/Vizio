@@ -33,6 +33,9 @@ const P5V_MAX: Figure = { value: 5.5, source: DATASHEET };
 // (datasheet, 2.1). The start-up figure is the worst case the datasheet
 // gives; it has no maximum column for either.
 const P5V_DRAW: Figure = { value: 300, source: DATASHEET };
+// "Working current mA - 180 -" (datasheet, 2.1): the current while it spins
+// and ranges, which is its normal job (rulings R49).
+const P5V_TYPICAL: Figure = { value: 180, source: DATASHEET };
 // "UART high level V 2.9 3.3 3.5" (datasheet, 2.1); "Tx Output LiDAR data
 // output 0V 3.3V 3.5V" (3.1).
 const TX_LOGIC: Figure = { value: 3.3, source: DATASHEET };
@@ -111,6 +114,7 @@ export const ld19Lidar: PartDef = {
       minInVolts: P5V_MIN,
       maxInVolts: P5V_MAX,
       drawMa: P5V_DRAW,
+      typicalMa: P5V_TYPICAL,
       required: true,
     },
   ],

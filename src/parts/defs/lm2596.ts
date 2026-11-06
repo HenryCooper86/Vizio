@@ -25,6 +25,17 @@ function inMin(outVolts: number): Figure {
 // the regulated load is counted on its output.
 const IN_DRAW: Figure = { value: 10, source: LM2596 };
 
+// "Operating quiescent current … typ 5 mA" (TI, same row as the maximum).
+const IN_TYPICAL: Figure = { value: 5, source: LM2596 };
+
+// Estimate. TI prints efficiency only at test points: "η Efficiency … VIN = 12 V,
+// VOUT = 3 V, ILOAD = 3 A … 73%" for the adjustable version, "80%" for the 5 V
+// version at 12 V and 3 A, and "90%" at VIN = 25 V for a higher-output fixed
+// version. A module's output is whatever the trimmer is set to and its load is
+// not known, so we take the lowest figure printed, 0.73, which makes the input
+// current read high rather than low (rulings R53).
+const EFFICIENCY: Figure = { value: 0.73, source: LM2596, estimate: true };
+
 // "continuous current of up to 1.5A … For long-term reliable use, I would not
 // recommend running more than about 1.5A on this module" (ProtoSupplies).
 // The chip is rated 3 A, but the module's small board can't shed that heat.
@@ -42,6 +53,7 @@ function lm2596Pins(s: SettingValues): PinDef[] {
       minInVolts: inMin(outVolts),
       maxInVolts: IN_MAX,
       drawMa: IN_DRAW,
+      typicalMa: IN_TYPICAL,
       required: true,
     },
     {
@@ -62,6 +74,11 @@ function lm2596Pins(s: SettingValues): PinDef[] {
       side: "right",
       volts: { value: outVolts, source: MODULE },
       maxCurrentMa: OUT_BUDGET,
+      drawsFrom: {
+        pins: ["in_plus"],
+        converter: "switching",
+        efficiency: EFFICIENCY,
+      },
       required: true,
     },
     {

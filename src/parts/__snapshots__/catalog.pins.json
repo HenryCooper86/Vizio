@@ -6318,7 +6318,11 @@
             "value": 4.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf",
+            "value": 15
+          }
         },
         {
           "group": "header",
@@ -6360,6 +6364,12 @@
     "pins": {
       "reg5v=false,enJumpers=false": [
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out1",
           "kind": "motor-out",
@@ -6367,6 +6377,12 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out2",
           "kind": "motor-out",
@@ -6392,7 +6408,11 @@
             "value": 7.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 50
+          }
         },
         {
           "group": "power",
@@ -6420,7 +6440,11 @@
             "value": 4.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 24
+          }
         },
         {
           "group": "control",
@@ -6507,6 +6531,12 @@
           "tolerant5V": true
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out3",
           "kind": "motor-out",
@@ -6514,6 +6544,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out4",
           "kind": "motor-out",
@@ -6523,6 +6559,12 @@
       ],
       "reg5v=false,enJumpers=true": [
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out1",
           "kind": "motor-out",
@@ -6530,6 +6572,12 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out2",
           "kind": "motor-out",
@@ -6555,7 +6603,11 @@
             "value": 7.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 50
+          }
         },
         {
           "group": "power",
@@ -6583,7 +6635,11 @@
             "value": 4.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 24
+          }
         },
         {
           "group": "control",
@@ -6662,6 +6718,12 @@
           "tolerant5V": true
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out3",
           "kind": "motor-out",
@@ -6669,6 +6731,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out4",
           "kind": "motor-out",
@@ -6678,6 +6746,12 @@
       ],
       "reg5v=true,enJumpers=false": [
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out1",
           "kind": "motor-out",
@@ -6685,6 +6759,12 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out2",
           "kind": "motor-out",
@@ -6709,7 +6789,11 @@
             "value": 7
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 74
+          }
         },
         {
           "group": "power",
@@ -6720,6 +6804,12 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "power",
           "id": "5v",
           "kind": "power-out",
@@ -6820,6 +6910,12 @@
           "tolerant5V": true
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out3",
           "kind": "motor-out",
@@ -6827,6 +6923,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out4",
           "kind": "motor-out",
@@ -6836,6 +6938,12 @@
       ],
       "reg5v=true,enJumpers=true": [
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out1",
           "kind": "motor-out",
@@ -6843,6 +6951,12 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out2",
           "kind": "motor-out",
@@ -6867,7 +6981,11 @@
             "value": 7
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 74
+          }
         },
         {
           "group": "power",
@@ -6878,6 +6996,12 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "power",
           "id": "5v",
           "kind": "power-out",
@@ -6970,6 +7094,12 @@
           "tolerant5V": true
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out3",
           "kind": "motor-out",
@@ -6977,6 +7107,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vs"
+            ]
+          },
           "group": "motors",
           "id": "out4",
           "kind": "motor-out",
@@ -7049,7 +7185,11 @@
             "value": 4.5
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://botland.com.pl/img/art/inne/21991_Karta%20katalogowa.pdf",
+            "value": 180
+          }
         }
       ]
     },
@@ -7094,7 +7234,12 @@
             "value": 1.8
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/757",
+            "value": 0.33
+          }
         },
         {
           "group": "lv",
@@ -7159,7 +7304,12 @@
             "value": 10
           },
           "required": true,
-          "side": "right"
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.adafruit.com/product/757",
+            "value": 0.5
+          }
         },
         {
           "group": "hv",
@@ -7328,7 +7478,11 @@
             "value": 4.5
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+            "value": 5
+          }
         },
         {
           "group": "input",
@@ -7339,6 +7493,17 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "estimate": true,
+              "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+              "value": 0.73
+            },
+            "pins": [
+              "in_plus"
+            ]
+          },
           "group": "output",
           "id": "out_plus",
           "kind": "power-out",
@@ -7382,7 +7547,11 @@
             "value": 37
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+            "value": 5
+          }
         },
         {
           "group": "input",
@@ -7393,6 +7562,17 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "estimate": true,
+              "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+              "value": 0.73
+            },
+            "pins": [
+              "in_plus"
+            ]
+          },
           "group": "output",
           "id": "out_plus",
           "kind": "power-out",
@@ -7436,7 +7616,11 @@
             "value": 7
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+            "value": 5
+          }
         },
         {
           "group": "input",
@@ -7447,6 +7631,17 @@
           "side": "left"
         },
         {
+          "drawsFrom": {
+            "converter": "switching",
+            "efficiency": {
+              "estimate": true,
+              "source": "https://www.ti.com/lit/ds/symlink/lm2596.pdf",
+              "value": 0.73
+            },
+            "pins": [
+              "in_plus"
+            ]
+          },
           "group": "output",
           "id": "out_plus",
           "kind": "power-out",
@@ -7509,7 +7704,12 @@
             "value": 4.8
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://people.ece.cornell.edu/land/courses/ece4760/FinalProjects/f2017/kmv48_rp625/kmv48_rp625/kmv48_rp625/MG996RTowerPro.pdf",
+            "value": 700
+          }
         },
         {
           "group": "servo",
@@ -7552,7 +7752,12 @@
             "value": 3.3
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-MPU-6000A.pdf",
+            "value": 5
+          }
         },
         {
           "group": "header",
@@ -7666,7 +7871,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -17535,6 +17745,12 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-3v3"
+            ]
+          },
           "group": "port",
           "id": "cam0-3v3",
           "kind": "power-out",
@@ -17565,6 +17781,12 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-3v3"
+            ]
+          },
           "group": "port",
           "id": "cam1-3v3",
           "kind": "power-out",
@@ -17595,6 +17817,13 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-12v",
+              "jack-vplus"
+            ]
+          },
           "group": "port",
           "id": "gmsl1-12v",
           "kind": "power-out",
@@ -17630,6 +17859,13 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-12v",
+              "jack-vplus"
+            ]
+          },
           "group": "port",
           "id": "gmsl2-12v",
           "kind": "power-out",
@@ -17665,6 +17901,13 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-12v",
+              "jack-vplus"
+            ]
+          },
           "group": "port",
           "id": "gmsl3-12v",
           "kind": "power-out",
@@ -17700,6 +17943,13 @@
           "side": "bottom"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "j25-12v",
+              "jack-vplus"
+            ]
+          },
           "group": "port",
           "id": "gmsl4-12v",
           "kind": "power-out",
@@ -17874,7 +18124,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -17902,7 +18157,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -19642,7 +19902,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -19689,7 +19954,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -28033,7 +28303,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",
@@ -28177,7 +28452,11 @@
             "line": "12v"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://realsenseai.com/wp-content/uploads/2025/08/RealSense-D457-Datasheet-Aug_2025.pdf",
+            "value": 300
+          }
         },
         {
           "group": "port",
@@ -28232,7 +28511,12 @@
             "value": 4.8
           },
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://protosupplies.com/product/servo-motor-micro-sg90/",
+            "value": 175
+          }
         },
         {
           "group": "servo",
@@ -28276,7 +28560,11 @@
             "line": "vplus"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 180
+          }
         },
         {
           "group": "port",
@@ -28311,7 +28599,11 @@
             "line": "vplus"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 180
+          }
         },
         {
           "group": "port",
@@ -28469,7 +28761,12 @@
             "value": 4.5
           },
           "required": true,
-          "side": "right"
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+            "value": 5
+          }
         },
         {
           "drawMa": {
@@ -28489,7 +28786,11 @@
             "value": 2.7
           },
           "required": true,
-          "side": "right"
+          "side": "right",
+          "typicalMa": {
+            "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+            "value": 1.5
+          }
         },
         {
           "group": "power",
@@ -28500,6 +28801,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
           "group": "motors",
           "id": "ao1",
           "kind": "motor-out",
@@ -28507,6 +28814,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
           "group": "motors",
           "id": "ao2",
           "kind": "motor-out",
@@ -28514,6 +28827,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
           "group": "motors",
           "id": "bo2",
           "kind": "motor-out",
@@ -28521,6 +28840,12 @@
           "side": "right"
         },
         {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
           "group": "motors",
           "id": "bo1",
           "kind": "motor-out",
@@ -28567,7 +28892,11 @@
             "value": 3.3
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/tcrt5000-ir-reflective-line-follower-sensor-for-arduino-robot-manual",
+            "value": 20
+          }
         },
         {
           "group": "header",
@@ -28618,7 +28947,11 @@
           "kind": "motor-in",
           "label": "M+",
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.adafruit.com/product/3777",
+            "value": 160
+          }
         },
         {
           "drawMa": {
@@ -28631,7 +28964,11 @@
           "kind": "motor-in",
           "label": "M−",
           "required": true,
-          "side": "left"
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.adafruit.com/product/3777",
+            "value": 160
+          }
         }
       ]
     },
@@ -28656,7 +28993,12 @@
             "line": "3v3"
           },
           "required": true,
-          "side": "bottom"
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc",
+            "value": 250
+          }
         },
         {
           "group": "port",

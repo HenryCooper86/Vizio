@@ -28,6 +28,13 @@ const MAX_IN: Figure = { value: 14, source: SPEC };
 // 2.7A@12V" (product page).
 const STALL: Figure = { value: 2700, source: SPEC };
 
+// "Running Current ( no load) 180mA" at the 12 V operating voltage (spec 5-3;
+// "Idle Current (at stopped) 30mA", 5-6, and "Rated Current 900mA" at its
+// 10 kg·cm rated torque, 5-9). A robot arm joint under light load runs between
+// idle and rated, so the printed no-load running figure is taken as typical
+// (rulings R46). Both Vcc lines carry it; they are tied, so it counts once.
+const TYPICAL: Figure = { value: 180, source: SPEC };
+
 // "Connector and Cable | Type 5264-3P", pins "1 GND, 2 Vcc, 3 Signal/TTL"
 // (spec 6-7). The servo has two such sockets, wired straight through, so
 // servos daisy-chain and power runs down the chain. Neither socket is
@@ -48,6 +55,7 @@ const lines = (port: PortDef): PinDef[] => [
     minInVolts: MIN_IN,
     maxInVolts: MAX_IN,
     drawMa: STALL,
+    typicalMa: TYPICAL,
     required: true,
   }),
   portLine(port.id, "gnd", `${port.label} GND`, "ground"),
