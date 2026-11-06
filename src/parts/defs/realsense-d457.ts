@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PortDef } from "../types";
-import { estimatedCny } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Ruling R10. RealSense's D457 datasheet (337029-011, revision 006, August
 // 2025): Table 3-16 "Vision Processor D4 Board Power Requirements" and 3.7.8
@@ -72,7 +72,8 @@ export const realsenseD457: PartDef = {
     "fakra",
   ],
   priceUsd: 599, // RealSense store, $599.00 (see PRICE)
-  priceCny: estimatedCny(599, "Intel RealSense D457 深度相机"),
+  priceCny: estimatedCny(599, "Intel RealSense D457 GMSL"),
+  buy: { url: searchUrl("Intel RealSense D457 GMSL"), shop: SEARCH_SHOP },
   sources: [DATASHEET, BOX, CABLE_LENGTH, PRICE, BOARD_PAGE],
   pins: [
     portLine(PORT.id, "12v", "GMSL 12V", "power-in", {

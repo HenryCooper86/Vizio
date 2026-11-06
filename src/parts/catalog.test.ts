@@ -4155,12 +4155,11 @@ describe("boards and RDK accessories store data", () => {
 
 // Parts and cables outside the boards and RDK accessories (rulings R62-R65):
 // a ¥ figure is a USD x USD_TO_CNY estimate and a Buy link is a JD search,
-// except free items (¥0, no link) and the RealSense D457 (no link, R65).
+// except free items (¥0, no link).
 describe("remaining parts and cables store data", () => {
   const rest = [...CATALOG, ...CABLE_TYPES].filter(
     (x) => !STORE_DONE_BOARDS_RDK.includes(x.id),
   );
-  const NO_LINK = ["realsense-d457"];
 
   it("derives every estimate from priceUsd", () => {
     for (const x of [...CATALOG, ...CABLE_TYPES]) {
@@ -4172,9 +4171,9 @@ describe("remaining parts and cables store data", () => {
     }
   });
 
-  it("paid items link to a JD search, except where R65 says none", () => {
+  it("paid items link to a JD search", () => {
     for (const x of rest) {
-      if (x.priceUsd === 0 || NO_LINK.includes(x.id)) {
+      if (x.priceUsd === 0) {
         expect(x.buy, x.id).toBeUndefined();
         continue;
       }
