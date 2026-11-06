@@ -26,5 +26,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     globals: true,
+    // The UI tests at the part and wire caps take under a second here but
+    // several seconds on CI's two-core runner, past vitest's 5 s default.
+    testTimeout: 30_000,
   },
 });
