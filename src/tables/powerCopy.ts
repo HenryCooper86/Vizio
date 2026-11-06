@@ -1,5 +1,5 @@
 // The power budget's sentences, shared by the Power tab and the summary so
-// they cannot drift apart.
+// they cannot drift apart. ESTIMATE_FOOT is also the parts list footnote.
 
 import { about, ma } from "../checks/rules/shared";
 import { runtimeText, type SupplyBlock } from "./powerBudget";
@@ -8,7 +8,7 @@ export const POWER_EMPTY_DESIGN = "Add a battery or power supply to see the powe
 export const POWER_EMPTY_BLOCK = "Nothing is drawing from this supply yet.";
 export const POWER_SHARED = "Shared, can't tell how they split.";
 export const POWER_LOOP = "Part of this supply's load couldn't be followed (a loop in the wiring).";
-export const POWER_ESTIMATE_FOOT = "* estimate";
+export const ESTIMATE_FOOT = "* estimate";
 
 export const star = (estimate: boolean) => (estimate ? "*" : "");
 

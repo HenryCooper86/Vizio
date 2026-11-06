@@ -15,7 +15,8 @@ function textCell(s: string): string {
   return neutral || /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
-const money = (n: number) => n.toFixed(2);
+const usdCell = (n: number) => n.toFixed(2);
+const cnyCell = (n: number) => String(Math.round(n));
 
 function toCsv(rows: string[][]): string {
   return rows.map((r) => r.join(",")).join("\r\n");
@@ -24,6 +25,7 @@ function toCsv(rows: string[][]): string {
 export function partsListCsv(d: Design, currency: Currency = "usd"): string {
   const { rows, total } = partsList(d, currency);
   const cny = currency === "cny";
+  const money = cny ? cnyCell : usdCell;
   const label = cny ? "¥ RMB" : "USD";
   const link = (r: (typeof rows)[number]) => (r.buy && isShopUrl(r.buy.url) ? textCell(r.buy.url) : "");
   return toCsv([

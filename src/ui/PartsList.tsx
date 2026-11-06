@@ -5,7 +5,7 @@ import { setPrice } from "../design/commands";
 import type { Design } from "../design/types";
 import { isShopUrl } from "../parts/shops";
 import type { Currency } from "../parts/types";
-import { star } from "../tables/powerCopy";
+import { ESTIMATE_FOOT, star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
 import { fieldKeys, useDraft } from "./useDraft";
 
@@ -85,7 +85,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
         </tr>
       </tfoot>
     </table>
-      {anyEstimate && <p className="parts-note">* estimate</p>}
+      {anyEstimate && <p className="parts-note">{ESTIMATE_FOOT}</p>}
     </>
   );
 }
@@ -161,7 +161,10 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
         )}
         {p.readOnly && row.overridden && <span className="edited">edited</span>}
       </td>
-      <td className="num">{fmt.format(row.line)}</td>
+      <td className="num">
+        {fmt.format(row.line)}
+        <Star on={row.estimate} />
+      </td>
       <td>
         {row.buy && isShopUrl(row.buy.url) && (
           <a

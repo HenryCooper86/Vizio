@@ -147,9 +147,9 @@ describe("parts list in either currency", () => {
     expect(head).toBe("Part,Quantity,Unit price (¥ RMB approx.),Line total (¥ RMB approx.),Estimate,Buy link");
     const { rows, total } = partsList(d, "cny");
     rows.forEach((r, i) => {
-      expect(rest[i]).toContain(`,${r.qty},${r.unit.toFixed(2)},${r.line.toFixed(2)},${r.estimate ? "yes" : ""},`);
+      expect(rest[i]).toContain(`,${r.qty},${r.unit},${r.line},${r.estimate ? "yes" : ""},`);
     });
-    expect(rest[rows.length]).toContain(total.toFixed(2));
+    expect(rest[rows.length]).toContain(String(total));
     expect(partsListCsv(d, "cny")).not.toContain("¥,");
   });
 
@@ -166,7 +166,7 @@ describe("parts list in either currency", () => {
     const star = section.match(/<tfoot>.*<\/tfoot>/)![0];
     expect(star).toMatch(/\*<\/th><\/tr>/);
     expect(star).toContain(new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 }).format(total));
-    expect(section).toMatch(/<a href="https:\/\/[^"]+" rel="noopener noreferrer">/);
+    expect(section).toMatch(/<a href="https:\/\/[^"]+" target="_blank" rel="noopener noreferrer">/);
   });
 
   it("summary in USD has links but no estimate note", () => {
@@ -185,3 +185,37 @@ describe("parts list in either currency", () => {
     );
   });
 });
+
+describe("rmb exports", () => {
+  it("writes whole-number yuan cells and unchanged USD cells", () => {
+    const d = obstacleCar();
+    const cny = partsListCsv(d, "cny").split("\r\n");
+    for (const line of cny.slice(1)) {
+      const cells = line.split(",");
+      expect(cells[2] === "" || /^\d+$/.test(cells[2])).toBe(true);
+      expect(cells[3]).toMatch(/^\d+$/);
+    }
+    expect(partsListCsv(d, "usd").split("\r\n")[1]).toMatch(/,\d+\.\d\d,\d+\.\d\d,/);
+  });
+
+  it("summary links open in a new tab without an opener", () => {
+    const html = summaryHtml(obstacleCar(), "cny");
+    const anchors = html.match(/<a [^>]*>/g) ?? [];
+    expect(anchors.length).toBeGreaterThan(0);
+    for (const a of anchors) {
+      expect(a).toContain('target="_blank"');
+      expect(a).toContain('rel="noopener noreferrer"');
+    }
+  });
+
+  it("summary stars an estimated line total and uses the shared footnote", () => {
+    const d = obstacleCar();
+    const { rows } = partsList(d, "cny");
+    const r = rows.find((x) => x.estimate && x.line > 0)!;
+    const html = summaryHtml(d, "cny");
+    const row = html.split("<tr>").find((t) => t.includes('class="num"') && (t.includes(`>${r.name.replace(/&/g, "&amp;")}<`) || t.includes(`>${r.name}<`)))!;
+    const cells = row.split("</td>");
+    expect(cells[3]).toMatch(/\*$/);
+  });
+});
+

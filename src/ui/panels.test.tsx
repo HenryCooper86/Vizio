@@ -535,6 +535,69 @@ describe("parts list currency and buy links", () => {
       expect(panel.querySelector("td.total")).toHaveTextContent(/\*/);
     }));
 
+  it("typing a whole-yuan price stores a ¥ override and leaves USD prices alone", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      const car = obstacleCar();
+      const onApply = vi.fn();
+      render(<BottomPanel design={car} selection={null} readOnly={false} currency="cny" onCurrency={() => {}} onSelect={() => {}} onApply={onApply} />);
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" });
+      await userEvent.clear(input);
+      await userEvent.type(input, "85");
+      await userEvent.tab();
+      expect(onApply).toHaveBeenCalledTimes(1);
+      const next = onApply.mock.calls[0][0] as Design;
+      expect(next.pricesCny?.["arduino-uno-r3"]).toBe(85);
+      expect(next.prices).toEqual(car.prices);
+    }));
+
+  it("a fractional ¥ price shows the ¥ range error", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      const onApply = vi.fn();
+      render(<BottomPanel design={obstacleCar()} selection={null} readOnly={false} currency="cny" onCurrency={() => {}} onSelect={() => {}} onApply={onApply} />);
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" });
+      await userEvent.clear(input);
+      await userEvent.type(input, "85.5");
+      await userEvent.tab();
+      expect(screen.getByText("Enter a price between ¥0 and ¥100,000.")).toBeInTheDocument();
+      expect(onApply).not.toHaveBeenCalled();
+    }));
+
+  it("a draft left in the field when clicking USD is committed as ¥", () =>
+    withWidth(async () => {
+      localStorage.setItem(KEY, "cny");
+      const car = obstacleCar();
+      const usdBefore = partsList(car, "usd").rows.find((r) => r.type === "arduino-uno-r3")!.unit;
+      setup(car);
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const input = screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" });
+      await userEvent.clear(input);
+      await userEvent.type(input, "85");
+      await userEvent.click(screen.getByRole("button", { name: "USD" }));
+      expect((screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement).value).toBe(usdBefore.toFixed(2));
+      await userEvent.click(screen.getByRole("button", { name: "¥ RMB" }));
+      expect((screen.getByRole("textbox", { name: "Unit price for Arduino Uno R3" }) as HTMLInputElement).value).toBe("85");
+    }));
+
+  it("stars a line total when its price is an estimate", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      render(
+        <BottomPanel design={obstacleCar()} selection={null} readOnly currency="cny" onCurrency={() => {}} onSelect={() => {}} onApply={() => {}} />,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const panel = screen.getByRole("tabpanel", { name: "Parts list" });
+      const { rows } = partsList(obstacleCar(), "cny");
+      const trs = within(panel).getAllByRole("row").slice(1, -1);
+      const i = rows.findIndex((r) => r.estimate && r.line > 0);
+      expect(i).toBeGreaterThanOrEqual(0);
+      const lineCell = trs[i].querySelectorAll("td")[2];
+      expect(lineCell).toHaveTextContent(/\*/);
+    }));
+
   it("a read-only panel shows the switch and links but no price inputs", () =>
     withWidth(async () => {
       localStorage.removeItem(KEY);

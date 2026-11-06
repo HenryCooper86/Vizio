@@ -14,7 +14,7 @@ import {
   overPeakLine,
   POWER_EMPTY_BLOCK,
   POWER_EMPTY_DESIGN,
-  POWER_ESTIMATE_FOOT,
+  ESTIMATE_FOOT,
   POWER_LOOP,
   POWER_SHARED,
   runtimeLine,
@@ -61,7 +61,7 @@ function powerBlockHtml(b: SupplyBlock): string {
         )
         .join("")}</tbody><tfoot><tr><th>Total</th><th class="num">${ma(b.typicalMa)}${star(stars)}</th><th class="num">${ma(b.peakMa)}${star(stars)}</th></tr></tfoot></table>`
     : `<p class="what">${esc(b.title)}</p><p>${esc(POWER_EMPTY_BLOCK)}</p>`;
-  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${stars ? `<p class="foot">${esc(POWER_ESTIMATE_FOOT)}</p>` : ""}`;
+  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${stars ? `<p class="foot">${esc(ESTIMATE_FOOT)}</p>` : ""}`;
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -84,7 +84,7 @@ export function summaryHtml(d: Design, currency: Currency = "usd"): string {
   const partRows = rows
     .map(
       (r) =>
-        `<tr><td>${r.buy && isShopUrl(r.buy.url) ? `<a href="${esc(r.buy.url)}" rel="noopener noreferrer">${esc(r.name)}</a>` : esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${money(r.unit)}${star(r.estimate)}</td><td class="num">${money(r.line)}</td></tr>`,
+        `<tr><td>${r.buy && isShopUrl(r.buy.url) ? `<a href="${esc(r.buy.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>` : esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${money(r.unit)}${star(r.estimate)}</td><td class="num">${money(r.line)}${star(r.estimate)}</td></tr>`,
     )
     .join("");
   const budget = powerBudget(d);
@@ -116,7 +116,7 @@ export function summaryHtml(d: Design, currency: Currency = "usd"): string {
 <h2>Free pins</h2>
 <ul>${freeItems}</ul>
 <h2>Parts list</h2>
-<table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${money(total)}${star(estimate)}</th></tr></tfoot></table>${estimate ? `<p class="foot">* estimate</p>` : ""}
+<table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${money(total)}${star(estimate)}</th></tr></tfoot></table>${estimate ? `<p class="foot">${esc(ESTIMATE_FOOT)}</p>` : ""}
 <h2>Power</h2>
 ${powerHtml}
 <h2>Warnings</h2>

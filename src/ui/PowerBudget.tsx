@@ -11,7 +11,7 @@ import {
   overPeakLine,
   POWER_EMPTY_BLOCK,
   POWER_EMPTY_DESIGN,
-  POWER_ESTIMATE_FOOT,
+  ESTIMATE_FOOT,
   POWER_LOOP,
   POWER_SHARED,
   runtimeLine,
@@ -76,7 +76,7 @@ function Block({ block }: { block: SupplyBlock }) {
       {block.overPeak && <p className="power-line power-warn">{overPeakLine(block)}</p>}
       {block.shared && <p className="power-line">{POWER_SHARED}</p>}
       {block.loopNote && <p className="power-line">{POWER_LOOP}</p>}
-      {stars && <p className="power-foot">{POWER_ESTIMATE_FOOT}</p>}
+      {stars && <p className="power-foot">{ESTIMATE_FOOT}</p>}
     </section>
   );
 }
