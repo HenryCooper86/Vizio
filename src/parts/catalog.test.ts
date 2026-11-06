@@ -3811,7 +3811,7 @@ describe("power budget data", () => {
     });
   });
 
-  it("every pass-through pin has drawsFrom", () => {
+  it("every pass-through output has drawsFrom, and none lists itself", () => {
     eachPowerChecked((part, pins, where) => {
       if (part.alwaysPowered) return;
       const ids = new Set(pins.map((p) => p.id));
@@ -3819,8 +3819,12 @@ describe("power budget data", () => {
         if (!["power-out", "power-rail", "motor-out"].includes(pin.kind))
           continue;
         const w = `${where} ${pin.id}`;
-        expect(pin.drawsFrom, w).toBeDefined();
-        const d = pin.drawsFrom!;
+        // power-rail pins are also inputs, so a rail fed only from outside
+        // (USB, which is not a pin) has none.
+        if (pin.kind !== "power-rail") expect(pin.drawsFrom, w).toBeDefined();
+        const d = pin.drawsFrom;
+        if (!d) continue;
+        expect(d.pins, w).not.toContain(pin.id);
         expect(d.pins.length, w).toBeGreaterThanOrEqual(1);
         for (const id of d.pins)
           expect(ids.has(id), `${w} -> ${id}`).toBe(true);
@@ -3985,15 +3989,15 @@ describe("power budget data", () => {
     expect(from("arduino-uno-r3", "5v")).toEqual(linear("vin"));
     expect(from("arduino-nano", "3v3")).toEqual(linear("5v"));
     expect(from("arduino-nano", "5v")).toEqual(linear("vin"));
-    // ESP32 boards: 3V3 from the 5V pin through an LDO; the 5V pin is fed from outside (USB), so it lists itself.
+    // ESP32 boards: 3V3 from the 5V pin through an LDO; the 5V pin is fed from outside (USB), so it has none.
     expect(from("esp32-devkitc", "3v3")).toEqual(linear("5v"));
-    expect(from("esp32-devkitc", "5v")).toEqual(linear("5v"));
+    expect(from("esp32-devkitc", "5v")).toBeUndefined();
     for (const p of ["3v3_1", "3v3_2"])
       expect(from("esp32-s3-devkitc-1", p)).toEqual(linear("5v"));
-    expect(from("esp32-s3-devkitc-1", "5v")).toEqual(linear("5v"));
+    expect(from("esp32-s3-devkitc-1", "5v")).toBeUndefined();
     // Pico 2: VSYS from VBUS through a diode; 3V3(OUT) from VSYS through the RT6150.
     expect(from("pi-pico-2", "pin39")).toEqual(linear("pin40"));
-    expect(from("pi-pico-2", "pin40")).toEqual(linear("pin40"));
+    expect(from("pi-pico-2", "pin40")).toBeUndefined();
     const pico = from("pi-pico-2", "pin36")!;
     expect([pico.pins, pico.converter]).toEqual([["pin39"], "switching"]);
     expect([pico.efficiency!.value, pico.efficiency!.estimate]).toEqual([
@@ -4009,9 +4013,8 @@ describe("power budget data", () => {
           linear("pin2", "pin4", "usb-vbus"),
         );
     }
-    for (const id of ["raspberry-pi-5", "rdk-x5"]) {
-      expect(from(id, "usb-vbus")).toEqual(linear("usb-vbus"));
-    }
+    for (const id of ["raspberry-pi-5", "rdk-x5"])
+      expect(from(id, "usb-vbus")).toBeUndefined();
     for (const l of ["cam0-3v3", "cam1-3v3"])
       expect(from("raspberry-pi-5", l)).toEqual(
         linear("pin2", "pin4", "usb-vbus"),

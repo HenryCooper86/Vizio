@@ -90,21 +90,30 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 //   5,000 − 500 = 4,500 mA for the board itself.
 const BOARD_DRAW: Figure = { value: 4500, source: HW_INTRO, estimate: true };
 
-// Estimate. No page for the RDK X5 prints a typical draw. D-Robotics'
-// "RDK X5 Module Typical Scenario Power Consumption V1P0" workbook (linked
-// from the download page; it is for the module, not this board, so it is not
-// listed in `sources`) gives "Normal | Power@5V | 5.7W", measured with all
+// D-Robotics' "RDK X5 Module Typical Scenario Power Consumption V1P0"
+// workbook, linked from the RDK download page on archive.d-robotics.cc.
+const MODULE_POWER =
+  "https://archive.d-robotics.cc/downloads/hardware/rdk_x5_module/RDK%20X5%20Module%20Typical%20Scenario%20Power%20Consumption%20V1P0.xlsx";
+
+// Estimate. No page for the RDK X5 board prints a typical draw. The workbook
+// above is official but covers the X5 Module (104032, 4GB), not this board:
+// its number is not a figure for the RDK X5 itself. It gives "Normal | Power@5V | 5.7W", measured with all
 // eight CPU cores and the BPU at 80 % load, memory at full bandwidth and two
 // 1080p30 cameras running. That is far heavier than a program with nothing
 // wired, so it errs high; nothing lower is printed. At 5 V:
 //   5.7 W / 5 V = 1,140 mA (rulings R60).
-const BOARD_TYPICAL: Figure = { value: 1140, source: HW_INTRO, estimate: true };
+const BOARD_TYPICAL: Figure = {
+  value: 1140,
+  source: MODULE_POWER,
+  estimate: true,
+};
 
 // The 5V header pins are tied to the USB-C VBUS (below), which feeds them.
 // The 3V3 header pins and the camera sockets' VDD_CAM_3V3 are made on the
 // board from that 5 V; the docs name a PMIC but no switching regulator, so
 // the pass-through is linear, which reads high (rulings R60). The USB-C VBUS
-// is where the board is fed from outside, so it lists itself.
+// is where the board is fed from outside, so it has no `drawsFrom`
+// (rulings R56).
 const FROM_VBUS = { pins: ["usb-vbus"], converter: "linear" as const };
 const FROM_5V = {
   pins: ["pin2", "pin4", "usb-vbus"],
@@ -242,7 +251,6 @@ function portLines(): PinDef[] {
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
       typicalMa: BOARD_TYPICAL,
-      drawsFrom: { pins: ["usb-vbus"], converter: "linear" },
       powersPart: true,
     }),
     portLine(usb.id, "gnd", "USB-C GND", "ground"),
@@ -283,6 +291,7 @@ export const rdkX5: PartDef = {
     SCHEMATIC,
     MANUAL,
     PIN_REG,
+    MODULE_POWER,
     PRICE,
   ],
   settings: [

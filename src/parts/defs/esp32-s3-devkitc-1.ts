@@ -64,7 +64,7 @@ const BOARD_TYPICAL: Figure = { value: 106, source: ESP32S3, estimate: true };
 
 // The SGM2212 makes the 3V3 rail from VCC_5V (schematic), linear. The 5V pin
 // is VCC_5V itself, fed from either USB socket through its diode, and USB is
-// not a pin, so it lists itself (rulings R56).
+// not a pin, so it has no `drawsFrom` (rulings R56).
 const FROM_5V = { pins: ["5v"], converter: "linear" as const };
 
 // Estimates. On USB, both rails come from one place: each micro-USB socket's
@@ -224,7 +224,6 @@ function s3Pins(s: SettingValues): PinDef[] {
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
       typicalMa: BOARD_TYPICAL,
-      drawsFrom: FROM_5V,
       powersPart: true,
     },
     ground("gnd1", "left"),

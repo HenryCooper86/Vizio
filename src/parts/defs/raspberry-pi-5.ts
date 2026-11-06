@@ -98,7 +98,7 @@ const BOARD_TYPICAL: Figure = { value: 800, source: POWER_DOC };
 // sockets' 3V3 come from the PMIC off the same 5 V (power doc: "bypasses the
 // PMIC"); the doc names a PMIC, not a switching regulator, so the pass-through
 // is linear, which reads high (rulings R59). The USB-C VBUS is where the
-// board is fed from outside, so it lists itself.
+// board is fed from outside, so it has no `drawsFrom` (rulings R56).
 const FROM_VBUS = { pins: ["usb-vbus"], converter: "linear" as const };
 const FROM_5V = {
   pins: ["pin2", "pin4", "usb-vbus"],
@@ -181,8 +181,7 @@ const HEADER_PINS = headerPins({
   io: (n) => {
     const gpio = HEADER[n - 1];
     // Only the GPIO pins reach here, so this is a GPIO number.
-    if (typeof gpio !== "number")
-      throw new Error(`header pin ${n} is not a GPIO`);
+    if (typeof gpio !== "number") throw new Error(`header pin ${n} is not a GPIO`);
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
     if (gpio === 0 || gpio === 1) return { kind: "reserved" };
@@ -229,7 +228,6 @@ function portLines(): PinDef[] {
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
       typicalMa: BOARD_TYPICAL,
-      drawsFrom: { pins: ["usb-vbus"], converter: "linear" },
       powersPart: true,
     }),
     portLine(usb.id, "gnd", "USB-C GND", "ground"),

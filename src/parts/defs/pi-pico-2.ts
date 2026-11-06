@@ -154,8 +154,8 @@ function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
         maxInVolts: VBUS_MAX_IN,
         drawMa: BOARD_DRAW,
         typicalMa: BOARD_TYPICAL,
-        // Fed by the micro-USB port, which is not a pin, so it lists itself.
-        drawsFrom: { pins: ["pin40"], converter: "linear" },
+        // Fed by the micro-USB port, which is not a pin: no `drawsFrom`
+        // (rulings R56).
         powersPart: true,
       };
     // "VSYS is the main system input voltage" and "it is safe to power Pico 2
