@@ -6,6 +6,7 @@ import { partsListCsv, pinTableCsv } from "./csv";
 import { setTestCableTypes } from "../parts/ports";
 import { obstacleCar } from "../examples/obstacleCar";
 import { summaryHtml } from "./summary";
+import { partsList } from "../tables/partsList";
 
 function withSonarNamed(name: string) {
   const b = builder();
@@ -39,8 +40,8 @@ describe("csv", () => {
     expect(pins[0]).toBe("From,To,Type");
     expect(pins[1].endsWith(",signal")).toBe(true);
     const parts = partsListCsv(d).split("\r\n");
-    expect(parts[0]).toBe("Part,Quantity,Unit price (USD approx.),Line total (USD approx.)");
-    expect(parts[parts.length - 1]).toMatch(/^Total,,,\d+\.\d\d$/);
+    expect(parts[0]).toBe("Part,Quantity,Unit price (USD approx.),Line total (USD approx.),Buy link");
+    expect(parts[parts.length - 1]).toMatch(/^Total,,,\d+\.\d\d,$/);
   });
 });
 
@@ -128,5 +129,59 @@ describe("summary power estimate marks", () => {
     const section = html.slice(html.indexOf("<h2>Power</h2>"), html.indexOf("<h2>Warnings</h2>"));
     const starred = /\d\*<\/t[dh]>/.test(section);
     expect(section.includes("* estimate")).toBe(starred);
+  });
+});
+
+describe("parts list in either currency", () => {
+  const unoSonar = () => withSonarNamed("Sonar");
+
+  it("csv: USD has a Buy link column and no Estimate column", () => {
+    const [head, ...rest] = partsListCsv(unoSonar()).split("\r\n");
+    expect(head).toBe("Part,Quantity,Unit price (USD approx.),Line total (USD approx.),Buy link");
+    expect(rest.some((l) => /https:\/\/\S*jd\.com/.test(l))).toBe(true);
+  });
+
+  it("csv: ¥ has an Estimate column with plain-number prices", () => {
+    const d = unoSonar();
+    const [head, ...rest] = partsListCsv(d, "cny").split("\r\n");
+    expect(head).toBe("Part,Quantity,Unit price (¥ RMB approx.),Line total (¥ RMB approx.),Estimate,Buy link");
+    const { rows, total } = partsList(d, "cny");
+    rows.forEach((r, i) => {
+      expect(rest[i]).toContain(`,${r.qty},${r.unit.toFixed(2)},${r.line.toFixed(2)},${r.estimate ? "yes" : ""},`);
+    });
+    expect(rest[rows.length]).toContain(total.toFixed(2));
+    expect(partsListCsv(d, "cny")).not.toContain("¥,");
+  });
+
+  it("summary in ¥ shows ¥ amounts, links and the estimate note", () => {
+    const d = obstacleCar();
+    const html = summaryHtml(d, "cny");
+    const { rows, total } = partsList(d, "cny");
+    const section = html.slice(html.indexOf("<h2>Parts list</h2>"), html.indexOf("<h2>Power</h2>"));
+    expect(section).toContain("¥");
+    expect(section).not.toContain("$");
+    expect(rows.some((r) => r.estimate)).toBe(true);
+    expect(section).toMatch(/¥\d[\d,]*\*/);
+    expect(section).toContain("* estimate");
+    const star = section.match(/<tfoot>.*<\/tfoot>/)![0];
+    expect(star).toMatch(/\*<\/th><\/tr>/);
+    expect(star).toContain(new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 }).format(total));
+    expect(section).toMatch(/<a href="https:\/\/[^"]+" rel="noopener noreferrer">/);
+  });
+
+  it("summary in USD has links but no estimate note", () => {
+    const html = summaryHtml(obstacleCar());
+    expect(html).toContain('rel="noopener noreferrer"');
+    const section = html.slice(html.indexOf("<h2>Parts list</h2>"), html.indexOf("<h2>Power</h2>"));
+    expect(section).not.toContain("* estimate");
+    expect(section).toContain("$");
+  });
+
+  it("summary in ¥ escapes a renamed part and keeps the CSP tag", () => {
+    const html = summaryHtml(withSonarNamed("<b>&</b>"), "cny");
+    expect(html).not.toContain("<b>&</b>");
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">`,
+    );
   });
 });

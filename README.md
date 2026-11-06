@@ -51,6 +51,10 @@ These catch common mistakes. They are not a guarantee that a design is safe, so 
 
 The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Boards powered from USB or their own adapter show what they draw but no "can give", since that supply is outside the design. Figures marked * are estimates. The power budget never adds warnings; the checks above are the only source of those.
 
+## Prices and buying
+
+The parts list shows prices in US dollars or in Chinese yuan (¥); the USD / ¥ switch sits above the table and also sets the CSV and summary exports. Prices are approximate. Where no Chinese listing could be read, the ¥ price is converted from the USD price at a cited exchange rate, so most ¥ prices are estimates, marked with *. Type your own price in either currency to override it. Each part has a Buy link: an official shop where one is known, otherwise a JD search for the part. Vizio sells nothing and adds no tracking; the links are plain links and nothing is sent when you don't click them.
+
 ## Sharing and privacy
 
 Designs are saved in your browser and never leave it. A share link carries the whole design in the URL fragment (the part after `#`), which browsers don't send to any server, so nothing is uploaded. Anyone with the link sees a read-only view and can make their own copy. Clearing site data deletes your saved designs, so export a JSON backup for anything you care about.

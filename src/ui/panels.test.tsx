@@ -523,6 +523,18 @@ describe("parts list currency and buy links", () => {
       expect(free).toBeGreaterThan(0);
     }));
 
+  it("stars the total when any price is an estimate, in ¥ only", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      render(
+        <BottomPanel design={obstacleCar()} selection={null} readOnly currency="cny" onCurrency={() => {}} onSelect={() => {}} onApply={() => {}} />,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const panel = screen.getByRole("tabpanel", { name: "Parts list" });
+      expect(partsList(obstacleCar(), "cny").estimate).toBe(true);
+      expect(panel.querySelector("td.total")).toHaveTextContent(/\*/);
+    }));
+
   it("a read-only panel shows the switch and links but no price inputs", () =>
     withWidth(async () => {
       localStorage.removeItem(KEY);

@@ -77,7 +77,10 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
           <th scope="row" colSpan={3}>
             Total (approx.)
           </th>
-          <td className="num total">{fmt.format(total)}</td>
+          <td className="num total">
+            {fmt.format(total)}
+            <Star on={anyEstimate} />
+          </td>
           <td />
         </tr>
       </tfoot>

@@ -5,6 +5,7 @@
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import { isShopUrl } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
@@ -64,11 +65,13 @@ function powerBlockHtml(b: SupplyBlock): string {
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
+const CNY = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 });
 
-export function summaryHtml(d: Design, _currency: Currency = "usd"): string {
+export function summaryHtml(d: Design, currency: Currency = "usd"): string {
   const pins = pinTable(d);
   const free = freePins(d);
-  const { rows, total } = partsList(d);
+  const { rows, total, estimate } = partsList(d, currency);
+  const money = currency === "cny" ? (n: number) => CNY.format(n) : usd;
   const warnings = runChecks(d);
   const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 
@@ -81,7 +84,7 @@ export function summaryHtml(d: Design, _currency: Currency = "usd"): string {
   const partRows = rows
     .map(
       (r) =>
-        `<tr><td>${esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${usd(r.unit)}</td><td class="num">${usd(r.line)}</td></tr>`,
+        `<tr><td>${r.buy && isShopUrl(r.buy.url) ? `<a href="${esc(r.buy.url)}" rel="noopener noreferrer">${esc(r.name)}</a>` : esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${money(r.unit)}${star(r.estimate)}</td><td class="num">${money(r.line)}</td></tr>`,
     )
     .join("");
   const budget = powerBudget(d);
@@ -113,7 +116,7 @@ export function summaryHtml(d: Design, _currency: Currency = "usd"): string {
 <h2>Free pins</h2>
 <ul>${freeItems}</ul>
 <h2>Parts list</h2>
-<table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${usd(total)}</th></tr></tfoot></table>
+<table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${money(total)}${star(estimate)}</th></tr></tfoot></table>${estimate ? `<p class="foot">* estimate</p>` : ""}
 <h2>Power</h2>
 ${powerHtml}
 <h2>Warnings</h2>

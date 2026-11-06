@@ -10,6 +10,10 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - Typical draws and rail feeds for every board and part.
 - A battery capacity setting.
 - A Power section in the HTML summary.
+- ¥ RMB prices for every part and cable, converted from USD at a cited exchange rate where no Chinese listing could be read (so most are estimates, marked *).
+- A USD / ¥ switch in the parts list, with your own price overrides kept per currency.
+- Buy links on each part (official shop or a JD search), in the parts list, the CSV and the HTML summary.
+- The CSV parts list and HTML summary follow the chosen currency; the ¥ CSV adds an Estimate column.
 
 ## 1.0.0 — 2026-11-06
 

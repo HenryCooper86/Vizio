@@ -3,6 +3,7 @@
 
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import { isShopUrl } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
 
@@ -20,12 +21,29 @@ function toCsv(rows: string[][]): string {
   return rows.map((r) => r.join(",")).join("\r\n");
 }
 
-export function partsListCsv(d: Design, _currency: Currency = "usd"): string {
-  const { rows, total } = partsList(d);
+export function partsListCsv(d: Design, currency: Currency = "usd"): string {
+  const { rows, total } = partsList(d, currency);
+  const cny = currency === "cny";
+  const label = cny ? "¥ RMB" : "USD";
+  const link = (r: (typeof rows)[number]) => (r.buy && isShopUrl(r.buy.url) ? textCell(r.buy.url) : "");
   return toCsv([
-    ["Part", "Quantity", "Unit price (USD approx.)", "Line total (USD approx.)"],
-    ...rows.map((r) => [textCell(r.name), String(r.qty), money(r.unit), money(r.line)]),
-    ["Total", "", "", money(total)],
+    [
+      "Part",
+      "Quantity",
+      `Unit price (${label} approx.)`,
+      `Line total (${label} approx.)`,
+      ...(cny ? ["Estimate"] : []),
+      "Buy link",
+    ],
+    ...rows.map((r) => [
+      textCell(r.name),
+      String(r.qty),
+      money(r.unit),
+      money(r.line),
+      ...(cny ? [r.estimate ? "yes" : ""] : []),
+      link(r),
+    ]),
+    ["Total", "", "", money(total), ...(cny ? [""] : []), ""],
   ]);
 }
 
