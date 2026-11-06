@@ -4,6 +4,8 @@ import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
 import { designJson, importDesignJson } from "./json";
 import { partsListCsv, pinTableCsv } from "./csv";
 import { setTestCableTypes } from "../parts/ports";
+import { obstacleCar } from "../examples/obstacleCar";
+import { summaryHtml } from "./summary";
 
 function withSonarNamed(name: string) {
   const b = builder();
@@ -92,5 +94,30 @@ describe("csv with cables", () => {
       // Back to the test cable types, for any test after this one.
       installTestPorts();
     }
+  });
+});
+
+describe("summary power section", () => {
+  it("the summary has a Power section", () => {
+    const html = summaryHtml(obstacleCar());
+    const parts = html.indexOf("<h2>Parts list</h2>");
+    const power = html.indexOf("<h2>Power</h2>");
+    const warnings = html.indexOf("<h2>Warnings</h2>");
+    expect(parts).toBeGreaterThan(-1);
+    expect(power).toBeGreaterThan(parts);
+    expect(warnings).toBeGreaterThan(power);
+    const section = html.slice(power, warnings);
+    expect(section).toContain("6");
+    expect(section).toContain("Runs about");
+    expect(section).toContain("Peak (mA)");
+  });
+
+  it("power section escapes part names", () => {
+    const d = obstacleCar();
+    const motor = d.parts.find((p) => p.type === "tt-gear-motor")!;
+    const html = summaryHtml(renamePart(d, motor.id, "<b>&</b>"));
+    const section = html.slice(html.indexOf("<h2>Power</h2>"), html.indexOf("<h2>Warnings</h2>"));
+    expect(section).toContain("&lt;b&gt;&amp;&lt;/b&gt;");
+    expect(html).not.toContain("<b>&</b>");
   });
 });

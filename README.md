@@ -47,6 +47,10 @@ Warnings appear live and explain the problem, why it matters and how to fix it. 
 
 These catch common mistakes. They are not a guarantee that a design is safe, so check the datasheets before you power anything.
 
+## Power budget
+
+The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Figures marked * are estimates. The power budget never adds warnings; the checks above are the only source of those.
+
 ## Sharing and privacy
 
 Designs are saved in your browser and never leave it. A share link carries the whole design in the URL fragment (the part after `#`), which browsers don't send to any server, so nothing is uploaded. Anyone with the link sees a read-only view and can make their own copy. Clearing site data deletes your saved designs, so export a JSON backup for anything you care about.

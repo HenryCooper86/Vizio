@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { parseDesign } from "../design/schema";
+import { powerBudget } from "../tables/powerBudget";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
 import { partBox, pinPoint } from "../ui/layout";
@@ -18,6 +19,29 @@ describe("obstacleCar", () => {
       });
     }
     expect(pins).toEqual(WANT_PINS);
+  });
+
+  it("the power budget has one supply with every part", () => {
+    const d = obstacleCar();
+    const blocks = powerBudget(d);
+    expect(blocks).toHaveLength(1);
+    const [b] = blocks;
+    expect(b.supplies).toHaveLength(1);
+    expect(d.parts.find((p) => p.id === b.supplies[0])?.type).toBe("aa-pack-6");
+    const labels = b.loads.map((l) => l.label);
+    expect(labels.some((l) => l.startsWith("Arduino Uno"))).toBe(true);
+    expect(labels.filter((l) => l.includes("L298N") && !l.includes("via")).length).toBe(1);
+    for (const m of ["Left motor", "Right motor"]) {
+      const hits = labels.filter((l) => l.includes(m));
+      expect(hits).toHaveLength(1);
+      expect(hits[0]).toContain("via");
+      expect(hits[0]).toContain("L298N");
+    }
+    const sonar = labels.filter((l) => l.includes("HC-SR04"));
+    expect(sonar).toHaveLength(1);
+    expect(sonar[0]).toMatch(/via .*Uno/);
+    expect(sonar[0]).toMatch(/5V/i);
+    expect(runChecks(d)).toEqual([]);
   });
 
   it("is named and uses fresh ids each call", () => {

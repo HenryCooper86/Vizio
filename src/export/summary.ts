@@ -5,6 +5,18 @@
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
 import { partsList } from "../tables/partsList";
+import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
+import {
+  canGiveLine,
+  overPeakLine,
+  POWER_EMPTY_BLOCK,
+  POWER_EMPTY_DESIGN,
+  POWER_ESTIMATE_FOOT,
+  POWER_LOOP,
+  POWER_SHARED,
+  runtimeLine,
+} from "../tables/powerCopy";
+import { ma } from "../checks/rules/shared";
 import { freePins, pinTable } from "../tables/pinTable";
 import { WARNINGS_FOOTER } from "../ui/WarningsPanel";
 import { diagramSvg } from "./diagramSvg";
@@ -19,12 +31,32 @@ h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:1.4em 0 .4em;border-bott
 .date{color:#5E6D7A;margin:0 0 1em}
 .diagram svg{width:100%;height:auto;border:1px solid #B7C0C8}
 table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:3px 8px;border-bottom:1px solid #D3D9DE}
-td.num,th.num{text-align:right}
+td.num,th.num{text-align:right}caption{text-align:left;font-weight:600;padding:3px 8px}
 li{margin-bottom:.6em}.what{font-weight:600}
 .foot{color:#5E6D7A;font-size:.9em;margin-top:1.6em}
 @page{size:auto;margin:14mm}
 @media print{body{margin:0;max-width:none;padding:0}h2{break-after:avoid}tr,li,.diagram{break-inside:avoid}}
 `;
+
+const star = (estimate: boolean) => (estimate ? "*" : "");
+
+function powerBlockHtml(b: SupplyBlock): string {
+  const lines: string[] = [];
+  if (b.canGiveMa !== undefined) lines.push(canGiveLine(b));
+  if (b.capacityMah !== undefined && b.runtimeMin !== undefined) lines.push(runtimeLine(b));
+  if (b.overPeak) lines.push(overPeakLine(b));
+  if (b.shared) lines.push(POWER_SHARED);
+  if (b.loopNote) lines.push(POWER_LOOP);
+  const table = b.loads.length
+    ? `<table><caption>${esc(b.title)}</caption><thead><tr><th>Load</th><th class="num">Typical (mA)</th><th class="num">Peak (mA)</th></tr></thead><tbody>${b.loads
+        .map(
+          (l) =>
+            `<tr><td>${esc(l.label)}</td><td class="num">${ma(l.typicalMa)}${star(l.estimate)}</td><td class="num">${ma(l.peakMa)}${star(l.estimate)}</td></tr>`,
+        )
+        .join("")}</tbody><tfoot><tr><th>Total</th><th class="num">${ma(b.typicalMa)}</th><th class="num">${ma(b.peakMa)}</th></tr></tfoot></table>`
+    : `<p class="what">${esc(b.title)}</p><p>${esc(POWER_EMPTY_BLOCK)}</p>`;
+  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${b.estimate ? `<p class="foot">${esc(POWER_ESTIMATE_FOOT)}</p>` : ""}`;
+}
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
@@ -47,6 +79,8 @@ export function summaryHtml(d: Design): string {
         `<tr><td>${esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${usd(r.unitUsd)}</td><td class="num">${usd(r.lineUsd)}</td></tr>`,
     )
     .join("");
+  const budget = powerBudget(d);
+  const powerHtml = budget.length ? budget.map(powerBlockHtml).join("") : `<p>${esc(POWER_EMPTY_DESIGN)}</p>`;
   const warnItems = warnings.length
     ? `<ul>${warnings
         .map(
@@ -75,6 +109,8 @@ export function summaryHtml(d: Design): string {
 <ul>${freeItems}</ul>
 <h2>Parts list</h2>
 <table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${usd(totalUsd)}</th></tr></tfoot></table>
+<h2>Power</h2>
+${powerHtml}
 <h2>Warnings</h2>
 ${warnItems}
 <p class="foot">${esc(WARNINGS_FOOTER)}</p>

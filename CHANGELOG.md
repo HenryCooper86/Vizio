@@ -2,6 +2,15 @@
 
 All notable changes to Vizio. Dates are when the change reached `main`.
 
+## Unreleased
+
+### Added
+
+- A Power view in the bottom panel: per supply, each load's typical and peak current, what the supply can give, and how long a battery lasts.
+- Typical draws and rail feeds for every board and part.
+- A battery capacity setting.
+- A Power section in the HTML summary.
+
 ## 1.0.0 — 2026-11-06
 
 The first release of the maker app, rebuilt from scratch on 2026-11-02 (the old mobility app is at the tag `v0-mobility`).

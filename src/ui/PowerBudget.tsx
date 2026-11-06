@@ -4,7 +4,17 @@
 import { useMemo } from "react";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
-import { powerBudget, runtimeText, type SupplyBlock } from "../tables/powerBudget";
+import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
+import {
+  canGiveLine,
+  overPeakLine,
+  POWER_EMPTY_BLOCK,
+  POWER_EMPTY_DESIGN,
+  POWER_ESTIMATE_FOOT,
+  POWER_LOOP,
+  POWER_SHARED,
+  runtimeLine,
+} from "../tables/powerCopy";
 
 const star = (estimate: boolean) => (estimate ? "*" : "");
 
@@ -14,7 +24,7 @@ function Block({ block }: { block: SupplyBlock }) {
     <section className="power-block" aria-label={block.title}>
       <h3 className="power-title">{block.title}</h3>
       {block.loads.length === 0 ? (
-        <p className="panel-empty">Nothing is drawing from this supply yet.</p>
+        <p className="panel-empty">{POWER_EMPTY_BLOCK}</p>
       ) : (
         <table className="power-table">
           <thead>
@@ -43,23 +53,15 @@ function Block({ block }: { block: SupplyBlock }) {
         </table>
       )}
       {block.canGiveMa !== undefined && (
-        <p className="power-line">Can give {ma(block.canGiveMa)} mA.</p>
+        <p className="power-line">{canGiveLine(block)}</p>
       )}
       {battery && block.runtimeMin !== undefined && (
-        <p className="power-line">
-          Runs {runtimeText(block.runtimeMin)} at typical draw ({ma(block.capacityMah!)} mAh, {block.usablePct}% usable).
-        </p>
+        <p className="power-line">{runtimeLine(block)}</p>
       )}
-      {block.overPeak && (
-        <p className="power-line power-warn">
-          If everything starts or stalls at once, this can need more than the {battery ? "pack" : "supply"} gives, which can reset the board.
-        </p>
-      )}
-      {block.shared && <p className="power-line">Shared, can't tell how they split.</p>}
-      {block.loopNote && (
-        <p className="power-line">Part of this supply's load couldn't be followed (a loop in the wiring).</p>
-      )}
-      {block.estimate && <p className="power-foot">* estimate</p>}
+      {block.overPeak && <p className="power-line power-warn">{overPeakLine(block)}</p>}
+      {block.shared && <p className="power-line">{POWER_SHARED}</p>}
+      {block.loopNote && <p className="power-line">{POWER_LOOP}</p>}
+      {block.estimate && <p className="power-foot">{POWER_ESTIMATE_FOOT}</p>}
     </section>
   );
 }
@@ -67,7 +69,7 @@ function Block({ block }: { block: SupplyBlock }) {
 export function PowerBudget({ design }: { design: Design }) {
   const blocks = useMemo(() => powerBudget(design), [design]);
   if (blocks.length === 0)
-    return <p className="panel-empty">Add a battery or power supply to see the power budget.</p>;
+    return <p className="panel-empty">{POWER_EMPTY_DESIGN}</p>;
   return (
     <div className="power-view">
       {blocks.map((b) => (
