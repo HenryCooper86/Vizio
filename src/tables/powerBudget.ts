@@ -1,0 +1,431 @@
+// The power budget: per supply, every load's typical and peak current, what
+// the supply can give and how long a battery lasts. A pure function of the
+// design; it reads the nets and power state the checks build and changes
+// nothing. The walk goes down from each supply (spec "How the budget is
+// computed"): follow each part that passes power on through its `drawsFrom`
+// feeds, and push what is found below it back up, converted.
+
+import { analyzePower, buildNets, pinKey } from "../checks/nets";
+import type { Net, NetPin, PowerState } from "../checks/nets";
+import { tieGroup } from "../checks/rules/shared";
+import type { RuleContext } from "../checks/types";
+import type { Design } from "../design/types";
+import { getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins } from "../parts/types";
+import type { PartDef, PinDef, SettingValues } from "../parts/types";
+
+export type BudgetLoad = {
+  part: string; // placed-part id
+  label: string; // "Arduino Uno R3 (Uno) VIN" or "TT gear motor (Left) via L298N (Driver) OUT1"
+  typicalMa: number;
+  peakMa: number;
+  estimate: boolean;
+};
+
+export type SupplyBlock = {
+  supplies: string[]; // placed-part ids; more than one = shared net
+  title: string;
+  canGiveMa?: number; // absent for shared blocks and supplies with no budget
+  loads: BudgetLoad[];
+  typicalMa: number;
+  peakMa: number;
+  runtimeMin?: number; // batteries only; absent when typicalMa is 0
+  capacityMah?: number;
+  usablePct?: number; // 80 for 0.8
+  overPeak: boolean; // canGiveMa defined and peakMa > canGiveMa
+  shared: boolean;
+  loopNote: boolean; // a cycle stopped the walk somewhere under this block
+  estimate: boolean; // any figure on any path is an estimate
+};
+
+type Info = {
+  id: string;
+  name: string;
+  def: PartDef;
+  settings: SettingValues;
+  pins: PinDef[];
+};
+
+type Via = { part: string; pin: PinDef };
+
+/** Current at the net the load was found on. */
+type Found = BudgetLoad;
+
+/** What one supply's walk has seen. */
+type Walk = {
+  visited: Set<string>; // tie groups entered, loads and outputs alike
+  outputs: Set<string>; // tie groups that are the source of a net being walked
+  motors: Set<string>;
+  loop: boolean;
+};
+
+const USB_TITLE = "USB (from the computer or a charger): ";
+
+const isOutput = (p: PinDef) =>
+  p.kind === "power-out" || p.kind === "power-rail" || p.kind === "motor-out";
+
+/** 220 → "about 3 h 40 min". */
+export function runtimeText(minutes: number): string {
+  const m = Math.round(minutes);
+  if (m < 60) return `about ${m} min`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return `about ${h} h${rest ? ` ${rest} min` : ""}`;
+}
+
+/** To 5 min under an hour, else to 10 min. */
+function roundRuntime(minutes: number): number {
+  return minutes < 60
+    ? Math.round(minutes / 5) * 5
+    : Math.round(minutes / 10) * 10;
+}
+
+export function powerBudget(design: Design): SupplyBlock[] {
+  const nets = buildNets(design);
+  const power: PowerState = analyzePower(design, nets);
+  const ctx: RuleContext = { design, nets, power };
+
+  const infos = new Map<string, Info>();
+  for (const placed of design.parts) {
+    const def = getPart(placed.type);
+    if (!def) continue;
+    const settings = { ...defaultSettings(def), ...placed.settings };
+    infos.set(placed.id, {
+      id: placed.id,
+      name: placed.name,
+      def,
+      settings,
+      pins: resolvePins(def, settings),
+    });
+  }
+
+  const netOfKey = new Map<string, Net>();
+  for (const n of nets) for (const p of n.pins) netOfKey.set(pinKey(p.ref), n);
+  const netOf = (part: string, pin: string) =>
+    netOfKey.get(pinKey({ part, pin }));
+  const live = new Set<string>();
+  for (const v of power.netVolts.values())
+    for (const s of v.sources) live.add(pinKey(s.ref));
+
+  const groupKey = (part: string, pin: string) =>
+    `${part}:${tieGroup(ctx, part, pin)[0]}`;
+
+  // ---- Step 1: supplies (roots only) ----
+  const selfPowered = (i: Info) =>
+    Boolean(i.def.alwaysPowered) ||
+    Boolean(i.def.poweredBySetting && i.settings[i.def.poweredBySetting]);
+
+  /** Pins whose live net powers the part, as analyzePower picks them. */
+  const feedPins = (i: Info) => {
+    const marked = i.pins.filter(
+      (p) => p.powersPart && (p.kind === "power-in" || p.kind === "power-rail"),
+    );
+    return marked.length ? marked : i.pins.filter((p) => p.kind === "power-in");
+  };
+
+  // A setting-powered board is a load when another part's live pin is on one
+  // of its feed pins' nets.
+  const fedFromOutside = (i: Info) =>
+    !i.def.alwaysPowered &&
+    feedPins(i).some((p) =>
+      power.netVolts
+        .get(netOf(i.id, p.id)?.id ?? "")
+        ?.sources.some((s) => s.ref.part !== i.id),
+    );
+
+  const roots: Info[] = [];
+  const loadBoards = new Set<string>(); // self-powered, but fed from outside
+  for (const placed of design.parts) {
+    const i = infos.get(placed.id);
+    if (!i || !selfPowered(i)) continue;
+    if (fedFromOutside(i)) loadBoards.add(i.id);
+    else roots.push(i);
+  }
+
+  /** A root's live source pins, tied pins counted once. */
+  const sourcePins = (i: Info): PinDef[] => {
+    const seen = new Set<string>();
+    const out: PinDef[] = [];
+    for (const p of i.pins) {
+      if (p.kind !== "power-out" && p.kind !== "power-rail") continue;
+      const net = netOf(i.id, p.id);
+      const on = net
+        ? Boolean(
+            power.netVolts
+              .get(net.id)
+              ?.sources.some(
+                (s) => pinKey(s.ref) === pinKey({ part: i.id, pin: p.id }),
+              ),
+          )
+        : !(
+            p.untilPlugged &&
+            design.cables.some((c) =>
+              [c.a, c.b].some(
+                (e) => e.part === i.id && e.port === p.untilPlugged,
+              ),
+            )
+          );
+      if (!on) continue;
+      const k = groupKey(i.id, p.id);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(p);
+    }
+    return out;
+  };
+  const sources = new Map(roots.map((r) => [r.id, sourcePins(r)]));
+
+  // Roots that share a net form one block.
+  const parent = new Map(roots.map((r) => [r.id, r.id]));
+  const find = (x: string): string =>
+    parent.get(x) === x ? x : find(parent.get(x)!);
+  const rootIds = new Set(roots.map((r) => r.id));
+  for (const v of power.netVolts.values()) {
+    const parts = [
+      ...new Set(
+        v.sources.map((s) => s.ref.part).filter((p) => rootIds.has(p)),
+      ),
+    ];
+    for (const p of parts.slice(1)) parent.set(find(p), find(parts[0]));
+  }
+  const groups = new Map<string, Info[]>();
+  for (const r of roots) {
+    const g = groups.get(find(r.id)) ?? [];
+    g.push(r);
+    groups.set(find(r.id), g);
+  }
+
+  // ---- Steps 2-5: the walk ----
+  const nameOf = (part: string) => infos.get(part)?.name ?? "A part";
+
+  const figures = (pin: PinDef) => {
+    const t = pin.typicalMa;
+    const p = pin.drawMa;
+    if (!t && !p) return undefined;
+    return {
+      typicalMa: (t ?? p)!.value,
+      peakMa: (p ?? t)!.value,
+      estimate: Boolean(t?.estimate || p?.estimate),
+    };
+  };
+
+  const found = (np: NetPin, via: Via | undefined): Found | undefined => {
+    const f = figures(np.def);
+    if (!f) return undefined;
+    const name = nameOf(np.ref.part);
+    return {
+      part: np.ref.part,
+      label: via
+        ? `${name} via ${nameOf(via.part)} ${via.pin.label}`
+        : `${name} ${np.def.label}`,
+      ...f,
+    };
+  };
+
+  /** Loads on a net, with whatever is found behind parts that pass power on. */
+  function walkNet(net: Net, via: Via | undefined, w: Walk): Found[] {
+    const out: Found[] = [];
+    const here = new Set<string>();
+    for (const np of net.pins) {
+      const part = np.ref.part;
+      const info = infos.get(part);
+      if (!info) continue;
+      const kind = np.def.kind;
+
+      // Step 4: a motor counts once, wherever its first terminal is reached.
+      if (kind === "motor-in") {
+        if (w.motors.has(part)) continue;
+        w.motors.add(part);
+        const f = found(np, via);
+        if (f) out.push(f);
+        continue;
+      }
+      if (kind !== "power-in" && kind !== "power-rail") continue;
+      if (!power.poweredParts.has(part)) continue;
+      // A live rail is a source of the net, not a load, unless its board is
+      // itself fed from outside.
+      if (
+        kind === "power-rail" &&
+        live.has(pinKey(np.ref)) &&
+        !loadBoards.has(part)
+      )
+        continue;
+
+      const k = groupKey(part, np.def.id);
+      if (w.outputs.has(k) || here.has(k)) continue;
+      here.add(k);
+      if (w.visited.has(k)) {
+        w.loop = true; // step 5
+        continue;
+      }
+      w.visited.add(k);
+
+      const f = found(np, via);
+      if (f) out.push(f);
+
+      // Step 3: outputs that draw from this pin.
+      const group = tieGroup(ctx, part, np.def.id);
+      for (const o of info.pins) {
+        if (!isOutput(o) || o.id === np.def.id) continue;
+        if (!o.drawsFrom?.pins.some((x) => group.includes(x))) continue;
+        out.push(...follow(part, o, net, w));
+      }
+    }
+    return out;
+  }
+
+  /** Walk an output's net and the outputs drawn from it; return the current at its input. */
+  function follow(part: string, o: PinDef, inNet: Net | undefined, w: Walk) {
+    const k = groupKey(part, o.id);
+    if (w.visited.has(k)) {
+      w.loop = true;
+      return [];
+    }
+    w.visited.add(k);
+    w.outputs.add(k);
+    const outNet = netOf(part, o.id);
+    const below = outNet ? walkNet(outNet, { part, pin: o }, w) : [];
+    // Outputs that draw from this output in turn (the Uno's 3.3V from its 5V).
+    const info = infos.get(part)!;
+    for (const q of info.pins) {
+      if (!isOutput(q) || q.id === o.id) continue;
+      if (q.drawsFrom?.pins.includes(o.id))
+        below.push(...follow(part, q, outNet, w));
+    }
+    return convert(below, o, outNet, inNet);
+  }
+
+  function convert(
+    loads: Found[],
+    o: PinDef,
+    outNet: Net | undefined,
+    inNet: Net | undefined,
+  ): Found[] {
+    const d = o.drawsFrom;
+    if (!d || d.converter !== "switching") return loads;
+    const vout = outNet && power.netVolts.get(outNet.id)?.volts;
+    const vin = inNet && power.netVolts.get(inNet.id)?.volts;
+    const eff = d.efficiency?.value;
+    if (
+      vout === undefined ||
+      vin === undefined ||
+      !Number.isFinite(vout) ||
+      !(vin > 0) ||
+      !eff ||
+      !(eff > 0)
+    )
+      return loads.map((l) => ({ ...l, estimate: true }));
+    const factor = vout / (vin * eff);
+    return loads.map((l) => ({
+      ...l,
+      typicalMa: l.typicalMa * factor,
+      peakMa: l.peakMa * factor,
+      estimate: l.estimate || Boolean(d.efficiency?.estimate),
+    }));
+  }
+
+  // ---- Steps 6-8: one block per group of roots ----
+  const order = new Map(design.parts.map((p, n) => [p.id, n]));
+  const blocks: SupplyBlock[] = [];
+  const sorted = [...groups.values()].sort(
+    (a, b) => order.get(a[0].id)! - order.get(b[0].id)!,
+  );
+  for (const group of sorted) {
+    const w: Walk = {
+      visited: new Set(),
+      outputs: new Set(),
+      motors: new Set(),
+      loop: false,
+    };
+    for (const r of group)
+      for (const p of sources.get(r.id)!) {
+        const k = groupKey(r.id, p.id);
+        w.visited.add(k);
+        w.outputs.add(k);
+      }
+
+    const loads: Found[] = [];
+    const walked = new Set<string>();
+    for (const r of group) {
+      // A board's own draw sits on the pins that feed it.
+      if (!r.def.alwaysPowered) {
+        const feeds = feedPins(r).filter((p) => figures(p));
+        if (feeds.length) {
+          const fs = feeds.map((p) => ({ f: figures(p)!, p }));
+          const typ = fs.reduce((a, b) =>
+            b.f.typicalMa > a.f.typicalMa ? b : a,
+          );
+          const peak = fs.reduce((a, b) => (b.f.peakMa > a.f.peakMa ? b : a));
+          loads.push({
+            part: r.id,
+            label: `${r.name} itself`,
+            typicalMa: typ.f.typicalMa,
+            peakMa: peak.f.peakMa,
+            estimate: typ.f.estimate || peak.f.estimate,
+          });
+        }
+      }
+      for (const p of sources.get(r.id)!) {
+        const net = netOf(r.id, p.id);
+        if (!net || walked.has(net.id)) continue;
+        walked.add(net.id);
+        loads.push(...walkNet(net, undefined, w));
+      }
+    }
+
+    const typicalMa = loads.reduce((s, l) => s + l.typicalMa, 0);
+    const peakMa = loads.reduce((s, l) => s + l.peakMa, 0);
+    const shared = group.length > 1;
+    let estimate = loads.some((l) => l.estimate);
+
+    let canGiveMa: number | undefined;
+    let capacityMah: number | undefined;
+    let usablePct: number | undefined;
+    let runtimeMin: number | undefined;
+    if (!shared) {
+      const r = group[0];
+      const srcs = sources.get(r.id)!;
+      let best: PinDef | undefined;
+      for (const p of srcs) {
+        if (p.fedFrom) continue;
+        const v = p.volts?.value ?? p.maxVolts?.value ?? 0;
+        const bv = best ? (best.volts?.value ?? best.maxVolts?.value ?? 0) : -1;
+        if (v > bv) best = p;
+      }
+      if (best?.maxCurrentMa) {
+        canGiveMa = best.maxCurrentMa.value;
+        if (best.maxCurrentMa.estimate) estimate = true;
+      }
+      const cap = r.settings.capacityMah;
+      const frac = srcs.find((p) => p.usableFraction)?.usableFraction;
+      if (typeof cap === "number" && frac) {
+        capacityMah = cap;
+        usablePct = Math.round(frac.value * 100);
+        if (typicalMa > 0) {
+          runtimeMin = roundRuntime(((cap * frac.value) / typicalMa) * 60);
+          if (frac.estimate) estimate = true;
+        }
+      }
+    }
+
+    const titles = group.map((r) =>
+      !r.def.alwaysPowered ? `${USB_TITLE}${r.name}` : r.name,
+    );
+    blocks.push({
+      supplies: group.map((r) => r.id),
+      title: titles.join(" and "),
+      canGiveMa,
+      loads,
+      typicalMa,
+      peakMa,
+      runtimeMin,
+      capacityMah,
+      usablePct,
+      overPeak: canGiveMa !== undefined && peakMa > canGiveMa,
+      shared,
+      loopNote: w.loop,
+      estimate,
+    });
+  }
+  return blocks;
+}
