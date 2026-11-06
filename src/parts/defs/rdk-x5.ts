@@ -1,6 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
+import { SEARCH_SHOP, searchUrl } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
@@ -278,6 +279,15 @@ export const rdkX5: PartDef = {
     "board",
   ],
   priceUsd: 139, // Waveshare, 4GB board only, $138.99 (see PRICE)
+  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
+  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
+  priceCny: {
+    value: 987,
+    source: searchUrl("RDK X5 旭日X5 4GB 开发板"),
+    checked: "2026-11-06",
+    estimate: true,
+  },
+  buy: { url: searchUrl("RDK X5 旭日X5 4GB 开发板"), shop: SEARCH_SHOP },
   sources: [
     HW_INTRO,
     PIN_DOC,

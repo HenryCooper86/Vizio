@@ -8,6 +8,7 @@ import type {
   PortDef,
   SettingValues,
 } from "../types";
+import { SEARCH_SHOP, searchUrl } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK S100 readers to the
@@ -425,6 +426,15 @@ export const rdkS100: PartDef = {
     "board",
   ],
   priceUsd: 600, // Waveshare, RDK S100 (80 TOPS) kit, $599.99 (see PRICE)
+  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
+  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
+  priceCny: {
+    value: 4260,
+    source: searchUrl("RDK S100 地平线 开发套件"),
+    checked: "2026-11-06",
+    estimate: true,
+  },
+  buy: { url: searchUrl("RDK S100 地平线 开发套件"), shop: SEARCH_SHOP },
   sources: [
     HW_INTRO,
     FAQ,

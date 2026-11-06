@@ -8,6 +8,7 @@ import {
   RDK_X_DOWNLOADS,
 } from "../sources";
 import type { PartDef, PortDef } from "../types";
+import { SEARCH_SHOP, searchUrl } from "../shops";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
@@ -61,6 +62,15 @@ export const rdkStereoCamera: PartDef = {
     "mipi",
   ],
   priceUsd: 40, // Waveshare, $39.99 (see PRICE)
+  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
+  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
+  priceCny: {
+    value: 284,
+    source: searchUrl("RDK 双目摄像头模组 立体相机"),
+    checked: "2026-11-06",
+    estimate: true,
+  },
+  buy: { url: searchUrl("RDK 双目摄像头模组 立体相机"), shop: SEARCH_SHOP },
   sources: [
     ACCESSORY_LIST,
     HW_INTRO,

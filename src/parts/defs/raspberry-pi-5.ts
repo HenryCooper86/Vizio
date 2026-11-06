@@ -1,6 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
+import { SEARCH_SHOP, searchUrl } from "../shops";
 
 // Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
 // these source files, which is where the quotes below were read.
@@ -181,7 +182,8 @@ const HEADER_PINS = headerPins({
   io: (n) => {
     const gpio = HEADER[n - 1];
     // Only the GPIO pins reach here, so this is a GPIO number.
-    if (typeof gpio !== "number") throw new Error(`header pin ${n} is not a GPIO`);
+    if (typeof gpio !== "number")
+      throw new Error(`header pin ${n} is not a GPIO`);
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
     if (gpio === 0 || gpio === 1) return { kind: "reserved" };
@@ -254,6 +256,15 @@ export const raspberryPi5: PartDef = {
     "board",
   ],
   priceUsd: 110, // 4GB list price (product brief, April 2026; see PRICES)
+  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
+  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
+  priceCny: {
+    value: 781,
+    source: searchUrl("树莓派5 4GB 开发板"),
+    checked: "2026-11-06",
+    estimate: true,
+  },
+  buy: { url: searchUrl("树莓派5 4GB 开发板"), shop: SEARCH_SHOP },
   sources: [
     GPIO_DOC,
     POWER_DOC,

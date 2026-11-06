@@ -8,6 +8,7 @@ import type {
 // Same ATmega328P chip as the Uno, so the Uno's chip figures (and their
 // source, Microchip's datasheet) are reused as they are.
 import { ATMEGA328P, RAIL_5V_MAX_IN, RAIL_5V_MIN_IN } from "./arduino-uno";
+import { SEARCH_SHOP, searchUrl } from "../shops";
 
 // Official Arduino documents for the classic Nano (SKU A000005, Nano 3.x).
 const PINOUT =
@@ -211,6 +212,18 @@ export const arduinoNano: PartDef = {
     "board",
   ],
   priceUsd: 26, // $25.70 (Arduino US store, see STORE)
+  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
+  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
+  priceCny: {
+    value: 185,
+    source: searchUrl("Arduino Nano ATmega328P 开发板 原装"),
+    checked: "2026-11-06",
+    estimate: true,
+  },
+  buy: {
+    url: searchUrl("Arduino Nano ATmega328P 开发板 原装"),
+    shop: SEARCH_SHOP,
+  },
   sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, LM1117],
   settings: [
     {
