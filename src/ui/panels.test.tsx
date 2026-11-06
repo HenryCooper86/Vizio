@@ -12,6 +12,7 @@ import { esp32DevkitC } from "../parts/defs/esp32-devkitc";
 import { resolvePins, type PartDef } from "../parts/types";
 import { describePin, SelectionCard } from "./SelectionCard";
 import { pinTable } from "../tables/pinTable";
+import { partsList } from "../tables/partsList";
 import { powerBudget } from "../tables/powerBudget";
 import { BottomPanel } from "./BottomPanel";
 import { PowerBudget } from "./PowerBudget";
@@ -210,7 +211,7 @@ describe("power tab", () => {
   }));
 
   it("a shared link shows the Power view", withWidth(800, async () => {
-    render(<BottomPanel design={obstacleCar()} selection={null} readOnly onSelect={() => {}} onApply={() => {}} />);
+    render(<BottomPanel design={obstacleCar()} selection={null} readOnly currency="usd" onCurrency={() => {}} onSelect={() => {}} onApply={() => {}} />);
     await userEvent.click(screen.getByRole("tab", { name: "Power" }));
     expect(screen.getByRole("region", { name: /pack/i })).toBeInTheDocument();
   }));
@@ -414,4 +415,124 @@ describe("card for a broken cable", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(onApply.mock.calls[0][0].cables).toEqual([]);
   });
+});
+
+describe("parts list currency and buy links", () => {
+  const cny = (n: number) => new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 }).format(n);
+  const KEY = "vizio-maker-v1:currency";
+  const open = async (design: Design = obstacleCar()) => {
+    const r = setup(design);
+    await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+    return r;
+  };
+  const withWidth = async (run: () => Promise<void>) => {
+    const old = window.innerWidth;
+    window.innerWidth = 800;
+    try {
+      await run();
+    } finally {
+      window.innerWidth = old;
+      localStorage.removeItem(KEY);
+      vi.restoreAllMocks();
+    }
+  };
+
+  it("the switch changes every unit, line and total price", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      await open();
+      const car = obstacleCar();
+      const usd = partsList(car, "usd");
+      const yuan = partsList(car, "cny");
+      const panel = screen.getByRole("tabpanel", { name: "Parts list" });
+      expect(within(panel).getByRole("button", { name: "USD" })).toHaveAttribute("aria-pressed", "true");
+      expect(within(panel).getByText(money(usd.total))).toBeInTheDocument();
+      await userEvent.click(within(panel).getByRole("button", { name: "¥ RMB" }));
+      expect(within(panel).getByRole("button", { name: "¥ RMB" })).toHaveAttribute("aria-pressed", "true");
+      const rows = within(panel).getAllByRole("row").slice(1, -1);
+      expect(rows).toHaveLength(yuan.rows.length);
+      yuan.rows.forEach((r, i) => {
+        expect(rows[i]).toHaveTextContent(cny(r.line));
+        const input = within(rows[i]).getByRole("textbox") as HTMLInputElement;
+        expect(input.value).toBe(String(r.unit));
+        expect(rows[i]).not.toHaveTextContent("$");
+      });
+      expect(within(panel).getByText(cny(yuan.total))).toBeInTheDocument();
+      expect(localStorage.getItem(KEY)).toBe("cny");
+    }));
+
+  it("the choice survives a remount", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      const { unmount } = await open();
+      await userEvent.click(screen.getByRole("button", { name: "¥ RMB" }));
+      unmount();
+      await open();
+      expect(screen.getByRole("button", { name: "¥ RMB" })).toHaveAttribute("aria-pressed", "true");
+    }));
+
+  it("starts in RMB for a Chinese browser when nothing is stored", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      vi.spyOn(navigator, "language", "get").mockReturnValue("zh-CN");
+      await open();
+      expect(screen.getByRole("button", { name: "¥ RMB" })).toHaveAttribute("aria-pressed", "true");
+    }));
+
+  it("still switches when storage throws", () =>
+    withWidth(async () => {
+      vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new Error("blocked");
+      });
+      await open();
+      await userEvent.click(screen.getByRole("button", { name: "¥ RMB" }));
+      expect(screen.getByRole("button", { name: "¥ RMB" })).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(screen.getByRole("button", { name: "USD" }));
+      expect(screen.getByRole("button", { name: "USD" })).toHaveAttribute("aria-pressed", "true");
+    }));
+
+  it("each paid part has a safe Buy link and a $0 cable has none", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      // The bundled 12 V supply is free in the catalog, so its row has no link.
+      const design = addPart(obstacleCar(), "dc-power-supply-12v", { x: 0, y: 900 }).design;
+      await open(design);
+      const { rows } = partsList(design, "usd");
+      const panel = screen.getByRole("tabpanel", { name: "Parts list" });
+      const trs = within(panel).getAllByRole("row").slice(1, -1);
+      let free = 0;
+      rows.forEach((r, i) => {
+        const links = within(trs[i]).queryAllByRole("link");
+        if (!r.buy) {
+          expect(links).toHaveLength(0);
+          if (r.unit === 0) free++;
+          return;
+        }
+        expect(links).toHaveLength(1);
+        const a = links[0];
+        expect(a).toHaveTextContent("Buy");
+        expect(a).toHaveAttribute("href", r.buy.url);
+        expect(a).toHaveAttribute("target", "_blank");
+        expect(a).toHaveAttribute("rel", "noopener noreferrer");
+        expect(a).toHaveAccessibleName(`Buy ${r.name} on ${r.buy.shop} (opens in a new tab)`);
+      });
+      expect(rows.some((r) => r.buy)).toBe(true);
+      expect(free).toBeGreaterThan(0);
+    }));
+
+  it("a read-only panel shows the switch and links but no price inputs", () =>
+    withWidth(async () => {
+      localStorage.removeItem(KEY);
+      render(
+        <BottomPanel design={obstacleCar()} selection={null} readOnly currency="cny" onCurrency={() => {}} onSelect={() => {}} onApply={() => {}} />,
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Parts list" }));
+      const panel = screen.getByRole("tabpanel", { name: "Parts list" });
+      expect(within(panel).getByRole("group", { name: "Currency" })).toBeInTheDocument();
+      expect(within(panel).queryAllByRole("textbox")).toHaveLength(0);
+      expect(within(panel).getAllByRole("link", { name: /^Buy .* \(opens in a new tab\)$/ }).length).toBeGreaterThan(0);
+    }));
 });

@@ -31,7 +31,7 @@ describe("export menu", () => {
       gate.calls.push("window.open");
       return w as unknown as Window;
     });
-    render(<ExportMenu design={newDesign("T")} onNotice={() => {}} />);
+    render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
     expect(open).toHaveBeenCalledWith("", "_blank");
@@ -53,7 +53,7 @@ describe("export menu", () => {
       names.push(this.download);
     });
     const onNotice = vi.fn();
-    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
     await vi.waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "info", text: expect.stringContaining("Summary downloaded") }));
@@ -65,13 +65,26 @@ describe("export menu", () => {
   it("a PNG that fails to render shows its own message and downloads nothing", async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     const onNotice = vi.fn();
-    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Diagram (PNG)" }));
     await vi.waitFor(() =>
       expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: "Couldn't make the PNG. Try the SVG export instead." }),
     );
     expect(click).not.toHaveBeenCalled();
+  });
+
+  it("the parts CSV is made in the current currency", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const csv = await import("../export/csv");
+    const spy = vi.spyOn(csv, "partsListCsv");
+    const d = newDesign("T");
+    render(<ExportMenu design={d} currency="cny" onNotice={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "cny"));
   });
 
   // That the export code stays out of the entry is checked on the module

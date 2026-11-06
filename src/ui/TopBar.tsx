@@ -2,12 +2,14 @@ import { Check, FolderOpen, Maximize, PanelLeft, Redo2, Share2, Undo2, ZoomIn, Z
 import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
+import type { Currency } from "../parts/types";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
   design: Design;
+  currency: Currency;
   onNotice(n: ExportNotice): void;
   name: string;
   onRename(name: string): void;
@@ -136,7 +138,7 @@ export function TopBar(p: Props) {
           <Share2 aria-hidden size={16} />
           <span>Share</span>
         </button>
-        <ExportMenu design={p.design} onNotice={p.onNotice} />
+        <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} />
       </div>
       {!p.readOnly && p.conflict && (
         <ConflictActions conflict={p.conflict} onLoadTheirs={p.onLoadTheirs} onKeepCopy={p.onKeepCopy} />

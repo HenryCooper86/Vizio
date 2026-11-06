@@ -4,6 +4,7 @@
 
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
+import type { Currency } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
@@ -64,7 +65,7 @@ function powerBlockHtml(b: SupplyBlock): string {
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
-export function summaryHtml(d: Design): string {
+export function summaryHtml(d: Design, _currency: Currency = "usd"): string {
   const pins = pinTable(d);
   const free = freePins(d);
   const { rows, total } = partsList(d);

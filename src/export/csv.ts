@@ -2,6 +2,7 @@
 // cell that a spreadsheet might read as a formula gets a leading apostrophe.
 
 import type { Design } from "../design/types";
+import type { Currency } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
 
@@ -19,7 +20,7 @@ function toCsv(rows: string[][]): string {
   return rows.map((r) => r.join(",")).join("\r\n");
 }
 
-export function partsListCsv(d: Design): string {
+export function partsListCsv(d: Design, _currency: Currency = "usd"): string {
   const { rows, total } = partsList(d);
   return toCsv([
     ["Part", "Quantity", "Unit price (USD approx.)", "Line total (USD approx.)"],

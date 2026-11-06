@@ -33,7 +33,7 @@ describe("export code that can't load", () => {
     it(`shows the plain message for ${item}`, async () => {
       const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
       const onNotice = vi.fn();
-      render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+      render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
       await userEvent.click(screen.getByRole("button", { name: "Export" }));
       await userEvent.click(screen.getByRole("menuitem", { name: item }));
       await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
@@ -44,7 +44,7 @@ describe("export code that can't load", () => {
     const w = { document: { open: vi.fn(), write: vi.fn(), close: vi.fn() }, close: vi.fn() };
     vi.spyOn(window, "open").mockReturnValue(w as unknown as Window);
     const onNotice = vi.fn();
-    render(<ExportMenu design={newDesign("T")} onNotice={onNotice} />);
+    render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
     await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));

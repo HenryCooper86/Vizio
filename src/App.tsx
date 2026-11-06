@@ -15,6 +15,7 @@ import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
+import { useCurrency } from "./ui/useCurrency";
 import { WarningsPanel } from "./ui/WarningsPanel";
 import { OPEN_ANYWAY, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
@@ -332,10 +333,13 @@ export default function App({
   // a design opens with, and wheel steps once they settle (A65).
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
+  const [currency, setCurrency] = useCurrency();
+
   return (
     <div className="app">
       <TopBar
         design={d.design}
+        currency={currency}
         onNotice={setNotice}
         name={d.design.name}
         readOnly={d.readOnly}
@@ -442,6 +446,8 @@ export default function App({
             design={d.design}
             selection={d.selection}
             readOnly={d.readOnly}
+            currency={currency}
+            onCurrency={setCurrency}
             onSelect={d.select}
             onApply={d.apply}
           />

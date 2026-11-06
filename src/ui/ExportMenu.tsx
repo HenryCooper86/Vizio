@@ -4,6 +4,7 @@ import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
+import type { Currency } from "../parts/types";
 import { LOAD_FAIL, load } from "../export/loadFail";
 
 export type ExportNotice = { kind: "info" | "error"; text: string };
@@ -34,9 +35,9 @@ export function downloadBlob(blob: Blob, filename: string): void {
 
 const text = (s: string, type: string) => new Blob([s], { type: `${type};charset=utf-8` });
 
-type Props = { design: Design; onNotice(n: ExportNotice): void };
+type Props = { design: Design; currency: Currency; onNotice(n: ExportNotice): void };
 
-export function ExportMenu({ design, onNotice }: Props) {
+export function ExportMenu({ design, currency, onNotice }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -68,7 +69,7 @@ export function ExportMenu({ design, onNotice }: Props) {
       label: "Parts list (CSV)",
       run: guarded(async () => {
         const { partsListCsv } = await load(import("../export/csv"));
-        downloadBlob(text(partsListCsv(design), "text/csv"), `${slug}-parts.csv`);
+        downloadBlob(text(partsListCsv(design, currency), "text/csv"), `${slug}-parts.csv`);
       }),
     },
     {
@@ -100,7 +101,7 @@ export function ExportMenu({ design, onNotice }: Props) {
         const w = window.open("", "_blank");
         try {
           const { summaryHtml } = await load(import("../export/summary"));
-          const html = summaryHtml(design);
+          const html = summaryHtml(design, currency);
           if (w) {
             w.document.open();
             w.document.write(html);

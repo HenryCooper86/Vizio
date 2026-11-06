@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { Design } from "../design/types";
+import type { Currency } from "../parts/types";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";
 import { PowerBudget } from "./PowerBudget";
@@ -32,6 +33,8 @@ type Props = {
   design: Design;
   selection: Selection;
   readOnly: boolean;
+  currency: Currency;
+  onCurrency(c: Currency): void;
   onSelect(s: Selection): void;
   onApply(d: Design): void;
 };
@@ -103,7 +106,15 @@ export function BottomPanel(p: Props) {
   };
 
   const pins = <PinTable design={p.design} selection={p.selection} onSelect={p.onSelect} />;
-  const parts = <PartsList design={p.design} readOnly={p.readOnly} onApply={p.onApply} />;
+  const parts = (
+    <PartsList
+      design={p.design}
+      readOnly={p.readOnly}
+      currency={p.currency}
+      onCurrency={p.onCurrency}
+      onApply={p.onApply}
+    />
+  );
   const power = <PowerBudget design={p.design} />;
 
   return (

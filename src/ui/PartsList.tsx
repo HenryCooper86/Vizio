@@ -3,32 +3,73 @@
 import { useId, useRef, useState } from "react";
 import { setPrice } from "../design/commands";
 import type { Design } from "../design/types";
+import { isShopUrl } from "../parts/shops";
+import type { Currency } from "../parts/types";
+import { star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
 import { fieldKeys, useDraft } from "./useDraft";
 
-const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
-const plain = (n: number) => n.toFixed(2);
+const FORMAT: Record<Currency, Intl.NumberFormat> = {
+  usd: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }),
+  cny: new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 }),
+};
+const SYMBOL: Record<Currency, string> = { usd: "$", cny: "¥" };
+const plain = (n: number, c: Currency) => (c === "cny" ? String(n) : n.toFixed(2));
 
-type Props = { design: Design; readOnly: boolean; onApply(d: Design): void };
+type Props = {
+  design: Design;
+  readOnly: boolean;
+  currency: Currency;
+  onCurrency(c: Currency): void;
+  onApply(d: Design): void;
+};
 
-export function PartsList({ design, readOnly, onApply }: Props) {
-  const { rows, total } = partsList(design);
+function CurrencySwitch(p: { currency: Currency; onCurrency(c: Currency): void }) {
+  return (
+    <div className="currency-switch" role="group" aria-label="Currency">
+      <button type="button" aria-pressed={p.currency === "usd"} onClick={() => p.onCurrency("usd")}>
+        USD
+      </button>
+      <button type="button" aria-pressed={p.currency === "cny"} onClick={() => p.onCurrency("cny")}>
+        ¥ RMB
+      </button>
+    </div>
+  );
+}
+
+export function PartsList({ design, readOnly, currency, onCurrency, onApply }: Props) {
+  const { rows, total } = partsList(design, currency);
   const latest = useRef(design);
   latest.current = design;
-  if (rows.length === 0) return <p className="panel-empty">No parts yet.</p>;
+  const fmt = FORMAT[currency];
+  const anyEstimate = rows.some((r) => r.estimate);
+  const switcher = <CurrencySwitch currency={currency} onCurrency={onCurrency} />;
+  if (rows.length === 0) {
+    return (
+      <>
+        {switcher}
+        <p className="panel-empty">No parts yet.</p>
+      </>
+    );
+  }
   return (
-    <table className="parts-table">
+    <>
+      {switcher}
+      <table className="parts-table">
       <thead>
         <tr>
           <th scope="col">Part</th>
           <th scope="col" className="num">Qty</th>
           <th scope="col" className="num">Unit (approx.)</th>
           <th scope="col" className="num">Line (approx.)</th>
+          <th scope="col">
+            <span className="sr-only">Buy</span>
+          </th>
         </tr>
       </thead>
       <tbody>
         {rows.map((r) => (
-          <PriceRow key={r.type} row={r} readOnly={readOnly} getDesign={() => latest.current} onApply={onApply} />
+          <PriceRow key={`${currency}:${r.type}`} row={r} currency={currency} readOnly={readOnly} getDesign={() => latest.current} onApply={onApply} />
         ))}
       </tbody>
       <tfoot>
@@ -37,19 +78,23 @@ export function PartsList({ design, readOnly, onApply }: Props) {
             Total (approx.)
           </th>
           <td className="num total">{fmt.format(total)}</td>
+          <td />
         </tr>
       </tfoot>
     </table>
+      {anyEstimate && <p className="parts-note">* estimate</p>}
+    </>
   );
 }
 
-function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onApply(d: Design): void }) {
-  const { row } = p;
+function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getDesign(): Design; onApply(d: Design): void }) {
+  const { row, currency } = p;
+  const fmt = FORMAT[currency];
   const errId = useId();
   const [error, setError] = useState<string | null>(null);
   const run = (text: string) => {
     const d = p.getDesign();
-    const r = setPrice(d, row.type, text);
+    const r = setPrice(d, row.type, text, currency);
     setError(r.error);
     if (r.design !== d) p.onApply(r.design);
   };
@@ -61,17 +106,20 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
       <td className="num">{row.qty}</td>
       <td className="num price-cell">
         {p.readOnly ? (
-          fmt.format(row.unit)
+          <>
+            {fmt.format(row.unit)}
+            <Star on={row.estimate} />
+          </>
         ) : (
           <>
-            <span aria-hidden>$</span>
+            <span aria-hidden>{SYMBOL[currency]}</span>
             <input
               type="text"
-              inputMode="decimal"
+              inputMode={currency === "cny" ? "numeric" : "decimal"}
               aria-label={name}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errId : undefined}
-              value={draft.draft ?? plain(row.unit)}
+              value={draft.draft ?? plain(row.unit, currency)}
               onChange={(e) => {
                 setError(null);
                 draft.set(e.target.value);
@@ -82,6 +130,7 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
                 draft.revert();
               })}
             />
+            <Star on={row.estimate} />
             {row.overridden && (
               <>
                 <span className="edited">edited</span>
@@ -110,6 +159,27 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
         {p.readOnly && row.overridden && <span className="edited">edited</span>}
       </td>
       <td className="num">{fmt.format(row.line)}</td>
+      <td>
+        {row.buy && isShopUrl(row.buy.url) && (
+          <a
+            href={row.buy.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Buy ${row.name} on ${row.buy.shop} (opens in a new tab)`}
+          >
+            Buy
+          </a>
+        )}
+      </td>
     </tr>
   );
+}
+
+function Star({ on }: { on: boolean }) {
+  return on ? (
+    <>
+      <span aria-hidden>{star(true)}</span>
+      <span className="sr-only"> (estimate)</span>
+    </>
+  ) : null;
 }
