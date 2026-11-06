@@ -138,8 +138,8 @@ export type Category =
 export type Currency = "usd" | "cny";
 export type CnyPrice = {
   value: number; // whole yuan
-  source: string; // shop page the price was read from
-  checked: string; // YYYY-MM-DD
+  source: string; // where to check the price (the listing it was read from, or for an estimate a search page)
+  checked: string; // YYYY-MM-DD, the date the figure was set or checked
   estimate?: boolean;
 };
 export type BuyLink = { url: string; shop: string; checked?: string };
