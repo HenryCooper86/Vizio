@@ -8,6 +8,7 @@ import { partsList } from "../tables/partsList";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
+  hasStars,
   overPeakLine,
   POWER_EMPTY_BLOCK,
   POWER_EMPTY_DESIGN,
@@ -15,6 +16,9 @@ import {
   POWER_LOOP,
   POWER_SHARED,
   runtimeLine,
+  star,
+  typicalOver,
+  typicalOverLine,
 } from "../tables/powerCopy";
 import { ma } from "../checks/rules/shared";
 import { freePins, pinTable } from "../tables/pinTable";
@@ -38,12 +42,12 @@ li{margin-bottom:.6em}.what{font-weight:600}
 @media print{body{margin:0;max-width:none;padding:0}h2{break-after:avoid}tr,li,.diagram{break-inside:avoid}}
 `;
 
-const star = (estimate: boolean) => (estimate ? "*" : "");
-
 function powerBlockHtml(b: SupplyBlock): string {
+  const stars = hasStars(b);
   const lines: string[] = [];
   if (b.canGiveMa !== undefined) lines.push(canGiveLine(b));
   if (b.capacityMah !== undefined && b.runtimeMin !== undefined) lines.push(runtimeLine(b));
+  if (typicalOver(b)) lines.push(typicalOverLine(b));
   if (b.overPeak) lines.push(overPeakLine(b));
   if (b.shared) lines.push(POWER_SHARED);
   if (b.loopNote) lines.push(POWER_LOOP);
@@ -53,9 +57,9 @@ function powerBlockHtml(b: SupplyBlock): string {
           (l) =>
             `<tr><td>${esc(l.label)}</td><td class="num">${ma(l.typicalMa)}${star(l.estimate)}</td><td class="num">${ma(l.peakMa)}${star(l.estimate)}</td></tr>`,
         )
-        .join("")}</tbody><tfoot><tr><th>Total</th><th class="num">${ma(b.typicalMa)}</th><th class="num">${ma(b.peakMa)}</th></tr></tfoot></table>`
+        .join("")}</tbody><tfoot><tr><th>Total</th><th class="num">${ma(b.typicalMa)}${star(stars)}</th><th class="num">${ma(b.peakMa)}${star(stars)}</th></tr></tfoot></table>`
     : `<p class="what">${esc(b.title)}</p><p>${esc(POWER_EMPTY_BLOCK)}</p>`;
-  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${b.estimate ? `<p class="foot">${esc(POWER_ESTIMATE_FOOT)}</p>` : ""}`;
+  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${stars ? `<p class="foot">${esc(POWER_ESTIMATE_FOOT)}</p>` : ""}`;
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;

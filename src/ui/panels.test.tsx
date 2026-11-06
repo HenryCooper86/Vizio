@@ -221,6 +221,54 @@ describe("power tab", () => {
     expect(within(region).getByRole("region", { name: /pack/i })).toBeInTheDocument();
   }));
 
+  const fake = (estimate: boolean, extra: Partial<import("../tables/powerBudget").SupplyBlock> = {}) => ({
+    supplies: ["a"],
+    title: "Test pack",
+    canGiveMa: 1000,
+    canGiveEstimate: true,
+    loads: [{ part: "m", label: "Motor", typicalMa: 100, peakMa: 200, estimate }],
+    typicalMa: 100,
+    peakMa: 200,
+    overPeak: false,
+    shared: false,
+    loopNote: false,
+    estimate: true,
+    ...extra,
+  });
+
+  it("stars show on loads and the total, with hidden text and a footnote", () => {
+    vi.mocked(powerBudget).mockReturnValueOnce([fake(true)]);
+    render(<PowerBudget design={newDesign("x")} />);
+    const block = screen.getByRole("region", { name: "Test pack" });
+    const total = within(block).getByRole("row", { name: /Total/ });
+    expect(total.textContent).toContain("*");
+    expect(within(total).getAllByText("(estimate)")).toHaveLength(2);
+    expect(within(total).getAllByText("(estimate)")[0]).toHaveClass("sr-only");
+    expect(within(block).getByText("* estimate")).toBeInTheDocument();
+    expect(within(block).getByText("Can give about 1,000 mA.")).toBeInTheDocument();
+  });
+
+  it("no footnote when no star is on screen", () => {
+    vi.mocked(powerBudget).mockReturnValueOnce([fake(false)]);
+    render(<PowerBudget design={newDesign("x")} />);
+    expect(screen.queryByText("* estimate")).toBeNull();
+    expect(screen.queryByText("(estimate)")).toBeNull();
+  });
+
+  it("a block whose typical draw is over what it gives says so", () => {
+    vi.mocked(powerBudget).mockReturnValueOnce([fake(false, { typicalMa: 1500, peakMa: 2000, overPeak: true })]);
+    render(<PowerBudget design={newDesign("x")} />);
+    expect(screen.getByText("Even at typical draw this needs more than the supply gives.")).toBeInTheDocument();
+  });
+
+  it("each block is named by its heading", () => {
+    vi.mocked(powerBudget).mockReturnValueOnce([fake(false)]);
+    render(<PowerBudget design={newDesign("x")} />);
+    const block = screen.getByRole("region", { name: "Test pack" });
+    expect(block).toHaveAttribute("aria-labelledby");
+    expect(block).not.toHaveAttribute("aria-label");
+  });
+
   it("the budget is computed once per design", () => {
     const design = obstacleCar();
     vi.mocked(powerBudget).mockClear();

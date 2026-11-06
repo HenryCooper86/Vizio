@@ -25,7 +25,8 @@ export type BudgetLoad = {
 export type SupplyBlock = {
   supplies: string[]; // placed-part ids; more than one = shared net
   title: string;
-  canGiveMa?: number; // absent for shared blocks and supplies with no budget
+  canGiveMa?: number; // absent for shared blocks, supplies outside the design and supplies with no budget
+  canGiveEstimate: boolean; // canGiveMa is an estimate
   loads: BudgetLoad[];
   typicalMa: number;
   peakMa: number;
@@ -60,6 +61,7 @@ type Walk = {
 };
 
 const USB_TITLE = "USB (from the computer or a charger): ";
+const OWN_SUPPLY_TITLE = "Its own power supply (not in this design): ";
 
 const isOutput = (p: PinDef) =>
   p.kind === "power-out" || p.kind === "power-rail" || p.kind === "motor-out";
@@ -67,6 +69,7 @@ const isOutput = (p: PinDef) =>
 /** 220 → "about 3 h 40 min". */
 export function runtimeText(minutes: number): string {
   const m = Math.round(minutes);
+  if (m < 5) return "under 5 min";
   if (m < 60) return `about ${m} min`;
   const h = Math.floor(m / 60);
   const rest = m % 60;
@@ -110,6 +113,18 @@ export function powerBudget(design: Design): SupplyBlock[] {
   const groupKey = (part: string, pin: string) =>
     `${part}:${tieGroup(ctx, part, pin)[0]}`;
 
+  /**
+   * An output worth following: a live source, or a motor terminal (never
+   * live). One with nothing wired to it only passes the walk on to outputs
+   * drawn from it, which are tested in turn.
+   */
+  const liveOut = (part: string, o: PinDef) => {
+    if (o.kind === "motor-out" || !netOf(part, o.id)) return true;
+    return tieGroup(ctx, part, o.id).some((id) =>
+      live.has(pinKey({ part, pin: id })),
+    );
+  };
+
   // ---- Step 1: supplies (roots only) ----
   const selfPowered = (i: Info) =>
     Boolean(i.def.alwaysPowered) ||
@@ -125,12 +140,18 @@ export function powerBudget(design: Design): SupplyBlock[] {
 
   // A setting-powered board is a load when another part's live pin is on one
   // of its feed pins' nets.
+  // Another setting-powered board is not outside: two of them on one rail
+  // are peers and share a block.
+  const settingRoot = (part: string) => {
+    const o = infos.get(part);
+    return Boolean(o && !o.def.alwaysPowered && selfPowered(o));
+  };
   const fedFromOutside = (i: Info) =>
     !i.def.alwaysPowered &&
     feedPins(i).some((p) =>
       power.netVolts
         .get(netOf(i.id, p.id)?.id ?? "")
-        ?.sources.some((s) => s.ref.part !== i.id),
+        ?.sources.some((s) => s.ref.part !== i.id && !settingRoot(s.ref.part)),
     );
 
   const roots: Info[] = [];
@@ -148,6 +169,15 @@ export function powerBudget(design: Design): SupplyBlock[] {
     const out: PinDef[] = [];
     for (const p of i.pins) {
       if (p.kind !== "power-out" && p.kind !== "power-rail") continue;
+      // A port's power line with no cable in the port gives nothing.
+      if (
+        !i.def.alwaysPowered &&
+        p.port &&
+        !design.cables.some((c) =>
+          [c.a, c.b].some((e) => e.part === i.id && e.port === p.port!.id),
+        )
+      )
+        continue;
       const net = netOf(i.id, p.id);
       const on = net
         ? Boolean(
@@ -280,6 +310,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
         if (!isOutput(o) || group.includes(o.id)) continue;
         if (followed.has(groupKey(part, o.id))) continue;
         if (!o.drawsFrom?.pins.some((x) => group.includes(x))) continue;
+        if (!liveOut(part, o)) continue;
         followed.add(groupKey(part, o.id));
         out.push(...follow(part, o, net, w));
       }
@@ -290,10 +321,9 @@ export function powerBudget(design: Design): SupplyBlock[] {
   /** Walk an output's net and the outputs drawn from it; return the current at its input. */
   function follow(part: string, o: PinDef, inNet: Net | undefined, w: Walk) {
     const k = groupKey(part, o.id);
-    if (w.visited.has(k)) {
-      w.loop = true;
-      return [];
-    }
+    // An output reached again adds nothing; only an input group seen twice
+    // (in walkNet) is a loop.
+    if (w.visited.has(k)) return [];
     w.visited.add(k);
     w.outputs.add(k);
     const outNet = netOf(part, o.id);
@@ -305,7 +335,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
     for (const q of info.pins) {
       if (!isOutput(q) || own.includes(q.id)) continue;
       if (followed.has(groupKey(part, q.id))) continue;
-      if (q.drawsFrom?.pins.some((x) => own.includes(x))) {
+      if (q.drawsFrom?.pins.some((x) => own.includes(x)) && liveOut(part, q)) {
         followed.add(groupKey(part, q.id));
         below.push(...follow(part, q, outNet, w));
       }
@@ -397,6 +427,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
     let estimate = loads.some((l) => l.estimate);
 
     let canGiveMa: number | undefined;
+    let canGiveEstimate = false;
     let capacityMah: number | undefined;
     let usablePct: number | undefined;
     let runtimeMin: number | undefined;
@@ -410,9 +441,12 @@ export function powerBudget(design: Design): SupplyBlock[] {
         const bv = best ? (best.volts?.value ?? best.maxVolts?.value ?? 0) : -1;
         if (v > bv) best = p;
       }
-      if (best?.maxCurrentMa) {
+      // A board powered from outside the design has no budget to compare
+      // against: its rail figures already net out the board's own draw.
+      if (best?.maxCurrentMa && r.def.alwaysPowered) {
         canGiveMa = best.maxCurrentMa.value;
-        if (best.maxCurrentMa.estimate) estimate = true;
+        canGiveEstimate = Boolean(best.maxCurrentMa.estimate);
+        if (canGiveEstimate) estimate = true;
       }
       const cap = r.settings.capacityMah;
       const frac = srcs.find((p) => p.usableFraction)?.usableFraction;
@@ -427,12 +461,15 @@ export function powerBudget(design: Design): SupplyBlock[] {
     }
 
     const titles = group.map((r) =>
-      !r.def.alwaysPowered ? `${USB_TITLE}${r.name}` : r.name,
+      r.def.alwaysPowered
+        ? r.name
+        : `${r.def.poweredBySetting === "usb" ? USB_TITLE : OWN_SUPPLY_TITLE}${r.name}`,
     );
     blocks.push({
       supplies: group.map((r) => r.id),
       title: titles.join(" and "),
       canGiveMa,
+      canGiveEstimate,
       loads,
       typicalMa,
       peakMa,

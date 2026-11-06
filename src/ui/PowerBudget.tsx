@@ -1,12 +1,13 @@
 // The power budget: one block per supply, with every load's typical and peak
 // current, what the supply can give and how long a battery lasts.
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
+  hasStars,
   overPeakLine,
   POWER_EMPTY_BLOCK,
   POWER_EMPTY_DESIGN,
@@ -14,15 +15,28 @@ import {
   POWER_LOOP,
   POWER_SHARED,
   runtimeLine,
+  star,
+  typicalOver,
+  typicalOverLine,
 } from "../tables/powerCopy";
 
-const star = (estimate: boolean) => (estimate ? "*" : "");
+/** A "*" with the word for screen readers. */
+function Star({ on }: { on: boolean }) {
+  return on ? (
+    <>
+      {star(true)}
+      <span className="sr-only"> (estimate)</span>
+    </>
+  ) : null;
+}
 
 function Block({ block }: { block: SupplyBlock }) {
   const battery = block.capacityMah !== undefined;
+  const titleId = useId();
+  const stars = hasStars(block);
   return (
-    <section className="power-block" aria-label={block.title}>
-      <h3 className="power-title">{block.title}</h3>
+    <section className="power-block" aria-labelledby={titleId}>
+      <h3 className="power-title" id={titleId}>{block.title}</h3>
       {block.loads.length === 0 ? (
         <p className="panel-empty">{POWER_EMPTY_BLOCK}</p>
       ) : (
@@ -38,16 +52,16 @@ function Block({ block }: { block: SupplyBlock }) {
             {block.loads.map((l, i) => (
               <tr key={`${l.part}-${i}`}>
                 <th scope="row">{l.label}</th>
-                <td className="num">{ma(l.typicalMa)}{star(l.estimate)}</td>
-                <td className="num">{ma(l.peakMa)}{star(l.estimate)}</td>
+                <td className="num">{ma(l.typicalMa)}<Star on={l.estimate} /></td>
+                <td className="num">{ma(l.peakMa)}<Star on={l.estimate} /></td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
               <th scope="row">Total</th>
-              <td className="num total">{ma(block.typicalMa)}</td>
-              <td className="num total">{ma(block.peakMa)}</td>
+              <td className="num total">{ma(block.typicalMa)}<Star on={stars} /></td>
+              <td className="num total">{ma(block.peakMa)}<Star on={stars} /></td>
             </tr>
           </tfoot>
         </table>
@@ -58,10 +72,11 @@ function Block({ block }: { block: SupplyBlock }) {
       {battery && block.runtimeMin !== undefined && (
         <p className="power-line">{runtimeLine(block)}</p>
       )}
+      {typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block)}</p>}
       {block.overPeak && <p className="power-line power-warn">{overPeakLine(block)}</p>}
       {block.shared && <p className="power-line">{POWER_SHARED}</p>}
       {block.loopNote && <p className="power-line">{POWER_LOOP}</p>}
-      {block.estimate && <p className="power-foot">{POWER_ESTIMATE_FOOT}</p>}
+      {stars && <p className="power-foot">{POWER_ESTIMATE_FOOT}</p>}
     </section>
   );
 }

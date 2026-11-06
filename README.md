@@ -49,7 +49,7 @@ These catch common mistakes. They are not a guarantee that a design is safe, so 
 
 ## Power budget
 
-The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Figures marked * are estimates. The power budget never adds warnings; the checks above are the only source of those.
+The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Boards powered from USB or their own adapter show what they draw but no "can give", since that supply is outside the design. Figures marked * are estimates. The power budget never adds warnings; the checks above are the only source of those.
 
 ## Sharing and privacy
 

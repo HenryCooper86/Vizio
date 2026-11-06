@@ -7,6 +7,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
 import { powerBudget, runtimeText } from "./powerBudget";
 import type { SupplyBlock } from "./powerBudget";
+import { canGiveLine, typicalOverLine } from "./powerCopy";
 
 /** A catalog pin as a part has it at its default settings (plus `settings`). */
 function pin(
@@ -288,7 +289,7 @@ describe("powerBudget", () => {
     expect(usb.loads[0].label).toBe("Arduino Uno R3 itself");
     expect(usb.loads[1].part).toBe(hc);
     expect(usb.runtimeMin).toBeUndefined();
-    expect(usb.canGiveMa).toBe(pin("arduino-uno-r3", "5v").maxCurrentMa!.value);
+    expect(usb.canGiveMa).toBeUndefined();
 
     const c = builder();
     const bat = c.add("aa-pack-6");
@@ -489,5 +490,116 @@ describe("runtimeText", () => {
     expect(runtimeText(45)).toBe("about 45 min");
     expect(runtimeText(220)).toBe("about 3 h 40 min");
     expect(runtimeText(60)).toBe("about 1 h");
+  });
+});
+
+describe("powerBudget: supplies outside the design", () => {
+  const boards = ["arduino-uno-r3", "arduino-nano", "esp32-s3-devkitc-1", "esp32-devkitc", "pi-pico-2", "raspberry-pi-5", "rdk-x3-module", "rdk-s100", "rdk-x3", "rdk-x5"];
+  const settingOf = (type: string) => getPart(type)!.poweredBySetting!;
+
+  it("each bare setting-powered board has no can-give and no overPeak", () => {
+    for (const type of boards) {
+      expect(getPart(type)!.poweredBySetting, type).toBeTruthy();
+      const b = builder();
+      b.add(type, { [settingOf(type)]: true });
+      const blocks = powerBudget(b.design);
+      for (const block of blocks) {
+        expect(block.canGiveMa, type).toBeUndefined();
+        expect(block.overPeak, type).toBe(false);
+      }
+    }
+  });
+
+  it("a Pi 5 with a camera has no can-give and no overPeak", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const cam = b.add("pi-camera-module-3");
+    b.cable([cam, "cam"], [pi, "cam0"]);
+    const block = only(powerBudget(b.design));
+    expect(block.canGiveMa).toBeUndefined();
+    expect(block.overPeak).toBe(false);
+  });
+
+  it("a USB-C-fed RDK X3 is not a loop, with the usb setting on or off", () => {
+    for (const usb of [true, false]) {
+      const b = builder();
+      const adapter = b.add("rdk-x5-power-adapter");
+      const x3 = b.add("rdk-x3", { usb });
+      b.cable([adapter, "usb"], [x3, "usb"]);
+      for (const block of powerBudget(b.design)) expect(block.loopNote).toBe(false);
+    }
+  });
+
+  it("the S100 camera board's 12 V supply holds the D457, and only that block", () => {
+    const b = builder();
+    const s100 = b.add("rdk-s100");
+    const camBoard = b.add("rdk-s100-camera-board");
+    const supply = b.add("dc-power-supply-12v");
+    const d457 = b.add("realsense-d457");
+    b.cable([camBoard, "j25"], [s100, "j25"]);
+    b.cable([supply, "dc"], [camBoard, "jack"]);
+    b.cable([d457, "gmsl"], [camBoard, "gmsl1"]);
+    const blocks = powerBudget(b.design);
+    const holding = blocks.filter((x) => x.loads.some((l) => l.part === d457));
+    expect(holding).toHaveLength(1);
+    expect(holding[0].supplies).toEqual([supply]);
+  });
+
+  it("titles: usb keeps its wording, other settings say own supply", () => {
+    const u = builder();
+    u.add("arduino-uno-r3");
+    expect(only(powerBudget(u.design)).title).toBe("USB (from the computer or a charger): Arduino Uno R3");
+    const s = builder();
+    s.add("rdk-s100");
+    expect(only(powerBudget(s.design)).title).toBe("Its own power supply (not in this design): RDK S100");
+  });
+
+  it("two USB boards joined on a rail form one shared block", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    b.wire([uno, "5v"], [esp, "5v"]);
+    const blocks = powerBudget(b.design);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].shared).toBe(true);
+    expect(blocks[0].supplies.sort()).toEqual([uno, esp].sort());
+  });
+});
+
+describe("powerBudget: estimates and runtime copy", () => {
+  it("canGiveEstimate and the total star follow the estimate flags", () => {
+    const b = builder();
+    const bat = b.add("aa-pack-6");
+    const hc = b.add("hc-sr04");
+    b.wire([bat, "plus"], [hc, "vcc"]);
+    const block = only(powerBudget(b.design));
+    expect(block.canGiveEstimate).toBe(Boolean(pin("aa-pack-6", "plus").maxCurrentMa!.estimate));
+  });
+
+  it("canGiveLine says about when the figure is an estimate", () => {
+    const base = { canGiveMa: 1000 } as SupplyBlock;
+    expect(canGiveLine({ ...base, canGiveEstimate: true })).toBe("Can give about 1,000 mA.");
+    expect(canGiveLine({ ...base, canGiveEstimate: false })).toBe("Can give 1,000 mA.");
+  });
+
+  it("typical-over line", () => {
+    const b = { canGiveMa: 100, typicalMa: 200, peakMa: 300, capacityMah: 100 } as SupplyBlock;
+    expect(typicalOverLine(b)).toBe("Even at typical draw this needs more than the pack gives.");
+    expect(typicalOverLine({ ...b, capacityMah: undefined })).toBe("Even at typical draw this needs more than the supply gives.");
+  });
+
+  it("runtimeText boundaries", () => {
+    expect(runtimeText(2)).toBe("under 5 min");
+    expect(runtimeText(5)).toBe("about 5 min");
+    expect(runtimeText(59.6)).toBe("about 1 h");
+  });
+});
+
+describe("battery capacity help", () => {
+  it("tells makers what to enter for NiMH and alkaline cells", () => {
+    const help = getPart("aa-pack-6")!.settings!.find((s) => s.id === "capacityMah")!.help;
+    expect(help).toBe(
+      "Enter one cell's mAh: cells in series add volts, not mAh. For NiMH, use the rating printed on the cell. Alkaline cells give about 1,700 mAh at a robot's current, much less than printed, so keep 1,700 for them.",
+    );
   });
 });

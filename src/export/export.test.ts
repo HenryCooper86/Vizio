@@ -107,7 +107,7 @@ describe("summary power section", () => {
     expect(power).toBeGreaterThan(parts);
     expect(warnings).toBeGreaterThan(power);
     const section = html.slice(power, warnings);
-    expect(section).toContain("6");
+    expect(section).toContain("6×AA battery pack");
     expect(section).toContain("Runs about");
     expect(section).toContain("Peak (mA)");
   });
@@ -119,5 +119,14 @@ describe("summary power section", () => {
     const section = html.slice(html.indexOf("<h2>Power</h2>"), html.indexOf("<h2>Warnings</h2>"));
     expect(section).toContain("&lt;b&gt;&amp;&lt;/b&gt;");
     expect(html).not.toContain("<b>&</b>");
+  });
+});
+
+describe("summary power estimate marks", () => {
+  it("the footnote shows only with a star in the figures", () => {
+    const html = summaryHtml(obstacleCar());
+    const section = html.slice(html.indexOf("<h2>Power</h2>"), html.indexOf("<h2>Warnings</h2>"));
+    const starred = /\d\*<\/t[dh]>/.test(section);
+    expect(section.includes("* estimate")).toBe(starred);
   });
 });

@@ -37,7 +37,7 @@ export const CAPACITY_SETTING: SettingDef = {
   max: 20000,
   step: 50,
   unit: "mAh",
-  help: "The mAh printed on your pack. For AA packs, enter one cell's rating: cells in series add volts, not mAh. Alkaline cells give much less than their rating at a robot's current.",
+  help: "Enter one cell's mAh: cells in series add volts, not mAh. For NiMH, use the rating printed on the cell. Alkaline cells give about 1,700 mAh at a robot's current, much less than printed, so keep 1,700 for them.",
 };
 
 type Cell = {

@@ -18,8 +18,8 @@ const MAX_VOLTS: Figure = { value: 8.4, source: ADAFRUIT };
 // with thin leads and small plugs, so we use a cautious 5,000 mA.
 const BUDGET: Figure = { value: 5000, source: PACK, estimate: true };
 
-// Estimate. The pack is modelled on HobbyKing's "Rhino 1000mah 2S 20C", so
-// 1000 mAh is its printed rating (rulings R42).
+// The pack is modelled on HobbyKing's "Rhino 1000mah 2S 20C"; 1000 mAh is
+// its printed rating, not an estimate (rulings R42).
 const CAPACITY: SettingDef = {
   id: "capacityMah",
   label: "Capacity (mAh)",
