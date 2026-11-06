@@ -3,6 +3,7 @@ import { setPrice } from "../design/commands";
 import { builder, installTestPorts, removeTestPorts } from "../checks/testing";
 import { freePins, pinTable, wireType } from "./pinTable";
 import { partsList } from "./partsList";
+import { getPart } from "../parts/catalog";
 
 describe("pinTable", () => {
   it("board end is always from", () => {
@@ -124,9 +125,40 @@ describe("partsList", () => {
     const d = setPrice(b.design, "sg90", "4.5").design;
     const { rows } = partsList(d);
     expect(rows).toEqual([
-      { kind: "part", type: "arduino-uno-r3", name: "Arduino Uno R3", qty: 1, unitUsd: 27, lineUsd: 27, overridden: false },
-      expect.objectContaining({ type: "sg90", qty: 2, unitUsd: 4.5, lineUsd: 9, overridden: true }),
+      expect.objectContaining({ kind: "part", type: "arduino-uno-r3", name: "Arduino Uno R3", qty: 1, unit: 27, line: 27, overridden: false, estimate: false }),
+      expect.objectContaining({ type: "sg90", qty: 2, unit: 4.5, line: 9, overridden: true }),
     ]);
+  });
+
+  it("lists in yuan from the catalog, with buy links and estimate flags", () => {
+    const b = builder();
+    b.add("l298n");
+    b.add("sg90");
+    b.add("sg90");
+    const { rows, total, estimate } = partsList(b.design, "cny");
+    const want = rows.reduce((t, r) => t + getPart(r.type)!.priceCny!.value * r.qty, 0);
+    expect(total).toBe(want);
+    for (const r of rows) {
+      expect(r.unit).toBe(getPart(r.type)!.priceCny!.value);
+      expect(r.buy).toEqual(getPart(r.type)!.buy);
+    }
+    expect(rows.find((r) => r.type === "l298n")!.estimate).toBe(getPart("l298n")!.priceCny!.estimate ?? false);
+    expect(estimate).toBe(rows.some((r) => r.estimate));
+    expect(rows.some((r) => r.estimate)).toBe(true);
+    expect(partsList(b.design).estimate).toBe(false);
+  });
+
+  it("a yuan override changes only the yuan total", () => {
+    const b = builder();
+    b.add("l298n");
+    b.add("sg90");
+    const usd = partsList(b.design).total;
+    const cny = partsList(b.design, "cny").total;
+    const d = setPrice(b.design, "l298n", "90", "cny").design;
+    expect(partsList(d).total).toBe(usd);
+    const after = partsList(d, "cny");
+    expect(after.total).toBe(cny - getPart("l298n")!.priceCny!.value + 90);
+    expect(after.rows.find((r) => r.type === "l298n")).toMatchObject({ unit: 90, overridden: true, estimate: false });
   });
 
   it("total sums lines", () => {
@@ -135,8 +167,8 @@ describe("partsList", () => {
     b.add("sg90");
     b.add("sg90");
     b.add("lipo-2s");
-    expect(partsList(b.design).totalUsd).toBe(27 + 6 + 12);
-    expect(partsList(setPrice(b.design, "sg90", "4.5").design).totalUsd).toBe(48);
+    expect(partsList(b.design).total).toBe(27 + 6 + 12);
+    expect(partsList(setPrice(b.design, "sg90", "4.5").design).total).toBe(48);
   });
 });
 
@@ -203,14 +235,14 @@ describe("cables in the tables", () => {
     const { b, board, cam, bridge } = rig();
     b.cable([cam, "cam"], [board, "cam1"]); // csi-15: sold separately
     b.cable([bridge, "big"], [board, "cam0"]); // csi-22: ships with the bridge
-    const { rows, totalUsd } = partsList(b.design);
+    const { rows, total } = partsList(b.design);
     const cables = rows.filter((r) => r.kind === "cable");
     expect(cables).toEqual([
-      { kind: "cable", type: "test-csi-15", name: "Test csi-15 cable", qty: 1, unitUsd: 2.5, lineUsd: 2.5, overridden: false },
+      { kind: "cable", type: "test-csi-15", name: "Test csi-15 cable", qty: 1, unit: 2.5, line: 2.5, overridden: false, estimate: false },
     ]);
     expect(rows.slice(-1)[0].kind).toBe("cable");
     expect(rows.filter((r) => r.kind === "part").every((r) => r.type !== "test-csi-15")).toBe(true);
-    expect(totalUsd).toBeCloseTo(rows.reduce((t, r) => t + r.lineUsd, 0), 2);
+    expect(total).toBeCloseTo(rows.reduce((t, r) => t + r.line, 0), 2);
   });
 
   it("a plug that doesn't fit adds no row", () => {
@@ -225,7 +257,7 @@ describe("cables in the tables", () => {
     const r = setPrice(b.design, "test-csi-15", "6");
     expect(r.error).toBeNull();
     const row = partsList(r.design).rows.find((x) => x.type === "test-csi-15")!;
-    expect(row).toMatchObject({ unitUsd: 6, lineUsd: 6, overridden: true });
+    expect(row).toMatchObject({ unit: 6, line: 6, overridden: true });
   });
 
   it("free pins ignore port line pins", () => {

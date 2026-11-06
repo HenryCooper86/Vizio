@@ -68,6 +68,11 @@ describe("obstacleCar", () => {
     expect(pinTable(obstacleCar()).length).toBeGreaterThanOrEqual(12);
   });
 
+  it("has no yuan overrides saved", () => {
+    expect("pricesCny" in obstacleCar()).toBe(false);
+    expect(JSON.stringify(obstacleCar())).not.toContain("pricesCny");
+  });
+
   it("places parts without overlapping", () => {
     const d = obstacleCar();
     const size = (p: (typeof d.parts)[number]) => {

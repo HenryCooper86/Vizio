@@ -3,7 +3,7 @@ import { getPart } from "../parts/catalog";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { SettingValues } from "../parts/types";
-import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Cable, Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
@@ -33,6 +33,8 @@ const body = {
     .max(MAX_PARTS),
   wires: z.array(z.object({ id, a: pinRef, b: pinRef })).max(MAX_WIRES),
   prices: z.record(z.string(), z.number().finite().min(0).max(PRICE_MAX)),
+  // Checked entry by entry below, so one bad value drops only itself.
+  pricesCny: z.record(z.string(), z.unknown()).optional(),
 };
 
 // Version 1 designs have no cables; they open as version 2 with none.
@@ -127,5 +129,21 @@ export function parseDesign(raw: unknown): Design {
     if (getPart(type) || cableTypeById(type)) prices[type] = v;
   }
 
-  return { ...d, name: d.name || "Untitled robot", parts, wires, prices };
+  const pricesCny: Record<string, number> = {};
+  for (const [type, v] of Object.entries(d.pricesCny ?? {})) {
+    if (
+      (getPart(type) || cableTypeById(type)) &&
+      typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= PRICE_CNY_MAX
+    ) pricesCny[type] = v;
+  }
+
+  const { pricesCny: _drop, ...rest } = d;
+  return {
+    ...rest,
+    name: d.name || "Untitled robot",
+    parts,
+    wires,
+    prices,
+    ...(Object.keys(pricesCny).length > 0 ? { pricesCny } : {}),
+  };
 }

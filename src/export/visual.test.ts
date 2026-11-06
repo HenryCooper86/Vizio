@@ -53,7 +53,7 @@ describe("summary", () => {
       expect(html).toContain(r.from.replace(/&/g, "&amp;"));
       expect(html).toContain(r.to.replace(/&/g, "&amp;"));
     }
-    expect(html).toContain(partsList(d).totalUsd.toFixed(2));
+    expect(html).toContain(partsList(d).total.toFixed(2));
     expect(html).toContain("Free pins");
     expect(html).toContain(WARNINGS_FOOTER.replace(/'/g, "&#39;"));
   });

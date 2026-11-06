@@ -3,6 +3,7 @@
 import { CATALOG } from "../parts/catalog";
 import { cableTypeFor } from "../parts/ports";
 import type { Design } from "../design/types";
+import type { BuyLink, Currency } from "../parts/types";
 import { findPort } from "../design/ports";
 
 export type PartRow = {
@@ -10,28 +11,45 @@ export type PartRow = {
   type: string;
   name: string;
   qty: number;
-  unitUsd: number;
-  lineUsd: number;
+  unit: number;
+  line: number;
   overridden: boolean;
+  estimate: boolean; // a ¥ catalog price that is a guess and not overridden
+  buy?: BuyLink;
 };
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
-export function partsList(d: Design): { rows: PartRow[]; totalUsd: number } {
+type Priced = { id: string; priceUsd: number; priceCny?: { value: number; estimate?: boolean }; buy?: BuyLink };
+
+/** Unit price, override flag and estimate flag for one catalog item. */
+function priceOf(d: Design, item: Priced, currency: Currency) {
+  const overrides = (currency === "cny" ? d.pricesCny : d.prices) ?? {};
+  const overridden = item.id in overrides;
+  const unit = overridden ? overrides[item.id] : currency === "cny" ? (item.priceCny?.value ?? 0) : item.priceUsd;
+  const estimate = currency === "cny" && !overridden && (item.priceCny?.estimate ?? false);
+  return { unit, overridden, estimate };
+}
+
+export function partsList(
+  d: Design,
+  currency: Currency = "usd",
+): { rows: PartRow[]; total: number; estimate: boolean } {
   const rows: PartRow[] = [];
   for (const def of CATALOG) {
     const qty = d.parts.filter((p) => p.type === def.id).length;
     if (qty === 0) continue;
-    const overridden = def.id in d.prices;
-    const unitUsd = overridden ? d.prices[def.id] : def.priceUsd;
+    const { unit, overridden, estimate } = priceOf(d, def, currency);
     rows.push({
       kind: "part",
       type: def.id,
       name: def.name,
       qty,
-      unitUsd,
-      lineUsd: cents(qty * unitUsd),
+      unit,
+      line: cents(qty * unit),
       overridden,
+      estimate,
+      ...(def.buy ? { buy: def.buy } : {}),
     });
   }
   // Cables that don't ship with either end's part, in order of first appearance.
@@ -51,11 +69,10 @@ export function partsList(d: Design): { rows: PartRow[]; totalUsd: number } {
       served.set(t.id, parts.add(hub));
     }
     const row = cables.get(t.id);
-    const overridden = t.id in d.prices;
-    const unitUsd = overridden ? d.prices[t.id] : t.priceUsd;
+    const { unit, overridden, estimate } = priceOf(d, t, currency);
     const qty = (row?.qty ?? 0) + 1;
-    cables.set(t.id, { kind: "cable", type: t.id, name: t.name, qty, unitUsd, lineUsd: cents(qty * unitUsd), overridden });
+    cables.set(t.id, { kind: "cable", type: t.id, name: t.name, qty, unit, line: cents(qty * unit), overridden, estimate, ...(t.buy ? { buy: t.buy } : {}) });
   }
   rows.push(...cables.values());
-  return { rows, totalUsd: cents(rows.reduce((s, r) => s + r.lineUsd, 0)) };
+  return { rows, total: cents(rows.reduce((s, r) => s + r.line, 0)), estimate: rows.some((r) => r.estimate) };
 }

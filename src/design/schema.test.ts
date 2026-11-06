@@ -82,6 +82,16 @@ describe("parseDesign", () => {
     expect(parseDesign(d).prices).toEqual({ "pi-5-camera-cable": 2 });
   });
 
+  it("opens a design without pricesCny and drops bad yuan overrides", () => {
+    expect(parseDesign(clone()).pricesCny ?? {}).toEqual({});
+    const d = clone();
+    d.pricesCny = { l298n: 85, sg90: -1, "tt-gear-motor": "NaN", "hc-sr04": 1e9, "warp-core": 9 };
+    expect(parseDesign(d).pricesCny).toEqual({ l298n: 85 });
+    const frac = clone();
+    frac.pricesCny = { l298n: 85.5 };
+    expect(parseDesign(frac).pricesCny ?? {}).toEqual({});
+  });
+
   // I10: lower caps, and wires that do nothing are dropped on load.
   it("caps a design at 200 parts and 600 wires", () => {
     const many = (n: number) => {

@@ -22,10 +22,12 @@ export type Design = {
   wires: Wire[];
   cables: Cable[];
   prices: Record<string, number>; // by part type
+  pricesCny?: Record<string, number>; // ¥ overrides by part or cable type, whole yuan
 };
 
 export const NAME_MAX = 60;
 export const PRICE_MAX = 10_000;
+export const PRICE_CNY_MAX = 100_000;
 // Well above any hobby robot, and small enough that checks and drawing stay
 // quick. Loading rejects designs over these, so editing never goes past them.
 export const MAX_PARTS = 200;

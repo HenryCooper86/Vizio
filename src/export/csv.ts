@@ -20,11 +20,11 @@ function toCsv(rows: string[][]): string {
 }
 
 export function partsListCsv(d: Design): string {
-  const { rows, totalUsd } = partsList(d);
+  const { rows, total } = partsList(d);
   return toCsv([
     ["Part", "Quantity", "Unit price (USD approx.)", "Line total (USD approx.)"],
-    ...rows.map((r) => [textCell(r.name), String(r.qty), money(r.unitUsd), money(r.lineUsd)]),
-    ["Total", "", "", money(totalUsd)],
+    ...rows.map((r) => [textCell(r.name), String(r.qty), money(r.unit), money(r.line)]),
+    ["Total", "", "", money(total)],
   ]);
 }
 

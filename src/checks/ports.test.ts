@@ -229,7 +229,7 @@ describe("a Raspberry Pi camera on a Pi 5", () => {
       ).toBe(true);
 
       expect(
-        partsList(b.design).rows.map((r) => [r.kind, r.type, r.qty, r.unitUsd]),
+        partsList(b.design).rows.map((r) => [r.kind, r.type, r.qty, r.unit]),
       ).toEqual([
         ["part", "raspberry-pi-5", 1, 110],
         ["part", "pi-camera-module-3", 1, 25],
@@ -456,7 +456,7 @@ describe("the D-Robotics cameras", () => {
       ["cam", "cam0"],
     ]);
     expect(
-      partsList(b.design).rows.map((r) => [r.kind, r.type, r.name, r.unitUsd]),
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.name, r.unit]),
     ).toEqual([
       ["part", "rdk-x3-module", "RDK X3 Module", 138],
       ["part", "rdk-x5-camera-rs800w", "RDK X5 Camera RS800W", 23],
@@ -557,7 +557,7 @@ describe("the RDK X3 Camera Adapter", () => {
 
     // The camera's ribbon is in its box and the adapter's tail is part of it.
     expect(
-      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unit]),
     ).toEqual([
       ["part", "rdk-x3", 45],
       ["part", "pi-camera-module-3", 25],
@@ -816,7 +816,7 @@ describe("the RDK X5 Power Adapter", () => {
   afterAll(installTestPorts);
 
   const rows = (d: ReturnType<typeof builder>["design"]) =>
-    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unit]);
 
   // Spec success test 1.
   it("an RDK X5 with its camera on CAM1 and the adapter in its USB-C port gives no warnings, powered through the cable", () => {
@@ -1079,7 +1079,7 @@ describe("the 12 V Power Supply", () => {
   afterAll(installTestPorts);
 
   const rows = (d: ReturnType<typeof builder>["design"]) =>
-    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unit]);
 
   // Spec success test 1.
   it("the S100 on the 12 V supply by cable has no warnings, with supply off", () => {
@@ -1185,7 +1185,7 @@ describe("the RDK X5 PoE Module", () => {
       expect(state.poweredParts.has(x5), `usb=${usb}`).toBe(true);
       // The mount comes with the module.
       expect(
-        partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+        partsList(b.design).rows.map((r) => [r.kind, r.type, r.unit]),
         `usb=${usb}`,
       ).toEqual([
         ["part", "rdk-x5", 139],
@@ -1333,7 +1333,7 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     const { b } = chain(1, "lipo-2s");
     expect(runChecks(b.design)).toEqual([]);
     expect(
-      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unit]),
     ).toEqual([
       ["part", "esp32-devkitc", 10],
       ["part", SERVO, 22],
@@ -1610,7 +1610,7 @@ describe("the RDK S100 Camera Expansion Board", () => {
     expect(state.poweredParts.has(board)).toBe(true);
     // The mount comes with the board.
     expect(
-      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unitUsd]),
+      partsList(b.design).rows.map((r) => [r.kind, r.type, r.unit]),
     ).toEqual([
       ["part", "rdk-s100", 600],
       ["part", BOARD, 50],
@@ -1881,7 +1881,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
   const D457 = "realsense-d457";
 
   const rows = (d: ReturnType<typeof builder>["design"]) =>
-    partsList(d).rows.map((r) => [r.kind, r.type, r.unitUsd]);
+    partsList(d).rows.map((r) => [r.kind, r.type, r.unit]);
 
   /** The S100 on the 12 V supply, with the camera board on its J25. */
   function mounted() {
@@ -2036,7 +2036,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const { b } = withD457s(2);
     expect(runChecks(b.design)).toEqual([]);
     const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
-    expect([cable.qty, cable.lineUsd]).toEqual([1, 39]);
+    expect([cable.qty, cable.line]).toEqual([1, 39]);
   });
 
   it("four D457s with a 12 V supply in the board's jack: no warnings, one Seeed cable", () => {
@@ -2045,7 +2045,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     b.cable([psu, "dc"], [board, "jack"]);
     expect(runChecks(b.design)).toEqual([]);
     const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
-    expect([cable.qty, cable.unitUsd, cable.lineUsd]).toEqual([1, 39, 39]);
+    expect([cable.qty, cable.unit, cable.line]).toEqual([1, 39, 39]);
   });
 
   it("two camera boards, each with a D457: two Seeed cables", () => {
@@ -2057,7 +2057,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [board, "gmsl3"]);
     const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
-    expect([cable.qty, cable.lineUsd]).toEqual([2, 78]);
+    expect([cable.qty, cable.line]).toEqual([2, 78]);
   });
 
   it("cables given board end first still count one Seeed cable per board", () => {
@@ -2069,7 +2069,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const cam = b.add(D457);
     b.cable([cam, "gmsl"], [board, "gmsl3"]);
     const cable = partsList(b.design).rows.find((r) => r.type === SEEED)!;
-    expect([cable.qty, cable.lineUsd]).toEqual([1, 39]);
+    expect([cable.qty, cable.line]).toEqual([1, 39]);
   });
 
   // The camera board only sits on an S100, so it is named as the part to put
@@ -2110,7 +2110,7 @@ describe("the IMX219 and the RealSense D457 on the S100 camera board", () => {
     const { b } = withD457s(3);
     const d = { ...b.design, prices: { [SEEED]: 45 } };
     const cable = partsList(d).rows.find((r) => r.type === SEEED)!;
-    expect([cable.qty, cable.unitUsd, cable.lineUsd, cable.overridden]).toEqual(
+    expect([cable.qty, cable.unit, cable.line, cable.overridden]).toEqual(
       [1, 45, 45, true],
     );
   });

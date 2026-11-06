@@ -1,8 +1,8 @@
 import { getPart } from "../parts/catalog";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
-import type { PinDef } from "../parts/types";
-import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_MAX } from "./types";
+import type { Currency, PinDef } from "../parts/types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 
 export const PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_PARTS} parts.`;
@@ -201,19 +201,30 @@ export function setPrice(
   d: Design,
   type: string,
   input: string,
+  currency: Currency = "usd",
 ): { design: Design; error: string | null } {
-  const error = "Enter a price between $0 and $10,000.";
+  const cny = currency === "cny";
+  const error = cny ? "Enter a price between ¥0 and ¥100,000." : "Enter a price between $0 and $10,000.";
   const text = input.trim();
   if (!getPart(type) && !cableTypeById(type)) return { design: d, error };
+  const field = cny ? "pricesCny" : "prices";
+  const current = (cny ? d.pricesCny : d.prices) ?? {};
   if (text === "") {
-    if (!(type in d.prices)) return { design: d, error: null };
-    const prices = { ...d.prices };
-    delete prices[type];
-    return { design: touch(d, { prices }), error: null };
+    if (!(type in current)) return { design: d, error: null };
+    const rest = { ...current };
+    delete rest[type];
+    // An empty ¥ map is left out of the design altogether.
+    if (cny && Object.keys(rest).length === 0) {
+      const { pricesCny: _gone, ...without } = d;
+      return { design: touch(without as Design, {}), error: null };
+    }
+    return { design: touch(d, { [field]: rest }), error: null };
   }
-  const n = /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > PRICE_MAX) return { design: d, error };
-  const cents = Math.round(n * 100) / 100;
-  if (d.prices[type] === cents) return { design: d, error: null };
-  return { design: touch(d, { prices: { ...d.prices, [type]: cents } }), error: null };
+  const n = cny
+    ? /^\d+$/.test(text) ? Number(text) : NaN
+    : /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  if (!Number.isFinite(n) || n < 0 || n > (cny ? PRICE_CNY_MAX : PRICE_MAX)) return { design: d, error };
+  const value = cny ? n : Math.round(n * 100) / 100;
+  if (current[type] === value) return { design: d, error: null };
+  return { design: touch(d, { [field]: { ...current, [type]: value } }), error: null };
 }

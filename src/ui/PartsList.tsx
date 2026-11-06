@@ -12,7 +12,7 @@ const plain = (n: number) => n.toFixed(2);
 type Props = { design: Design; readOnly: boolean; onApply(d: Design): void };
 
 export function PartsList({ design, readOnly, onApply }: Props) {
-  const { rows, totalUsd } = partsList(design);
+  const { rows, total } = partsList(design);
   const latest = useRef(design);
   latest.current = design;
   if (rows.length === 0) return <p className="panel-empty">No parts yet.</p>;
@@ -36,7 +36,7 @@ export function PartsList({ design, readOnly, onApply }: Props) {
           <th scope="row" colSpan={3}>
             Total (approx.)
           </th>
-          <td className="num total">{fmt.format(totalUsd)}</td>
+          <td className="num total">{fmt.format(total)}</td>
         </tr>
       </tfoot>
     </table>
@@ -61,7 +61,7 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
       <td className="num">{row.qty}</td>
       <td className="num price-cell">
         {p.readOnly ? (
-          fmt.format(row.unitUsd)
+          fmt.format(row.unit)
         ) : (
           <>
             <span aria-hidden>$</span>
@@ -71,7 +71,7 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
               aria-label={name}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? errId : undefined}
-              value={draft.draft ?? plain(row.unitUsd)}
+              value={draft.draft ?? plain(row.unit)}
               onChange={(e) => {
                 setError(null);
                 draft.set(e.target.value);
@@ -109,7 +109,7 @@ function PriceRow(p: { row: PartRow; readOnly: boolean; getDesign(): Design; onA
         )}
         {p.readOnly && row.overridden && <span className="edited">edited</span>}
       </td>
-      <td className="num">{fmt.format(row.lineUsd)}</td>
+      <td className="num">{fmt.format(row.line)}</td>
     </tr>
   );
 }

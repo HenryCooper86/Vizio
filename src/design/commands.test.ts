@@ -90,6 +90,24 @@ describe("commands", () => {
     expect(setPrice(d0, "tt-gear-motor", "1.239").design.prices["tt-gear-motor"]).toBe(1.24);
   });
 
+  it("setPrice in yuan keeps whole yuan apart from dollars", () => {
+    const d0 = newDesign();
+    const usd = setPrice(d0, "l298n", "3.5").design;
+    const set = setPrice(usd, "l298n", "85", "cny");
+    expect(set.error).toBeNull();
+    expect(set.design.pricesCny).toEqual({ l298n: 85 });
+    expect(set.design.prices).toEqual({ l298n: 3.5 });
+    for (const bad of ["85.5", "¥85", "100001", "-1", "abc"]) {
+      const r = setPrice(set.design, "l298n", bad, "cny");
+      expect(r.error).toBe("Enter a price between ¥0 and ¥100,000.");
+      expect(r.design).toBe(set.design);
+    }
+    const cleared = setPrice(set.design, "l298n", "", "cny").design;
+    expect(cleared.pricesCny ?? {}).toEqual({});
+    expect(cleared.prices).toEqual({ l298n: 3.5 });
+    expect("pricesCny" in cleared).toBe(false);
+  });
+
   it("setSetting rejects unknown keys and wrong types", () => {
     let d = newDesign();
     const u = addPart(d, "arduino-uno-r3", at);
