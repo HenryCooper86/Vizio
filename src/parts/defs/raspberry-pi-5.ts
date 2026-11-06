@@ -1,7 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
 // these source files, which is where the quotes below were read.
@@ -256,14 +256,7 @@ export const raspberryPi5: PartDef = {
     "board",
   ],
   priceUsd: 110, // 4GB list price (product brief, April 2026; see PRICES)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 781,
-    source: searchUrl("树莓派5 4GB 开发板"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(110, "树莓派5 4GB 开发板"),
   buy: { url: searchUrl("树莓派5 4GB 开发板"), shop: SEARCH_SHOP },
   sources: [
     GPIO_DOC,

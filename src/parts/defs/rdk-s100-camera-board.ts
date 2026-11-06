@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documents. The board's hardware page in rdk_s_doc, the
 // source of the site the resource centre sends RDK S100 readers to.
@@ -179,14 +179,7 @@ export const rdkS100CameraBoard: PartDef = {
     "fakra",
   ],
   priceUsd: 50, // Waveshare, $49.99 (see PRICE)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 355,
-    source: searchUrl("RDK S100 摄像头扩展板"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(50, "RDK S100 摄像头扩展板"),
   buy: { url: searchUrl("RDK S100 摄像头扩展板"), shop: SEARCH_SHOP },
   sources: [HW_PAGE, PINLIST_EN, SHEET, S100_HW_INTRO, PRICE],
   // Warnings name a tie by its name in `tieNames`, else by its first pin.

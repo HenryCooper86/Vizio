@@ -1,7 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -264,14 +264,7 @@ export const rdkX3: PartDef = {
     "board",
   ],
   priceUsd: 45, // Waveshare, 2GB board only, $44.99 (see PRICE)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 320,
-    source: searchUrl("RDK X3 旭日X3派 2GB 开发板"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(45, "RDK X3 旭日X3派 2GB 开发板"),
   buy: { url: searchUrl("RDK X3 旭日X3派 2GB 开发板"), shop: SEARCH_SHOP },
   sources: [
     HW_INTRO,

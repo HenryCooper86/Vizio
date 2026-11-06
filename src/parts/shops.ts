@@ -1,3 +1,5 @@
+import type { CnyPrice } from "./types";
+
 // Where Buy links may point. Links are shown as real anchors, so only https
 // URLs on known shop hosts are allowed (exact host or a subdomain of it).
 
@@ -25,4 +27,23 @@ export function isShopUrl(url: string): boolean {
 
 export function searchUrl(query: string): string {
   return `https://search.jd.com/Search?keyword=${encodeURIComponent(query)}&enc=utf-8`;
+}
+
+// USD to CNY rate for estimated prices: the PBOC's USD/CNY central parity
+// fixing of 6.7459 on 2026-09-22 (secondary report, investingLive:
+// https://investinglive.com/central-banks/pboc-sets-usd-cny-central-rate-at-6-7459-vs-estimate-at-6-6989/;
+// the PBOC's own page was not read). It is the latest fixing found, not the
+// market rate on the day a price was estimated; see ruling R62.
+export const USD_TO_CNY = 6.7459;
+
+// A ¥ price converted from a USD price, because no Chinese listing could be
+// read. `source` is the JD search for the part: a place to check, not where
+// the number came from.
+export function estimatedCny(priceUsd: number, query: string): CnyPrice {
+  return {
+    value: Math.round(priceUsd * USD_TO_CNY),
+    source: searchUrl(query),
+    checked: "2026-11-06",
+    estimate: true,
+  };
 }

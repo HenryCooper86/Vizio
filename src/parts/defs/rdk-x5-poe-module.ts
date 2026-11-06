@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documents: the module's sheet (linked from the download
 // page as "Power over Ethernet expansion module for network-powered
@@ -69,14 +69,7 @@ export const rdkX5PoeModule: PartDef = {
     "waveshare",
   ],
   priceUsd: 20, // Waveshare, $19.99 (see PRICE)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 142,
-    source: searchUrl("RDK X5 PoE 供电模块"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(20, "RDK X5 PoE 供电模块"),
   buy: { url: searchUrl("RDK X5 PoE 供电模块"), shop: SEARCH_SHOP },
   sources: [
     DOWNLOADS,

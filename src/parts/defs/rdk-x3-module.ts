@@ -8,7 +8,7 @@ import type {
   PortDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -349,15 +349,8 @@ export const rdkX3Module: PartDef = {
   // Waveshare: the module ($99.99) plus the carrier board ($37.99), $137.98
   // (see PRICE_MODULE and PRICE_CARRIER).
   priceUsd: 138,
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 980,
-    source: searchUrl("RDK X3 Module 核心模组 4GB"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
-  buy: { url: searchUrl("RDK X3 Module 核心模组 4GB"), shop: SEARCH_SHOP },
+  priceCny: estimatedCny(138, "RDK X3 Module 2GB 核心模组"),
+  buy: { url: searchUrl("RDK X3 Module 2GB 核心模组"), shop: SEARCH_SHOP },
   sources: [
     HW_INTRO,
     IFACE_DOC,

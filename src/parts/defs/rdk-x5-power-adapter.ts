@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documents. The download page (rdk_x_doc) links the power
 // adapter's sheet, "Official power adapter specifications and electrical
@@ -75,14 +75,7 @@ export const rdkX5PowerAdapter: PartDef = {
     "5v",
   ],
   priceUsd: 7, // Waveshare, the same 27 W supply alone, $6.99 (see PRICE)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 50,
-    source: searchUrl("RDK X5 电源适配器 5V5A 27W"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(7, "RDK X5 电源适配器 5V5A 27W"),
   buy: { url: searchUrl("RDK X5 电源适配器 5V5A 27W"), shop: SEARCH_SHOP },
   sources: [HW_INTRO, DOWNLOADS, DATASHEET, PRICE, KIT],
   pins: [

@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -101,14 +101,7 @@ export const rdkX3CameraAdapter: PartDef = {
     "mipi",
   ],
   priceUsd: 4, // Waveshare, $3.99 (see PRICE)
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 28,
-    source: searchUrl("RDK X3 摄像头转接板"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(4, "RDK X3 摄像头转接板"),
   buy: { url: searchUrl("RDK X3 摄像头转接板"), shop: SEARCH_SHOP },
   sources: [
     DOWNLOADS,

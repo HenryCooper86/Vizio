@@ -5,7 +5,7 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, searchUrl } from "../shops";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Official Arduino documents for the Uno R3 (SKU A000066).
 const PINOUT =
@@ -245,14 +245,7 @@ export const arduinoUno: PartDef = {
     "board",
   ],
   priceUsd: 27,
-  // Estimate: no Chinese listing could be read (JD search hits a risk-check page, Taobao/Tmall block automated reading, the maker pages show no ¥ price), so
-  // this is priceUsd x 7.1 CNY/USD (a round assumed rate, not looked up), rounded; see ruling R62. The source is the JD search for the part.
-  priceCny: {
-    value: 192,
-    source: searchUrl("Arduino UNO R3 开发板 原装"),
-    checked: "2026-11-06",
-    estimate: true,
-  },
+  priceCny: estimatedCny(27, "Arduino UNO R3 开发板 原装"),
   buy: { url: searchUrl("Arduino UNO R3 开发板 原装"), shop: SEARCH_SHOP },
   sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, NCP1117],
   settings: [
