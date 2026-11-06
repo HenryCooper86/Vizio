@@ -41,6 +41,13 @@ export type PinDef = {
   minInVolts?: Figure; // power-in/power-rail accepted range
   maxInVolts?: Figure;
   drawMa?: Figure; // power-in worst-case draw (stall/peak); motor-in stall; a board's own draw on its feeding rails
+  typicalMa?: Figure; // power-in / motor-in / port power line: draw while doing its normal job
+  drawsFrom?: {
+    pins: string[];
+    converter: "linear" | "switching";
+    efficiency?: Figure;
+  }; // power-out / power-rail / motor-out: which input pins this output's current is drawn from
+  usableFraction?: Figure; // battery + pin: share of the rated capacity a robot can use (0-1)
   powersPart?: boolean; // power-in/power-rail: feeding it powers the whole part
   required?: boolean; // must be connected for the part to work (rule 7)
   // required pins: the todo's fix for this pin, in place of the generic "Wire

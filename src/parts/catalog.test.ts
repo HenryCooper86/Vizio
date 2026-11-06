@@ -3790,3 +3790,88 @@ describe("ports", () => {
     }
   });
 });
+
+// Parts whose power-budget data is not written yet. Tasks 2-4 remove ids;
+// Task 4 deletes this set.
+const PENDING_POWER = new Set<string>(CATALOG.map((p) => p.id));
+
+describe("power budget data", () => {
+  function eachPowerChecked(
+    fn: (part: PartDef, pins: PinDef[], where: string) => void,
+  ) {
+    eachResolved((part, pins, s) => {
+      if (PENDING_POWER.has(part.id)) return;
+      fn(part, pins, `${part.id} ${JSON.stringify(s)}`);
+    });
+  }
+
+  it("every drawMa pin has a typicalMa no larger", () => {
+    eachPowerChecked((_part, pins, where) => {
+      for (const pin of pins) {
+        if (!pin.drawMa) continue;
+        const w = `${where} ${pin.id}`;
+        expect(pin.typicalMa, w).toBeDefined();
+        expect(pin.typicalMa!.value, w).toBeLessThanOrEqual(pin.drawMa.value);
+      }
+    });
+  });
+
+  it("every pass-through pin has drawsFrom", () => {
+    eachPowerChecked((part, pins, where) => {
+      if (part.alwaysPowered) return;
+      const ids = new Set(pins.map((p) => p.id));
+      for (const pin of pins) {
+        if (!["power-out", "power-rail", "motor-out"].includes(pin.kind))
+          continue;
+        const w = `${where} ${pin.id}`;
+        expect(pin.drawsFrom, w).toBeDefined();
+        const d = pin.drawsFrom!;
+        expect(d.pins.length, w).toBeGreaterThanOrEqual(1);
+        for (const id of d.pins)
+          expect(ids.has(id), `${w} -> ${id}`).toBe(true);
+        if (d.converter === "switching") {
+          expect(d.efficiency, w).toBeDefined();
+          expect(d.efficiency!.value, w).toBeGreaterThan(0);
+          expect(d.efficiency!.value, w).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+  });
+
+  it("every battery has a capacity and a usable fraction", () => {
+    eachPowerChecked((part, pins, where) => {
+      if (part.settings?.some((s) => s.id === "capacityMah")) {
+        const outs = pins.filter(
+          (p) => p.kind === "power-out" && p.usableFraction,
+        );
+        expect(outs.length, where).toBeGreaterThanOrEqual(1);
+        for (const p of outs) {
+          expect(p.usableFraction!.value, where).toBeGreaterThan(0);
+          expect(p.usableFraction!.value, where).toBeLessThanOrEqual(1);
+        }
+      }
+    });
+    for (const id of ["aa-pack-4", "aa-pack-6", "lipo-2s"]) {
+      if (PENDING_POWER.has(id)) continue;
+      const part = getPart(id)!;
+      expect(
+        part.settings?.some((s) => s.id === "capacityMah"),
+        id,
+      ).toBe(true);
+    }
+  });
+
+  it("every new power figure's source is listed in part.sources", () => {
+    eachResolved((part, pins) => {
+      for (const pin of pins) {
+        const eff = pin.drawsFrom?.efficiency;
+        if (eff)
+          expect(part.sources, `${part.id} ${pin.id}`).toContain(eff.source);
+        for (const f of [pin.typicalMa, pin.usableFraction]) {
+          if (f)
+            expect(part.sources, `${part.id} ${pin.id}`).toContain(f.source);
+        }
+      }
+    });
+  });
+});
