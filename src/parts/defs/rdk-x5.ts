@@ -90,6 +90,27 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 //   5,000 − 500 = 4,500 mA for the board itself.
 const BOARD_DRAW: Figure = { value: 4500, source: HW_INTRO, estimate: true };
 
+// Estimate. No page for the RDK X5 prints a typical draw. D-Robotics'
+// "RDK X5 Module Typical Scenario Power Consumption V1P0" workbook (linked
+// from the download page; it is for the module, not this board, so it is not
+// listed in `sources`) gives "Normal | Power@5V | 5.7W", measured with all
+// eight CPU cores and the BPU at 80 % load, memory at full bandwidth and two
+// 1080p30 cameras running. That is far heavier than a program with nothing
+// wired, so it errs high; nothing lower is printed. At 5 V:
+//   5.7 W / 5 V = 1,140 mA (rulings R60).
+const BOARD_TYPICAL: Figure = { value: 1140, source: HW_INTRO, estimate: true };
+
+// The 5V header pins are tied to the USB-C VBUS (below), which feeds them.
+// The 3V3 header pins and the camera sockets' VDD_CAM_3V3 are made on the
+// board from that 5 V; the docs name a PMIC but no switching regulator, so
+// the pass-through is linear, which reads high (rulings R60). The USB-C VBUS
+// is where the board is fed from outside, so it lists itself.
+const FROM_VBUS = { pins: ["usb-vbus"], converter: "linear" as const };
+const FROM_5V = {
+  pins: ["pin2", "pin4", "usb-vbus"],
+  converter: "linear" as const,
+};
+
 // Camera socket pin 22 is VDD_CAM_3V3 on both sockets (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };
 // Estimate. No D-Robotics page gives a budget for the camera sockets' 3.3 V.
@@ -151,9 +172,16 @@ const HEADER_PINS = headerPins({
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_VBUS,
       powersPart: true,
     },
-    "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+    "3V3": {
+      kind: "power-out",
+      volts: VOLTS_3V3,
+      maxCurrentMa: BUDGET_3V3,
+      drawsFrom: FROM_5V,
+    },
   },
   io: (n) => ({
     kind: "io",
@@ -202,6 +230,7 @@ function portLines(): PinDef[] {
     portLine(cam.id, "3v3", `${cam.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: CAM_3V3_BUDGET,
+      drawsFrom: FROM_5V,
     }),
     portLine(cam.id, "gnd", `${cam.label} GND`, "ground"),
   ];
@@ -212,6 +241,8 @@ function portLines(): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: { pins: ["usb-vbus"], converter: "linear" },
       powersPart: true,
     }),
     portLine(usb.id, "gnd", "USB-C GND", "ground"),

@@ -84,6 +84,27 @@ const RAIL_5V_MAX_IN: Figure = {
 // an estimate and used as a cautious lower bound.
 const BOARD_DRAW: Figure = { value: 800, source: POWER_DOC, estimate: true };
 
+// "Raspberry Pi 5 | 5.0A | 1.6A (600mA if using a 3A power supply) | 800mA",
+// the last column being "Typical bare-board active current consumption"
+// (power doc, "Typical power requirements"). Printed, so it is not an
+// estimate here, though BOARD_DRAW above is (it is used as a worst case).
+// It is the board powered up with no USB devices attached; its idle is
+// lower, but only the 4B's idle ("Idle | Avg … 0.6" A) is printed (rulings
+// R59).
+const BOARD_TYPICAL: Figure = { value: 800, source: POWER_DOC };
+
+// The 5V header pins "sit on" the USB-C VBUS (below), so the USB-C power
+// port feeds them straight through. The 3V3 header pins and the camera
+// sockets' 3V3 come from the PMIC off the same 5 V (power doc: "bypasses the
+// PMIC"); the doc names a PMIC, not a switching regulator, so the pass-through
+// is linear, which reads high (rulings R59). The USB-C VBUS is where the
+// board is fed from outside, so it lists itself.
+const FROM_VBUS = { pins: ["usb-vbus"], converter: "linear" as const };
+const FROM_5V = {
+  pins: ["pin2", "pin4", "usb-vbus"],
+  converter: "linear" as const,
+};
+
 // "Transmits power as output to attached peripherals at 3.3 V" (GPIO doc).
 const VOLTS_3V3: Figure = { value: 3.3, source: GPIO_DOC };
 // Camera socket pin 22: "3V3 | 3.3 V Supply | Output" (pinout page).
@@ -146,14 +167,22 @@ const HEADER_PINS = headerPins({
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_VBUS,
       powersPart: true,
     },
-    "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+    "3V3": {
+      kind: "power-out",
+      volts: VOLTS_3V3,
+      maxCurrentMa: BUDGET_3V3,
+      drawsFrom: FROM_5V,
+    },
   },
   io: (n) => {
     const gpio = HEADER[n - 1];
     // Only the GPIO pins reach here, so this is a GPIO number.
-    if (typeof gpio !== "number") throw new Error(`header pin ${n} is not a GPIO`);
+    if (typeof gpio !== "number")
+      throw new Error(`header pin ${n} is not a GPIO`);
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
     if (gpio === 0 || gpio === 1) return { kind: "reserved" };
@@ -188,6 +217,7 @@ function portLines(): PinDef[] {
     portLine(cam.id, "3v3", `${cam.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: CAM_3V3_BUDGET,
+      drawsFrom: FROM_5V,
     }),
     portLine(cam.id, "gnd", `${cam.label} GND`, "ground"),
   ];
@@ -198,6 +228,8 @@ function portLines(): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: { pins: ["usb-vbus"], converter: "linear" },
       powersPart: true,
     }),
     portLine(usb.id, "gnd", "USB-C GND", "ground"),

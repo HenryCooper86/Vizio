@@ -48,6 +48,31 @@ const MAX_3V3: Figure = { value: 300, source: DATASHEET };
 // "These numbers are not guaranteed maximum values". Rounded up to 20 mA.
 const BOARD_DRAW: Figure = { value: 20, source: DATASHEET, estimate: true };
 
+// "Hello_usb … 12740" μA at VBUS (datasheet Table 2, "Typical Use Case Power
+// Consumption"): a simple program that constantly sends characters to a
+// serial console, with "all externally accessible GPIOs … unconnected". The
+// other typical rows are lower (Hello_serial 12427, Hello_adc 12503,
+// CoreMark 9380); the highest is taken. Printed, so not an estimate. The
+// same figure is used on VSYS: the board draws the same power from either
+// feed, and a few milliamps of diode drop is not worth modelling (rulings R58).
+const BOARD_TYPICAL: Figure = {
+  value: 12.74,
+  source: DATASHEET,
+};
+
+// Estimate. "VSYS … feeds the RT6150 buck-boost SMPS, which generates a fixed
+// 3.3 V output for the RP2350 device and its IO (and can be used to power
+// external circuitry)" (datasheet §5.4). The datasheet prints no efficiency
+// for it (only that Power Save mode runs "at the expense of much worse
+// efficiency"), so 0.8 is taken: below the 0.85-0.95 usual for a small
+// buck-boost at moderate load, so the input current reads high rather than
+// low (rulings R58).
+const SMPS_EFFICIENCY: Figure = {
+  value: 0.8,
+  source: DATASHEET,
+  estimate: true,
+};
+
 // Estimates. On USB everything comes from the port: the schematic runs VBUS
 // straight from the micro-USB socket with no fuse, so the limit is the USB 2.0
 // port's 500 mA. Take off the board (20 mA, above) and a 3V3 pin loaded to its
@@ -128,6 +153,9 @@ function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
         minInVolts: VBUS_MIN_IN,
         maxInVolts: VBUS_MAX_IN,
         drawMa: BOARD_DRAW,
+        typicalMa: BOARD_TYPICAL,
+        // Fed by the micro-USB port, which is not a pin, so it lists itself.
+        drawsFrom: { pins: ["pin40"], converter: "linear" },
         powersPart: true,
       };
     // "VSYS is the main system input voltage" and "it is safe to power Pico 2
@@ -143,6 +171,10 @@ function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
         minInVolts: VSYS_MIN_IN,
         maxInVolts: VSYS_MAX_IN,
         drawMa: BOARD_DRAW,
+        typicalMa: BOARD_TYPICAL,
+        // "VBUS … is fed through a Schottky diode to generate VSYS" (§5.4),
+        // a plain pass-through.
+        drawsFrom: { pins: ["pin40"], converter: "linear" },
         powersPart: true,
       };
     case "3V3(OUT)":
@@ -152,6 +184,11 @@ function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
         group: "power",
         volts: VOLTS_3V3,
         maxCurrentMa: MAX_3V3,
+        drawsFrom: {
+          pins: ["pin39"],
+          converter: "switching",
+          efficiency: SMPS_EFFICIENCY,
+        },
       };
     // Pins the board keeps for itself (datasheet §3.1): "To disable the 3.3 V
     // (which also de-powers the RP2350), short this pin [3V3_EN] low", "To

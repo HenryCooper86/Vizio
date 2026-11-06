@@ -3791,18 +3791,11 @@ describe("ports", () => {
   });
 });
 
-// Parts whose power-budget data is not written yet. Tasks 2-4 remove ids;
-// Task 4 deletes this set.
-const PENDING_POWER = new Set<string>(
-  CATALOG.filter((p) => p.category === "Boards").map((p) => p.id),
-);
-
 describe("power budget data", () => {
   function eachPowerChecked(
     fn: (part: PartDef, pins: PinDef[], where: string) => void,
   ) {
     eachResolved((part, pins, s) => {
-      if (PENDING_POWER.has(part.id)) return;
       fn(part, pins, `${part.id} ${JSON.stringify(s)}`);
     });
   }
@@ -3854,7 +3847,6 @@ describe("power budget data", () => {
       }
     });
     for (const id of ["aa-pack-4", "aa-pack-6", "lipo-2s"]) {
-      if (PENDING_POWER.has(id)) continue;
       const part = getPart(id)!;
       expect(
         part.settings?.some((s) => s.id === "capacityMah"),
@@ -3917,6 +3909,31 @@ describe("power budget data", () => {
       ["lm2596", "in_plus", {}, 5, false],
       ["level-shifter-bss138", "lv", {}, 0.33, true],
       ["level-shifter-bss138", "hv", {}, 0.5, true],
+      // Boards.
+      ["arduino-uno-r3", "5v", {}, 50, true],
+      ["arduino-uno-r3", "vin", {}, 50, true],
+      ["arduino-nano", "5v", {}, 19, false],
+      ["arduino-nano", "vin", {}, 19, false],
+      ["esp32-devkitc", "3v3", {}, 110, true],
+      ["esp32-devkitc", "5v", {}, 110, true],
+      ["esp32-s3-devkitc-1", "3v3_1", {}, 106, true],
+      ["esp32-s3-devkitc-1", "3v3_2", {}, 106, true],
+      ["esp32-s3-devkitc-1", "5v", {}, 106, true],
+      ["pi-pico-2", "pin39", {}, 12.74, false],
+      ["pi-pico-2", "pin40", {}, 12.74, false],
+      ["raspberry-pi-5", "pin2", {}, 800, false],
+      ["raspberry-pi-5", "pin4", {}, 800, false],
+      ["raspberry-pi-5", "usb-vbus", {}, 800, false],
+      ["rdk-x5", "pin2", {}, 1140, true],
+      ["rdk-x5", "pin4", {}, 1140, true],
+      ["rdk-x5", "usb-vbus", {}, 1140, true],
+      ["rdk-x3", "pin2", {}, 2500, true],
+      ["rdk-x3", "pin4", {}, 2500, true],
+      ["rdk-x3", "usb-vbus", {}, 2500, true],
+      ["rdk-x3-module", "dc-12v", {}, 2000, true],
+      ["rdk-x3-module", "pin2", { u112: true, supply: false }, 3000, true],
+      ["rdk-s100", "dc-in", {}, 2100, true],
+      ["rdk-s100", "jack-vplus", {}, 2100, true],
     ];
     for (const [id, pin, s, value, estimate] of rows) {
       const f = pinOf(id, pin, s).typicalMa!;
@@ -3957,6 +3974,78 @@ describe("power budget data", () => {
         pins: ["j25-12v", "jack-vplus"],
         converter: "linear",
       });
+  });
+
+  it("pass-through feeds of boards are pinned", () => {
+    const from = (id: string, pin: string, s: SettingValues = {}) =>
+      pinOf(id, pin, s).drawsFrom;
+    const linear = (...pins: string[]) => ({ pins, converter: "linear" });
+    // Uno and Nano: the 3.3 V is made from the 5 V, which VIN feeds.
+    expect(from("arduino-uno-r3", "3v3")).toEqual(linear("5v"));
+    expect(from("arduino-uno-r3", "5v")).toEqual(linear("vin"));
+    expect(from("arduino-nano", "3v3")).toEqual(linear("5v"));
+    expect(from("arduino-nano", "5v")).toEqual(linear("vin"));
+    // ESP32 boards: 3V3 from the 5V pin through an LDO; the 5V pin is fed from outside (USB), so it lists itself.
+    expect(from("esp32-devkitc", "3v3")).toEqual(linear("5v"));
+    expect(from("esp32-devkitc", "5v")).toEqual(linear("5v"));
+    for (const p of ["3v3_1", "3v3_2"])
+      expect(from("esp32-s3-devkitc-1", p)).toEqual(linear("5v"));
+    expect(from("esp32-s3-devkitc-1", "5v")).toEqual(linear("5v"));
+    // Pico 2: VSYS from VBUS through a diode; 3V3(OUT) from VSYS through the RT6150.
+    expect(from("pi-pico-2", "pin39")).toEqual(linear("pin40"));
+    expect(from("pi-pico-2", "pin40")).toEqual(linear("pin40"));
+    const pico = from("pi-pico-2", "pin36")!;
+    expect([pico.pins, pico.converter]).toEqual([["pin39"], "switching"]);
+    expect([pico.efficiency!.value, pico.efficiency!.estimate]).toEqual([
+      0.8,
+      true,
+    ]);
+    // Pi 5 and RDK X5: the 5V pins sit on the USB-C VBUS; 3V3 and the camera sockets come from either.
+    for (const id of ["raspberry-pi-5", "rdk-x5", "rdk-x3"]) {
+      for (const p of ["pin2", "pin4"])
+        expect(from(id, p), `${id} ${p}`).toEqual(linear("usb-vbus"));
+      for (const p of ["pin1", "pin17"])
+        expect(from(id, p), `${id} ${p}`).toEqual(
+          linear("pin2", "pin4", "usb-vbus"),
+        );
+    }
+    for (const id of ["raspberry-pi-5", "rdk-x5"]) {
+      expect(from(id, "usb-vbus")).toEqual(linear("usb-vbus"));
+    }
+    for (const l of ["cam0-3v3", "cam1-3v3"])
+      expect(from("raspberry-pi-5", l)).toEqual(
+        linear("pin2", "pin4", "usb-vbus"),
+      );
+    for (const l of ["cam1-3v3", "cam2-3v3"])
+      expect(from("rdk-x5", l)).toEqual(linear("pin2", "pin4", "usb-vbus"));
+    expect(from("rdk-x3", "cam-3v3")).toEqual(
+      linear("pin2", "pin4", "usb-vbus"),
+    );
+    // RDK X3 module: the carrier's buck converters make 5 V and 3.3 V from the 12 V jack.
+    for (const p of ["pin1", "pin17", "cam0-3v3", "cam1-3v3", "cam2-3v3"]) {
+      const d = from("rdk-x3-module", p)!;
+      expect([d.pins, d.converter], p).toEqual([["dc-12v"], "switching"]);
+      expect([d.efficiency!.value, d.efficiency!.estimate], p).toEqual([
+        0.8,
+        true,
+      ]);
+    }
+    for (const s of [{}, { u112: true, supply: false }] as SettingValues[]) {
+      const d = from("rdk-x3-module", "pin2", s)!;
+      expect([d.pins, d.converter]).toEqual([["dc-12v"], "switching"]);
+    }
+    // RDK S100: every output comes from whichever of the DC pin or jack is on the net.
+    for (const p of [
+      "pin1",
+      "pin2",
+      "pin4",
+      "pin17",
+      "mcu1",
+      "mcu2",
+      "j25-3v3",
+      "j25-12v",
+    ])
+      expect(from("rdk-s100", p), p).toEqual(linear("dc-in", "jack-vplus"));
   });
 
   it("every new power figure's source is listed in part.sources", () => {

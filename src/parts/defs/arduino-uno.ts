@@ -97,6 +97,22 @@ const VIN_MIN: Figure = { value: 7, source: STORE };
 const BOARD_DRAW: Figure = { value: 50, source: STORE, estimate: true };
 const VIN_MAX: Figure = { value: 12, source: STORE };
 
+// Estimate. The same "roughly 50 mA" as BOARD_DRAW. No official document
+// prints a lower figure for the board running a typical sketch with nothing
+// wired: the datasheet's "Maximum Power Consumption" row is a blank "xx"
+// placeholder, and Microchip prints only the chip ("Active 8MHz, VCC = 5V …
+// 4.0 mA" typical, with no 16 MHz row), not the ATmega16U2, the LEDs or the
+// regulators. So typical equals the worst case here (rulings R55).
+const BOARD_TYPICAL: Figure = { value: 50, source: STORE, estimate: true };
+
+// The 5V pin's current can come from VIN through the NCP1117, a linear
+// regulator (schematic), so it passes through 1:1. USB is not a pin, so it
+// is not listed: the board is a supply on USB (rulings R56). The 3.3V pin's
+// current comes from the 5V rail through the on-board 3.3 V regulator
+// (schematic, POWER section), on USB and off it alike.
+const FROM_VIN = { pins: ["vin"], converter: "linear" as const };
+const FROM_5V = { pins: ["5v"], converter: "linear" as const };
+
 const PWM = new Set([3, 5, 6, 9, 10, 11]);
 
 function digital(n: number): PinDef {
@@ -176,6 +192,7 @@ function unoPins(s: SettingValues): PinDef[] {
       side: "bottom",
       volts: VOLTS_3V3,
       maxCurrentMa: MAX_3V3,
+      drawsFrom: FROM_5V,
       ...(s.usb ? {} : { fedFrom: "5v" }),
     },
     {
@@ -189,6 +206,8 @@ function unoPins(s: SettingValues): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_VIN,
       powersPart: true,
     },
     ground("gnd1", "power", "bottom"),
@@ -202,6 +221,7 @@ function unoPins(s: SettingValues): PinDef[] {
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
       powersPart: true,
     },
 

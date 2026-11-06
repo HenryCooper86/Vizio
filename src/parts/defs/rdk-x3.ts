@@ -100,6 +100,24 @@ const BUDGET_3V3: Figure = { value: 800, source: PIN_DOC };
 //   3,000 − 500 = 2,500 mA for the board itself.
 const BOARD_DRAW: Figure = { value: 2500, source: HW_INTRO, estimate: true };
 
+// Estimate. No page for the RDK X3 prints a typical draw (the X5 Module's
+// typical-scenario workbook has no X3 equivalent), so the worst-case estimate
+// above is used as the typical: it errs high, which is the safe side for a
+// runtime (rulings R60).
+const BOARD_TYPICAL: Figure = { value: 2500, source: HW_INTRO, estimate: true };
+
+// The 5V header pins (VDD_5V_IN) and the USB-C VBUS are both ways in to the
+// board's 5 V (see portLines for why they are not tied). Loads on the 5V
+// pins are listed under VBUS so that a USB-fed X3 still counts them, and the
+// 3V3 header pins and the camera socket's 3V3 (VDD_3V3, made on the board)
+// can come from either way in. The docs name no switching regulator, so the
+// pass-through is linear, which reads high (rulings R60).
+const FROM_VBUS = { pins: ["usb-vbus"], converter: "linear" as const };
+const FROM_5V = {
+  pins: ["pin2", "pin4", "usb-vbus"],
+  converter: "linear" as const,
+};
+
 // The camera socket's two 3.3 V pins (21 and 23) are on VDD_3V3 (schematic).
 const VOLTS_3V3_CAM: Figure = { value: 3.3, source: SCHEMATIC };
 // Estimate. No D-Robotics page gives a budget for the camera socket. The
@@ -161,9 +179,16 @@ const HEADER_PINS = headerPins({
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_VBUS,
       powersPart: true,
     },
-    "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+    "3V3": {
+      kind: "power-out",
+      volts: VOLTS_3V3,
+      maxCurrentMa: BUDGET_3V3,
+      drawsFrom: FROM_5V,
+    },
   },
   io: (n) => ({
     kind: "io",
@@ -206,12 +231,14 @@ function portLines(): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
       powersPart: true,
     }),
     portLine(usb.id, "gnd", "USB-C GND", "ground"),
     portLine(cam.id, "3v3", `${cam.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: CAM_3V3_BUDGET,
+      drawsFrom: FROM_5V,
     }),
     portLine(cam.id, "gnd", `${cam.label} GND`, "ground"),
   ];

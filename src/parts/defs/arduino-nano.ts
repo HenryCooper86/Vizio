@@ -42,6 +42,19 @@ const VOLTS_3V3: Figure = { value: 3.3, source: PINOUT };
 // figure rather than a worst case.
 const BOARD_DRAW: Figure = { value: 19, source: STORE, estimate: true };
 
+// "Power Consumption 19 mA" (store tech specs, read again 2026-11-06). The
+// same printed figure is the typical draw; it is not marked an estimate
+// because it is printed, though the drawMa above is, being used as a worst
+// case (rulings R55).
+const BOARD_TYPICAL: Figure = { value: 19, source: STORE };
+
+// The +5V pin can be fed from VIN through the LM1117, a linear regulator
+// (schematic). The +3V3 pin is the FT232RL's 3V3OUT, which "runs from +5V"
+// (schematic), so its current comes from the 5V rail, on USB and off it.
+// USB is not a pin, so it is not listed (rulings R56).
+const FROM_VIN = { pins: ["vin"], converter: "linear" as const };
+const FROM_5V = { pins: ["5v"], converter: "linear" as const };
+
 // Estimate. No official document prints a current budget for the +5V pin.
 // On USB the board's 5 V comes through a 500 mA resettable fuse (F1,
 // "MFFSMF050", then the SS1P3L diode D1 to +5V, in the schematic). Take off
@@ -134,6 +147,7 @@ function nanoPins(s: SettingValues): PinDef[] {
       side: "left",
       volts: VOLTS_3V3,
       maxCurrentMa: MAX_3V3,
+      drawsFrom: FROM_5V,
     },
     {
       id: "aref",
@@ -154,6 +168,8 @@ function nanoPins(s: SettingValues): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_VIN,
       powersPart: true,
     },
     reset("reset2", "left"),
@@ -167,6 +183,7 @@ function nanoPins(s: SettingValues): PinDef[] {
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
       powersPart: true,
     },
 

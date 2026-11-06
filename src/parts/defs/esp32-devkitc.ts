@@ -90,6 +90,22 @@ const RAIL_3V3_MAX_IN: Figure = { value: 3.6, source: WROOM };
 // a supply that just covers it may still brown out.
 const BOARD_DRAW: Figure = { value: 250, source: ESP32, estimate: true };
 
+// Estimate. The board running a typical program with Wi-Fi on and nothing
+// wired: "Receive 802.11b/g/n … 95 ~ 100 mA" (datasheet Table 5-4, the radio
+// listening, which is where a connected sketch spends most of its time),
+// taking the top, 100 mA, plus the same 10 mA for the power LED and the rest
+// of the board as BOARD_DRAW:
+//   100 + 10 = 110 mA.
+// A sketch with the radio off draws less (Table 4-2 gives "Modem-sleep …
+// 30 mA ~ 68 mA" at 240 MHz), so this errs high (rulings R57).
+const BOARD_TYPICAL: Figure = { value: 110, source: ESP32, estimate: true };
+
+// The AMS1117 makes the 3V3 rail from the 5V rail (schematic), linear. The
+// 5V pin is fed from USB through the board's diode (schematic), and USB is
+// not a pin, so it lists itself: nothing else on the board feeds it
+// (rulings R56).
+const FROM_5V = { pins: ["5v"], converter: "linear" as const };
+
 // "GPIO pins 34-39 are input-only. These pins do not feature an output driver"
 // (datasheet, Appendix). GPIO36 and GPIO39 are printed SVP and SVN.
 const INPUT_ONLY = new Set([34, 35, 36, 37, 38, 39]);
@@ -193,6 +209,8 @@ function esp32Pins(s: SettingValues): PinDef[] {
       minInVolts: RAIL_3V3_MIN_IN,
       maxInVolts: RAIL_3V3_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_5V,
       powersPart: true,
     },
     { id: "en", label: "EN", kind: "reserved", group: "power", side: "left" },
@@ -223,6 +241,8 @@ function esp32Pins(s: SettingValues): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_5V,
       powersPart: true,
     },
 

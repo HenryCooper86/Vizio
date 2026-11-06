@@ -129,6 +129,36 @@ const U112_MIN: Figure = { value: 4.75, source: MODULE_BRIEF };
 const U112_MAX: Figure = { value: 5.25, source: MODULE_BRIEF };
 const U112_DRAW: Figure = { value: 3000, source: MODULE_BRIEF, estimate: true };
 
+// Estimates. No page for the RDK X3 Module or its carrier prints a typical
+// draw (the X5 Module's typical-scenario workbook has no X3 equivalent), so
+// each worst-case estimate above is used as its own typical: it errs high,
+// the safe side for a runtime (rulings R60).
+const BOARD_TYPICAL: Figure = {
+  value: 2000,
+  source: CARRIER_BRIEF,
+  estimate: true,
+};
+const U112_TYPICAL: Figure = {
+  value: 3000,
+  source: MODULE_BRIEF,
+  estimate: true,
+};
+
+// Estimate. The carrier makes its 5 V and 3.3 V from the 12 V jack: the
+// schematic's "12V PLUG_IN 2.5A" page "feeds three buck converters each
+// marked '3A continuous current/4V-24V'" (quoted above). No page prints their
+// efficiency, so 0.8 is taken, below the 0.85-0.95 usual for a small buck, so
+// the 12 V current reads high (rulings R60).
+const BUCK_FROM_12V = {
+  pins: ["dc-12v"],
+  converter: "switching" as const,
+  efficiency: {
+    value: 0.8,
+    source: CARRIER_BRIEF,
+    estimate: true,
+  } satisfies Figure,
+};
+
 // The camera sockets' 3.3 V, from the carrier brief's pin tables: CAM0 and
 // CAM2 pin 15 "VDD3V3 | 电源 3.3V 输出 | 供电电流 300mA" (supply current
 // 300 mA); CAM1 pins 21 and 23 "VDD3V3 | 电源 3.3V 输出 | 摄像头供电，最大
@@ -196,10 +226,22 @@ function header(logic: Figure, u112: boolean): PinDef[] {
             minInVolts: U112_MIN,
             maxInVolts: U112_MAX,
             drawMa: U112_DRAW,
+            typicalMa: U112_TYPICAL,
+            drawsFrom: BUCK_FROM_12V,
             powersPart: true,
           }
-        : { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
-      "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+        : {
+            kind: "power-out",
+            volts: VOLTS_5V,
+            maxCurrentMa: BUDGET_5V,
+            drawsFrom: BUCK_FROM_12V,
+          },
+      "3V3": {
+        kind: "power-out",
+        volts: VOLTS_3V3,
+        maxCurrentMa: BUDGET_3V3,
+        drawsFrom: BUCK_FROM_12V,
+      },
     },
     io: (n) => ({
       kind: "io",
@@ -230,6 +272,7 @@ function dcPins(): PinDef[] {
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
       powersPart: true,
     },
     {
@@ -269,6 +312,7 @@ function portLines(): PinDef[] {
     portLine(port.id, "3v3", `${port.label} 3V3`, "power-out", {
       volts: VOLTS_3V3_CAM,
       maxCurrentMa: budget,
+      drawsFrom: BUCK_FROM_12V,
     }),
     portLine(port.id, "gnd", `${port.label} GND`, "ground"),
   ];

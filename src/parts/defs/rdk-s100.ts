@@ -117,6 +117,29 @@ const VIN_MAX: Figure = { value: 20, source: FAQ };
 // USB ports, headers and slots, so it isn't the board's draw.
 const BOARD_DRAW: Figure = { value: 5500, source: HW_INTRO, estimate: true };
 
+// Estimate. The SIP power workbook's "Normal" row, "Power@5V | S100E SIP
+// 20W | S100P SIP 25W", is D-Robotics' typical-scenario figure, but it is
+// measured with six A78 cores and the BPU at 80 % load, memory at full
+// bandwidth and six cameras running, and it is the module alone. It is far
+// heavier than a program with nothing wired, so it errs high, but nothing
+// lower for the active board is printed ("Light sleep | 1W" is a sleep
+// state). The larger, S100P, figure is taken so it covers both; at the
+// lowest input voltage the board accepts, 12 V:
+//   25 W / 12 V = 2,083 mA, rounded to 2,100 mA (rulings R60).
+// The board's own converters, ports and slots are not in it, so the real
+// board draws more than the module alone would; the worst case above stays
+// the larger figure.
+const BOARD_TYPICAL: Figure = {
+  value: 2100,
+  source: SIP_POWER,
+  estimate: true,
+};
+
+// Every output is made from the DC input, by the DC pin or the jack (tied).
+// The docs name no regulator type, so each pass-through is linear, which
+// reads high (rulings R60).
+const FROM_DC = { pins: ["dc-in", "jack-vplus"], converter: "linear" as const };
+
 // Header pin → the name D-Robotics prints for it (the pinout's "CVM Function
 // Name"), less the "_3V3" every signal name ends in (Vizio shows the level
 // separately), or a power/ground name. The pinout prints pins 1 and 17
@@ -215,8 +238,18 @@ function header(levers: Levers): PinDef[] {
     // The board runs only from its DC input, so the header's 5V and 3V3 are
     // outputs of rails it makes itself.
     power: {
-      "5V": { kind: "power-out", volts: VOLTS_5V, maxCurrentMa: BUDGET_5V },
-      "3V3": { kind: "power-out", volts: VOLTS_3V3, maxCurrentMa: BUDGET_3V3 },
+      "5V": {
+        kind: "power-out",
+        volts: VOLTS_5V,
+        maxCurrentMa: BUDGET_5V,
+        drawsFrom: FROM_DC,
+      },
+      "3V3": {
+        kind: "power-out",
+        volts: VOLTS_3V3,
+        maxCurrentMa: BUDGET_3V3,
+        drawsFrom: FROM_DC,
+      },
     },
     // SW6 switches only signal pins. A pin it leaves unconnected is reserved;
     // the warning on it says why.
@@ -270,11 +303,13 @@ const MCU_PINS = headerPins({
       kind: "power-out",
       volts: VOLTS_MCU_5V,
       maxCurrentMa: BUDGET_MCU_5V,
+      drawsFrom: FROM_DC,
     },
     "3V3": {
       kind: "power-out",
       volts: VOLTS_MCU_3V3,
       maxCurrentMa: BUDGET_MCU_3V3,
+      drawsFrom: FROM_DC,
     },
   },
   io: (n) => ({
@@ -302,6 +337,7 @@ function dcPins(): PinDef[] {
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
       powersPart: true,
     },
     {
@@ -330,6 +366,7 @@ const JACK_PINS: PinDef[] = [
     minInVolts: VIN_MIN,
     maxInVolts: VIN_MAX,
     drawMa: BOARD_DRAW,
+    typicalMa: BOARD_TYPICAL,
     powersPart: true,
   }),
   portLine(JACK.id, "gnd", `${JACK.label} −`, "ground"),
@@ -357,10 +394,12 @@ const J25_PINS: PinDef[] = [
   portLine(J25.id, "3v3", "J25 3V3", "power-out", {
     volts: { value: 3.3, source: HW_INTRO },
     maxCurrentMa: { value: 1700, source: HW_INTRO },
+    drawsFrom: FROM_DC,
   }),
   portLine(J25.id, "12v", "J25 12V", "power-out", {
     volts: { value: 12, source: HW_INTRO },
     maxCurrentMa: { value: 800, source: HW_INTRO },
+    drawsFrom: FROM_DC,
   }),
   portLine(J25.id, "gnd", "J25 GND", "ground"),
 ];

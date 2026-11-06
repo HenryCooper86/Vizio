@@ -51,6 +51,22 @@ const IO_MAX: Figure = { value: 20, source: ESP32S3, estimate: true };
 // lower, but a supply that can't give the peak may brown out.
 const BOARD_DRAW: Figure = { value: 370, source: WROOM1, estimate: true };
 
+// Estimate. The board running a typical program with Wi-Fi on and nothing
+// wired: "802.11b/g/n, HT20 … 88" and "802.11n, HT40 … 91" mA for RX
+// (ESP32-S3 datasheet Table 5-7, "rated when the peripherals are disabled
+// and the CPU idle"), taking the higher, 91 mA, plus the same 15 mA for the
+// CP2102N and power LED as BOARD_DRAW:
+//   91 + 15 = 106 mA.
+// A sketch with the radio off draws less (the WROOM-1 datasheet's Modem-sleep
+// table starts at 13.2 mA for an idle CPU at 40 MHz), so this errs high
+// (rulings R57).
+const BOARD_TYPICAL: Figure = { value: 106, source: ESP32S3, estimate: true };
+
+// The SGM2212 makes the 3V3 rail from VCC_5V (schematic), linear. The 5V pin
+// is VCC_5V itself, fed from either USB socket through its diode, and USB is
+// not a pin, so it lists itself (rulings R56).
+const FROM_5V = { pins: ["5v"], converter: "linear" as const };
+
 // Estimates. On USB, both rails come from one place: each micro-USB socket's
 // VBUS goes through its own 1N5819 Schottky diode to VCC_5V, which is the 5V
 // pin and the SGM2212's input (schematic). There is no fuse, so the limit is
@@ -184,6 +200,8 @@ function s3Pins(s: SettingValues): PinDef[] {
     minInVolts: RAIL_3V3_MIN_IN,
     maxInVolts: RAIL_3V3_MAX_IN,
     drawMa: BOARD_DRAW,
+    typicalMa: BOARD_TYPICAL,
+    drawsFrom: FROM_5V,
     powersPart: true,
   });
   return [
@@ -205,6 +223,8 @@ function s3Pins(s: SettingValues): PinDef[] {
       minInVolts: RAIL_5V_MIN_IN,
       maxInVolts: RAIL_5V_MAX_IN,
       drawMa: BOARD_DRAW,
+      typicalMa: BOARD_TYPICAL,
+      drawsFrom: FROM_5V,
       powersPart: true,
     },
     ground("gnd1", "left"),
