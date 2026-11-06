@@ -1,0 +1,47 @@
+# AGENTS.md
+
+This file provides guidance to Codex and other coding agents when working with code in this repository.
+
+## What this is
+
+Vizio is a browser-only wiring planner for hobby robot makers (React 19, TypeScript, Vite, zod; no server). Users place real boards/parts, wire real pins, and get live plain-language warnings, a pin table, parts list, exports and a read-only share link. The older mobility app lives at git tag `v0-mobility`. Wrong pin data is the worst bug this app can have.
+
+## Commands
+
+Requires Node 22.12+.
+
+```
+npm install
+npm run dev                      # vite on 127.0.0.1:5173 (strictPort)
+npm test                         # vitest run (jsdom, globals, setup in src/test/setup.ts)
+npx vitest run src/checks/power.test.ts            # single file
+npx vitest run -t "some test name"                 # single test by name
+npm run build                    # tsc --noEmit && vite build -> dist/
+npm run preview
+python3 ops/test-release.py      # deploy-script regression check; run after `npm run build`
+```
+
+There is no lint script; `prettier` is a devDependency only, and type-checking happens through `npm run build` (`tsc --noEmit`).
+
+## Architecture
+
+Data flows one way: part catalog -> design model -> checks -> tables/exports/UI.
+
+- `src/parts/`: static data. Each part is one `PartDef` file in `defs/` (pins with `kind`/`caps`/`logic`/voltage/current figures, settings, ports, ties), registered in `catalog.ts` (`CATALOG`, in library order). Every numeric `Figure` carries a `source` URL from the part's datasheet, or `estimate: true` with a comment. `resolvePins` expands a part's pins for its current settings. Adding a part also needs facts/pinned-figure tests in `catalog.test.ts`; `catalog.snapshot.test.ts` snapshots every part's pins for every settings combination against `__snapshots__/catalog.pins.json`, so only update that snapshot when part data is meant to change.
+- `src/design/`: the `Design` model (`schema: 2`; parts, pin-level `wires`, port-level `cables`, per-type `prices`) with caps (`MAX_PARTS/WIRES/CABLES`, `NAME_MAX`). `commands.ts` holds pure edit functions returning new designs (at a cap they return the same design); `history.ts` is undo/redo; `schema.ts` (`parseDesign`, zod) validates and migrates anything loaded from storage, files or share links. Old-schema fixtures are covered by `v1Designs.*` tests.
+- `src/checks/`: `runChecks(design)` builds nets (`nets.ts`: `buildNets`, `analyzePower`), then runs each rule in `rules/` (nine, registered in `RULES` in `index.ts`) and sorts by `RULE_ORDER` (problems before todos). Rules return `Warning`s whose copy explains problem, why, and fix; warnings never block editing. Design principle: one mistake, one warning, so rules pre-empt or skip nets another rule already covers. `checks/testing.ts` has test helpers.
+- `src/storage/store.ts`: localStorage persistence under the `vizio-maker-v1:` prefix with an index (rebuilt by scanning if corrupt, raw copy backed up to `index.corrupt`) and a `last` pointer.
+- `src/share/`: a share link is the whole design in the URL fragment (`#d=`, deflate-raw `z.` or plain `p.` payload, base64url), size-capped on decode. `#c=` is a legacy-link message. Shared links open read-only.
+- `src/export/` and `src/tables/`: CSV, JSON backup, diagram SVG/PNG, summary, pin table and parts list. These derive from the design plus catalog.
+- `src/ui/` and `src/App.tsx`: the diagram, library, cards and panels. `useDesign` (in `src/ui/`) wraps design state with history, debounced save (flushed on pagehide/unmount), preview/commit for drags, and `readOnly` loading. `layout.ts`/`routing.ts` compute part boxes and wire routes.
+- `src/examples/obstacleCar.ts`: the bundled example design; its tests act as an integration check across catalog, checks and share-link length.
+
+## Conventions and context
+
+- Domain decisions (why a rule behaves as it does, trade-offs on specific part figures) are logged in `docs/rulings-2026-11-02.md`; specs and plans from past work are under `docs/superpowers/`. Check them before changing check semantics or part figures.
+- `tsconfig.tsbuildinfo` and `dist/` are build artifacts (gitignored).
+- `THIRD_PARTY_NOTICES.md` is emitted into the build as `THIRD_PARTY_NOTICES.txt` by a plugin in `vite.config.ts`.
+
+## Deploying
+
+Static site on Lightsail behind Nginx at https://vizio.bionicloud.net/. From a clean, committed tree: `VIZIO_SSH_KEY=/abs/path/key.pem ./ops/deploy-lightsail.sh` (runs tests and build, uploads a timestamped release, flips the `current` symlink, health-checks and auto-rolls back). Keep the SSH key outside the repo. Server setup, rollback, and the append-only `shared/assets` rule (never prune it) are in `ops/README.md`.

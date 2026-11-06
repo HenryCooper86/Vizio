@@ -1,6 +1,6 @@
 {
   "name": "vizio",
-  "version": "1.0.0-dev",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -28,5 +28,6 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.4",
     "vitest": "^5.0.3"
-  }
+  },
+  "license": "MIT"
 }

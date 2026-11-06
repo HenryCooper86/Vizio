@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to Vizio. Dates are when the change reached `main`.
+
+## 1.0.0 — 2026-11-06
+
+The first release of the maker app, rebuilt from scratch on 2026-11-02 (the old mobility app is at the tag `v0-mobility`).
+
+### Added
+
+- A parts library of 38 real boards, motors, drivers, sensors, cameras, power parts and helpers, every pin figure sourced from its datasheet or official pinout.
+- A wiring diagram with pin-to-pin wires and port-to-port cables (camera, USB, power and bus sockets).
+- Nine live checks with plain-language problem, why and fix: motor on a board pin, voltage mismatch, power into the wrong place, too much current from the board, missing common ground, two outputs fighting, unfinished parts, wrong pin capability and plugs that don't fit.
+- A pin table, a parts list with prices and a total, and exports: CSV, JSON backup, diagram SVG and PNG, and an HTML summary.
+- Autosave in the browser with several designs, undo and redo, and a read-only share link that carries the whole design in the URL fragment.
+- The obstacle-avoiding car example.
+- An MIT licence, CI, and contributing and security guides.
