@@ -1,4 +1,5 @@
 import type { Figure, PartDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // ShillehTek's manual for the 4-pin TCRT5000 + LM393 line sensor module.
 const MANUAL =
@@ -29,6 +30,8 @@ export const tcrt5000: PartDef = {
     "lm393",
   ],
   priceUsd: 2,
+  priceCny: estimatedCny(2, "TCRT5000 红外循迹模块"),
+  buy: { url: searchUrl("TCRT5000 红外循迹模块"), shop: SEARCH_SHOP },
   sources: [MANUAL],
   pins: [
     {

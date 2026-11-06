@@ -1,4 +1,5 @@
 import type { Figure, PartDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Tower Pro doesn't publish a full datasheet for the SG90, so these come from
 // widely used vendor sheets.
@@ -38,6 +39,8 @@ export const sg90: PartDef = {
     "The Tower Pro SG90 9 g micro servo (and its common clones) with a brown-red-orange lead, 180° travel, for 4.8–6 V.",
   keywords: ["sg90", "servo", "micro servo", "9g", "tower pro", "towerpro"],
   priceUsd: 3,
+  priceCny: estimatedCny(3, "SG90 舵机 9g"),
+  buy: { url: searchUrl("SG90 舵机 9g"), shop: SEARCH_SHOP },
   sources: [KJELL, SPEC_SHEET, PROTOSUPPLIES],
   pins: [
     {

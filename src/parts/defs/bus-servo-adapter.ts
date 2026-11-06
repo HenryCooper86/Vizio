@@ -1,5 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef, SettingValues } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Waveshare's wiki and schematic for the Bus Servo Adapter (A), "a serial bus
 // servo adapter board integrating the servo power supply and servo control
@@ -139,6 +140,8 @@ export const busServoAdapter: PartDef = {
     "ttl",
   ],
   priceUsd: 5, // Waveshare, $4.99 (see PRICE)
+  priceCny: estimatedCny(5, "总线舵机驱动板 串口舵机调试板"),
+  buy: { url: searchUrl("总线舵机驱动板 串口舵机调试板"), shop: SEARCH_SHOP },
   sources: [WIKI, SCHEMATIC, PHOTO, PRICE, BUFFER],
   settings: [
     {

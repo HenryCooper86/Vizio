@@ -1,5 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PortDef } from "../types";
+import { searchUrl } from "../shops";
 
 // D-Robotics' RDK S100 hardware introduction (rdk_s_doc), "DC Jack (J1)": "The
 // S100 main board accepts 12~20V power input. You can use an adapter with an
@@ -75,6 +76,11 @@ export const dcPowerSupply12v: PartDef = {
   // at the same $0 (ruling R3); the description says it is bought
   // separately.
   priceUsd: 0,
+  priceCny: {
+    value: 0,
+    source: searchUrl("12V 5A 电源适配器 DC 6.0*2.5"),
+    checked: "2026-11-06",
+  },
   sources: [S100_HW_INTRO, S100_KIT, CAMERA_BOARD],
   pins: [
     portLine(PORT.id, "vplus", `${PORT.label} +`, "power-out", {

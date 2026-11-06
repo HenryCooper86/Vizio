@@ -1,4 +1,5 @@
 import type { Figure, PartDef, SettingDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Adafruit's guide to lithium-polymer cell voltages.
 const ADAFRUIT =
@@ -45,6 +46,8 @@ export const lipo2s: PartDef = {
     "A small two-cell (2S) lithium-polymer pack, such as a 1000 mAh 20C hobby pack: 7.4 V nominal, 8.4 V fully charged. Needs a LiPo balance charger.",
   keywords: ["lipo", "li-po", "2s", "7.4v", "lithium", "battery", "rc battery"],
   priceUsd: 12,
+  priceCny: estimatedCny(12, "2S 7.4V 锂电池 航模 1000mAh"),
+  buy: { url: searchUrl("2S 7.4V 锂电池 航模 1000mAh"), shop: SEARCH_SHOP },
   sources: [ADAFRUIT, PACK],
   settings: [CAPACITY],
   pins: [

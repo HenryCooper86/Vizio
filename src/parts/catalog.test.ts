@@ -4090,27 +4090,18 @@ const STORE_DONE_BOARDS_RDK = [
   "rdk-x5-power-adapter",
 ];
 
-// Part and cable-type ids whose RMB price and buy link are not filled in yet.
-// Later tasks remove ids from here as their data lands.
-export const PENDING_STORE = new Set<string>(
-  [...CATALOG.map((p) => p.id), ...CABLE_TYPES.map((c) => c.id)].filter(
-    (id) => !STORE_DONE_BOARDS_RDK.includes(id),
-  ),
-);
-
 describe("store data", () => {
-  const items = [...CATALOG, ...CABLE_TYPES].filter(
-    (x) => !PENDING_STORE.has(x.id),
-  );
+  const items = [...CATALOG, ...CABLE_TYPES];
 
-  it("every priced item has a checked RMB price with a shop source", () => {
+  it("every part and cable type has a checked RMB price with a shop source", () => {
     for (const x of items) {
-      if (!(x.priceUsd > 0)) continue;
       const c = x.priceCny;
       expect(c, `${x.id} priceCny`).toBeDefined();
-      expect(Number.isInteger(c!.value) && c!.value > 0, `${x.id} value`).toBe(
-        true,
-      );
+      expect(
+        Number.isInteger(c!.value) &&
+          (x.priceUsd > 0 ? c!.value > 0 : c!.value === 0),
+        `${x.id} value`,
+      ).toBe(true);
       expect(c!.checked, `${x.id} checked`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(isShopUrl(c!.source), `${x.id} source`).toBe(true);
     }
@@ -4123,7 +4114,7 @@ describe("store data", () => {
 
   it("free cables cost 0 RMB and have no buy link", () => {
     for (const c of CABLE_TYPES) {
-      if (PENDING_STORE.has(c.id) || c.priceUsd !== 0) continue;
+      if (c.priceUsd !== 0) continue;
       expect(c.priceCny?.value, c.id).toBe(0);
       expect(c.buy, c.id).toBeUndefined();
     }
@@ -4159,5 +4150,55 @@ describe("boards and RDK accessories store data", () => {
     expect(v("rdk-x5")).toBe(938);
     expect(v("pi-pico-2")).toBe(34);
     expect(v("rdk-s100")).toBe(4048);
+  });
+});
+
+// Parts and cables outside the boards and RDK accessories (rulings R62-R65):
+// a ¥ figure is a USD x USD_TO_CNY estimate and a Buy link is a JD search,
+// except free items (¥0, no link) and the RealSense D457 (no link, R65).
+describe("remaining parts and cables store data", () => {
+  const rest = [...CATALOG, ...CABLE_TYPES].filter(
+    (x) => !STORE_DONE_BOARDS_RDK.includes(x.id),
+  );
+  const NO_LINK = ["realsense-d457"];
+
+  it("derives every estimate from priceUsd", () => {
+    for (const x of [...CATALOG, ...CABLE_TYPES]) {
+      if (x.priceUsd === 0) continue;
+      expect(x.priceCny?.estimate, `${x.id} estimate`).toBe(true);
+      expect(x.priceCny?.value, x.id).toBe(Math.round(x.priceUsd * USD_TO_CNY));
+      expect(x.priceCny?.checked, x.id).toBe("2026-11-06");
+      expect(new URL(x.priceCny!.source).hostname, x.id).toBe("search.jd.com");
+    }
+  });
+
+  it("paid items link to a JD search, except where R65 says none", () => {
+    for (const x of rest) {
+      if (x.priceUsd === 0 || NO_LINK.includes(x.id)) {
+        expect(x.buy, x.id).toBeUndefined();
+        continue;
+      }
+      expect(x.buy?.shop, x.id).toBe(SEARCH_SHOP);
+      expect(new URL(x.buy!.url).hostname, x.id).toBe("search.jd.com");
+    }
+  });
+
+  it("free items cost 0 with a JD search source and no link", () => {
+    for (const x of rest.filter((y) => y.priceUsd === 0)) {
+      expect(x.priceCny?.value, x.id).toBe(0);
+      expect(x.priceCny?.estimate, x.id).toBeUndefined();
+      expect(new URL(x.priceCny!.source).hostname, x.id).toBe("search.jd.com");
+    }
+  });
+
+  it("pins a few values", () => {
+    const v = (id: string) =>
+      [...CATALOG, ...CABLE_TYPES].find((x) => x.id === id)!.priceCny!.value;
+    expect(v("sg90")).toBe(20);
+    expect(v("l298n")).toBe(34);
+    expect(v("realsense-d457")).toBe(4041);
+    expect(v("seeed-mini-fakra-4in1-cable")).toBe(263);
+    expect(v("bus-servo-cable")).toBe(2);
+    expect(v("usb-c-lead")).toBe(0);
   });
 });

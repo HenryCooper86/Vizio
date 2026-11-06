@@ -1,4 +1,5 @@
 import type { Figure, PartDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Adafruit's listing for the common yellow TT gearbox motor (product 3777).
 const ADAFRUIT = "https://www.adafruit.com/product/3777";
@@ -33,6 +34,8 @@ export const ttGearMotor: PartDef = {
     "robot car",
   ],
   priceUsd: 3,
+  priceCny: estimatedCny(3, "TT马达 减速电机 黄色"),
+  buy: { url: searchUrl("TT马达 减速电机 黄色"), shop: SEARCH_SHOP },
   sources: [ADAFRUIT],
   pins: [
     {

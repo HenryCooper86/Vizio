@@ -1,4 +1,5 @@
 import type { Figure, PartDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Elecfreaks' HC-SR04 datasheet, as hosted by SparkFun.
 const DATASHEET =
@@ -30,6 +31,8 @@ export const hcSr04: PartDef = {
     "range",
   ],
   priceUsd: 3,
+  priceCny: estimatedCny(3, "HC-SR04 超声波测距模块"),
+  buy: { url: searchUrl("HC-SR04 超声波测距模块"), shop: SEARCH_SHOP },
   sources: [DATASHEET],
   pins: [
     {

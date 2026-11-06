@@ -9,6 +9,7 @@ import {
   type PinDef,
   type SettingValues,
 } from "./types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "./shops";
 
 export type PortType =
   | "usb-c"
@@ -166,6 +167,11 @@ export const CABLE_TYPES: CableType[] = [
     // It only ships in the box with the camera; Raspberry Pi's camera cable
     // page offers only Standard–Mini cables, so it has no price of its own.
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("树莓派 摄像头排线 15pin 标准"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["pi-camera-module-3"],
     sources: [CAMERA_DOCS, CAMERA_PAGE],
   },
@@ -188,6 +194,8 @@ export const CABLE_TYPES: CableType[] = [
     // cable", 22-pin at the board end and 15-pin at the camera (store page,
     // shipping list photo), for the RDK X5 and the S100 camera board's
     // 22-pin sockets (ruling R11).
+    priceCny: estimatedCny(1, "树莓派5 摄像头排线 标准转迷你 22pin 15pin"),
+    buy: { url: searchUrl("树莓派5 摄像头排线 标准转迷你 22pin 15pin"), shop: SEARCH_SHOP },
     inBoxWith: ["rdk-x5-camera-rs800w", "yahboom-imx219-camera"],
     sources: [
       CAMERA_DOCS,
@@ -208,6 +216,11 @@ export const CABLE_TYPES: CableType[] = [
     // Switch Science's box contents), one per socket. It only ships in the
     // box; no listing sells it alone, so it has no price of its own.
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("22pin 摄像头排线 FFC RDK"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["rdk-stereo-camera"],
     sources: [RDK_STEREO_BOX, RDK_STEREO_DATASHEET],
   },
@@ -223,6 +236,11 @@ export const CABLE_TYPES: CableType[] = [
     // tail that pushes straight into the X3's socket (its sheet's photos), so
     // that link counts as in the adapter's box.
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("24pin 摄像头排线 FFC RDK X3"),
+      checked: "2026-11-06",
+    },
     inBoxWith: [
       "rdk-x3-camera-rs400w",
       "rdk-x3-camera-rs800w",
@@ -243,6 +261,11 @@ export const CABLE_TYPES: CableType[] = [
     // catalog; joining two boards' power sockets with it is a plug-fit
     // warning (ruling R19).
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("Type-C 电源线 5V 5A"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["rdk-x5-power-adapter"],
     sources: [RDK_X5_POWER_ADAPTER],
   },
@@ -254,6 +277,11 @@ export const CABLE_TYPES: CableType[] = [
     // header when the module is screwed on (its sheet's installation photo).
     // It comes with the module, so it has no price of its own.
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("RDK X5 PoE 模块"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["rdk-x5-poe-module"],
     sources: [RDK_X5_POE_MODULE, RDK_X5_SCHEMATIC],
   },
@@ -267,6 +295,8 @@ export const CABLE_TYPES: CableType[] = [
     // with ST / SC / CF series servos", $1.99 for six 300 mm cables (SKU
     // 34171), about $0.33 each.
     priceUsd: 0.33,
+    priceCny: estimatedCny(0.33, "3P 总线舵机线 飞特 300mm"),
+    buy: { url: searchUrl("3P 总线舵机线 飞特 300mm"), shop: SEARCH_SHOP },
     inBoxWith: ["sts3215"],
     sources: [STS3215_SPEC, ST3215_PAGE, ST3215_PACK, SERVO_CABLE],
   },
@@ -279,6 +309,11 @@ export const CABLE_TYPES: CableType[] = [
     // USB-C lead, joining two DC jacks with it (two S100s, or an S100 and
     // its camera board) is a plug-fit warning (ruling R19, `takesPower`).
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("DC 6.0*2.5 电源线"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["dc-power-supply-12v"],
     sources: [RDK_S100_HW_INTRO, RDK_S100_KIT],
   },
@@ -292,6 +327,11 @@ export const CABLE_TYPES: CableType[] = [
     // support pillars from its accessory kit. It comes with the board, so it
     // has no price of its own.
     priceUsd: 0,
+    priceCny: {
+      value: 0,
+      source: searchUrl("RDK S100 摄像头扩展板"),
+      checked: "2026-11-06",
+    },
     inBoxWith: ["rdk-s100-camera-board"],
     sources: [
       RDK_S100_CAMERA_BOARD,
@@ -321,6 +361,8 @@ export const CABLE_TYPES: CableType[] = [
     // the D457 that takes its "VCC … FAKRA" (datasheet Table 3-16). One cable
     // serves all four sockets, so it is priced once per board.
     priceUsd: 39,
+    priceCny: estimatedCny(39, "Seeed Mini-Fakra 4合1 线缆 GMSL"),
+    buy: { url: searchUrl("Seeed Mini-Fakra 4合1 线缆 GMSL"), shop: SEARCH_SHOP },
     inBoxWith: [],
     sources: [SEEED_CABLE, FAKRA_CODES, RDK_S100_CAMERA_BOARD],
     onePerPart: "gmsl-mini-fakra",

@@ -1,4 +1,5 @@
 import type { Figure, PartDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Tower Pro's MG996R datasheet, as hosted by Cornell ECE.
 const DATASHEET =
@@ -33,6 +34,8 @@ export const mg996r: PartDef = {
     "towerpro",
   ],
   priceUsd: 10,
+  priceCny: estimatedCny(10, "MG996R 舵机 金属齿轮 180度"),
+  buy: { url: searchUrl("MG996R 舵机 金属齿轮 180度"), shop: SEARCH_SHOP },
   sources: [DATASHEET],
   pins: [
     {

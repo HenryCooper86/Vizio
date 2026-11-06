@@ -1,6 +1,7 @@
 import { portLine } from "../ports";
 import { CAMERA_DRAW, CAMERA_TYPICAL, PI_POWER_DOC } from "../sources";
 import type { PartDef, PortDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Ruling R9. The RDK S100 Camera Expansion Board's camera table lists
 // "IMX219 Camera (Raspberry Pi 5 compatible) | J2200 / J2201 | lpwm | Yahboom
@@ -71,6 +72,8 @@ export const yahboomImx219Camera: PartDef = {
     "s100",
   ],
   priceUsd: 18, // Yahboom, $17.99 for the 77° camera (see STORE)
+  priceCny: estimatedCny(18, "亚博智能 IMX219 摄像头 77度"),
+  buy: { url: searchUrl("亚博智能 IMX219 摄像头 77度"), shop: SEARCH_SHOP },
   sources: [
     BOARD_PAGE,
     STORE,

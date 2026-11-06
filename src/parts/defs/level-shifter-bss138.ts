@@ -1,4 +1,5 @@
 import type { Figure, PartDef, PinDef } from "../types";
+import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
 
 // Adafruit's 4-channel BSS138 bidirectional level shifter (product 757).
 const ADAFRUIT = "https://www.adafruit.com/product/757";
@@ -53,6 +54,8 @@ export const levelShifterBss138: PartDef = {
     "voltage translator",
   ],
   priceUsd: 3,
+  priceCny: estimatedCny(3, "4路 双向电平转换模块 5V 3.3V"),
+  buy: { url: searchUrl("4路 双向电平转换模块 5V 3.3V"), shop: SEARCH_SHOP },
   sources: [ADAFRUIT, GUIDE],
   ties: [["gnd1", "gnd2"]],
   // LV side on the left (LV1, LV2, LV, GND, LV3, LV4), HV side on the right.
