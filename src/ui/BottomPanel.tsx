@@ -1,4 +1,4 @@
-// The pin table and parts list. Tabs on narrow screens, side by side when wide.
+// The pin table, parts list and power budget. Tabs on narrow screens, side by side when wide.
 // The height is resizable by drag or keyboard and remembered per viewer.
 
 import { useEffect, useId, useRef, useState } from "react";
@@ -6,6 +6,7 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import type { Design } from "../design/types";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";
+import { PowerBudget } from "./PowerBudget";
 import type { Selection } from "./useDesign";
 
 const KEY = "vizio-maker-v1:panel-height";
@@ -35,10 +36,11 @@ type Props = {
   onApply(d: Design): void;
 };
 
-type Tab = "pins" | "parts";
+type Tab = "pins" | "parts" | "power";
 const TABS: { id: Tab; label: string }[] = [
   { id: "pins", label: "Pin table" },
   { id: "parts", label: "Parts list" },
+  { id: "power", label: "Power" },
 ];
 
 export function BottomPanel(p: Props) {
@@ -102,9 +104,10 @@ export function BottomPanel(p: Props) {
 
   const pins = <PinTable design={p.design} selection={p.selection} onSelect={p.onSelect} />;
   const parts = <PartsList design={p.design} readOnly={p.readOnly} onApply={p.onApply} />;
+  const power = <PowerBudget design={p.design} />;
 
   return (
-    <section className="bottom-panel" aria-label="Pin table and parts list" style={{ height }}>
+    <section className="bottom-panel" aria-label="Pin table, parts list and power" style={{ height }}>
       <div
         className="panel-handle"
         role="separator"
@@ -129,6 +132,10 @@ export function BottomPanel(p: Props) {
           <section aria-label="Parts list">
             <h2 className="panel-title">Parts list</h2>
             {parts}
+          </section>
+          <section aria-label="Power">
+            <h2 className="panel-title">Power</h2>
+            {power}
           </section>
         </div>
       ) : (
@@ -155,7 +162,7 @@ export function BottomPanel(p: Props) {
             aria-labelledby={`${id}-tab-${tab}`}
             className="panel-body"
           >
-            {tab === "pins" ? pins : parts}
+            {tab === "pins" ? pins : tab === "parts" ? parts : power}
           </div>
         </>
       )}

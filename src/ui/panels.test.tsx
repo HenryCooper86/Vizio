@@ -12,7 +12,15 @@ import { esp32DevkitC } from "../parts/defs/esp32-devkitc";
 import { resolvePins, type PartDef } from "../parts/types";
 import { describePin, SelectionCard } from "./SelectionCard";
 import { pinTable } from "../tables/pinTable";
+import { powerBudget } from "../tables/powerBudget";
+import { BottomPanel } from "./BottomPanel";
+import { PowerBudget } from "./PowerBudget";
 import type { SaveResult } from "../storage/store";
+
+vi.mock("../tables/powerBudget", async (orig) => {
+  const m = await orig<typeof import("../tables/powerBudget")>();
+  return { ...m, powerBudget: vi.fn(m.powerBudget) };
+});
 
 const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
 const money = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n);
@@ -160,6 +168,66 @@ describe("bottom panel", () => {
     await userEvent.type(input, "7{Escape}");
     expect(input.value).toBe(original);
     expect(screen.queryByText("edited")).toBeNull();
+  });
+});
+
+describe("power tab", () => {
+  const withWidth = (w: number, run: () => void | Promise<void>) => async () => {
+    const old = window.innerWidth;
+    window.innerWidth = w;
+    try {
+      await run();
+    } finally {
+      window.innerWidth = old;
+    }
+  };
+
+  it("the Power tab lists the supply and its loads", withWidth(800, async () => {
+    setup();
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
+    const panel = screen.getByRole("tabpanel", { name: "Power" });
+    const pack = within(panel).getByRole("region", { name: /pack/i });
+    expect(within(pack).getByText(/Left motor/)).toBeInTheDocument();
+    expect(within(pack).getByText(/Right motor/)).toBeInTheDocument();
+    expect(within(pack).getByText(/Runs about/)).toBeInTheDocument();
+  }));
+
+  it("arrow keys move across three tabs", withWidth(800, async () => {
+    setup();
+    screen.getByRole("tab", { name: "Pin table" }).focus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Home}{End}");
+    expect(screen.getByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
+  }));
+
+  it("the empty state", withWidth(800, async () => {
+    setup(newDesign("Empty"));
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
+    expect(screen.getByText("Add a battery or power supply to see the power budget.")).toBeInTheDocument();
+  }));
+
+  it("a shared link shows the Power view", withWidth(800, async () => {
+    render(<BottomPanel design={obstacleCar()} selection={null} readOnly onSelect={() => {}} onApply={() => {}} />);
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
+    expect(screen.getByRole("region", { name: /pack/i })).toBeInTheDocument();
+  }));
+
+  it("wide screens show the Power view", withWidth(1280, () => {
+    setup();
+    const region = screen.getByRole("region", { name: "Power" });
+    expect(within(region).getByRole("region", { name: /pack/i })).toBeInTheDocument();
+  }));
+
+  it("the budget is computed once per design", () => {
+    const design = obstacleCar();
+    vi.mocked(powerBudget).mockClear();
+    const { rerender } = render(<PowerBudget design={design} />);
+    rerender(<PowerBudget design={design} />);
+    rerender(<PowerBudget design={design} />);
+    expect(powerBudget).toHaveBeenCalledTimes(1);
   });
 });
 

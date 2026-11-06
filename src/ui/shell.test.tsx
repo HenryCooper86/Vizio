@@ -268,7 +268,7 @@ describe("top bar", () => {
     expect(exp).toHaveAttribute("aria-haspopup", "menu");
     expect(exp).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("region", { name: "Wiring diagram" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Pin table and parts list" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Pin table, parts list and power" })).toBeInTheDocument();
   });
 
   it("opens the Export menu, lists six items and closes on Escape", async () => {
