@@ -564,6 +564,47 @@ describe("powerBudget: supplies outside the design", () => {
     expect(blocks[0].shared).toBe(true);
     expect(blocks[0].supplies.sort()).toEqual([uno, esp].sort());
   });
+
+  it("a USB board fed through a battery-fed board's rail is a load, not a root", () => {
+    const b = builder();
+    const bat = b.add("aa-pack-6");
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const hc = b.add("hc-sr04");
+    b.wire([bat, "plus"], [uno, "vin"]);
+    b.wire([bat, "minus"], [uno, "gnd1"]);
+    b.wire([uno, "5v"], [esp, "5v"]);
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    b.wire([uno, "5v"], [hc, "vcc"]);
+    b.wire([uno, "gnd1"], [hc, "gnd"]);
+    const block = only(powerBudget(b.design));
+    expect(block.supplies).toEqual([bat]);
+    expect(block.title).not.toContain("USB");
+    for (const id of [uno, esp, hc])
+      expect(block.loads.filter((l) => l.part === id)).toHaveLength(1);
+    expect(block.loads).toHaveLength(3);
+    const sum = (f: (t: string, id: string) => number) =>
+      f("arduino-uno-r3", "vin") + f("esp32-devkitc", "5v") + f("hc-sr04", "vcc");
+    expect(block.typicalMa).toBeCloseTo(sum(typical), 6);
+    expect(block.peakMa).toBeCloseTo(sum(stall), 6);
+  });
+
+  it("a chain of USB boards under a battery-fed board is one block, each board once", () => {
+    const b = builder();
+    const bat = b.add("aa-pack-6");
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const s3 = b.add("esp32-s3-devkitc-1");
+    b.wire([bat, "plus"], [uno, "vin"]);
+    b.wire([bat, "minus"], [uno, "gnd1"]);
+    b.wire([uno, "5v"], [esp, "5v"]);
+    b.wire([esp, "5v"], [s3, "5v"]);
+    const block = only(powerBudget(b.design));
+    expect(block.supplies).toEqual([bat]);
+    for (const id of [uno, esp, s3])
+      expect(block.loads.filter((l) => l.part === id)).toHaveLength(1);
+    expect(block.loads).toHaveLength(3);
+  });
 });
 
 describe("powerBudget: estimates and runtime copy", () => {

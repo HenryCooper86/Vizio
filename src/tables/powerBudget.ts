@@ -138,30 +138,47 @@ export function powerBudget(design: Design): SupplyBlock[] {
     return marked.length ? marked : i.pins.filter((p) => p.kind === "power-in");
   };
 
-  // A setting-powered board is a load when another part's live pin is on one
-  // of its feed pins' nets.
-  // Another setting-powered board is not outside: two of them on one rail
-  // are peers and share a block.
-  const settingRoot = (part: string) => {
+  // A setting-powered board is a load when a live pin of a part that is not
+  // a root is on one of its feed pins' nets: a supply or any non-setting part
+  // to start with, then, repeatedly, a setting-powered board already known
+  // to be a load. Setting-powered boards left over are peers: two of them on
+  // one rail are roots and share a block.
+  const settingPowered = (part: string) => {
     const o = infos.get(part);
     return Boolean(o && !o.def.alwaysPowered && selfPowered(o));
   };
-  const fedFromOutside = (i: Info) =>
-    !i.def.alwaysPowered &&
-    feedPins(i).some((p) =>
-      power.netVolts
-        .get(netOf(i.id, p.id)?.id ?? "")
-        ?.sources.some((s) => s.ref.part !== i.id && !settingRoot(s.ref.part)),
+  const feedSources = (i: Info) =>
+    feedPins(i).flatMap(
+      (p) => power.netVolts.get(netOf(i.id, p.id)?.id ?? "")?.sources ?? [],
     );
 
-  const roots: Info[] = [];
   const loadBoards = new Set<string>(); // self-powered, but fed from outside
-  for (const placed of design.parts) {
-    const i = infos.get(placed.id);
-    if (!i || !selfPowered(i)) continue;
-    if (fedFromOutside(i)) loadBoards.add(i.id);
-    else roots.push(i);
+  const boards = design.parts
+    .map((p) => infos.get(p.id))
+    .filter((i): i is Info => Boolean(i && selfPowered(i)));
+  for (const i of boards)
+    if (
+      !i.def.alwaysPowered &&
+      feedSources(i).some(
+        (s) => s.ref.part !== i.id && !settingPowered(s.ref.part),
+      )
+    )
+      loadBoards.add(i.id);
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const i of boards)
+      if (
+        !i.def.alwaysPowered &&
+        !loadBoards.has(i.id) &&
+        feedSources(i).some(
+          (s) => s.ref.part !== i.id && loadBoards.has(s.ref.part),
+        )
+      ) {
+        loadBoards.add(i.id);
+        changed = true;
+      }
   }
+  const roots: Info[] = boards.filter((i) => !loadBoards.has(i.id));
 
   /** A root's live source pins, tied pins counted once. */
   const sourcePins = (i: Info): PinDef[] => {
