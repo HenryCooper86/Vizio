@@ -1,7 +1,7 @@
 {
   "aa-pack-4": {
     "pins": {
-      "cells=alkaline": [
+      "cells=alkaline,capacityMah=100": [
         {
           "group": "leads",
           "id": "plus",
@@ -13,6 +13,11 @@
             "value": 1000
           },
           "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
           "volts": {
             "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
             "value": 6
@@ -26,7 +31,67 @@
           "side": "right"
         }
       ],
-      "cells=nimh": [
+      "cells=alkaline,capacityMah=1700": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 1000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=alkaline,capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 1000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=100": [
         {
           "group": "leads",
           "id": "plus",
@@ -38,6 +103,71 @@
             "value": 2000
           },
           "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
+          "volts": {
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 4.8
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=1700": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 2000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
+          "volts": {
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 4.8
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 2000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
           "volts": {
             "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
             "value": 4.8
@@ -57,7 +187,7 @@
   },
   "aa-pack-6": {
     "pins": {
-      "cells=alkaline": [
+      "cells=alkaline,capacityMah=100": [
         {
           "group": "leads",
           "id": "plus",
@@ -69,6 +199,11 @@
             "value": 1000
           },
           "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
           "volts": {
             "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
             "value": 9
@@ -82,7 +217,67 @@
           "side": "right"
         }
       ],
-      "cells=nimh": [
+      "cells=alkaline,capacityMah=1700": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 1000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 9
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=alkaline,capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 1000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf",
+            "value": 9
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=100": [
         {
           "group": "leads",
           "id": "plus",
@@ -94,6 +289,71 @@
             "value": 2000
           },
           "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
+          "volts": {
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 7.2
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=1700": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 2000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
+          "volts": {
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 7.2
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "cells=nimh,capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 2000
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
+            "value": 0.9
+          },
           "volts": {
             "source": "https://www.electrokit.com/upload/quick/6f/6f/66cf_41021921-tds.pdf",
             "value": 7.2
@@ -6941,7 +7201,7 @@
   },
   "lipo-2s": {
     "pins": {
-      "(no settings)": [
+      "capacityMah=100": [
         {
           "group": "leads",
           "id": "plus",
@@ -6957,6 +7217,79 @@
             "value": 8.4
           },
           "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 7.4
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "capacityMah=1000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://hobbyking.com/en_us/rhino-1000mah-2s-20c-lipo-battery-pack-w-xt60.html",
+            "value": 5000
+          },
+          "maxVolts": {
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 8.4
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 0.8
+          },
+          "volts": {
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 7.4
+          }
+        },
+        {
+          "group": "leads",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ],
+      "capacityMah=20000": [
+        {
+          "group": "leads",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://hobbyking.com/en_us/rhino-1000mah-2s-20c-lipo-battery-pack-w-xt60.html",
+            "value": 5000
+          },
+          "maxVolts": {
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 8.4
+          },
+          "side": "right",
+          "usableFraction": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
+            "value": 0.8
+          },
           "volts": {
             "source": "https://learn.adafruit.com/li-ion-and-lipoly-batteries/voltages",
             "value": 7.4

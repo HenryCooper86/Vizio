@@ -20,7 +20,32 @@ export const CELL_SETTING: SettingDef = {
   help: "Rechargeable NiMH cells give 1.2 V each instead of 1.5 V, so the pack's voltage is lower.",
 };
 
-type Cell = { volts: number; source: string; maxCurrentMa: Figure };
+// The mAh printed on one cell. Read from the bar chart "Milliamp-Hours
+// Capacity, continuous discharge to 0.8 volts at 21°C" in the E91 sheet (the
+// bars have no numbers on them): about 1,700 mAh at 250 mA and 1,300 mAh at
+// 500 mA, against about 2,950 mAh at 25 mA. The eneloop pro sheet gives
+// "Capacity Typical 2550mAh, Minimum 2450mAh" at "Discharge : 500mA
+// (E.V.=1.0V)", so alkaline is the lower of the two at a robot-sized current
+// of a few hundred mA. The default is that lower figure for both cell types:
+// 1,700 mAh (a chart reading, so approximate; rulings R41).
+export const CAPACITY_SETTING: SettingDef = {
+  id: "capacityMah",
+  label: "Capacity (mAh)",
+  type: "number",
+  default: 1700,
+  min: 100,
+  max: 20000,
+  step: 50,
+  unit: "mAh",
+  help: "The mAh printed on your pack. For AA packs, enter one cell's rating: cells in series add volts, not mAh. Alkaline cells give much less than their rating at a robot's current.",
+};
+
+type Cell = {
+  volts: number;
+  source: string;
+  maxCurrentMa: Figure;
+  usableFraction: Figure;
+};
 
 export const CELLS: Record<string, Cell> = {
   // "Nominal Voltage: 1.5 volts" (E91).
@@ -31,6 +56,11 @@ export const CELLS: Record<string, Cell> = {
     volts: 1.5,
     source: E91,
     maxCurrentMa: { value: 1000, source: E91, estimate: true },
+    // Estimate. The default capacity (1,700 mAh) is already read at a robot's
+    // current, so this only covers the end of the discharge: the E91 curves
+    // are measured to 0.8 V per cell, but a robot's regulator or motors
+    // brown out earlier, while the curves fall away steeply. We take 80%.
+    usableFraction: { value: 0.8, source: E91, estimate: true },
   },
   // "Nominal Voltage 1.2V" (eneloop). Estimate. The eneloop sheet shows
   // discharge curves up to 5,000 mA, but a typical pack's springs and thin
@@ -39,6 +69,11 @@ export const CELLS: Record<string, Cell> = {
     volts: 1.2,
     source: ENELOOP,
     maxCurrentMa: { value: 2000, source: ENELOOP, estimate: true },
+    // Estimate. "Typical 2550mAh, Minimum 2450mAh" at 500 mA to 1.0 V: even
+    // the minimum cell gives 96% of typical at a robot's current, and the
+    // discharge curves are flat until near 1.0 V, so little is lost to
+    // brown-out. We take a cautious 90%.
+    usableFraction: { value: 0.9, source: ENELOOP, estimate: true },
   },
 };
 
@@ -66,4 +101,8 @@ export function packVolts(count: number, cells: unknown): Figure {
 
 export function packBudget(cells: unknown): Figure {
   return cellOf(cells).maxCurrentMa;
+}
+
+export function packUsable(cells: unknown): Figure {
+  return cellOf(cells).usableFraction;
 }

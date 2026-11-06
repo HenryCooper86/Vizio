@@ -1,5 +1,13 @@
 import type { PartDef, SettingValues } from "../types";
-import { CELL_SETTING, E91, ENELOOP, packBudget, packVolts } from "./aa-cells";
+import {
+  CAPACITY_SETTING,
+  CELL_SETTING,
+  E91,
+  ENELOOP,
+  packBudget,
+  packUsable,
+  packVolts,
+} from "./aa-cells";
 
 export const aaPack6: PartDef = {
   id: "aa-pack-6",
@@ -20,7 +28,7 @@ export const aaPack6: PartDef = {
   ],
   priceUsd: 7,
   sources: [E91, ENELOOP],
-  settings: [CELL_SETTING],
+  settings: [CELL_SETTING, CAPACITY_SETTING],
   pins: (s: SettingValues) => [
     {
       id: "plus",
@@ -30,6 +38,7 @@ export const aaPack6: PartDef = {
       side: "right",
       volts: packVolts(6, s.cells),
       maxCurrentMa: packBudget(s.cells),
+      usableFraction: packUsable(s.cells),
     },
     { id: "minus", label: "−", kind: "ground", group: "leads", side: "right" },
   ],

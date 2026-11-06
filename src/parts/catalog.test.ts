@@ -3377,17 +3377,17 @@ describe("pinned figures", () => {
       "bus-servo-adapter [jumper=a] tx.logic": "3.3",
       "bus-servo-adapter [jumper=a] rx.logic": "3.3",
       "bus-servo-adapter [jumper=b] dc-plus.maxInVolts": "12.6",
-      "aa-pack-4 [cells=alkaline] plus.volts": "6",
-      "aa-pack-4 [cells=alkaline] plus.maxCurrentMa": "1000e",
-      "aa-pack-4 [cells=nimh] plus.volts": "4.8",
-      "aa-pack-4 [cells=nimh] plus.maxCurrentMa": "2000e",
-      "aa-pack-6 [cells=alkaline] plus.volts": "9",
-      "aa-pack-6 [cells=alkaline] plus.maxCurrentMa": "1000e",
-      "aa-pack-6 [cells=nimh] plus.volts": "7.2",
-      "aa-pack-6 [cells=nimh] plus.maxCurrentMa": "2000e",
-      "lipo-2s [] plus.volts": "7.4",
-      "lipo-2s [] plus.maxVolts": "8.4",
-      "lipo-2s [] plus.maxCurrentMa": "5000e",
+      "aa-pack-4 [cells=alkaline,capacityMah=1700] plus.volts": "6",
+      "aa-pack-4 [cells=alkaline,capacityMah=1700] plus.maxCurrentMa": "1000e",
+      "aa-pack-4 [cells=nimh,capacityMah=1700] plus.volts": "4.8",
+      "aa-pack-4 [cells=nimh,capacityMah=1700] plus.maxCurrentMa": "2000e",
+      "aa-pack-6 [cells=alkaline,capacityMah=1700] plus.volts": "9",
+      "aa-pack-6 [cells=alkaline,capacityMah=1700] plus.maxCurrentMa": "1000e",
+      "aa-pack-6 [cells=nimh,capacityMah=1700] plus.volts": "7.2",
+      "aa-pack-6 [cells=nimh,capacityMah=1700] plus.maxCurrentMa": "2000e",
+      "lipo-2s [capacityMah=1000] plus.volts": "7.4",
+      "lipo-2s [capacityMah=1000] plus.maxVolts": "8.4",
+      "lipo-2s [capacityMah=1000] plus.maxCurrentMa": "5000e",
       "lm2596 [outVolts=5] in_plus.minInVolts": "7",
       "lm2596 [outVolts=5] in_plus.maxInVolts": "40",
       "lm2596 [outVolts=5] in_plus.drawMa": "10",
@@ -3793,7 +3793,11 @@ describe("ports", () => {
 
 // Parts whose power-budget data is not written yet. Tasks 2-4 remove ids;
 // Task 4 deletes this set.
-const PENDING_POWER = new Set<string>(CATALOG.map((p) => p.id));
+const PENDING_POWER = new Set<string>(
+  CATALOG.map((p) => p.id).filter(
+    (id) => !["aa-pack-4", "aa-pack-6", "lipo-2s"].includes(id),
+  ),
+);
 
 describe("power budget data", () => {
   function eachPowerChecked(
@@ -3859,6 +3863,31 @@ describe("power budget data", () => {
         id,
       ).toBe(true);
     }
+  });
+
+  it("battery capacity defaults and usable fractions are pinned", () => {
+    for (const id of ["aa-pack-4", "aa-pack-6", "lipo-2s"]) {
+      const cap = getPart(id)!.settings!.find((x) => x.id === "capacityMah")!;
+      expect(cap, id).toMatchObject({
+        label: "Capacity (mAh)",
+        type: "number",
+        min: 100,
+        max: 20000,
+        step: 50,
+        unit: "mAh",
+      });
+    }
+    for (const id of ["aa-pack-4", "aa-pack-6"])
+      expect(defaultSettings(getPart(id)!).capacityMah, id).toBe(1700);
+    expect(defaultSettings(getPart("lipo-2s")!).capacityMah).toBe(1000);
+    for (const id of ["aa-pack-4", "aa-pack-6"]) {
+      const alk = pinOf(id, "plus", { cells: "alkaline" }).usableFraction!;
+      const nimh = pinOf(id, "plus", { cells: "nimh" }).usableFraction!;
+      expect([alk.value, alk.estimate], id).toEqual([0.8, true]);
+      expect([nimh.value, nimh.estimate], id).toEqual([0.9, true]);
+    }
+    const lipo = pinOf("lipo-2s", "plus").usableFraction!;
+    expect([lipo.value, lipo.estimate]).toEqual([0.8, true]);
   });
 
   it("every new power figure's source is listed in part.sources", () => {

@@ -1,4 +1,4 @@
-import type { Figure, PartDef } from "../types";
+import type { Figure, PartDef, SettingDef } from "../types";
 
 // Adafruit's guide to lithium-polymer cell voltages.
 const ADAFRUIT =
@@ -18,6 +18,25 @@ const MAX_VOLTS: Figure = { value: 8.4, source: ADAFRUIT };
 // with thin leads and small plugs, so we use a cautious 5,000 mA.
 const BUDGET: Figure = { value: 5000, source: PACK, estimate: true };
 
+// Estimate. The pack is modelled on HobbyKing's "Rhino 1000mah 2S 20C", so
+// 1000 mAh is its printed rating (rulings R42).
+const CAPACITY: SettingDef = {
+  id: "capacityMah",
+  label: "Capacity (mAh)",
+  type: "number",
+  default: 1000,
+  min: 100,
+  max: 20000,
+  step: 50,
+  unit: "mAh",
+  help: "The mAh printed on your pack.",
+};
+
+// Estimate. About 80% of the rating, so the pack is not run flat: Adafruit's
+// guide says 3.7 V is nominal, and a LiPo pulled much below 3.0 V per cell is
+// damaged, so a robot should stop before the end (rulings R43).
+const USABLE: Figure = { value: 0.8, source: ADAFRUIT, estimate: true };
+
 export const lipo2s: PartDef = {
   id: "lipo-2s",
   name: "2S LiPo battery",
@@ -27,6 +46,7 @@ export const lipo2s: PartDef = {
   keywords: ["lipo", "li-po", "2s", "7.4v", "lithium", "battery", "rc battery"],
   priceUsd: 12,
   sources: [ADAFRUIT, PACK],
+  settings: [CAPACITY],
   pins: [
     {
       id: "plus",
@@ -37,6 +57,7 @@ export const lipo2s: PartDef = {
       volts: VOLTS,
       maxVolts: MAX_VOLTS,
       maxCurrentMa: BUDGET,
+      usableFraction: USABLE,
     },
     { id: "minus", label: "−", kind: "ground", group: "leads", side: "right" },
   ],

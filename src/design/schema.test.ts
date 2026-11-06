@@ -61,6 +61,20 @@ describe("parseDesign", () => {
     expect(out.parts[2].settings).toEqual({ outVolts: 5 });
   });
 
+  it("a design saved before capacityMah opens with the default", () => {
+    const d = clone();
+    d.parts.push({ id: "bat", type: "aa-pack-6", name: "Battery", x: 9, y: 9, settings: { cells: "alkaline" } });
+    const out = parseDesign(d);
+    expect(out.parts[2].settings.capacityMah).toBe(1700);
+  });
+
+  it("an out-of-range capacityMah falls back to the default", () => {
+    const d = clone();
+    d.parts.push({ id: "bat", type: "aa-pack-6", name: "Battery", x: 9, y: 9, settings: { cells: "alkaline", capacityMah: 999999 } });
+    const out = parseDesign(d);
+    expect(out.parts[2].settings.capacityMah).toBe(1700);
+  });
+
   // B22: prices keep part ids and cable type ids, and drop anything else.
   it("keeps prices for cable type ids and drops unknown ones", () => {
     const d = clone();
