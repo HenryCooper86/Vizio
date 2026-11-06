@@ -260,14 +260,27 @@ export function powerBudget(design: Design): SupplyBlock[] {
       }
       w.visited.add(k);
 
-      const f = found(np, via);
+      // Name the pin the walk reached the part through: a port's line (the
+      // USB-C power line) rather than a header pin tied to it.
+      const entry =
+        net.pins.find(
+          (x) =>
+            x.ref.part === part && x.def.port && groupKey(part, x.def.id) === k,
+        ) ?? np;
+      const f = found(entry, via);
       if (f) out.push(f);
 
       // Step 3: outputs that draw from this pin.
+      // Tied pins are one pin: an output in the entry's own group (the X5's
+      // 5V pins beside its USB-C line) or tied to one already followed here
+      // (its two camera 3V3 lines) is not a second visit.
       const group = tieGroup(ctx, part, np.def.id);
+      const followed = new Set<string>();
       for (const o of info.pins) {
-        if (!isOutput(o) || o.id === np.def.id) continue;
+        if (!isOutput(o) || group.includes(o.id)) continue;
+        if (followed.has(groupKey(part, o.id))) continue;
         if (!o.drawsFrom?.pins.some((x) => group.includes(x))) continue;
+        followed.add(groupKey(part, o.id));
         out.push(...follow(part, o, net, w));
       }
     }
@@ -287,10 +300,15 @@ export function powerBudget(design: Design): SupplyBlock[] {
     const below = outNet ? walkNet(outNet, { part, pin: o }, w) : [];
     // Outputs that draw from this output in turn (the Uno's 3.3V from its 5V).
     const info = infos.get(part)!;
+    const own = tieGroup(ctx, part, o.id);
+    const followed = new Set<string>();
     for (const q of info.pins) {
-      if (!isOutput(q) || q.id === o.id) continue;
-      if (q.drawsFrom?.pins.includes(o.id))
+      if (!isOutput(q) || own.includes(q.id)) continue;
+      if (followed.has(groupKey(part, q.id))) continue;
+      if (q.drawsFrom?.pins.some((x) => own.includes(x))) {
+        followed.add(groupKey(part, q.id));
         below.push(...follow(part, q, outNet, w));
+      }
     }
     return convert(below, o, outNet, inNet);
   }

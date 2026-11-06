@@ -409,6 +409,81 @@ describe("powerBudget", () => {
   });
 });
 
+describe("powerBudget: boards fed through a port are not loops", () => {
+  const powerIn = (type: string) => {
+    const def = getPart(type)!;
+    return resolvePins(def, defaultSettings(def)).find(
+      (p) => p.kind === "power-in" && p.port,
+    )!;
+  };
+  const feed = (type: string, kind: string) => {
+    const def = getPart(type)!;
+    return resolvePins(def, defaultSettings(def)).find(
+      (p) => p.kind === kind && p.port && p.typicalMa,
+    )!;
+  };
+
+  it("an RDK X5 on its power adapter with a camera", () => {
+    const b = builder();
+    const adapter = b.add("rdk-x5-power-adapter");
+    const x5 = b.add("rdk-x5");
+    const cam = b.add("rdk-x5-camera-rs800w");
+    b.cable([adapter, "usb"], [x5, "usb"]);
+    b.cable([cam, "cam"], [x5, "cam1"]);
+    const block = only(powerBudget(b.design));
+    const board = feed("rdk-x5", "power-rail");
+    const camPin = powerIn("rdk-x5-camera-rs800w");
+    expect(block.loopNote).toBe(false);
+    expect(block.loads).toHaveLength(2);
+    const own = block.loads.find((l) => l.part === x5)!;
+    expect(own.label).toBe(`RDK X5 ${board.label}`);
+    expect(own.label).toContain("USB-C");
+    expect(own.typicalMa).toBe(board.typicalMa!.value);
+    expect(own.peakMa).toBe(board.drawMa!.value);
+    const c = block.loads.find((l) => l.part === cam)!;
+    expect(c.label).toContain("via RDK X5 CAM1 3V3");
+    expect(c.typicalMa).toBe(camPin.typicalMa!.value);
+    expect(block.typicalMa).toBeCloseTo(
+      board.typicalMa!.value + camPin.typicalMa!.value,
+      6,
+    );
+    expect(block.peakMa).toBeCloseTo(
+      board.drawMa!.value + (camPin.drawMa ?? camPin.typicalMa)!.value,
+      6,
+    );
+  });
+
+  it("a Raspberry Pi 5 on USB-C with a camera", () => {
+    const b = builder();
+    const adapter = b.add("rdk-x5-power-adapter");
+    const pi = b.add("raspberry-pi-5");
+    const cam = b.add("pi-camera-module-3");
+    b.cable([adapter, "usb"], [pi, "usb"]);
+    b.cable([cam, "cam"], [pi, "cam0"]);
+    const block = only(powerBudget(b.design));
+    const board = feed("raspberry-pi-5", "power-rail");
+    expect(block.loopNote).toBe(false);
+    const own = block.loads.filter((l) => l.part === pi);
+    expect(own).toHaveLength(1);
+    expect(own[0].label).toContain("USB-C");
+    expect(own[0].typicalMa).toBe(board.typicalMa!.value);
+    expect(block.loads.filter((l) => l.part === cam)).toHaveLength(1);
+  });
+
+  it("an RDK S100 on a supply in its DC jack", () => {
+    const b = builder();
+    const supply = b.add("dc-power-supply-12v");
+    const s100 = b.add("rdk-s100", { supply: false });
+    b.cable([supply, "dc"], [s100, "jack"]);
+    const block = only(powerBudget(b.design));
+    const jack = feed("rdk-s100", "power-in");
+    expect(block.loopNote).toBe(false);
+    expect(block.loads).toHaveLength(1);
+    expect(block.loads[0].label).toBe(`RDK S100 ${jack.label}`);
+    expect(block.loads[0].typicalMa).toBe(jack.typicalMa!.value);
+  });
+});
+
 describe("runtimeText", () => {
   it("says minutes under an hour, else hours and minutes", () => {
     expect(runtimeText(45)).toBe("about 45 min");
