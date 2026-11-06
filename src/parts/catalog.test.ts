@@ -6,6 +6,7 @@ import {
   cableTypeFor,
   type PortType,
 } from "./ports";
+import { isShopUrl } from "./shops";
 import {
   defaultSettings,
   resolvePins,
@@ -4063,5 +4064,44 @@ describe("power budget data", () => {
         }
       }
     });
+  });
+});
+
+// Part and cable-type ids whose RMB price and buy link are not filled in yet.
+// Later tasks remove ids from here as their data lands.
+export const PENDING_STORE = new Set<string>([
+  ...CATALOG.map((p) => p.id),
+  ...CABLE_TYPES.map((c) => c.id),
+]);
+
+describe("store data", () => {
+  const items = [...CATALOG, ...CABLE_TYPES].filter(
+    (x) => !PENDING_STORE.has(x.id),
+  );
+
+  it("every priced item has a checked RMB price with a shop source", () => {
+    for (const x of items) {
+      if (!(x.priceUsd > 0)) continue;
+      const c = x.priceCny;
+      expect(c, `${x.id} priceCny`).toBeDefined();
+      expect(Number.isInteger(c!.value) && c!.value > 0, `${x.id} value`).toBe(
+        true,
+      );
+      expect(c!.checked, `${x.id} checked`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(isShopUrl(c!.source), `${x.id} source`).toBe(true);
+    }
+  });
+
+  it("buy links are shop URLs", () => {
+    for (const x of items)
+      if (x.buy) expect(isShopUrl(x.buy.url), `${x.id} buy`).toBe(true);
+  });
+
+  it("free cables cost 0 RMB and have no buy link", () => {
+    for (const c of CABLE_TYPES) {
+      if (PENDING_STORE.has(c.id) || c.priceUsd !== 0) continue;
+      expect(c.priceCny?.value, c.id).toBe(0);
+      expect(c.buy, c.id).toBeUndefined();
+    }
   });
 });

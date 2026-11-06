@@ -135,6 +135,15 @@ export type SettingValues = Record<string, boolean | number | string>;
 export type Category =
   "Boards" | "Motors" | "Drivers" | "Sensors" | "Power" | "Helpers";
 
+export type Currency = "usd" | "cny";
+export type CnyPrice = {
+  value: number; // whole yuan
+  source: string; // shop page the price was read from
+  checked: string; // YYYY-MM-DD
+  estimate?: boolean;
+};
+export type BuyLink = { url: string; shop: string; checked?: string };
+
 export type PartDef = {
   id: string; // "arduino-uno-r3"
   name: string; // "Arduino Uno R3"
@@ -142,6 +151,8 @@ export type PartDef = {
   description: string; // states the exact variant
   keywords: string[]; // search aliases
   priceUsd: number; // approx typical
+  priceCny?: CnyPrice;
+  buy?: BuyLink;
   sources: string[]; // all URLs used
   settings?: SettingDef[];
   ties?: string[][]; // pin ids internally connected (e.g. all GND pins)

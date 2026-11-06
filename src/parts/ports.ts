@@ -3,6 +3,8 @@
 
 import {
   resolvePins,
+  type BuyLink,
+  type CnyPrice,
   type PartDef,
   type PinDef,
   type SettingValues,
@@ -67,6 +69,8 @@ export type CableType = {
   name: string;
   ends: [PortType, PortType];
   priceUsd: number;
+  priceCny?: CnyPrice;
+  buy?: BuyLink;
   inBoxWith: string[]; // part ids that ship with this cable
   sources: string[];
   // One cable serves every port of this type on one part, like a 4-in-1
