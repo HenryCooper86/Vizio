@@ -84,7 +84,7 @@ describe("export menu", () => {
     render(<ExportMenu design={d} currency="cny" onNotice={() => {}} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
-    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "cny", "en"));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "cny", "en", "jd"));
   });
 
   // That the export code stays out of the entry is checked on the module

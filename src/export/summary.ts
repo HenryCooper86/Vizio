@@ -10,7 +10,7 @@ import { HTML_LANG, type Lang } from "../i18n/lang";
 import { tablesMessages } from "../i18n/tables";
 import { UI } from "../i18n/ui";
 import type { Currency } from "../parts/types";
-import { isShopUrl } from "../parts/shops";
+import { isShopUrl, type Shop } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
@@ -73,13 +73,13 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 const CNY = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 });
 
 /** The page in `lang`. English dates use the browser's locale, Chinese dates zh-CN. */
-export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = "en"): string {
+export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = "en", shop: Shop = "jd"): string {
   const ui = UI[lang];
   const m = exportMessages[lang];
   const type = tablesMessages[lang].typeCell;
   const pins = pinTable(d, lang);
   const free = freePins(d, lang);
-  const { rows, total, estimate } = partsList(d, currency, lang);
+  const { rows, total, estimate } = partsList(d, currency, lang, shop);
   const money = currency === "cny" ? (n: number) => CNY.format(n) : usd;
   const warnings = runChecks(d, lang);
   const date = new Date().toLocaleDateString(lang === "zh" ? "zh-CN" : undefined, {

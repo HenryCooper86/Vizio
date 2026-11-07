@@ -11,6 +11,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A JD / Taobao switch beside the USD / ¥ switch in the parts list: Buy links, the CSV and the summary search the chosen shop, remembered per browser. JD stays the default.
 - Show flow: a top-bar button (in More on phones) animates which way power and one-way signals run along the wires, with a still arrowhead under reduced motion. It is off by default, remembered, and never appears in exports.
 - A to-finish note when a battery lasts under 30 minutes at typical draw, and a matching warning mark beside its runtime on the Power tab.
 - A Simplified Chinese interface: a 中文 / EN switch in the top bar covers the whole app (warnings, part descriptions, tables, exports and the tutorial). The app starts in Chinese when the browser's language is Chinese, and English is unchanged. A zh project in the smoke test covers it.

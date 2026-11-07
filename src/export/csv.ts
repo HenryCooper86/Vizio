@@ -7,7 +7,7 @@ import { exportMessages } from "../i18n/export";
 import type { Lang } from "../i18n/lang";
 import { tablesMessages } from "../i18n/tables";
 import { UI } from "../i18n/ui";
-import { isShopUrl } from "../parts/shops";
+import { isShopUrl, type Shop } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
 
@@ -29,8 +29,8 @@ function toCsv(rows: string[][], lang: Lang): string {
   return (lang === "zh" ? "\uFEFF" : "") + rows.map((r) => r.join(",")).join("\r\n");
 }
 
-export function partsListCsv(d: Design, currency: Currency = "usd", lang: Lang = "en"): string {
-  const { rows, total } = partsList(d, currency, lang);
+export function partsListCsv(d: Design, currency: Currency = "usd", lang: Lang = "en", shop: Shop = "jd"): string {
+  const { rows, total } = partsList(d, currency, lang, shop);
   const m = exportMessages[lang];
   const cny = currency === "cny";
   const money = cny ? cnyCell : usdCell;

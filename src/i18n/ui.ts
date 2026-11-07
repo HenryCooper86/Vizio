@@ -4,7 +4,7 @@
 // verbatim from the components; Chinese follows GLOSSARY.md. Numbers, part
 // names and pin labels come in as parameters and are never retyped.
 
-import { SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
+import { SEARCH_SHOP, SEARCH_SHOP_TAOBAO } from "../parts/shops";
 import type { Capability } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
 import { listZh, zhGap, type Lang } from "./lang";
@@ -212,7 +212,10 @@ export interface UiMessages {
     reset: string;
     buyOn(name: string, shop: string): string;
     /** The tooltip of a Buy link that searches a shop. */
-    signInNote: string;
+    signInNote(shop: string): string;
+    shopGroup: string;
+    jd: string;
+    taobao: string;
     /** After a starred figure, for screen readers. */
     estimate: string;
   };
@@ -451,7 +454,10 @@ const en: UiMessages = {
     resetPrice: (n) => `Reset price for ${n}`,
     reset: "Reset",
     buyOn: (n, shop) => `Buy ${n} on ${shop} (opens in a new tab)`,
-    signInNote: SEARCH_SIGN_IN_NOTE,
+    signInNote: (shop) => `${shop.replace(/ search$/i, "")} may ask you to sign in first.`,
+    shopGroup: "Shop for Buy links",
+    jd: "JD",
+    taobao: "Taobao",
     estimate: " (estimate)",
   },
   power: {
@@ -692,8 +698,15 @@ const zh: UiMessages = {
     reset: "重置",
     // The search shop is JD (京东); any other shop keeps its own name.
     buyOn: (n, shop) =>
-      shop === SEARCH_SHOP ? `在京东搜索 ${n}（在新标签页打开）` : `在 ${shop} 购买 ${n}（在新标签页打开）`,
-    signInNote: "京东可能会先要求你登录。",
+      shop === SEARCH_SHOP
+        ? `在京东搜索 ${n}（在新标签页打开）`
+        : shop === SEARCH_SHOP_TAOBAO
+          ? `在淘宝搜索 ${n}（在新标签页打开）`
+          : `在 ${shop} 购买 ${n}（在新标签页打开）`,
+    signInNote: (shop) => (shop === SEARCH_SHOP_TAOBAO ? "淘宝可能会先要求你登录。" : "京东可能会先要求你登录。"),
+    shopGroup: "购买链接的店铺",
+    jd: "京东",
+    taobao: "淘宝",
     estimate: "（估算）",
   },
   power: {

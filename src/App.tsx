@@ -25,6 +25,7 @@ import { TopBar } from "./ui/TopBar";
 import { readOnlyReason } from "./ui/readOnlyReason";
 import { useLastPointerType } from "./ui/inputMode";
 import { useCurrency } from "./ui/useCurrency";
+import { useShop } from "./ui/useShop";
 import { useFlow } from "./ui/useFlow";
 import { TutorialCard } from "./ui/TutorialCard";
 import { openNewDesign } from "./ui/openNewDesign";
@@ -387,6 +388,7 @@ export default function App({
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
   const [currency, setCurrency] = useCurrency();
+  const [shop, setShop] = useShop();
   const [showFlow, setShowFlow] = useFlow();
   // At wide widths the library is a sidebar and the Parts button is not displayed.
   const [partsHidden, setPartsHidden] = useState(false);
@@ -425,6 +427,7 @@ export default function App({
         onShowFlow={setShowFlow}
         design={d.design}
         currency={currency}
+        shop={shop}
         onNotice={(n) => setNotice({ ...n, ...knownNotice(n.text) })}
         name={d.design.name}
         readOnly={d.readOnly}
@@ -550,6 +553,8 @@ export default function App({
             readOnly={d.readOnly}
             currency={currency}
             onCurrency={setCurrency}
+            shop={shop}
+            onShop={setShop}
             onSelect={d.select}
             onApply={d.apply}
           />

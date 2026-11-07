@@ -6,6 +6,7 @@ import type { KeyboardEvent } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import type { Shop } from "../parts/shops";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -41,6 +42,7 @@ const text = (s: string, type: string) => new Blob([s], { type: `${type};charset
 type Props = {
   design: Design;
   currency: Currency;
+  shop?: Shop;
   onNotice(n: ExportNotice): void;
   /** The menu is opening. */
   onOpen?(): void;
@@ -48,7 +50,7 @@ type Props = {
   iconOnly?: boolean;
 };
 
-export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Props) {
+export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -83,7 +85,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
       label: t.partsList,
       run: guarded(async () => {
         const { partsListCsv } = await load(import("../export/csv"));
-        downloadBlob(text(partsListCsv(design, currency, lang), "text/csv"), `${slug}-parts.csv`);
+        downloadBlob(text(partsListCsv(design, currency, lang, shop), "text/csv"), `${slug}-parts.csv`);
       }),
     },
     {
@@ -115,7 +117,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
         const w = window.open("", "_blank");
         try {
           const { summaryHtml } = await load(import("../export/summary"));
-          const html = summaryHtml(design, currency, lang);
+          const html = summaryHtml(design, currency, lang, shop);
           if (w) {
             w.document.open();
             w.document.write(html);

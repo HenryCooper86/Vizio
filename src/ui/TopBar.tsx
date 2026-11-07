@@ -6,6 +6,7 @@ import type { ErrorCode } from "../design/errors";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import type { Shop } from "../parts/shops";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
@@ -19,6 +20,7 @@ type Props = {
   onShowFlow?(on: boolean): void;
   design: Design;
   currency: Currency;
+  shop?: Shop;
   onNotice(n: ExportNotice): void;
   name: string;
   onRename(name: string): void;
@@ -159,7 +161,7 @@ export function TopBar(p: Props) {
       <div className="topbar-group topbar-actions">
         {narrow ? (
           <>
-            <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} iconOnly />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} iconOnly />
             <MoreMenu
               readOnly={!!p.readOnly}
               onOpenDesigns={p.onOpenDesigns}
@@ -200,7 +202,7 @@ export function TopBar(p: Props) {
                 EN
               </button>
             </div>
-            <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} />
           </>
         )}
       </div>

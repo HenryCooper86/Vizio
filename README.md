@@ -62,7 +62,7 @@ The Power tab shows, for each battery or power supply, what every part on it dra
 
 ## Prices and buying
 
-The parts list shows prices in US dollars or in Chinese yuan (¥); the USD / ¥ switch sits above the table and also sets the CSV and summary exports. Prices are approximate. Every ¥ price above ¥0 is currently the USD price times 6.7459 (the PBOC USD/CNY central parity fixing of 2026-09-22, taken from a secondary report), so each one is an estimate, marked with *. Type your own price in either currency to override it. Each part has a Buy link, which for now is a JD search for the part; there are no official shop links yet. JD may ask you to sign in before it shows the search results. Vizio sells nothing and adds no tracking; the links are plain links and nothing is sent when you don't click them.
+The parts list shows prices in US dollars or in Chinese yuan (¥); the USD / ¥ switch sits above the table and also sets the CSV and summary exports. Prices are approximate. Every ¥ price above ¥0 is currently the USD price times 6.7459 (the PBOC USD/CNY central parity fixing of 2026-09-22, taken from a secondary report), so each one is an estimate, marked with *. Type your own price in either currency to override it. Each part has a Buy link, which for now is a search for the part on JD or on Taobao (the JD / Taobao switch beside the USD / ¥ switch picks the shop, is remembered in this browser, and also sets the links in the CSV and summary); there are no official shop links yet. JD or Taobao may ask you to sign in before it shows the search results. Vizio sells nothing and adds no tracking; the links are plain links and nothing is sent when you don't click them.
 
 ## Language
 

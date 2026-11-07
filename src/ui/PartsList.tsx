@@ -6,7 +6,7 @@ import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
 import { errorText } from "../i18n/errors";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { isShopUrl, SEARCH_SHOP } from "../parts/shops";
+import { isShopUrl, SEARCH_SHOP, SEARCH_SHOP_TAOBAO, type Shop } from "../parts/shops";
 import type { Currency } from "../parts/types";
 import { estimateFoot, star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
@@ -24,6 +24,8 @@ type Props = {
   readOnly: boolean;
   currency: Currency;
   onCurrency(c: Currency): void;
+  shop?: Shop;
+  onShop?(s: Shop): void;
   onApply(d: Design): void;
 };
 
@@ -41,15 +43,34 @@ function CurrencySwitch(p: { currency: Currency; onCurrency(c: Currency): void }
   );
 }
 
-export function PartsList({ design, readOnly, currency, onCurrency, onApply }: Props) {
+function ShopSwitch(p: { shop: Shop; onShop(s: Shop): void }) {
+  const ui = useUi();
+  return (
+    <div className="currency-switch shop-switch" role="group" aria-label={ui.partsList.shopGroup}>
+      <button type="button" aria-pressed={p.shop === "jd"} onClick={() => p.onShop("jd")}>
+        {ui.partsList.jd}
+      </button>
+      <button type="button" aria-pressed={p.shop === "taobao"} onClick={() => p.onShop("taobao")}>
+        {ui.partsList.taobao}
+      </button>
+    </div>
+  );
+}
+
+export function PartsList({ design, readOnly, currency, onCurrency, shop = "jd", onShop = () => {}, onApply }: Props) {
   const ui = useUi();
   const { lang } = useLang();
-  const { rows, total } = partsList(design, currency, lang);
+  const { rows, total } = partsList(design, currency, lang, shop);
   const latest = useRef(design);
   latest.current = design;
   const fmt = FORMAT[currency];
   const anyEstimate = rows.some((r) => r.estimate);
-  const switcher = <CurrencySwitch currency={currency} onCurrency={onCurrency} />;
+  const switcher = (
+    <div className="parts-switches">
+      <CurrencySwitch currency={currency} onCurrency={onCurrency} />
+      <ShopSwitch shop={shop} onShop={onShop} />
+    </div>
+  );
   if (rows.length === 0) {
     return (
       <>
@@ -183,7 +204,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             href={row.buy.url}
             target="_blank"
             rel="noopener noreferrer"
-            title={row.buy.shop === SEARCH_SHOP ? ui.partsList.signInNote : undefined}
+            title={row.buy.shop === SEARCH_SHOP || row.buy.shop === SEARCH_SHOP_TAOBAO ? ui.partsList.signInNote(row.buy.shop) : undefined}
             aria-label={ui.partsList.buyOn(row.name, row.buy.shop)}
           >
             {ui.partsList.buy}

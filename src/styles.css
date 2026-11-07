@@ -439,6 +439,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .pin-list li { min-height: 44px; }
 }
 
+.parts-switches { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .currency-switch { display: inline-flex; margin: 0 0 6px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
 .currency-switch button { background: none; border: 0; color: inherit; padding: 3px 10px; cursor: pointer; font: inherit; }
 .currency-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }

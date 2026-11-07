@@ -7,6 +7,7 @@ import type { Design } from "../design/types";
 import { useUi } from "../i18n/LangProvider";
 import type { UiMessages } from "../i18n/ui";
 import type { Currency } from "../parts/types";
+import type { Shop } from "../parts/shops";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";
 import { PowerBudget } from "./PowerBudget";
@@ -37,6 +38,8 @@ type Props = {
   readOnly: boolean;
   currency: Currency;
   onCurrency(c: Currency): void;
+  shop?: Shop;
+  onShop?(s: Shop): void;
   onSelect(s: Selection): void;
   onApply(d: Design): void;
 };
@@ -115,6 +118,8 @@ export function BottomPanel(p: Props) {
       readOnly={p.readOnly}
       currency={p.currency}
       onCurrency={p.onCurrency}
+      shop={p.shop}
+      onShop={p.onShop}
       onApply={p.onApply}
     />
   );

@@ -4,6 +4,7 @@ import { CATALOG } from "../parts/catalog";
 import { cableTypeFor } from "../parts/ports";
 import type { Design } from "../design/types";
 import type { BuyLink, Currency } from "../parts/types";
+import { buyUrl, SEARCH_SHOP_TAOBAO, type Shop } from "../parts/shops";
 import { findPort } from "../design/ports";
 import type { Lang } from "../i18n/lang";
 import { cableTypeName } from "../i18n/partText";
@@ -19,6 +20,13 @@ export type PartRow = {
   estimate: boolean; // a ¥ catalog price that is a guess and not overridden
   buy?: BuyLink;
 };
+
+/** The link as the chosen shop sees it; a fixed link (no query) is unchanged. */
+function forShop(buy: BuyLink | undefined, shop: Shop): { buy?: BuyLink } {
+  if (!buy) return {};
+  if (shop === "jd" || buy.query === undefined) return { buy };
+  return { buy: { ...buy, url: buyUrl(buy, shop), shop: SEARCH_SHOP_TAOBAO } };
+}
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 
@@ -37,6 +45,7 @@ export function partsList(
   d: Design,
   currency: Currency = "usd",
   lang: Lang = "en",
+  shop: Shop = "jd",
 ): { rows: PartRow[]; total: number; estimate: boolean } {
   const rows: PartRow[] = [];
   for (const def of CATALOG) {
@@ -52,7 +61,7 @@ export function partsList(
       line: cents(qty * unit),
       overridden,
       estimate,
-      ...(def.buy ? { buy: def.buy } : {}),
+      ...forShop(def.buy, shop),
     });
   }
   // Cables that don't ship with either end's part, in order of first appearance.
@@ -74,7 +83,7 @@ export function partsList(
     const row = cables.get(t.id);
     const { unit, overridden, estimate } = priceOf(d, t, currency);
     const qty = (row?.qty ?? 0) + 1;
-    cables.set(t.id, { kind: "cable", type: t.id, name: cableTypeName(lang, t.id), qty, unit, line: cents(qty * unit), overridden, estimate, ...(t.buy ? { buy: t.buy } : {}) });
+    cables.set(t.id, { kind: "cable", type: t.id, name: cableTypeName(lang, t.id), qty, unit, line: cents(qty * unit), overridden, estimate, ...forShop(t.buy, shop) });
   }
   rows.push(...cables.values());
   return { rows, total: cents(rows.reduce((s, r) => s + r.line, 0)), estimate: rows.some((r) => r.estimate) };
