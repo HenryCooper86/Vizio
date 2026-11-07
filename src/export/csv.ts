@@ -22,8 +22,11 @@ function textCell(s: string): string {
 const usdCell = (n: number) => n.toFixed(2);
 const cnyCell = (n: number) => String(Math.round(n));
 
-function toCsv(rows: string[][]): string {
-  return rows.map((r) => r.join(",")).join("\r\n");
+// Chinese CSVs start with a UTF-8 byte order mark, or Excel on Windows reads
+// them in the local code page and the Chinese comes out garbled. English is
+// left as it was.
+function toCsv(rows: string[][], lang: Lang): string {
+  return (lang === "zh" ? "\uFEFF" : "") + rows.map((r) => r.join(",")).join("\r\n");
 }
 
 export function partsListCsv(d: Design, currency: Currency = "usd", lang: Lang = "en"): string {
@@ -52,7 +55,7 @@ export function partsListCsv(d: Design, currency: Currency = "usd", lang: Lang =
       link(r),
     ]),
     [m.csvTotal, "", "", money(total), ...(cny ? [""] : []), ""],
-  ]);
+  ], lang);
 }
 
 export function pinTableCsv(d: Design, lang: Lang = "en"): string {
@@ -61,5 +64,5 @@ export function pinTableCsv(d: Design, lang: Lang = "en"): string {
   return toCsv([
     [m.csvFrom, m.csvTo, m.csvType],
     ...pinTable(d, lang).map((r) => [textCell(r.from), textCell(r.to), textCell(r.kind === "cable" ? r.name : type(r.type))]),
-  ]);
+  ], lang);
 }

@@ -219,3 +219,34 @@ describe("rmb exports", () => {
   });
 });
 
+
+describe("Chinese CSVs open in Excel as UTF-8", () => {
+  // Without a byte order mark, Excel on Windows reads a CSV in the local code
+  // page and the Chinese comes out garbled.
+  const BOM = "﻿";
+  const d = () => withSonarNamed("Sonar");
+
+  it("the parts list and pin table start with a BOM in Chinese", () => {
+    for (const currency of ["usd", "cny"] as const) {
+      const zh = partsListCsv(d(), currency, "zh");
+      expect(zh.startsWith(BOM)).toBe(true);
+      expect(zh.slice(1)).not.toContain(BOM);
+    }
+    const pins = pinTableCsv(d(), "zh");
+    expect(pins.startsWith(BOM)).toBe(true);
+    expect(pins.slice(1)).not.toContain(BOM);
+  });
+
+  it("English has no BOM and is the same with or without the lang argument", () => {
+    for (const currency of ["usd", "cny"] as const) {
+      const en = partsListCsv(d(), currency, "en");
+      expect(en.startsWith(BOM)).toBe(false);
+      expect(en).toBe(partsListCsv(d(), currency));
+      expect(en.startsWith("Part,Quantity,")).toBe(true);
+    }
+    const pins = pinTableCsv(d(), "en");
+    expect(pins.startsWith(BOM)).toBe(false);
+    expect(pins).toBe(pinTableCsv(d()));
+    expect(pins.startsWith("From,To,Type")).toBe(true);
+  });
+});

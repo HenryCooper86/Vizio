@@ -45,7 +45,8 @@ const cases: Cases<typeof exportMessages.zh> = {
 
 checkModule("export", exportMessages.en, exportMessages.zh, cases);
 
-const rows = (csv: string) => csv.split("\r\n").map((r) => r.split(","));
+// A Chinese CSV starts with a byte order mark (covered in src/export/export.test.ts).
+const rows = (csv: string) => csv.replace(/^\uFEFF/, "").split("\r\n").map((r) => r.split(","));
 
 /** Raspberry Pi 5 with a Camera Module 3 on CAM/DISP 0: a cable the parts list buys, with a ¥ estimate. */
 function piCamera(): Design {
