@@ -33,7 +33,7 @@ import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { findPin, pinName, SelectionCard } from "./SelectionCard";
-import { CLEAR_MARGIN, pickNearest, TOUCH_RADIUS } from "./touchPick";
+import { CLEAR_MARGIN, contenders, pickNearest, TOUCH_RADIUS } from "./touchPick";
 import { isTypingTarget, type Selection } from "./useDesign";
 import { clampZoom, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
@@ -126,6 +126,8 @@ const sameEnd = (a: End, b: End) =>
 const endId = (e: End) => (e.kind === "pin" ? e.ref.pin : e.ref.port);
 const ENDS = "[data-pin], [data-port]";
 const AMBIGUOUS_MESSAGE = "Zoomed in — tap the pin you want.";
+const COVERED_MESSAGE = "That pin is covered — move the view to reach it.";
+const CANT_TELL_MESSAGE = "Can't tell which pin — move the view or tap closer.";
 const cancelledMessage = (e: End) => (e.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
 
 /** The hint for a wire waiting by touch: the part's own name and the catalog's label. */
@@ -670,21 +672,28 @@ export function Diagram(props: DiagramProps) {
    * sit closer than a fingertip, so a tap on a pin (its circle or its label)
    * or on the empty canvas takes the nearest pin or port only when it clearly
    * is the nearest, even when the finger landed on a pin. When two are about
-   * as near, zoom in so the maker can tap the one they mean. A port's pill is
-   * wide, so a tap on it is that port. A tap on a part, wire or cable does
-   * what it says.
+   * as near, zoom in so the maker can tap the one they mean. When one of the
+   * pins that decide it can't be seen, or the view is as close as it goes,
+   * zooming wouldn't help, so say so instead. A port's pill is wide, so a tap
+   * on it is that port. A tap on a part, wire or cable does what it says.
    */
   const touchTap = ({ target, client }: Tap) => {
     setNote(null);
     let t: TapTarget = target;
     if (t.kind === "canvas" || (t.kind === "end" && t.end.kind === "pin")) {
-      const pick = pickNearest(endCentres(svgRef.current, client), client);
-      // A clear winner the maker can't see is no clearer than a tie.
-      if (pick.kind === "ambiguous" || (pick.kind === "pick" && pick.item.hidden)) {
-        setView(zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2));
-        setNote(AMBIGUOUS_MESSAGE);
-        setAnnouncement(AMBIGUOUS_MESSAGE);
-        return;
+      const ends = endCentres(svgRef.current, client);
+      const pick = pickNearest(ends, client);
+      const say = (text: string) => {
+        setNote(text);
+        setAnnouncement(text);
+      };
+      // A winner the maker can't see, or a hidden pin about as near as it, is never picked.
+      if (pick.kind !== "none" && contenders(ends, client).some((c) => c.hidden)) return say(COVERED_MESSAGE);
+      if (pick.kind === "ambiguous") {
+        const zoomed = zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2);
+        if (zoomed === viewRef.current) return say(CANT_TELL_MESSAGE);
+        setView(zoomed);
+        return say(AMBIGUOUS_MESSAGE);
       }
       if (pick.kind === "pick") t = { kind: "end", end: pick.item.end };
       // Nothing near: a label stands for its part; a pin's own circle (only

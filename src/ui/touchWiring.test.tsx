@@ -20,6 +20,9 @@ import { screenToCanvas } from "./viewport";
 type Props = Parameters<typeof Diagram>[0];
 type Point = { x: number; y: number };
 
+const COVERED_MESSAGE = "That pin is covered — move the view to reach it.";
+const CANT_TELL_MESSAGE = "Can't tell which pin — move the view or tap closer.";
+
 const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });
 const partOf = (d: Design, type: string) => d.parts.find((p) => p.type === type)!;
 const partEl = (c: HTMLElement, id: string) => c.querySelector(`[data-part="${id}"]`) as SVGGElement;
@@ -469,6 +472,40 @@ describe("hitting a pin with a finger", () => {
     expect(within(hint()!).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
+  it("an ambiguous tap at the highest zoom says it can't tell, and doesn't claim to zoom", () => {
+    const controls = createRef<DiagramControls>();
+    const { container, svg, props, design } = diagramSetup({ controls });
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    act(() => {
+      for (let i = 0; i < 20; i++) controls.current!.zoomIn();
+    });
+    const before = viewportOf(container);
+    expect(before.zoom).toBe(4);
+    tap(container, svg, 205, 200);
+    expect(viewportOf(container)).toEqual(before);
+    expect(pendingPins(container)).toBe(0);
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(hint()).toHaveTextContent(CANT_TELL_MESSAGE);
+    expect(hint()).not.toHaveTextContent("Zoomed in");
+    expect(announced()).toHaveTextContent(CANT_TELL_MESSAGE);
+  });
+
+  it("an ambiguous tap that zooms up to the highest zoom still says it zoomed", () => {
+    const controls = createRef<DiagramControls>();
+    const { container, svg, design } = diagramSetup({ controls });
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    act(() => {
+      for (let i = 0; i < 20; i++) controls.current!.zoomIn();
+      controls.current!.zoomOut(); // 3.2: doubling is clamped to 4, which still zooms
+    });
+    tap(container, svg, 205, 200);
+    expect(viewportOf(container).zoom).toBe(4);
+    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+  });
+
   it("a near miss on the canvas picks the clear winner", () => {
     const { container, svg, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
@@ -542,14 +579,19 @@ describe("hitting a pin with a finger", () => {
     expect(pendingPins(container)).toBe(0);
   });
 
-  /** The zoom doubled, nothing was wired, and the strip says to tap again. */
-  const expectZoomedAndNothingWired = (c: HTMLElement, before: { zoom: number }, onApply: unknown) => {
-    expect(viewportOf(c).zoom).toBeCloseTo(before.zoom * 2);
-    expect(onApply).not.toHaveBeenCalled();
-    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+  /**
+   * A pin that decides the tap is hidden: the view stays put (zooming in would
+   * not uncover it), nothing is picked, and the strip and announcer say so.
+   */
+  const expectCovered = (c: HTMLElement, before: ReturnType<typeof viewportOf>) => {
+    expect(viewportOf(c)).toEqual(before);
+    expect(pendingPins(c)).toBeLessThanOrEqual(1); // a pin already waiting stays
+    expect(hint()).toHaveTextContent(COVERED_MESSAGE);
+    expect(hint()).not.toHaveTextContent("Zoomed in");
+    expect(announced()).toHaveTextContent(COVERED_MESSAGE);
   };
 
-  it("a hidden pin 3 px from the tap and a visible pin 10 px away is ambiguous", () => {
+  it("a hidden pin 3 px from the tap and a visible pin 10 px away: covered, no zoom, nothing wired", () => {
     const { container, svg, props, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
     const sensor = partOf(design, "hc-sr04").id;
@@ -560,11 +602,12 @@ describe("hitting a pin with a finger", () => {
     );
     const before = viewportOf(container);
     tap(container, svg, 200, 200);
-    expectZoomedAndNothingWired(container, before, props.onApply);
+    expectCovered(container, before);
+    expect(props.onApply).not.toHaveBeenCalled();
     expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
   });
 
-  it("a clear winner that is hidden under the hint strip is ambiguous, not the visible runner-up", () => {
+  it("a clear winner that is hidden under the hint strip is covered, not the visible runner-up", () => {
     const { container, svg, props, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
     const sensor = partOf(design, "hc-sr04").id;
@@ -576,11 +619,12 @@ describe("hitting a pin with a finger", () => {
     );
     const before = viewportOf(container);
     tap(container, svg, 200, 200);
-    expectZoomedAndNothingWired(container, before, props.onApply);
+    expectCovered(container, before);
+    expect(props.onApply).not.toHaveBeenCalled();
     expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
   });
 
-  it("a visible nearest pin with a hidden runner-up inside the margin is ambiguous", () => {
+  it("a visible nearest pin with a hidden runner-up inside the margin is covered, not picked", () => {
     const { container, svg, props, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
     const sensor = partOf(design, "hc-sr04").id;
@@ -591,7 +635,9 @@ describe("hitting a pin with a finger", () => {
     );
     const before = viewportOf(container);
     tap(container, svg, 204, 200); // 4 px from D9; D10, 6 px away, is under the strip
-    expectZoomedAndNothingWired(container, before, props.onApply);
+    expectCovered(container, before);
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
   });
 
   it("a pin under the selection card or outside the canvas is never picked", () => {
@@ -612,13 +658,12 @@ describe("hitting a pin with a finger", () => {
       },
       { ".selection-card": { left: 505, top: 0, right: 800, bottom: 400 } },
     );
-    let before = viewportOf(container);
+    const before = viewportOf(container);
     tap(container, svg, 200, 1); // D10 3 px away (off the canvas), D9 14
-    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expectCovered(container, before);
     expect(pendingPins(container)).toBe(0);
-    before = viewportOf(container);
     tap(container, svg, 504, 300); // Trig 3 px away (under the card), VCC 14
-    expect(viewportOf(container).zoom).toBeCloseTo(Math.min(4, before.zoom * 2));
+    expectCovered(container, before);
     expect(pendingPins(container)).toBe(0);
     expect(props.onApply).not.toHaveBeenCalled();
   });
@@ -633,9 +678,8 @@ describe("hitting a pin with a finger", () => {
     );
     const before = viewportOf(container);
     tap(container, svg, 200, 200);
-    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expectCovered(container, before);
     expect(pendingPins(container)).toBe(0);
-    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
   });
 
   it("a pin under the open warnings list is never picked", () => {
@@ -649,7 +693,7 @@ describe("hitting a pin with a finger", () => {
     );
     const before = viewportOf(container);
     tap(container, svg, 200, 200);
-    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expectCovered(container, before);
     expect(pendingPins(container)).toBe(0);
   });
 
@@ -666,10 +710,12 @@ describe("hitting a pin with a finger", () => {
         { [`${uno}:d9`]: { x: 186, y: 198 }, [`${uno}:d10`]: { x: 200, y: 203 } },
         { ".tutorial-card": { left: 0, top: 202, right: 1000, bottom: 800 } },
       );
+      const before = viewportOf(container);
       tap(container, svg, 200, 198);
       expect(pendingPins(container)).toBe(0);
       expect(props.onApply).not.toHaveBeenCalled();
       expect(hint()?.textContent ?? "").not.toContain("tap the other pin");
+      expectCovered(container, before);
     } finally {
       tutorial.remove();
     }
@@ -705,10 +751,13 @@ describe("what is on top of a pin", () => {
     placeEnds({ [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } });
     // D10's centre is under an overlay the COVERS list doesn't know about.
     stubTopmost((x) => (x === 203 ? cover : d9.querySelector("circle")));
+    const before = viewportOf(container);
     tap(container, svg, 200, 200); // D10 3 px away, D9 12
     expect(pendingPins(container)).toBe(0);
     expect(props.onApply).not.toHaveBeenCalled();
     expect(hint()?.textContent ?? "").not.toContain("tap the other pin");
+    expect(viewportOf(container)).toEqual(before);
+    expect(hint()).toHaveTextContent(COVERED_MESSAGE);
   });
 
   it("a pin whose own circle is on top is still picked", () => {

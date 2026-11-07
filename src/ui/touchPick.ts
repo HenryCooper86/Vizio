@@ -28,3 +28,16 @@ export function pickNearest<T>(
   if (second - best.d >= CLEAR_MARGIN) return { kind: "pick", item: best.item };
   return { kind: "ambiguous" };
 }
+
+/**
+ * The candidates that decide a tap, nearest first: the nearest one within
+ * reach, and every other one less than CLEAR_MARGIN farther (each of those
+ * makes the tap ambiguous). Empty when nothing is within reach.
+ */
+export function contenders<T>(candidates: { item: T; x: number; y: number }[], at: { x: number; y: number }): T[] {
+  const near = candidates
+    .map((c) => ({ item: c.item, d: Math.hypot(c.x - at.x, c.y - at.y) }))
+    .sort((a, b) => a.d - b.d);
+  if (!near.length || near[0].d > TOUCH_RADIUS) return [];
+  return near.filter((c) => c.d - near[0].d < CLEAR_MARGIN).map((c) => c.item);
+}
