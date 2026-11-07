@@ -61,6 +61,12 @@ The Power tab shows, for each battery or power supply, what every part on it dra
 
 The parts list shows prices in US dollars or in Chinese yuan (¥); the USD / ¥ switch sits above the table and also sets the CSV and summary exports. Prices are approximate. Every ¥ price above ¥0 is currently the USD price times 6.7459 (the PBOC USD/CNY central parity fixing of 2026-09-22, taken from a secondary report), so each one is an estimate, marked with *. Type your own price in either currency to override it. Each part has a Buy link, which for now is a JD search for the part; there are no official shop links yet. JD may ask you to sign in before it shows the search results. Vizio sells nothing and adds no tracking; the links are plain links and nothing is sent when you don't click them.
 
+## Language
+
+Vizio speaks English and Simplified Chinese. Use the 中文 / EN switch in the top bar; the choice is remembered on this device, and with nothing remembered the app follows the browser's language. Part names and pin labels stay as printed on the parts in both languages. Names you type, such as a design's or a part's, are never translated.
+
+The Chinese was written without native review, so corrections are welcome.
+
 ## Sharing and privacy
 
 Designs are saved in your browser and never leave it. A share link carries the whole design in the URL fragment (the part after `#`), which browsers don't send to any server, so nothing is uploaded. Anyone with the link sees a read-only view and can make their own copy. Clearing site data deletes your saved designs, so export a JSON backup for anything you care about.

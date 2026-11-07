@@ -18,6 +18,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
     {
+      name: "zh",
+      testMatch: /zh\.spec\.ts/,
+      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, locale: "zh-CN" },
+    },
+    {
       name: "phone",
       testMatch: /phone\.spec\.ts/,
       use: {
