@@ -5,7 +5,7 @@ import { newDesign } from "../design/schema";
 import { ExportMenu } from "./ExportMenu";
 
 const gate = vi.hoisted(() => {
-  const g = { calls: [] as string[], release: () => {}, wait: Promise.resolve() };
+  const g = { summary: vi.fn((..._a: unknown[]) => "<p>summary</p>"), calls: [] as string[], release: () => {}, wait: Promise.resolve() };
   g.wait = new Promise<void>((r) => (g.release = r));
   return g;
 });
@@ -18,7 +18,7 @@ vi.mock("../export/png", async (orig) => ({
 vi.mock("../export/summary", async () => {
   gate.calls.push("import started");
   await gate.wait;
-  return { summaryHtml: () => "<p>summary</p>" };
+  return { summaryHtml: gate.summary };
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -98,6 +98,18 @@ describe("export menu", () => {
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
     await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "usd", "en", "taobao"));
+  });
+
+  it("passes the chosen shop to the summary", async () => {
+    gate.release();
+    gate.summary.mockClear();
+    const doc = { open: vi.fn(), write: vi.fn(), close: vi.fn() };
+    vi.spyOn(window, "open").mockReturnValue({ document: doc, close: vi.fn() } as unknown as Window);
+    const d = newDesign("T");
+    render(<ExportMenu design={d} currency="usd" shop="taobao" onNotice={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
+    await vi.waitFor(() => expect(gate.summary).toHaveBeenCalledWith(d, "usd", "en", "taobao"));
   });
 
   // That the export code stays out of the entry is checked on the module
