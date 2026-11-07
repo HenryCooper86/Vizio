@@ -6,7 +6,9 @@
 //
 // Touch is its own path: one finger pans (or moves a part that was already
 // selected), two fingers pinch-zoom, and a tap acts only when the finger lifts.
-// Mouse and pen work as described above.
+// Wiring by touch is tap one pin, then the other; a strip at the top names the
+// first pin. A tap near pins takes the nearest only when it clearly is the
+// nearest, and zooms in otherwise. Mouse and pen work as described above.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
@@ -22,15 +24,18 @@ import {
   movePart,
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
+import { findPort } from "../design/ports";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
-import { pinName, SelectionCard } from "./SelectionCard";
+import { findPin, pinName, SelectionCard } from "./SelectionCard";
+import { pickNearest } from "./touchPick";
 import { isTypingTarget, type Selection } from "./useDesign";
 import { clampZoom, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
+import { WireHint } from "./WireHint";
 import { WireView } from "./WireView";
 
 export type DiagramProps = {
@@ -68,6 +73,8 @@ export type DiagramControls = {
   zoomOut(): void;
   resetZoom(): void;
   fit(): void;
+  /** Drop a wire or cable waiting for its second tap, and its hint. One started from the keyboard stays. */
+  cancelPending(): void;
 };
 
 type Point = { x: number; y: number };
@@ -115,6 +122,32 @@ const sameEnd = (a: End, b: End) =>
     : b.kind === "port" && a.ref.part === b.ref.part && a.ref.port === b.ref.port;
 const endId = (e: End) => (e.kind === "pin" ? e.ref.pin : e.ref.port);
 const ENDS = "[data-pin], [data-port]";
+const AMBIGUOUS_MESSAGE = "Zoomed in — tap the pin you want.";
+const cancelledMessage = (e: End) => (e.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
+
+/** The hint for a wire waiting by touch: the part's own name and the catalog's label. */
+function hintFor(d: Design, e: End): string | null {
+  if (e.kind === "pin") {
+    const found = findPin(d, e.ref);
+    return found && `${found.part.name} · ${found.pin.label} — tap the other pin`;
+  }
+  const found = findPort(d, e.ref);
+  return found && `${found.part.name} · ${found.port.label} — tap the other port`;
+}
+
+/**
+ * Where each pin and port is drawn, in client coordinates. A pin is measured
+ * by its circles (all centred on the pin), not its group, whose label would
+ * pull the centre to one side.
+ */
+function endCentres(root: Element | null): { item: End; x: number; y: number }[] {
+  return [...(root?.querySelectorAll(ENDS) ?? [])].flatMap((el) => {
+    const item = endOf(el);
+    if (!item) return [];
+    const r = (el.querySelector("circle, .port-pill") ?? el).getBoundingClientRect();
+    return [{ item, x: r.left + r.width / 2, y: r.top + r.height / 2 }];
+  });
+}
 
 /** The pin or port an element is, if any. */
 function endOf(el: Element | null | undefined): End | null {
@@ -188,19 +221,33 @@ export function Diagram(props: DiagramProps) {
   // A wire or cable being dragged: the live line (canvas points) and the end it would land on.
   const [draft, setDraft] = useState<{ from: Point; to: Point } | null>(null);
   const [dropTarget, setDropTarget] = useState<End | null>(null);
-  // Keyboard wiring: the first pin or port, waiting for the second.
+  // Keyboard and touch wiring: the first pin or port, waiting for the second.
   const [pending, setPendingState] = useState<End | null>(null);
   const pendingRef = useRef<End | null>(null);
+  // The waiting end came from a tap: the hint strip shows it.
+  const [pendingTouch, setPendingTouch] = useState(false);
+  const pendingTouchRef = useRef(false);
+  // A message about the last tap, shown in the hint strip until the next one.
+  const [note, setNote] = useState<string | null>(null);
+  // A finger went down last: the focus a tap brings with it selects nothing.
+  const touchFocus = useRef(false);
   const [tabStops, setTabStops] = useState<Record<string, string>>({});
   const [announcement, setAnnouncement] = useState("");
   const [cardFocus, setCardFocus] = useState(0); // bumped to focus the selection card
   const propsRef = useRef(props);
   propsRef.current = props;
 
-  const setPending = useCallback((r: End | null) => {
+  const setPending = useCallback((r: End | null, touch = false) => {
     pendingRef.current = r;
     setPendingState(r);
+    pendingTouchRef.current = !!r && touch;
+    setPendingTouch(!!r && touch);
   }, []);
+
+  const cancelPending = useCallback(() => {
+    setNote(null);
+    if (pendingTouchRef.current) setPending(null);
+  }, [setPending]);
 
   const setView = useCallback((v: Viewport, source: ZoomSource = "control") => {
     const zoomed = v.zoom !== viewRef.current.zoom;
@@ -310,6 +357,10 @@ export function Diagram(props: DiagramProps) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      touchFocus.current = false;
+      // Undo and redo drop a wire waiting from a tap, as the top bar's buttons do.
+      const undoKey = (e.metaKey || e.ctrlKey) && !e.altKey && ["z", "y"].includes(e.key.toLowerCase());
+      if (undoKey && !isTypingTarget(e.target)) cancelPending();
       if (e.key === "Escape") {
         if (e.defaultPrevented) return; // a menu, drawer or field already took it
         if (gesture.current) {
@@ -317,7 +368,7 @@ export function Diagram(props: DiagramProps) {
           cancelGesture();
         } else if (pendingRef.current && !isTypingTarget(e.target)) {
           e.preventDefault();
-          setAnnouncement(pendingRef.current.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
+          setAnnouncement(cancelledMessage(pendingRef.current));
           setPending(null);
         }
         return;
@@ -348,7 +399,7 @@ export function Diagram(props: DiagramProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cancelGesture, setPending]);
+  }, [cancelGesture, cancelPending, setPending]);
 
   const capture = (e: ReactPointerEvent<SVGSVGElement>) => {
     try {
@@ -360,6 +411,7 @@ export function Diagram(props: DiagramProps) {
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (e.pointerType === "touch") return onTouchDown(e);
+    touchFocus.current = false;
     if (e.button !== 0 || gesture.current) return;
     const target = e.target as Element;
     const p = local(e);
@@ -512,6 +564,10 @@ export function Diagram(props: DiagramProps) {
     const p = local(e);
     fingers.set(e.pointerId, p);
     capture(e);
+    touchFocus.current = true;
+    // On a pin or port, stop the mouse events a phone makes up after a tap:
+    // their focus would open the card, and the first tap opens none.
+    if ((e.target as Element).closest(ENDS)) e.preventDefault();
     if (g?.kind === "pinch") return; // a third finger joins nothing
     if (g) {
       const first = fingers.get(g.pointerId)!;
@@ -574,53 +630,88 @@ export function Diagram(props: DiagramProps) {
     if (tap) touchTap(tap);
   };
 
-  /** A finger lifted without moving: do what a tap on that target does. */
-  const touchTap = ({ target }: Tap) => {
-    if (target.kind === "end") tapEnd(target.end);
-    else if (target.kind === "canvas") props.onSelect(null);
-    else props.onSelect({ kind: target.kind, id: target.id });
+  /**
+   * A finger lifted without moving: do what a tap on that target does. Off a
+   * pin or port, the nearest one counts when it is clearly the nearest; when
+   * two are about as near, zoom in so the maker can tap the one they mean.
+   */
+  const touchTap = ({ target, client }: Tap) => {
+    setNote(null);
+    let t = target;
+    if (t.kind !== "end") {
+      const pick = pickNearest(endCentres(svgRef.current), client);
+      if (pick.kind === "ambiguous") {
+        setView(zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2));
+        setNote(AMBIGUOUS_MESSAGE);
+        setAnnouncement(AMBIGUOUS_MESSAGE);
+        return;
+      }
+      if (pick.kind === "pick") t = { kind: "end", end: pick.item };
+    }
+    if (t.kind === "end") return activateEnd(t.end, true);
+    const first = pendingRef.current;
+    if (first) {
+      setPending(null);
+      setAnnouncement(cancelledMessage(first));
+    }
+    if (t.kind === "canvas") props.onSelect(null);
+    else props.onSelect({ kind: t.kind, id: t.id });
   };
 
-  /** A tap on a pin or port. For now it selects it, as a click does. */
-  const tapEnd = (end: End) => {
-    props.onSelect(end);
+  /** The hint strip's Cancel: drop the waiting wire or cable, and the message. */
+  const cancelFromHint = () => {
+    const first = pendingRef.current;
+    setNote(null);
+    if (!first) return;
+    setPending(null);
+    setAnnouncement(cancelledMessage(first));
   };
 
-  /** Enter/Space on a pin or port: start a wire or cable, or finish the one waiting. */
-  const activateEnd = (end: End) => {
+  /**
+   * Enter/Space on a pin or port, or a tap on one: start a wire or cable, or
+   * finish the one waiting. A tap's start shows in the hint strip, and so does
+   * why its finish failed.
+   */
+  const activateEnd = (end: End, touch = false) => {
     if (readOnly) {
       props.onSelect(end);
       return;
     }
+    const refuse = (text: string) => {
+      setAnnouncement(text);
+      if (touch) setNote(text);
+    };
     const first = pendingRef.current;
     if (!first) {
-      setPending(end);
-      setAnnouncement(`Choose the other ${end.kind}. Press Escape to cancel.`);
+      setPending(end, touch);
+      setAnnouncement((touch && hintFor(design, end)) || `Choose the other ${end.kind}. Press Escape to cancel.`);
       return;
     }
     setPending(null);
     if (sameEnd(first, end)) {
-      setAnnouncement(end.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
+      setAnnouncement(cancelledMessage(end));
       return;
     }
-    if (first.kind === "pin" && end.kind === "pin") wirePins(first.ref, end.ref);
-    else if (first.kind === "port" && end.kind === "port") cablePorts(first.ref, end.ref);
-    else setAnnouncement(MIXED_MESSAGE);
+    if (first.kind === "pin" && end.kind === "pin") wirePins(first.ref, end.ref, refuse);
+    else if (first.kind === "port" && end.kind === "port") cablePorts(first.ref, end.ref, refuse);
+    else refuse(MIXED_MESSAGE);
   };
 
-  const wirePins = (first: PinRef, ref: PinRef) => {
+  const wirePins = (first: PinRef, ref: PinRef, refuse: (text: string) => void) => {
     const r = addWire(design, first, ref);
     if (r.atLimit) {
       // The app's notice is announced itself; say it here only without one.
-      if (props.onNotice) props.onNotice(WIRES_LIMIT_MESSAGE);
-      setAnnouncement(props.onNotice ? "" : WIRES_LIMIT_MESSAGE);
+      if (props.onNotice) {
+        props.onNotice(WIRES_LIMIT_MESSAGE);
+        setAnnouncement("");
+      } else refuse(WIRES_LIMIT_MESSAGE);
       return;
     }
     if (!r.wireId) {
       const dup = design.wires.some(
         (w) => (sameRef(w.a, first) && sameRef(w.b, ref)) || (sameRef(w.a, ref) && sameRef(w.b, first)),
       );
-      setAnnouncement(dup ? "Those pins are already connected." : "Couldn't add that wire.");
+      refuse(dup ? "Those pins are already connected." : "Couldn't add that wire.");
       return;
     }
     props.onApply(r.design);
@@ -628,19 +719,21 @@ export function Diagram(props: DiagramProps) {
     setAnnouncement(`Wire added from ${pinName(design, first)} to ${pinName(design, ref)}.`);
   };
 
-  const cablePorts = (first: PortRef, ref: PortRef) => {
+  const cablePorts = (first: PortRef, ref: PortRef, refuse: (text: string) => void) => {
     const r = addCable(design, first, ref);
     if (r.atLimit) {
-      if (props.onNotice) props.onNotice(CABLES_LIMIT_MESSAGE);
-      setAnnouncement(props.onNotice ? "" : CABLES_LIMIT_MESSAGE);
+      if (props.onNotice) {
+        props.onNotice(CABLES_LIMIT_MESSAGE);
+        setAnnouncement("");
+      } else refuse(CABLES_LIMIT_MESSAGE);
       return;
     }
     if (r.busy) {
-      setAnnouncement(BUSY_MESSAGE);
+      refuse(BUSY_MESSAGE);
       return;
     }
     if (!r.cableId) {
-      setAnnouncement(first.part === ref.part ? SAME_PART_MESSAGE : "Couldn't add that cable.");
+      refuse(first.part === ref.part ? SAME_PART_MESSAGE : "Couldn't add that cable.");
       return;
     }
     props.onApply(r.design);
@@ -692,6 +785,7 @@ export function Diagram(props: DiagramProps) {
       const { ref } = end;
       setTabStops((s) => (s[ref.part] === ref.pin ? s : { ...s, [ref.part]: ref.pin }));
     }
+    if (touchFocus.current) return;
     props.onSelect(end);
   };
 
@@ -712,8 +806,9 @@ export function Diagram(props: DiagramProps) {
         setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1));
       },
       fit: () => fit(),
+      cancelPending,
     }),
-    [zoomBy, fit, setView, size],
+    [zoomBy, fit, setView, size, cancelPending],
   );
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
@@ -722,6 +817,7 @@ export function Diagram(props: DiagramProps) {
   const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
+  const hint = note ?? (pending && pendingTouch ? hintFor(design, pending) : null);
 
   return (
     <div className="diagram-view">
@@ -858,6 +954,14 @@ export function Diagram(props: DiagramProps) {
         onNotice={props.onNotice}
         focusRequest={cardFocus}
       />
+      {/* After the card, so the strip can keep clear of it (styles.css). */}
+      {hint && (
+        <WireHint
+          text={hint}
+          onDetails={pending ? () => props.onSelect(pending) : undefined}
+          onCancel={cancelFromHint}
+        />
+      )}
       {design.parts.length === 0 && !readOnly && (
         <p className="diagram-empty">Add parts from the library on the left, then drag between pins to wire them.</p>
       )}

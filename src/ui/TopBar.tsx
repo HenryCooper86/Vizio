@@ -26,6 +26,8 @@ type Props = {
   onOpenLibrary(): void;
   readOnly?: boolean;
   onOpenDesigns(): void;
+  /** The Export menu is opening. */
+  onOpenExport?(): void;
   onShare(): void;
   onTutorial(): void;
   designsRef?: React.Ref<HTMLButtonElement>;
@@ -149,7 +151,7 @@ export function TopBar(p: Props) {
         >
           <CircleQuestionMark aria-hidden size={16} />
         </button>
-        <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} />
+        <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} />
       </div>
       {!p.readOnly && p.conflict && (
         <ConflictActions conflict={p.conflict} onLoadTheirs={p.onLoadTheirs} onKeepCopy={p.onKeepCopy} />

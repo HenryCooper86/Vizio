@@ -195,6 +195,23 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   pointer-events: none;
 }
 
+/* Hint strip: across the top of the diagram while a tapped wire waits for its
+   other end. It floats, so the diagram never shifts under the finger. */
+.wire-hint {
+  position: absolute; top: 10px; left: 10px; right: 10px; z-index: 6;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
+  max-width: 560px; margin-inline: auto; padding: 6px 6px 6px 12px;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r-surface);
+  box-shadow: var(--shadow-surface);
+}
+.wire-hint-text { flex: 1 1 14em; min-width: 0; margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.wire-hint-actions { display: flex; gap: 6px; margin-left: auto; }
+.wire-hint .icon-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+@media (min-width: 760px) {
+  /* Beside an open card (Details), the strip keeps clear of it. */
+  .selection-slot:not(:empty) ~ .wire-hint { right: 308px; margin-inline: 0; }
+}
+
 /* Selection card */
 .selection-card {
   position: absolute; top: 10px; right: 10px; width: min(288px, calc(100% - 20px));

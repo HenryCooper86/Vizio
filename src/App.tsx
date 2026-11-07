@@ -368,6 +368,10 @@ export default function App({
     startDesign: (name) => openNewDesign(storeAll, name, (x) => openDesign(x)),
     designNames: () => storeAll.listDesigns().map((s) => s.name),
   });
+  // A wire waiting for its second tap is dropped by anything that changes the
+  // design under it or covers the diagram, so a later tap never finishes it.
+  const cancelPending = () => diagram.current?.cancelPending();
+  useEffect(() => diagram.current?.cancelPending(), [d.design.id]);
   const tourPins =
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 
@@ -382,16 +386,29 @@ export default function App({
         onRename={(name) => d.apply(renameDesign(d.design, name))}
         canUndo={d.history.past.length > 0 && !d.readOnly}
         canRedo={d.history.future.length > 0 && !d.readOnly}
-        onUndo={d.undo}
-        onRedo={d.redo}
+        onUndo={() => {
+          cancelPending();
+          d.undo();
+        }}
+        onRedo={() => {
+          cancelPending();
+          d.redo();
+        }}
         saveState={d.saveState}
         saveMessage={d.saveMessage}
         conflict={d.conflict}
         onLoadTheirs={loadTheirs}
         onKeepCopy={keepMineAsCopy}
-        onOpenLibrary={() => setDrawer(true)}
+        onOpenLibrary={() => {
+          cancelPending();
+          setDrawer(true);
+        }}
         partsRef={partsBtn}
-        onOpenDesigns={() => setDesignsOpen(true)}
+        onOpenDesigns={() => {
+          cancelPending();
+          setDesignsOpen(true);
+        }}
+        onOpenExport={cancelPending}
         onShare={() => void share()}
         onTutorial={tour.help}
         designsRef={designsBtn}

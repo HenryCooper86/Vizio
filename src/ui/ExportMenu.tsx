@@ -35,9 +35,15 @@ export function downloadBlob(blob: Blob, filename: string): void {
 
 const text = (s: string, type: string) => new Blob([s], { type: `${type};charset=utf-8` });
 
-type Props = { design: Design; currency: Currency; onNotice(n: ExportNotice): void };
+type Props = {
+  design: Design;
+  currency: Currency;
+  onNotice(n: ExportNotice): void;
+  /** The menu is opening. */
+  onOpen?(): void;
+};
 
-export function ExportMenu({ design, currency, onNotice }: Props) {
+export function ExportMenu({ design, currency, onNotice, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -163,10 +169,14 @@ export function ExportMenu({ design, currency, onNotice }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen((o) => !o);
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" && !open) {
             e.preventDefault();
+            onOpen?.();
             setOpen(true);
           }
         }}
