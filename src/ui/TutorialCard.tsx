@@ -29,6 +29,8 @@ type Props = {
   libraryShown: boolean;
   /** Fits the diagram to the design; used when a step's pins are off-screen. */
   onFit(): void;
+  /** Moves the diagram's view; used to bring a step's pins out from under the docked card. */
+  onPan(dx: number, dy: number): void;
 };
 
 type Place = {
@@ -108,6 +110,7 @@ export function TutorialCard(p: Props) {
     };
   }, [drawerOpen]);
   const fitted = useRef<string | null>(null);
+  const revealed = useRef<string | null>(null);
   const scrolled = useRef<string | null>(null);
   useLayoutEffect(() => {
     let next = NONE;
@@ -172,7 +175,32 @@ export function TutorialCard(p: Props) {
           if (pinBoxes.some((b) => !inside(b, areaBox))) p.onFit();
         }
       } else if (pinEls.length === 0) fitted.current = null;
-    } else fitted.current = null;
+      // Docked, the card covers the bottom of the diagram: a pin under it is as
+      // hidden as one off-screen. Once per step, once the pins are on screen,
+      // move the view up so they sit above the card (keeping them in the diagram).
+      const cardBox = docked && ref.current ? boxOf(ref.current) : null;
+      if (
+        cardBox &&
+        areaBox &&
+        pinBoxes.length > 0 &&
+        pinEls.every(Boolean) &&
+        pinBoxes.every((b) => inside(b, areaBox)) &&
+        revealed.current !== running.state.step
+      ) {
+        revealed.current = running.state.step;
+        const lowest = Math.max(...pinBoxes.map((b) => b.top + b.height));
+        const highest = Math.min(...pinBoxes.map((b) => b.top));
+        const room = cardBox.top - DOCK_GUTTER;
+        if (lowest > room) {
+          // Up by enough to clear the card, but never past the diagram's top.
+          const dy = Math.max(room - lowest, areaBox.top + DOCK_GUTTER - highest);
+          if (dy < 0) p.onPan(0, dy);
+        }
+      } else if (pinEls.length === 0) revealed.current = null;
+    } else {
+      fitted.current = null;
+      revealed.current = null;
+    }
     setPlace((cur) => (samePlace(cur, next) ? cur : next));
   });
 

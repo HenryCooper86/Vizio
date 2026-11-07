@@ -86,6 +86,8 @@ export type DiagramControls = {
   zoomOut(): void;
   resetZoom(): void;
   fit(): void;
+  /** Moves the view by this many screen pixels; zoom stays. */
+  panBy(dx: number, dy: number): void;
   /** Drop a wire or cable waiting for its second tap, and its hint. One started from the keyboard stays. */
   cancelPending(): void;
 };
@@ -768,6 +770,7 @@ export function Diagram(props: DiagramProps) {
         setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1));
       },
       fit: () => fit(),
+      panBy: (dx, dy) => setView(panBy(viewRef.current, dx, dy)),
       cancelPending,
     }),
     [zoomBy, fit, setView, size, cancelPending],

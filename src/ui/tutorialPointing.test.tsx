@@ -2,15 +2,16 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { fitTo as realFitTo } from "./viewport";
+import { fitTo as realFitTo, panBy as realPanBy } from "./viewport";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 
 vi.mock("./viewport", async (orig) => {
   const m = await orig<typeof import("./viewport")>();
-  return { ...m, fitTo: vi.fn(m.fitTo) };
+  return { ...m, fitTo: vi.fn(m.fitTo), panBy: vi.fn(m.panBy) };
 });
 const fitTo = vi.mocked(realFitTo);
+const panBy = vi.mocked(realPanBy);
 
 const noHash = { getHash: () => "", clearHash: vi.fn() };
 const BOARD = getPart("arduino-uno-r3")!;
@@ -253,6 +254,54 @@ describe("tutorial pointing", () => {
       window.dispatchEvent(new Event("resize"));
     });
     expect(fitTo.mock.calls.length - before).toBe(1);
+  });
+
+  it("pans a step's pins up from under the docked card", async () => {
+    setWidth(700);
+    await startTutorial();
+    await addPart(BOARD.name);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        // The pins sit inside the diagram, but low: under the docked card.
+        if (this.matches("[data-pin]")) return rect(300, 540, 10, 10);
+        if (this.matches("section.diagram")) return rect(0, 0, 700, 600);
+        if (this.matches(".tutorial-card")) return rect(0, 450, 700, 200);
+        return rect(0, 0, 0, 0);
+      },
+    );
+    const fits = fitTo.mock.calls.length;
+    const pans = panBy.mock.calls.length;
+    await addPart(SENSOR.name); // step 3 starts with its pins covered
+    expect(card()).toHaveTextContent("Step 3 of 6");
+    expect(fitTo.mock.calls.length - fits).toBe(0); // they're on screen: no fit
+    const moved = panBy.mock.calls.slice(pans);
+    expect(moved).toHaveLength(1);
+    const [, dx, dy] = moved[0]!;
+    expect(dx).toBe(0);
+    // The pins' bottom (550) ends above the card's top (450).
+    expect(550 + dy).toBeLessThanOrEqual(450);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(panBy.mock.calls.length - pans).toBe(1); // once per step
+  });
+
+  it("leaves the view alone when the step's pins are clear of the docked card", async () => {
+    setWidth(700);
+    await startTutorial();
+    await addPart(BOARD.name);
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: Element) {
+        if (this.matches("[data-pin]")) return rect(300, 200, 10, 10);
+        if (this.matches("section.diagram")) return rect(0, 0, 700, 600);
+        if (this.matches(".tutorial-card")) return rect(0, 450, 700, 200);
+        return rect(0, 0, 0, 0);
+      },
+    );
+    const pans = panBy.mock.calls.length;
+    await addPart(SENSOR.name);
+    expect(card()).toHaveTextContent("Step 3 of 6");
+    expect(panBy.mock.calls.length - pans).toBe(0);
   });
 
   it("rings the tile when the Parts button is not displayed, and says so", async () => {

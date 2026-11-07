@@ -566,6 +566,7 @@ export default function App({
         drawerOpen={drawer}
         libraryShown={libraryShown}
         onFit={() => diagram.current?.fit()}
+        onPan={(dx, dy) => diagram.current?.panBy(dx, dy)}
       />
     </div>
   );
