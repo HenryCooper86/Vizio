@@ -3,8 +3,8 @@ import { renameDesign } from "../design/commands";
 import { NAME_MAX } from "../design/types";
 import { IMPORT_LOAD_FAIL, load } from "../export/loadFail";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
-import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
+import { openNewDesign } from "./openNewDesign";
 import { OPEN_ANYWAY, refusalMessage, type LoadResult } from "./useDesign";
 
 type Props = {
@@ -256,9 +256,17 @@ export function DesignsDialog(p: Props) {
           type="button"
           className="icon-btn"
           onClick={() => {
-            const d = newDesign();
-            store.saveDesign(d);
-            open(d, false, "new");
+            const r = openNewDesign(store, undefined, (d) => p.onOpenDesign(d, false));
+            if (r.ok) {
+              setRefused(null);
+              close();
+            } else if (r.reason === "store") {
+              setError(r.message);
+            } else {
+              setError(null);
+              setRefused({ d: r.design, created: "new", reason: r.reason });
+              refresh();
+            }
           }}
         >
           New design

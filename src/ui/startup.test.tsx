@@ -303,6 +303,29 @@ describe("designs dialog closing (A80)", () => {
     );
   }
 
+  it("New design shows the store's message and opens nothing when the save fails", async () => {
+    const onOpenDesign = vi.fn((): LoadResult => ({ ok: true }));
+    const store = {
+      ...storeFor(),
+      saveDesign: () => ({ ok: false as const, message: "This device is out of space." }),
+    };
+    render(
+      <DesignsDialog
+        store={store}
+        open
+        currentId="none"
+        onOpenDesign={onOpenDesign}
+        onRenameCurrent={() => {}}
+        onDeletedCurrent={() => {}}
+        onNotice={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "New design" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("This device is out of space.");
+    expect(onOpenDesign).not.toHaveBeenCalled();
+  });
+
   it("calls onClose once for the Close button", async () => {
     const onClose = vi.fn();
     render(<Harness onClose={onClose} />);
