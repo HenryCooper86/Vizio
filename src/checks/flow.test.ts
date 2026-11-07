@@ -105,6 +105,33 @@ describe("wireFlow: power", () => {
     expect(flow.has(w2)).toBe(false);
   });
 
+  // R67: VSYS (4.7 V) can't feed VBUS (5 V) back through the board's diode.
+  it("a Pico 2 fed on VSYS leaves its VBUS wire still", () => {
+    const b = builder();
+    const lipo = b.add("lipo-2s");
+    const reg = b.add("lm2596"); // default 5.0 V out
+    const pico = b.add("pi-pico-2", { usb: false });
+    const sensor = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [reg, "in_plus"]);
+    const feed = b.wire([reg, "out_plus"], [pico, "pin39"]);
+    const vbus = b.wire([pico, "pin40"], [sensor, "vcc"]);
+    const flow = wireFlow(b.design);
+    expect(flow.get(feed)).toBe("forward");
+    expect(flow.has(vbus)).toBe(false);
+  });
+
+  it("a Pico 2 fed on VBUS flows out of VSYS", () => {
+    const b = builder();
+    const lipo = b.add("lipo-2s");
+    const reg = b.add("lm2596"); // default 5.0 V out
+    const pico = b.add("pi-pico-2", { usb: false });
+    const sensor = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [reg, "in_plus"]);
+    b.wire([reg, "out_plus"], [pico, "pin40"]);
+    const vsys = b.wire([pico, "pin39"], [sensor, "vcc"]);
+    expect(wireFlow(b.design).get(vsys)).toBe("forward");
+  });
+
   it("a net with no live source and only power-in pins stays still", () => {
     const b = builder();
     const drv = b.add("l298n");

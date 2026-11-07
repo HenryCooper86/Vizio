@@ -380,6 +380,63 @@ describe("analyzePower", () => {
     expect(sourceKeys(v3)).toEqual([`${esp}:3v3`]);
     expect(power.levels.get(`${ls}:lv1`)).toBe(3.3);
   });
+
+  // R67: a rail fed from outside passes on at most its own rated voltage, so
+  // a higher supply on a lower rail can't make a higher rail.
+  it("esp32 fed 5 V on 3V3 is powered but its 5V rail is not a source", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: false });
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [esp, "3v3"]);
+    b.wire([esp, "5v"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(esp)).toBe(true);
+    expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
+  });
+
+  it("a Pico 2 fed 5 V on VSYS does not make VBUS live", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2", { usb: false });
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [pico, "pin39"]);
+    b.wire([pico, "pin40"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(pico)).toBe(true);
+    expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
+  });
+
+  it("a Pico 2 fed 6 V from 4×AA on VSYS does not make VBUS live", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2", { usb: false });
+    const pack = b.add("aa-pack-4");
+    const hc = b.add("hc-sr04");
+    b.wire([pack, "plus"], [pico, "pin39"]);
+    b.wire([pico, "pin40"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    expect(power.poweredParts.has(pico)).toBe(true);
+    expect(voltsOn(nets, power, ref(hc, "vcc"))).toBeUndefined();
+  });
+
+  it("a Pico 2 fed 5 V on VBUS makes VSYS a live source", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2", { usb: false });
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([buck, "out_plus"], [pico, "pin40"]);
+    b.wire([pico, "pin39"], [hc, "vcc"]);
+    const { nets, power } = analyze(b.design);
+    const v = voltsOn(nets, power, ref(hc, "vcc"));
+    expect(v?.volts).toBe(4.7);
+    expect(sourceKeys(v)).toEqual([`${pico}:pin39`]);
+  });
 });
 
 describe("cables", () => {

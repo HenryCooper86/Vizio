@@ -462,6 +462,27 @@ describe("unfinished", () => {
       "HC-SR04 ultrasonic sensor has no power.",
     ]);
   });
+
+  // R67: VSYS can't feed VBUS back through the board's Schottky diode.
+  it("says a sensor on a Pico 2's VBUS has no power when the board is fed on VSYS", () => {
+    const b = builder();
+    const lipo = b.add("lipo-2s");
+    const buck = b.add("lm2596"); // default 5.0 V out
+    const pico = b.add("pi-pico-2", { usb: false });
+    const hc = b.add("hc-sr04");
+    b.wire([lipo, "plus"], [buck, "in_plus"]);
+    b.wire([lipo, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [pico, "pin39"]);
+    b.wire([buck, "out_minus"], [pico, "pin38"]);
+    b.wire([hc, "vcc"], [pico, "pin40"]);
+    b.wire([hc, "gnd"], [pico, "pin33"]);
+    b.wire([hc, "trig"], [pico, "pin1"]);
+    b.wire([hc, "echo"], [pico, "pin2"]);
+    expect(problems(b.design)).toEqual([]);
+    expect(todos(b.design).map((t) => t.what)).toEqual([
+      "HC-SR04 ultrasonic sensor has no power.",
+    ]);
+  });
 });
 
 // R22: real wiring that should raise no problems with every rule running.

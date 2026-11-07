@@ -295,7 +295,9 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
   // produce it: always/setting, a power-in feeder (e.g. Uno VIN), or another
   // rail fed from outside at R's voltage or more (ESP32 5V in makes 3V3 through
   // the onboard regulator, but 3.3 V in can't make 5V). Fed only by itself or
-  // a lower rail, R is a sink.
+  // a lower rail, R is a sink. R67: a feeding rail passes on at most its own
+  // rated voltage, so a higher supply on a lower rail still can't make R (5 V
+  // on the Pico 2's VSYS doesn't reach VBUS back through the diode).
   const canProduce = (
     rail: NetPin,
     r: Set<string>,
@@ -315,7 +317,8 @@ export function analyzePower(d: Design, nets: Net[]): PowerState {
       if (feeder?.kind === "power-rail") {
         const net = netOfPin.get(pinKey({ part: p.id, pin: x }));
         const v = net && prev.get(net.id);
-        if (v && v.volts >= need) return true;
+        if (v && Math.min(v.volts, feeder.volts?.value ?? v.volts) >= need)
+          return true;
       }
     }
     return false;
