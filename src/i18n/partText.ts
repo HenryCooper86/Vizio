@@ -106,7 +106,7 @@ export function portTypeLabel(lang: Lang, type: PortType): string {
 // maker's name.
 const CABLE_TYPES_ZH: Record<string, string> = {
   "pi-camera-ribbon": "标准摄像头线缆",
-  "pi-5-camera-cable": "标准–Mini 摄像头线缆",
+  "pi-5-camera-cable": "标准转迷你摄像头线缆",
   "rdk-camera-ribbon-22": "22 针摄像头排线",
   "rdk-camera-ribbon-24": "24 针摄像头排线",
   "usb-c-lead": "自带 USB-C 线缆",

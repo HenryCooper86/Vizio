@@ -35,6 +35,7 @@ import { checkModule, type Cases } from "./checks/messageTests";
 import { LangProvider } from "./LangProvider";
 import { cableTypeName } from "./partText";
 import { tablesMessages } from "./tables";
+import { UI } from "./ui";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 
 const EXTRA = [...PART_TEXT_NAMES, "Vizio"];
@@ -158,7 +159,7 @@ describe("cable type names", () => {
   });
 
   it("uses the glossary", () => {
-    expect(cableTypeName("zh", "pi-5-camera-cable")).toBe("标准–Mini 摄像头线缆");
+    expect(cableTypeName("zh", "pi-5-camera-cable")).toBe("标准转迷你摄像头线缆");
     expect(cableTypeName("zh", "rdk-camera-ribbon-22")).toBe("22 针摄像头排线");
     expect(cableTypeName("zh", "bus-servo-cable")).toBe("3 针总线舵机线缆");
     expect(cableTypeName("zh", "seeed-mini-fakra-4in1-cable")).toBe("Seeed Mini-Fakra 4 合 1 线缆");
@@ -193,7 +194,7 @@ describe("pin table in Chinese", () => {
       kind: "cable",
       from: "Raspberry Pi 5 CAM/DISP 0",
       to: "Raspberry Pi Camera Module 3 摄像头连接器",
-      name: "标准–Mini 摄像头线缆",
+      name: "标准转迷你摄像头线缆",
     });
     expect(pinTable(d)[0]).toMatchObject({
       to: "Raspberry Pi Camera Module 3 Camera connector",
@@ -230,7 +231,7 @@ describe("parts list in Chinese", () => {
       expect(zh.rows.map((r) => r.name)).toEqual([
         "Raspberry Pi 5",
         "Raspberry Pi Camera Module 3",
-        "标准–Mini 摄像头线缆",
+        "标准转迷你摄像头线缆",
       ]);
     }
   });
@@ -281,5 +282,18 @@ describe("power budget in Chinese", () => {
     expect(container.querySelector(".power-view")).not.toBeNull();
     noEnglish(words(container));
     unmount();
+  });
+});
+
+describe("ground wording has one source (final review)", () => {
+  it("the pin table, the wire card title and the tables all say GND（地）", () => {
+    const word = UI.zh.pinTable.typeWord;
+    expect(word.ground).toBe("GND（地）");
+    expect(UI.zh.card.wireTitle).toEqual({ power: "电源导线", ground: "GND（地）导线", signal: "信号导线" });
+    for (const t of ["power", "ground", "signal"] as const) expect(tablesMessages.zh.typeCell(t)).toBe(word[t]);
+  });
+
+  it("a supply outside the design is an 独立电源", () => {
+    expect(tablesMessages.zh.ownSupplyTitle("RDK X5")).toBe("独立电源（不在本设计中）：RDK X5");
   });
 });

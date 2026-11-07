@@ -483,6 +483,10 @@ const en: UiMessages = {
   },
 };
 
+// The Chinese wire type words, shared by the pin table, the wire card's title
+// and the tables (src/i18n/tables.ts), so ground reads GND（地） everywhere.
+const typeWordZh: Record<WireType, string> = { power: "电源", ground: "GND（地）", signal: "信号" };
+
 const zh: UiMessages = {
   topBar: {
     parts: "元件",
@@ -602,7 +606,11 @@ const zh: UiMessages = {
     pluggedInto: (p) => `已连接到 ${p}`,
     empty: "未连接线缆",
     cableGone: "这条线缆的另一端已经不在了。",
-    wireTitle: { power: "电源导线", ground: "GND 导线", signal: "信号导线" },
+    wireTitle: {
+      power: `${typeWordZh.power}导线`,
+      ground: `${typeWordZh.ground}导线`,
+      signal: `${typeWordZh.signal}导线`,
+    },
   },
   pin: {
     name: (part, label) => `${part} 的引脚 ${label}`,
@@ -657,7 +665,7 @@ const zh: UiMessages = {
     from: "起点",
     to: "终点",
     type: "类型",
-    typeWord: { power: "电源", ground: "GND（地）", signal: "信号" },
+    typeWord: typeWordZh,
     freePins: "空闲引脚",
     freeOn: (part, pins) => `${part}：${pins.length ? pins.join("、") : "无"}`,
   },

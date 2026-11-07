@@ -87,7 +87,7 @@ describe("CSV in Chinese", () => {
 
   it("a bought cable is named in Chinese", () => {
     const zh = rows(partsListCsv(piCamera(), "usd", "zh"));
-    expect(zh.map((r) => r[0])).toContain("标准–Mini 摄像头线缆");
+    expect(zh.map((r) => r[0])).toContain("标准转迷你摄像头线缆");
   });
 
   it("the pin table: Chinese headers and wire types, the same ends", () => {
@@ -105,7 +105,7 @@ describe("CSV in Chinese", () => {
     expect(cables[1]).toEqual([
       "Raspberry Pi 5 CAM/DISP 0",
       "Raspberry Pi Camera Module 3 摄像头连接器",
-      "标准–Mini 摄像头线缆",
+      "标准转迷你摄像头线缆",
     ]);
   });
 
@@ -188,7 +188,7 @@ describe("diagram export in Chinese", () => {
       noEnglish(readable(svg, "image/svg+xml"));
       expect(diagramSvg(d, "en")).toBe(diagramSvg(d));
     }
-    expect(diagramSvg(piCamera(), "zh")).toContain("标准–Mini 摄像头线缆");
+    expect(diagramSvg(piCamera(), "zh")).toContain("标准转迷你摄像头线缆");
   });
 
   it("a PNG that fails says so in Chinese", async () => {

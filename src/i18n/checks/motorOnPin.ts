@@ -70,7 +70,7 @@ const zh: MotorOnPinMessages = {
       ? cn`电机堵转时可能吸取高达${zhs.mA(draw)}的电流，远远超过主板能提供的电流，它的电气噪声还可能让主板复位。`
       : "电机吸取的电流远远超过主板能提供的，它的电气噪声还可能让主板复位。",
   supplyFix: (driver) => cn`通过电机驱动板（${driver}）来驱动它，驱动板用电池供电。`,
-  outputWhat: (output, signals) => cn`电机输出${output}连接到了${zhs.list(signals)}。`,
+  outputWhat: (output, signals) => cn`${output}（电机输出）连接到了${zhs.list(signals)}。`,
   outputWhy: (output, signal, part) =>
     cn`${output}上是来自驱动板电源的电机供电，可能损坏${signal}，甚至整个${part}。`,
   outputFixInput: (signal, input, output) =>

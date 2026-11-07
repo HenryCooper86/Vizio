@@ -8,6 +8,7 @@
 import type { WireType } from "../tables/pinTable";
 import { about, cn, ma } from "./checks/shared";
 import { listZh, type Lang } from "./lang";
+import { UI } from "./ui";
 
 export interface TablesMessages {
   /** A wire's type in the pin table CSV and the summary: the type itself in English. */
@@ -74,7 +75,8 @@ const en: TablesMessages = {
     `If everything starts or stalls at once, this can need more than the ${pack ? "pack" : "supply"} gives, which can reset the board.`,
 };
 
-const TYPES_ZH: Record<WireType, string> = { power: "电源", ground: "GND（地）", signal: "信号" };
+// The wire type words are the pin table's own (one source for both).
+const TYPES_ZH: Record<WireType, string> = UI.zh.pinTable.typeWord;
 const supplyZh = (pack: boolean) => (pack ? "电池组" : "电源");
 
 const zh: TablesMessages = {
@@ -82,7 +84,7 @@ const zh: TablesMessages = {
   typeCell: (type) => TYPES_ZH[type] ?? type,
   cable: "线缆",
   usbTitle: (name) => cn`USB（来自电脑或充电器）：${name}`,
-  ownSupplyTitle: (name) => cn`自带电源（不在本设计中）：${name}`,
+  ownSupplyTitle: (name) => cn`独立电源（不在本设计中）：${name}`,
   sharedTitle: (titles) => listZh(titles),
   itself: (name) => cn`${name}本身`,
   via: (name, part, pin) => cn`${name}，经由${part}的${pin}`,

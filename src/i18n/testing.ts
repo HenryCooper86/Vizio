@@ -76,8 +76,6 @@ export const PART_TEXT_NAMES = [
   "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
   "IEEE", "RGB", "FPS", "VREF", "40PIN", "24PIN", "15PIN", "UART ~ SERVO", "USB ~ SERVO",
   "CAM0", "CAM1", "CAM2", "PCM0", "VSYS", "VBUS",
-  // Raspberry Pi's connector sizes in its Standard–Mini camera cable's name
-  "标准–Mini",
   // the to-do fix's slot for the pin list
   "{pins}",
 ];

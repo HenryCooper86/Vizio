@@ -104,6 +104,22 @@ describe("Chinese part text wording", () => {
   it("category names are Chinese", () => {
     for (const c of CATEGORY_ORDER) noEnglish(c, categoryLabel("zh", c));
   });
+
+  it("final review wording: daisy-chain, camera, carrier board, own supply", () => {
+    const d = (id: string) => partText("zh", id).description;
+    // Bus servos share one bus: 级联（菊花链）, not 串联 (in series).
+    expect(d("sts3215")).toContain("可以把多个舵机级联（菊花链）起来");
+    expect(d("sts3215")).not.toContain("串联");
+    expect(d("realsense-d457")).toContain("深度摄像头");
+    expect(d("realsense-d457")).not.toContain("相机");
+    expect(d("realsense-d457")).toContain(
+      "D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 连接器",
+    );
+    expect(d("rdk-x3-module")).toContain("含载板");
+    expect(d("rdk-x3-module")).not.toContain("加载板");
+    for (const id of ["rdk-x3-module", "rdk-s100"])
+      expect(partText("zh", id).setting("supply").label).toBe("由独立电源供电");
+  });
 });
 
 describe("partText", () => {

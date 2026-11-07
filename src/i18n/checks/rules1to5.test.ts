@@ -252,6 +252,13 @@ describe("Chinese hedges and verdicts (fix round 1)", () => {
   });
 });
 
+describe("Chinese motor output wording (final review)", () => {
+  it("names the driver output first, then says it is a motor output", () => {
+    const out = P("L298N motor driver", "OUT1");
+    expect(motorOnPinMessages.zh.outputWhat(out, [UNO_D5])).toBe(`${out}（电机输出）连接到了 ${UNO_D5}。`);
+  });
+});
+
 describe("Chinese naming", () => {
   it("joins with 、 and 和 (或), spaced next to Latin names only", () => {
     const zh = sharedMessages.zh;
