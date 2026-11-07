@@ -86,6 +86,7 @@ function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledR
     <button
       type="button"
       className="library-item"
+      data-part-type={part.id}
       disabled={!!disabledReason}
       title={disabledReason ?? part.description}
       style={{ "--tint": look.tint, "--ink": look.color } as React.CSSProperties}

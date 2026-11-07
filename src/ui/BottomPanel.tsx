@@ -136,7 +136,7 @@ export function BottomPanel(p: Props) {
       />
       {wide ? (
         <div className="panel-cols">
-          <section aria-label="Pin table">
+          <section aria-label="Pin table" data-tour="pin-table">
             <h2 className="panel-title">Pin table</h2>
             {pins}
           </section>
@@ -158,6 +158,7 @@ export function BottomPanel(p: Props) {
                 id={`${id}-tab-${t.id}`}
                 type="button"
                 role="tab"
+                data-tour={t.id === "pins" ? "pin-table-tab" : undefined}
                 aria-selected={tab === t.id}
                 aria-controls={`${id}-panel-${t.id}`}
                 tabIndex={tab === t.id ? 0 : -1}

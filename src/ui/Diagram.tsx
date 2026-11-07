@@ -47,6 +47,8 @@ export type DiagramProps = {
   controls?: Ref<DiagramControls>;
   /** Reports the zoom level whenever it changes (1 = 100%), and what changed it. */
   onZoomChange?(zoom: number, source: ZoomSource): void;
+  /** Pins the tutorial points at; each gets a ring that follows pan and zoom. */
+  tourPins?: PinRef[];
 };
 
 /**
@@ -130,7 +132,7 @@ function canConnect(d: Design, a: End, b: End): boolean {
 const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoint(d, e.ref) : portPoint(d, e.ref));
 
 export function Diagram(props: DiagramProps) {
-  const { design, warnings, selection, highlight, readOnly } = props;
+  const { design, warnings, selection, highlight, readOnly, tourPins } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const viewRef = useRef(view);
@@ -648,6 +650,25 @@ export function Diagram(props: DiagramProps) {
                     selected={selection?.kind === "cable" && selection.id === c.id}
                     highlighted={hiWires.has(c.id)}
                     warning={warnWires.has(c.id)}
+                  />
+                );
+              })}
+            </g>
+          )}
+          {tourPins && tourPins.length > 0 && (
+            <g data-layer="tour" pointerEvents="none" aria-hidden="true">
+              {tourPins.map((r) => {
+                const at = pinPoint(design, r);
+                if (!at) return null;
+                return (
+                  <circle
+                    key={`${r.part}:${r.pin}`}
+                    className="tour-pin-ring"
+                    data-tour-pin={`${r.part}:${r.pin}`}
+                    cx={at.x}
+                    cy={at.y}
+                    r={11}
+                    pointerEvents="none"
                   />
                 );
               })}

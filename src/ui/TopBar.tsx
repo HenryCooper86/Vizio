@@ -86,7 +86,7 @@ export function TopBar(p: Props) {
 
   return (
     <header className="topbar">
-      <button type="button" className="icon-btn parts-toggle" ref={p.partsRef} onClick={p.onOpenLibrary}>
+      <button type="button" className="icon-btn parts-toggle" data-tour="parts" ref={p.partsRef} onClick={p.onOpenLibrary}>
         <PanelLeft aria-hidden size={16} />
         <span>Parts</span>
       </button>

@@ -1,7 +1,18 @@
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { TOUR_STEPS } from "../tutorial/steps";
 import type { TutorialView } from "../tutorial/useTutorial";
+import {
+  boxOf,
+  DOCK_AT,
+  htmlTarget,
+  inside,
+  placeBeside,
+  placeInCorner,
+  sameBox,
+  type Box,
+} from "./tourTargets";
 
 type Props = {
   view: TutorialView;
@@ -10,7 +21,26 @@ type Props = {
   onSkip(): void;
   onNext(): void;
   onFinish(): void;
+  /** Whether the parts drawer is open: then the tile is the target, not the Parts button. */
+  drawerOpen: boolean;
+  /** Fits the diagram to the design; used when a step's pins are off-screen. */
+  onFit(): void;
 };
+
+type Place = {
+  ring: Box | null;
+  pos: { left: number; top: number } | null;
+  docked: boolean;
+  dockBottom: number;
+};
+const NONE: Place = { ring: null, pos: null, docked: false, dockBottom: 0 };
+const samePlace = (a: Place, b: Place) =>
+  sameBox(a.ring, b.ring) &&
+  a.docked === b.docked &&
+  a.dockBottom === b.dockBottom &&
+  a.pos?.left === b.pos?.left &&
+  a.pos?.top === b.pos?.top;
+const FALLBACK = { w: 320, h: 180 };
 
 /** A small non-modal card: the offer, or the step the maker is on. It never handles Escape. */
 export function TutorialCard(p: Props) {
@@ -21,14 +51,94 @@ export function TutorialCard(p: Props) {
     if (token > 0) ref.current?.focus();
   }, [token]);
 
+  const running = p.view.kind === "running" ? p.view : null;
+  const step = running?.state.step ?? null;
+  const title = running?.copy.title ?? "";
+
+  // The one polite live region says the title when the step changes.
+  const [announce, setAnnounce] = useState("");
+  useEffect(() => setAnnounce(step ? title : ""), [step, title]);
+
+  // Measure after every render (the design, the drawer and the step all re-render the app),
+  // and on resize and scroll.
+  const [place, setPlace] = useState<Place>(NONE);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    window.addEventListener("resize", bump);
+    window.addEventListener("scroll", bump, true);
+    return () => {
+      window.removeEventListener("resize", bump);
+      window.removeEventListener("scroll", bump, true);
+    };
+  }, []);
+  const fitted = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    let next = NONE;
+    if (running) {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const { targets } = running.state;
+      const docked = vw <= DOCK_AT;
+      const bottom = document.querySelector(".bottom-panel");
+      const dockBottom =
+        docked && bottom
+          ? Math.max(0, Math.round(vh - bottom.getBoundingClientRect().top))
+          : 0;
+      const el = htmlTarget(targets, p.drawerOpen, vw);
+      const box = el ? boxOf(el) : null;
+      const ring = box && (box.width > 0 || box.height > 0) ? box : null;
+      const size = {
+        w: ref.current?.offsetWidth || FALLBACK.w,
+        h: ref.current?.offsetHeight || FALLBACK.h,
+      };
+      const pinEls = targets.flatMap((t) =>
+        t.kind === "pin"
+          ? [document.querySelector(`[data-pin="${t.ref.part}:${t.ref.pin}"]`)]
+          : [],
+      );
+      const pinBoxes = pinEls.flatMap((e) => (e ? [boxOf(e)] : []));
+      const area = document.querySelector("section.diagram");
+      const areaBox = area ? boxOf(area) : null;
+      let pos: Place["pos"] = null;
+      if (!docked) {
+        if (ring) pos = placeBeside(ring, size, vw, vh);
+        else if (pinBoxes.length > 0 && areaBox)
+          pos = placeInCorner(areaBox, pinBoxes, size, vw, vh);
+      }
+      next = { ring, pos, docked, dockBottom };
+      // A pin step starts: bring far-off pins into view once. Fitting adds no undo step.
+      if (pinEls.length > 0 && fitted.current !== running.state.step) {
+        if (pinEls.every(Boolean) && areaBox) {
+          fitted.current = running.state.step;
+          if (pinBoxes.some((b) => !inside(b, areaBox))) p.onFit();
+        }
+      } else if (pinEls.length === 0) fitted.current = null;
+    } else fitted.current = null;
+    setPlace((cur) => (samePlace(cur, next) ? cur : next));
+  });
+
   if (p.view.kind === "off") return null;
   if (p.view.kind === "offer") {
     return (
-      <section ref={ref} className="tutorial-card" role="region" aria-label="Tutorial" tabIndex={-1}>
-        <button type="button" className="icon-btn tutorial-close" aria-label="Close" onClick={p.onNoThanks}>
+      <section
+        ref={ref}
+        className="tutorial-card"
+        role="region"
+        aria-label="Tutorial"
+        tabIndex={-1}
+      >
+        <button
+          type="button"
+          className="icon-btn tutorial-close"
+          aria-label="Close"
+          onClick={p.onNoThanks}
+        >
           <X aria-hidden size={16} />
         </button>
-        <p className="tutorial-body">New to Vizio? Build your first wiring in about 2 minutes.</p>
+        <p className="tutorial-body">
+          New to Vizio? Build your first wiring in about 2 minutes.
+        </p>
         {p.view.error && (
           <p className="tutorial-error" role="alert">
             {p.view.error}
@@ -46,36 +156,79 @@ export function TutorialCard(p: Props) {
     );
   }
   const { state, copy, error } = p.view;
+  const style: CSSProperties | undefined = place.docked
+    ? place.dockBottom > 0
+      ? { bottom: place.dockBottom }
+      : undefined
+    : place.pos
+      ? {
+          left: place.pos.left,
+          top: place.pos.top,
+          right: "auto",
+          bottom: "auto",
+        }
+      : undefined;
   return (
-    <section ref={ref} className="tutorial-card" role="region" aria-label="Tutorial" tabIndex={-1}>
-      {state.number !== null && (
-        <p className="tutorial-step">
-          Step {state.number} of {TOUR_STEPS}
-        </p>
+    <>
+      {place.ring && (
+        <div
+          data-tour-ring=""
+          className="tour-ring"
+          aria-hidden="true"
+          style={{
+            left: place.ring.left,
+            top: place.ring.top,
+            width: place.ring.width,
+            height: place.ring.height,
+            pointerEvents: "none",
+          }}
+        />
       )}
-      <h2 className="tutorial-title">{copy.title}</h2>
-      <p className="tutorial-body">{copy.body}</p>
-      {copy.hint && <p className="tutorial-hint">{copy.hint}</p>}
-      {error && (
-        <p className="tutorial-error" role="alert">
-          {error}
+      <section
+        ref={ref}
+        className={`tutorial-card${place.docked ? " is-docked" : ""}`}
+        style={style}
+        role="region"
+        aria-label="Tutorial"
+        tabIndex={-1}
+      >
+        <p
+          className="sr-only"
+          role="status"
+          aria-live="polite"
+          data-tour-announce=""
+        >
+          {announce}
         </p>
-      )}
-      <div className="tutorial-actions">
-        {state.step === "pins" && (
-          <button type="button" className="icon-btn" onClick={p.onNext}>
-            Next
-          </button>
+        {state.number !== null && (
+          <p className="tutorial-step">
+            Step {state.number} of {TOUR_STEPS}
+          </p>
         )}
-        {state.step === "done" && (
-          <button type="button" className="icon-btn" onClick={p.onFinish}>
-            Finish
-          </button>
+        <h2 className="tutorial-title">{copy.title}</h2>
+        <p className="tutorial-body">{copy.body}</p>
+        {copy.hint && <p className="tutorial-hint">{copy.hint}</p>}
+        {error && (
+          <p className="tutorial-error" role="alert">
+            {error}
+          </p>
         )}
-        <button type="button" className="tutorial-skip" onClick={p.onSkip}>
-          Skip tutorial
-        </button>
-      </div>
-    </section>
+        <div className="tutorial-actions">
+          {state.step === "pins" && (
+            <button type="button" className="icon-btn" onClick={p.onNext}>
+              Next
+            </button>
+          )}
+          {state.step === "done" && (
+            <button type="button" className="icon-btn" onClick={p.onFinish}>
+              Finish
+            </button>
+          )}
+          <button type="button" className="tutorial-skip" onClick={p.onSkip}>
+            Skip tutorial
+          </button>
+        </div>
+      </section>
+    </>
   );
 }

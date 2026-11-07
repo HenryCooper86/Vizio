@@ -350,6 +350,8 @@ export default function App({
     startDesign: (name) => openNewDesign(storeAll, name, (x) => openDesign(x)),
     designNames: () => storeAll.listDesigns().map((s) => s.name),
   });
+  const tourPins =
+    tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 
   return (
     <div className="app">
@@ -451,6 +453,7 @@ export default function App({
               onCenterChange={(p) => (center.current = p)}
               controls={diagram}
               onZoomChange={(value, source) => setZoom({ value, source })}
+              tourPins={tourPins}
             />
             <WarningsPanel
               warnings={warnings}
@@ -477,6 +480,8 @@ export default function App({
         onSkip={tour.skip}
         onNext={tour.next}
         onFinish={tour.finish}
+        drawerOpen={drawer}
+        onFit={() => diagram.current?.fit()}
       />
     </div>
   );

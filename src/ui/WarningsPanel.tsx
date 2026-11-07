@@ -58,7 +58,7 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
   };
 
   return (
-    <div className="warnings" onKeyDown={onKeyDown}>
+    <div className="warnings" data-tour="warnings" onKeyDown={onKeyDown}>
       <button
         ref={badge}
         type="button"

@@ -45,6 +45,8 @@ Warnings appear live and explain the problem, why it matters and how to fix it. 
 - **Wrong pin capability:** for example a servo signal on a pin without PWM.
 - **Plug doesn't fit:** a cable between sockets that take different plugs, between two power inputs, or to an accessory its maker lists for other boards only.
 
+A short hands-on tutorial (offered on first launch, and any time from the Tutorial button in the top bar) walks you through wiring an Arduino Uno to an HC-SR04, pointing at each part and pin as you go.
+
 These catch common mistakes. They are not a guarantee that a design is safe, so check the datasheets before you power anything.
 
 ## Power budget
