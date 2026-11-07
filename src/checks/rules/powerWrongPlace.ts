@@ -10,30 +10,34 @@
 //   5. a supply below a power pin's minInVolts ("may be too low", R16).
 // Separately, once per level shifter: its LV rail above its HV rail (I6).
 
+import { pick } from "../../i18n/LangProvider";
+import {
+  powerWrongPlaceMessages,
+  type RunsFrom,
+  type SettingName,
+  type Unhook,
+} from "../../i18n/checks/powerWrongPlace";
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
-import type { Figure, PinDef } from "../../parts/types";
+import type { Figure, PinDef, SettingDef } from "../../parts/types";
 import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  about,
-  batteriesFor,
+  batteryNames,
   fits,
-  joinList,
   labelOn,
   partName,
   partsOf,
   pinName,
   pinsOfPart,
   placedSupplies,
-  range,
   sourceVolts,
   swappedShifter,
   switchedOff,
+  textOf,
   tieGroup,
   tiePinName,
-  volts,
   warningId,
 } from "./shared";
 
@@ -46,8 +50,13 @@ const est = (...f: (Figure | undefined)[]) => f.some((x) => x?.estimate);
 /** The longest a field of catalog copy may be (users' names aside, A31). */
 const COPY_MAX = 160;
 
+const msgs = (ctx: RuleContext) => pick(powerWrongPlaceMessages, ctx.lang);
+// The English decides what fits 160 characters, so every language names the
+// same sources and parts.
+const EN = powerWrongPlaceMessages.en;
+
 const partNames = (ctx: RuleContext, pins: NetPin[]) =>
-  joinList(partsOf(pins).map((id) => partName(ctx, id)));
+  partsOf(pins).map((id) => partName(ctx, id));
 
 type Fix = { text: string; estimate: boolean };
 
@@ -95,13 +104,22 @@ function otherPowerPin(
   );
   if (!alt) return undefined;
   return {
-    text: `Move this wire from ${victim.def.label} to ${alt.label}, which takes ${range(alt.minInVolts, alt.maxInVolts)}.`,
+    text: msgs(ctx).movePin(
+      victim.def.label,
+      alt.label,
+      alt.minInVolts,
+      alt.maxInVolts,
+    ),
     estimate: est(alt.minInVolts, alt.maxInVolts),
   };
 }
 
 /** The LM2596 set to a voltage the victim takes, if the source can feed it. */
-function buckFix(src: NetPin, victim: NetPin): Fix | undefined {
+function buckFix(
+  ctx: RuleContext,
+  src: NetPin,
+  victim: NetPin,
+): Fix | undefined {
   const def = getPart(BUCK);
   const { nominal } = sourceVolts(src.def);
   if (!def || !nominal) return undefined;
@@ -121,7 +139,14 @@ function buckFix(src: NetPin, victim: NetPin): Fix | undefined {
   if (inPlus.minInVolts && nominal.value < inPlus.minInVolts.value)
     return undefined;
   return {
-    text: `Put the ${def.name} between them, set to ${volts(target)} V: ${src.def.label} → ${inPlus.label} and ${outPlus.label} → ${victim.def.label}.`,
+    text: msgs(ctx).buck(
+      def.name,
+      target,
+      src.def.label,
+      inPlus.label,
+      outPlus.label,
+      victim.def.label,
+    ),
     estimate: false,
   };
 }
@@ -151,20 +176,20 @@ function designSupply(
     if ((c.def.maxCurrentMa?.value ?? 0) < need) continue;
     const v = sourceVolts(c.def).nominal!;
     return {
-      text: `Move this wire to ${labelOn(ctx, c.part, c.def.label)}, which gives ${about(Boolean(v.estimate))}${volts(v.value)} V.`,
+      text: msgs(ctx).moveTo(labelOn(ctx, c.part, c.def.label), v),
       estimate: Boolean(v.estimate),
     };
   }
   return undefined;
 }
 
-function suppliesFix(src: NetPin, victim: NetPin): Fix {
+function suppliesFix(ctx: RuleContext, src: NetPin, victim: NetPin): Fix {
   const { minInVolts: min, maxInVolts: max, drawMa } = victim.def;
-  const names = batteriesFor(min, max, drawMa?.value ?? 0, src.partType);
-  if (names.length)
-    return { text: `Use ${joinList(names, "or")} instead.`, estimate: false };
+  const names = batteryNames(min, max, drawMa?.value ?? 0, src.partType);
+  const m = msgs(ctx);
+  if (names.length) return { text: m.useBatteries(names), estimate: false };
   return {
-    text: `Use a supply of ${range(min, max)} instead.`,
+    text: m.useSupply(min, max),
     estimate: est(min, max),
   };
 }
@@ -203,9 +228,9 @@ function short(
     id: warningId("power-wrong-place", [pinKey(src.ref), pinKey(ground.ref)]),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${tiePinName(ctx, src)} is wired straight to ground (${pinName(ctx, ground)}).`,
-    why: "This is a short circuit: the battery or regulator can overheat, and LiPo packs can catch fire.",
-    fix: "Remove this wire: power should reach ground only through a part's VCC → GND.",
+    what: msgs(ctx).shortWhat(tiePinName(ctx, src), pinName(ctx, ground)),
+    why: msgs(ctx).shortWhy,
+    fix: msgs(ctx).shortFix,
     parts: partsOf([src, ground]),
     wires,
     estimate: false,
@@ -238,15 +263,10 @@ function signalPin(
   const plural = signals.length > 1;
   const reserved = signals.every(isReserved);
   const switched = !plural && off(first);
-  const kindText = reserved
-    ? plural
-      ? "which are pins the board uses itself"
-      : "a pin the board uses itself"
-    : plural
-      ? "which are signal pins"
-      : switched
-        ? `a signal pin that “${switched.setting}” leaves unconnected`
-        : "a signal pin";
+  const m = msgs(ctx);
+  // The setting's name in the maker's language.
+  const switchedName =
+    switched && textOf(ctx, first.ref.part).setting(switched.settingId).label;
   return {
     id: warningId(
       "power-wrong-place",
@@ -254,11 +274,15 @@ function signalPin(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${tiePinName(ctx, src)} is a power supply wired to ${joinList(signals.map((p) => pinName(ctx, p)))}, ${kindText}.`,
-    why: `${reserved ? (plural ? "These pins aren't" : "This pin isn't") : "Signal pins aren't"} made to carry power, and a supply here can damage ${partNames(ctx, signals)}.`,
-    fix:
-      move?.text ??
-      `Take this wire off ${first.def.label}, since a supply only goes to power pins, never to signal pins.`,
+    what: m.signalWhat(
+      tiePinName(ctx, src),
+      signals.map((p) => pinName(ctx, p)),
+      reserved
+        ? { reserved: true }
+        : { reserved: false, switched: switchedName || undefined },
+    ),
+    why: m.signalWhy(reserved, plural, partNames(ctx, signals)),
+    fix: move?.text ?? m.signalFix(first.def.label),
     parts: partsOf([src, ...signals]),
     wires: [...net.wireIds],
     estimate: Boolean(move?.estimate),
@@ -287,19 +311,16 @@ function tooHigh(
   if (!victims.length) return undefined;
   const victim = victims[0];
   const limit = victim.def.maxInVolts!;
+  const m = msgs(ctx);
   const fix = otherPowerPin(ctx, net, src, victim) ??
-    buckFix(src, victim) ?? {
-      text: `Power ${victim.def.label} from a supply of ${range(victim.def.minInVolts, limit)} instead.`,
+    buckFix(ctx, src, victim) ?? {
+      text: m.highFix(victim.def.label, victim.def.minInVolts, limit),
       estimate: est(victim.def.minInVolts, limit),
     };
   const figureEst = est(high, ...victims.map((v) => v.def.maxInVolts));
-  const upTo = nominal && nominal.value !== high.value ? "up to " : "";
+  const upTo = Boolean(nominal && nominal.value !== high.value);
   // A tied port line stands for its group (onePerTiedLine).
-  const victimNames = joinList(victims.map((p) => tiePinName(ctx, p)));
-  const limitText =
-    victims.length > 1
-      ? "which can't take that much"
-      : `which takes at most ${about(Boolean(limit.estimate))}${volts(limit.value)} V`;
+  const victimNames = victims.map((p) => tiePinName(ctx, p));
   return {
     id: warningId(
       "power-wrong-place",
@@ -307,8 +328,14 @@ function tooHigh(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${tiePinName(ctx, src)} (${upTo}${about(Boolean(high.estimate))}${volts(high.value)} V) is wired to ${victimNames}, ${limitText}.`,
-    why: `Too much voltage ${figureEst ? "may" : "can"} permanently damage ${partNames(ctx, victims)}.`,
+    what: m.highWhat(
+      tiePinName(ctx, src),
+      upTo,
+      high,
+      victimNames,
+      victims.length > 1 ? undefined : limit,
+    ),
+    why: m.highWhy(figureEst, partNames(ctx, victims)),
     fix: fix.text,
     parts: partsOf([src, ...victims]),
     wires: [...net.wireIds],
@@ -328,29 +355,31 @@ function tiedTogether(
     (a, b) => (nominal(b)?.value ?? 0) - (nominal(a)?.value ?? 0),
   );
   const estimate = est(...sorted.map(nominal));
-  const items = sorted.map((p) => {
-    const v = nominal(p)!;
-    return `${pinName(ctx, p)} at ${about(Boolean(v.estimate))}${volts(v.value)} V`;
-  });
+  const m = msgs(ctx);
+  // The English copy, which decides what fits.
+  const en: RuleContext = { ...ctx, lang: "en" };
+  const enItems = sorted.map((p) => EN.tiedItem(pinName(en, p), nominal(p)!));
+  const items = sorted.map((p) => m.tiedItem(pinName(ctx, p), nominal(p)!));
   // Up to three sources are named, as long as the copy stays within 160
   // characters; otherwise the highest one or two and a count of the others,
   // always two or more (backlog ruling R17, like A107's victims).
-  const lead = `${sorted.length > 2 ? "Several" : "Two"} power sources are tied together: `;
+  const several = sorted.length > 2;
   const counts = [
     ...(items.length <= 3 ? [items.length] : []),
     ...[2, 1].filter((n) => items.length - n >= 2),
   ];
-  const lists = counts.map((n) =>
-    n === items.length
-      ? joinList(items)
-      : joinList([...items.slice(0, n), `${items.length - n} others`]),
-  );
-  const list =
-    lists.find((l) => `${lead}${l}.`.length <= COPY_MAX) ??
-    lists[lists.length - 1];
-  const why = `The higher one pushes current back into the lower one, which ${estimate ? "may" : "can"} damage `;
-  const damaged = partNames(ctx, sorted);
-  const fix = `Power these parts from one source only: ${unhook(ctx, sorted)}.`;
+  const named = (all: string[], others: (n: number) => string, n: number) =>
+    n === all.length ? all : [...all.slice(0, n), others(all.length - n)];
+  const count =
+    counts.find(
+      (n) =>
+        EN.tiedWhat(several, named(enItems, EN.tiedOthers, n)).length <=
+        COPY_MAX,
+    ) ?? counts[counts.length - 1];
+  // Too long to name every part: the warning highlights them.
+  const whyNamed =
+    EN.tiedWhy(estimate, partNames(en, sorted)).length <= COPY_MAX;
+  const fixNamed = EN.tiedFix(unhook(en, sorted)).length <= COPY_MAX;
   return {
     id: warningId(
       "power-wrong-place",
@@ -358,16 +387,11 @@ function tiedTogether(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${lead}${list}.`,
-    // Too long to name every part: the warning highlights them.
-    why:
-      `${why}${damaged}.`.length <= COPY_MAX
-        ? `${why}${damaged}.`
-        : `${why}these parts.`,
-    fix:
-      fix.length <= COPY_MAX
-        ? fix
-        : `Power these parts from one source only: take the ${sorted.some((p) => p.def.port) ? "wires or cables" : "wires"} off all of these sources but one.`,
+    what: m.tiedWhat(several, named(items, m.tiedOthers, count)),
+    why: m.tiedWhy(estimate, whyNamed ? partNames(ctx, sorted) : undefined),
+    fix: fixNamed
+      ? m.tiedFix(unhook(ctx, sorted))
+      : m.tiedFixAll(sorted.some((p) => p.def.port)),
     parts: partsOf(sorted),
     wires: [...net.wireIds],
     estimate,
@@ -379,8 +403,8 @@ function tiedTogether(
  * A port's line is joined by a cable, so it is "the cable out of" the socket
  * at the cable's other end, where it is unplugged (C: "take the cable out").
  */
-function unhook(ctx: RuleContext, pins: NetPin[]): string {
-  const items = pins.map((p) => {
+function unhook(ctx: RuleContext, pins: NetPin[]): Unhook[] {
+  return pins.map((p) => {
     if (!p.def.port) return { cable: false, name: pinName(ctx, p) };
     const cable = ctx.design.cables.find((c) =>
       [c.a, c.b].some(
@@ -398,20 +422,12 @@ function unhook(ctx: RuleContext, pins: NetPin[]): string {
     // A line with no cable (a board's USB-C live from its setting) is named
     // as before.
     return far && port
-      ? { cable: true, name: labelOn(ctx, far.part, port.label) }
+      ? {
+          cable: true,
+          name: labelOn(ctx, far.part, textOf(ctx, far.part).port(port.id)),
+        }
       : { cable: false, name: pinName(ctx, p) };
   });
-  const verb = (cable: boolean) =>
-    cable ? "the cable out of" : "the wire off";
-  if (items.every((x) => x.cable === items[0].cable))
-    return `take ${verb(items[0].cable)} ${joinList(
-      items.map((x) => x.name),
-      "or",
-    )}`;
-  return `take ${joinList(
-    items.map((x) => `${verb(x.cable)} ${x.name}`),
-    "or",
-  )}`;
 }
 
 /**
@@ -459,7 +475,7 @@ function backFeed(
     )!;
     const board = partName(ctx, rail.ref.part);
     const setting = railSetting(ctx, rail);
-    const jumper = setting && jumperOf(setting);
+    const m = msgs(ctx);
     return {
       id: warningId("power-wrong-place", [
         pinKey(rail.ref),
@@ -468,11 +484,25 @@ function backFeed(
       ]),
       rule: "power-wrong-place",
       severity: "problem",
-      what: `${pinName(ctx, rail)} gets power from ${pinName(ctx, other)}, while ${board} also runs from ${input.label}.`,
-      why: jumper
-        ? `${board} already makes ${rail.def.label} from ${input.label}, and its maker says ${jumper.offStep} while ${input.label} is in use.`
-        : `${board} already makes ${rail.def.label} from ${input.label}; if ${input.label} drops below ${volts(need)} V, the second supply pushes current back into its regulator and can damage it.`,
-      fix: `Power ${board} one way only: take the wire off ${labelOn(ctx, rail.ref.part, input.label)} or ${pinName(ctx, other)}.`,
+      what: m.backWhat(
+        pinName(ctx, rail),
+        pinName(ctx, other),
+        board,
+        input.label,
+      ),
+      why: setting
+        ? m.backWhySetting(
+            board,
+            rail.def.label,
+            input.label,
+            settingName(ctx, rail.ref.part, setting),
+          )
+        : m.backWhy(board, rail.def.label, input.label, need),
+      fix: m.backFix(
+        board,
+        labelOn(ctx, rail.ref.part, input.label),
+        pinName(ctx, other),
+      ),
       parts: partsOf([rail, other]),
       wires: [...new Set([...net.wireIds, ...inNet.wireIds])],
       estimate: false,
@@ -482,15 +512,18 @@ function backFeed(
 }
 
 /**
- * A jumper setting's wording: "U112 jumper fitted" is "the U112 jumper", to
- * take off; any other label is a setting to turn off.
+ * A setting's name in the context's language, and whether it is a jumper to
+ * take off: the part data's "U112 jumper fitted" is (any other label is a
+ * setting to turn off).
  */
-function jumperOf(label: string): { has: string; offStep: string } {
-  const m = /^(.+) fitted$/.exec(label);
-  return m
-    ? { has: `has its ${label}`, offStep: `to take the ${m[1]} off` }
-    : { has: `has “${label}” on`, offStep: `to turn off “${label}”` };
-}
+const settingName = (
+  ctx: RuleContext,
+  partId: string,
+  s: SettingDef,
+): SettingName => ({
+  label: textOf(ctx, partId).setting(s.id).label,
+  jumper: /^(.+) fitted$/.test(s.label),
+});
 
 /** The net holding one of a part's pins. */
 const netOf = (ctx: RuleContext, part: string, pin: string) => {
@@ -519,14 +552,11 @@ function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
   if (!placed || !def || !own) return [];
   const values = { ...defaultSettings(def), ...placed.settings };
   const pins = pinsOfPart(ctx, partId);
-  let from: { runs: string; inUse: string; undo: string; wires: string[] };
+  let from: RunsFrom;
+  let wires: string[];
   if (values[own.id] === true) {
-    from = {
-      runs: "its own supply",
-      inUse: `“${own.label}”`,
-      undo: `turn off “${own.label}”`,
-      wires: [],
-    };
+    from = { own: settingName(ctx, partId, own).label };
+    wires = [];
   } else {
     const input = pins.find(
       (p) =>
@@ -541,40 +571,34 @@ function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
       )
     )
       return [];
-    from = {
-      runs: input.label,
-      inUse: input.label,
-      undo: `take the wire off ${labelOn(ctx, partId, input.label)}`,
-      wires: [...(netOf(ctx, partId, input.id)?.wireIds ?? [])],
-    };
+    from = { pin: input.label, pinName: labelOn(ctx, partId, input.label) };
+    wires = [...(netOf(ctx, partId, input.id)?.wireIds ?? [])];
   }
   const name = partName(ctx, partId);
+  const m = msgs(ctx);
   return (def.settings ?? [])
     .filter(
       (s) =>
         s.type === "boolean" && s.offWithOwnSupply && values[s.id] === true,
     )
     .map((s) => {
-      const j = jumperOf(s.label);
-      const take = /^to take /.test(j.offStep)
-        ? `Take ${j.offStep.slice("to take ".length)} and turn off “${s.label}” in its settings`
-        : `Turn off “${s.label}” in its settings`;
+      const setting = settingName(ctx, partId, s);
       return {
         id: warningId("power-wrong-place", [`${partId}:${s.id}`]),
         rule: "power-wrong-place",
         severity: "problem",
-        what: `${name} ${j.has} while it runs from ${from.runs}.`,
-        why: `Its maker says ${j.offStep} while ${from.inUse} is in use.`,
-        fix: `${take}, or ${from.undo}.`,
+        what: m.ownWhat(name, setting, from),
+        why: m.ownWhy(setting, from),
+        fix: m.ownFix(setting, from),
         parts: [partId],
-        wires: from.wires,
+        wires,
         estimate: false,
       };
     });
 }
 
-/** The label of a boolean setting, on, without which this pin is no rail. */
-function railSetting(ctx: RuleContext, rail: NetPin): string | undefined {
+/** A boolean setting, on, without which this pin is no rail. */
+function railSetting(ctx: RuleContext, rail: NetPin): SettingDef | undefined {
   const placed = ctx.design.parts.find((p) => p.id === rail.ref.part);
   const def = placed && getPart(placed.type);
   if (!placed || !def) return undefined;
@@ -585,7 +609,7 @@ function railSetting(ctx: RuleContext, rail: NetPin): string | undefined {
       (p) => p.id === rail.def.id,
     );
     return pin?.kind !== "power-rail";
-  })?.label;
+  });
 }
 
 function tooLow(
@@ -617,10 +641,11 @@ function tooLow(
   const needEst = victims.some(
     (p) => p.def.minInVolts!.value === need && p.def.minInVolts!.estimate,
   );
-  const fix = designSupply(ctx, net, victim) ?? suppliesFix(src, victim);
+  const fix = designSupply(ctx, net, victim) ?? suppliesFix(ctx, src, victim);
   const figureEst = nv.estimate || needEst;
   // A tied port line stands for its group (onePerTiedLine).
-  const victimNames = joinList(victims.map((p) => tiePinName(ctx, p)));
+  const victimNames = victims.map((p) => tiePinName(ctx, p));
+  const m = msgs(ctx);
   return {
     id: warningId(
       "power-wrong-place",
@@ -628,8 +653,13 @@ function tooLow(
     ),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${tiePinName(ctx, src)} gives ${about(nv.estimate)}${volts(nv.volts)} V, which may be too low for ${victimNames}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(needEst)}${volts(need)} V.`,
-    why: `With too little voltage, ${partNames(ctx, victims)} may not start, or may reset at random.`,
+    what: m.lowWhat(
+      tiePinName(ctx, src),
+      { value: nv.volts, estimate: nv.estimate },
+      victimNames,
+      { value: need, estimate: needEst },
+    ),
+    why: m.lowWhy(partNames(ctx, victims)),
     fix: fix.text,
     parts: partsOf([src, ...victims]),
     wires: [...net.wireIds],
@@ -642,7 +672,8 @@ function shifterSwapped(ctx: RuleContext, partId: string): Warning | undefined {
   const rails = swappedShifter(ctx, partId);
   if (!rails) return undefined;
   const { lv, hv } = rails;
-  const at = (nv: NetVolts) => `${about(nv.estimate)}${volts(nv.volts)} V`;
+  const at = (nv: NetVolts) => ({ value: nv.volts, estimate: nv.estimate });
+  const m = msgs(ctx);
   // Always found: nv.volts is the nominal voltage (volts ?? maxVolts, as in
   // sourceVolts) of one of nv's own sources.
   const source = (nv: NetVolts) =>
@@ -656,9 +687,12 @@ function shifterSwapped(ctx: RuleContext, partId: string): Warning | undefined {
     ]),
     rule: "power-wrong-place",
     severity: "problem",
-    what: `${labelOn(ctx, partId, "LV")} side is at ${at(lv.volts)} and its HV side at ${at(hv.volts)} — they're swapped.`,
-    why: `${name} only works with the higher voltage on HV, so parts on its ${at(hv.volts)} side may get too much voltage on their signals.`,
-    fix: `Connect the higher voltage (${pinName(ctx, source(lv.volts))}) to HV and the lower (${pinName(ctx, source(hv.volts))}) to LV.`,
+    what: m.swapWhat(name, at(lv.volts), at(hv.volts)),
+    why: m.swapWhy(name, at(hv.volts)),
+    fix: m.swapFix(
+      pinName(ctx, source(lv.volts)),
+      pinName(ctx, source(hv.volts)),
+    ),
     parts: [
       ...new Set([
         partId,

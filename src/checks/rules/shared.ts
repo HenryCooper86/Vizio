@@ -1,6 +1,11 @@
 // Helpers the warning rules share: naming parts and pins in copy, finding a
-// board's free pins, and building stable ids.
+// board's free pins, and building stable ids. Names follow the context's
+// language; the English grammar helpers and number formats live in
+// src/i18n/checks/shared.ts and are re-exported here.
 
+import { pick } from "../../i18n/LangProvider";
+import { partText } from "../../i18n/partText";
+import { sharedMessages, type SharedMessages } from "../../i18n/checks/shared";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";
 import { cableTypeFor, takesPower } from "../../parts/ports";
 import { defaultSettings, resolvePins } from "../../parts/types";
@@ -15,13 +20,37 @@ import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { RuleContext, RuleId } from "../types";
 
+export {
+  about,
+  article,
+  catalogLabel,
+  joinList,
+  ma,
+  range,
+  volts,
+} from "../../i18n/checks/shared";
+
+/** The shared words in the context's language. */
+export const words = (ctx: RuleContext): SharedMessages =>
+  pick(sharedMessages, ctx.lang);
+
 export function partName(ctx: RuleContext, partId: string): string {
-  return ctx.design.parts.find((p) => p.id === partId)?.name ?? "A part";
+  return (
+    ctx.design.parts.find((p) => p.id === partId)?.name ?? words(ctx).aPart
+  );
 }
 
 /** "Arduino Uno R3's GND": a placed part's name and a pin label. */
 export function labelOn(ctx: RuleContext, partId: string, label: string) {
-  return catalogLabel(partName(ctx, partId), label);
+  return words(ctx).possessive(partName(ctx, partId), label);
+}
+
+/** A placed part's descriptive text (port labels, socket nouns, settings) in the context's language. */
+export function textOf(ctx: RuleContext, partId: string) {
+  return partText(
+    ctx.lang,
+    ctx.design.parts.find((p) => p.id === partId)?.type ?? "",
+  );
 }
 
 /** "Arduino Uno R3's D5": the placed part's name and the pin's label. */
@@ -29,59 +58,12 @@ export function pinName(ctx: RuleContext, np: NetPin): string {
   return labelOn(ctx, np.ref.part, np.def.label);
 }
 
-/**
- * "RDK S100 Camera Expansion Board's GMSL 1": a part's name and a label, for
- * a catalog part that isn't placed.
- */
-export function catalogLabel(name: string, label: string) {
-  return `${name}${name.endsWith("s") ? "'" : "'s"} ${label}`;
-}
-
-/**
- * "a Bus Servo Adapter (A)", "an STS3215 bus servo", "an RDK X5": "an" before
- * a vowel sound, including a letter said as its name (S, R, X…). A "U" said
- * "you" takes "a": a capital after it (USB), or "Uni…"/"Use…" (B66).
- */
-export const article = (name: string) =>
-  /^(U[A-Z]|Uni|Use)/.test(name) || !/^([AEIOU]|[FHLMNRSX][A-Z0-9])/.test(name)
-    ? `a ${name}`
-    : `an ${name}`;
-
-/** "a", "a and b", "a, b and c" (or "or"). */
-export function joinList(items: string[], word: "and" | "or" = "and"): string {
-  if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} ${word} ${items[items.length - 1]}`;
-}
-
-/** 5 → "5", 3.3 → "3.3". */
-export function volts(v: number): string {
-  return `${Math.round(v * 10) / 10}`;
-}
-
-/** 2500 → "2,500". */
-export function ma(n: number): string {
-  return Math.round(n).toLocaleString("en-US");
-}
-
-/** "about " when the figure is an estimate. */
-export const about = (estimate: boolean) => (estimate ? "about " : "");
-
 /** A source pin's nominal volts and its highest volts (a full LiPo). */
 export function sourceVolts(def: PinDef): { nominal?: Figure; top?: Figure } {
   return {
     nominal: def.volts ?? def.maxVolts,
     top: def.maxVolts ?? def.volts,
   };
-}
-
-/** "7–12 V", "at least 7 V", "at most 5.5 V", with "about" for estimates. */
-export function range(min?: Figure, max?: Figure): string {
-  const est = Boolean(min?.estimate || max?.estimate);
-  if (min && max)
-    return `${about(est)}${volts(min.value)}–${volts(max.value)} V`;
-  if (min) return `at least ${about(est)}${volts(min.value)} V`;
-  if (max) return `at most ${about(est)}${volts(max.value)} V`;
-  return "any voltage";
 }
 
 /** True when a source's voltage fits a pin's accepted range. */
@@ -106,6 +88,16 @@ export function batteriesFor(
   needMa: number,
   exceptType?: string,
 ): string[] {
+  return batteryNames(min, max, needMa, exceptType).map((n) => `the ${n}`);
+}
+
+/** batteriesFor's batteries by their catalog names alone, for copy in any language. */
+export function batteryNames(
+  min: Figure | undefined,
+  max: Figure | undefined,
+  needMa: number,
+  exceptType?: string,
+): string[] {
   const out: string[] = [];
   for (const def of CATALOG) {
     if (!def.alwaysPowered || def.id === exceptType) continue;
@@ -114,7 +106,7 @@ export function batteriesFor(
     const plus = pins.find((p) => p.kind === "power-out");
     if (!plus || plus.port || !fits(plus, min, max)) continue;
     if ((plus.maxCurrentMa?.value ?? 0) < needMa) continue;
-    out.push(`the ${def.name}`);
+    out.push(def.name);
   }
   return out;
 }
@@ -180,7 +172,16 @@ export function switchedOff(
   ctx: RuleContext,
   reserved: NetPin,
 ):
-  | { setting: string; current: string; enable: string; label: string }
+  | {
+      setting: string;
+      current: string;
+      enable: string;
+      label: string;
+      /** The setting's id and the two option values, for copy in other languages. */
+      settingId: string;
+      currentValue: string;
+      enableValue: string;
+    }
   | undefined {
   const placed = ctx.design.parts.find((p) => p.id === reserved.ref.part);
   const def = placed && getPart(placed.type);
@@ -200,6 +201,9 @@ export function switchedOff(
           current: current?.label ?? String(values[s.id]),
           enable: o.label,
           label: pin.label,
+          settingId: s.id,
+          currentValue: String(values[s.id]),
+          enableValue: o.value,
         };
     }
   }
@@ -332,8 +336,7 @@ export function tieName(
   partId: string,
   pinId: string,
 ): string | undefined {
-  const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
-  return getPart(type)?.tieNames?.[tieGroup(ctx, partId, pinId)[0]];
+  return textOf(ctx, partId).tieName(tieGroup(ctx, partId, pinId)[0]);
 }
 
 /**

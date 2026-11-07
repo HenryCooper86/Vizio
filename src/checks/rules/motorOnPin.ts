@@ -1,15 +1,14 @@
 // Rule 1: a DC motor terminal wired straight to a board pin or to a board's
 // own supply pin (5V, 3.3V), or a driver's motor output wired to a signal pin.
 
+import { pick } from "../../i18n/LangProvider";
+import { motorOnPinMessages } from "../../i18n/checks/motorOnPin";
 import { getPart } from "../../parts/catalog";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  about,
   catalogName,
-  joinList,
-  ma,
   partName,
   partsOf,
   pinName,
@@ -18,6 +17,8 @@ import {
 } from "./shared";
 
 const DRIVER = "l298n";
+
+const msgs = (ctx: RuleContext) => pick(motorOnPinMessages, ctx.lang);
 
 const isBoard = (p: NetPin) => getPart(p.partType)?.category === "Boards";
 const isBoardSupply = (p: NetPin) =>
@@ -37,13 +38,14 @@ function onIo(
   );
   const ch = terminals.findIndex((p) => p.id === motor.def.id) === 1 ? 2 : 1;
   const limit = io.def.maxCurrentMa;
-  const why = limit
-    ? `${io.def.label} can supply ${limit.estimate ? "about " : "only "}${limit.value} mA, far too little for a motor, and the board may be damaged.`
-    : "A board pin can't supply enough current for a motor, and the board may be damaged.";
+  const m = msgs(ctx);
   return {
-    what: `${joinList(motors.map((p) => pinName(ctx, p)))} ${motors.length > 1 ? "are" : "is"} wired straight to ${joinList(board.map((p) => pinName(ctx, p)))}.`,
-    why,
-    fix: `Put an ${catalogName(DRIVER)} between them: wire ${io.def.label} → IN${ch} and OUT${ch} → ${motor.def.label}, and power the driver from a battery.`,
+    what: m.wiredStraight(
+      motors.map((p) => pinName(ctx, p)),
+      board.map((p) => pinName(ctx, p)),
+    ),
+    why: m.ioWhy(io.def.label, limit),
+    fix: m.ioFix(catalogName(DRIVER), io.def.label, ch, motor.def.label),
     estimate: Boolean(limit?.estimate),
   };
 }
@@ -68,15 +70,17 @@ function onSupply(
   const outside = supplies.some(isLive)
     ? undefined
     : live.find((s) => !isBoardSupply(s));
+  const m = msgs(ctx);
   const why = outside
-    ? `A motor can draw ${draw ? `up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA` : "a lot of current"} when it stalls, all from ${pinName(ctx, outside)}, and its noise can reset the board.`
-    : draw
-      ? `A motor can draw up to ${about(Boolean(draw.estimate))}${ma(draw.value)} mA when it stalls — far more than the board can supply — and its electrical noise can reset the board.`
-      : "A motor can draw far more current than the board can supply, and its electrical noise can reset the board.";
+    ? m.supplyWhyFrom(pinName(ctx, outside), draw)
+    : m.supplyWhy(draw);
   return {
-    what: `${joinList(motors.map((p) => pinName(ctx, p)))} ${motors.length > 1 ? "are" : "is"} wired straight to ${joinList(supplies.map((p) => pinName(ctx, p)))}.`,
+    what: m.wiredStraight(
+      motors.map((p) => pinName(ctx, p)),
+      supplies.map((p) => pinName(ctx, p)),
+    ),
     why,
-    fix: `Drive it through a motor driver (${catalogName(DRIVER).replace(/ motor driver$/, "")}) powered from a battery.`,
+    fix: m.supplyFix(catalogName(DRIVER).replace(/ motor driver$/, "")),
     estimate: Boolean(draw?.estimate),
   };
 }
@@ -99,13 +103,17 @@ function outputOnSignal(
 ): Pick<Warning, "what" | "why" | "fix" | "estimate"> {
   const sig = signals[0];
   const input = inputFor(ctx, out);
+  const m = msgs(ctx);
   const fix =
     sig.def.kind === "io" && input
-      ? `Wire ${sig.def.label} → ${input} to control the motor, and ${out.def.label} only to a motor terminal.`
-      : `Wire ${out.def.label} only to a motor terminal, and drive ${pinName(ctx, sig)} from a board pin.`;
+      ? m.outputFixInput(sig.def.label, input, out.def.label)
+      : m.outputFix(out.def.label, pinName(ctx, sig));
   return {
-    what: `${pinName(ctx, out)}, a motor output, is wired to ${joinList(signals.map((p) => pinName(ctx, p)))}.`,
-    why: `${out.def.label} carries motor power from the driver's supply, which may damage ${sig.def.label} or the whole ${partName(ctx, sig.ref.part)}.`,
+    what: m.outputWhat(
+      pinName(ctx, out),
+      signals.map((p) => pinName(ctx, p)),
+    ),
+    why: m.outputWhy(out.def.label, sig.def.label, partName(ctx, sig.ref.part)),
     fix,
     estimate: false,
   };

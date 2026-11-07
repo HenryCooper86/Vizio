@@ -86,7 +86,8 @@ function roundRuntime(minutes: number): number {
 export function powerBudget(design: Design): SupplyBlock[] {
   const nets = buildNets(design);
   const power: PowerState = analyzePower(design, nets);
-  const ctx: RuleContext = { design, nets, power };
+  // Only the rules' helpers are used here, not their words.
+  const ctx: RuleContext = { design, nets, power, lang: "en" };
 
   const infos = new Map<string, Info>();
   for (const placed of design.parts) {

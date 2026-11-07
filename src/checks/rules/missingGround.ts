@@ -5,6 +5,8 @@
 // with a live supply: that's a short, which rule 3 reports, and joining
 // grounds would only spread it.
 
+import { pick } from "../../i18n/LangProvider";
+import { missingGroundMessages } from "../../i18n/checks/missingGround";
 import type { PinKind } from "../../parts/types";
 import type { Net } from "../nets";
 import { pinKey } from "../nets";
@@ -69,6 +71,7 @@ export const missingGround: Rule = (ctx) => {
   }
 
   const out: Warning[] = [];
+  const m = pick(missingGroundMessages, ctx.lang);
   for (const { a, b, wires } of pairs.values()) {
     const ga = groundsOf(ctx, netOfPin, a);
     const gb = groundsOf(ctx, netOfPin, b);
@@ -80,9 +83,9 @@ export const missingGround: Rule = (ctx) => {
       id: warningId("missing-ground", [a, b]),
       rule: "missing-ground",
       severity: "problem",
-      what: `${an} and ${bn} share a signal wire but no ground.`,
-      why: "A signal is measured against ground, so without a shared ground the parts can't read each other and may act at random.",
-      fix: `Connect a GND pin on ${an} to a GND pin on ${bn}.`,
+      what: m.what(an, bn),
+      why: m.why,
+      fix: m.fix(an, bn),
       parts: [a, b],
       wires: [...wires],
       estimate: false,

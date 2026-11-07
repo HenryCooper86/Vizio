@@ -17,6 +17,8 @@
 // camera board's GMSL sockets) can carry only that much to the part on its
 // cable, whatever the shared budget behind it.
 
+import { pick } from "../../i18n/LangProvider";
+import { tooMuchCurrentMessages } from "../../i18n/checks/tooMuchCurrent";
 import { getPart } from "../../parts/catalog";
 import type { Figure, PinDef } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
@@ -24,20 +26,19 @@ import { pinKey } from "../nets";
 import { motorOnSupply } from "./motorOnPin";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  about,
-  batteriesFor,
-  joinList,
+  batteryNames,
   labelOn,
-  ma,
   partName,
   partsOf,
   pinName,
   pinsOfPart,
+  textOf,
   tieGroup,
   tiePinName,
-  volts,
   warningId,
 } from "./shared";
+
+const msgs = (ctx: RuleContext) => pick(tooMuchCurrentMessages, ctx.lang);
 
 /** Live sources, counting tied pins on one part (the Pi's two 5V) once. */
 function distinctSources(ctx: RuleContext, sources: NetPin[]): NetPin[] {
@@ -93,7 +94,7 @@ function feedFix(
   const ground = pinsOfPart(ctx, feed.ref.part).find(
     (p) => !p.port && p.kind === "ground",
   );
-  const [battery] = batteriesFor(
+  const [pack] = batteryNames(
     tightest(
       [...loads.map((p) => p.def.minInVolts), feed.def.minInVolts],
       "min",
@@ -104,18 +105,16 @@ function feedFix(
     ),
     total,
   );
-  const pack = battery?.replace(/^the /, "");
   const names = [...new Set(loads.map((p) => partName(ctx, p.ref.part)))];
-  const who =
-    names.length > 2
-      ? `these ${names.length} parts get their`
-      : `${joinList(names)} ${names.length > 1 ? "get their" : "gets its"}`;
-  const wire = `Wire ${pinName(ctx, feed)}${ground ? ` and ${ground.label}` : ""}`;
-  const to = pack
-    ? `to a ${pack} instead`
-    : `to a supply that can give at least ${about(drawEst)}${ma(total)} mA`;
   return {
-    text: `${wire} ${to}; ${who} power through ${feed.def.label}.`,
+    text: msgs(ctx).feedFix({
+      feed: pinName(ctx, feed),
+      ground: ground?.label,
+      pack,
+      total: { value: total, estimate: drawEst },
+      parts: names,
+      via: feed.def.label,
+    }),
     part: feed.ref.part,
   };
 }
@@ -134,7 +133,10 @@ function handoverFix(ctx: RuleContext, src: NetPin): string | undefined {
   const placed = ctx.design.parts.find((p) => p.id === src.ref.part);
   const port = getPart(placed?.type ?? "")?.ports?.find((q) => q.id === portId);
   if (!port) return undefined;
-  return `Plug a ${volts(src.def.volts.value)} V supply into ${labelOn(ctx, src.ref.part, port.label)}.`;
+  return msgs(ctx).handoverFix(
+    src.def.volts.value,
+    labelOn(ctx, src.ref.part, textOf(ctx, src.ref.part).port(port.id)),
+  );
 }
 
 /**
@@ -241,7 +243,11 @@ function plugFix(
   );
   if (!socket) return undefined;
   return {
-    text: `Plug a ${volts(v.value)} V supply that can give at least ${about(drawEst)}${ma(total)} mA into ${labelOn(ctx, far.part, socket.label)} instead.`,
+    text: msgs(ctx).plugFix(
+      v.value,
+      { value: total, estimate: drawEst },
+      labelOn(ctx, far.part, textOf(ctx, far.part).port(socket.id)),
+    ),
     part: far.part,
   };
 }
@@ -272,10 +278,13 @@ function socketLimits(ctx: RuleContext): Warning[] {
           (q) => q.id === near.port,
         );
         if (!socket) continue;
-        const kind = socket.socketNoun?.kind ?? socket.label;
-        const noun = socket.socketNoun?.takes ?? "part";
+        // In the maker's language: the port's socket noun, else its label.
+        const text = textOf(ctx, near.part);
+        const noun = text.socketNoun(socket.id);
+        const kind = noun?.kind ?? text.port(socket.id);
         const drawEst = Boolean(draw.estimate);
         const limitEst = Boolean(limit.estimate);
+        const m = msgs(ctx);
         out.push({
           id: warningId("too-much-current", [
             pinKey({ part: near.part, pin: pin.id }),
@@ -283,9 +292,13 @@ function socketLimits(ctx: RuleContext): Warning[] {
           ]),
           rule: "too-much-current",
           severity: "problem",
-          what: `${partName(ctx, far.part)} can draw up to ${about(drawEst)}${ma(draw.value)} mA through ${labelOn(ctx, near.part, socket.label)}, more than one socket can carry.`,
-          why: `Each ${kind} socket carries at most ${about(limitEst)}${ma(limit.value)} mA.`,
-          fix: `Use a ${kind} ${noun} that draws ${about(limitEst)}${ma(limit.value)} mA or less.`,
+          what: m.socketWhat(
+            partName(ctx, far.part),
+            draw,
+            labelOn(ctx, near.part, text.port(socket.id)),
+          ),
+          why: m.socketWhy(kind, limit),
+          fix: m.socketFix(kind, noun?.takes, limit),
           parts: [far.part, near.part],
           wires: [c.id],
           estimate: drawEst || limitEst,
@@ -320,34 +333,19 @@ export const tooMuchCurrent: Rule = (ctx) => {
     // The rails whose loads are counted here too: "its 3.3V" on the source's
     // own board, otherwise by their part's name.
     const own = fed.every((f) => f.rail.ref.part === src.ref.part);
-    const railLabels = joinList(
-      fed.map((f) =>
-        own
-          ? f.rail.def.label
-          : labelOn(ctx, f.rail.ref.part, f.rail.def.label),
-      ),
+    const rails = fed.map((f) =>
+      own ? f.rail.def.label : labelOn(ctx, f.rail.ref.part, f.rail.def.label),
     );
-    // A count of parts takes in the loads on those rails, so it names them
-    // too: "3 parts on uno's 5V and 3.3V".
-    const railNames = fed.length ? ` and ${railLabels}` : "";
-    const who =
-      loads.length > 2
-        ? `${loads.length} parts on ${srcName}${railNames}`
-        : joinList(loads.map((p) => tiePinName(ctx, p)));
-    const when =
-      loads.length > 1
-        ? " together"
-        : isMotor(loads[0])
-          ? " when it stalls"
-          : "";
-    const what =
-      loads.length > 2
-        ? `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${!fed.length ? "it" : own ? `its ${src.def.label}` : srcName} can supply.`
-        : `${who} can draw up to ${about(drawEst)}${ma(total)} mA${when}, more than ${srcName} can supply.`;
-    // The rails made from this one, whose loads are counted here too.
-    const fedText = fed.length
-      ? `including what ${own ? "its " : ""}${railLabels} ${fed.length > 1 ? "give" : "gives"} out, `
-      : "";
+    const m = msgs(ctx);
+    const what = m.what({
+      source: srcName,
+      sourceLabel: src.def.label,
+      loads: loads.map((p) => tiePinName(ctx, p)),
+      rails,
+      ownRails: own,
+      stalls: loads.length === 1 && isMotor(loads[0]),
+      total: { value: total, estimate: drawEst },
+    });
     // Move the fewest, heaviest loads to their own supply, until what stays
     // fits the budget. Loads fed through a cable get the fix on their feed.
     // A rail's stand-in isn't a part to move: its own warning has the fix.
@@ -371,8 +369,8 @@ export const tooMuchCurrent: Rule = (ctx) => {
     );
     const join = ground
       ? labelOn(ctx, src.ref.part, ground.label)
-      : `${partName(ctx, src.ref.part)}'s ground`;
-    const [battery] = batteriesFor(
+      : m.groundOf(partName(ctx, src.ref.part));
+    const [pack] = batteryNames(
       tightest(
         moved.map((p) => p.def.minInVolts),
         "min",
@@ -384,16 +382,9 @@ export const tooMuchCurrent: Rule = (ctx) => {
       need,
     );
     const names = [...new Set(moved.map((p) => partName(ctx, p.ref.part)))];
-    const whom =
-      names.length > 2
-        ? `these ${names.length} parts from their`
-        : `${joinList(names)} from ${names.length > 1 ? "their" : "its"}`;
-    const pack = battery?.replace(/^the /, "");
     // Suggesting more of the battery that's already overloaded: say "a
     // second" one, and tell its − apart from the first pack's.
     const again = pack !== undefined && pack === getPart(src.partType)?.name;
-    const movedNames =
-      names.length > 2 ? `these ${names.length} parts` : joinList(names);
     const named =
       plugFix(ctx, src, loads, total, drawEst) ??
       feedFix(ctx, net, loads, total, drawEst);
@@ -402,10 +393,10 @@ export const tooMuchCurrent: Rule = (ctx) => {
       handover ??
       named?.text ??
       (!pack
-        ? `Power ${whom} own supply that can give at least ${about(needEst)}${ma(need)} mA, and join its ground to ${join}.`
+        ? m.ownSupplyFix(names, { value: need, estimate: needEst }, join)
         : again
-          ? `Power ${movedNames} from a second ${pack}, and wire the new pack's − to ${join}.`
-          : `Power ${whom} own ${pack}, and wire the battery's − to ${join}.`);
+          ? m.secondPackFix(names, pack, join)
+          : m.ownPackFix(names, pack, join));
 
     out.push({
       id: warningId(
@@ -415,7 +406,14 @@ export const tooMuchCurrent: Rule = (ctx) => {
       rule: "too-much-current",
       severity: "problem",
       what,
-      why: `${srcName} can supply ${budgetEst ? "about " : "only "}${ma(budget.value)} mA, ${fedText}and drawing more ${estimate ? "may" : "can"} make parts reset or damage ${partName(ctx, src.ref.part)}.`,
+      why: m.why({
+        source: srcName,
+        budget,
+        rails,
+        ownRails: own,
+        may: estimate,
+        board: partName(ctx, src.ref.part),
+      }),
       fix,
       parts: [
         ...new Set([

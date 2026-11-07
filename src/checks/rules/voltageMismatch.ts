@@ -4,6 +4,8 @@
 // (R20). Two board pins wired together have no known direction, so a 5 V board
 // pin on another board's 3.3 V pin gets a "may" warning (I1).
 
+import { pick } from "../../i18n/LangProvider";
+import { voltageMismatchMessages } from "../../i18n/checks/voltageMismatch";
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
@@ -11,13 +13,12 @@ import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
   catalogName,
-  joinList,
   partName,
   partsOf,
   pinName,
   swappedShifter,
-  volts,
   warningId,
+  words,
 } from "./shared";
 
 // The top of the 3.3 V logic range: "VIH High-level input voltage … max
@@ -108,8 +109,10 @@ function shifterChannels(): number {
     : 0;
 }
 
-const levelText = (lv: number | undefined) =>
-  lv === undefined ? "the lower supply" : `${volts(lv)} V`;
+const msgs = (ctx: RuleContext) => pick(voltageMismatchMessages, ctx.lang);
+// The English decides which fix fits 160 characters, so every language
+// names the same pins.
+const EN = voltageMismatchMessages.en;
 
 /**
  * The level shifter between the source and its victims, one channel each:
@@ -126,63 +129,43 @@ function shifterFix(ctx: RuleContext, src: Source, victims: NetPin[]): string {
     const lv = levelOf(p);
     groups.set(lv, [...(groups.get(lv) ?? []), p]);
   }
-  if (groups.size > 1) return perLevelFix(src, groups);
+  if (groups.size > 1) return perLevelFix(ctx, src, groups);
   const lv = levelOf(victims[0]);
   const from = src.pin.def.label;
-  const rails = `with HV on ${volts(src.volts)} V and LV on ${levelText(lv)}`;
-  const shifter = `Put the ${catalogName(SHIFTER)} between them`;
+  const shifter = catalogName(SHIFTER);
+  const m = msgs(ctx);
   if (victims.length === 1)
-    return `${shifter}: ${from} → HV1 and LV1 → ${victims[0].def.label}, ${rails}.`;
+    return m.shifterOne(shifter, from, victims[0].def.label, src.volts, lv);
   const n = victims.length;
   const channels = shifterChannels();
-  const hv = n === 2 ? "HV1 and HV2" : `HV1–HV${n}`;
-  const lvs = joinList(victims.map((p, i) => `LV${i + 1} → ${p.def.label}`));
-  const named = `${shifter}: ${from} → ${hv}, ${lvs}, ${rails}.`;
+  const to = victims.map((p) => p.def.label);
+  const named = EN.shifterNamed(shifter, from, to, src.volts, lv);
   return n <= channels && named.length <= 160
-    ? named
-    : `${shifter}, one channel per pin: ${from} → HV and the pin → LV, ${rails}.`;
+    ? m.shifterNamed(shifter, from, to, src.volts, lv)
+    : m.shifterPerPin(shifter, from, src.volts, lv);
 }
 
 /** One shifter per victim level, each pin named while it fits 160 characters. */
 function perLevelFix(
+  ctx: RuleContext,
   src: Source,
   groups: Map<number | undefined, NetPin[]>,
 ): string {
   const from = src.pin.def.label;
+  const shifter = catalogName(SHIFTER);
   const order = [...groups.keys()].sort(
     (a, b) => (b ?? -Infinity) - (a ?? -Infinity),
   );
-  const head = `Put one ${catalogName(SHIFTER)} per level, each with HV on ${volts(src.volts)} V`;
-  const named = `${head}: ${order
-    .map(
-      (lv) =>
-        `LV on ${levelText(lv)} for ${joinList(groups.get(lv)!.map((p) => p.def.label))}`,
-    )
-    .join(", ")}; ${from} → HV, each pin → LV.`;
+  const levels = order.map((lv) => ({
+    level: lv,
+    pins: groups.get(lv)!.map((p) => p.def.label),
+  }));
+  const named = EN.perLevelNamed(shifter, from, src.volts, levels);
   const fits = order.every((lv) => groups.get(lv)!.length <= shifterChannels());
+  const m = msgs(ctx);
   return fits && named.length <= 160
-    ? named
-    : `${head} and LV on that level (${joinList(order.map(levelText), "or")}), one channel per pin: ${from} → HV and the pin → LV.`;
-}
-
-/** "Arduino Uno R3's", "Test parts'". */
-const owner = (name: string) => `${name}${name.endsWith("s") ? "'" : "'s"}`;
-
-/**
- * "ESP32 DevKitC's pins can't take 5 V, and RDK X3 Module's may not": the
- * boards whose limit is firm, then those whose limit is an estimate (B43).
- */
-function boardsCant(firm: string[], est: string[], v: string): string {
-  // Three or more boards are named in `what`; here they are "these boards".
-  if (firm.length + est.length > 2) {
-    if (!est.length) return `these boards' pins can't take ${v}`;
-    if (!firm.length) return `these boards' pins may not take ${v}`;
-    return `some of these boards' pins can't take ${v}, and the rest may not`;
-  }
-  const list = (names: string[]) => joinList(names.map(owner));
-  if (!est.length) return `${list(firm)} pins can't take ${v}`;
-  if (!firm.length) return `${list(est)} pins may not take ${v}`;
-  return `${list(firm)} pins can't take ${v}, and ${list(est)} may not`;
+    ? m.perLevelNamed(shifter, from, src.volts, levels)
+    : m.perLevel(shifter, from, src.volts, order);
 }
 
 /**
@@ -210,7 +193,7 @@ function boardToBoard(
         p.ref.part !== src.pin.ref.part &&
         src.volts > limitOf(ctx, p).volts,
     );
-    const v = `${src.estimate ? "about " : ""}${volts(src.volts)} V`;
+    const level = { value: src.volts, estimate: src.estimate };
     const boards = (estimate: boolean) => [
       ...new Set(
         victims
@@ -221,14 +204,11 @@ function boardToBoard(
     const all = [...new Set(victims.map((p) => partName(ctx, p.ref.part)))];
     // One or two victim pins are named; three or more, the boards they are
     // on, at most three by name, so the copy stays within 160 characters.
+    const m = msgs(ctx);
     const to =
       victims.length < 3
-        ? joinList(victims.map((p) => pinName(ctx, p)))
-        : `pins on ${
-            all.length <= 3
-              ? joinList(all)
-              : `${all.slice(0, 2).join(", ")} and ${all.length - 2} other boards`
-          }`;
+        ? words(ctx).list(victims.map((p) => pinName(ctx, p)))
+        : m.pinsOnBoards(all);
     const limitEstimate = victims.some((p) => limitOf(ctx, p).estimate);
     return {
       id: warningId(
@@ -237,9 +217,8 @@ function boardToBoard(
       ),
       rule: "voltage-mismatch",
       severity: "problem",
-      // The boards are named already: more than one is "both boards".
-      what: `If ${pinName(ctx, src.pin)} sends signals to ${to}, its ${v} level may damage ${all.length === 1 ? all[0] : all.length === 2 ? "both boards" : "these boards"}.`,
-      why: `${victims.length > 1 ? "Any of these pins" : "Either pin"} may be set as an output in code, and ${boardsCant(boards(false), boards(true), v)}.`,
+      what: m.boardWhat(pinName(ctx, src.pin), to, level, all),
+      why: m.boardWhy(victims.length > 1, boards(false), boards(true), level),
       fix: shifterFix(ctx, src, victims),
       parts: partsOf([src.pin, ...victims]),
       wires: [...net.wireIds],
@@ -281,19 +260,19 @@ export const voltageMismatch: Rule = (ctx) => {
     const limitEstimate = victims.some((p) => limitOf(ctx, p).estimate);
     const estimate = src.estimate || limitEstimate;
 
-    const about = src.estimate ? "about " : "";
-    const v = `${about}${volts(src.volts)} V`;
+    const level = { value: src.volts, estimate: src.estimate };
     const victim = victims[0];
-    const victimNames = joinList(victims.map((p) => pinName(ctx, p)));
+    const m = msgs(ctx);
 
     // B43: firm and estimated victims in two clauses.
     const firm = victims.filter((p) => !limitOf(ctx, p).estimate);
     const est = victims.filter((p) => limitOf(ctx, p).estimate);
-    const names = (ps: NetPin[]) => joinList(ps.map((p) => pinName(ctx, p)));
+    const names = (ps: NetPin[]) => ps.map((p) => pinName(ctx, p));
+    const source = pinName(ctx, src.pin);
     const what =
       firm.length && est.length
-        ? `${pinName(ctx, src.pin)} sends ${v} into ${names(firm)}, which can't take ${v}, and ${names(est)}, which may not.`
-        : `${pinName(ctx, src.pin)} sends ${v} into ${victimNames}, which ${limitEstimate ? "may not" : "can't"} take ${v}.`;
+        ? m.sendsMixed(source, level, names(firm), names(est))
+        : m.sends(source, level, names(victims), limitEstimate);
     const fix = shifterFix(ctx, src, victims);
 
     out.push({
@@ -304,7 +283,11 @@ export const voltageMismatch: Rule = (ctx) => {
       rule: "voltage-mismatch",
       severity: "problem",
       what,
-      why: `Too much voltage ${src.estimate || !firm.length ? "may" : "can"} permanently damage ${victims.length > 1 ? "these pins" : victim.def.label}, or the whole ${joinList([...new Set(victims.map((p) => partName(ctx, p.ref.part)))])}.`,
+      why: m.why(
+        src.estimate || !firm.length,
+        victims.length > 1 ? undefined : victim.def.label,
+        [...new Set(victims.map((p) => partName(ctx, p.ref.part)))],
+      ),
       fix,
       parts: partsOf([src.pin, ...victims]),
       wires: [...net.wireIds],

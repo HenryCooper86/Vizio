@@ -1,6 +1,7 @@
 // Runs every warning rule over a design.
 
 import type { Design } from "../design/types";
+import type { Lang } from "../i18n/lang";
 import { analyzePower, buildNets } from "./nets";
 import { missingGround } from "./rules/missingGround";
 import { motorOnPin } from "./rules/motorOnPin";
@@ -31,10 +32,14 @@ export const RULES: Rule[] = [
 
 const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
 
-/** Problems first, then todos; within each, by rule order (1–9), then id. */
-export function runChecks(d: Design): Warning[] {
+/**
+ * Problems first, then todos; within each, by rule order (1–9), then id. The
+ * words are in `lang`; which warnings fire, and everything but their words,
+ * is the same in every language.
+ */
+export function runChecks(d: Design, lang: Lang = "en"): Warning[] {
   const nets = buildNets(d);
-  const ctx = { design: d, nets, power: analyzePower(d, nets) };
+  const ctx = { design: d, nets, power: analyzePower(d, nets), lang };
   return RULES.flatMap((rule) => rule(ctx)).sort(
     (a, b) =>
       Number(a.severity === "todo") - Number(b.severity === "todo") ||
