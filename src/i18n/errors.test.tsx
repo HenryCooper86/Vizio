@@ -58,7 +58,7 @@ describe("Chinese wording", () => {
 describe("limit and summary notices", () => {
   it("the part cap notice is Chinese in a Chinese app", async () => {
     zh(<App initial={withParts(obstacleCar())} store={{ saveDesign: () => ({ ok: true }) }} {...noHash} />);
-    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    const lib = screen.getByRole("complementary", { name: "元件库" });
     await userEvent.click(within(lib).getByRole("button", { name: /Arduino Uno R3/ }));
     expect(screen.getByText(`这个设计已达到 ${MAX_PARTS} 个元件的上限。`)).toBeInTheDocument();
     expect(screen.queryByText(PARTS_LIMIT_MESSAGE)).toBeNull();

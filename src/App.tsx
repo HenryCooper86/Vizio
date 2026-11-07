@@ -515,7 +515,7 @@ export default function App({
         />
         {drawer && <div className="scrim" onClick={closeDrawer} aria-hidden />}
         <main className="main">
-          <section className="diagram" aria-label="Wiring diagram">
+          <section className="diagram" aria-label={ui.diagram.region}>
             <Diagram
               design={d.design}
               warnings={warnings}

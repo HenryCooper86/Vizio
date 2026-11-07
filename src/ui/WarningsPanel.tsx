@@ -6,15 +6,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
 import type { Cable } from "../design/types";
+import type { Lang } from "../i18n/lang";
+import { UI, useUi } from "../i18n/ui";
 import type { Selection } from "./useDesign";
 
-export const WARNINGS_FOOTER = "These checks catch common mistakes. They don't guarantee a design is safe.";
+export const WARNINGS_FOOTER = UI.en.warnings.footer;
 
-const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
-
-export function badgeText(problems: number, todos: number): string {
-  if (problems > 0) return `${plural(problems, "problem")}${todos ? ` · ${todos} to finish` : ""}`;
-  return todos ? `${todos} to finish` : "No problems";
+export function badgeText(problems: number, todos: number, lang: Lang = "en"): string {
+  return UI[lang].warnings.badge(problems, todos);
 }
 
 type Props = {
@@ -25,6 +24,7 @@ type Props = {
 };
 
 export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props) {
+  const ui = useUi();
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const badge = useRef<HTMLButtonElement>(null);
@@ -68,12 +68,12 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
         onClick={() => (open ? close() : setOpen(true))}
       >
         {problems > 0 && <span aria-hidden>⚠ </span>}
-        {badgeText(problems, todos)}
+        {ui.warnings.badge(problems, todos)}
       </button>
       {open && (
-        <section id={listId} className="warn-list" aria-label="Warnings">
+        <section id={listId} className="warn-list" aria-label={ui.warnings.region}>
           {calm ? (
-            <p className="warn-none">No problems found.</p>
+            <p className="warn-none">{ui.warnings.none}</p>
           ) : (
             <ul>
               {warnings.map((w) => (
@@ -84,16 +84,19 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
                     aria-pressed={w.id === activeId}
                     onClick={() => pick(w)}
                   >
-                    {w.severity === "todo" && <span className="warn-tag">To finish</span>}
+                    {w.severity === "todo" && <span className="warn-tag">{ui.warnings.toFinish}</span>}
                     <strong>{w.what}</strong>
                     <span>{w.why}</span>
-                    <span>Fix: {w.fix}</span>
+                    <span>
+                      {ui.warnings.fix}
+                      {w.fix}
+                    </span>
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <p className="warn-footer">{WARNINGS_FOOTER}</p>
+          <p className="warn-footer">{ui.warnings.footer}</p>
         </section>
       )}
     </div>

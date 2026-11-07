@@ -2,12 +2,11 @@
 
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
+import { useUi } from "../i18n/ui";
 import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTable";
 import type { Selection } from "./useDesign";
 import { PHONE, useMedia } from "./useMedia";
 import { WIRE_STYLE } from "./WireView";
-
-const TYPE_WORD: Record<WireType, string> = { power: "Power", ground: "Ground", signal: "Signal" };
 
 /** A tiny line sample in the wire's color and dash, so type doesn't rely on color alone. */
 export function Swatch({ type }: { type: WireType }) {
@@ -20,6 +19,7 @@ export function Swatch({ type }: { type: WireType }) {
 }
 
 export function PinTable({ design, selection, onSelect }: { design: Design; selection: Selection; onSelect(s: Selection): void }) {
+  const ui = useUi();
   const phone = useMedia(PHONE);
   const rows = pinTable(design);
   const free = freePins(design);
@@ -33,7 +33,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
   return (
     <div className="pin-table">
       {rows.length === 0 ? (
-        <p className="panel-empty">No wires yet.</p>
+        <p className="panel-empty">{ui.pinTable.none}</p>
       ) : phone ? (
         // On a phone each wire is one entry: both ends, then its type.
         <ul className="pin-list">
@@ -51,7 +51,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
               ) : (
                 <span className="pin-tag">
                   <Swatch type={r.type} />
-                  {TYPE_WORD[r.type]}
+                  {ui.pinTable.typeWord[r.type]}
                 </span>
               )}
             </li>
@@ -61,9 +61,9 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
         <table>
           <thead>
             <tr>
-              <th scope="col">From</th>
-              <th scope="col">To</th>
-              <th scope="col">Type</th>
+              <th scope="col">{ui.pinTable.from}</th>
+              <th scope="col">{ui.pinTable.to}</th>
+              <th scope="col">{ui.pinTable.type}</th>
             </tr>
           </thead>
           <tbody>
@@ -83,7 +83,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
                 ) : (
                   <td className="type-cell">
                     <Swatch type={r.type} />
-                    {TYPE_WORD[r.type]}
+                    {ui.pinTable.typeWord[r.type]}
                   </td>
                 )}
               </tr>
@@ -93,7 +93,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
       )}
       {free.map((f) => (
         <p key={f.part} className="free-pins">
-          <strong>Free pins</strong> · {f.part}: {f.pins.length ? f.pins.join(", ") : "none"}
+          <strong>{ui.pinTable.freePins}</strong> · {ui.pinTable.freeOn(f.part, f.pins)}
         </p>
       ))}
     </div>

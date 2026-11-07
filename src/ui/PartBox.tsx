@@ -4,6 +4,9 @@
 // text is a React text node, so markup in a name shows as typed.
 
 import type { Design, PlacedPart } from "../design/types";
+import type { Lang } from "../i18n/lang";
+import { partText } from "../i18n/partText";
+import { UI } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
@@ -95,9 +98,14 @@ type Props = {
   warning?: boolean;
   interaction?: PinInteraction;
   usedPorts?: ReadonlySet<string>; // ids of this part's ports that have a cable
+  /** The language of port labels and spoken names; the layout never depends on it. */
+  lang?: Lang;
 };
 
-export function PartBox({ part, selected = false, highlighted = false, warning = false, interaction, usedPorts }: Props) {
+export function PartBox(props: Props) {
+  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en" } = props;
+  const ui = UI[lang];
+  const text = partText(lang, part.type);
   const def = getPart(part.type);
   const isBoard = def?.category === "Boards";
   const { width, height, pins, ports } = partBox(part);
@@ -169,7 +177,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
       {interaction && (
         // Keyboard way to select the part: its header is a button, before its pins.
         <rect data-part-select="" className="part-select" role="button" tabIndex={0}
-          aria-label={`${part.name}, select part`}
+          aria-label={ui.diagram.selectPart(part.name)}
           x={0} y={topH} width={width} height={headerH} rx={topH ? 0 : RADIUS}
           fill="transparent" stroke="none" />
       )}
@@ -231,7 +239,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
         const a11y = interaction && {
           tabIndex: tabStop === pos.pin ? 0 : -1,
           role: "button",
-          "aria-label": `${part.name}, pin ${label}`,
+          "aria-label": ui.pin.name(part.name, label),
           // Only the pin waiting for its other end is a pressed toggle.
           "aria-pressed": pending ? true : undefined,
         };
@@ -257,6 +265,9 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
       {ports.map((pos) => {
         const portDef = def?.ports?.find((p) => p.id === pos.port);
         if (!portDef) return null;
+        // The pill's width comes from the English label (layout.ts), so the
+        // diagram keeps its shape in every language; a longer label squeezes.
+        const portLabel = text.port(portDef.id);
         const empty = !usedPorts?.has(pos.port);
         // Like pins, the focus stop and role are screen-only; exports stay plain.
         const pending = interaction?.pendingPort === pos.port;
@@ -264,7 +275,7 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
         const a11y = interaction && {
           role: "button",
           tabIndex: 0,
-          "aria-label": `${portDef.label} port`,
+          "aria-label": ui.diagram.port(portLabel),
           "aria-pressed": pending ? true : undefined,
         };
         return (
@@ -283,8 +294,8 @@ export function PartBox({ part, selected = false, highlighted = false, warning =
               strokeWidth={pending || target ? 2 : 1.5} strokeDasharray={empty ? "3 2" : undefined} />
             <text x={pos.x} y={pos.y - PORT_PILL_H / 2 + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
               textAnchor="middle" fill={C.text} pointerEvents="none"
-              {...squeeze(portDef.label, SIDE_LABEL, pillLabelMax(pos.w))}>
-              {portDef.label}
+              {...squeeze(portLabel, SIDE_LABEL, pillLabelMax(pos.w))}>
+              {portLabel}
             </text>
           </g>
         );

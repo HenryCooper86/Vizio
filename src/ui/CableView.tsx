@@ -5,6 +5,10 @@
 
 import type { Cable, Design, PortRef } from "../design/types";
 import { cableName, findPort } from "../design/ports";
+import type { Lang } from "../i18n/lang";
+import { partText } from "../i18n/partText";
+import { UI } from "../i18n/ui";
+import { cableTypeFor } from "../parts/ports";
 import { portPoint, textWidth } from "./layout";
 import { FONT } from "./PartBox";
 import { PORT_LOOK } from "./partLook";
@@ -20,13 +24,13 @@ type Point = { x: number; y: number };
 export type CableShape = { from: Point; to: Point; color: string; name: string; ariaLabel: string };
 
 /** "<part name> <port label>", as the maker reads it. */
-export function portName(d: Design, ref: PortRef): string {
+export function portName(d: Design, ref: PortRef, lang: Lang = "en"): string {
   const end = findPort(d, ref);
-  return end ? `${end.part.name} ${end.port.label}` : ref.port;
+  return end ? `${end.part.name} ${partText(lang, end.part.type).port(end.port.id)}` : ref.port;
 }
 
 /** A cable's shape in the design, or null when either end no longer exists. */
-export function cableShape(d: Design, cable: Cable): CableShape | null {
+export function cableShape(d: Design, cable: Cable, lang: Lang = "en"): CableShape | null {
   const from = portPoint(d, cable.a);
   const to = portPoint(d, cable.b);
   const a = findPort(d, cable.a);
@@ -36,8 +40,9 @@ export function cableShape(d: Design, cable: Cable): CableShape | null {
     from,
     to,
     color: PORT_LOOK[a.port.type].color,
-    name: cableName(d, cable.a, cable.b),
-    ariaLabel: `Cable: ${portName(d, cable.a)} to ${portName(d, cable.b)}`,
+    // A cable type's name stays as printed; with no type it is just "a cable".
+    name: cableTypeFor(a.port.type, b.port.type) ? cableName(d, cable.a, cable.b) : UI[lang].diagram.cableFallback,
+    ariaLabel: UI[lang].diagram.cable(portName(d, cable.a, lang), portName(d, cable.b, lang)),
   };
 }
 

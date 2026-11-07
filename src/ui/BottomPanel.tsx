@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { Design } from "../design/types";
+import { useUi, type UiMessages } from "../i18n/ui";
 import type { Currency } from "../parts/types";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";
@@ -40,13 +41,14 @@ type Props = {
 };
 
 type Tab = "pins" | "parts" | "power";
-const TABS: { id: Tab; label: string }[] = [
-  { id: "pins", label: "Pin table" },
-  { id: "parts", label: "Parts list" },
-  { id: "power", label: "Power" },
+const TABS: { id: Tab; label: (ui: UiMessages) => string }[] = [
+  { id: "pins", label: (ui) => ui.panel.pinTable },
+  { id: "parts", label: (ui) => ui.panel.partsList },
+  { id: "power", label: (ui) => ui.panel.power },
 ];
 
 export function BottomPanel(p: Props) {
+  const ui = useUi();
   const [tab, setTab] = useState<Tab>("pins");
   const [height, setHeight] = useState(loadHeight);
   const [wide, setWide] = useState(() => window.innerWidth > WIDE);
@@ -118,12 +120,12 @@ export function BottomPanel(p: Props) {
   const power = <PowerBudget design={p.design} />;
 
   return (
-    <section className="bottom-panel" aria-label="Pin table, parts list and power" style={{ height }}>
+    <section className="bottom-panel" aria-label={ui.panel.region} style={{ height }}>
       <div
         className="panel-handle"
         role="separator"
         aria-orientation="horizontal"
-        aria-label="Resize panel"
+        aria-label={ui.panel.resize}
         aria-valuemin={MIN}
         aria-valuemax={maxHeight()}
         aria-valuenow={height}
@@ -136,22 +138,22 @@ export function BottomPanel(p: Props) {
       />
       {wide ? (
         <div className="panel-cols">
-          <section aria-label="Pin table" data-tour="pin-table">
-            <h2 className="panel-title">Pin table</h2>
+          <section aria-label={ui.panel.pinTable} data-tour="pin-table">
+            <h2 className="panel-title">{ui.panel.pinTable}</h2>
             {pins}
           </section>
-          <section aria-label="Parts list">
-            <h2 className="panel-title">Parts list</h2>
+          <section aria-label={ui.panel.partsList}>
+            <h2 className="panel-title">{ui.panel.partsList}</h2>
             {parts}
           </section>
-          <section aria-label="Power">
-            <h2 className="panel-title">Power</h2>
+          <section aria-label={ui.panel.power}>
+            <h2 className="panel-title">{ui.panel.power}</h2>
             {power}
           </section>
         </div>
       ) : (
         <>
-          <div role="tablist" aria-label="Bottom panel" className="panel-tabs" onKeyDown={onTabKey}>
+          <div role="tablist" aria-label={ui.panel.tabs} className="panel-tabs" onKeyDown={onTabKey}>
             {TABS.map((t) => (
               <button
                 key={t.id}
@@ -164,7 +166,7 @@ export function BottomPanel(p: Props) {
                 tabIndex={tab === t.id ? 0 : -1}
                 onClick={() => setTab(t.id)}
               >
-                {t.label}
+                {t.label(ui)}
               </button>
             ))}
           </div>

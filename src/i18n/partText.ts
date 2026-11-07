@@ -1,0 +1,79 @@
+// A part's descriptive text in the maker's language, for the UI and the
+// checks. English reads the PartDef as it is; Chinese reads parts.zh.ts and
+// falls back to the English for anything it lacks (a test-only part). Part
+// names, pin labels and port type labels are never here: they stay as printed.
+
+import { getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
+import type { Lang } from "./lang";
+import { CATEGORIES_ZH, PARTS_ZH } from "./parts.zh";
+
+export type PartText = {
+  description: string;
+  /** A setting's label and help; the setting id when the part has no such setting. */
+  setting(id: string): { label: string; help?: string };
+  /** A choice option's label; the value itself when there is none. */
+  option(settingId: string, value: string): string;
+  /** A port's label; the port id when the part has no such port. */
+  port(portId: string): string;
+  /** What kind of socket a port is and what plugs into it, for ports that have one. */
+  socketNoun(portId: string): { kind: string; takes: string } | undefined;
+  /** A pin's own to-do sentence ("{pins}" names the missing pins), if it has one. */
+  todoFix(pinId: string): string | undefined;
+  /** The name of the tie group whose first pin is `pinId`, if it has one. */
+  tieName(pinId: string): string | undefined;
+};
+
+/** Every pin the part can have: its pins at the defaults and with each single setting changed. */
+function allPins(def: PartDef): PinDef[] {
+  if (typeof def.pins !== "function") return def.pins;
+  const base = defaultSettings(def);
+  const out: PinDef[] = [...resolvePins(def, base)];
+  for (const s of def.settings ?? []) {
+    const values =
+      s.type === "boolean" ? [!s.default] : s.type === "choice" ? s.options.map((o) => o.value) : [s.min, s.max];
+    for (const v of values) out.push(...resolvePins(def, { ...base, [s.id]: v }));
+  }
+  return out;
+}
+
+function english(def: PartDef | undefined): PartText {
+  return {
+    description: def?.description ?? "",
+    setting(id) {
+      const s = def?.settings?.find((x) => x.id === id);
+      return s ? { label: s.label, help: s.help } : { label: id };
+    },
+    option(settingId, value) {
+      const s = def?.settings?.find((x) => x.id === settingId);
+      return (s?.type === "choice" && s.options.find((o) => o.value === value)?.label) || value;
+    },
+    port: (portId) => def?.ports?.find((p) => p.id === portId)?.label ?? portId,
+    socketNoun: (portId) => def?.ports?.find((p) => p.id === portId)?.socketNoun,
+    todoFix: (pinId) => (def ? allPins(def).find((p) => p.id === pinId && p.todoFix)?.todoFix : undefined),
+    tieName: (pinId) => def?.tieNames?.[pinId],
+  };
+}
+
+export function partText(lang: Lang, partId: string): PartText {
+  const en = english(getPart(partId));
+  const zh = lang === "zh" ? PARTS_ZH[partId] : undefined;
+  if (!zh) return en;
+  return {
+    description: zh.description,
+    setting(id) {
+      const s = zh.settings?.[id];
+      return s ? { label: s.label, help: s.help } : en.setting(id);
+    },
+    option: (settingId, value) => zh.settings?.[settingId]?.options?.[value] ?? en.option(settingId, value),
+    port: (portId) => zh.ports?.[portId] ?? en.port(portId),
+    socketNoun: (portId) => zh.socketNouns?.[portId] ?? en.socketNoun(portId),
+    todoFix: (pinId) => zh.todoFix?.[pinId] ?? en.todoFix(pinId),
+    tieName: (pinId) => zh.tieNames?.[pinId] ?? en.tieName(pinId),
+  };
+}
+
+/** A library category's name: the id itself in English. */
+export function categoryLabel(lang: Lang, c: Category): string {
+  return lang === "zh" ? CATEGORIES_ZH[c] : c;
+}

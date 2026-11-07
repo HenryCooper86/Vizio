@@ -6,7 +6,8 @@ import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
 import { errorText } from "../i18n/errors";
 import { useLang } from "../i18n/LangProvider";
-import { isShopUrl, SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
+import { useUi } from "../i18n/ui";
+import { isShopUrl, SEARCH_SHOP } from "../parts/shops";
 import type { Currency } from "../parts/types";
 import { ESTIMATE_FOOT, star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
@@ -28,19 +29,21 @@ type Props = {
 };
 
 function CurrencySwitch(p: { currency: Currency; onCurrency(c: Currency): void }) {
+  const ui = useUi();
   return (
-    <div className="currency-switch" role="group" aria-label="Currency">
+    <div className="currency-switch" role="group" aria-label={ui.partsList.currency}>
       <button type="button" aria-pressed={p.currency === "usd"} onClick={() => p.onCurrency("usd")}>
-        USD
+        {ui.partsList.usd}
       </button>
       <button type="button" aria-pressed={p.currency === "cny"} onClick={() => p.onCurrency("cny")}>
-        ¥ RMB
+        {ui.partsList.cny}
       </button>
     </div>
   );
 }
 
 export function PartsList({ design, readOnly, currency, onCurrency, onApply }: Props) {
+  const ui = useUi();
   const { rows, total } = partsList(design, currency);
   const latest = useRef(design);
   latest.current = design;
@@ -51,7 +54,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
     return (
       <>
         {switcher}
-        <p className="panel-empty">No parts yet.</p>
+        <p className="panel-empty">{ui.partsList.none}</p>
       </>
     );
   }
@@ -62,12 +65,12 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
       <table className="parts-table">
       <thead>
         <tr>
-          <th scope="col">Part</th>
-          <th scope="col" className="num">Qty</th>
-          <th scope="col" className="num">Unit (approx.)</th>
-          <th scope="col" className="num">Line (approx.)</th>
+          <th scope="col">{ui.partsList.part}</th>
+          <th scope="col" className="num">{ui.partsList.qty}</th>
+          <th scope="col" className="num">{ui.partsList.unit}</th>
+          <th scope="col" className="num">{ui.partsList.line}</th>
           <th scope="col">
-            <span className="sr-only">Buy</span>
+            <span className="sr-only">{ui.partsList.buy}</span>
           </th>
         </tr>
       </thead>
@@ -79,7 +82,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
       <tfoot>
         <tr>
           <th scope="row" colSpan={3}>
-            Total (approx.)
+            {ui.partsList.total}
           </th>
           <td className="num total">
             {fmt.format(total)}
@@ -102,6 +105,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ErrorCode | undefined>(undefined);
   const { lang } = useLang();
+  const ui = useUi();
   const run = (text: string) => {
     const d = p.getDesign();
     const r = setPrice(d, row.type, text, currency);
@@ -110,7 +114,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
     if (r.design !== d) p.onApply(r.design);
   };
   const draft = useDraft(run);
-  const name = `Unit price for ${row.name}`;
+  const name = ui.partsList.unitPrice(row.name);
   return (
     <tr>
       <th scope="row">{row.name}</th>
@@ -144,11 +148,11 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             <Star on={row.estimate} />
             {row.overridden && (
               <>
-                <span className="edited">edited</span>
+                <span className="edited">{ui.partsList.edited}</span>
                 <button
                   type="button"
                   className="link-btn"
-                  aria-label={`Reset price for ${row.name}`}
+                  aria-label={ui.partsList.resetPrice(row.name)}
                   // Keep focus in the field, so its blur doesn't commit the draft before Reset runs.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
@@ -156,7 +160,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
                     run("");
                   }}
                 >
-                  Reset
+                  {ui.partsList.reset}
                 </button>
               </>
             )}
@@ -167,7 +171,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             )}
           </>
         )}
-        {p.readOnly && row.overridden && <span className="edited">edited</span>}
+        {p.readOnly && row.overridden && <span className="edited">{ui.partsList.edited}</span>}
       </td>
       <td className="num">
         {fmt.format(row.line)}
@@ -179,10 +183,10 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             href={row.buy.url}
             target="_blank"
             rel="noopener noreferrer"
-            title={row.buy.shop === SEARCH_SHOP ? SEARCH_SIGN_IN_NOTE : undefined}
-            aria-label={`Buy ${row.name} on ${row.buy.shop} (opens in a new tab)`}
+            title={row.buy.shop === SEARCH_SHOP ? ui.partsList.signInNote : undefined}
+            aria-label={ui.partsList.buyOn(row.name, row.buy.shop)}
           >
-            Buy
+            {ui.partsList.buy}
           </a>
         )}
       </td>
@@ -191,10 +195,11 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
 }
 
 function Star({ on }: { on: boolean }) {
+  const ui = useUi();
   return on ? (
     <>
       <span aria-hidden>{star(true)}</span>
-      <span className="sr-only"> (estimate)</span>
+      <span className="sr-only">{ui.partsList.estimate}</span>
     </>
   ) : null;
 }

@@ -1,10 +1,17 @@
-// The words of the app's shell (top bar, menus, dialogs, banner, tutorial card,
-// wire hint) in both languages. English is moved verbatim from the components;
-// Chinese follows GLOSSARY.md. Numbers and names come in as parameters and are
-// never retyped. Task 4 adds the workspace part to the same interface.
+// The words of the app in both languages: the shell (top bar, menus, dialogs,
+// banner, tutorial card, wire hint) and the workspace (library, selection
+// cards, warnings panel chrome, bottom panels, diagram). English is moved
+// verbatim from the components; Chinese follows GLOSSARY.md. Numbers, part
+// names and pin labels come in as parameters and are never retyped.
 
-import type { Lang } from "./lang";
+import { SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
+import type { Capability } from "../parts/types";
+import type { WireType } from "../tables/pinTable";
+import { listZh, type Lang } from "./lang";
 import { useLang } from "./LangProvider";
+
+/** A connection being made starts and ends on two pins or two ports. */
+type EndKind = "pin" | "port";
 
 export interface UiMessages {
   topBar: {
@@ -96,7 +103,156 @@ export interface UiMessages {
     cancelWire: string;
     cancelCable: string;
   };
+  library: {
+    region: string;
+    search: string;
+    close: string;
+    noMatch(query: string): string;
+  };
+  /** The selection cards. */
+  card: {
+    part: string;
+    pin: string;
+    port: string;
+    wire: string;
+    cable: string;
+    close: string;
+    name: string;
+    duplicate: string;
+    delete: string;
+    yes: string;
+    no: string;
+    /** A number setting's field label with its unit. */
+    numberLabel(label: string, unit: string): string;
+    wires: string;
+    notConnected: string;
+    selectWire: string;
+    deleteWire: string;
+    /** "Select wire …" and "Delete wire …": `name` is a wire's toName or fromToName. */
+    selectWireName(name: string): string;
+    deleteWireName(name: string): string;
+    /** On a pin's card: the wire to the other end, shown and spoken. */
+    toText(other: string): string;
+    toName(other: string): string;
+    /** On a part's card: one of its pins, then the other end. */
+    fromToText(pin: string, other: string): string;
+    fromToName(pin: string, other: string): string;
+    pluggedInto(port: string): string;
+    empty: string;
+    cableGone: string;
+    wireTitle: Record<WireType, string>;
+  };
+  /** One plain line about a pin (describePin) and a pin's spoken name. */
+  pin: {
+    /** "Arduino Uno R3, pin D9". */
+    name(part: string, label: string): string;
+    ground: string;
+    power: string;
+    powerInput: string;
+    digital: string;
+    digitalInputOnly: string;
+    caps: Record<Capability, string | null>;
+    serialAny: { both: string; tx: string; rx: string };
+    signalInput: string;
+    signalOutput: string;
+    shifted: string;
+    motorOutput: string;
+    motorTerminal: string;
+    reserved: string;
+    follows(rail: string): string;
+    logic(volts: string): string;
+    tolerant5V: string;
+    /** Before an estimated figure. */
+    about: string;
+    /** Between the words of the line. */
+    sep: string;
+  };
+  warnings: {
+    badge(problems: number, todos: number): string;
+    region: string;
+    none: string;
+    toFinish: string;
+    /** Before a warning's fix. */
+    fix: string;
+    footer: string;
+  };
+  panel: {
+    region: string;
+    resize: string;
+    tabs: string;
+    pinTable: string;
+    partsList: string;
+    power: string;
+  };
+  pinTable: {
+    none: string;
+    from: string;
+    to: string;
+    type: string;
+    typeWord: Record<WireType, string>;
+    freePins: string;
+    /** After "Free pins ·": a part and its free pin labels. */
+    freeOn(part: string, pins: string[]): string;
+  };
+  partsList: {
+    currency: string;
+    usd: string;
+    cny: string;
+    none: string;
+    part: string;
+    qty: string;
+    unit: string;
+    line: string;
+    buy: string;
+    total: string;
+    unitPrice(name: string): string;
+    edited: string;
+    resetPrice(name: string): string;
+    reset: string;
+    buyOn(name: string, shop: string): string;
+    /** The tooltip of a Buy link that searches a shop. */
+    signInNote: string;
+    /** After a starred figure, for screen readers. */
+    estimate: string;
+  };
+  power: {
+    load: string;
+    typical: string;
+    peak: string;
+    total: string;
+    estimate: string;
+  };
+  diagram: {
+    region: string;
+    canvas: string;
+    empty: string;
+    mixed: string;
+    samePart: string;
+    busy: string;
+    alreadyConnected: string;
+    wireFailed: string;
+    cableFailed: string;
+    ambiguous: string;
+    covered: string;
+    cantTell: string;
+    cancelled(kind: EndKind): string;
+    chooseOther(kind: EndKind): string;
+    /** The hint for a wire or cable waiting by touch. */
+    waiting(part: string, label: string, kind: EndKind): string;
+    wireAdded(from: string, to: string): string;
+    cableAdded(from: string, to: string): string;
+    /** A part box's header button. */
+    selectPart(part: string): string;
+    /** A port pill. */
+    port(label: string): string;
+    /** A cable's spoken name. */
+    cable(from: string, to: string): string;
+    /** A cable with no cable type between its ports. */
+    cableFallback: string;
+  };
 }
+
+const plural = (n: number, one: string, many = one + "s") => `${n} ${n === 1 ? one : many}`;
 
 const en: UiMessages = {
   topBar: {
@@ -184,6 +340,146 @@ const en: UiMessages = {
     dismiss: "Dismiss",
     cancelWire: "Cancel wire",
     cancelCable: "Cancel cable",
+  },
+  library: {
+    region: "Parts library",
+    search: "Search parts",
+    close: "Close parts",
+    noMatch: (q) => `No parts match “${q}”.`,
+  },
+  card: {
+    part: "Part",
+    pin: "Pin",
+    port: "Port",
+    wire: "Wire",
+    cable: "Cable",
+    close: "Close",
+    name: "Name",
+    duplicate: "Duplicate",
+    delete: "Delete",
+    yes: "Yes",
+    no: "No",
+    numberLabel: (label, unit) => `${label} (${unit})`,
+    wires: "Wires",
+    notConnected: "Not connected.",
+    selectWire: "Select wire",
+    deleteWire: "Delete wire",
+    selectWireName: (n) => `Select wire ${n}`,
+    deleteWireName: (n) => `Delete wire ${n}`,
+    toText: (o) => `To ${o}`,
+    toName: (o) => `to ${o}`,
+    fromToText: (pin, o) => `${pin} → ${o}`,
+    fromToName: (pin, o) => `from ${pin} to ${o}`,
+    pluggedInto: (p) => `Plugged into ${p}`,
+    empty: "Empty",
+    cableGone: "This cable's other end is gone.",
+    wireTitle: { power: "Power wire", ground: "Ground wire", signal: "Signal wire" },
+  },
+  pin: {
+    name: (part, label) => `${part}, pin ${label}`,
+    ground: "ground",
+    power: "power",
+    powerInput: "power input",
+    digital: "digital",
+    digitalInputOnly: "digital input only",
+    caps: {
+      out: null, // implied by "digital"
+      pwm: "PWM",
+      analog: "analog input",
+      "i2c-sda": "I2C SDA",
+      "i2c-scl": "I2C SCL",
+      "uart-tx": "serial TX",
+      "uart-rx": "serial RX",
+    },
+    serialAny: { both: "serial TX/RX (any pin)", tx: "serial TX (any pin)", rx: "serial RX (any pin)" },
+    signalInput: "signal input",
+    signalOutput: "signal output",
+    shifted: "level-shifted signal",
+    motorOutput: "motor output",
+    motorTerminal: "motor terminal",
+    reserved: "reserved, not for wiring",
+    follows: (rail) => `logic level follows ${rail}`,
+    logic: (v) => `${v} logic`,
+    tolerant5V: "5 V tolerant",
+    about: "about ",
+    sep: ", ",
+  },
+  warnings: {
+    badge: (problems, todos) => {
+      if (problems > 0) return `${plural(problems, "problem")}${todos ? ` · ${todos} to finish` : ""}`;
+      return todos ? `${todos} to finish` : "No problems";
+    },
+    region: "Warnings",
+    none: "No problems found.",
+    toFinish: "To finish",
+    fix: "Fix: ",
+    footer: "These checks catch common mistakes. They don't guarantee a design is safe.",
+  },
+  panel: {
+    region: "Pin table, parts list and power",
+    resize: "Resize panel",
+    tabs: "Bottom panel",
+    pinTable: "Pin table",
+    partsList: "Parts list",
+    power: "Power",
+  },
+  pinTable: {
+    none: "No wires yet.",
+    from: "From",
+    to: "To",
+    type: "Type",
+    typeWord: { power: "Power", ground: "Ground", signal: "Signal" },
+    freePins: "Free pins",
+    freeOn: (part, pins) => `${part}: ${pins.length ? pins.join(", ") : "none"}`,
+  },
+  partsList: {
+    currency: "Currency",
+    usd: "USD",
+    cny: "¥ RMB",
+    none: "No parts yet.",
+    part: "Part",
+    qty: "Qty",
+    unit: "Unit (approx.)",
+    line: "Line (approx.)",
+    buy: "Buy",
+    total: "Total (approx.)",
+    unitPrice: (n) => `Unit price for ${n}`,
+    edited: "edited",
+    resetPrice: (n) => `Reset price for ${n}`,
+    reset: "Reset",
+    buyOn: (n, shop) => `Buy ${n} on ${shop} (opens in a new tab)`,
+    signInNote: SEARCH_SIGN_IN_NOTE,
+    estimate: " (estimate)",
+  },
+  power: {
+    load: "Load",
+    typical: "Typical (mA)",
+    peak: "Peak (mA)",
+    total: "Total",
+    estimate: " (estimate)",
+  },
+  diagram: {
+    region: "Wiring diagram",
+    canvas: "Parts and wires",
+    empty: "Add parts from the library on the left, then drag between pins to wire them.",
+    mixed: "Ports connect to ports, pins to pins.",
+    samePart: "A cable can't join two ports of the same part.",
+    busy: "That port already has a cable.",
+    alreadyConnected: "Those pins are already connected.",
+    wireFailed: "Couldn't add that wire.",
+    cableFailed: "Couldn't add that cable.",
+    ambiguous: "Zoomed in — tap the pin you want.",
+    covered: "That pin is covered — move the view to reach it.",
+    cantTell: "Can't tell which pin — move the view or tap closer.",
+    cancelled: (kind) => (kind === "port" ? "Cable cancelled." : "Wire cancelled."),
+    chooseOther: (kind) => `Choose the other ${kind}. Press Escape to cancel.`,
+    waiting: (part, label, kind) => `${part} · ${label} — tap the other ${kind}`,
+    wireAdded: (a, b) => `Wire added from ${a} to ${b}.`,
+    cableAdded: (a, b) => `Cable added from ${a} to ${b}.`,
+    selectPart: (part) => `${part}, select part`,
+    port: (label) => `${label} port`,
+    cable: (a, b) => `Cable: ${a} to ${b}`,
+    cableFallback: "Cable",
   },
 };
 
@@ -273,6 +569,148 @@ const zh: UiMessages = {
     dismiss: "关闭",
     cancelWire: "取消连接导线",
     cancelCable: "取消连接线缆",
+  },
+  library: {
+    region: "元件库",
+    search: "搜索元件",
+    close: "关闭元件库",
+    noMatch: (q) => `没有与“${q}”匹配的元件。`,
+  },
+  card: {
+    part: "元件",
+    pin: "引脚",
+    port: "接口",
+    wire: "导线",
+    cable: "线缆",
+    close: "关闭",
+    name: "名称",
+    duplicate: "复制",
+    delete: "删除",
+    yes: "是",
+    no: "否",
+    numberLabel: (label, unit) => `${label}（${unit}）`,
+    wires: "导线",
+    notConnected: "未连接。",
+    selectWire: "选择导线",
+    deleteWire: "删除导线",
+    selectWireName: (n) => `选择导线：${n}`,
+    deleteWireName: (n) => `删除导线：${n}`,
+    toText: (o) => `到 ${o}`,
+    toName: (o) => `到 ${o}`,
+    fromToText: (pin, o) => `${pin} → ${o}`,
+    fromToName: (pin, o) => `从 ${pin} 到 ${o}`,
+    pluggedInto: (p) => `已连接到 ${p}`,
+    empty: "未连接线缆",
+    cableGone: "这条线缆的另一端已经不在了。",
+    wireTitle: { power: "电源导线", ground: "GND 导线", signal: "信号导线" },
+  },
+  pin: {
+    name: (part, label) => `${part} 的引脚 ${label}`,
+    ground: "GND（地）",
+    power: "电源",
+    powerInput: "电源输入",
+    digital: "数字",
+    digitalInputOnly: "仅数字输入",
+    caps: {
+      out: null, // "数字" already says it
+      pwm: "PWM",
+      analog: "模拟输入",
+      "i2c-sda": "I2C SDA",
+      "i2c-scl": "I2C SCL",
+      "uart-tx": "串口 TX",
+      "uart-rx": "串口 RX",
+    },
+    serialAny: { both: "串口 TX/RX（任意引脚）", tx: "串口 TX（任意引脚）", rx: "串口 RX（任意引脚）" },
+    signalInput: "信号输入",
+    signalOutput: "信号输出",
+    shifted: "电平转换后的信号",
+    motorOutput: "电机输出",
+    motorTerminal: "电机接线端",
+    reserved: "保留，不用于接线",
+    follows: (rail) => `逻辑电平跟随 ${rail}`,
+    logic: (v) => `${v} 逻辑电平`,
+    tolerant5V: "耐受 5 V",
+    about: "约 ",
+    sep: "，",
+  },
+  warnings: {
+    badge: (problems, todos) => {
+      if (problems > 0) return `${problems} 个问题${todos ? ` · ${todos} 项待完成` : ""}`;
+      return todos ? `${todos} 项待完成` : "没有问题";
+    },
+    region: "警告",
+    none: "没有发现问题。",
+    toFinish: "待完成",
+    fix: "解决方法：",
+    footer: "这些检查能发现常见错误，但不能保证设计一定安全。",
+  },
+  panel: {
+    region: listZh(["引脚表", "元件清单", "电源预算"]),
+    resize: "调整面板高度",
+    tabs: "底部面板",
+    pinTable: "引脚表",
+    partsList: "元件清单",
+    power: "电源预算",
+  },
+  pinTable: {
+    none: "还没有导线。",
+    from: "起点",
+    to: "终点",
+    type: "类型",
+    typeWord: { power: "电源", ground: "GND", signal: "信号" },
+    freePins: "空闲引脚",
+    freeOn: (part, pins) => `${part}：${pins.length ? pins.join("、") : "无"}`,
+  },
+  partsList: {
+    currency: "货币",
+    usd: "美元",
+    cny: "¥ 人民币",
+    none: "还没有元件。",
+    part: "元件",
+    qty: "数量",
+    unit: "单价（约）",
+    line: "小计（约）",
+    buy: "购买",
+    total: "合计（约）",
+    unitPrice: (n) => `${n} 的单价`,
+    edited: "已修改",
+    resetPrice: (n) => `重置 ${n} 的价格`,
+    reset: "重置",
+    // The search shop is JD (京东); any other shop keeps its own name.
+    buyOn: (n, shop) =>
+      shop === SEARCH_SHOP ? `在京东搜索 ${n}（在新标签页打开）` : `在 ${shop} 购买 ${n}（在新标签页打开）`,
+    signInNote: "京东可能会先要求你登录。",
+    estimate: "（估算）",
+  },
+  power: {
+    load: "负载",
+    typical: "典型（mA）",
+    peak: "峰值（mA）",
+    total: "合计",
+    estimate: "（估算）",
+  },
+  diagram: {
+    region: "接线图",
+    canvas: "元件和导线",
+    empty: "从左侧的元件库添加元件，然后在引脚之间拖动来连接导线。",
+    mixed: "接口只能连接接口，引脚只能连接引脚。",
+    samePart: "线缆不能连接同一个元件上的两个接口。",
+    busy: "这个接口已经连接了线缆。",
+    alreadyConnected: "这两个引脚已经连接了。",
+    wireFailed: "无法添加这条导线。",
+    cableFailed: "无法添加这条线缆。",
+    ambiguous: "已放大——请点按你要的引脚。",
+    covered: "这个引脚被挡住了——请移动视图后再点按。",
+    cantTell: "无法判断是哪个引脚——请移动视图，或点按得更近一些。",
+    cancelled: (kind) => (kind === "port" ? "已取消连接线缆。" : "已取消连接导线。"),
+    chooseOther: (kind) => `请选择另一个${kind === "port" ? "接口" : "引脚"}。按 Esc 取消。`,
+    waiting: (part, label, kind) => `${part} · ${label}——点按另一个${kind === "port" ? "接口" : "引脚"}`,
+    wireAdded: (a, b) => `已添加导线：从 ${a} 到 ${b}。`,
+    cableAdded: (a, b) => `已添加线缆：从 ${a} 到 ${b}。`,
+    selectPart: (part) => `${part}，选择元件`,
+    port: (label) => `${label} 接口`,
+    cable: (a, b) => `线缆：从 ${a} 到 ${b}`,
+    cableFallback: "线缆",
   },
 };
 

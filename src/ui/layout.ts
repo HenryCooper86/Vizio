@@ -37,7 +37,9 @@ export const pillLabelMax = (pillW: number) => pillW - 12;
 export function textWidth(s: string, size: number, bold = false): number {
   let em = 0;
   for (const ch of s) {
-    if (ch === " " || ch === "." || ch === "," || ch === ":" || ch === "|" || ch === "i" || ch === "l") em += 0.3;
+    // Chinese characters and full-width punctuation are about 1 em wide.
+    if (/[\u3000-\u9fff\uff00-\uffef]/.test(ch)) em += 1;
+    else if (ch === " " || ch === "." || ch === "," || ch === ":" || ch === "|" || ch === "i" || ch === "l") em += 0.3;
     else if (/[A-Z0-9MW×−+%&@]/.test(ch)) em += /[MW@]/.test(ch) ? 0.85 : 0.68;
     else em += 0.54;
   }

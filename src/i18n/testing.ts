@@ -57,3 +57,26 @@ export function strayEnglish(text: string, extra: string[] = []): string[] {
   const left = strip(text, phrases);
   return (left.match(WORD) ?? []).filter((w) => w.length >= 3 && !FIXED.has(w) && !extra.includes(w));
 }
+
+// Brand, product, chip and standard names that stay as printed inside the
+// Chinese text (the spec allows brand names). Whole phrases, so an
+// untranslated word that happens to be in a product name is still caught.
+export const PART_TEXT_NAMES = [
+  // makers and brands
+  "D-Robotics", "Espressif", "Tower Pro", "Feetech", "Waveshare", "SparkFun", "Adafruit", "Sony",
+  "SmartSens", "Yahboom", "Seeed", "LDROBOT", "Raspberry Pi",
+  // boards, modules, chips and their versions
+  "Arduino Uno Rev3", "ATmega328P", "ESP32-DevKitC V4", "DevKitC-32E", "ESP32-WROOM-32E", "WROOM-32",
+  "ESP32-S3-WROOM-1-N16R8", "PSRAM", "RP2350", "Pico 2 W", "Nano 3.x", "SKU", "Sunrise 3", "Sunrise 5",
+  "RDK X3 MD Carrier Board", "RDK X3 MD", "eMMC", "S100P", "TOPS", "MCU", "M.2 E Key", "ST3215 Servo",
+  "ST-3215-C018", "IMX708", "IMX219", "GC4663", "SC230AI", "GS130W", "RDK X5 Camera Module",
+  "Yahboom RDK MIPI HD Camera Module", "X3 Pi CSI Adapter", "BOB-12009", "BSS138", "MOSFET", "LM393",
+  "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
+  "MPU-6050",
+  // connectors, standards and silkscreen as printed
+  "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
+  "IEEE", "RGB", "FPS", "VREF", "40PIN", "24PIN", "15PIN", "UART ~ SERVO", "USB ~ SERVO",
+  "CAM0", "CAM1", "CAM2", "PCM0", "VSYS", "VBUS",
+  // the to-do fix's slot for the pin list
+  "{pins}",
+];

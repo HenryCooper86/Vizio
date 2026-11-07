@@ -1,0 +1,321 @@
+// Chinese text for every catalog part, keyed by part id: the description,
+// each setting's label, help and option labels, each port's label, socket
+// nouns, pin to-do fixes and tie names. Part names, pin labels and port type
+// labels stay as printed, so they are not here. Every figure is copied from
+// the English as written there; brand, chip and product names stay as
+// printed. The English is the part's own data in src/parts/defs.
+//
+// Number settings: the English label carries its unit ("Capacity (mAh)")
+// and the card adds the unit again. The Chinese label leaves the unit to the
+// card ("容量" → "容量（mAh）"), since the value is always shown with it.
+
+import type { Category } from "../parts/types";
+
+export type PartZh = {
+  description: string;
+  /** By setting id; `options` by option value, for choice settings only. */
+  settings?: Record<string, { label: string; help: string; options?: Record<string, string> }>;
+  /** Port labels by port id. */
+  ports?: Record<string, string>;
+  /** By port id, for ports with a `socketNoun`. */
+  socketNouns?: Record<string, { kind: string; takes: string }>;
+  /** By pin id, for pins with a `todoFix`; "{pins}" stays for the pin list. */
+  todoFix?: Record<string, string>;
+  /** By the tie group's first pin id, as in `tieNames`. */
+  tieNames?: Record<string, string>;
+};
+
+export const CATEGORIES_ZH: Record<Category, string> = {
+  Boards: "主板",
+  Motors: "电机",
+  Drivers: "驱动板",
+  Sensors: "传感器",
+  Power: "电源",
+  Helpers: "辅助模块",
+};
+
+// Shared by boards with the same "Powered by USB" setting and the same help.
+const usbFromBatteryOrVin = {
+  usb: { label: "由 USB 供电", help: "当主板由电池或 VIN 引脚供电时，请关闭此项。" },
+};
+const usbFromBatteryOrRegulator = {
+  usb: { label: "由 USB 供电", help: "当主板由连接到其 5V 或 3V3 引脚的电池或稳压器供电时，请关闭此项。" },
+};
+const usbOrHeader = (board: string) => ({
+  usb: {
+    label: "由 USB 供电",
+    help: `${board} 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。`,
+  },
+});
+
+// Shared by the AA packs (src/parts/defs/aa-cells.ts).
+const AA_SETTINGS = {
+  cells: {
+    label: "电池类型",
+    help: "可充电 NiMH 电池每节 1.2 V，而不是 1.5 V，所以电池组的电压更低。",
+    options: { alkaline: "碱性（1.5 V）", nimh: "可充电 NiMH（1.2 V）" },
+  },
+  capacityMah: {
+    label: "容量",
+    help: "请填写单节电池的 mAh：电池串联时电压相加，mAh 不相加。NiMH 电池请按电池上印的容量填写。碱性电池在机器人的工作电流下大约只有 1,700 mAh，远低于印的数值，所以碱性电池请保持 1,700。",
+  },
+};
+
+const CAMERA_CONNECTOR = { cam: "摄像头连接器" };
+const GMSL_SOCKET = { kind: "GMSL", takes: "摄像头" };
+
+export const PARTS_ZH: Record<string, PartZh> = {
+  "arduino-uno-r3": {
+    description: "官方 Arduino Uno Rev3，采用 ATmega328P 芯片，5 V 逻辑电平，带一个 USB-B 接口。",
+    settings: usbFromBatteryOrVin,
+  },
+  "esp32-devkitc": {
+    description:
+      "Espressif 的 ESP32-DevKitC V4（即 DevKitC-32E，搭载 ESP32-WROOM-32E 模组；引脚与较早的 WROOM-32 版本相同），3.3 V 逻辑电平，带一个 micro-USB 接口。它的引脚不耐受 5 V。",
+    settings: usbFromBatteryOrRegulator,
+  },
+  "raspberry-pi-5": {
+    description:
+      "Raspberry Pi 5（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口和两个 22 针摄像头/显示屏接口（CAM/DISP 0 和 1）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。",
+    settings: {
+      usb: {
+        label: "由 USB 供电",
+        help: "Pi 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。",
+      },
+    },
+    ports: { usb: "USB-C 电源", cam0: "CAM/DISP 0", cam1: "CAM/DISP 1" },
+  },
+  "rdk-x5": {
+    description:
+      "D-Robotics RDK X5 开发板（Sunrise 5 芯片；4GB 或 8GB），带 40 针排针、USB-C 电源接口（5 V、5 A 电源适配器）、两个 22 针 MIPI 摄像头接口（CAM1 和 CAM2）和 4 针 PoE 排针。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 4GB 版本。",
+    settings: usbOrHeader("RDK X5"),
+    ports: { usb: "USB-C 电源", cam1: "CAM1", cam2: "CAM2", poe: "PoE" },
+  },
+  "rdk-x3": {
+    description:
+      "D-Robotics RDK X3 开发板（2.0 版硬件，Sunrise 3 芯片；2GB 或 4GB），带 40 针排针、USB-C 电源接口（5 V、3 A 电源适配器）和 24 针 MIPI CSI 摄像头接口。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 2GB 版本。",
+    settings: usbOrHeader("RDK X3"),
+    ports: { usb: "USB-C 电源", cam: "MIPI CSI" },
+  },
+  "rdk-x3-module": {
+    description:
+      "D-Robotics RDK X3 Module（Sunrise 3 芯片），装在它的官方载板 RDK X3 MD Carrier Board 上，带载板的 40 针排针、12 V DC 输入（12 V、2 A 电源适配器）和三个摄像头接口：CAM0 和 CAM2（15 针）以及 CAM1（24 针）。排针的 GPIO 引脚默认为 3.3 V，插上电平跳线帽并使用 1.8 V 启动固件时为 1.8 V，都不耐受 5 V。价格为 2GB、32GB eMMC 无线版模组（RDK X3 MD 102032）加载板。",
+    settings: {
+      io: {
+        label: "排针逻辑电平",
+        help: "载板上的 IO 电平选择排针把 40 针排针的信号设为 3.3 V（出厂设置）或 1.8 V。1.8 V 需要 1.8 V 启动固件，并把跳线帽插在 VREF 和 1.8V 上。",
+        options: { "3.3": "3.3 V", "1.8": "1.8 V" },
+      },
+      supply: {
+        label: "由自带电源供电",
+        help: "载板由它自带的 12 V DC 电源适配器供电时请打开。由本设计中的电源连接它的 DC+ 和 DC− 引脚供电时请关闭。",
+      },
+      u112: {
+        label: "U112 已插跳线帽",
+        help: "U112 上插有跳线帽时请打开，这样 40 针排针的 5V 引脚可以用 5 V 电源给主板供电。使用 12 V 电源适配器之前，请先拔掉这个跳线帽。",
+      },
+    },
+    ports: { cam0: "CAM0", cam1: "CAM1", cam2: "CAM2" },
+  },
+  "rdk-s100": {
+    description:
+      "D-Robotics RDK S100 开发者套件（S100 芯片；80 TOPS、12GB 版本，或排针相同的 24GB 版 S100P），带 40 针主排针、16 针 MCU 排针（实时 MCU 域的引脚）、12–20 V DC 输入（6.0 × 2.5 mm DC 插座）和摄像头扩展连接器（J25），它可接 RDK S100 Camera Expansion Board。所有排针信号都是 3.3 V，不耐受 5 V。价格为 80 TOPS 套件，含它的电源 12 V Power Supply。",
+    settings: {
+      sw: {
+        label: "40PIN 开关（SW6）",
+        help: "SW6 拨码开关的 40PIN 位。拨到左边（出厂设置）时，I2C5 接到 3 号和 5 号引脚；拨到右边时，UART2 接到 8 号和 10 号引脚，这还需要在设备树中启用 UART2。此时另一对引脚不连接。",
+        options: { i2c: "I2C5 在 3 号和 5 号引脚", uart: "UART2 在 8 号和 10 号引脚" },
+      },
+      pcm: {
+        label: "PCM0 开关（SW6）",
+        help: "SW6 拨码开关的 PCM0 位。拨到左边（视为出厂设置）时，PCM0 交给 Wi-Fi 模块的蓝牙音频；拨到右边时，它接到排针的 12、35、38 和 40 号引脚，否则这些引脚不连接。",
+        options: { wifi: "M.2 E Key（Wi-Fi 模块）", header: "40PIN（12、35、38、40 号引脚）" },
+      },
+      supply: {
+        label: "由自带电源供电",
+        help: "RDK S100 由不在本设计中的自带 12–20 V DC 电源适配器供电时请打开。由本设计中的电源接入它的 DC 插座，或连接它的 DC+ 和 DC− 引脚供电时，请关闭。",
+      },
+    },
+    ports: { jack: "DC 插座", j25: "摄像头连接器（J25）" },
+  },
+  "pi-pico-2": {
+    description:
+      "Raspberry Pi Pico 2（RP2350，不是 Pico 2 W），带 40 个边缘引脚和一个 micro-USB 接口。它的 GPIO 引脚为 3.3 V；请按不耐受 5 V 对待。",
+    settings: {
+      usb: { label: "由 USB 供电", help: "当主板由连接到其 VSYS 或 VBUS 引脚的电池或电源供电时，请关闭此项。" },
+    },
+  },
+  "esp32-s3-devkitc-1": {
+    description:
+      "Espressif 的 ESP32-S3-DevKitC-1 v1.1，搭载 ESP32-S3-WROOM-1-N16R8 模组（16 MB 闪存、8 MB 八线 PSRAM，PSRAM 占用 GPIO35–37），3.3 V 逻辑电平，带两个 micro-USB 接口。它的引脚不耐受 5 V。",
+    settings: usbFromBatteryOrRegulator,
+  },
+  "arduino-nano": {
+    description:
+      "经典款 Arduino Nano（SKU A000005，Nano 3.x），采用 ATmega328P 芯片，5 V 逻辑电平，带一个 Mini-B USB 接口。A6 和 A7 只能作模拟输入。",
+    settings: usbFromBatteryOrVin,
+  },
+  "tt-gear-motor": {
+    description:
+      "常见的黄色塑料 TT 减速直流电机（减速比约 1:48），额定 3–6 V。堵转时电流可达约 1.5 A，所以需要电机驱动板。",
+  },
+  sg90: {
+    description: "Tower Pro SG90 9 g 微型舵机（及其常见仿制品），棕-红-橙三色引线，转动范围 180°，适用 4.8–6 V。",
+  },
+  mg996r: {
+    description: "Tower Pro MG996R 大扭矩金属齿轮标准舵机，适用 4.8–7.2 V。堵转时电流可达 2.5 A，所以需要单独的电源。",
+  },
+  sts3215: {
+    description:
+      "Feetech STS3215 串行总线舵机，12 V 30 kg·cm 版本（ST-3215-C018；Waveshare 以 ST3215 Servo 的名称销售）。输入 4–14 V，堵转时电流可达 2.7 A。它的两个 3 针接口可以把舵机串联起来，每个舵机的线缆把电源传给下一个。",
+    ports: { bus1: "总线 1", bus2: "总线 2" },
+  },
+  l298n: {
+    description:
+      "常见的红色 L298N 双 H 桥模块，板载 78M05 稳压器、一个 5V-EN 跳线帽和 ENA/ENB 跳线帽。它的输入为 5 V 逻辑电平，但 3.3 V 主板通常也能正常驱动。只有在电源不超过 12 V 时才保留 5V 跳线帽。",
+    settings: {
+      reg5v: {
+        label: "已插 5V 稳压跳线帽",
+        help: "插上时，+5V 端子是 5 V 输出（仅当 +12V 端的电源不超过 12 V 时）。拔掉时，+5V 需要单独的 5 V 电源。",
+      },
+      enJumpers: {
+        label: "已插 ENA/ENB 跳线帽",
+        help: "插上时，两个电机全速运转，ENA/ENB 不用接线。拔掉时，把 ENA 和 ENB 连接到 PWM 引脚来调速。",
+      },
+    },
+  },
+  tb6612fng: {
+    description:
+      "SparkFun 布局（16 针）的双路 TB6612FNG 电机驱动板，电机电压 4.5–13.5 V，逻辑电压 2.7–5.5 V。STBY 必须拉高，电机才会转。搭配 3.3 V 主板时，请用 3.3 V 给 VCC 供电——输入要达到 0.7 × VCC 才算高电平。",
+  },
+  "bus-servo-adapter": {
+    description:
+      "Waveshare Bus Servo Adapter (A)：用主板的 TX 和 RX 引脚（跳线帽插在 A）或电脑的 USB（跳线帽插在 B）驱动 Feetech ST/SC 串行总线舵机。舵机电源（ST 舵机为 9–12.6 V）接到它的 DC+/DC− 接线端子或旁边的 DC 插座（两者是同一个输入），再直接送到它的两个舵机接口。",
+    settings: {
+      jumper: {
+        label: "跳线帽",
+        help: "两个跳线帽插在哪里。插在 A 时，主板通过 TX 和 RX 驱动舵机。插在 B 时，电脑通过 USB-C 接口驱动舵机，TX 和 RX 不连接。",
+        options: { a: "A：UART ~ SERVO", b: "B：USB ~ SERVO" },
+      },
+    },
+    ports: { servo1: "舵机 1", servo2: "舵机 2" },
+    todoFix: {
+      "dc-plus": "插在它 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
+      "dc-minus": "插在它 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
+    },
+  },
+  "hc-sr04": {
+    description:
+      "经典的 5 V HC-SR04 超声波测距传感器（2–400 cm）。不是可用于 3.3 V 的 HC-SR04P：这款的 Echo 输出为 5 V，对 3.3 V 主板的引脚来说太高。",
+  },
+  tcrt5000: {
+    description:
+      "4 针 TCRT5000 红外循迹传感器模块，带 LM393 比较器和阈值调节电位器（VCC、GND、DO、AO），适用 3.3–5 V。它的输出最高可到 VCC。",
+  },
+  "mpu6050-gy521": {
+    description:
+      "MPU-6050 6 轴陀螺仪和加速度计的 GY-521 模块，板载 3.3 V 稳压器，I²C 上拉到 3.3 V。用 5 V 给它供电；SDA 和 SCL 接到主板的 I²C 引脚。",
+  },
+  "pi-camera-module-3": {
+    description:
+      "Raspberry Pi Camera Module 3 标准视场角、带红外滤光片的版本：12 MP 的 Sony IMX708 自动对焦摄像头。它用排线连接到主板的摄像头连接器；Raspberry Pi 5 需要 22 针转 15 针的摄像头线缆。",
+    ports: CAMERA_CONNECTOR,
+  },
+  "rdk-x5-camera-rs800w": {
+    description:
+      "D-Robotics RDK X5 Camera RS800W（RDK X5 Camera Module）：8 MP 的 Sony IMX219 卷帘快门摄像头，配 120° 定焦镜头，仅适用于 RDK X5。附带一根 15 针转 22 针排线，用于 X5 的摄像头接口。",
+    ports: CAMERA_CONNECTOR,
+  },
+  "rdk-x3-camera-rs400w": {
+    description:
+      "D-Robotics RDK X3 Camera RS400W：4 MP 的 GC4663 卷帘快门摄像头（2560×1440，60 FPS），镜头对角视场角 113°，适用于 RDK X3 和 RDK X3 Module 的 24 针 CAM1。附带一根 24 针排线。",
+    ports: CAMERA_CONNECTOR,
+  },
+  "rdk-x3-camera-rs800w": {
+    description:
+      "D-Robotics RDK X3 Camera RS800W：8 MP 的 Sony IMX219 卷帘快门摄像头，配对角视场角 77° 的定焦镜头，适用于 RDK X3 和 RDK X3 Module 的 24 针 CAM1。附带一根 150 mm 的 24 针排线。",
+    ports: CAMERA_CONNECTOR,
+  },
+  "rdk-stereo-camera": {
+    description:
+      "D-Robotics RDK Stereo Camera Module（SC230AI 型号，不是 GS130W）：两个同步的 2 MP SmartSens SC230AI 卷帘快门摄像头，镜头对角视场角 178°，仅适用于 RDK X5。它占用 X5 的两个摄像头接口，附带两根 22 针排线。",
+    ports: { j1: "J1", j2: "J2" },
+  },
+  "yahboom-imx219-camera": {
+    description:
+      "Yahboom RDK MIPI HD Camera Module 77° 版本：8 MP 的 Sony IMX219 摄像头，专为 D-Robotics RDK X5 和 RDK S100 设计。在 S100 上，它插在 RDK S100 Camera Expansion Board 的 MIPI 接口上（把扩展板的 SW2201 设为 1.8 V）。附带它的 22 针排线；另有 120° 和 160° 版本出售。",
+    ports: CAMERA_CONNECTOR,
+  },
+  "realsense-d457": {
+    description:
+      "Intel RealSense Depth Camera D457：IP65 主动双目深度相机，带一个 RGB 摄像头，通过一根带蓝色 FAKRA（C 码）连接器的 GMSL2 同轴线传输数据流，并从这根线取得 12 V 电源。附带一根 1 m 的 GMSL 线缆。D-Robotics 把它列为适用于 RDK S100 Camera Expansion Board 的 GMSL 连接器，这个连接器是 mini-FAKRA：用 Seeed Mini-Fakra 4-in-1 Cable（第三方产品，需另购）最多可以把四台 D457 接到它上面。D-Robotics 要求使用它推荐的线缆，而这根线缆不在它的推荐列表里。",
+    ports: { gmsl: "GMSL（FAKRA）" },
+  },
+  "ld19-lidar": {
+    description:
+      "LDROBOT LD19 360° DTOF 激光雷达（12 m），使用它的 4 针 ZH1.5 连接器。Tx 把 3.3 V UART 数据（波特率 230400）发送到主板的 RX。除非用 20–50 kHz 的 PWM 信号设定电机转速，否则请把 PWM 连接到 GND。",
+    todoFix: {
+      pwm: "如果不驱动 PWM，请把它接地：LD19 的数据手册要求它必须接地。",
+    },
+  },
+  "aa-pack-4": {
+    description:
+      "装四节 AA 电池串联的塑料电池盒，带红色（+）和黑色（−）引线：用碱性电池时为 6 V，用 NiMH 电池时为 4.8 V。",
+    settings: AA_SETTINGS,
+  },
+  "aa-pack-6": {
+    description:
+      "装六节 AA 电池串联的塑料电池盒，带红色（+）和黑色（−）引线：用碱性电池时为 9 V，用 NiMH 电池时为 7.2 V。",
+    settings: AA_SETTINGS,
+  },
+  "lipo-2s": {
+    description:
+      "小型两节（2S）锂聚合物电池组，例如 1000 mAh 20C 的航模电池：标称 7.4 V，充满时 8.4 V。需要用 LiPo 平衡充电器充电。",
+    settings: { capacityMah: { label: "容量", help: "你的电池组上印的 mAh 数。" } },
+  },
+  lm2596: {
+    description:
+      "常见的蓝色可调 LM2596S 降压模块，带调节电位器和 IN+/IN−/OUT+/OUT− 焊盘。连接任何东西之前，先用万用表把输出调好；输入必须比输出至少高 2 V。",
+    settings: { outVolts: { label: "输出电压", help: "你用电位器调好的电压。连接输出之前请先测量。" } },
+  },
+  "rdk-x5-power-adapter": {
+    description:
+      "D-Robotics RDK X5 Power Adapter：27 W USB PD 快充电源适配器（输入 100–240 V AC），自带 USB-C 线，有 CN、US、EU 和 UK 插头版本。它给 RDK X5 提供 5 V、最大 5 A（插头处 5.1 V）；它的 9、12 和 15 V 输出只给请求这些电压的设备使用。",
+    ports: { usb: "USB-C" },
+  },
+  "rdk-x5-poe-module": {
+    description:
+      "D-Robotics RDK X5 PoE Module（Waveshare 生产）：一块带风扇的板子，插在 RDK X5 的 40 针排针和 4 针 PoE 排针上。它的电源来自 PoE 交换机（IEEE 802.3af/at，38–57 V），经网线送来，并给 X5 提供 5 V、最大 4.5 A。实际板子上，它的 5 V 经它插着的 40 针排针送到 X5；在 Vizio 中，请把它的 5V 连接到 2 号或 4 号引脚，把 GND 连接到一个 GND 引脚。它的 12 V 2 针输出没有画出。",
+    ports: { poe: "PoE" },
+  },
+  "dc-power-supply-12v": {
+    description:
+      "D-Robotics RDK S100 用的 12 V DC 电源适配器：12 V、最大 5.5 A（70 W），是 D-Robotics 推荐的常规使用电源，自带电源线和 6.0 × 2.5 mm 圆形插头。RDK S100 套件里附带一个，所以这里价格为零；第二个（例如给摄像头扩展板用）需要另购。",
+    ports: { dc: "DC 插头" },
+  },
+  "level-shifter-bss138": {
+    description:
+      "4 通道双向逻辑电平转换器，使用 BSS138 MOSFET 和 10 kΩ 上拉电阻（Adafruit 757 / SparkFun BOB-12009 款式）。可以安全地把 5 V 元件连接到 3.3 V 主板：HV 接 5 V 一侧，LV 接 3.3 V 一侧。",
+  },
+  "rdk-x3-camera-adapter": {
+    description:
+      "D-Robotics RDK X3 Camera Adapter（资料版本 V1.1.0；Waveshare 以 X3 Pi CSI Adapter 的名称销售同一块板）：它的 24 针柔性尾排插到 RDK X3 的摄像头接口上，它的 15 针接口接 Raspberry Pi 式摄像头的排线（2 条数据通道）。不附带排线。",
+    ports: { csi24: "24PIN", csi15: "15PIN" },
+  },
+  "rdk-s100-camera-board": {
+    description:
+      "D-Robotics RDK S100 Camera Expansion Board（V1.1，型号 ES1XC1Y），仅适用于 RDK S100：它装在 S100 的摄像头扩展连接器（J25）上，提供两个 22 针 MIPI 摄像头接口（与 Raspberry Pi 5 的摄像头接口相同，所以 Pi 5 的摄像头排线可以直接用）和一个 4 合 1 mini-Fakra GMSL 连接器，可接四个 GMSL2 摄像头（MAX96712）。S100 在 12 V 下最多给 GMSL 摄像头提供 700 mA；超过这个电流时，请把 12 V 电源插到它的 DC 插座上。请把它的 SW2201 电平开关设为每个 MIPI 摄像头的 1.8 V 或 3.3 V 逻辑电平。",
+    ports: {
+      j25: "S100 连接器（J2000）",
+      cam0: "MIPI 1",
+      cam1: "MIPI 2",
+      gmsl1: "GMSL 1",
+      gmsl2: "GMSL 2",
+      gmsl3: "GMSL 3",
+      gmsl4: "GMSL 4",
+      jack: "DC 插座",
+    },
+    socketNouns: { gmsl1: GMSL_SOCKET, gmsl2: GMSL_SOCKET, gmsl3: GMSL_SOCKET, gmsl4: GMSL_SOCKET },
+    tieNames: { "gmsl1-12v": "GMSL 12 V 供电", "cam0-3v3": "MIPI 3.3 V 供电" },
+  },
+};

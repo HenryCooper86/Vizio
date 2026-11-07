@@ -33,6 +33,28 @@ The same English term always gets the same Chinese term.
 | tutorial | 教程 |
 | undo / redo | 撤销 / 重做 |
 | estimate | 估算 |
+| diagram / wiring diagram | 接线图 |
+| parts library | 元件库 |
+| tap (touch) | 点按 |
+
+Part text (`parts.zh.ts`) also keeps these:
+
+| English | 中文 |
+|---|---|
+| servo / bus servo | 舵机 / 总线舵机 |
+| header (pin header) | 排针 |
+| jumper, jumper cap; fitted / removed | 跳线帽；插上 / 拔掉 |
+| socket (a port) | 接口 |
+| connector | 连接器 |
+| ribbon | 排线 |
+| DC jack / DC plug | DC 插座 / DC 插头 |
+| adapter (power) | 电源适配器 |
+| regulator | 稳压器 |
+| logic, logic level | 逻辑电平 |
+| 5 V tolerant | 耐受 5 V |
+| stalled (motor) | 堵转 |
+| camera | 摄像头 |
+| N-megapixel | N MP (the figure as in the English) |
 
 ## Wording rules
 

@@ -1,5 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLang } from "../i18n/LangProvider";
+import { categoryLabel, partText } from "../i18n/partText";
+import { useUi } from "../i18n/ui";
 import { CATALOG, searchParts } from "../parts/catalog";
 import type { Category, PartDef } from "../parts/types";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";
@@ -15,6 +18,8 @@ type Props = {
 };
 
 export function Library({ open, onClose, onAdd, disabledReason }: Props) {
+  const { lang } = useLang();
+  const ui = useUi();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -36,7 +41,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
   return (
     <aside
       className={`library${open ? " is-open" : ""}`}
-      aria-label="Parts library"
+      aria-label={ui.library.region}
       onKeyDown={(e) => {
         if (!open || e.key !== "Escape") return;
         e.preventDefault(); // handled: the diagram leaves a waiting wire alone
@@ -44,27 +49,27 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
       }}
     >
       <h2 ref={heading} className="sr-only" tabIndex={-1}>
-        Parts library
+        {ui.library.region}
       </h2>
       <div className="library-head">
         <input
           ref={search}
           type="search"
           className="library-search"
-          aria-label="Search parts"
-          placeholder="Search parts"
+          aria-label={ui.library.search}
+          placeholder={ui.library.search}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button type="button" className="icon-btn library-close" aria-label="Close parts" onClick={onClose}>
+        <button type="button" className="icon-btn library-close" aria-label={ui.library.close} onClick={onClose}>
           <X aria-hidden size={18} />
         </button>
       </div>
       <div className="library-list">
-        {groups.length === 0 && <p className="empty">No parts match “{query}”.</p>}
+        {groups.length === 0 && <p className="empty">{ui.library.noMatch(query)}</p>}
         {groups.map((g) => (
           <section key={g.category}>
-            <h2>{g.category}</h2>
+            <h2>{categoryLabel(lang, g.category)}</h2>
             <ul>
               {g.parts.map((p) => (
                 <li key={p.id}>
@@ -81,6 +86,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
 
 /** One part as a tile: its icon on its kind's tint, then its name. The description is the tooltip. */
 function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledReason?: string; onAdd(type: string): void }) {
+  const { lang } = useLang();
   const look = partLook(part.id);
   return (
     <button
@@ -88,7 +94,7 @@ function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledR
       className="library-item"
       data-part-type={part.id}
       disabled={!!disabledReason}
-      title={disabledReason ?? part.description}
+      title={disabledReason ?? partText(lang, part.id).description}
       style={{ "--tint": look.tint, "--ink": look.color } as React.CSSProperties}
       onClick={() => onAdd(part.id)}
     >

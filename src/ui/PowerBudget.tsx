@@ -4,6 +4,7 @@
 import { useId, useMemo } from "react";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
+import { useUi } from "../i18n/ui";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
@@ -22,15 +23,17 @@ import {
 
 /** A "*" with the word for screen readers. */
 function Star({ on }: { on: boolean }) {
+  const ui = useUi();
   return on ? (
     <>
       {star(true)}
-      <span className="sr-only"> (estimate)</span>
+      <span className="sr-only">{ui.power.estimate}</span>
     </>
   ) : null;
 }
 
 function Block({ block }: { block: SupplyBlock }) {
+  const ui = useUi();
   const battery = block.capacityMah !== undefined;
   const titleId = useId();
   const stars = hasStars(block);
@@ -44,9 +47,9 @@ function Block({ block }: { block: SupplyBlock }) {
         <table className="power-table">
           <thead>
             <tr>
-              <th scope="col">Load</th>
-              <th scope="col" className="num">Typical (mA)</th>
-              <th scope="col" className="num">Peak (mA)</th>
+              <th scope="col">{ui.power.load}</th>
+              <th scope="col" className="num">{ui.power.typical}</th>
+              <th scope="col" className="num">{ui.power.peak}</th>
             </tr>
           </thead>
           <tbody>
@@ -60,7 +63,7 @@ function Block({ block }: { block: SupplyBlock }) {
           </tbody>
           <tfoot>
             <tr>
-              <th scope="row">Total</th>
+              <th scope="row">{ui.power.total}</th>
               <td className="num total">{ma(block.typicalMa)}<Star on={stars} /></td>
               <td className="num total">{ma(block.peakMa)}<Star on={stars} /></td>
             </tr>

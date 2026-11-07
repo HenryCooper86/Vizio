@@ -26,9 +26,12 @@ import {
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
 import { useLang } from "../i18n/LangProvider";
+import { partText } from "../i18n/partText";
+import { useUi, type UiMessages } from "../i18n/ui";
 import { localizeNote } from "./knownNotices";
 import { findPort } from "../design/ports";
 import type { Design, PinRef, PortRef } from "../design/types";
+import type { Lang } from "../i18n/lang";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
@@ -117,9 +120,6 @@ const BUTTON_ZOOM = 1.25;
 const snap = (n: number) => Math.round(n / SNAP) * SNAP;
 const far = (a: Point, b: Point, threshold: number) => Math.hypot(a.x - b.x, a.y - b.y) >= threshold;
 const LABEL_ZOOM = 0.75; // cable names show from this zoom up
-const MIXED_MESSAGE = "Ports connect to ports, pins to pins.";
-const SAME_PART_MESSAGE = "A cable can't join two ports of the same part.";
-const BUSY_MESSAGE = "That port already has a cable.";
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 const sameEnd = (a: End, b: End) =>
   a.kind === "pin"
@@ -127,19 +127,15 @@ const sameEnd = (a: End, b: End) =>
     : b.kind === "port" && a.ref.part === b.ref.part && a.ref.port === b.ref.port;
 const endId = (e: End) => (e.kind === "pin" ? e.ref.pin : e.ref.port);
 const ENDS = "[data-pin], [data-port]";
-const AMBIGUOUS_MESSAGE = "Zoomed in — tap the pin you want.";
-const COVERED_MESSAGE = "That pin is covered — move the view to reach it.";
-const CANT_TELL_MESSAGE = "Can't tell which pin — move the view or tap closer.";
-const cancelledMessage = (e: End) => (e.kind === "port" ? "Cable cancelled." : "Wire cancelled.");
 
 /** The hint for a wire waiting by touch: the part's own name and the catalog's label. */
-function hintFor(d: Design, e: End): string | null {
+function hintFor(d: Design, e: End, ui: UiMessages, lang: Lang): string | null {
   if (e.kind === "pin") {
     const found = findPin(d, e.ref);
-    return found && `${found.part.name} · ${found.pin.label} — tap the other pin`;
+    return found && ui.diagram.waiting(found.part.name, found.pin.label, "pin");
   }
   const found = findPort(d, e.ref);
-  return found && `${found.part.name} · ${found.port.label} — tap the other port`;
+  return found && ui.diagram.waiting(found.part.name, partText(lang, found.part.type).port(found.port.id), "port");
 }
 
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -248,6 +244,10 @@ function pinchView(view: Viewport, start: [Point, Point], now: [Point, Point]): 
 
 export function Diagram(props: DiagramProps) {
   const { lang } = useLang();
+  const ui = useUi();
+  // For the window key handler, which is set up once.
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
   const { design, warnings, selection, highlight, readOnly, tourPins } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
@@ -408,7 +408,7 @@ export function Diagram(props: DiagramProps) {
           cancelGesture();
         } else if (pendingRef.current && !isTypingTarget(e.target)) {
           e.preventDefault();
-          setAnnouncement(cancelledMessage(pendingRef.current));
+          setAnnouncement(uiRef.current.diagram.cancelled(pendingRef.current.kind));
           setPending(null);
         }
         return;
@@ -542,7 +542,7 @@ export function Diagram(props: DiagramProps) {
       const to = g.moved ? endAt(e) : null;
       const from = g.from;
       if (!g.moved) props.onSelect(from);
-      else if (to && from.kind !== to.kind) setAnnouncement(MIXED_MESSAGE);
+      else if (to && from.kind !== to.kind) setAnnouncement(ui.diagram.mixed);
       else if (to?.kind === "pin" && from.kind === "pin") {
         const r = addWire(design, from.ref, to.ref); // a no-op for self and duplicate wires
         if (r.wireId) {
@@ -559,9 +559,9 @@ export function Diagram(props: DiagramProps) {
         } else if (r.atLimit) {
           props.onNotice?.(CABLES_LIMIT_MESSAGE);
         } else if (r.busy) {
-          setAnnouncement(BUSY_MESSAGE);
+          setAnnouncement(ui.diagram.busy);
         } else if (from.ref.part === to.ref.part) {
-          setAnnouncement(SAME_PART_MESSAGE);
+          setAnnouncement(ui.diagram.samePart);
         }
       }
     }
@@ -691,12 +691,12 @@ export function Diagram(props: DiagramProps) {
         setAnnouncement(text);
       };
       // A winner the maker can't see, or a hidden pin about as near as it, is never picked.
-      if (pick.kind !== "none" && contenders(ends, client).some((c) => c.hidden)) return say(COVERED_MESSAGE);
+      if (pick.kind !== "none" && contenders(ends, client).some((c) => c.hidden)) return say(ui.diagram.covered);
       if (pick.kind === "ambiguous") {
         const zoomed = zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2);
-        if (zoomed === viewRef.current) return say(CANT_TELL_MESSAGE);
+        if (zoomed === viewRef.current) return say(ui.diagram.cantTell);
         setView(zoomed);
-        return say(AMBIGUOUS_MESSAGE);
+        return say(ui.diagram.ambiguous);
       }
       if (pick.kind === "pick") t = { kind: "end", end: pick.item.end };
       // Nothing near: a label stands for its part; a pin's own circle (only
@@ -707,7 +707,7 @@ export function Diagram(props: DiagramProps) {
     const first = pendingRef.current;
     if (first) {
       setPending(null);
-      setAnnouncement(cancelledMessage(first));
+      setAnnouncement(ui.diagram.cancelled(first.kind));
     }
     if (t.kind === "canvas") props.onSelect(null);
     else props.onSelect({ kind: t.kind, id: t.id });
@@ -719,7 +719,7 @@ export function Diagram(props: DiagramProps) {
     setNote(null);
     if (!first || !pendingTouchRef.current) return;
     setPending(null);
-    setAnnouncement(cancelledMessage(first));
+    setAnnouncement(ui.diagram.cancelled(first.kind));
   };
 
   /**
@@ -732,8 +732,9 @@ export function Diagram(props: DiagramProps) {
       props.onSelect(end);
       return;
     }
-    const refuse = (english: string) => {
-      const text = localizeNote(lang, english);
+    // A refusal in the current language; a limit notice comes as its English text.
+    const refuse = (message: string) => {
+      const text = localizeNote(lang, message);
       setAnnouncement(text);
       if (touch) setNote(text);
     };
@@ -741,17 +742,17 @@ export function Diagram(props: DiagramProps) {
     const first = touch && !pendingTouchRef.current ? null : pendingRef.current;
     if (!first) {
       setPending(end, touch);
-      setAnnouncement((touch && hintFor(design, end)) || `Choose the other ${end.kind}. Press Escape to cancel.`);
+      setAnnouncement((touch && hintFor(design, end, ui, lang)) || ui.diagram.chooseOther(end.kind));
       return;
     }
     setPending(null);
     if (sameEnd(first, end)) {
-      setAnnouncement(cancelledMessage(end));
+      setAnnouncement(ui.diagram.cancelled(end.kind));
       return;
     }
     if (first.kind === "pin" && end.kind === "pin") wirePins(first.ref, end.ref, refuse);
     else if (first.kind === "port" && end.kind === "port") cablePorts(first.ref, end.ref, refuse);
-    else refuse(MIXED_MESSAGE);
+    else refuse(ui.diagram.mixed);
   };
 
   const wirePins = (first: PinRef, ref: PinRef, refuse: (text: string) => void) => {
@@ -768,12 +769,12 @@ export function Diagram(props: DiagramProps) {
       const dup = design.wires.some(
         (w) => (sameRef(w.a, first) && sameRef(w.b, ref)) || (sameRef(w.a, ref) && sameRef(w.b, first)),
       );
-      refuse(dup ? "Those pins are already connected." : "Couldn't add that wire.");
+      refuse(dup ? ui.diagram.alreadyConnected : ui.diagram.wireFailed);
       return;
     }
     props.onApply(r.design);
     props.onSelect({ kind: "wire", id: r.wireId });
-    setAnnouncement(`Wire added from ${pinName(design, first)} to ${pinName(design, ref)}.`);
+    setAnnouncement(ui.diagram.wireAdded(pinName(design, first, lang), pinName(design, ref, lang)));
   };
 
   const cablePorts = (first: PortRef, ref: PortRef, refuse: (text: string) => void) => {
@@ -786,16 +787,16 @@ export function Diagram(props: DiagramProps) {
       return;
     }
     if (r.busy) {
-      refuse(BUSY_MESSAGE);
+      refuse(ui.diagram.busy);
       return;
     }
     if (!r.cableId) {
-      refuse(first.part === ref.part ? SAME_PART_MESSAGE : "Couldn't add that cable.");
+      refuse(first.part === ref.part ? ui.diagram.samePart : ui.diagram.cableFailed);
       return;
     }
     props.onApply(r.design);
     props.onSelect({ kind: "cable", id: r.cableId });
-    setAnnouncement(`Cable added from ${portName(design, first)} to ${portName(design, ref)}.`);
+    setAnnouncement(ui.diagram.cableAdded(portName(design, first, lang), portName(design, ref, lang)));
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<SVGSVGElement>) => {
@@ -875,7 +876,7 @@ export function Diagram(props: DiagramProps) {
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
   // The waiting pin stays named while a message about the last tap shows under it.
-  const waiting = pending && pendingTouch ? hintFor(design, pending) : null;
+  const waiting = pending && pendingTouch ? hintFor(design, pending, ui, lang) : null;
 
   return (
     <div className="diagram-view">
@@ -884,7 +885,7 @@ export function Diagram(props: DiagramProps) {
         data-canvas=""
         className={`diagram-canvas${panning ? " is-panning" : ""}${readOnly ? " is-readonly" : ""}`}
         role="group"
-        aria-label="Parts and wires"
+        aria-label={ui.diagram.canvas}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -913,7 +914,7 @@ export function Diagram(props: DiagramProps) {
           </g>
           <g data-layer="cables">
             {design.cables.map((c) => {
-              const shape = cableShape(design, c);
+              const shape = cableShape(design, c, lang);
               if (!shape) return null;
               return (
                 <CableView
@@ -936,6 +937,7 @@ export function Diagram(props: DiagramProps) {
                 highlighted={hiParts.has(p.id)}
                 warning={warnParts.has(p.id)}
                 usedPorts={usedPorts.get(p.id)}
+                lang={lang}
                 interaction={{
                   tabStop: tabStops[p.id] ?? null,
                   pending: pending?.kind === "pin" && pending.ref.part === p.id ? endId(pending) : null,
@@ -949,7 +951,7 @@ export function Diagram(props: DiagramProps) {
           {view.zoom >= LABEL_ZOOM && (
             <g data-layer="cable-labels" pointerEvents="none" aria-hidden="true">
               {design.cables.map((c) => {
-                const shape = cableShape(design, c);
+                const shape = cableShape(design, c, lang);
                 if (!shape) return null;
                 return (
                   <CableLabel
@@ -1023,7 +1025,7 @@ export function Diagram(props: DiagramProps) {
         />
       )}
       {design.parts.length === 0 && !readOnly && (
-        <p className="diagram-empty">Add parts from the library on the left, then drag between pins to wire them.</p>
+        <p className="diagram-empty">{ui.diagram.empty}</p>
       )}
     </div>
   );
