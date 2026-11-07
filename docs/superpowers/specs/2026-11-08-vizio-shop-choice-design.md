@@ -25,7 +25,7 @@ Every Buy link is a JD search today (ruling R61). Many makers in China shop on T
 - **The choice.**
   - The `vizio-maker-v1:shop` key holds `"jd"` or `"taobao"`, wrapped in try/catch. The default is `"jd"`, so nothing changes for anyone until they switch.
   - The switch is a two-button group like the USD / ¥ one: "JD / Taobao" in English, "京东 / 淘宝" in Chinese.
-  - The group's accessible name is "Shop for Buy links" / 「购买链接的店铺」.
+  - The group's accessible name is "Shop for Buy links" / 「购买链接的平台」.
   - The switch shows wherever the parts list shows Buy links: in both currencies, at every width.
 - **Where it applies.**
   - **Parts list:** the Buy links, their accessible names ("Buy X on JD search" / "on Taobao search", and the Chinese equivalents), and the sign-in note. Both shops usually ask for sign-in, so both get the note.

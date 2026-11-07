@@ -57,7 +57,7 @@ function ShopSwitch(p: { shop: Shop; onShop(s: Shop): void }) {
   );
 }
 
-export function PartsList({ design, readOnly, currency, onCurrency, shop = "jd", onShop = () => {}, onApply }: Props) {
+export function PartsList({ design, readOnly, currency, onCurrency, shop = "jd", onShop, onApply }: Props) {
   const ui = useUi();
   const { lang } = useLang();
   const { rows, total } = partsList(design, currency, lang, shop);
@@ -68,7 +68,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, shop = "jd",
   const switcher = (
     <div className="parts-switches">
       <CurrencySwitch currency={currency} onCurrency={onCurrency} />
-      <ShopSwitch shop={shop} onShop={onShop} />
+      {onShop && <ShopSwitch shop={shop} onShop={onShop} />}
     </div>
   );
   if (rows.length === 0) {

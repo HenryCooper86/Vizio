@@ -52,13 +52,29 @@ describe("shop choice", () => {
     for (const h of hrefs()) expect(h).toContain("s.taobao.com");
   });
 
+  it("hides the shop switch when no handler is given, and shows it with one", () => {
+    const { unmount } = render(<PartsList design={obstacleCar()} readOnly={false} currency="usd" onCurrency={() => {}} onApply={() => {}} />);
+    expect(screen.queryByRole("group", { name: "Shop for Buy links" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Currency" })).toBeInTheDocument();
+    unmount();
+    render(<Harness />);
+    expect(screen.getByRole("group", { name: "Shop for Buy links" })).toBeInTheDocument();
+  });
+
+  it("makes both switches touch-sized on phones", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/styles.css", "utf8");
+    const touch = css.slice(css.indexOf("@media (max-width: 759px), (pointer: coarse)"));
+    expect(touch).toMatch(/\.currency-switch button\s*\{[^}]*min-height:\s*44px/);
+  });
+
   it("speaks Chinese", async () => {
     render(
       <LangProvider initial="zh">
         <Harness />
       </LangProvider>,
     );
-    expect(screen.getByRole("group", { name: "购买链接的店铺" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "购买链接的平台" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "京东" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "淘宝" }));
     const link = screen.getAllByRole("link", { name: /在淘宝搜索/ })[0];

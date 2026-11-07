@@ -454,7 +454,7 @@ const en: UiMessages = {
     resetPrice: (n) => `Reset price for ${n}`,
     reset: "Reset",
     buyOn: (n, shop) => `Buy ${n} on ${shop} (opens in a new tab)`,
-    signInNote: (shop) => `${shop.replace(/ search$/i, "")} may ask you to sign in first.`,
+    signInNote: (shop) => `${shop === SEARCH_SHOP_TAOBAO ? "Taobao" : "JD"} may ask you to sign in first.`,
     shopGroup: "Shop for Buy links",
     jd: "JD",
     taobao: "Taobao",
@@ -696,7 +696,7 @@ const zh: UiMessages = {
     edited: "已修改",
     resetPrice: (n) => `重置 ${n} 的价格`,
     reset: "重置",
-    // The search shop is JD (京东); any other shop keeps its own name.
+    // The two search shops are JD (京东) and Taobao (淘宝); any other shop keeps its own name.
     buyOn: (n, shop) =>
       shop === SEARCH_SHOP
         ? `在京东搜索 ${n}（在新标签页打开）`
@@ -704,7 +704,7 @@ const zh: UiMessages = {
           ? `在淘宝搜索 ${n}（在新标签页打开）`
           : `在 ${shop} 购买 ${n}（在新标签页打开）`,
     signInNote: (shop) => (shop === SEARCH_SHOP_TAOBAO ? "淘宝可能会先要求你登录。" : "京东可能会先要求你登录。"),
-    shopGroup: "购买链接的店铺",
+    shopGroup: "购买链接的平台",
     jd: "京东",
     taobao: "淘宝",
     estimate: "（估算）",

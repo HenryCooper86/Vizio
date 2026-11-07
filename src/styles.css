@@ -437,6 +437,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .selection-card .icon-btn, .selection-card input[type="text"], .selection-card input[type="number"],
   .selection-card select { min-height: 44px; }
   .pin-list li { min-height: 44px; }
+  .currency-switch button { min-height: 44px; }
 }
 
 .parts-switches { display: flex; flex-wrap: wrap; gap: 0 10px; }
