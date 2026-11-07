@@ -23,7 +23,7 @@ One warning per battery supply whose Power-tab runtime (`SupplyBlock.runtimeMin`
 How it uses the data:
 - **Figures** come from the power budget's block for that supply: runtime, capacity, usable fraction and typical mA. Nothing is recomputed differently.
 - **Estimates:** when the block's figures are estimates (`estimate`), the text says "about" and the warning is marked `estimate: true`. The existing star and footnote then apply.
-- **Highlighting:** `parts` is the battery plus the block's loads, and `wires` are the wires on the battery's net, like the existing current rule.
+- **Highlighting:** `parts` is the battery plus the block's loads, and `wires` are the wires on the battery's + net and on the rails parts in its block make (a buck's OUT+), never the − or ground, like the existing current rule.
 
 ## Rules
 
@@ -32,10 +32,10 @@ How it uses the data:
   - Shared blocks, where several supplies feed one net, have no runtime today, so they get no warning.
   - `runtimeMin` absent (no typical draw) means no warning.
 - **One mistake, one warning.** If the `too-much-current` rule already warns for that supply, skip the runtime note. The overload is the bigger mistake, and its fix (a bigger supply) covers both.
-  - That rule doesn't record which supply it flagged. Run it (or its helper) on the same context and treat a supply as flagged when a `too-much-current` warning's `parts` include that battery. The block's `overPeak` can't be used: the two follow motor current differently. *(Claude's call after the builder check.)*
+  - The rule's helper `overloads` (in `tooMuchCurrent.ts`) gives each warning with the part whose supply it flags. Skip the battery when that part is the battery itself or a part inside its block (an LM2596 the pack feeds, overloaded by an RDK X3). An overload on another supply that only shares a load with the pack (a USB Uno's 5V also on the L298N's +5V) doesn't skip it: the pack's runtime is unchanged. The block's `overPeak` can't be used: the two follow motor current differently. *(Claude's call after the builder check.)*
 - **Placement.** The rule is the tenth in `RULES`, id `short-runtime`, placed at the end of `RULE_ORDER`. Since it's a to-do, it sorts after the problems anyway.
 - **Threshold.** A named constant `SHORT_RUNTIME_MIN = 30`, compared against the rounded `runtimeMin`, so the tab and the note always agree. Log the ruling as R66 in `docs/rulings-2026-11-02.md`.
-- **Power tab.** A runtime under the threshold is marked in the tab too (a small warning mark beside the runtime line, with an accessible label), so the two places agree.
+- **Power tab.** A runtime under the threshold is marked in the tab too (a small warning mark beside the runtime line, coloured as a to-do like the warnings panel's to-finish items, with an accessible label and a matching tooltip), so the two places agree.
 - **Unchanged:** the bundled example (about 180 minutes) and the tutorial (no battery).
 
 ## Known effects
