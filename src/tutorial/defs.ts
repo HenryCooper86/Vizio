@@ -66,5 +66,49 @@ export const FIRST_WIRING: TutorialDef = {
   ],
 };
 
+/** Battery + driver + motor: power the driver, wire the motor, set the inputs, join the grounds. */
+export const DRIVE_MOTOR: TutorialDef = {
+  id: "drive-motor",
+  parts: { board: "arduino-uno-r3", battery: "aa-pack-6", driver: "l298n", motor: "tt-gear-motor" },
+  steps: [
+    { id: "parts", kind: "add", keys: ["board", "battery"] },
+    { id: "driver", kind: "add", keys: ["driver", "motor"] },
+    {
+      id: "power",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "battery", pin: "plus" }, to: { key: "driver", pin: "vs" } },
+        { pin: { key: "battery", pin: "minus" }, to: { key: "driver", pin: "gnd" } },
+      ],
+    },
+    {
+      id: "motor",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "motor", pin: "m1" }, to: { key: "driver", pin: "out1" } },
+        { pin: { key: "motor", pin: "m2" }, to: { key: "driver", pin: "out2" } },
+      ],
+    },
+    {
+      id: "inputs",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "driver", pin: "in1" }, to: { key: "board", pin: "d7" } },
+        { pin: { key: "driver", pin: "in2" }, to: { key: "board", pin: "d8" } },
+        { pin: { key: "driver", pin: "in3" }, to: { key: "board", pin: "d4" } },
+        { pin: { key: "driver", pin: "in4" }, to: { key: "board", pin: "d5" } },
+      ],
+    },
+    {
+      id: "ground",
+      kind: "wire",
+      pairs: [{ pin: { key: "driver", pin: "gnd" }, to: { key: "board", pin: "ground" } }],
+      hold: true,
+      quote: { rule: "missing-ground", key: "driver" },
+    },
+    { id: "pins", kind: "panel", panel: "pin-table" },
+  ],
+};
+
 /** Every tutorial, in the order the list shows them. */
-export const TUTORIALS: TutorialDef[] = [FIRST_WIRING];
+export const TUTORIALS: TutorialDef[] = [FIRST_WIRING, DRIVE_MOTOR];

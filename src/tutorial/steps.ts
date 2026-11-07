@@ -5,6 +5,8 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { tutorialMessages } from "../i18n/tutorial";
+import { genericCopy } from "./copy";
+import { tutorialTexts, type TutorialTextId } from "../i18n/tutorials";
 import { FIRST_WIRING, type Pair, type PinEnd, type StepDef, type TutorialDef, type TutorialId } from "./defs";
 
 export const TOUR_BOARD = "arduino-uno-r3";
@@ -166,7 +168,7 @@ export function stepState(
 }
 
 /** What a step's copy can ask about the design. */
-type CopyCtx = {
+export type CopyCtx = {
   lang: Lang;
   touch: boolean;
   libraryShown: boolean;
@@ -180,7 +182,7 @@ type CopyCtx = {
   /** The live warning this step quotes, if the checks give it. */
   quoted(): Warning | undefined;
 };
-type StepCopy = (s: TourState, c: CopyCtx) => { title: string; body: string };
+export type StepCopy = (s: TourState, c: CopyCtx) => { title: string; body: string };
 
 function firstWiringCopy(s: TourState, c: CopyCtx) {
   const m = tutorialMessages[c.lang];
@@ -240,6 +242,9 @@ function firstWiringCopy(s: TourState, c: CopyCtx) {
 
 const COPY: Partial<Record<TutorialId, StepCopy>> = {
   "first-wiring": firstWiringCopy,
+  ...Object.fromEntries(
+    (Object.keys(tutorialTexts) as TutorialTextId[]).map((id) => [id, genericCopy(id)]),
+  ),
 };
 
 /** The card's text for a step: part names from the catalog, pin labels in the chosen language. */

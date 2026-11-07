@@ -230,6 +230,45 @@ describe("the Tutorials list", () => {
   });
 });
 
+describe("Drive a motor in the app", () => {
+  const BATTERY = getPart("aa-pack-6")!;
+  const DRIVER = getPart("l298n")!;
+  const MOTOR = getPart("tt-gear-motor")!;
+  it("walks Step 1 to the done card by keyboard", async () => {
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", "drive-motor").title }));
+    expect(screen.getByLabelText("Design name")).toHaveValue("Motor practice");
+    expect(card()).toHaveTextContent("Step 1 of 7");
+    await addPart(BOARD.name);
+    await addPart(BATTERY.name);
+    expect(card()).toHaveTextContent("Step 2 of 7");
+    await addPart(DRIVER.name);
+    await addPart(MOTOR.name);
+    expect(card()).toHaveTextContent("Step 3 of 7");
+    expect(card()).toHaveTextContent("not the board");
+    await wire([BATTERY, "plus"], [DRIVER, "vs"]);
+    await wire([BATTERY, "minus"], [DRIVER, "gnd"]);
+    expect(card()).toHaveTextContent("Step 4 of 7");
+    await wire([MOTOR, "m1"], [DRIVER, "out1"]);
+    await wire([MOTOR, "m2"], [DRIVER, "out2"]);
+    expect(card()).toHaveTextContent("Step 5 of 7");
+    await wire([DRIVER, "in1"], [BOARD, "d7"]);
+    await wire([DRIVER, "in2"], [BOARD, "d8"]);
+    await wire([DRIVER, "in3"], [BOARD, "d4"]);
+    await wire([DRIVER, "in4"], [BOARD, "d5"]);
+    expect(card()).toHaveTextContent("Step 6 of 7");
+    expect(card()).toHaveTextContent("Vizio noticed something");
+    await wire([DRIVER, "gnd"], [BOARD, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 7 of 7");
+    await click("Next");
+    expect(card()).toHaveTextContent("That's it");
+    await click("Finish");
+    expect(readTutorial().done).toEqual(["drive-motor"]);
+  });
+});
+
 describe("the Tutorials list in Chinese", () => {
   it("dialog title, marks and every title, with no stray English", async () => {
     seed();
