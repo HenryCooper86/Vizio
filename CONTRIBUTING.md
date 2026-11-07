@@ -11,9 +11,11 @@ npm ci
 npm test                    # vitest
 npm run build               # tsc --noEmit, then vite build into dist/
 python3 ops/test-release.py # deploy-script tests; run after the build
+npx playwright install chromium # once
+npm run smoke               # builds, then runs the browser smoke test
 ```
 
-CI runs all three on every push to `main` and every pull request.
+CI runs all of these on every push to `main` and every pull request. Run the smoke test before a pull request that touches the UI.
 
 ## Keep it small
 

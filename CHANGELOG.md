@@ -6,6 +6,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A browser smoke test (Playwright, Chromium) that runs the tutorial, the exports and the share link against the built site, in CI and with `npm run smoke`.
 - A hands-on tutorial that walks you through wiring a Uno and an HC-SR04, step by step with a highlight on each target. Start it from the offer on first launch or the Tutorial button.
 - A Power view in the bottom panel: per supply, each load's typical and peak current, what the supply can give, and how long a battery lasts.
 - Typical draws and rail feeds for every board and part.

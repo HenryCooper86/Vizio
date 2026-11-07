@@ -25,5 +25,16 @@ jobs:
         run: npm test -- --maxWorkers=2
       - name: Type-check and build
         run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Smoke test
+        run: npx playwright test
+      - name: Keep the failure traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: smoke-test-results
+          path: test-results/
+          if-no-files-found: ignore
       - name: Deploy script tests
         run: python3 ops/test-release.py

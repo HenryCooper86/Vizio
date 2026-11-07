@@ -18,6 +18,8 @@ npm run dev       # dev server on 127.0.0.1:5173
 npm test          # run the tests once
 npm run build     # type-check and build into dist/
 npm run preview   # serve the built site locally
+npx playwright install chromium   # once, for the browser smoke test
+npm run smoke     # build, then run the smoke test in Chromium
 ```
 
 ## The parts it knows

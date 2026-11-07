@@ -18,6 +18,8 @@ npx vitest run src/checks/power.test.ts            # single file
 npx vitest run -t "some test name"                 # single test by name
 npm run build                    # tsc --noEmit && vite build -> dist/
 npm run preview
+npx playwright install chromium  # once
+npm run smoke                    # build, then e2e/ smoke test in Chromium against vite preview (port 4173)
 python3 ops/test-release.py      # deploy-script regression check; run after `npm run build`
 ```
 
