@@ -18,7 +18,6 @@ export type TapTarget =
   | { kind: "end"; end: End; label?: boolean } // label: the pin's text, not its circle
   | { kind: "part" | "wire" | "cable"; id: string }
   | { kind: "canvas" };
-/** A finger that may be a tap: what it went down on, and where (client coordinates). */
 
 export const ENDS = "[data-pin], [data-port]";
 
@@ -100,8 +99,8 @@ export function tapTargetOf(el: Element): TapTarget {
   return { kind: "canvas" };
 }
 
-export const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
  * The view for a pinch: zoomed by how far the fingers have spread, about where

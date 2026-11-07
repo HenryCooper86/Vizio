@@ -90,6 +90,7 @@ export type DiagramControls = {
   cancelPending(): void;
 };
 
+/** A finger that may be a tap: what it went down on, and where (client coordinates). */
 type Tap = { target: TapTarget; client: Point };
 type Gesture =
   // `tap` is set for a finger: what a tap does if it lifts without moving.

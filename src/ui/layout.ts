@@ -134,7 +134,9 @@ export function partBox(part: PlacedPart): { width: number; height: number; pins
 
   // Wide enough for the longest left or right label, so it's never squeezed
   // (spec anti-goal: show fewer, not a smaller font). Version-1 parts' labels
-  // all fit their old widths, so their boxes don't change.
+  // all fit their old widths, so their boxes don't change. Widths come from
+  // the raw (English) label, so in Chinese a label with a translated note can
+  // be compressed slightly: the text is compressed, never clipped.
   let width = Math.max(
     isBoard ? MIN_BOARD_WIDTH : MIN_WIDTH,
     span(top.length),

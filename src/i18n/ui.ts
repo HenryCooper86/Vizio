@@ -601,7 +601,7 @@ const zh: UiMessages = {
     toText: (o) => `到 ${o}`,
     toName: (o) => `到 ${o}`,
     fromToText: (pin, o) => `${pin} → ${o}`,
-    fromToName: (pin, o) => `从 ${pin} 到 ${o}`,
+    fromToName: (pin, o) => fromToZh(pin, o),
     pluggedInto: (p) => `已连接到 ${p}`,
     empty: "未连接线缆",
     cableGone: "这条线缆的另一端已经不在了。",
@@ -713,7 +713,7 @@ const zh: UiMessages = {
     cancelled: (kind) => (kind === "port" ? "已取消连接线缆。" : "已取消连接导线。"),
     chooseOther: (kind) => `请选择另一个${kind === "port" ? "接口" : "引脚"}。按 Esc 取消。`,
     waiting: (part, label, kind) => `${part} · ${label}——点按另一个${kind === "port" ? "接口" : "引脚"}`,
-    wireAdded: (a, b) => `已添加导线：从 ${a} 到 ${b}。`,
+    wireAdded: (a, b) => `已添加导线：${fromToZh(a, b)}。`,
     cableAdded: (a, b) => `已添加线缆：从 ${a} 到 ${b}。`,
     selectPart: (part) => `${part}，选择元件`,
     // A label that already says 接口 ("USB-C 电源接口") doesn't take it twice.
@@ -722,5 +722,10 @@ const zh: UiMessages = {
     cableFallback: "线缆",
   },
 };
+
+/** "从 A 到 B", with a space only where a Latin label meets a Chinese character. */
+function fromToZh(a: string, b: string): string {
+  return `从${zhGap("从", a[0] ?? "")}${a}${zhGap(a.slice(-1), "到")}到${zhGap("到", b[0] ?? "")}${b}`;
+}
 
 export const UI: Record<Lang, UiMessages> = { en, zh };

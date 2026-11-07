@@ -428,7 +428,7 @@ describe("Chinese workspace messages", () => {
     expect(zh.warnings.badge(2, 3)).toContain("3");
     expect(zh.diagram.waiting("Arduino Uno R3", "D9", "pin")).toContain("Arduino Uno R3 · D9");
     expect(zh.pinTable.freeOn("Arduino Uno R3", ["D2", "D3"])).toBe("Arduino Uno R3：D2、D3");
-    expect(zh.diagram.wireAdded("甲", "乙")).toContain("从 甲 到 乙");
+    expect(zh.diagram.wireAdded("甲", "乙")).toContain("从甲到乙");
     expect(zh.card.numberLabel("容量", "mAh")).toBe("容量（mAh）");
   });
 });

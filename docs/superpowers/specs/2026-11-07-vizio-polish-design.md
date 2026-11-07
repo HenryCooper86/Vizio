@@ -36,7 +36,7 @@ The phone and Chinese rounds shipped with a handful of parked follow-ups. The ow
 
 3. **English "Capacity (mAh) (mAh)".** The settings card adds a number setting's unit after a label that already ends with that unit in brackets. Show the unit once. This is an English bug fix, so English output changes only here. Chinese already shows it once.
 
-4. **Split the touch code out of `Diagram.tsx`.** The phone round's final review noted it had grown by about 350 lines. Its pure and DOM-only helpers (`pinchView`, `tapTargetOf`, `endCentres`, `hintFor`, and the pick and cover logic) move to `src/ui/touch.ts` next to it. This is a pure refactor: no behaviour change, and the existing touch tests pass unchanged.
+4. **Split the touch code out of `Diagram.tsx`.** The phone round's final review noted it had grown by about 350 lines. Its pure and DOM-only helpers (`pinchView`, `tapTargetOf`, `endCentres`, `hintFor`, and the pick and cover logic) move to `src/ui/touchTargets.ts` next to it. This is a pure refactor: no behaviour change, and the existing touch tests pass unchanged.
 
 5. **The tutorial by touch, in a real browser.** Add a phone smoke scenario that runs the hands-on tutorial end to end with taps, through to the finish card. It checks that the Chinese and English "Tap …" copy appears for the wiring steps, and that the docked card never covers a pin the step asks for.
 

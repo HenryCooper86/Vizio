@@ -189,6 +189,8 @@ for (const [code, L] of Object.entries(LANGS)) {
       await expect(page.locator("[data-wire]")).toHaveCount(3);
       await expect(card).toContainText(L.steps(5));
 
+      // Step 5 quotes the warning, so it has no "Tap" wording: just no mouse-only copy.
+      expect((await card.textContent()) ?? "").not.toMatch(L.dragWord);
       await clearOfCard([`${sensor}:gnd`, `${uno}:gnd1`]);
       await tapPin(page, `${sensor}:gnd`, "first", "GND");
       await tapPin(page, `${uno}:gnd1`, "second");
