@@ -145,8 +145,13 @@ for (const [code, L] of Object.entries(LANGS)) {
 
     test("runs from Start to Finish with taps", async ({ page }) => {
       const card = page.locator(`section[aria-label="${L.region}"]`);
-      // Every pin a step asks for must be clear of the docked card.
+      // The pins the step points at (its rings), in data-pin form.
+      const ringed = () =>
+        page.locator("[data-tour-pin]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+      // Every pin a step asks for must be clear of the docked card, and the
+      // step must ring exactly those pins.
       const clearOfCard = async (pins: string[]) => {
+        await expect.poll(async () => (await ringed()).sort()).toEqual([...pins].sort());
         const box = await card.boundingBox();
         if (!box) throw new Error("tutorial card has no box");
         for (const pin of pins) {
@@ -191,9 +196,12 @@ for (const [code, L] of Object.entries(LANGS)) {
 
       // Step 5 quotes the warning, so it has no "Tap" wording: just no mouse-only copy.
       expect((await card.textContent()) ?? "").not.toMatch(L.dragWord);
-      await clearOfCard([`${sensor}:gnd`, `${uno}:gnd1`]);
+      // The step points at one of the Uno's grounds: use the one it rings.
+      const unoGround = (await ringed()).find((id) => id.startsWith(`${uno}:`));
+      if (!unoGround) throw new Error("step 5 rings no Uno ground pin");
+      await clearOfCard([`${sensor}:gnd`, unoGround]);
       await tapPin(page, `${sensor}:gnd`, "first", "GND");
-      await tapPin(page, `${uno}:gnd1`, "second");
+      await tapPin(page, unoGround, "second");
       await expect(page.locator("[data-wire]")).toHaveCount(4);
       await expect(page.locator(".warn-badge")).toContainText(L.clean);
 
