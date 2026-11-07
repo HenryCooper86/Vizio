@@ -3,8 +3,7 @@
 import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
-import { useLang } from "../i18n/LangProvider";
-import { useUi } from "../i18n/ui";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { readOnlyReason } from "./readOnlyReason";
 
 type Props = {

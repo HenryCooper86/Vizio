@@ -250,3 +250,40 @@ describe("Chinese CSVs open in Excel as UTF-8", () => {
     expect(pins.startsWith("From,To,Type")).toBe(true);
   });
 });
+
+describe("layering (final review)", () => {
+  // Every module `entry` loads at run time (type-only imports are erased),
+  // following relative imports through the source tree.
+  async function runtimeImports(entry: string): Promise<Set<string>> {
+    const { readFileSync, existsSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const seen = new Set<string>();
+    const walk = (file: string) => {
+      if (seen.has(file)) return;
+      seen.add(file);
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/^import\s+(?!type\s)[^;]*?from\s+"([^"]+)";/gms)) {
+        const spec = m[1];
+        if (!spec.startsWith(".")) {
+          seen.add(spec);
+          continue;
+        }
+        const base = resolve(dirname(file), spec);
+        const hit = [".ts", ".tsx", "/index.ts"].map((x) => base + x).find((f) => existsSync(f));
+        if (hit) walk(hit);
+      }
+    };
+    walk(resolve(entry));
+    return seen;
+  }
+
+  it("the interface messages are plain data: src/i18n/ui.ts loads no React", async () => {
+    const mods = [...(await runtimeImports("src/i18n/ui.ts"))];
+    expect(mods.filter((m) => m === "react" || m.endsWith(".tsx"))).toEqual([]);
+  });
+
+  it("the CSV exports load no React", async () => {
+    const mods = [...(await runtimeImports("src/export/csv.ts"))];
+    expect(mods.filter((m) => m.startsWith("react") || m.endsWith(".tsx"))).toEqual([]);
+  });
+});

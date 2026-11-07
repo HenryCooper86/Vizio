@@ -4,7 +4,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import type { Design } from "../design/types";
-import { useUi, type UiMessages } from "../i18n/ui";
+import { useUi } from "../i18n/LangProvider";
+import type { UiMessages } from "../i18n/ui";
 import type { Currency } from "../parts/types";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";

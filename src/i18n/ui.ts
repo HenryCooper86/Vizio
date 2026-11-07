@@ -8,7 +8,6 @@ import { SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
 import type { Capability } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
 import { listZh, type Lang } from "./lang";
-import { useLang } from "./LangProvider";
 
 /** A connection being made starts and ends on two pins or two ports. */
 type EndKind = "pin" | "port";
@@ -724,8 +723,3 @@ const zh: UiMessages = {
 };
 
 export const UI: Record<Lang, UiMessages> = { en, zh };
-
-/** The shell messages for the current language. */
-export function useUi(): UiMessages {
-  return UI[useLang().lang];
-}

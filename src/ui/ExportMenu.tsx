@@ -8,8 +8,7 @@ import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
-import { useLang } from "../i18n/LangProvider";
-import { useUi } from "../i18n/ui";
+import { useLang, useUi } from "../i18n/LangProvider";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 

@@ -2,8 +2,7 @@ import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { errorText } from "../i18n/errors";
-import { useLang } from "../i18n/LangProvider";
-import { useUi } from "../i18n/ui";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { TOUR_STEPS } from "../tutorial/steps";
 import type { TutorialView } from "../tutorial/useTutorial";
 import {

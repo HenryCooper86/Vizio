@@ -1,7 +1,6 @@
 import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useLang } from "../i18n/LangProvider";
-import { useUi } from "../i18n/ui";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
 import type { ErrorCode } from "../design/errors";
 import { NAME_MAX } from "../design/types";

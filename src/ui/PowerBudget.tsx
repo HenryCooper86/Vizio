@@ -4,8 +4,7 @@
 import { useId, useMemo } from "react";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
-import { useLang } from "../i18n/LangProvider";
-import { useUi } from "../i18n/ui";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,

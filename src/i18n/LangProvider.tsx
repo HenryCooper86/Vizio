@@ -1,8 +1,11 @@
-// Holds the language for the whole app. Components read it with useLang();
-// without a provider (a component rendered alone in a test) it is English.
+// Holds the language for the whole app. Components read it with useLang(),
+// and their messages with useUi(); without a provider (a component rendered
+// alone in a test) it is English. The messages themselves (ui.ts) are plain
+// data, so the exports can read them without React.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DOC_TITLE, HTML_LANG, initialLang, storeLang, type Lang } from "./lang";
+import { UI, type UiMessages } from "./ui";
 
 type Value = { lang: Lang; setLang(l: Lang): void };
 
@@ -26,6 +29,11 @@ export function LangProvider(p: { initial?: Lang; children: React.ReactNode }) {
 
 export function useLang(): Value {
   return useContext(Ctx);
+}
+
+/** The shell messages for the current language. */
+export function useUi(): UiMessages {
+  return UI[useLang().lang];
 }
 
 /** The entry for a language (kept in lang.ts, so code outside React needn't import React). */

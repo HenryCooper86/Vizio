@@ -1,8 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLang } from "../i18n/LangProvider";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText } from "../i18n/partText";
-import { useUi } from "../i18n/ui";
 import { CATALOG, searchParts } from "../parts/catalog";
 import type { Category, PartDef } from "../parts/types";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";

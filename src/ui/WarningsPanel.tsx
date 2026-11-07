@@ -7,7 +7,8 @@ import type { KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
 import type { Cable } from "../design/types";
 import type { Lang } from "../i18n/lang";
-import { UI, useUi } from "../i18n/ui";
+import { useUi } from "../i18n/LangProvider";
+import { UI } from "../i18n/ui";
 import type { Selection } from "./useDesign";
 
 export const WARNINGS_FOOTER = UI.en.warnings.footer;

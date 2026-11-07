@@ -3,7 +3,7 @@
 // about the last tap. Screen readers hear the same words through the
 // diagram's announcer, so this strip is not a live region of its own.
 
-import { useUi } from "../i18n/ui";
+import { useUi } from "../i18n/LangProvider";
 
 type Props = {
   text: string;

@@ -25,9 +25,9 @@ import {
   movePart,
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
-import { useLang } from "../i18n/LangProvider";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { partText } from "../i18n/partText";
-import { useUi, type UiMessages } from "../i18n/ui";
+import type { UiMessages } from "../i18n/ui";
 import { localizeNote } from "./knownNotices";
 import { findPort } from "../design/ports";
 import type { Design, PinRef, PortRef } from "../design/types";

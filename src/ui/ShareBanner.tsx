@@ -1,4 +1,4 @@
-import { useUi } from "../i18n/ui";
+import { useUi } from "../i18n/LangProvider";
 
 export function ShareBanner({ onCopy }: { onCopy(): void }) {
   const t = useUi().banner;
