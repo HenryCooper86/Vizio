@@ -94,6 +94,48 @@ describe("the toggle", () => {
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByRole("menuitemcheckbox", { name: "Show flow" })).toHaveAttribute("aria-checked", "true");
   });
+
+  it("desktop: the button is named by aria-label, so it keeps its name with its text hidden", () => {
+    render(<App initial={obstacleCar()} store={okStore()} />);
+    const btn = screen.getByRole("button", { name: "Show flow" });
+    expect(btn).toHaveAttribute("aria-label", "Show flow");
+    fireEvent.click(btn);
+    expect(screen.getByRole("button", { name: "Show flow" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("desktop: the button is named by aria-label in Chinese too", () => {
+    render(
+      <LangProvider initial="zh">
+        <App initial={obstacleCar("zh")} store={okStore()} />
+      </LangProvider>,
+    );
+    expect(screen.getByRole("button", { name: "显示流向" })).toHaveAttribute("aria-label", "显示流向");
+  });
+
+  it("desktop: the button's text is hidden below 1040 px so the bar stays one row", () => {
+    const css = readFileSync("src/styles.css", "utf8");
+    const at = css.indexOf("@media (max-width: 1039px)");
+    expect(at).toBeGreaterThan(-1);
+    const block = css.slice(at);
+    const rule = block.slice(0, block.indexOf("\n}\n"));
+    expect(rule).toMatch(/\.flow-btn span\s*\{[^}]*display:\s*none/);
+  });
+
+  it("phone: the More item shows a check mark only while flow is on", () => {
+    stubMedia([NARROW, PHONE]);
+    render(<App initial={obstacleCar()} store={okStore()} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const off = screen.getByRole("menuitemcheckbox", { name: "Show flow" });
+    expect(off.querySelector("[data-checked-mark]")).toBeNull();
+    fireEvent.click(off);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const on = screen.getByRole("menuitemcheckbox", { name: "Show flow" });
+    const mark = on.querySelector("[data-checked-mark]");
+    expect(mark).not.toBeNull();
+    expect(mark).toHaveAttribute("aria-hidden", "true");
+    // Other items carry no mark.
+    expect(screen.getByRole("menuitem", { name: "Share" }).querySelector("[data-checked-mark]")).toBeNull();
+  });
 });
 
 describe("the overlay", () => {

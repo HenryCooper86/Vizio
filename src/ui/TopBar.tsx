@@ -143,7 +143,7 @@ export function TopBar(p: Props) {
           </>
         )}
         {!narrow && (
-          <button type="button" className="icon-btn flow-btn" title={t.showFlowTitle} aria-pressed={!!p.showFlow} onClick={() => p.onShowFlow?.(!p.showFlow)}>
+          <button type="button" className="icon-btn flow-btn" aria-label={t.showFlow} title={t.showFlowTitle} aria-pressed={!!p.showFlow} onClick={() => p.onShowFlow?.(!p.showFlow)}>
             <Waves aria-hidden size={16} />
             <span>{t.showFlow}</span>
           </button>

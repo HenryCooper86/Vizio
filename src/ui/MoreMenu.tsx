@@ -1,6 +1,6 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial.
 
-import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
+import { Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -141,6 +141,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
             >
               {it.icon}
               {it.label}
+              {it.checked && <Check aria-hidden size={16} className="menu-check" data-checked-mark="" />}
             </button>
           ))}
         </div>

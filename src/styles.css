@@ -491,4 +491,9 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 
 .flow-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+/* Below 1040 px the labelled button would wrap the desktop bar: icon only, like Fit. */
+@media (max-width: 1039px) {
+  .flow-btn span { display: none; }
+}
+.menu-check { margin-left: auto; color: var(--accent); }
 .lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
