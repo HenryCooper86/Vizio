@@ -173,6 +173,7 @@ export function tourCopy(
   s: TourState,
   d: Design,
   warnings: Warning[],
+  opts?: { libraryShown?: boolean },
 ): TourCopy {
   const board = nameOf(TOUR_BOARD);
   const sensor = nameOf(TOUR_SENSOR);
@@ -188,11 +189,18 @@ export function tourCopy(
 
   switch (s.step) {
     case "board":
-      return withHint("Add the board", `Open Parts and add an ${board}.`);
+      return withHint(
+        "Add the board",
+        opts?.libraryShown
+          ? `Add an ${board} from the parts library.`
+          : `Open Parts and add an ${board}.`,
+      );
     case "sensor":
       return withHint(
         "Add the sensor",
-        `Open Parts again and add the ${sensor}. It measures distance with sound.`,
+        opts?.libraryShown
+          ? `Add the ${sensor} from the parts library. It measures distance with sound.`
+          : `Open Parts again and add the ${sensor}. It measures distance with sound.`,
       );
     case "power":
       return withHint(

@@ -23,6 +23,8 @@ type Props = {
   onFinish(): void;
   /** Whether the parts drawer is open: then the tile is the target, not the Parts button. */
   drawerOpen: boolean;
+  /** Library on screen: drawer open, or a permanent sidebar. The tile is the target then. */
+  libraryShown: boolean;
   /** Fits the diagram to the design; used when a step's pins are off-screen. */
   onFit(): void;
 };
@@ -32,12 +34,27 @@ type Place = {
   pos: { left: number; top: number } | null;
   docked: boolean;
   dockBottom: number;
+  /** Docked beside an open drawer: the card's left edge. */
+  dockLeft: number | null;
+  /** Docked over a drawer too wide to leave room: the card goes behind it. */
+  behind: boolean;
 };
-const NONE: Place = { ring: null, pos: null, docked: false, dockBottom: 0 };
+const NONE: Place = {
+  ring: null,
+  pos: null,
+  docked: false,
+  dockBottom: 0,
+  dockLeft: null,
+  behind: false,
+};
+const DOCK_GUTTER = 16;
+const DOCK_MIN_WIDTH = 240;
 const samePlace = (a: Place, b: Place) =>
   sameBox(a.ring, b.ring) &&
   a.docked === b.docked &&
   a.dockBottom === b.dockBottom &&
+  a.dockLeft === b.dockLeft &&
+  a.behind === b.behind &&
   a.pos?.left === b.pos?.left &&
   a.pos?.top === b.pos?.top;
 const FALLBACK = { w: 320, h: 180 };
@@ -72,7 +89,22 @@ export function TutorialCard(p: Props) {
       window.removeEventListener("scroll", bump, true);
     };
   }, []);
+  // The drawer slides in: measure again once it has settled. The timeout covers reduced
+  // motion, where no transition runs.
+  const drawerOpen = p.drawerOpen;
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const lib = document.querySelector(".library");
+    const bump = () => setTick((t) => t + 1);
+    lib?.addEventListener("transitionend", bump);
+    const timer = setTimeout(bump, 300);
+    return () => {
+      lib?.removeEventListener("transitionend", bump);
+      clearTimeout(timer);
+    };
+  }, [drawerOpen]);
   const fitted = useRef<string | null>(null);
+  const scrolled = useRef<string | null>(null);
   useLayoutEffect(() => {
     let next = NONE;
     if (running) {
@@ -85,7 +117,18 @@ export function TutorialCard(p: Props) {
         docked && bottom
           ? Math.max(0, Math.round(vh - bottom.getBoundingClientRect().top))
           : 0;
-      const el = htmlTarget(targets, p.drawerOpen, vw);
+      const el = htmlTarget(targets, p.libraryShown, vw);
+      // A tile in the sidebar may be scrolled out of the list: bring it into view once.
+      const tileKey = `${running.state.step}:${p.libraryShown}`;
+      if (
+        el &&
+        targets.some((t) => t.kind === "tile") &&
+        p.libraryShown &&
+        scrolled.current !== tileKey
+      ) {
+        scrolled.current = tileKey;
+        el.scrollIntoView?.({ block: "nearest" });
+      }
       const box = el ? boxOf(el) : null;
       const ring = box && (box.width > 0 || box.height > 0) ? box : null;
       const size = {
@@ -106,7 +149,17 @@ export function TutorialCard(p: Props) {
         else if (pinBoxes.length > 0 && areaBox)
           pos = placeInCorner(areaBox, pinBoxes, size, vw, vh);
       }
-      next = { ring, pos, docked, dockBottom };
+      let dockLeft: number | null = null;
+      let behind = false;
+      const drawer =
+        docked && p.drawerOpen ? document.querySelector(".library") : null;
+      if (drawer) {
+        const left =
+          Math.round(drawer.getBoundingClientRect().right) + DOCK_GUTTER;
+        if (vw - left >= DOCK_MIN_WIDTH) dockLeft = left;
+        else behind = true;
+      }
+      next = { ring, pos, docked, dockBottom, dockLeft, behind };
       // A pin step starts: bring far-off pins into view once. Fitting adds no undo step.
       if (pinEls.length > 0 && fitted.current !== running.state.step) {
         if (pinEls.every(Boolean) && areaBox) {
@@ -157,8 +210,11 @@ export function TutorialCard(p: Props) {
   }
   const { state, copy, error } = p.view;
   const style: CSSProperties | undefined = place.docked
-    ? place.dockBottom > 0
-      ? { bottom: place.dockBottom }
+    ? place.dockBottom > 0 || place.dockLeft !== null
+      ? {
+          ...(place.dockBottom > 0 ? { bottom: place.dockBottom } : {}),
+          ...(place.dockLeft !== null ? { left: place.dockLeft } : {}),
+        }
       : undefined
     : place.pos
       ? {
@@ -186,7 +242,7 @@ export function TutorialCard(p: Props) {
       )}
       <section
         ref={ref}
-        className={`tutorial-card${place.docked ? " is-docked" : ""}`}
+        className={`tutorial-card${place.docked ? " is-docked" : ""}${place.behind ? " is-behind" : ""}`}
         style={style}
         role="region"
         aria-label="Tutorial"
@@ -224,9 +280,11 @@ export function TutorialCard(p: Props) {
               Finish
             </button>
           )}
-          <button type="button" className="tutorial-skip" onClick={p.onSkip}>
-            Skip tutorial
-          </button>
+          {state.step !== "done" && (
+            <button type="button" className="tutorial-skip" onClick={p.onSkip}>
+              Skip tutorial
+            </button>
+          )}
         </div>
       </section>
     </>

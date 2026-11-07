@@ -231,4 +231,92 @@ describe("tutorial pointing", () => {
     });
     expect(fitTo.mock.calls.length - before).toBe(1);
   });
+
+  it("rings the tile when the Parts button is not displayed, and says so", async () => {
+    await startTutorial();
+    const parts = screen.getByRole("button", { name: "Parts" });
+    parts.style.display = "none";
+    const tile = document.querySelector(
+      `[data-part-type="${BOARD.id}"]`,
+    ) as HTMLElement;
+    vi.spyOn(tile, "getBoundingClientRect").mockReturnValue(
+      rect(20, 200, 150, 60),
+    );
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(ring()).toHaveStyle({ left: "20px", top: "200px" });
+    expect(card()).toHaveTextContent(
+      `Add an ${BOARD.name} from the parts library.`,
+    );
+  });
+
+  it("re-measures the tile ring after the drawer finishes sliding", async () => {
+    setWidth(700);
+    await startTutorial();
+    const tile = document.querySelector(
+      `[data-part-type="${BOARD.id}"]`,
+    ) as HTMLElement;
+    const at = vi
+      .spyOn(tile, "getBoundingClientRect")
+      .mockReturnValue(rect(-292, 200, 150, 60));
+    await openParts();
+    expect(ring()).toHaveStyle({ left: "-292px" });
+    at.mockReturnValue(rect(8, 200, 150, 60));
+    act(() => {
+      fireEvent.transitionEnd(document.querySelector(".library")!);
+    });
+    expect(ring()).toHaveStyle({ left: "8px" });
+  });
+
+  it("re-measures after a timeout when no transition runs", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setWidth(700);
+      await startTutorial();
+      const tile = document.querySelector(
+        `[data-part-type="${BOARD.id}"]`,
+      ) as HTMLElement;
+      const at = vi
+        .spyOn(tile, "getBoundingClientRect")
+        .mockReturnValue(rect(-292, 200, 150, 60));
+      await openParts();
+      at.mockReturnValue(rect(8, 200, 150, 60));
+      await act(async () => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(ring()).toHaveStyle({ left: "8px" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the finish card has Finish and no Skip", async () => {
+    await toStep6();
+    await click("Next");
+    expect(screen.getByRole("button", { name: "Finish" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Skip tutorial" })).toBeNull();
+  });
+
+  it("docked with the drawer open, the card sits right of the drawer, or behind it when too narrow", async () => {
+    setWidth(700);
+    await startTutorial();
+    const drawer = () => document.querySelector(".library") as HTMLElement;
+    const spy = vi
+      .spyOn(drawer(), "getBoundingClientRect")
+      .mockReturnValue(rect(0, 0, 300, 600));
+    await openParts();
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(card()).toHaveClass("is-docked");
+    expect(card().style.left).toBe("316px");
+    expect(card()).not.toHaveClass("is-behind");
+    spy.mockReturnValue(rect(0, 0, 500, 600));
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(card()).toHaveClass("is-behind");
+    expect(card().style.left).toBe("");
+  });
 });

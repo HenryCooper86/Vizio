@@ -17,6 +17,8 @@ type Options = {
   design: Design;
   warnings: Warning[];
   readOnly: boolean;
+  /** The parts library is on screen (drawer open, or a permanent sidebar). */
+  libraryShown?: boolean;
   startDesign(name: string): NewDesignResult;
   designNames(): string[];
 };
@@ -89,7 +91,7 @@ export function useTutorial(o: Options) {
   };
 
   let view: TutorialView = { kind: "off" };
-  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings), error, focusToken };
+  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown }), error, focusToken };
   else if (offer) view = { kind: "offer", error };
 
   return {

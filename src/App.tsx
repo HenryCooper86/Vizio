@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
@@ -342,7 +342,20 @@ export default function App({
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
   const [currency, setCurrency] = useCurrency();
+  // At wide widths the library is a sidebar and the Parts button is not displayed.
+  const [partsHidden, setPartsHidden] = useState(false);
+  useLayoutEffect(() => {
+    const check = () => {
+      const el = partsBtn.current;
+      setPartsHidden(!!el && getComputedStyle(el).display === "none");
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+  const libraryShown = drawer || partsHidden;
   const tour = useTutorial({
+    libraryShown,
     boot,
     design: d.design,
     warnings,
@@ -481,6 +494,7 @@ export default function App({
         onNext={tour.next}
         onFinish={tour.finish}
         drawerOpen={drawer}
+        libraryShown={libraryShown}
         onFit={() => diagram.current?.fit()}
       />
     </div>

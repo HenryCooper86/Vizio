@@ -151,6 +151,21 @@ describe("tutorial steps", () => {
     expect(tourCopy(b, renamed, []).body).toBe(tourCopy(a, d, []).body);
   });
 
+  it("names the library, not the Parts button, when the library is shown", () => {
+    const board = getPart(TOUR_BOARD)!.name;
+    const sensor = getPart(TOUR_SENSOR)!.name;
+    const e = newDesign("x");
+    const shown = { libraryShown: true };
+    expect(tourCopy(tourState(e, [], false), e, [], shown).body).toBe(`Add an ${board} from the parts library.`);
+    expect(tourCopy(tourState(e, [], false), e, [], { libraryShown: false }).body).toContain("Open Parts");
+    const { d } = setup();
+    const onlyBoard = addPart(e, TOUR_BOARD, at).design;
+    expect(tourCopy(tourState(onlyBoard, [], false), onlyBoard, [], shown).body).toBe(
+      `Add the ${sensor} from the parts library. It measures distance with sound.`,
+    );
+    void d;
+  });
+
   it("copy uses catalog names", () => {
     const board = getPart(TOUR_BOARD)!.name;
     const sensor = getPart(TOUR_SENSOR)!.name;
