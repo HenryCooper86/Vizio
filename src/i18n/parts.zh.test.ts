@@ -6,8 +6,8 @@ import { CATALOG } from "../parts/catalog";
 import { defaultSettings, resolvePins, type Category, type PartDef, type SettingValues } from "../parts/types";
 import { CATEGORY_ORDER } from "../ui/Library";
 import { CATEGORIES_ZH, PARTS_ZH } from "./parts.zh";
-import { PORT_TYPE_LABEL, type PortType } from "../parts/ports";
-import { categoryLabel, partText, portTypeLabel } from "./partText";
+import { CABLE_TYPES, PORT_TYPE_LABEL, type PortType } from "../parts/ports";
+import { cableTypeName, categoryLabel, partText, portTypeLabel } from "./partText";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 
 const noEnglish = (where: string, text: string) => expect(strayEnglish(text, PART_TEXT_NAMES), where).toEqual([]);
@@ -113,7 +113,7 @@ describe("Chinese part text wording", () => {
     expect(d("realsense-d457")).toContain("深度摄像头");
     expect(d("realsense-d457")).not.toContain("相机");
     expect(d("realsense-d457")).toContain(
-      "D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 连接器",
+      "D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 接口",
     );
     expect(d("rdk-x3-module")).toContain("含载板");
     expect(d("rdk-x3-module")).not.toContain("加载板");
@@ -184,5 +184,38 @@ describe("portTypeLabel", () => {
     expect(portTypeLabel("zh", "csi-15")).toBe("15 针 CSI 摄像头接口");
     expect(portTypeLabel("zh", "fakra-c")).toBe("FAKRA 接口（C 型，蓝色）");
     expect(portTypeLabel("zh", "dc-6025")).toBe("6.0 × 2.5 mm DC 圆孔插座");
+  });
+});
+
+describe("接口 for a socket, 连接器 for a cable end", () => {
+  // Every use of 连接器 in Chinese part text is the plug on a cable or ribbon
+  // end, or on a module's attached lead. Anything else is a socket: 接口.
+  const ALLOWED_IN_TEXT = ["FAKRA（C 码）连接器", "ZH1.5 连接器"];
+  const ALLOWED_PORT_LABELS = ["摄像头连接器"]; // the camera modules' attached ribbon
+
+  it("uses 连接器 only for cable-end plugs", () => {
+    const strip = (t: string, ok: string[]) => ok.reduce((acc, a) => acc.split(a).join(""), t);
+    for (const [id, z] of Object.entries(PARTS_ZH)) {
+      const texts: string[] = [z.description];
+      for (const s of Object.values(z.settings ?? {})) {
+        texts.push(s.label, s.help, ...Object.values(s.options ?? {}));
+      }
+      texts.push(...Object.values(z.todoFix ?? {}), ...Object.values(z.tieNames ?? {}));
+      for (const n of Object.values(z.socketNouns ?? {})) texts.push(n.kind, n.takes);
+      for (const t of texts) expect(strip(t, ALLOWED_IN_TEXT), id).not.toContain("连接器");
+      for (const [pid, label] of Object.entries(z.ports ?? {}))
+        expect(strip(label, ALLOWED_PORT_LABELS), `${id}.${pid}`).not.toContain("连接器");
+    }
+    for (const t of Object.keys(PORT_TYPE_LABEL) as PortType[]) expect(portTypeLabel("zh", t), t).not.toContain("连接器");
+    for (const c of CABLE_TYPES) expect(cableTypeName("zh", c.id), c.id).not.toContain("连接器");
+  });
+
+  it("keeps 摄像头连接器 only on camera modules with an attached ribbon", () => {
+    const withIt = Object.entries(PARTS_ZH)
+      .filter(([, z]) => Object.values(z.ports ?? {}).some((l) => l.includes("连接器")))
+      .map(([id]) => id);
+    for (const id of withIt) expect(PARTS_ZH[id].ports!.cam, id).toBe("摄像头连接器");
+    expect(PARTS_ZH["rdk-s100"].ports!.j25).toBe("摄像头接口（J25）");
+    expect(PARTS_ZH["rdk-s100-camera-board"].ports!.j25).toBe("S100 接口（J2000）");
   });
 });

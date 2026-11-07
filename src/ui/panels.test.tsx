@@ -398,6 +398,17 @@ describe("pin card serial", () => {
   });
 });
 
+describe("number setting label", () => {
+  it("shows the unit once for a 2S LiPo's capacity", () => {
+    const a = addPart(newDesign("Lipo"), "lipo-2s", { x: 0, y: 0 });
+    render(
+      <SelectionCard design={a.design} selection={{ kind: "part", id: a.partId! }} readOnly={false} onApply={vi.fn()} onSelect={vi.fn()} />,
+    );
+    expect(screen.getByRole("spinbutton", { name: "Capacity (mAh)" })).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("(mAh) (mAh)");
+  });
+});
+
 describe("card for a broken cable", () => {
   beforeAll(installTestPorts);
   afterAll(removeTestPorts);

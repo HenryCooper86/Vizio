@@ -157,6 +157,12 @@ describe("Chinese selection cards", () => {
     expect(screen.getByRole("spinbutton", { name: "输出电压（V）" })).toBeInTheDocument();
   });
 
+  it("a 2S LiPo's capacity shows its unit once in Chinese", () => {
+    const { design, ids } = withParts(["lipo-2s"]);
+    zh(<SelectionCard design={design} selection={{ kind: "part", id: ids[0] }} readOnly={false} onApply={vi.fn()} onSelect={vi.fn()} />);
+    expect(screen.getByRole("spinbutton", { name: "容量（mAh）" })).toBeInTheDocument();
+  });
+
   it("describes every pin of every part in Chinese", () => {
     for (const part of CATALOG)
       for (const v of variants(part)) {

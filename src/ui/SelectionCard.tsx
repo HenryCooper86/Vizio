@@ -516,7 +516,7 @@ function SettingControl(p: {
   // Number: commit on blur or Enter (or when the card goes away).
   return (
     <div className="card-field">
-      <label htmlFor={id}>{ui.card.numberLabel(label, s.unit)}</label>
+      <label htmlFor={id}>{endsWithUnit(label, s.unit) ? label : ui.card.numberLabel(label, s.unit)}</label>
       <input
         id={id}
         type="number"
@@ -532,4 +532,9 @@ function SettingControl(p: {
       {help}
     </div>
   );
+}
+
+/** A label that already ends with its unit in brackets, "Capacity (mAh)", is shown as it is. */
+function endsWithUnit(label: string, unit: string): boolean {
+  return label.endsWith(`(${unit})`) || label.endsWith(`（${unit}）`);
 }

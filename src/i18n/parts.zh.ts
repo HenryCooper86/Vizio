@@ -119,7 +119,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "rdk-s100": {
     description:
-      "D-Robotics RDK S100 开发者套件（S100 芯片；80 TOPS、12GB 版本，或排针相同的 24GB 版 S100P），带 40 针主排针、16 针 MCU 排针（实时 MCU 域的引脚）、12–20 V DC 输入（6.0 × 2.5 mm DC 插座）和摄像头扩展连接器（J25），它可接 RDK S100 Camera Expansion Board。所有排针信号都是 3.3 V，不耐受 5 V。价格为 80 TOPS 套件，含它的电源 12 V Power Supply。",
+      "D-Robotics RDK S100 开发者套件（S100 芯片；80 TOPS、12GB 版本，或排针相同的 24GB 版 S100P），带 40 针主排针、16 针 MCU 排针（实时 MCU 域的引脚）、12–20 V DC 输入（6.0 × 2.5 mm DC 插座）和摄像头扩展接口（J25），它可接 RDK S100 Camera Expansion Board。所有排针信号都是 3.3 V，不耐受 5 V。价格为 80 TOPS 套件，含它的电源 12 V Power Supply。",
     settings: {
       sw: {
         label: "40PIN 开关（SW6）",
@@ -136,7 +136,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
         help: "RDK S100 由不在本设计中的自带 12–20 V DC 电源适配器供电时请打开。由本设计中的电源接入它的 DC 插座，或连接它的 DC+ 和 DC− 引脚供电时，请关闭。",
       },
     },
-    ports: { jack: "DC 插座", j25: "摄像头连接器（J25）" },
+    ports: { jack: "DC 插座", j25: "摄像头接口（J25）" },
   },
   "pi-pico-2": {
     description:
@@ -218,7 +218,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "pi-camera-module-3": {
     description:
-      "Raspberry Pi Camera Module 3 标准视场角、带红外滤光片的版本：12 MP 的 Sony IMX708 自动对焦摄像头。它用排线连接到主板的摄像头连接器；Raspberry Pi 5 需要 22 针转 15 针的摄像头线缆。",
+      "Raspberry Pi Camera Module 3 标准视场角、带红外滤光片的版本：12 MP 的 Sony IMX708 自动对焦摄像头。它用排线连接到主板的摄像头接口；Raspberry Pi 5 需要 22 针转 15 针的摄像头线缆。",
     ports: CAMERA_CONNECTOR,
   },
   "rdk-x5-camera-rs800w": {
@@ -248,7 +248,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "realsense-d457": {
     description:
-      "Intel RealSense Depth Camera D457：IP65 主动双目深度摄像头，带一个 RGB 摄像头，通过一根带蓝色 FAKRA（C 码）连接器的 GMSL2 同轴线传输数据流，并从这根线取得 12 V 电源。附带一根 1 m 的 GMSL 线缆。D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 连接器，这个连接器是 mini-FAKRA：用 Seeed Mini-Fakra 4-in-1 Cable（第三方产品，需另购）最多可以把四台 D457 接到它上面。D-Robotics 要求使用它推荐的线缆，而这根线缆不在它的推荐列表里。",
+      "Intel RealSense Depth Camera D457：IP65 主动双目深度摄像头，带一个 RGB 摄像头，通过一根带蓝色 FAKRA（C 码）连接器的 GMSL2 同轴线传输数据流，并从这根线取得 12 V 电源。附带一根 1 m 的 GMSL 线缆。D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 接口，这个接口是 mini-FAKRA：用 Seeed Mini-Fakra 4-in-1 Cable（第三方产品，需另购）最多可以把四台 D457 接到它上面。D-Robotics 要求使用它推荐的线缆，而这根线缆不在它的推荐列表里。",
     ports: { gmsl: "GMSL（FAKRA）" },
   },
   "ld19-lidar": {
@@ -304,9 +304,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "rdk-s100-camera-board": {
     description:
-      "D-Robotics RDK S100 Camera Expansion Board（V1.1，型号 ES1XC1Y），仅适用于 RDK S100：它装在 S100 的摄像头扩展连接器（J25）上，提供两个 22 针 MIPI 摄像头接口（与 Raspberry Pi 5 的摄像头接口相同，所以 Pi 5 的摄像头排线可以直接用）和一个 4 合 1 mini-Fakra GMSL 连接器，可接四个 GMSL2 摄像头（MAX96712）。S100 在 12 V 下最多给 GMSL 摄像头提供 700 mA；超过这个电流时，请把 12 V 电源插到它的 DC 插座上。请把它的 SW2201 电平开关设为每个 MIPI 摄像头的 1.8 V 或 3.3 V 逻辑电平。",
+      "D-Robotics RDK S100 Camera Expansion Board（V1.1，型号 ES1XC1Y），仅适用于 RDK S100：它装在 S100 的摄像头扩展接口（J25）上，提供两个 22 针 MIPI 摄像头接口（与 Raspberry Pi 5 的摄像头接口相同，所以 Pi 5 的摄像头排线可以直接用）和一个 4 合 1 mini-Fakra GMSL 接口，可接四个 GMSL2 摄像头（MAX96712）。S100 在 12 V 下最多给 GMSL 摄像头提供 700 mA；超过这个电流时，请把 12 V 电源插到它的 DC 插座上。请把它的 SW2201 电平开关设为每个 MIPI 摄像头的 1.8 V 或 3.3 V 逻辑电平。",
     ports: {
-      j25: "S100 连接器（J2000）",
+      j25: "S100 接口（J2000）",
       cam0: "MIPI 1",
       cam1: "MIPI 2",
       gmsl1: "GMSL 1",
