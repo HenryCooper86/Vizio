@@ -157,6 +157,17 @@ describe("the Tutorials list", () => {
     expect(readTutorial()).toEqual({ answer: "started", running: mine.id, tutorial: "servo", done: ["first-wiring"] });
   });
 
+  it("a record naming an unknown tutorial doesn't resume, and is ended quietly keeping done", () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    setLastOpened(mine.id);
+    localStorage.setItem(TUTORIAL_KEY, JSON.stringify({ answer: "started", running: mine.id, tutorial: "zzz", done: ["first-wiring"] }));
+    render(<App {...noHash} />);
+    expect(card()).toBeNull();
+    expect(readTutorial().running).toBeUndefined();
+    expect(readTutorial().done).toEqual(["first-wiring"]);
+  });
+
   it("choosing an entry starts it in a new design and closes the list", async () => {
     seed();
     render(<App {...noHash} />);

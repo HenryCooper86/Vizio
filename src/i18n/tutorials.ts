@@ -6,6 +6,7 @@
 import { article, cn } from "./checks/shared";
 import type { TutorialId } from "../tutorial/defs";
 import type { Lang } from "./lang";
+import { partText } from "./partText";
 import { UI } from "./ui";
 
 export type TextArgs = {
@@ -31,7 +32,7 @@ export type TutorialText = {
 export type TutorialTextId = Exclude<TutorialId, "first-wiring">;
 
 const q = (label: string) => `“${label}”`;
-const BTN = { power: q(UI.zh.panel.power), usbSetting: q("由 USB 供电"), parts: q(UI.zh.topBar.parts), pinTable: UI.zh.panel.pinTable, share: q(UI.zh.topBar.share), designs: q(UI.zh.topBar.designs), export: q(UI.zh.exportMenu.export) };
+const BTN = { power: q(UI.zh.panel.power), usbSetting: q(partText("zh", "arduino-uno-r3").setting("usb").label), next: q(UI.zh.tutorial.next), parts: q(UI.zh.topBar.parts), pinTable: UI.zh.panel.pinTable, share: q(UI.zh.topBar.share), designs: q(UI.zh.topBar.designs), export: q(UI.zh.exportMenu.export) };
 
 const driveMotorEn: TutorialText = {
   steps: {
@@ -131,6 +132,8 @@ const driveMotorZh: TutorialText = {
   },
 };
 
+const USB_EN = partText("en", "arduino-uno-r3").setting("usb").label;
+
 const batteryBoardEn: TutorialText = {
   steps: {
     parts: {
@@ -141,13 +144,13 @@ const batteryBoardEn: TutorialText = {
     wires: {
       title: "Wire the pack to VIN",
       body: (a) =>
-        `Wire the ${a.name("battery")}'s ${a.label("battery", "plus")} to the ${a.name("board")}'s ${a.label("board", "vin")}, and its ${a.label("battery", "minus")} to a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
+        `Wire the ${a.name("battery")}'s ${a.label("battery", "plus")} to the ${a.name("board")}'s ${a.label("board", "vin")}, and its ${a.label("battery", "minus")} to a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack of alkaline cells gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
       touch: (a) =>
-        `Tap the ${a.name("battery")}'s ${a.label("battery", "plus")}, then the ${a.name("board")}'s ${a.label("board", "vin")}. Then tap ${a.label("battery", "minus")}, then a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
+        `Tap the ${a.name("battery")}'s ${a.label("battery", "plus")}, then the ${a.name("board")}'s ${a.label("board", "vin")}. Then tap ${a.label("battery", "minus")}, then a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack of alkaline cells gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
     },
     usb: {
       title: "Turn off USB power",
-      body: (a) => `Click the ${a.name("board")} to select it and turn off Powered by USB in its settings. Then the pack is what powers it, and the checks treat it that way.`,
+      body: (a) => `Click the ${a.name("board")} to select it and turn off ${USB_EN} in its settings. Then the pack is what powers it, and the checks treat it that way.`,
     },
     power: {
       title: "Read the Power tab",
@@ -170,17 +173,17 @@ const batteryBoardZh: TutorialText = {
     wires: {
       title: "把电池组连接到 VIN",
       body: (a) =>
-        cn`把${a.name("battery")}的${a.label("battery", "plus")}连接到${a.name("board")}的${a.label("board", "vin")}，再把${a.label("battery", "minus")}连接到主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
+        cn`把${a.name("battery")}的${a.label("battery", "plus")}连接到${a.name("board")}的${a.label("board", "vin")}，再把${a.label("battery", "minus")}连接到主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 碱性电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
       touch: (a) =>
-        cn`先点按${a.name("battery")}的${a.label("battery", "plus")}，再点按${a.name("board")}的${a.label("board", "vin")}。然后点按${a.label("battery", "minus")}，再点按主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
+        cn`先点按${a.name("battery")}的${a.label("battery", "plus")}，再点按${a.name("board")}的${a.label("board", "vin")}。然后点按${a.label("battery", "minus")}，再点按主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 碱性电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
     },
     usb: {
       title: "关掉 USB 供电",
       body: (a) => cn`点击${a.name("board")}选中它，在设置里关掉${BTN.usbSetting}。这样主板就由电池组供电，检查也会按这个来算。`,
     },
     power: {
-      title: BTN.power,
-      body: () => `打开${BTN.power}标签页，它会显示电池组要供出多少电，以及大约能用多久。看完后按“下一步”。`,
+      title: UI.zh.panel.power,
+      body: () => `打开${BTN.power}标签页，它会显示电池组要供出多少电，以及大约能用多久。看完后按${BTN.next}。`,
     },
   },
   done: {
@@ -198,8 +201,8 @@ const servoEn: TutorialText = {
     },
     parts: {
       title: "Add the servo and its battery",
-      body: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))}. A servo can stall near 825 mA, more than the board's 5V pin should give, so it gets a pack of its own.`,
-      library: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))} from the parts library. A servo can stall near 825 mA, more than the board's 5V pin should give, so it gets a pack of its own.`,
+      body: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))}. A servo can draw several hundred mA when it stalls, more than the board's 5V pin should supply, so it gets its own pack.`,
+      library: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))} from the parts library. A servo can draw several hundred mA when it stalls, more than the board's 5V pin should supply, so it gets its own pack.`,
     },
     signal: {
       title: "Wire the signal",
@@ -208,8 +211,8 @@ const servoEn: TutorialText = {
     },
     power: {
       title: "Power the servo from its pack",
-      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "vplus")} to the ${a.name("battery")}'s ${a.label("battery", "plus")}, and its ${a.label("battery", "minus")} to the servo's ${a.label("servo", "gnd")}. A 4×AA pack gives about 6 V, the top of what the servo takes.`,
-      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "vplus")}, then the ${a.name("battery")}'s ${a.label("battery", "plus")}. Then tap ${a.label("battery", "minus")}, then the servo's ${a.label("servo", "gnd")}. A 4×AA pack gives about 6 V, the top of what the servo takes.`,
+      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "vplus")} to the ${a.name("battery")}'s ${a.label("battery", "plus")}, and its ${a.label("battery", "minus")} to the servo's ${a.label("servo", "gnd")}. A 4×AA pack of alkaline cells gives about 6 V, the top of what the servo takes.`,
+      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "vplus")}, then the ${a.name("battery")}'s ${a.label("battery", "plus")}. Then tap ${a.label("battery", "minus")}, then the servo's ${a.label("servo", "gnd")}. A 4×AA pack of alkaline cells gives about 6 V, the top of what the servo takes.`,
     },
     ground: {
       title: "Read the warning",
@@ -236,8 +239,8 @@ const servoZh: TutorialText = {
     },
     parts: {
       title: "添加舵机和它的电池",
-      body: (a) => cn`添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时电流可达约 825 mA，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
-      library: (a) => cn`从元件库添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时电流可达约 825 mA，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
+      body: (a) => cn`添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时可能要几百 mA 的电流，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
+      library: (a) => cn`从元件库添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时可能要几百 mA 的电流，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
     },
     signal: {
       title: "连接信号",
@@ -246,8 +249,8 @@ const servoZh: TutorialText = {
     },
     power: {
       title: "用它自己的电池组给舵机供电",
-      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "vplus")}连接到${a.name("battery")}的${a.label("battery", "plus")}，再把${a.label("battery", "minus")}连接到舵机的${a.label("servo", "gnd")}。4×AA 电池组约 6 V，正好是舵机能接受的上限。`,
-      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "vplus")}，再点按${a.name("battery")}的${a.label("battery", "plus")}。然后点按${a.label("battery", "minus")}，再点按舵机的${a.label("servo", "gnd")}。4×AA 电池组约 6 V，正好是舵机能接受的上限。`,
+      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "vplus")}连接到${a.name("battery")}的${a.label("battery", "plus")}，再把${a.label("battery", "minus")}连接到舵机的${a.label("servo", "gnd")}。4×AA 碱性电池组约 6 V，正好是舵机能接受的上限。`,
+      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "vplus")}，再点按${a.name("battery")}的${a.label("battery", "plus")}。然后点按${a.label("battery", "minus")}，再点按舵机的${a.label("servo", "gnd")}。4×AA 碱性电池组约 6 V，正好是舵机能接受的上限。`,
     },
     ground: {
       title: "阅读警告",

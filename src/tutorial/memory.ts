@@ -35,7 +35,9 @@ export function readTutorial(): TutorialMemory {
     const o = v as Record<string, unknown>;
     const m: TutorialMemory = {};
     if (typeof o.answer === "string" && ANSWERS.includes(o.answer)) m.answer = o.answer as TutorialMemory["answer"];
-    if (typeof o.running === "string") m.running = o.running;
+    // A record naming a tutorial this build doesn't know is not an old first-tutorial record: drop its run.
+    const unknownTutorial = o.tutorial !== undefined && !isId(o.tutorial);
+    if (typeof o.running === "string" && !unknownTutorial) m.running = o.running;
     if (isId(o.tutorial)) m.tutorial = o.tutorial;
     if (Array.isArray(o.done)) {
       const done = o.done.filter(isId).filter((id, i, all) => all.indexOf(id) === i);

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { addPart, addWire, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
+import { partText } from "../i18n/partText";
+import { UI } from "../i18n/ui";
 import { strayEnglish } from "../i18n/testing";
 import { getPart } from "../parts/catalog";
 import { BATTERY_BOARD, DRIVE_MOTOR, I2C_SENSOR, SERVO, TUTORIALS, type TutorialDef } from "./defs";
@@ -279,7 +281,11 @@ describe("Power a board from a battery", () => {
     expect(wire.body).toContain("7");
     expect(wire.body).toContain("12");
     expect(copyAt(BATTERY_BOARD, w, "wires", { touch: true }).body).toMatch(/\bTap\b/);
-    expect(copyAt(BATTERY_BOARD, w, "usb").body).toContain("Powered by USB");
+    for (const lang of ["en", "zh"] as const)
+      expect(copyAt(BATTERY_BOARD, w, "usb", { lang }).body).toContain(partText(lang, "arduino-uno-r3").setting("usb").label);
+    expect(copyAt(BATTERY_BOARD, w, "wires").body).toContain("alkaline");
+    expect(copyAt(BATTERY_BOARD, w, "power", { lang: "zh" }).title).toBe(UI.zh.panel.power);
+    expect(copyAt(BATTERY_BOARD, w, "power", { lang: "zh" }).body).toContain(UI.zh.tutorial.next);
     expect(copyAt(BATTERY_BOARD, w, "parts", { libraryShown: true }).body).toContain("from the parts library");
     expect(copyAt(BATTERY_BOARD, w, "power").body).toContain("Power");
     expect(copyAt(BATTERY_BOARD, w, "wires", { lang: "zh" }).body).toContain("VIN");
@@ -370,8 +376,10 @@ describe("Move a servo", () => {
   it("copy: stall current, own pack, D9 is PWM, Chinese clean", () => {
     const w = new Walk(SERVO);
     w.add("board", "servo", "battery");
-    expect(copyAt(SERVO, w, "parts").body).toContain("825");
-    expect(copyAt(SERVO, w, "parts").body).toContain("own");
+    expect(copyAt(SERVO, w, "parts").body).not.toContain("825");
+    expect(copyAt(SERVO, w, "parts").body).toContain("several hundred mA");
+    expect(copyAt(SERVO, w, "parts").body).toContain("its own pack");
+    expect(copyAt(SERVO, w, "parts", { lang: "zh" }).body).not.toContain("825");
     expect(copyAt(SERVO, w, "signal").body).toContain("PWM");
     expect(copyAt(SERVO, w, "signal", { touch: true }).body).toMatch(/\bTap\b/);
     expect(copyAt(SERVO, w, "board", { libraryShown: true }).body).toContain("from the parts library");
