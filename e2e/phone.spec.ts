@@ -27,14 +27,14 @@ async function pinCentre(page: Page, pin: string) {
 // Taps a pin and waits for the expected outcome: the first tap of a wire shows
 // the hint naming that pin, the second tap adds a wire. An ambiguous tap only
 // zooms in and shows a note, so re-read the pin centre and tap again.
-async function tapPin(page: Page, pin: string, step: "first" | "second") {
+async function tapPin(page: Page, pin: string, step: "first" | "second", label = "") {
   const zoomed = page.getByText("Zoomed in — tap the pin you want.");
   const wires = page.locator("[data-wire]");
   const wiresBefore = await wires.count();
   const done = async () => {
     if (step === "second") return (await wires.count()) > wiresBefore;
-    const hint = page.locator(".wire-hint");
-    return (await hint.count()) > 0 && (await hint.innerText()).includes("tap the other pin");
+    const texts = await page.locator(".wire-hint").allTextContents();
+    return texts.some((t) => t.includes(`· ${label} — tap the other pin`));
   };
   for (let i = 0; i < 4; i++) {
     const c = await pinCentre(page, pin);
@@ -43,6 +43,8 @@ async function tapPin(page: Page, pin: string, step: "first" | "second") {
       .poll(async () => (await done()) || (await zoomed.isVisible()), { timeout: 5000 })
       .toBe(true);
     if (await done()) return;
+    // Let the old note go before the retry, so it cannot satisfy the next poll.
+    await expect(zoomed).toBeHidden();
   }
   throw new Error(`could not pick ${pin} on the ${step} tap: still ambiguous after 4 tries`);
 }
@@ -85,7 +87,7 @@ test("phone: the example fits with no sideways scroll", async ({ page }) => {
 
 test("phone: tap one pin then another makes a wire", async ({ page }) => {
   const [uno, sensor] = await setUpUnoAndSensor(page);
-  await tapPin(page, `${sensor}:vcc`, "first");
+  await tapPin(page, `${sensor}:vcc`, "first", "VCC");
   await expect(page.locator(".wire-hint")).toContainText("tap the other pin");
   await tapPin(page, `${uno}:5v`, "second");
   await expect(page.locator("[data-wire]")).toHaveCount(1);
@@ -96,7 +98,7 @@ test("phone: tap one pin then another makes a wire", async ({ page }) => {
 
 test("phone: the pin table is a list", async ({ page }) => {
   const [uno, sensor] = await setUpUnoAndSensor(page);
-  await tapPin(page, `${sensor}:vcc`, "first");
+  await tapPin(page, `${sensor}:vcc`, "first", "VCC");
   await tapPin(page, `${uno}:5v`, "second");
   await expect(page.locator("[data-wire]")).toHaveCount(1);
   await page.getByRole("tab", { name: "Pin table" }).tap();
