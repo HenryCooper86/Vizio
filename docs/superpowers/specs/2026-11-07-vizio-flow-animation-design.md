@@ -44,6 +44,7 @@ For each net (`buildNets`, with power from `analyzePower`):
 4. **`wireFlow` builds nets and power itself,** cached per design object (WeakMap), following `livePins` in `src/tables/pinTable.ts`. Diagram doesn't compute it while a part is being dragged.
 5. **The phone More item** is a `menuitemcheckbox` with `aria-checked`.
 6. **Ground rule.** Any net with a `ground` pin stays still, even where the wire-type colouring might call a ground-kind wire on a live net "power". Staying still is the safe side.
+7. **I²C stays still.** A net with any sign of an I²C line stays still: a pin with `pullUp`, a pin that needs `i2c-sda` or `i2c-scl`, or a pin labelled SDA, SCL, XDA or XCL. I²C is two-way, but parts type SDA/SCL as `input`, which would otherwise make the board pin look like the driver (rulings R68).
 
 ## How it looks
 
