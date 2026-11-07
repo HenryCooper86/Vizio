@@ -641,6 +641,88 @@ describe("hitting a pin with a finger", () => {
     expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
     expect(pendingPins(container)).toBe(0);
   });
+
+  it("a pin under the tutorial card is never picked", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    // The tutorial card is the app's, outside the diagram; docked at the bottom on a phone.
+    const tutorial = document.createElement("section");
+    tutorial.className = "tutorial-card is-docked";
+    document.body.append(tutorial);
+    try {
+      // D10 (under the card) is 5 px from the tap and D9 (visible) 14: D10 would win.
+      placeEnds(
+        { [`${uno}:d9`]: { x: 186, y: 198 }, [`${uno}:d10`]: { x: 200, y: 203 } },
+        { ".tutorial-card": { left: 0, top: 202, right: 1000, bottom: 800 } },
+      );
+      tap(container, svg, 200, 198);
+      expect(pendingPins(container)).toBe(0);
+      expect(props.onApply).not.toHaveBeenCalled();
+      expect(hint()?.textContent ?? "").not.toContain("tap the other pin");
+    } finally {
+      tutorial.remove();
+    }
+  });
+});
+
+describe("what is on top of a pin", () => {
+  /**
+   * jsdom has no elementFromPoint. Stand one in that answers `top(x, y)`, and
+   * take it away again after the test.
+   */
+  function stubTopmost(top: (x: number, y: number) => Element | null) {
+    const spy = vi.fn(top);
+    Object.defineProperty(document, "elementFromPoint", { value: spy, configurable: true, writable: true });
+    return spy;
+  }
+  afterEach(() => {
+    delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+    document.querySelectorAll("[data-test-overlay]").forEach((el) => el.remove());
+  });
+  const overlay = () => {
+    const el = document.createElement("div");
+    el.setAttribute("data-test-overlay", "");
+    document.body.append(el);
+    return el;
+  };
+
+  it("a pin whose centre is under something else is never picked", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const cover = overlay();
+    const d9 = pinEl(container, uno, "d9");
+    placeEnds({ [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } });
+    // D10's centre is under an overlay the COVERS list doesn't know about.
+    stubTopmost((x) => (x === 203 ? cover : d9.querySelector("circle")));
+    tap(container, svg, 200, 200); // D10 3 px away, D9 12
+    expect(pendingPins(container)).toBe(0);
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(hint()?.textContent ?? "").not.toContain("tap the other pin");
+  });
+
+  it("a pin whose own circle is on top is still picked", () => {
+    const { container, svg, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const d10 = pinEl(container, uno, "d10");
+    const d9 = pinEl(container, uno, "d9");
+    placeEnds({ [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } });
+    stubTopmost((x) => (x === 203 ? d10 : d9).querySelector("circle"));
+    tap(container, svg, 200, 200);
+    expect(d10).toHaveAttribute("data-pending", "true");
+    expect(hint()).toHaveTextContent("Arduino Uno R3 · D10 — tap the other pin");
+  });
+
+  it("only pins within 30 px of the tap are looked at", () => {
+    const { container, svg, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const d10 = pinEl(container, uno, "d10");
+    placeEnds({ [`${uno}:d9`]: { x: 240, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } });
+    const top = stubTopmost(() => d10.querySelector("circle"));
+    tap(container, svg, 200, 200); // D10 3 px away, D9 40
+    expect(top).toHaveBeenCalledWith(203, 200);
+    expect(top).not.toHaveBeenCalledWith(240, 200);
+    expect(d10).toHaveAttribute("data-pending", "true");
+  });
 });
 
 describe("read-only", () => {

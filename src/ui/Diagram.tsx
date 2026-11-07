@@ -33,7 +33,7 @@ import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { findPin, pinName, SelectionCard } from "./SelectionCard";
-import { pickNearest } from "./touchPick";
+import { CLEAR_MARGIN, pickNearest, TOUCH_RADIUS } from "./touchPick";
 import { isTypingTarget, type Selection } from "./useDesign";
 import { clampZoom, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
@@ -140,17 +140,26 @@ type Box = { left: number; top: number; right: number; bottom: number };
 const inside = (b: Box, p: Point) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
 
 /** What sits over the diagram and hides the pins under it. */
-const COVERS = ".wire-hint, .selection-card, .warn-badge, .warn-list";
+const COVERS = ".wire-hint, .selection-card, .warn-badge, .warn-list, .tutorial-card";
+/** Ends farther than this (screen px) from a tap can't change what it picks. */
+const PICK_REACH = TOUCH_RADIUS + CLEAR_MARGIN;
 
 /**
  * Where each pin and port is drawn, in client coordinates. A pin is measured
  * by its circles (all centred on the pin), not its group, whose label would
  * pull the centre to one side. `hidden`: the centre is outside the canvas or
- * the window, or under the hint strip, the selection card or the warnings. A
- * hidden end still counts as near, but is never picked.
+ * the window, or under the hint strip, the selection card, the warnings or the
+ * tutorial card. Where the browser can say what is on top at a point, an end
+ * near the tap is also hidden unless it is itself on top at its centre, so
+ * anything else drawn over it counts too. A hidden end still counts as near,
+ * but is never picked.
  */
-function endCentres(svg: SVGSVGElement | null): { item: { end: End; hidden: boolean }; x: number; y: number }[] {
+function endCentres(
+  svg: SVGSVGElement | null,
+  tap: Point,
+): { item: { end: End; hidden: boolean }; x: number; y: number }[] {
   if (!svg) return [];
+  const topmost = typeof document.elementFromPoint === "function";
   const c = svg.getBoundingClientRect();
   const view: Box = {
     left: Math.max(c.left, 0),
@@ -164,7 +173,11 @@ function endCentres(svg: SVGSVGElement | null): { item: { end: End; hidden: bool
     if (!end) return [];
     const r = (el.querySelector("circle, .port-pill") ?? el).getBoundingClientRect();
     const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    const hidden = !inside(view, at) || covers.some((b) => inside(b, at));
+    let hidden = !inside(view, at) || covers.some((b) => inside(b, at));
+    if (!hidden && topmost && distance(at, tap) <= PICK_REACH) {
+      const top = document.elementFromPoint(at.x, at.y);
+      hidden = !top || !el.contains(top);
+    }
     return [{ item: { end, hidden }, ...at }];
   });
 }
@@ -663,7 +676,7 @@ export function Diagram(props: DiagramProps) {
     setNote(null);
     let t: TapTarget = target;
     if (t.kind === "canvas" || (t.kind === "end" && t.end.kind === "pin")) {
-      const pick = pickNearest(endCentres(svgRef.current), client);
+      const pick = pickNearest(endCentres(svgRef.current, client), client);
       // A clear winner the maker can't see is no clearer than a tie.
       if (pick.kind === "ambiguous" || (pick.kind === "pick" && pick.item.hidden)) {
         setView(zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2));
