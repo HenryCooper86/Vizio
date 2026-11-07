@@ -1,0 +1,123 @@
+// The More menu of the narrow top bar: Designs, Share and Tutorial.
+
+import { CircleQuestionMark, Ellipsis, FolderOpen, Share2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import type { KeyboardEvent, Ref } from "react";
+import { READ_ONLY_REASON } from "./readOnlyReason";
+
+type Props = {
+  readOnly: boolean;
+  onOpenDesigns(): void;
+  onShare(): void;
+  onTutorial(): void;
+  /** The menu is opening. */
+  onOpen?(): void;
+  /** The button that opens it, so focus can return there after a dialog closes. */
+  buttonRef?: Ref<HTMLButtonElement>;
+};
+
+export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, buttonRef }: Props) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement | null>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  const items = [
+    { label: "Designs", icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false },
+    { label: "Share", icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false },
+    { label: "Tutorial", icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly },
+  ];
+
+  const close = (refocus: boolean) => {
+    setOpen(false);
+    if (refocus) button.current?.focus();
+  };
+  const openIt = () => {
+    onOpen?.();
+    setOpen(true);
+  };
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+      return;
+    }
+    if (e.key === "Tab") {
+      setOpen(false);
+      return;
+    }
+    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const i = els.indexOf(document.activeElement as HTMLElement);
+    const move = (n: number) => {
+      e.preventDefault();
+      els[(n + els.length) % els.length]?.focus();
+    };
+    if (e.key === "ArrowDown") move(i + 1);
+    else if (e.key === "ArrowUp") move(i < 0 ? els.length - 1 : i - 1);
+    else if (e.key === "Home") move(0);
+    else if (e.key === "End") move(els.length - 1);
+  };
+
+  return (
+    <div className="export-menu more-menu" ref={root} onKeyDown={onKeyDown}>
+      <button
+        ref={(el) => {
+          button.current = el;
+          if (typeof buttonRef === "function") buttonRef(el);
+          else if (buttonRef) (buttonRef as { current: HTMLButtonElement | null }).current = el;
+        }}
+        type="button"
+        className="icon-btn"
+        aria-label="More"
+        title="More"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? setOpen(false) : openIt())}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            openIt();
+          }
+        }}
+      >
+        <Ellipsis aria-hidden size={16} />
+      </button>
+      {open && (
+        <div id={menuId} role="menu" aria-label="More" className="export-list">
+          {items.map((it) => (
+            <button
+              key={it.label}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-disabled={it.disabled || undefined}
+              title={it.disabled ? READ_ONLY_REASON : undefined}
+              onClick={() => {
+                if (it.disabled) return;
+                close(true);
+                it.run();
+              }}
+            >
+              {it.icon}
+              {it.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

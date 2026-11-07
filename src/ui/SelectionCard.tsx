@@ -380,6 +380,7 @@ function PartCard(props: Inner & { part: PlacedPart }) {
       sub={typeName !== part.name ? typeName : undefined}
       onClose={() => onSelect(null)}
     >
+      {def?.description && <p className="card-line card-description">{def.description}</p>}
       {readOnly && !!def?.settings?.length && (
         <dl className="card-settings">
           {def.settings.map((s) => (

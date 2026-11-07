@@ -311,6 +311,18 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .type-cell { white-space: nowrap; }
 .type-cell.cable-name { white-space: normal; }
 .swatch { vertical-align: middle; margin-right: 6px; }
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.card-description { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+/* Phone pin list: one entry per wire, both ends, then its type. */
+.pin-list { list-style: none; margin: 0; padding: 0; }
+.pin-list li {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px;
+  padding: 6px 8px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 0.86rem;
+}
+.pin-list li:hover { background: var(--panel-2); }
+.pin-list li[data-selected="true"] { background: var(--accent-soft); }
+.pin-ends { overflow-wrap: anywhere; }
+.pin-tag { color: var(--muted); font-size: 0.8rem; }
 .free-pins { margin: 10px 0 0; font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; line-height: 1.5; }
 .power-block { margin-bottom: 14px; }
 .power-title { margin: 6px 0 4px; font-size: 0.88rem; font-weight: 600; overflow-wrap: anywhere; }
@@ -375,8 +387,45 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .body { overflow-y: auto; }
   /* flex: none alone shrinks it to the pin table's width; min-height lets the panel reach the bottom */
   .main { flex: none; width: 100%; min-height: 100%; }
-  .diagram { flex: none; height: 320px; }
+  .diagram { flex: none; height: min(60svh, 560px); }
   .bottom-panel { flex: 1; }
+
+  /* One slim row: the brand gives way to the design name, groups lose their pills. */
+  .brand { display: none; }
+  .topbar { gap: 4px; padding: 6px 8px; }
+  .design-name { flex: 1 1 0; width: 0; text-overflow: ellipsis; }
+  .topbar-group { padding: 0; border: 0; gap: 0; }
+  .topbar-actions { margin-left: 0; }
+  .save-compact { margin: 0 2px; }
+  .export-list { min-width: 200px; }
+
+  /* The selection card becomes a sheet along the bottom of the diagram. */
+  .selection-card {
+    top: auto; right: 0; bottom: 0; left: 0; width: auto; max-height: 50%;
+    border-width: 1px 0 0; border-radius: var(--r-surface) var(--r-surface) 0 0;
+  }
+
+  .share-banner, .notice, .share-popover { flex-wrap: wrap; gap: 6px 12px; padding: 7px 10px; }
+  .share-popover label { flex: 1 1 100%; min-width: 0; }
+  .share-popover input { display: block; width: 100%; margin: 4px 0 0; }
+}
+@media (max-width: 480px) {
+  .library { width: 100vw; }
+  .parts-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* Touch-sized targets on narrow screens and wherever the pointer is coarse. */
+@media (max-width: 759px), (pointer: coarse) {
+  .icon-btn, .topbar-group .icon-btn, .conflict-actions .icon-btn, .card-wires .card-actions .icon-btn,
+  .card-close, .tutorial-card .tutorial-close { min-height: 44px; min-width: 44px; justify-content: center; }
+  .export-list button { min-height: 44px; display: flex; align-items: center; gap: 8px; }
+  .warn-badge { min-height: 44px; min-width: 44px; }
+  .warn-item { min-height: 44px; }
+  .tutorial-skip { min-height: 44px; padding: 0 8px; }
+  .panel-tabs [role="tab"] { min-height: 44px; }
+  .selection-card .icon-btn, .selection-card input[type="text"], .selection-card input[type="number"],
+  .selection-card select { min-height: 44px; }
+  .pin-list li { min-height: 44px; }
 }
 
 .currency-switch { display: inline-flex; margin: 0 0 6px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }

@@ -1,10 +1,13 @@
-import { Check, CircleQuestionMark, FolderOpen, Maximize, PanelLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
+import { MoreMenu } from "./MoreMenu";
+import { READ_ONLY_REASON } from "./readOnlyReason";
+import { NARROW, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
@@ -44,7 +47,7 @@ type Props = {
 /** How long the wheel must rest before its zoom level is announced. */
 export const ZOOM_NEWS_DELAY_MS = 500;
 
-export const READ_ONLY_REASON = "Not saved — make your own copy to keep it.";
+export { READ_ONLY_REASON };
 
 const SAVE_TEXT: Record<SaveState, string> = {
   saved: "Saved on this device",
@@ -53,6 +56,7 @@ const SAVE_TEXT: Record<SaveState, string> = {
 };
 
 export function TopBar(p: Props) {
+  const narrow = useMedia(NARROW);
   const [draft, setDraft] = useState(p.name);
   // A new name from outside (another design opened) replaces the draft in the
   // same render, so the field never shows the old name next to the new design.
@@ -115,15 +119,19 @@ export function TopBar(p: Props) {
         </button>
       </div>
       <div className="topbar-group" role="group" aria-label="Zoom">
-        <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={p.onZoomOut}>
-          <ZoomOut aria-hidden size={16} />
-        </button>
-        <button type="button" className="icon-btn zoom-level" aria-label={`Zoom ${percent}%, reset to 100%`} title="Reset zoom to 100%" onClick={p.onZoomReset}>
-          {percent}%
-        </button>
-        <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={p.onZoomIn}>
-          <ZoomIn aria-hidden size={16} />
-        </button>
+        {!narrow && (
+          <>
+            <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={p.onZoomOut}>
+              <ZoomOut aria-hidden size={16} />
+            </button>
+            <button type="button" className="icon-btn zoom-level" aria-label={`Zoom ${percent}%, reset to 100%`} title="Reset zoom to 100%" onClick={p.onZoomReset}>
+              {percent}%
+            </button>
+            <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={p.onZoomIn}>
+              <ZoomIn aria-hidden size={16} />
+            </button>
+          </>
+        )}
         <button type="button" className="icon-btn" aria-label="Fit to content" title="Fit the whole design" onClick={p.onFit}>
           <Maximize aria-hidden size={16} />
         </button>
@@ -131,27 +139,43 @@ export function TopBar(p: Props) {
       <span className="sr-only" aria-live="polite" data-zoom-announce="">
         {zoomNews}
       </span>
-      <SaveStatus readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} />
+      <SaveStatus compact={narrow} readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} />
       <div className="topbar-group topbar-actions">
-        <button type="button" className="icon-btn" ref={p.designsRef} title="Your designs" onClick={p.onOpenDesigns}>
-          <FolderOpen aria-hidden size={16} />
-          <span>Designs</span>
-        </button>
-        <button type="button" className="icon-btn" title="Share a link" onClick={p.onShare}>
-          <Share2 aria-hidden size={16} />
-          <span>Share</span>
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Tutorial"
-          title={p.readOnly ? READ_ONLY_REASON : "Start the tutorial"}
-          disabled={p.readOnly}
-          onClick={p.onTutorial}
-        >
-          <CircleQuestionMark aria-hidden size={16} />
-        </button>
-        <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} />
+        {narrow ? (
+          <>
+            <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} iconOnly />
+            <MoreMenu
+              readOnly={!!p.readOnly}
+              onOpenDesigns={p.onOpenDesigns}
+              onShare={p.onShare}
+              onTutorial={p.onTutorial}
+              onOpen={p.onOpenExport}
+              buttonRef={p.designsRef}
+            />
+          </>
+        ) : (
+          <>
+            <button type="button" className="icon-btn" ref={p.designsRef} title="Your designs" onClick={p.onOpenDesigns}>
+              <FolderOpen aria-hidden size={16} />
+              <span>Designs</span>
+            </button>
+            <button type="button" className="icon-btn" title="Share a link" onClick={p.onShare}>
+              <Share2 aria-hidden size={16} />
+              <span>Share</span>
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Tutorial"
+              title={p.readOnly ? READ_ONLY_REASON : "Start the tutorial"}
+              disabled={p.readOnly}
+              onClick={p.onTutorial}
+            >
+              <CircleQuestionMark aria-hidden size={16} />
+            </button>
+            <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} />
+          </>
+        )}
       </div>
       {!p.readOnly && p.conflict && (
         <ConflictActions conflict={p.conflict} onLoadTheirs={p.onLoadTheirs} onKeepCopy={p.onKeepCopy} />
@@ -161,8 +185,21 @@ export function TopBar(p: Props) {
 }
 
 /** "✓ Saved" when all is well (read in full by screen readers); anything else in full. */
-function SaveStatus(p: { readOnly?: boolean; saveState: SaveState; saveMessage: string | null }) {
+function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveState; saveMessage: string | null }) {
   const state = p.readOnly ? "readonly" : p.saveState;
+  if (p.compact) {
+    // One small icon; the full words stay in the tooltip and for screen readers.
+    const full = p.readOnly
+      ? READ_ONLY_REASON
+      : `${SAVE_TEXT[p.saveState]}${p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}`;
+    const Icon = p.readOnly ? Lock : p.saveState === "saved" ? Check : p.saveState === "saving" ? RefreshCw : CloudAlert;
+    return (
+      <p role="status" className={`save-state save-${state} save-compact`} title={full}>
+        <Icon aria-hidden size={16} />
+        <span className="sr-only">{full}</span>
+      </p>
+    );
+  }
   return (
     <p role="status" className={`save-state save-${state}`} title={state === "saved" ? SAVE_TEXT.saved : undefined}>
       {state === "saved" ? (

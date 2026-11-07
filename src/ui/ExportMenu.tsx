@@ -41,9 +41,11 @@ type Props = {
   onNotice(n: ExportNotice): void;
   /** The menu is opening. */
   onOpen?(): void;
+  /** Show only the icon; the button keeps its name "Export" for screen readers. */
+  iconOnly?: boolean;
 };
 
-export function ExportMenu({ design, currency, onNotice, onOpen }: Props) {
+export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -182,7 +184,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen }: Props) {
         }}
       >
         <Download aria-hidden size={16} />
-        <span>Export</span>
+        <span className={iconOnly ? "sr-only" : undefined}>Export</span>
       </button>
       {open && (
         <div id={menuId} role="menu" aria-label="Export" className="export-list">

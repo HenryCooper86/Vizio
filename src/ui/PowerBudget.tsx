@@ -40,6 +40,7 @@ function Block({ block }: { block: SupplyBlock }) {
       {block.loads.length === 0 ? (
         <p className="panel-empty">{POWER_EMPTY_BLOCK}</p>
       ) : (
+        <div className="table-scroll">
         <table className="power-table">
           <thead>
             <tr>
@@ -65,6 +66,7 @@ function Block({ block }: { block: SupplyBlock }) {
             </tr>
           </tfoot>
         </table>
+        </div>
       )}
       {block.canGiveMa !== undefined && (
         <p className="power-line">{canGiveLine(block)}</p>

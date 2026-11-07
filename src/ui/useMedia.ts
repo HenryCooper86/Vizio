@@ -20,6 +20,8 @@ export function useMedia(query: string): boolean {
     const mq = window.matchMedia(query);
     const onChange = () => setMatches(mq.matches);
     onChange();
+    // A bare stub without events still gives its current answer.
+    if (typeof mq.addEventListener !== "function") return;
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, [query]);

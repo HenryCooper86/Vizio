@@ -55,6 +55,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
   return (
     <>
       {switcher}
+      <div className="table-scroll">
       <table className="parts-table">
       <thead>
         <tr>
@@ -85,6 +86,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
         </tr>
       </tfoot>
     </table>
+      </div>
       {anyEstimate && <p className="parts-note">{ESTIMATE_FOOT}</p>}
     </>
   );
