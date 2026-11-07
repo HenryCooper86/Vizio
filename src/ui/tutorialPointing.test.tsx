@@ -189,6 +189,29 @@ describe("tutorial pointing", () => {
     expect(pinRing.getAttribute("pointer-events")).toBe("none");
   });
 
+  it("step 5: the card beside the warnings panel keeps off the GND pins", async () => {
+    await toStep3();
+    await wire([SENSOR, "vcc"], [BOARD, "5v"]);
+    await wire([SENSOR, "trig"], [BOARD, "d9"]);
+    await wire([SENSOR, "echo"], [BOARD, "d10"]);
+    expect(card()).toHaveTextContent("Step 5 of 6");
+    const warnings = document.querySelector('[data-tour="warnings"]') as HTMLElement;
+    expect(warnings).toBeTruthy();
+    vi.spyOn(warnings, "getBoundingClientRect").mockReturnValue(rect(100, 100, 50, 30));
+    // Where the card would first go (right of the panel): put a GND pin there.
+    for (const el of document.querySelectorAll('[data-pin$=":gnd"]'))
+      vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect(170, 110, 10, 10));
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const c = card();
+    const left = parseFloat(c.style.left);
+    const top = parseFloat(c.style.top);
+    // Default card size in jsdom is 320x180; it must not cover (170..180, 110..120).
+    const covers = left < 180 && 170 < left + 320 && top < 120 && 110 < top + 180;
+    expect(covers).toBe(false);
+  });
+
   it("the HTML ring ignores pointer events", async () => {
     await startTutorial();
     vi.spyOn(

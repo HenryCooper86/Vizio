@@ -71,12 +71,13 @@ const clampBox = (
   top: Math.max(8, Math.min(y, vh - c.h - 8)),
 });
 
-/** Beside the target (right, left, below, above), kept inside the viewport. */
+/** Beside the target (right, left, below, above), kept inside the viewport and off `avoid`; null if no spot qualifies. */
 export function placeBeside(
   t: Box,
   c: { w: number; h: number },
   vw: number,
   vh: number,
+  avoid: Box[] = [],
 ) {
   const spots = [
     [t.left + t.width + GAP, t.top],
@@ -85,9 +86,16 @@ export function placeBeside(
     [t.left, t.top - c.h - GAP],
   ] as const;
   for (const [x, y] of spots) {
-    if (x >= 8 && y >= 8 && x + c.w <= vw - 8 && y + c.h <= vh - 8)
+    if (
+      x >= 8 &&
+      y >= 8 &&
+      x + c.w <= vw - 8 &&
+      y + c.h <= vh - 8 &&
+      !avoid.some((b) => overlaps({ left: x, top: y, width: c.w, height: c.h }, b))
+    )
       return { left: x, top: y };
   }
+  if (avoid.length > 0) return null;
   const [x, y] = spots[0];
   return clampBox(x, y, c, vw, vh);
 }

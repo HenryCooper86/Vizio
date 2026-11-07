@@ -6,9 +6,10 @@ const tutorial = (page: Page) => page.locator('section[aria-label="Tutorial"]');
 const badge = (page: Page) => page.locator(".warn-badge");
 
 async function partId(page: Page, type: string): Promise<string> {
+  const prev = await page.locator("[data-part]").count();
   await page.locator(`[data-part-type="${type}"]`).click();
-  // The newest part is the one whose id we have not seen yet; with one part
-  // per type in these tests, the type's own part is found by its pins.
+  // The part just added is the newest one: wait for it to appear, then take the last id.
+  await expect(page.locator("[data-part]")).toHaveCount(prev + 1);
   const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
   return ids[ids.length - 1];
 }
@@ -19,18 +20,23 @@ async function doTutorial(page: Page) {
   await tutorial(page).getByRole("button", { name: "Start" }).click();
   await expect(tutorial(page)).toContainText("Add an Arduino Uno R3 from the parts library.");
 
+  await expect(tutorial(page)).toContainText("Step 1 of 6");
   const uno = await partId(page, "arduino-uno-r3");
   await expect(page.locator(`[data-part="${uno}"]`)).toBeVisible();
   const sensor = await partId(page, "hc-sr04");
   expect(sensor).not.toBe(uno);
+  await expect(tutorial(page)).toContainText("Step 3 of 6");
   await expect(page.locator(`[data-part="${sensor}"]`)).toBeVisible();
 
   await dragPin(page, `${sensor}:vcc`, `${uno}:5v`);
   await expect(page.locator("[data-wire]")).toHaveCount(1);
+  await expect(tutorial(page)).toContainText("Step 4 of 6");
   await dragPin(page, `${sensor}:trig`, `${uno}:d9`);
   await expect(page.locator("[data-wire]")).toHaveCount(2);
   await dragPin(page, `${sensor}:echo`, `${uno}:d10`);
   await expect(page.locator("[data-wire]")).toHaveCount(3);
+  await expect(tutorial(page)).toContainText("Step 5 of 6");
+  await expect(tutorial(page)).toContainText("HC-SR04 ultrasonic sensor still needs: GND.");
 
   await badge(page).click();
   await expect(page.locator('section[aria-label="Warnings"]')).toContainText(

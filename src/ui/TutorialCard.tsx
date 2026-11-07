@@ -145,9 +145,10 @@ export function TutorialCard(p: Props) {
       const areaBox = area ? boxOf(area) : null;
       let pos: Place["pos"] = null;
       if (!docked) {
-        if (ring) pos = placeBeside(ring, size, vw, vh);
-        else if (pinBoxes.length > 0 && areaBox)
+        if (ring) pos = placeBeside(ring, size, vw, vh, pinBoxes);
+        if (!pos && pinBoxes.length > 0 && areaBox)
           pos = placeInCorner(areaBox, pinBoxes, size, vw, vh);
+        else if (!pos && ring) pos = placeBeside(ring, size, vw, vh);
       }
       let dockLeft: number | null = null;
       let behind = false;

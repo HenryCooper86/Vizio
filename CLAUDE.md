@@ -36,6 +36,8 @@ Data flows one way: part catalog -> design model -> checks -> tables/exports/UI.
 - `src/share/`: a share link is the whole design in the URL fragment (`#d=`, deflate-raw `z.` or plain `p.` payload, base64url), size-capped on decode. `#c=` is a legacy-link message. Shared links open read-only.
 - `src/export/` and `src/tables/`: CSV, JSON backup, diagram SVG/PNG, summary, pin table and parts list. These derive from the design plus catalog.
 - `src/ui/` and `src/App.tsx`: the diagram, library, cards and panels. `useDesign` (in `src/ui/`) wraps design state with history, debounced save (flushed on pagehide/unmount), preview/commit for drags, and `readOnly` loading. `layout.ts`/`routing.ts` compute part boxes and wire routes.
+- `src/tutorial/`: the hands-on tutorial. `steps.ts` is pure step logic and copy from the design plus warnings; `memory.ts` the `vizio-maker-v1:tutorial` record; `useTutorial.ts` the lifecycle (offer, start, resume, skip, finish). The card is `src/ui/TutorialCard.tsx`, with its targets and placement in `src/ui/tourTargets.ts`.
+- `e2e/`: Playwright smoke test (`npm run smoke`) against `vite preview` of `dist/`; runs in CI.
 - `src/examples/obstacleCar.ts`: the bundled example design; its tests act as an integration check across catalog, checks and share-link length.
 
 ## Conventions and context

@@ -135,6 +135,33 @@ describe("tutorial steps", () => {
     expect(st.targets).toContainEqual({ kind: "warnings" });
   });
 
+  it("ground quotes the sensor's own to-do, even when another warning sorts first", () => {
+    const { d, uno, sensor } = setup();
+    let x = wire(d, [sensor, "vcc"], [uno, "5v"]);
+    x = wire(x, [sensor, "trig"], [uno, "d9"]);
+    x = wire(x, [sensor, "echo"], [uno, "d10"]);
+    const todo = runChecks(x).find((w) => w.rule === "unfinished" && w.parts.includes(sensor))!;
+    expect(todo).toBeDefined();
+    const other = { ...todo, id: "x:y", rule: "too-much-current" as const, severity: "problem" as const, what: "Something else is wrong.", fix: "Fix the other thing.", parts: [uno] };
+    const w = [other, todo];
+    const body = tourCopy(tourState(x, w, false), x, w).body;
+    expect(body).toContain(todo.what);
+    expect(body).toContain(todo.fix);
+    expect(body).not.toContain(other.what);
+  });
+
+  it("ground wired but another warning left: quotes it with different framing", () => {
+    const { d, uno, sensor } = setup();
+    let x = wire(d, [sensor, "vcc"], [uno, "5v"]);
+    x = wire(x, [sensor, "trig"], [uno, "d9"]);
+    x = wire(x, [sensor, "echo"], [uno, "d10"]);
+    x = wire(x, [sensor, "gnd"], [uno, "gnd1"]);
+    const other = { ...runChecks(d)[0]!, id: "x:y", rule: "too-much-current" as const, severity: "problem" as const, what: "Something else is wrong.", fix: "Fix the other thing.", parts: [uno] };
+    const body = tourCopy(tourState(x, [other], false), x, [other]).body;
+    expect(body).toContain("One more thing to sort out: Something else is wrong. Fix the other thing.");
+    expect(body).not.toContain("Vizio noticed something");
+  });
+
   it("next pressed is done", () => {
     const st = tourState(newDesign("x"), [], true);
     expect(st.step).toBe("done");

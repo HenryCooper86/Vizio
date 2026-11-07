@@ -118,6 +118,11 @@ function persistOpened(s: Store, d: Design) {
   s.setLastOpened(d.id);
 }
 
+/** The card unmounts under the focused button; hand focus to the top-bar Tutorial button. */
+function focusTutorialButton() {
+  document.querySelector<HTMLElement>('button[aria-label="Tutorial"]')?.focus();
+}
+
 export default function App({
   initial,
   store,
@@ -490,9 +495,15 @@ export default function App({
         view={tour.view}
         onStart={tour.start}
         onNoThanks={tour.noThanks}
-        onSkip={tour.skip}
+        onSkip={() => {
+          tour.skip();
+          focusTutorialButton();
+        }}
         onNext={tour.next}
-        onFinish={tour.finish}
+        onFinish={() => {
+          tour.finish();
+          focusTutorialButton();
+        }}
         drawerOpen={drawer}
         libraryShown={libraryShown}
         onFit={() => diagram.current?.fit()}

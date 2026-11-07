@@ -213,13 +213,28 @@ export function tourCopy(
         `Wire ${l(TOUR_SENSOR, "trig")} to ${l(TOUR_BOARD, "d9")} and ${l(TOUR_SENSOR, "echo")} to ${l(TOUR_BOARD, "d10")}.`,
       );
     case "ground": {
+      const gndOpen = s.targets.some((t) => t.kind === "pin");
+      if (gndOpen) {
+        // The first pin target is the sensor's own GND.
+        const first = s.targets.find((t) => t.kind === "pin");
+        const sensorId = first?.kind === "pin" ? first.ref.part : "";
+        const w = warnings.find(
+          (x) => x.rule === "unfinished" && x.parts.includes(sensorId),
+        );
+        const found = w
+          ? `${w.what} ${w.fix}`
+          : `The ${sensor}'s ${l(TOUR_SENSOR, "gnd")} isn't wired to a ground pin.`;
+        return withHint(
+          "Read the warning",
+          `Vizio noticed something: ${found} Every warning says what's wrong, why, and how to fix it. Do the fix.`,
+        );
+      }
       const w = warnings[0];
-      const found = w
-        ? `${w.what} ${w.fix}`
-        : `The ${sensor}'s ${l(TOUR_SENSOR, "gnd")} isn't wired to a ground pin.`;
       return withHint(
         "Read the warning",
-        `Vizio noticed something: ${found} Every warning says what's wrong, why, and how to fix it. Do the fix.`,
+        w
+          ? `One more thing to sort out: ${w.what} ${w.fix} Every warning says what's wrong, why, and how to fix it. Do the fix.`
+          : `Vizio noticed something. Every warning says what's wrong, why, and how to fix it. Do the fix.`,
       );
     }
     case "pins":

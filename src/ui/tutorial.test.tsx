@@ -89,6 +89,20 @@ describe("tutorial offer", () => {
     expect(card()).toBeNull();
   });
 
+  it("a share link opened while the offer is up removes the offer", async () => {
+    seedDesign();
+    let hash = "";
+    render(<App getHash={() => hash} clearHash={vi.fn()} setHash={vi.fn()} />);
+    expect(card()).not.toBeNull();
+    const url = await encodeShare(obstacleCar(), "http://x/");
+    hash = url.slice(url.indexOf("#"));
+    act(() => {
+      window.dispatchEvent(new Event("hashchange"));
+    });
+    await screen.findByRole("button", { name: "Make my own copy" });
+    expect(card()).toBeNull();
+  });
+
   it("StrictMode boot offers once and writes nothing", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     render(
@@ -157,6 +171,16 @@ describe("tutorial run", () => {
     await click("Finish");
     expect(card()).toBeNull();
     expect(readTutorial()).toEqual({ answer: "finished" });
+    expect(screen.getByRole("button", { name: "Tutorial" })).toHaveFocus();
+  });
+
+  it("Skip returns focus to the Tutorial button", async () => {
+    seedDesign();
+    render(<App {...noHash} />);
+    await startFromOffer();
+    await click("Skip tutorial");
+    expect(card()).toBeNull();
+    expect(screen.getByRole("button", { name: "Tutorial" })).toHaveFocus();
   });
 
   it("reload resumes", async () => {
