@@ -10,6 +10,9 @@ export const OFFICIAL_SHOP_HOSTS: string[] = [];
 
 export const SEARCH_SHOP = "JD search";
 
+/** Tooltip for a search-link Buy button, named after the shop in SEARCH_SHOP. */
+export const SEARCH_SIGN_IN_NOTE = `${SEARCH_SHOP.replace(/ search$/i, "")} may ask you to sign in first.`;
+
 export function isShopUrl(url: string): boolean {
   let u: URL;
   try {

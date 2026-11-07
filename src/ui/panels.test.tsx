@@ -517,6 +517,7 @@ describe("parts list currency and buy links", () => {
         expect(a).toHaveAttribute("href", r.buy.url);
         expect(a).toHaveAttribute("target", "_blank");
         expect(a).toHaveAttribute("rel", "noopener noreferrer");
+        expect(a).toHaveAttribute("title", "JD may ask you to sign in first.");
         expect(a).toHaveAccessibleName(`Buy ${r.name} on ${r.buy.shop} (opens in a new tab)`);
       });
       expect(rows.some((r) => r.buy)).toBe(true);

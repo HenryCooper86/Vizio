@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { setPrice } from "../design/commands";
 import type { Design } from "../design/types";
-import { isShopUrl } from "../parts/shops";
+import { isShopUrl, SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
 import type { Currency } from "../parts/types";
 import { ESTIMATE_FOOT, star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
@@ -171,6 +171,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             href={row.buy.url}
             target="_blank"
             rel="noopener noreferrer"
+            title={row.buy.shop === SEARCH_SHOP ? SEARCH_SIGN_IN_NOTE : undefined}
             aria-label={`Buy ${row.name} on ${row.buy.shop} (opens in a new tab)`}
           >
             Buy
