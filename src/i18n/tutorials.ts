@@ -3,7 +3,7 @@
 // retyped. The buttons the Chinese copy names are read from the Chinese
 // interface's own labels. Terms follow GLOSSARY.md.
 
-import { cn } from "./checks/shared";
+import { article, cn } from "./checks/shared";
 import type { TutorialId } from "../tutorial/defs";
 import type { Lang } from "./lang";
 import { UI } from "./ui";
@@ -31,7 +31,7 @@ export type TutorialText = {
 export type TutorialTextId = Exclude<TutorialId, "first-wiring">;
 
 const q = (label: string) => `“${label}”`;
-const BTN = { parts: q(UI.zh.topBar.parts), pinTable: UI.zh.panel.pinTable, share: q(UI.zh.topBar.share), designs: q(UI.zh.topBar.designs), export: q(UI.zh.exportMenu.export) };
+const BTN = { power: q(UI.zh.panel.power), usbSetting: q("由 USB 供电"), parts: q(UI.zh.topBar.parts), pinTable: UI.zh.panel.pinTable, share: q(UI.zh.topBar.share), designs: q(UI.zh.topBar.designs), export: q(UI.zh.exportMenu.export) };
 
 const driveMotorEn: TutorialText = {
   steps: {
@@ -131,6 +131,219 @@ const driveMotorZh: TutorialText = {
   },
 };
 
+const batteryBoardEn: TutorialText = {
+  steps: {
+    parts: {
+      title: "Add the board and the battery",
+      body: (a) => `Open Parts and add ${article(a.name("board"))} and ${article(a.name("battery"))}. The pack will run the board in place of USB.`,
+      library: (a) => `Add ${article(a.name("board"))} and ${article(a.name("battery"))} from the parts library. The pack will run the board in place of USB.`,
+    },
+    wires: {
+      title: "Wire the pack to VIN",
+      body: (a) =>
+        `Wire the ${a.name("battery")}'s ${a.label("battery", "plus")} to the ${a.name("board")}'s ${a.label("board", "vin")}, and its ${a.label("battery", "minus")} to a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
+      touch: (a) =>
+        `Tap the ${a.name("battery")}'s ${a.label("battery", "plus")}, then the ${a.name("board")}'s ${a.label("board", "vin")}. Then tap ${a.label("battery", "minus")}, then a ground pin on the board. ${a.label("board", "vin")} feeds the board's own regulator, which takes about 7–12 V, and a 6×AA pack gives about 9 V. The ${a.label("board", "5v")} pin would skip that regulator.`,
+    },
+    usb: {
+      title: "Turn off USB power",
+      body: (a) => `Click the ${a.name("board")} to select it and turn off Powered by USB in its settings. Then the pack is what powers it, and the checks treat it that way.`,
+    },
+    power: {
+      title: "Read the Power tab",
+      body: () => "Open the Power tab. It shows what the pack has to supply and about how long it will last. Press Next when you've had a look.",
+    },
+  },
+  done: {
+    title: "That's it",
+    body: () => "Next: Move a servo, which needs a pack of its own, or Drive a motor.",
+  },
+};
+
+const batteryBoardZh: TutorialText = {
+  steps: {
+    parts: {
+      title: "添加主板和电池",
+      body: (a) => cn`打开${BTN.parts}，添加一块${a.name("board")}和一个${a.name("battery")}。电池组会代替 USB 给主板供电。`,
+      library: (a) => cn`从元件库添加一块${a.name("board")}和一个${a.name("battery")}。电池组会代替 USB 给主板供电。`,
+    },
+    wires: {
+      title: "把电池组连接到 VIN",
+      body: (a) =>
+        cn`把${a.name("battery")}的${a.label("battery", "plus")}连接到${a.name("board")}的${a.label("board", "vin")}，再把${a.label("battery", "minus")}连接到主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
+      touch: (a) =>
+        cn`先点按${a.name("battery")}的${a.label("battery", "plus")}，再点按${a.name("board")}的${a.label("board", "vin")}。然后点按${a.label("battery", "minus")}，再点按主板的 GND（地）引脚。${a.label("board", "vin")}接入主板自带的稳压器，它适合约 7–12 V 的电压，6×AA 电池组约 9 V。${a.label("board", "5v")}引脚会绕过这个稳压器。`,
+    },
+    usb: {
+      title: "关掉 USB 供电",
+      body: (a) => cn`点击${a.name("board")}选中它，在设置里关掉${BTN.usbSetting}。这样主板就由电池组供电，检查也会按这个来算。`,
+    },
+    power: {
+      title: BTN.power,
+      body: () => `打开${BTN.power}标签页，它会显示电池组要供出多少电，以及大约能用多久。看完后按“下一步”。`,
+    },
+  },
+  done: {
+    title: "完成了",
+    body: () => "接下来：试试控制舵机（它需要单独的电池组），或驱动电机。",
+  },
+};
+
+const servoEn: TutorialText = {
+  steps: {
+    board: {
+      title: "Add the board",
+      body: (a) => `Open Parts and add ${article(a.name("board"))}. It will send the servo its signal.`,
+      library: (a) => `Add ${article(a.name("board"))} from the parts library. It will send the servo its signal.`,
+    },
+    parts: {
+      title: "Add the servo and its battery",
+      body: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))}. A servo can stall near 825 mA, more than the board's 5V pin should give, so it gets a pack of its own.`,
+      library: (a) => `Add ${article(a.name("servo"))} and ${article(a.name("battery"))} from the parts library. A servo can stall near 825 mA, more than the board's 5V pin should give, so it gets a pack of its own.`,
+    },
+    signal: {
+      title: "Wire the signal",
+      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "signal")} to the ${a.name("board")}'s ${a.label("board", "d9")}. ${a.label("board", "d9")} can do PWM (the pins marked ~), which is what a servo's signal needs.`,
+      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "signal")}, then the ${a.name("board")}'s ${a.label("board", "d9")}. ${a.label("board", "d9")} can do PWM (the pins marked ~), which is what a servo's signal needs.`,
+    },
+    power: {
+      title: "Power the servo from its pack",
+      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "vplus")} to the ${a.name("battery")}'s ${a.label("battery", "plus")}, and its ${a.label("battery", "minus")} to the servo's ${a.label("servo", "gnd")}. A 4×AA pack gives about 6 V, the top of what the servo takes.`,
+      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "vplus")}, then the ${a.name("battery")}'s ${a.label("battery", "plus")}. Then tap ${a.label("battery", "minus")}, then the servo's ${a.label("servo", "gnd")}. A 4×AA pack gives about 6 V, the top of what the servo takes.`,
+    },
+    ground: {
+      title: "Read the warning",
+      body: () => "",
+      missing: (a) => `The ${a.name("servo")}'s ${a.label("servo", "gnd")} and the ${a.name("board")}'s ground must be joined, so the signal has a common reference.`,
+    },
+    pins: {
+      title: "The pin table",
+      body: () => "No warnings. The Pin table lists every wire to follow at the bench, including the servo's own power from its pack.",
+    },
+  },
+  done: {
+    title: "That's it",
+    body: () => "Next: Read an I²C sensor, Export a parts list, or Share a read-only link.",
+  },
+};
+
+const servoZh: TutorialText = {
+  steps: {
+    board: {
+      title: "添加主板",
+      body: (a) => cn`打开${BTN.parts}，添加一块${a.name("board")}。它会给舵机发送信号。`,
+      library: (a) => cn`从元件库添加一块${a.name("board")}。它会给舵机发送信号。`,
+    },
+    parts: {
+      title: "添加舵机和它的电池",
+      body: (a) => cn`添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时电流可达约 825 mA，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
+      library: (a) => cn`从元件库添加一个${a.name("servo")}和一个${a.name("battery")}。舵机堵转时电流可达约 825 mA，超过主板 5V 引脚该提供的电流，所以它要有自己的电池组。`,
+    },
+    signal: {
+      title: "连接信号",
+      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "signal")}连接到${a.name("board")}的${a.label("board", "d9")}。${a.label("board", "d9")}支持 PWM（标有 ~ 的引脚），舵机的信号正需要它。`,
+      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "signal")}，再点按${a.name("board")}的${a.label("board", "d9")}。${a.label("board", "d9")}支持 PWM（标有 ~ 的引脚），舵机的信号正需要它。`,
+    },
+    power: {
+      title: "用它自己的电池组给舵机供电",
+      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "vplus")}连接到${a.name("battery")}的${a.label("battery", "plus")}，再把${a.label("battery", "minus")}连接到舵机的${a.label("servo", "gnd")}。4×AA 电池组约 6 V，正好是舵机能接受的上限。`,
+      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "vplus")}，再点按${a.name("battery")}的${a.label("battery", "plus")}。然后点按${a.label("battery", "minus")}，再点按舵机的${a.label("servo", "gnd")}。4×AA 电池组约 6 V，正好是舵机能接受的上限。`,
+    },
+    ground: {
+      title: "阅读警告",
+      body: () => "",
+      missing: (a) => cn`${a.name("servo")}的${a.label("servo", "gnd")}和${a.name("board")}的 GND（地）必须连在一起，信号才有共同的参考。`,
+    },
+    pins: {
+      title: BTN.pinTable,
+      body: () => `没有警告了。${BTN.pinTable}列出了在工作台上要照着连接的每条导线，包括舵机从它自己的电池组取电的那几条。`,
+    },
+  },
+  done: {
+    title: "完成了",
+    body: () => `接下来：读取 I²C 传感器，用${BTN.export}导出元件清单，或用${BTN.share}生成只读链接。`,
+  },
+};
+
+const i2cEn: TutorialText = {
+  steps: {
+    board: {
+      title: "Add the board",
+      body: (a) => `Open Parts and add ${article(a.name("board"))}. It will be the I²C controller.`,
+      library: (a) => `Add ${article(a.name("board"))} from the parts library. It will be the I²C controller.`,
+    },
+    sensor: {
+      title: "Add the sensor",
+      body: (a) => `Add ${article(a.name("sensor"))}. It talks over I²C: two wires, one for data and one for the clock.`,
+      library: (a) => `Add ${article(a.name("sensor"))} from the parts library. It talks over I²C: two wires, one for data and one for the clock.`,
+    },
+    power: {
+      title: "Power the sensor",
+      body: (a) => `Wire the ${a.name("sensor")}'s ${a.label("sensor", "vcc")} to the ${a.name("board")}'s ${a.label("board", "5v")}.`,
+      touch: (a) => `Tap the ${a.name("sensor")}'s ${a.label("sensor", "vcc")}, then the ${a.name("board")}'s ${a.label("board", "5v")}.`,
+    },
+    bus: {
+      title: "Wire the I²C pins",
+      body: (a) => `I²C uses the board's fixed data and clock pins. On this board that is ${a.label("board", "a4")} (SDA) and ${a.label("board", "a5")} (SCL). Wire the ${a.name("sensor")}'s ${a.label("sensor", "sda")} to ${a.label("board", "a4")} and its ${a.label("sensor", "scl")} to ${a.label("board", "a5")}.`,
+      touch: (a) => `I²C uses the board's fixed data and clock pins. On this board that is ${a.label("board", "a4")} (SDA) and ${a.label("board", "a5")} (SCL). Tap the ${a.name("sensor")}'s ${a.label("sensor", "sda")}, then ${a.label("board", "a4")}. Then tap ${a.label("sensor", "scl")}, then ${a.label("board", "a5")}.`,
+    },
+    ground: {
+      title: "Read the warning",
+      body: () => "",
+      missing: (a) => `The ${a.name("sensor")}'s ${a.label("sensor", "gnd")} must be wired to the ${a.name("board")}'s ground.`,
+    },
+    pins: {
+      title: "The pin table",
+      body: () => "No warnings. The Pin table lists every wire to follow at the bench, including the two I²C lines.",
+    },
+  },
+  done: {
+    title: "That's it",
+    body: () => "Next: Export a parts list, Share a read-only link, or open the example car from Designs.",
+  },
+};
+
+const i2cZh: TutorialText = {
+  steps: {
+    board: {
+      title: "添加主板",
+      body: (a) => cn`打开${BTN.parts}，添加一块${a.name("board")}。它是 I²C 的主控。`,
+      library: (a) => cn`从元件库添加一块${a.name("board")}。它是 I²C 的主控。`,
+    },
+    sensor: {
+      title: "添加传感器",
+      body: (a) => cn`添加一个${a.name("sensor")}。它通过 I²C 通信：两根线，一根传数据，一根传时钟。`,
+      library: (a) => cn`从元件库添加一个${a.name("sensor")}。它通过 I²C 通信：两根线，一根传数据，一根传时钟。`,
+    },
+    power: {
+      title: "给传感器供电",
+      body: (a) => cn`把${a.name("sensor")}的${a.label("sensor", "vcc")}连接到${a.name("board")}的${a.label("board", "5v")}。`,
+      touch: (a) => cn`先点按${a.name("sensor")}的${a.label("sensor", "vcc")}，再点按${a.name("board")}的${a.label("board", "5v")}。`,
+    },
+    bus: {
+      title: "连接 I²C 引脚",
+      body: (a) => cn`I²C 使用主板上固定的数据和时钟引脚。这块主板上是${a.label("board", "a4")}（SDA）和${a.label("board", "a5")}（SCL）。把${a.name("sensor")}的${a.label("sensor", "sda")}连接到${a.label("board", "a4")}，把${a.label("sensor", "scl")}连接到${a.label("board", "a5")}。`,
+      touch: (a) => cn`I²C 使用主板上固定的数据和时钟引脚。这块主板上是${a.label("board", "a4")}（SDA）和${a.label("board", "a5")}（SCL）。先点按${a.name("sensor")}的${a.label("sensor", "sda")}，再点按${a.label("board", "a4")}。然后点按${a.label("sensor", "scl")}，再点按${a.label("board", "a5")}。`,
+    },
+    ground: {
+      title: "阅读警告",
+      body: () => "",
+      missing: (a) => cn`${a.name("sensor")}的${a.label("sensor", "gnd")}必须连接到${a.name("board")}的 GND（地）。`,
+    },
+    pins: {
+      title: BTN.pinTable,
+      body: () => `没有警告了。${BTN.pinTable}列出了在工作台上要照着连接的每条导线，包括两条 I²C 线。`,
+    },
+  },
+  done: {
+    title: "完成了",
+    body: () => `接下来：用${BTN.export}导出元件清单，用${BTN.share}生成只读链接，或在${BTN.designs}里打开示例小车。`,
+  },
+};
+
 export const tutorialTexts: Partial<Record<TutorialTextId, Record<Lang, TutorialText>>> = {
   "drive-motor": { en: driveMotorEn, zh: driveMotorZh },
+  "battery-board": { en: batteryBoardEn, zh: batteryBoardZh },
+  servo: { en: servoEn, zh: servoZh },
+  "i2c-sensor": { en: i2cEn, zh: i2cZh },
 };

@@ -110,5 +110,86 @@ export const DRIVE_MOTOR: TutorialDef = {
   ],
 };
 
+/** Battery pack into VIN, USB power off, then read the power budget. */
+export const BATTERY_BOARD: TutorialDef = {
+  id: "battery-board",
+  parts: { board: "arduino-uno-r3", battery: "aa-pack-6" },
+  steps: [
+    { id: "parts", kind: "add", keys: ["board", "battery"] },
+    {
+      id: "wires",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "battery", pin: "plus" }, to: { key: "board", pin: "vin" } },
+        { pin: { key: "battery", pin: "minus" }, to: { key: "board", pin: "ground" } },
+      ],
+    },
+    { id: "usb", kind: "setting", key: "board", setting: "usb", value: false, hold: true },
+    { id: "power", kind: "panel", panel: "power" },
+  ],
+};
+
+/** A servo on its own battery pack, signal on a PWM pin, grounds joined. */
+export const SERVO: TutorialDef = {
+  id: "servo",
+  parts: { board: "arduino-uno-r3", servo: "sg90", battery: "aa-pack-4" },
+  steps: [
+    { id: "board", kind: "add", keys: ["board"] },
+    { id: "parts", kind: "add", keys: ["servo", "battery"] },
+    {
+      id: "signal",
+      kind: "wire",
+      pairs: [{ pin: { key: "servo", pin: "signal" }, to: { key: "board", pin: "d9" } }],
+    },
+    {
+      id: "power",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "servo", pin: "vplus" }, to: { key: "battery", pin: "plus" } },
+        { pin: { key: "battery", pin: "minus" }, to: { key: "servo", pin: "gnd" } },
+      ],
+    },
+    {
+      id: "ground",
+      kind: "wire",
+      pairs: [{ pin: { key: "servo", pin: "gnd" }, to: { key: "board", pin: "ground" } }],
+      hold: true,
+      quote: { rule: "missing-ground", key: "servo" },
+    },
+    { id: "pins", kind: "panel", panel: "pin-table" },
+  ],
+};
+
+/** An I²C sensor on the Uno's fixed SDA/SCL pins. */
+export const I2C_SENSOR: TutorialDef = {
+  id: "i2c-sensor",
+  parts: { board: "arduino-uno-r3", sensor: "mpu6050-gy521" },
+  steps: [
+    { id: "board", kind: "add", keys: ["board"] },
+    { id: "sensor", kind: "add", keys: ["sensor"] },
+    {
+      id: "power",
+      kind: "wire",
+      pairs: [{ pin: { key: "sensor", pin: "vcc" }, to: { key: "board", pin: "5v" } }],
+    },
+    {
+      id: "bus",
+      kind: "wire",
+      pairs: [
+        { pin: { key: "sensor", pin: "sda" }, to: { key: "board", pin: "a4" } },
+        { pin: { key: "sensor", pin: "scl" }, to: { key: "board", pin: "a5" } },
+      ],
+    },
+    {
+      id: "ground",
+      kind: "wire",
+      pairs: [{ pin: { key: "sensor", pin: "gnd" }, to: { key: "board", pin: "ground" } }],
+      hold: true,
+      quote: { rule: "unfinished", key: "sensor" },
+    },
+    { id: "pins", kind: "panel", panel: "pin-table" },
+  ],
+};
+
 /** Every tutorial, in the order the list shows them. */
-export const TUTORIALS: TutorialDef[] = [FIRST_WIRING, DRIVE_MOTOR];
+export const TUTORIALS: TutorialDef[] = [FIRST_WIRING, DRIVE_MOTOR, BATTERY_BOARD, SERVO, I2C_SENSOR];

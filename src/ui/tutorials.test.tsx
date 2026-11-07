@@ -107,7 +107,8 @@ describe("the Tutorials list", () => {
     render(<App {...noHash} />);
     await click("Tutorial");
     const items = within(list()).getAllByRole("listitem");
-    expect(items).toHaveLength(TUTORIALS.length);
+    expect(items).toHaveLength(5);
+    expect(TUTORIALS.map((d) => d.id)).toEqual(["first-wiring", "drive-motor", "battery-board", "servo", "i2c-sensor"]);
     TUTORIALS.forEach((def, i) => {
       const t = tutorialListText("en", def.id);
       expect(within(items[i]!).getByRole("button", { name: t.title })).toBeInTheDocument();
@@ -145,14 +146,15 @@ describe("the Tutorials list", () => {
     expect(screen.getByRole("button", { name: "Tutorial" })).toHaveAttribute("title", "Choose a tutorial");
   });
 
-  it("a record naming a tutorial with no definition doesn't resume, and keeps done", () => {
+  it("a record naming a tutorial resumes that tutorial, and keeps done", () => {
     const mine = newDesign("Mine");
     saveDesign(mine);
     setLastOpened(mine.id);
     writeTutorial({ answer: "started", running: mine.id, tutorial: "servo", done: ["first-wiring"] });
     render(<App {...noHash} />);
-    expect(card()).toBeNull();
-    expect(readTutorial()).toEqual({ answer: "started", done: ["first-wiring"] });
+    expect(card()).toHaveTextContent("Step 1 of 6");
+    expect(card()).toHaveTextContent("Add the board");
+    expect(readTutorial()).toEqual({ answer: "started", running: mine.id, tutorial: "servo", done: ["first-wiring"] });
   });
 
   it("choosing an entry starts it in a new design and closes the list", async () => {
@@ -266,6 +268,90 @@ describe("Drive a motor in the app", () => {
     expect(card()).toHaveTextContent("That's it");
     await click("Finish");
     expect(readTutorial().done).toEqual(["drive-motor"]);
+  });
+});
+
+describe("the other tutorials in the app", () => {
+  const UNO = getPart("arduino-uno-r3")!;
+  const start = async (id: Parameters<typeof tutorialListText>[1]) => {
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", id).title }));
+  };
+
+  it("Power a board from a battery: wires, Powered by USB off in the settings, then the Power tab", async () => {
+    const PACK = getPart("aa-pack-6")!;
+    await start("battery-board");
+    expect(screen.getByLabelText("Design name")).toHaveValue("Battery practice");
+    expect(card()).toHaveTextContent("Step 1 of 4");
+    await addPart(UNO.name);
+    await addPart(PACK.name);
+    expect(card()).toHaveTextContent("Step 2 of 4");
+    expect(card()).toHaveTextContent("regulator");
+    await wire([PACK, "plus"], [UNO, "vin"]);
+    await wire([PACK, "minus"], [UNO, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 3 of 4");
+    await userEvent.click(screen.getAllByRole("button", { name: `${UNO.name}, select part` })[0]!);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Powered by USB" }));
+    expect(card()).toHaveTextContent("Step 4 of 4");
+    expect(document.querySelector('[data-tour="power-tab"]')).not.toBeNull();
+    await click("Next");
+    expect(card()).toHaveTextContent("That's it");
+    await click("Finish");
+    expect(readTutorial().done).toEqual(["battery-board"]);
+  });
+
+  it("Move a servo: a wrong signal pin holds the step until Undo", async () => {
+    const SERVO = getPart("sg90")!;
+    const PACK = getPart("aa-pack-4")!;
+    await start("servo");
+    expect(screen.getByLabelText("Design name")).toHaveValue("Servo practice");
+    expect(card()).toHaveTextContent("Step 1 of 6");
+    await addPart(UNO.name);
+    expect(card()).toHaveTextContent("Step 2 of 6");
+    await addPart(SERVO.name);
+    await addPart(PACK.name);
+    expect(card()).toHaveTextContent("Step 3 of 6");
+    await wire([SERVO, "signal"], [UNO, "d8"]);
+    expect(card()).toHaveTextContent("Step 3 of 6");
+    expect(card()).toHaveTextContent("Signal");
+    expect(card()).toHaveTextContent("D8");
+    await click("Undo");
+    expect(card()).not.toHaveTextContent("D8");
+    await wire([SERVO, "signal"], [UNO, "d9"]);
+    expect(card()).toHaveTextContent("Step 4 of 6");
+    await wire([SERVO, "vplus"], [PACK, "plus"]);
+    await wire([PACK, "minus"], [SERVO, "gnd"]);
+    expect(card()).toHaveTextContent("Step 5 of 6");
+    await wire([SERVO, "gnd"], [UNO, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 6 of 6");
+    await click("Next");
+    expect(card()).toHaveTextContent("That's it");
+    await click("Finish");
+    expect(readTutorial().done).toEqual(["servo"]);
+  });
+
+  it("Read an I²C sensor: to the done card", async () => {
+    const IMU = getPart("mpu6050-gy521")!;
+    await start("i2c-sensor");
+    expect(screen.getByLabelText("Design name")).toHaveValue("I²C practice");
+    expect(card()).toHaveTextContent("Step 1 of 6");
+    await addPart(UNO.name);
+    await addPart(IMU.name);
+    expect(card()).toHaveTextContent("Step 3 of 6");
+    await wire([IMU, "vcc"], [UNO, "5v"]);
+    expect(card()).toHaveTextContent("Step 4 of 6");
+    await wire([IMU, "sda"], [UNO, "a4"]);
+    await wire([IMU, "scl"], [UNO, "a5"]);
+    expect(card()).toHaveTextContent("Step 5 of 6");
+    expect(card()).toHaveTextContent("Vizio noticed something");
+    await wire([IMU, "gnd"], [UNO, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 6 of 6");
+    await click("Next");
+    expect(card()).toHaveTextContent("That's it");
+    await click("Finish");
+    expect(readTutorial().done).toEqual(["i2c-sensor"]);
   });
 });
 

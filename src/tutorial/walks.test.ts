@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
-import { addPart, addWire } from "../design/commands";
+import { addPart, addWire, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { strayEnglish } from "../i18n/testing";
 import { getPart } from "../parts/catalog";
-import { DRIVE_MOTOR, TUTORIALS, type TutorialDef } from "./defs";
+import { BATTERY_BOARD, DRIVE_MOTOR, I2C_SENSOR, SERVO, TUTORIALS, type TutorialDef } from "./defs";
 import { stepCopy, stepState } from "./steps";
 
 const at = { x: 0, y: 0 };
@@ -194,3 +194,273 @@ describe("Drive a motor", () => {
   });
 });
 
+
+// Real states from stepState, one per step of a def, for the copy checks.
+function copyAt(def: TutorialDef, w: Walk, step: string, o: Parameters<typeof stepCopy>[4] = {}, warnings = runChecks(w.d, o?.lang ?? "en")) {
+  const i = def.steps.findIndex((x) => x.id === step);
+  const real = stepState(def, w.d, warnings, false);
+  const s = { ...real, step, kind: def.steps[i]!.kind, number: i + 1 };
+  return stepCopy(def, s, w.d, warnings, o);
+}
+function allCopyClean(def: TutorialDef, w: Walk) {
+  for (const s of def.steps)
+    for (const o of [{}, { touch: true }, { libraryShown: true }]) {
+      const en = copyAt(def, w, s.id, o);
+      expect(en.title).not.toBe("");
+      const z = copyAt(def, w, s.id, { ...o, lang: "zh" });
+      expect(z.title).not.toBe("");
+      expect(strayEnglish(z.title + z.body, partNames(def))).toEqual([]);
+    }
+  const done = stepState(def, w.d, [], true);
+  for (const lang of ["en", "zh"] as const) {
+    const c = stepCopy(def, done, w.d, [], { lang });
+    expect(c.title).not.toBe("");
+    if (lang === "zh") expect(strayEnglish(c.title + c.body, partNames(def))).toEqual([]);
+  }
+}
+
+describe("Power a board from a battery", () => {
+  const wires = (w: Walk) => {
+    w.wire(["battery", "plus"], ["board", "vin"]);
+    w.wire(["battery", "minus"], ["board", "gnd1"]);
+  };
+  const usbOff = (w: Walk) => {
+    w.d = setSetting(w.d, w.ids.board!, "usb", false);
+  };
+
+  it("the warnings stay empty at every step", () => {
+    const w = new Walk(BATTERY_BOARD);
+    const seq: string[][] = [];
+    w.add("board", "battery");
+    seq.push(w.rules());
+    w.wire(["battery", "plus"], ["board", "vin"]);
+    seq.push(w.rules());
+    w.wire(["battery", "minus"], ["board", "gnd1"]);
+    seq.push(w.rules());
+    usbOff(w);
+    seq.push(w.rules());
+    expect(seq).toEqual([[], [], [], []]);
+  });
+
+  it("steps: parts, wires, USB off, then the power panel", () => {
+    const w = new Walk(BATTERY_BOARD);
+    expect(w.state().step).toBe("parts");
+    w.add("board", "battery");
+    expect(w.state().step).toBe("wires");
+    wires(w);
+    expect(w.state().step).toBe("usb");
+    expect(w.state().targets).toEqual([{ kind: "part", part: w.ids.board }]);
+    usbOff(w);
+    expect(w.state().step).toBe("power");
+    expect(w.state().targets).toEqual([{ kind: "power-tab" }]);
+    expect(w.state(true).step).toBe("done");
+    expect(runChecks(w.d)).toEqual([]);
+  });
+
+  it("USB turned off first: the wire step shows with a 'has no power' note, then goes straight to the panel", () => {
+    const w = new Walk(BATTERY_BOARD);
+    w.add("board", "battery");
+    usbOff(w);
+    expect(w.state().step).toBe("wires");
+    expect(w.rules()).toContain("unfinished");
+    expect(w.rules().every((r) => r === "unfinished")).toBe(true);
+    w.wire(["battery", "plus"], ["board", "vin"]);
+    w.wire(["battery", "minus"], ["board", "gnd1"]);
+    expect(w.state().step).toBe("power");
+    expect(runChecks(w.d)).toEqual([]);
+  });
+
+  it("copy: VIN and the regulator, the 5V caution, true figures, Chinese clean", () => {
+    const w = new Walk(BATTERY_BOARD);
+    w.add("board", "battery");
+    const wire = copyAt(BATTERY_BOARD, w, "wires");
+    expect(wire.body).toContain("VIN");
+    expect(wire.body).toContain("regulator");
+    expect(wire.body).toContain("7");
+    expect(wire.body).toContain("12");
+    expect(copyAt(BATTERY_BOARD, w, "wires", { touch: true }).body).toMatch(/\bTap\b/);
+    expect(copyAt(BATTERY_BOARD, w, "usb").body).toContain("Powered by USB");
+    expect(copyAt(BATTERY_BOARD, w, "parts", { libraryShown: true }).body).toContain("from the parts library");
+    expect(copyAt(BATTERY_BOARD, w, "power").body).toContain("Power");
+    expect(copyAt(BATTERY_BOARD, w, "wires", { lang: "zh" }).body).toContain("VIN");
+    allCopyClean(BATTERY_BOARD, w);
+  });
+});
+
+describe("Move a servo", () => {
+  const power = (w: Walk) => {
+    w.wire(["servo", "vplus"], ["battery", "plus"]);
+    w.wire(["battery", "minus"], ["servo", "gnd"]);
+  };
+
+  it("the warnings follow the actual sequence, step by step", () => {
+    const w = new Walk(SERVO);
+    const seq: string[][] = [];
+    const rec = () => seq.push(w.rules());
+    w.add("board");
+    rec();
+    w.add("servo");
+    rec();
+    w.add("battery");
+    rec();
+    w.wire(["servo", "signal"], ["board", "d9"]);
+    rec();
+    w.wire(["servo", "vplus"], ["battery", "plus"]);
+    rec();
+    w.wire(["battery", "minus"], ["servo", "gnd"]);
+    rec();
+    w.wire(["servo", "gnd"], ["board", "gnd1"]);
+    rec();
+    expect(seq).toEqual([
+      [],
+      ["unfinished"],
+      ["unfinished"],
+      ["unfinished"],
+      ["unfinished"],
+      ["missing-ground"],
+      [],
+    ]);
+  });
+
+  it("the ground step quotes the live missing-ground warning, in English and Chinese", () => {
+    const w = new Walk(SERVO);
+    w.add("board", "servo", "battery");
+    w.wire(["servo", "signal"], ["board", "d9"]);
+    power(w);
+    expect(w.state().step).toBe("ground");
+    for (const lang of ["en", "zh"] as const) {
+      const warnings = runChecks(w.d, lang);
+      const m = warnings.find((x) => x.rule === "missing-ground")!;
+      const c = stepCopy(SERVO, w.state(), w.d, warnings, { lang });
+      expect(c.body).toContain(m.what);
+      if (lang === "zh") expect(strayEnglish(c.title + c.body, partNames(SERVO))).toEqual([]);
+    }
+  });
+
+  it("steps and targets", () => {
+    const w = new Walk(SERVO);
+    expect(w.state().step).toBe("board");
+    w.add("board");
+    expect(w.state().step).toBe("parts");
+    w.add("servo", "battery");
+    expect(w.state().step).toBe("signal");
+    w.wire(["servo", "signal"], ["board", "d9"]);
+    expect(w.state().step).toBe("power");
+    power(w);
+    expect(w.state().step).toBe("ground");
+    w.wire(["servo", "gnd"], ["board", "gnd1"]);
+    expect(runChecks(w.d)).toEqual([]);
+    expect(w.state().step).toBe("pins");
+    expect(w.state(true).step).toBe("done");
+  });
+
+  it("Signal to D8 holds the signal step and names both pins; removing it clears the hint", () => {
+    const w = new Walk(SERVO);
+    w.add("board", "servo", "battery");
+    w.wire(["servo", "signal"], ["board", "d8"]);
+    const s = w.state();
+    expect(s.step).toBe("signal");
+    expect(s.wrongWire).toMatchObject({ from: "Signal", to: "D8" });
+    expect(stepCopy(SERVO, s, w.d, runChecks(w.d)).hint).toContain("D8");
+    w.d = { ...w.d, wires: [] };
+    expect(w.state().wrongWire).toBeNull();
+    expect(w.state().step).toBe("signal");
+  });
+
+  it("copy: stall current, own pack, D9 is PWM, Chinese clean", () => {
+    const w = new Walk(SERVO);
+    w.add("board", "servo", "battery");
+    expect(copyAt(SERVO, w, "parts").body).toContain("825");
+    expect(copyAt(SERVO, w, "parts").body).toContain("own");
+    expect(copyAt(SERVO, w, "signal").body).toContain("PWM");
+    expect(copyAt(SERVO, w, "signal", { touch: true }).body).toMatch(/\bTap\b/);
+    expect(copyAt(SERVO, w, "board", { libraryShown: true }).body).toContain("from the parts library");
+    expect(copyAt(SERVO, w, "signal", { lang: "zh" }).body).toContain("PWM");
+    allCopyClean(SERVO, w);
+  });
+});
+
+describe("Read an I²C sensor", () => {
+  const wires = (w: Walk) => {
+    w.wire(["sensor", "vcc"], ["board", "5v"]);
+    w.wire(["sensor", "sda"], ["board", "a4"]);
+    w.wire(["sensor", "scl"], ["board", "a5"]);
+  };
+
+  it("the warnings: unfinished through the sensor wires, clean after GND", () => {
+    const w = new Walk(I2C_SENSOR);
+    const seq: string[][] = [];
+    const rec = () => seq.push(w.rules());
+    w.add("board");
+    rec();
+    w.add("sensor");
+    rec();
+    w.wire(["sensor", "vcc"], ["board", "5v"]);
+    rec();
+    w.wire(["sensor", "sda"], ["board", "a4"]);
+    w.wire(["sensor", "scl"], ["board", "a5"]);
+    rec();
+    w.wire(["sensor", "gnd"], ["board", "gnd1"]);
+    rec();
+    expect(seq).toEqual([[], ["unfinished"], ["unfinished"], ["unfinished"], []]);
+  });
+
+  it("steps; the ground step holds until the warning is gone", () => {
+    const w = new Walk(I2C_SENSOR);
+    w.add("board");
+    expect(w.state().step).toBe("sensor");
+    w.add("sensor");
+    expect(w.state().step).toBe("power");
+    w.wire(["sensor", "vcc"], ["board", "5v"]);
+    expect(w.state().step).toBe("bus");
+    w.wire(["sensor", "sda"], ["board", "a4"]);
+    w.wire(["sensor", "scl"], ["board", "a5"]);
+    expect(w.state().step).toBe("ground");
+    w.wire(["sensor", "gnd"], ["board", "gnd1"]);
+    expect(w.state().step).toBe("pins");
+    expect(w.state(true).step).toBe("done");
+  });
+
+  it("copy: SDA/SCL on A4/A5, Chinese clean", () => {
+    const w = new Walk(I2C_SENSOR);
+    w.add("board", "sensor");
+    const bus = copyAt(I2C_SENSOR, w, "bus");
+    expect(bus.body).toContain("A4");
+    expect(bus.body).toContain("A5");
+    expect(bus.body).toContain("SDA");
+    expect(copyAt(I2C_SENSOR, w, "bus", { touch: true }).body).toMatch(/\bTap\b/);
+    expect(copyAt(I2C_SENSOR, w, "sensor", { libraryShown: true }).body).toContain("from the parts library");
+    allCopyClean(I2C_SENSOR, w);
+  });
+
+  it("the ground step quotes the live unfinished warning, in English and Chinese", () => {
+    const w = new Walk(I2C_SENSOR);
+    w.add("board", "sensor");
+    wires(w);
+    for (const lang of ["en", "zh"] as const) {
+      const warnings = runChecks(w.d, lang);
+      const u = warnings.find((x) => x.rule === "unfinished")!;
+      const c = stepCopy(I2C_SENSOR, w.state(), w.d, warnings, { lang });
+      expect(w.state().step).toBe("ground");
+      expect(c.body).toContain(u.what);
+      if (lang === "zh") expect(strayEnglish(c.title + c.body, partNames(I2C_SENSOR))).toEqual([]);
+    }
+  });
+});
+
+describe("Drive a motor: the ground step quotes the live warning in Chinese", () => {
+  it("quotes missing-ground", () => {
+    const w = new Walk(DRIVE_MOTOR);
+    w.add("board", "battery", "driver", "motor");
+    w.wire(["battery", "plus"], ["driver", "vs"]);
+    w.wire(["battery", "minus"], ["driver", "gnd"]);
+    w.wire(["motor", "m1"], ["driver", "out1"]);
+    w.wire(["motor", "m2"], ["driver", "out2"]);
+    for (const [i, p] of [["in1", "d7"], ["in2", "d8"], ["in3", "d4"], ["in4", "d5"]] as const) w.wire(["driver", i], ["board", p]);
+    const warnings = runChecks(w.d, "zh");
+    const m = warnings.find((x) => x.rule === "missing-ground")!;
+    const c = stepCopy(DRIVE_MOTOR, w.state(), w.d, warnings, { lang: "zh" });
+    expect(c.body).toContain(m.what);
+    expect(strayEnglish(c.title + c.body, partNames(DRIVE_MOTOR))).toEqual([]);
+  });
+});
