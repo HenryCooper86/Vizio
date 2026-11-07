@@ -1,6 +1,6 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial.
 
-import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2 } from "lucide-react";
+import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -15,11 +15,13 @@ type Props = {
   onOpen?(): void;
   /** On a phone Redo lives here: given, it is the first item. */
   redo?: { disabled: boolean; run(): void };
+  /** The Show flow choice: an item that is on or off. */
+  flow?: { on: boolean; set(on: boolean): void };
   /** The button that opens it, so focus can return there after a dialog closes. */
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, redo, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, redo, flow, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -29,7 +31,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
 
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    root.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -44,6 +46,9 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
     { label: t.designs, icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
     { label: t.share, icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
     { label: t.tutorial, icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: readOnlyReason(lang) },
+    ...(flow
+      ? [{ label: t.showFlow, icon: <Waves aria-hidden size={16} />, run: () => flow.set(!flow.on), disabled: false, reason: undefined, checked: flow.on }]
+      : []),
     // The other language, named in that language.
     lang === "en"
       ? { label: "中文", langAttr: "zh-CN", icon: <Languages aria-hidden size={16} />, run: () => setLang("zh"), disabled: false, reason: undefined }
@@ -55,6 +60,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
     run(): void;
     disabled: boolean;
     reason: string | undefined;
+    checked?: boolean;
   }[];
 
   const close = (refocus: boolean) => {
@@ -78,7 +84,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
       setOpen(false);
       return;
     }
-    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     const i = els.indexOf(document.activeElement as HTMLElement);
     const move = (n: number) => {
       e.preventDefault();
@@ -121,7 +127,8 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
             <button
               key={it.label}
               type="button"
-              role="menuitem"
+              role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={it.checked}
               lang={it.langAttr}
               tabIndex={-1}
               aria-disabled={it.disabled || undefined}

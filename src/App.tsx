@@ -25,6 +25,7 @@ import { TopBar } from "./ui/TopBar";
 import { readOnlyReason } from "./ui/readOnlyReason";
 import { useLastPointerType } from "./ui/inputMode";
 import { useCurrency } from "./ui/useCurrency";
+import { useFlow } from "./ui/useFlow";
 import { TutorialCard } from "./ui/TutorialCard";
 import { openNewDesign } from "./ui/openNewDesign";
 import { readTutorial } from "./tutorial/memory";
@@ -386,6 +387,7 @@ export default function App({
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
   const [currency, setCurrency] = useCurrency();
+  const [showFlow, setShowFlow] = useFlow();
   // At wide widths the library is a sidebar and the Parts button is not displayed.
   const [partsHidden, setPartsHidden] = useState(false);
   useLayoutEffect(() => {
@@ -419,6 +421,8 @@ export default function App({
   return (
     <div className="app">
       <TopBar
+        showFlow={showFlow}
+        onShowFlow={setShowFlow}
         design={d.design}
         currency={currency}
         onNotice={(n) => setNotice({ ...n, ...knownNotice(n.text) })}
@@ -531,6 +535,7 @@ export default function App({
               controls={diagram}
               onZoomChange={(value, source) => setZoom({ value, source })}
               tourPins={tourPins}
+              showFlow={showFlow}
             />
             <WarningsPanel
               warnings={warnings}

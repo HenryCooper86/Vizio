@@ -114,3 +114,13 @@ test("share link opens read-only", async ({ page, context }) => {
   await expect(shared.locator('section[aria-label="Tutorial"]')).toHaveCount(0);
   await expect(shared.getByRole("button", { name: "Tutorial" })).toBeDisabled();
 });
+
+test("Show flow animates the example car's wires", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-wire]").first()).toBeVisible();
+  await expect(page.locator("[data-flow]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show flow" }).click();
+  await expect(page.getByRole("button", { name: "Show flow" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-flow="forward"]').first()).toBeAttached();
+  await expect(page.locator('[data-flow="backward"]').first()).toBeAttached();
+});

@@ -6,6 +6,8 @@ Vizio is a wiring planner for hobby robot makers. You pick real boards and parts
 
 **[Open Vizio](https://vizio.bionicloud.net/)**
 
+Turn on Show flow (in the More menu on a phone) to see power and one-way signals move along the wires in the direction they run; it is off by default and never appears in exports.
+
 Vizio works on a phone too: tap one pin, then the pin it connects to, to make a wire, and pinch to zoom.
 
 The earlier, much larger mobility app is preserved at the git tag `v0-mobility`.

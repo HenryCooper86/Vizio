@@ -1,4 +1,4 @@
-import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -14,6 +14,9 @@ import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
+  /** Show which way power and one-way signals run. */
+  showFlow?: boolean;
+  onShowFlow?(on: boolean): void;
   design: Design;
   currency: Currency;
   onNotice(n: ExportNotice): void;
@@ -139,6 +142,12 @@ export function TopBar(p: Props) {
             </button>
           </>
         )}
+        {!narrow && (
+          <button type="button" className="icon-btn flow-btn" title={t.showFlowTitle} aria-pressed={!!p.showFlow} onClick={() => p.onShowFlow?.(!p.showFlow)}>
+            <Waves aria-hidden size={16} />
+            <span>{t.showFlow}</span>
+          </button>
+        )}
         <button type="button" className="icon-btn" aria-label={t.fit} title={t.fitTitle} onClick={p.onFit}>
           <Maximize aria-hidden size={16} />
         </button>
@@ -157,6 +166,7 @@ export function TopBar(p: Props) {
               onShare={p.onShare}
               onTutorial={p.onTutorial}
               onOpen={p.onOpenExport}
+              flow={{ on: !!p.showFlow, set: (on) => p.onShowFlow?.(on) }}
               redo={redoInMore ? { disabled: !p.canRedo, run: p.onRedo } : undefined}
               buttonRef={p.designsRef}
             />

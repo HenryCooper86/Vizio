@@ -28,6 +28,8 @@ export interface UiMessages {
     resetZoomTitle: string;
     fit: string;
     fitTitle: string;
+    showFlow: string;
+    showFlowTitle: string;
     zoomNews(percent: number): string;
     designs: string;
     designsTitle: string;
@@ -269,6 +271,8 @@ const en: UiMessages = {
     resetZoomTitle: "Reset zoom to 100%",
     fit: "Fit to content",
     fitTitle: "Fit the whole design",
+    showFlow: "Show flow",
+    showFlowTitle: "Animate which way power and one-way signals run along the wires",
     zoomNews: (p) => `Zoom ${p}%`,
     designs: "Designs",
     designsTitle: "Your designs",
@@ -502,6 +506,8 @@ const zh: UiMessages = {
     resetZoomTitle: "将缩放重置为 100%",
     fit: "适应内容",
     fitTitle: "适应整个设计",
+    showFlow: "显示流向",
+    showFlowTitle: "用动画显示电源和单向信号沿导线的流向",
     zoomNews: (p) => `缩放 ${p}%`,
     designs: "设计",
     designsTitle: "你的设计",

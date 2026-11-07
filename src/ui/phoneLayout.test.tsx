@@ -156,6 +156,7 @@ describe("wide top bar", () => {
       "Zoom out",
       "Zoom 100%, reset to 100%",
       "Zoom in",
+      "Show flow",
       "Fit to content",
       "Designs",
       "Share",

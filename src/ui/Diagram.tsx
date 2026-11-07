@@ -32,6 +32,7 @@ import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
+import { wireFlow } from "../checks/flow";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { contenders, pickNearest } from "./touchPick";
@@ -71,6 +72,8 @@ export type DiagramProps = {
   onZoomChange?(zoom: number, source: ZoomSource): void;
   /** Pins the tutorial points at; each gets a ring that follows pan and zoom. */
   tourPins?: PinRef[];
+  /** Show which way power and one-way signals run (on screen only). */
+  showFlow?: boolean;
 };
 
 /**
@@ -154,7 +157,7 @@ export function Diagram(props: DiagramProps) {
   // For the window key handler, which is set up once.
   const uiRef = useRef(ui);
   uiRef.current = ui;
-  const { design, warnings, selection, highlight, readOnly, tourPins } = props;
+  const { design, warnings, selection, highlight, readOnly, tourPins, showFlow } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const viewRef = useRef(view);
@@ -779,6 +782,8 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
+  // Skipped while a part is dragged: the routes are the simple ones then.
+  const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);
   const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
@@ -815,6 +820,7 @@ export function Diagram(props: DiagramProps) {
                   selected={selection?.kind === "wire" && selection.id === w.id}
                   highlighted={hiWires.has(w.id)}
                   warning={warnWires.has(w.id)}
+                  flow={flows?.get(w.id)}
                 />
               );
             })}

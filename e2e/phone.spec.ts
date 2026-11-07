@@ -211,3 +211,13 @@ for (const [code, L] of Object.entries(LANGS)) {
     });
   });
 }
+
+test("phone: Show flow from More animates wires", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await expect(page.locator("[data-flow]")).toHaveCount(0);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show flow" }).click();
+  await expect(page.locator("[data-flow]").first()).toBeAttached();
+});
