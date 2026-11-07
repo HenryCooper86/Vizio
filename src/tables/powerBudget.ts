@@ -13,6 +13,9 @@ import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
+import { sharedMessages } from "../i18n/checks/shared";
+import type { Lang } from "../i18n/lang";
+import { runtimeText, tablesMessages } from "../i18n/tables";
 
 export type BudgetLoad = {
   part: string; // placed-part id
@@ -60,21 +63,11 @@ type Walk = {
   loop: boolean;
 };
 
-const USB_TITLE = "USB (from the computer or a charger): ";
-const OWN_SUPPLY_TITLE = "Its own power supply (not in this design): ";
-
 const isOutput = (p: PinDef) =>
   p.kind === "power-out" || p.kind === "power-rail" || p.kind === "motor-out";
 
-/** 220 → "about 3 h 40 min". */
-export function runtimeText(minutes: number): string {
-  const m = Math.round(minutes);
-  if (m < 5) return "under 5 min";
-  if (m < 60) return `about ${m} min`;
-  const h = Math.floor(m / 60);
-  const rest = m % 60;
-  return `about ${h} h${rest ? ` ${rest} min` : ""}`;
-}
+/** 220 → "about 3 h 40 min"; the words live in src/i18n/tables.ts. */
+export { runtimeText };
 
 /** To 5 min under an hour, else to 10 min. */
 function roundRuntime(minutes: number): number {
@@ -83,7 +76,8 @@ function roundRuntime(minutes: number): number {
     : Math.round(minutes / 10) * 10;
 }
 
-export function powerBudget(design: Design): SupplyBlock[] {
+export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
+  const words = tablesMessages[lang];
   const nets = buildNets(design);
   const power: PowerState = analyzePower(design, nets);
   // Only the rules' helpers are used here, not their words.
@@ -244,7 +238,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
   }
 
   // ---- Steps 2-5: the walk ----
-  const nameOf = (part: string) => infos.get(part)?.name ?? "A part";
+  const nameOf = (part: string) => infos.get(part)?.name ?? sharedMessages[lang].aPart;
 
   const figures = (pin: PinDef) => {
     const t = pin.typicalMa;
@@ -264,7 +258,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
     return {
       part: np.ref.part,
       label: via
-        ? `${name} via ${nameOf(via.part)} ${via.pin.label}`
+        ? words.via(name, nameOf(via.part), via.pin.label)
         : `${name} ${np.def.label}`,
       ...f,
     };
@@ -424,7 +418,7 @@ export function powerBudget(design: Design): SupplyBlock[] {
           const peak = fs.reduce((a, b) => (b.f.peakMa > a.f.peakMa ? b : a));
           loads.push({
             part: r.id,
-            label: `${r.name} itself`,
+            label: words.itself(r.name),
             typicalMa: typ.f.typicalMa,
             peakMa: peak.f.peakMa,
             estimate: typ.f.estimate || peak.f.estimate,
@@ -481,11 +475,13 @@ export function powerBudget(design: Design): SupplyBlock[] {
     const titles = group.map((r) =>
       r.def.alwaysPowered
         ? r.name
-        : `${r.def.poweredBySetting === "usb" ? USB_TITLE : OWN_SUPPLY_TITLE}${r.name}`,
+        : r.def.poweredBySetting === "usb"
+          ? words.usbTitle(r.name)
+          : words.ownSupplyTitle(r.name),
     );
     blocks.push({
       supplies: group.map((r) => r.id),
-      title: titles.join(" and "),
+      title: words.sharedTitle(titles),
       canGiveMa,
       canGiveEstimate,
       loads,

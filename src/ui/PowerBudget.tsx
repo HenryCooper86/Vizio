@@ -4,17 +4,18 @@
 import { useId, useMemo } from "react";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
+import { useLang } from "../i18n/LangProvider";
 import { useUi } from "../i18n/ui";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
+  estimateFoot,
   hasStars,
   overPeakLine,
-  POWER_EMPTY_BLOCK,
-  POWER_EMPTY_DESIGN,
-  ESTIMATE_FOOT,
-  POWER_LOOP,
-  POWER_SHARED,
+  powerEmptyBlock,
+  powerEmptyDesign,
+  powerLoop,
+  powerShared,
   runtimeLine,
   star,
   typicalOver,
@@ -34,6 +35,7 @@ function Star({ on }: { on: boolean }) {
 
 function Block({ block }: { block: SupplyBlock }) {
   const ui = useUi();
+  const { lang } = useLang();
   const battery = block.capacityMah !== undefined;
   const titleId = useId();
   const stars = hasStars(block);
@@ -41,7 +43,7 @@ function Block({ block }: { block: SupplyBlock }) {
     <section className="power-block" aria-labelledby={titleId}>
       <h3 className="power-title" id={titleId}>{block.title}</h3>
       {block.loads.length === 0 ? (
-        <p className="panel-empty">{POWER_EMPTY_BLOCK}</p>
+        <p className="panel-empty">{powerEmptyBlock(lang)}</p>
       ) : (
         <div className="table-scroll">
         <table className="power-table">
@@ -72,24 +74,25 @@ function Block({ block }: { block: SupplyBlock }) {
         </div>
       )}
       {block.canGiveMa !== undefined && (
-        <p className="power-line">{canGiveLine(block)}</p>
+        <p className="power-line">{canGiveLine(block, lang)}</p>
       )}
       {battery && block.runtimeMin !== undefined && (
-        <p className="power-line">{runtimeLine(block)}</p>
+        <p className="power-line">{runtimeLine(block, lang)}</p>
       )}
-      {typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block)}</p>}
-      {block.overPeak && <p className="power-line power-warn">{overPeakLine(block)}</p>}
-      {block.shared && <p className="power-line">{POWER_SHARED}</p>}
-      {block.loopNote && <p className="power-line">{POWER_LOOP}</p>}
-      {stars && <p className="power-foot">{ESTIMATE_FOOT}</p>}
+      {typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block, lang)}</p>}
+      {block.overPeak && <p className="power-line power-warn">{overPeakLine(block, lang)}</p>}
+      {block.shared && <p className="power-line">{powerShared(lang)}</p>}
+      {block.loopNote && <p className="power-line">{powerLoop(lang)}</p>}
+      {stars && <p className="power-foot">{estimateFoot(lang)}</p>}
     </section>
   );
 }
 
 export function PowerBudget({ design }: { design: Design }) {
-  const blocks = useMemo(() => powerBudget(design), [design]);
+  const { lang } = useLang();
+  const blocks = useMemo(() => powerBudget(design, lang), [design, lang]);
   if (blocks.length === 0)
-    return <p className="panel-empty">{POWER_EMPTY_DESIGN}</p>;
+    return <p className="panel-empty">{powerEmptyDesign(lang)}</p>;
   return (
     <div className="power-view">
       {blocks.map((b) => (

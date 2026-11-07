@@ -38,6 +38,7 @@ const ZH: Record<string, Msg> = {
   "summary-downloaded": () => "摘要已下载——打开后打印即可存为 PDF。",
   "open-anyway": () => "仍然打开（放弃我的修改）",
   "link-copied": () => "链接已复制",
+  "png-failed": () => "无法生成 PNG 图片。请改用 SVG 导出。",
   "edits-kept": (p) => `你在“${p.from}”中的修改已保留为“${p.to}”。`,
 };
 

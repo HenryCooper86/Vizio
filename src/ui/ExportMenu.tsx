@@ -8,6 +8,7 @@ import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
+import { useLang } from "../i18n/LangProvider";
 import { useUi } from "../i18n/ui";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
@@ -55,6 +56,8 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
   const menuId = useId();
   const slug = slugOf(design.name);
   const t = useUi().exportMenu;
+  // Exports are written in the interface's language; file names stay English.
+  const { lang } = useLang();
 
   useEffect(() => {
     if (!open) return;
@@ -81,28 +84,28 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
       label: t.partsList,
       run: guarded(async () => {
         const { partsListCsv } = await load(import("../export/csv"));
-        downloadBlob(text(partsListCsv(design, currency), "text/csv"), `${slug}-parts.csv`);
+        downloadBlob(text(partsListCsv(design, currency, lang), "text/csv"), `${slug}-parts.csv`);
       }),
     },
     {
       label: t.pinTable,
       run: guarded(async () => {
         const { pinTableCsv } = await load(import("../export/csv"));
-        downloadBlob(text(pinTableCsv(design), "text/csv"), `${slug}-pins.csv`);
+        downloadBlob(text(pinTableCsv(design, lang), "text/csv"), `${slug}-pins.csv`);
       }),
     },
     {
       label: t.diagramPng,
       run: guarded(async () => {
         const { diagramPng } = await load(import("../export/png"));
-        downloadBlob(await diagramPng(design), `${slug}-diagram.png`);
+        downloadBlob(await diagramPng(design, lang), `${slug}-diagram.png`);
       }),
     },
     {
       label: t.diagramSvg,
       run: guarded(async () => {
         const { diagramSvg } = await load(import("../export/diagramSvg"));
-        downloadBlob(text(diagramSvg(design), "image/svg+xml"), `${slug}-diagram.svg`);
+        downloadBlob(text(diagramSvg(design, lang), "image/svg+xml"), `${slug}-diagram.svg`);
       }),
     },
     {
@@ -113,7 +116,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
         const w = window.open("", "_blank");
         try {
           const { summaryHtml } = await load(import("../export/summary"));
-          const html = summaryHtml(design, currency);
+          const html = summaryHtml(design, currency, lang);
           if (w) {
             w.document.open();
             w.document.write(html);

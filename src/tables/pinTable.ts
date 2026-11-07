@@ -6,6 +6,7 @@ import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
 import type { Design, PinRef, PlacedPart, Wire } from "../design/types";
 import { cableName, portLabel } from "../design/ports";
+import type { Lang } from "../i18n/lang";
 
 export type WireType = "power" | "ground" | "signal";
 export type PinRow =
@@ -16,7 +17,7 @@ export type PinRow =
       from: string;
       to: string;
       type: "cable";
-      name: string; // the cable type's name, or "Cable" when none joins its ports
+      name: string; // the cable type's name, or "Cable" ("线缆") when none joins its ports
     };
 
 function pinsOf(p: PlacedPart): PinDef[] {
@@ -79,7 +80,8 @@ function label(d: Design, ref: PinRef): string {
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
-export function pinTable(d: Design): PinRow[] {
+/** Every wire and cable; a cable's ports and type are named in `lang`. */
+export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
   type Item = {
     row: PinRow;
     board: number; // index in design.parts, or -1 when no board end
@@ -128,10 +130,10 @@ export function pinTable(d: Design): PinRow[] {
   const cables = d.cables.map((c): PinRow => ({
     wireId: c.id,
     kind: "cable",
-    from: portLabel(d, c.a),
-    to: portLabel(d, c.b),
+    from: portLabel(d, c.a, lang),
+    to: portLabel(d, c.b, lang),
     type: "cable",
-    name: cableName(d, c.a, c.b),
+    name: cableName(d, c.a, c.b, lang),
   }));
   return [...withBoard, ...others].map((i) => i.row).concat(cables);
 }

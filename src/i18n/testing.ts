@@ -1,10 +1,10 @@
 // Test helper: finds English words left in text that should be Chinese.
-// Part names, pin labels, cable names, units and a few standard acronyms
-// stay as printed, so they are allowed. Port type labels ("USB-C port") are
-// descriptions with Chinese of their own, so they are not.
+// Part names, pin labels, units and a few standard acronyms stay as printed,
+// so they are allowed. Port type labels ("USB-C port") and cable type names
+// ("22-pin camera ribbon") are descriptions with Chinese of their own, so
+// they are not.
 
 import { allParts } from "../parts/catalog";
-import { CABLE_TYPES } from "../parts/ports";
 import { defaultSettings, resolvePins, type PartDef, type SettingValues } from "../parts/types";
 
 // Short standard tokens that may stand alone (anything under 3 letters is never flagged).
@@ -38,7 +38,6 @@ function protectedPhrases(): string[] {
     set.add(part.name);
     for (const v of settingVariants(part)) for (const pin of resolvePins(part, v)) set.add(pin.label);
   }
-  for (const c of CABLE_TYPES) set.add(c.name);
   fromData = [...set].filter((x) => x.trim()).sort((x, y) => y.length - x.length);
   return fromData;
 }
@@ -74,9 +73,11 @@ export const PART_TEXT_NAMES = [
   "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
   "MPU-6050",
   // connectors, standards and silkscreen as printed
-  "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
+  "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
   "IEEE", "RGB", "FPS", "VREF", "40PIN", "24PIN", "15PIN", "UART ~ SERVO", "USB ~ SERVO",
   "CAM0", "CAM1", "CAM2", "PCM0", "VSYS", "VBUS",
+  // Raspberry Pi's connector sizes in its Standard–Mini camera cable's name
+  "标准–Mini",
   // the to-do fix's slot for the pin list
   "{pins}",
 ];

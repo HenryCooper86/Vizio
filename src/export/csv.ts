@@ -3,6 +3,10 @@
 
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import { exportMessages } from "../i18n/export";
+import type { Lang } from "../i18n/lang";
+import { tablesMessages } from "../i18n/tables";
+import { UI } from "../i18n/ui";
 import { isShopUrl } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { pinTable } from "../tables/pinTable";
@@ -22,36 +26,40 @@ function toCsv(rows: string[][]): string {
   return rows.map((r) => r.join(",")).join("\r\n");
 }
 
-export function partsListCsv(d: Design, currency: Currency = "usd"): string {
-  const { rows, total } = partsList(d, currency);
+export function partsListCsv(d: Design, currency: Currency = "usd", lang: Lang = "en"): string {
+  const { rows, total } = partsList(d, currency, lang);
+  const m = exportMessages[lang];
   const cny = currency === "cny";
   const money = cny ? cnyCell : usdCell;
-  const label = cny ? "¥ RMB" : "USD";
+  // The currency's name, as the parts list's switch shows it.
+  const label = cny ? UI[lang].partsList.cny : UI[lang].partsList.usd;
   const link = (r: (typeof rows)[number]) => (r.buy && isShopUrl(r.buy.url) ? textCell(r.buy.url) : "");
   return toCsv([
     [
-      "Part",
-      "Quantity",
-      `Unit price (${label} approx.)`,
-      `Line total (${label} approx.)`,
-      ...(cny ? ["Estimate"] : []),
-      "Buy link",
+      m.csvPart,
+      m.csvQty,
+      m.csvUnit(label),
+      m.csvLine(label),
+      ...(cny ? [m.csvEstimate] : []),
+      m.csvBuy,
     ],
     ...rows.map((r) => [
       textCell(r.name),
       String(r.qty),
       money(r.unit),
       money(r.line),
-      ...(cny ? [r.estimate ? "yes" : ""] : []),
+      ...(cny ? [r.estimate ? m.csvYes : ""] : []),
       link(r),
     ]),
-    ["Total", "", "", money(total), ...(cny ? [""] : []), ""],
+    [m.csvTotal, "", "", money(total), ...(cny ? [""] : []), ""],
   ]);
 }
 
-export function pinTableCsv(d: Design): string {
+export function pinTableCsv(d: Design, lang: Lang = "en"): string {
+  const m = exportMessages[lang];
+  const type = tablesMessages[lang].typeCell;
   return toCsv([
-    ["From", "To", "Type"],
-    ...pinTable(d).map((r) => [textCell(r.from), textCell(r.to), textCell(r.kind === "cable" ? r.name : r.type)]),
+    [m.csvFrom, m.csvTo, m.csvType],
+    ...pinTable(d, lang).map((r) => [textCell(r.from), textCell(r.to), textCell(r.kind === "cable" ? r.name : type(r.type))]),
   ]);
 }

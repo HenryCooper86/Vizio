@@ -657,7 +657,7 @@ const zh: UiMessages = {
     from: "起点",
     to: "终点",
     type: "类型",
-    typeWord: { power: "电源", ground: "GND", signal: "信号" },
+    typeWord: { power: "电源", ground: "GND（地）", signal: "信号" },
     freePins: "空闲引脚",
     freeOn: (part, pins) => `${part}：${pins.length ? pins.join("、") : "无"}`,
   },

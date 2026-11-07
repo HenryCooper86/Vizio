@@ -1,3 +1,6 @@
+import type { Lang } from "../i18n/lang";
+import { cableTypeName, partText } from "../i18n/partText";
+import { tablesMessages } from "../i18n/tables";
 import { getPart } from "../parts/catalog";
 import { cableTypeFor } from "../parts/ports";
 import type { PartDef, PortDef } from "../parts/types";
@@ -15,14 +18,16 @@ export function findPort(
 }
 
 /** "<part name> <port label>", as the maker reads it; the ids stand in for a part or port that is gone. */
-export function portLabel(d: Design, ref: PortRef): string {
+export function portLabel(d: Design, ref: PortRef, lang: Lang = "en"): string {
   const part = d.parts.find((p) => p.id === ref.part);
-  return `${part?.name ?? ref.part} ${findPort(d, ref)?.port.label ?? ref.port}`;
+  const end = findPort(d, ref);
+  return `${part?.name ?? ref.part} ${end ? partText(lang, end.def.id).port(end.port.id) : ref.port}`;
 }
 
 /** The cable type's name, as the diagram labels the cable; "Cable" when it has no type. */
-export function cableName(d: Design, a: PortRef, b: PortRef): string {
+export function cableName(d: Design, a: PortRef, b: PortRef, lang: Lang = "en"): string {
   const pa = findPort(d, a)?.port;
   const pb = findPort(d, b)?.port;
-  return (pa && pb ? cableTypeFor(pa.type, pb.type)?.name : undefined) ?? "Cable";
+  const t = pa && pb ? cableTypeFor(pa.type, pb.type) : undefined;
+  return t ? cableTypeName(lang, t.id) : tablesMessages[lang].cable;
 }

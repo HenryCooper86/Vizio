@@ -100,7 +100,7 @@ export function useTutorial(o: Options) {
   };
 
   let view: TutorialView = { kind: "off" };
-  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch }), error, errorCode, focusToken };
+  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch, lang }), error, errorCode, focusToken };
   else if (offer && !o.readOnly) view = { kind: "offer", error, errorCode };
 
   return {

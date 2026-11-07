@@ -9,7 +9,7 @@ import { useLang } from "../i18n/LangProvider";
 import { useUi } from "../i18n/ui";
 import { isShopUrl, SEARCH_SHOP } from "../parts/shops";
 import type { Currency } from "../parts/types";
-import { ESTIMATE_FOOT, star } from "../tables/powerCopy";
+import { estimateFoot, star } from "../tables/powerCopy";
 import { partsList, type PartRow } from "../tables/partsList";
 import { fieldKeys, useDraft } from "./useDraft";
 
@@ -44,7 +44,8 @@ function CurrencySwitch(p: { currency: Currency; onCurrency(c: Currency): void }
 
 export function PartsList({ design, readOnly, currency, onCurrency, onApply }: Props) {
   const ui = useUi();
-  const { rows, total } = partsList(design, currency);
+  const { lang } = useLang();
+  const { rows, total } = partsList(design, currency, lang);
   const latest = useRef(design);
   latest.current = design;
   const fmt = FORMAT[currency];
@@ -93,7 +94,7 @@ export function PartsList({ design, readOnly, currency, onCurrency, onApply }: P
       </tfoot>
     </table>
       </div>
-      {anyEstimate && <p className="parts-note">{ESTIMATE_FOOT}</p>}
+      {anyEstimate && <p className="parts-note">{estimateFoot(lang)}</p>}
     </>
   );
 }

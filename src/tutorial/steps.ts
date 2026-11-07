@@ -2,6 +2,8 @@ import type { Warning } from "../checks/types";
 import type { Design, PinRef, PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
+import type { Lang } from "../i18n/lang";
+import { tutorialMessages } from "../i18n/tutorial";
 
 export const TOUR_BOARD = "arduino-uno-r3";
 export const TOUR_SENSOR = "hc-sr04";
@@ -173,14 +175,13 @@ export function tourCopy(
   s: TourState,
   d: Design,
   warnings: Warning[],
-  opts?: { libraryShown?: boolean; touch?: boolean },
+  opts?: { libraryShown?: boolean; touch?: boolean; lang?: Lang },
 ): TourCopy {
+  const m = tutorialMessages[opts?.lang ?? "en"];
   const board = nameOf(TOUR_BOARD);
   const sensor = nameOf(TOUR_SENSOR);
   const l = (type: string, pin: string) => labelOf(d, type, pin);
-  const hint = s.wrongWire
-    ? `That wire went from ${s.wrongWire.from} to ${s.wrongWire.to}, which is not the pin this step needs. Select it and press Delete, or use Undo.`
-    : null;
+  const hint = s.wrongWire ? m.wrongWire(s.wrongWire.from, s.wrongWire.to) : null;
   const withHint = (title: string, body: string): TourCopy => ({
     title,
     body,
@@ -190,32 +191,33 @@ export function tourCopy(
   switch (s.step) {
     case "board":
       return withHint(
-        "Add the board",
-        opts?.libraryShown
-          ? `Add an ${board} from the parts library.`
-          : `Open Parts and add an ${board}.`,
+        m.boardTitle,
+        opts?.libraryShown ? m.boardBodyLibrary(board) : m.boardBody(board),
       );
     case "sensor":
       return withHint(
-        "Add the sensor",
-        opts?.libraryShown
-          ? `Add the ${sensor} from the parts library. It measures distance with sound.`
-          : `Open Parts again and add the ${sensor}. It measures distance with sound.`,
+        m.sensorTitle,
+        opts?.libraryShown ? m.sensorBodyLibrary(sensor) : m.sensorBody(sensor),
       );
-    case "power":
+    case "power": {
+      const pins = [sensor, l(TOUR_SENSOR, "vcc"), board, l(TOUR_BOARD, "5v")] as const;
       return withHint(
-        "First wire",
-        opts?.touch
-          ? `Tap the ${sensor}'s ${l(TOUR_SENSOR, "vcc")}, then the ${board}'s ${l(TOUR_BOARD, "5v")}.`
-          : `Wire the ${sensor}'s ${l(TOUR_SENSOR, "vcc")} to the ${board}'s ${l(TOUR_BOARD, "5v")}: drag from one pin to the other. (Keyboard: focus a pin, press Enter, then the other pin.)`,
+        m.powerTitle,
+        opts?.touch ? m.powerBodyTouch(...pins) : m.powerBody(...pins),
       );
-    case "signals":
+    }
+    case "signals": {
+      const pins = [
+        l(TOUR_SENSOR, "trig"),
+        l(TOUR_BOARD, "d9"),
+        l(TOUR_SENSOR, "echo"),
+        l(TOUR_BOARD, "d10"),
+      ] as const;
       return withHint(
-        "Signal wires",
-        opts?.touch
-          ? `Tap ${l(TOUR_SENSOR, "trig")}, then ${l(TOUR_BOARD, "d9")}. Then tap ${l(TOUR_SENSOR, "echo")}, then ${l(TOUR_BOARD, "d10")}.`
-          : `Wire ${l(TOUR_SENSOR, "trig")} to ${l(TOUR_BOARD, "d9")} and ${l(TOUR_SENSOR, "echo")} to ${l(TOUR_BOARD, "d10")}.`,
+        m.signalsTitle,
+        opts?.touch ? m.signalsBodyTouch(...pins) : m.signalsBody(...pins),
       );
+    }
     case "ground": {
       const gndOpen = s.targets.some((t) => t.kind === "pin");
       if (gndOpen) {
@@ -226,30 +228,22 @@ export function tourCopy(
           (x) => x.rule === "unfinished" && x.parts.includes(sensorId),
         );
         const found = w
-          ? `${w.what} ${w.fix}`
-          : `The ${sensor}'s ${l(TOUR_SENSOR, "gnd")} isn't wired to a ground pin.`;
-        return withHint(
-          "Read the warning",
-          `Vizio noticed something: ${found} Every warning says what's wrong, why, and how to fix it. Do the fix.`,
-        );
+          ? m.quote(w.what, w.fix)
+          : m.gndMissing(sensor, l(TOUR_SENSOR, "gnd"));
+        return withHint(m.groundTitle, m.noticed(found));
       }
       const w = warnings[0];
       return withHint(
-        "Read the warning",
-        w
-          ? `One more thing to sort out: ${w.what} ${w.fix} Every warning says what's wrong, why, and how to fix it. Do the fix.`
-          : `Vizio noticed something. Every warning says what's wrong, why, and how to fix it. Do the fix.`,
+        m.groundTitle,
+        w ? m.oneMore(m.quote(w.what, w.fix)) : m.noticedPlain,
       );
     }
     case "pins":
-      return withHint(
-        "The pin table",
-        "No warnings. The Pin table is your wiring as a list to follow at the bench.",
-      );
+      return withHint(m.pinsTitle, m.pinsBody);
     case "done":
       return {
-        title: "That's it",
-        body: "Next: Export a parts list, Share a read-only link, or open the example car from Designs.",
+        title: m.doneTitle,
+        body: m.doneBody,
         hint: null,
       };
   }

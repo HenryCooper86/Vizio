@@ -1,22 +1,27 @@
 // A standalone printable page: diagram, pin table, free pins, parts list and
 // warnings. Built from escaped string templates; every user string goes
-// through esc().
+// through esc(). Its headings and table words are the on-screen panels' own
+// (src/i18n/ui.ts); the rest is in src/i18n/export.ts.
 
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
+import { exportMessages } from "../i18n/export";
+import { HTML_LANG, type Lang } from "../i18n/lang";
+import { tablesMessages } from "../i18n/tables";
+import { UI } from "../i18n/ui";
 import type { Currency } from "../parts/types";
 import { isShopUrl } from "../parts/shops";
 import { partsList } from "../tables/partsList";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import {
   canGiveLine,
+  estimateFoot,
   hasStars,
   overPeakLine,
-  POWER_EMPTY_BLOCK,
-  POWER_EMPTY_DESIGN,
-  ESTIMATE_FOOT,
-  POWER_LOOP,
-  POWER_SHARED,
+  powerEmptyBlock,
+  powerEmptyDesign,
+  powerLoop,
+  powerShared,
   runtimeLine,
   star,
   typicalOver,
@@ -24,7 +29,6 @@ import {
 } from "../tables/powerCopy";
 import { ma } from "../checks/rules/shared";
 import { freePins, pinTable } from "../tables/pinTable";
-import { WARNINGS_FOOTER } from "../ui/WarningsPanel";
 import { diagramSvg } from "./diagramSvg";
 
 export function esc(s: string): string {
@@ -44,84 +48,95 @@ li{margin-bottom:.6em}.what{font-weight:600}
 @media print{body{margin:0;max-width:none;padding:0}h2{break-after:avoid}tr,li,.diagram{break-inside:avoid}}
 `;
 
-function powerBlockHtml(b: SupplyBlock): string {
+function powerBlockHtml(b: SupplyBlock, lang: Lang): string {
+  const ui = UI[lang];
   const stars = hasStars(b);
   const lines: string[] = [];
-  if (b.canGiveMa !== undefined) lines.push(canGiveLine(b));
-  if (b.capacityMah !== undefined && b.runtimeMin !== undefined) lines.push(runtimeLine(b));
-  if (typicalOver(b)) lines.push(typicalOverLine(b));
-  if (b.overPeak) lines.push(overPeakLine(b));
-  if (b.shared) lines.push(POWER_SHARED);
-  if (b.loopNote) lines.push(POWER_LOOP);
+  if (b.canGiveMa !== undefined) lines.push(canGiveLine(b, lang));
+  if (b.capacityMah !== undefined && b.runtimeMin !== undefined) lines.push(runtimeLine(b, lang));
+  if (typicalOver(b)) lines.push(typicalOverLine(b, lang));
+  if (b.overPeak) lines.push(overPeakLine(b, lang));
+  if (b.shared) lines.push(powerShared(lang));
+  if (b.loopNote) lines.push(powerLoop(lang));
   const table = b.loads.length
-    ? `<table><caption>${esc(b.title)}</caption><thead><tr><th>Load</th><th class="num">Typical (mA)</th><th class="num">Peak (mA)</th></tr></thead><tbody>${b.loads
+    ? `<table><caption>${esc(b.title)}</caption><thead><tr><th>${esc(ui.power.load)}</th><th class="num">${esc(ui.power.typical)}</th><th class="num">${esc(ui.power.peak)}</th></tr></thead><tbody>${b.loads
         .map(
           (l) =>
             `<tr><td>${esc(l.label)}</td><td class="num">${ma(l.typicalMa)}${star(l.estimate)}</td><td class="num">${ma(l.peakMa)}${star(l.estimate)}</td></tr>`,
         )
-        .join("")}</tbody><tfoot><tr><th>Total</th><th class="num">${ma(b.typicalMa)}${star(stars)}</th><th class="num">${ma(b.peakMa)}${star(stars)}</th></tr></tfoot></table>`
-    : `<p class="what">${esc(b.title)}</p><p>${esc(POWER_EMPTY_BLOCK)}</p>`;
-  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${stars ? `<p class="foot">${esc(ESTIMATE_FOOT)}</p>` : ""}`;
+        .join("")}</tbody><tfoot><tr><th>${esc(ui.power.total)}</th><th class="num">${ma(b.typicalMa)}${star(stars)}</th><th class="num">${ma(b.peakMa)}${star(stars)}</th></tr></tfoot></table>`
+    : `<p class="what">${esc(b.title)}</p><p>${esc(powerEmptyBlock(lang))}</p>`;
+  return `${table}${lines.map((t) => `<p>${esc(t)}</p>`).join("")}${stars ? `<p class="foot">${esc(estimateFoot(lang))}</p>` : ""}`;
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const CNY = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 });
 
-export function summaryHtml(d: Design, currency: Currency = "usd"): string {
-  const pins = pinTable(d);
+/** The page in `lang`. English dates use the browser's locale, Chinese dates zh-CN. */
+export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = "en"): string {
+  const ui = UI[lang];
+  const m = exportMessages[lang];
+  const type = tablesMessages[lang].typeCell;
+  const pins = pinTable(d, lang);
   const free = freePins(d);
-  const { rows, total, estimate } = partsList(d, currency);
+  const { rows, total, estimate } = partsList(d, currency, lang);
   const money = currency === "cny" ? (n: number) => CNY.format(n) : usd;
-  const warnings = runChecks(d);
-  const date = new Date().toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  const warnings = runChecks(d, lang);
+  const date = new Date().toLocaleDateString(lang === "zh" ? "zh-CN" : undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 
   const pinRows = pins.length
-    ? pins.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.kind === "cable" ? r.name : r.type)}</td></tr>`).join("")
-    : `<tr><td colspan="3">No wires yet.</td></tr>`;
+    ? pins.map((r) => `<tr><td>${esc(r.from)}</td><td>${esc(r.to)}</td><td>${esc(r.kind === "cable" ? r.name : type(r.type))}</td></tr>`).join("")
+    : `<tr><td colspan="3">${esc(ui.pinTable.none)}</td></tr>`;
   const freeItems = free.length
-    ? free.map((f) => `<li>${esc(f.part)}: ${f.pins.length ? esc(f.pins.join(", ")) : "none"}</li>`).join("")
-    : "<li>No boards in this design.</li>";
+    ? free.map((f) => `<li>${esc(ui.pinTable.freeOn(f.part, f.pins))}</li>`).join("")
+    : `<li>${esc(m.noBoards)}</li>`;
   const partRows = rows
     .map(
       (r) =>
         `<tr><td>${r.buy && isShopUrl(r.buy.url) ? `<a href="${esc(r.buy.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>` : esc(r.name)}</td><td class="num">${r.qty}</td><td class="num">${money(r.unit)}${star(r.estimate)}</td><td class="num">${money(r.line)}${star(r.estimate)}</td></tr>`,
     )
     .join("");
-  const budget = powerBudget(d);
-  const powerHtml = budget.length ? budget.map(powerBlockHtml).join("") : `<p>${esc(POWER_EMPTY_DESIGN)}</p>`;
+  const budget = powerBudget(d, lang);
+  const powerHtml = budget.length
+    ? budget.map((b) => powerBlockHtml(b, lang)).join("")
+    : `<p>${esc(powerEmptyDesign(lang))}</p>`;
   const warnItems = warnings.length
     ? `<ul>${warnings
         .map(
           (w) =>
-            `<li><span class="what">${w.severity === "todo" ? "To finish: " : "Problem: "}${esc(w.what)}</span><br>${esc(w.why)}<br>Fix: ${esc(w.fix)}</li>`,
+            `<li><span class="what">${esc(w.severity === "todo" ? m.toFinish : m.problem)}${esc(w.what)}</span><br>${esc(w.why)}<br>${esc(ui.warnings.fix)}${esc(w.fix)}</li>`,
         )
         .join("")}</ul>`
-    : "<p>No problems found.</p>";
+    : `<p>${esc(ui.warnings.none)}</p>`;
 
   return `<!doctype html>
-<html lang="en">
+<html lang="${HTML_LANG[lang]}">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(d.name)} - wiring summary</title>
+<title>${esc(m.summaryTitle(d.name))}</title>
 <style>${CSS}</style>
 </head>
 <body>
 <h1>${esc(d.name)}</h1>
 <p class="date">${esc(date)}</p>
-<div class="diagram">${diagramSvg(d)}</div>
-<h2>Pin table</h2>
-<table><thead><tr><th>From</th><th>To</th><th>Type</th></tr></thead><tbody>${pinRows}</tbody></table>
-<h2>Free pins</h2>
+<div class="diagram">${diagramSvg(d, lang)}</div>
+<h2>${esc(ui.panel.pinTable)}</h2>
+<table><thead><tr><th>${esc(ui.pinTable.from)}</th><th>${esc(ui.pinTable.to)}</th><th>${esc(ui.pinTable.type)}</th></tr></thead><tbody>${pinRows}</tbody></table>
+<h2>${esc(ui.pinTable.freePins)}</h2>
 <ul>${freeItems}</ul>
-<h2>Parts list</h2>
-<table><thead><tr><th>Part</th><th class="num">Qty</th><th class="num">Unit (approx.)</th><th class="num">Total (approx.)</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>Total (approx.)</th><th></th><th></th><th class="num">${money(total)}${star(estimate)}</th></tr></tfoot></table>${estimate ? `<p class="foot">${esc(ESTIMATE_FOOT)}</p>` : ""}
-<h2>Power</h2>
+<h2>${esc(ui.panel.partsList)}</h2>
+<table><thead><tr><th>${esc(ui.partsList.part)}</th><th class="num">${esc(ui.partsList.qty)}</th><th class="num">${esc(ui.partsList.unit)}</th><th class="num">${esc(m.lineTotal)}</th></tr></thead><tbody>${partRows}</tbody><tfoot><tr><th>${esc(ui.partsList.total)}</th><th></th><th></th><th class="num">${money(total)}${star(estimate)}</th></tr></tfoot></table>${estimate ? `<p class="foot">${esc(estimateFoot(lang))}</p>` : ""}
+<h2>${esc(ui.panel.power)}</h2>
 ${powerHtml}
-<h2>Warnings</h2>
+<h2>${esc(ui.warnings.region)}</h2>
 ${warnItems}
-<p class="foot">${esc(WARNINGS_FOOTER)}</p>
+<p class="foot">${esc(ui.warnings.footer)}</p>
 </body>
 </html>
 `;

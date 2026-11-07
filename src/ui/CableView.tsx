@@ -40,8 +40,8 @@ export function cableShape(d: Design, cable: Cable, lang: Lang = "en"): CableSha
     from,
     to,
     color: PORT_LOOK[a.port.type].color,
-    // A cable type's name stays as printed; with no type it is just "a cable".
-    name: cableTypeFor(a.port.type, b.port.type) ? cableName(d, cable.a, cable.b) : UI[lang].diagram.cableFallback,
+    // The cable type's name in the maker's language; with no type it is just "a cable".
+    name: cableTypeFor(a.port.type, b.port.type) ? cableName(d, cable.a, cable.b, lang) : UI[lang].diagram.cableFallback,
     ariaLabel: UI[lang].diagram.cable(portName(d, cable.a, lang), portName(d, cable.b, lang)),
   };
 }

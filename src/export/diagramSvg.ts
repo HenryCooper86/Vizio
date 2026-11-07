@@ -5,6 +5,8 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Design } from "../design/types";
+import { exportMessages } from "../i18n/export";
+import type { Lang } from "../i18n/lang";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableLabelBox, cablePath, cableShape } from "../ui/CableView";
 import { designBounds, usedPortsByPart } from "../ui/layout";
@@ -14,7 +16,8 @@ import { WireView } from "../ui/WireView";
 
 const MARGIN = 32;
 
-export function diagramSvg(d: Design): string {
+/** The diagram with its words (port labels, cable names, the empty-design note) in `lang`. */
+export function diagramSvg(d: Design, lang: Lang = "en"): string {
   const b = designBounds(d);
   const routes = routeWires(d);
   let x0 = b?.x ?? 0, y0 = b?.y ?? 0, x1 = b ? b.x + b.w : 0, y1 = b ? b.y + b.h : 0;
@@ -28,7 +31,7 @@ export function diagramSvg(d: Design): string {
   // Cables sag below their sockets, and their labels sit on the sag, so
   // both count too. A design without cables gets the same box as before.
   for (const c of d.cables) {
-    const shape = cableShape(d, c);
+    const shape = cableShape(d, c, lang);
     if (!shape) continue;
     cablePath(shape.from, shape.to).hull.forEach(take);
     const box = cableLabelBox(shape.from, shape.to, shape.name);
@@ -61,20 +64,20 @@ export function diagramSvg(d: Design): string {
             return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire) })] : [];
           }),
           ...d.cables.flatMap((c) => {
-            const shape = cableShape(d, c);
+            const shape = cableShape(d, c, lang);
             return shape ? [h(CableView, { key: c.id, id: c.id, ...shape, exporting: true })] : [];
           }),
-          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id) })),
+          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id), lang })),
           h(
             "g",
             { key: "cable-labels", "data-layer": "cable-labels" },
             d.cables.flatMap((c) => {
-              const shape = cableShape(d, c);
+              const shape = cableShape(d, c, lang);
               return shape ? [h(CableLabel, { key: c.id, id: c.id, from: shape.from, to: shape.to, name: shape.name })] : [];
             }),
           ),
         ]
-      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, "Empty design"),
+      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, exportMessages[lang].emptyDiagram),
   );
   return renderToStaticMarkup(tree);
 }

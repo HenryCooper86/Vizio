@@ -5,6 +5,8 @@ import { cableTypeFor } from "../parts/ports";
 import type { Design } from "../design/types";
 import type { BuyLink, Currency } from "../parts/types";
 import { findPort } from "../design/ports";
+import type { Lang } from "../i18n/lang";
+import { cableTypeName } from "../i18n/partText";
 
 export type PartRow = {
   kind: "part" | "cable";
@@ -34,6 +36,7 @@ function priceOf(d: Design, item: Priced, currency: Currency) {
 export function partsList(
   d: Design,
   currency: Currency = "usd",
+  lang: Lang = "en",
 ): { rows: PartRow[]; total: number; estimate: boolean } {
   const rows: PartRow[] = [];
   for (const def of CATALOG) {
@@ -71,7 +74,7 @@ export function partsList(
     const row = cables.get(t.id);
     const { unit, overridden, estimate } = priceOf(d, t, currency);
     const qty = (row?.qty ?? 0) + 1;
-    cables.set(t.id, { kind: "cable", type: t.id, name: t.name, qty, unit, line: cents(qty * unit), overridden, estimate, ...(t.buy ? { buy: t.buy } : {}) });
+    cables.set(t.id, { kind: "cable", type: t.id, name: cableTypeName(lang, t.id), qty, unit, line: cents(qty * unit), overridden, estimate, ...(t.buy ? { buy: t.buy } : {}) });
   }
   rows.push(...cables.values());
   return { rows, total: cents(rows.reduce((s, r) => s + r.line, 0)), estimate: rows.some((r) => r.estimate) };

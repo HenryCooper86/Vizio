@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent } from "react";
 import type { Design } from "../design/types";
+import { useLang } from "../i18n/LangProvider";
 import { useUi } from "../i18n/ui";
 import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTable";
 import type { Selection } from "./useDesign";
@@ -21,7 +22,8 @@ export function Swatch({ type }: { type: WireType }) {
 export function PinTable({ design, selection, onSelect }: { design: Design; selection: Selection; onSelect(s: Selection): void }) {
   const ui = useUi();
   const phone = useMedia(PHONE);
-  const rows = pinTable(design);
+  const { lang } = useLang();
+  const rows = pinTable(design, lang);
   const free = freePins(design);
   const pick = (r: PinRow): Selection => ({ kind: r.kind, id: r.wireId });
   const key = (r: PinRow) => (e: KeyboardEvent) => {

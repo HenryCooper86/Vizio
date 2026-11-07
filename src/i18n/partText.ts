@@ -1,10 +1,11 @@
 // A part's descriptive text in the maker's language, for the UI and the
 // checks. English reads the PartDef as it is; Chinese reads parts.zh.ts and
 // falls back to the English for anything it lacks (a test-only part). Part
-// names, pin labels and port type labels are never here: they stay as printed.
+// names and pin labels are never here: they stay as printed. Port type labels
+// and cable type names are descriptions, with Chinese of their own below.
 
 import { getPart } from "../parts/catalog";
-import { PORT_TYPE_LABEL, type PortType } from "../parts/ports";
+import { cableTypeById, PORT_TYPE_LABEL, type PortType } from "../parts/ports";
 import { defaultSettings, resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
 import type { Lang } from "./lang";
 import { CATEGORIES_ZH, PARTS_ZH } from "./parts.zh";
@@ -98,4 +99,26 @@ const PORT_TYPES_ZH: Record<PortType, string> = {
 /** A port type's label: PORT_TYPE_LABEL in English. */
 export function portTypeLabel(lang: Lang, type: PortType): string {
   return lang === "zh" ? PORT_TYPES_ZH[type] : PORT_TYPE_LABEL[type];
+}
+
+// Cable type names describe a cable ("22-pin camera ribbon"); Chinese has its
+// own, keeping the technical names and figures. Seeed's cable keeps its
+// maker's name.
+const CABLE_TYPES_ZH: Record<string, string> = {
+  "pi-camera-ribbon": "标准摄像头线缆",
+  "pi-5-camera-cable": "标准–Mini 摄像头线缆",
+  "rdk-camera-ribbon-22": "22 针摄像头排线",
+  "rdk-camera-ribbon-24": "24 针摄像头排线",
+  "usb-c-lead": "自带 USB-C 线缆",
+  "rdk-x5-poe-mount": "PoE 排针直插",
+  "bus-servo-cable": "3 针总线舵机线缆",
+  "dc-power-supply-12v-lead": "自带 DC 线缆",
+  "rdk-s100-camera-board-mount": "摄像头扩展板直插",
+  "seeed-mini-fakra-4in1-cable": "Seeed Mini-Fakra 4 合 1 线缆",
+};
+
+/** A cable type's name: its catalog name in English (a test-only type keeps its name in Chinese too). */
+export function cableTypeName(lang: Lang, id: string): string {
+  const name = cableTypeById(id)?.name ?? id;
+  return lang === "zh" ? (CABLE_TYPES_ZH[id] ?? name) : name;
 }

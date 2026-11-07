@@ -30,6 +30,7 @@ export type ErrorCode =
   | "open-anyway"
   | "link-copied"
   | "edits-kept"
+  | "png-failed"
   | (string & {});
 
 export type ErrorParams = Record<string, string>;

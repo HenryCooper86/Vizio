@@ -1,31 +1,38 @@
 // The power budget's sentences, shared by the Power tab and the summary so
 // they cannot drift apart. ESTIMATE_FOOT is also the parts list footnote.
+// The words live in src/i18n/tables.ts; the English constants keep their
+// old names for existing importers.
 
-import { about, ma } from "../checks/rules/shared";
-import { runtimeText, type SupplyBlock } from "./powerBudget";
+import type { Lang } from "../i18n/lang";
+import { tablesMessages } from "../i18n/tables";
+import type { SupplyBlock } from "./powerBudget";
 
-export const POWER_EMPTY_DESIGN = "Add a battery or power supply to see the power budget.";
-export const POWER_EMPTY_BLOCK = "Nothing is drawing from this supply yet.";
-export const POWER_SHARED = "Shared, can't tell how they split.";
-export const POWER_LOOP = "Part of this supply's load couldn't be followed (a loop in the wiring).";
-export const ESTIMATE_FOOT = "* estimate";
+const t = (lang: Lang) => tablesMessages[lang];
+
+export const powerEmptyDesign = (lang: Lang = "en") => t(lang).emptyDesign;
+export const powerEmptyBlock = (lang: Lang = "en") => t(lang).emptyBlock;
+export const powerShared = (lang: Lang = "en") => t(lang).shared;
+export const powerLoop = (lang: Lang = "en") => t(lang).loop;
+export const estimateFoot = (lang: Lang = "en") => t(lang).estimateFoot;
+
+export const POWER_EMPTY_DESIGN = powerEmptyDesign();
+export const POWER_EMPTY_BLOCK = powerEmptyBlock();
+export const POWER_SHARED = powerShared();
+export const POWER_LOOP = powerLoop();
+export const ESTIMATE_FOOT = estimateFoot();
 
 export const star = (estimate: boolean) => (estimate ? "*" : "");
 
 /** True when a "*" is shown anywhere in the block's table. */
 export const hasStars = (b: SupplyBlock) => b.loads.some((l) => l.estimate);
 
-export const canGiveLine = (b: SupplyBlock) =>
-  `Can give ${about(b.canGiveEstimate)}${ma(b.canGiveMa!)} mA.`;
+export const canGiveLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).canGive(b.canGiveMa!, b.canGiveEstimate);
 
-export const typicalOverLine = (b: SupplyBlock) =>
-  `Even at typical draw this needs more than the ${b.capacityMah !== undefined ? "pack" : "supply"} gives.`;
+export const typicalOverLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).typicalOver(b.capacityMah !== undefined);
 
-export const typicalOver = (b: SupplyBlock) =>
-  b.canGiveMa !== undefined && b.typicalMa > b.canGiveMa;
+export const typicalOver = (b: SupplyBlock) => b.canGiveMa !== undefined && b.typicalMa > b.canGiveMa;
 
-export const runtimeLine = (b: SupplyBlock) =>
-  `Runs ${runtimeText(b.runtimeMin!)} at typical draw (${ma(b.capacityMah!)} mAh, ${b.usablePct}% usable).`;
+export const runtimeLine = (b: SupplyBlock, lang: Lang = "en") =>
+  t(lang).runtimeLine(t(lang).runtime(b.runtimeMin!), b.capacityMah!, b.usablePct!);
 
-export const overPeakLine = (b: SupplyBlock) =>
-  `If everything starts or stalls at once, this can need more than the ${b.capacityMah !== undefined ? "pack" : "supply"} gives, which can reset the board.`;
+export const overPeakLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).overPeak(b.capacityMah !== undefined);

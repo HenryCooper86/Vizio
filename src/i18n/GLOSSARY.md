@@ -36,6 +36,8 @@ The same English term always gets the same Chinese term.
 | diagram / wiring diagram | 接线图 |
 | parts library | 元件库 |
 | tap (touch) | 点按 |
+| printable summary | 可打印摘要 |
+| wire type in the pin table: power / ground / signal | 电源 / GND（地） / 信号 |
 
 Part text (`parts.zh.ts`) also keeps these:
 
@@ -61,7 +63,7 @@ Part text (`parts.zh.ts`) also keeps these:
 - Plain, short, and friendly to beginners, like the English.
 - Warnings keep the three parts: what's wrong, why, and how to fix it.
 - Use full-width punctuation in Chinese sentences (，。：（）), and put spaces around Latin part names and units as the English does.
-- Part names and pin labels stay as printed in both languages. Port type labels ("15-pin CSI camera connector") are descriptions: Chinese has its own (`portTypeLabel`), keeping the technical names and figures ("15 针 CSI 摄像头接口").
+- Part names and pin labels stay as printed in both languages. Port type labels ("15-pin CSI camera connector") are descriptions: Chinese has its own (`portTypeLabel`), keeping the technical names and figures ("15 针 CSI 摄像头接口"). Cable type names ("22-pin camera ribbon") are descriptions too (`cableTypeName`): "22 针摄像头排线".
 - Numbers, part names and pin labels are passed in as parameters, never retyped.
 - Chinese never goes through the English grammar helpers (`article`, `joinList`, plurals, possessive). Lists use 、 and 和 (`listZh`); a possessive is "X 的 Y".
 - The Chinese is written by Claude and is not checked by a native editor before release.
