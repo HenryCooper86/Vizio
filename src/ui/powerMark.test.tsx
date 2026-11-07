@@ -21,7 +21,6 @@ const firstAtLeast = (min: number) => {
   throw new Error(`no capacity reaches ${min}`);
 };
 
-
 afterEach(() => localStorage.clear());
 
 describe("the Power tab's short-runtime mark", () => {
@@ -31,6 +30,14 @@ describe("the Power tab's short-runtime mark", () => {
     render(<PowerBudget design={d} />);
     const mark = screen.getByLabelText(MARK);
     expect(mark.closest(".power-line")).toHaveTextContent(/Runs about/);
+  });
+
+  it("is a to-do mark with a tooltip; only the mark is coloured", () => {
+    render(<PowerBudget design={shortLipo(250)()} />);
+    const mark = screen.getByLabelText(MARK);
+    expect(mark).toHaveAttribute("title", MARK);
+    expect(mark).toHaveClass("power-todo");
+    expect(mark.closest(".power-line")).not.toHaveClass("power-warn");
   });
 
   it("marks just under the threshold, not at it or above", () => {

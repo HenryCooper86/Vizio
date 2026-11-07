@@ -79,12 +79,18 @@ function Block({ block, short }: { block: SupplyBlock; short: boolean }) {
         <p className="power-line">{canGiveLine(block, lang)}</p>
       )}
       {battery && block.runtimeMin !== undefined && (
-        <p className={short ? "power-line power-warn" : "power-line"}>
+        <p className="power-line">
           {runtimeLine(block, lang)}
           {short && (
             <>
               {" "}
-              <span role="img" aria-label={shortRuntimeMark(SHORT_RUNTIME_MIN, lang)}>
+              {/* A to-finish mark, coloured like the warnings panel's to-dos. */}
+              <span
+                className="power-todo"
+                role="img"
+                aria-label={shortRuntimeMark(SHORT_RUNTIME_MIN, lang)}
+                title={shortRuntimeMark(SHORT_RUNTIME_MIN, lang)}
+              >
                 {"\u26A0"}
               </span>
             </>

@@ -330,6 +330,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .power-table td.num { white-space: nowrap; }
 .power-line { margin: 6px 0 0; font-size: 0.86rem; line-height: 1.45; }
 .power-warn { color: var(--danger); }
+.power-todo { color: var(--accent); cursor: help; }
 .power-foot { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); }
 .panel-empty { margin: 4px 0; color: var(--muted); font-size: 0.9rem; }
 .price-cell { white-space: nowrap; }
