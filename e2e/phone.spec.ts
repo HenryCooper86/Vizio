@@ -28,7 +28,7 @@ async function pinCentre(page: Page, pin: string) {
 // the hint naming that pin, the second tap adds a wire. An ambiguous tap only
 // zooms in and shows a note, so re-read the pin centre and tap again.
 async function tapPin(page: Page, pin: string, step: "first" | "second", label = "") {
-  const zoomed = page.getByText("Zoomed in — tap the pin you want.");
+  const zoomed = page.getByText("Zoomed in — tap the pin you want.").first();
   const wires = page.locator("[data-wire]");
   const wiresBefore = await wires.count();
   const done = async () => {
@@ -36,15 +36,18 @@ async function tapPin(page: Page, pin: string, step: "first" | "second", label =
     const texts = await page.locator(".wire-hint").allTextContents();
     return texts.some((t) => t.includes(`· ${label} — tap the other pin`));
   };
+  const viewport = () => page.locator("[data-viewport]").getAttribute("transform");
+  // The zoom note stays until the next tap, so a zoom is told by the view changing.
   for (let i = 0; i < 4; i++) {
+    const before = await viewport();
     const c = await pinCentre(page, pin);
     await page.touchscreen.tap(c.x, c.y);
     await expect
-      .poll(async () => (await done()) || (await zoomed.isVisible()), { timeout: 5000 })
+      .poll(async () => (await done()) || ((await viewport()) !== before && (await zoomed.isVisible())), {
+        timeout: 5000,
+      })
       .toBe(true);
     if (await done()) return;
-    // Let the old note go before the retry, so it cannot satisfy the next poll.
-    await expect(zoomed).toBeHidden();
   }
   throw new Error(`could not pick ${pin} on the ${step} tap: still ambiguous after 4 tries`);
 }
