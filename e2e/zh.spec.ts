@@ -66,3 +66,43 @@ test("pressing EN shows the English top bar and drops the Chinese offer", async 
   await expect(page.locator('section[aria-label="Tutorial"]')).toContainText("New to Vizio?");
   await expect(page.getByText("初次使用 Vizio")).toHaveCount(0);
 });
+
+test("Drive a motor from the list, in Chinese", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "不用了" }).click();
+  await page.getByRole("button", { name: "教程" }).click();
+  await page.getByRole("dialog", { name: "教程" }).getByRole("button", { name: "驱动电机" }).click();
+  await expect(tutorial(page)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "设计名称" })).toHaveValue("电机练习");
+
+  const board = await partId(page, "arduino-uno-r3");
+  const battery = await partId(page, "aa-pack-6");
+  const driver = await partId(page, "l298n");
+  const motor = await partId(page, "tt-gear-motor");
+  const wire = async (from: string, to: string, count: number) => {
+    await dragPin(page, from, to);
+    await expect(page.locator("[data-wire]")).toHaveCount(count);
+  };
+  await wire(`${battery}:plus`, `${driver}:vs`, 1);
+  await wire(`${battery}:minus`, `${driver}:gnd`, 2);
+  await wire(`${motor}:m1`, `${driver}:out1`, 3);
+  await wire(`${motor}:m2`, `${driver}:out2`, 4);
+  await wire(`${driver}:in1`, `${board}:d7`, 5);
+  await wire(`${driver}:in2`, `${board}:d8`, 6);
+  await wire(`${driver}:in3`, `${board}:d4`, 7);
+  await wire(`${driver}:in4`, `${board}:d5`, 8);
+  // The ground step rings one of the Uno's ground pins: use that one.
+  const ringed = await page
+    .locator("[data-tour-pin]")
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+  const ground = ringed.find((r) => r.startsWith(`${board}:`));
+  if (!ground) throw new Error("the ground step rings no Uno pin");
+  await wire(`${driver}:gnd`, ground, 9);
+  await expect(badge(page)).toContainText("没有问题");
+
+  await tutorial(page).getByRole("button", { name: "下一步" }).click();
+  await expect(tutorial(page)).toContainText("完成了");
+  await tutorial(page).getByRole("button", { name: "完成" }).click();
+  await expect(tutorial(page)).toHaveCount(0);
+});

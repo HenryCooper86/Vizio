@@ -52,7 +52,7 @@ Warnings appear live and explain the problem, why it matters and how to fix it. 
 - **Plug doesn't fit:** a cable between sockets that take different plugs, between two power inputs, or to an accessory its maker lists for other boards only.
 - **Short battery runtime:** a to-finish note when a battery lasts under 30 minutes at typical draw, the same figure the Power tab marks with a warning sign.
 
-A short hands-on tutorial (offered on first launch, and any time from the Tutorial button in the top bar) walks you through wiring an Arduino Uno to an HC-SR04, pointing at each part and pin as you go.
+A short hands-on tutorial (offered on first launch, and any time from the Tutorial button in the top bar) walks you through wiring an Arduino Uno to an HC-SR04, pointing at each part and pin as you go. Help lists five tutorials: First wiring, Drive a motor, Power a board from a battery, Move a servo and Read an I²C sensor.
 
 These catch common mistakes. They are not a guarantee that a design is safe, so check the datasheets before you power anything.
 

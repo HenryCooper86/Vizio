@@ -124,3 +124,123 @@ test("Show flow animates the example car's wires", async ({ page }) => {
   await expect(page.locator('[data-flow="forward"]').first()).toBeAttached();
   await expect(page.locator('[data-flow="backward"]').first()).toBeAttached();
 });
+
+// The four tutorials chosen from Help's list. Each part is placed from the
+// library; each wire is a real pin drag. `ground` pairs read the ringed pin of
+// the board from the page, since any ground pin of the Uno will do.
+type Wire = [from: [part: string, pin: string], to: [part: string, pin: string | "ground"]];
+type Walk = {
+  title: string;
+  design: string;
+  /** Part types, one entry per tutorial add step, in order (a step may add several). */
+  adds: string[][];
+  /** Wire groups, one per wire step; the part names are keys of `types`. */
+  wires: Wire[][];
+  types: Record<string, string>;
+  /** Runs after the wires and before Next (the battery tutorial's setting). */
+  between?: (page: Page, ids: Record<string, string>) => Promise<void>;
+  /** The step that comes after the wires: the Pin table or the Power tab. */
+  panel: string;
+};
+
+const WALKS: Walk[] = [
+  {
+    title: "Drive a motor",
+    design: "Motor practice",
+    types: { board: "arduino-uno-r3", battery: "aa-pack-6", driver: "l298n", motor: "tt-gear-motor" },
+    adds: [["board", "battery"], ["driver", "motor"]],
+    wires: [
+      [[["battery", "plus"], ["driver", "vs"]], [["battery", "minus"], ["driver", "gnd"]]],
+      [[["motor", "m1"], ["driver", "out1"]], [["motor", "m2"], ["driver", "out2"]]],
+      [
+        [["driver", "in1"], ["board", "d7"]],
+        [["driver", "in2"], ["board", "d8"]],
+        [["driver", "in3"], ["board", "d4"]],
+        [["driver", "in4"], ["board", "d5"]],
+      ],
+      [[["driver", "gnd"], ["board", "ground"]]],
+    ],
+    panel: "The pin table",
+  },
+  {
+    title: "Power a board from a battery",
+    design: "Battery practice",
+    types: { board: "arduino-uno-r3", battery: "aa-pack-6" },
+    adds: [["board", "battery"]],
+    wires: [[[["battery", "plus"], ["board", "vin"]], [["battery", "minus"], ["board", "ground"]]]],
+    between: async (page, ids) => {
+      await page.locator(`[data-part="${ids.board}"]`).click();
+      await page.getByRole("checkbox", { name: "Powered by USB" }).uncheck();
+    },
+    panel: "Read the Power tab",
+  },
+  {
+    title: "Move a servo",
+    design: "Servo practice",
+    types: { board: "arduino-uno-r3", servo: "sg90", battery: "aa-pack-4" },
+    adds: [["board"], ["servo", "battery"]],
+    wires: [
+      [[["servo", "signal"], ["board", "d9"]]],
+      [[["servo", "vplus"], ["battery", "plus"]], [["battery", "minus"], ["servo", "gnd"]]],
+      [[["servo", "gnd"], ["board", "ground"]]],
+    ],
+    panel: "The pin table",
+  },
+  {
+    title: "Read an I\u00b2C sensor",
+    design: "I\u00b2C practice",
+    types: { board: "arduino-uno-r3", sensor: "mpu6050-gy521" },
+    adds: [["board"], ["sensor"]],
+    wires: [
+      [[["sensor", "vcc"], ["board", "5v"]]],
+      [[["sensor", "sda"], ["board", "a4"]], [["sensor", "scl"], ["board", "a5"]]],
+      [[["sensor", "gnd"], ["board", "ground"]]],
+    ],
+    panel: "The pin table",
+  },
+];
+
+for (const w of WALKS) {
+  test(`tutorial from the list: ${w.title}`, async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+    await page.getByRole("button", { name: "Tutorial" }).click();
+    await page.getByRole("dialog", { name: "Tutorials" }).getByRole("button", { name: w.title }).click();
+    await expect(tutorial(page)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue(w.design);
+
+    const ids: Record<string, string> = {};
+    for (const group of w.adds) {
+      for (const key of group) ids[key] = await partId(page, w.types[key]);
+    }
+    const wireCount = async () => page.locator("[data-wire]").count();
+    let wired = 0;
+    for (const group of w.wires) {
+      for (const [from, to] of group) {
+        let toPin = `${ids[to[0]]}:${to[1]}`;
+        if (to[1] === "ground") {
+          // The step rings one ground pin of the board: wire to that one.
+          const ringed = await page
+            .locator("[data-tour-pin]")
+            .evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+          const g = ringed.find((r) => r.startsWith(`${ids[to[0]]}:`));
+          if (!g) throw new Error(`the ground step rings no pin of ${to[0]}`);
+          toPin = g;
+        }
+        await dragPin(page, `${ids[from[0]]}:${from[1]}`, toPin);
+        wired += 1;
+        await expect.poll(wireCount).toBe(wired);
+      }
+    }
+    if (w.between) await w.between(page, ids);
+    await expect(tutorial(page)).toContainText(w.panel);
+    await expect(badge(page)).toContainText("No problems");
+    await tutorial(page).getByRole("button", { name: "Next" }).click();
+    await expect(tutorial(page)).toContainText("That's it");
+    await tutorial(page).getByRole("button", { name: "Finish" }).click();
+    await expect(tutorial(page)).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue(w.design);
+    expect(await wireCount()).toBe(wired);
+  });
+}
