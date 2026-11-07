@@ -5,15 +5,20 @@
 
 type Props = {
   text: string;
+  /** A message about the last tap, shown under the text (the waiting pin stays named). */
+  note?: string;
   /** Open the waiting pin's card. Left out when no wire is waiting. */
   onDetails?(): void;
   onCancel(): void;
 };
 
-export function WireHint({ text, onDetails, onCancel }: Props) {
+export function WireHint({ text, note, onDetails, onCancel }: Props) {
   return (
     <div className="wire-hint" data-wire-hint="">
-      <p className="wire-hint-text">{text}</p>
+      <div className="wire-hint-text">
+        <p>{text}</p>
+        {note && <p className="wire-hint-note">{note}</p>}
+      </div>
       <div className="wire-hint-actions">
         {onDetails && (
           <button type="button" className="icon-btn" onClick={onDetails}>

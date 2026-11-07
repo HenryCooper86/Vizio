@@ -7,8 +7,9 @@
 // Touch is its own path: one finger pans (or moves a part that was already
 // selected), two fingers pinch-zoom, and a tap acts only when the finger lifts.
 // Wiring by touch is tap one pin, then the other; a strip at the top names the
-// first pin. A tap near pins takes the nearest only when it clearly is the
-// nearest, and zooms in otherwise. Mouse and pen work as described above.
+// first pin. A tap on a pin or the canvas takes the nearest pin only when it
+// clearly is the nearest, and zooms in otherwise. Mouse and pen work as
+// described above.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
@@ -82,7 +83,7 @@ type Point = { x: number; y: number };
 type End = { kind: "pin"; ref: PinRef } | { kind: "port"; ref: PortRef };
 /** What a touch tap acts on when the finger lifts. */
 type TapTarget =
-  | { kind: "end"; end: End }
+  | { kind: "end"; end: End; label?: boolean } // label: the pin's text, not its circle
   | { kind: "part" | "wire" | "cable"; id: string }
   | { kind: "canvas" };
 /** A finger that may be a tap: what it went down on, and where (client coordinates). */
@@ -135,17 +136,35 @@ function hintFor(d: Design, e: End): string | null {
   return found && `${found.part.name} · ${found.port.label} — tap the other port`;
 }
 
+type Box = { left: number; top: number; right: number; bottom: number };
+const inside = (b: Box, p: Point) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
+
 /**
- * Where each pin and port is drawn, in client coordinates. A pin is measured
- * by its circles (all centred on the pin), not its group, whose label would
- * pull the centre to one side.
+ * Where each pin and port the maker can see is drawn, in client coordinates.
+ * A pin is measured by its circles (all centred on the pin), not its group,
+ * whose label would pull the centre to one side. Left out: anything outside
+ * the canvas or the window, or under the hint strip or the selection card,
+ * since a finger can't mean what it can't see.
  */
-function endCentres(root: Element | null): { item: End; x: number; y: number }[] {
-  return [...(root?.querySelectorAll(ENDS) ?? [])].flatMap((el) => {
+function endCentres(svg: SVGSVGElement | null): { item: End; x: number; y: number }[] {
+  if (!svg) return [];
+  const c = svg.getBoundingClientRect();
+  const view: Box = {
+    left: Math.max(c.left, 0),
+    top: Math.max(c.top, 0),
+    right: Math.min(c.right, window.innerWidth),
+    bottom: Math.min(c.bottom, window.innerHeight),
+  };
+  const covers = [...(svg.parentElement?.querySelectorAll(".wire-hint, .selection-card") ?? [])].map((el) =>
+    el.getBoundingClientRect(),
+  );
+  return [...svg.querySelectorAll(ENDS)].flatMap((el) => {
     const item = endOf(el);
     if (!item) return [];
     const r = (el.querySelector("circle, .port-pill") ?? el).getBoundingClientRect();
-    return [{ item, x: r.left + r.width / 2, y: r.top + r.height / 2 }];
+    const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    if (!inside(view, at) || covers.some((b) => inside(b, at))) return [];
+    return [{ item, ...at }];
   });
 }
 
@@ -183,7 +202,7 @@ const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoi
 /** What a finger went down on, in the order a mouse press checks them. */
 function tapTargetOf(el: Element): TapTarget {
   const end = endOf(el.closest(ENDS));
-  if (end) return { kind: "end", end };
+  if (end) return { kind: "end", end, label: !!el.closest("text") };
   for (const kind of ["wire", "cable", "part"] as const) {
     const hit = el.closest(`[data-${kind}]`);
     if (hit) return { kind, id: hit.getAttribute(`data-${kind}`)! };
@@ -631,14 +650,18 @@ export function Diagram(props: DiagramProps) {
   };
 
   /**
-   * A finger lifted without moving: do what a tap on that target does. Off a
-   * pin or port, the nearest one counts when it is clearly the nearest; when
-   * two are about as near, zoom in so the maker can tap the one they mean.
+   * A finger lifted without moving: do what a tap on that target does. Pins
+   * sit closer than a fingertip, so a tap on a pin (its circle or its label)
+   * or on the empty canvas takes the nearest pin or port only when it clearly
+   * is the nearest, even when the finger landed on a pin. When two are about
+   * as near, zoom in so the maker can tap the one they mean. A port's pill is
+   * wide, so a tap on it is that port. A tap on a part, wire or cable does
+   * what it says.
    */
   const touchTap = ({ target, client }: Tap) => {
     setNote(null);
-    let t = target;
-    if (t.kind !== "end") {
+    let t: TapTarget = target;
+    if (t.kind === "canvas" || (t.kind === "end" && t.end.kind === "pin")) {
       const pick = pickNearest(endCentres(svgRef.current), client);
       if (pick.kind === "ambiguous") {
         setView(zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2));
@@ -647,6 +670,9 @@ export function Diagram(props: DiagramProps) {
         return;
       }
       if (pick.kind === "pick") t = { kind: "end", end: pick.item };
+      // Nothing near: a label stands for its part; a pin's own circle (only
+      // big enough to miss every centre when zoomed well in) is that pin.
+      else if (t.kind === "end" && t.label) t = { kind: "part", id: t.end.ref.part };
     }
     if (t.kind === "end") return activateEnd(t.end, true);
     const first = pendingRef.current;
@@ -658,11 +684,11 @@ export function Diagram(props: DiagramProps) {
     else props.onSelect({ kind: t.kind, id: t.id });
   };
 
-  /** The hint strip's Cancel: drop the waiting wire or cable, and the message. */
+  /** The hint strip's Cancel: drop the message, and a wire or cable waiting from a tap. */
   const cancelFromHint = () => {
     const first = pendingRef.current;
     setNote(null);
-    if (!first) return;
+    if (!first || !pendingTouchRef.current) return;
     setPending(null);
     setAnnouncement(cancelledMessage(first));
   };
@@ -681,7 +707,8 @@ export function Diagram(props: DiagramProps) {
       setAnnouncement(text);
       if (touch) setNote(text);
     };
-    const first = pendingRef.current;
+    // A tap starts afresh over a wire started from the keyboard; it never finishes one.
+    const first = touch && !pendingTouchRef.current ? null : pendingRef.current;
     if (!first) {
       setPending(end, touch);
       setAnnouncement((touch && hintFor(design, end)) || `Choose the other ${end.kind}. Press Escape to cancel.`);
@@ -817,7 +844,8 @@ export function Diagram(props: DiagramProps) {
   const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
-  const hint = note ?? (pending && pendingTouch ? hintFor(design, pending) : null);
+  // The waiting pin stays named while a message about the last tap shows under it.
+  const waiting = pending && pendingTouch ? hintFor(design, pending) : null;
 
   return (
     <div className="diagram-view">
@@ -955,10 +983,11 @@ export function Diagram(props: DiagramProps) {
         focusRequest={cardFocus}
       />
       {/* After the card, so the strip can keep clear of it (styles.css). */}
-      {hint && (
+      {(waiting || note) && (
         <WireHint
-          text={hint}
-          onDetails={pending ? () => props.onSelect(pending) : undefined}
+          text={waiting ?? note ?? ""}
+          note={waiting ? (note ?? undefined) : undefined}
+          onDetails={waiting && pending ? () => props.onSelect(pending) : undefined}
           onCancel={cancelFromHint}
         />
       )}

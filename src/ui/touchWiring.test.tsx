@@ -10,6 +10,7 @@ import { addPart, deletePart, renameDesign, renamePart } from "../design/command
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
+import { encodeShare } from "../share/share";
 import type { SaveResult } from "../storage/store";
 import { designStorageKey, loadDesign, saveDesign } from "../storage/store";
 import { Diagram, type DiagramControls } from "./Diagram";
@@ -63,17 +64,24 @@ function viewportOf(c: HTMLElement) {
   return { x: Number(m[1]), y: Number(m[2]), zoom: Number(m[3]) };
 }
 
+type Box = { left: number; top: number; right: number; bottom: number };
+const rectOf = ({ left, top, right, bottom }: Box) =>
+  ({ x: left, y: top, left, top, right, bottom, width: right - left, height: bottom - top, toJSON() {} }) as DOMRect;
+const CANVAS: Box = { left: 0, top: 0, right: 1000, bottom: 800 };
+
 /**
- * jsdom has no layout: every rect sits at (0, 0). Put the named pins and ports
- * (by their data-pin / data-port value) at these screen points instead.
+ * jsdom has no layout: every rect sits at (0, 0). Lay out the canvas at
+ * CANVAS, the named pins and ports (by their data-pin / data-port value) at
+ * these screen points, and anything matching a `covers` selector at its box.
  */
-function placeEnds(at: Record<string, Point>) {
-  const rectAt = (p: Point) =>
-    ({ x: p.x, y: p.y, left: p.x, top: p.y, right: p.x, bottom: p.y, width: 0, height: 0, toJSON() {} }) as DOMRect;
+function placeEnds(at: Record<string, Point>, covers: Record<string, Box> = {}) {
   return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    if (this.matches("svg[data-canvas]")) return rectOf(CANVAS);
+    for (const [sel, box] of Object.entries(covers)) if (this.matches(sel)) return rectOf(box);
     const end = this.closest("[data-pin], [data-port]");
     const key = end?.getAttribute("data-pin") ?? end?.getAttribute("data-port");
-    return rectAt((key && at[key]) || { x: 0, y: 0 });
+    const p = (key && at[key]) || { x: 0, y: 0 };
+    return rectOf({ left: p.x, top: p.y, right: p.x, bottom: p.y });
   });
 }
 afterEach(() => vi.restoreAllMocks());
@@ -288,6 +296,21 @@ describe("what else clears a pending wire", () => {
     expect(pinEl(container, uno, "5v")).toHaveAttribute("data-pending", "true");
   });
 
+  it("a tap on a pin never finishes a wire started from the keyboard", () => {
+    const { container, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    const d9 = pinEl(container, uno, "d9");
+    act(() => d9.focus());
+    fireEvent.keyDown(d9, { key: "Enter" });
+    expect(d9).toHaveAttribute("data-pending", "true");
+    tap(container, pinEl(container, sensor, "vcc"));
+    expect(props.onApply).not.toHaveBeenCalled();
+    expect(d9).not.toHaveAttribute("data-pending");
+    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
+    expect(hint()).toHaveTextContent("HC-SR04 ultrasonic sensor · VCC — tap the other pin");
+  });
+
   it("cancelPending leaves a wire started from the keyboard alone", async () => {
     const controls = createRef<DiagramControls>();
     const { container, design } = diagramSetup({ controls });
@@ -360,6 +383,52 @@ describe("the open design changing", () => {
     expect(pinEl(container, sensor, "trig")).not.toHaveAttribute("data-pending");
     expect(hint()).toBeNull();
   });
+
+  it("loading the other tab's version (the same design) drops a pending wire", () => {
+    const car = obstacleCar();
+    saveDesign(car);
+    const { container } = render(<App initial={loadDesign(car.id)!} />);
+    const sensor = partOf(car, "hc-sr04").id;
+    const name = screen.getByRole("textbox", { name: "Design name" });
+    fireEvent.change(name, { target: { value: "From A" } });
+    fireEvent.blur(name);
+    act(() => vi.advanceTimersByTime(10));
+    saveDesign(renameDesign(loadDesign(car.id)!, "From B"));
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: designStorageKey(car.id), newValue: localStorage.getItem(designStorageKey(car.id)) }),
+      );
+    });
+    act(() => vi.advanceTimersByTime(SAVE_DEBOUNCE_MS * 3));
+    tap(container, pinEl(container, sensor, "trig"));
+    expect(pinEl(container, sensor, "trig")).toHaveAttribute("data-pending", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Load the other tab's version" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard and load" }));
+    expect(screen.getByRole("textbox", { name: "Design name" })).toHaveValue("From B");
+    expect(pinEl(container, sensor, "trig")).not.toHaveAttribute("data-pending");
+    expect(hint()).toBeNull();
+  });
+});
+
+describe("the design turning read-only", () => {
+  afterEach(() => {
+    window.location.hash = "";
+  });
+
+  it("opening this design's own shared link drops a pending wire", async () => {
+    const { design, sensor } = unoAndSensor();
+    const { container } = appSetup(design);
+    tap(container, pinEl(container, sensor, "vcc"));
+    expect(hint()).not.toBeNull();
+    const link = await encodeShare(design, "http://x/");
+    act(() => {
+      window.location.hash = link.slice(link.indexOf("#"));
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    await screen.findByText("You're viewing a shared design.");
+    expect(pinEl(container, sensor, "vcc")).not.toHaveAttribute("data-pending");
+    expect(hint()).toBeNull();
+  });
 });
 
 describe("hitting a pin with a finger", () => {
@@ -393,7 +462,10 @@ describe("hitting a pin with a finger", () => {
     tap(container, svg, 205, 200);
     expect(props.onApply).not.toHaveBeenCalled();
     expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
+    // The strip still names the waiting pin, with the zoom message under it.
+    expect(hint()).toHaveTextContent("HC-SR04 ultrasonic sensor · VCC — tap the other pin");
     expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+    expect(within(hint()!).getByRole("button", { name: "Details" })).toBeInTheDocument();
     expect(within(hint()!).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
@@ -406,12 +478,95 @@ describe("hitting a pin with a finger", () => {
     expect(hint()).toHaveTextContent("Arduino Uno R3 · D9 — tap the other pin");
   });
 
-  it("a near miss on the part body picks the pin too", () => {
+  it("a tap on a pin's own circle off its centre, toward a close neighbour, zooms and picks nothing", () => {
+    const { container, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    const before = viewportOf(container);
+    const circle = pinEl(container, uno, "d9").querySelector("circle")!;
+    tap(container, circle, 203.5, 200); // 3.5 px from D9, 6.5 px from D10
+    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expect(pendingPins(container)).toBe(0);
+    expect(props.onSelect).not.toHaveBeenCalled();
+    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+  });
+
+  it("a centred tap on a pin still picks it", () => {
     const { container, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
-    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 220, y: 200 } });
-    tap(container, bodyOf(container, uno), 203, 201);
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    tap(container, pinEl(container, uno, "d9").querySelector("circle")!, 200, 200);
     expect(pinEl(container, uno, "d9")).toHaveAttribute("data-pending", "true");
+  });
+
+  it("a tap on a pin's label far from any pin centre selects the part", () => {
+    const { container, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    tap(container, pinEl(container, uno, "d9").querySelector("text")!, 260, 200);
+    expect(props.onSelect).toHaveBeenCalledWith({ kind: "part", id: uno });
+    expect(pendingPins(container)).toBe(0);
+  });
+
+  it("a tap on a part's header near its pins selects the part", () => {
+    const { container, props, design } = diagramSetup();
+    const sensor = partOf(design, "hc-sr04").id;
+    placeEnds({ [`${sensor}:vcc`]: { x: 300, y: 300 }, [`${sensor}:trig`]: { x: 320, y: 300 } });
+    const header = partEl(container, sensor).querySelector("[data-part-select]")!;
+    tap(container, header, 302, 300);
+    expect(props.onSelect).toHaveBeenCalledWith({ kind: "part", id: sensor });
+    tap(container, bodyOf(container, sensor), 301, 300);
+    expect(props.onSelect).toHaveBeenLastCalledWith({ kind: "part", id: sensor });
+    expect(pendingPins(container)).toBe(0);
+    expect(hint()).toBeNull();
+  });
+
+  it("a tap on a wire near its end selects the wire", () => {
+    const car = obstacleCar();
+    const { container, props } = diagramSetup({ design: car });
+    const w = car.wires[0];
+    placeEnds({ [`${w.a.part}:${w.a.pin}`]: { x: 300, y: 300 } });
+    tap(container, container.querySelector(`[data-wire="${w.id}"]`)!, 302, 300);
+    expect(props.onSelect).toHaveBeenCalledWith({ kind: "wire", id: w.id });
+    expect(pendingPins(container)).toBe(0);
+  });
+
+  it("a pin under the hint strip is never picked", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    tap(container, pinEl(container, sensor, "vcc"), 400, 400);
+    placeEnds(
+      { [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } },
+      { ".wire-hint": { left: 206, top: 190, right: 400, bottom: 210 } },
+    );
+    tap(container, svg, 204, 200); // 4 px from D9; D10, 6 px away, is under the strip
+    expect(props.onApply).toHaveBeenCalledTimes(1);
+    const made = (props.onApply as ReturnType<typeof vi.fn>).mock.calls[0][0] as Design;
+    expect(made.wires).toHaveLength(1);
+    expect([made.wires[0].a, made.wires[0].b]).toContainEqual({ part: uno, pin: "d9" });
+  });
+
+  it("a pin under the selection card or outside the canvas is never picked", () => {
+    const bench = unoAndSensor();
+    const { container, svg, design } = diagramSetup({ design: bench.design, selection: { kind: "part", id: bench.uno } });
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    expect(card()).not.toBeNull();
+    placeEnds(
+      {
+        [`${uno}:d9`]: { x: 200, y: 6 },
+        [`${uno}:d10`]: { x: 200, y: -4 }, // above the canvas
+        [`${sensor}:vcc`]: { x: 500, y: 300 },
+        [`${sensor}:trig`]: { x: 510, y: 300 },
+      },
+      { ".selection-card": { left: 505, top: 0, right: 800, bottom: 400 } },
+    );
+    tap(container, svg, 200, 1);
+    expect(pinEl(container, uno, "d9")).toHaveAttribute("data-pending", "true");
+    tap(container, svg, 200, 1); // the same pin again: cancel
+    tap(container, svg, 504, 300); // trig, 6 px away, is under the card
+    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
   });
 });
 

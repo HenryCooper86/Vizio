@@ -156,8 +156,16 @@ export default function App({
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
-  const loadRef = useRef(d.load);
-  loadRef.current = d.load;
+  const diagram = useRef<DiagramControls>(null);
+  // Every design load (another design, a shared link, the other tab's
+  // version) drops a wire waiting for its second tap.
+  const load: typeof d.load = (design, o) => {
+    const r = d.load(design, o);
+    if (r.ok) diagram.current?.cancelPending();
+    return r;
+  };
+  const loadRef = useRef(load);
+  loadRef.current = load;
   const rebaseRef = useRef(d.rebase);
   rebaseRef.current = d.rebase;
   // After a conflict with another tab, this tab's edits live only in memory. If
@@ -265,7 +273,7 @@ export default function App({
   /** Opens `design`, unless the open design's edits would be lost: then it stays open (see LoadResult). */
   const openDesign = (design: Design, discardPending = false, rescue = true): LoadResult => {
     if (rescue && !rescueRef.current()) return { ok: false, reason: "unsaved" };
-    const r = d.load(design, { readOnly: false, discardPending });
+    const r = load(design, { readOnly: false, discardPending });
     if (!r.ok) return r;
     // Leaving a shared view: drop its link so a reload doesn't reopen it.
     if (classifyFragment(getHash()).kind !== "none") clearHash();
@@ -341,7 +349,6 @@ export default function App({
   // `wires` holds wire and cable ids alike, as warnings do.
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
-  const diagram = useRef<DiagramControls>(null);
   // The zoom level and what changed it: the top bar says it, but not the fit
   // a design opens with, and wheel steps once they settle (A65).
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
@@ -371,7 +378,7 @@ export default function App({
   // A wire waiting for its second tap is dropped by anything that changes the
   // design under it or covers the diagram, so a later tap never finishes it.
   const cancelPending = () => diagram.current?.cancelPending();
-  useEffect(() => diagram.current?.cancelPending(), [d.design.id]);
+  useEffect(() => diagram.current?.cancelPending(), [d.design.id, d.readOnly]);
   const tourPins =
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 

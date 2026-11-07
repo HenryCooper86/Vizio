@@ -204,7 +204,9 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   background: var(--panel); border: 1px solid var(--accent); border-radius: var(--r-surface);
   box-shadow: var(--shadow-surface);
 }
-.wire-hint-text { flex: 1 1 14em; min-width: 0; margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.wire-hint-text { flex: 1 1 14em; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.wire-hint-text p { margin: 0; }
+.wire-hint-text .wire-hint-note { color: var(--muted); font-weight: 400; font-size: 0.86rem; }
 .wire-hint-actions { display: flex; gap: 6px; margin-left: auto; }
 .wire-hint .icon-btn { min-height: 44px; min-width: 44px; justify-content: center; }
 @media (min-width: 760px) {
