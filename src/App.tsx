@@ -377,7 +377,7 @@ export default function App({
     setDrawer(false);
     partsBtn.current?.focus();
   };
-  const warnings = useMemo(() => runChecks(d.design), [d.design]);
+  const warnings = useMemo(() => runChecks(d.design, lang), [d.design, lang]);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });

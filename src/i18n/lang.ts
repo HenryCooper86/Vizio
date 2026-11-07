@@ -43,8 +43,28 @@ export function pick<T>(m: Record<Lang, T>, lang: Lang): T {
   return m[lang];
 }
 
-/** Chinese list: "A", "A和B", "A、B和C". */
-export function listZh(items: string[]): string {
+// Chinese characters, and the punctuation and spaces that never take a gap.
+const IDEO = /[⺀-⿿぀-ヿ㐀-䶿一-鿿豈-﫿]/;
+const QUIET = /[\s\u2000-\u206f\u3000-\u303f\uff00-\uffef]/;
+const latin = (c: string) => c !== "" && !IDEO.test(c) && !QUIET.test(c);
+
+/**
+ * The space Chinese text takes between two characters: one where a Chinese
+ * character meets a Latin letter, digit or unit ("Arduino Uno R3 的",
+ * "3 个"), none next to Chinese or full-width punctuation.
+ */
+export function zhGap(before: string, after: string): string {
+  return (IDEO.test(before) && latin(after)) || (latin(before) && IDEO.test(after)) ? " " : "";
+}
+
+/**
+ * Chinese list: "A", "A 和 B", "A、B 和 C", or with 或. 和 takes a space only
+ * on a side whose item starts or ends with a Latin letter or digit:
+ * "D5、D6 和 D7", "电池和电机", "Arduino Uno R3 和电池".
+ */
+export function listZh(items: string[], word: "和" | "或" = "和"): string {
   if (items.length <= 1) return items[0] ?? "";
-  return `${items.slice(0, -1).join("、")}和${items[items.length - 1]}`;
+  const head = items.slice(0, -1).join("、");
+  const last = items[items.length - 1];
+  return `${head}${zhGap(head.slice(-1), word)}${word}${zhGap(word, last[0] ?? "")}${last}`;
 }

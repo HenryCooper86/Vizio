@@ -134,7 +134,7 @@ const zhWho = (names: string[]) => (names.length > 2 ? `这 ${names.length} 个�
 
 const zh: TooMuchCurrentMessages = {
   feedFix(f) {
-    const wire = cn`把${f.feed}${f.ground ? cn`和${f.ground}` : ""}`;
+    const wire = cn`把${zhs.list(f.ground ? [f.feed, f.ground] : [f.feed])}`;
     const to = f.pack ? cn`改接到${f.pack}` : cn`改接到一个至少能提供${zhs.mA(f.total)}的电源`;
     return cn`${wire}${to}；${zhWho(f.parts)}${f.parts.length > 1 ? "都" : ""}通过${f.via}获得电源。`;
   },
@@ -149,7 +149,7 @@ const zh: TooMuchCurrentMessages = {
   what(d) {
     const { loads } = d;
     if (loads.length > 2) {
-      const on = cn`${d.source}${d.rails.length ? cn`和${zhs.list(d.rails)}` : ""}`;
+      const on = zhs.list([d.source, ...d.rails]);
       const than = !d.rails.length ? "它" : d.ownRails ? cn`它的${d.sourceLabel}` : d.source;
       return cn`${on}上的 ${loads.length} 个元件加起来最多可能吸取${zhs.mA(d.total)}，超过了${than}能提供的电流。`;
     }

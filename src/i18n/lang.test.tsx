@@ -158,7 +158,21 @@ describe("language switch", () => {
 describe("listZh", () => {
   it("joins 1, 2 and 3 items", () => {
     expect(listZh(["D5"])).toBe("D5");
-    expect(listZh(["D5", "D6"])).toBe("D5和D6");
-    expect(listZh(["D5", "D6", "D7"])).toBe("D5、D6和D7");
+    expect(listZh(["D5", "D6"])).toBe("D5 和 D6");
+    expect(listZh(["D5", "D6", "D7"])).toBe("D5、D6 和 D7");
+  });
+
+  it("spaces 和 only on the side of a Latin letter or digit", () => {
+    expect(listZh(["电池", "电机"])).toBe("电池和电机");
+    expect(listZh(["Arduino Uno R3", "电池"])).toBe("Arduino Uno R3 和电池");
+    expect(listZh(["电池", "Arduino Uno R3"])).toBe("电池和 Arduino Uno R3");
+    expect(listZh(["引脚表", "元件清单", "电源预算"])).toBe("引脚表、元件清单和电源预算");
+    // Full-width punctuation takes no space.
+    expect(listZh(["（L298N）", "电机"])).toBe("（L298N）和电机");
+  });
+
+  it("joins with 或 for \"or\"", () => {
+    expect(listZh(["D5", "D6", "D7"], "或")).toBe("D5、D6 或 D7");
+    expect(listZh(["电池", "稳压器"], "或")).toBe("电池或稳压器");
   });
 });

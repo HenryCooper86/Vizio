@@ -14,6 +14,11 @@
 // input or digital output) on a pin that reaches only the ADC (`analogOnly`:
 // the Nano's A6/A7) is a problem of its own, in place of the others (B70).
 
+import { pick } from "../../i18n/lang";
+import {
+  pinCapabilityMessages,
+  type PinWant,
+} from "../../i18n/checks/pinCapability";
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
@@ -23,24 +28,16 @@ import type { Rule, RuleContext, Warning } from "../types";
 import {
   fits,
   freePins,
-  joinList,
   partName,
   partsOf,
   pinName,
   pinsOfPart,
   switchedOff,
+  textOf,
   warningId,
 } from "./shared";
 
-const CAP_NAME: Record<Capability, string> = {
-  out: "output",
-  pwm: "PWM",
-  analog: "analog input",
-  "i2c-sda": "I²C SDA",
-  "i2c-scl": "I²C SCL",
-  "uart-tx": "serial TX",
-  "uart-rx": "serial RX",
-};
+const msgs = (ctx: RuleContext) => pick(pinCapabilityMessages, ctx.lang);
 
 const isI2c = (c: Capability) => c === "i2c-sda" || c === "i2c-scl";
 
@@ -55,13 +52,11 @@ function movePins(
   ctx: RuleContext,
   board: string,
   needed: Capability[],
-  kind: string,
-  wire = "the wire",
+  want: PinWant,
 ): string {
   const { labels, more } = freePins(ctx, board, needed);
-  if (!labels.length)
-    return `Move ${wire} to ${kind}. Every one on ${partName(ctx, board)} is in use, so free one up first.`;
-  return `Move ${wire} to ${kind}${more ? ", such as" : ":"} ${joinList(labels, "or")}.`;
+  if (!labels.length) return msgs(ctx).moveNone(want, partName(ctx, board));
+  return msgs(ctx).move(want, labels, more);
 }
 
 /** "Wire SDA → A4 and SCL → A5, the I²C pins on Arduino Uno R3." */
@@ -76,9 +71,8 @@ function i2cFix(ctx: RuleContext, input: NetPin, board: string): string {
         ?.label ?? (cap === "i2c-sda" ? "SDA" : "SCL");
     if (at) steps.push(`${from} → ${at.label}`);
   }
-  if (!steps.length)
-    return `${partName(ctx, board)} has no fixed I²C pins, so use a board that does.`;
-  return `Wire ${joinList(steps)}, the I²C pins on ${partName(ctx, board)}.`;
+  if (!steps.length) return msgs(ctx).noI2c(partName(ctx, board));
+  return msgs(ctx).i2cFix(steps, partName(ctx, board));
 }
 
 // The L298N's ENA/ENB jumpers tie the enable pins to the module's 5 V logic
@@ -104,13 +98,16 @@ function enableJumper(
 ): Warning {
   const en = input.def.label;
   const setting = getPart(L298N)?.settings?.find((s) => s.id === JUMPERS);
+  const label =
+    setting && textOf(ctx, input.ref.part).setting(setting.id).label;
+  const m = msgs(ctx);
   return {
     id: warningId("pin-capability", [pinKey(input.ref), pinKey(driver.ref)]),
     rule: "pin-capability",
     severity: "problem",
-    what: `${pinName(ctx, input)} is wired to ${pinName(ctx, driver)}, but the ${en} jumper is still fitted.`,
-    why: `The jumper ties ${en} to 5V, so ${driver.def.label} fights it when it goes LOW.`,
-    fix: `Remove the ${en} jumper (turn off “${setting?.label ?? "ENA/ENB jumpers fitted"}” in the part's settings) to control speed from ${driver.def.label}, or remove this wire.`,
+    what: m.jumperWhat(pinName(ctx, input), pinName(ctx, driver), en),
+    why: m.jumperWhy(en, driver.def.label),
+    fix: m.jumperFix(en, label, driver.def.label),
     parts: partsOf([input, driver]),
     wires,
     estimate: false,
@@ -124,7 +121,8 @@ function reservedFix(
   other: NetPin | undefined,
 ): string {
   const board = reserved.ref.part;
-  if (!other) return "Remove this wire.";
+  const m = msgs(ctx);
+  if (!other) return m.removeWire;
   const k = other.def.kind;
   if (k === "input") {
     const needed: Capability[] = [
@@ -137,15 +135,15 @@ function reservedFix(
       ctx,
       board,
       needed,
-      special ? `a ${CAP_NAME[special]} pin` : "a pin that can send signals",
+      special ? { kind: "cap", cap: special } : { kind: "send" },
     );
   }
   if (k === "output" && other.def.needs?.length) {
     const needed = other.def.needs;
-    return movePins(ctx, board, needed, `a ${CAP_NAME[needed[0]]} pin`);
+    return movePins(ctx, board, needed, { kind: "cap", cap: needed[0] });
   }
   if (k === "output" || k === "shifted" || k === "io")
-    return movePins(ctx, board, [], "a free signal pin");
+    return movePins(ctx, board, [], { kind: "free" });
   if (k === "power-in") {
     // A port's lines take a cable, so they're never offered for a wire.
     const supply = pinsOfPart(ctx, board).find(
@@ -154,7 +152,7 @@ function reservedFix(
         (p.kind === "power-out" || p.kind === "power-rail") &&
         fits(p, other.def.minInVolts, other.def.maxInVolts),
     );
-    if (supply) return `Move the wire to ${supply.label}.`;
+    if (supply) return m.moveTo(supply.label);
   }
   if (k === "power-out" || k === "power-rail") {
     const feed = pinsOfPart(ctx, board).find(
@@ -164,12 +162,13 @@ function reservedFix(
         (p.minInVolts || p.maxInVolts) &&
         fits(other.def, p.minInVolts, p.maxInVolts),
     );
-    if (feed) return `Move the wire to ${feed.label}.`;
+    if (feed) return m.moveTo(feed.label);
   }
-  return "Remove this wire.";
+  return m.removeWire;
 }
 
 function reservedPins(ctx: RuleContext): Warning[] {
+  const m = msgs(ctx);
   const out: Warning[] = [];
   for (const net of ctx.nets) {
     if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
@@ -190,6 +189,8 @@ function reservedPins(ctx: RuleContext): Warning[] {
       const keys = [r, ...(other ? [other] : [])];
       const off = switchedOff(ctx, r);
       if (off) {
+        const text = textOf(ctx, r.ref.part);
+        const setting = text.setting(off.settingId).label;
         out.push({
           id: warningId(
             "pin-capability",
@@ -197,10 +198,20 @@ function reservedPins(ctx: RuleContext): Warning[] {
           ),
           rule: "pin-capability",
           severity: "problem",
-          what: `${off.label} on ${board} isn't connected while “${off.setting}” is set to “${off.current}”.`,
-          why: `Signals on this pin never reach ${board}, so ${other ? pinName(ctx, other) : "a part wired to it"} can't talk to it.`,
-          // A jumper's caps move; a switch (the RDK S100's SW6) slides.
-          fix: `Set “${off.setting}” to “${off.enable}” in the part's settings and ${/jumper/i.test(off.setting) ? "move the jumper caps" : "slide the switch"} to match, or remove this wire.`,
+          what: m.switchedWhat(
+            off.label,
+            board,
+            setting,
+            text.option(off.settingId, off.currentValue),
+          ),
+          why: m.switchedWhy(board, other ? pinName(ctx, other) : undefined),
+          // A jumper's caps move; a switch (the RDK S100's SW6) slides. The
+          // part data's English label says which.
+          fix: m.switchedFix(
+            setting,
+            text.option(off.settingId, off.enableValue),
+            /jumper/i.test(off.setting),
+          ),
           parts: partsOf(keys),
           wires,
           estimate: false,
@@ -214,8 +225,8 @@ function reservedPins(ctx: RuleContext): Warning[] {
         ),
         rule: "pin-capability",
         severity: "problem",
-        what: `${r.def.label} on ${board} is used by the board itself (for example flash memory or reset) — don't connect parts to it.`,
-        why: `Wiring ${other ? pinName(ctx, other) : "anything"} to it may stop ${board} working properly, or damage it.`,
+        what: m.reservedWhat(r.def.label, board),
+        why: m.reservedWhy(other ? pinName(ctx, other) : undefined, board),
         fix: reservedFix(ctx, r, other),
         parts: partsOf(keys),
         wires,
@@ -239,16 +250,17 @@ function outputNeeds(
   if (!missing) return undefined;
   const label = io.def.label;
   const part = partName(ctx, output.ref.part);
+  const m = msgs(ctx);
   return {
     id: warningId("pin-capability", [pinKey(output.ref), pinKey(io.ref)]),
     rule: "pin-capability",
     severity: "problem",
-    what: `${pinName(ctx, output)} is on ${pinName(ctx, io)}, which isn't a ${CAP_NAME[missing]} pin.`,
+    what: m.notCapPin(pinName(ctx, output), pinName(ctx, io), missing),
     why:
       missing === "uart-rx"
-        ? `${part} sends serial data on ${output.def.label}, and ${label} can't receive it.`
-        : `${part} needs ${CAP_NAME[missing]} on ${output.def.label}, and ${label} can't provide it.`,
-    fix: movePins(ctx, io.ref.part, needed, `a ${CAP_NAME[missing]} pin`),
+        ? m.serialWhy(part, output.def.label, label)
+        : m.needsWhy(part, missing, output.def.label, label),
+    fix: movePins(ctx, io.ref.part, needed, { kind: "cap", cap: missing }),
     parts: partsOf([output, io]),
     wires,
     estimate: false,
@@ -278,16 +290,12 @@ function inputOnlyWarning(
   const special = specials[0];
   const many = inputs.length > 1;
   // Every capability the pins must have is named, not only the first.
-  const kind =
+  const want: PinWant =
     specials.length > 1
-      ? `${many ? "pins that" : "a pin that"} can do ${joinList(specials.map((c) => CAP_NAME[c]))}`
+      ? { kind: "caps", caps: specials, many }
       : special
-        ? many
-          ? `${CAP_NAME[special]} pins`
-          : `a ${CAP_NAME[special]} pin`
-        : many
-          ? "pins that can send signals"
-          : "a pin that can send signals";
+        ? { kind: "cap", cap: special, many }
+        : { kind: "send", many };
   const fix =
     special && isI2c(special)
       ? i2cFix(
@@ -295,8 +303,9 @@ function inputOnlyWarning(
           inputs.find((p) => p.def.needs?.includes(special))!,
           board,
         )
-      : movePins(ctx, board, needed, kind, many ? "the wires" : "the wire");
+      : movePins(ctx, board, needed, want);
   const parts = [...new Set(inputs.map((p) => partName(ctx, p.ref.part)))];
+  const m = msgs(ctx);
   return {
     id: warningId(
       "pin-capability",
@@ -304,8 +313,11 @@ function inputOnlyWarning(
     ),
     rule: "pin-capability",
     severity: "problem",
-    what: `${pinName(ctx, io)} is input-only, so it can't drive ${joinList(inputs.map((p) => pinName(ctx, p)))}.`,
-    why: `${label} can read signals but never send them, so ${joinList(parts)} won't respond.`,
+    what: m.inputOnlyWhat(
+      pinName(ctx, io),
+      inputs.map((p) => pinName(ctx, p)),
+    ),
+    why: m.inputOnlyWhy(label, parts),
     fix,
     parts: partsOf([...inputs, io]),
     wires,
@@ -349,9 +361,8 @@ function analogOnly(
           digital.find((p) => p.def.needs?.includes(special))!,
           board,
         )
-      : many
-        ? movePins(ctx, board, needed, "digital pins", "the wires")
-        : movePins(ctx, board, needed, "a digital pin");
+      : movePins(ctx, board, needed, { kind: "digital", many });
+  const m = msgs(ctx);
   return {
     id: warningId(
       "pin-capability",
@@ -359,8 +370,12 @@ function analogOnly(
     ),
     rule: "pin-capability",
     severity: "problem",
-    what: `${label} is an analog input only, so it can't read or drive a digital signal.`,
-    why: `${partName(ctx, board)} can only measure a voltage on ${label}, so ${joinList(digital.map((p) => pinName(ctx, p)))} won't work there.`,
+    what: m.analogWhat(label),
+    why: m.analogWhy(
+      partName(ctx, board),
+      label,
+      digital.map((p) => pinName(ctx, p)),
+    ),
     fix,
     parts: partsOf([io, ...digital]),
     wires,
@@ -424,19 +439,20 @@ export const pinCapability: Rule = (ctx) => {
         const special = missing.find((c) => c !== "out")!;
         const fix = isI2c(special)
           ? i2cFix(ctx, input, board)
-          : movePins(ctx, board, needed, `a ${CAP_NAME[special]} pin`);
+          : movePins(ctx, board, needed, { kind: "cap", cap: special });
 
+        const m = msgs(ctx);
         let what: string;
         let why: string;
         if (isI2c(special)) {
-          what = `${inName} is on ${ioName}, which isn't an I²C pin.`;
-          why = `I²C only works on the board's fixed SDA and SCL pins, so ${part} won't respond.`;
+          what = m.notI2c(inName, ioName);
+          why = m.i2cWhy(part);
         } else if (special === "pwm") {
-          what = `${inName} is on ${ioName}, which isn't a PWM pin.`;
-          why = `${part} needs a pulse signal (PWM) on ${input.def.label}, and ${label} can't make one.`;
+          what = m.notCapPin(inName, ioName, "pwm");
+          why = m.pwmWhy(part, input.def.label, label);
         } else {
-          what = `${inName} is on ${ioName}, which has no ${CAP_NAME[special]}.`;
-          why = `${part} needs ${CAP_NAME[special]} on ${input.def.label}, and ${label} can't provide it.`;
+          what = m.noCap(inName, ioName, special);
+          why = m.needsWhy(part, special, input.def.label, label);
         }
 
         out.push({

@@ -6,7 +6,7 @@
 // never goes through the English ones. Figures are formatted the same in
 // both languages (5 V, 2,500 mA).
 
-import type { Lang } from "../lang";
+import { listZh, zhGap, type Lang } from "../lang";
 
 /** A figure as the copy needs it: its value and whether it is an estimate. */
 export type Amount = { value: number; estimate?: boolean };
@@ -62,36 +62,23 @@ export function range(min?: Amount, max?: Amount): string {
 
 // Chinese helpers.
 
-// Chinese characters, and the punctuation and spaces that never take a gap.
-const IDEO = /[⺀-⿿぀-ヿ㐀-䶿一-鿿豈-﫿]/;
-const QUIET = /[\s -⁯　-〿＀-￯]/;
-const latin = (c: string) => c !== "" && !IDEO.test(c) && !QUIET.test(c);
-const gap = (a: string, b: string) =>
-  (IDEO.test(a) && latin(b)) || (latin(a) && IDEO.test(b)) ? " " : "";
-
 /**
  * A Chinese sentence with its values put in: a space goes between a value
  * and the Chinese next to it when one side is a Latin name, a number or a
  * unit ("Arduino Uno R3 的 D5", "3 个元件"), and none next to Chinese or
  * full-width punctuation ("左电机的 D5", "（L298N）"). The values themselves
- * are never changed.
+ * are never changed. Lists use the interface's own joiner, `listZh`, which
+ * spaces 和 the same way.
  */
 export function cn(parts: TemplateStringsArray, ...values: (string | number)[]): string {
   let out = parts[0];
   values.forEach((v, i) => {
     const s = String(v);
     const next = parts[i + 1];
-    if (s) out += gap(out.slice(-1), s[0]) + s;
-    if (next) out += gap(out.slice(-1), next[0]) + next;
+    if (s) out += zhGap(out.slice(-1), s[0]) + s;
+    if (next) out += zhGap(out.slice(-1), next[0]) + next;
   });
   return out;
-}
-
-/** "A", "A 和 B", "A、B 和 C" (或 for "or"), spaced as `cn` spaces. */
-function listCn(items: string[], word: "and" | "or" = "and"): string {
-  if (items.length <= 1) return items.join("");
-  const last = items[items.length - 1];
-  return cn`${items.slice(0, -1).join("、")}${word === "and" ? "和" : "或"}${last}`;
 }
 
 export interface SharedMessages {
@@ -132,7 +119,7 @@ const zhAbout = (estimate: boolean) => (estimate ? "约 " : "");
 const zh: SharedMessages = {
   aPart: "某个元件",
   possessive: (owner, label) => cn`${owner}的${label}`,
-  list: listCn,
+  list: (items, word = "and") => listZh(items, word === "and" ? "和" : "或"),
   a: (name) => name,
   the: (name) => name,
   about: zhAbout,

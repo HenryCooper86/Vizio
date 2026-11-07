@@ -6,13 +6,11 @@
 // catalog, a free socket on either part, or a catalog part with a socket the
 // plug can be cabled to.
 
+import { pick } from "../../i18n/lang";
+import { partText } from "../../i18n/partText";
+import { plugFitMessages } from "../../i18n/checks/plugFit";
 import { allParts, getPart } from "../../parts/catalog";
-import {
-  PORT_TYPE_LABEL,
-  cableTypeFor,
-  takesPower,
-  type PortType,
-} from "../../parts/ports";
+import { PORT_TYPE_LABEL, cableTypeFor, takesPower } from "../../parts/ports";
 import {
   defaultSettings,
   resolvePins,
@@ -21,17 +19,27 @@ import {
 } from "../../parts/types";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  catalogLabel,
   catalogName,
-  joinList,
   labelOn,
   partName,
   pinsOfPart,
   socketsFor,
+  textOf,
   warningId,
+  words,
 } from "./shared";
 
 type End = { part: string; type: string; port: PortDef };
+
+const msgs = (ctx: RuleContext) => pick(plugFitMessages, ctx.lang);
+
+/** "Raspberry Pi 5 USB-C power": a cable end's part and port, in the context's language. */
+const endLabel = (ctx: RuleContext, e: End) =>
+  msgs(ctx).end(partName(ctx, e.part), textOf(ctx, e.part).port(e.port.id));
+
+/** "Raspberry Pi 5's USB-C power": a placed part's port as a place to plug into. */
+const portOn = (ctx: RuleContext, part: string, port: PortDef) =>
+  labelOn(ctx, part, textOf(ctx, part).port(port.id));
 
 const portsOf = (type: string): PortDef[] => getPart(type)?.ports ?? [];
 
@@ -93,13 +101,12 @@ function bridgeFix(ctx: RuleContext, def: PartDef, a: End, b: End): string {
       ([i, j]) => free(p.id, ports[i]) && free(p.id, ports[j]),
     ),
   );
+  const m = msgs(ctx);
   if (ready) {
     const name = partName(ctx, ready.id);
-    return `Put ${name === def.name ? "the " : ""}${name} between them.`;
+    return m.bridge(name, name === def.name);
   }
-  return placed.length
-    ? `Put another ${def.name} between them.`
-    : `Put the ${def.name} between them.`;
+  return placed.length ? m.bridgeAnother(def.name) : m.bridge(def.name, true);
 }
 
 /**
@@ -124,10 +131,6 @@ function freePortFor(
   );
 }
 
-/** "FAKRA connectors (C-code, blue)": the plural of a port type's label. */
-const plural = (t: PortType) =>
-  PORT_TYPE_LABEL[t].replace(/\b(port|connector|header|jack)\b/, "$1s");
-
 /**
  * Where to plug a plug that fits neither part: a catalog socket a cable joins
  * it to (`socketsFor`: its own boards first), named by an example, so the fix
@@ -147,18 +150,23 @@ function elsewhere(ctx: RuleContext, plug: End): string {
     /\bjack\b/.test(PORT_TYPE_LABEL[x.port.type]) &&
     /\bplug\b/i.test(x.port.label);
   const supply = all.find((x) => isPlug(x) && x.def.category === "Power");
+  const m = msgs(ctx);
   // A socket that takes power wants the supply, not another power input.
   if (supply && powerInput(ctx, plug))
-    return `Plug a power supply, such as the ${supply.def.name}, into ${labelOn(ctx, plug.part, plug.port.label)} instead.`;
+    return m.supplyInstead(supply.def.name, portOn(ctx, plug.part, plug.port));
   const to = all.find((x) => !isPlug(x));
   if (to) {
     const type = PORT_TYPE_LABEL[to.port.type];
+    // Decided on the part data's English label.
     const like = type.toLowerCase().endsWith(to.port.label.toLowerCase())
-      ? `the one on the ${to.def.name}`
-      : catalogLabel(to.def.name, to.port.label);
-    return `Plug it into a ${type} instead, like ${like}.`;
+      ? m.oneOn(to.def.name)
+      : words(ctx).possessive(
+          to.def.name,
+          partText(ctx.lang, to.def.id).port(to.port.id),
+        );
+    return m.plugInstead(type, like);
   }
-  return `Plug it into a ${PORT_TYPE_LABEL[plug.port.type]} instead.`;
+  return m.plugInstead(PORT_TYPE_LABEL[plug.port.type]);
 }
 
 function doesntFit(
@@ -166,7 +174,7 @@ function doesntFit(
   a: End,
   b: End,
 ): Pick<Warning, "what" | "why" | "fix"> {
-  const label = (e: End) => `${partName(ctx, e.part)} ${e.port.label}`;
+  const m = msgs(ctx);
   const bridge = bridgeFor(a, b);
   let fix: string;
   if (bridge) {
@@ -178,15 +186,21 @@ function doesntFit(
     // The end that moves is the one that isn't a board.
     const plug = isBoard(a.type) && !isBoard(b.type) ? b : a;
     fix = found
-      ? `Plug it into a ${PORT_TYPE_LABEL[found.port.type]} instead, like ${labelOn(ctx, found.end.part, found.port.label)}.`
+      ? m.plugInstead(
+          PORT_TYPE_LABEL[found.port.type],
+          portOn(ctx, found.end.part, found.port),
+        )
       : elsewhere(ctx, plug);
   }
   return {
-    what: `${label(a)} and ${label(b)} don't take the same plug.`,
+    what: m.doesntFitWhat(endLabel(ctx, a), endLabel(ctx, b)),
     why:
       a.port.type === b.port.type
-        ? `No cable joins two ${plural(a.port.type)}.`
-        : `A ${PORT_TYPE_LABEL[a.port.type as PortType]} can't connect to a ${PORT_TYPE_LABEL[b.port.type as PortType]}.`,
+        ? m.sameTypeWhy(PORT_TYPE_LABEL[a.port.type])
+        : m.typesWhy(
+            PORT_TYPE_LABEL[a.port.type],
+            PORT_TYPE_LABEL[b.port.type],
+          ),
     fix,
   };
 }
@@ -217,7 +231,10 @@ function straightInto(
     if (port.worksWith && !port.worksWith.includes(board.type)) continue;
     const socket = freePortFor(ctx, { part: other.part, type, port }, board);
     if (socket)
-      return `plug ${partName(ctx, other.part)} straight into ${labelOn(ctx, board.part, socket.label)}`;
+      return msgs(ctx).straightInto(
+        partName(ctx, other.part),
+        portOn(ctx, board.part, socket),
+      );
   }
   return undefined;
 }
@@ -243,14 +260,12 @@ function bothInputs(
   a: End,
   b: End,
 ): Pick<Warning, "what" | "why" | "fix"> {
-  const label = (e: End) => `${partName(ctx, e.part)} ${e.port.label}`;
   const supply = supplyFor(a, b);
+  const m = msgs(ctx);
   return {
-    what: `${label(a)} and ${label(b)} are both power inputs.`,
-    why: "Neither one supplies power, so connecting them powers nothing and may let one board back-feed the other.",
-    fix: supply
-      ? `Plug a power supply, such as the ${supply.name}, into one of them instead.`
-      : "Plug a power supply into one of them instead.",
+    what: m.bothWhat(endLabel(ctx, a), endLabel(ctx, b)),
+    why: m.bothWhy,
+    fix: m.bothFix(supply?.name),
   };
 }
 
@@ -296,22 +311,24 @@ export const plugFit: Rule = (ctx) => {
     } else {
       const bad = unsupported(a, b);
       if (bad) {
-        const names = joinList(
-          bad.acc.port.worksWith!.map((t) => catalogName(t)),
-        );
+        const m = msgs(ctx);
+        const names = bad.acc.port.worksWith!.map((t) => catalogName(t));
         const kind =
           getPart(bad.acc.type)?.category === "Helpers"
-            ? "an adapter"
+            ? "adapter"
             : bad.acc.port.type.startsWith("csi-")
-              ? "a camera"
-              : "an accessory";
+              ? "camera"
+              : "accessory";
         const instead =
           straightInto(ctx, bad.acc, bad.board) ??
-          `pick ${kind} made for ${partName(ctx, bad.board.part)}`;
+          m.pickMade(kind, partName(ctx, bad.board.part));
         text = {
-          what: `${partName(ctx, bad.acc.part)} isn't made for ${partName(ctx, bad.board.part)}.`,
-          why: `Its maker's documents list it for ${names} only.`,
-          fix: `Use it with ${catalogName(bad.acc.port.worksWith![0])}, or ${instead}.`,
+          what: m.notMadeWhat(
+            partName(ctx, bad.acc.part),
+            partName(ctx, bad.board.part),
+          ),
+          why: m.notMadeWhy(names),
+          fix: m.notMadeFix(catalogName(bad.acc.port.worksWith![0]), instead),
         };
       }
     }

@@ -1,16 +1,20 @@
 // Test helper: small designs that raise the warnings' branches, for checking
 // the Chinese against the English end to end. Each names the rule it is for
 // and a phrase its English must contain, so a fixture that stops reaching
-// its branch fails instead of passing quietly. Rules 1–5 are here; rules 6–9
-// add theirs to RULE_FIXTURES in the same shape.
+// its branch fails instead of passing quietly.
 
 import { builder } from "../../checks/testing";
 import {
   TEST_12V_SUPPLY_1A,
   TEST_BENCH_SUPPLY,
+  TEST_BOARD,
+  TEST_CAMERA,
   TEST_GMSL_CAMERA_600,
+  TEST_LOAD,
+  TEST_OTHER_BOARD,
   TEST_5V_LOAD,
 } from "../../checks/testing";
+import { getPart } from "../../parts/catalog";
 import type { RuleId } from "../../checks/types";
 import type { Design } from "../../design/types";
 import type { PartDef } from "../../parts/types";
@@ -579,6 +583,562 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([pack, "minus"], [uno, "gnd1"]);
       b.wire([esp, "5v"], [uno, "5v"]);
       b.wire([esp, "gpio18"], [uno, "d7"]);
+    }),
+  },
+
+  // Rule 6: outputs-fighting.
+  {
+    name: "two sensors' outputs on one board pin: move one",
+    rule: "outputs-fighting",
+    says: "Give each output its own board pin: move",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const one = b.add("hc-sr04");
+      const two = b.add("hc-sr04");
+      b.wire([one, "echo"], [uno, "d7"]);
+      b.wire([two, "echo"], [uno, "d7"]);
+    }),
+  },
+  {
+    name: "two outputs wired together with no board",
+    rule: "outputs-fighting",
+    says: "so only one part drives each wire",
+    build: make((b) => {
+      const one = b.add("hc-sr04");
+      const two = b.add("hc-sr04");
+      b.wire([one, "echo"], [two, "echo"]);
+    }),
+  },
+
+  // Rule 7: unfinished.
+  {
+    name: "the tutorial's sensor still needs GND",
+    rule: "unfinished",
+    says: "still needs: GND.",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "vcc"], [uno, "5v"]);
+      b.wire([hc, "trig"], [uno, "d9"]);
+      b.wire([hc, "echo"], [uno, "d10"]);
+    }),
+  },
+  {
+    name: "a sensor alone needs every pin, in groups",
+    rule: "unfinished",
+    says: "to a power source, GND to a GND pin and Trig and Echo to board pins",
+    build: make((b) => {
+      b.add("hc-sr04");
+    }),
+  },
+  {
+    name: "a buck converter alone: its output to the parts it powers",
+    rule: "unfinished",
+    says: "OUT+ to the parts it powers",
+    build: make((b) => {
+      b.add("lm2596");
+    }),
+  },
+  {
+    name: "a motor alone needs a driver's outputs",
+    rule: "unfinished",
+    says: "to a motor driver's outputs",
+    build: make((b) => {
+      b.add("tt-gear-motor");
+    }),
+  },
+  {
+    name: "a sensor on a board with no power: no power and pins missing",
+    rule: "unfinished",
+    says: "has no power and still needs: Trig, Echo.",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3", { usb: false });
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "vcc"], [uno, "5v"]);
+      b.wire([hc, "gnd"], [uno, "gnd1"]);
+    }),
+  },
+  {
+    name: "a wired sensor on a board with no power: power the board first",
+    rule: "unfinished",
+    says: "first, since VCC gets its power from it",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3", { usb: false });
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "vcc"], [uno, "5v"]);
+      b.wire([hc, "gnd"], [uno, "gnd1"]);
+      b.wire([hc, "trig"], [uno, "d9"]);
+      b.wire([hc, "echo"], [uno, "d10"]);
+    }),
+  },
+  {
+    name: "an Uno with USB off: its setting, or a battery or regulator",
+    rule: "unfinished",
+    says: "to a battery or regulator",
+    build: make((b) => {
+      b.add("arduino-uno-r3", { usb: false });
+    }),
+  },
+  {
+    name: "an S100 with no supply: its own supply in its jack",
+    rule: "unfinished",
+    says: "Plug a 12 V Power Supply into its DC jack",
+    build: make((b) => {
+      b.add("rdk-s100", { supply: false });
+    }),
+  },
+  {
+    name: "a Pi 5 with USB off: a USB-C supply such as one in the catalog",
+    rule: "unfinished",
+    says: "USB-C power supply such as the",
+    build: make((b) => {
+      b.add("raspberry-pi-5", { usb: false });
+    }),
+  },
+  {
+    name: "a twin of the S100: a supply with that plug",
+    rule: "unfinished",
+    says: "supply with a 6.0 × 2.5 mm plug",
+    testParts: [{ ...getPart("rdk-s100")!, id: "test-s100-twin", name: "Test S100 twin" }],
+    build: make((b) => {
+      b.add("test-s100-twin", { supply: false });
+    }),
+  },
+  {
+    name: "an X3 Module with no supply: the range it needs",
+    rule: "unfinished",
+    says: "to a supply of about",
+    build: make((b) => {
+      b.add("rdk-x3-module", { supply: false });
+    }),
+  },
+  {
+    name: "an X5 with its PoE module mounted: wire from the module",
+    rule: "unfinished",
+    says: "wire RDK X5 PoE Module's 5V to",
+    build: make((b) => {
+      const x5 = b.add("rdk-x5", { usb: false });
+      const poe = b.add("rdk-x5-poe-module");
+      b.cable([poe, "poe"], [x5, "poe"]);
+    }),
+  },
+  {
+    name: "two sensors' VCC wired together: a supply, or a board pin with power",
+    rule: "unfinished",
+    says: "or to a board pin that has power",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const one = b.add("hc-sr04");
+      const two = b.add("hc-sr04");
+      b.wire([one, "vcc"], [two, "vcc"]);
+      b.wire([one, "gnd"], [uno, "gnd1"]);
+      b.wire([two, "gnd"], [uno, "gnd2"]);
+      b.wire([one, "trig"], [uno, "d2"]);
+      b.wire([one, "echo"], [uno, "d3"]);
+      b.wire([two, "trig"], [uno, "d4"]);
+      b.wire([two, "echo"], [uno, "d5"]);
+    }),
+  },
+  {
+    name: "a PoE module alone: the board it's made for",
+    rule: "unfinished",
+    says: "Plug PoE into an RDK X5's PoE header.",
+    build: make((b) => {
+      b.add("rdk-x5-poe-module");
+    }),
+  },
+  {
+    name: "a Pi camera alone: the boards whose socket fits",
+    rule: "unfinished",
+    says: "into a Raspberry Pi 5, an RDK X5 or an RDK X3 Module",
+    build: make((b) => {
+      b.add("pi-camera-module-3");
+    }),
+  },
+  {
+    name: "a camera adapter alone: a camera into its camera side",
+    rule: "unfinished",
+    says: "Plug a Raspberry Pi Camera Module 3 into 15PIN.",
+    build: make((b) => {
+      b.add("rdk-x3-camera-adapter");
+    }),
+  },
+  {
+    name: "a camera made for a board that isn't there: the socket type",
+    rule: "unfinished",
+    says: "Plug Camera ribbon into a 15-pin CSI camera connector.",
+    testParts: [TEST_CAMERA],
+    build: make((b) => {
+      b.add("test-camera");
+    }),
+  },
+  {
+    name: "a camera on an adapter whose 24PIN is empty: connect that first",
+    rule: "unfinished",
+    says: "first, since Camera connector gets its power through it",
+    build: make((b) => {
+      const cam = b.add("pi-camera-module-3");
+      const adapter = b.add("rdk-x3-camera-adapter");
+      b.cable([cam, "cam"], [adapter, "csi15"]);
+    }),
+  },
+  {
+    name: "a camera on a board with no power: power the board first",
+    rule: "unfinished",
+    says: "first, since Camera connector gets its power from it",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5", { usb: false });
+      const cam = b.add("pi-camera-module-3");
+      b.cable([cam, "cam"], [pi, "cam0"]);
+    }),
+  },
+  {
+    name: "two cameras cabled together: a board's socket",
+    rule: "unfinished",
+    says: "into a board's 15-pin CSI camera connector",
+    build: make((b) => {
+      const one = b.add("pi-camera-module-3");
+      const two = b.add("pi-camera-module-3");
+      b.cable([one, "cam"], [two, "cam"]);
+    }),
+  },
+  {
+    name: "a D457 on a Pi 5: the camera board it takes power from",
+    rule: "unfinished",
+    says: "Plug GMSL (FAKRA) into an RDK S100 Camera Expansion Board.",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5");
+      const cam = b.add("realsense-d457");
+      b.cable([cam, "gmsl"], [pi, "cam0"]);
+    }),
+  },
+  {
+    name: "a bus servo alone: an adapter, or a powered servo's free socket",
+    rule: "unfinished",
+    says: "or into the free socket of an STS3215 bus servo that has power",
+    build: make((b) => {
+      b.add("sts3215");
+    }),
+  },
+  {
+    name: "a part fed through its port alone: a power supply into the port",
+    rule: "unfinished",
+    says: "Plug a power supply into USB-C in.",
+    testParts: [TEST_LOAD],
+    build: make((b) => {
+      b.add("test-load");
+    }),
+  },
+  {
+    name: "a bus servo adapter alone: its own to-do for DC+ and DC−",
+    rule: "unfinished",
+    says: "draw the supply and wire it to DC+ and DC−",
+    build: make((b) => {
+      b.add("bus-servo-adapter");
+    }),
+  },
+  {
+    name: "an LD19 alone: ground its PWM",
+    rule: "unfinished",
+    says: "Ground PWM if you don't drive it",
+    build: make((b) => {
+      b.add("ld19-lidar");
+    }),
+  },
+
+  // Rule 8: pin-capability.
+  {
+    name: "an L298N enable pin wired with its jumper fitted",
+    rule: "pin-capability",
+    says: "jumper is still fitted",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const drv = b.add("l298n");
+      b.wire([uno, "d9"], [drv, "ena"]);
+    }),
+  },
+  {
+    name: "a bus servo adapter's serial with its jumper on B",
+    rule: "pin-capability",
+    says: "move the jumper caps to match",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const adapter = b.add("bus-servo-adapter", { jumper: "b" });
+      b.wire([esp, "gpio1"], [adapter, "tx"]);
+    }),
+  },
+  {
+    name: "a part on an S100 pin its switch leaves unconnected",
+    rule: "pin-capability",
+    says: "slide the switch to match",
+    build: make((b) => {
+      const s100 = b.add("rdk-s100");
+      const ld = b.add("ld19-lidar");
+      b.wire([ld, "tx"], [s100, "pin10"]);
+    }),
+  },
+  {
+    name: "a servo on the ESP32's flash pin: a PWM pin",
+    rule: "pin-capability",
+    says: "is used by the board itself",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const servo = b.add("sg90");
+      b.wire([servo, "signal"], [esp, "gpio6"]);
+    }),
+  },
+  {
+    name: "the Uno's RESET wired to GND: remove the wire",
+    rule: "pin-capability",
+    says: "Remove this wire.",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      b.wire([uno, "reset"], [uno, "gnd1"]);
+    }),
+  },
+  {
+    name: "a sensor's VCC on the Uno's AREF: move to the supply pin",
+    rule: "pin-capability",
+    says: "Move the wire to 5V.",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "vcc"], [uno, "aref"]);
+    }),
+  },
+  {
+    name: "an IMU's SDA on the ESP32's flash pin: the I²C pins",
+    rule: "pin-capability",
+    says: "the I²C pins on ESP32 DevKitC",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const imu = b.add("mpu6050-gy521");
+      b.wire([imu, "sda"], [esp, "gpio6"]);
+    }),
+  },
+  {
+    name: "an LD19's Tx on a pin that can't receive serial",
+    rule: "pin-capability",
+    says: "can't receive it",
+    build: make((b) => {
+      const x5 = b.add("rdk-x5");
+      const ld = b.add("ld19-lidar");
+      b.wire([ld, "tx"], [x5, "pin11"]);
+    }),
+  },
+  {
+    name: "an adapter's TX on the ESP32's RX: no serial TX",
+    rule: "pin-capability",
+    says: "which has no serial TX",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const adapter = b.add("bus-servo-adapter");
+      b.wire([adapter, "tx"], [esp, "gpio3"]);
+    }),
+  },
+  {
+    name: "a sensor's Trig on an input-only pin",
+    rule: "pin-capability",
+    says: "is input-only, so it can't drive",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "trig"], [esp, "gpio34"]);
+    }),
+  },
+  {
+    name: "a servo and an adapter on one input-only pin",
+    rule: "pin-capability",
+    says: "pins that can do PWM and serial TX",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const servo = b.add("sg90");
+      const adapter = b.add("bus-servo-adapter");
+      b.wire([servo, "signal"], [esp, "gpio34"]);
+      b.wire([adapter, "tx"], [esp, "gpio34"]);
+    }),
+  },
+  {
+    name: "a servo on an input-only pin: a PWM pin",
+    rule: "pin-capability",
+    says: "to a PWM pin",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const servo = b.add("sg90");
+      b.wire([servo, "signal"], [esp, "gpio35"]);
+    }),
+  },
+  {
+    name: "two driver inputs on one input-only pin",
+    rule: "pin-capability",
+    says: "Move the wires to pins that can send signals",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("l298n");
+      b.wire([drv, "in1"], [esp, "gpio34"]);
+      b.wire([drv, "in2"], [esp, "gpio34"]);
+    }),
+  },
+  {
+    name: "a digital output on the Nano's A6",
+    rule: "pin-capability",
+    says: "is an analog input only",
+    build: make((b) => {
+      const nano = b.add("arduino-nano");
+      const hc = b.add("hc-sr04");
+      b.wire([hc, "echo"], [nano, "a6"]);
+    }),
+  },
+  {
+    name: "two digital signals on the Nano's A6",
+    rule: "pin-capability",
+    says: "Move the wires to digital pins",
+    build: make((b) => {
+      const nano = b.add("arduino-nano");
+      const hc = b.add("hc-sr04");
+      const drv = b.add("l298n");
+      b.wire([hc, "echo"], [nano, "a6"]);
+      b.wire([drv, "in1"], [nano, "a6"]);
+    }),
+  },
+  {
+    name: "an IMU's SDA on a pin that isn't I²C",
+    rule: "pin-capability",
+    says: "which isn't an I²C pin",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const imu = b.add("mpu6050-gy521");
+      b.wire([imu, "sda"], [uno, "d2"]);
+    }),
+  },
+  {
+    name: "a servo on a pin without PWM",
+    rule: "pin-capability",
+    says: "which isn't a PWM pin",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const servo = b.add("sg90");
+      b.wire([servo, "signal"], [uno, "d4"]);
+    }),
+  },
+
+  // Rule 9: plug-fit.
+  {
+    name: "a Pi camera on an X3: the adapter between them",
+    rule: "plug-fit",
+    says: "Put the RDK X3 Camera Adapter between them.",
+    build: make((b) => {
+      const x3 = b.add("rdk-x3");
+      const cam = b.add("pi-camera-module-3");
+      b.cable([cam, "cam"], [x3, "cam"]);
+    }),
+  },
+  {
+    name: "a Pi camera on an X3 with the only adapter in use: another one",
+    rule: "plug-fit",
+    says: "Put another RDK X3 Camera Adapter between them.",
+    build: make((b) => {
+      const x3 = b.add("rdk-x3");
+      const cam = b.add("pi-camera-module-3");
+      b.cable([cam, "cam"], [x3, "cam"]);
+      const used = b.add("rdk-x3-camera-adapter");
+      const other = b.add("rdk-x3");
+      b.cable([used, "csi24"], [other, "cam"]);
+    }),
+  },
+  {
+    name: "a Pi camera on an X3 with a renamed adapter free: by its name",
+    rule: "plug-fit",
+    says: "Put Left adapter between them.",
+    build: make((b) => {
+      const x3 = b.add("rdk-x3");
+      const cam = b.add("pi-camera-module-3");
+      const adapter = b.add("rdk-x3-camera-adapter");
+      b.rename(adapter, "Left adapter");
+      b.cable([cam, "cam"], [x3, "cam"]);
+    }),
+  },
+  {
+    name: "an X3 camera on the X3 Module's 15-pin socket: its free 24-pin one",
+    rule: "plug-fit",
+    says: "instead, like RDK X3 Module's CAM1",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module");
+      const cam = b.add("rdk-x3-camera-rs800w");
+      b.cable([cam, "cam"], [mod, "cam0"]);
+    }),
+  },
+  {
+    name: "a D457 on a Pi 5: a GMSL socket the catalog has",
+    rule: "plug-fit",
+    says: "can't connect to a",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5");
+      const cam = b.add("realsense-d457");
+      b.cable([cam, "gmsl"], [pi, "cam0"]);
+    }),
+  },
+  {
+    name: "two D457s cabled together",
+    rule: "plug-fit",
+    says: "No cable joins two FAKRA connectors",
+    build: make((b) => {
+      const one = b.add("realsense-d457");
+      const two = b.add("realsense-d457");
+      b.cable([one, "gmsl"], [two, "gmsl"]);
+    }),
+  },
+  {
+    name: "an S100's DC jack on a Pi 5's USB-C: a supply into the jack",
+    rule: "plug-fit",
+    says: "Plug a power supply, such as the 12 V Power Supply, into RDK S100's DC jack instead.",
+    build: make((b) => {
+      const s100 = b.add("rdk-s100");
+      const pi = b.add("raspberry-pi-5");
+      b.cable([s100, "jack"], [pi, "usb"]);
+    }),
+  },
+  {
+    name: "a Pi 5's camera socket on an S100's DC jack: the one on the camera",
+    rule: "plug-fit",
+    says: "the one on the Raspberry Pi Camera Module 3",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5");
+      const s100 = b.add("rdk-s100");
+      b.cable([pi, "cam0"], [s100, "jack"]);
+    }),
+  },
+  {
+    name: "two boards' power sockets cabled together",
+    rule: "plug-fit",
+    says: "are both power inputs",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5");
+      const x5 = b.add("rdk-x5");
+      b.cable([pi, "usb"], [x5, "usb"]);
+    }),
+  },
+  {
+    name: "an adapter on the X3 Module: the camera straight into its socket",
+    rule: "plug-fit",
+    says: "straight into RDK X3 Module's CAM0",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module");
+      const cam = b.add("pi-camera-module-3");
+      const adapter = b.add("rdk-x3-camera-adapter");
+      b.cable([cam, "cam"], [adapter, "csi15"]);
+      b.cable([adapter, "csi24"], [mod, "cam1"]);
+    }),
+  },
+  {
+    name: "a camera on a board it isn't made for: pick one that is",
+    rule: "plug-fit",
+    says: "pick a camera made for Other board",
+    testParts: [TEST_BOARD, TEST_CAMERA, TEST_OTHER_BOARD],
+    build: make((b) => {
+      const other = b.add("test-other-board");
+      const cam = b.add("test-camera");
+      b.cable([cam, "cam"], [other, "cam"]);
     }),
   },
 ];

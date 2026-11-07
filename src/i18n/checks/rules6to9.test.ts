@@ -1,0 +1,235 @@
+// Chinese warnings for rules 6–9 (outputs fighting, unfinished, pin
+// capability, plug fit). As for rules 1–5: every Chinese message is called
+// directly with sample values, then the rule fixtures check the wiring end to
+// end in both languages. The end-to-end pass runs over every fixture and
+// every rule, since a rule 1–5 fixture can raise a rule 6–9 warning too.
+
+import { afterEach, describe, expect, it } from "vitest";
+import type { RuleId } from "../../checks/types";
+import { setTestParts } from "../../parts/catalog";
+import { partText } from "../partText";
+import { RULE_FIXTURES } from "./fixtures";
+import { checkFixture, checkModule, type Cases } from "./messageTests";
+import { outputsFightingMessages } from "./outputsFighting";
+import { pinCapabilityMessages } from "./pinCapability";
+import { plugFitMessages } from "./plugFit";
+import { sharedMessages } from "./shared";
+import { unfinishedMessages } from "./unfinished";
+
+const P = sharedMessages.zh.possessive;
+const UNO = "Arduino Uno R3";
+const ESP = "ESP32 DevKitC";
+const HC = "HC-SR04 ultrasonic sensor";
+const HC2 = "HC-SR04 ultrasonic sensor 2";
+const LD19 = "LD19 LiDAR";
+const ADAPTER = "Bus Servo Adapter (A)";
+const MOD = "RDK X3 Module";
+const S100 = "RDK S100";
+const fig = (value: number, estimate = false) => ({ value, estimate });
+
+// Part text in Chinese, as the rules pass it in.
+const CAM = partText("zh", "pi-camera-module-3").port("cam");
+const GMSL = partText("zh", "realsense-d457").port("gmsl");
+const PI_USB = partText("zh", "raspberry-pi-5").port("usb");
+const X5_USB = partText("zh", "rdk-x5").port("usb");
+const JACK = partText("zh", "rdk-s100").port("jack");
+const BUS1 = partText("zh", "sts3215").port("bus1");
+const BUS2 = partText("zh", "sts3215").port("bus2");
+const USB_ON = partText("zh", "arduino-uno-r3").setting("usb").label;
+const EN_JUMPERS = partText("zh", "l298n").setting("enJumpers").label;
+const SW6 = partText("zh", "rdk-s100").setting("sw").label;
+const SW6_I2C = partText("zh", "rdk-s100").option("sw", "i2c");
+const SW6_UART = partText("zh", "rdk-s100").option("sw", "uart");
+const JUMPER = partText("zh", "bus-servo-adapter").setting("jumper").label;
+const JUMPER_A = partText("zh", "bus-servo-adapter").option("jumper", "a");
+const DC_TODO = partText("zh", "bus-servo-adapter").todoFix("dc-plus")!;
+
+const fightingCases: Cases<typeof outputsFightingMessages.zh> = {
+  what: [[[P(HC, "Echo"), P(HC2, "Echo")]], [[P(HC, "Echo"), P(HC2, "Echo"), P("HC-SR04 ultrasonic sensor 3", "Echo")]]],
+  why: "text",
+  moveFix: [[P(HC2, "Echo"), "IO34", ESP]],
+  fix: "text",
+};
+
+const zhU = unfinishedMessages.zh;
+const STEP_FEED = zhU.step("feed", ["VCC"]);
+const STEP_GND = zhU.step("ground", ["GND"]);
+const WIRE_BATTERY = zhU.wireBattery(["5V", "VIN"]);
+
+const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
+  portWhat: [["RDK X5 PoE Module", "PoE"], ["Raspberry Pi Camera Module 3", CAM]],
+  portWhy: [["RDK X5 PoE Module", "PoE"]],
+  portMadeFor: [["PoE", "RDK X5", "PoE header"], [CAM, "RDK X5", "22-pin CSI camera connector"]],
+  portInto: [[CAM, ["Raspberry Pi 5", "RDK X5", "RDK X3 Module"]], [GMSL, ["RDK S100 Camera Expansion Board"]]],
+  intoPort: [["15PIN", ["Raspberry Pi Camera Module 3"]]],
+  portType: [[CAM, "15-pin CSI camera connector"]],
+  noPower: [[UNO]],
+  noPowerNeeds: [[HC, ["Trig", "Echo"]]],
+  needs: [[HC, ["GND"]], [HC, ["VCC", "GND", "Trig", "Echo"]]],
+  pinsWhy: [[HC, true], [HC, false]],
+  powerWhy: [[UNO]],
+  step: [
+    { args: ["feed", ["VCC"]], absent: ["feed"] },
+    { args: ["out", ["+5V"]], absent: ["out"] },
+    { args: ["out", ["OUT+", "+5V"]], absent: ["out"] },
+    { args: ["ground", ["GND"]], absent: ["ground"] },
+    { args: ["signal", ["Trig", "Echo"]], absent: ["signal"] },
+    { args: ["motorIn", ["M+", "M−"]], absent: ["motorIn"] },
+    { args: ["motorOut", ["OUT1"]], absent: ["motorOut"] },
+  ],
+  restStep: [[["XDA", "XCL"]]],
+  wiring: [
+    [[STEP_FEED, STEP_GND], []],
+    [[STEP_GND], [DC_TODO]],
+    { args: [[], [DC_TODO]], same: true },
+  ],
+  pinsSlot: [[["DC+", "DC−"]], { args: [["DC−"]], same: true }],
+  powerFirst: [[UNO, "VCC"], [ADAPTER, BUS1]],
+  connectFirst: [["RDK X3 Camera Adapter", "24PIN", CAM]],
+  plugMade: [["12 V Power Supply", JACK]],
+  plugBarrel: [[12, "6.0 × 2.5 mm", JACK]],
+  plugGeneric: [["USB-C", "RDK X5 Power Adapter", PI_USB]],
+  turnOn: [[USB_ON, true], [USB_ON, false]],
+  wireFrom: [[P("RDK X5 PoE Module", "5V"), "5V (pin 2)"]],
+  wireBattery: [[["5V", "VIN"]], [["VCC"]]],
+  wireSupplies: [
+    [[{ label: "DC+", min: fig(12), max: fig(20) }]],
+    [[{ label: "DC+", min: fig(11.4, true), max: fig(12.6, true) }, { label: "5V (pin 2)", min: fig(4.8, true), max: fig(5.2, true) }]],
+  ],
+  orBoardPin: [[WIRE_BATTERY]],
+  ways: [[[zhU.plugMade("12 V Power Supply", JACK), zhU.turnOn(USB_ON, true), WIRE_BATTERY]], [[WIRE_BATTERY]]],
+  plugSupply: [[[PI_USB]], [[BUS1, BUS2]]],
+  plugIntoBoard: [[[CAM], ["15-pin CSI camera connector"]]],
+  plugIntoParts: [[[GMSL], ["RDK S100 Camera Expansion Board"]]],
+  plugIntoAny: [[[BUS1, BUS2], [ADAPTER], ["STS3215 bus servo"]], [[BUS1], [ADAPTER], []]],
+};
+
+const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
+  move: [
+    { args: [{ kind: "cap", cap: "pwm" }, ["D3", "D5", "D6"], false], absent: ["cap", "pwm"] },
+    { args: [{ kind: "cap", cap: "uart-rx" }, ["UART_RXD (pin 10)"], false], absent: ["cap", "uart-rx"] },
+    { args: [{ kind: "caps", caps: ["pwm", "uart-tx"], many: true }, ["IO4", "IO13"], true], absent: ["caps", "pwm", "uart-tx"] },
+    { args: [{ kind: "caps", caps: ["pwm", "uart-tx"] }, ["IO4"], false], absent: ["caps", "pwm", "uart-tx"] },
+    { args: [{ kind: "send", many: true }, ["IO4", "IO13", "IO14"], true], absent: ["send"] },
+    { args: [{ kind: "send" }, ["IO4"], false], absent: ["send"] },
+    { args: [{ kind: "free" }, ["D2"], false], absent: ["free"] },
+    { args: [{ kind: "digital" }, ["A0", "D4"], true], absent: ["digital"] },
+    { args: [{ kind: "digital", many: true }, ["A0", "D4"], true], absent: ["digital"] },
+  ],
+  moveNone: [{ args: [{ kind: "cap", cap: "pwm" }, UNO], absent: ["cap", "pwm"] }],
+  moveTo: [["5V"]],
+  removeWire: "text",
+  i2cFix: [[["SDA → A4", "SCL → A5"], UNO]],
+  noI2c: [[UNO]],
+  jumperWhat: [[P("L298N motor driver", "ENA"), P(UNO, "D9"), "ENA"]],
+  jumperWhy: [["ENA", "D9"]],
+  jumperFix: [["ENA", EN_JUMPERS, "D9"], ["ENA", undefined, "D9"]],
+  switchedWhat: [["UART2_RX (pin 10, off)", S100, SW6, SW6_I2C]],
+  switchedWhy: [[S100, P(LD19, "Tx")], [S100, undefined]],
+  switchedFix: [[SW6, SW6_UART, false], [JUMPER, JUMPER_A, true]],
+  reservedWhat: [["CLK (GPIO6)", ESP]],
+  reservedWhy: [[P("SG90 micro servo", "Signal"), ESP], [undefined, UNO]],
+  notCapPin: [{ args: [P(LD19, "Tx"), P("RDK X5", "GPIO17 (pin 11)"), "uart-rx"], absent: ["uart-rx"] }],
+  noCap: [{ args: [P(ADAPTER, "TX"), P(ESP, "RX (GPIO3)"), "uart-tx"], absent: ["uart-tx"] }],
+  notI2c: [[P("MPU-6050 gyro and accelerometer", "SDA"), P(UNO, "D2")]],
+  i2cWhy: [["MPU-6050 gyro and accelerometer"]],
+  pwmWhy: [["SG90 micro servo", "Signal", "D4"]],
+  needsWhy: [{ args: [ADAPTER, "uart-tx", "TX", "RX (GPIO3)"], absent: ["uart-tx"] }],
+  serialWhy: [[LD19, "Tx", "GPIO17 (pin 11)"]],
+  inputOnlyWhat: [[P(ESP, "IO34"), [P(HC, "Trig")]], [P(ESP, "IO34"), [P("L298N motor driver", "IN1"), P(HC, "Trig")]]],
+  inputOnlyWhy: [["IO34", [HC]], ["IO34", ["L298N motor driver", HC]]],
+  analogWhat: [["A6"]],
+  analogWhy: [["Arduino Nano", "A6", [P(HC, "Echo")]]],
+};
+
+const END_A = P("Raspberry Pi 5", PI_USB);
+const END_B = P("RDK X5", X5_USB);
+
+const plugCases: Cases<typeof plugFitMessages.zh> = {
+  end: [["Raspberry Pi 5", PI_USB]],
+  doesntFitWhat: [[P("Intel RealSense Depth Camera D457", GMSL), P("Raspberry Pi 5", "CAM/DISP 0")]],
+  sameTypeWhy: [["FAKRA connector (C-code, blue)"], ["GMSL mini-Fakra connector"]],
+  typesWhy: [["FAKRA connector (C-code, blue)", "22-pin CSI camera connector"]],
+  plugInstead: [["24-pin CSI camera connector", P(MOD, "CAM1")], ["USB-C port"]],
+  oneOn: [["Raspberry Pi Camera Module 3"]],
+  supplyInstead: [["12 V Power Supply", P(S100, JACK)]],
+  bridge: [["RDK X3 Camera Adapter", true], ["左转接板", false]],
+  bridgeAnother: [["RDK X3 Camera Adapter"]],
+  bothWhat: [[END_A, END_B]],
+  bothWhy: "text",
+  bothFix: [["RDK X5 Power Adapter"], []],
+  notMadeWhat: [["RDK X3 Camera Adapter", MOD]],
+  notMadeWhy: [[["RDK X3"]], [["RDK X5", S100]]],
+  notMadeFix: [["RDK X3", plugFitMessages.zh.straightInto("Raspberry Pi Camera Module 3", P(MOD, "CAM0"))]],
+  straightInto: [["Raspberry Pi Camera Module 3", P(MOD, "CAM0")]],
+  pickMade: [
+    { args: ["adapter", MOD], absent: ["adapter"] },
+    { args: ["camera", MOD], absent: ["camera"] },
+    { args: ["accessory", MOD], absent: ["accessory"] },
+  ],
+};
+
+checkModule("outputs-fighting", outputsFightingMessages.en, outputsFightingMessages.zh, fightingCases);
+checkModule("unfinished", unfinishedMessages.en, unfinishedMessages.zh, unfinishedCases);
+checkModule("pin-capability", pinCapabilityMessages.en, pinCapabilityMessages.zh, pinCases);
+checkModule("plug-fit", plugFitMessages.en, plugFitMessages.zh, plugCases);
+
+describe("Chinese wording for rules 6–9", () => {
+  it("the tutorial's sensor still needs GND, with GND and the part name passed through", () => {
+    expect(zhU.needs(HC, ["GND"])).toBe("HC-SR04 ultrasonic sensor 还需要连接：GND。");
+    expect(zhU.wiring([STEP_GND], [])).toBe("把 GND 连接到 GND 引脚。");
+  });
+
+  it("the wiring fix is one instruction per group, then each part's own to-do", () => {
+    expect(zhU.wiring([STEP_FEED, STEP_GND, zhU.step("signal", ["Trig", "Echo"])], [])).toBe(
+      "把 VCC 连接到电源，把 GND 连接到 GND 引脚，把 Trig 和 Echo 连接到主板引脚。",
+    );
+    expect(zhU.wiring([zhU.step("signal", ["TX", "RX"])], [DC_TODO])).toBe(`把 TX 和 RX 连接到主板引脚。${DC_TODO}`);
+  });
+
+  it("ways to power a part are alternatives, the last after 或者", () => {
+    expect(zhU.ways(["甲", "乙", "丙"])).toBe("甲，乙，或者丙。");
+    expect(zhU.ways(["甲"])).toBe("甲。");
+  });
+
+  it("estimates keep 约, and may keeps 可能", () => {
+    expect(zhU.wireSupplies([{ label: "DC+", min: fig(11.4, true), max: fig(12.6, true) }])).toContain("约 11.4–12.6 V");
+    expect(outputsFightingMessages.zh.why).toContain("可能");
+    expect(pinCapabilityMessages.zh.reservedWhy(undefined, UNO)).toContain("可能会");
+    expect(plugFitMessages.zh.bothWhy).toContain("可能");
+  });
+
+  it("lists use 、 and 和 (或), spaced only next to Latin names", () => {
+    expect(outputsFightingMessages.zh.what([P(HC, "Echo"), P(HC2, "Echo")])).toBe(
+      "HC-SR04 ultrasonic sensor 的 Echo 和 HC-SR04 ultrasonic sensor 2 的 Echo 都是输出，却被连在了一起。",
+    );
+    expect(zhU.wireBattery(["5V", "VIN"])).toBe("把 5V 或 VIN 连接到电池或稳压器");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The rule fixtures, end to end.
+
+const RULES_6_TO_9: RuleId[] = ["outputs-fighting", "unfinished", "pin-capability", "plug-fit"];
+const ALL_RULES: RuleId[] = [
+  "motor-on-pin",
+  "voltage-mismatch",
+  "power-wrong-place",
+  "too-much-current",
+  "missing-ground",
+  ...RULES_6_TO_9,
+];
+
+describe("every warning in Chinese, end to end", () => {
+  afterEach(() => setTestParts(null));
+
+  // Every fixture, rules 1–5's too, is checked for every rule's warnings.
+  for (const f of RULE_FIXTURES) {
+    it(`${f.rule}: ${f.name}`, () => checkFixture(f, ALL_RULES));
+  }
+
+  it("covers every rule 6–9", () => {
+    const covered = new Set(RULE_FIXTURES.map((f) => f.rule));
+    for (const r of RULES_6_TO_9) expect(covered.has(r), r).toBe(true);
+  });
+});

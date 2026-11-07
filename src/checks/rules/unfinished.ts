@@ -4,6 +4,12 @@
 // count. Only parts with powersPart pins or required power-in pins need power
 // (R18).
 
+import { pick } from "../../i18n/lang";
+import { partText } from "../../i18n/partText";
+import {
+  unfinishedMessages,
+  type WireGroup,
+} from "../../i18n/checks/unfinished";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";
 import {
   PORT_TYPE_LABEL,
@@ -17,48 +23,33 @@ import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  article,
   batteriesFor,
   emptyRequiredPort,
   fits,
-  joinList,
   labelOn,
   partName,
   pinsOfPart,
   placedSupplies,
   portRole,
-  range,
   socketsFor,
+  textOf,
   tieGroup,
   tieName,
   tieWired,
-  volts,
   warningId,
 } from "./shared";
 
-// Listing order and the fix's wording, by pin kind.
-const GROUPS: { kinds: PinKind[]; one: string; many?: string }[] = [
-  {
-    kinds: ["power-in", "power-rail"],
-    one: "to a power source",
-  },
-  {
-    kinds: ["power-out"],
-    one: "to the parts it powers",
-    many: "to the parts they power",
-  },
-  { kinds: ["ground"], one: "to a GND pin", many: "to GND pins" },
-  {
-    kinds: ["io", "input", "output", "shifted"],
-    one: "to a board pin",
-    many: "to board pins",
-  },
-  {
-    kinds: ["motor-in"],
-    one: "to a motor driver's output",
-    many: "to a motor driver's outputs",
-  },
-  { kinds: ["motor-out"], one: "to a motor" },
+const msgs = (ctx: RuleContext) => pick(unfinishedMessages, ctx.lang);
+
+// Listing order, by pin kind; the fix's wording for each group is in the
+// messages.
+const GROUPS: { kinds: PinKind[]; key: WireGroup }[] = [
+  { kinds: ["power-in", "power-rail"], key: "feed" },
+  { kinds: ["power-out"], key: "out" },
+  { kinds: ["ground"], key: "ground" },
+  { kinds: ["io", "input", "output", "shifted"], key: "signal" },
+  { kinds: ["motor-in"], key: "motorIn" },
+  { kinds: ["motor-out"], key: "motorOut" },
 ];
 const groupOf = (p: PinDef) => {
   const i = GROUPS.findIndex((g) => g.kinds.includes(p.kind));
@@ -70,30 +61,37 @@ const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
  * "Wire VCC to a power source, GND to a GND pin and Trig and Echo to board
  * pins." A pin with its own `todoFix` gives that sentence instead, after the
  * generic steps, once per distinct text; "{pins}" in it names the missing
- * pins that share it ("DC−" when DC+ is already wired).
+ * pins that share it ("DC−" when DC+ is already wired). The texts are told
+ * apart by the part data's English, and each is said in the context's
+ * language.
  */
-function wiringFix(missing: PinDef[]): string {
+function wiringFix(
+  ctx: RuleContext,
+  partId: string,
+  missing: PinDef[],
+): string {
+  const m = msgs(ctx);
   const generic = missing.filter((p) => !p.todoFix);
   const own = [...new Set(missing.flatMap((p) => p.todoFix ?? []))].map(
-    (text) =>
-      text.replace(
-        "{pins}",
-        joinList(missing.filter((p) => p.todoFix === text).map((p) => p.label)),
-      ),
+    (text) => {
+      const sharing = missing.filter((p) => p.todoFix === text);
+      // The translation is for the part data's text; a text it doesn't
+      // know (another settings variant) is given as the pin has it.
+      const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
+      const known = partText("en", type).todoFix(sharing[0].id) === text;
+      const said =
+        (known && textOf(ctx, partId).todoFix(sharing[0].id)) || text;
+      return said.replace("{pins}", m.pinsSlot(sharing.map((p) => p.label)));
+    },
   );
   const steps: string[] = [];
   GROUPS.forEach((g, i) => {
     const labels = generic.filter((p) => groupOf(p) === i).map((p) => p.label);
-    if (labels.length)
-      steps.push(
-        `${joinList(labels)} ${labels.length > 1 ? (g.many ?? g.one) : g.one}`,
-      );
+    if (labels.length) steps.push(m.step(g.key, labels));
   });
   const rest = generic.filter((p) => groupOf(p) === GROUPS.length);
-  if (rest.length) steps.push(joinList(rest.map((p) => p.label)));
-  return [...(steps.length ? [`Wire ${joinList(steps)}.`] : []), ...own].join(
-    " ",
-  );
+  if (rest.length) steps.push(m.restStep(rest.map((p) => p.label)));
+  return m.wiring(steps, own);
 }
 
 const cabled = (ctx: RuleContext, partId: string, portId: string) =>
@@ -115,6 +113,7 @@ function plugInFix(
   const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
   const def = getPart(type);
   const pins = pinsOfPart(ctx, partId);
+  const m = msgs(ctx);
   for (const port of def?.ports ?? []) {
     if (cabled(ctx, partId, port.id)) continue;
     if (!takesPower(pins, def?.ties, port.id)) continue;
@@ -149,11 +148,8 @@ function plugInFix(
         }));
     });
     const made = plugs.find(({ q }) => q.madeFor?.includes(type));
-    if (made)
-      return {
-        text: `plug ${article(made.s.name)} into its ${port.label}`,
-        generic: false,
-      };
+    const its = textOf(ctx, partId).port(port.id);
+    if (made) return { text: m.plugMade(made.s.name, its), generic: false };
     if (plugs.length) {
       const [{ s, out }] = plugs;
       // A barrel jack is the board's side: the supply has "a 12 V supply with
@@ -161,15 +157,12 @@ function plugInFix(
       const barrel = /^(.+?) DC barrel jack$/.exec(PORT_TYPE_LABEL[port.type]);
       if (barrel && out.volts)
         return {
-          text: `plug a ${volts(out.volts.value)} V supply with a ${barrel[1]} plug into its ${port.label}`,
+          text: m.plugBarrel(out.volts.value, barrel[1], its),
           generic: true,
         };
       // Every port type's label takes "a"; "USB-C port" reads "USB-C".
       const kind = PORT_TYPE_LABEL[port.type].replace(/ port$/, "");
-      return {
-        text: `plug a ${kind} power supply such as the ${s.name} into its ${port.label}`,
-        generic: true,
-      };
+      return { text: m.plugGeneric(kind, s.name, its), generic: true };
     }
   }
   return undefined;
@@ -217,6 +210,7 @@ function powerFix(
 ): { text: string; estimate: boolean } {
   const placed = ctx.design.parts.find((p) => p.id === partId)!;
   const def = getPart(placed.type);
+  const m = msgs(ctx);
   // Fed by a part that has no power itself: power that part first.
   for (const f of feeds) {
     const net = netOfPin.get(pinKey({ part: partId, pin: f.id }));
@@ -228,7 +222,7 @@ function powerFix(
     );
     if (supplier)
       return {
-        text: `Power ${partName(ctx, supplier.ref.part)} first, since ${f.label} gets its power from it.`,
+        text: m.powerFirst(partName(ctx, supplier.ref.part), f.label),
         estimate: false,
       };
   }
@@ -242,10 +236,6 @@ function powerFix(
       return true;
     })
     .map((p) => ({ ...p, label: tieName(ctx, partId, p.id) ?? p.label }));
-  const labels = joinList(
-    named.map((p) => p.label),
-    "or",
-  );
   const setting = def?.settings?.find((s) => s.id === def.poweredBySetting);
   const plugIn = plugInFix(ctx, partId);
   let wire: string | undefined;
@@ -268,39 +258,41 @@ function powerFix(
         (c.def.maxCurrentMa?.value ?? 0) >= (x.drawMa?.value ?? 0),
     );
     if (!f) continue;
-    wire = `wire ${labelOn(ctx, c.part, c.def.label)} to ${f.label}`;
+    wire = m.wireFrom(labelOn(ctx, c.part, c.def.label), f.label);
     break;
   }
   if (!wire) {
     const ranged = named.filter((f) => f.minInVolts || f.maxInVolts);
     if (ranged.length < named.length || ranged.some(wireable))
-      wire = `wire ${labels} to a battery or regulator`;
+      wire = m.wireBattery(named.map((p) => p.label));
     else {
-      const each = named.map(
-        (f) => `${f.label} to a supply of ${range(f.minInVolts, f.maxInVolts)}`,
+      wire = m.wireSupplies(
+        named.map((f) => ({
+          label: f.label,
+          min: f.minInVolts,
+          max: f.maxInVolts,
+        })),
       );
-      wire = `wire ${joinList(each, "or")}`;
       estimate = named.some(
         (f) => f.minInVolts?.estimate || f.maxInVolts?.estimate,
       );
     }
-    if (!setting) wire += ", or to a board pin that has power";
+    if (!setting) wire = m.orBoardPin(wire);
   }
   // The longer "such as" lead drops "in its settings" (160-char copy).
   const ways = [
     ...(plugIn ? [plugIn.text] : []),
     ...(setting
       ? [
-          `turn on “${setting.label}”${plugIn?.generic ? "" : " in its settings"}`,
+          m.turnOn(
+            textOf(ctx, partId).setting(setting.id).label,
+            !plugIn?.generic,
+          ),
         ]
       : []),
     wire,
   ];
-  const text =
-    ways.length > 1
-      ? `${ways.slice(0, -1).join(", ")}, or ${ways[ways.length - 1]}.`
-      : `${ways[0]}.`;
-  return { text: text[0].toUpperCase() + text.slice(1), estimate };
+  return { text: m.ways(ways), estimate };
 }
 
 /**
@@ -331,25 +323,28 @@ function suppliersThrough(
  * any is one; a side that gives power (an adapter's camera side) takes the
  * other part's plug. With none, the socket type.
  */
-function portFix(type: string, port: PortDef): string {
+function portFix(ctx: RuleContext, type: string, port: PortDef): string {
+  const m = msgs(ctx);
+  const label = partText(ctx.lang, type).port(port.id);
   const to = socketsFor(type, port);
   if (port.worksWith && to.length)
-    return `Plug ${port.label} into ${article(to[0].def.name)}'s ${PORT_TYPE_LABEL[to[0].port.type]}.`;
+    return m.portMadeFor(
+      label,
+      to[0].def.name,
+      PORT_TYPE_LABEL[to[0].port.type],
+    );
   if (to.length) {
     const boards = to.filter((x) => x.def.category === "Boards");
-    const names = joinList(
-      [...new Set((boards.length ? boards : to).map((x) => x.def.name))].map(
-        article,
-      ),
-      "or",
-    );
+    const names = [
+      ...new Set((boards.length ? boards : to).map((x) => x.def.name)),
+    ];
     const own = getPart(type);
     const role = own && portRole(own, port.id);
     return role?.gives && !role.takes
-      ? `Plug ${names} into ${port.label}.`
-      : `Plug ${port.label} into ${names}.`;
+      ? m.intoPort(label, names)
+      : m.portInto(label, names);
   }
-  return `Plug ${port.label} into a ${PORT_TYPE_LABEL[port.type]}.`;
+  return m.portType(label, PORT_TYPE_LABEL[port.type]);
 }
 
 /**
@@ -372,7 +367,8 @@ function portPowerFix(
   portsToPlug: string[],
   portDefs: PortDef[],
 ): string {
-  const label = (id: string) => portDefs.find((q) => q.id === id)!.label;
+  const m = msgs(ctx);
+  const label = (id: string) => textOf(ctx, partId).port(id);
   const plugged = (id: string) =>
     ctx.design.cables.some((c) =>
       [c.a, c.b].some((e) => e.part === partId && e.port === id),
@@ -392,7 +388,11 @@ function portPowerFix(
       const empty = emptyRequiredPort(ctx, placedId);
       return (
         empty &&
-        `Connect ${partName(ctx, placedId)}'s ${empty.label} first, since ${label(f.port!.id)} gets its power through it.`
+        m.connectFirst(
+          partName(ctx, placedId),
+          textOf(ctx, placedId).port(empty.id),
+          label(f.port!.id),
+        )
       );
     };
     if (feed) {
@@ -402,8 +402,7 @@ function portPowerFix(
           ? connect(feed.ref.part)
           : undefined;
       return (
-        first ||
-        `Power ${partName(ctx, feed.ref.part)} first, since ${label(f.port!.id)} gets its power from it.`
+        first || m.powerFirst(partName(ctx, feed.ref.part), label(f.port!.id))
       );
     }
     for (const p of others) {
@@ -416,37 +415,36 @@ function portPowerFix(
     (id) => portDefs.find((q) => q.id === id)!.type,
   );
   const suppliers = suppliersThrough(types);
-  const ports = joinList(portsToPlug.map(label), "or");
+  const ports = portsToPlug.map(label);
   if (suppliers.some((s) => s.def.category === "Power"))
-    return `Plug a power supply into ${ports}.`;
+    return m.plugSupply(ports);
   // Given through a socket of the port's own type: a board's. Only through a
   // cable to another type (the D457's FAKRA to the camera board's
   // mini-FAKRA): the parts that give it.
   if (suppliers.some((s) => types.includes(s.port.type)))
-    return `Plug ${ports} into a board's ${joinList(
+    return m.plugIntoBoard(
+      ports,
       [...new Set(types)].map((t) => PORT_TYPE_LABEL[t]),
-      "or",
-    )}.`;
+    );
   if (suppliers.length)
-    return `Plug ${ports} into ${joinList(
-      suppliers.map((s) => article(s.def.name)),
-      "or",
-    )}.`;
+    return m.plugIntoParts(
+      ports,
+      suppliers.map((s) => s.def.name),
+    );
   const free = portsToPlug.filter((id) => !plugged(id));
   const own = ctx.design.parts.find((p) => p.id === partId)!.type;
   const withSocket = allParts().filter((def) =>
     (def.ports ?? []).some((q) => types.some((t) => cableTypeFor(t, q.type))),
   );
-  const into = [
-    ...withSocket.filter((d) => d.id !== own).map((d) => article(d.name)),
-    ...withSocket
-      .filter((d) => d.id === own)
-      .map((d) => `the free socket of ${article(d.name)} that has power`),
-  ];
-  return `Plug ${joinList((free.length ? free : portsToPlug).map(label), "or")} ${into.map((x) => `into ${x}`).join(", or ")}.`;
+  return m.plugIntoAny(
+    (free.length ? free : portsToPlug).map(label),
+    withSocket.filter((d) => d.id !== own).map((d) => d.name),
+    withSocket.filter((d) => d.id === own).map((d) => d.name),
+  );
 }
 
 export const unfinished: Rule = (ctx) => {
+  const m = msgs(ctx);
   const netOfPin = new Map<string, Net>();
   for (const n of ctx.nets)
     for (const p of n.pins) netOfPin.set(pinKey(p.ref), n);
@@ -461,13 +459,14 @@ export const unfinished: Rule = (ctx) => {
       );
       if (plugged) continue;
       const name = partName(ctx, part.id);
+      const label = textOf(ctx, part.id).port(port.id);
       out.push({
         id: warningId("unfinished", [part.id, port.id]),
         rule: "unfinished",
         severity: "todo",
-        what: `${name} ${port.label} isn't connected yet.`,
-        why: `${name} won't work until a cable is plugged into ${port.label}.`,
-        fix: portFix(part.type, port),
+        what: m.portWhat(name, label),
+        why: m.portWhy(name, label),
+        fix: portFix(ctx, part.type, port),
         parts: [part.id],
         wires: [],
         estimate: false,
@@ -515,21 +514,21 @@ export const unfinished: Rule = (ctx) => {
     if (!missing.length && !noPower) continue;
 
     const name = partName(ctx, part.id);
-    const labels = missing.map((p) => p.label).join(", ");
+    const labels = missing.map((p) => p.label);
     const what = !missing.length
-      ? `${name} has no power.`
+      ? m.noPower(name)
       : noPower
-        ? `${name} has no power and still needs: ${labels}.`
-        : `${name} still needs: ${labels}.`;
+        ? m.noPowerNeeds(name, labels)
+        : m.needs(name, labels);
     const why = missing.length
-      ? `${name} won't work until ${missing.length > 1 ? "these pins are" : "this pin is"} connected.`
-      : `${name} won't run until it gets power.`;
+      ? m.pinsWhy(name, missing.length > 1)
+      : m.powerWhy(name);
     const power =
       !missing.length && feeds.length
         ? powerFix(ctx, netOfPin, part.id, feeds)
         : undefined;
     const fix = missing.length
-      ? wiringFix(missing)
+      ? wiringFix(ctx, part.id, missing)
       : power
         ? power.text
         : portPowerFix(

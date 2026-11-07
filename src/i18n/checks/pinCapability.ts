@@ -1,0 +1,223 @@
+// Rule 8's words (a board pin that can't do what a part needs, a jumper
+// still fitted, a pin the board keeps for itself), per language. English is
+// moved verbatim from src/checks/rules/pinCapability.ts. Setting and option
+// labels arrive already in the language; whether a setting is a jumper is
+// decided by the rule from the part data.
+
+import type { Capability } from "../../parts/types";
+import type { Lang } from "../lang";
+import { cn, joinList, sharedMessages } from "./shared";
+
+const zhs = sharedMessages.zh;
+
+/**
+ * The kind of pin a wire should move to: one with a capability ("a PWM
+ * pin"), several ("a pin that can do PWM and serial TX"), any that can send
+ * signals, a free signal pin, or a digital pin. `many`: the wires and pins
+ * are several.
+ */
+export type PinWant =
+  | { kind: "cap"; cap: Capability; many?: boolean }
+  | { kind: "caps"; caps: Capability[]; many?: boolean }
+  | { kind: "send"; many?: boolean }
+  | { kind: "free"; many?: boolean }
+  | { kind: "digital"; many?: boolean };
+
+export interface PinCapabilityMessages {
+  /** "Move the wire to a PWM pin: D3, D5 or D6." `more`: others were left out. */
+  move(want: PinWant, labels: string[], more: boolean): string;
+  /** No free pin of that kind on the board. */
+  moveNone(want: PinWant, board: string): string;
+  /** A supply or feed pin on the same board. */
+  moveTo(label: string): string;
+  removeWire: string;
+  /** "Wire SDA → A4 and SCL → A5, the I²C pins on Arduino Uno R3." */
+  i2cFix(steps: string[], board: string): string;
+  noI2c(board: string): string;
+
+  // The L298N's enable jumper.
+  jumperWhat(input: string, driver: string, en: string): string;
+  jumperWhy(en: string, driver: string): string;
+  /** `setting`: the jumper setting's label, when the part has it. */
+  jumperFix(en: string, setting: string | undefined, driver: string): string;
+
+  // A pin a setting leaves unconnected (a switch lever, a jumper).
+  switchedWhat(label: string, board: string, setting: string, current: string): string;
+  switchedWhy(board: string, other: string | undefined): string;
+  switchedFix(setting: string, enable: string, jumper: boolean): string;
+
+  // A pin the board keeps for itself.
+  reservedWhat(label: string, board: string): string;
+  reservedWhy(other: string | undefined, board: string): string;
+
+  // A part's pin on a board pin that lacks what it needs.
+  /** "…, which isn't a serial RX pin." */
+  notCapPin(pin: string, io: string, cap: Capability): string;
+  /** "…, which has no serial TX." */
+  noCap(pin: string, io: string, cap: Capability): string;
+  notI2c(pin: string, io: string): string;
+  i2cWhy(part: string): string;
+  pwmWhy(part: string, pin: string, label: string): string;
+  needsWhy(part: string, cap: Capability, pin: string, label: string): string;
+  serialWhy(part: string, pin: string, label: string): string;
+
+  // An input-only pin, and an analog-only pin.
+  inputOnlyWhat(io: string, inputs: string[]): string;
+  inputOnlyWhy(label: string, parts: string[]): string;
+  analogWhat(label: string): string;
+  analogWhy(board: string, label: string, pins: string[]): string;
+}
+
+const CAP_NAME: Record<Capability, string> = {
+  out: "output",
+  pwm: "PWM",
+  analog: "analog input",
+  "i2c-sda": "I²C SDA",
+  "i2c-scl": "I²C SCL",
+  "uart-tx": "serial TX",
+  "uart-rx": "serial RX",
+};
+
+function kindText(w: PinWant): string {
+  const many = Boolean(w.many);
+  switch (w.kind) {
+    case "cap":
+      return many ? `${CAP_NAME[w.cap]} pins` : `a ${CAP_NAME[w.cap]} pin`;
+    case "caps":
+      return `${many ? "pins that" : "a pin that"} can do ${joinList(w.caps.map((c) => CAP_NAME[c]))}`;
+    case "send":
+      return many ? "pins that can send signals" : "a pin that can send signals";
+    case "free":
+      return "a free signal pin";
+    case "digital":
+      return many ? "digital pins" : "a digital pin";
+  }
+}
+
+const wires = (w: PinWant) => (w.many ? "the wires" : "the wire");
+
+const en: PinCapabilityMessages = {
+  move: (want, labels, more) =>
+    `Move ${wires(want)} to ${kindText(want)}${more ? ", such as" : ":"} ${joinList(labels, "or")}.`,
+  moveNone: (want, board) =>
+    `Move ${wires(want)} to ${kindText(want)}. Every one on ${board} is in use, so free one up first.`,
+  moveTo: (label) => `Move the wire to ${label}.`,
+  removeWire: "Remove this wire.",
+  i2cFix: (steps, board) => `Wire ${joinList(steps)}, the I²C pins on ${board}.`,
+  noI2c: (board) => `${board} has no fixed I²C pins, so use a board that does.`,
+
+  jumperWhat: (input, driver, en) =>
+    `${input} is wired to ${driver}, but the ${en} jumper is still fitted.`,
+  jumperWhy: (en, driver) => `The jumper ties ${en} to 5V, so ${driver} fights it when it goes LOW.`,
+  jumperFix: (en, setting, driver) =>
+    `Remove the ${en} jumper (turn off “${setting ?? "ENA/ENB jumpers fitted"}” in the part's settings) to control speed from ${driver}, or remove this wire.`,
+
+  switchedWhat: (label, board, setting, current) =>
+    `${label} on ${board} isn't connected while “${setting}” is set to “${current}”.`,
+  switchedWhy: (board, other) =>
+    `Signals on this pin never reach ${board}, so ${other ?? "a part wired to it"} can't talk to it.`,
+  switchedFix: (setting, enable, jumper) =>
+    `Set “${setting}” to “${enable}” in the part's settings and ${jumper ? "move the jumper caps" : "slide the switch"} to match, or remove this wire.`,
+
+  reservedWhat: (label, board) =>
+    `${label} on ${board} is used by the board itself (for example flash memory or reset) — don't connect parts to it.`,
+  reservedWhy: (other, board) =>
+    `Wiring ${other ?? "anything"} to it may stop ${board} working properly, or damage it.`,
+
+  notCapPin: (pin, io, cap) => `${pin} is on ${io}, which isn't a ${CAP_NAME[cap]} pin.`,
+  noCap: (pin, io, cap) => `${pin} is on ${io}, which has no ${CAP_NAME[cap]}.`,
+  notI2c: (pin, io) => `${pin} is on ${io}, which isn't an I²C pin.`,
+  i2cWhy: (part) =>
+    `I²C only works on the board's fixed SDA and SCL pins, so ${part} won't respond.`,
+  pwmWhy: (part, pin, label) =>
+    `${part} needs a pulse signal (PWM) on ${pin}, and ${label} can't make one.`,
+  needsWhy: (part, cap, pin, label) =>
+    `${part} needs ${CAP_NAME[cap]} on ${pin}, and ${label} can't provide it.`,
+  serialWhy: (part, pin, label) =>
+    `${part} sends serial data on ${pin}, and ${label} can't receive it.`,
+
+  inputOnlyWhat: (io, inputs) =>
+    `${io} is input-only, so it can't drive ${joinList(inputs)}.`,
+  inputOnlyWhy: (label, parts) =>
+    `${label} can read signals but never send them, so ${joinList(parts)} won't respond.`,
+  analogWhat: (label) =>
+    `${label} is an analog input only, so it can't read or drive a digital signal.`,
+  analogWhy: (board, label, pins) =>
+    `${board} can only measure a voltage on ${label}, so ${joinList(pins)} won't work there.`,
+};
+
+const CAP_ZH: Record<Capability, string> = {
+  out: "输出",
+  pwm: "PWM",
+  analog: "模拟输入",
+  "i2c-sda": "I²C SDA",
+  "i2c-scl": "I²C SCL",
+  "uart-tx": "串口 TX",
+  "uart-rx": "串口 RX",
+};
+
+/** The kind of pin in Chinese ("PWM 引脚", "支持 PWM 和串口 TX 的引脚"); one word for one or several. */
+function zhKind(w: PinWant): string {
+  switch (w.kind) {
+    case "cap":
+      return cn`${CAP_ZH[w.cap]}引脚`;
+    case "caps":
+      return cn`支持${zhs.list(w.caps.map((c) => CAP_ZH[c]))}的引脚`;
+    case "send":
+      return "能发送信号的引脚";
+    case "free":
+      return "空闲的信号引脚";
+    case "digital":
+      return "数字引脚";
+  }
+}
+
+const zhWires = (w: PinWant) => (w.many ? "这些导线" : "这根导线");
+
+const zh: PinCapabilityMessages = {
+  move: (want, labels, more) =>
+    cn`把${zhWires(want)}改接到${zhKind(want)}${more ? "，例如" : "："}${zhs.list(labels, "or")}。`,
+  moveNone: (want, board) =>
+    cn`把${zhWires(want)}改接到${zhKind(want)}。${board}上的这类引脚都已占用，请先空出一个。`,
+  moveTo: (label) => cn`把这根导线改接到${label}。`,
+  removeWire: "删除这根导线。",
+  i2cFix: (steps, board) => cn`连接${zhs.list(steps)}（${board}的 I²C 引脚）。`,
+  noI2c: (board) => cn`${board}没有固定的 I²C 引脚，请换一块有固定 I²C 引脚的主板。`,
+
+  jumperWhat: (input, driver, en) => cn`${input}连接到了${driver}，但${en}的跳线帽还插着。`,
+  jumperWhy: (en, driver) => cn`跳线帽把${en}接到了 5V，所以${driver}输出低电平时会和它冲突。`,
+  jumperFix: (en, setting, driver) =>
+    cn`拔掉${en}的跳线帽（在元件设置中关闭“${setting ?? "已插 ENA/ENB 跳线帽"}”），改由${driver}控制速度；或者删除这根导线。`,
+
+  switchedWhat: (label, board, setting, current) =>
+    cn`“${setting}”设为“${current}”时，${zhs.possessive(board, label)}没有接通。`,
+  switchedWhy: (board, other) =>
+    cn`这个引脚上的信号到不了${board}，所以${other ?? "接在它上面的元件"}无法与它通信。`,
+  switchedFix: (setting, enable, jumper) =>
+    cn`在元件设置中把“${setting}”改为“${enable}”，并相应地${jumper ? "移动跳线帽" : "拨动开关"}；或者删除这根导线。`,
+
+  reservedWhat: (label, board) =>
+    cn`${zhs.possessive(board, label)}由主板自己使用（例如闪存或复位），不要把元件连接到它上面。`,
+  reservedWhy: (other, board) =>
+    cn`把${other ?? "任何东西"}连接到它上面，可能会让${board}无法正常工作，甚至损坏它。`,
+
+  notCapPin: (pin, io, cap) => cn`${pin}接在${io}上，但它不是${CAP_ZH[cap]}引脚。`,
+  noCap: (pin, io, cap) => cn`${pin}接在${io}上，但它没有${CAP_ZH[cap]}功能。`,
+  notI2c: (pin, io) => cn`${pin}接在${io}上，但它不是 I²C 引脚。`,
+  i2cWhy: (part) => cn`I²C 只能用主板固定的 SDA 和 SCL 引脚，所以${part}不会响应。`,
+  pwmWhy: (part, pin, label) =>
+    cn`${part}的${pin}需要脉冲信号（PWM），而${label}产生不了。`,
+  needsWhy: (part, cap, pin, label) =>
+    cn`${part}的${pin}需要${CAP_ZH[cap]}，而${label}提供不了。`,
+  serialWhy: (part, pin, label) =>
+    cn`${part}通过${pin}发送串口数据，而${label}接收不了。`,
+
+  inputOnlyWhat: (io, inputs) => cn`${io}只能输入，所以驱动不了${zhs.list(inputs)}。`,
+  inputOnlyWhy: (label, parts) =>
+    cn`${label}只能读取信号、不能发送信号，所以${zhs.list(parts)}不会响应。`,
+  analogWhat: (label) => cn`${label}只能做模拟输入，所以无法读取或驱动数字信号。`,
+  analogWhy: (board, label, pins) =>
+    cn`${board}在${label}上只能测量电压，所以${zhs.list(pins)}接在那里无法工作。`,
+};
+
+export const pinCapabilityMessages: Record<Lang, PinCapabilityMessages> = { en, zh };
