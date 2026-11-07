@@ -28,7 +28,7 @@ async function pinCentre(page: Page, pin: string) {
 // the hint naming that pin, the second tap adds a wire. An ambiguous tap only
 // zooms in and shows a note, so re-read the pin centre and tap again.
 async function tapPin(page: Page, pin: string, step: "first" | "second", label = "") {
-  const zoomed = page.getByText("Zoomed in — tap the pin you want.").first();
+  const zoomed = page.locator(".wire-hint").getByText("Zoomed in — tap the pin you want.");
   const wires = page.locator("[data-wire]");
   const wiresBefore = await wires.count();
   const done = async () => {
