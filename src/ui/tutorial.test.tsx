@@ -170,7 +170,7 @@ describe("tutorial run", () => {
     expect(card()).not.toHaveTextContent(/Step \d of 6/);
     await click("Finish");
     expect(card()).toBeNull();
-    expect(readTutorial()).toEqual({ answer: "finished" });
+    expect(readTutorial()).toEqual({ answer: "finished", done: ["first-wiring"] });
     expect(screen.getByRole("button", { name: "Tutorial" })).toHaveFocus();
   });
 
@@ -233,6 +233,7 @@ describe("tutorial run", () => {
     const n = listDesigns().length;
     act(() => screen.getByLabelText("Design name").focus());
     await click("Tutorial");
+    await click("First wiring");
     expect(card()).toHaveFocus();
     expect(listDesigns()).toHaveLength(n);
   });
@@ -245,6 +246,7 @@ describe("tutorial run", () => {
     expect(card()).toBeNull();
     expect(readTutorial()).toEqual({ answer: "dismissed" });
     await click("Tutorial");
+    await click("First wiring");
     expect(card()).toHaveTextContent("Step 1 of 6");
     expect(screen.getByLabelText("Design name")).toHaveValue("My first robot 2");
   });

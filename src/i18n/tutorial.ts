@@ -4,6 +4,7 @@
 // interface's own labels, so the two can't drift apart.
 
 import { cn } from "./checks/shared";
+import type { TutorialId } from "../tutorial/defs";
 import type { Lang } from "./lang";
 import { UI } from "./ui";
 
@@ -113,3 +114,25 @@ const zh: TutorialMessages = {
 };
 
 export const tutorialMessages: Record<Lang, TutorialMessages> = { en, zh };
+
+const LIST_TEXT: Record<Lang, Record<TutorialId, { title: string; oneLine: string }>> = {
+  en: {
+    "first-wiring": { title: "First wiring", oneLine: "Place a board and a sensor, wire them, and read a warning." },
+    "drive-motor": { title: "Drive a motor", oneLine: "Run a DC motor from a motor driver, with a battery and a board." },
+    "battery-board": { title: "Power a board from a battery", oneLine: "Feed a board from a battery pack, with USB power off." },
+    servo: { title: "Move a servo", oneLine: "Give a servo its own power and a signal pin that can drive it." },
+    "i2c-sensor": { title: "Read an I²C sensor", oneLine: "Wire a two-wire sensor to the board's data and clock pins." },
+  },
+  zh: {
+    "first-wiring": { title: "第一次接线", oneLine: "放置主板和传感器，连接它们，并读懂一条警告。" },
+    "drive-motor": { title: "驱动电机", oneLine: "用驱动板、电池和主板让一台直流电机转起来。" },
+    "battery-board": { title: "用电池给开发板供电", oneLine: "用电池组给主板供电，并关掉 USB 供电。" },
+    servo: { title: "控制舵机", oneLine: "给舵机单独供电，并接到能驱动它的信号引脚。" },
+    "i2c-sensor": { title: "读取 I²C 传感器", oneLine: "把双线传感器连接到主板的数据和时钟引脚。" },
+  },
+};
+
+/** A tutorial's title and one-liner in the Tutorials list. */
+export function tutorialListText(lang: Lang, id: TutorialId): { title: string; oneLine: string } {
+  return LIST_TEXT[lang][id];
+}

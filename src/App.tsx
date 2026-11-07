@@ -28,6 +28,7 @@ import { useCurrency } from "./ui/useCurrency";
 import { useShop } from "./ui/useShop";
 import { useFlow } from "./ui/useFlow";
 import { TutorialCard } from "./ui/TutorialCard";
+import { TutorialsDialog } from "./ui/TutorialsDialog";
 import { openNewDesign } from "./ui/openNewDesign";
 import { readTutorial } from "./tutorial/memory";
 import { useTutorial } from "./tutorial/useTutorial";
@@ -179,6 +180,7 @@ export default function App({
     boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE, code: "link-legacy" } : null,
   );
   const [designsOpen, setDesignsOpen] = useState(false);
+  const [tutorialsOpen, setTutorialsOpen] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -459,7 +461,10 @@ export default function App({
         }}
         onOpenExport={cancelPending}
         onShare={() => void share()}
-        onTutorial={tour.help}
+        onTutorial={() => {
+          cancelPending();
+          setTutorialsOpen(true);
+        }}
         designsRef={designsBtn}
         zoom={zoom.value}
         zoomSource={zoom.source}
@@ -507,6 +512,13 @@ export default function App({
           setDesignsOpen(false);
           designsBtn.current?.focus();
         }}
+      />
+      <TutorialsDialog
+        open={tutorialsOpen}
+        current={tour.current}
+        done={tour.done}
+        onPick={tour.start}
+        onClose={() => setTutorialsOpen(false)}
       />
       <div className="body">
         <Library
@@ -562,7 +574,7 @@ export default function App({
       </div>
       <TutorialCard
         view={tour.view}
-        onStart={tour.start}
+        onStart={() => tour.start("first-wiring")}
         onNoThanks={tour.noThanks}
         onSkip={() => {
           tour.skip();

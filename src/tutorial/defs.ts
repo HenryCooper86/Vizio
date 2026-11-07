@@ -8,6 +8,9 @@ export type TutorialId =
   | "servo"
   | "i2c-sensor";
 
+/** Every tutorial id, in list order. */
+export const TUTORIAL_IDS: TutorialId[] = ["first-wiring", "drive-motor", "battery-board", "servo", "i2c-sensor"];
+
 /** One end of a pair: `key` is a key of the def's `parts`. */
 export type PinEnd = { key: string; pin: string };
 /**

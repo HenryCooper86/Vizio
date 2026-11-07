@@ -86,6 +86,8 @@ export interface UiMessages {
   notice: { dismiss: string; copyThisLink: string; close: string };
   /** The suffix of a copy's name, and how it is joined to the name. */
   copySuffix: string;
+  /** The Tutorials list opened by Help. */
+  tutorials: { title: string; inProgress: string; done: string; close: string };
   tutorial: {
     region: string;
     close: string;
@@ -329,6 +331,7 @@ const en: UiMessages = {
   banner: { viewing: "You're viewing a shared design.", makeCopy: "Make my own copy" },
   notice: { dismiss: "Dismiss", copyThisLink: "Copy this link", close: "Close" },
   copySuffix: " (copy)",
+  tutorials: { title: "Tutorials", inProgress: "In progress", done: "Done", close: "Close" },
   tutorial: {
     region: "Tutorial",
     close: "Close",
@@ -567,6 +570,7 @@ const zh: UiMessages = {
   banner: { viewing: "你正在查看分享的设计。", makeCopy: "保存为我自己的副本" },
   notice: { dismiss: "关闭", copyThisLink: "复制此链接", close: "关闭" },
   copySuffix: "（副本）",
+  tutorials: { title: "教程", inProgress: "进行中", done: "已完成", close: "关闭" },
   tutorial: {
     region: "教程",
     close: "关闭",

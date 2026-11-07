@@ -5,8 +5,15 @@ import type { NewDesignResult } from "../ui/openNewDesign";
 import type { ErrorCode } from "../design/errors";
 import { useLang } from "../i18n/LangProvider";
 import { refusalCode, refusalMessage } from "../ui/useDesign";
-import { readTutorial, tutorialDesignName, writeTutorial } from "./memory";
-import { tourCopy, tourState, type TourCopy, type TourState } from "./steps";
+import { TUTORIALS, type TutorialId } from "./defs";
+import { readTutorial, runningTutorial, tutorialDesignName, writeTutorial, type TutorialMemory } from "./memory";
+import { stepCopy, stepState, type TourCopy, type TourState } from "./steps";
+
+/** The record to keep when a tutorial ends: the answer and the finished list, nothing running. */
+function ended(m: TutorialMemory, answer: TutorialMemory["answer"] = m.answer, finished?: TutorialId): TutorialMemory {
+  const done = finished && !m.done?.includes(finished) ? [...(m.done ?? []), finished] : m.done;
+  return { ...(answer ? { answer } : {}), ...(done && done.length > 0 ? { done } : {}) };
+}
 
 export type TutorialView =
   | { kind: "off" }
@@ -31,6 +38,9 @@ export function useTutorial(o: Options) {
   const [offer, setOffer] = useState(o.boot.offer);
   // The id of the tutorial's design while the tutorial runs.
   const [running, setRunning] = useState<string | null>(o.boot.resume ? o.design.id : null);
+  // Which tutorial runs in it; an old record without one is the first.
+  const [current, setCurrent] = useState<TutorialId | null>(() => (o.boot.resume ? (runningTutorial(readTutorial()) ?? "first-wiring") : null));
+  const [done, setDone] = useState<TutorialId[]>(() => readTutorial().done ?? []);
   const [nextPressed, setNextPressed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
@@ -45,22 +55,22 @@ export function useTutorial(o: Options) {
   useEffect(() => {
     if (running === null || active) return;
     setRunning(null);
+    setCurrent(null);
     setNextPressed(false);
-    const { answer } = readTutorial();
-    writeTutorial(answer ? { answer } : {});
+    writeTutorial(ended(readTutorial()));
   }, [running, active]);
 
   const optsRef = useRef(o);
   optsRef.current = o;
 
-  const start = useCallback(() => {
+  const start = useCallback((id: TutorialId = "first-wiring") => {
     const cur = optsRef.current;
     if (cur.readOnly) return;
-    if (running !== null && running === cur.design.id) {
+    if (running !== null && running === cur.design.id && current === id) {
       setFocusToken((t) => t + 1);
       return;
     }
-    const r = cur.startDesign(tutorialDesignName(cur.designNames(), langRef.current));
+    const r = cur.startDesign(tutorialDesignName(cur.designNames(), langRef.current, id));
     if (!r.ok) {
       setError(r.reason === "store" ? r.message : refusalMessage(r.reason));
       setErrorCode(r.reason === "store" ? r.code ?? null : refusalCode(r.reason));
@@ -69,13 +79,14 @@ export function useTutorial(o: Options) {
       return;
     }
     const m = readTutorial();
-    writeTutorial({ ...m, answer: m.answer ?? "started", running: r.design.id });
+    writeTutorial({ ...m, answer: m.answer ?? "started", running: r.design.id, tutorial: id });
     setError(null);
     setOffer(false);
     setNextPressed(false);
     setRunning(r.design.id);
+    setCurrent(id);
     setFocusToken((t) => t + 1);
-  }, [running]);
+  }, [running, current]);
 
   const noThanks = useCallback(() => {
     writeTutorial({ ...readTutorial(), answer: "dismissed" });
@@ -84,15 +95,19 @@ export function useTutorial(o: Options) {
   }, []);
 
   const end = (answer: "dismissed" | "finished") => {
-    writeTutorial({ answer });
+    const m = readTutorial();
+    writeTutorial(ended(m, answer, answer === "finished" && current ? current : undefined));
+    if (answer === "finished" && current) setDone((d) => (d.includes(current) ? d : [...d, current]));
     setRunning(null);
+    setCurrent(null);
     setNextPressed(false);
     setError(null);
   };
 
+  const def = useMemo(() => TUTORIALS.find((t) => t.id === current) ?? null, [current]);
   const state = useMemo(
-    () => (active ? tourState(o.design, o.warnings, nextPressed) : null),
-    [active, o.design, o.warnings, nextPressed],
+    () => (active && def ? stepState(def, o.design, o.warnings, nextPressed) : null),
+    [active, def, o.design, o.warnings, nextPressed],
   );
 
   const next = () => {
@@ -100,13 +115,14 @@ export function useTutorial(o: Options) {
   };
 
   let view: TutorialView = { kind: "off" };
-  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch, lang }), error, errorCode, focusToken };
+  if (state) view = { kind: "running", state, copy: stepCopy(def!, state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch, lang }), error, errorCode, focusToken };
   else if (offer && !o.readOnly) view = { kind: "offer", error, errorCode };
 
   return {
     view,
     start,
-    help: start,
+    current: active ? current : null,
+    done,
     noThanks,
     skip: () => end("dismissed"),
     next,
