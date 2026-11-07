@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { errorText } from "../i18n/errors";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { TOUR_STEPS } from "../tutorial/steps";
 import type { TutorialView } from "../tutorial/useTutorial";
 import {
   boxOf,
@@ -291,7 +290,7 @@ export function TutorialCard(p: Props) {
         </p>
         {state.number !== null && (
           <p className="tutorial-step">
-            {t.step(state.number, TOUR_STEPS)}
+            {t.step(state.number, state.total)}
           </p>
         )}
         <h2 className="tutorial-title">{copy.title}</h2>
@@ -303,17 +302,17 @@ export function TutorialCard(p: Props) {
           </p>
         )}
         <div className="tutorial-actions">
-          {state.step === "pins" && (
+          {state.kind === "panel" && (
             <button type="button" className="icon-btn" onClick={p.onNext}>
               {t.next}
             </button>
           )}
-          {state.step === "done" && (
+          {state.kind === "done" && (
             <button type="button" className="icon-btn" onClick={p.onFinish}>
               {t.finish}
             </button>
           )}
-          {state.step !== "done" && (
+          {state.kind !== "done" && (
             <button type="button" className="tutorial-skip" onClick={p.onSkip}>
               {t.skip}
             </button>

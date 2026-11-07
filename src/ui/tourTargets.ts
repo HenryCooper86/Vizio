@@ -26,6 +26,10 @@ export function htmlTarget(
         ? `[data-part-type="${CSS.escape(t.type)}"]`
         : '[data-tour="parts"]';
     else if (t.kind === "warnings") sel = '[data-tour="warnings"]';
+    else if (t.kind === "part") sel = `[data-part="${CSS.escape(t.part)}"]`;
+    else if (t.kind === "power-tab")
+      sel =
+        width <= TABLE_TABS_AT ? '[data-tour="power-tab"]' : '[data-tour="power"]';
     else
       sel =
         width <= TABLE_TABS_AT

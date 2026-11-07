@@ -96,7 +96,7 @@ export function useTutorial(o: Options) {
   );
 
   const next = () => {
-    if (state?.step === "pins") setNextPressed(true);
+    if (state?.kind === "panel") setNextPressed(true);
   };
 
   let view: TutorialView = { kind: "off" };

@@ -51,6 +51,9 @@ const TABS: { id: Tab; label: (ui: UiMessages) => string }[] = [
   { id: "power", label: (ui) => ui.panel.power },
 ];
 
+/** The tabs a tutorial step can point at. */
+const TOUR_TABS: Partial<Record<Tab, string>> = { pins: "pin-table-tab", power: "power-tab" };
+
 export function BottomPanel(p: Props) {
   const ui = useUi();
   const [tab, setTab] = useState<Tab>("pins");
@@ -152,7 +155,7 @@ export function BottomPanel(p: Props) {
             <h2 className="panel-title">{ui.panel.partsList}</h2>
             {parts}
           </section>
-          <section aria-label={ui.panel.power}>
+          <section aria-label={ui.panel.power} data-tour="power">
             <h2 className="panel-title">{ui.panel.power}</h2>
             {power}
           </section>
@@ -166,7 +169,7 @@ export function BottomPanel(p: Props) {
                 id={`${id}-tab-${t.id}`}
                 type="button"
                 role="tab"
-                data-tour={t.id === "pins" ? "pin-table-tab" : undefined}
+                data-tour={TOUR_TABS[t.id]}
                 aria-selected={tab === t.id}
                 aria-controls={`${id}-panel-${t.id}`}
                 tabIndex={tab === t.id ? 0 : -1}
