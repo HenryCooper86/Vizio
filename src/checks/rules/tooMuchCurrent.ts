@@ -30,6 +30,7 @@ import {
   labelOn,
   partName,
   partsOf,
+  pinLabel,
   pinName,
   pinsOfPart,
   textOf,
@@ -109,11 +110,11 @@ function feedFix(
   return {
     text: msgs(ctx).feedFix({
       feed: pinName(ctx, feed),
-      ground: ground?.label,
+      ground: ground && pinLabel(ctx, ground.label),
       pack,
       total: { value: total, estimate: drawEst },
       parts: names,
-      via: feed.def.label,
+      via: pinLabel(ctx, feed.def.label),
     }),
     part: feed.ref.part,
   };
@@ -334,12 +335,12 @@ export const tooMuchCurrent: Rule = (ctx) => {
     // own board, otherwise by their part's name.
     const own = fed.every((f) => f.rail.ref.part === src.ref.part);
     const rails = fed.map((f) =>
-      own ? f.rail.def.label : labelOn(ctx, f.rail.ref.part, f.rail.def.label),
+      own ? pinLabel(ctx, f.rail.def.label) : labelOn(ctx, f.rail.ref.part, f.rail.def.label),
     );
     const m = msgs(ctx);
     const what = m.what({
       source: srcName,
-      sourceLabel: src.def.label,
+      sourceLabel: pinLabel(ctx, src.def.label),
       loads: loads.map((p) => tiePinName(ctx, p)),
       rails,
       ownRails: own,

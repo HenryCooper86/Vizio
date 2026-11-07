@@ -5,7 +5,7 @@
 
 import type { Design, PlacedPart } from "../design/types";
 import type { Lang } from "../i18n/lang";
-import { partText } from "../i18n/partText";
+import { partText, pinLabelText } from "../i18n/partText";
 import { UI } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
@@ -213,7 +213,9 @@ export function PartBox(props: Props) {
 
       {pins.map((pos) => {
         const pin = defs.get(pos.pin);
-        const label = pin?.label ?? pos.pin;
+        // Drawn in the maker's language; layout.ts sizes the box from the raw
+        // label, so a slightly longer Chinese note squeezes instead.
+        const label = pin ? pinLabelText(lang, pin.label) : pos.pin;
         const reserved = pin?.kind === "reserved";
         const color = reserved ? C.muted : C.text;
         let text;

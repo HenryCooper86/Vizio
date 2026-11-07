@@ -20,7 +20,7 @@ import { describePin, SelectionCard } from "../ui/SelectionCard";
 import type { Selection } from "../ui/useDesign";
 import { WarningsPanel } from "../ui/WarningsPanel";
 import { LangProvider } from "./LangProvider";
-import { categoryLabel } from "./partText";
+import { categoryLabel, pinLabelText } from "./partText";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 import { UI, type UiMessages } from "./ui";
 
@@ -164,7 +164,7 @@ describe("Chinese selection cards", () => {
         for (const pin of pins) {
           const line = describePin(pin, pins, "zh");
           noEnglish(line, `${part.id} ${pin.id}`);
-          expect(line.startsWith(`${pin.label} · `)).toBe(true);
+          expect(line.startsWith(`${pinLabelText("zh", pin.label)} · `)).toBe(true);
         }
       }
   });

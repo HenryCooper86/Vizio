@@ -1,11 +1,14 @@
 // Test helper: finds English words left in text that should be Chinese.
 // Part names, pin labels, units and a few standard acronyms stay as printed,
-// so they are allowed. Port type labels ("USB-C port") and cable type names
+// so they are allowed. A pin label is allowed as Chinese shows it
+// (pinLabelText): its printed part, with Vizio's own notes in Chinese, so a
+// raw "GP0 (pin 1)" left in Chinese text is caught. Port type labels ("USB-C port") and cable type names
 // ("22-pin camera ribbon") are descriptions with Chinese of their own, so
 // they are not.
 
 import { allParts } from "../parts/catalog";
 import { defaultSettings, resolvePins, type PartDef, type SettingValues } from "../parts/types";
+import { pinLabelText } from "./partText";
 
 // Short standard tokens that may stand alone (anything under 3 letters is never flagged).
 const FIXED = new Set([
@@ -18,7 +21,7 @@ const WORD = /[A-Za-z]+/g;
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** The pin settings worth checking: the defaults and each single setting changed. */
-function settingVariants(part: PartDef): SettingValues[] {
+export function settingVariants(part: PartDef): SettingValues[] {
   const base = defaultSettings(part);
   const out: SettingValues[] = [base];
   for (const s of part.settings ?? []) {
@@ -30,13 +33,13 @@ function settingVariants(part: PartDef): SettingValues[] {
 }
 
 let fromData: string[] | null = null;
-/** Every catalog phrase that stays as printed, longest first. */
+/** Every catalog phrase that stays as printed (pin labels as Chinese shows them), longest first. */
 function protectedPhrases(): string[] {
   if (fromData) return fromData;
   const set = new Set<string>();
   for (const part of allParts()) {
     set.add(part.name);
-    for (const v of settingVariants(part)) for (const pin of resolvePins(part, v)) set.add(pin.label);
+    for (const v of settingVariants(part)) for (const pin of resolvePins(part, v)) set.add(pinLabelText("zh", pin.label));
   }
   fromData = [...set].filter((x) => x.trim()).sort((x, y) => y.length - x.length);
   return fromData;

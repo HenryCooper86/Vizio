@@ -133,7 +133,7 @@ describe("the whole app in Chinese", () => {
     it(`warnings open and each selected: ${f.rule}, ${f.name}`, async () => {
       setTestParts(f.testParts ?? null);
       const d = f.build();
-      const names = namesIn(d);
+      const names = namesIn(d, "zh");
       // Test parts have no Chinese text: every string in them stays as the test wrote it.
       const testNames = (f.testParts ?? []).flatMap((p) => allStrings(p));
       const extra = [...names.parts, ...names.labels, ...testNames];
@@ -212,7 +212,7 @@ describe("switching language mid-edit", () => {
     await user.click(badge());
     const listZh = screen.getByRole("region", { name: "警告" });
     expect(within(listZh).getByText(todo("zh"))).toBeInTheDocument();
-    expect(strayEnglish(listZh.textContent!, [...EXTRA, ...namesIn(car).parts, ...namesIn(car).labels])).toEqual([]);
+    expect(strayEnglish(listZh.textContent!, [...EXTRA, ...namesIn(car).parts, ...namesIn(car, "zh").labels])).toEqual([]);
     await user.click(badge());
     expect(!!document.querySelector(".selection-card")).toBe(hasSelection);
     expect(document.querySelectorAll("[data-pending]")).toHaveLength(1);

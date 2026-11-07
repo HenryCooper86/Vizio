@@ -8,6 +8,8 @@ import type { RuleId, Warning } from "../../checks/types";
 import type { Design } from "../../design/types";
 import { getPart, setTestParts } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";
+import type { Lang } from "../lang";
+import { pinLabelText } from "../partText";
 import { PART_TEXT_NAMES, strayEnglish } from "../testing";
 import type { RuleFixture } from "./fixtures";
 import { ma, volts } from "./shared";
@@ -85,13 +87,14 @@ export const shape = (w: Warning) => ({
   estimate: w.estimate,
 });
 
-/** Placed parts' names, and their pins' labels as the design has them set. */
-export function namesIn(d: Design): { parts: string[]; labels: string[] } {
+/** Placed parts' names, and their pins' labels as the design has them set (shown in `lang`). */
+export function namesIn(d: Design, lang: Lang = "en"): { parts: string[]; labels: string[] } {
   const labels = new Set<string>();
   for (const p of d.parts) {
     const def = getPart(p.type);
     if (!def) continue;
-    for (const pin of resolvePins(def, { ...defaultSettings(def), ...p.settings })) labels.add(pin.label);
+    for (const pin of resolvePins(def, { ...defaultSettings(def), ...p.settings }))
+      labels.add(pinLabelText(lang, pin.label));
   }
   return { parts: d.parts.map((p) => p.name), labels: [...labels] };
 }
@@ -104,12 +107,12 @@ const standsIn = (text: string, word: string) =>
 // too, but "Signal pins" in a sentence isn't the label.
 const labelLike = (l: string) => /[0-9+−]/.test(l) || /^[A-Z][A-Z0-9_]+$/.test(l);
 
-/** The facts in an English field that its Chinese must keep. */
+/** The facts in an English field that its Chinese must keep: a pin label as Chinese shows it. */
 export function facts(text: string, d: Design): string[] {
   const { parts, labels } = namesIn(d);
   const out = new Set<string>(text.match(/\d+(?:[.,]\d+)*/g) ?? []);
   for (const n of parts) if (text.includes(n)) out.add(n);
-  for (const l of labels) if (labelLike(l) && standsIn(text, l)) out.add(l);
+  for (const l of labels) if (labelLike(l) && standsIn(text, l)) out.add(pinLabelText("zh", l));
   return [...out];
 }
 
@@ -139,7 +142,7 @@ export function checkFixture(f: RuleFixture, rules: RuleId[]) {
     ...(p.ports ?? []).map((q) => q.label),
     ...(p.settings ?? []).flatMap((x) => [x.label, ...(x.type === "choice" ? x.options.map((o) => o.label) : [])]),
   ]);
-  const extra = [...PART_TEXT_NAMES, ...namesIn(d).parts, ...namesIn(d).labels, ...testNames];
+  const extra = [...PART_TEXT_NAMES, ...namesIn(d).parts, ...namesIn(d, "zh").labels, ...testNames];
   en.forEach((e, i) => {
     if (!rules.includes(e.rule)) return;
     const z = zh[i];

@@ -10,7 +10,7 @@ import { analyzePower } from "../../checks/nets";
 import { labelOn, partName } from "../../checks/rules/shared";
 import type { RuleId } from "../../checks/types";
 import { setTestParts } from "../../parts/catalog";
-import { partText } from "../partText";
+import { partText, pinLabelText } from "../partText";
 import { RULE_FIXTURES } from "./fixtures";
 import { checkFixture, checkModule, type Cases } from "./messageTests";
 import { missingGroundMessages } from "./missingGround";
@@ -24,6 +24,8 @@ import { voltageMismatchMessages } from "./voltageMismatch";
 // Direct tests of every Chinese message.
 
 const P = sharedMessages.zh.possessive;
+/** Pin labels as the rules pass them in, in Chinese. */
+const L = (label: string) => pinLabelText("zh", label);
 // Names as the checks give them: placed part names and "part 的 pin".
 const UNO = "Arduino Uno R3";
 const ESP = "ESP32 DevKitC";
@@ -67,7 +69,7 @@ const motorCases: Cases<typeof motorOnPinMessages.zh> = {
   outputWhat: [[P("L298N motor driver", "OUT1"), [UNO_D5]]],
   outputWhy: [["OUT1", "D5", UNO]],
   outputFixInput: [["D5", "IN1", "OUT1"]],
-  outputFix: [["OUT1", P("SG90 micro servo", "Signal")]],
+  outputFix: [["OUT1", P("SG90 micro servo", L("Signal"))]],
 };
 
 const groundCases: Cases<typeof missingGroundMessages.zh> = {
@@ -78,10 +80,10 @@ const groundCases: Cases<typeof missingGroundMessages.zh> = {
 
 const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
   shifterOne: [[SHIFTER, "Echo", "IO23", 5, 3.3], [SHIFTER, "Echo", "IO23", 5, undefined]],
-  shifterNamed: [[SHIFTER, "D1", ["RX (GPIO3)", "GPIO15 (pin 10)"], 5, 3.3], [SHIFTER, "D1", ["IO23", "IO22", "IO21"], 5, 3.3]],
+  shifterNamed: [[SHIFTER, "D1", ["RX (GPIO3)", L("GPIO15 (pin 10)")], 5, 3.3], [SHIFTER, "D1", ["IO23", "IO22", "IO21"], 5, 3.3]],
   shifterPerPin: [[SHIFTER, "D1", 5, 3.3]],
   perLevelNamed: [
-    [SHIFTER, "Echo", 5, [{ level: 3.3, pins: ["IO23"] }, { level: 1.8, pins: ["GPIO17 (pin 11)"] }]],
+    [SHIFTER, "Echo", 5, [{ level: 3.3, pins: ["IO23"] }, { level: 1.8, pins: [L("GPIO17 (pin 11)")] }]],
   ],
   perLevel: [[SHIFTER, "D1", 5, [3.3, 1.8]]],
   pinsOnBoards: [
@@ -98,13 +100,13 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
     [true, [], [MOD], fig(3.3, true)],
     { args: [true, [ESP, "Raspberry Pi 5"], [MOD], fig(5)], absent: [ESP, "Raspberry Pi 5", MOD] },
   ],
-  sendsMixed: [[P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [P(ESP, "IO23")], [P(MOD, "GPIO17 (pin 11)")]]],
+  sendsMixed: [[P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [P(ESP, "IO23")], [P(MOD, L("GPIO17 (pin 11)"))]]],
   sends: [[P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [P(ESP, "IO23")], false], [P(UNO, "D1"), fig(5, true), [P(ESP, "IO23"), P(ESP, "IO22")], true]],
   why: [[false, "IO23", [ESP]], [true, undefined, [ESP, MOD]]],
 };
 
 const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {
-  movePin: [["Signal", "V+", fig(4.8), fig(6)]],
+  movePin: [[L("Signal"), "V+", fig(4.8), fig(6)]],
   buck: [["LM2596 buck converter", 5, "+", "IN+", "OUT+", "VCC"]],
   moveTo: [[P(ESP, "5V"), fig(5)]],
   useBatteries: [[["6×AA battery pack", "2S LiPo battery"]]],
@@ -117,7 +119,7 @@ const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {
     [PACK_PLUS, [P(UNO, "D3"), P(UNO, "D4")], { reserved: false }],
     [PACK_PLUS, [P(UNO, "AREF")], { reserved: true }],
     [PACK_PLUS, [P(UNO, "AREF"), P(UNO, "IOREF")], { reserved: true }],
-    [PACK_PLUS, [P("RDK S100", "UART2_TX (pin 8, off)")], { reserved: false, switched: SW6 }],
+    [PACK_PLUS, [P("RDK S100", L("UART2_TX (pin 8, off)"))], { reserved: false, switched: SW6 }],
   ],
   signalWhy: [[false, false, [UNO]], [true, false, [UNO]], [true, true, [UNO, ESP]]],
   signalFix: [["D3"]],
@@ -137,8 +139,8 @@ const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {
     [[{ cable: true, name: X5_USB }, { cable: false, name: PACK_PLUS }]],
   ],
   tiedFixAll: [[false], [true]],
-  backWhat: [[P(MOD, "5V (pin 2)"), P("LM2596 buck converter", "OUT+"), MOD, "DC+"]],
-  backWhySetting: [[MOD, "5V (pin 2)", "DC+", U112], [MOD, "5V (pin 2)", "DC+", { label: OWN, jumper: false }]],
+  backWhat: [[P(MOD, L("5V (pin 2)")), P("LM2596 buck converter", "OUT+"), MOD, "DC+"]],
+  backWhySetting: [[MOD, L("5V (pin 2)"), "DC+", U112], [MOD, L("5V (pin 2)"), "DC+", { label: OWN, jumper: false }]],
   backWhy: [[UNO, "5V", "VIN", 5]],
   backFix: [[UNO, P(UNO, "VIN"), P("LM2596 buck converter", "OUT+")]],
   ownWhat: [
@@ -218,7 +220,7 @@ describe("Chinese hedges and verdicts (fix round 1)", () => {
   it("sendsMixed names each group beside its own verdict", () => {
     const a = P(ESP, "IO23");
     const b = P(ESP, "IO22");
-    const c = P(MOD, "GPIO17 (pin 11)");
+    const c = P(MOD, L("GPIO17 (pin 11)"));
     const out = vm.sendsMixed(P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [a, b], [c]);
     const firm = sharedMessages.zh.list([a, b]);
     expect(out).toContain(`${firm}（承受不了 5 V）`);

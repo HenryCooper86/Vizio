@@ -11,6 +11,7 @@ import {
   catalogName,
   partName,
   partsOf,
+  pinLabel,
   pinName,
   pinsOfPart,
   warningId,
@@ -44,8 +45,8 @@ function onIo(
       motors.map((p) => pinName(ctx, p)),
       board.map((p) => pinName(ctx, p)),
     ),
-    why: m.ioWhy(io.def.label, limit),
-    fix: m.ioFix(catalogName(DRIVER), io.def.label, ch, motor.def.label),
+    why: m.ioWhy(pinLabel(ctx, io.def.label), limit),
+    fix: m.ioFix(catalogName(DRIVER), pinLabel(ctx, io.def.label), ch, pinLabel(ctx, motor.def.label)),
     estimate: Boolean(limit?.estimate),
   };
 }
@@ -85,7 +86,7 @@ function onSupply(
   };
 }
 
-/** The driver input that controls a motor output: OUT1 → IN1, A01 → AIN1. */
+/** The driver input that controls a motor output: OUT1 → IN1, A01 → AIN1 (raw labels: compared, not shown). */
 function inputFor(ctx: RuleContext, out: NetPin): string | undefined {
   const label = out.def.label
     .replace(/^OUT(\d)$/, "IN$1")
@@ -106,14 +107,14 @@ function outputOnSignal(
   const m = msgs(ctx);
   const fix =
     sig.def.kind === "io" && input
-      ? m.outputFixInput(sig.def.label, input, out.def.label)
-      : m.outputFix(out.def.label, pinName(ctx, sig));
+      ? m.outputFixInput(pinLabel(ctx, sig.def.label), pinLabel(ctx, input), pinLabel(ctx, out.def.label))
+      : m.outputFix(pinLabel(ctx, out.def.label), pinName(ctx, sig));
   return {
     what: m.outputWhat(
       pinName(ctx, out),
       signals.map((p) => pinName(ctx, p)),
     ),
-    why: m.outputWhy(out.def.label, sig.def.label, partName(ctx, sig.ref.part)),
+    why: m.outputWhy(pinLabel(ctx, out.def.label), pinLabel(ctx, sig.def.label), partName(ctx, sig.ref.part)),
     fix,
     estimate: false,
   };

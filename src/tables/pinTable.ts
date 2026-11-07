@@ -7,6 +7,7 @@ import type { PinDef } from "../parts/types";
 import type { Design, PinRef, PlacedPart, Wire } from "../design/types";
 import { cableName, portLabel } from "../design/ports";
 import type { Lang } from "../i18n/lang";
+import { pinLabelText } from "../i18n/partText";
 
 export type WireType = "power" | "ground" | "signal";
 export type PinRow =
@@ -72,10 +73,11 @@ function isBoard(p: PlacedPart | undefined): boolean {
   return !!p && getPart(p.type)?.category === "Boards";
 }
 
-function label(d: Design, ref: PinRef): string {
+/** "Arduino Uno R3 · D9": a wire end, its pin label in `lang` (English sorts the rows). */
+function label(d: Design, ref: PinRef, lang: Lang = "en"): string {
   const p = d.parts.find((x) => x.id === ref.part);
   const pin = pinOf(d, ref);
-  return `${p?.name ?? ref.part} · ${pin?.label ?? ref.pin}`;
+  return `${p?.name ?? ref.part} · ${pin ? pinLabelText(lang, pin.label) : ref.pin}`;
 }
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -84,6 +86,8 @@ const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
   type Item = {
     row: PinRow;
+    /** The ends as English writes them, so both languages sort alike. */
+    key: { from: string; to: string };
     board: number; // index in design.parts, or -1 when no board end
     pinIndex: number;
   };
@@ -113,20 +117,21 @@ export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
       row: {
         wireId: w.id,
         kind: "wire",
-        from: label(d, from),
-        to: label(d, to),
+        from: label(d, from, lang),
+        to: label(d, to, lang),
         type: wireType(d, w),
       },
+      key: { from: label(d, from), to: label(d, to) },
       board,
       pinIndex,
     };
   });
   const withBoard = items
     .filter((i) => i.board >= 0)
-    .sort((x, y) => x.board - y.board || x.pinIndex - y.pinIndex || cmp(x.row.to, y.row.to));
+    .sort((x, y) => x.board - y.board || x.pinIndex - y.pinIndex || cmp(x.key.to, y.key.to));
   const others = items
     .filter((i) => i.board < 0)
-    .sort((x, y) => cmp(x.row.from, y.row.from) || cmp(x.row.to, y.row.to));
+    .sort((x, y) => cmp(x.key.from, y.key.from) || cmp(x.key.to, y.key.to));
   const cables = d.cables.map((c): PinRow => ({
     wireId: c.id,
     kind: "cable",
@@ -138,7 +143,8 @@ export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
   return [...withBoard, ...others].map((i) => i.row).concat(cables);
 }
 
-export function freePins(d: Design): { part: string; pins: string[] }[] {
+/** Each board's unwired io pins, in pin order, labelled in `lang`. */
+export function freePins(d: Design, lang: Lang = "en"): { part: string; pins: string[] }[] {
   const wired = new Set<string>();
   for (const w of d.wires) {
     wired.add(`${w.a.part}\0${w.a.pin}`);
@@ -149,7 +155,7 @@ export function freePins(d: Design): { part: string; pins: string[] }[] {
     if (!isBoard(p)) continue;
     const pins = pinsOf(p)
       .filter((x) => x.kind === "io" && !x.port && !wired.has(`${p.id}\0${x.id}`))
-      .map((x) => x.label);
+      .map((x) => pinLabelText(lang, x.label));
     out.push({ part: p.name, pins });
   }
   return out;

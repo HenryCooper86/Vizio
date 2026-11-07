@@ -4,7 +4,7 @@
 // src/i18n/checks/shared.ts and are re-exported here.
 
 import { pick } from "../../i18n/lang";
-import { partText } from "../../i18n/partText";
+import { partText, pinLabelText } from "../../i18n/partText";
 import { sharedMessages, type SharedMessages } from "../../i18n/checks/shared";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";
 import { cableTypeFor, takesPower } from "../../parts/ports";
@@ -40,9 +40,18 @@ export function partName(ctx: RuleContext, partId: string): string {
   );
 }
 
-/** "Arduino Uno R3's GND": a placed part's name and a pin label. */
+/**
+ * A pin label as the maker reads it: Vizio's own notes ("(pin 5)") in the
+ * context's language, the printed label untouched. Display only: anything
+ * that sorts or compares labels uses the raw label.
+ */
+export function pinLabel(ctx: RuleContext, label: string): string {
+  return pinLabelText(ctx.lang, label);
+}
+
+/** "Arduino Uno R3's GND": a placed part's name and a pin label (or a port's or tie group's name). */
 export function labelOn(ctx: RuleContext, partId: string, label: string) {
-  return words(ctx).possessive(partName(ctx, partId), label);
+  return words(ctx).possessive(partName(ctx, partId), pinLabel(ctx, label));
 }
 
 /** A placed part's descriptive text (port labels, socket nouns, settings) in the context's language. */
@@ -438,7 +447,7 @@ export function freePins(
     )
     .slice(0, limit)
     .sort((a, b) => routed(a) - routed(b) || naturalLabel(a, b));
-  return { labels: best.map((p) => p.label), more: fits.length > limit };
+  return { labels: best.map((p) => pinLabel(ctx, p.label)), more: fits.length > limit };
 }
 
 // The level shifter's two rails (part data: "HV to the 5 V side, LV to the

@@ -29,6 +29,7 @@ import {
   labelOn,
   partName,
   partsOf,
+  pinLabel,
   pinName,
   pinsOfPart,
   placedSupplies,
@@ -105,8 +106,8 @@ function otherPowerPin(
   if (!alt) return undefined;
   return {
     text: msgs(ctx).movePin(
-      victim.def.label,
-      alt.label,
+      pinLabel(ctx, victim.def.label),
+      pinLabel(ctx, alt.label),
       alt.minInVolts,
       alt.maxInVolts,
     ),
@@ -142,10 +143,10 @@ function buckFix(
     text: msgs(ctx).buck(
       def.name,
       target,
-      src.def.label,
-      inPlus.label,
-      outPlus.label,
-      victim.def.label,
+      pinLabel(ctx, src.def.label),
+      pinLabel(ctx, inPlus.label),
+      pinLabel(ctx, outPlus.label),
+      pinLabel(ctx, victim.def.label),
     ),
     estimate: false,
   };
@@ -282,7 +283,7 @@ function signalPin(
         : { reserved: false, switched: switchedName || undefined },
     ),
     why: m.signalWhy(reserved, plural, partNames(ctx, signals)),
-    fix: move?.text ?? m.signalFix(first.def.label),
+    fix: move?.text ?? m.signalFix(pinLabel(ctx, first.def.label)),
     parts: partsOf([src, ...signals]),
     wires: [...net.wireIds],
     estimate: Boolean(move?.estimate),
@@ -314,7 +315,7 @@ function tooHigh(
   const m = msgs(ctx);
   const fix = otherPowerPin(ctx, net, src, victim) ??
     buckFix(ctx, src, victim) ?? {
-      text: m.highFix(victim.def.label, victim.def.minInVolts, limit),
+      text: m.highFix(pinLabel(ctx, victim.def.label), victim.def.minInVolts, limit),
       estimate: est(victim.def.minInVolts, limit),
     };
   const figureEst = est(high, ...victims.map((v) => v.def.maxInVolts));
@@ -488,16 +489,16 @@ function backFeed(
         pinName(ctx, rail),
         pinName(ctx, other),
         board,
-        input.label,
+        pinLabel(ctx, input.label),
       ),
       why: setting
         ? m.backWhySetting(
             board,
-            rail.def.label,
-            input.label,
+            pinLabel(ctx, rail.def.label),
+            pinLabel(ctx, input.label),
             settingName(ctx, rail.ref.part, setting),
           )
-        : m.backWhy(board, rail.def.label, input.label, need),
+        : m.backWhy(board, pinLabel(ctx, rail.def.label), pinLabel(ctx, input.label), need),
       fix: m.backFix(
         board,
         labelOn(ctx, rail.ref.part, input.label),
@@ -571,7 +572,7 @@ function offWithOwnSupply(ctx: RuleContext, partId: string): Warning[] {
       )
     )
       return [];
-    from = { pin: input.label, pinName: labelOn(ctx, partId, input.label) };
+    from = { pin: pinLabel(ctx, input.label), pinName: labelOn(ctx, partId, input.label) };
     wires = [...(netOf(ctx, partId, input.id)?.wireIds ?? [])];
   }
   const name = partName(ctx, partId);

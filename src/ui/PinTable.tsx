@@ -23,7 +23,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
   const phone = useMedia(PHONE);
   const { lang } = useLang();
   const rows = pinTable(design, lang);
-  const free = freePins(design);
+  const free = freePins(design, lang);
   const pick = (r: PinRow): Selection => ({ kind: r.kind, id: r.wireId });
   const key = (r: PinRow) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {

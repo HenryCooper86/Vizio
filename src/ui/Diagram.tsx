@@ -26,7 +26,7 @@ import {
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { partText } from "../i18n/partText";
+import { partText, pinLabelText } from "../i18n/partText";
 import type { UiMessages } from "../i18n/ui";
 import { localizeNote } from "./knownNotices";
 import { findPort } from "../design/ports";
@@ -132,7 +132,7 @@ const ENDS = "[data-pin], [data-port]";
 function hintFor(d: Design, e: End, ui: UiMessages, lang: Lang): string | null {
   if (e.kind === "pin") {
     const found = findPin(d, e.ref);
-    return found && ui.diagram.waiting(found.part.name, found.pin.label, "pin");
+    return found && ui.diagram.waiting(found.part.name, pinLabelText(lang, found.pin.label), "pin");
   }
   const found = findPort(d, e.ref);
   return found && ui.diagram.waiting(found.part.name, partText(lang, found.part.type).port(found.port.id), "port");

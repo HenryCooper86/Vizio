@@ -78,7 +78,7 @@ export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = 
   const m = exportMessages[lang];
   const type = tablesMessages[lang].typeCell;
   const pins = pinTable(d, lang);
-  const free = freePins(d);
+  const free = freePins(d, lang);
   const { rows, total, estimate } = partsList(d, currency, lang);
   const money = currency === "cny" ? (n: number) => CNY.format(n) : usd;
   const warnings = runChecks(d, lang);

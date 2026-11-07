@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { RuleId } from "../../checks/types";
 import { setTestParts } from "../../parts/catalog";
-import { partText, portTypeLabel } from "../partText";
+import { partText, pinLabelText, portTypeLabel } from "../partText";
 import { RULE_FIXTURES } from "./fixtures";
 import { checkFixture, checkModule, type Cases } from "./messageTests";
 import { outputsFightingMessages } from "./outputsFighting";
@@ -17,6 +17,8 @@ import { sharedMessages } from "./shared";
 import { unfinishedMessages } from "./unfinished";
 
 const P = sharedMessages.zh.possessive;
+/** Pin labels as the rules pass them in, in Chinese. */
+const L = (label: string) => pinLabelText("zh", label);
 const UNO = "Arduino Uno R3";
 const ESP = "ESP32 DevKitC";
 const HC = "HC-SR04 ultrasonic sensor";
@@ -92,11 +94,11 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   plugBarrel: [[12, "6.0 × 2.5 mm", JACK]],
   plugGeneric: [["USB-C", "RDK X5 Power Adapter", PI_USB]],
   turnOn: [[USB_ON, true], [USB_ON, false]],
-  wireFrom: [[P("RDK X5 PoE Module", "5V"), "5V (pin 2)"]],
+  wireFrom: [[P("RDK X5 PoE Module", "5V"), L("5V (pin 2)")]],
   wireBattery: [[["5V", "VIN"]], [["VCC"]]],
   wireSupplies: [
     [[{ label: "DC+", min: fig(12), max: fig(20) }]],
-    [[{ label: "DC+", min: fig(11.4, true), max: fig(12.6, true) }, { label: "5V (pin 2)", min: fig(4.8, true), max: fig(5.2, true) }]],
+    [[{ label: "DC+", min: fig(11.4, true), max: fig(12.6, true) }, { label: L("5V (pin 2)"), min: fig(4.8, true), max: fig(5.2, true) }]],
   ],
   orBoardPin: [[WIRE_BATTERY]],
   ways: [[[zhU.plugMade("12 V Power Supply", JACK), zhU.turnOn(USB_ON, true), WIRE_BATTERY]], [[WIRE_BATTERY]]],
@@ -109,7 +111,7 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
 const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   move: [
     { args: [{ kind: "cap", cap: "pwm" }, ["D3", "D5", "D6"], false], absent: ["cap", "pwm"] },
-    { args: [{ kind: "cap", cap: "uart-rx" }, ["UART_RXD (pin 10)"], false], absent: ["cap", "uart-rx"] },
+    { args: [{ kind: "cap", cap: "uart-rx" }, [L("UART_RXD (pin 10)")], false], absent: ["cap", "uart-rx"] },
     { args: [{ kind: "caps", caps: ["pwm", "uart-tx"], many: true }, ["IO4", "IO13"], true], absent: ["caps", "pwm", "uart-tx"] },
     { args: [{ kind: "caps", caps: ["pwm", "uart-tx"] }, ["IO4"], false], absent: ["caps", "pwm", "uart-tx"] },
     { args: [{ kind: "send", many: true }, ["IO4", "IO13", "IO14"], true], absent: ["send"] },
@@ -126,18 +128,18 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   jumperWhat: [[P("L298N motor driver", "ENA"), P(UNO, "D9"), "ENA"]],
   jumperWhy: [["ENA", "D9"]],
   jumperFix: [["ENA", EN_JUMPERS, "D9"], ["ENA", undefined, "D9"]],
-  switchedWhat: [["UART2_RX (pin 10, off)", S100, SW6, SW6_I2C]],
+  switchedWhat: [[L("UART2_RX (pin 10, off)"), S100, SW6, SW6_I2C]],
   switchedWhy: [[S100, P(LD19, "Tx")], [S100, undefined]],
   switchedFix: [[SW6, SW6_UART, false], [JUMPER, JUMPER_A, true]],
   reservedWhat: [["CLK (GPIO6)", ESP]],
-  reservedWhy: [[P("SG90 micro servo", "Signal"), ESP], [undefined, UNO]],
-  notCapPin: [{ args: [P(LD19, "Tx"), P("RDK X5", "GPIO17 (pin 11)"), "uart-rx"], absent: ["uart-rx"] }],
+  reservedWhy: [[P("SG90 micro servo", L("Signal")), ESP], [undefined, UNO]],
+  notCapPin: [{ args: [P(LD19, "Tx"), P("RDK X5", L("GPIO17 (pin 11)")), "uart-rx"], absent: ["uart-rx"] }],
   noCap: [{ args: [P(ADAPTER, "TX"), P(ESP, "RX (GPIO3)"), "uart-tx"], absent: ["uart-tx"] }],
   notI2c: [[P("MPU-6050 gyro and accelerometer", "SDA"), P(UNO, "D2")]],
   i2cWhy: [["MPU-6050 gyro and accelerometer"]],
-  pwmWhy: [["SG90 micro servo", "Signal", "D4"]],
+  pwmWhy: [["SG90 micro servo", L("Signal"), "D4"]],
   needsWhy: [{ args: [ADAPTER, "uart-tx", "TX", "RX (GPIO3)"], absent: ["uart-tx"] }],
-  serialWhy: [[LD19, "Tx", "GPIO17 (pin 11)"]],
+  serialWhy: [[LD19, "Tx", L("GPIO17 (pin 11)")]],
   inputOnlyWhat: [[P(ESP, "IO34"), [P(HC, "Trig")]], [P(ESP, "IO34"), [P("L298N motor driver", "IN1"), P(HC, "Trig")]]],
   inputOnlyWhy: [["IO34", [HC]], ["IO34", ["L298N motor driver", HC]]],
   analogWhat: [["A6"]],
@@ -191,8 +193,8 @@ describe("Chinese wording for rules 6–9", () => {
 
   it("a pin on the wrong board pin names the board pin, never a bare 它", () => {
     const pc = pinCapabilityMessages.zh;
-    expect(pc.notCapPin(P(LD19, "Tx"), P("RDK X5", "GPIO17 (pin 11)"), "uart-rx")).toBe(
-      "LD19 LiDAR 的 Tx 接在 RDK X5 的 GPIO17 (pin 11) 上，而这个主板引脚不是串口 RX 引脚。",
+    expect(pc.notCapPin(P(LD19, "Tx"), P("RDK X5", L("GPIO17 (pin 11)")), "uart-rx")).toBe(
+      "LD19 LiDAR 的 Tx 接在 RDK X5 的 GPIO17（11 脚）上，而这个主板引脚不是串口 RX 引脚。",
     );
     expect(pc.noCap(P(ADAPTER, "TX"), P(ESP, "RX (GPIO3)"), "uart-tx")).toBe(
       "Bus Servo Adapter (A) 的 TX 接在 ESP32 DevKitC 的 RX (GPIO3) 上，而这个主板引脚没有串口 TX 功能。",

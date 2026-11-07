@@ -1,7 +1,8 @@
 // A part's descriptive text in the maker's language, for the UI and the
 // checks. English reads the PartDef as it is; Chinese reads parts.zh.ts and
 // falls back to the English for anything it lacks (a test-only part). Part
-// names and pin labels are never here: they stay as printed. Port type labels
+// names and pin labels are never here: they stay as printed (pinLabelText,
+// below, says only Vizio's own notes in a label in Chinese). Port type labels
 // and cable type names are descriptions, with Chinese of their own below.
 
 import { getPart } from "../parts/catalog";
@@ -121,4 +122,28 @@ const CABLE_TYPES_ZH: Record<string, string> = {
 export function cableTypeName(lang: Lang, id: string): string {
   const name = cableTypeById(id)?.name ?? id;
   return lang === "zh" ? (CABLE_TYPES_ZH[id] ?? name) : name;
+}
+
+// Pin labels stay as printed, but some carry notes Vizio added: the header
+// position ("GP0 (pin 1)"), a pin a switch leaves unconnected ("(pin 5,
+// off)"), the MCU header position ("(MCU 11)"), the socket or plug a line
+// belongs to ("DC jack +", "Servo 1 G", "Bus 2 Vcc") and a servo's lead
+// ("Signal"). Chinese rewrites only those notes; the printed part is never
+// touched. Display only: anything that sorts or compares labels, or sizes a
+// part box, keeps the raw label.
+const PIN_NOTES_ZH: [RegExp, string][] = [
+  [/ \(pin (\d+)\)$/, "（$1 脚）"],
+  [/ \(pin (\d+), off\)$/, "（$1 脚，关）"],
+  [/ \(MCU (\d+)\)$/, "（MCU $1 脚）"],
+  [/^DC jack(?= )/, "DC 插座"],
+  [/^DC plug(?= )/, "DC 插头"],
+  [/^Servo (\d+)(?= )/, "舵机 $1"],
+  [/^Bus (\d+)(?= )/, "总线 $1"],
+  [/^Signal$/, "信号"],
+];
+
+/** A pin label as the maker reads it: the label itself in English, Vizio's own notes in Chinese. */
+export function pinLabelText(lang: Lang, label: string): string {
+  if (lang !== "zh") return label;
+  return PIN_NOTES_ZH.reduce((s, [re, to]) => s.replace(re, to), label);
 }

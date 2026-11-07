@@ -3,6 +3,7 @@ import type { Design, PinRef, PlacedPart } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
 import type { Lang } from "../i18n/lang";
+import { pinLabelText } from "../i18n/partText";
 import { tutorialMessages } from "../i18n/tutorial";
 
 export const TOUR_BOARD = "arduino-uno-r3";
@@ -177,11 +178,14 @@ export function tourCopy(
   warnings: Warning[],
   opts?: { libraryShown?: boolean; touch?: boolean; lang?: Lang },
 ): TourCopy {
-  const m = tutorialMessages[opts?.lang ?? "en"];
+  const lang = opts?.lang ?? "en";
+  const m = tutorialMessages[lang];
   const board = nameOf(TOUR_BOARD);
   const sensor = nameOf(TOUR_SENSOR);
-  const l = (type: string, pin: string) => labelOf(d, type, pin);
-  const hint = s.wrongWire ? m.wrongWire(s.wrongWire.from, s.wrongWire.to) : null;
+  const l = (type: string, pin: string) => pinLabelText(lang, labelOf(d, type, pin));
+  const hint = s.wrongWire
+    ? m.wrongWire(pinLabelText(lang, s.wrongWire.from), pinLabelText(lang, s.wrongWire.to))
+    : null;
   const withHint = (title: string, body: string): TourCopy => ({
     title,
     body,

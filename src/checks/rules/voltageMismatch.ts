@@ -15,6 +15,7 @@ import {
   catalogName,
   partName,
   partsOf,
+  pinLabel,
   pinName,
   swappedShifter,
   warningId,
@@ -134,15 +135,16 @@ function shifterFix(ctx: RuleContext, src: Source, victims: NetPin[]): string {
   const from = src.pin.def.label;
   const shifter = catalogName(SHIFTER);
   const m = msgs(ctx);
+  const shown = (label: string) => pinLabel(ctx, label);
   if (victims.length === 1)
-    return m.shifterOne(shifter, from, victims[0].def.label, src.volts, lv);
+    return m.shifterOne(shifter, shown(from), shown(victims[0].def.label), src.volts, lv);
   const n = victims.length;
   const channels = shifterChannels();
   const to = victims.map((p) => p.def.label);
   const named = EN.shifterNamed(shifter, from, to, src.volts, lv);
   return n <= channels && named.length <= 160
-    ? m.shifterNamed(shifter, from, to, src.volts, lv)
-    : m.shifterPerPin(shifter, from, src.volts, lv);
+    ? m.shifterNamed(shifter, shown(from), to.map(shown), src.volts, lv)
+    : m.shifterPerPin(shifter, shown(from), src.volts, lv);
 }
 
 /** One shifter per victim level, each pin named while it fits 160 characters. */
@@ -163,9 +165,15 @@ function perLevelFix(
   const named = EN.perLevelNamed(shifter, from, src.volts, levels);
   const fits = order.every((lv) => groups.get(lv)!.length <= shifterChannels());
   const m = msgs(ctx);
+  const shown = (label: string) => pinLabel(ctx, label);
   return fits && named.length <= 160
-    ? m.perLevelNamed(shifter, from, src.volts, levels)
-    : m.perLevel(shifter, from, src.volts, order);
+    ? m.perLevelNamed(
+        shifter,
+        shown(from),
+        src.volts,
+        levels.map((l) => ({ ...l, pins: l.pins.map(shown) })),
+      )
+    : m.perLevel(shifter, shown(from), src.volts, order);
 }
 
 /**
@@ -285,7 +293,7 @@ export const voltageMismatch: Rule = (ctx) => {
       what,
       why: m.why(
         src.estimate || !firm.length,
-        victims.length > 1 ? undefined : victim.def.label,
+        victims.length > 1 ? undefined : pinLabel(ctx, victim.def.label),
         [...new Set(victims.map((p) => partName(ctx, p.ref.part)))],
       ),
       fix,

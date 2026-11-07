@@ -7,7 +7,7 @@
 import { SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
 import type { Capability } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
-import { listZh, type Lang } from "./lang";
+import { listZh, zhGap, type Lang } from "./lang";
 
 /** A connection being made starts and ends on two pins or two ports. */
 type EndKind = "pin" | "port";
@@ -612,7 +612,8 @@ const zh: UiMessages = {
     },
   },
   pin: {
-    name: (part, label) => `${part} 的引脚 ${label}`,
+    // A label can start in Chinese ("信号", "舵机 1 G"): no gap then.
+    name: (part, label) => `${part} 的引脚${zhGap("脚", label[0] ?? "")}${label}`,
     ground: "GND（地）",
     power: "电源",
     powerInput: "电源输入",

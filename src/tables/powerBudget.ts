@@ -15,6 +15,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
 import { sharedMessages } from "../i18n/checks/shared";
 import type { Lang } from "../i18n/lang";
+import { pinLabelText } from "../i18n/partText";
 import { runtimeText, tablesMessages } from "../i18n/tables";
 
 export type BudgetLoad = {
@@ -258,8 +259,8 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
     return {
       part: np.ref.part,
       label: via
-        ? words.via(name, nameOf(via.part), via.pin.label)
-        : `${name} ${np.def.label}`,
+        ? words.via(name, nameOf(via.part), pinLabelText(lang, via.pin.label))
+        : `${name} ${pinLabelText(lang, np.def.label)}`,
       ...f,
     };
   };

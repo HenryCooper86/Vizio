@@ -30,6 +30,7 @@ import {
   freePins,
   partName,
   partsOf,
+  pinLabel,
   pinName,
   pinsOfPart,
   switchedOff,
@@ -69,7 +70,7 @@ function i2cFix(ctx: RuleContext, input: NetPin, board: string): string {
     const from =
       devicePins.find((p) => p.kind === "input" && p.needs?.includes(cap))
         ?.label ?? (cap === "i2c-sda" ? "SDA" : "SCL");
-    if (at) steps.push(`${from} → ${at.label}`);
+    if (at) steps.push(`${pinLabel(ctx, from)} → ${pinLabel(ctx, at.label)}`);
   }
   if (!steps.length) return msgs(ctx).noI2c(partName(ctx, board));
   return msgs(ctx).i2cFix(steps, partName(ctx, board));
@@ -96,7 +97,7 @@ function enableJumper(
   driver: NetPin,
   wires: string[],
 ): Warning {
-  const en = input.def.label;
+  const en = pinLabel(ctx, input.def.label);
   const setting = getPart(L298N)?.settings?.find((s) => s.id === JUMPERS);
   const label =
     setting && textOf(ctx, input.ref.part).setting(setting.id).label;
@@ -106,8 +107,8 @@ function enableJumper(
     rule: "pin-capability",
     severity: "problem",
     what: m.jumperWhat(pinName(ctx, input), pinName(ctx, driver), en),
-    why: m.jumperWhy(en, driver.def.label),
-    fix: m.jumperFix(en, label, driver.def.label),
+    why: m.jumperWhy(en, pinLabel(ctx, driver.def.label)),
+    fix: m.jumperFix(en, label, pinLabel(ctx, driver.def.label)),
     parts: partsOf([input, driver]),
     wires,
     estimate: false,
@@ -152,7 +153,7 @@ function reservedFix(
         (p.kind === "power-out" || p.kind === "power-rail") &&
         fits(p, other.def.minInVolts, other.def.maxInVolts),
     );
-    if (supply) return m.moveTo(supply.label);
+    if (supply) return m.moveTo(pinLabel(ctx, supply.label));
   }
   if (k === "power-out" || k === "power-rail") {
     const feed = pinsOfPart(ctx, board).find(
@@ -162,7 +163,7 @@ function reservedFix(
         (p.minInVolts || p.maxInVolts) &&
         fits(other.def, p.minInVolts, p.maxInVolts),
     );
-    if (feed) return m.moveTo(feed.label);
+    if (feed) return m.moveTo(pinLabel(ctx, feed.label));
   }
   return m.removeWire;
 }
@@ -199,7 +200,7 @@ function reservedPins(ctx: RuleContext): Warning[] {
           rule: "pin-capability",
           severity: "problem",
           what: m.switchedWhat(
-            off.label,
+            pinLabel(ctx, off.label),
             board,
             setting,
             text.option(off.settingId, off.currentValue),
@@ -225,7 +226,7 @@ function reservedPins(ctx: RuleContext): Warning[] {
         ),
         rule: "pin-capability",
         severity: "problem",
-        what: m.reservedWhat(r.def.label, board),
+        what: m.reservedWhat(pinLabel(ctx, r.def.label), board),
         why: m.reservedWhy(other ? pinName(ctx, other) : undefined, board),
         fix: reservedFix(ctx, r, other),
         parts: partsOf(keys),
@@ -248,7 +249,7 @@ function outputNeeds(
   const has = offers(io.def);
   const missing = needed.find((c) => !has.includes(c));
   if (!missing) return undefined;
-  const label = io.def.label;
+  const label = pinLabel(ctx, io.def.label);
   const part = partName(ctx, output.ref.part);
   const m = msgs(ctx);
   return {
@@ -258,8 +259,8 @@ function outputNeeds(
     what: m.notCapPin(pinName(ctx, output), pinName(ctx, io), missing),
     why:
       missing === "uart-rx"
-        ? m.serialWhy(part, output.def.label, label)
-        : m.needsWhy(part, missing, output.def.label, label),
+        ? m.serialWhy(part, pinLabel(ctx, output.def.label), label)
+        : m.needsWhy(part, missing, pinLabel(ctx, output.def.label), label),
     fix: movePins(ctx, io.ref.part, needed, { kind: "cap", cap: missing }),
     parts: partsOf([output, io]),
     wires,
@@ -279,7 +280,7 @@ function inputOnlyWarning(
   wires: string[],
 ): Warning {
   const board = io.ref.part;
-  const label = io.def.label;
+  const label = pinLabel(ctx, io.def.label);
   const needed = [
     ...new Set<Capability>([
       "out",
@@ -341,7 +342,7 @@ function analogOnly(
       p.def.kind === "input" || (p.def.kind === "output" && !p.def.analogOut),
   );
   if (!digital.length) return undefined;
-  const label = io.def.label;
+  const label = pinLabel(ctx, io.def.label);
   const board = io.ref.part;
   // A pin that can drive a signal can read one too, so "out" finds the
   // board's digital pins (on the Nano, every pin but A6/A7).
@@ -435,7 +436,7 @@ export const pinCapability: Rule = (ctx) => {
         const ioName = pinName(ctx, io);
         const inName = pinName(ctx, input);
         const part = partName(ctx, input.ref.part);
-        const label = io.def.label;
+        const label = pinLabel(ctx, io.def.label);
         const special = missing.find((c) => c !== "out")!;
         const fix = isI2c(special)
           ? i2cFix(ctx, input, board)
@@ -449,10 +450,10 @@ export const pinCapability: Rule = (ctx) => {
           why = m.i2cWhy(part);
         } else if (special === "pwm") {
           what = m.notCapPin(inName, ioName, "pwm");
-          why = m.pwmWhy(part, input.def.label, label);
+          why = m.pwmWhy(part, pinLabel(ctx, input.def.label), label);
         } else {
           what = m.noCap(inName, ioName, special);
-          why = m.needsWhy(part, special, input.def.label, label);
+          why = m.needsWhy(part, special, pinLabel(ctx, input.def.label), label);
         }
 
         out.push({

@@ -28,6 +28,7 @@ import {
   fits,
   labelOn,
   partName,
+  pinLabel,
   pinsOfPart,
   placedSupplies,
   portRole,
@@ -81,16 +82,16 @@ function wiringFix(
       const known = partText("en", type).todoFix(sharing[0].id) === text;
       const said =
         (known && textOf(ctx, partId).todoFix(sharing[0].id)) || text;
-      return said.replace("{pins}", m.pinsSlot(sharing.map((p) => p.label)));
+      return said.replace("{pins}", m.pinsSlot(sharing.map((p) => pinLabel(ctx, p.label))));
     },
   );
   const steps: string[] = [];
   GROUPS.forEach((g, i) => {
-    const labels = generic.filter((p) => groupOf(p) === i).map((p) => p.label);
+    const labels = generic.filter((p) => groupOf(p) === i).map((p) => pinLabel(ctx, p.label));
     if (labels.length) steps.push(m.step(g.key, labels));
   });
   const rest = generic.filter((p) => groupOf(p) === GROUPS.length);
-  if (rest.length) steps.push(m.restStep(rest.map((p) => p.label)));
+  if (rest.length) steps.push(m.restStep(rest.map((p) => pinLabel(ctx, p.label))));
   return m.wiring(steps, own);
 }
 
@@ -223,7 +224,7 @@ function powerFix(
     );
     if (supplier)
       return {
-        text: m.powerFirst(partName(ctx, supplier.ref.part), f.label),
+        text: m.powerFirst(partName(ctx, supplier.ref.part), pinLabel(ctx, f.label)),
         estimate: false,
       };
   }
@@ -259,17 +260,17 @@ function powerFix(
         (c.def.maxCurrentMa?.value ?? 0) >= (x.drawMa?.value ?? 0),
     );
     if (!f) continue;
-    wire = m.wireFrom(labelOn(ctx, c.part, c.def.label), f.label);
+    wire = m.wireFrom(labelOn(ctx, c.part, c.def.label), pinLabel(ctx, f.label));
     break;
   }
   if (!wire) {
     const ranged = named.filter((f) => f.minInVolts || f.maxInVolts);
     if (ranged.length < named.length || ranged.some(wireable))
-      wire = m.wireBattery(named.map((p) => p.label));
+      wire = m.wireBattery(named.map((p) => pinLabel(ctx, p.label)));
     else {
       wire = m.wireSupplies(
         named.map((f) => ({
-          label: f.label,
+          label: pinLabel(ctx, f.label),
           min: f.minInVolts,
           max: f.maxInVolts,
         })),
@@ -515,7 +516,7 @@ export const unfinished: Rule = (ctx) => {
     if (!missing.length && !noPower) continue;
 
     const name = partName(ctx, part.id);
-    const labels = missing.map((p) => p.label);
+    const labels = missing.map((p) => pinLabel(ctx, p.label));
     const what = !missing.length
       ? m.noPower(name)
       : noPower

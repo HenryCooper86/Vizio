@@ -9,7 +9,7 @@ import { deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE
 import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { partText, portTypeLabel, type PartText } from "../i18n/partText";
+import { partText, pinLabelText, portTypeLabel, type PartText } from "../i18n/partText";
 import { UI, type UiMessages } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
 import { cableShape, portName } from "./CableView";
@@ -33,7 +33,7 @@ export function findPin(d: Design, ref: PinRef): { part: PlacedPart; pin: PinDef
 /** "Arduino Uno R3, pin D9": a pin's accessible name. */
 export function pinName(d: Design, ref: PinRef, lang: Lang = "en"): string {
   const found = findPin(d, ref);
-  return found ? UI[lang].pin.name(found.part.name, found.pin.label) : ref.pin;
+  return found ? UI[lang].pin.name(found.part.name, pinLabelText(lang, found.pin.label)) : ref.pin;
 }
 
 /** Serial the pin can be set to by routing, beyond what its caps already say. */
@@ -96,21 +96,21 @@ export function describePin(pin: PinDef, pins: PinDef[] = [], lang: Lang = "en")
   const logic = pin.logic;
   if (logic && "followsPin" in logic) {
     const rail = pins.find((p) => p.id === logic.followsPin);
-    words.push(m.follows(rail?.label ?? logic.followsPin));
+    words.push(m.follows(rail ? pinLabelText(lang, rail.label) : logic.followsPin));
   } else if (logic) {
     words.push(m.logic(volts(logic)!));
     if (pin.tolerant5V && logic.value < 5) words.push(m.tolerant5V);
   }
-  return `${pin.label} · ${words.filter(Boolean).join(m.sep)}`;
+  return `${pinLabelText(lang, pin.label)} · ${words.filter(Boolean).join(m.sep)}`;
 }
 
 const samePort = (a: PortRef, b: PortRef) => a.part === b.part && a.port === b.port;
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 
 /** "L298N motor driver · IN1": the other end of a wire, as the pin table writes it. */
-function endLabel(d: Design, ref: PinRef): string {
+function endLabel(d: Design, ref: PinRef, lang: Lang): string {
   const found = findPin(d, ref);
-  return `${found?.part.name ?? ref.part} · ${found?.pin.label ?? ref.pin}`;
+  return `${found?.part.name ?? ref.part} · ${found ? pinLabelText(lang, found.pin.label) : ref.pin}`;
 }
 
 type Props = {
@@ -181,7 +181,7 @@ function CardFor(props: Inner) {
         <WireList
           {...props}
           items={wires.map((w) => {
-            const other = endLabel(design, sameRef(w.a, ref) ? w.b : w.a);
+            const other = endLabel(design, sameRef(w.a, ref) ? w.b : w.a, lang);
             return { id: w.id, text: ui.card.toText(other), name: ui.card.toName(other) };
           })}
         />
@@ -236,7 +236,7 @@ function CardFor(props: Inner) {
     );
   }
   if (selection.kind !== "wire") return null;
-  const row = pinTable(design).find((r) => r.kind === "wire" && r.wireId === selection.id);
+  const row = pinTable(design, lang).find((r) => r.kind === "wire" && r.wireId === selection.id);
   if (!row || row.type === "cable") return null;
   return (
     <Card kind={ui.card.wire} title={ui.card.wireTitle[row.type]} onClose={() => props.onSelect(null)}>
@@ -314,16 +314,19 @@ function WireList(p: Inner & { items: WireItem[] }) {
 }
 
 /** A part's wires in its pin order: "D5 → L298N motor driver · IN2". */
-function partWires(d: Design, part: PlacedPart, ui: UiMessages): WireItem[] {
+function partWires(d: Design, part: PlacedPart, ui: UiMessages, lang: Lang): WireItem[] {
   const def = getPart(part.type);
   const pins = def ? resolvePins(def, part.settings) : [];
   const order = (pin: string) => pins.findIndex((x) => x.id === pin);
-  const label = (pin: string) => pins.find((x) => x.id === pin)?.label ?? pin;
+  const label = (pin: string) => {
+    const found = pins.find((x) => x.id === pin);
+    return found ? pinLabelText(lang, found.label) : pin;
+  };
   return d.wires
     .filter((w) => w.a.part === part.id || w.b.part === part.id)
     .map((w) => {
       const [own, other] = w.a.part === part.id ? [w.a, w.b] : [w.b, w.a];
-      const to = endLabel(d, other);
+      const to = endLabel(d, other, lang);
       return { id: w.id, pin: own.pin, text: ui.card.fromToText(label(own.pin), to), name: ui.card.fromToName(label(own.pin), to) };
     })
     .sort((x, y) => order(x.pin) - order(y.pin))
@@ -412,7 +415,7 @@ function PartCard(props: Inner & { part: PlacedPart }) {
           ))}
         </>
       )}
-      <WireList {...props} items={partWires(design, part, ui)} />
+      <WireList {...props} items={partWires(design, part, ui, lang)} />
       {!readOnly && (
         <div className="card-actions">
           <button
