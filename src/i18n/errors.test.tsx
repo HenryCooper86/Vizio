@@ -187,3 +187,11 @@ describe("default names follow the language", () => {
     expect(obstacleCar().name).toBe("Obstacle-avoiding car");
   });
 });
+
+describe("error codes are a closed list (final review)", () => {
+  it("a code outside ErrorCode does not compile, so every code has Chinese (Record<ErrorCode, …>)", () => {
+    // @ts-expect-error not an ErrorCode: `npm run build` (tsc) fails if this compiles
+    const e = new CodedError("no-such-code", "English");
+    expect(errorText("zh", e.code, undefined, "English")).toBe("English");
+  });
+});

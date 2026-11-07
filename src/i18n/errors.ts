@@ -7,7 +7,8 @@ import type { Lang } from "./lang";
 
 type Msg = (p: ErrorParams) => string;
 
-const ZH: Record<string, Msg> = {
+// Typed by ErrorCode, so a new code without Chinese fails to compile.
+const ZH: Record<ErrorCode, Msg> = {
   "save-failed": () => "无法保存到这台设备。请导出 JSON 备份来保留你的作品。",
   "design-damaged": () => "这个设计文件已损坏，或来自更新版本的 Vizio。",
   "unknown-part": (p) => `这个设计用到了 Vizio 不认识的元件：${p.type}。`,
@@ -42,16 +43,19 @@ const ZH: Record<string, Msg> = {
   "edits-kept": (p) => `你在“${p.from}”中的修改已保留为“${p.to}”。`,
 };
 
-/** The message for `code` in `lang`; English, or a code with no Chinese, shows `fallback` (the English text). */
+/**
+ * The message for `code` in `lang`; English, no code, or a code this build
+ * doesn't know shows `fallback` (the English text).
+ */
 export function errorText(
   lang: Lang,
-  code: ErrorCode | undefined,
+  code: ErrorCode | (string & {}) | undefined,
   params: ErrorParams | undefined,
   fallback: string,
 ): string {
-  if (lang === "zh" && code && ZH[code]) return ZH[code](params ?? {});
-  return fallback;
+  const msg = lang === "zh" && code ? (ZH as Record<string, Msg | undefined>)[code] : undefined;
+  return msg ? msg(params ?? {}) : fallback;
 }
 
 /** Every code that has Chinese (for the coverage test). */
-export const ZH_CODES = Object.keys(ZH);
+export const ZH_CODES = Object.keys(ZH) as ErrorCode[];

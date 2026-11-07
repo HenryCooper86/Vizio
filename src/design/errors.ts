@@ -31,7 +31,10 @@ export type ErrorCode =
   | "link-copied"
   | "edits-kept"
   | "png-failed"
-  | (string & {});
+  | "limit-parts"
+  | "limit-wires"
+  | "limit-cables"
+  | "summary-downloaded";
 
 export type ErrorParams = Record<string, string>;
 
