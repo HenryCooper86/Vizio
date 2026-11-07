@@ -7,6 +7,9 @@ import { parseDesign, newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import { load } from "../export/loadFail";
 import { decodeShare, encodeShare } from "../share/share";
+import { MAX_PARTS } from "../design/types";
+import { withParts } from "../test/limits";
+import { PARTS_LIMIT_MESSAGE } from "../design/commands";
 import { listDesigns, loadDesign, saveDesign } from "../storage/store";
 import { tutorialDesignName } from "../tutorial/memory";
 import { errorText, ZH_CODES } from "./errors";
@@ -17,11 +20,11 @@ beforeEach(() => localStorage.clear());
 
 const noHash = { getHash: () => "", clearHash: vi.fn() };
 const zh = (ui: React.ReactElement) => render(<LangProvider initial="zh">{ui}</LangProvider>);
-const noEnglish = (text: string) => expect(strayEnglish(text, ["Vizio", "JSON", "mystery-board"])).toEqual([]);
+const noEnglish = (text: string) => expect(strayEnglish(text, ["Vizio", "JSON", "PDF", "mystery-board"])).toEqual([]);
 
 describe("errorText", () => {
   it("every code has Chinese without stray English", () => {
-    const params = { type: "mystery-board" };
+    const params = { type: "mystery-board", max: "200" };
     expect(ZH_CODES.length).toBeGreaterThan(20);
     for (const code of ZH_CODES) {
       const text = errorText("zh", code, params, "ENGLISH");
@@ -43,6 +46,33 @@ describe("errorText", () => {
       "chunk-load-failed", "share-failed", "other-tab-unopenable", "price-usd", "price-cny",
       "changed-in-other-tab", "deleted-in-other-tab", "open-refused-unsaved", "open-refused-conflict", "open-anyway",
     ]) expect(ZH_CODES).toContain(code);
+  });
+});
+
+describe("Chinese wording", () => {
+  it("uses 元件 for part, never 零件", () => {
+    for (const code of ZH_CODES) expect(errorText("zh", code, { type: "x", max: "9" }, "")).not.toContain("零件");
+  });
+});
+
+describe("limit and summary notices", () => {
+  it("the part cap notice is Chinese in a Chinese app", async () => {
+    zh(<App initial={withParts(obstacleCar())} store={{ saveDesign: () => ({ ok: true }) }} {...noHash} />);
+    const lib = screen.getByRole("complementary", { name: "Parts library" });
+    await userEvent.click(within(lib).getByRole("button", { name: /Arduino Uno R3/ }));
+    expect(screen.getByText(`这个设计已达到 ${MAX_PARTS} 个元件的上限。`)).toBeInTheDocument();
+    expect(screen.queryByText(PARTS_LIMIT_MESSAGE)).toBeNull();
+  });
+  it("the summary download notice is Chinese in a Chinese app", async () => {
+    vi.spyOn(window, "open").mockReturnValue(null);
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    zh(<App {...noHash} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
+    expect(await screen.findByText("摘要已下载——打开后打印即可存为 PDF。")).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });
 
@@ -150,7 +180,7 @@ describe("default names follow the language", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start" }));
     expect(screen.getByLabelText("Design name")).toHaveValue("我的第一个机器人");
   });
-  it("a created name stays when the language changes", () => {
+  it("the example's names come from the language it is made in", () => {
     const car = obstacleCar("zh");
     expect(car.name).toBe("避障小车");
     expect(car.parts.some((p) => p.name === "左电机")).toBe(true);

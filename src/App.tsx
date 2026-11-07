@@ -4,6 +4,7 @@ import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
 import { describeError, type ErrorCode, type ErrorParams } from "./design/errors";
 import { newDesign } from "./design/schema";
+import { knownNotice } from "./ui/knownNotices";
 import { errorText } from "./i18n/errors";
 import type { Lang } from "./i18n/lang";
 import { useLang } from "./i18n/LangProvider";
@@ -408,7 +409,7 @@ export default function App({
       <TopBar
         design={d.design}
         currency={currency}
-        onNotice={setNotice}
+        onNotice={(n) => setNotice({ ...n, ...knownNotice(n.text) })}
         name={d.design.name}
         readOnly={d.readOnly}
         onRename={(name) => d.apply(renameDesign(d.design, name))}
@@ -496,7 +497,7 @@ export default function App({
           onAdd={(type) => {
             const r = addPart(d.design, type, dropPoint(d.design, type, center.current));
             if (r.partId) d.apply(r.design);
-            else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE });
+            else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE, ...knownNotice(PARTS_LIMIT_MESSAGE) });
             closeDrawer();
           }}
         />
@@ -513,7 +514,7 @@ export default function App({
               onPreview={d.preview}
               onCommit={d.commit}
               onApply={d.apply}
-              onNotice={(text) => setNotice({ kind: "info", text })}
+              onNotice={(text) => setNotice({ kind: "info", text, ...knownNotice(text) })}
               onCenterChange={(p) => (center.current = p)}
               controls={diagram}
               onZoomChange={(value, source) => setZoom({ value, source })}

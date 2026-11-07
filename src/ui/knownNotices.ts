@@ -1,0 +1,30 @@
+// Notices that child components raise as plain English text. This finds the
+// code (and params) for the ones that have Chinese, so the notice bar and the
+// diagram can show them in the maker's language. English text is unchanged.
+
+import { CABLES_LIMIT_MESSAGE, PARTS_LIMIT_MESSAGE, WIRES_LIMIT_MESSAGE } from "../design/commands";
+import type { ErrorCode, ErrorParams } from "../design/errors";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES } from "../design/types";
+import { errorText } from "../i18n/errors";
+import type { Lang } from "../i18n/lang";
+
+export const SUMMARY_DOWNLOADED = "Summary downloaded — open it and print to save as PDF.";
+
+const KNOWN: { text: string; code: ErrorCode; params?: ErrorParams }[] = [
+  { text: PARTS_LIMIT_MESSAGE, code: "limit-parts", params: { max: String(MAX_PARTS) } },
+  { text: WIRES_LIMIT_MESSAGE, code: "limit-wires", params: { max: String(MAX_WIRES) } },
+  { text: CABLES_LIMIT_MESSAGE, code: "limit-cables", params: { max: String(MAX_CABLES) } },
+  { text: SUMMARY_DOWNLOADED, code: "summary-downloaded" },
+];
+
+/** The code and params for a known English notice text, or none. */
+export function knownNotice(text: string): { code?: ErrorCode; params?: ErrorParams } {
+  const k = KNOWN.find((x) => x.text === text);
+  return k ? { code: k.code, params: k.params } : {};
+}
+
+/** A known notice text in `lang`; anything else as given. */
+export function localizeNote(lang: Lang, text: string): string {
+  const k = knownNotice(text);
+  return errorText(lang, k.code, k.params, text);
+}

@@ -6,6 +6,7 @@ import type { KeyboardEvent } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
+import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
@@ -117,7 +118,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
             w.document.close();
           } else {
             downloadBlob(text(html, "text/html"), `${slug}-summary.html`);
-            onNotice({ kind: "info", text: "Summary downloaded — open it and print to save as PDF." });
+            onNotice({ kind: "info", text: SUMMARY_DOWNLOADED });
           }
         } catch (e) {
           w?.close();

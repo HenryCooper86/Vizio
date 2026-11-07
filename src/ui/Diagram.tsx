@@ -25,6 +25,8 @@ import {
   movePart,
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
+import { useLang } from "../i18n/LangProvider";
+import { localizeNote } from "./knownNotices";
 import { findPort } from "../design/ports";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
@@ -245,6 +247,7 @@ function pinchView(view: Viewport, start: [Point, Point], now: [Point, Point]): 
 }
 
 export function Diagram(props: DiagramProps) {
+  const { lang } = useLang();
   const { design, warnings, selection, highlight, readOnly, tourPins } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
@@ -729,7 +732,8 @@ export function Diagram(props: DiagramProps) {
       props.onSelect(end);
       return;
     }
-    const refuse = (text: string) => {
+    const refuse = (english: string) => {
+      const text = localizeNote(lang, english);
       setAnnouncement(text);
       if (touch) setNote(text);
     };
