@@ -176,3 +176,26 @@ describe("listZh", () => {
     expect(listZh(["电池", "稳压器"], "或")).toBe("电池或稳压器");
   });
 });
+
+describe("fonts for both languages", () => {
+  it("Google Fonts loads without blocking the page, with a no-script fallback", async () => {
+    const { readFileSync } = await import("node:fs");
+    const html = readFileSync("index.html", "utf8");
+    // fonts.googleapis.com is often out of reach from mainland China: a
+    // render-blocking stylesheet there would hold the whole page back.
+    const links = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
+    expect(links).toHaveLength(2);
+    expect(links[0]).toMatch(/fonts\.googleapis\.com[^>]*media="print" onload="this\.media='all'"/);
+    expect(html).toMatch(/<noscript>\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*" \/>\s*<\/noscript>/);
+    expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com" />');
+    expect(html).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />');
+  });
+
+  it("English falls back to the system fonts first; the CJK fonts come before the generic family", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toContain(
+      'font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;',
+    );
+  });
+});
