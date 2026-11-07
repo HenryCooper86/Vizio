@@ -4,6 +4,11 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ## Unreleased
 
+### Changed
+
+- Chinese pin notes read naturally (`（N 脚）`, `DC 插座 ±`, `舵机 N …`, `总线 N …`, `信号`), sockets on parts say 接口, and a number setting shows its unit once. English and all pin data are unchanged.
+- The phone smoke test now runs the hands-on tutorial by touch, from Start to Finish, in English and in Chinese.
+
 ### Added
 
 - A Simplified Chinese interface: a 中文 / EN switch in the top bar covers the whole app (warnings, part descriptions, tables, exports and the tutorial). The app starts in Chinese when the browser's language is Chinese, and English is unchanged. A zh project in the smoke test covers it.

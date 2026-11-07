@@ -9,10 +9,10 @@ const noSideScroll = async (page: Page) => {
 const dismissOffer = (page: Page) =>
   page.locator('section[aria-label="Tutorial"]').getByRole("button", { name: "No thanks" }).click();
 
-async function addPartFromDrawer(page: Page, type: string) {
+async function addPartFromDrawer(page: Page, type: string, partsButton = "Parts") {
   const tile = page.locator(`[data-part-type="${type}"]`);
-  await page.getByRole("button", { name: "Parts", exact: true }).click();
-  await tile.click();
+  await page.getByRole("button", { name: partsButton, exact: true }).tap();
+  await tile.tap();
   // The drawer closes after an add; wait for that before the next step.
   await expect(tile).toBeHidden();
 }
@@ -28,13 +28,15 @@ async function pinCentre(page: Page, pin: string) {
 // the hint naming that pin, the second tap adds a wire. An ambiguous tap only
 // zooms in and shows a note, so re-read the pin centre and tap again.
 async function tapPin(page: Page, pin: string, step: "first" | "second", label = "") {
-  const zoomed = page.locator(".wire-hint").getByText("Zoomed in — tap the pin you want.");
+  // A zoom shows a second-line note under the hint, whatever the language.
+  const zoomed = page.locator(".wire-hint .wire-hint-note");
   const wires = page.locator("[data-wire]");
   const wiresBefore = await wires.count();
   const done = async () => {
     if (step === "second") return (await wires.count()) > wiresBefore;
     const texts = await page.locator(".wire-hint").allTextContents();
-    return texts.some((t) => t.includes(`· ${label} — tap the other pin`));
+    // English "· VCC — tap the other pin"; Chinese "· VCC——点按另一个引脚".
+    return texts.some((t) => t.includes(`· ${label} — tap the other pin`) || t.includes(`· ${label}——点按另一个引脚`));
   };
   const viewport = () => page.locator("[data-viewport]").getAttribute("transform");
   // The zoom note stays until the next tap, so a zoom is told by the view changing.
@@ -124,3 +126,78 @@ test("phone: a share link opens read-only", async ({ page, context }) => {
   await expect(shared.locator("[data-part]")).toHaveCount(count);
   await noSideScroll(shared);
 });
+
+// The hands-on tutorial by touch, from Start to Finish.
+const LANGS = {
+  en: {
+    region: "Tutorial", start: "Start", parts: "Parts", next: "Next", finish: "Finish",
+    tapWord: "Tap", dragWord: /drag/i, steps: (n: number) => `Step ${n} of 6`, clean: "No problems",
+  },
+  zh: {
+    region: "教程", start: "开始", parts: "元件", next: "下一步", finish: "完成",
+    tapWord: "点按", dragWord: /拖/, steps: (n: number) => `第 ${n} 步，共 6 步`, clean: "没有问题",
+  },
+};
+
+for (const [code, L] of Object.entries(LANGS)) {
+  test.describe(`phone tutorial by touch (${code})`, () => {
+    test.use({ locale: code === "zh" ? "zh-CN" : "en-US" });
+
+    test("runs from Start to Finish with taps", async ({ page }) => {
+      const card = page.locator(`section[aria-label="${L.region}"]`);
+      // Every pin a step asks for must be clear of the docked card.
+      const clearOfCard = async (pins: string[]) => {
+        const box = await card.boundingBox();
+        if (!box) throw new Error("tutorial card has no box");
+        for (const pin of pins) {
+          const c = await pinCentre(page, pin);
+          const inside = c.x >= box.x && c.x <= box.x + box.width && c.y >= box.y && c.y <= box.y + box.height;
+          expect(inside, `${pin} is under the tutorial card`).toBe(false);
+        }
+      };
+      const touchCopy = async () => {
+        const text = (await card.textContent()) ?? "";
+        expect(text).toContain(L.tapWord);
+        expect(text).not.toMatch(L.dragWord);
+      };
+
+      await page.goto("/");
+      await expect(page.locator("[data-part]").first()).toBeVisible();
+      await card.getByRole("button", { name: L.start }).tap();
+      await expect(card).toContainText(L.steps(1));
+      await addPartFromDrawer(page, "arduino-uno-r3", L.parts);
+      await expect(card).toContainText(L.steps(2));
+      await addPartFromDrawer(page, "hc-sr04", L.parts);
+      await expect(card).toContainText(L.steps(3));
+      const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
+      const [uno, sensor] = ids;
+
+      await touchCopy();
+      await clearOfCard([`${sensor}:vcc`, `${uno}:5v`]);
+      await tapPin(page, `${sensor}:vcc`, "first", "VCC");
+      await tapPin(page, `${uno}:5v`, "second");
+      await expect(page.locator("[data-wire]")).toHaveCount(1);
+      await expect(card).toContainText(L.steps(4));
+
+      await touchCopy();
+      await clearOfCard([`${sensor}:trig`, `${uno}:d9`, `${sensor}:echo`, `${uno}:d10`]);
+      await tapPin(page, `${sensor}:trig`, "first", "Trig");
+      await tapPin(page, `${uno}:d9`, "second");
+      await expect(page.locator("[data-wire]")).toHaveCount(2);
+      await tapPin(page, `${sensor}:echo`, "first", "Echo");
+      await tapPin(page, `${uno}:d10`, "second");
+      await expect(page.locator("[data-wire]")).toHaveCount(3);
+      await expect(card).toContainText(L.steps(5));
+
+      await clearOfCard([`${sensor}:gnd`, `${uno}:gnd1`]);
+      await tapPin(page, `${sensor}:gnd`, "first", "GND");
+      await tapPin(page, `${uno}:gnd1`, "second");
+      await expect(page.locator("[data-wire]")).toHaveCount(4);
+      await expect(page.locator(".warn-badge")).toContainText(L.clean);
+
+      await card.getByRole("button", { name: L.next }).tap();
+      await card.getByRole("button", { name: L.finish }).tap();
+      await expect(card).toHaveCount(0);
+    });
+  });
+}
