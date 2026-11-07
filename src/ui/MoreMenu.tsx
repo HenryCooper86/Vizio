@@ -1,6 +1,6 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial.
 
-import { CircleQuestionMark, Ellipsis, FolderOpen, Share2 } from "lucide-react";
+import { CircleQuestionMark, Ellipsis, FolderOpen, Redo2, Share2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { READ_ONLY_REASON } from "./readOnlyReason";
@@ -12,11 +12,13 @@ type Props = {
   onTutorial(): void;
   /** The menu is opening. */
   onOpen?(): void;
+  /** On a phone Redo lives here: given, it is the first item. */
+  redo?: { disabled: boolean; run(): void };
   /** The button that opens it, so focus can return there after a dialog closes. */
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, redo, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -33,9 +35,12 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
   }, [open]);
 
   const items = [
-    { label: "Designs", icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false },
-    { label: "Share", icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false },
-    { label: "Tutorial", icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly },
+    ...(redo
+      ? [{ label: "Redo", icon: <Redo2 aria-hidden size={16} />, run: redo.run, disabled: redo.disabled, reason: undefined }]
+      : []),
+    { label: "Designs", icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
+    { label: "Share", icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
+    { label: "Tutorial", icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: READ_ONLY_REASON },
   ];
 
   const close = (refocus: boolean) => {
@@ -105,7 +110,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
               role="menuitem"
               tabIndex={-1}
               aria-disabled={it.disabled || undefined}
-              title={it.disabled ? READ_ONLY_REASON : undefined}
+              title={it.disabled ? it.reason : undefined}
               onClick={() => {
                 if (it.disabled) return;
                 close(true);

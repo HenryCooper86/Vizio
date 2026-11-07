@@ -7,7 +7,7 @@ import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
 import { READ_ONLY_REASON } from "./readOnlyReason";
-import { NARROW, useMedia } from "./useMedia";
+import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
 
 type Props = {
@@ -57,6 +57,9 @@ const SAVE_TEXT: Record<SaveState, string> = {
 
 export function TopBar(p: Props) {
   const narrow = useMedia(NARROW);
+  const phone = useMedia(PHONE);
+  // On a phone Redo moves into More to leave room for the design name.
+  const redoInMore = narrow && phone;
   const [draft, setDraft] = useState(p.name);
   // A new name from outside (another design opened) replaces the draft in the
   // same render, so the field never shows the old name next to the new design.
@@ -114,9 +117,11 @@ export function TopBar(p: Props) {
         <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!p.canUndo} onClick={p.onUndo}>
           <Undo2 aria-hidden size={16} />
         </button>
-        <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Shift Ctrl/⌘ Z)" disabled={!p.canRedo} onClick={p.onRedo}>
-          <Redo2 aria-hidden size={16} />
-        </button>
+        {!redoInMore && (
+          <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Shift Ctrl/⌘ Z)" disabled={!p.canRedo} onClick={p.onRedo}>
+            <Redo2 aria-hidden size={16} />
+          </button>
+        )}
       </div>
       <div className="topbar-group" role="group" aria-label="Zoom">
         {!narrow && (
@@ -150,6 +155,7 @@ export function TopBar(p: Props) {
               onShare={p.onShare}
               onTutorial={p.onTutorial}
               onOpen={p.onOpenExport}
+              redo={redoInMore ? { disabled: !p.canRedo, run: p.onRedo } : undefined}
               buttonRef={p.designsRef}
             />
           </>

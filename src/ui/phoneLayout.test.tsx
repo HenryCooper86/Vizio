@@ -1,9 +1,10 @@
 // The phone layout: a one-row top bar with a More menu, the pin list on phones,
 // and the part description in the part card.
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import App from "../App";
-import { addPart, addWire } from "../design/commands";
+import { installTestPorts, removeTestPorts } from "../checks/testing";
+import { addCable, addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
@@ -106,6 +107,44 @@ describe("narrow top bar", () => {
   });
 });
 
+describe("Redo on a phone", () => {
+  it("moves into More, first in the list, disabled with nothing to redo", () => {
+    stubMedia([NARROW, PHONE]);
+    render(<App initial={unoAndSensor().design} store={okStore()} />);
+    expect(bar().queryByRole("button", { name: "Redo" })).toBeNull();
+    expect(bar().getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    const items = within(screen.getByRole("menu", { name: "More" })).getAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Redo", "Designs", "Share", "Tutorial"]);
+    expect(items[0]).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("redoes after an undo", () => {
+    stubMedia([NARROW, PHONE]);
+    const { design, uno, sensor } = unoAndSensor();
+    const { container } = render(<App initial={design} store={okStore()} />);
+    // Make one wire by taps, undo it, then redo it from More.
+    tap(container, container.querySelector(`[data-pin="${sensor}:vcc"]`)!);
+    tap(container, container.querySelector(`[data-pin="${uno}:5v"]`)!);
+    expect(container.querySelectorAll("[data-wire]")).toHaveLength(1);
+    fireEvent.click(bar().getByRole("button", { name: "Undo" }));
+    expect(container.querySelectorAll("[data-wire]")).toHaveLength(0);
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    const redo = screen.getByRole("menuitem", { name: "Redo" });
+    expect(redo).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(redo);
+    expect(container.querySelectorAll("[data-wire]")).toHaveLength(1);
+  });
+
+  it("stays in the bar between 481 and 759 px, and More has no Redo", () => {
+    stubMedia([NARROW]);
+    render(<App initial={unoAndSensor().design} store={okStore()} />);
+    expect(bar().getByRole("button", { name: "Redo" })).toBeInTheDocument();
+    fireEvent.click(bar().getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menuitem", { name: "Redo" })).toBeNull();
+  });
+});
+
 describe("wide top bar", () => {
   it("is unchanged", () => {
     stubMedia([]);
@@ -178,6 +217,26 @@ describe("phone pin list", () => {
     fireEvent.click(items[0]);
     expect(items[0]).toHaveAttribute("data-selected", "true");
     expect(container.querySelector(".selection-card")).toHaveTextContent("Wire");
+  });
+
+  describe("with a cable", () => {
+    beforeAll(installTestPorts);
+    afterAll(removeTestPorts);
+    it("lists the cable with its name and tapping selects it", () => {
+      stubMedia([NARROW, PHONE]);
+      const board = addPart(newDesign("Ribbon"), "test-board", { x: 0, y: 0 });
+      const cam = addPart(board.design, "test-camera", { x: 400, y: 0 });
+      const design = addCable(cam.design, { part: cam.partId!, port: "cam" }, { part: board.partId!, port: "cam1" }).design;
+      const { container } = render(<App initial={design} store={okStore()} />);
+      const items = screen.getByRole("tabpanel", { name: "Pin table" }).querySelectorAll("ul.pin-list > li");
+      const row = pinTable(design)[0];
+      expect(items).toHaveLength(1);
+      expect(items[0]).toHaveTextContent(`${row.from} → ${row.to}`);
+      expect(items[0]).toHaveTextContent("Test csi-15 cable");
+      fireEvent.click(items[0]);
+      expect(items[0]).toHaveAttribute("data-selected", "true");
+      expect(container.querySelector(".selection-card")).toHaveTextContent("Cable");
+    });
   });
 
   it("stays a table above 480 px", () => {
