@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
+import { addPart } from "../design/commands";
 import { builder } from "../checks/testing";
 import { runChecks } from "../checks";
 import { obstacleCar } from "../examples/obstacleCar";
@@ -79,7 +80,8 @@ describe("the whole app in Chinese", () => {
   it("the example car, with each bottom tab open", async () => {
     app({ initial: obstacleCar("zh") });
     noEnglish("car");
-    const tabs = screen.queryAllByRole("tab");
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(3);
     for (const tab of tabs) {
       await userEvent.click(tab);
       noEnglish(`car, tab ${tab.textContent}`);
@@ -153,8 +155,12 @@ describe("the whole app in Chinese", () => {
 
 describe("switching language mid-edit", () => {
   it("keeps the design, undo history, selection and pending wire, and re-renders the warnings", async () => {
-    const car = obstacleCar("zh");
+    // The car plus a lone sensor, which raises an unfinished to-do the switch must re-word.
+    const car = addPart(obstacleCar("zh"), "hc-sr04", { x: 900, y: 900 }).design;
     const driver = car.parts.find((p) => p.type === "l298n")!.id;
+    const todo = (lang: "en" | "zh") =>
+      runChecks(car, lang).find((w) => w.rule === "unfinished" && w.what.includes("HC-SR04"))!.what;
+    expect(todo("en")).not.toBe(todo("zh"));
     const { container } = app({ initial: car });
     const wires = () => container.querySelectorAll("[data-wire]").length;
     const before = wires();
@@ -188,12 +194,26 @@ describe("switching language mid-edit", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeEnabled();
     expect(!!document.querySelector(".selection-card")).toBe(hasSelection);
     expect(document.querySelectorAll("[data-pending]")).toHaveLength(1);
-    expect(document.querySelector(".warn-badge")!.textContent).not.toMatch(/[一-鿿]/);
+    // The warnings re-render in English: a count in the badge, and the to-do worded as runChecks(d, "en") has it.
+    const badge = () => document.querySelector(".warn-badge") as HTMLElement;
+    expect(badge().textContent).toMatch(/\d/);
+    expect(badge().textContent).not.toMatch(/[一-鿿]/);
+    await user.click(badge());
+    const listEn = screen.getByRole("region", { name: "Warnings" });
+    expect(within(listEn).getByText(todo("en"))).toBeInTheDocument();
+    expect(listEn.textContent).not.toMatch(/[一-鿿]/);
+    await user.click(badge());
 
     await user.click(within(screen.getByRole("group", { name: "Language / 语言" })).getByRole("button", { name: "中文" }));
     expect(document.documentElement.lang).toBe("zh-CN");
     expect(wires()).toBe(before + 1);
     expect(screen.getByRole("button", { name: "撤销" })).toBeEnabled();
+    expect(badge().textContent).toMatch(/\d/);
+    await user.click(badge());
+    const listZh = screen.getByRole("region", { name: "警告" });
+    expect(within(listZh).getByText(todo("zh"))).toBeInTheDocument();
+    expect(strayEnglish(listZh.textContent!, [...EXTRA, ...namesIn(car).parts, ...namesIn(car).labels])).toEqual([]);
+    await user.click(badge());
     expect(!!document.querySelector(".selection-card")).toBe(hasSelection);
     expect(document.querySelectorAll("[data-pending]")).toHaveLength(1);
     // The pending wire still finishes, and undo takes each wire back one step at a time.
@@ -219,7 +239,9 @@ describe("a design created in Chinese, then viewed in English", () => {
     await userEvent.click(within(screen.getByRole("group", { name: "Language / 语言" })).getByRole("button", { name: "EN" }));
     expect(screen.getByRole("textbox", { name: "Design name" })).toHaveValue("未命名机器人");
     // Everything but that name is English: no Chinese left outside the name box.
-    const text = words(document.body).replace("未命名机器人", "").replace("中文", "").replace("语言", "");
-    expect(text).not.toMatch(/[一-鿿]/);
+    // (the name box, the designs-list entry, and the switch's own 中文 / 语言 are left out by element).
+    const rest = document.body.cloneNode(true) as HTMLElement;
+    rest.querySelectorAll('input[aria-label="Design name"], .lang-switch, [role="dialog"]').forEach((e) => e.remove());
+    expect(words(rest)).not.toMatch(/[一-鿿]/);
   });
 });
