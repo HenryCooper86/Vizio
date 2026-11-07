@@ -9,10 +9,12 @@ type Props = {
   note?: string;
   /** Open the waiting pin's card. Left out when no wire is waiting. */
   onDetails?(): void;
+  /** What is waiting for its other end, if anything: Cancel is named for it, or "Dismiss" when nothing waits. */
+  waiting?: "wire" | "cable";
   onCancel(): void;
 };
 
-export function WireHint({ text, note, onDetails, onCancel }: Props) {
+export function WireHint({ text, note, onDetails, waiting, onCancel }: Props) {
   return (
     <div className="wire-hint" data-wire-hint="">
       <div className="wire-hint-text">
@@ -25,7 +27,12 @@ export function WireHint({ text, note, onDetails, onCancel }: Props) {
             Details
           </button>
         )}
-        <button type="button" className="icon-btn" onClick={onCancel}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={waiting ? `Cancel ${waiting}` : "Dismiss"}
+          onClick={onCancel}
+        >
           Cancel
         </button>
       </div>

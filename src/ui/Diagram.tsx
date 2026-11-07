@@ -1014,6 +1014,7 @@ export function Diagram(props: DiagramProps) {
           text={waiting ?? note ?? ""}
           note={waiting ? (note ?? undefined) : undefined}
           onDetails={waiting && pending ? () => props.onSelect(pending) : undefined}
+          waiting={waiting && pending ? (pending.kind === "port" ? "cable" : "wire") : undefined}
           onCancel={cancelFromHint}
         />
       )}

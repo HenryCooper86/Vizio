@@ -146,7 +146,7 @@ describe("tap one pin, then another", () => {
     tap(container, pinEl(container, sensor, "vcc"));
     expect(hint()).toHaveTextContent("HC-SR04 ultrasonic sensor · VCC — tap the other pin");
     expect(within(hint()!).getByRole("button", { name: "Details" })).toBeInTheDocument();
-    expect(within(hint()!).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(hint()!).getByRole("button", { name: "Cancel wire" })).toBeInTheDocument();
     expect(announced()).toHaveTextContent("HC-SR04 ultrasonic sensor · VCC — tap the other pin");
   });
 
@@ -174,8 +174,33 @@ describe("tap one pin, then another", () => {
     const { design, sensor } = unoAndSensor();
     const { container } = appSetup(design);
     tap(container, pinEl(container, sensor, "vcc"));
-    fireEvent.click(within(hint()!).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(within(hint()!).getByRole("button", { name: "Cancel wire" }));
     expect(pendingPins(container)).toBe(0);
+    expect(hint()).toBeNull();
+  });
+
+  it("Cancel is named for the wire it cancels, with a message showing or not", () => {
+    const { container, svg, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    tap(container, pinEl(container, sensor, "vcc"), 400, 400);
+    expect(within(hint()!).getByRole("button", { name: "Cancel wire" })).toHaveTextContent(/^Cancel$/);
+    tap(container, svg, 205, 200); // ambiguous: a message under the waiting pin
+    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+    expect(within(hint()!).getByRole("button", { name: "Cancel wire" })).toHaveTextContent(/^Cancel$/);
+    expect(within(hint()!).queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+
+  it("with only a message showing, the strip's button is Dismiss", () => {
+    const { container, svg, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
+    tap(container, svg, 205, 200); // ambiguous: zooms, nothing waits
+    const dismiss = within(hint()!).getByRole("button", { name: "Dismiss" });
+    expect(dismiss).toHaveTextContent(/^Cancel$/);
+    expect(within(hint()!).queryByRole("button", { name: /^Cancel/ })).toBeNull();
+    fireEvent.click(dismiss);
     expect(hint()).toBeNull();
   });
 
@@ -469,7 +494,7 @@ describe("hitting a pin with a finger", () => {
     expect(hint()).toHaveTextContent("HC-SR04 ultrasonic sensor · VCC — tap the other pin");
     expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
     expect(within(hint()!).getByRole("button", { name: "Details" })).toBeInTheDocument();
-    expect(within(hint()!).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(within(hint()!).getByRole("button", { name: "Cancel wire" })).toBeInTheDocument();
   });
 
   it("an ambiguous tap at the highest zoom says it can't tell, and doesn't claim to zoom", () => {
@@ -831,6 +856,7 @@ describe("cables", () => {
     tap(container, portEl(container, supply, "usb"));
     expect(portEl(container, supply, "usb")).toHaveAttribute("data-pending", "true");
     expect(hint()).toHaveTextContent("Test supply · USB-C out — tap the other port");
+    expect(within(hint()!).getByRole("button", { name: "Cancel cable" })).toHaveTextContent(/^Cancel$/);
     tap(container, portEl(container, load, "usb"));
     expect(cableCount(container)).toBe(1);
     expect(container.querySelector("[data-cable]")).toHaveAttribute("data-selected", "true");
