@@ -37,6 +37,8 @@ const ZH: Record<string, Msg> = {
   "limit-cables": (p) => `这个设计已达到 ${p.max} 条线缆的上限。`,
   "summary-downloaded": () => "摘要已下载——打开后打印即可存为 PDF。",
   "open-anyway": () => "仍然打开（放弃我的修改）",
+  "link-copied": () => "链接已复制",
+  "edits-kept": (p) => `你在“${p.from}”中的修改已保留为“${p.to}”。`,
 };
 
 /** The message for `code` in `lang`; English, or a code with no Chinese, shows `fallback` (the English text). */

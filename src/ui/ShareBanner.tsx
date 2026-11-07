@@ -1,9 +1,12 @@
+import { useUi } from "../i18n/ui";
+
 export function ShareBanner({ onCopy }: { onCopy(): void }) {
+  const t = useUi().banner;
   return (
     <div className="share-banner">
-      <p>You're viewing a shared design.</p>
+      <p>{t.viewing}</p>
       <button type="button" className="icon-btn" onClick={onCopy}>
-        Make my own copy
+        {t.makeCopy}
       </button>
     </div>
   );

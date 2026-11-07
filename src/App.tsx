@@ -9,6 +9,7 @@ import { errorText } from "./i18n/errors";
 import type { Lang } from "./i18n/lang";
 import { useLang } from "./i18n/LangProvider";
 import { DEFAULT_DESIGN_NAME } from "./i18n/names";
+import { UI, useUi } from "./i18n/ui";
 import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
 import { defaultSettings } from "./parts/types";
@@ -20,7 +21,8 @@ import { BottomPanel } from "./ui/BottomPanel";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
-import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
+import { TopBar } from "./ui/TopBar";
+import { readOnlyReason } from "./ui/readOnlyReason";
 import { useLastPointerType } from "./ui/inputMode";
 import { useCurrency } from "./ui/useCurrency";
 import { TutorialCard } from "./ui/TutorialCard";
@@ -83,6 +85,7 @@ const SHARE_FAILED = "Couldn't make a share link. Try again, or export a JSON ba
 
 function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss(): void }) {
   const { lang } = useLang();
+  const t = useUi().notice;
   return (
     <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
       <p>{errorText(lang, notice.code, notice.params, notice.text)}</p>
@@ -92,7 +95,7 @@ function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss(): void })
         </button>
       )}
       <button type="button" className="icon-btn" onClick={onDismiss}>
-        Dismiss
+        {t.dismiss}
       </button>
     </div>
   );
@@ -111,14 +114,16 @@ const defaultClearHash = () => window.history.replaceState(null, "", window.loca
 const defaultSetHash = (hash: string) =>
   window.history.replaceState(null, "", window.location.pathname + window.location.search + hash);
 
-const COPY_SUFFIX = " (copy)";
-/** "<name> (copy)", shortened to fit the name limit. */
-const copyName = (name: string) => `${name.slice(0, NAME_MAX - COPY_SUFFIX.length).trim()}${COPY_SUFFIX}`;
+/** "<name> (copy)" (in Chinese "<name>（副本）"), shortened to fit the name limit. */
+const copyName = (name: string, lang: Lang) => {
+  const suffix = UI[lang].copySuffix;
+  return `${name.slice(0, NAME_MAX - suffix.length).trim()}${suffix}`;
+};
 
-/** A new design holding `d`'s parts and wires, named "<name> (copy)". */
-function asCopy(d: Design): Design {
+/** A new design holding `d`'s parts and wires, named "<name> (copy)" in the current language. */
+function asCopy(d: Design, lang: Lang): Design {
   const now = new Date().toISOString();
-  return { ...d, id: crypto.randomUUID(), name: copyName(d.name), createdAt: now, updatedAt: now };
+  return { ...d, id: crypto.randomUUID(), name: copyName(d.name, lang), createdAt: now, updatedAt: now };
 }
 
 /** Reads the design to show on startup; writes nothing (the initializer may run twice). */
@@ -135,7 +140,7 @@ function persistOpened(s: Store, d: Design) {
 
 /** The card unmounts under the focused button; hand focus to the top-bar Tutorial button. */
 function focusTutorialButton() {
-  document.querySelector<HTMLElement>('button[aria-label="Tutorial"]')?.focus();
+  document.querySelector<HTMLElement>("button[data-help-btn]")?.focus();
 }
 
 export default function App({
@@ -147,6 +152,7 @@ export default function App({
 }: Props = {}) {
   // Every read and write goes through the injected store; what it leaves out is this device's.
   const { lang } = useLang();
+  const ui = useUi();
   const langRef = useRef(lang);
   langRef.current = lang;
   const storeAll = useMemo<Store>(() => ({ ...storeFor(), ...store }), [store]);
@@ -193,9 +199,15 @@ export default function App({
   const rescueRef = useRef((): boolean => true);
   rescueRef.current = () => {
     if (!d.conflict || d.history.past.length === 0) return true;
-    const copy = asCopy(d.design);
+    const copy = asCopy(d.design, langRef.current);
     const r = storeAll.saveDesign(copy);
-    if (r.ok) setNotice({ kind: "info", text: `Your edits to "${d.design.name}" were kept as "${copy.name}".` });
+    if (r.ok)
+      setNotice({
+        kind: "info",
+        text: `Your edits to "${d.design.name}" were kept as "${copy.name}".`,
+        code: "edits-kept",
+        params: { from: d.design.name, to: copy.name },
+      });
     return r.ok;
   };
 
@@ -330,7 +342,7 @@ export default function App({
   };
 
   const keepMineAsCopy = () => {
-    const copy = asCopy(d.design);
+    const copy = asCopy(d.design, langRef.current);
     const r = storeAll.saveDesign(copy);
     if (!r.ok) {
       setNotice({ kind: "error", text: r.message, code: r.code });
@@ -352,7 +364,7 @@ export default function App({
       if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
       await navigator.clipboard.writeText(link);
       setShareLink(null);
-      setNotice({ kind: "info", text: "Link copied" });
+      setNotice({ kind: "info", text: "Link copied", code: "link-copied" });
     } catch {
       setShareLink(link);
     }
@@ -458,7 +470,7 @@ export default function App({
       {shareLink && (
         <div className="share-popover">
           <label>
-            Copy this link
+            {ui.notice.copyThisLink}
             <input
               readOnly
               value={shareLink}
@@ -467,7 +479,7 @@ export default function App({
             />
           </label>
           <button type="button" className="icon-btn" onClick={() => setShareLink(null)}>
-            Close
+            {ui.notice.close}
           </button>
         </div>
       )}
@@ -493,7 +505,7 @@ export default function App({
         <Library
           open={drawer}
           onClose={closeDrawer}
-          disabledReason={d.readOnly ? READ_ONLY_REASON : undefined}
+          disabledReason={d.readOnly ? readOnlyReason(lang) : undefined}
           onAdd={(type) => {
             const r = addPart(d.design, type, dropPoint(d.design, type, center.current));
             if (r.partId) d.apply(r.design);

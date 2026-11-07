@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { errorText } from "../i18n/errors";
 import { useLang } from "../i18n/LangProvider";
+import { useUi } from "../i18n/ui";
 import { TOUR_STEPS } from "../tutorial/steps";
 import type { TutorialView } from "../tutorial/useTutorial";
 import {
@@ -64,6 +65,7 @@ const FALLBACK = { w: 320, h: 180 };
 /** A small non-modal card: the offer, or the step the maker is on. It never handles Escape. */
 export function TutorialCard(p: Props) {
   const { lang } = useLang();
+  const t = useUi().tutorial;
   const ref = useRef<HTMLElement>(null);
   const token = p.view.kind === "running" ? p.view.focusToken : 0;
   // Only Start and Help move focus here; a resume on reload (token 0) does not.
@@ -182,19 +184,19 @@ export function TutorialCard(p: Props) {
         ref={ref}
         className="tutorial-card"
         role="region"
-        aria-label="Tutorial"
+        aria-label={t.region}
         tabIndex={-1}
       >
         <button
           type="button"
           className="icon-btn tutorial-close"
-          aria-label="Close"
+          aria-label={t.close}
           onClick={p.onNoThanks}
         >
           <X aria-hidden size={16} />
         </button>
         <p className="tutorial-body">
-          New to Vizio? Build your first wiring in about 2 minutes.
+          {t.offer}
         </p>
         {p.view.error && (
           <p className="tutorial-error" role="alert">
@@ -203,10 +205,10 @@ export function TutorialCard(p: Props) {
         )}
         <div className="tutorial-actions">
           <button type="button" className="icon-btn" onClick={p.onStart}>
-            Start
+            {t.start}
           </button>
           <button type="button" className="icon-btn" onClick={p.onNoThanks}>
-            No thanks
+            {t.noThanks}
           </button>
         </div>
       </section>
@@ -249,7 +251,7 @@ export function TutorialCard(p: Props) {
         className={`tutorial-card${place.docked ? " is-docked" : ""}${place.behind ? " is-behind" : ""}`}
         style={style}
         role="region"
-        aria-label="Tutorial"
+        aria-label={t.region}
         tabIndex={-1}
       >
         <p
@@ -262,7 +264,7 @@ export function TutorialCard(p: Props) {
         </p>
         {state.number !== null && (
           <p className="tutorial-step">
-            Step {state.number} of {TOUR_STEPS}
+            {t.step(state.number, TOUR_STEPS)}
           </p>
         )}
         <h2 className="tutorial-title">{copy.title}</h2>
@@ -276,17 +278,17 @@ export function TutorialCard(p: Props) {
         <div className="tutorial-actions">
           {state.step === "pins" && (
             <button type="button" className="icon-btn" onClick={p.onNext}>
-              Next
+              {t.next}
             </button>
           )}
           {state.step === "done" && (
             <button type="button" className="icon-btn" onClick={p.onFinish}>
-              Finish
+              {t.finish}
             </button>
           )}
           {state.step !== "done" && (
             <button type="button" className="tutorial-skip" onClick={p.onSkip}>
-              Skip tutorial
+              {t.skip}
             </button>
           )}
         </div>

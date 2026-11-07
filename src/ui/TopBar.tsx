@@ -1,6 +1,7 @@
 import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LangProvider";
+import { useUi } from "../i18n/ui";
 import { errorText } from "../i18n/errors";
 import type { ErrorCode } from "../design/errors";
 import { NAME_MAX } from "../design/types";
@@ -9,7 +10,7 @@ import type { Currency } from "../parts/types";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
-import { READ_ONLY_REASON } from "./readOnlyReason";
+import { READ_ONLY_REASON, readOnlyReason } from "./readOnlyReason";
 import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
 
@@ -54,14 +55,10 @@ export const ZOOM_NEWS_DELAY_MS = 500;
 
 export { READ_ONLY_REASON };
 
-const SAVE_TEXT: Record<SaveState, string> = {
-  saved: "Saved on this device",
-  saving: "Saving…",
-  error: "Couldn't save",
-};
-
 export function TopBar(p: Props) {
   const { lang, setLang } = useLang();
+  const t = useUi().topBar;
+  const reason = readOnlyReason(lang);
   const narrow = useMedia(NARROW);
   const phone = useMedia(PHONE);
   // On a phone Redo moves into More to leave room for the design name.
@@ -88,12 +85,12 @@ export function TopBar(p: Props) {
     if (percent === said.current) return;
     const say = () => {
       said.current = percent;
-      setZoomNews(`Zoom ${percent}%`);
+      setZoomNews(t.zoomNews(percent));
     };
     if (source !== "wheel") return say();
-    const t = setTimeout(say, ZOOM_NEWS_DELAY_MS);
-    return () => clearTimeout(t);
-  }, [percent, source]);
+    const timer = setTimeout(say, ZOOM_NEWS_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [percent, source, t]);
   const commitName = () => {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);
@@ -103,12 +100,12 @@ export function TopBar(p: Props) {
     <header className="topbar">
       <button type="button" className="icon-btn parts-toggle" data-tour="parts" ref={p.partsRef} onClick={p.onOpenLibrary}>
         <PanelLeft aria-hidden size={16} />
-        <span>Parts</span>
+        <span>{t.parts}</span>
       </button>
       <h1 className="brand">Vizio</h1>
       <input
         className="design-name"
-        aria-label="Design name"
+        aria-label={t.designName}
         value={draft}
         maxLength={NAME_MAX}
         readOnly={p.readOnly}
@@ -119,31 +116,31 @@ export function TopBar(p: Props) {
           if (e.key === "Escape") setDraft(p.name);
         }}
       />
-      <div className="topbar-group" role="group" aria-label="History">
-        <button type="button" className="icon-btn" aria-label="Undo" title="Undo (Ctrl/⌘ Z)" disabled={!p.canUndo} onClick={p.onUndo}>
+      <div className="topbar-group" role="group" aria-label={t.history}>
+        <button type="button" className="icon-btn" aria-label={t.undo} title={t.undoTitle} disabled={!p.canUndo} onClick={p.onUndo}>
           <Undo2 aria-hidden size={16} />
         </button>
         {!redoInMore && (
-          <button type="button" className="icon-btn" aria-label="Redo" title="Redo (Shift Ctrl/⌘ Z)" disabled={!p.canRedo} onClick={p.onRedo}>
+          <button type="button" className="icon-btn" aria-label={t.redo} title={t.redoTitle} disabled={!p.canRedo} onClick={p.onRedo}>
             <Redo2 aria-hidden size={16} />
           </button>
         )}
       </div>
-      <div className="topbar-group" role="group" aria-label="Zoom">
+      <div className="topbar-group" role="group" aria-label={t.zoom}>
         {!narrow && (
           <>
-            <button type="button" className="icon-btn" aria-label="Zoom out" title="Zoom out" onClick={p.onZoomOut}>
+            <button type="button" className="icon-btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={p.onZoomOut}>
               <ZoomOut aria-hidden size={16} />
             </button>
-            <button type="button" className="icon-btn zoom-level" aria-label={`Zoom ${percent}%, reset to 100%`} title="Reset zoom to 100%" onClick={p.onZoomReset}>
+            <button type="button" className="icon-btn zoom-level" aria-label={t.zoomLevel(percent)} title={t.resetZoomTitle} onClick={p.onZoomReset}>
               {percent}%
             </button>
-            <button type="button" className="icon-btn" aria-label="Zoom in" title="Zoom in" onClick={p.onZoomIn}>
+            <button type="button" className="icon-btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={p.onZoomIn}>
               <ZoomIn aria-hidden size={16} />
             </button>
           </>
         )}
-        <button type="button" className="icon-btn" aria-label="Fit to content" title="Fit the whole design" onClick={p.onFit}>
+        <button type="button" className="icon-btn" aria-label={t.fit} title={t.fitTitle} onClick={p.onFit}>
           <Maximize aria-hidden size={16} />
         </button>
       </div>
@@ -167,25 +164,26 @@ export function TopBar(p: Props) {
           </>
         ) : (
           <>
-            <button type="button" className="icon-btn" ref={p.designsRef} title="Your designs" onClick={p.onOpenDesigns}>
+            <button type="button" className="icon-btn" ref={p.designsRef} title={t.designsTitle} onClick={p.onOpenDesigns}>
               <FolderOpen aria-hidden size={16} />
-              <span>Designs</span>
+              <span>{t.designs}</span>
             </button>
-            <button type="button" className="icon-btn" title="Share a link" onClick={p.onShare}>
+            <button type="button" className="icon-btn" title={t.shareTitle} onClick={p.onShare}>
               <Share2 aria-hidden size={16} />
-              <span>Share</span>
+              <span>{t.share}</span>
             </button>
             <button
               type="button"
               className="icon-btn"
-              aria-label="Tutorial"
-              title={p.readOnly ? READ_ONLY_REASON : "Start the tutorial"}
+              aria-label={t.tutorial}
+              data-help-btn=""
+              title={p.readOnly ? reason : t.startTutorial}
               disabled={p.readOnly}
               onClick={p.onTutorial}
             >
               <CircleQuestionMark aria-hidden size={16} />
             </button>
-            <div className="topbar-group lang-switch" role="group" aria-label="Language / 语言">
+            <div className="topbar-group lang-switch" role="group" aria-label={t.language}>
               <button type="button" className="icon-btn" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
                 中文
               </button>
@@ -207,13 +205,16 @@ export function TopBar(p: Props) {
 /** "✓ Saved" when all is well (read in full by screen readers); anything else in full. */
 function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveState; saveMessage: string | null; saveCode?: ErrorCode | null }) {
   const { lang } = useLang();
+  const t = useUi().topBar;
+  const saveText: Record<SaveState, string> = { saved: t.savedFull, saving: t.saving, error: t.saveError };
+  const reason = readOnlyReason(lang);
   const note = p.saveMessage ? errorText(lang, p.saveCode ?? undefined, undefined, p.saveMessage) : "";
   const state = p.readOnly ? "readonly" : p.saveState;
   if (p.compact) {
     // One small icon; the full words stay in the tooltip and for screen readers.
     const full = p.readOnly
-      ? READ_ONLY_REASON
-      : `${SAVE_TEXT[p.saveState]}${p.saveState === "error" && note ? ` ${note}` : ""}`;
+      ? reason
+      : `${saveText[p.saveState]}${p.saveState === "error" && note ? ` ${note}` : ""}`;
     const Icon = p.readOnly ? Lock : p.saveState === "saved" ? Check : p.saveState === "saving" ? RefreshCw : CloudAlert;
     return (
       <p role="status" className={`save-state save-${state} save-compact`} title={full}>
@@ -223,16 +224,16 @@ function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveS
     );
   }
   return (
-    <p role="status" className={`save-state save-${state}`} title={state === "saved" ? SAVE_TEXT.saved : undefined}>
+    <p role="status" className={`save-state save-${state}`} title={state === "saved" ? saveText.saved : undefined}>
       {state === "saved" ? (
         <>
           <Check aria-hidden size={14} />
-          Saved<span className="sr-only"> on this device</span>
+          {t.saved}<span className="sr-only">{t.savedSr}</span>
         </>
       ) : p.readOnly ? (
-        READ_ONLY_REASON
+        reason
       ) : (
-        SAVE_TEXT[p.saveState]
+        saveText[p.saveState]
       )}
       {!p.readOnly && p.saveState === "error" && note ? ` ${note}` : ""}
     </p>
@@ -240,6 +241,7 @@ function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveS
 }
 
 function ConflictActions(p: { conflict: Conflict; onLoadTheirs?(): void; onKeepCopy?(): void }) {
+  const t = useUi().conflict;
   const [confirming, setConfirming] = useState(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const loadRef = useRef<HTMLButtonElement>(null);
@@ -254,13 +256,13 @@ function ConflictActions(p: { conflict: Conflict; onLoadTheirs?(): void; onKeepC
   if (confirming && canLoad) {
     const cancel = () => setConfirming(false);
     return (
-      <div className="conflict-actions" role="group" aria-label="Load the other tab's version">
-        <span>Discard your edits here and load the other tab's version?</span>
+      <div className="conflict-actions" role="group" aria-label={t.loadGroup}>
+        <span>{t.discardPrompt}</span>
         <button type="button" className="icon-btn" onClick={() => p.onLoadTheirs?.()}>
-          Discard and load
+          {t.discardAndLoad}
         </button>
         <button type="button" className="icon-btn" ref={cancelRef} onClick={cancel}>
-          Cancel
+          {t.cancel}
         </button>
       </div>
     );
@@ -269,12 +271,12 @@ function ConflictActions(p: { conflict: Conflict; onLoadTheirs?(): void; onKeepC
     <div className="conflict-actions">
       {canLoad && (
         <button type="button" className="icon-btn" ref={loadRef} onClick={() => setConfirming(true)}>
-          Load the other tab's version
+          {t.load}
         </button>
       )}
       {p.onKeepCopy && (
         <button type="button" className="icon-btn" onClick={() => p.onKeepCopy?.()}>
-          Keep mine as a copy
+          {t.keepCopy}
         </button>
       )}
     </div>

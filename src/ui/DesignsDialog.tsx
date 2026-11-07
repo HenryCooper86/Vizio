@@ -3,6 +3,7 @@ import { describeError, type ErrorCode, type ErrorParams } from "../design/error
 import { errorText } from "../i18n/errors";
 import { DEFAULT_DESIGN_NAME } from "../i18n/names";
 import { useLang } from "../i18n/LangProvider";
+import { useUi } from "../i18n/ui";
 import { renameDesign } from "../design/commands";
 import { NAME_MAX } from "../design/types";
 import { IMPORT_LOAD_FAIL, load } from "../export/loadFail";
@@ -36,6 +37,7 @@ export function DesignsDialog(p: Props) {
   const [confirming, setConfirming] = useState<DesignSummary | null>(null);
   const [error, setError] = useState<{ text: string; code?: ErrorCode; params?: ErrorParams } | null>(null);
   const { lang } = useLang();
+  const t = useUi().designs;
   // An open the editor refused, waiting for the maker to drop the edits or not.
   // `created`: a new or imported design, stored only once it is opened.
   const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import"; reason: "unsaved" | "conflict" } | null>(null);
@@ -182,7 +184,7 @@ export function DesignsDialog(p: Props) {
       aria-labelledby="designs-title"
       onClose={p.onClose}
     >
-      <h2 id="designs-title">Designs</h2>
+      <h2 id="designs-title">{t.title}</h2>
       {error && (
         <p role="alert" className="dialog-error">
           {errorText(lang, error.code, error.params, error.text)}
@@ -201,7 +203,7 @@ export function DesignsDialog(p: Props) {
           <li key={it.id} data-id={it.id}>
             {renaming?.id === it.id ? (
               <input
-                aria-label="New name"
+                aria-label={t.newName}
                 autoFocus
                 value={renaming.draft}
                 maxLength={NAME_MAX}
@@ -220,28 +222,28 @@ export function DesignsDialog(p: Props) {
             ) : (
               <span className="design-item-name">
                 {it.name}
-                {it.id === p.currentId && <em> (open)</em>}
+                {it.id === p.currentId && <em>{t.openMark}</em>}
               </span>
             )}
             <span className="design-actions">
-              <button type="button" className="icon-btn" data-action="open" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design.", "design-unopenable"); refresh(); } }}>
-                Open
+              <button type="button" className="icon-btn" data-action="open" aria-label={t.open(it.name)} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design.", "design-unopenable"); refresh(); } }}>
+                {t.openBtn}
               </button>
-              <button type="button" className="icon-btn" aria-label={`Rename ${it.name}`} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
-                Rename
+              <button type="button" className="icon-btn" aria-label={t.rename(it.name)} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
+                {t.renameBtn}
               </button>
-              <button type="button" className="icon-btn" data-action="delete" aria-label={`Delete ${it.name}`} onClick={() => setConfirming(it)}>
-                Delete
+              <button type="button" className="icon-btn" data-action="delete" aria-label={t.delete(it.name)} onClick={() => setConfirming(it)}>
+                {t.deleteBtn}
               </button>
             </span>
           </li>
         ))}
       </ul>
       {confirming && (
-        <div className="confirm" role="group" aria-label="Confirm delete">
-          <p>{`Delete "${confirming.name}"? This can't be undone.`}</p>
+        <div className="confirm" role="group" aria-label={t.confirmGroup}>
+          <p>{t.confirmDelete(confirming.name)}</p>
           <button type="button" className="icon-btn danger" onClick={() => doDelete(confirming)}>
-            Delete
+            {t.deleteBtn}
           </button>
           <button
             type="button"
@@ -252,7 +254,7 @@ export function DesignsDialog(p: Props) {
               setFocusNext({ id: confirming.id, action: "delete" });
             }}
           >
-            Cancel
+            {t.cancel}
           </button>
         </div>
       )}
@@ -274,10 +276,10 @@ export function DesignsDialog(p: Props) {
             }
           }}
         >
-          New design
+          {t.newDesign}
         </button>
         <label className="icon-btn file-btn">
-          Import JSON
+          {t.importJson}
           <input
             type="file"
             accept="application/json,.json"
@@ -289,7 +291,7 @@ export function DesignsDialog(p: Props) {
           />
         </label>
         <button type="button" className="icon-btn" onClick={close}>
-          Close
+          {t.close}
         </button>
       </div>
     </dialog>

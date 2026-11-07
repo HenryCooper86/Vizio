@@ -198,7 +198,7 @@ describe("tap one pin, then another", () => {
     placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } });
     tap(container, svg, 205, 200); // ambiguous: zooms, nothing waits
     const dismiss = within(hint()!).getByRole("button", { name: "Dismiss" });
-    expect(dismiss).toHaveTextContent(/^Cancel$/);
+    expect(dismiss).toHaveTextContent(/^Dismiss$/);
     expect(within(hint()!).queryByRole("button", { name: /^Cancel/ })).toBeNull();
     fireEvent.click(dismiss);
     expect(hint()).toBeNull();

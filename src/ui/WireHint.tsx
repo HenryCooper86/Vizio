@@ -3,6 +3,8 @@
 // about the last tap. Screen readers hear the same words through the
 // diagram's announcer, so this strip is not a live region of its own.
 
+import { useUi } from "../i18n/ui";
+
 type Props = {
   text: string;
   /** A message about the last tap, shown under the text (the waiting pin stays named). */
@@ -15,6 +17,7 @@ type Props = {
 };
 
 export function WireHint({ text, note, onDetails, waiting, onCancel }: Props) {
+  const t = useUi().hint;
   return (
     <div className="wire-hint" data-wire-hint="">
       <div className="wire-hint-text">
@@ -24,16 +27,16 @@ export function WireHint({ text, note, onDetails, waiting, onCancel }: Props) {
       <div className="wire-hint-actions">
         {onDetails && (
           <button type="button" className="icon-btn" onClick={onDetails}>
-            Details
+            {t.details}
           </button>
         )}
         <button
           type="button"
           className="icon-btn"
-          aria-label={waiting ? `Cancel ${waiting}` : "Dismiss"}
+          aria-label={waiting ? (waiting === "cable" ? t.cancelCable : t.cancelWire) : t.dismiss}
           onClick={onCancel}
         >
-          Cancel
+          {waiting ? t.cancel : t.dismiss}
         </button>
       </div>
     </div>

@@ -143,7 +143,7 @@ describe("language switch", () => {
         <MoreMenu readOnly={false} onOpenDesigns={noop} onShare={noop} onTutorial={noop} />
       </LangProvider>,
     );
-    const open = () => fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const open = () => fireEvent.click(screen.getByRole("button", { name: /^(More|更多)$/ }));
     open();
     const item = screen.getByRole("menuitem", { name: "中文" });
     expect(item).toHaveAttribute("lang", "zh-CN");

@@ -8,6 +8,7 @@ import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
+import { useUi } from "../i18n/ui";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 
@@ -53,6 +54,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const slug = slugOf(design.name);
+  const t = useUi().exportMenu;
 
   useEffect(() => {
     if (!open) return;
@@ -76,35 +78,35 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
 
   const items: { label: string; run(): void | Promise<void> }[] = [
     {
-      label: "Parts list (CSV)",
+      label: t.partsList,
       run: guarded(async () => {
         const { partsListCsv } = await load(import("../export/csv"));
         downloadBlob(text(partsListCsv(design, currency), "text/csv"), `${slug}-parts.csv`);
       }),
     },
     {
-      label: "Pin table (CSV)",
+      label: t.pinTable,
       run: guarded(async () => {
         const { pinTableCsv } = await load(import("../export/csv"));
         downloadBlob(text(pinTableCsv(design), "text/csv"), `${slug}-pins.csv`);
       }),
     },
     {
-      label: "Diagram (PNG)",
+      label: t.diagramPng,
       run: guarded(async () => {
         const { diagramPng } = await load(import("../export/png"));
         downloadBlob(await diagramPng(design), `${slug}-diagram.png`);
       }),
     },
     {
-      label: "Diagram (SVG)",
+      label: t.diagramSvg,
       run: guarded(async () => {
         const { diagramSvg } = await load(import("../export/diagramSvg"));
         downloadBlob(text(diagramSvg(design), "image/svg+xml"), `${slug}-diagram.svg`);
       }),
     },
     {
-      label: "Printable summary",
+      label: t.summary,
       run: async () => {
         // Open the window now, inside the click, so popup blockers allow it.
         // The page is written into it once the code has loaded.
@@ -127,7 +129,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
       },
     },
     {
-      label: "Design backup (JSON)",
+      label: t.backup,
       run: guarded(async () => {
         const { designJson } = await load(import("../export/json"));
         downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`);
@@ -186,10 +188,10 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
         }}
       >
         <Download aria-hidden size={16} />
-        <span className={iconOnly ? "sr-only" : undefined}>Export</span>
+        <span className={iconOnly ? "sr-only" : undefined}>{t.export}</span>
       </button>
       {open && (
-        <div id={menuId} role="menu" aria-label="Export" className="export-list">
+        <div id={menuId} role="menu" aria-label={t.export} className="export-list">
           {items.map((it) => (
             <button
               key={it.label}

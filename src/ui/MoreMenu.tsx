@@ -4,7 +4,8 @@ import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2 } fr
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLang } from "../i18n/LangProvider";
-import { READ_ONLY_REASON } from "./readOnlyReason";
+import { useUi } from "../i18n/ui";
+import { readOnlyReason } from "./readOnlyReason";
 
 type Props = {
   readOnly: boolean;
@@ -25,6 +26,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const { lang, setLang } = useLang();
+  const t = useUi().topBar;
 
   useEffect(() => {
     if (!open) return;
@@ -38,11 +40,11 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
 
   const items = [
     ...(redo
-      ? [{ label: "Redo", icon: <Redo2 aria-hidden size={16} />, run: redo.run, disabled: redo.disabled, reason: undefined }]
+      ? [{ label: t.redo, icon: <Redo2 aria-hidden size={16} />, run: redo.run, disabled: redo.disabled, reason: undefined }]
       : []),
-    { label: "Designs", icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
-    { label: "Share", icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
-    { label: "Tutorial", icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: READ_ONLY_REASON },
+    { label: t.designs, icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
+    { label: t.share, icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
+    { label: t.tutorial, icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: readOnlyReason(lang) },
     // The other language, named in that language.
     lang === "en"
       ? { label: "中文", langAttr: "zh-CN", icon: <Languages aria-hidden size={16} />, run: () => setLang("zh"), disabled: false, reason: undefined }
@@ -99,8 +101,8 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
         }}
         type="button"
         className="icon-btn"
-        aria-label="More"
-        title="More"
+        aria-label={t.more}
+        title={t.more}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -115,7 +117,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
         <Ellipsis aria-hidden size={16} />
       </button>
       {open && (
-        <div id={menuId} role="menu" aria-label="More" className="export-list">
+        <div id={menuId} role="menu" aria-label={t.more} className="export-list">
           {items.map((it) => (
             <button
               key={it.label}

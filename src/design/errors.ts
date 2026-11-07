@@ -28,6 +28,8 @@ export type ErrorCode =
   | "open-refused-unsaved"
   | "open-refused-conflict"
   | "open-anyway"
+  | "link-copied"
+  | "edits-kept"
   | (string & {});
 
 export type ErrorParams = Record<string, string>;
