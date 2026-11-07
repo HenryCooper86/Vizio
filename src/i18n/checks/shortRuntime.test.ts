@@ -109,6 +109,23 @@ describe("short-runtime", () => {
     expect(short(d)).toHaveLength(0);
   });
 
+  it("lights the pack's + net and the rails in its block, not ground", () => {
+    setTestParts([heavy(1000)]);
+    const b = builder();
+    const bat = b.add("lipo-2s", { capacityMah: 100 });
+    const buck = b.add("lm2596", { outVolts: 5 });
+    const load = b.add("test-heavy");
+    const plus = b.wire([bat, "plus"], [buck, "in_plus"]);
+    const minus = b.wire([bat, "minus"], [buck, "in_minus"]);
+    const out = b.wire([buck, "out_plus"], [load, "vcc"]);
+    const outMinus = b.wire([buck, "out_minus"], [load, "gnd"]);
+    const w = short(b.design);
+    expect(w).toHaveLength(1);
+    expect([...w[0].wires].sort()).toEqual([plus, out].sort());
+    expect(w[0].wires).not.toContain(minus);
+    expect(w[0].wires).not.toContain(outMinus);
+  });
+
   it("an overload on another supply doesn't hide the pack's note", () => {
     // Rule 4 flags the USB Uno's 5V, and its parts include the L298N the
     // pack also feeds; the pack's runtime is unchanged, so it keeps its note.

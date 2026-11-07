@@ -48,6 +48,7 @@ export const shortRuntime: Rule = (ctx) => {
   const out: Warning[] = [];
   for (const b of blocks) {
     const id = b.supplies[0];
+    const inBlock = new Set([id, ...b.loads.map((l) => l.part)]);
     const placed = ctx.design.parts.find((p) => p.id === id);
     const hasCapacity = Boolean(
       placed && getPart(placed.type)?.settings?.some((s) => s.id === "capacityMah"),
@@ -59,11 +60,16 @@ export const shortRuntime: Rule = (ctx) => {
       what: m.what(partName(ctx, id), b.runtimeMin!),
       why: m.why(b.capacityMah!, b.usablePct!, b.typicalMa, b.estimate),
       fix: m.fix(hasCapacity),
-      parts: [...new Set([id, ...b.loads.map((l) => l.part)])],
+      parts: [...inBlock],
+      // Like rule 4: the pack's + net and the rails parts in its block make
+      // (a buck's OUT+), each a net with a live source in the block; never
+      // the − or ground.
       wires: [
         ...new Set(
           ctx.nets
-            .filter((n) => n.pins.some((p) => p.ref.part === id))
+            .filter((n) =>
+              ctx.power.netVolts.get(n.id)?.sources.some((s) => inBlock.has(s.ref.part)),
+            )
             .flatMap((n) => n.wireIds),
         ),
       ],
