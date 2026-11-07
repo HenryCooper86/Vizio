@@ -237,7 +237,7 @@ describe("tutorial steps", () => {
       `Tap ${label(TOUR_SENSOR, "trig")}, then ${label(TOUR_BOARD, "d9")}. Then tap ${label(TOUR_SENSOR, "echo")}, then ${label(TOUR_BOARD, "d10")}.`,
     );
     for (const b of [power, signals]) {
-      expect(b).toContain("ap");
+      expect(b).toMatch(/\btap\b/i);
       expect(b).not.toMatch(/drag|Keyboard/i);
     }
   });
