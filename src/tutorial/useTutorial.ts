@@ -48,13 +48,8 @@ export function useTutorial(o: Options) {
   const langRef = useRef(lang);
   langRef.current = lang;
   const [focusToken, setFocusToken] = useState(0);
-
-  // A record naming a tutorial that no longer exists doesn't resume: end it quietly.
-  useEffect(() => {
-    if (o.boot.resume) return;
-    const m = readTutorial();
-    if (m.running !== undefined && !TUTORIALS.some((t) => t.id === runningTutorial(m))) writeTutorial(ended(m));
-  }, [o.boot.resume]);
+  // A tutorial picked from the list that couldn't start: the offer's Start retries it.
+  const [failed, setFailed] = useState<TutorialId | null>(null);
 
   const active = running !== null && running === o.design.id && !o.readOnly;
 
@@ -70,7 +65,9 @@ export function useTutorial(o: Options) {
   const optsRef = useRef(o);
   optsRef.current = o;
 
-  const start = useCallback((id: TutorialId = "first-wiring") => {
+  /** Starts a tutorial; with no id, the one that last failed to start, or the first. */
+  const start = useCallback((picked?: TutorialId) => {
+    const id = picked ?? failed ?? "first-wiring";
     const cur = optsRef.current;
     if (cur.readOnly) return;
     if (running !== null && running === cur.design.id && current === id) {
@@ -81,6 +78,7 @@ export function useTutorial(o: Options) {
     if (!r.ok) {
       setError(r.reason === "store" ? r.message : refusalMessage(r.reason));
       setErrorCode(r.reason === "store" ? r.code ?? null : refusalCode(r.reason));
+      setFailed(id);
       // With no offer showing, the card carries the error by itself.
       setOffer(true);
       return;
@@ -88,16 +86,18 @@ export function useTutorial(o: Options) {
     const m = readTutorial();
     writeTutorial({ ...m, answer: m.answer ?? "started", running: r.design.id, tutorial: id });
     setError(null);
+    setFailed(null);
     setOffer(false);
     setNextPressed(false);
     setRunning(r.design.id);
     setCurrent(id);
     setFocusToken((t) => t + 1);
-  }, [running, current]);
+  }, [running, current, failed]);
 
   const noThanks = useCallback(() => {
     writeTutorial({ ...readTutorial(), answer: "dismissed" });
     setError(null);
+    setFailed(null);
     setOffer(false);
   }, []);
 
@@ -125,11 +125,21 @@ export function useTutorial(o: Options) {
   if (state) view = { kind: "running", state, copy: stepCopy(def!, state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch, lang }), error, errorCode, focusToken };
   else if (offer && !o.readOnly) view = { kind: "offer", error, errorCode };
 
+  /** Picks up done marks written since (another tab finished one); keeps this tab's own. */
+  const refreshDone = useCallback(() => {
+    const stored = readTutorial().done ?? [];
+    setDone((d) => {
+      const more = stored.filter((id) => !d.includes(id));
+      return more.length > 0 ? [...d, ...more] : d;
+    });
+  }, []);
+
   return {
     view,
     start,
     current: active ? current : null,
     done,
+    refreshDone,
     noThanks,
     skip: () => end("dismissed"),
     next,

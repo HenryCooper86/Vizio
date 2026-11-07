@@ -108,6 +108,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
         className="icon-btn"
         aria-label={t.more}
         title={t.more}
+        data-more-btn=""
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

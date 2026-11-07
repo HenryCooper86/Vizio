@@ -142,9 +142,12 @@ function persistOpened(s: Store, d: Design) {
   s.setLastOpened(d.id);
 }
 
-/** The card unmounts under the focused button; hand focus to the top-bar Tutorial button. */
+/** The card unmounts under the focused button; hand focus to the top-bar Tutorial button, or More on a phone. */
 function focusTutorialButton() {
-  document.querySelector<HTMLElement>("button[data-help-btn]")?.focus();
+  (
+    document.querySelector<HTMLElement>("button[data-help-btn]") ??
+    document.querySelector<HTMLElement>("button[data-more-btn]")
+  )?.focus();
 }
 
 export default function App({
@@ -465,6 +468,7 @@ export default function App({
         onShare={() => void share()}
         onTutorial={() => {
           cancelPending();
+          tour.refreshDone();
           setTutorialsOpen(true);
         }}
         designsRef={designsBtn}
@@ -579,7 +583,7 @@ export default function App({
       </div>
       <TutorialCard
         view={tour.view}
-        onStart={() => tour.start("first-wiring")}
+        onStart={() => tour.start()}
         onNoThanks={tour.noThanks}
         onSkip={() => {
           tour.skip();

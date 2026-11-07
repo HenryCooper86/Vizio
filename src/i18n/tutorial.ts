@@ -126,7 +126,7 @@ const LIST_TEXT: Record<Lang, Record<TutorialId, { title: string; oneLine: strin
   zh: {
     "first-wiring": { title: "第一次接线", oneLine: "放置主板和传感器，连接它们，并读懂一条警告。" },
     "drive-motor": { title: "驱动电机", oneLine: "用驱动板、电池和主板让一台直流电机转起来。" },
-    "battery-board": { title: "用电池给开发板供电", oneLine: "用电池组给主板供电，并关掉 USB 供电。" },
+    "battery-board": { title: "用电池给主板供电", oneLine: "用电池组给主板供电，并关掉 USB 供电。" },
     servo: { title: "控制舵机", oneLine: "给舵机单独供电，并接到能驱动它的信号引脚。" },
     "i2c-sensor": { title: "读取 I²C 传感器", oneLine: "把双线传感器连接到主板的数据和时钟引脚。" },
   },

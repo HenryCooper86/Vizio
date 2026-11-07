@@ -12,6 +12,7 @@ import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import { encodeShare } from "../share/share";
 import { listDesigns, saveDesign, setLastOpened } from "../storage/store";
+import type { Design } from "../design/types";
 import { NARROW } from "./useMedia";
 import { TUTORIALS } from "../tutorial/defs";
 import { TUTORIAL_KEY, readTutorial, runningTutorial, tutorialDesignName, writeTutorial } from "../tutorial/memory";
@@ -157,15 +158,18 @@ describe("the Tutorials list", () => {
     expect(readTutorial()).toEqual({ answer: "started", running: mine.id, tutorial: "servo", done: ["first-wiring"] });
   });
 
-  it("a record naming an unknown tutorial doesn't resume, and is ended quietly keeping done", () => {
+  it("a record naming an unknown tutorial doesn't resume: no card, no offer, and its done marks still show", async () => {
     const mine = newDesign("Mine");
     saveDesign(mine);
     setLastOpened(mine.id);
     localStorage.setItem(TUTORIAL_KEY, JSON.stringify({ answer: "started", running: mine.id, tutorial: "zzz", done: ["first-wiring"] }));
+    // Reading drops the unknown run but keeps the rest.
+    expect(readTutorial()).toEqual({ answer: "started", done: ["first-wiring"] });
     render(<App {...noHash} />);
     expect(card()).toBeNull();
-    expect(readTutorial().running).toBeUndefined();
-    expect(readTutorial().done).toEqual(["first-wiring"]);
+    await click("Tutorial");
+    expect(within(list()).getAllByRole("listitem")[0]).toHaveTextContent("Done");
+    expect(list()).not.toHaveTextContent("In progress");
   });
 
   it("choosing an entry starts it in a new design and closes the list", async () => {
@@ -398,7 +402,7 @@ describe("the Tutorials list in Chinese", () => {
       }
       expect(strayEnglish(tutorialListText("zh", id).title + tutorialListText("zh", id).oneLine)).toEqual([]);
     }
-    expect(tutorialListText("zh", "battery-board").title).toBe("用电池给开发板供电");
+    expect(tutorialListText("zh", "battery-board").title).toBe("用电池给主板供电");
   });
 });
 
@@ -416,5 +420,153 @@ describe("phone More menu", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Tutorial" }));
     expect(list()).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("the docked card and a setting step", () => {
+  const UNO = getPart("arduino-uno-r3")!;
+  const PACK = getPart("aa-pack-6")!;
+  const setWidth = (w: number) => {
+    Object.defineProperty(window, "innerWidth", { value: w, configurable: true, writable: true });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+  };
+  afterEach(() => setWidth(1024));
+
+  it("docked, the card moves to the screen's bottom while the selection sheet is open, so the setting is clear", async () => {
+    setWidth(700);
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", "battery-board").title }));
+    await addPart(UNO.name);
+    await addPart(PACK.name);
+    await wire([PACK, "plus"], [UNO, "vin"]);
+    await wire([PACK, "minus"], [UNO, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 3 of 4");
+    const panel = document.querySelector(".bottom-panel") as HTMLElement;
+    vi.spyOn(panel, "getBoundingClientRect").mockReturnValue({ left: 0, top: 500, width: 700, height: 268, right: 700, bottom: 768, x: 0, y: 500, toJSON: () => ({}) });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(card()).toHaveClass("is-docked");
+    // The last wire made is selected, so its sheet is open: the card is at the screen's bottom.
+    expect(document.querySelector(".selection-card")).not.toBeNull();
+    expect(card()!.style.bottom).toBe("");
+    // With no sheet open it docks above the bottom panel, as on every step.
+    await userEvent.click(document.querySelector(".selection-card .card-close") as HTMLElement);
+    expect(document.querySelector(".selection-card")).toBeNull();
+    expect(card()!.style.bottom).toBe(`${window.innerHeight - 500}px`);
+    await userEvent.click(screen.getAllByRole("button", { name: `${UNO.name}, select part` })[0]!);
+    expect(document.querySelector(".selection-card")).not.toBeNull();
+    // The sheet is at the diagram's bottom, right where the card was: the card goes to the screen's bottom.
+    expect(card()!.style.bottom).toBe("");
+    await userEvent.click(screen.getByRole("checkbox", { name: "Powered by USB" }));
+    expect(card()).toHaveTextContent("Step 4 of 4");
+    // Other steps keep the card above the bottom panel.
+    expect(card()!.style.bottom).toBe(`${window.innerHeight - 500}px`);
+  });
+});
+
+describe("list and focus details", () => {
+  it("a tutorial finished in another tab shows its done mark when the list opens", async () => {
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    const servo = () => within(list()).getAllByRole("listitem")[3]!;
+    expect(servo()).not.toHaveTextContent("Done");
+    await userEvent.click(within(list()).getByRole("button", { name: "Close" }));
+    // Another tab finishes Move a servo.
+    writeTutorial({ ...readTutorial(), done: ["servo"] });
+    await click("Tutorial");
+    expect(servo()).toHaveTextContent("Done");
+  });
+
+  it("a picked tutorial that couldn't start is the one Start retries", async () => {
+    seed();
+    let fail = true;
+    const save = (d: Design) => (fail ? { ok: false as const, message: "Storage is full." } : saveDesign(d));
+    render(<App {...noHash} store={{ saveDesign: save }} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", "servo").title }));
+    expect(card()).toHaveTextContent("Storage is full.");
+    fail = false;
+    await click("Start");
+    expect(screen.getByLabelText("Design name")).toHaveValue("Servo practice");
+    expect(card()).toHaveTextContent("Step 1 of 6");
+    expect(readTutorial().tutorial).toBe("servo");
+  });
+
+  it("the offer's own Start still starts the first tutorial", async () => {
+    saveDesign(obstacleCar());
+    render(<App {...noHash} />);
+    await click("Start");
+    expect(screen.getByLabelText("Design name")).toHaveValue("My first robot");
+    expect(readTutorial().tutorial).toBe("first-wiring");
+  });
+
+  it("the second part of a two-part add step is scrolled into view in the library", async () => {
+    const scrolled: Element[] = [];
+    const had = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      seed();
+      render(<App {...noHash} />);
+      await click("Tutorial");
+      await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", "drive-motor").title }));
+      await addPart(BOARD.name);
+      await addPart(getPart("aa-pack-6")!.name);
+      await addPart(getPart("l298n")!.name);
+      expect(card()).toHaveTextContent("Step 2 of 7");
+      scrolled.length = 0;
+      await click("Parts");
+      expect(scrolled.some((el) => el.getAttribute("data-part-type") === "tt-gear-motor")).toBe(true);
+    } finally {
+      Element.prototype.scrollIntoView = had;
+    }
+  });
+
+  describe("at phone width, focus goes back to More (there is no Tutorial button)", () => {
+    beforeEach(() => {
+      vi.stubGlobal("matchMedia", (q: string) => ({
+        matches: q === NARROW,
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    });
+    afterEach(() => vi.unstubAllGlobals());
+    const more = () => within(screen.getByRole("banner")).getByRole("button", { name: "More" });
+    const openList = () => {
+      fireEvent.click(more());
+      fireEvent.click(screen.getByRole("menuitem", { name: "Tutorial" }));
+    };
+
+    it("closing the list", async () => {
+      seed();
+      render(<App {...noHash} />);
+      expect(document.querySelector("button[data-help-btn]")).toBeNull();
+      openList();
+      act(() => (document.activeElement as HTMLElement | null)?.blur());
+      await userEvent.click(within(list()).getByRole("button", { name: "Close" }));
+      expect(more()).toHaveFocus();
+    });
+
+    it("skipping and finishing", async () => {
+      seed();
+      render(<App {...noHash} />);
+      openList();
+      await userEvent.click(within(list()).getByRole("button", { name: FIRST }));
+      await click("Skip tutorial");
+      expect(more()).toHaveFocus();
+      openList();
+      await userEvent.click(within(list()).getByRole("button", { name: FIRST }));
+      await walk();
+      expect(card()).toBeNull();
+      expect(more()).toHaveFocus();
+    });
   });
 });

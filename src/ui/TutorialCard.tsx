@@ -119,13 +119,22 @@ export function TutorialCard(p: Props) {
       const { targets } = running.state;
       const docked = vw <= DOCK_AT;
       const bottom = document.querySelector(".bottom-panel");
+      // A setting step is done in the selection sheet, which sits at the diagram's
+      // bottom, right where the card docks above the bottom panel: while the sheet
+      // is open, dock at the screen's bottom instead, over the panel.
+      const sheetOpen =
+        docked &&
+        running.state.kind === "setting" &&
+        !!document.querySelector(".selection-card");
       const dockBottom =
-        docked && bottom
+        docked && bottom && !sheetOpen
           ? Math.max(0, Math.round(vh - bottom.getBoundingClientRect().top))
           : 0;
       const el = htmlTarget(targets, p.libraryShown, vw);
-      // A tile in the sidebar may be scrolled out of the list: bring it into view once.
-      const tileKey = `${running.state.step}:${p.libraryShown}`;
+      // A tile in the sidebar may be scrolled out of the list: bring it into view once
+      // per tile (a two-part add step points at its second tile once the first is placed).
+      const tile = targets.find((t) => t.kind === "tile");
+      const tileKey = `${running.state.step}:${p.libraryShown}:${tile?.kind === "tile" ? tile.type : ""}`;
       if (
         el &&
         targets.some((t) => t.kind === "tile") &&

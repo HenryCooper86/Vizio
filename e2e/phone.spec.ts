@@ -237,3 +237,60 @@ test("phone: More > Tutorial opens the list, and Move a servo shows its first ca
   await expect(card).toContainText("Add the board");
   await noSideScroll(page);
 });
+
+// The point at an element's centre belongs to it (or to something inside it): nothing covers it.
+async function uncovered(page: Page, selector: string) {
+  return page.locator(selector).first().evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) return false;
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    if (y < 0 || y > window.innerHeight || x < 0 || x > window.innerWidth) return false;
+    const hit = document.elementFromPoint(x, y);
+    const label = el.closest("label");
+    return !!hit && (el.contains(hit) || hit === el || (!!label && label.contains(hit)));
+  });
+}
+
+test("phone: Power a board from a battery, through the Powered by USB step by touch", async ({ page }) => {
+  const card = page.locator('section[aria-label="Tutorial"]');
+  const ringed = () =>
+    page.locator("[data-tour-pin]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Tutorial" }).click();
+  await page.getByRole("dialog", { name: "Tutorials" }).getByRole("button", { name: "Power a board from a battery" }).tap();
+  await expect(card).toContainText("Step 1 of 4");
+  await addPartFromDrawer(page, "arduino-uno-r3");
+  await addPartFromDrawer(page, "aa-pack-6");
+  await expect(card).toContainText("Step 2 of 4");
+  const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
+  const [uno, pack] = ids;
+
+  await tapPin(page, `${pack}:plus`, "first", "+");
+  await tapPin(page, `${uno}:vin`, "second");
+  const unoGround = (await ringed()).find((id) => id.startsWith(`${uno}:`) && id !== `${uno}:vin`);
+  if (!unoGround) throw new Error("step 2 rings no Uno ground pin");
+  await tapPin(page, `${pack}:minus`, "first", "−");
+  await tapPin(page, unoGround, "second");
+  await expect(page.locator("[data-wire]")).toHaveCount(2);
+  await expect(card).toContainText("Step 3 of 4");
+  // Worded for a finger after taps.
+  await expect(card).toContainText("Tap the");
+  await expect(card).not.toContainText("Click");
+
+  // Select the board by tapping its body (clear of the card), then reach the checkbox in its sheet.
+  await expect.poll(() => uncovered(page, `[data-part="${uno}"]`)).toBe(true);
+  await page.locator(`[data-part="${uno}"]`).tap();
+  await expect(page.locator(".selection-card")).toBeVisible();
+  const usb = page.getByRole("checkbox", { name: "Powered by USB" });
+  await expect(usb).toBeVisible();
+  // The docked card must not cover it (it moves to the screen's bottom while the sheet is open).
+  await expect.poll(() => uncovered(page, '.selection-card input[type="checkbox"]')).toBe(true);
+  await usb.tap();
+  await expect(usb).not.toBeChecked();
+  await expect(card).toContainText("Step 4 of 4");
+  await noSideScroll(page);
+});
