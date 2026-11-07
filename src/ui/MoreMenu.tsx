@@ -1,8 +1,9 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial.
 
-import { CircleQuestionMark, Ellipsis, FolderOpen, Redo2, Share2 } from "lucide-react";
+import { CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2 } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
+import { useLang } from "../i18n/LangProvider";
 import { READ_ONLY_REASON } from "./readOnlyReason";
 
 type Props = {
@@ -23,6 +24,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const { lang, setLang } = useLang();
 
   useEffect(() => {
     if (!open) return;
@@ -41,7 +43,18 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
     { label: "Designs", icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
     { label: "Share", icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
     { label: "Tutorial", icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: READ_ONLY_REASON },
-  ];
+    // The other language, named in that language.
+    lang === "en"
+      ? { label: "中文", langAttr: "zh-CN", icon: <Languages aria-hidden size={16} />, run: () => setLang("zh"), disabled: false, reason: undefined }
+      : { label: "English", langAttr: "en", icon: <Languages aria-hidden size={16} />, run: () => setLang("en"), disabled: false, reason: undefined },
+  ] as {
+    label: string;
+    langAttr?: string;
+    icon: React.ReactNode;
+    run(): void;
+    disabled: boolean;
+    reason: string | undefined;
+  }[];
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -108,6 +121,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
               key={it.label}
               type="button"
               role="menuitem"
+              lang={it.langAttr}
               tabIndex={-1}
               aria-disabled={it.disabled || undefined}
               title={it.disabled ? it.reason : undefined}

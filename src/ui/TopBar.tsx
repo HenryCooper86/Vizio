@@ -1,5 +1,6 @@
 import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "../i18n/LangProvider";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
@@ -56,6 +57,7 @@ const SAVE_TEXT: Record<SaveState, string> = {
 };
 
 export function TopBar(p: Props) {
+  const { lang, setLang } = useLang();
   const narrow = useMedia(NARROW);
   const phone = useMedia(PHONE);
   // On a phone Redo moves into More to leave room for the design name.
@@ -179,6 +181,14 @@ export function TopBar(p: Props) {
             >
               <CircleQuestionMark aria-hidden size={16} />
             </button>
+            <div className="topbar-group lang-switch" role="group" aria-label="Language / 语言">
+              <button type="button" className="icon-btn" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
+                中文
+              </button>
+              <button type="button" className="icon-btn" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>
+                EN
+              </button>
+            </div>
             <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} onOpen={p.onOpenExport} />
           </>
         )}
