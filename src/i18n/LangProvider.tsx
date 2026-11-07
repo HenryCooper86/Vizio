@@ -28,7 +28,5 @@ export function useLang(): Value {
   return useContext(Ctx);
 }
 
-/** The entry for a language; also for code that is not a component. */
-export function pick<T>(m: Record<Lang, T>, lang: Lang): T {
-  return m[lang];
-}
+/** The entry for a language (kept in lang.ts, so code outside React needn't import React). */
+export { pick } from "./lang";

@@ -265,19 +265,21 @@ const zh: PowerWrongPlaceMessages = {
     cn`${several ? "多个" : "两个"}电源连在了一起：${zhs.list(items)}。`,
   tiedWhy: (may, parts) =>
     cn`电压较高的电源会把电流倒灌进电压较低的电源，${may ? "可能会" : "会"}损坏${parts ? zhs.list(parts) : "这些元件"}。`,
-  tiedFix: (items) => cn`这些元件只用一个电源供电：${zhUnhook(items)}。`,
+  tiedFix: (items) => cn`只用一个电源给这些元件供电：${zhUnhook(items)}。`,
   tiedFixAll: (cables) =>
-    cn`这些元件只用一个电源供电：除了其中一个电源，取下其余电源上的${cables ? "导线或线缆" : "导线"}。`,
+    cn`只用一个电源给这些元件供电：除了其中一个电源，取下其余电源上的${cables ? "导线或线缆" : "导线"}。`,
   backWhat: (rail, other, board, input) =>
     cn`${rail}由${other}供电，而${board}同时还由${input}供电。`,
   backWhySetting: (board, rail, input, setting) =>
     cn`${board}已经用${input}产生${rail}，而它的厂家说明，使用${input}时要${zhOffStep(setting)}。`,
   backWhy: (board, rail, input, need) =>
-    cn`${board}已经用${input}产生${rail}；如果${input}降到 ${volts(need)} V 以下，第二个电源就会把电流倒灌进它的稳压器，从而损坏稳压器。`,
+    cn`${board}已经用${input}产生${rail}；如果${input}降到 ${volts(need)} V 以下，第二个电源就会把电流倒灌进它的稳压器，可能会损坏稳压器。`,
   backFix: (board, input, other) =>
-    cn`${board}只用一种方式供电：取下${input}或${other}上的导线。`,
+    cn`只用一种方式给${board}供电：取下${input}或${other}上的导线。`,
   ownWhat: (part, setting, from) =>
-    cn`${part}的“${setting.label}”是打开的，同时它又由${zhRuns(from).runs}供电。`,
+    setting.jumper
+      ? cn`${part}插着跳线帽（“${setting.label}”已打开），同时它又由${zhRuns(from).runs}供电。`
+      : cn`${part}打开了“${setting.label}”，同时它又由${zhRuns(from).runs}供电。`,
   ownWhy: (setting, from) =>
     cn`它的厂家说明，使用${zhRuns(from).inUse}时要${zhOffStep(setting)}。`,
   ownFix: (setting, from) =>

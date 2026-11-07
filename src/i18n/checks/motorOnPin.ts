@@ -59,7 +59,7 @@ const zh: MotorOnPinMessages = {
   wiredStraight: (motors, to) => cn`${zhs.list(motors)}直接连接到了${zhs.list(to)}。`,
   ioWhy: (pin, limit) =>
     limit
-      ? cn`${pin}只能提供${limit.estimate ? "约 " : ""}${limit.value} mA 电流，远远不够驱动电机，主板还可能因此损坏。`
+      ? cn`${pin}${limit.estimate ? "约能提供" : "只能提供"}${limit.value} mA 电流，远远不够驱动电机，主板还可能因此损坏。`
       : "主板引脚无法为电机提供足够的电流，主板还可能因此损坏。",
   ioFix: (driver, io, ch, motor) =>
     cn`在它们之间加一块${driver}：连接 ${io} → IN${ch}，OUT${ch} → ${motor}，并用电池给驱动板供电。`,

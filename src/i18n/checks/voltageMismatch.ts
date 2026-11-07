@@ -147,8 +147,10 @@ const zh: VoltageMismatchMessages = {
     cn`如果${source}向${to}发送信号，它的${zhs.v(level)}电平可能会损坏${all.length === 1 ? all[0] : all.length === 2 ? "这两块主板" : "这些主板"}。`,
   boardWhy: (manyPins, firm, est, level) =>
     cn`${manyPins ? "这些引脚中的任何一个" : "两个引脚中的任何一个"}都可能在代码中被设为输出，而${zhBoardsCant(firm, est, zhs.v(level))}。`,
+  // Each group next to its own verdict, so the pins that will be damaged
+  // never run together with the ones that may be.
   sendsMixed: (source, level, firm, est) =>
-    cn`${source}把${zhs.v(level)}送进了${zhs.list(firm)}和${zhs.list(est)}：前者承受不了${zhs.v(level)}，后者可能也承受不了。`,
+    cn`${source}把${zhs.v(level)}送进了${zhs.list(firm)}（承受不了${zhs.v(level)}），以及${zhs.list(est)}（可能也承受不了）。`,
   sends: (source, level, pins, may) =>
     cn`${source}把${zhs.v(level)}送进了${zhs.list(pins)}，${pins.length > 1 ? "这些引脚" : "它"}${may ? "可能" : ""}承受不了${zhs.v(level)}。`,
   why: (may, pin, parts) =>

@@ -158,7 +158,7 @@ const zh: TooMuchCurrentMessages = {
   },
   why(b) {
     const fed = b.rails.length ? cn`（包括${b.ownRails ? "它的" : ""}${zhs.list(b.rails)}输出的电流）` : "";
-    return cn`${b.source}${b.budget.estimate ? "大约只能" : "只能"}提供 ${ma(b.budget.value)} mA${fed}，吸取更多电流${b.may ? "可能会" : "会"}让元件复位，或损坏${b.board}。`;
+    return cn`${b.source}${b.budget.estimate ? "大约能" : "只能"}提供 ${ma(b.budget.value)} mA${fed}，吸取更多电流${b.may ? "可能会" : "会"}让元件复位，或损坏${b.board}。`;
   },
   groundOf: (part) => cn`${part}的 GND（地）`,
   ownSupplyFix: (parts, need, join) =>

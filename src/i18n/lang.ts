@@ -38,6 +38,11 @@ export function storeLang(l: Lang): void {
   }
 }
 
+/** The entry for a language; also for code that is not a component. */
+export function pick<T>(m: Record<Lang, T>, lang: Lang): T {
+  return m[lang];
+}
+
 /** Chinese list: "A", "A和B", "A、B和C". */
 export function listZh(items: string[]): string {
   if (items.length <= 1) return items[0] ?? "";

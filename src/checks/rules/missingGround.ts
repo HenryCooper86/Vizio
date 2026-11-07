@@ -5,7 +5,7 @@
 // with a live supply: that's a short, which rule 3 reports, and joining
 // grounds would only spread it.
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import { missingGroundMessages } from "../../i18n/checks/missingGround";
 import type { PinKind } from "../../parts/types";
 import type { Net } from "../nets";

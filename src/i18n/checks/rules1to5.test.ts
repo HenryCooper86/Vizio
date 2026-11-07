@@ -275,6 +275,45 @@ checkModule("power-wrong-place", powerWrongPlaceMessages.en, powerWrongPlaceMess
 checkModule("too-much-current", tooMuchCurrentMessages.en, tooMuchCurrentMessages.zh, currentCases);
 checkModule("missing-ground", missingGroundMessages.en, missingGroundMessages.zh, groundCases);
 
+describe("Chinese hedges and verdicts (fix round 1)", () => {
+  const vm = voltageMismatchMessages.zh;
+  it("sendsMixed names each group beside its own verdict", () => {
+    const a = P(ESP, "IO23");
+    const b = P(ESP, "IO22");
+    const c = P(MOD, "GPIO17 (pin 11)");
+    const out = vm.sendsMixed(P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [a, b], [c]);
+    const firm = sharedMessages.zh.list([a, b]);
+    expect(out).toContain(`${firm}（承受不了 5 V）`);
+    expect(out).toContain(`${c}（可能`);
+    expect(out).not.toMatch(/前者|后者/);
+    // One 和, inside the firm list: the two groups never run together.
+    expect(out.match(/和/g) ?? []).toHaveLength(1);
+  });
+
+  it("estimates drop 只能, as the English drops \"only\"", () => {
+    expect(motorOnPinMessages.zh.ioWhy("D5", fig(40, true))).toContain("约能提供 40 mA");
+    expect(motorOnPinMessages.zh.ioWhy("D5", fig(40, true))).not.toContain("只能");
+    expect(motorOnPinMessages.zh.ioWhy("D5", fig(20))).toContain("只能提供 20 mA");
+    const why = (estimate: boolean) =>
+      tooMuchCurrentMessages.zh.why({ source: UNO_5V, budget: fig(400, estimate), rails: [], ownRails: true, may: estimate, board: UNO });
+    expect(why(true)).toContain("大约能提供 400 mA");
+    expect(why(true)).not.toContain("只能");
+    expect(why(false)).toContain("只能提供 400 mA");
+  });
+
+  it("a fed-back regulator can be damaged (可能会), not surely", () => {
+    expect(powerWrongPlaceMessages.zh.backWhy(UNO, "5V", "VIN", 5)).toContain("可能会损坏");
+  });
+
+  it("instructions read as instructions", () => {
+    const pw = powerWrongPlaceMessages.zh;
+    expect(pw.tiedFix([{ cable: false, name: UNO_5V }])).toMatch(/^只用一个电源给这些元件供电：/);
+    expect(pw.tiedFixAll(true)).toMatch(/^只用一个电源给这些元件供电：/);
+    expect(pw.backFix(UNO, P(UNO, "VIN"), P("LM2596 buck converter", "OUT+"))).toMatch(/^只用一种方式给 Arduino Uno R3 供电：/);
+    expect(pw.ownWhat(MOD, U112, { own: OWN })).toMatch(/^RDK X3 Module 插着跳线帽（“U112 已插跳线帽”已打开），/);
+  });
+});
+
 describe("Chinese naming", () => {
   it("joins with 、 and 和 (或), spaced next to Latin names only", () => {
     const zh = sharedMessages.zh;
@@ -368,6 +407,10 @@ describe("rules 1–5 in Chinese, end to end", () => {
           expect(z[field], label).not.toBe(e[field]);
           expect(strayEnglish(z[field], extra), label).toEqual([]);
           for (const fact of facts(e[field], d)) expect(z[field].includes(fact), `${label} keeps ${fact}`).toBe(true);
+          // The hedges carry over: an estimate, a "may", a ceiling.
+          if (/\babout\b/.test(e[field])) expect(z[field], `${label}: about → 约`).toContain("约");
+          if (/\b(may|might)\b/.test(e[field])) expect(z[field], `${label}: may → 可能`).toContain("可能");
+          if (/\bup to\b/.test(e[field])) expect(z[field], `${label}: up to → 最高/最多/高达`).toMatch(/最高|最多|高达/);
         }
       });
     });

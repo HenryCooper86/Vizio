@@ -3,7 +3,7 @@
 // language; the English grammar helpers and number formats live in
 // src/i18n/checks/shared.ts and are re-exported here.
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import { partText } from "../../i18n/partText";
 import { sharedMessages, type SharedMessages } from "../../i18n/checks/shared";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";

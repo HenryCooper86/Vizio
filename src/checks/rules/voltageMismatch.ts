@@ -4,7 +4,7 @@
 // (R20). Two board pins wired together have no known direction, so a 5 V board
 // pin on another board's 3.3 V pin gets a "may" warning (I1).
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import { voltageMismatchMessages } from "../../i18n/checks/voltageMismatch";
 import { getPart } from "../../parts/catalog";
 import { defaultSettings, resolvePins } from "../../parts/types";

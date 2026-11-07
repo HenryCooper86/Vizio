@@ -17,7 +17,7 @@
 // camera board's GMSL sockets) can carry only that much to the part on its
 // cable, whatever the shared budget behind it.
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import { tooMuchCurrentMessages } from "../../i18n/checks/tooMuchCurrent";
 import { getPart } from "../../parts/catalog";
 import type { Figure, PinDef } from "../../parts/types";

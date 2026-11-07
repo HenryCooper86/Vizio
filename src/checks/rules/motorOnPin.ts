@@ -1,7 +1,7 @@
 // Rule 1: a DC motor terminal wired straight to a board pin or to a board's
 // own supply pin (5V, 3.3V), or a driver's motor output wired to a signal pin.
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import { motorOnPinMessages } from "../../i18n/checks/motorOnPin";
 import { getPart } from "../../parts/catalog";
 import type { Net, NetPin } from "../nets";

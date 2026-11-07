@@ -10,7 +10,7 @@
 //   5. a supply below a power pin's minInVolts ("may be too low", R16).
 // Separately, once per level shifter: its LV rail above its HV rail (I6).
 
-import { pick } from "../../i18n/LangProvider";
+import { pick } from "../../i18n/lang";
 import {
   powerWrongPlaceMessages,
   type RunsFrom,
