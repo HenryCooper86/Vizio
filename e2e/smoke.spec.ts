@@ -172,7 +172,7 @@ const WALKS: Walk[] = [
       await page.locator(`[data-part="${ids.board}"]`).click();
       await page.getByRole("checkbox", { name: "Powered by USB" }).uncheck();
     },
-    panel: "Read the Power tab",
+    panel: "Look at Power",
   },
   {
     title: "Move a servo",

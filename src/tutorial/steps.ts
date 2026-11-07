@@ -54,6 +54,34 @@ function pinLabel(d: Design, ref: PinRef): string {
   );
 }
 
+/**
+ * Which ground pins are joined: through wires whose two ends are ground pins,
+ * and through a part's own tied pins. Keys are "partId:pinId".
+ */
+function groundLinks(d: Design, isGround: (ref: PinRef) => boolean) {
+  const up = new Map<string, string>();
+  const find = (k: string): string => {
+    let r = k;
+    while (up.has(r)) r = up.get(r)!;
+    return r;
+  };
+  const join = (a: string, b: string) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) up.set(ra, rb);
+  };
+  for (const part of d.parts) {
+    const ground = new Set(pinsOf(part).filter((p) => p.kind === "ground").map((p) => p.id));
+    for (const group of getPart(part.type)?.ties ?? []) {
+      const g = group.filter((id) => ground.has(id));
+      for (const id of g.slice(1)) join(`${part.id}:${g[0]}`, `${part.id}:${id}`);
+    }
+  }
+  for (const w of d.wires)
+    if (isGround(w.a) && isGround(w.b)) join(`${w.a.part}:${w.a.pin}`, `${w.b.part}:${w.b.pin}`);
+  return { same: (a: string, b: string) => find(a) === find(b) };
+}
+
 /** Where the maker is in a tutorial: the first step not yet met, or done once Next is pressed. */
 export function stepState(
   def: TutorialDef,
@@ -95,15 +123,43 @@ export function stepState(
     (matches(p.pin, a) && matches(p.to, b)) ||
     (matches(p.pin, b) && matches(p.to, a));
 
+  // Grounds: a wire between two ground pins is never wrong, and a pair of two
+  // ground ends is met once they are joined through ground-to-ground wires and
+  // the parts' own tied ground pins (one ground, however it is reached).
+  const isGround = (ref: PinRef) => {
+    const part = byId.get(ref.part);
+    return !!part && pinsOf(part).some((p) => p.id === ref.pin && p.kind === "ground");
+  };
+  const onTutorialPart = (ref: PinRef) => {
+    const type = byId.get(ref.part)?.type;
+    return Object.values(def.parts).some((t) => t === type);
+  };
+  const ground = groundLinks(d, isGround);
+  const kindOf = (key: string, pin: string) => {
+    const part = placed(key)[0];
+    const partDef = getPart(def.parts[key]!);
+    const pins = part ? pinsOf(part) : partDef ? resolvePins(partDef, {}) : [];
+    return pins.find((p) => p.id === pin)?.kind;
+  };
+  const groundPair = (p: Pair) =>
+    kindOf(p.pin.key, p.pin.pin) === "ground" && (p.to.pin === "ground" || kindOf(p.to.key, p.to.pin) === "ground");
+  const groundJoined = (p: Pair) =>
+    placed(p.pin.key).some((a) =>
+      placed(p.to.key).some((b) =>
+        endPins(b, p.to.pin).some((pin) => ground.same(`${a.id}:${p.pin.pin}`, `${b.id}:${pin}`)),
+      ),
+    );
+
   // A wire from a pair's strict `pin` end is wrong unless it joins some pair's two ends.
   const pairs = def.steps.flatMap((s) => (s.kind === "wire" ? s.pairs : []));
   let wrong: WrongWire | null = null;
   const spoiled = new Set<Pair>(); // pairs whose strict end has a wrong wire
-  const joined = new Set<Pair>();
+  const joined = new Set<Pair>(pairs.filter((p) => groundPair(p) && groundJoined(p)));
   for (const w of d.wires) {
     const fits = pairs.filter((p) => joins(p, w.a, w.b));
     fits.forEach((p) => joined.add(p));
     if (fits.length > 0) continue;
+    if (isGround(w.a) && isGround(w.b) && onTutorialPart(w.a) && onTutorialPart(w.b)) continue;
     for (const [mine, other] of [
       [w.a, w.b],
       [w.b, w.a],
@@ -153,7 +209,11 @@ export function stepState(
           ? (part.settings[s.setting] ??
             (partDef ? defaultSettings(partDef)[s.setting] : undefined))
           : undefined;
-        if (value === s.value && !held(s)) continue;
+        if (value === s.value) {
+          if (!held(s)) continue;
+          // Done, but a warning is left: point at the warnings, as a held wire step does.
+          return make(i, [{ kind: "warnings" }], wrong);
+        }
         return make(i, part ? [{ kind: "part", part: part.id }] : [], wrong);
       }
       case "panel":

@@ -18,7 +18,7 @@ export type TextArgs = {
 export type StepText = {
   title: string;
   body(a: TextArgs): string;
-  /** Wire steps: the same, worded for a finger. */
+  /** Wire and setting steps: the same, worded for a finger. */
   touch?(a: TextArgs): string;
   /** Add steps: the same, when the parts library is on screen. */
   library?(a: TextArgs): string;
@@ -38,8 +38,8 @@ const driveMotorEn: TutorialText = {
   steps: {
     parts: {
       title: "Add the board and the battery",
-      body: (a) => `Open Parts and add an ${a.name("board")} and a ${a.name("battery")}. The board is the brain; the battery pack will power the motor.`,
-      library: (a) => `Add an ${a.name("board")} and a ${a.name("battery")} from the parts library. The board is the brain; the battery pack will power the motor.`,
+      body: (a) => `Open Parts and add ${article(a.name("board"))} and ${article(a.name("battery"))}. The board is the brain; the battery pack will power the motor.`,
+      library: (a) => `Add ${article(a.name("board"))} and ${article(a.name("battery"))} from the parts library. The board is the brain; the battery pack will power the motor.`,
     },
     driver: {
       title: "Add the driver and the motor",
@@ -151,10 +151,11 @@ const batteryBoardEn: TutorialText = {
     usb: {
       title: "Turn off USB power",
       body: (a) => `Click the ${a.name("board")} to select it and turn off ${USB_EN} in its settings. Then the pack is what powers it, and the checks treat it that way.`,
+      touch: (a) => `Tap the ${a.name("board")} to select it and turn off ${USB_EN} in its settings. Then the pack is what powers it, and the checks treat it that way.`,
     },
     power: {
-      title: "Read the Power tab",
-      body: () => "Open the Power tab. It shows what the pack has to supply and about how long it will last. Press Next when you've had a look.",
+      title: "Look at Power",
+      body: () => "Look at Power. It shows what the pack has to supply and about how long it will last. Press Next when you've had a look.",
     },
   },
   done: {
@@ -180,10 +181,11 @@ const batteryBoardZh: TutorialText = {
     usb: {
       title: "关掉 USB 供电",
       body: (a) => cn`点击${a.name("board")}选中它，在设置里关掉${BTN.usbSetting}。这样主板就由电池组供电，检查也会按这个来算。`,
+      touch: (a) => cn`点按${a.name("board")}选中它，在设置里关掉${BTN.usbSetting}。这样主板就由电池组供电，检查也会按这个来算。`,
     },
     power: {
       title: UI.zh.panel.power,
-      body: () => `打开${BTN.power}标签页，它会显示电池组要供出多少电，以及大约能用多久。看完后按${BTN.next}。`,
+      body: () => `看看${BTN.power}，它会显示电池组要供出多少电，以及大约能用多久。看完后按${BTN.next}。`,
     },
   },
   done: {

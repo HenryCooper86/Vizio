@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { addPart, addWire, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
+import { article } from "../i18n/checks/shared";
 import { partText } from "../i18n/partText";
 import { UI } from "../i18n/ui";
 import { strayEnglish } from "../i18n/testing";
@@ -470,5 +471,156 @@ describe("Drive a motor: the ground step quotes the live warning in Chinese", ()
     const c = stepCopy(DRIVE_MOTOR, w.state(), w.d, warnings, { lang: "zh" });
     expect(c.body).toContain(m.what);
     expect(strayEnglish(c.title + c.body, partNames(DRIVE_MOTOR))).toEqual([]);
+  });
+});
+
+describe("ground pairs count by ground connectivity", () => {
+  const motorToGround = () => {
+    const w = new Walk(DRIVE_MOTOR);
+    w.add("board", "battery", "driver", "motor");
+    w.wire(["battery", "plus"], ["driver", "vs"]);
+    w.wire(["battery", "minus"], ["driver", "gnd"]);
+    w.wire(["motor", "m1"], ["driver", "out1"]);
+    w.wire(["motor", "m2"], ["driver", "out2"]);
+    for (const [i, p] of [["in1", "d7"], ["in2", "d8"], ["in3", "d4"], ["in4", "d5"]] as const) w.wire(["driver", i], ["board", p]);
+    return w;
+  };
+  const servoToGround = () => {
+    const w = new Walk(SERVO);
+    w.add("board", "servo", "battery");
+    w.wire(["servo", "signal"], ["board", "d9"]);
+    w.wire(["servo", "vplus"], ["battery", "plus"]);
+    w.wire(["battery", "minus"], ["servo", "gnd"]);
+    return w;
+  };
+
+  for (const [name, def, setup] of [
+    ["Drive a motor", DRIVE_MOTOR, motorToGround],
+    ["Move a servo", SERVO, servoToGround],
+  ] as const) {
+    it(`${name}: Uno GND to the pack's − joins the grounds: no wrong wire, the step is met, clean finish`, () => {
+      const w = setup();
+      expect(w.state().step).toBe("ground");
+      w.wire(["board", "gnd1"], ["battery", "minus"]);
+      expect(runChecks(w.d)).toEqual([]);
+      const s = w.state();
+      expect(s.wrongWire).toBeNull();
+      expect(s.step).toBe("pins");
+      expect(stepCopy(def, s, w.d, []).hint).toBeNull();
+      expect(w.state(true).step).toBe("done");
+    });
+
+    it(`${name}: the pack's − to another Uno GND (tied on the board) also counts`, () => {
+      const w = setup();
+      w.wire(["battery", "minus"], ["board", "gnd3"]);
+      expect(runChecks(w.d)).toEqual([]);
+      expect(w.state().wrongWire).toBeNull();
+      expect(w.state().step).toBe("pins");
+    });
+  }
+
+  it("a wire from a strict ground end to a non-ground pin is still wrong", () => {
+    const w = setup2();
+    w.wire(["battery", "minus"], ["board", "5v"]);
+    const s = w.state();
+    expect(s.wrongWire).toMatchObject({ from: "−", to: "5V" });
+    expect(s.step).toBe("power");
+    function setup2() {
+      const x = new Walk(DRIVE_MOTOR);
+      x.add("board", "battery", "driver", "motor");
+      x.wire(["battery", "plus"], ["driver", "vs"]);
+      x.wire(["battery", "minus"], ["driver", "gnd"]);
+      return x;
+    }
+  });
+
+  it("the pack's − to the board's ground only: not a wrong wire, but the driver's GND is still open", () => {
+    const w = new Walk(DRIVE_MOTOR);
+    w.add("board", "battery", "driver", "motor");
+    w.wire(["battery", "plus"], ["driver", "vs"]);
+    // The pack's − only reaches the board's ground: the driver's GND is still open.
+    w.wire(["battery", "minus"], ["board", "gnd1"]);
+    const s = w.state();
+    expect(s.wrongWire).toBeNull();
+    expect(s.step).toBe("power");
+    expect(s.targets).toContainEqual({ kind: "pin", ref: { part: w.ids.driver, pin: "gnd" } });
+  });
+
+  it("non-ground pairs stay strict: Signal reaching D9 only through another wire is not met", () => {
+    const w = new Walk(SERVO);
+    w.add("board", "servo", "battery");
+    w.wire(["servo", "signal"], ["battery", "plus"]);
+    w.wire(["battery", "plus"], ["board", "d9"]);
+    const s = w.state();
+    expect(s.step).toBe("signal");
+    expect(s.wrongWire).toMatchObject({ from: "Signal" });
+  });
+});
+
+describe("setting steps and copy fixes", () => {
+  const ready = () => {
+    const w = new Walk(BATTERY_BOARD);
+    w.add("board", "battery");
+    w.wire(["battery", "plus"], ["board", "vin"]);
+    w.wire(["battery", "minus"], ["board", "gnd1"]);
+    return w;
+  };
+
+  it("the USB step has a touch wording in both languages", () => {
+    const w = ready();
+    expect(w.state().step).toBe("usb");
+    const en = copyAt(BATTERY_BOARD, w, "usb", { touch: true }).body;
+    expect(en).toMatch(/^Tap the /);
+    expect(en).not.toMatch(/Click/);
+    expect(copyAt(BATTERY_BOARD, w, "usb").body).toMatch(/^Click the /);
+    const zh = copyAt(BATTERY_BOARD, w, "usb", { touch: true, lang: "zh" }).body;
+    expect(zh).toContain("点按");
+    expect(zh).not.toContain("点击");
+  });
+
+  it("a setting step held by an unrelated warning points at the warnings and quotes it", () => {
+    const w = ready();
+    w.d = setSetting(w.d, w.ids.board!, "usb", false);
+    w.d = addPart(w.d, "hc-sr04", at).design; // an extra, unwired part: "unfinished"
+    const warnings = runChecks(w.d);
+    expect(warnings.length).toBeGreaterThan(0);
+    const s = w.state();
+    expect(s.step).toBe("usb");
+    expect(s.targets).toEqual([{ kind: "warnings" }]);
+    for (const lang of ["en", "zh"] as const) {
+      const ws = runChecks(w.d, lang);
+      const c = stepCopy(BATTERY_BOARD, s, w.d, ws, { lang });
+      expect(c.body).toContain(ws[0]!.what);
+      if (lang === "en") {
+        expect(c.body).toContain("One more thing");
+        expect(c.body).not.toContain("turn off");
+      } else expect(c.body).toContain("还有一件事");
+    }
+    // Not yet turned off: the step still points at the board, with its own words.
+    const v = ready();
+    v.d = addPart(v.d, "hc-sr04", at).design;
+    expect(v.state().targets).toEqual([{ kind: "part", part: v.ids.board }]);
+    expect(stepCopy(BATTERY_BOARD, v.state(), v.d, runChecks(v.d)).body).toContain("turn off");
+  });
+
+  it("the Power step doesn't call Power a tab (it is a section on wide screens)", () => {
+    const w = ready();
+    for (const lang of ["en", "zh"] as const) {
+      const c = copyAt(BATTERY_BOARD, w, "power", { lang });
+      expect(c.title + c.body).not.toMatch(/\btab\b/i);
+      expect(c.title + c.body).not.toContain("标签页");
+    }
+    expect(copyAt(BATTERY_BOARD, w, "power").body).toContain("Power");
+  });
+
+  it("Drive a motor's parts step uses the right articles from the names", () => {
+    const w = new Walk(DRIVE_MOTOR);
+    const board = getPart("arduino-uno-r3")!.name;
+    const battery = getPart("aa-pack-6")!.name;
+    for (const o of [{}, { libraryShown: true }]) {
+      const body = copyAt(DRIVE_MOTOR, w, "parts", o).body;
+      expect(body).toContain(article(board));
+      expect(body).toContain(article(battery));
+    }
   });
 });

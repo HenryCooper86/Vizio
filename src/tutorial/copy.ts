@@ -24,6 +24,11 @@ export function genericCopy(id: TutorialTextId): StepCopy {
       const w = c.warnings[0];
       return { title: step.title, body: w ? m.oneMore(m.quote(w.what, w.fix)) : m.noticedPlain };
     }
+    // A setting step that is done but held by a warning: read that warning out.
+    if (s.kind === "setting" && s.targets.some((t) => t.kind === "warnings")) {
+      const w = c.warnings[0];
+      return { title: step.title, body: w ? m.oneMore(m.quote(w.what, w.fix)) : m.noticedPlain };
+    }
     const body =
       c.libraryShown && step.library ? step.library(a) : c.touch && step.touch ? step.touch(a) : step.body(a);
     return { title: step.title, body };
