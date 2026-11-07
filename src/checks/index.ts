@@ -9,6 +9,7 @@ import { outputsFighting } from "./rules/outputsFighting";
 import { pinCapability } from "./rules/pinCapability";
 import { plugFit } from "./rules/plugFit";
 import { powerWrongPlace } from "./rules/powerWrongPlace";
+import { shortRuntime } from "./rules/shortRuntime";
 import { tooMuchCurrent } from "./rules/tooMuchCurrent";
 import { unfinished } from "./rules/unfinished";
 import { voltageMismatch } from "./rules/voltageMismatch";
@@ -28,12 +29,13 @@ export const RULES: Rule[] = [
   unfinished,
   pinCapability,
   plugFit,
+  shortRuntime,
 ];
 
 const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
 
 /**
- * Problems first, then todos; within each, by rule order (1–9), then id. The
+ * Problems first, then todos; within each, by rule order (1–10), then id. The
  * words are in `lang`; which warnings fire, and everything but their words,
  * is the same in every language.
  */

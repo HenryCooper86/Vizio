@@ -2,7 +2,7 @@ import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import type { Net, PowerState } from "./nets";
 
-/** Rule ids in the spec's order (1–9). Warnings sort by this order. */
+/** Rule ids in the spec's order (1–10). Warnings sort by this order. */
 export const RULE_ORDER = [
   "motor-on-pin",
   "voltage-mismatch",
@@ -13,6 +13,7 @@ export const RULE_ORDER = [
   "unfinished",
   "pin-capability",
   "plug-fit",
+  "short-runtime",
 ] as const;
 
 export type RuleId = (typeof RULE_ORDER)[number];
@@ -20,7 +21,7 @@ export type RuleId = (typeof RULE_ORDER)[number];
 export type Warning = {
   id: string; // stable: `${rule}:${sorted target keys}`
   rule: RuleId;
-  severity: "problem" | "todo"; // only "unfinished" is "todo"
+  severity: "problem" | "todo"; // "unfinished" and "short-runtime" are "todo"
   what: string; // one sentence naming the parts and pins
   why: string; // one sentence
   fix: string; // a concrete step

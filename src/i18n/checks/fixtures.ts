@@ -69,6 +69,24 @@ const gmsl = (cameras: number, extra?: (b: B, board: string) => void) =>
     extra?.(b, board);
   });
 
+/** A 2S LiPo of `capacityMah` feeding an Uno on VIN and two motors through an L298N. */
+export const shortLipo = (capacityMah: number) =>
+  make((b) => {
+    const bat = b.add("lipo-2s", { capacityMah });
+    const driver = b.add("l298n");
+    const left = b.add("tt-gear-motor");
+    const right = b.add("tt-gear-motor");
+    const uno = b.add("arduino-uno-r3");
+    b.wire([bat, "plus"], [driver, "vs"]);
+    b.wire([bat, "minus"], [driver, "gnd"]);
+    b.wire([bat, "plus"], [uno, "vin"]);
+    b.wire([bat, "minus"], [uno, "gnd1"]);
+    b.wire([driver, "out1"], [left, "m1"]);
+    b.wire([driver, "out2"], [left, "m2"]);
+    b.wire([driver, "out3"], [right, "m1"]);
+    b.wire([driver, "out4"], [right, "m2"]);
+  });
+
 export const RULE_FIXTURES: RuleFixture[] = [
   // Rule 1: motor-on-pin.
   {
@@ -1140,5 +1158,12 @@ export const RULE_FIXTURES: RuleFixture[] = [
       const cam = b.add("test-camera");
       b.cable([cam, "cam"], [other, "cam"]);
     }),
+  },
+  // Rule 10: short-runtime.
+  {
+    name: "a small LiPo running an Uno and two motors: under 30 minutes",
+    rule: "short-runtime",
+    says: "lasts about 25 minutes at typical draw",
+    build: shortLipo(250),
   },
 ];
