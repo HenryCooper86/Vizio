@@ -108,10 +108,12 @@ type Gesture =
   | { kind: "pinch"; ids: [number, number]; start: [Point, Point]; view: Viewport };
 
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
+// The same for a finger: a fingertip wobbles a few pixels during a tap.
+const TOUCH_SLOP = 10;
 const SNAP = 10;
 const BUTTON_ZOOM = 1.25;
 const snap = (n: number) => Math.round(n / SNAP) * SNAP;
-const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) >= DRAG_THRESHOLD;
+const far = (a: Point, b: Point, threshold: number) => Math.hypot(a.x - b.x, a.y - b.y) >= threshold;
 const LABEL_ZOOM = 0.75; // cable names show from this zoom up
 const MIXED_MESSAGE = "Ports connect to ports, pins to pins.";
 const SAME_PART_MESSAGE = "A cable can't join two ports of the same part.";
@@ -501,7 +503,7 @@ export function Diagram(props: DiagramProps) {
   /** A pan, part move or wire drag following its pointer. */
   const drag = (g: Exclude<Gesture, { kind: "pinch" }>, e: ReactPointerEvent<SVGSVGElement>) => {
     const p = local(e);
-    if (!g.moved && !far(p, g.start)) return;
+    if (!g.moved && !far(p, g.start, e.pointerType === "touch" ? TOUCH_SLOP : DRAG_THRESHOLD)) return;
     if (!g.moved && g.kind === "pan") setPanning(true);
     if (!g.moved && g.kind === "move") setDragging(true);
     g.moved = true;

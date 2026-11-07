@@ -491,6 +491,17 @@ describe("hitting a pin with a finger", () => {
     expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
   });
 
+  it("a tap on a pin that wobbles 6 px still picks it", () => {
+    const { container, svg, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    placeEnds({ [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 220, y: 200 } });
+    fireEvent.pointerDown(pinEl(container, uno, "d9").querySelector("circle")!, finger(1, 200, 200));
+    fireEvent.pointerMove(svg, finger(1, 204, 204));
+    fireEvent.pointerUp(svg, finger(1, 204, 204));
+    expect(pinEl(container, uno, "d9")).toHaveAttribute("data-pending", "true");
+    expect(hint()).toHaveTextContent("Arduino Uno R3 · D9 — tap the other pin");
+  });
+
   it("a centred tap on a pin still picks it", () => {
     const { container, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;

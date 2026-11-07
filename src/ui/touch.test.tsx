@@ -171,6 +171,39 @@ describe("one finger", () => {
   });
 });
 
+describe("a fingertip wobbles", () => {
+  it("a tap that wobbles 6 px still selects the part", () => {
+    const { container, svg, props, uno } = setup();
+    fireEvent.pointerDown(bodyOf(container, uno.id), finger(1, 300, 300));
+    fireEvent.pointerMove(svg, finger(1, 306, 300));
+    fireEvent.pointerUp(svg, finger(1, 306, 300));
+    expect(props.onSelect).toHaveBeenCalledWith({ kind: "part", id: uno.id });
+  });
+
+  it("a 6 px wobble on a selected part leaves it where it was, with no undo step", () => {
+    const { container, svg, uno, pos } = appSetup();
+    const start = pos();
+    fireEvent.pointerDown(bodyOf(container, uno.id), finger(1, 300, 300));
+    fireEvent.pointerUp(bodyOf(container, uno.id), finger(1, 300, 300));
+    fireEvent.pointerDown(bodyOf(container, uno.id), finger(2, 300, 300));
+    fireEvent.pointerMove(svg, finger(2, 304, 304));
+    fireEvent.pointerMove(svg, finger(2, 306, 300));
+    fireEvent.pointerUp(svg, finger(2, 306, 300));
+    expect(pos()).toBe(start);
+    expect(undoBtn()).toBeDisabled();
+  });
+
+  it("a 12 px touch drag still pans", () => {
+    const { container, svg, props } = setup();
+    const before = viewportOf(container);
+    fireEvent.pointerDown(svg, finger(1, 10, 10));
+    fireEvent.pointerMove(svg, finger(1, 22, 10));
+    fireEvent.pointerUp(svg, finger(1, 22, 10));
+    expect(viewportOf(container)).toEqual({ ...before, x: before.x + 12 });
+    expect(props.onSelect).not.toHaveBeenCalled();
+  });
+});
+
 describe("lost fingers", () => {
   it("a finger's capture moving from a part to the canvas doesn't end the pan", () => {
     const { container, svg, uno } = setup();
@@ -288,6 +321,16 @@ describe("mouse", () => {
     fireEvent.pointerMove(pinEl(container, driver.id, "ena"), mouse(300, 200));
     fireEvent.pointerUp(pinEl(container, driver.id, "ena"), mouse(300, 200));
     expect(wireCount(container)).toBe(before + 1);
+  });
+
+  it("a 4 px mouse drag on the canvas still pans", () => {
+    const { container, svg, props } = setup();
+    const before = viewportOf(container);
+    fireEvent.pointerDown(svg, mouse(10, 10));
+    fireEvent.pointerMove(svg, mouse(14, 10));
+    fireEvent.pointerUp(svg, mouse(14, 10));
+    expect(viewportOf(container)).toEqual({ ...before, x: before.x + 4 });
+    expect(props.onSelect).not.toHaveBeenCalled();
   });
 
   it("a mouse press on a part still selects it at once", () => {
