@@ -213,6 +213,23 @@ describe("short-runtime in Chinese", () => {
     expect(z.fix(false)).not.toContain("设置");
   });
 
+  it("the fix keeps the voltage: more capacity or fewer loads, never another chemistry", () => {
+    // Swapping a pack for a 2S LiPo can over-volt 6 V parts, and the runtime
+    // doesn't depend on a pack's current rating.
+    for (const has of [true, false]) {
+      const en = shortRuntimeMessages.en.fix(has);
+      const zh = shortRuntimeMessages.zh.fix(has);
+      expect(en).not.toMatch(/LiPo|higher current/);
+      expect(en).toContain("more capacity (more mAh) at the same voltage");
+      expect(en).toContain("run fewer loads from this pack");
+      expect(zh).not.toMatch(/LiPo|锂|大电流/);
+      expect(zh).toContain("相同电压");
+      expect(zh).toContain("换一个相同电压、容量更大（mAh 更多）的电池组");
+      expect(zh).toContain("少接几个元件");
+    }
+    expect(shortRuntimeMessages.zh.fix(true)).toContain("如果你的电池实际容量更大");
+  });
+
   it("the fixture is the same warning in Chinese, end to end", () => {
     const f = RULE_FIXTURES.find((x) => x.rule === "short-runtime")!;
     const rules: RuleId[] = ["short-runtime", "unfinished"];

@@ -18,7 +18,7 @@ One warning per battery supply whose Power-tab runtime (`SupplyBlock.runtimeMin`
 
 - **What:** "<battery> lasts about N minutes at typical draw." N is the block's `runtimeMin`, which is already rounded the way the Power tab rounds it: to 5 minutes below an hour. When it's 0, say "under 5 minutes", as the tab does. *(Claude's call after the builder check.)*
 - **Why:** "Its <capacity> mAh (<usable>% usable) is spread across <typical> mA of typical draw." Plus a short note that the figure assumes everything draws its typical current all the time, so real runtime is often longer.
-- **Fix:** use a pack with more capacity (more mAh), or a battery made for higher current (for example a 2S LiPo), or run fewer loads from this pack. When the pack's capacity is a setting, also point at it: "If your pack is bigger, set its capacity in its settings."
+- **Fix:** use a pack with more capacity (more mAh) at the same voltage, or run fewer loads from this pack. It never suggests another kind of battery: a 2S LiPo in place of 4×AA would over-volt 6 V parts (SG90, TT motors), and the runtime model doesn't use a pack's current rating. When the pack's capacity is a setting, also point at it: "If your pack is bigger, set its capacity in its settings."
 
 How it uses the data:
 - **Figures** come from the power budget's block for that supply: runtime, capacity, usable fraction and typical mA. Nothing is recomputed differently.
