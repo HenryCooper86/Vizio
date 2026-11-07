@@ -139,14 +139,17 @@ function hintFor(d: Design, e: End): string | null {
 type Box = { left: number; top: number; right: number; bottom: number };
 const inside = (b: Box, p: Point) => p.x >= b.left && p.x <= b.right && p.y >= b.top && p.y <= b.bottom;
 
+/** What sits over the diagram and hides the pins under it. */
+const COVERS = ".wire-hint, .selection-card, .warn-badge, .warn-list";
+
 /**
- * Where each pin and port the maker can see is drawn, in client coordinates.
- * A pin is measured by its circles (all centred on the pin), not its group,
- * whose label would pull the centre to one side. Left out: anything outside
- * the canvas or the window, or under the hint strip or the selection card,
- * since a finger can't mean what it can't see.
+ * Where each pin and port is drawn, in client coordinates. A pin is measured
+ * by its circles (all centred on the pin), not its group, whose label would
+ * pull the centre to one side. `hidden`: the centre is outside the canvas or
+ * the window, or under the hint strip, the selection card or the warnings. A
+ * hidden end still counts as near, but is never picked.
  */
-function endCentres(svg: SVGSVGElement | null): { item: End; x: number; y: number }[] {
+function endCentres(svg: SVGSVGElement | null): { item: { end: End; hidden: boolean }; x: number; y: number }[] {
   if (!svg) return [];
   const c = svg.getBoundingClientRect();
   const view: Box = {
@@ -155,16 +158,14 @@ function endCentres(svg: SVGSVGElement | null): { item: End; x: number; y: numbe
     right: Math.min(c.right, window.innerWidth),
     bottom: Math.min(c.bottom, window.innerHeight),
   };
-  const covers = [...(svg.parentElement?.querySelectorAll(".wire-hint, .selection-card") ?? [])].map((el) =>
-    el.getBoundingClientRect(),
-  );
+  const covers = [...document.querySelectorAll(COVERS)].map((el) => el.getBoundingClientRect());
   return [...svg.querySelectorAll(ENDS)].flatMap((el) => {
-    const item = endOf(el);
-    if (!item) return [];
+    const end = endOf(el);
+    if (!end) return [];
     const r = (el.querySelector("circle, .port-pill") ?? el).getBoundingClientRect();
     const at = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    if (!inside(view, at) || covers.some((b) => inside(b, at))) return [];
-    return [{ item, ...at }];
+    const hidden = !inside(view, at) || covers.some((b) => inside(b, at));
+    return [{ item: { end, hidden }, ...at }];
   });
 }
 
@@ -663,13 +664,14 @@ export function Diagram(props: DiagramProps) {
     let t: TapTarget = target;
     if (t.kind === "canvas" || (t.kind === "end" && t.end.kind === "pin")) {
       const pick = pickNearest(endCentres(svgRef.current), client);
-      if (pick.kind === "ambiguous") {
+      // A clear winner the maker can't see is no clearer than a tie.
+      if (pick.kind === "ambiguous" || (pick.kind === "pick" && pick.item.hidden)) {
         setView(zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2));
         setNote(AMBIGUOUS_MESSAGE);
         setAnnouncement(AMBIGUOUS_MESSAGE);
         return;
       }
-      if (pick.kind === "pick") t = { kind: "end", end: pick.item };
+      if (pick.kind === "pick") t = { kind: "end", end: pick.item.end };
       // Nothing near: a label stands for its part; a pin's own circle (only
       // big enough to miss every centre when zoomed well in) is that pin.
       else if (t.kind === "end" && t.label) t = { kind: "part", id: t.end.ref.part };

@@ -531,7 +531,45 @@ describe("hitting a pin with a finger", () => {
     expect(pendingPins(container)).toBe(0);
   });
 
-  it("a pin under the hint strip is never picked", () => {
+  /** The zoom doubled, nothing was wired, and the strip says to tap again. */
+  const expectZoomedAndNothingWired = (c: HTMLElement, before: { zoom: number }, onApply: unknown) => {
+    expect(viewportOf(c).zoom).toBeCloseTo(before.zoom * 2);
+    expect(onApply).not.toHaveBeenCalled();
+    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+  };
+
+  it("a hidden pin 3 px from the tap and a visible pin 10 px away is ambiguous", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    tap(container, pinEl(container, sensor, "vcc"), 400, 400);
+    placeEnds(
+      { [`${uno}:d9`]: { x: 190, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } },
+      { ".wire-hint": { left: 202, top: 190, right: 400, bottom: 210 } },
+    );
+    const before = viewportOf(container);
+    tap(container, svg, 200, 200);
+    expectZoomedAndNothingWired(container, before, props.onApply);
+    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
+  });
+
+  it("a clear winner that is hidden under the hint strip is ambiguous, not the visible runner-up", () => {
+    const { container, svg, props, design } = diagramSetup();
+    const uno = partOf(design, "arduino-uno-r3").id;
+    const sensor = partOf(design, "hc-sr04").id;
+    tap(container, pinEl(container, sensor, "vcc"), 400, 400);
+    // D10 (hidden) is 3 px away and D9 (visible) 12: D10 would win the margin test.
+    placeEnds(
+      { [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } },
+      { ".wire-hint": { left: 202, top: 190, right: 400, bottom: 210 } },
+    );
+    const before = viewportOf(container);
+    tap(container, svg, 200, 200);
+    expectZoomedAndNothingWired(container, before, props.onApply);
+    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
+  });
+
+  it("a visible nearest pin with a hidden runner-up inside the margin is ambiguous", () => {
     const { container, svg, props, design } = diagramSetup();
     const uno = partOf(design, "arduino-uno-r3").id;
     const sensor = partOf(design, "hc-sr04").id;
@@ -540,33 +578,68 @@ describe("hitting a pin with a finger", () => {
       { [`${uno}:d9`]: { x: 200, y: 200 }, [`${uno}:d10`]: { x: 210, y: 200 } },
       { ".wire-hint": { left: 206, top: 190, right: 400, bottom: 210 } },
     );
+    const before = viewportOf(container);
     tap(container, svg, 204, 200); // 4 px from D9; D10, 6 px away, is under the strip
-    expect(props.onApply).toHaveBeenCalledTimes(1);
-    const made = (props.onApply as ReturnType<typeof vi.fn>).mock.calls[0][0] as Design;
-    expect(made.wires).toHaveLength(1);
-    expect([made.wires[0].a, made.wires[0].b]).toContainEqual({ part: uno, pin: "d9" });
+    expectZoomedAndNothingWired(container, before, props.onApply);
   });
 
   it("a pin under the selection card or outside the canvas is never picked", () => {
     const bench = unoAndSensor();
-    const { container, svg, design } = diagramSetup({ design: bench.design, selection: { kind: "part", id: bench.uno } });
+    const { container, svg, props, design } = diagramSetup({
+      design: bench.design,
+      selection: { kind: "part", id: bench.uno },
+    });
     const uno = partOf(design, "arduino-uno-r3").id;
     const sensor = partOf(design, "hc-sr04").id;
     expect(card()).not.toBeNull();
     placeEnds(
       {
-        [`${uno}:d9`]: { x: 200, y: 6 },
-        [`${uno}:d10`]: { x: 200, y: -4 }, // above the canvas
-        [`${sensor}:vcc`]: { x: 500, y: 300 },
-        [`${sensor}:trig`]: { x: 510, y: 300 },
+        [`${uno}:d9`]: { x: 200, y: 15 },
+        [`${uno}:d10`]: { x: 200, y: -2 }, // above the canvas
+        [`${sensor}:vcc`]: { x: 490, y: 300 },
+        [`${sensor}:trig`]: { x: 507, y: 300 }, // under the card
       },
       { ".selection-card": { left: 505, top: 0, right: 800, bottom: 400 } },
     );
-    tap(container, svg, 200, 1);
-    expect(pinEl(container, uno, "d9")).toHaveAttribute("data-pending", "true");
-    tap(container, svg, 200, 1); // the same pin again: cancel
-    tap(container, svg, 504, 300); // trig, 6 px away, is under the card
-    expect(pinEl(container, sensor, "vcc")).toHaveAttribute("data-pending", "true");
+    let before = viewportOf(container);
+    tap(container, svg, 200, 1); // D10 3 px away (off the canvas), D9 14
+    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expect(pendingPins(container)).toBe(0);
+    before = viewportOf(container);
+    tap(container, svg, 504, 300); // Trig 3 px away (under the card), VCC 14
+    expect(viewportOf(container).zoom).toBeCloseTo(Math.min(4, before.zoom * 2));
+    expect(pendingPins(container)).toBe(0);
+    expect(props.onApply).not.toHaveBeenCalled();
+  });
+
+  it("a pin under the warnings badge is never picked", () => {
+    const { design, uno } = unoAndSensor();
+    const { container, svg } = appSetup(design);
+    expect(document.querySelector(".warn-badge")).not.toBeNull();
+    placeEnds(
+      { [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } },
+      { ".warn-badge": { left: 202, top: 190, right: 300, bottom: 210 } },
+    );
+    const before = viewportOf(container);
+    tap(container, svg, 200, 200);
+    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expect(pendingPins(container)).toBe(0);
+    expect(hint()).toHaveTextContent("Zoomed in — tap the pin you want.");
+  });
+
+  it("a pin under the open warnings list is never picked", () => {
+    const { design, uno } = unoAndSensor();
+    const { container, svg } = appSetup(design);
+    fireEvent.click(document.querySelector(".warn-badge")!);
+    expect(document.querySelector(".warn-list")).not.toBeNull();
+    placeEnds(
+      { [`${uno}:d9`]: { x: 188, y: 200 }, [`${uno}:d10`]: { x: 203, y: 200 } },
+      { ".warn-list": { left: 202, top: 190, right: 300, bottom: 400 } },
+    );
+    const before = viewportOf(container);
+    tap(container, svg, 200, 200);
+    expect(viewportOf(container).zoom).toBeCloseTo(before.zoom * 2);
+    expect(pendingPins(container)).toBe(0);
   });
 });
 
