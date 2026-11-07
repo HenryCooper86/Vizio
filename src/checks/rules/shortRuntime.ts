@@ -1,11 +1,13 @@
 // Rule 10: a battery that lasts under half an hour at the design's typical
 // draw. The figures are the Power tab's own (`powerBudget`), so the note and
 // the tab never disagree: the minutes are the tab's rounded runtime. A shared
-// block or one with no typical draw has no runtime, so gets no note. A supply
-// that rule 4 already flags is skipped: the overload is the bigger mistake and
-// its fix (a bigger supply) covers this one (one mistake, one warning). That
-// includes a battery whose load is flagged on a rail made from it (an RDK X3
-// too big for the LM2596 on the pack): fixing that changes the load anyway.
+// block or one with no typical draw has no runtime, so gets no note. A battery
+// is skipped when the supply rule 4 flags is the battery itself or a part in
+// its block (an RDK X3 too big for the LM2596 on the pack): the overload is
+// the bigger mistake and fixing it changes the load anyway (one mistake, one
+// warning). An overload on another supply that only shares a load with the
+// pack (a USB Uno's 5V on the L298N's +5V) leaves the pack's runtime as it is,
+// so the note stays.
 
 import { pick } from "../../i18n/lang";
 import { shortRuntimeMessages } from "../../i18n/checks/shortRuntime";
@@ -13,7 +15,7 @@ import { getPart } from "../../parts/catalog";
 import { powerBudget, type SupplyBlock } from "../../tables/powerBudget";
 import type { Rule, RuleContext, Warning } from "../types";
 import { partName, warningId } from "./shared";
-import { tooMuchCurrent } from "./tooMuchCurrent";
+import { overloads } from "./tooMuchCurrent";
 
 /** A battery lasting less than this many (rounded) minutes gets a note. */
 export const SHORT_RUNTIME_MIN = 30;
@@ -32,9 +34,9 @@ export function shortRuntimeBlocks(ctx: RuleContext, all: SupplyBlock[]): Supply
       b.runtimeMin < SHORT_RUNTIME_MIN,
   );
   if (!short.length) return [];
-  const overloaded = new Set(tooMuchCurrent(ctx).flatMap((w) => w.parts));
+  const flagged = new Set(overloads(ctx).map((o) => o.supply));
   return short.filter(
-    (b) => !overloaded.has(b.supplies[0]) && !b.loads.some((l) => overloaded.has(l.part)),
+    (b) => !flagged.has(b.supplies[0]) && !b.loads.some((l) => flagged.has(l.part)),
   );
 }
 

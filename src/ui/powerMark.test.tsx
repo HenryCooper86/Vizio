@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import App from "../App";
 import { SHORT_RUNTIME_MIN } from "../checks/rules/shortRuntime";
 import { LangProvider } from "../i18n/LangProvider";
-import { shortLipo } from "../i18n/checks/fixtures";
+import { shortLipo, shortLipoBesideOverloadedUsb } from "../i18n/checks/fixtures";
 import { powerBudget } from "../tables/powerBudget";
 import { PowerBudget } from "./PowerBudget";
 
@@ -47,6 +47,12 @@ describe("the Power tab's short-runtime mark", () => {
       expect(screen.queryByLabelText(MARK)).toBeNull();
       r.unmount();
     }
+  });
+
+  it("keeps the mark when rule 4 flags a different supply", () => {
+    // The USB Uno's 5V is overloaded; the pack's runtime is unchanged.
+    render(<PowerBudget design={shortLipoBesideOverloadedUsb()} />);
+    expect(screen.getAllByLabelText(MARK)).toHaveLength(1);
   });
 
   it("is worded in Chinese", () => {

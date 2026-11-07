@@ -10,7 +10,7 @@ import type { RuleId } from "../../checks/types";
 import { setTestParts } from "../../parts/catalog";
 import { obstacleCar } from "../../examples/obstacleCar";
 import { powerBudget } from "../../tables/powerBudget";
-import { RULE_FIXTURES, shortLipo } from "./fixtures";
+import { RULE_FIXTURES, shortLipo, shortLipoBesideOverloadedUsb } from "./fixtures";
 import { checkFixture, checkModule, shape, type Cases } from "./messageTests";
 import { shortRuntimeMessages } from "./shortRuntime";
 
@@ -106,6 +106,43 @@ describe("short-runtime", () => {
     const d = b.design;
     expect(powerBudget(d)[0].runtimeMin).toBeLessThan(30);
     expect(runChecks(d).some((w) => w.rule === "too-much-current")).toBe(true);
+    expect(short(d)).toHaveLength(0);
+  });
+
+  it("an overload on another supply doesn't hide the pack's note", () => {
+    // Rule 4 flags the USB Uno's 5V, and its parts include the L298N the
+    // pack also feeds; the pack's runtime is unchanged, so it keeps its note.
+    const d = shortLipoBesideOverloadedUsb();
+    const pack = d.parts.find((p) => p.type === "lipo-2s")!.id;
+    const driver = d.parts.find((p) => p.type === "l298n")!.id;
+    const block = powerBudget(d).find((x) => x.supplies[0] === pack)!;
+    expect(block.runtimeMin).toBe(25);
+    const over = runChecks(d).filter((w) => w.rule === "too-much-current");
+    expect(over).toHaveLength(1);
+    expect(over[0].parts).toContain(driver);
+    expect(over[0].parts).not.toContain(pack);
+    const w = short(d);
+    expect(w).toHaveLength(1);
+    expect(w[0].parts).toContain(pack);
+    expect(w[0].what).toBe("2S LiPo battery lasts about 25 minutes at typical draw.");
+  });
+
+  it("a rail made from the pack that rule 4 flags still hides it", () => {
+    // An RDK X3 too big for the LM2596 on the pack: the buck's OUT+ is the
+    // flagged supply, and the buck is in the pack's block.
+    const b = builder();
+    const x3 = b.add("rdk-x3", { usb: false });
+    const buck = b.add("lm2596");
+    const bat = b.add("lipo-2s");
+    b.wire([bat, "plus"], [buck, "in_plus"]);
+    b.wire([bat, "minus"], [buck, "in_minus"]);
+    b.wire([buck, "out_plus"], [x3, "pin2"]);
+    b.wire([buck, "out_minus"], [x3, "pin6"]);
+    const d = b.design;
+    expect(runtimeOf(d)).toBeLessThan(SHORT_RUNTIME_MIN);
+    const over = runChecks(d).filter((w) => w.rule === "too-much-current");
+    expect(over).toHaveLength(1);
+    expect(over[0].parts).not.toContain(bat);
     expect(short(d)).toHaveLength(0);
   });
 

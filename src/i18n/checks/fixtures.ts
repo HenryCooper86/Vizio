@@ -87,6 +87,32 @@ export const shortLipo = (capacityMah: number) =>
     b.wire([driver, "out4"], [right, "m2"]);
   });
 
+/**
+ * A 200 mAh 2S LiPo running two motors through an L298N (about 25 minutes),
+ * beside a USB-powered Uno whose 5V feeds the L298N's +5V and three SG90s:
+ * too much for the Uno's 5V, an overload on a supply other than the pack.
+ */
+export const shortLipoBesideOverloadedUsb = make((b) => {
+  const bat = b.add("lipo-2s", { capacityMah: 200 });
+  const driver = b.add("l298n", { reg5v: false });
+  const left = b.add("tt-gear-motor");
+  const right = b.add("tt-gear-motor");
+  const uno = b.add("arduino-uno-r3");
+  b.wire([bat, "plus"], [driver, "vs"]);
+  b.wire([bat, "minus"], [driver, "gnd"]);
+  b.wire([driver, "out1"], [left, "m1"]);
+  b.wire([driver, "out2"], [left, "m2"]);
+  b.wire([driver, "out3"], [right, "m1"]);
+  b.wire([driver, "out4"], [right, "m2"]);
+  b.wire([uno, "5v"], [driver, "5v"]);
+  b.wire([uno, "gnd1"], [driver, "gnd"]);
+  for (let i = 0; i < 3; i++) {
+    const servo = b.add("sg90");
+    b.wire([uno, "5v"], [servo, "vplus"]);
+    b.wire([uno, "gnd1"], [servo, "gnd"]);
+  }
+});
+
 export const RULE_FIXTURES: RuleFixture[] = [
   // Rule 1: motor-on-pin.
   {

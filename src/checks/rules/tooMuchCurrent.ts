@@ -258,8 +258,8 @@ function plugFix(
  * far end of its cable. The socket's `socketNoun` says what kind it is and
  * what plugs into it ("GMSL", "camera"); without one, its label and "part".
  */
-function socketLimits(ctx: RuleContext): Warning[] {
-  const out: Warning[] = [];
+function socketLimits(ctx: RuleContext): Overload[] {
+  const out: Overload[] = [];
   const line = (part: string, port: string): PinDef[] =>
     pinsOfPart(ctx, part).filter((p) => p.port?.id === port);
   for (const c of ctx.design.cables) {
@@ -287,22 +287,25 @@ function socketLimits(ctx: RuleContext): Warning[] {
         const limitEst = Boolean(limit.estimate);
         const m = msgs(ctx);
         out.push({
-          id: warningId("too-much-current", [
-            pinKey({ part: near.part, pin: pin.id }),
-            pinKey({ part: far.part, pin: load.id }),
-          ]),
-          rule: "too-much-current",
-          severity: "problem",
-          what: m.socketWhat(
-            partName(ctx, far.part),
-            draw,
-            labelOn(ctx, near.part, text.port(socket.id)),
-          ),
-          why: m.socketWhy(kind, limit),
-          fix: m.socketFix(kind, noun?.takes, limit),
-          parts: [far.part, near.part],
-          wires: [c.id],
-          estimate: drawEst || limitEst,
+          supply: near.part,
+          warning: {
+            id: warningId("too-much-current", [
+              pinKey({ part: near.part, pin: pin.id }),
+              pinKey({ part: far.part, pin: load.id }),
+            ]),
+            rule: "too-much-current",
+            severity: "problem",
+            what: m.socketWhat(
+              partName(ctx, far.part),
+              draw,
+              labelOn(ctx, near.part, text.port(socket.id)),
+            ),
+            why: m.socketWhy(kind, limit),
+            fix: m.socketFix(kind, noun?.takes, limit),
+            parts: [far.part, near.part],
+            wires: [c.id],
+            estimate: drawEst || limitEst,
+          },
         });
       }
     }
@@ -310,8 +313,16 @@ function socketLimits(ctx: RuleContext): Warning[] {
   return out;
 }
 
-export const tooMuchCurrent: Rule = (ctx) => {
-  const out: Warning[] = [];
+/** A rule 4 warning and the part whose supply it is about. */
+export type Overload = { warning: Warning; supply: string };
+
+/**
+ * Rule 4's warnings, each with the placed part whose supply is over: the
+ * net's live source, or the socket's part for a per-socket limit. Other rules
+ * read this rather than a warning's `parts`, whose order isn't the source's.
+ */
+export function overloads(ctx: RuleContext): Overload[] {
+  const out: Overload[] = [];
   for (const net of ctx.nets) {
     const supply = supplyOf(ctx, net);
     if (!supply) continue;
@@ -400,31 +411,37 @@ export const tooMuchCurrent: Rule = (ctx) => {
           : m.ownPackFix(names, pack, join));
 
     out.push({
-      id: warningId(
-        "too-much-current",
-        [src, ...loads].map((p) => pinKey(p.ref)),
-      ),
-      rule: "too-much-current",
-      severity: "problem",
-      what,
-      why: m.why({
-        source: srcName,
-        budget,
-        rails,
-        ownRails: own,
-        may: estimate,
-        board: partName(ctx, src.ref.part),
-      }),
-      fix,
-      parts: [
-        ...new Set([
-          ...partsOf([src, ...loads]),
-          ...(!handover && named?.part ? [named.part] : []),
-        ]),
-      ],
-      wires: [...net.wireIds, ...fed.flatMap((f) => f.net.wireIds)],
-      estimate,
+      supply: src.ref.part,
+      warning: {
+        id: warningId(
+          "too-much-current",
+          [src, ...loads].map((p) => pinKey(p.ref)),
+        ),
+        rule: "too-much-current",
+        severity: "problem",
+        what,
+        why: m.why({
+          source: srcName,
+          budget,
+          rails,
+          ownRails: own,
+          may: estimate,
+          board: partName(ctx, src.ref.part),
+        }),
+        fix,
+        parts: [
+          ...new Set([
+            ...partsOf([src, ...loads]),
+            ...(!handover && named?.part ? [named.part] : []),
+          ]),
+        ],
+        wires: [...net.wireIds, ...fed.flatMap((f) => f.net.wireIds)],
+        estimate,
+      },
     });
   }
   return [...out, ...socketLimits(ctx)];
-};
+}
+
+export const tooMuchCurrent: Rule = (ctx) =>
+  overloads(ctx).map((o) => o.warning);
