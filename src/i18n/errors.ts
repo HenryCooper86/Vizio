@@ -1,0 +1,50 @@
+// Chinese text for every coded error and notice. English stays with the code
+// that raises it; this gives the Chinese. Values from the error (such as an
+// unknown part type) come in as params and are never retyped.
+
+import type { ErrorCode, ErrorParams } from "../design/errors";
+import type { Lang } from "./lang";
+
+type Msg = (p: ErrorParams) => string;
+
+const ZH: Record<string, Msg> = {
+  "save-failed": () => "无法保存到这台设备。请导出 JSON 备份来保留你的作品。",
+  "design-damaged": () => "这个设计文件已损坏，或来自更新版本的 Vizio。",
+  "unknown-part": (p) => `这个设计用到了 Vizio 不认识的零件：${p.type}。`,
+  "link-unreadable": () => "这个链接已损坏。",
+  "link-too-long": () => "这个链接太长，无法打开。",
+  "link-no-support": () => "这个浏览器无法打开这个链接。",
+  "link-unopenable": () => "无法打开这个链接。",
+  "link-legacy": () => "这个链接由已不再提供的旧版 Vizio 生成。",
+  "link-design-damaged": () => "这个链接里的设计 Vizio 无法读取：这个设计文件已损坏，或来自更新版本的 Vizio。",
+  "link-unknown-part": (p) => `这个链接里的设计 Vizio 无法读取：这个设计用到了 Vizio 不认识的零件：${p.type}。`,
+  "import-load-failed": () => "无法加载导入功能。请检查网络连接后重试。",
+  "chunk-load-failed": () => "无法加载这个导出功能。请检查网络连接后重试。",
+  "share-failed": () => "无法生成分享链接。请重试，或导出 JSON 备份来发送。",
+  "other-tab-unopenable": () => "无法打开另一个标签页里的版本。",
+  "design-unopenable": () => "无法打开这个设计。",
+  "not-vizio": () => "这个文件不是 Vizio 设计。",
+  "not-vizio-damaged": () => "这个文件不是 Vizio 设计。这个设计文件已损坏，或来自更新版本的 Vizio。",
+  "not-vizio-unknown-part": (p) => `这个文件不是 Vizio 设计。这个设计用到了 Vizio 不认识的零件：${p.type}。`,
+  "price-usd": () => "请输入 $0 到 $10,000 之间的价格。",
+  "price-cny": () => "请输入 ¥0 到 ¥100,000 之间的价格。",
+  "changed-in-other-tab": () => "这个设计已在另一个标签页中被修改。你在这里的修改会保留到关闭这个标签页为止。",
+  "deleted-in-other-tab": () => "这个设计已在另一个标签页中被删除。",
+  "open-refused-unsaved": () => "你在这里的修改无法保存。请导出 JSON 备份来保留它们，或删除不需要的设计腾出空间，然后再试。",
+  "open-refused-conflict": () => "这个设计已在另一个标签页中被修改，所以它保持打开。再试一次，把你在这里的修改保存为副本。",
+  "open-anyway": () => "仍然打开（放弃我的修改）",
+};
+
+/** The message for `code` in `lang`; English, or a code with no Chinese, shows `fallback` (the English text). */
+export function errorText(
+  lang: Lang,
+  code: ErrorCode | undefined,
+  params: ErrorParams | undefined,
+  fallback: string,
+): string {
+  if (lang === "zh" && code && ZH[code]) return ZH[code](params ?? {});
+  return fallback;
+}
+
+/** Every code that has Chinese (for the coverage test). */
+export const ZH_CODES = Object.keys(ZH);

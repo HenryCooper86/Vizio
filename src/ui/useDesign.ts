@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createHistory, record, redo as redoH, undo as undoH, type History } from "../design/history";
 import { parseDesign } from "../design/schema";
 import { getPart } from "../parts/catalog";
+import type { ErrorCode } from "../design/errors";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { designStorageKey, storeFor, type Store } from "../storage/store";
 
@@ -39,6 +40,9 @@ export const CONFLICT_OPEN_MESSAGE =
 export const OPEN_ANYWAY = "Open anyway (drop my edits)";
 export const refusalMessage = (reason: "unsaved" | "conflict") =>
   reason === "conflict" ? CONFLICT_OPEN_MESSAGE : UNSAVED_OPEN_MESSAGE;
+/** The code that localizes `refusalMessage`. */
+export const refusalCode = (reason: "unsaved" | "conflict"): ErrorCode =>
+  reason === "conflict" ? "open-refused-conflict" : "open-refused-unsaved";
 /** This device's store, for a caller that passes none (the app passes its own). */
 const defaultStore: StoreLike = storeFor();
 
@@ -65,12 +69,14 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   const [selection, select] = useState<Selection>(null);
   const [saveState, setSaveStateRaw] = useState<SaveState>("saved");
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveCode, setSaveCode] = useState<ErrorCode | null>(null);
   // The last status that wasn't "saving", for a drag to show while it holds the save back.
-  const settled = useRef<{ state: SaveState; message: string | null }>({ state: "saved", message: null });
-  const setSaveState = useCallback((state: SaveState, message: string | null = null) => {
-    if (state !== "saving") settled.current = { state, message };
+  const settled = useRef<{ state: SaveState; message: string | null; code: ErrorCode | null }>({ state: "saved", message: null, code: null });
+  const setSaveState = useCallback((state: SaveState, message: string | null = null, code: ErrorCode | null = null) => {
+    if (state !== "saving") settled.current = { state, message, code };
     setSaveStateRaw(state);
     setSaveMessage(message);
+    setSaveCode(code);
   }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [readOnly, setReadOnly] = useState(opts.readOnly ?? false);
@@ -101,7 +107,11 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     timer.current = null;
     if (!updateUi) return;
     setConflictState(c);
-    setSaveState("error", c === "deleted" ? DELETED_MESSAGE : CONFLICT_MESSAGE);
+    setSaveState(
+      "error",
+      c === "deleted" ? DELETED_MESSAGE : CONFLICT_MESSAGE,
+      c === "deleted" ? "deleted-in-other-tab" : "changed-in-other-tab",
+    );
   }, [setSaveState]);
 
   const saveNow = useCallback((updateUi: boolean) => {
@@ -120,7 +130,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     if (result.ok && result.updatedAt) base.current = result.updatedAt;
     if (!updateUi) return;
     if (result.ok) setSaveState("saved");
-    else setSaveState("error", result.message);
+    else setSaveState("error", result.message, result.code ?? null);
   }, [enterConflict, setSaveState]);
 
   const scheduleSave = useCallback(() => {
@@ -181,7 +191,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
       if (timer.current) {
         clearTimeout(timer.current);
         timer.current = null;
-        setSaveState(settled.current.state, settled.current.message);
+        setSaveState(settled.current.state, settled.current.message, settled.current.code);
       }
       setHistory({ ...h, present: next });
     },
@@ -328,6 +338,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
     selection,
     saveState,
     saveMessage,
+    saveCode,
     conflict,
     apply,
     preview,

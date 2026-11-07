@@ -2,10 +2,12 @@
 
 import { addPart, addWire, renamePart, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
+import type { Lang } from "../i18n/lang";
+import { CAR_DESIGN_NAME, CAR_MOTOR_NAMES } from "../i18n/names";
 import type { Design } from "../design/types";
 
-export function obstacleCar(): Design {
-  let d = newDesign("Obstacle-avoiding car");
+export function obstacleCar(lang: Lang = "en"): Design {
+  let d = newDesign(CAR_DESIGN_NAME[lang]);
   const add = (type: string, x: number, y: number): string => {
     const r = addPart(d, type, { x, y });
     d = r.design;
@@ -24,8 +26,8 @@ export function obstacleCar(): Design {
   const right = add("tt-gear-motor", 880, 300);
 
   d = setSetting(d, uno, "usb", false);
-  d = renamePart(d, left, "Left motor");
-  d = renamePart(d, right, "Right motor");
+  d = renamePart(d, left, CAR_MOTOR_NAMES[lang].left);
+  d = renamePart(d, right, CAR_MOTOR_NAMES[lang].right);
 
   // Power: the pack feeds the motor driver and the Uno's VIN pin.
   wire([pack, "plus"], [driver, "vs"]);

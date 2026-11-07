@@ -3,11 +3,12 @@
 import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import { LOAD_FAIL, load } from "../export/loadFail";
 
-export type ExportNotice = { kind: "info" | "error"; text: string };
+export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 
 export function slugOf(name: string): string {
   const s = name
@@ -68,7 +69,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
     try {
       await fn();
     } catch (e) {
-      onNotice({ kind: "error", text: e instanceof Error && e.message ? e.message : LOAD_FAIL });
+      onNotice({ kind: "error", ...describeError(e, { text: LOAD_FAIL, code: "chunk-load-failed" }) });
     }
   };
 
@@ -120,7 +121,7 @@ export function ExportMenu({ design, currency, onNotice, onOpen, iconOnly }: Pro
           }
         } catch (e) {
           w?.close();
-          onNotice({ kind: "error", text: e instanceof Error && e.message ? e.message : LOAD_FAIL });
+          onNotice({ kind: "error", ...describeError(e, { text: LOAD_FAIL, code: "chunk-load-failed" }) });
         }
       },
     },

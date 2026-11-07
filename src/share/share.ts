@@ -1,3 +1,4 @@
+import { CodedError } from "../design/errors";
 import { parseDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { base64UrlToBytes, bytesToBase64Url } from "./base64url";
@@ -84,7 +85,7 @@ async function inflate(bytes: Uint8Array): Promise<string> {
       const { done, value } = await reader.read();
       if (done) break;
       text += decoder.decode(value, { stream: true });
-      if (text.length > MAX_INFLATED_CHARS) throw Error(TOO_LONG);
+      if (text.length > MAX_INFLATED_CHARS) throw new CodedError("link-too-long", TOO_LONG);
     }
     finished = true;
   } finally {
@@ -104,32 +105,32 @@ export async function encodeShare(d: Design, base: string): Promise<string> {
 }
 
 export async function decodeShare(payload: string): Promise<Design> {
-  if (payload.length > MAX_PAYLOAD_CHARS) throw Error(TOO_LONG);
+  if (payload.length > MAX_PAYLOAD_CHARS) throw new CodedError("link-too-long", TOO_LONG);
   const kind = payload.slice(0, 2);
-  if (kind !== "z." && kind !== "p.") throw Error(DAMAGED);
+  if (kind !== "z." && kind !== "p.") throw new CodedError("link-unreadable", DAMAGED);
 
   let bytes: Uint8Array;
   try {
     bytes = base64UrlToBytes(payload.slice(2));
   } catch {
-    throw Error(DAMAGED);
+    throw new CodedError("link-unreadable", DAMAGED);
   }
 
   let json: string;
   if (kind === "z.") {
-    if (!globalThis.DecompressionStream) throw Error(NO_BROWSER_SUPPORT);
+    if (!globalThis.DecompressionStream) throw new CodedError("link-no-support", NO_BROWSER_SUPPORT);
     try {
       json = await inflate(bytes);
     } catch (e) {
       if (e instanceof Error && e.message === TOO_LONG) throw e;
-      throw Error(DAMAGED);
+      throw new CodedError("link-unreadable", DAMAGED);
     }
   } else {
-    if (bytes.length > MAX_INFLATED_CHARS) throw Error(TOO_LONG);
+    if (bytes.length > MAX_INFLATED_CHARS) throw new CodedError("link-too-long", TOO_LONG);
     try {
       json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     } catch {
-      throw Error(DAMAGED);
+      throw new CodedError("link-unreadable", DAMAGED);
     }
   }
 
@@ -137,12 +138,15 @@ export async function decodeShare(payload: string): Promise<Design> {
   try {
     raw = JSON.parse(json);
   } catch {
-    throw Error(DAMAGED);
+    throw new CodedError("link-unreadable", DAMAGED);
   }
   try {
     return parseDesign(raw);
   } catch (e) {
     const why = e instanceof Error ? e.message : "unknown problem";
-    throw Error(`This link has a design Vizio can't read: ${why}`);
+    const message = `This link has a design Vizio can't read: ${why}`;
+    if (e instanceof CodedError && e.code === "unknown-part") throw new CodedError("link-unknown-part", message, e.params);
+    if (e instanceof CodedError && e.code === "design-damaged") throw new CodedError("link-design-damaged", message);
+    throw Error(message);
   }
 }

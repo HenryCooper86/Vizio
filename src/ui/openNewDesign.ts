@@ -1,4 +1,5 @@
 import { newDesign } from "../design/schema";
+import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Store } from "../storage/store";
 import type { LoadResult } from "./useDesign";
@@ -6,7 +7,7 @@ import type { LoadResult } from "./useDesign";
 export type NewDesignResult =
   | { ok: true; design: Design }
   | { ok: false; reason: "unsaved" | "conflict"; design: Design }
-  | { ok: false; reason: "store"; message: string };
+  | { ok: false; reason: "store"; message: string; code?: ErrorCode };
 
 /**
  * Make a new saved design and open it. It is saved first, so what opens is
@@ -20,7 +21,7 @@ export function openNewDesign(
 ): NewDesignResult {
   const design = newDesign(name);
   const saved = store.saveDesign(design);
-  if (!saved.ok) return { ok: false, reason: "store", message: saved.message };
+  if (!saved.ok) return { ok: false, reason: "store", message: saved.message, code: saved.code };
   const r = open(design);
   if (!r.ok) {
     store.deleteDesign(design.id);

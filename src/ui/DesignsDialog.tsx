@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
+import { errorText } from "../i18n/errors";
+import { DEFAULT_DESIGN_NAME } from "../i18n/names";
+import { useLang } from "../i18n/LangProvider";
 import { renameDesign } from "../design/commands";
 import { NAME_MAX } from "../design/types";
 import { IMPORT_LOAD_FAIL, load } from "../export/loadFail";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import type { Design } from "../design/types";
 import { openNewDesign } from "./openNewDesign";
-import { OPEN_ANYWAY, refusalMessage, type LoadResult } from "./useDesign";
+import { OPEN_ANYWAY, refusalCode, refusalMessage, type LoadResult } from "./useDesign";
 
 type Props = {
   /** Where designs are listed, read and written (this device's storage when left out). */
@@ -22,7 +26,7 @@ type Props = {
   /** The open design was deleted and nothing else remains to open. */
   onDeletedCurrent(): void;
   onClose(): void;
-  onNotice(message: string): void;
+  onNotice(message: string, code?: ErrorCode): void;
 };
 
 export function DesignsDialog(p: Props) {
@@ -30,7 +34,8 @@ export function DesignsDialog(p: Props) {
   const [items, setItems] = useState<DesignSummary[]>([]);
   const [renaming, setRenaming] = useState<{ id: string; draft: string } | null>(null);
   const [confirming, setConfirming] = useState<DesignSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; code?: ErrorCode; params?: ErrorParams } | null>(null);
+  const { lang } = useLang();
   // An open the editor refused, waiting for the maker to drop the edits or not.
   // `created`: a new or imported design, stored only once it is opened.
   const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import"; reason: "unsaved" | "conflict" } | null>(null);
@@ -106,7 +111,7 @@ export function DesignsDialog(p: Props) {
     if (created) {
       const r = store.saveDesign(d);
       if (!r.ok && created === "import") {
-        setError(r.message);
+        setError({ text: r.message, code: r.code });
         return;
       }
     }
@@ -127,7 +132,7 @@ export function DesignsDialog(p: Props) {
       const d = store.loadDesign(id);
       if (d) {
         const r = store.saveDesign(renameDesign(d, draft));
-        if (!r.ok) setError(r.message);
+        if (!r.ok) setError({ text: r.message, code: r.code });
       }
     }
     // The open design's save is debounced; show the new name straight away.
@@ -161,12 +166,12 @@ export function DesignsDialog(p: Props) {
       const d = importDesignJson(await file.text());
       const r = store.saveDesign(d);
       if (!r.ok) {
-        setError(r.message);
+        setError({ text: r.message, code: r.code });
         return;
       }
       open(d, false, "import");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "This file isn't a Vizio design.");
+      setError(describeError(e, { text: "This file isn't a Vizio design.", code: "not-vizio" }));
     }
   };
 
@@ -180,14 +185,14 @@ export function DesignsDialog(p: Props) {
       <h2 id="designs-title">Designs</h2>
       {error && (
         <p role="alert" className="dialog-error">
-          {error}
+          {errorText(lang, error.code, error.params, error.text)}
         </p>
       )}
       {refused && (
         <div role="alert" className="dialog-error">
-          <p>{refusalMessage(refused.reason)}</p>
+          <p>{errorText(lang, refusalCode(refused.reason), undefined, refusalMessage(refused.reason))}</p>
           <button type="button" className="icon-btn" onClick={openAnyway}>
-            {OPEN_ANYWAY}
+            {errorText(lang, "open-anyway", undefined, OPEN_ANYWAY)}
           </button>
         </div>
       )}
@@ -219,7 +224,7 @@ export function DesignsDialog(p: Props) {
               </span>
             )}
             <span className="design-actions">
-              <button type="button" className="icon-btn" data-action="open" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design."); refresh(); } }}>
+              <button type="button" className="icon-btn" data-action="open" aria-label={`Open ${it.name}`} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design.", "design-unopenable"); refresh(); } }}>
                 Open
               </button>
               <button type="button" className="icon-btn" aria-label={`Rename ${it.name}`} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
@@ -256,12 +261,12 @@ export function DesignsDialog(p: Props) {
           type="button"
           className="icon-btn"
           onClick={() => {
-            const r = openNewDesign(store, undefined, (d) => p.onOpenDesign(d, false));
+            const r = openNewDesign(store, DEFAULT_DESIGN_NAME[lang], (d) => p.onOpenDesign(d, false));
             if (r.ok) {
               setRefused(null);
               close();
             } else if (r.reason === "store") {
-              setError(r.message);
+              setError({ text: r.message, code: r.code });
             } else {
               setError(null);
               setRefused({ d: r.design, created: "new", reason: r.reason });

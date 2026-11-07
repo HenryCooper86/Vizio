@@ -1,8 +1,9 @@
+import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
 import { parseDesign } from "../design/schema";
 
 export type DesignSummary = { id: string; name: string; updatedAt: string };
-export type SaveResult = { ok: true; updatedAt?: string } | { ok: false; message: string };
+export type SaveResult = { ok: true; updatedAt?: string } | { ok: false; message: string; code?: ErrorCode };
 
 const PREFIX = "vizio-maker-v1:";
 const INDEX_KEY = `${PREFIX}index`;
@@ -104,7 +105,7 @@ export function listDesigns(storage?: Storage): DesignSummary[] {
 export function saveDesign(d: Design, storage?: Storage): SaveResult {
   try {
     const s = storage ?? defaultStorage();
-    if (!s) return { ok: false, message: SAVE_FAILED };
+    if (!s) return { ok: false, message: SAVE_FAILED, code: "save-failed" };
     const saved: Design = { ...d, updatedAt: new Date().toISOString() };
     const r = readIndex(s);
     const key = designKey(saved.id);
@@ -130,11 +131,11 @@ export function saveDesign(d: Design, storage?: Storage): SaveResult {
       } catch {
         /* nothing more to undo with */
       }
-      return { ok: false, message: SAVE_FAILED };
+      return { ok: false, message: SAVE_FAILED, code: "save-failed" };
     }
     return { ok: true, updatedAt: saved.updatedAt };
   } catch {
-    return { ok: false, message: SAVE_FAILED };
+    return { ok: false, message: SAVE_FAILED, code: "save-failed" };
   }
 }
 

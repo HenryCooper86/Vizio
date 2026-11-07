@@ -2,7 +2,10 @@
 
 import { useId, useRef, useState } from "react";
 import { setPrice } from "../design/commands";
+import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
+import { errorText } from "../i18n/errors";
+import { useLang } from "../i18n/LangProvider";
 import { isShopUrl, SEARCH_SHOP, SEARCH_SIGN_IN_NOTE } from "../parts/shops";
 import type { Currency } from "../parts/types";
 import { ESTIMATE_FOOT, star } from "../tables/powerCopy";
@@ -97,10 +100,13 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
   const fmt = FORMAT[currency];
   const errId = useId();
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ErrorCode | undefined>(undefined);
+  const { lang } = useLang();
   const run = (text: string) => {
     const d = p.getDesign();
     const r = setPrice(d, row.type, text, currency);
     setError(r.error);
+    setErrorCode(r.errorCode);
     if (r.design !== d) p.onApply(r.design);
   };
   const draft = useDraft(run);
@@ -156,7 +162,7 @@ function PriceRow(p: { row: PartRow; currency: Currency; readOnly: boolean; getD
             )}
             {error && (
               <span id={errId} className="field-error" role="alert">
-                {error}
+                {errorText(lang, errorCode, undefined, error)}
               </span>
             )}
           </>

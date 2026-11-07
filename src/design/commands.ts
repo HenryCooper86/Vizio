@@ -2,6 +2,7 @@ import { getPart } from "../parts/catalog";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { Currency, PinDef } from "../parts/types";
+import type { ErrorCode } from "./errors";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 
@@ -202,11 +203,12 @@ export function setPrice(
   type: string,
   input: string,
   currency: Currency = "usd",
-): { design: Design; error: string | null } {
+): { design: Design; error: string | null; errorCode?: ErrorCode } {
   const cny = currency === "cny";
   const error = cny ? "Enter a price between ¥0 and ¥100,000." : "Enter a price between $0 and $10,000.";
+  const errorCode: ErrorCode = cny ? "price-cny" : "price-usd";
   const text = input.trim();
-  if (!getPart(type) && !cableTypeById(type)) return { design: d, error };
+  if (!getPart(type) && !cableTypeById(type)) return { design: d, error, errorCode };
   const field = cny ? "pricesCny" : "prices";
   const current = (cny ? d.pricesCny : d.prices) ?? {};
   if (text === "") {
@@ -223,7 +225,7 @@ export function setPrice(
   const n = cny
     ? /^\d+$/.test(text) ? Number(text) : NaN
     : /^(\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
-  if (!Number.isFinite(n) || n < 0 || n > (cny ? PRICE_CNY_MAX : PRICE_MAX)) return { design: d, error };
+  if (!Number.isFinite(n) || n < 0 || n > (cny ? PRICE_CNY_MAX : PRICE_MAX)) return { design: d, error, errorCode };
   const value = cny ? n : Math.round(n * 100) / 100;
   if (current[type] === value) return { design: d, error: null };
   return { design: touch(d, { [field]: { ...current, [type]: value } }), error: null };

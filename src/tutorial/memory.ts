@@ -1,9 +1,12 @@
+import { TUTORIAL_NAME } from "../i18n/names";
+import type { Lang } from "../i18n/lang";
+
 /** What this browser remembers about the tutorial. Every read and write may fail (blocked storage). */
 export const TUTORIAL_KEY = "vizio-maker-v1:tutorial";
 
 export type TutorialMemory = { answer?: "started" | "dismissed" | "finished"; running?: string };
 
-export const TUTORIAL_DESIGN_NAME = "My first robot";
+export const TUTORIAL_DESIGN_NAME = TUTORIAL_NAME.en;
 
 const ANSWERS = ["started", "dismissed", "finished"];
 
@@ -32,11 +35,12 @@ export function writeTutorial(m: TutorialMemory): void {
 }
 
 /** "My first robot", or the first of "My first robot 2", "3"... not already taken. */
-export function tutorialDesignName(existing: string[]): string {
+export function tutorialDesignName(existing: string[], lang: Lang = "en"): string {
+  const base = TUTORIAL_NAME[lang];
   const taken = new Set(existing);
-  if (!taken.has(TUTORIAL_DESIGN_NAME)) return TUTORIAL_DESIGN_NAME;
+  if (!taken.has(base)) return base;
   for (let n = 2; ; n++) {
-    const name = `${TUTORIAL_DESIGN_NAME} ${n}`;
+    const name = `${base} ${n}`;
     if (!taken.has(name)) return name;
   }
 }

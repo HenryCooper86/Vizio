@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
+import { errorText } from "../i18n/errors";
+import { useLang } from "../i18n/LangProvider";
 import { TOUR_STEPS } from "../tutorial/steps";
 import type { TutorialView } from "../tutorial/useTutorial";
 import {
@@ -61,6 +63,7 @@ const FALLBACK = { w: 320, h: 180 };
 
 /** A small non-modal card: the offer, or the step the maker is on. It never handles Escape. */
 export function TutorialCard(p: Props) {
+  const { lang } = useLang();
   const ref = useRef<HTMLElement>(null);
   const token = p.view.kind === "running" ? p.view.focusToken : 0;
   // Only Start and Help move focus here; a resume on reload (token 0) does not.
@@ -195,7 +198,7 @@ export function TutorialCard(p: Props) {
         </p>
         {p.view.error && (
           <p className="tutorial-error" role="alert">
-            {p.view.error}
+            {errorText(lang, p.view.errorCode ?? undefined, undefined, p.view.error)}
           </p>
         )}
         <div className="tutorial-actions">

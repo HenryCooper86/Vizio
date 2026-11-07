@@ -36,7 +36,7 @@ describe("export code that can't load", () => {
       render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
       await userEvent.click(screen.getByRole("button", { name: "Export" }));
       await userEvent.click(screen.getByRole("menuitem", { name: item }));
-      await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
+      await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL, code: "chunk-load-failed", params: {} }));
       expect(click).not.toHaveBeenCalled();
     });
 
@@ -47,7 +47,7 @@ describe("export code that can't load", () => {
     render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={onNotice} />);
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Printable summary" }));
-    await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL }));
+    await waitFor(() => expect(onNotice).toHaveBeenCalledWith({ kind: "error", text: LOAD_FAIL, code: "chunk-load-failed", params: {} }));
     expect(w.close).toHaveBeenCalled();
     expect(w.document.write).not.toHaveBeenCalled();
   });

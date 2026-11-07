@@ -1,6 +1,8 @@
 import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../i18n/LangProvider";
+import { errorText } from "../i18n/errors";
+import type { ErrorCode } from "../design/errors";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
@@ -23,6 +25,8 @@ type Props = {
   onRedo(): void;
   saveState: SaveState;
   saveMessage: string | null;
+  /** Localizes saveMessage. */
+  saveCode?: ErrorCode | null;
   /** Another tab changed or deleted this design: offer the ways out. */
   conflict?: Conflict | null;
   onLoadTheirs?(): void;
@@ -146,7 +150,7 @@ export function TopBar(p: Props) {
       <span className="sr-only" aria-live="polite" data-zoom-announce="">
         {zoomNews}
       </span>
-      <SaveStatus compact={narrow} readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} />
+      <SaveStatus compact={narrow} readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} saveCode={p.saveCode} />
       <div className="topbar-group topbar-actions">
         {narrow ? (
           <>
@@ -201,13 +205,15 @@ export function TopBar(p: Props) {
 }
 
 /** "✓ Saved" when all is well (read in full by screen readers); anything else in full. */
-function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveState; saveMessage: string | null }) {
+function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveState; saveMessage: string | null; saveCode?: ErrorCode | null }) {
+  const { lang } = useLang();
+  const note = p.saveMessage ? errorText(lang, p.saveCode ?? undefined, undefined, p.saveMessage) : "";
   const state = p.readOnly ? "readonly" : p.saveState;
   if (p.compact) {
     // One small icon; the full words stay in the tooltip and for screen readers.
     const full = p.readOnly
       ? READ_ONLY_REASON
-      : `${SAVE_TEXT[p.saveState]}${p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}`;
+      : `${SAVE_TEXT[p.saveState]}${p.saveState === "error" && note ? ` ${note}` : ""}`;
     const Icon = p.readOnly ? Lock : p.saveState === "saved" ? Check : p.saveState === "saving" ? RefreshCw : CloudAlert;
     return (
       <p role="status" className={`save-state save-${state} save-compact`} title={full}>
@@ -228,7 +234,7 @@ function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveS
       ) : (
         SAVE_TEXT[p.saveState]
       )}
-      {!p.readOnly && p.saveState === "error" && p.saveMessage ? ` ${p.saveMessage}` : ""}
+      {!p.readOnly && p.saveState === "error" && note ? ` ${note}` : ""}
     </p>
   );
 }

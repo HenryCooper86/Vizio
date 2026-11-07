@@ -58,6 +58,7 @@ describe("storage", () => {
     expect(saveDesign(newDesign(), s)).toEqual({
       ok: false,
       message: "Couldn't save on this device. Export a JSON backup to keep your work.",
+      code: "save-failed",
     });
   });
 

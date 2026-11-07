@@ -2,7 +2,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
+import { describeError, type ErrorCode, type ErrorParams } from "./design/errors";
 import { newDesign } from "./design/schema";
+import { errorText } from "./i18n/errors";
+import type { Lang } from "./i18n/lang";
+import { useLang } from "./i18n/LangProvider";
+import { DEFAULT_DESIGN_NAME } from "./i18n/names";
 import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
 import { defaultSettings } from "./parts/types";
@@ -22,7 +27,7 @@ import { openNewDesign } from "./ui/openNewDesign";
 import { readTutorial } from "./tutorial/memory";
 import { useTutorial } from "./tutorial/useTutorial";
 import { WarningsPanel } from "./ui/WarningsPanel";
-import { OPEN_ANYWAY, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
+import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -65,16 +70,24 @@ function dropPoint(d: Design, type: string, center: { x: number; y: number }) {
 }
 
 /** A notice, with an optional button for the one thing it offers (besides Dismiss). */
-type Notice = { kind: "info" | "error"; text: string; action?: { label: string; run(): void } };
+type Notice = {
+  kind: "info" | "error";
+  text: string;
+  /** Localizes `text` (and `params` fill it in). */
+  code?: ErrorCode;
+  params?: ErrorParams;
+  action?: { label: string; code?: ErrorCode; run(): void };
+};
 const SHARE_FAILED = "Couldn't make a share link. Try again, or export a JSON backup to send instead.";
 
 function NoticeBar({ notice, onDismiss }: { notice: Notice; onDismiss(): void }) {
+  const { lang } = useLang();
   return (
     <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : undefined}>
-      <p>{notice.text}</p>
+      <p>{errorText(lang, notice.code, notice.params, notice.text)}</p>
       {notice.action && (
         <button type="button" className="icon-btn" onClick={notice.action.run}>
-          {notice.action.label}
+          {errorText(lang, notice.action.code, undefined, notice.action.label)}
         </button>
       )}
       <button type="button" className="icon-btn" onClick={onDismiss}>
@@ -108,9 +121,9 @@ function asCopy(d: Design): Design {
 }
 
 /** Reads the design to show on startup; writes nothing (the initializer may run twice). */
-function pickSaved(s: Store): Design {
+function pickSaved(s: Store, lang: Lang): Design {
   const id = s.lastOpenedId();
-  return (id ? s.loadDesign(id) : null) ?? obstacleCar();
+  return (id ? s.loadDesign(id) : null) ?? obstacleCar(lang);
 }
 
 /** Makes sure the design shown on startup is stored and marked as last opened. */
@@ -132,6 +145,9 @@ export default function App({
   setHash = defaultSetHash,
 }: Props = {}) {
   // Every read and write goes through the injected store; what it leaves out is this device's.
+  const { lang } = useLang();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const storeAll = useMemo<Store>(() => ({ ...storeFor(), ...store }), [store]);
   const storeRef = useRef(storeAll);
   storeRef.current = storeAll;
@@ -140,7 +156,7 @@ export default function App({
     if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment>, ...noTour };
     const fragment = classifyFragment(getHash());
     // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
-    const design = fragment.kind === "design" ? newDesign() : pickSaved(storeAll);
+    const design = fragment.kind === "design" ? newDesign(DEFAULT_DESIGN_NAME[lang]) : pickSaved(storeAll, lang);
     // The tutorial offer is decided here, before startup writes anything; this reads only.
     const tour = fragment.kind === "design" ? null : readTutorial();
     const resume = !!tour && tour.running !== undefined && tour.running === design.id;
@@ -151,7 +167,7 @@ export default function App({
   // True once a shared design has decoded and is showing; the placeholder before it gets no banner.
   const [shared, setShared] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(
-    boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE } : null,
+    boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE, code: "link-legacy" } : null,
   );
   const [designsOpen, setDesignsOpen] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
@@ -220,8 +236,10 @@ export default function App({
           setNotice({
             kind: "error",
             text: refusalMessage(r.reason),
+            code: refusalCode(r.reason),
             action: {
               label: OPEN_ANYWAY,
+              code: "open-anyway",
               run: () => {
                 setNotice(null);
                 // Another open since (a design, another link) makes this stale.
@@ -240,11 +258,11 @@ export default function App({
       (e: unknown) => {
         if (token !== request.current) return;
         hashRef.current.clearHash();
-        setNotice({ kind: "error", text: e instanceof Error ? e.message : "This link can't be opened." });
+        setNotice({ kind: "error", ...describeError(e, { text: "This link can't be opened.", code: "link-unopenable" }) });
         // At startup there's only the blank placeholder to replace.
         if (!atStartup) return;
         setShared(false);
-        const fallback = pickSaved(storeRef.current);
+        const fallback = pickSaved(storeRef.current, langRef.current);
         persistOpened(storeRef.current, fallback);
         loadRef.current(fallback, { readOnly: false });
       },
@@ -262,7 +280,7 @@ export default function App({
   useEffect(() => {
     const onHash = () => {
       const fragment = classifyFragment(hashRef.current.getHash());
-      if (fragment.kind === "legacy") setNotice({ kind: "info", text: LEGACY_LINK_MESSAGE });
+      if (fragment.kind === "legacy") setNotice({ kind: "info", text: LEGACY_LINK_MESSAGE, code: "link-legacy" });
       if (fragment.kind !== "design") return;
       flushRef.current();
       openShared.current(fragment.payload, false);
@@ -292,7 +310,7 @@ export default function App({
     const copy: Design = { ...d.design, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
     const r = storeAll.saveDesign(copy);
     if (!r.ok) {
-      setNotice({ kind: "error", text: r.message });
+      setNotice({ kind: "error", text: r.message, code: r.code });
       return;
     }
     clearHash();
@@ -304,7 +322,7 @@ export default function App({
   const loadTheirs = () => {
     const stored = storeAll.loadDesign(d.design.id);
     if (!stored) {
-      setNotice({ kind: "error", text: "Couldn't open the other tab's version." });
+      setNotice({ kind: "error", text: "Couldn't open the other tab's version.", code: "other-tab-unopenable" });
       return;
     }
     openDesign(stored, true, false);
@@ -314,7 +332,7 @@ export default function App({
     const copy = asCopy(d.design);
     const r = storeAll.saveDesign(copy);
     if (!r.ok) {
-      setNotice({ kind: "error", text: r.message });
+      setNotice({ kind: "error", text: r.message, code: r.code });
       return;
     }
     openDesign(copy, true, false);
@@ -326,7 +344,7 @@ export default function App({
       link = await encodeShare(d.design, window.location.origin + window.location.pathname);
     } catch {
       setShareLink(null);
-      setNotice({ kind: "error", text: SHARE_FAILED });
+      setNotice({ kind: "error", text: SHARE_FAILED, code: "share-failed" });
       return;
     }
     try {
@@ -406,6 +424,7 @@ export default function App({
         }}
         saveState={d.saveState}
         saveMessage={d.saveMessage}
+        saveCode={d.saveCode}
         conflict={d.conflict}
         onLoadTheirs={loadTheirs}
         onKeepCopy={keepMineAsCopy}
@@ -459,11 +478,11 @@ export default function App({
         onOpenDesign={(x, discard, drop) => openDesign(x, discard || !!drop, !drop)}
         onRenameCurrent={(name) => d.apply(renameDesign(d.design, name))}
         onDeletedCurrent={() => {
-          const car = obstacleCar();
+          const car = obstacleCar(lang);
           storeAll.saveDesign(car);
           openDesign(car, true);
         }}
-        onNotice={(text) => setNotice({ kind: "error", text })}
+        onNotice={(text, code) => setNotice({ kind: "error", text, code })}
         onClose={() => {
           setDesignsOpen(false);
           designsBtn.current?.focus();

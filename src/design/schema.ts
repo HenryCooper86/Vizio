@@ -1,3 +1,4 @@
+import { CodedError } from "./errors";
 import { z } from "zod";
 import { getPart } from "../parts/catalog";
 import { cableTypeById } from "../parts/ports";
@@ -61,7 +62,7 @@ export function newDesign(name = "Untitled robot"): Design {
 /** Parse untrusted data into a Design. Throws Error with a friendly message. */
 export function parseDesign(raw: unknown): Design {
   const r = schema.safeParse(raw);
-  if (!r.success) throw new Error(DAMAGED);
+  if (!r.success) throw new CodedError("design-damaged", DAMAGED);
   const d = r.data;
 
   const partIds = new Set<string>();
@@ -69,10 +70,10 @@ export function parseDesign(raw: unknown): Design {
   const portPinsByPart = new Map<string, Set<string>>(); // line pins inside ports: no wire may end on them
   const portsByPart = new Map<string, Set<string>>();
   const parts = d.parts.map((p) => {
-    if (partIds.has(p.id)) throw new Error(DAMAGED);
+    if (partIds.has(p.id)) throw new CodedError("design-damaged", DAMAGED);
     partIds.add(p.id);
     const def = getPart(p.type);
-    if (!def) throw new Error(`This design uses a part Vizio doesn't know: ${p.type.slice(0, 40)}.`);
+    if (!def) throw new CodedError("unknown-part", `This design uses a part Vizio doesn't know: ${p.type.slice(0, 40)}.`, { type: p.type.slice(0, 40) });
     // Keep only known settings of the right type and range; others take defaults.
     const settings: SettingValues = defaultSettings(def);
     for (const s of def.settings ?? []) {
@@ -91,11 +92,11 @@ export function parseDesign(raw: unknown): Design {
   const wireIds = new Set<string>();
   const pairs = new Set<string>();
   const wires = d.wires.filter((w) => {
-    if (wireIds.has(w.id)) throw new Error(DAMAGED);
+    if (wireIds.has(w.id)) throw new CodedError("design-damaged", DAMAGED);
     wireIds.add(w.id);
     for (const end of [w.a, w.b]) {
-      if (!pinsByPart.get(end.part)?.has(end.pin)) throw new Error(DAMAGED);
-      if (portPinsByPart.get(end.part)?.has(end.pin)) throw new Error(DAMAGED);
+      if (!pinsByPart.get(end.part)?.has(end.pin)) throw new CodedError("design-damaged", DAMAGED);
+      if (portPinsByPart.get(end.part)?.has(end.pin)) throw new CodedError("design-damaged", DAMAGED);
     }
     // A pin wired to itself, or a second wire between the same two pins, does
     // nothing: drop it, as addWire would never have made it.
@@ -111,15 +112,15 @@ export function parseDesign(raw: unknown): Design {
   const cableIds = new Set<string>();
   const usedPorts = new Set<string>();
   for (const c of d.cables) {
-    if (cableIds.has(c.id) || wireIds.has(c.id)) throw new Error(DAMAGED);
+    if (cableIds.has(c.id) || wireIds.has(c.id)) throw new CodedError("design-damaged", DAMAGED);
     cableIds.add(c.id);
     const keys = [c.a, c.b].map((end) => {
-      if (!portsByPart.get(end.part)?.has(end.port)) throw new Error(DAMAGED);
+      if (!portsByPart.get(end.part)?.has(end.port)) throw new CodedError("design-damaged", DAMAGED);
       return `${end.part}\0${end.port}`;
     });
-    if (keys[0] === keys[1]) throw new Error(DAMAGED);
+    if (keys[0] === keys[1]) throw new CodedError("design-damaged", DAMAGED);
     for (const k of keys) {
-      if (usedPorts.has(k)) throw new Error(DAMAGED);
+      if (usedPorts.has(k)) throw new CodedError("design-damaged", DAMAGED);
       usedPorts.add(k);
     }
   }

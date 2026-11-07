@@ -2,14 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import type { NewDesignResult } from "../ui/openNewDesign";
-import { refusalMessage } from "../ui/useDesign";
+import type { ErrorCode } from "../design/errors";
+import { useLang } from "../i18n/LangProvider";
+import { refusalCode, refusalMessage } from "../ui/useDesign";
 import { readTutorial, tutorialDesignName, writeTutorial } from "./memory";
 import { tourCopy, tourState, type TourCopy, type TourState } from "./steps";
 
 export type TutorialView =
   | { kind: "off" }
-  | { kind: "offer"; error: string | null }
-  | { kind: "running"; state: TourState; copy: TourCopy; error: string | null; focusToken: number };
+  | { kind: "offer"; error: string | null; errorCode?: ErrorCode | null }
+  | { kind: "running"; state: TourState; copy: TourCopy; error: string | null; errorCode?: ErrorCode | null; focusToken: number };
 
 type Options = {
   /** Decided once in App's boot initializer. */
@@ -31,6 +33,10 @@ export function useTutorial(o: Options) {
   const [running, setRunning] = useState<string | null>(o.boot.resume ? o.design.id : null);
   const [nextPressed, setNextPressed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
+  const { lang } = useLang();
+  const langRef = useRef(lang);
+  langRef.current = lang;
   const [focusToken, setFocusToken] = useState(0);
 
   const active = running !== null && running === o.design.id && !o.readOnly;
@@ -54,9 +60,10 @@ export function useTutorial(o: Options) {
       setFocusToken((t) => t + 1);
       return;
     }
-    const r = cur.startDesign(tutorialDesignName(cur.designNames()));
+    const r = cur.startDesign(tutorialDesignName(cur.designNames(), langRef.current));
     if (!r.ok) {
       setError(r.reason === "store" ? r.message : refusalMessage(r.reason));
+      setErrorCode(r.reason === "store" ? r.code ?? null : refusalCode(r.reason));
       // With no offer showing, the card carries the error by itself.
       setOffer(true);
       return;
@@ -93,8 +100,8 @@ export function useTutorial(o: Options) {
   };
 
   let view: TutorialView = { kind: "off" };
-  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch }), error, focusToken };
-  else if (offer && !o.readOnly) view = { kind: "offer", error };
+  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch }), error, errorCode, focusToken };
+  else if (offer && !o.readOnly) view = { kind: "offer", error, errorCode };
 
   return {
     view,
