@@ -48,6 +48,8 @@ The phone and Chinese rounds shipped with a handful of parked follow-ups. The ow
    - the prefixes "DC jack", "DC plug", "Servo N" and "Bus N"
    - the whole label "Signal"
 
+   "Bus N Vcc/GND" (STS3215) becomes "总线 N Vcc/GND". This matches its Chinese port label, 总线 N.
+
    Everything else is printed and stays, including labels with parentheses of their own ("3V3(OUT) (pin 36)" becomes "3V3(OUT)（36 脚）"), the ESP32's "(GPIO36)", "Vcc", and port-name prefixes that already match the Chinese port pills (J25, MIPI, GMSL, CAM/DISP, USB-C).
 2. **Display only.** Anything that sorts or compares labels keeps the raw string (`rules/shared.ts` `localeCompare`, the `/^LV\d+$/` test in voltageMismatch, the label comparisons in motorOnPin). Part-box layout stays sized from the raw label, so box widths and wire routes are identical in both languages. The Chinese text is used only when rendering.
 3. **`strayEnglish` protects each label's Chinese display form** (`pinLabelText("zh", …)`) instead of the raw label. A missed annotation then fails the whole-app Chinese tests. Existing Chinese test expectations that contain annotated labels are updated to the new form, with the label function as their source.
