@@ -1,0 +1,111 @@
+import { test, expect } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+const noSideScroll = async (page: Page) => {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  expect(wide, "page scrolls sideways").toBe(false);
+};
+
+const dismissOffer = (page: Page) =>
+  page.locator('section[aria-label="Tutorial"]').getByRole("button", { name: "No thanks" }).click();
+
+async function addPartFromDrawer(page: Page, type: string) {
+  const tile = page.locator(`[data-part-type="${type}"]`);
+  await page.getByRole("button", { name: "Parts", exact: true }).click();
+  await tile.click();
+  // The drawer closes after an add; wait for that before the next step.
+  await expect(tile).toBeHidden();
+}
+
+// Centre of the pin's circle, in page coordinates.
+async function pinCentre(page: Page, pin: string) {
+  const box = await page.locator(`[data-pin="${pin}"] circle`).first().boundingBox();
+  if (!box) throw new Error(`pin ${pin} has no box`);
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+// Taps a pin. A tap that was ambiguous zooms the diagram in instead of picking,
+// so the caller re-reads centres and taps again.
+async function tapPin(page: Page, pin: string) {
+  const zoomed = page.getByText("Zoomed in — tap the pin you want.");
+  for (let i = 0; i < 4; i++) {
+    const c = await pinCentre(page, pin);
+    await page.touchscreen.tap(c.x, c.y);
+    if ((await page.locator(".wire-hint").count()) > 0 || (await page.locator("[data-wire]").count()) > 0) return;
+    await expect(zoomed).toBeVisible();
+  }
+  throw new Error(`could not pick ${pin}`);
+}
+
+async function wireVccTo5v(page: Page) {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await addPartFromDrawer(page, "arduino-uno-r3");
+  await expect(page.locator("[data-part]")).toHaveCount(1);
+  await addPartFromDrawer(page, "hc-sr04");
+  await expect(page.locator("[data-part]")).toHaveCount(2);
+  const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
+  return ids;
+}
+
+test("phone: the example fits with no sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await noSideScroll(page);
+
+  await page.getByRole("button", { name: "Parts", exact: true }).click();
+  await expect(page.locator('[data-part-type="arduino-uno-r3"]')).toBeVisible();
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Close parts" }).click();
+  await expect(page.locator('[data-part-type="arduino-uno-r3"]')).toBeHidden();
+
+  await dismissOffer(page);
+  await page.locator("[data-part]").first().tap();
+  await expect(page.locator(".selection-card")).toBeVisible();
+  await noSideScroll(page);
+
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitem", { name: "Share" })).toBeVisible();
+  await noSideScroll(page);
+});
+
+test("phone: tap one pin then another makes a wire", async ({ page }) => {
+  const [uno, sensor] = await wireVccTo5v(page);
+  await tapPin(page, `${sensor}:vcc`);
+  await expect(page.locator(".wire-hint")).toContainText("tap the other pin");
+  await tapPin(page, `${uno}:5v`);
+  await expect(page.locator("[data-wire]")).toHaveCount(1);
+  const card = page.locator(".selection-card");
+  await expect(card).toContainText("VCC");
+  await expect(card).toContainText("5V");
+});
+
+test("phone: the pin table is a list", async ({ page }) => {
+  const [uno, sensor] = await wireVccTo5v(page);
+  await tapPin(page, `${sensor}:vcc`);
+  await tapPin(page, `${uno}:5v`);
+  await expect(page.locator("[data-wire]")).toHaveCount(1);
+  await page.getByRole("tab", { name: "Pin table" }).tap();
+  await expect(page.locator("ul.pin-list li")).toHaveCount(1);
+});
+
+test("phone: a share link opens read-only", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const count = await page.locator("[data-part]").count();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("#d=");
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  const shared = await context.newPage();
+  await shared.goto(link);
+  await expect(shared.getByText("You're viewing a shared design.")).toBeVisible();
+  await expect(shared.locator("[data-part]")).toHaveCount(count);
+  await noSideScroll(shared);
+});

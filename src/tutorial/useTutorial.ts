@@ -19,6 +19,8 @@ type Options = {
   readOnly: boolean;
   /** The parts library is on screen (drawer open, or a permanent sidebar). */
   libraryShown?: boolean;
+  /** The last pointer used was a finger, so wiring steps say tap. */
+  touch?: boolean;
   startDesign(name: string): NewDesignResult;
   designNames(): string[];
 };
@@ -91,7 +93,7 @@ export function useTutorial(o: Options) {
   };
 
   let view: TutorialView = { kind: "off" };
-  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown }), error, focusToken };
+  if (state) view = { kind: "running", state, copy: tourCopy(state, o.design, o.warnings, { libraryShown: o.libraryShown, touch: o.touch }), error, focusToken };
   else if (offer && !o.readOnly) view = { kind: "offer", error };
 
   return {

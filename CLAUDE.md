@@ -38,6 +38,7 @@ Data flows one way: part catalog -> design model -> checks -> tables/exports/UI.
 - `src/ui/` and `src/App.tsx`: the diagram, library, cards and panels. `useDesign` (in `src/ui/`) wraps design state with history, debounced save (flushed on pagehide/unmount), preview/commit for drags, and `readOnly` loading. `layout.ts`/`routing.ts` compute part boxes and wire routes.
 - `src/tutorial/`: the hands-on tutorial. `steps.ts` is pure step logic and copy from the design plus warnings; `memory.ts` the `vizio-maker-v1:tutorial` record; `useTutorial.ts` the lifecycle (offer, start, resume, skip, finish). The card is `src/ui/TutorialCard.tsx`, with its targets and placement in `src/ui/tourTargets.ts`.
 - `e2e/`: Playwright smoke test (`npm run smoke`) against `vite preview` of `dist/`; runs in CI.
+- Touch support: `src/ui/touchPick.ts` (which pin a tap means, or zoom when unclear), `src/ui/inputMode.ts` (`useLastPointerType`, tracker installed in `main.tsx`; the tutorial words wiring steps as "tap" after a touch) and `src/ui/useMedia.ts` (phone layout breakpoint). The Playwright `phone` project (`e2e/phone.spec.ts`, 390x844 touch) runs beside the desktop `chromium` project (`e2e/smoke.spec.ts`); `npm run smoke` runs both.
 - `src/examples/obstacleCar.ts`: the bundled example design; its tests act as an integration check across catalog, checks and share-link length.
 
 ## Conventions and context

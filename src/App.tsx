@@ -15,6 +15,7 @@ import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
+import { useLastPointerType } from "./ui/inputMode";
 import { useCurrency } from "./ui/useCurrency";
 import { TutorialCard } from "./ui/TutorialCard";
 import { openNewDesign } from "./ui/openNewDesign";
@@ -366,8 +367,10 @@ export default function App({
     return () => window.removeEventListener("resize", check);
   }, []);
   const libraryShown = drawer || partsHidden;
+  const lastPointer = useLastPointerType();
   const tour = useTutorial({
     libraryShown,
+    touch: lastPointer === "touch",
     boot,
     design: d.design,
     warnings,

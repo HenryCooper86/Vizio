@@ -6,6 +6,8 @@ Vizio is a wiring planner for hobby robot makers. You pick real boards and parts
 
 **[Open Vizio](https://vizio.bionicloud.net/)**
 
+Vizio works on a phone too: tap one pin, then the pin it connects to, to make a wire, and pinch to zoom.
+
 The earlier, much larger mobility app is preserved at the git tag `v0-mobility`.
 
 ## Run it
@@ -19,7 +21,7 @@ npm test          # run the tests once
 npm run build     # type-check and build into dist/
 npm run preview   # serve the built site locally
 npx playwright install chromium   # once, for the browser smoke test
-npm run smoke     # build, then run the smoke test in Chromium
+npm run smoke     # build, then run the smoke tests in Chromium (desktop and phone)
 ```
 
 ## The parts it knows

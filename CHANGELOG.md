@@ -6,6 +6,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A phone view: touch pan and pinch, tap one pin then another to wire, a one-row top bar with a More menu, a pin list, and a bottom sheet for the selection. The tutorial says "tap" when you use a finger. A phone project in the smoke test covers it.
 - A browser smoke test (Playwright, Chromium) that runs the tutorial, the exports and the share link against the built site, in CI and with `npm run smoke`.
 - A hands-on tutorial that walks you through wiring a Uno and an HC-SR04, step by step with a highlight on each target. Start it from the offer on first launch or the Tutorial button.
 - A Power view in the bottom panel: per supply, each load's typical and peak current, what the supply can give, and how long a battery lasts.

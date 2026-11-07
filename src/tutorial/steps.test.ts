@@ -223,4 +223,31 @@ describe("tutorial steps", () => {
     for (const word of ["Export", "Share", "Designs"])
       expect(done.body).toContain(word);
   });
+  it("touch copy says Tap, with catalog labels", () => {
+    const { d, uno, sensor: sid } = setup();
+    const board = getPart(TOUR_BOARD)!.name;
+    const sensor = getPart(TOUR_SENSOR)!.name;
+    const power = tourCopy(tourState(d, [], false), d, [], { touch: true }).body;
+    expect(power).toBe(
+      `Tap the ${sensor}'s ${label(TOUR_SENSOR, "vcc")}, then the ${board}'s ${label(TOUR_BOARD, "5v")}.`,
+    );
+    const x = wire(d, [sid, "vcc"], [uno, "5v"]);
+    const signals = tourCopy(tourState(x, [], false), x, [], { touch: true }).body;
+    expect(signals).toBe(
+      `Tap ${label(TOUR_SENSOR, "trig")}, then ${label(TOUR_BOARD, "d9")}. Then tap ${label(TOUR_SENSOR, "echo")}, then ${label(TOUR_BOARD, "d10")}.`,
+    );
+    for (const b of [power, signals]) {
+      expect(b).toContain("ap");
+      expect(b).not.toMatch(/drag|Keyboard/i);
+    }
+  });
+
+  it("without touch the copy is unchanged", () => {
+    const { d, uno, sensor: sid } = setup();
+    expect(tourCopy(tourState(d, [], false), d, []).body).toContain("drag from one pin");
+    const x = wire(d, [sid, "vcc"], [uno, "5v"]);
+    expect(tourCopy(tourState(x, [], false), x, [], { touch: false }).body).toBe(
+      tourCopy(tourState(x, [], false), x, []).body,
+    );
+  });
 });

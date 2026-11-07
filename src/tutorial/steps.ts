@@ -173,7 +173,7 @@ export function tourCopy(
   s: TourState,
   d: Design,
   warnings: Warning[],
-  opts?: { libraryShown?: boolean },
+  opts?: { libraryShown?: boolean; touch?: boolean },
 ): TourCopy {
   const board = nameOf(TOUR_BOARD);
   const sensor = nameOf(TOUR_SENSOR);
@@ -205,12 +205,16 @@ export function tourCopy(
     case "power":
       return withHint(
         "First wire",
-        `Wire the ${sensor}'s ${l(TOUR_SENSOR, "vcc")} to the ${board}'s ${l(TOUR_BOARD, "5v")}: drag from one pin to the other. (Keyboard: focus a pin, press Enter, then the other pin.)`,
+        opts?.touch
+          ? `Tap the ${sensor}'s ${l(TOUR_SENSOR, "vcc")}, then the ${board}'s ${l(TOUR_BOARD, "5v")}.`
+          : `Wire the ${sensor}'s ${l(TOUR_SENSOR, "vcc")} to the ${board}'s ${l(TOUR_BOARD, "5v")}: drag from one pin to the other. (Keyboard: focus a pin, press Enter, then the other pin.)`,
       );
     case "signals":
       return withHint(
         "Signal wires",
-        `Wire ${l(TOUR_SENSOR, "trig")} to ${l(TOUR_BOARD, "d9")} and ${l(TOUR_SENSOR, "echo")} to ${l(TOUR_BOARD, "d10")}.`,
+        opts?.touch
+          ? `Tap ${l(TOUR_SENSOR, "trig")}, then ${l(TOUR_BOARD, "d9")}. Then tap ${l(TOUR_SENSOR, "echo")}, then ${l(TOUR_BOARD, "d10")}.`
+          : `Wire ${l(TOUR_SENSOR, "trig")} to ${l(TOUR_BOARD, "d9")} and ${l(TOUR_SENSOR, "echo")} to ${l(TOUR_BOARD, "d10")}.`,
       );
     case "ground": {
       const gndOpen = s.targets.some((t) => t.kind === "pin");
