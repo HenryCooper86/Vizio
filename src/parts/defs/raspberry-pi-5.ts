@@ -1,7 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Raspberry Pi's own documentation. The pages on raspberrypi.com are built from
 // these source files, which is where the quotes below were read.
@@ -257,7 +257,7 @@ export const raspberryPi5: PartDef = {
   ],
   priceUsd: 110, // 4GB list price (product brief, April 2026; see PRICES)
   priceCny: estimatedCny(110, "树莓派5 4GB 开发板"),
-  buy: { url: searchUrl("树莓派5 4GB 开发板"), shop: SEARCH_SHOP },
+  buy: searchBuy("树莓派5 4GB 开发板"),
   sources: [
     GPIO_DOC,
     POWER_DOC,

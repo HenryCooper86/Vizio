@@ -1,5 +1,5 @@
 import type { Figure, PartDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Tower Pro doesn't publish a full datasheet for the SG90, so these come from
 // widely used vendor sheets.
@@ -40,7 +40,7 @@ export const sg90: PartDef = {
   keywords: ["sg90", "servo", "micro servo", "9g", "tower pro", "towerpro"],
   priceUsd: 3,
   priceCny: estimatedCny(3, "SG90 舵机 9g"),
-  buy: { url: searchUrl("SG90 舵机 9g"), shop: SEARCH_SHOP },
+  buy: searchBuy("SG90 舵机 9g"),
   sources: [KJELL, SPEC_SHEET, PROTOSUPPLIES],
   pins: [
     {

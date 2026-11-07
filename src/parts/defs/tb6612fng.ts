@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PinDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Toshiba's TB6612FNG datasheet, as hosted by SparkFun.
 const DATASHEET = "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf";
@@ -88,7 +88,7 @@ export const tb6612fng: PartDef = {
   ],
   priceUsd: 5,
   priceCny: estimatedCny(5, "TB6612FNG 电机驱动模块"),
-  buy: { url: searchUrl("TB6612FNG 电机驱动模块"), shop: SEARCH_SHOP },
+  buy: searchBuy("TB6612FNG 电机驱动模块"),
   sources: [DATASHEET, GUIDE],
   // "Common Ground for both motor voltage and logic voltage (all GND pins are
   // connected)" (SparkFun guide).

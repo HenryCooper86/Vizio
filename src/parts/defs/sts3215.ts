@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Feetech's own product page and specification for the 12 V 30 kg·cm STS3215,
 // model ST-3215-C018 ("12V 30KG.CM magnetic encoding servo STS3215").
@@ -87,7 +87,7 @@ export const sts3215: PartDef = {
   ],
   priceUsd: 22, // Waveshare, $21.99 (see PRICE)
   priceCny: estimatedCny(22, "STS3215 总线舵机 飞特"),
-  buy: { url: searchUrl("STS3215 总线舵机 飞特"), shop: SEARCH_SHOP },
+  buy: searchBuy("STS3215 总线舵机 飞特"),
   sources: [PAGE, SPEC, WIKI, PRICE, PACK],
   ties: [
     ["bus1-vplus", "bus2-vplus"],

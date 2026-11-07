@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PinDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // InvenSense's MPU-6000/MPU-6050 product specification, as hosted by SparkFun.
 const MPU6050 =
@@ -88,7 +88,7 @@ export const mpu6050Gy521: PartDef = {
   ],
   priceUsd: 4,
   priceCny: estimatedCny(4, "GY-521 MPU6050 模块"),
-  buy: { url: searchUrl("GY-521 MPU6050 模块"), shop: SEARCH_SHOP },
+  buy: searchBuy("GY-521 MPU6050 模块"),
   sources: [MPU6050, PLAYGROUND],
   // Header order: VCC, GND, SCL, SDA, XDA, XCL, AD0, INT. The Playground lists
   // this order for a no-name breakout; the GY-521 uses the same order.

@@ -8,7 +8,7 @@ import {
   RDK_X_DOWNLOADS,
 } from "../sources";
 import type { PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
@@ -63,7 +63,7 @@ export const rdkStereoCamera: PartDef = {
   ],
   priceUsd: 40, // Waveshare, $39.99 (see PRICE)
   priceCny: estimatedCny(40, "RDK 双目摄像头模组 立体相机"),
-  buy: { url: searchUrl("RDK 双目摄像头模组 立体相机"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK 双目摄像头模组 立体相机"),
   sources: [
     ACCESSORY_LIST,
     HW_INTRO,

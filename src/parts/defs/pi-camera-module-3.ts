@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Raspberry Pi's own documentation (the pages on raspberrypi.com are built
 // from these source files) and product pages.
@@ -61,7 +61,7 @@ export const piCameraModule3: PartDef = {
   // "Available from $25" (product page): the standard field of view variants.
   priceUsd: 25,
   priceCny: estimatedCny(25, "树莓派 摄像头 Camera Module 3"),
-  buy: { url: searchUrl("树莓派 摄像头 Camera Module 3"), shop: SEARCH_SHOP },
+  buy: searchBuy("树莓派 摄像头 Camera Module 3"),
   sources: [PRODUCT, BRIEF, CM3_DOC, INSTALL, PINOUT, POWER_DOC],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {

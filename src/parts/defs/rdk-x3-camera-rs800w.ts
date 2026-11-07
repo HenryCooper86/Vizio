@@ -8,7 +8,7 @@ import {
   RDK_X_DOWNLOADS,
 } from "../sources";
 import type { PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -65,7 +65,7 @@ export const rdkX3CameraRs800w: PartDef = {
   ],
   priceUsd: 18, // Kubii, €18.95 incl. VAT (see PRICE)
   priceCny: estimatedCny(18, "RDK X3 摄像头 RS800W"),
-  buy: { url: searchUrl("RDK X3 摄像头 RS800W"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X3 摄像头 RS800W"),
   sources: [
     RDK_X_DOWNLOADS,
     RDK_ACCESSORIES,

@@ -5,7 +5,7 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Espressif documents for the ESP32-S3-DevKitC-1 v1.1.
 const GUIDE =
@@ -261,7 +261,7 @@ export const esp32S3DevkitC1: PartDef = {
   ],
   priceUsd: 15, // DigiKey, $15.00 for the N8R8 board (see PRICE)
   priceCny: estimatedCny(15, "ESP32-S3-DevKitC-1 N8R8 开发板"),
-  buy: { url: searchUrl("ESP32-S3-DevKitC-1 N8R8 开发板"), shop: SEARCH_SHOP },
+  buy: searchBuy("ESP32-S3-DevKitC-1 N8R8 开发板"),
   sources: [
     GUIDE,
     SCHEMATIC,

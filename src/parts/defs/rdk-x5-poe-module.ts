@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documents: the module's sheet (linked from the download
 // page as "Power over Ethernet expansion module for network-powered
@@ -70,7 +70,7 @@ export const rdkX5PoeModule: PartDef = {
   ],
   priceUsd: 20, // Waveshare, $19.99 (see PRICE)
   priceCny: estimatedCny(20, "RDK X5 PoE 供电模块"),
-  buy: { url: searchUrl("RDK X5 PoE 供电模块"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X5 PoE 供电模块"),
   sources: [
     DOWNLOADS,
     ACCESSORY_LIST,

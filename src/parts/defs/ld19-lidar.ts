@@ -1,5 +1,5 @@
 import type { Figure, PartDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // LDROBOT's LD19 datasheet, V2.5 (2022-04-21), the newest revision. LDROBOT
 // no longer hosts it (its site now lists only the STL series); this is the
@@ -63,7 +63,7 @@ export const ld19Lidar: PartDef = {
   ],
   priceUsd: 141, // RobotShop, $141.25 for DFRobot's kit (see PRICE)
   priceCny: estimatedCny(141, "LD19 激光雷达 DTOF 360度"),
-  buy: { url: searchUrl("LD19 激光雷达 DTOF 360度"), shop: SEARCH_SHOP },
+  buy: searchBuy("LD19 激光雷达 DTOF 360度"),
   sources: [DATASHEET, DATASHEET_V1, PI_MANUAL, WIKI, PRICE],
   // The datasheet's order: "1 Tx, 2 PWM, 3 GND, 4 P5V" (3.1).
   pins: [

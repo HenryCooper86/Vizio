@@ -1,4 +1,4 @@
-import type { CnyPrice } from "./types";
+import type { BuyLink, CnyPrice } from "./types";
 
 // Where Buy links may point. Links are shown as real anchors, so only https
 // URLs on known shop hosts are allowed (exact host or a subdomain of it).
@@ -30,6 +30,23 @@ export function isShopUrl(url: string): boolean {
 
 export function searchUrl(query: string): string {
   return `https://search.jd.com/Search?keyword=${encodeURIComponent(query)}&enc=utf-8`;
+}
+
+export function taobaoSearchUrl(query: string): string {
+  return `https://s.taobao.com/search?q=${encodeURIComponent(query)}`;
+}
+
+export type Shop = "jd" | "taobao";
+
+/** A search Buy link that keeps its query, so either shop can be searched. */
+export function searchBuy(query: string): BuyLink {
+  return { url: searchUrl(query), shop: SEARCH_SHOP, query };
+}
+
+/** The link's URL for the chosen shop; a link with no query is fixed. */
+export function buyUrl(buy: BuyLink, shop: Shop): string {
+  if (buy.query === undefined) return buy.url;
+  return shop === "taobao" ? taobaoSearchUrl(buy.query) : searchUrl(buy.query);
 }
 
 // USD to CNY rate for estimated prices: the PBOC's USD/CNY central parity

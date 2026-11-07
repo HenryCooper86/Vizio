@@ -142,7 +142,9 @@ export type CnyPrice = {
   checked: string; // YYYY-MM-DD, the date the figure was set or checked
   estimate?: boolean;
 };
-export type BuyLink = { url: string; shop: string; checked?: string };
+// `query` is the search a link was built from; with it, the same search can be
+// pointed at either shop (buyUrl in shops.ts). Without it, `url` is fixed.
+export type BuyLink = { url: string; shop: string; checked?: string; query?: string };
 
 export type PartDef = {
   id: string; // "arduino-uno-r3"

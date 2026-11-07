@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { PartDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documents. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -102,7 +102,7 @@ export const rdkX3CameraAdapter: PartDef = {
   ],
   priceUsd: 4, // Waveshare, $3.99 (see PRICE)
   priceCny: estimatedCny(4, "RDK X3 摄像头转接板"),
-  buy: { url: searchUrl("RDK X3 摄像头转接板"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X3 摄像头转接板"),
   sources: [
     DOWNLOADS,
     X3_ACCESSORIES,

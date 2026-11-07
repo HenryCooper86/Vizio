@@ -8,7 +8,7 @@ import {
   packUsable,
   packVolts,
 } from "./aa-cells";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 export const aaPack6: PartDef = {
   id: "aa-pack-6",
@@ -29,7 +29,7 @@ export const aaPack6: PartDef = {
   ],
   priceUsd: 7,
   priceCny: estimatedCny(7, "6节5号电池盒 带开关"),
-  buy: { url: searchUrl("6节5号电池盒 带开关"), shop: SEARCH_SHOP },
+  buy: searchBuy("6节5号电池盒 带开关"),
   sources: [E91, ENELOOP],
   settings: [CELL_SETTING, CAPACITY_SETTING],
   pins: (s: SettingValues) => [

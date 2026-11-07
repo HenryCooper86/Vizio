@@ -1,7 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X5 readers to the
@@ -280,7 +280,7 @@ export const rdkX5: PartDef = {
   ],
   priceUsd: 139, // Waveshare, 4GB board only, $138.99 (see PRICE)
   priceCny: estimatedCny(139, "RDK X5 旭日X5 4GB 开发板"),
-  buy: { url: searchUrl("RDK X5 旭日X5 4GB 开发板"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X5 旭日X5 4GB 开发板"),
   sources: [
     HW_INTRO,
     PIN_DOC,

@@ -1,7 +1,7 @@
 import { headerPins } from "../headers";
 import { portLine } from "../ports";
 import type { Capability, Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -265,7 +265,7 @@ export const rdkX3: PartDef = {
   ],
   priceUsd: 45, // Waveshare, 2GB board only, $44.99 (see PRICE)
   priceCny: estimatedCny(45, "RDK X3 旭日X3派 2GB 开发板"),
-  buy: { url: searchUrl("RDK X3 旭日X3派 2GB 开发板"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X3 旭日X3派 2GB 开发板"),
   sources: [
     HW_INTRO,
     PIN_DOC,

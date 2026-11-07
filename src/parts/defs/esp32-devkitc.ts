@@ -5,7 +5,7 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Espressif documents for the ESP32-DevKitC V4 (documented today as the
 // DevKitC-32E, ESP32-WROOM-32E; the pins are the same).
@@ -286,7 +286,7 @@ export const esp32DevkitC: PartDef = {
   ],
   priceUsd: 10,
   priceCny: estimatedCny(10, "ESP32-DevKitC 开发板 乐鑫"),
-  buy: { url: searchUrl("ESP32-DevKitC 开发板 乐鑫"), shop: SEARCH_SHOP },
+  buy: searchBuy("ESP32-DevKitC 开发板 乐鑫"),
   sources: [GUIDE, SCHEMATIC, ESP32, WROOM, ARDUINO_PINS, AMS1117, TRM],
   settings: [
     {

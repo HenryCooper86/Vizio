@@ -1,4 +1,14 @@
-import { OFFICIAL_SHOP_HOSTS, SEARCH_SHOP, isShopUrl, searchUrl } from "./shops";
+import { CATALOG } from "./catalog";
+import { CABLE_TYPES } from "./ports";
+import {
+  OFFICIAL_SHOP_HOSTS,
+  SEARCH_SHOP,
+  buyUrl,
+  isShopUrl,
+  searchBuy,
+  searchUrl,
+  taobaoSearchUrl,
+} from "./shops";
 
 describe("isShopUrl", () => {
   it("accepts marketplace and official-shop https URLs", () => {
@@ -28,5 +38,105 @@ describe("searchUrl", () => {
     expect(isShopUrl(url)).toBe(true);
     expect(url).toContain(encodeURIComponent(q));
     expect(SEARCH_SHOP).toBe("JD search");
+  });
+});
+
+// Every Buy link's URL as it was before queries moved into the data.
+const JD_URLS: [string, string][] = [
+  ["arduino-uno-r3", "https://search.jd.com/Search?keyword=Arduino%20UNO%20R3%20%E5%BC%80%E5%8F%91%E6%9D%BF%20%E5%8E%9F%E8%A3%85&enc=utf-8"],
+  ["esp32-devkitc", "https://search.jd.com/Search?keyword=ESP32-DevKitC%20%E5%BC%80%E5%8F%91%E6%9D%BF%20%E4%B9%90%E9%91%AB&enc=utf-8"],
+  ["raspberry-pi-5", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE5%204GB%20%E5%BC%80%E5%8F%91%E6%9D%BF&enc=utf-8"],
+  ["rdk-x5", "https://search.jd.com/Search?keyword=RDK%20X5%20%E6%97%AD%E6%97%A5X5%204GB%20%E5%BC%80%E5%8F%91%E6%9D%BF&enc=utf-8"],
+  ["rdk-x3", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%97%AD%E6%97%A5X3%E6%B4%BE%202GB%20%E5%BC%80%E5%8F%91%E6%9D%BF&enc=utf-8"],
+  ["rdk-x3-module", "https://search.jd.com/Search?keyword=RDK%20X3%20Module%202GB%20%E6%A0%B8%E5%BF%83%E6%A8%A1%E7%BB%84&enc=utf-8"],
+  ["rdk-s100", "https://search.jd.com/Search?keyword=RDK%20S100%2080TOPS%20%E5%BC%80%E5%8F%91%E5%A5%97%E4%BB%B6&enc=utf-8"],
+  ["pi-pico-2", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE%20Pico%202%20RP2350%20%E5%BC%80%E5%8F%91%E6%9D%BF&enc=utf-8"],
+  ["esp32-s3-devkitc-1", "https://search.jd.com/Search?keyword=ESP32-S3-DevKitC-1%20N8R8%20%E5%BC%80%E5%8F%91%E6%9D%BF&enc=utf-8"],
+  ["arduino-nano", "https://search.jd.com/Search?keyword=Arduino%20Nano%20ATmega328P%20%E5%BC%80%E5%8F%91%E6%9D%BF%20%E5%8E%9F%E8%A3%85&enc=utf-8"],
+  ["tt-gear-motor", "https://search.jd.com/Search?keyword=TT%E9%A9%AC%E8%BE%BE%20%E5%87%8F%E9%80%9F%E7%94%B5%E6%9C%BA%20%E9%BB%84%E8%89%B2&enc=utf-8"],
+  ["sg90", "https://search.jd.com/Search?keyword=SG90%20%E8%88%B5%E6%9C%BA%209g&enc=utf-8"],
+  ["mg996r", "https://search.jd.com/Search?keyword=MG996R%20%E8%88%B5%E6%9C%BA%20%E9%87%91%E5%B1%9E%E9%BD%BF%E8%BD%AE%20180%E5%BA%A6&enc=utf-8"],
+  ["sts3215", "https://search.jd.com/Search?keyword=STS3215%20%E6%80%BB%E7%BA%BF%E8%88%B5%E6%9C%BA%20%E9%A3%9E%E7%89%B9&enc=utf-8"],
+  ["l298n", "https://search.jd.com/Search?keyword=L298N%20%E7%94%B5%E6%9C%BA%E9%A9%B1%E5%8A%A8%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["tb6612fng", "https://search.jd.com/Search?keyword=TB6612FNG%20%E7%94%B5%E6%9C%BA%E9%A9%B1%E5%8A%A8%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["bus-servo-adapter", "https://search.jd.com/Search?keyword=%E6%80%BB%E7%BA%BF%E8%88%B5%E6%9C%BA%E9%A9%B1%E5%8A%A8%E6%9D%BF%20%E4%B8%B2%E5%8F%A3%E8%88%B5%E6%9C%BA%E8%B0%83%E8%AF%95%E6%9D%BF&enc=utf-8"],
+  ["hc-sr04", "https://search.jd.com/Search?keyword=HC-SR04%20%E8%B6%85%E5%A3%B0%E6%B3%A2%E6%B5%8B%E8%B7%9D%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["tcrt5000", "https://search.jd.com/Search?keyword=TCRT5000%20%E7%BA%A2%E5%A4%96%E5%BE%AA%E8%BF%B9%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["mpu6050-gy521", "https://search.jd.com/Search?keyword=GY-521%20MPU6050%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["pi-camera-module-3", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE%20%E6%91%84%E5%83%8F%E5%A4%B4%20Camera%20Module%203&enc=utf-8"],
+  ["rdk-x5-camera-rs800w", "https://search.jd.com/Search?keyword=RDK%20X5%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS800W&enc=utf-8"],
+  ["rdk-x3-camera-rs400w", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS400W&enc=utf-8"],
+  ["rdk-x3-camera-rs800w", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS800W&enc=utf-8"],
+  ["rdk-stereo-camera", "https://search.jd.com/Search?keyword=RDK%20%E5%8F%8C%E7%9B%AE%E6%91%84%E5%83%8F%E5%A4%B4%E6%A8%A1%E7%BB%84%20%E7%AB%8B%E4%BD%93%E7%9B%B8%E6%9C%BA&enc=utf-8"],
+  ["yahboom-imx219-camera", "https://search.jd.com/Search?keyword=%E4%BA%9A%E5%8D%9A%E6%99%BA%E8%83%BD%20IMX219%20%E6%91%84%E5%83%8F%E5%A4%B4%2077%E5%BA%A6&enc=utf-8"],
+  ["realsense-d457", "https://search.jd.com/Search?keyword=Intel%20RealSense%20D457%20GMSL&enc=utf-8"],
+  ["ld19-lidar", "https://search.jd.com/Search?keyword=LD19%20%E6%BF%80%E5%85%89%E9%9B%B7%E8%BE%BE%20DTOF%20360%E5%BA%A6&enc=utf-8"],
+  ["aa-pack-4", "https://search.jd.com/Search?keyword=4%E8%8A%825%E5%8F%B7%E7%94%B5%E6%B1%A0%E7%9B%92%20%E5%B8%A6%E5%BC%80%E5%85%B3&enc=utf-8"],
+  ["aa-pack-6", "https://search.jd.com/Search?keyword=6%E8%8A%825%E5%8F%B7%E7%94%B5%E6%B1%A0%E7%9B%92%20%E5%B8%A6%E5%BC%80%E5%85%B3&enc=utf-8"],
+  ["lipo-2s", "https://search.jd.com/Search?keyword=2S%207.4V%20%E9%94%82%E7%94%B5%E6%B1%A0%20%E8%88%AA%E6%A8%A1%201000mAh&enc=utf-8"],
+  ["lm2596", "https://search.jd.com/Search?keyword=LM2596%20%E9%99%8D%E5%8E%8B%E6%A8%A1%E5%9D%97%20DC-DC%20%E5%8F%AF%E8%B0%83&enc=utf-8"],
+  ["rdk-x5-power-adapter", "https://search.jd.com/Search?keyword=RDK%20X5%20%E7%94%B5%E6%BA%90%E9%80%82%E9%85%8D%E5%99%A8%205V5A%2027W&enc=utf-8"],
+  ["rdk-x5-poe-module", "https://search.jd.com/Search?keyword=RDK%20X5%20PoE%20%E4%BE%9B%E7%94%B5%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["level-shifter-bss138", "https://search.jd.com/Search?keyword=4%E8%B7%AF%20%E5%8F%8C%E5%90%91%E7%94%B5%E5%B9%B3%E8%BD%AC%E6%8D%A2%E6%A8%A1%E5%9D%97%205V%203.3V&enc=utf-8"],
+  ["rdk-x3-camera-adapter", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%E8%BD%AC%E6%8E%A5%E6%9D%BF&enc=utf-8"],
+  ["rdk-s100-camera-board", "https://search.jd.com/Search?keyword=RDK%20S100%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%89%A9%E5%B1%95%E6%9D%BF&enc=utf-8"],
+  ["pi-5-camera-cable", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE5%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%8E%92%E7%BA%BF%20%E6%A0%87%E5%87%86%E8%BD%AC%E8%BF%B7%E4%BD%A0%2022pin%2015pin&enc=utf-8"],
+  ["bus-servo-cable", "https://search.jd.com/Search?keyword=3P%20%E6%80%BB%E7%BA%BF%E8%88%B5%E6%9C%BA%E7%BA%BF%20%E9%A3%9E%E7%89%B9%20300mm&enc=utf-8"],
+  ["seeed-mini-fakra-4in1-cable", "https://search.jd.com/Search?keyword=Seeed%20Mini-Fakra%204%E5%90%881%20%E7%BA%BF%E7%BC%86%20GMSL&enc=utf-8"],
+];
+
+describe("buyUrl", () => {
+  const all = [
+    ...CATALOG.map((p) => ({ id: p.id, buy: p.buy })),
+    ...CABLE_TYPES.map((c) => ({ id: c.id, buy: c.buy })),
+  ].filter((x) => x.buy);
+
+  it("JD output is byte-identical to the URLs before the refactor", () => {
+    expect(all.map((x) => [x.id, buyUrl(x.buy!, "jd")])).toEqual(JD_URLS);
+    expect(all.map((x) => [x.id, x.buy!.url])).toEqual(JD_URLS);
+  });
+
+  it("Taobao links are s.taobao.com shop URLs with the same keyword", () => {
+    for (const x of all) {
+      const jd = new URL(buyUrl(x.buy!, "jd")).searchParams.get("keyword");
+      const url = buyUrl(x.buy!, "taobao");
+      expect(isShopUrl(url), x.id).toBe(true);
+      const u = new URL(url);
+      expect(u.hostname, x.id).toBe("s.taobao.com");
+      expect(u.searchParams.get("q"), x.id).toBe(jd);
+    }
+  });
+
+  it("every catalog Buy link keeps its query", () => {
+    for (const x of all) expect(x.buy!.query, x.id).toBeTruthy();
+  });
+
+  it("a link with no query is its fixed URL for both shops", () => {
+    const fixed = { url: "https://item.jd.com/1.html", shop: "JD" };
+    expect(buyUrl(fixed, "jd")).toBe(fixed.url);
+    expect(buyUrl(fixed, "taobao")).toBe(fixed.url);
+  });
+
+  it("searchBuy carries the query and the JD URL", () => {
+    expect(searchBuy("L298N 电机驱动模块")).toEqual({
+      url: searchUrl("L298N 电机驱动模块"),
+      shop: SEARCH_SHOP,
+      query: "L298N 电机驱动模块",
+    });
+  });
+
+  it("encodes spaces, & # + % ? and Chinese so the query stays one value", () => {
+    const q = "a b&c#d+e%f?g=h 舵机/9g";
+    for (const url of [searchUrl(q), taobaoSearchUrl(q)]) {
+      const u = new URL(url);
+      expect(isShopUrl(url)).toBe(true);
+      expect(u.hash).toBe("");
+      const key = u.hostname === "s.taobao.com" ? "q" : "keyword";
+      expect(u.searchParams.get(key)).toBe(q);
+      expect([...u.searchParams.keys()]).toEqual(
+        key === "q" ? ["q"] : ["keyword", "enc"],
+      );
+    }
+    expect(taobaoSearchUrl("a b")).toBe("https://s.taobao.com/search?q=a%20b");
   });
 });

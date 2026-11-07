@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PinDef, SettingValues } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // TI's LM2596 datasheet (the chip on the module).
 const LM2596 = "https://www.ti.com/lit/ds/symlink/lm2596.pdf";
@@ -112,7 +112,7 @@ export const lm2596: PartDef = {
   ],
   priceUsd: 2,
   priceCny: estimatedCny(2, "LM2596 降压模块 DC-DC 可调"),
-  buy: { url: searchUrl("LM2596 降压模块 DC-DC 可调"), shop: SEARCH_SHOP },
+  buy: searchBuy("LM2596 降压模块 DC-DC 可调"),
   sources: [LM2596, MODULE],
   settings: [
     {

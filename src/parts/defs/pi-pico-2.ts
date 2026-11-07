@@ -1,5 +1,5 @@
 import type { Capability, Figure, PartDef, PinDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // Raspberry Pi's own documents for the Pico 2 (SC1631). The datasheet
 // includes the board schematic (Appendix B) and the RRP (Appendix A).
@@ -230,7 +230,7 @@ export const piPico2: PartDef = {
   ],
   priceUsd: 5, // "Raspberry Pi Pico 2 SC1631 … RRP US$5.00" (datasheet, Table 3)
   priceCny: estimatedCny(5, "树莓派 Pico 2 RP2350 开发板"),
-  buy: { url: searchUrl("树莓派 Pico 2 RP2350 开发板"), shop: SEARCH_SHOP },
+  buy: searchBuy("树莓派 Pico 2 RP2350 开发板"),
   sources: [DATASHEET, PINOUT, RP2350],
   settings: [
     {

@@ -8,7 +8,7 @@ import type {
   PortDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK X3 readers to the
@@ -350,7 +350,7 @@ export const rdkX3Module: PartDef = {
   // (see PRICE_MODULE and PRICE_CARRIER).
   priceUsd: 138,
   priceCny: estimatedCny(138, "RDK X3 Module 2GB 核心模组"),
-  buy: { url: searchUrl("RDK X3 Module 2GB 核心模组"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK X3 Module 2GB 核心模组"),
   sources: [
     HW_INTRO,
     IFACE_DOC,

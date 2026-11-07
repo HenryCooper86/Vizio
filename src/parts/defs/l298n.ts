@@ -1,5 +1,5 @@
 import type { Figure, PartDef, PinDef, SettingValues } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // ST's L298 datasheet (the chip on the module).
 const L298 = "https://www.st.com/resource/en/datasheet/l298.pdf";
@@ -198,7 +198,7 @@ export const l298n: PartDef = {
   ],
   priceUsd: 5,
   priceCny: estimatedCny(5, "L298N 电机驱动模块"),
-  buy: { url: searchUrl("L298N 电机驱动模块"), shop: SEARCH_SHOP },
+  buy: searchBuy("L298N 电机驱动模块"),
   sources: [L298, MODULE, L78M],
   settings: [
     {

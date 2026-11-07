@@ -8,7 +8,7 @@ import type {
   PortDef,
   SettingValues,
 } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documentation. The resource centre
 // (developer.d-robotics.cc/rdk_doc_center/en) sends RDK S100 readers to the
@@ -427,7 +427,7 @@ export const rdkS100: PartDef = {
   ],
   priceUsd: 600, // Waveshare, RDK S100 (80 TOPS) kit, $599.99 (see PRICE)
   priceCny: estimatedCny(600, "RDK S100 80TOPS 开发套件"),
-  buy: { url: searchUrl("RDK S100 80TOPS 开发套件"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK S100 80TOPS 开发套件"),
   sources: [
     HW_INTRO,
     FAQ,

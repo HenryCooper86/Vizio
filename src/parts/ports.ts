@@ -9,7 +9,7 @@ import {
   type PinDef,
   type SettingValues,
 } from "./types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "./shops";
+import { estimatedCny, searchBuy, searchUrl } from "./shops";
 
 export type PortType =
   | "usb-c"
@@ -195,7 +195,7 @@ export const CABLE_TYPES: CableType[] = [
     // shipping list photo), for the RDK X5 and the S100 camera board's
     // 22-pin sockets (ruling R11).
     priceCny: estimatedCny(1, "树莓派5 摄像头排线 标准转迷你 22pin 15pin"),
-    buy: { url: searchUrl("树莓派5 摄像头排线 标准转迷你 22pin 15pin"), shop: SEARCH_SHOP },
+    buy: searchBuy("树莓派5 摄像头排线 标准转迷你 22pin 15pin"),
     inBoxWith: ["rdk-x5-camera-rs800w", "yahboom-imx219-camera"],
     sources: [
       CAMERA_DOCS,
@@ -296,7 +296,7 @@ export const CABLE_TYPES: CableType[] = [
     // 34171), about $0.33 each.
     priceUsd: 0.33,
     priceCny: estimatedCny(0.33, "3P 总线舵机线 飞特 300mm"),
-    buy: { url: searchUrl("3P 总线舵机线 飞特 300mm"), shop: SEARCH_SHOP },
+    buy: searchBuy("3P 总线舵机线 飞特 300mm"),
     inBoxWith: ["sts3215"],
     sources: [STS3215_SPEC, ST3215_PAGE, ST3215_PACK, SERVO_CABLE],
   },
@@ -362,7 +362,7 @@ export const CABLE_TYPES: CableType[] = [
     // serves all four sockets, so it is priced once per board.
     priceUsd: 39,
     priceCny: estimatedCny(39, "Seeed Mini-Fakra 4合1 线缆 GMSL"),
-    buy: { url: searchUrl("Seeed Mini-Fakra 4合1 线缆 GMSL"), shop: SEARCH_SHOP },
+    buy: searchBuy("Seeed Mini-Fakra 4合1 线缆 GMSL"),
     inBoxWith: [],
     sources: [SEEED_CABLE, FAKRA_CODES, RDK_S100_CAMERA_BOARD],
     onePerPart: "gmsl-mini-fakra",

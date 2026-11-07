@@ -1,6 +1,6 @@
 import { portLine } from "../ports";
 import type { Figure, PartDef, PinDef, PortDef } from "../types";
-import { SEARCH_SHOP, estimatedCny, searchUrl } from "../shops";
+import { estimatedCny, searchBuy } from "../shops";
 
 // D-Robotics' own documents. The board's hardware page in rdk_s_doc, the
 // source of the site the resource centre sends RDK S100 readers to.
@@ -180,7 +180,7 @@ export const rdkS100CameraBoard: PartDef = {
   ],
   priceUsd: 50, // Waveshare, $49.99 (see PRICE)
   priceCny: estimatedCny(50, "RDK S100 摄像头扩展板"),
-  buy: { url: searchUrl("RDK S100 摄像头扩展板"), shop: SEARCH_SHOP },
+  buy: searchBuy("RDK S100 摄像头扩展板"),
   sources: [HW_PAGE, PINLIST_EN, SHEET, S100_HW_INTRO, PRICE],
   // Warnings name a tie by its name in `tieNames`, else by its first pin.
   ties: [
