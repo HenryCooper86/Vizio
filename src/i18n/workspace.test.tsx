@@ -302,7 +302,8 @@ describe("Chinese diagram", () => {
     noEnglish(words(diagram(obstacleCar("zh")).svg), "car");
     const { svg } = diagram(x5Design().design);
     noEnglish(words(svg), "x5");
-    expect(words(svg)).toContain("USB-C 电源 接口");
+    expect(words(svg)).toContain("| USB-C 电源接口 |");
+    expect(words(svg)).not.toContain("接口 接口");
   });
 
   it("wiring by keyboard is announced in Chinese", () => {

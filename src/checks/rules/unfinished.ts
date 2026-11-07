@@ -5,7 +5,7 @@
 // (R18).
 
 import { pick } from "../../i18n/lang";
-import { partText } from "../../i18n/partText";
+import { partText, portTypeLabel } from "../../i18n/partText";
 import {
   unfinishedMessages,
   type WireGroup,
@@ -160,9 +160,10 @@ function plugInFix(
           text: m.plugBarrel(out.volts.value, barrel[1], its),
           generic: true,
         };
-      // Every port type's label takes "a"; "USB-C port" reads "USB-C".
-      const kind = PORT_TYPE_LABEL[port.type].replace(/ port$/, "");
-      return { text: m.plugGeneric(kind, s.name, its), generic: true };
+      return {
+        text: m.plugGeneric(portTypeLabel(ctx.lang, port.type), s.name, its),
+        generic: true,
+      };
     }
   }
   return undefined;
@@ -331,7 +332,7 @@ function portFix(ctx: RuleContext, type: string, port: PortDef): string {
     return m.portMadeFor(
       label,
       to[0].def.name,
-      PORT_TYPE_LABEL[to[0].port.type],
+      portTypeLabel(ctx.lang, to[0].port.type),
     );
   if (to.length) {
     const boards = to.filter((x) => x.def.category === "Boards");
@@ -344,7 +345,7 @@ function portFix(ctx: RuleContext, type: string, port: PortDef): string {
       ? m.intoPort(label, names)
       : m.portInto(label, names);
   }
-  return m.portType(label, PORT_TYPE_LABEL[port.type]);
+  return m.portType(label, portTypeLabel(ctx.lang, port.type));
 }
 
 /**
@@ -424,7 +425,7 @@ function portPowerFix(
   if (suppliers.some((s) => types.includes(s.port.type)))
     return m.plugIntoBoard(
       ports,
-      [...new Set(types)].map((t) => PORT_TYPE_LABEL[t]),
+      [...new Set(types)].map((t) => portTypeLabel(ctx.lang, t)),
     );
   if (suppliers.length)
     return m.plugIntoParts(

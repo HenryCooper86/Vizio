@@ -51,8 +51,8 @@ export interface UnfinishedMessages {
   plugMade(supply: string, port: string): string;
   /** A supply with the barrel jack's plug. */
   plugBarrel(v: number, plug: string, port: string): string;
-  /** A supply of the socket's kind, with a catalog example. */
-  plugGeneric(kind: string, supply: string, port: string): string;
+  /** A supply of the socket's type (its port type label), with a catalog example. */
+  plugGeneric(socket: string, supply: string, port: string): string;
   /** The part's "powered by" setting; `inSettings` adds where it is. */
   turnOn(setting: string, inSettings: boolean): string;
   /** A wire from a supply already on the diagram. */
@@ -112,8 +112,9 @@ const en: UnfinishedMessages = {
     `Connect ${part}'s ${port} first, since ${label} gets its power through it.`,
   plugMade: (supply, port) => `plug ${article(supply)} into its ${port}`,
   plugBarrel: (v, plug, port) => `plug a ${volts(v)} V supply with a ${plug} plug into its ${port}`,
-  plugGeneric: (kind, supply, port) =>
-    `plug a ${kind} power supply such as the ${supply} into its ${port}`,
+  // Every port type's label takes "a"; "USB-C port" reads "USB-C".
+  plugGeneric: (socket, supply, port) =>
+    `plug a ${socket.replace(/ port$/, "")} power supply such as the ${supply} into its ${port}`,
   turnOn: (setting, inSettings) => `turn on “${setting}”${inSettings ? " in its settings" : ""}`,
   wireFrom: (source, to) => `wire ${source} to ${to}`,
   wireBattery: (labels) => `wire ${joinList(labels, "or")} to a battery or regulator`,
@@ -184,7 +185,9 @@ const zh: UnfinishedMessages = {
     cn`先连接${zhs.possessive(part, port)}，因为${label}通过它取电。`,
   plugMade: (supply, port) => cn`把${supply}插到它的${port}上`,
   plugBarrel: (v, plug, port) => cn`把带${plug}插头的 ${volts(v)} V 电源插到它的${port}上`,
-  plugGeneric: (kind, supply, port) => cn`把${kind}电源（例如${supply}）插到它的${port}上`,
+  // "USB-C 接口" reads "USB-C".
+  plugGeneric: (socket, supply, port) =>
+    cn`把${socket.replace(/\s*接口$/, "")}电源（例如${supply}）插到它的${port}上`,
   turnOn: (setting, inSettings) => `${inSettings ? "在它的设置中" : ""}打开“${setting}”`,
   wireFrom: (source, to) => cn`把${source}连接到${to}`,
   wireBattery: (labels) => cn`把${zhOr(labels)}连接到电池或稳压器`,

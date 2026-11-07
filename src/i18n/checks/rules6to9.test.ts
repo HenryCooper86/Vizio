@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { RuleId } from "../../checks/types";
 import { setTestParts } from "../../parts/catalog";
-import { partText } from "../partText";
+import { partText, portTypeLabel } from "../partText";
 import { RULE_FIXTURES } from "./fixtures";
 import { checkFixture, checkModule, type Cases } from "./messageTests";
 import { outputsFightingMessages } from "./outputsFighting";
@@ -26,6 +26,8 @@ const ADAPTER = "Bus Servo Adapter (A)";
 const MOD = "RDK X3 Module";
 const S100 = "RDK S100";
 const fig = (value: number, estimate = false) => ({ value, estimate });
+/** Port type labels as the rules pass them in, in Chinese. */
+const T = (t: Parameters<typeof portTypeLabel>[1]) => portTypeLabel("zh", t);
 
 // Part text in Chinese, as the rules pass it in.
 const CAM = partText("zh", "pi-camera-module-3").port("cam");
@@ -59,10 +61,10 @@ const WIRE_BATTERY = zhU.wireBattery(["5V", "VIN"]);
 const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   portWhat: [["RDK X5 PoE Module", "PoE"], ["Raspberry Pi Camera Module 3", CAM]],
   portWhy: [["RDK X5 PoE Module", "PoE"]],
-  portMadeFor: [["PoE", "RDK X5", "PoE header"], [CAM, "RDK X5", "22-pin CSI camera connector"]],
+  portMadeFor: [["PoE", "RDK X5", T("poe-header")], [CAM, "RDK X5", T("csi-22")]],
   portInto: [[CAM, ["Raspberry Pi 5", "RDK X5", "RDK X3 Module"]], [GMSL, ["RDK S100 Camera Expansion Board"]]],
   intoPort: [["15PIN", ["Raspberry Pi Camera Module 3"]]],
-  portType: [[CAM, "15-pin CSI camera connector"]],
+  portType: [[CAM, T("csi-15")]],
   noPower: [[UNO]],
   noPowerNeeds: [[HC, ["Trig", "Echo"]]],
   needs: [[HC, ["GND"]], [HC, ["VCC", "GND", "Trig", "Echo"]]],
@@ -99,7 +101,7 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   orBoardPin: [[WIRE_BATTERY]],
   ways: [[[zhU.plugMade("12 V Power Supply", JACK), zhU.turnOn(USB_ON, true), WIRE_BATTERY]], [[WIRE_BATTERY]]],
   plugSupply: [[[PI_USB]], [[BUS1, BUS2]]],
-  plugIntoBoard: [[[CAM], ["15-pin CSI camera connector"]]],
+  plugIntoBoard: [[[CAM], [T("csi-15")]]],
   plugIntoParts: [[[GMSL], ["RDK S100 Camera Expansion Board"]]],
   plugIntoAny: [[[BUS1, BUS2], [ADAPTER], ["STS3215 bus servo"]], [[BUS1], [ADAPTER], []]],
 };
@@ -148,9 +150,9 @@ const END_B = P("RDK X5", X5_USB);
 const plugCases: Cases<typeof plugFitMessages.zh> = {
   end: [["Raspberry Pi 5", PI_USB]],
   doesntFitWhat: [[P("Intel RealSense Depth Camera D457", GMSL), P("Raspberry Pi 5", "CAM/DISP 0")]],
-  sameTypeWhy: [["FAKRA connector (C-code, blue)"], ["GMSL mini-Fakra connector"]],
-  typesWhy: [["FAKRA connector (C-code, blue)", "22-pin CSI camera connector"]],
-  plugInstead: [["24-pin CSI camera connector", P(MOD, "CAM1")], ["USB-C port"]],
+  sameTypeWhy: [[T("fakra-c")], [T("gmsl-mini-fakra")]],
+  typesWhy: [[T("fakra-c"), T("csi-22")]],
+  plugInstead: [[T("csi-24"), P(MOD, "CAM1")], [T("usb-c")]],
   oneOn: [["Raspberry Pi Camera Module 3"]],
   supplyInstead: [["12 V Power Supply", P(S100, JACK)]],
   bridge: [["RDK X3 Camera Adapter", true], ["左转接板", false]],
@@ -185,6 +187,29 @@ describe("Chinese wording for rules 6–9", () => {
       "把 VCC 连接到电源，把 GND 连接到 GND 引脚，把 Trig 和 Echo 连接到主板引脚。",
     );
     expect(zhU.wiring([zhU.step("signal", ["TX", "RX"])], [DC_TODO])).toBe(`把 TX 和 RX 连接到主板引脚。${DC_TODO}`);
+  });
+
+  it("a pin on the wrong board pin names the board pin, never a bare 它", () => {
+    const pc = pinCapabilityMessages.zh;
+    expect(pc.notCapPin(P(LD19, "Tx"), P("RDK X5", "GPIO17 (pin 11)"), "uart-rx")).toBe(
+      "LD19 LiDAR 的 Tx 接在 RDK X5 的 GPIO17 (pin 11) 上，而这个主板引脚不是串口 RX 引脚。",
+    );
+    expect(pc.noCap(P(ADAPTER, "TX"), P(ESP, "RX (GPIO3)"), "uart-tx")).toBe(
+      "Bus Servo Adapter (A) 的 TX 接在 ESP32 DevKitC 的 RX (GPIO3) 上，而这个主板引脚没有串口 TX 功能。",
+    );
+    expect(pc.notI2c(P("MPU-6050 gyro and accelerometer", "SDA"), P(UNO, "D2"))).toBe(
+      "MPU-6050 gyro and accelerometer 的 SDA 接在 Arduino Uno R3 的 D2 上，而这个主板引脚不是 I²C 引脚。",
+    );
+  });
+
+  it("a generic supply is named by its socket's kind, without 接口", () => {
+    expect(zhU.plugGeneric(T("usb-c"), "RDK X5 Power Adapter", PI_USB)).toBe(
+      "把 USB-C 电源（例如 RDK X5 Power Adapter）插到它的 USB-C 电源接口上",
+    );
+  });
+
+  it("the L298N jumper fix names the setting as the part text has it", () => {
+    expect(pinCapabilityMessages.zh.jumperFix("ENA", undefined, "D9")).toContain(`“${EN_JUMPERS}”`);
   });
 
   it("ways to power a part are alternatives, the last after 或者", () => {

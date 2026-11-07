@@ -6,7 +6,8 @@ import { CATALOG } from "../parts/catalog";
 import { defaultSettings, resolvePins, type Category, type PartDef, type SettingValues } from "../parts/types";
 import { CATEGORY_ORDER } from "../ui/Library";
 import { CATEGORIES_ZH, PARTS_ZH } from "./parts.zh";
-import { categoryLabel, partText } from "./partText";
+import { PORT_TYPE_LABEL, type PortType } from "../parts/ports";
+import { categoryLabel, partText, portTypeLabel } from "./partText";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 
 const noEnglish = (where: string, text: string) => expect(strayEnglish(text, PART_TEXT_NAMES), where).toEqual([]);
@@ -143,5 +144,29 @@ describe("partText", () => {
 
   it("categoryLabel in English is the category id", () => {
     for (const c of CATEGORY_ORDER) expect(categoryLabel("en", c as Category)).toBe(c);
+  });
+});
+
+describe("portTypeLabel", () => {
+  const types = Object.keys(PORT_TYPE_LABEL) as PortType[];
+
+  it("in English is PORT_TYPE_LABEL exactly", () => {
+    for (const t of types) expect(portTypeLabel("en", t), t).toBe(PORT_TYPE_LABEL[t]);
+  });
+
+  it("every port type has a Chinese label with no stray English and the same figures", () => {
+    for (const t of types) {
+      const zh = portTypeLabel("zh", t);
+      expect(zh, t).not.toBe(PORT_TYPE_LABEL[t]);
+      noEnglish(`${t} port type`, zh);
+      expect(figures(zh), t).toEqual(figures(PORT_TYPE_LABEL[t]));
+    }
+  });
+
+  it("follows the glossary: 接口 for a socket or connector", () => {
+    expect(portTypeLabel("zh", "usb-c")).toBe("USB-C 接口");
+    expect(portTypeLabel("zh", "csi-15")).toBe("15 针 CSI 摄像头接口");
+    expect(portTypeLabel("zh", "fakra-c")).toBe("FAKRA 接口（C 型，蓝色）");
+    expect(portTypeLabel("zh", "dc-6025")).toBe("6.0 × 2.5 mm DC 圆孔插座");
   });
 });

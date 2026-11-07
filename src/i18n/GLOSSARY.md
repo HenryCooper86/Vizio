@@ -61,7 +61,7 @@ Part text (`parts.zh.ts`) also keeps these:
 - Plain, short, and friendly to beginners, like the English.
 - Warnings keep the three parts: what's wrong, why, and how to fix it.
 - Use full-width punctuation in Chinese sentences (，。：（）), and put spaces around Latin part names and units as the English does.
-- Part names, pin labels and port type labels stay as printed in both languages.
+- Part names and pin labels stay as printed in both languages. Port type labels ("15-pin CSI camera connector") are descriptions: Chinese has its own (`portTypeLabel`), keeping the technical names and figures ("15 针 CSI 摄像头接口").
 - Numbers, part names and pin labels are passed in as parameters, never retyped.
 - Chinese never goes through the English grammar helpers (`article`, `joinList`, plurals, possessive). Lists use 、 and 和 (`listZh`); a possessive is "X 的 Y".
 - The Chinese is written by Claude and is not checked by a native editor before release.

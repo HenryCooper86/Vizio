@@ -7,7 +7,7 @@
 // plug can be cabled to.
 
 import { pick } from "../../i18n/lang";
-import { partText } from "../../i18n/partText";
+import { partText, portTypeLabel } from "../../i18n/partText";
 import { plugFitMessages } from "../../i18n/checks/plugFit";
 import { allParts, getPart } from "../../parts/catalog";
 import { PORT_TYPE_LABEL, cableTypeFor, takesPower } from "../../parts/ports";
@@ -156,17 +156,17 @@ function elsewhere(ctx: RuleContext, plug: End): string {
     return m.supplyInstead(supply.def.name, portOn(ctx, plug.part, plug.port));
   const to = all.find((x) => !isPlug(x));
   if (to) {
+    // Decided on the English labels.
     const type = PORT_TYPE_LABEL[to.port.type];
-    // Decided on the part data's English label.
     const like = type.toLowerCase().endsWith(to.port.label.toLowerCase())
       ? m.oneOn(to.def.name)
       : words(ctx).possessive(
           to.def.name,
           partText(ctx.lang, to.def.id).port(to.port.id),
         );
-    return m.plugInstead(type, like);
+    return m.plugInstead(portTypeLabel(ctx.lang, to.port.type), like);
   }
-  return m.plugInstead(PORT_TYPE_LABEL[plug.port.type]);
+  return m.plugInstead(portTypeLabel(ctx.lang, plug.port.type));
 }
 
 function doesntFit(
@@ -187,7 +187,7 @@ function doesntFit(
     const plug = isBoard(a.type) && !isBoard(b.type) ? b : a;
     fix = found
       ? m.plugInstead(
-          PORT_TYPE_LABEL[found.port.type],
+          portTypeLabel(ctx.lang, found.port.type),
           portOn(ctx, found.end.part, found.port),
         )
       : elsewhere(ctx, plug);
@@ -196,10 +196,10 @@ function doesntFit(
     what: m.doesntFitWhat(endLabel(ctx, a), endLabel(ctx, b)),
     why:
       a.port.type === b.port.type
-        ? m.sameTypeWhy(PORT_TYPE_LABEL[a.port.type])
+        ? m.sameTypeWhy(portTypeLabel(ctx.lang, a.port.type))
         : m.typesWhy(
-            PORT_TYPE_LABEL[a.port.type],
-            PORT_TYPE_LABEL[b.port.type],
+            portTypeLabel(ctx.lang, a.port.type),
+            portTypeLabel(ctx.lang, b.port.type),
           ),
     fix,
   };

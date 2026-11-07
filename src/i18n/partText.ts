@@ -4,6 +4,7 @@
 // names, pin labels and port type labels are never here: they stay as printed.
 
 import { getPart } from "../parts/catalog";
+import { PORT_TYPE_LABEL, type PortType } from "../parts/ports";
 import { defaultSettings, resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
 import type { Lang } from "./lang";
 import { CATEGORIES_ZH, PARTS_ZH } from "./parts.zh";
@@ -76,4 +77,25 @@ export function partText(lang: Lang, partId: string): PartText {
 /** A library category's name: the id itself in English. */
 export function categoryLabel(lang: Lang, c: Category): string {
   return lang === "zh" ? CATEGORIES_ZH[c] : c;
+}
+
+// Port type labels describe a socket ("15-pin CSI camera connector"); they
+// aren't printed on the board, so Chinese has its own, keeping the technical
+// names and figures.
+const PORT_TYPES_ZH: Record<PortType, string> = {
+  "usb-c": "USB-C 接口",
+  "csi-15": "15 针 CSI 摄像头接口",
+  "csi-22": "22 针 CSI 摄像头接口",
+  "csi-24": "24 针 CSI 摄像头接口",
+  "poe-header": "PoE 排针",
+  "feetech-bus": "3 针总线舵机接口",
+  "dc-6025": "6.0 × 2.5 mm DC 圆孔插座",
+  "s100-camera-b2b": "100 针摄像头扩展接口",
+  "gmsl-mini-fakra": "GMSL mini-Fakra 接口",
+  "fakra-c": "FAKRA 接口（C 型，蓝色）",
+};
+
+/** A port type's label: PORT_TYPE_LABEL in English. */
+export function portTypeLabel(lang: Lang, type: PortType): string {
+  return lang === "zh" ? PORT_TYPES_ZH[type] : PORT_TYPE_LABEL[type];
 }

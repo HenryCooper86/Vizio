@@ -708,7 +708,8 @@ const zh: UiMessages = {
     wireAdded: (a, b) => `已添加导线：从 ${a} 到 ${b}。`,
     cableAdded: (a, b) => `已添加线缆：从 ${a} 到 ${b}。`,
     selectPart: (part) => `${part}，选择元件`,
-    port: (label) => `${label} 接口`,
+    // A label that already says 接口 ("USB-C 电源接口") doesn't take it twice.
+    port: (label) => (label.endsWith("接口") ? label : `${label} 接口`),
     cable: (a, b) => `线缆：从 ${a} 到 ${b}`,
     cableFallback: "线缆",
   },

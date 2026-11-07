@@ -9,10 +9,9 @@ import { deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE
 import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { useLang } from "../i18n/LangProvider";
-import { partText, type PartText } from "../i18n/partText";
+import { partText, portTypeLabel, type PartText } from "../i18n/partText";
 import { UI, useUi, type UiMessages } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
-import { PORT_TYPE_LABEL } from "../parts/ports";
 import { cableShape, portName } from "./CableView";
 import { findPort } from "../design/ports";
 import { resolvePins, type Figure, type PinDef, type SettingDef } from "../parts/types";
@@ -199,7 +198,7 @@ function CardFor(props: Inner) {
     return (
       <Card kind={ui.card.port} title={part.name} onClose={() => props.onSelect(null)}>
         <p className="card-line">
-          {partText(lang, part.type).port(port.id)} · {PORT_TYPE_LABEL[port.type]}
+          {partText(lang, part.type).port(port.id)} · {portTypeLabel(lang, port.type)}
         </p>
         <p className="card-line card-sub">
           {other ? ui.card.pluggedInto(portName(design, other, lang)) : ui.card.empty}

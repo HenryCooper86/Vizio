@@ -83,19 +83,19 @@ export const PARTS_ZH: Record<string, PartZh> = {
         help: "Pi 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。",
       },
     },
-    ports: { usb: "USB-C 电源", cam0: "CAM/DISP 0", cam1: "CAM/DISP 1" },
+    ports: { usb: "USB-C 电源接口", cam0: "CAM/DISP 0", cam1: "CAM/DISP 1" },
   },
   "rdk-x5": {
     description:
       "D-Robotics RDK X5 开发板（Sunrise 5 芯片；4GB 或 8GB），带 40 针排针、USB-C 电源接口（5 V、5 A 电源适配器）、两个 22 针 MIPI 摄像头接口（CAM1 和 CAM2）和 4 针 PoE 排针。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 4GB 版本。",
     settings: usbOrHeader("RDK X5"),
-    ports: { usb: "USB-C 电源", cam1: "CAM1", cam2: "CAM2", poe: "PoE" },
+    ports: { usb: "USB-C 电源接口", cam1: "CAM1", cam2: "CAM2", poe: "PoE" },
   },
   "rdk-x3": {
     description:
       "D-Robotics RDK X3 开发板（2.0 版硬件，Sunrise 3 芯片；2GB 或 4GB），带 40 针排针、USB-C 电源接口（5 V、3 A 电源适配器）和 24 针 MIPI CSI 摄像头接口。它的 GPIO 引脚为 3.3 V，不耐受 5 V。价格为 2GB 版本。",
     settings: usbOrHeader("RDK X3"),
-    ports: { usb: "USB-C 电源", cam: "MIPI CSI" },
+    ports: { usb: "USB-C 电源接口", cam: "MIPI CSI" },
   },
   "rdk-x3-module": {
     description:
@@ -200,8 +200,8 @@ export const PARTS_ZH: Record<string, PartZh> = {
     },
     ports: { servo1: "舵机 1", servo2: "舵机 2" },
     todoFix: {
-      "dc-plus": "插在它 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
-      "dc-minus": "插在它 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
+      "dc-plus": "插在它的 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
+      "dc-minus": "插在它的 5.5 × 2.1 mm DC 插座上的电源与 DC+ 和 DC− 相通。在 Vizio 中，请画出这个电源，并把它连接到 {pins}。",
     },
   },
   "hc-sr04": {

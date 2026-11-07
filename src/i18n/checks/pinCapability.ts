@@ -6,6 +6,7 @@
 
 import type { Capability } from "../../parts/types";
 import type { Lang } from "../lang";
+import { partText } from "../partText";
 import { cn, joinList, sharedMessages } from "./shared";
 
 const zhs = sharedMessages.zh;
@@ -187,7 +188,7 @@ const zh: PinCapabilityMessages = {
   jumperWhat: (input, driver, en) => cn`${input}连接到了${driver}，但${en}的跳线帽还插着。`,
   jumperWhy: (en, driver) => cn`跳线帽把${en}接到了 5V，所以${driver}输出低电平时会和它冲突。`,
   jumperFix: (en, setting, driver) =>
-    cn`拔掉${en}的跳线帽（在元件设置中关闭“${setting ?? "已插 ENA/ENB 跳线帽"}”），改由${driver}控制速度；或者删除这根导线。`,
+    cn`拔掉${en}的跳线帽（在元件设置中关闭“${setting ?? partText("zh", "l298n").setting("enJumpers").label}”），改由${driver}控制速度；或者删除这根导线。`,
 
   switchedWhat: (label, board, setting, current) =>
     cn`“${setting}”设为“${current}”时，${zhs.possessive(board, label)}没有接通。`,
@@ -201,9 +202,9 @@ const zh: PinCapabilityMessages = {
   reservedWhy: (other, board) =>
     cn`把${other ?? "任何东西"}连接到它上面，可能会让${board}无法正常工作，甚至损坏它。`,
 
-  notCapPin: (pin, io, cap) => cn`${pin}接在${io}上，但它不是${CAP_ZH[cap]}引脚。`,
-  noCap: (pin, io, cap) => cn`${pin}接在${io}上，但它没有${CAP_ZH[cap]}功能。`,
-  notI2c: (pin, io) => cn`${pin}接在${io}上，但它不是 I²C 引脚。`,
+  notCapPin: (pin, io, cap) => cn`${pin}接在${io}上，而这个主板引脚不是${CAP_ZH[cap]}引脚。`,
+  noCap: (pin, io, cap) => cn`${pin}接在${io}上，而这个主板引脚没有${CAP_ZH[cap]}功能。`,
+  notI2c: (pin, io) => cn`${pin}接在${io}上，而这个主板引脚不是 I²C 引脚。`,
   i2cWhy: (part) => cn`I²C 只能用主板固定的 SDA 和 SCL 引脚，所以${part}不会响应。`,
   pwmWhy: (part, pin, label) =>
     cn`${part}的${pin}需要脉冲信号（PWM），而${label}产生不了。`,
