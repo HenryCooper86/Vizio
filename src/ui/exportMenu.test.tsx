@@ -87,6 +87,19 @@ describe("export menu", () => {
     await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "cny", "en", "jd"));
   });
 
+  it("passes the chosen shop to the CSV", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const csv = await import("../export/csv");
+    const spy = vi.spyOn(csv, "partsListCsv");
+    const d = newDesign("T");
+    render(<ExportMenu design={d} currency="usd" shop="taobao" onNotice={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith(d, "usd", "en", "taobao"));
+  });
+
   // That the export code stays out of the entry is checked on the module
   // graph itself, in exportChunks.test.ts.
 });

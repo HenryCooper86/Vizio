@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { obstacleCar } from "../examples/obstacleCar";
 import { partsListCsv } from "../export/csv";
 import { summaryHtml } from "../export/summary";
+import App from "../App";
 import { LangProvider } from "../i18n/LangProvider";
 import { PartsList } from "./PartsList";
 import { useShop } from "./useShop";
@@ -24,6 +25,7 @@ describe("shop choice", () => {
     expect(hrefs().length).toBeGreaterThan(0);
     for (const h of hrefs()) expect(h).toContain("search.jd.com");
     expect(screen.getByRole("button", { name: "JD" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("link", { name: /on JD search/ })[0]).toHaveAttribute("title", "JD may ask you to sign in first.");
   });
 
   it("Taobao changes every link, its name and its note, and is remembered", async () => {
@@ -69,8 +71,29 @@ describe("shop choice", () => {
     expect(partsListCsv(d, "usd", "en", "taobao")).not.toContain("search.jd.com");
     expect(summaryHtml(d, "usd", "en", "taobao")).toContain("https://s.taobao.com/search?q=");
     expect(summaryHtml(d, "usd", "en", "taobao")).not.toContain("search.jd.com");
-    expect(partsListCsv(d, "usd", "en", "jd")).toBe(partsListCsv(d, "usd", "en"));
-    expect(partsListCsv(d)).toContain("https://search.jd.com/Search?keyword=");
-    expect(summaryHtml(d, "cny", "zh", "jd")).toBe(summaryHtml(d, "cny", "zh"));
+    // The Uno's exact links: JD is what the default has always produced.
+    const q = encodeURIComponent("Arduino UNO R3 开发板 原装");
+    const jd = `https://search.jd.com/Search?keyword=${q}&enc=utf-8`;
+    const tb = `https://s.taobao.com/search?q=${q}`;
+    expect(partsListCsv(d)).toContain(jd);
+    expect(summaryHtml(d)).toContain(jd.replace("&", "&amp;"));
+    expect(partsListCsv(d, "usd", "en", "taobao")).toContain(tb);
+    expect(summaryHtml(d, "usd", "en", "taobao")).toContain(tb);
+  });
+
+  it("the App passes the chosen shop on to the CSV export", async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const csv = await import("../export/csv");
+    const spy = vi.spyOn(csv, "partsListCsv");
+    render(<App initial={obstacleCar()} store={{ saveDesign: () => ({ ok: true }) }} />);
+    const tab = screen.queryByRole("tab", { name: "Parts list" });
+    if (tab) await userEvent.click(tab);
+    await userEvent.click(screen.getByRole("button", { name: "Taobao" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Export" })[0]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Parts list (CSV)" }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy.mock.calls[0][3]).toBe("taobao");
   });
 });
