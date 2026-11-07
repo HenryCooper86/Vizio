@@ -48,13 +48,14 @@ function onePart(pins: NetPin[]): NetPin[] | undefined {
 
 /**
  * The pins the net's flow starts from, or undefined when it has none or more
- * than one. Power: the live source pins, all on one part. Signal (no live
- * source, no power pins): the output pins of one part; or, with no output and
- * at least one input, the io pins of one part.
+ * than one. Power: the live source pins, all on one part, on a net with no
+ * output pin. Signal (no live source, no power pins): the output pins of one
+ * part; or, with no output and at least one input, the io pins of one part.
  */
 function starts(net: Net, sources: NetPin[] | undefined): NetPin[] | undefined {
-  if (sources) return onePart(sources);
   const of = (k: PinKind) => net.pins.filter((p) => p.def.kind === k);
+  // An output on a supply fights it (power-wrong-place warns): no one way.
+  if (sources) return of("output").length ? undefined : onePart(sources);
   // An unpowered power net has no signal driver to speak of.
   if (net.pins.some((p) => POWER_KINDS.has(p.def.kind))) return undefined;
   const outputs = of("output");
@@ -149,9 +150,9 @@ const cache = new WeakMap<Design, Map<string, Flow>>();
 /**
  * Wire id → which way the wire's power or one-way signal runs. Wires left
  * out stay still: ground, motor, level-shifter and I²C wires, two-way or
- * multi-driver signals, nets with two source parts or a cable, and wires
- * whose ends are equally far from the source (a loop). Cables are never in
- * the map.
+ * multi-driver signals, nets with two source parts or a cable, supplies with
+ * an output pin on them, and wires whose ends are equally far from the
+ * source (a loop). Cables are never in the map.
  */
 export function wireFlow(d: Design): Map<string, Flow> {
   let out = cache.get(d);

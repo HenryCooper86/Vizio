@@ -132,6 +132,14 @@ describe("wireFlow: power", () => {
     expect(wireFlow(b.design).get(vsys)).toBe("forward");
   });
 
+  it("an output wired to a live supply stays still", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const sensor = b.add("hc-sr04");
+    const w = b.wire([sensor, "echo"], [uno, "5v"]);
+    expect(wireFlow(b.design).has(w)).toBe(false);
+  });
+
   it("a net with no live source and only power-in pins stays still", () => {
     const b = builder();
     const drv = b.add("l298n");
