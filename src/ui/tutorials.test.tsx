@@ -122,8 +122,37 @@ describe("the Tutorials list", () => {
     render(<App {...noHash} />);
     await click("Tutorial");
     fireEvent(list(), new Event("close"));
+    expect(screen.queryByRole("dialog", { name: "Tutorials" })).toBeNull();
     await click("Tutorial");
     expect(list()).toBeInTheDocument();
+  });
+
+  it("Close and Escape hand focus back to Help; choosing an entry does not", async () => {
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("button", { name: "Tutorial" })).toHaveFocus();
+    await click("Tutorial");
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    fireEvent(list(), new Event("close"));
+    expect(screen.getByRole("button", { name: "Tutorial" })).toHaveFocus();
+  });
+
+  it("the Help tooltip says to choose a tutorial", () => {
+    seed();
+    render(<App {...noHash} />);
+    expect(screen.getByRole("button", { name: "Tutorial" })).toHaveAttribute("title", "Choose a tutorial");
+  });
+
+  it("a record naming a tutorial with no definition doesn't resume, and keeps done", () => {
+    const mine = newDesign("Mine");
+    saveDesign(mine);
+    setLastOpened(mine.id);
+    writeTutorial({ answer: "started", running: mine.id, tutorial: "servo", done: ["first-wiring"] });
+    render(<App {...noHash} />);
+    expect(card()).toBeNull();
+    expect(readTutorial()).toEqual({ answer: "started", done: ["first-wiring"] });
   });
 
   it("choosing an entry starts it in a new design and closes the list", async () => {

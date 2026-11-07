@@ -49,6 +49,13 @@ export function useTutorial(o: Options) {
   langRef.current = lang;
   const [focusToken, setFocusToken] = useState(0);
 
+  // A record naming a tutorial that no longer exists doesn't resume: end it quietly.
+  useEffect(() => {
+    if (o.boot.resume) return;
+    const m = readTutorial();
+    if (m.running !== undefined && !TUTORIALS.some((t) => t.id === runningTutorial(m))) writeTutorial(ended(m));
+  }, [o.boot.resume]);
+
   const active = running !== null && running === o.design.id && !o.readOnly;
 
   // Left the tutorial design (any way): end quietly, keeping the answer.

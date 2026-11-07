@@ -30,7 +30,8 @@ import { useFlow } from "./ui/useFlow";
 import { TutorialCard } from "./ui/TutorialCard";
 import { TutorialsDialog } from "./ui/TutorialsDialog";
 import { openNewDesign } from "./ui/openNewDesign";
-import { readTutorial } from "./tutorial/memory";
+import { TUTORIALS } from "./tutorial/defs";
+import { readTutorial, runningTutorial } from "./tutorial/memory";
 import { useTutorial } from "./tutorial/useTutorial";
 import { WarningsPanel } from "./ui/WarningsPanel";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
@@ -169,7 +170,8 @@ export default function App({
     const design = fragment.kind === "design" ? newDesign(DEFAULT_DESIGN_NAME[lang]) : pickSaved(storeAll, lang);
     // The tutorial offer is decided here, before startup writes anything; this reads only.
     const tour = fragment.kind === "design" ? null : readTutorial();
-    const resume = !!tour && tour.running !== undefined && tour.running === design.id;
+    const resume =
+      !!tour && tour.running !== undefined && tour.running === design.id && TUTORIALS.some((t) => t.id === runningTutorial(tour));
     return { design, fragment, offer: !!tour && !resume && !tour.answer, resume };
   });
   // The merged store, so saving checks the same copy the app reads (A84).
@@ -518,7 +520,10 @@ export default function App({
         current={tour.current}
         done={tour.done}
         onPick={tour.start}
-        onClose={() => setTutorialsOpen(false)}
+        onClose={(picked) => {
+          setTutorialsOpen(false);
+          if (!picked) focusTutorialButton();
+        }}
       />
       <div className="body">
         <Library

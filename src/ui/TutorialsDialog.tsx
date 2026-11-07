@@ -10,7 +10,8 @@ type Props = {
   /** The tutorials finished before. */
   done: TutorialId[];
   onPick(id: TutorialId): void;
-  onClose(): void;
+  /** `picked`: it closed because an entry was chosen (the card takes focus then). */
+  onClose(picked: boolean): void;
 };
 
 /** Help's list of tutorials: pick one to start it, or to go back to the one running. */
@@ -18,6 +19,12 @@ export function TutorialsDialog(p: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const { lang } = useLang();
   const t = useUi().tutorials;
+  const picked = useRef(false);
+  const closed = () => {
+    const was = picked.current;
+    picked.current = false;
+    p.onClose(was);
+  };
 
   useEffect(() => {
     const el = ref.current;
@@ -36,12 +43,12 @@ export function TutorialsDialog(p: Props) {
     if (el?.open && typeof el.close === "function") el.close();
     else {
       el?.removeAttribute("open"); // no dialog support (jsdom): no close event either
-      p.onClose();
+      closed();
     }
   };
 
   return (
-    <dialog ref={ref} className="designs-dialog tutorials-dialog" aria-labelledby="tutorials-title" onClose={p.onClose}>
+    <dialog ref={ref} className="designs-dialog tutorials-dialog" aria-labelledby="tutorials-title" onClose={closed}>
       <h2 id="tutorials-title">{t.title}</h2>
       <ul className="design-list tutorial-list">
         {TUTORIALS.map((def) => {
@@ -56,6 +63,7 @@ export function TutorialsDialog(p: Props) {
                 aria-labelledby={`tut-${def.id}-title`}
                 aria-describedby={`tut-${def.id}-line tut-${def.id}-mark`}
                 onClick={() => {
+                  picked.current = true;
                   close();
                   p.onPick(def.id);
                 }}

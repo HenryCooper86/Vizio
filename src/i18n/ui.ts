@@ -36,7 +36,7 @@ export interface UiMessages {
     share: string;
     shareTitle: string;
     tutorial: string;
-    startTutorial: string;
+    chooseTutorial: string;
     /** Group label of the language switch; bilingual on purpose. */
     language: string;
     more: string;
@@ -284,7 +284,7 @@ const en: UiMessages = {
     share: "Share",
     shareTitle: "Share a link",
     tutorial: "Tutorial",
-    startTutorial: "Start the tutorial",
+    chooseTutorial: "Choose a tutorial",
     language: "Language / 语言",
     more: "More",
     saved: "Saved",
@@ -523,7 +523,7 @@ const zh: UiMessages = {
     share: "分享",
     shareTitle: "分享链接",
     tutorial: "教程",
-    startTutorial: "开始教程",
+    chooseTutorial: "选择教程",
     language: "Language / 语言",
     more: "更多",
     saved: "已保存",

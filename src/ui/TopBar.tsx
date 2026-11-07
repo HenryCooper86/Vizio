@@ -188,7 +188,7 @@ export function TopBar(p: Props) {
               className="icon-btn"
               aria-label={t.tutorial}
               data-help-btn=""
-              title={p.readOnly ? reason : t.startTutorial}
+              title={p.readOnly ? reason : t.chooseTutorial}
               disabled={p.readOnly}
               onClick={p.onTutorial}
             >
