@@ -3,6 +3,10 @@
 // another pin adds a wire; so does Enter/Space on one pin, then on another.
 // Ports work the same way and add a cable. Pins carry
 // data-pin="<partId>:<pinId>", ports data-port="<partId>:<portId>".
+//
+// Touch is its own path: one finger pans (or moves a part that was already
+// selected), two fingers pinch-zoom, and a tap acts only when the finger lifts.
+// Mouse and pen work as described above.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "react";
@@ -26,7 +30,7 @@ import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { isTypingTarget, type Selection } from "./useDesign";
-import { fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
+import { clampZoom, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireView } from "./WireView";
 
 export type DiagramProps = {
@@ -53,7 +57,8 @@ export type DiagramProps = {
 
 /**
  * What changed the zoom: the fit a design opens with ("load"), the mouse
- * wheel, or a control (the top bar's buttons, Fit).
+ * wheel or a pinch ("wheel": both change it step by step), or a control (the
+ * top bar's buttons, Fit).
  */
 export type ZoomSource = "load" | "wheel" | "control";
 
@@ -68,8 +73,16 @@ export type DiagramControls = {
 type Point = { x: number; y: number };
 /** One end of a connection being made: a pin (for a wire) or a port (for a cable). */
 type End = { kind: "pin"; ref: PinRef } | { kind: "port"; ref: PortRef };
+/** What a touch tap acts on when the finger lifts. */
+type TapTarget =
+  | { kind: "end"; end: End }
+  | { kind: "part" | "wire" | "cable"; id: string }
+  | { kind: "canvas" };
+/** A finger that may be a tap: what it went down on, and where (client coordinates). */
+type Tap = { target: TapTarget; client: Point };
 type Gesture =
-  | { kind: "pan"; pointerId: number; start: Point; view: Viewport; moved: boolean }
+  // `tap` is set for a finger: what a tap does if it lifts without moving.
+  | { kind: "pan"; pointerId: number; start: Point; view: Viewport; moved: boolean; tap?: Tap }
   | {
       kind: "move";
       pointerId: number;
@@ -80,8 +93,11 @@ type Gesture =
       startDesign: Design;
       expected: Design; // the design we last asked for; anything else means it changed under us
       moved: boolean;
+      tap?: Tap;
     }
-  | { kind: "connect"; pointerId: number; from: End; start: Point; moved: boolean }; // a wire or cable
+  | { kind: "connect"; pointerId: number; from: End; start: Point; moved: boolean } // a wire or cable
+  // Two fingers: where each went down (screen), and the view then.
+  | { kind: "pinch"; ids: [number, number]; start: [Point, Point]; view: Viewport };
 
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
 const SNAP = 10;
@@ -131,12 +147,41 @@ function canConnect(d: Design, a: End, b: End): boolean {
 
 const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoint(d, e.ref) : portPoint(d, e.ref));
 
+/** What a finger went down on, in the order a mouse press checks them. */
+function tapTargetOf(el: Element): TapTarget {
+  const end = endOf(el.closest(ENDS));
+  if (end) return { kind: "end", end };
+  for (const kind of ["wire", "cable", "part"] as const) {
+    const hit = el.closest(`[data-${kind}]`);
+    if (hit) return { kind, id: hit.getAttribute(`data-${kind}`)! };
+  }
+  return { kind: "canvas" };
+}
+
+const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+
+/**
+ * The view for a pinch: zoomed by how far the fingers have spread, about where
+ * their midpoint started, then panned by how far the midpoint has moved. The
+ * canvas point that was under the starting midpoint stays under the midpoint.
+ */
+function pinchView(view: Viewport, start: [Point, Point], now: [Point, Point]): Viewport {
+  const d0 = distance(...start);
+  const ratio = d0 > 0 ? distance(...now) / d0 : 1;
+  const m0 = midpoint(...start);
+  const m1 = midpoint(...now);
+  return panBy(zoomTo(view, m0, clampZoom(view.zoom * ratio)), m1.x - m0.x, m1.y - m0.y);
+}
+
 export function Diagram(props: DiagramProps) {
   const { design, warnings, selection, highlight, readOnly, tourPins } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const viewRef = useRef(view);
   const gesture = useRef<Gesture | null>(null);
+  // Fingers on the canvas: where each one is now (screen), by pointer id.
+  const touches = useRef(new Map<number, Point>());
   const [panning, setPanning] = useState(false);
   // A part is being dragged: wires take the cheap route until it's dropped.
   const [dragging, setDragging] = useState(false);
@@ -259,6 +304,7 @@ export function Diagram(props: DiagramProps) {
       propsRef.current.onCommit(); // nothing changed, so no history entry
     }
     if (g.kind === "pan" && g.moved) setView(g.view);
+    if (g.kind === "pinch") setView(g.view, "wheel");
     endGesture();
   }, [endGesture, setView]);
 
@@ -313,6 +359,7 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") return onTouchDown(e);
     if (e.button !== 0 || gesture.current) return;
     const target = e.target as Element;
     const p = local(e);
@@ -360,8 +407,14 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") return onTouchMove(e);
     const g = gesture.current;
-    if (!g || e.pointerId !== g.pointerId) return;
+    if (!g || g.kind === "pinch" || e.pointerId !== g.pointerId) return;
+    drag(g, e);
+  };
+
+  /** A pan, part move or wire drag following its pointer. */
+  const drag = (g: Exclude<Gesture, { kind: "pinch" }>, e: ReactPointerEvent<SVGSVGElement>) => {
     const p = local(e);
     if (!g.moved && !far(p, g.start)) return;
     if (!g.moved && g.kind === "pan") setPanning(true);
@@ -388,8 +441,9 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (e.pointerType === "touch") return onTouchUp(e);
     const g = gesture.current;
-    if (!g || e.pointerId !== g.pointerId) return;
+    if (!g || g.kind === "pinch" || e.pointerId !== g.pointerId) return;
     if (g.kind === "pan" && !g.moved) props.onSelect(null);
     if (g.kind === "move" && g.moved) props.onCommit();
     if (g.kind === "connect") {
@@ -426,7 +480,110 @@ export function Diagram(props: DiagramProps) {
   // away, the window lost focus): put things back, so the canvas never sticks
   // in a gesture. After a normal pointerup the gesture is already over.
   const onPointerLost = (e: ReactPointerEvent<SVGSVGElement>) => {
-    if (gesture.current && e.pointerId === gesture.current.pointerId) cancelGesture();
+    if (e.pointerType === "touch") {
+      // A finger starts out captured by the element it touched. Capturing it
+      // on the canvas makes that element report a lost capture, but the
+      // canvas still has the finger.
+      if (e.type === "lostpointercapture" && e.target !== e.currentTarget) return;
+      // After a lift the finger is already gone, so this does nothing.
+      const g = gesture.current;
+      if (touches.current.delete(e.pointerId) && g && ownedBy(g, e.pointerId)) cancelGesture();
+      return;
+    }
+    const g = gesture.current;
+    if (g && g.kind !== "pinch" && e.pointerId === g.pointerId) cancelGesture();
+  };
+
+  /** Does this pointer drive the gesture (one of a pinch's two fingers)? */
+  const ownedBy = (g: Gesture, pointerId: number) =>
+    g.kind === "pinch" ? g.ids.includes(pointerId) : g.pointerId === pointerId;
+
+  // Touch. A finger never selects on the way down: what it went down on is
+  // acted on only if it lifts without moving (a tap), so scrolling around the
+  // diagram never pops a card up. A drag pans, unless the finger went down on
+  // a part that was already selected, which it moves. A second finger turns
+  // the gesture into a pinch, putting back a part move already under way.
+
+  const onTouchDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const g = gesture.current;
+    const fingers = touches.current;
+    // A mouse or pen gesture owns the canvas until it ends.
+    if (e.button !== 0 || (g && !fingers.has(g.kind === "pinch" ? g.ids[0] : g.pointerId))) return;
+    const p = local(e);
+    fingers.set(e.pointerId, p);
+    capture(e);
+    if (g?.kind === "pinch") return; // a third finger joins nothing
+    if (g) {
+      const first = fingers.get(g.pointerId)!;
+      if (g.kind === "pan") endGesture(); // the view stays where the pan took it
+      else cancelGesture();
+      gesture.current = { kind: "pinch", ids: [g.pointerId, e.pointerId], start: [first, p], view: viewRef.current };
+      setPanning(true);
+      return;
+    }
+    const tap: Tap = { target: tapTargetOf(e.target as Element), client: { x: e.clientX, y: e.clientY } };
+    const t = tap.target;
+    // Read before anything changes the selection: only a part already selected moves.
+    const part =
+      t.kind === "part" && !readOnly && selection?.kind === "part" && selection.id === t.id
+        ? design.parts.find((x) => x.id === t.id)
+        : undefined;
+    gesture.current = part
+      ? {
+          kind: "move",
+          pointerId: e.pointerId,
+          partId: part.id,
+          start: p,
+          startCanvas: screenToCanvas(viewRef.current, p),
+          origin: { x: part.x, y: part.y },
+          startDesign: design,
+          expected: design,
+          moved: false,
+          tap,
+        }
+      : { kind: "pan", pointerId: e.pointerId, start: p, view: viewRef.current, moved: false, tap };
+  };
+
+  const onTouchMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const fingers = touches.current;
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, local(e));
+    const g = gesture.current;
+    if (!g || !ownedBy(g, e.pointerId)) return;
+    if (g.kind !== "pinch") return drag(g, e);
+    const [a, b] = g.ids.map((id) => fingers.get(id));
+    if (a && b) setView(pinchView(g.view, g.start, [a, b]), "wheel");
+  };
+
+  const onTouchUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const fingers = touches.current;
+    if (!fingers.delete(e.pointerId)) return;
+    const g = gesture.current;
+    if (!g || !ownedBy(g, e.pointerId)) return;
+    if (g.kind === "pinch") {
+      // The finger left behind pans on from where it is now, so nothing jumps.
+      const rest = g.ids[0] === e.pointerId ? g.ids[1] : g.ids[0];
+      const at = fingers.get(rest);
+      if (!at) return endGesture();
+      gesture.current = { kind: "pan", pointerId: rest, start: at, view: viewRef.current, moved: true };
+      return;
+    }
+    if (g.kind === "move" && g.moved) props.onCommit();
+    const tap = !g.moved && g.kind !== "connect" ? g.tap : undefined;
+    endGesture();
+    if (tap) touchTap(tap);
+  };
+
+  /** A finger lifted without moving: do what a tap on that target does. */
+  const touchTap = ({ target }: Tap) => {
+    if (target.kind === "end") tapEnd(target.end);
+    else if (target.kind === "canvas") props.onSelect(null);
+    else props.onSelect({ kind: target.kind, id: target.id });
+  };
+
+  /** A tap on a pin or port. For now it selects it, as a click does. */
+  const tapEnd = (end: End) => {
+    props.onSelect(end);
   };
 
   /** Enter/Space on a pin or port: start a wire or cable, or finish the one waiting. */
