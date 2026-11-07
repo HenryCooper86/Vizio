@@ -9,6 +9,7 @@ import { obstacleCar } from "../examples/obstacleCar";
 import { diagramSvg } from "../export/diagramSvg";
 import type { SaveResult } from "../storage/store";
 import { Diagram } from "./Diagram";
+import { WireView } from "./WireView";
 import { NARROW, PHONE } from "./useMedia";
 import { useFlow } from "./useFlow";
 
@@ -191,6 +192,40 @@ describe("the overlay", () => {
     expect(container.querySelector("[data-flow]")).toBeNull();
     fireEvent.pointerUp(svg, ptr(340, 320));
     expect(container.querySelector("[data-flow]")).not.toBeNull();
+  });
+});
+
+describe("the reduced-motion arrowhead", () => {
+  // An L: 30 right, then 40 down. Halfway (35 of 70) is 5 down the second leg.
+  const L = [
+    { x: 0, y: 0 },
+    { x: 30, y: 0 },
+    { x: 30, y: 40 },
+  ];
+  const arrow = (flow: "forward" | "backward") => {
+    const { container } = render(
+      <svg>
+        <WireView id="w" points={L} type="power" flow={flow} />
+      </svg>,
+    );
+    return container.querySelector("[data-flow-arrow]")!.getAttribute("transform");
+  };
+
+  it("sits at the route's midpoint, pointing along it from a to b", () => {
+    expect(arrow("forward")).toBe("translate(30 5) rotate(90)");
+  });
+
+  it("turns round for a backward wire", () => {
+    expect(arrow("backward")).toBe("translate(30 5) rotate(270)");
+  });
+
+  it("is absent with no flow", () => {
+    const { container } = render(
+      <svg>
+        <WireView id="w" points={L} type="power" />
+      </svg>,
+    );
+    expect(container.querySelector("[data-flow-arrow]")).toBeNull();
   });
 });
 
