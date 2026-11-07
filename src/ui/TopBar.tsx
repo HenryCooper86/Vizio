@@ -1,4 +1,4 @@
-import { Check, FolderOpen, Maximize, PanelLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, CircleQuestionMark, FolderOpen, Maximize, PanelLeft, Redo2, Share2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NAME_MAX } from "../design/types";
 import type { Design } from "../design/types";
@@ -27,6 +27,7 @@ type Props = {
   readOnly?: boolean;
   onOpenDesigns(): void;
   onShare(): void;
+  onTutorial(): void;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
   /** The diagram's zoom level (1 = 100%), what changed it, and the controls that change it. */
@@ -137,6 +138,16 @@ export function TopBar(p: Props) {
         <button type="button" className="icon-btn" title="Share a link" onClick={p.onShare}>
           <Share2 aria-hidden size={16} />
           <span>Share</span>
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Tutorial"
+          title={p.readOnly ? READ_ONLY_REASON : "Start the tutorial"}
+          disabled={p.readOnly}
+          onClick={p.onTutorial}
+        >
+          <CircleQuestionMark aria-hidden size={16} />
         </button>
         <ExportMenu design={p.design} currency={p.currency} onNotice={p.onNotice} />
       </div>

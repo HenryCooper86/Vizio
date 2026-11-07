@@ -16,6 +16,10 @@ import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
 import { READ_ONLY_REASON, TopBar } from "./ui/TopBar";
 import { useCurrency } from "./ui/useCurrency";
+import { TutorialCard } from "./ui/TutorialCard";
+import { openNewDesign } from "./ui/openNewDesign";
+import { readTutorial } from "./tutorial/memory";
+import { useTutorial } from "./tutorial/useTutorial";
 import { WarningsPanel } from "./ui/WarningsPanel";
 import { OPEN_ANYWAY, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
@@ -126,11 +130,15 @@ export default function App({
   const storeRef = useRef(storeAll);
   storeRef.current = storeAll;
   const [boot] = useState(() => {
-    if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment> };
+    const noTour = { offer: false, resume: false };
+    if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment>, ...noTour };
     const fragment = classifyFragment(getHash());
     // A shared design waits for async decoding; show a blank read-only placeholder meanwhile.
     const design = fragment.kind === "design" ? newDesign() : pickSaved(storeAll);
-    return { design, fragment };
+    // The tutorial offer is decided here, before startup writes anything; this reads only.
+    const tour = fragment.kind === "design" ? null : readTutorial();
+    const resume = !!tour && tour.running !== undefined && tour.running === design.id;
+    return { design, fragment, offer: !!tour && !resume && !tour.answer, resume };
   });
   // The merged store, so saving checks the same copy the app reads (A84).
   const d = useDesign(boot.design, { store: storeAll, readOnly: boot.fragment.kind === "design" });
@@ -334,6 +342,14 @@ export default function App({
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
 
   const [currency, setCurrency] = useCurrency();
+  const tour = useTutorial({
+    boot,
+    design: d.design,
+    warnings,
+    readOnly: d.readOnly,
+    startDesign: (name) => openNewDesign(storeAll, name, (x) => openDesign(x)),
+    designNames: () => storeAll.listDesigns().map((s) => s.name),
+  });
 
   return (
     <div className="app">
@@ -357,6 +373,7 @@ export default function App({
         partsRef={partsBtn}
         onOpenDesigns={() => setDesignsOpen(true)}
         onShare={() => void share()}
+        onTutorial={tour.help}
         designsRef={designsBtn}
         zoom={zoom.value}
         zoomSource={zoom.source}
@@ -453,6 +470,14 @@ export default function App({
           />
         </main>
       </div>
+      <TutorialCard
+        view={tour.view}
+        onStart={tour.start}
+        onNoThanks={tour.noThanks}
+        onSkip={tour.skip}
+        onNext={tour.next}
+        onFinish={tour.finish}
+      />
     </div>
   );
 }
