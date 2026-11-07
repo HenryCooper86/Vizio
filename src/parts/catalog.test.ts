@@ -4201,3 +4201,23 @@ describe("remaining parts and cables store data", () => {
     expect(v("usb-c-lead")).toBe(0);
   });
 });
+
+describe("searching in Chinese", () => {
+  const ids = (q: string) => searchParts(q, "zh").map((p) => p.id);
+
+  it("finds parts by their Chinese description and category", () => {
+    expect(ids("舵机")).toEqual(expect.arrayContaining(["sg90", "mg996r", "sts3215"]));
+    expect(ids("超声波")).toContain("hc-sr04");
+    expect(ids("电机")).toEqual(expect.arrayContaining(["tt-gear-motor", "sg90", "mg996r", "sts3215"]));
+  });
+
+  it("still finds parts by their printed names and English keywords", () => {
+    expect(ids("lidar")).toEqual(["ld19-lidar"]);
+    expect(ids("sg90")).toContain("sg90");
+  });
+
+  it("English search does not read the Chinese text", () => {
+    expect(searchParts("舵机")).toEqual([]);
+    expect(searchParts("舵机", "en")).toEqual([]);
+  });
+});

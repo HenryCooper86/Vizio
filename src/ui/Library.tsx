@@ -32,11 +32,11 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
     else heading.current?.focus();
   }, [open]);
   const groups = useMemo(() => {
-    const parts: PartDef[] = query.trim() ? searchParts(query) : CATALOG;
+    const parts: PartDef[] = query.trim() ? searchParts(query, lang) : CATALOG;
     return CATEGORY_ORDER.map((c) => ({ category: c, parts: parts.filter((p) => p.category === c) })).filter(
       (g) => g.parts.length,
     );
-  }, [query]);
+  }, [query, lang]);
 
   return (
     <aside

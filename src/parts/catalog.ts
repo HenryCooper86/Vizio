@@ -36,6 +36,8 @@ import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
 import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
+import type { Lang } from "../i18n/lang";
+import { categoryLabel, partText } from "../i18n/partText";
 import type { PartDef } from "./types";
 
 // In library order: boards, motors, drivers, sensors, power, helpers.
@@ -98,11 +100,16 @@ export function allParts(): PartDef[] {
   return [...(testParts ?? []), ...CATALOG];
 }
 
-/** Parts whose name or a keyword contains every word of the query, ignoring case. */
-export function searchParts(query: string): PartDef[] {
+/**
+ * Parts whose name or a keyword contains every word of the query, ignoring
+ * case. In Chinese the part's Chinese description and category count too, so
+ * 舵机 finds the servos.
+ */
+export function searchParts(query: string, lang: Lang = "en"): PartDef[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   return CATALOG.filter((part) => {
-    const haystack = [part.name, ...part.keywords].map((s) => s.toLowerCase());
+    const zh = lang === "zh" ? [partText("zh", part.id).description, categoryLabel("zh", part.category)] : [];
+    const haystack = [part.name, ...part.keywords, ...zh].map((s) => s.toLowerCase());
     return words.every((w) => haystack.some((h) => h.includes(w)));
   });
 }
