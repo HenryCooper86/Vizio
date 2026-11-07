@@ -3,7 +3,7 @@
 // anything is uncertain the wire is left out of the map and stays still, since
 // a wrong direction misleads as badly as wrong pin data.
 
-import type { Design } from "../design/types";
+import type { Design, Wire } from "../design/types";
 import { getPart } from "../parts/catalog";
 import type { PinKind } from "../parts/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
@@ -23,6 +23,21 @@ const STILL_NET_KINDS = new Set<PinKind>([
   "motor-in",
 ]);
 const POWER_KINDS = new Set<PinKind>(["power-out", "power-rail", "power-in"]);
+
+// I²C lines are two-way, but a part's SDA/SCL are typed `input` (for the
+// level and capability checks), so the io → input rule would make the board
+// pin their driver. Any sign of an I²C line keeps the net still: a part's
+// pull-up, a need for an I²C pin, or an I²C label (the GY-521's aux XDA/XCL
+// carry no other flag).
+const I2C_NEEDS = new Set(["i2c-sda", "i2c-scl"]);
+const I2C_LABELS = new Set(["SDA", "SCL", "XDA", "XCL"]);
+function isI2c(p: NetPin): boolean {
+  return (
+    p.def.pullUp === true ||
+    (p.def.needs ?? []).some((c) => I2C_NEEDS.has(c)) ||
+    I2C_LABELS.has(p.def.label)
+  );
+}
 
 /** The pins of one part, if every pin given belongs to the same part. */
 function onePart(pins: NetPin[]): NetPin[] | undefined {
@@ -53,20 +68,23 @@ function starts(net: Net, sources: NetPin[] | undefined): NetPin[] | undefined {
  * each) and its parts' tie groups (no hop: tied pins are one conductor).
  */
 function distances(
-  d: Design,
   net: Net,
+  wires: Wire[],
   start: NetPin[],
-  wireIds: Set<string>,
 ): Map<string, number> {
   const inNet = new Set(net.pins.map((p) => pinKey(p.ref)));
   const edges = new Map<string, { to: string; w: number }[]>();
+  const add = (from: string, to: string, w: number) => {
+    const list = edges.get(from);
+    if (list) list.push({ to, w });
+    else edges.set(from, [{ to, w }]);
+  };
   const link = (a: string, b: string, w: number) => {
     if (!inNet.has(a) || !inNet.has(b)) return;
-    edges.set(a, [...(edges.get(a) ?? []), { to: b, w }]);
-    edges.set(b, [...(edges.get(b) ?? []), { to: a, w }]);
+    add(a, b, w);
+    add(b, a, w);
   };
-  for (const wire of d.wires)
-    if (wireIds.has(wire.id)) link(pinKey(wire.a), pinKey(wire.b), 1);
+  for (const wire of wires) link(pinKey(wire.a), pinKey(wire.b), 1);
   const parts = new Map(net.pins.map((p) => [p.ref.part, p.partType]));
   for (const [part, type] of parts)
     for (const group of getPart(type)?.ties ?? []) {
@@ -107,28 +125,30 @@ function compute(d: Design): Map<string, Flow> {
   for (const net of nets) {
     // A cable's lines can't be followed wire by wire.
     if (net.wireIds.some((id) => cableIds.has(id))) continue;
-    if (net.pins.some((p) => STILL_NET_KINDS.has(p.def.kind))) continue;
+    if (net.pins.some((p) => STILL_NET_KINDS.has(p.def.kind) || isI2c(p)))
+      continue;
     const start = starts(net, netVolts.get(net.id)?.sources);
     if (!start) continue;
-    const wireIds = new Set(net.wireIds);
-    const dist = distances(d, net, start, wireIds);
-    for (const id of wireIds) {
-      const w = wireById.get(id);
-      const da = w && dist.get(pinKey(w.a));
-      const db = w && dist.get(pinKey(w.b));
+    // With no cable on the net, every id in wireIds is a wire.
+    const wires = net.wireIds.map((id) => wireById.get(id)!);
+    const dist = distances(net, wires, start);
+    for (const w of wires) {
+      const da = dist.get(pinKey(w.a));
+      const db = dist.get(pinKey(w.b));
       if (da === undefined || db === undefined || da === db) continue;
-      out.set(id, da < db ? "forward" : "backward");
+      out.set(w.id, da < db ? "forward" : "backward");
     }
   }
   return out;
 }
 
-// Designs are immutable, so the object is the cache key.
+// Designs are immutable, so the object is the cache key. Keyed on the design
+// object alone: a test that swaps test parts must build a fresh design.
 const cache = new WeakMap<Design, Map<string, Flow>>();
 
 /**
  * Wire id → which way the wire's power or one-way signal runs. Wires left
- * out stay still: ground, motor and level-shifter wires, two-way or
+ * out stay still: ground, motor, level-shifter and I²C wires, two-way or
  * multi-driver signals, nets with two source parts or a cable, and wires
  * whose ends are equally far from the source (a loop). Cables are never in
  * the map.

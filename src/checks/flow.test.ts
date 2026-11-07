@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
+import { RULE_FIXTURES } from "../i18n/checks/fixtures";
 import { wireFlow } from "./flow";
 import { setTestParts } from "../parts/catalog";
 import type { PartDef, PinDef } from "../parts/types";
@@ -177,6 +178,46 @@ describe("wireFlow: signals", () => {
     expect(flow.get(w1)).toBe("forward");
     expect(flow.has(w2)).toBe(false);
     expect(flow.get(w3)).toBe("backward");
+  });
+
+  it("Uno A4/A5 to an MPU-6050's SDA/SCL stay still", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const imu = b.add("mpu6050-gy521");
+    const sda = b.wire([uno, "a4"], [imu, "sda"]);
+    const scl = b.wire([uno, "a5"], [imu, "scl"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(sda)).toBe(false);
+    expect(flow.has(scl)).toBe(false);
+  });
+
+  it("ESP32 GPIO21/22 to an MPU-6050's SDA/SCL stay still", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const imu = b.add("mpu6050-gy521");
+    const sda = b.wire([esp, "gpio21"], [imu, "sda"]);
+    const scl = b.wire([esp, "gpio22"], [imu, "scl"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(sda)).toBe(false);
+    expect(flow.has(scl)).toBe(false);
+  });
+
+  it("a board pin to an MPU-6050's aux XDA/XCL stays still", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const imu = b.add("mpu6050-gy521");
+    const xda = b.wire([uno, "d2"], [imu, "xda"]);
+    const xcl = b.wire([uno, "d3"], [imu, "xcl"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(xda)).toBe(false);
+    expect(flow.has(xcl)).toBe(false);
+  });
+
+  it("the rule fixture with an IMU's SDA on a non-I²C pin has no entry", () => {
+    const fx = RULE_FIXTURES.find(
+      (f) => f.name === "an IMU's SDA on a pin that isn't I²C",
+    )!;
+    expect(wireFlow(fx.build()).size).toBe(0);
   });
 
   it("a level shifter's channel wires stay still on both sides", () => {
