@@ -48,6 +48,7 @@ Warnings appear live and explain the problem, why it matters and how to fix it. 
 - **Unfinished:** a part is missing power, ground, a needed signal or a cable.
 - **Wrong pin capability:** for example a servo signal on a pin without PWM.
 - **Plug doesn't fit:** a cable between sockets that take different plugs, between two power inputs, or to an accessory its maker lists for other boards only.
+- **Short battery runtime:** a to-finish note when a battery lasts under 30 minutes at typical draw, the same figure the Power tab marks with a warning sign.
 
 A short hands-on tutorial (offered on first launch, and any time from the Tutorial button in the top bar) walks you through wiring an Arduino Uno to an HC-SR04, pointing at each part and pin as you go.
 
@@ -55,7 +56,7 @@ These catch common mistakes. They are not a guarantee that a design is safe, so 
 
 ## Power budget
 
-The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Boards powered from USB or their own adapter show what they draw but no "can give", since that supply is outside the design. Figures marked * are estimates. The power budget never adds warnings; the checks above are the only source of those.
+The Power tab shows, for each battery or power supply, what every part on it draws (typical and peak), what the supply can give and, for a battery, about how long it lasts. Set the battery's capacity in its settings. Runtime assumes everything runs all the time, so it errs short. Boards powered from USB or their own adapter show what they draw but no "can give", since that supply is outside the design. Figures marked * are estimates. The tab only marks a runtime under 30 minutes; the checks above are the only source of warnings.
 
 ## Prices and buying
 

@@ -2,6 +2,8 @@
 // current, what the supply can give and how long a battery lasts.
 
 import { useId, useMemo } from "react";
+import { analyzePower, buildNets } from "../checks/nets";
+import { SHORT_RUNTIME_MIN, shortRuntimeBlocks } from "../checks/rules/shortRuntime";
 import { ma } from "../checks/rules/shared";
 import type { Design } from "../design/types";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -16,6 +18,7 @@ import {
   powerLoop,
   powerShared,
   runtimeLine,
+  shortRuntimeMark,
   star,
   typicalOver,
   typicalOverLine,
@@ -32,7 +35,7 @@ function Star({ on }: { on: boolean }) {
   ) : null;
 }
 
-function Block({ block }: { block: SupplyBlock }) {
+function Block({ block, short }: { block: SupplyBlock; short: boolean }) {
   const ui = useUi();
   const { lang } = useLang();
   const battery = block.capacityMah !== undefined;
@@ -76,7 +79,17 @@ function Block({ block }: { block: SupplyBlock }) {
         <p className="power-line">{canGiveLine(block, lang)}</p>
       )}
       {battery && block.runtimeMin !== undefined && (
-        <p className="power-line">{runtimeLine(block, lang)}</p>
+        <p className={short ? "power-line power-warn" : "power-line"}>
+          {runtimeLine(block, lang)}
+          {short && (
+            <>
+              {" "}
+              <span role="img" aria-label={shortRuntimeMark(SHORT_RUNTIME_MIN, lang)}>
+                {"\u26A0"}
+              </span>
+            </>
+          )}
+        </p>
       )}
       {typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block, lang)}</p>}
       {block.overPeak && <p className="power-line power-warn">{overPeakLine(block, lang)}</p>}
@@ -90,12 +103,18 @@ function Block({ block }: { block: SupplyBlock }) {
 export function PowerBudget({ design }: { design: Design }) {
   const { lang } = useLang();
   const blocks = useMemo(() => powerBudget(design, lang), [design, lang]);
+  // The same blocks rule 10 warns about, so the mark and the note agree.
+  const short = useMemo(() => {
+    const nets = buildNets(design);
+    const ctx = { design, nets, power: analyzePower(design, nets), lang };
+    return new Set(shortRuntimeBlocks(ctx, blocks));
+  }, [design, blocks, lang]);
   if (blocks.length === 0)
     return <p className="panel-empty">{powerEmptyDesign(lang)}</p>;
   return (
     <div className="power-view">
       {blocks.map((b) => (
-        <Block key={b.supplies.join("+")} block={b} />
+        <Block key={b.supplies.join("+")} block={b} short={short.has(b)} />
       ))}
     </div>
   );

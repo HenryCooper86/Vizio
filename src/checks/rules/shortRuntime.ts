@@ -10,16 +10,20 @@
 import { pick } from "../../i18n/lang";
 import { shortRuntimeMessages } from "../../i18n/checks/shortRuntime";
 import { getPart } from "../../parts/catalog";
-import { powerBudget } from "../../tables/powerBudget";
-import type { Rule, Warning } from "../types";
+import { powerBudget, type SupplyBlock } from "../../tables/powerBudget";
+import type { Rule, RuleContext, Warning } from "../types";
 import { partName, warningId } from "./shared";
 import { tooMuchCurrent } from "./tooMuchCurrent";
 
 /** A battery lasting less than this many (rounded) minutes gets a note. */
 export const SHORT_RUNTIME_MIN = 30;
 
-export const shortRuntime: Rule = (ctx) => {
-  const blocks = powerBudget(ctx.design, ctx.lang).filter(
+/**
+ * The blocks that get the note, from the Power tab's own blocks. The tab uses
+ * this too, so its mark appears exactly when the note does.
+ */
+export function shortRuntimeBlocks(ctx: RuleContext, all: SupplyBlock[]): SupplyBlock[] {
+  const short = all.filter(
     (b) =>
       !b.shared &&
       b.capacityMah !== undefined &&
@@ -27,14 +31,21 @@ export const shortRuntime: Rule = (ctx) => {
       b.runtimeMin !== undefined &&
       b.runtimeMin < SHORT_RUNTIME_MIN,
   );
+  if (!short.length) return [];
+  const overloaded = new Set(tooMuchCurrent(ctx).flatMap((w) => w.parts));
+  return short.filter(
+    (b) => !overloaded.has(b.supplies[0]) && !b.loads.some((l) => overloaded.has(l.part)),
+  );
+}
+
+export const shortRuntime: Rule = (ctx) => {
+  const blocks = shortRuntimeBlocks(ctx, powerBudget(ctx.design, ctx.lang));
   if (!blocks.length) return [];
 
-  const overloaded = new Set(tooMuchCurrent(ctx).flatMap((w) => w.parts));
   const m = pick(shortRuntimeMessages, ctx.lang);
   const out: Warning[] = [];
   for (const b of blocks) {
     const id = b.supplies[0];
-    if (overloaded.has(id) || b.loads.some((l) => overloaded.has(l.part))) continue;
     const placed = ctx.design.parts.find((p) => p.id === id);
     const hasCapacity = Boolean(
       placed && getPart(placed.type)?.settings?.some((s) => s.id === "capacityMah"),

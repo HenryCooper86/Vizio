@@ -38,6 +38,8 @@ export interface TablesMessages {
   typicalOver(pack: boolean): string;
   runtimeLine(runtime: string, capacityMah: number, usablePct: number): string;
   overPeak(pack: boolean): string;
+  /** The Power tab's mark beside a runtime under half an hour (accessible label). */
+  shortRuntimeMark(minutes: number): string;
 }
 
 /** 220 → "about 3 h 40 min". */
@@ -71,6 +73,7 @@ const en: TablesMessages = {
   typicalOver: (pack) => `Even at typical draw this needs more than the ${pack ? "pack" : "supply"} gives.`,
   runtimeLine: (runtime, capacityMah, usablePct) =>
     `Runs ${runtime} at typical draw (${ma(capacityMah)} mAh, ${usablePct}% usable).`,
+  shortRuntimeMark: (minutes) => `Runs out in under ${minutes} minutes`,
   overPeak: (pack) =>
     `If everything starts or stalls at once, this can need more than the ${pack ? "pack" : "supply"} gives, which can reset the board.`,
 };
@@ -105,6 +108,7 @@ const zh: TablesMessages = {
   typicalOver: (pack) => `即使按典型电流计算，所需电流也超过了${supplyZh(pack)}能提供的电流。`,
   runtimeLine: (runtime, capacityMah, usablePct) =>
     cn`按典型电流可运行${runtime}（${ma(capacityMah)} mAh，可用 ${usablePct}%）。`,
+  shortRuntimeMark: (minutes) => `不到 ${minutes} 分钟就会耗尽`,
   overPeak: (pack) => `如果所有元件同时启动或堵转，所需电流可能超过${supplyZh(pack)}能提供的电流，这可能导致主板重启。`,
 };
 

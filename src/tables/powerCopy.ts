@@ -36,3 +36,5 @@ export const runtimeLine = (b: SupplyBlock, lang: Lang = "en") =>
   t(lang).runtimeLine(t(lang).runtime(b.runtimeMin!), b.capacityMah!, b.usablePct!);
 
 export const overPeakLine = (b: SupplyBlock, lang: Lang = "en") => t(lang).overPeak(b.capacityMah !== undefined);
+
+export const shortRuntimeMark = (minutes: number, lang: Lang = "en") => t(lang).shortRuntimeMark(minutes);

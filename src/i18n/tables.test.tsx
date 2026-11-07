@@ -102,6 +102,7 @@ const cases: Cases<typeof tablesMessages.zh> = {
   typicalOver: [[true], [false]],
   runtimeLine: [["约 3 小时 40 分钟", 2000, 80]],
   overPeak: [[true], [false]],
+  shortRuntimeMark: [[30]],
 };
 
 checkModule("tables", tablesMessages.en, tablesMessages.zh, cases);
