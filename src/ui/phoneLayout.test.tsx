@@ -261,3 +261,16 @@ describe("part card", () => {
     expect(card).toHaveTextContent(getPart("hc-sr04")!.description);
   });
 });
+
+describe("phone top bar styles", () => {
+  it("keeps one row and opens menus from the bar (best effort: jsdom has no layout)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/styles.css", "utf8");
+    const phone = css.slice(css.indexOf("@media (max-width: 480px)"));
+    expect(phone).toMatch(/\.topbar:not\([^)]*\)[^{]*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(phone).toMatch(/\.design-name\s*\{[^}]*flex:\s*1 1 96px;[^}]*min-width:\s*96px/);
+    const narrow = css.slice(css.indexOf("@media (max-width: 759px)"), css.indexOf("@media (max-width: 480px)"));
+    expect(narrow).toMatch(/\.export-menu\s*\{\s*position:\s*static/);
+    expect(narrow).toMatch(/\.export-list\s*\{[^}]*right:\s*8px/);
+  });
+});

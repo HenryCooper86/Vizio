@@ -397,7 +397,10 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .topbar-group { padding: 0; border: 0; gap: 0; }
   .topbar-actions { margin-left: 0; }
   .save-compact { margin: 0 2px; }
-  .export-list { min-width: 200px; }
+  /* Menus hang from the bar itself, so they open inside the screen. */
+  .topbar { position: relative; }
+  .export-menu { position: static; }
+  .export-list { right: 8px; top: 100%; min-width: 200px; max-width: calc(100vw - 16px); }
 
   /* The selection card becomes a sheet along the bottom of the diagram. */
   .selection-card {
@@ -411,7 +414,13 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 @media (max-width: 480px) {
   .library { width: 100vw; }
-  .design-name { min-width: 96px; }
+  /* Stay on one row: only the name gives way, the buttons keep their size. */
+  .topbar { gap: 2px; padding: 6px 4px; }
+  /* (A conflict notice needs its own row, so it keeps the bar wrapping.) */
+  .topbar:not(:has(> .conflict-actions)) { flex-wrap: nowrap; }
+  .topbar > *, .topbar-group > *, .export-menu { flex-shrink: 0; }
+  .topbar .design-name { flex: 1 1 96px; min-width: 96px; }
+  .save-compact { margin: 0; }
   .parts-toggle span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
