@@ -487,6 +487,16 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .tutorial-close + .tutorial-body { padding-right: 28px; }
 .tutorial-card.is-behind { z-index: 15; }
 .tutorial-card.is-docked { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: var(--r-surface) var(--r-surface) 0 0; }
+/* Compact (docked on a short screen): the step line, the title and the fold button share one row. */
+.tutorial-head { display: flex; align-items: center; gap: 4px 8px; }
+.tutorial-head > * { margin: 0; }
+.tutorial-head .tutorial-step { flex: none; white-space: nowrap; }
+.tutorial-head .tutorial-title { flex: 1 1 auto; min-width: 0; }
+.tutorial-head .tutorial-fold { flex: none; margin-left: auto; padding: 0; }
+.tutorial-head .tutorial-skip { flex: none; white-space: nowrap; }
+/* Folded, it is one row: a long title gives way. */
+.tutorial-card.is-folded { padding-block: 6px; }
+.tutorial-card.is-folded .tutorial-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 759px) {
   .tutorial-card { left: 0; right: 0; bottom: 0; width: auto; }
 }

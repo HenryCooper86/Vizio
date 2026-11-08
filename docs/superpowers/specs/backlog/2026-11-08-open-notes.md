@@ -2,10 +2,6 @@
 
 The Chinese wording suggestions from the cleanup review were applied on 2026-11-08 without a native speaker. The README sentence ("The Chinese was written without native review, so corrections are welcome.") still stands.
 
-## Small phones
-
-On 390x667 phones the tutorial's wiring-step cards are tall enough to cover the Uno pins. Found while building the cleanup round's phone e2e, which wires at 844 px height to avoid it. Not fixed; needs its own look.
-
 ## Rule candidates from the new parts
 
 Found in the new-parts round's final review. None is detected today (R72).

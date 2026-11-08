@@ -219,6 +219,95 @@ for (const [code, L] of Object.entries(LANGS)) {
   });
 }
 
+// A short phone: the docked card folds wiring steps after the first, and the
+// view frames each step's pins above it, clear of every overlay.
+test.describe("phone tutorial on a short screen", () => {
+  test.use({ viewport: { width: 390, height: 667 } });
+
+  test("frames every wiring step's pins above a compact card, and wires them by touch", async ({ page }) => {
+    const card = page.locator('section[aria-label="Tutorial"]');
+    const ringed = () =>
+      page.locator("[data-tour-pin]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+    // The pins the card framed last: the step's first pin and as many of the rest as fit.
+    const framed = async () => ((await card.getAttribute("data-framed")) ?? "").split(" ").filter(Boolean);
+    // Each framed pin is uncovered, inside the diagram, and at least 16 px above the card.
+    const clear = async (pin: string) => {
+      // Nothing covers the pin: what is at its circle's centre is part of the pin itself.
+      const mine = await page.locator(`[data-pin="${pin}"] circle`).first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!hit && hit.closest("[data-pin]") === el.closest("[data-pin]");
+      });
+      if (!mine) return `${pin} is covered`;
+      const c = await page.locator(`[data-pin="${pin}"] circle`).first().boundingBox();
+      const area = await page.locator("section.diagram").boundingBox();
+      const box = await card.boundingBox();
+      if (!c || !area || !box) return `${pin}: no box`;
+      if (c.x < area.x || c.y < area.y || c.x + c.width > area.x + area.width || c.y + c.height > area.y + area.height)
+        return `${pin} is outside the diagram`;
+      if (c.y + c.height > box.y - 16) return `${pin} is within 16 px of the card`;
+      return "ok";
+    };
+    const framedClear = async (pins: string[]) => {
+      await expect.poll(async () => (await ringed()).sort()).toEqual([...pins].sort());
+      // The framing for these pins has run: it names the step's first pin, and only these pins.
+      await expect
+        .poll(async () => {
+          const f = await framed();
+          return f.length > 0 && f[0] === pins[0] && f.every((id) => pins.includes(id));
+        })
+        .toBe(true);
+      for (const pin of await framed()) await expect.poll(() => clear(pin)).toBe("ok");
+      const box = await card.boundingBox();
+      expect(box!.height).toBeLessThanOrEqual(0.4 * 667);
+    };
+
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await card.getByRole("button", { name: "Start" }).tap();
+    await expect(card).toContainText("Step 1 of 6");
+    await addPartFromDrawer(page, "arduino-uno-r3");
+    await expect(card).toContainText("Step 2 of 6");
+    await addPartFromDrawer(page, "hc-sr04");
+    await expect(card).toContainText("Step 3 of 6");
+    const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
+    const [uno, sensor] = ids;
+
+    // The first wiring step opens expanded, so the maker reads how wiring works once.
+    await expect(card.getByRole("button", { name: "Hide step" })).toHaveAttribute("aria-expanded", "true");
+    await framedClear([`${sensor}:vcc`, `${uno}:5v`]);
+    await tapPin(page, `${sensor}:vcc`, "first", "VCC");
+    await tapPin(page, `${uno}:5v`, "second");
+    await expect(page.locator("[data-wire]")).toHaveCount(1);
+    await expect(card).toContainText("Step 4 of 6");
+
+    // Later wiring steps open folded.
+    await expect(card.getByRole("button", { name: "Show step" })).toHaveAttribute("aria-expanded", "false");
+    await framedClear([`${sensor}:trig`, `${uno}:d9`, `${sensor}:echo`, `${uno}:d10`]);
+    await tapPin(page, `${sensor}:trig`, "first", "Trig");
+    await tapPin(page, `${uno}:d9`, "second");
+    await expect(page.locator("[data-wire]")).toHaveCount(2);
+    await framedClear([`${sensor}:echo`, `${uno}:d10`]);
+    await tapPin(page, `${sensor}:echo`, "first", "Echo");
+    await tapPin(page, `${uno}:d10`, "second");
+    await expect(page.locator("[data-wire]")).toHaveCount(3);
+    await expect(card).toContainText("Step 5 of 6");
+
+    const unoGround = (await ringed()).find((id) => id.startsWith(`${uno}:`));
+    if (!unoGround) throw new Error("step 5 rings no Uno ground pin");
+    await framedClear([`${sensor}:gnd`, unoGround]);
+    await tapPin(page, `${sensor}:gnd`, "first", "GND");
+    await tapPin(page, unoGround, "second");
+    await expect(page.locator("[data-wire]")).toHaveCount(4);
+    await expect(page.locator(".warn-badge")).toContainText("No problems");
+
+    await card.getByRole("button", { name: "Next" }).tap();
+    await card.getByRole("button", { name: "Finish" }).tap();
+    await expect(card).toHaveCount(0);
+  });
+});
+
 test("phone: Show flow from More animates wires", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
@@ -304,6 +393,7 @@ test("phone: Power a board from a battery, through the Powered by USB step by to
 
 test("phone: a held Powered by USB step keeps its checkbox and the warning badge clear on a short screen", async ({ page }) => {
   const card = page.locator('section[aria-label="Tutorial"]');
+  await page.setViewportSize({ width: 390, height: 667 });
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await dismissOffer(page);
@@ -326,9 +416,6 @@ test("phone: a held Powered by USB step keeps its checkbox and the warning badge
   // A sensor left unwired keeps a warning up once USB is off, which holds the step.
   await addPartFromDrawer(page, "hc-sr04");
   await expect(card).toContainText("Step 3 of 4");
-  // The wiring steps' tall cards leave the pins hidden on a screen this short, so the
-  // screen shrinks only now, for the setting step.
-  await page.setViewportSize({ width: 390, height: 667 });
   await expect.poll(() => uncovered(page, `[data-part="${uno}"]`)).toBe(true);
   await page.locator(`[data-part="${uno}"]`).tap();
   await expect(page.locator(".selection-card")).toBeVisible();

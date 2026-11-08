@@ -70,6 +70,8 @@ export type DiagramProps = {
   controls?: Ref<DiagramControls>;
   /** Reports the zoom level whenever it changes (1 = 100%), and what changed it. */
   onZoomChange?(zoom: number, source: ZoomSource): void;
+  /** The maker panned or zoomed the view by hand (a drag, the wheel, a pinch, a tap that zoomed in). */
+  onUserMove?(): void;
   /** Pins the tutorial points at; each gets a ring that follows pan and zoom. */
   tourPins?: PinRef[];
   /** Show which way power and one-way signals run (on screen only). */
@@ -91,6 +93,11 @@ export type DiagramControls = {
   fit(): void;
   /** Moves the view by this many screen pixels; zoom stays. */
   panBy(dx: number, dy: number): void;
+  /**
+   * Zooms by `factor` about `about` (a point in the window, such as the middle
+   * of the room left above the tutorial card), then pans by (dx, dy) screen pixels.
+   */
+  frame(dx: number, dy: number, factor: number, about: Point): void;
   /** Drop a wire or cable waiting for its second tap, and its hint. One started from the keyboard stays. */
   cancelPending(): void;
 };
@@ -278,6 +285,7 @@ export function Diagram(props: DiagramProps) {
       if (gesture.current) return;
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)), "wheel");
+      propsRef.current.onUserMove?.();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -418,7 +426,10 @@ export function Diagram(props: DiagramProps) {
   const drag = (g: Exclude<Gesture, { kind: "pinch" }>, e: ReactPointerEvent<SVGSVGElement>) => {
     const p = local(e);
     if (!g.moved && !far(p, g.start, e.pointerType === "touch" ? TOUCH_SLOP : DRAG_THRESHOLD)) return;
-    if (!g.moved && g.kind === "pan") setPanning(true);
+    if (!g.moved && g.kind === "pan") {
+      setPanning(true);
+      propsRef.current.onUserMove?.();
+    }
     if (!g.moved && g.kind === "move") setDragging(true);
     g.moved = true;
     if (g.kind === "pan") {
@@ -557,7 +568,10 @@ export function Diagram(props: DiagramProps) {
     if (!g || !ownedBy(g, e.pointerId)) return;
     if (g.kind !== "pinch") return drag(g, e);
     const [a, b] = g.ids.map((id) => fingers.get(id));
-    if (a && b) setView(pinchView(g.view, g.start, [a, b]), "wheel");
+    if (a && b) {
+      setView(pinchView(g.view, g.start, [a, b]), "wheel");
+      props.onUserMove?.();
+    }
   };
 
   const onTouchUp = (e: ReactPointerEvent<SVGSVGElement>) => {
@@ -605,6 +619,7 @@ export function Diagram(props: DiagramProps) {
         const zoomed = zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2);
         if (zoomed === viewRef.current) return say(ui.diagram.cantTell);
         setView(zoomed);
+        props.onUserMove?.();
         return say(ui.diagram.ambiguous);
       }
       if (pick.kind === "pick") t = { kind: "end", end: pick.item.end };
@@ -774,9 +789,13 @@ export function Diagram(props: DiagramProps) {
       },
       fit: () => fit(),
       panBy: (dx, dy) => setView(panBy(viewRef.current, dx, dy)),
+      frame: (dx, dy, factor, about) => {
+        const zoomed = zoomAt(viewRef.current, local({ clientX: about.x, clientY: about.y }), factor);
+        setView(panBy(zoomed, dx, dy));
+      },
       cancelPending,
     }),
-    [zoomBy, fit, setView, size, cancelPending],
+    [zoomBy, fit, setView, size, local, cancelPending],
   );
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);

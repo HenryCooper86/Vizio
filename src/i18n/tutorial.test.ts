@@ -46,6 +46,8 @@ const cases: Cases<typeof tutorialMessages.zh> = {
   pinsBody: "text",
   doneTitle: "text",
   doneBody: "text",
+  showStep: "text",
+  hideStep: "text",
 };
 
 checkModule("tutorial", tutorialMessages.en, tutorialMessages.zh, cases, ["Vizio"]);

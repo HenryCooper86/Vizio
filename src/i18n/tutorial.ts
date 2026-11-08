@@ -40,6 +40,9 @@ export interface TutorialMessages {
   pinsBody: string;
   doneTitle: string;
   doneBody: string;
+  /** The docked card on a short phone: the button that opens and closes the step's text. */
+  showStep: string;
+  hideStep: string;
 }
 
 const EVERY_WARNING = "Every warning says what's wrong, why, and how to fix it. Do the fix.";
@@ -70,6 +73,8 @@ const en: TutorialMessages = {
   pinsBody: "No warnings. The Pin table is your wiring as a list to follow at the bench.",
   doneTitle: "That's it",
   doneBody: "Next: Export a parts list, Share a read-only link, or open the example car from Designs.",
+  showStep: "Show step",
+  hideStep: "Hide step",
 };
 
 // Button names as the Chinese interface shows them, in quotes.
@@ -111,6 +116,8 @@ const zh: TutorialMessages = {
   pinsBody: `没有警告了。${BTN.pinTable}把你的接线列成一张清单，方便你在工作台上照着连接。`,
   doneTitle: "完成了",
   doneBody: `接下来：用${BTN.export}导出元件清单，用${BTN.share}生成只读链接，或在${BTN.designs}里打开示例小车。`,
+  showStep: "展开步骤",
+  hideStep: "收起步骤",
 };
 
 export const tutorialMessages: Record<Lang, TutorialMessages> = { en, zh };

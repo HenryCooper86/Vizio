@@ -30,6 +30,8 @@ export type TourState = {
   total: number;
   targets: TourTarget[];
   wrongWire: WrongWire | null;
+  /** The tutorial's first wiring step: a short phone opens its card expanded, later wiring steps collapsed. */
+  firstWire?: boolean;
 };
 export type TourCopy = { title: string; body: string; hint: string | null };
 
@@ -108,6 +110,7 @@ export function stepState(
       total,
       targets,
       wrongWire,
+      firstWire: i !== null && s?.kind === "wire" && def.steps.findIndex((x) => x.kind === "wire") === i,
     };
   };
   // Next is offered only on the panel step, so every step before it is met.

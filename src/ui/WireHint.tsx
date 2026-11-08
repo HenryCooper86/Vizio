@@ -19,7 +19,7 @@ type Props = {
 export function WireHint({ text, note, onDetails, waiting, onCancel }: Props) {
   const t = useUi().hint;
   return (
-    <div className="wire-hint" data-wire-hint="">
+    <div className="wire-hint" data-wire-hint="" data-waiting={waiting}>
       <div className="wire-hint-text">
         <p>{text}</p>
         {note && <p className="wire-hint-note">{note}</p>}

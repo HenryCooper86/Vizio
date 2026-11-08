@@ -218,7 +218,7 @@ describe("tutorial card", () => {
       error: null,
       focusToken: 0,
     };
-    const props = { onStart() {}, onNoThanks() {}, onSkip() {}, onNext() {}, onFinish() {}, drawerOpen: false, libraryShown: true, onFit() {}, onPan() {} };
+    const props = { onStart() {}, onNoThanks() {}, onSkip() {}, onNext() {}, onFinish() {}, drawerOpen: false, libraryShown: true, onFit() {}, onFrame() {} };
     const { rerender } = render(<TutorialCard view={view} {...props} />);
     const card = screen.getByRole("region", { name: "Tutorial" });
     expect(card.style.left).toBe(""); // panel closed: its usual corner
