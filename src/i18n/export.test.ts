@@ -148,7 +148,7 @@ describe("summary in Chinese", () => {
         const en = summaryHtml(d, currency);
         const zh = summaryHtml(d, currency, "zh");
         expect(zh).toContain('<html lang="zh-CN">');
-        expect(zh).toContain(`<title>${d.name} - 接线摘要</title>`);
+        expect(zh).toContain(`<title>${d.name}：接线摘要</title>`);
         expect(figures(summaryText(zh))).toEqual(figures(summaryText(en)));
         noEnglish(summaryText(zh), `${name} ${currency}`);
       }

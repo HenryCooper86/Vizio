@@ -67,7 +67,7 @@ const zh: ExportMessages = {
   csvFrom: "起点",
   csvTo: "终点",
   csvType: "类型",
-  summaryTitle: (name) => `${name} - 接线摘要`,
+  summaryTitle: (name) => `${name}：接线摘要`,
   lineTotal: "小计（约）",
   noBoards: "这个设计里没有主板。",
   problem: "问题：",

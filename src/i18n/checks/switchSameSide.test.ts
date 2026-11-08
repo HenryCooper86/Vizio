@@ -22,7 +22,7 @@ describe("switch-same-side in Chinese", () => {
 
   it("names the part and the legs, and the other side", () => {
     const z = switchSameSideMessages.zh;
-    expect(z.what(BTN, ["1", "2"])).toContain("Push button (6x6 mm) 上的两根导线");
+    expect(z.what(BTN, ["1", "2"])).toContain("Push button (6x6 mm) 上的两条导线");
     expect(z.fix(["3", "4"])).toContain("3 或 4");
   });
 

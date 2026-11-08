@@ -7,6 +7,9 @@ The same English term always gets the same Chinese term.
 | pin | 引脚 |
 | wire (noun) | 导线 |
 | wire (verb), connect | 连接 |
+| wire (measure word) | 条 (这条导线, 每条导线, 两条导线) |
+| remove (a wire) | 删除 |
+| reset (a board) | 复位 |
 | cable | 线缆 |
 | port | 接口 |
 | board | 主板 |
@@ -60,6 +63,9 @@ Part text (`parts.zh.ts`) also keeps these:
 
 ## Wording rules
 
+- UI ellipsis: … (a single character, as in 正在保存…), not ……. Message text elsewhere uses normal Chinese punctuation.
+- FAKRA connector codes are written C 型 (FAKRA（C 型）), the same in part text and port labels.
+- Tutorial names inside a sentence are quoted with “ ”.
 - Plain, short, and friendly to beginners, like the English.
 - Warnings keep the three parts: what's wrong, why, and how to fix it.
 - Use full-width punctuation in Chinese sentences (，。：（）), and put spaces around Latin part names and units as the English does.

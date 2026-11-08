@@ -138,9 +138,9 @@ const zh: TooMuchCurrentMessages = {
     const to = f.pack ? cn`改接到${f.pack}` : cn`改接到一个至少能提供${zhs.mA(f.total)}的电源`;
     return cn`${wire}${to}；${zhWho(f.parts)}${f.parts.length > 1 ? "都" : ""}通过${f.via}获得电源。`;
   },
-  handoverFix: (v, socket) => cn`把一个 ${volts(v)} V 电源插到${socket}。`,
+  handoverFix: (v, socket) => cn`把一个 ${volts(v)} V 电源插到${socket}上。`,
   plugFix: (v, total, socket) =>
-    cn`改为把一个至少能提供${zhs.mA(total)}的 ${volts(v)} V 电源插到${socket}。`,
+    cn`改为把一个至少能提供${zhs.mA(total)}的 ${volts(v)} V 电源插到${socket}上。`,
   socketWhat: (part, draw, socket) =>
     cn`${part}通过${socket}最多可能吸取${zhs.mA(draw)}，超过了单个接口能承载的电流。`,
   socketWhy: (kind, limit) => cn`每个${kind}接口最多只能承载${zhs.mA(limit)}。`,

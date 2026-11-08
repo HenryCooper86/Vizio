@@ -101,7 +101,7 @@ const zh: TablesMessages = {
   },
   emptyDesign: "添加电池或电源后，就能看到电源预算。",
   emptyBlock: "还没有元件从这个电源取电。",
-  shared: "多个电源共用，无法判断它们各自分担多少。",
+  shared: "由多个电源共同供电，无法判断它们各自分担多少。",
   loop: "这个电源的部分负载无法追踪（接线中有环路）。",
   estimateFoot: "* 估算",
   canGive: (mA, estimate) => cn`可提供${estimate ? "约 " : ""}${ma(mA)} mA。`,
@@ -109,7 +109,7 @@ const zh: TablesMessages = {
   runtimeLine: (runtime, capacityMah, usablePct) =>
     cn`按典型电流可运行${runtime}（${ma(capacityMah)} mAh，可用 ${usablePct}%）。`,
   shortRuntimeMark: (minutes) => `不到 ${minutes} 分钟就会耗尽`,
-  overPeak: (pack) => `如果所有元件同时启动或堵转，所需电流可能超过${supplyZh(pack)}能提供的电流，这可能导致主板重启。`,
+  overPeak: (pack) => `如果所有元件同时启动或堵转，所需电流可能超过${supplyZh(pack)}能提供的电流，这可能导致主板复位。`,
 };
 
 export const tablesMessages: Record<Lang, TablesMessages> = { en, zh };
