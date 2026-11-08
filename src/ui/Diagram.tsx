@@ -51,6 +51,8 @@ import { isTypingTarget, type Selection } from "./useDesign";
 import { fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
 import { WireView } from "./WireView";
+import { paletteFor } from "./palette";
+import { useTheme } from "./ThemeProvider";
 
 export type DiagramProps = {
   design: Design;
@@ -160,6 +162,7 @@ const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoi
 
 export function Diagram(props: DiagramProps) {
   const { lang } = useLang();
+  const palette = paletteFor(useTheme().theme);
   const ui = useUi();
   // For the window key handler, which is set up once.
   const uiRef = useRef(ui);
@@ -840,13 +843,14 @@ export function Diagram(props: DiagramProps) {
                   highlighted={hiWires.has(w.id)}
                   warning={warnWires.has(w.id)}
                   flow={flows?.get(w.id)}
+                  palette={palette}
                 />
               );
             })}
           </g>
           <g data-layer="cables">
             {design.cables.map((c) => {
-              const shape = cableShape(design, c, lang);
+              const shape = cableShape(design, c, lang, palette);
               if (!shape) return null;
               return (
                 <CableView
@@ -856,6 +860,7 @@ export function Diagram(props: DiagramProps) {
                   selected={selection?.kind === "cable" && selection.id === c.id}
                   highlighted={hiWires.has(c.id)}
                   warning={warnWires.has(c.id)}
+                  palette={palette}
                 />
               );
             })}
@@ -870,6 +875,7 @@ export function Diagram(props: DiagramProps) {
                 warning={warnParts.has(p.id)}
                 usedPorts={usedPorts.get(p.id)}
                 lang={lang}
+                palette={palette}
                 interaction={{
                   tabStop: tabStops[p.id] ?? null,
                   pending: pending?.kind === "pin" && pending.ref.part === p.id ? endId(pending) : null,
@@ -895,6 +901,7 @@ export function Diagram(props: DiagramProps) {
                     selected={selection?.kind === "cable" && selection.id === c.id}
                     highlighted={hiWires.has(c.id)}
                     warning={warnWires.has(c.id)}
+                    palette={palette}
                   />
                 );
               })}
@@ -926,7 +933,7 @@ export function Diagram(props: DiagramProps) {
               y1={draft.from.y}
               x2={draft.to.x}
               y2={draft.to.y}
-              stroke="#4A3FBF"
+              stroke={palette.accent}
               strokeWidth={2}
               strokeDasharray="6 4"
               pointerEvents="none"

@@ -1,6 +1,8 @@
 // Static SVG of the wiring diagram, for the SVG/PNG exports and the printable
 // summary. Uses the same PartBox/WireView as the screen, with no selection,
-// highlight or warning outlines. React escapes every name.
+// highlight or warning outlines. React escapes every name. Always light,
+// whatever the app's theme: every view gets LIGHT, and nothing here reads
+// the theme, the DOM or CSS. The paper stays white.
 
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -10,6 +12,7 @@ import type { Lang } from "../i18n/lang";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableLabelBox, cablePath, cableShape } from "../ui/CableView";
 import { designBounds, usedPortsByPart } from "../ui/layout";
+import { LIGHT } from "../ui/palette";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
 import { WireView } from "../ui/WireView";
@@ -31,7 +34,7 @@ export function diagramSvg(d: Design, lang: Lang = "en"): string {
   // Cables sag below their sockets, and their labels sit on the sag, so
   // both count too. A design without cables gets the same box as before.
   for (const c of d.cables) {
-    const shape = cableShape(d, c, lang);
+    const shape = cableShape(d, c, lang, LIGHT);
     if (!shape) continue;
     cablePath(shape.from, shape.to).hull.forEach(take);
     const box = cableLabelBox(shape.from, shape.to, shape.name);
@@ -61,23 +64,23 @@ export function diagramSvg(d: Design, lang: Lang = "en"): string {
       ? [
           ...d.wires.flatMap((wire) => {
             const points = routes.get(wire.id);
-            return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire) })] : [];
+            return points ? [h(WireView, { key: wire.id, id: wire.id, points, type: wireType(d, wire), palette: LIGHT })] : [];
           }),
           ...d.cables.flatMap((c) => {
-            const shape = cableShape(d, c, lang);
-            return shape ? [h(CableView, { key: c.id, id: c.id, ...shape, exporting: true })] : [];
+            const shape = cableShape(d, c, lang, LIGHT);
+            return shape ? [h(CableView, { key: c.id, id: c.id, ...shape, exporting: true, palette: LIGHT })] : [];
           }),
-          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id), lang })),
+          ...d.parts.map((p) => h(PartBox, { key: p.id, part: p, usedPorts: used.get(p.id), lang, palette: LIGHT })),
           h(
             "g",
             { key: "cable-labels", "data-layer": "cable-labels" },
             d.cables.flatMap((c) => {
-              const shape = cableShape(d, c, lang);
-              return shape ? [h(CableLabel, { key: c.id, id: c.id, from: shape.from, to: shape.to, name: shape.name })] : [];
+              const shape = cableShape(d, c, lang, LIGHT);
+              return shape ? [h(CableLabel, { key: c.id, id: c.id, from: shape.from, to: shape.to, name: shape.name, palette: LIGHT })] : [];
             }),
           ),
         ]
-      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: "#5E6D7A" }, exportMessages[lang].emptyDiagram),
+      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: LIGHT.sub }, exportMessages[lang].emptyDiagram),
   );
   return renderToStaticMarkup(tree);
 }

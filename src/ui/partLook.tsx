@@ -2,43 +2,41 @@
 // part. Shared by the diagram's part boxes, their SVG/PNG export and the parts
 // library, so a part looks the same everywhere.
 //
-// The colours avoid the selection indigo and the warning orange, and each one
-// reads as small text on white (≥ 4.5:1).
+// The colours come from the theme's palette (./palette); the defaults are
+// LIGHT, the look the exports always use.
 
 import { createElement } from "react";
 import { getPart } from "../parts/catalog";
 import type { PortType } from "../parts/ports";
 import type { Category } from "../parts/types";
+import { LIGHT, type Palette } from "./palette";
 import { ICON_NODES, PART_ICON_NAMES, type IconNode } from "./partIcons";
 
 export type KindLook = { color: string; tint: string };
 
-export const KIND_LOOK: Readonly<Record<Category, KindLook>> = {
-  Boards: { color: "#2E3D4B", tint: "#E6EAEE" },
-  Motors: { color: "#1F68B4", tint: "#E3EEFA" },
-  Drivers: { color: "#B8334A", tint: "#FBE6E9" },
-  Sensors: { color: "#0E7A84", tint: "#E0F3F4" },
-  Power: { color: "#1E7F4A", tint: "#E3F4EA" },
-  Helpers: { color: "#64538A", tint: "#EEEBF3" },
+/** The light kind colours (the export's), for code that has no theme. */
+export const KIND_LOOK: Readonly<Record<Category, KindLook>> = LIGHT.kind;
+
+/** The kind whose colour outlines a port type; the label always shows too, so colour is never the only cue. */
+const PORT_KIND: Readonly<Record<PortType, Category>> = {
+  "usb-c": "Power",
+  "csi-15": "Sensors",
+  "csi-22": "Sensors",
+  "csi-24": "Sensors",
+  "poe-header": "Power",
+  "feetech-bus": "Motors",
+  "dc-6025": "Power",
+  "s100-camera-b2b": "Helpers",
+  "gmsl-mini-fakra": "Sensors",
+  "fakra-c": "Sensors",
 };
 
-/** The colour of a port type's outline; the label always shows too, so colour is never the only cue. */
-export const PORT_LOOK: Readonly<Record<PortType, { color: string }>> = {
-  "usb-c": { color: KIND_LOOK.Power.color },
-  "csi-15": { color: KIND_LOOK.Sensors.color },
-  "csi-22": { color: KIND_LOOK.Sensors.color },
-  "csi-24": { color: KIND_LOOK.Sensors.color },
-  "poe-header": { color: KIND_LOOK.Power.color },
-  "feetech-bus": { color: KIND_LOOK.Motors.color },
-  "dc-6025": { color: KIND_LOOK.Power.color },
-  "s100-camera-b2b": { color: KIND_LOOK.Helpers.color },
-  "gmsl-mini-fakra": { color: KIND_LOOK.Sensors.color },
-  "fakra-c": { color: KIND_LOOK.Sensors.color },
-};
+/** The colour of a port type's outline and of its cables. */
+export const portColor = (type: PortType, palette: Palette = LIGHT): string => palette.kind[PORT_KIND[type]].color;
 
 /** A part type's colours and icon; an unknown type gets the Helpers colours and a plain box. */
-export function partLook(type: string): KindLook & { icon: IconNode } {
-  const kind = KIND_LOOK[getPart(type)?.category ?? "Helpers"];
+export function partLook(type: string, palette: Palette = LIGHT): KindLook & { icon: IconNode } {
+  const kind = palette.kind[getPart(type)?.category ?? "Helpers"];
   return { ...kind, icon: ICON_NODES[PART_ICON_NAMES[type] ?? "box"] ?? ICON_NODES.box };
 }
 
