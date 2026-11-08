@@ -45,3 +45,32 @@ export async function dragPin(page: Page, from: string, to: string) {
   await page.mouse.move(b.x, b.y, { steps: 5 });
   await page.mouse.up();
 }
+
+/** Answers every call to the Claude API with a canned stream; nothing real is ever sent. */
+export async function fakeClaude(page: Page, answer: string) {
+  const bodies: string[] = [];
+  await page.route("https://api.anthropic.com/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") {
+      return route.fulfill({
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": "*",
+          "access-control-allow-methods": "POST, OPTIONS",
+        },
+      });
+    }
+    bodies.push(req.postData() ?? "");
+    const ev = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+    await route.fulfill({
+      status: 200,
+      headers: { "content-type": "text/event-stream", "access-control-allow-origin": "*" },
+      body:
+        ev({ type: "content_block_delta", delta: { type: "text_delta", text: answer } }) +
+        ev({ type: "message_delta", delta: { stop_reason: "end_turn" } }) +
+        ev({ type: "message_stop" }),
+    });
+  });
+  return bodies;
+}

@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures";
+import { test, expect, fakeClaude } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const noSideScroll = async (page: Page) => {
@@ -364,4 +364,24 @@ test("phone: Export > Pin setup code fits with no sideways scroll", async ({ pag
   expect(small!.x + small!.width).toBeLessThanOrEqual(360);
   const pre = await dlg.locator("pre").boundingBox();
   expect(pre!.x + pre!.width).toBeLessThanOrEqual(360);
+});
+
+test("phone: the assistant opens from More, fills the screen, and closes back to More", async ({ page }) => {
+  await fakeClaude(page, "Looks fine.");
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await expect(page.getByRole("button", { name: "Assistant" })).toHaveCount(0);
+  await page.getByRole("button", { name: "More" }).tap();
+  await page.getByRole("menuitem", { name: "Assistant" }).tap();
+  const panel = page.getByRole("region", { name: "Assistant" });
+  await expect(panel).toBeVisible();
+  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Start" }).tap();
+  await panel.getByRole("button", { name: "Explain my warnings" }).tap();
+  await expect(panel).toContainText("Looks fine.");
+  await noSideScroll(page);
+  await panel.getByRole("button", { name: "Close assistant" }).tap();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "More" })).toBeFocused();
 });

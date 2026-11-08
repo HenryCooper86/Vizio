@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, dragPin } from "./fixtures";
+import { test, expect, dragPin, fakeClaude } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const tutorial = (page: Page) => page.locator('section[aria-label="Tutorial"]');
@@ -272,5 +272,44 @@ for (const width of [940, 800]) {
     expect(height).toBeLessThan(70);
     await expect(page.getByRole("button", { name: "Designs" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+  });
+}
+
+test("the assistant: set up with a dummy key, ask, get the answer; its code loads on first open", async ({ page }) => {
+  const bodies = await fakeClaude(page, "Your 5V wire is fine.");
+  const scripts: string[] = [];
+  page.on("request", (r) => {
+    if (r.resourceType() === "script") scripts.push(r.url());
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const before = scripts.length;
+  expect(bodies).toHaveLength(0);
+  await page.getByRole("button", { name: "Assistant" }).click();
+  const panel = page.getByRole("region", { name: "Assistant" });
+  await expect(panel).toBeVisible();
+  expect(scripts.length).toBeGreaterThan(before); // the panel's own chunk
+  expect(bodies).toHaveLength(0); // nothing is sent before Send
+  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Start" }).click();
+  await panel.getByRole("button", { name: "Explain my warnings" }).click();
+  await expect(panel).toContainText("Your 5V wire is fine.");
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).not.toContain("dummy-key-not-real"); // the key goes in a header
+  await panel.getByRole("button", { name: "Close assistant" }).click();
+  await expect(panel).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Assistant" })).toBeFocused();
+});
+
+for (const width of [940, 800]) {
+  test(`the top bar with the Assistant button stays one row at ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
+    expect(height).toBeLessThan(70);
+    await expect(page.getByRole("button", { name: "Assistant" })).toBeVisible();
+    // Icon-only below 960 px.
+    await expect(page.getByRole("button", { name: "Assistant" }).locator("span")).toBeHidden();
   });
 }

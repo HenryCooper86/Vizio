@@ -11,7 +11,7 @@ Include what you found, how to reproduce it (a design file, a share link or the 
 - The browser app under `src/`: design files, share links (`#d=` fragments), browser storage, imports and exports (CSV, JSON, SVG, PNG, the HTML summary).
 - The static deployment in `ops/`: the deploy script and the Nginx configuration.
 
-Vizio has no server-side code, accounts or uploads. Designs stay in the visitor's browser, and a share link's design travels only in the URL fragment.
+Vizio has no server-side code, accounts or uploads. Designs stay in the visitor's browser, and a share link's design travels only in the URL fragment. The optional assistant sends a design summary and the visitor's own API key straight from the browser to the provider the visitor picks, only after they press Send; the key is held in memory unless they opt in to keeping it on that device, and never enters a design, share link, export or error message.
 
 ## What is out of scope
 

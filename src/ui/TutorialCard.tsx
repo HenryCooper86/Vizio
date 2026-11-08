@@ -22,6 +22,8 @@ type Props = {
   onSkip(): void;
   onNext(): void;
   onFinish(): void;
+  /** The assistant panel is open: its rectangle is covered ground, like a pin. */
+  assistantOpen?: boolean;
   /** Whether the parts drawer is open: then the tile is the target, not the Parts button. */
   drawerOpen: boolean;
   /** Library on screen: drawer open, or a permanent sidebar. The tile is the target then. */
@@ -112,6 +114,23 @@ export function TutorialCard(p: Props) {
       clearTimeout(timer);
     };
   }, [drawerOpen]);
+  // The panel's code loads after it opens: measure again once it is on screen.
+  const assistantOpen = !!p.assistantOpen;
+  useEffect(() => {
+    if (!assistantOpen) return;
+    const bump = () => setTick((t) => t + 1);
+    const timers = [setTimeout(bump, 50), setTimeout(bump, 400)];
+    const poll = setInterval(() => {
+      if (document.querySelector(".assistant-panel")) {
+        bump();
+        clearInterval(poll);
+      }
+    }, 30);
+    return () => {
+      timers.forEach(clearTimeout);
+      clearInterval(poll);
+    };
+  }, [assistantOpen]);
   const fitted = useRef<string | null>(null);
   const revealed = useRef<string | null>(null);
   const scrolled = useRef<string | null>(null);
@@ -168,11 +187,14 @@ export function TutorialCard(p: Props) {
       const pinBoxes = pinEls.flatMap((e) => (e ? [boxOf(e)] : []));
       const area = document.querySelector("section.diagram");
       const areaBox = area ? boxOf(area) : null;
+      const panelEl = p.assistantOpen ? document.querySelector(".assistant-panel") : null;
+      const panelBox = panelEl ? boxOf(panelEl) : null;
+      const avoid = panelBox ? [...pinBoxes, panelBox] : pinBoxes;
       let pos: Place["pos"] = null;
       if (!docked) {
-        if (ring) pos = placeBeside(ring, size, vw, vh, pinBoxes);
-        if (!pos && pinBoxes.length > 0 && areaBox)
-          pos = placeInCorner(areaBox, pinBoxes, size, vw, vh);
+        if (ring) pos = placeBeside(ring, size, vw, vh, avoid);
+        if (!pos && avoid.length > 0 && areaBox)
+          pos = placeInCorner(areaBox, avoid, size, vw, vh);
         else if (!pos && ring) pos = placeBeside(ring, size, vw, vh);
       }
       let dockLeft: number | null = null;
@@ -185,6 +207,8 @@ export function TutorialCard(p: Props) {
         if (vw - left >= DOCK_MIN_WIDTH) dockLeft = left;
         else behind = true;
       }
+      // Docked, a panel that covers the screen hides the card too; it waits behind it.
+      if (docked && panelEl) behind = true;
       next = { ring, pos, docked, dockBottom, dockMax, dockLeft, behind };
       // A pin step starts: bring far-off pins into view once. Fitting adds no undo step.
       if (pinEls.length > 0 && fitted.current !== running.state.step) {

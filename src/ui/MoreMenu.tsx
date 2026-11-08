@@ -1,6 +1,6 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial.
 
-import { Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -11,6 +11,8 @@ type Props = {
   onOpenDesigns(): void;
   onShare(): void;
   onTutorial(): void;
+  /** Opens the assistant panel; the item is left out when absent. */
+  onAssistant?(): void;
   /** The menu is opening. */
   onOpen?(): void;
   /** On a phone Redo lives here: given, it is the first item. */
@@ -21,7 +23,7 @@ type Props = {
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen, redo, flow, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssistant, onOpen, redo, flow, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -45,6 +47,9 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onOpen,
       : []),
     { label: t.designs, icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
     { label: t.share, icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
+    ...(onAssistant
+      ? [{ label: t.assistant, icon: <Bot aria-hidden size={16} />, run: onAssistant, disabled: false, reason: undefined }]
+      : []),
     { label: t.tutorial, icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: readOnlyReason(lang) },
     ...(flow
       ? [{ label: t.showFlow, icon: <Waves aria-hidden size={16} />, run: () => flow.set(!flow.on), disabled: false, reason: undefined, checked: flow.on }]

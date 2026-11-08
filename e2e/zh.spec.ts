@@ -1,4 +1,4 @@
-import { test, expect, dragPin } from "./fixtures";
+import { test, expect, dragPin, fakeClaude } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The browser opens with locale zh-CN, so the app starts in Chinese.
@@ -118,3 +118,20 @@ for (const width of [940, 800]) {
     await expect(page.getByRole("button", { name: "分享" })).toBeVisible();
   });
 }
+
+test("the assistant in Chinese: labels, setup and an answer", async ({ page }) => {
+  await fakeClaude(page, "接线没有问题。");
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const btn = page.getByRole("button", { name: "助手" });
+  await expect(btn).toBeVisible();
+  await btn.click();
+  const panel = page.getByRole("region", { name: "助手" });
+  await expect(panel).toBeVisible();
+  await panel.getByLabel(/密钥/).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "开始" }).click();
+  await panel.getByRole("button", { name: "解释我的警告" }).click();
+  await expect(panel).toContainText("接线没有问题。");
+  await panel.getByRole("button", { name: "关闭助手" }).click();
+  await expect(btn).toBeFocused();
+});

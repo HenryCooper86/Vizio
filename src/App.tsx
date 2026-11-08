@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
@@ -35,6 +35,9 @@ import { readTutorial, runningTutorial } from "./tutorial/memory";
 import { useTutorial } from "./tutorial/useTutorial";
 import { WarningsPanel } from "./ui/WarningsPanel";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
+
+// The assistant's code is its own chunk, fetched when the panel is first opened.
+const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -150,6 +153,14 @@ function focusTutorialButton() {
   )?.focus();
 }
 
+/** The panel unmounts under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
+function focusAssistantButton() {
+  (
+    document.querySelector<HTMLElement>("button[data-assistant-btn]") ??
+    document.querySelector<HTMLElement>("button[data-more-btn]")
+  )?.focus();
+}
+
 export default function App({
   initial,
   store,
@@ -186,6 +197,8 @@ export default function App({
   );
   const [designsOpen, setDesignsOpen] = useState(false);
   const [tutorialsOpen, setTutorialsOpen] = useState(false);
+  // The assistant panel lives only while open; its chat resets with the design (see useAssistant).
+  const [assistantOpen, setAssistantOpen] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -471,6 +484,11 @@ export default function App({
           tour.refreshDone();
           setTutorialsOpen(true);
         }}
+        onAssistant={() => {
+          cancelPending();
+          setAssistantOpen(true);
+        }}
+        assistantOpen={assistantOpen}
         designsRef={designsBtn}
         zoom={zoom.value}
         zoomSource={zoom.source}
@@ -581,8 +599,21 @@ export default function App({
           />
         </main>
       </div>
+      {assistantOpen && (
+        <Suspense fallback={null}>
+          <AssistantPanel
+            design={d.design}
+            lang={lang}
+            onClose={() => {
+              setAssistantOpen(false);
+              focusAssistantButton();
+            }}
+          />
+        </Suspense>
+      )}
       <TutorialCard
         view={tour.view}
+        assistantOpen={assistantOpen}
         onStart={() => tour.start()}
         onNoThanks={tour.noThanks}
         onSkip={() => {

@@ -38,6 +38,8 @@ export interface UiMessages {
     shareTitle: string;
     tutorial: string;
     chooseTutorial: string;
+    assistant: string;
+    assistantTitle: string;
     /** Group label of the language switch; bilingual on purpose. */
     language: string;
     more: string;
@@ -303,6 +305,8 @@ const en: UiMessages = {
     shareTitle: "Share a link",
     tutorial: "Tutorial",
     chooseTutorial: "Choose a tutorial",
+    assistant: "Assistant",
+    assistantTitle: "Ask an AI about your design (uses your own key)",
     language: "Language / 语言",
     more: "More",
     saved: "Saved",
@@ -558,6 +562,8 @@ const zh: UiMessages = {
     shareTitle: "分享链接",
     tutorial: "教程",
     chooseTutorial: "选择教程",
+    assistant: "助手",
+    assistantTitle: "向 AI 询问你的设计（使用你自己的密钥）",
     language: "Language / 语言",
     more: "更多",
     saved: "已保存",

@@ -1,4 +1,4 @@
-import { Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -43,6 +43,9 @@ type Props = {
   onOpenExport?(): void;
   onShare(): void;
   onTutorial(): void;
+  /** Opens the assistant panel. */
+  onAssistant?(): void;
+  assistantOpen?: boolean;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
   /** The diagram's zoom level (1 = 100%), what changed it, and the controls that change it. */
@@ -167,6 +170,7 @@ export function TopBar(p: Props) {
               onOpenDesigns={p.onOpenDesigns}
               onShare={p.onShare}
               onTutorial={p.onTutorial}
+              onAssistant={p.onAssistant}
               onOpen={p.onOpenExport}
               flow={{ on: !!p.showFlow, set: (on) => p.onShowFlow?.(on) }}
               redo={redoInMore ? { disabled: !p.canRedo, run: p.onRedo } : undefined}
@@ -183,6 +187,20 @@ export function TopBar(p: Props) {
               <Share2 aria-hidden size={16} />
               <span>{t.share}</span>
             </button>
+            {p.onAssistant && (
+              <button
+                type="button"
+                className="icon-btn assistant-btn"
+                data-assistant-btn=""
+                aria-label={t.assistant}
+                aria-pressed={!!p.assistantOpen}
+                title={t.assistantTitle}
+                onClick={p.onAssistant}
+              >
+                <Bot aria-hidden size={16} />
+                <span>{t.assistant}</span>
+              </button>
+            )}
             <button
               type="button"
               className="icon-btn"
