@@ -7,6 +7,7 @@
 import { SEARCH_SHOP, SEARCH_SHOP_TAOBAO } from "../parts/shops";
 import type { Capability } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
+import { cn } from "./checks/shared";
 import { listZh, zhGap, type Lang } from "./lang";
 
 /** A connection being made starts and ends on two pins or two ports. */
@@ -543,20 +544,20 @@ const zh: UiMessages = {
   },
   exportMenu: {
     export: "导出",
-    partsList: "元件清单 (CSV)",
-    pinTable: "引脚表 (CSV)",
-    diagramPng: "接线图 (PNG)",
-    diagramSvg: "接线图 (SVG)",
+    partsList: "元件清单（CSV）",
+    pinTable: "引脚表（CSV）",
+    diagramPng: "接线图（PNG）",
+    diagramSvg: "接线图（SVG）",
     summary: "可打印摘要",
-    backup: "设计备份 (JSON)",
+    backup: "设计备份（JSON）",
   },
   designs: {
     title: "设计",
     newName: "新名称",
     openMark: "（已打开）",
-    open: (n) => `打开 ${n}`,
-    rename: (n) => `重命名 ${n}`,
-    delete: (n) => `删除 ${n}`,
+    open: (n) => cn`打开${n}`,
+    rename: (n) => cn`重命名${n}`,
+    delete: (n) => cn`删除${n}`,
     openBtn: "打开",
     renameBtn: "重命名",
     deleteBtn: "删除",
@@ -628,8 +629,8 @@ const zh: UiMessages = {
     },
   },
   pin: {
-    // A label can start in Chinese ("信号", "舵机 1 G"): no gap then.
-    name: (part, label) => `${part} 的引脚${zhGap("脚", label[0] ?? "")}${label}`,
+    // A name or label can be Chinese ("左电机", "信号", "舵机 1 G"): no gap next to it then.
+    name: (part, label) => cn`${part}的引脚${label}`,
     ground: "GND（地）",
     power: "电源",
     powerInput: "电源输入",
@@ -696,17 +697,17 @@ const zh: UiMessages = {
     line: "小计（约）",
     buy: "购买",
     total: "合计（约）",
-    unitPrice: (n) => `${n} 的单价`,
+    unitPrice: (n) => cn`${n}的单价`,
     edited: "已修改",
-    resetPrice: (n) => `重置 ${n} 的价格`,
+    resetPrice: (n) => cn`重置${n}的价格`,
     reset: "重置",
     // The two search shops are JD (京东) and Taobao (淘宝); any other shop keeps its own name.
     buyOn: (n, shop) =>
       shop === SEARCH_SHOP
-        ? `在京东搜索 ${n}（在新标签页打开）`
+        ? cn`在京东搜索${n}（在新标签页打开）`
         : shop === SEARCH_SHOP_TAOBAO
-          ? `在淘宝搜索 ${n}（在新标签页打开）`
-          : `在 ${shop} 购买 ${n}（在新标签页打开）`,
+          ? cn`在淘宝搜索${n}（在新标签页打开）`
+          : cn`在${shop}购买${n}（在新标签页打开）`,
     signInNote: (shop) => (shop === SEARCH_SHOP_TAOBAO ? "淘宝可能会先要求你登录。" : "京东可能会先要求你登录。"),
     shopGroup: "购买链接的平台",
     jd: "京东",
@@ -740,7 +741,7 @@ const zh: UiMessages = {
     cableAdded: (a, b) => `已添加线缆：${fromToZh(a, b)}。`,
     selectPart: (part) => `${part}，选择元件`,
     // A label that already says 接口 ("USB-C 电源接口") doesn't take it twice.
-    port: (label) => (label.endsWith("接口") ? label : `${label} 接口`),
+    port: (label) => (label.endsWith("接口") ? label : cn`${label}接口`),
     cable: (a, b) => `线缆：${fromToZh(a, b)}`,
     cableFallback: "线缆",
   },

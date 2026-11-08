@@ -68,7 +68,7 @@ describe("Chinese shell", () => {
     await userEvent.click(within(dlg).getAllByRole("button", { name: /^删除/ })[0]);
     noEnglish(words(dlg));
     expect(within(dlg).getByRole("group", { name: "确认删除" })).toBeInTheDocument();
-    await userEvent.click(within(dlg).getByRole("button", { name: "重命名 避障小车" }));
+    await userEvent.click(within(dlg).getByRole("button", { name: "重命名避障小车" }));
     noEnglish(words(dlg));
   });
 
