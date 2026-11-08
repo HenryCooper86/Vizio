@@ -1,0 +1,16 @@
+# 设计：测试机器人
+# 主板：RDK X5
+# 由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。
+# 这个设计还有 1 项待完成，请先完成。
+
+import Hobot.GPIO as GPIO
+
+RELAY_MODULE_5V_1CH_IN = 11  # 5 V relay module (1 channel) · IN
+SSD1306_OLED_I2C_SCL = 5  # SSD1306 OLED display (0.96 inch) · SCL
+SSD1306_OLED_I2C_SDA = 3  # SSD1306 OLED display (0.96 inch) · SDA
+# I2C：SDA 和 SCL 在主板的 I2C5 控制器上；运行 `ls /dev/i2c*` 查找它的总线编号
+
+GPIO.setmode(GPIO.BOARD)
+GPIO.setup(RELAY_MODULE_5V_1CH_IN, GPIO.OUT)
+
+# 在这里写你的代码

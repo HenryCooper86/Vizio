@@ -105,6 +105,14 @@ export interface PinSetupMessages {
   unnumbered(pins: string[]): string;
   /** `sda`/`scl` are constant names, or null when they can't be told. */
   i2c(kind: BusKind, sda: string | null, scl: string | null): string;
+  /** Raspberry Pi 5: SDA and SCL on a Linux I²C bus with a known number. */
+  i2cPi(bus: number): string;
+  /** RDK boards: SDA and SCL on one controller, as printed (I2C5); the bus number is looked up. */
+  i2cController(controller: string): string;
+  /** SDA and SCL on two different controllers. */
+  i2cSplit(sda: string, scl: string): string;
+  /** One line wired, the other (`missing`) not. */
+  i2cMissing(missing: "SDA" | "SCL"): string;
   uart(kind: BusKind): string;
   nothingWired: string;
   yourCode: string;
@@ -163,6 +171,13 @@ const pinEn: PinSetupMessages = {
         return "I2C: run `ls /dev/i2c*` to find the bus";
     }
   },
+  i2cPi: (bus) =>
+    `I2C: SDA and SCL are on I2C bus ${bus} (i2c_arm). Turn on I2C in raspi-config; the device is /dev/i2c-${bus}. gpiozero has no I2C: use smbus2, e.g. SMBus(${bus})`,
+  i2cController: (controller) =>
+    `I2C: SDA and SCL are on the board's ${controller} controller; run \`ls /dev/i2c*\` to find its bus number`,
+  i2cSplit: (sda, scl) => `SDA is on ${sda} and SCL is on ${scl}: both lines must be on the same bus.`,
+  i2cMissing: (missing) =>
+    `I2C: ${missing} is not wired yet: an I2C bus needs both SDA and SCL`,
   uart: (kind) => {
     switch (kind) {
       case "avr":
@@ -229,6 +244,12 @@ const pinZh: PinSetupMessages = {
         return "I2C：运行 `ls /dev/i2c*` 查找总线";
     }
   },
+  i2cPi: (bus) =>
+    `I2C：SDA 和 SCL 在 I2C 总线 ${bus}（i2c_arm）上。请在 raspi-config 里打开 I2C；设备是 /dev/i2c-${bus}。gpiozero 没有 I2C 功能：请使用 smbus2，例如 SMBus(${bus})`,
+  i2cController: (controller) =>
+    `I2C：SDA 和 SCL 在主板的 ${controller} 控制器上；运行 \`ls /dev/i2c*\` 查找它的总线编号`,
+  i2cSplit: (sda, scl) => `SDA 在 ${sda} 上，SCL 在 ${scl} 上：两条信号线必须在同一条总线上。`,
+  i2cMissing: (missing) => `I2C：${missing} 还没有连接：I2C 总线需要 SDA 和 SCL 两条信号线`,
   uart: (kind) => {
     switch (kind) {
       case "avr":

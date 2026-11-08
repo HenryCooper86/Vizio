@@ -1,0 +1,17 @@
+# 设计：测试机器人
+# 主板：Raspberry Pi 5
+# 由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。
+# 这个设计还有 1 个问题，请先解决。
+
+from gpiozero import DigitalInputDevice, DigitalOutputDevice
+
+HC_SR04_ECHO = 27  # HC-SR04 ultrasonic sensor · Echo
+HC_SR04_TRIG = 17  # HC-SR04 ultrasonic sensor · Trig
+SSD1306_OLED_I2C_SCL = 3  # SSD1306 OLED display (0.96 inch) · SCL
+SSD1306_OLED_I2C_SDA = 2  # SSD1306 OLED display (0.96 inch) · SDA
+# I2C：SDA 和 SCL 在 I2C 总线 1（i2c_arm）上。请在 raspi-config 里打开 I2C；设备是 /dev/i2c-1。gpiozero 没有 I2C 功能：请使用 smbus2，例如 SMBus(1)
+
+hc_sr04_echo = DigitalInputDevice(HC_SR04_ECHO)
+hc_sr04_trig = DigitalOutputDevice(HC_SR04_TRIG)
+
+# 在这里写你的代码
