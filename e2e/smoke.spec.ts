@@ -332,6 +332,23 @@ test("the top bar stays one row at every width from 760 to 1200 px", async ({ pa
   await expect(page.getByRole("button", { name: "Assistant" }).locator("span")).toBeVisible();
 });
 
+test("the top bar stays one row with nothing cut off in the fallback font", async ({ page }) => {
+  // Without the web font (slow or out of reach) the labels set wider; the name gives way.
+  await page.route("https://fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const bar = page.locator(".topbar");
+  const oneRow = await bar.evaluate((e) => e.getBoundingClientRect().height);
+  expect(oneRow).toBeLessThan(70);
+  const exportBtn = page.getByRole("button", { name: "Export" });
+  for (const width of [760, 859, 860, 959, 960, 1039, 1119, 1120, 1199, 1200]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => bar.evaluate((e) => e.getBoundingClientRect().height), { message: `${width} px` }).toBe(oneRow);
+    expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth), `${width} px: no overflow`).toBe(true);
+    expect(await exportBtn.evaluate((e) => e.getBoundingClientRect().right), `${width} px: Export in view`).toBeLessThanOrEqual(width);
+  }
+});
+
 test("the assistant panel sits below the top bar, and keeps its chat when closed", async ({ page }) => {
   const bodies = await fakeClaude(page, "Kept after closing.");
   await page.goto("/");
