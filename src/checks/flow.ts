@@ -5,7 +5,7 @@
 
 import type { Design, Wire } from "../design/types";
 import { getPart } from "../parts/catalog";
-import type { PinKind } from "../parts/types";
+import type { PinDef, PinKind } from "../parts/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
 import type { Net, NetPin } from "./nets";
 
@@ -32,12 +32,15 @@ const POWER_KINDS = new Set<PinKind>(["power-out", "power-rail", "power-in"]);
 // carry no other flag).
 const I2C_NEEDS = new Set(["i2c-sda", "i2c-scl"]);
 const I2C_LABELS = new Set(["SDA", "SCL", "XDA", "XCL"]);
-function isI2c(p: NetPin): boolean {
+export function isI2cPin(pin: PinDef): boolean {
   return (
-    p.def.pullUp === true ||
-    (p.def.needs ?? []).some((c) => I2C_NEEDS.has(c)) ||
-    I2C_LABELS.has(p.def.label)
+    pin.pullUp === true ||
+    (pin.needs ?? []).some((c) => I2C_NEEDS.has(c)) ||
+    I2C_LABELS.has(pin.label)
   );
+}
+function isI2c(p: NetPin): boolean {
+  return isI2cPin(p.def);
 }
 
 /** The pins of one part, if every pin given belongs to the same part. */
