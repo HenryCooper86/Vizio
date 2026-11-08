@@ -8,20 +8,21 @@ import { getPart } from "../parts/catalog";
 import type { PinDef, PinKind } from "../parts/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
 import type { Net, NetPin } from "./nets";
+import { switchPairs } from "./switches";
 
 /** "forward": from the wire's `a` end to its `b` end, the way its route is drawn. */
 export type Flow = "forward" | "backward";
 
 // Any of these on a net keeps the whole net still: ground returns, two-way
-// level-shifter channels, pins not meant for wiring, H-bridge outputs
-// whose direction reverses, and switch contacts.
+// level-shifter channels, pins not meant for wiring, and H-bridge outputs
+// whose direction reverses. Switch contacts are handled by running the map
+// with the switches open and closed (see `compute`).
 const STILL_NET_KINDS = new Set<PinKind>([
   "ground",
   "shifted",
   "reserved",
   "motor-out",
   "motor-in",
-  "contact", // the switch may be open, so no direction is certain
 ]);
 const POWER_KINDS = new Set<PinKind>(["power-out", "power-rail", "power-in"]);
 
@@ -121,7 +122,8 @@ function distances(
   return dist;
 }
 
-function compute(d: Design): Map<string, Flow> {
+/** The flow map of the design as its wires stand, every switch open. */
+function flowOf(d: Design): Map<string, Flow> {
   const out = new Map<string, Flow>();
   const nets = buildNets(d);
   const { netVolts } = analyzePower(d, nets);
@@ -137,13 +139,63 @@ function compute(d: Design): Map<string, Flow> {
     // With no cable on the net, every id in wireIds is a wire.
     const wires = net.wireIds.map((id) => wireById.get(id)!);
     const dist = distances(net, wires, start);
+    const contacts = new Set(
+      net.pins
+        .filter((p) => p.def.kind === "contact")
+        .map((p) => pinKey(p.ref)),
+    );
     for (const w of wires) {
+      // A switch's own wires stay still: whether anything runs through them
+      // depends on a switch state Vizio doesn't know.
+      if (contacts.has(pinKey(w.a)) || contacts.has(pinKey(w.b))) continue;
       const da = dist.get(pinKey(w.a));
       const db = dist.get(pinKey(w.b));
       if (da === undefined || db === undefined || da === db) continue;
       out.set(w.id, da < db ? "forward" : "backward");
     }
   }
+  return out;
+}
+
+/**
+ * The design with every switch closed: one extra wire per switch pair of each
+ * part. A relay's COM then joins both NO and NC, which is no real state, but
+ * it can only merge more nets, so it errs toward still. Undefined when the
+ * design has no part with a switch.
+ */
+function closed(d: Design): Design | undefined {
+  const taken = new Set([...d.wires, ...d.cables].map((w) => w.id));
+  const extra: Wire[] = [];
+  for (const part of d.parts) {
+    const def = getPart(part.type);
+    if (!def) continue;
+    for (const { a, b } of switchPairs(def)) {
+      let id = `switch:${part.id}:${a}:${b}`;
+      while (taken.has(id)) id += "'";
+      taken.add(id);
+      extra.push({
+        id,
+        a: { part: part.id, pin: a },
+        b: { part: part.id, pin: b },
+      });
+    }
+  }
+  return extra.length ? { ...d, wires: [...d.wires, ...extra] } : undefined;
+}
+
+/**
+ * A wire moves only if it runs the same way with every switch open and with
+ * every switch closed. The closed run's extra wires end on contact pins (the
+ * catalog test holds every switch pair to contacts), so they are never in its
+ * map.
+ */
+function compute(d: Design): Map<string, Flow> {
+  const open = flowOf(d);
+  const shut = closed(d);
+  if (!shut) return open;
+  const both = flowOf(shut);
+  const out = new Map<string, Flow>();
+  for (const [id, flow] of open) if (both.get(id) === flow) out.set(id, flow);
   return out;
 }
 
@@ -155,8 +207,9 @@ const cache = new WeakMap<Design, Map<string, Flow>>();
  * Wire id → which way the wire's power or one-way signal runs. Wires left
  * out stay still: ground, motor, level-shifter and I²C wires, two-way or
  * multi-driver signals, nets with two source parts or a cable, supplies with
- * an output pin on them, and wires whose ends are equally far from the
- * source (a loop). Cables are never in the map.
+ * an output pin on them, wires whose ends are equally far from the source
+ * (a loop), wires on a switch contact, and wires whose direction would change
+ * when a switch closes. Cables are never in the map.
  */
 export function wireFlow(d: Design): Map<string, Flow> {
   let out = cache.get(d);

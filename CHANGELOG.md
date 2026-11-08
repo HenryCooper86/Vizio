@@ -11,9 +11,15 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - On short phones the tutorial card folds to one row, and the diagram moves the step's pins into view above it.
 - Chinese pin notes read naturally (`（N 脚）`, `DC 插座 ±`, `舵机 N …`, `总线 N …`, `信号`), sockets on parts say 接口, and a number setting shows its unit once. English and all pin data are unchanged.
 - The phone smoke test now runs the hands-on tutorial by touch, from Start to Finish, in English and in Chinese.
+- A load on too low a rail, such as a relay on the ESP32's 3V3, now gets one warning (move it to the right rail) instead of two with fixes that disagree, and no short-runtime note for its battery until it moves. When several loads are on too low a rail, the suggested rail is one that can carry them all.
+- Show flow now moves the wires beside a push button or relay, such as a sensor's power wire on the same 5V as a button leg. A wire moves only if it runs the same way with the switch open and closed; the switch's own wires stay still.
+- The A4988's RST/SLP to-finish note now says to wire them to a board pin you set HIGH in code, not to a logic-high pin: wired to the board's 5V as that suggested, the pins raised a power-wrong-place warning.
 
 ### Added
 
+- A problem warning, switch-short, when pressing a button or switching a relay would join a supply to ground or to another supply, such as a relay with COM on 5V and NO on GND, or one that shorts at rest through NC. When the button is also read by a board pin, the fix says how to rewire it for INPUT_PULLUP.
+- A warning when an ESP32 GPIO34–39 pin reads a button with nothing to hold its level: those pins have no internal pull-up or pull-down, so the input floats while the button is up. The fix names free pins that have one, or a 10 kΩ resistor.
+- A warning when a board's logic high is too low for an A4988, TB6612 or L298N input, such as an ESP32 into an A4988 with VDD on 5V, which needs at least 3.5 V. One warning names every input of that part it affects, and the fix moves the part's logic supply to a board pin that suits, or adds a level shifter.
 - Pin setup code names the I²C bus where it is confirmed: a working `I2C(0, …)` line on the Pico 2's GP4/GP5, bus 1 on the Pi 5's GPIO2/GPIO3, and the controller on RDK boards. It says so when SDA and SCL are on different buses or one is missing.
 - Assistant, in the top bar (under More on a phone): ask questions about your design, its warnings and its pin table, using your own key with the provider you choose. It is off until opened, nothing is sent before you press Send, the key stays in memory unless you opt in to remembering it, and its code is loaded only when you first open it.
 - Pin setup code, in the Export menu: for a board in your design, the wired pins as constants and modes in the language of that board (Arduino C++ for the Uno, Nano and ESP32s, MicroPython for the Pico 2, gpiozero for the Pi 5, Hobot.GPIO for the RDK boards), to copy or download. Check each pin against your board.
