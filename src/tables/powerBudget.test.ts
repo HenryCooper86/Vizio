@@ -5,7 +5,7 @@ import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
-import { powerBudget, runtimeText } from "./powerBudget";
+import { outputsOf, powerBudget, runtimeText } from "./powerBudget";
 import type { SupplyBlock } from "./powerBudget";
 import { canGiveLine, typicalOverLine } from "./powerCopy";
 
@@ -657,5 +657,38 @@ describe("battery capacity help", () => {
     expect(help).toBe(
       "Enter one cell's mAh: cells in series add volts, not mAh. For NiMH, use the rating printed on the cell. Alkaline cells give about 1,700 mAh at a robot's current, much less than printed, so keep 1,700 for them.",
     );
+  });
+});
+
+describe("outputsOf order", () => {
+  const idsOf = (type: string) => {
+    const def = getPart(type)!;
+    const pins = resolvePins(def, defaultSettings(def));
+    return {
+      got: outputsOf({ pins } as unknown as Parameters<typeof outputsOf>[0]).map((p) => p.id),
+      old: pins
+        .filter((p) => ["power-out", "power-rail", "motor-out"].includes(p.kind))
+        .map((p) => p.id),
+    };
+  };
+
+  it("keeps the part definition's order for boards without motor outputs", () => {
+    for (const type of ["raspberry-pi-5", "pi-pico-2", "rdk-x5", "rdk-s100", "rdk-s100-camera-board"]) {
+      const { got, old } = idsOf(type);
+      expect(got.length).toBeGreaterThan(0);
+      expect(got).toEqual(old);
+    }
+  });
+
+  it("keeps the Pi 5 output order of the definition", () => {
+    expect(idsOf("raspberry-pi-5").got).toEqual([
+      "pin1", "pin2", "pin4", "pin17", "usb-vbus", "cam0-3v3", "cam1-3v3",
+    ]);
+  });
+
+  it("orders only motor outputs by label", () => {
+    const { got } = idsOf("tb6612fng");
+    const motors = got.filter((id) => /^[ab]o/.test(id));
+    expect(motors).toEqual(["ao1", "ao2", "bo1", "bo2"]);
   });
 });

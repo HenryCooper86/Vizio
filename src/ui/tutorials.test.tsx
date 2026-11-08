@@ -482,16 +482,20 @@ describe("the docked card and a setting step", () => {
     const sheet = document.querySelector(".selection-card") as HTMLElement;
     expect(sheet).not.toBeNull();
     const innerHeight = window.innerHeight;
-    Object.defineProperty(window, "innerHeight", { value: 700, configurable: true, writable: true });
-    vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue({ left: 0, top: 300, width: 700, height: 200, right: 700, bottom: 500, x: 0, y: 300, toJSON: () => ({}) });
-    act(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-    const max = parseFloat(card()!.style.maxHeight);
-    expect(max).toBeGreaterThanOrEqual(120);
-    expect(max).toBeLessThanOrEqual(700 - 500);
-    expect(card()!.style.overflowY).toBe("auto");
-    Object.defineProperty(window, "innerHeight", { value: innerHeight, configurable: true, writable: true });
+    try {
+      Object.defineProperty(window, "innerHeight", { value: 700, configurable: true, writable: true });
+      vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue({ left: 0, top: 300, width: 700, height: 200, right: 700, bottom: 500, x: 0, y: 300, toJSON: () => ({}) });
+      act(() => {
+        window.dispatchEvent(new Event("resize"));
+      });
+      const max = parseFloat(card()!.style.maxHeight);
+      expect(max).toBeGreaterThanOrEqual(120);
+      expect(max).toBeLessThanOrEqual(700 - 500);
+      expect(card()!.style.overflowY).toBe("auto");
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: innerHeight, configurable: true, writable: true });
+      vi.restoreAllMocks();
+    }
   });
 });
 

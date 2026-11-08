@@ -67,11 +67,19 @@ type Walk = {
 const isOutput = (p: PinDef) =>
   p.kind === "power-out" || p.kind === "power-rail" || p.kind === "motor-out";
 
-/** A part's outputs in label order (B01 before B02), not pin order. */
-const outputsOf = (i: Info): PinDef[] =>
-  i.pins
-    .filter(isOutput)
+/**
+ * A part's outputs in definition order, except that motor outputs take each
+ * other's places in label order (B01 before B02), so a motor is named after
+ * its first output by label.
+ */
+export const outputsOf = (i: Info): PinDef[] => {
+  const outs = i.pins.filter(isOutput);
+  const motors = outs
+    .filter((p) => p.kind === "motor-out")
     .sort((x, y) => x.label.localeCompare(y.label, "en", { numeric: true }));
+  let next = 0;
+  return outs.map((p) => (p.kind === "motor-out" ? motors[next++] : p));
+};
 
 /** 220 → "about 3 h 40 min"; the words live in src/i18n/tables.ts. */
 export { runtimeText };
