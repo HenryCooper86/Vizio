@@ -208,8 +208,8 @@ const servoEn: TutorialText = {
     },
     signal: {
       title: "Wire the signal",
-      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "signal")} to the ${a.name("board")}'s ${a.label("board", "d9")}. ${a.label("board", "d9")} can do PWM (the pins marked ~), which is what a servo's signal needs.`,
-      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "signal")}, then the ${a.name("board")}'s ${a.label("board", "d9")}. ${a.label("board", "d9")} can do PWM (the pins marked ~), which is what a servo's signal needs.`,
+      body: (a) => `Wire the ${a.name("servo")}'s ${a.label("servo", "signal")} to the ${a.name("board")}'s ${a.label("board", "d9")}. Vizio's checks look for a PWM pin (marked ~) for a servo's signal, and ${a.label("board", "d9")} is one. (Arduino's Servo library can pulse other pins too, but a PWM pin is the safe choice.)`,
+      touch: (a) => `Tap the ${a.name("servo")}'s ${a.label("servo", "signal")}, then the ${a.name("board")}'s ${a.label("board", "d9")}. Vizio's checks look for a PWM pin (marked ~) for a servo's signal, and ${a.label("board", "d9")} is one. (Arduino's Servo library can pulse other pins too, but a PWM pin is the safe choice.)`,
     },
     power: {
       title: "Power the servo from its pack",
@@ -246,8 +246,8 @@ const servoZh: TutorialText = {
     },
     signal: {
       title: "连接信号",
-      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "signal")}连接到${a.name("board")}的${a.label("board", "d9")}。${a.label("board", "d9")}支持 PWM（标有 ~ 的引脚），舵机的信号正需要它。`,
-      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "signal")}，再点按${a.name("board")}的${a.label("board", "d9")}。${a.label("board", "d9")}支持 PWM（标有 ~ 的引脚），舵机的信号正需要它。`,
+      body: (a) => cn`把${a.name("servo")}的${a.label("servo", "signal")}连接到${a.name("board")}的${a.label("board", "d9")}。Vizio 的检查要求舵机信号接在支持 PWM 的引脚（标有 ~）上，${a.label("board", "d9")}就是。（Arduino 的 Servo 库其实也能用其他数字引脚，但选 PWM 引脚最稳妥。）`,
+      touch: (a) => cn`先点按${a.name("servo")}的${a.label("servo", "signal")}，再点按${a.name("board")}的${a.label("board", "d9")}。Vizio 的检查要求舵机信号接在支持 PWM 的引脚（标有 ~）上，${a.label("board", "d9")}就是。（Arduino 的 Servo 库其实也能用其他数字引脚，但选 PWM 引脚最稳妥。）`,
     },
     power: {
       title: "用它自己的电池组给舵机供电",

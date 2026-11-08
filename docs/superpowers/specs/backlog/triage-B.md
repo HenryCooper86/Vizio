@@ -1,5 +1,7 @@
 # Triage B: ports and RDK boards round (2026-11-03) notes
 
+> **Superseded (2026-11-08):** the OPEN rows in this table were cleared by the 2026-11-04 backlog round. Only the OWNER-DECISION rows still stand.
+
 Checked against `main` at ff0b24d (2026-11-04). Each `;`-separated piece of a note is its own row. A qualifier that isn't an issue on its own ("fine at cap", "harmless") stays in the row it qualifies. The process notes in the Tasks 20–22 line ("review ❌", "fix round 1 sent") are not rows.
 
 How the rows were checked:

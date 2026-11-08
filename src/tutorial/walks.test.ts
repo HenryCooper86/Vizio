@@ -68,7 +68,8 @@ describe("every tutorial has copy", () => {
 });
 
 function partNames(def: TutorialDef): string[] {
-  return Object.values(def.parts).map((t) => getPart(t)!.name);
+  // "Arduino" and "Servo" are names in the servo tutorial's library remark ("Arduino 的 Servo 库").
+  return [...Object.values(def.parts).map((t) => getPart(t)!.name), "Arduino", "Servo"];
 }
 
 describe("Drive a motor", () => {
@@ -382,9 +383,13 @@ describe("Move a servo", () => {
     expect(copyAt(SERVO, w, "parts").body).toContain("its own pack");
     expect(copyAt(SERVO, w, "parts", { lang: "zh" }).body).not.toContain("825");
     expect(copyAt(SERVO, w, "signal").body).toContain("PWM");
+    expect(copyAt(SERVO, w, "signal").body).toContain("Servo library");
+    expect(copyAt(SERVO, w, "signal", { touch: true }).body).toContain("Servo library");
+    expect(copyAt(SERVO, w, "signal", { lang: "zh", touch: true }).body).toContain("Servo 库");
     expect(copyAt(SERVO, w, "signal", { touch: true }).body).toMatch(/\bTap\b/);
     expect(copyAt(SERVO, w, "board", { libraryShown: true }).body).toContain("from the parts library");
     expect(copyAt(SERVO, w, "signal", { lang: "zh" }).body).toContain("PWM");
+    expect(copyAt(SERVO, w, "signal", { lang: "zh" }).body).toContain("Servo 库");
     allCopyClean(SERVO, w);
   });
 });

@@ -614,11 +614,11 @@ const zh: UiMessages = {
     deleteWire: "删除导线",
     selectWireName: (n) => `选择导线：${n}`,
     deleteWireName: (n) => `删除导线：${n}`,
-    toText: (o) => `到 ${o}`,
-    toName: (o) => `到 ${o}`,
+    toText: (o) => `到${zhGap("到", o[0] ?? "")}${o}`,
+    toName: (o) => `到${zhGap("到", o[0] ?? "")}${o}`,
     fromToText: (pin, o) => `${pin} → ${o}`,
     fromToName: (pin, o) => fromToZh(pin, o),
-    pluggedInto: (p) => `已连接到 ${p}`,
+    pluggedInto: (p) => `已连接到${zhGap("到", p[0] ?? "")}${p}`,
     empty: "未连接线缆",
     cableGone: "这条线缆的另一端已经不在了。",
     wireTitle: {
@@ -737,11 +737,11 @@ const zh: UiMessages = {
     chooseOther: (kind) => `请选择另一个${kind === "port" ? "接口" : "引脚"}。按 Esc 取消。`,
     waiting: (part, label, kind) => `${part} · ${label}——点按另一个${kind === "port" ? "接口" : "引脚"}`,
     wireAdded: (a, b) => `已添加导线：${fromToZh(a, b)}。`,
-    cableAdded: (a, b) => `已添加线缆：从 ${a} 到 ${b}。`,
+    cableAdded: (a, b) => `已添加线缆：${fromToZh(a, b)}。`,
     selectPart: (part) => `${part}，选择元件`,
     // A label that already says 接口 ("USB-C 电源接口") doesn't take it twice.
     port: (label) => (label.endsWith("接口") ? label : `${label} 接口`),
-    cable: (a, b) => `线缆：从 ${a} 到 ${b}`,
+    cable: (a, b) => `线缆：${fromToZh(a, b)}`,
     cableFallback: "线缆",
   },
 };

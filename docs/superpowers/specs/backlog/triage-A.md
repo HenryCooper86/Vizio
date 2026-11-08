@@ -1,5 +1,7 @@
 # Triage A: v1 maker round notes (against `main` @ ff0b24d, 2026-11-04)
 
+> **Superseded (2026-11-08):** the OPEN rows in this table were cleared by the 2026-11-04 backlog round. Only the OWNER-DECISION rows still stand.
+
 Scope: section "A. v1 maker round" of `notes-raw.md`. Each `;`-separated sub-item is one row. Ledger = `.superpowers/sdd/2026-11-02-vizio-maker/progress.md` (line numbers given as "ledger N").
 
 Commit names: the v1 fixes were cherry-picked onto main with new hashes. C1 = 788a2fb, C2/I2 = 2491bc9, I1 = bd007a0, I3 = 7d46e80, I4 = d077531, I5 = 123e995, I6 = b6f1ace, I7 = a81dd6c, I8 = 5391d94, I9 = d8649c9, I10 = 9411457, M bundle = 88d3244, edit-time caps = e682b7f, browser-run fixes = fe8814f, and "parked minors cleared" 824fb3d = **2d2e99a** on main (824fb3d itself is not on main).
