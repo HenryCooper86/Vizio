@@ -3,7 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b2229" media="(prefers-color-scheme: dark)" />
+    <!-- First paint: a remembered Light or Dark is set before the stylesheet loads.
+         Match system needs no script (styles.css reads prefers-color-scheme).
+         If a Content-Security-Policy is ever added, this script needs its hash (ops/README.md). -->
+    <script>
+      try {
+        var t = localStorage.getItem("vizio-maker-v1:theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Not render-blocking: fonts.googleapis.com is often out of reach from

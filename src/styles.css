@@ -21,9 +21,14 @@
   --ok-ink: #1b5e20;
   --ok-soft: #e9f5ea;
   --danger: #b3261e;
+  --danger-soft: #fbeeed;
+  --ok-line: #8fc79a;
+  --on-accent: #fff;
+  --scrim: rgb(22 34 44 / 0.4);
+  --shadow-ink: 22 34 44;
   --r-control: 4px;
   --r-surface: 10px;
-  --shadow-surface: 0 1px 2px rgb(22 34 44 / 0.06), 0 8px 24px rgb(22 34 44 / 0.1);
+  --shadow-surface: 0 1px 2px rgb(var(--shadow-ink) / 0.06), 0 8px 24px rgb(var(--shadow-ink) / 0.1);
   font-family: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -31,6 +36,66 @@
   background: var(--canvas);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
+  color-scheme: light dark;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+/* Dark: the same names, written twice. Match system needs no script (the media
+   block), and a forced Dark (the attribute) gets the same values. Keep the two
+   in step; a test checks they define the same tokens. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #12171c;
+    --canvas-dot: #232c34;
+    --canvas-dot-strong: #33404b;
+    --panel: #1b2229;
+    --panel-2: #232c34;
+    --text: #e6ebef;
+    --muted: #9fadb9;
+    --line: #2f3a44;
+    --line-strong: #687886;
+    --accent: #a39bf2;
+    --accent-soft: #2b2850;
+    --warning: #f0923f;
+    --warning-ink: #ffbb7d;
+    --warning-soft: #3a2615;
+    --ok-ink: #86d690;
+    --ok-soft: #173020;
+    --danger: #ff8279;
+    --danger-soft: #3d1f1d;
+    --ok-line: #3f7a4b;
+    --on-accent: #10141a;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-ink: 0 0 0;
+    --shadow-surface: 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 8px 24px rgb(var(--shadow-ink) / 0.5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --canvas: #12171c;
+  --canvas-dot: #232c34;
+  --canvas-dot-strong: #33404b;
+  --panel: #1b2229;
+  --panel-2: #232c34;
+  --text: #e6ebef;
+  --muted: #9fadb9;
+  --line: #2f3a44;
+  --line-strong: #687886;
+  --accent: #a39bf2;
+  --accent-soft: #2b2850;
+  --warning: #f0923f;
+  --warning-ink: #ffbb7d;
+  --warning-soft: #3a2615;
+  --ok-ink: #86d690;
+  --ok-soft: #173020;
+  --danger: #ff8279;
+  --danger-soft: #3d1f1d;
+  --ok-line: #3f7a4b;
+  --on-accent: #10141a;
+  --scrim: rgb(0 0 0 / 0.6);
+  --shadow-ink: 0 0 0;
+  --shadow-surface: 0 1px 2px rgb(var(--shadow-ink) / 0.4), 0 8px 24px rgb(var(--shadow-ink) / 0.5);
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -58,8 +123,8 @@ button, input, select { font: inherit; color: inherit; }
 .icon-btn:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--panel-2); border-color: var(--muted); }
 .icon-btn:active:not(:disabled) { background: var(--line); }
 .icon-btn:disabled { opacity: 0.4; cursor: default; }
-.icon-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, white); }
-.icon-btn.danger:hover:not(:disabled) { background: #fbeeed; border-color: var(--danger); }
+.icon-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--panel)); }
+.icon-btn.danger:hover:not(:disabled) { background: var(--danger-soft); border-color: var(--danger); }
 input[type="text"], input[type="search"], input[type="number"], select {
   padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel);
 }
@@ -265,11 +330,11 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .warn-badge {
   min-height: 32px; padding: 0 12px; border-radius: 16px; cursor: pointer; font-size: 0.86rem; font-weight: 600;
   border: 1px solid var(--line-strong); background: var(--panel); color: var(--text);
-  box-shadow: 0 1px 2px rgb(22 34 44 / 0.08);
+  box-shadow: 0 1px 2px rgb(var(--shadow-ink) / 0.08);
 }
 .warn-badge.is-problem { border-color: var(--warning); background: var(--warning-soft); color: var(--warning-ink); }
 .warn-badge.is-todo { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.warn-badge.is-calm { border-color: #8fc79a; background: var(--ok-soft); color: var(--ok-ink); }
+.warn-badge.is-calm { border-color: var(--ok-line); background: var(--ok-soft); color: var(--ok-ink); }
 .warn-list {
   margin-top: 6px; width: min(420px, calc(100vw - 48px)); max-height: 60vh; overflow-y: auto; padding: 8px;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-surface); box-shadow: var(--shadow-surface);
@@ -372,7 +437,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   border: 1px solid var(--line); border-radius: var(--r-surface); background: var(--panel); color: inherit;
   box-shadow: var(--shadow-surface);
 }
-.designs-dialog::backdrop { background: rgb(22 34 44 / 0.4); }
+.designs-dialog::backdrop { background: var(--scrim); }
 .designs-dialog h2 { margin: 0 0 10px; font-size: 1.1rem; font-weight: 600; }
 .design-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; }
 .design-list li {
@@ -407,7 +472,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
     box-shadow: var(--shadow-surface);
   }
   .library.is-open { transform: none; visibility: visible; }
-  .scrim { display: block; position: fixed; inset: 0; z-index: 10; background: rgb(22 34 44 / 0.4); }
+  .scrim { display: block; position: fixed; inset: 0; z-index: 10; background: var(--scrim); }
   .body { overflow-y: auto; }
   /* flex: none alone shrinks it to the pin table's width; min-height lets the panel reach the bottom */
   .main { flex: none; width: 100%; min-height: 100%; }
@@ -466,7 +531,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .parts-switches { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .currency-switch { display: inline-flex; margin: 0 0 6px; border: 1px solid var(--line-strong); border-radius: 6px; overflow: hidden; }
 .currency-switch button { background: none; border: 0; color: inherit; padding: 3px 10px; cursor: pointer; font: inherit; }
-.currency-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.currency-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .parts-note { margin: 6px 0 0; font-size: 0.85em; }
 .parts-table td a { color: var(--accent); text-underline-offset: 2px; }
 
@@ -525,13 +590,13 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .wire-flow-arrow { display: inline; }
 }
 
-.flow-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.flow-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 /* Below 1040 px the labelled button would wrap the desktop bar: icon only, like Fit. */
 @media (max-width: 1039px) {
   .flow-btn span { display: none; }
 }
 .menu-check { margin-left: auto; color: var(--accent); }
-.lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.lang-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* Tutorials list (Help) */
 .tutorial-list li { padding: 0; }
