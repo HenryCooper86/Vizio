@@ -1,0 +1,169 @@
+// "Pin setup code": the wired pins of one board as constants and modes in the
+// language people use on that board. The facts (numbers, names, modes) come
+// from pinSetupModel; this file only spells them. Code and identifiers are
+// ASCII; comments follow the interface language.
+
+import { runChecks } from "../checks";
+import type { Design } from "../design/types";
+import { pinSetupMessages } from "../i18n/export";
+import type { BusKind, PinSetupMessages } from "../i18n/export";
+import type { Lang } from "../i18n/lang";
+import { pinLabelText } from "../i18n/partText";
+import { getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins } from "../parts/types";
+import { pinSetupModel } from "./pinSetupModel";
+import type { CodeLanguage, SetupPin } from "./pinSetupModel";
+import { slugOf } from "./slug";
+
+export type PinSetupResult = { code: string; filename: string; language: CodeLanguage };
+
+const BUS_KIND: Record<string, BusKind> = {
+  "arduino-uno-r3": "avr",
+  "arduino-nano": "avr",
+  "esp32-devkitc": "esp32",
+  "esp32-s3-devkitc-1": "esp32",
+  "pi-pico-2": "pico",
+};
+
+/** One line of text for a comment: a line break could end the comment. */
+const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
+
+export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupResult | null {
+  const model = pinSetupModel(d, boardPartId);
+  const placed = d.parts.find((p) => p.id === boardPartId);
+  if (!model || !placed) return null;
+  const t = pinSetupMessages[lang];
+  const language = model.language;
+  const busKind = BUS_KIND[placed.type] ?? "linux";
+  const c = language === "arduino" ? "//" : "#";
+
+  const partName = (id: string) => d.parts.find((p) => p.id === id)?.name ?? "";
+  const pinLabel = (partId: string, pinId: string): string => {
+    const part = d.parts.find((p) => p.id === partId);
+    const def = part && getPart(part.type);
+    if (!part || !def) return pinId;
+    const pin = resolvePins(def, { ...defaultSettings(def), ...part.settings }).find((x) => x.id === pinId);
+    return pin ? pinLabelText(lang, pin.label) : pinId;
+  };
+  const connectsText = (r: { part: string; pin: string }) =>
+    oneLine(t.connects(partName(r.part), pinLabel(r.part, r.pin)));
+  // Tied pins of one part (a button's two legs) read as one part: "Button · 1/2".
+  const partnersText = (partners: { part: string; pin: string }[]): string => {
+    const byPart = new Map<string, string[]>();
+    for (const r of partners) byPart.set(r.part, [...(byPart.get(r.part) ?? []), pinLabel(r.part, r.pin)]);
+    return t.list([...byPart].map(([part, labels]) => oneLine(t.connects(partName(part), labels.join("/")))));
+  };
+
+  // Header.
+  const out: string[] = [];
+  const comment = (text: string) => out.push(`${c} ${oneLine(text)}`);
+  comment(t.designLine(d.name));
+  comment(t.boardLine(placed.name));
+  comment(t.madeBy);
+  const warnings = runChecks(d, lang);
+  if (warnings.length) {
+    const problems = warnings.filter((w) => w.severity === "problem").length;
+    comment(t.countLine(problems, warnings.length - problems));
+  }
+  out.push("");
+
+  // Constants.
+  const constLine = (p: SetupPin): string => {
+    const value = language === "arduino" ? `const int ${p.name} = ${p.number};` : "";
+    return value;
+  };
+  const trailing = (p: SetupPin): string => {
+    const text = partnersText(p.partners);
+    return text ? `  ${c} ${text}` : "";
+  };
+  const noteText = (p: SetupPin): string | null =>
+    p.note
+      ? oneLine(
+          t.note(p.note, {
+            number: p.number,
+            board: p.otherBoard ? connectsText(p.otherBoard) : undefined,
+          }),
+        )
+      : null;
+
+  const constants: string[] = [];
+  const setupLines: string[] = [];
+  const imports = new Set<string>();
+
+  for (const p of model.pins) {
+    let line: string;
+    let init: string | null = null;
+    if (language === "arduino") {
+      line = constLine(p);
+      if (p.mode)
+        init = `pinMode(${p.name}, ${p.mode === "output" ? "OUTPUT" : p.mode === "input" ? "INPUT" : "INPUT_PULLUP"});`;
+    } else if (language === "micropython") {
+      imports.add("Pin");
+      line = p.mode
+        ? `${p.name} = Pin(${p.number}, ${
+            p.mode === "output" ? "Pin.OUT" : p.mode === "input" ? "Pin.IN" : "Pin.IN, Pin.PULL_UP"
+          })`
+        : `${p.name} = ${p.number}`;
+    } else if (language === "gpiozero") {
+      if (p.mode) {
+        const cls = p.mode === "output" ? "DigitalOutputDevice" : p.mode === "input" ? "DigitalInputDevice" : "Button";
+        imports.add(cls);
+        line = `${p.name} = ${cls}(${p.number})`;
+      } else line = `${p.name} = ${p.number}`;
+    } else {
+      line = `${p.name} = ${p.number}`;
+      if (p.mode === "output") init = `GPIO.setup(${p.name}, GPIO.OUT)`;
+      else if (p.mode === "input") init = `GPIO.setup(${p.name}, GPIO.IN)`;
+    }
+    constants.push(line + trailing(p));
+    const note = noteText(p);
+    if (note) constants.push(`${c} ${note}`);
+    if (init) setupLines.push(init);
+  }
+
+  if (model.unnumbered.length) {
+    const labels = model.unnumbered.map((id) => {
+      const def = getPart(placed.type);
+      const pin = def && resolvePins(def, { ...defaultSettings(def), ...placed.settings }).find((x) => x.id === id);
+      return pin ? pinLabelText(lang, pin.label) : id;
+    });
+    constants.push(`${c} ${oneLine(t.unnumbered(labels))}`);
+  }
+  if (!model.pins.length && !model.unnumbered.length) constants.push(`${c} ${t.nothingWired}`);
+
+  // One comment per bus.
+  const names = (bus: SetupPin["bus"]) => model.pins.filter((p) => p.bus === bus).map((p) => p.name);
+  const sda = names("i2c-sda");
+  const scl = names("i2c-scl");
+  const busLines: string[] = [];
+  if (sda.length || scl.length)
+    busLines.push(t.i2c(busKind, sda.length === 1 ? sda[0] : null, scl.length === 1 ? scl[0] : null));
+  if (names("uart").length) busLines.push(t.uart(busKind));
+
+  // Assemble.
+  if (language === "micropython") out.push("from machine import Pin", "");
+  else if (language === "gpiozero") {
+    if (imports.size) out.push(`from gpiozero import ${[...imports].sort().join(", ")}`, "");
+  } else if (language === "hobot") out.push("import Hobot.GPIO as GPIO", "");
+
+  out.push(...constants);
+  for (const b of busLines) out.push(`${c} ${oneLine(b)}`);
+  out.push("");
+
+  if (language === "arduino") {
+    out.push("void setup() {", ...setupLines.map((l) => `  ${l}`), "}", "");
+    out.push("void loop() {", `  // ${t.yourCode}`, "}");
+  } else {
+    if (language === "hobot") {
+      out.push("GPIO.setmode(GPIO.BOARD)", ...setupLines, "");
+    }
+    out.push(`# ${t.yourCode}`);
+  }
+
+  const ext = language === "arduino" ? "ino" : "py";
+  return {
+    code: out.join("\n") + "\n",
+    filename: `${slugOf(d.name)}-${slugOf(placed.type)}.${ext}`,
+    language,
+  };
+}

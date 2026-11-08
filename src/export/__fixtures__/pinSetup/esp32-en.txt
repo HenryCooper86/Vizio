@@ -1,0 +1,14 @@
+// Design: Test robot
+// Board: ESP32 DevKitC
+// Made by Vizio from your wiring. Check each pin against your board before running.
+
+const int PUSH_BUTTON_6MM_1 = 34;  // Push button (6x6 mm) · 1/2
+// no internal pull-up here: add a 10 kΩ pull-up resistor
+
+void setup() {
+  pinMode(PUSH_BUTTON_6MM_1, INPUT);
+}
+
+void loop() {
+  // your code here
+}

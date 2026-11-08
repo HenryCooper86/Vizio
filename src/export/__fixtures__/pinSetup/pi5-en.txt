@@ -1,0 +1,11 @@
+# Design: Untitled robot
+# Board: Raspberry Pi 5
+# Made by Vizio from your wiring. Check each pin against your board before running.
+# This design still has 1 problem. Fix them first.
+
+from gpiozero import DigitalInputDevice, DigitalOutputDevice
+
+HC_SR04_TRIG = DigitalOutputDevice(17)  # HC-SR04 ultrasonic sensor · Trig
+HC_SR04_ECHO = DigitalInputDevice(27)  # HC-SR04 ultrasonic sensor · Echo
+
+# your code here

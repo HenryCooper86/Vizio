@@ -1,0 +1,14 @@
+// 设计：测试机器人
+// 主板：ESP32 DevKitC
+// 由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。
+
+const int PUSH_BUTTON_6MM_1 = 34;  // Push button (6x6 mm) · 1/2
+// 这里没有内部上拉：请外接 10 kΩ 上拉电阻
+
+void setup() {
+  pinMode(PUSH_BUTTON_6MM_1, INPUT);
+}
+
+void loop() {
+  // 在这里写你的代码
+}

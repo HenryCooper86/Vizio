@@ -9,21 +9,12 @@ import type { Currency } from "../parts/types";
 import type { Shop } from "../parts/shops";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
+import { slugOf } from "../export/slug";
 import { useLang, useUi } from "../i18n/LangProvider";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 
-export function slugOf(name: string): string {
-  const s = name
-    .normalize("NFKD")
-    .replace(/[^\x00-\x7f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 40)
-    .replace(/-+$/, "");
-  return s || "vizio-design";
-}
+export { slugOf };
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);

@@ -74,4 +74,153 @@ const zh: ExportMessages = {
   emptyDiagram: "空白设计",
 };
 
+// The pin setup code's comments. Code and identifiers stay ASCII and are not
+// here; library calls quoted inside comments are.
+export type BusKind = "avr" | "esp32" | "pico" | "linux";
+export type SetupNote =
+  | "both-directions"
+  | "shifter"
+  | "other-board"
+  | "analog-only"
+  | "no-internal-pullup"
+  | "motor";
+
+export interface PinSetupMessages {
+  designLine(name: string): string;
+  boardLine(name: string): string;
+  madeBy: string;
+  /** Only used when the design has problems or to-finish notes (one of them at least). */
+  countLine(problems: number, todos: number): string;
+  /** A part and one of its pins. */
+  connects(part: string, pin: string): string;
+  /** A list of connection texts on one line. */
+  list(items: string[]): string;
+  note(note: SetupNote, p: { number: string; board?: string }): string;
+  unnumbered(pins: string[]): string;
+  /** `sda`/`scl` are constant names, or null when they can't be told. */
+  i2c(kind: BusKind, sda: string | null, scl: string | null): string;
+  uart(kind: BusKind): string;
+  nothingWired: string;
+  yourCode: string;
+}
+
+const pinEn: PinSetupMessages = {
+  designLine: (name) => `Design: ${name}`,
+  boardLine: (name) => `Board: ${name}`,
+  madeBy: "Made by Vizio from your wiring. Check each pin against your board before running.",
+  countLine: (problems, todos) => {
+    const parts = [
+      problems ? `${problems} ${problems === 1 ? "problem" : "problems"}` : "",
+      todos ? `${todos} to finish` : "",
+    ].filter(Boolean);
+    return `This design still has ${parts.join(" and ")}. Fix them first.`;
+  },
+  connects: (part, pin) => `${part} · ${pin}`,
+  list: (items) => items.join(", "),
+  note: (note, p) => {
+    switch (note) {
+      case "both-directions":
+        return "this pin's net has both inputs and outputs: set the mode yourself";
+      case "shifter":
+        return "goes through the level shifter; set the mode for the part on the other side";
+      case "other-board":
+        return `connects to ${p.board}`;
+      case "analog-only":
+        return `analog input only: use analogRead(${p.number})`;
+      case "no-internal-pullup":
+        return "no internal pull-up here: add a 10 kΩ pull-up resistor";
+      case "motor":
+        return "a motor is wired straight to this pin; see the warning in Vizio";
+    }
+  },
+  unnumbered: (pins) => `not in this code (no pin number to use): ${pins.join(", ")}`,
+  i2c: (kind, sda, scl) => {
+    switch (kind) {
+      case "avr":
+        return "I2C: Wire.begin() uses A4 (SDA) and A5 (SCL)";
+      case "esp32":
+        return sda && scl
+          ? `I2C: Wire.begin(${sda}, ${scl});`
+          : "I2C: Wire.begin(sda, scl) takes the pins you wired";
+      case "pico":
+        return `I2C: machine.I2C(bus, sda=Pin(${sda ?? "sda"}), scl=Pin(${scl ?? "scl"})): check which I2C bus (0 or 1) these pins belong to on the Pico pinout`;
+      case "linux":
+        return "I2C: run `ls /dev/i2c*` to find the bus";
+    }
+  },
+  uart: (kind) => {
+    switch (kind) {
+      case "avr":
+        return "serial: Serial uses D0 and D1; other pins need SoftwareSerial";
+      case "esp32":
+        return "serial: start Serial1 or Serial2 on the pins you wired, e.g. Serial2.begin(9600, SERIAL_8N1, rxPin, txPin)";
+      case "pico":
+        return "serial: machine.UART(bus, tx=Pin(..), rx=Pin(..)): check which UART (0 or 1) these pins belong to on the Pico pinout";
+      case "linux":
+        return "serial: run `ls /dev/tty*` to find the port";
+    }
+  },
+  nothingWired: "No pin on this board is wired to another part yet.",
+  yourCode: "your code here",
+};
+
+const pinZh: PinSetupMessages = {
+  designLine: (name) => `设计：${name}`,
+  boardLine: (name) => `主板：${name}`,
+  madeBy: "由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。",
+  countLine: (problems, todos) => {
+    const parts = [problems ? `${problems} 个问题` : "", todos ? `${todos} 项待完成` : ""].filter(Boolean);
+    return `这个设计还有${parts.join("和")}，请先解决。`;
+  },
+  connects: (part, pin) => `${part} · ${pin}`,
+  list: (items) => items.join("、"),
+  note: (note, p) => {
+    switch (note) {
+      case "both-directions":
+        return "这个引脚连接的线路上既有输入也有输出：请自己设置模式";
+      case "shifter":
+        return "经过电平转换器；请为另一侧的元件设置模式";
+      case "other-board":
+        return `连接到 ${p.board}`;
+      case "analog-only":
+        return `只能做模拟输入：请使用 analogRead(${p.number})`;
+      case "no-internal-pullup":
+        return "这里没有内部上拉：请外接 10 kΩ 上拉电阻";
+      case "motor":
+        return "电机直接接在这个引脚上；请看 Vizio 里的警告";
+    }
+  },
+  unnumbered: (pins) => `不在这份代码里（没有可用的引脚编号）：${pins.join("、")}`,
+  i2c: (kind, sda, scl) => {
+    switch (kind) {
+      case "avr":
+        return "I2C：Wire.begin() 使用 A4（SDA）和 A5（SCL）";
+      case "esp32":
+        return sda && scl
+          ? `I2C：Wire.begin(${sda}, ${scl});`
+          : "I2C：Wire.begin(sda, scl) 使用你接线的引脚";
+      case "pico":
+        return `I2C：machine.I2C(bus, sda=Pin(${sda ?? "sda"}), scl=Pin(${scl ?? "scl"}))：请对照 Pico 引脚图，确认这些引脚属于哪条 I2C 总线（0 或 1）`;
+      case "linux":
+        return "I2C：运行 `ls /dev/i2c*` 查找总线";
+    }
+  },
+  uart: (kind) => {
+    switch (kind) {
+      case "avr":
+        return "串口：Serial 使用 D0 和 D1；其他引脚需要 SoftwareSerial";
+      case "esp32":
+        return "串口：在你接线的引脚上启动 Serial1 或 Serial2，例如 Serial2.begin(9600, SERIAL_8N1, rxPin, txPin)";
+      case "pico":
+        return "串口：machine.UART(bus, tx=Pin(..), rx=Pin(..))：请对照 Pico 引脚图，确认这些引脚属于哪个 UART（0 或 1）";
+      case "linux":
+        return "串口：运行 `ls /dev/tty*` 查找端口";
+    }
+  },
+  nothingWired: "这块主板上还没有引脚连接到其他元件。",
+  yourCode: "在这里写你的代码",
+};
+
+export const pinSetupMessages: Record<Lang, PinSetupMessages> = { en: pinEn, zh: pinZh };
+
 export const exportMessages: Record<Lang, ExportMessages> = { en, zh };

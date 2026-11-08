@@ -1,0 +1,23 @@
+// 设计：避障小车
+// 主板：Arduino Uno R3
+// 由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。
+
+const int HC_SR04_ECHO = 12;  // HC-SR04 ultrasonic sensor · Echo
+const int HC_SR04_TRIG = 11;  // HC-SR04 ultrasonic sensor · Trig
+const int L298N_IN4 = 7;  // L298N motor driver · IN4
+const int L298N_IN3 = 6;  // L298N motor driver · IN3
+const int L298N_IN2 = 5;  // L298N motor driver · IN2
+const int L298N_IN1 = 4;  // L298N motor driver · IN1
+
+void setup() {
+  pinMode(HC_SR04_ECHO, INPUT);
+  pinMode(HC_SR04_TRIG, OUTPUT);
+  pinMode(L298N_IN4, OUTPUT);
+  pinMode(L298N_IN3, OUTPUT);
+  pinMode(L298N_IN2, OUTPUT);
+  pinMode(L298N_IN1, OUTPUT);
+}
+
+void loop() {
+  // 在这里写你的代码
+}
