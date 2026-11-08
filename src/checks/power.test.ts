@@ -1117,7 +1117,21 @@ describe("an under-fed load on the ESP32's 3V3", () => {
       (TEST_5V_LOAD.pins as PinDef[])[1],
     ],
   };
-  beforeAll(() => setTestParts([THREE_V_LOAD]));
+  // Takes 3.5-4.2 V: under-fed on 3V3, and no voltage suits it and an SG90 both.
+  const FOUR_V_LOAD: PartDef = {
+    ...THREE_V_LOAD,
+    id: "test-4v-load",
+    name: "Test 4 V load",
+    pins: [
+      {
+        ...(THREE_V_LOAD.pins as PinDef[])[0],
+        minInVolts: { ...vcc.minInVolts!, value: 3.5 },
+        maxInVolts: { ...vcc.maxInVolts!, value: 4.2 },
+      },
+      (THREE_V_LOAD.pins as PinDef[])[1],
+    ],
+  };
+  beforeAll(() => setTestParts([THREE_V_LOAD, FOUR_V_LOAD]));
   afterAll(() => setTestParts(null));
 
   function relayOn3v3() {
@@ -1156,5 +1170,56 @@ describe("an under-fed load on the ESP32's 3V3", () => {
     expect(found).toHaveLength(1);
     expect(found[0].fix).not.toContain("ESP32 DevKitC's 5V");
     expect(ofRule(b.design, "too-much-current")).toEqual([]);
+  });
+
+  /** An SG90 and a relay on the ESP32's 3V3, in the order given. */
+  function servoAndRelay(servoFirst: boolean) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const add = (type: string, vcc: string, gnd: string) => {
+      const id = b.add(type);
+      b.wire([esp, "3v3"], [id, vcc]);
+      b.wire([esp, "gnd1"], [id, gnd]);
+    };
+    const servo = () => add("sg90", "vplus", "gnd");
+    const relay = () => add("relay-module-5v-1ch", "vcc", "gnd");
+    if (servoFirst) {
+      servo();
+      relay();
+    } else {
+      relay();
+      servo();
+    }
+    return b.design;
+  }
+
+  // The SG90 takes 4.8–6 V and the relay about 4.5–5.5 V: the 4×AA pack's
+  // 6 V would over-volt the relay, and 4.5 V would under-feed the SG90.
+  for (const servoFirst of [true, false])
+    it(`an SG90 and a relay on 3V3 (${servoFirst ? "servo" : "relay"} first): a supply that suits both`, () => {
+      const d = servoAndRelay(servoFirst);
+      const [w] = ofRule(d, "power-wrong-place");
+      expect(w.fix).toBe("Use a supply of about 4.8–5.5 V instead.");
+      const [zh] = runChecks(d, "zh").filter((x) => x.rule === "power-wrong-place");
+      expect(zh.fix).toBe("改用约 4.8–5.5 V 的电源。");
+    });
+
+  it("loads with no voltage in common: no one supply is offered", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    for (const [type, vcc] of [
+      ["sg90", "vplus"],
+      [FOUR_V_LOAD.id, "vcc"],
+    ]) {
+      const id = b.add(type);
+      b.wire([esp, "3v3"], [id, vcc]);
+      b.wire([esp, "gnd1"], [id, "gnd"]);
+    }
+    const [w] = ofRule(b.design, "power-wrong-place");
+    expect(w.fix).toBe(
+      "No one supply suits all of these parts: give each one a supply in its own range.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((x) => x.rule === "power-wrong-place");
+    expect(zh.fix).toBe("没有一个电源能同时适合这些元件：请给每个元件接一个电压在它自己范围内的电源。");
   });
 });

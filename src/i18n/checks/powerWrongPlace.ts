@@ -67,6 +67,8 @@ export interface PowerWrongPlaceMessages {
   /** A supply below what power pins need. */
   lowWhat(source: string, level: Amount, victims: string[], need: Amount): string;
   lowWhy(parts: string[]): string;
+  /** Under-fed loads whose voltage ranges don't overlap: no one supply suits them all. */
+  lowSplit: string;
   /** A level shifter's LV rail above its HV rail. */
   swapWhat(shifter: string, lv: Amount, hv: Amount): string;
   swapWhy(shifter: string, hv: Amount): string;
@@ -193,6 +195,8 @@ const en: PowerWrongPlaceMessages = {
     `${source} gives ${about(Boolean(v.estimate))}${volts(v.value)} V, which may be too low for ${joinList(victims)}: ${victims.length > 1 ? "they need" : "it needs"} at least ${about(Boolean(need.estimate))}${volts(need.value)} V.`,
   lowWhy: (parts) =>
     `With too little voltage, ${joinList(parts)} may not start, or may reset at random.`,
+  lowSplit:
+    "No one supply suits all of these parts: give each one a supply in its own range.",
   swapWhat: (shifter, lv, hv) =>
     `${sharedMessages.en.possessive(shifter, "LV")} side is at ${at(lv)} and its HV side at ${at(hv)} — they're swapped.`,
   swapWhy: (shifter, hv) =>
@@ -291,6 +295,7 @@ const zh: PowerWrongPlaceMessages = {
   lowWhat: (source, v, victims, need) =>
     cn`${source}提供${zhs.v(v)}，对${zhs.list(victims)}来说可能太低：${victims.length > 1 ? "它们" : "它"}至少需要${zhs.v(need)}。`,
   lowWhy: (parts) => cn`电压太低时，${zhs.list(parts)}可能无法启动，或随机复位。`,
+  lowSplit: "没有一个电源能同时适合这些元件：请给每个元件接一个电压在它自己范围内的电源。",
   swapWhat: (shifter, lv, hv) =>
     cn`${shifter}的 LV 一侧是${zhs.v(lv)}，HV 一侧却是${zhs.v(hv)}——两侧接反了。`,
   swapWhy: (shifter, hv) =>

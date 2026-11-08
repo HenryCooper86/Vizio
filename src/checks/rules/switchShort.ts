@@ -27,6 +27,7 @@ import { switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
 import { netProblem, shortingGround } from "./powerWrongPlace";
 import {
+  freePins,
   partName,
   pinLabel,
   pinsOfPart,
@@ -158,17 +159,24 @@ function warningOf(ctx: RuleContext, f: Found): Warning {
     const live = new Set(
       ctx.power.netVolts.get(f.live.net.id)!.sources.map((p) => pinKey(p.ref)),
     );
-    fix = io
-      ? m.pullupFix(
-          label(legOn(ctx, f.part, f.far, (p) => p.def.kind === "ground")),
-          label(legOn(ctx, f.part, f.live, (p) => live.has(pinKey(p.ref)))),
-          supplyLabel,
-          pinLabel(ctx, io.def.label),
-        )
-      : m.buttonFix(
-          supplyLabel,
-          f.other && pinLabel(ctx, f.other.def.label),
-        );
+    // A pin with no pull-up (ESP32 GPIO34-39) moves to a free one that has
+    // one: every output-capable io pin does (pinCapability's floatingInput).
+    const to = io?.def.noInternalPull
+      ? freePins(ctx, io.ref.part, ["out"], 1).labels[0]
+      : undefined;
+    fix =
+      io && (!io.def.noInternalPull || to)
+        ? m.pullupFix(
+            label(legOn(ctx, f.part, f.far, (p) => p.def.kind === "ground")),
+            label(legOn(ctx, f.part, f.live, (p) => live.has(pinKey(p.ref)))),
+            supplyLabel,
+            pinLabel(ctx, io.def.label),
+            to,
+          )
+        : m.buttonFix(
+            supplyLabel,
+            f.other && pinLabel(ctx, f.other.def.label),
+          );
   }
   const far = f.ground ?? f.other!;
   return {

@@ -70,7 +70,8 @@ export interface PinCapabilityMessages {
 
   // A pin with no internal pull-up or pull-down, read through a button.
   floatWhat(io: string, buttons: string[]): string;
-  floatWhy(label: string): string;
+  /** `button` when every switch read is a button's, else a relay contact is among them. */
+  floatWhy(label: string, button: boolean): string;
   /** `toGround`: the button's far side goes to ground (else a supply); `labels`: free pins with a pull-up and pull-down. */
   floatFix(toGround: boolean, label: string, labels: string[], more: boolean): string;
 }
@@ -153,8 +154,8 @@ const en: PinCapabilityMessages = {
     `${board} can only measure a voltage on ${label}, so ${joinList(pins)} won't work there.`,
 
   floatWhat: (io, buttons) => `${io} reads ${joinList(buttons)} with nothing to hold its level.`,
-  floatWhy: (label) =>
-    `${label} has no internal pull-up or pull-down, so while the button isn't pressed it reads random values.`,
+  floatWhy: (label, button) =>
+    `${label} has no internal pull-up or pull-down, so while the ${button ? "button isn't pressed" : "switch is open"} it reads random values.`,
   floatFix: (toGround, label, labels, more) =>
     toGround
       ? `Move the wire to a pin with a pull-up${labels.length ? ` (${more ? "such as " : ""}${joinList(labels, "or")})` : ""} and use INPUT_PULLUP, or add a 10 kΩ resistor from ${label} to 3V3.`
@@ -235,8 +236,8 @@ const zh: PinCapabilityMessages = {
     cn`${board}在${label}上只能测量电压，所以${zhs.list(pins)}接在那里无法工作。`,
 
   floatWhat: (io, buttons) => cn`${io}读取${zhs.list(buttons)}时，没有任何东西固定它的电平。`,
-  floatWhy: (label) =>
-    cn`${label}没有内部上拉或下拉，所以按钮没按下时读到的是随机值。`,
+  floatWhy: (label, button) =>
+    cn`${label}没有内部上拉或下拉，所以${button ? "按钮没按下" : "开关断开"}时读到的是随机值。`,
   floatFix: (toGround, label, labels, more) =>
     toGround
       ? cn`把这条导线改接到带上拉的引脚${labels.length ? `（${more ? "例如" : ""}${zhs.list(labels, "or")}）` : ""}，并使用 INPUT_PULLUP；或者在${label}和 3V3 之间加一个 10 kΩ 电阻。`

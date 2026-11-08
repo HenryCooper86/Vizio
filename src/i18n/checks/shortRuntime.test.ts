@@ -153,7 +153,7 @@ describe("short-runtime", () => {
   });
 
   it("an overload on another supply doesn't hide the pack's note", () => {
-    // Rule 4 flags the USB Uno's 5V, and its parts include the L298N the
+    // Rule 4 flags the USB Uno's 5V, and its parts include the TB6612FNG the
     // pack also feeds; the pack's runtime is unchanged, so it keeps its note.
     const d = shortLipoBesideOverloadedUsb();
     const pack = d.parts.find((p) => p.type === "lipo-2s")!.id;

@@ -173,6 +173,7 @@ function closed(d: Design): Design | undefined {
       let id = `switch:${part.id}:${a}:${b}`;
       while (taken.has(id)) id += "'";
       taken.add(id);
+      // A minimal wire: if `Wire` gains a required field, add it here too.
       extra.push({
         id,
         a: { part: part.id, pin: a },

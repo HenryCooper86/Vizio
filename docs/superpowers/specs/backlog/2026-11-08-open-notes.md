@@ -25,3 +25,10 @@ The new-warnings round (2026-11-08, spec `docs/superpowers/specs/2026-11-08-vizi
    0.7 × 4.7 V (VSYS, an estimate) = 3.29 V, at or below the Pico's 3.3 V
    high. On USB, VSYS is about 4.7 V per the Pico datasheet, so 3.29 V is
    borderline, and the comparison rests on an estimated figure (R90).
+5. **"INPUT_PULLUP" is offered on every board.** Rule 12's pull-up fix
+   names INPUT_PULLUP, the Arduino mode, for a Pi 5, Pico 2 or RDK board pin
+   too. On RDK boards the internal pulls are undocumented (R74), so the pin
+   setup export says the pin has no documented internal pull-up while the
+   warning tells the maker to use one: the two disagree there. A fix would
+   word the mode per board language and, on RDK boards, offer the 10 kΩ
+   resistor instead.

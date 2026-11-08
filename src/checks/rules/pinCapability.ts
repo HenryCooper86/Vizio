@@ -27,7 +27,7 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
-import { farContacts } from "../switches";
+import { farContacts, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
 import { shortsSupply } from "./switchShort";
 import {
@@ -420,7 +420,11 @@ function floatingInput(
     return undefined;
   const contacts = net.pins.filter((p) => p.def.kind === "contact");
   let side: "ground" | "supply" | undefined;
-  const used: NetPin[] = [];
+  // A button's tied legs are both on the net and each reaches both far legs:
+  // each contact counts once.
+  const used = new Set<NetPin>();
+  // True while every switch read is a button's (not a relay contact's).
+  let buttons = true;
   const wires = new Set(net.wireIds);
   for (const c of contacts) {
     const placed = ctx.design.parts.find((p) => p.id === c.ref.part);
@@ -438,7 +442,8 @@ function floatingInput(
       if (!kind) continue;
       // Ground first when buttons go both ways: it has the simpler fix.
       if (side !== "ground") side = kind;
-      used.push(c);
+      used.add(c);
+      if (switchPairs(def).some((p) => p.when !== "pressed")) buttons = false;
       far.wireIds.forEach((w) => wires.add(w));
     }
   }
@@ -454,8 +459,12 @@ function floatingInput(
     ),
     rule: "pin-capability",
     severity: "problem",
-    what: m.floatWhat(pinName(ctx, io), used.map((p) => partName(ctx, p.ref.part))),
-    why: m.floatWhy(label),
+    // Each part once.
+    what: m.floatWhat(
+      pinName(ctx, io),
+      partsOf([...used]).map((id) => partName(ctx, id)),
+    ),
+    why: m.floatWhy(label, buttons),
     fix: m.floatFix(side === "ground", label, labels, more),
     parts: partsOf([io, ...used]),
     wires: [...wires],

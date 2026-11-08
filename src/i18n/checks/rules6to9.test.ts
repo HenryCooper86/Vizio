@@ -145,7 +145,7 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   analogWhat: [["A6"]],
   analogWhy: [["Arduino Nano", "A6", [P(HC, "Echo")]]],
   floatWhat: [[P(ESP, "IO34"), ["Push button (6x6 mm)"]]],
-  floatWhy: [["IO34"]],
+  floatWhy: [["IO34", true], ["IO34", false]],
   floatFix: [
     [true, "IO34", ["IO32", "IO33"], false],
     [false, "IO34", ["IO32", "IO33"], true],

@@ -19,7 +19,7 @@ const casesZh: Cases<typeof switchShortMessages.zh> = {
   off: [[RELAY, "COM", "NC", FIVE], [RELAY, "COM", "NC", FIVE, THREE]],
   shortWhy: "text",
   tiedWhy: "text",
-  pullupFix: [["2", "3", "5V", "D2"]],
+  pullupFix: [["2", "3", "5V", "D2"], ["3", "1", "3V3", "IO34", "IO4"]],
   buttonFix: [["5V"], ["5V", "3.3V"]],
   relayFix: [["COM", "NO", "NO"], ["COM", "NC"]],
 };

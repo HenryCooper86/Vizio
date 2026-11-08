@@ -4398,6 +4398,22 @@ describe("switch, pull and logic-high data", () => {
     }
   });
 
+  // Flow leaves contact wires still and relies on every contact switching.
+  it("every contact pin is in one of its part's switch pairs, directly or through a tie", () => {
+    for (const part of CATALOG) {
+      const paired = new Set(
+        (part.switches ?? []).flatMap(({ a, b }) => [a, b]),
+      );
+      const reaches = (id: string) =>
+        paired.has(id) ||
+        (part.ties ?? []).some((g) => g.includes(id) && g.some((t) => paired.has(t)));
+      for (const s of settingsCombos(part))
+        for (const pin of resolvePins(part, s))
+          if (pin.kind === "contact")
+            expect(reaches(pin.id), `${part.id} ${pin.id}`).toBe(true);
+    }
+  });
+
   it("the push button joins its sides when pressed", () => {
     expect(getPart("push-button-6mm")!.switches).toEqual([
       { a: "p1", b: "p3", when: "pressed" },

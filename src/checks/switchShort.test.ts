@@ -77,6 +77,14 @@ describe("switch-short fires", () => {
     expect(w.id).toBe(`switch-short:${relay}:com,${relay}:no`);
     expect(w.parts).toEqual([relay, uno]);
     expect([...w.wires].sort()).toEqual([com, no].sort());
+    // Chinese: term then label (GLOSSARY.md), and 与…接通 so 常开端 isn't read as 通常.
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.what).toBe(
+      "5 V relay module (1 channel) 吸合时，公共端 COM 会与常开端 NO 接通，把 Arduino Uno R3 的 5V 直接接到 GND（地）。",
+    );
+    expect(zh.fix).toBe(
+      "继电器的公共端 COM 和常开端 NO 用来切换负载：把负载（电机、灯）接在常开端 NO 和 GND（地）之间，而不是只接一条导线。",
+    );
   });
 
   it("relay COM on 5V and NC on GND: shorted while the relay is off", () => {
@@ -90,6 +98,10 @@ describe("switch-short fires", () => {
     );
     expect(found[0].what).toContain("off");
     expect(found[0].fix).toContain("between NC and GND");
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.fix).toBe(
+      "继电器的公共端 COM 和常闭端 NC 用来切换负载：把负载（电机、灯）接在常闭端 NC 和 GND（地）之间，而不是只接一条导线。",
+    );
   });
 
   it("a battery pack across a relay's COM and NC, no board: the copy never waits for a board", () => {

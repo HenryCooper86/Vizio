@@ -153,8 +153,27 @@ function buckFix(
   };
 }
 
+type Range = { min?: Figure; max?: Figure };
+
 /**
- * A supply elsewhere in the design that suits the victim: a live source on
+ * The voltages every one of these pins takes: the highest minimum and the
+ * lowest maximum. Undefined when no one voltage suits them all.
+ */
+function sharedRange(pins: NetPin[]): Range | undefined {
+  let min: Figure | undefined;
+  let max: Figure | undefined;
+  for (const { def } of pins) {
+    if (def.minInVolts && (!min || def.minInVolts.value > min.value))
+      min = def.minInVolts;
+    if (def.maxInVolts && (!max || def.maxInVolts.value < max.value))
+      max = def.maxInVolts;
+  }
+  return min && max && min.value > max.value ? undefined : { min, max };
+}
+
+/**
+ * A supply elsewhere in the design that suits every victim (`range`) and can
+ * carry `need` mA, on none of the victims' parts: a live source on
  * another net, or an unwired supply pin on a part that is powered by USB or
  * is a battery (so the pin is sure to be live), but not on a part waiting
  * for a cable in a required port (B56, `placedSupplies`). Never a port's
@@ -163,9 +182,11 @@ function buckFix(
 function designSupply(
   ctx: RuleContext,
   net: Net,
-  victim: NetPin,
+  victims: NetPin[],
+  { min, max }: Range,
   need: number,
 ): Fix | undefined {
+  const own = new Set(victims.map((p) => p.ref.part));
   const candidates: { part: string; def: PinDef }[] = [];
   for (const [id, nv] of ctx.power.netVolts)
     if (id !== net.id)
@@ -173,8 +194,8 @@ function designSupply(
         if (!s.def.port) candidates.push({ part: s.ref.part, def: s.def });
   candidates.push(...placedSupplies(ctx));
   for (const c of candidates) {
-    if (c.part === victim.ref.part) continue;
-    if (!fits(c.def, victim.def.minInVolts, victim.def.maxInVolts)) continue;
+    if (own.has(c.part)) continue;
+    if (!fits(c.def, min, max)) continue;
     if ((c.def.maxCurrentMa?.value ?? 0) < need) continue;
     const v = sourceVolts(c.def).nominal!;
     return {
@@ -185,9 +206,13 @@ function designSupply(
   return undefined;
 }
 
-function suppliesFix(ctx: RuleContext, src: NetPin, victim: NetPin): Fix {
-  const { minInVolts: min, maxInVolts: max, drawMa } = victim.def;
-  const names = batteryNames(min, max, drawMa?.value ?? 0, src.partType);
+function suppliesFix(
+  ctx: RuleContext,
+  src: NetPin,
+  { min, max }: Range,
+  need: number,
+): Fix {
+  const names = batteryNames(min, max, need, src.partType);
   const m = msgs(ctx);
   if (names.length) return { text: m.useBatteries(names), estimate: false };
   return {
@@ -642,14 +667,19 @@ function tooLow(
   const src = sources.find(
     (p) => sourceVolts(p.def).nominal?.value === nv.volts,
   )!;
-  const victim = victims[0];
   const need = Math.min(...victims.map((p) => p.def.minInVolts!.value));
   const needEst = victims.some(
     (p) => p.def.minInVolts!.value === need && p.def.minInVolts!.estimate,
   );
   // The supply must carry every under-fed load that moves to it.
   const draw = victims.reduce((sum, p) => sum + (p.def.drawMa?.value ?? 0), 0);
-  const fix = designSupply(ctx, net, victim, draw) ?? suppliesFix(ctx, src, victim);
+  // A supply that suits every load: an SG90 and a relay take 4.8–5.5 V, so
+  // neither 6 V (over the relay) nor 4.5 V (under the SG90) is offered.
+  const range = sharedRange(victims);
+  const fix: Fix = range
+    ? (designSupply(ctx, net, victims, range, draw) ??
+      suppliesFix(ctx, src, range, draw))
+    : { text: msgs(ctx).lowSplit, estimate: false };
   const figureEst = nv.estimate || needEst;
   // A tied port line stands for its group (onePerTiedLine).
   const victimNames = victims.map((p) => tiePinName(ctx, p));

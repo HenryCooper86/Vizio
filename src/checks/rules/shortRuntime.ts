@@ -6,9 +6,9 @@
 // its block (an RDK X3 too big for the LM2596 on the pack): the overload is
 // the bigger mistake and fixing it changes the load anyway (one mistake, one
 // warning). An overload on another supply that only shares a load with the
-// pack (a USB Uno's 5V on the L298N's +5V) leaves the pack's runtime as it is,
-// so the note stays. A battery feeding a load that is under-fed (power-wrong-place's
-// "too low") is skipped too.
+// pack (a USB Uno's 5V on the TB6612FNG's VCC) leaves the pack's runtime as
+// it is, so the note stays. A battery feeding a load that is under-fed
+// (power-wrong-place's "too low") is skipped too.
 
 import { pick } from "../../i18n/lang";
 import { shortRuntimeMessages } from "../../i18n/checks/shortRuntime";

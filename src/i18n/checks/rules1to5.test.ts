@@ -175,6 +175,7 @@ const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {
   ],
   lowWhat: [[PACK_PLUS, fig(6), [P(UNO, "VIN")], fig(7)], [P(ESP, "3V3"), fig(3.3), [P("HC-SR04 ultrasonic sensor", "VCC"), P("HC-SR04 ultrasonic sensor 2", "VCC")], fig(4.5, true)]],
   lowWhy: [[[UNO]]],
+  lowSplit: "text",
   swapWhat: [[SHIFTER, fig(5), fig(3.3)]],
   swapWhy: [[SHIFTER, fig(3.3)]],
   swapFix: [[UNO_5V, P(ESP, "3V3")]],
