@@ -245,6 +245,7 @@ const ALL_RULES: RuleId[] = [
   "too-much-current",
   "missing-ground",
   ...RULES_6_TO_9,
+  "switch-short",
 ];
 
 describe("every warning in Chinese, end to end", () => {

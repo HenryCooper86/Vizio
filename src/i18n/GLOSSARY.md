@@ -39,6 +39,9 @@ The same English term always gets the same Chinese term.
 | diagram / wiring diagram | 接线图 |
 | parts library | 元件库 |
 | tap (touch) | 点按 |
+| press (a button) | 按下 |
+| relay contacts COM / NO / NC | 公共端 / 常开端 / 常闭端 (公共端 COM, 常开端 NO, 常闭端 NC: the printed label after the term) |
+| (a relay) switches on / is off | 吸合 / 未吸合 |
 | printable summary | 可打印摘要 |
 | wire type in the pin table: power / ground / signal | 电源 / GND（地） / 信号 |
 

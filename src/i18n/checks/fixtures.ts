@@ -1204,4 +1204,67 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([uno, "gnd1"], [btn, "p2"]);
     }),
   },
+  // Rule 12: switch-short.
+  {
+    name: "a push button across 5V and GND",
+    rule: "switch-short",
+    says: "joins Arduino Uno R3's 5V to GND: a short",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "5v"], [btn, "p1"]);
+      b.wire([uno, "gnd1"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a push button with D2 and GND on one side and 5V on the other",
+    rule: "switch-short",
+    says: "Then set D2 to INPUT_PULLUP",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "d2"], [btn, "p1"]);
+      b.wire([uno, "gnd1"], [btn, "p2"]);
+      b.wire([uno, "5v"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay's COM on 5V and NO on GND",
+    rule: "switch-short",
+    says: "switches on, its COM joins NO",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([relay, "in"], [uno, "d7"]);
+      b.wire([relay, "vcc"], [uno, "5v"]);
+      b.wire([relay, "gnd"], [uno, "gnd1"]);
+      b.wire([relay, "com"], [uno, "5v"]);
+      b.wire([relay, "no"], [uno, "gnd2"]);
+    }),
+  },
+  {
+    name: "a relay's COM on 5V and NC on GND, shorted at rest",
+    rule: "switch-short",
+    says: "is off, COM is joined to NC",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([relay, "in"], [uno, "d7"]);
+      b.wire([relay, "vcc"], [uno, "5v"]);
+      b.wire([relay, "gnd"], [uno, "gnd1"]);
+      b.wire([relay, "com"], [uno, "5v"]);
+      b.wire([relay, "nc"], [uno, "gnd2"]);
+    }),
+  },
+  {
+    name: "a push button across 5V and 3.3V",
+    rule: "switch-short",
+    says: "two supplies tied together",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "5v"], [btn, "p1"]);
+      b.wire([uno, "3v3"], [btn, "p3"]);
+    }),
+  },
 ];

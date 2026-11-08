@@ -11,6 +11,7 @@ import { plugFit } from "./rules/plugFit";
 import { powerWrongPlace } from "./rules/powerWrongPlace";
 import { shortRuntime } from "./rules/shortRuntime";
 import { switchSameSide, withoutSameSideLegs } from "./rules/switchSameSide";
+import { switchShort } from "./rules/switchShort";
 import { tooMuchCurrent } from "./rules/tooMuchCurrent";
 import { unfinished } from "./rules/unfinished";
 import { voltageMismatch } from "./rules/voltageMismatch";
@@ -32,12 +33,13 @@ export const RULES: Rule[] = [
   plugFit,
   shortRuntime,
   switchSameSide,
+  switchShort,
 ];
 
 const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
 
 /**
- * Problems first, then todos; within each, by rule order (1–11), then id. The
+ * Problems first, then todos; within each, by rule order (1–12), then id. The
  * words are in `lang`; which warnings fire, and everything but their words,
  * is the same in every language.
  */

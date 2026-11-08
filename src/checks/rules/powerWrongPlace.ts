@@ -195,18 +195,29 @@ function suppliesFix(ctx: RuleContext, src: NetPin, victim: NetPin): Fix {
   };
 }
 
+/**
+ * A ground pin among `pins` that these live sources would be shorted to.
+ * Battery packs in series (one pack's + on another pack's −) aren't a short,
+ * so another pack's − doesn't count when every source is a pack.
+ */
+export function shortingGround(
+  pins: NetPin[],
+  sources: NetPin[],
+): NetPin | undefined {
+  const isBattery = (p: NetPin) => !!getPart(p.partType)?.alwaysPowered;
+  const sourceParts = new Set(sources.map((p) => p.ref.part));
+  const inSeries = (p: NetPin) =>
+    isBattery(p) && !sourceParts.has(p.ref.part) && sources.every(isBattery);
+  return pins.find((p) => p.def.kind === "ground" && !inSeries(p));
+}
+
 /** A live supply on a net with a ground pin: a short circuit. */
 function short(
   ctx: RuleContext,
   net: Net,
   sources: NetPin[],
 ): Warning | undefined {
-  // Battery packs in series (one pack's + on another pack's −) aren't a short.
-  const isBattery = (p: NetPin) => !!getPart(p.partType)?.alwaysPowered;
-  const sourceParts = new Set(sources.map((p) => p.ref.part));
-  const inSeries = (p: NetPin) =>
-    isBattery(p) && !sourceParts.has(p.ref.part) && sources.every(isBattery);
-  const ground = net.pins.find((p) => p.def.kind === "ground" && !inSeries(p));
+  const ground = shortingGround(net.pins, sources);
   if (!ground) return undefined;
   const src = sources[0];
   // Point at the wire to remove: one from a supply straight to ground, else
@@ -720,16 +731,42 @@ export const powerWrongPlace: Rule = (ctx) => {
     out.push(...offWithOwnSupply(ctx, placed.id));
   }
   for (const net of ctx.nets) {
-    const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
-    if (!sources.length) continue;
-    const w =
-      short(ctx, net, sources) ??
-      signalPin(ctx, net, sources) ??
-      tooHigh(ctx, net, sources) ??
-      tiedTogether(ctx, net, sources) ??
-      backFeed(ctx, net, sources) ??
-      tooLow(ctx, net, sources);
+    const w = firstNetProblem(ctx, net)?.warning;
     if (w) out.push(w);
   }
   return out;
 };
+
+/** The per-net branches, in the order they are tried: the first that applies is the net's warning. */
+const NET_BRANCHES = [
+  ["short", short],
+  ["signalPin", signalPin],
+  ["tooHigh", tooHigh],
+  ["tiedTogether", tiedTogether],
+  ["backFeed", backFeed],
+  ["tooLow", tooLow],
+] as const;
+
+type NetBranch = (typeof NET_BRANCHES)[number][0];
+
+function firstNetProblem(
+  ctx: RuleContext,
+  net: Net,
+): { branch: NetBranch; warning: Warning } | undefined {
+  const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
+  if (!sources.length) return undefined;
+  for (const [branch, test] of NET_BRANCHES) {
+    const warning = test(ctx, net, sources);
+    if (warning) return { branch, warning };
+  }
+  return undefined;
+}
+
+/**
+ * The per-net branch power-wrong-place reports for this net ("short",
+ * "signalPin", "tooHigh", "tiedTogether", "backFeed" or "tooLow"), or null.
+ * Other rules use it to give way to that warning (one mistake, one warning).
+ */
+export function netProblem(ctx: RuleContext, net: Net): NetBranch | null {
+  return firstNetProblem(ctx, net)?.branch ?? null;
+}
