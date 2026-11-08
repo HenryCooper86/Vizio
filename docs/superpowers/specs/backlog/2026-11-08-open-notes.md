@@ -32,3 +32,7 @@ The new-warnings round (2026-11-08, spec `docs/superpowers/specs/2026-11-08-vizi
    warning tells the maker to use one: the two disagree there. A fix would
    word the mode per board language and, on RDK boards, offer the 10 kΩ
    resistor instead.
+
+## Shared-link top bar
+
+On a read-only shared link the top bar wraps to two rows below about 1325 px in English and 1245 px in Chinese (before the dark-mode round: about 1290 and 1210). The one-row rule and its e2e cover the editable bar only. Found in the dark-mode round's final review, 2026-11-08.
