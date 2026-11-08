@@ -144,6 +144,13 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   inputOnlyWhy: [["IO34", [HC]], ["IO34", ["L298N motor driver", HC]]],
   analogWhat: [["A6"]],
   analogWhy: [["Arduino Nano", "A6", [P(HC, "Echo")]]],
+  floatWhat: [[P(ESP, "IO34"), ["Push button (6x6 mm)"]]],
+  floatWhy: [["IO34", true], ["IO34", false]],
+  floatFix: [
+    [true, "IO34", ["IO32", "IO33"], false],
+    [false, "IO34", ["IO32", "IO33"], true],
+    [true, "IO34", [], false],
+  ],
 };
 
 const END_A = P("Raspberry Pi 5", PI_USB);
@@ -245,6 +252,7 @@ const ALL_RULES: RuleId[] = [
   "too-much-current",
   "missing-ground",
   ...RULES_6_TO_9,
+  "switch-short",
 ];
 
 describe("every warning in Chinese, end to end", () => {

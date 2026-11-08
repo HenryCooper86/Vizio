@@ -88,24 +88,24 @@ export const shortLipo = (capacityMah: number) =>
   });
 
 /**
- * A 200 mAh 2S LiPo running two motors through an L298N (about 25 minutes),
- * beside a USB-powered Uno whose 5V feeds the L298N's +5V and three SG90s:
+ * A 167 mAh 2S LiPo running two motors through a TB6612FNG (about 25 minutes),
+ * beside a USB-powered Uno whose 5V feeds the driver's VCC and three SG90s:
  * too much for the Uno's 5V, an overload on a supply other than the pack.
  */
 export const shortLipoBesideOverloadedUsb = make((b) => {
-  const bat = b.add("lipo-2s", { capacityMah: 200 });
-  const driver = b.add("l298n", { reg5v: false });
+  const bat = b.add("lipo-2s", { capacityMah: 167 });
+  const driver = b.add("tb6612fng");
   const left = b.add("tt-gear-motor");
   const right = b.add("tt-gear-motor");
   const uno = b.add("arduino-uno-r3");
-  b.wire([bat, "plus"], [driver, "vs"]);
-  b.wire([bat, "minus"], [driver, "gnd"]);
-  b.wire([driver, "out1"], [left, "m1"]);
-  b.wire([driver, "out2"], [left, "m2"]);
-  b.wire([driver, "out3"], [right, "m1"]);
-  b.wire([driver, "out4"], [right, "m2"]);
-  b.wire([uno, "5v"], [driver, "5v"]);
-  b.wire([uno, "gnd1"], [driver, "gnd"]);
+  b.wire([bat, "plus"], [driver, "vm"]);
+  b.wire([bat, "minus"], [driver, "gnd1"]);
+  b.wire([driver, "ao1"], [left, "m1"]);
+  b.wire([driver, "ao2"], [left, "m2"]);
+  b.wire([driver, "bo1"], [right, "m1"]);
+  b.wire([driver, "bo2"], [right, "m2"]);
+  b.wire([uno, "5v"], [driver, "vcc"]);
+  b.wire([uno, "gnd1"], [driver, "gnd2"]);
   for (let i = 0; i < 3; i++) {
     const servo = b.add("sg90");
     b.wire([uno, "5v"], [servo, "vplus"]);
@@ -284,6 +284,83 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([uno, "d1"], [esp, "gpio36"]);
       b.wire([uno, "d1"], [esp2, "gpio39"]);
       b.wire([uno, "d1"], [mod, "pin3"]);
+    }),
+  },
+  {
+    name: "a high too low: ESP32 into an A4988 with VDD on 5V",
+    rule: "voltage-mismatch",
+    says: "needs at least 3.5 V to read it as high",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "step"]);
+    }),
+  },
+  {
+    name: "a high too low: ESP32 into a TB6612 with VCC on 5V",
+    rule: "voltage-mismatch",
+    says: "VCC to ESP32 DevKitC's 3V3 instead",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("tb6612fng");
+      b.wire([drv, "vcc"], [esp, "5v"]);
+      b.wire([drv, "gnd1"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "ain1"]);
+    }),
+  },
+  {
+    name: "a high too low: RDK X3 Module at 1.8 V into L298N IN1",
+    rule: "voltage-mismatch",
+    says: "→ LV1 and HV1 → IN1",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module", { io: "1.8" });
+      const drv = b.add("l298n");
+      b.wire([drv, "gnd"], [mod, "pin6"]);
+      b.wire([mod, "pin11"], [drv, "in1"]);
+    }),
+  },
+  {
+    name: "a high too low on three A4988 inputs: one warning naming them",
+    rule: "voltage-mismatch",
+    says: "A4988 stepper driver's EN, STEP and DIR, which need",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "step"]);
+      b.wire([esp, "gpio19"], [drv, "dir"]);
+      b.wire([esp, "gpio21"], [drv, "en"]);
+    }),
+  },
+  {
+    name: "a high too low on eight inputs of a long-named A4988: counted",
+    rule: "voltage-mismatch",
+    says: "into 8 of Stepper driver for the left rear wheel's inputs",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.rename(drv, "Stepper driver for the left rear wheel");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      const gpio = ["gpio16", "gpio17", "gpio18", "gpio19", "gpio21", "gpio22", "gpio23", "gpio13"];
+      ["en", "ms1", "ms2", "ms3", "rst", "slp", "step", "dir"].forEach((x, i) =>
+        b.wire([esp, gpio[i]], [drv, x]),
+      );
+    }),
+  },
+  {
+    name: "a high too low on L298N IN1 and IN2 from two 1.8 V pins: a channel each",
+    rule: "voltage-mismatch",
+    says: "→ LV2, HV2 → IN2",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module", { io: "1.8" });
+      const drv = b.add("l298n");
+      b.wire([drv, "gnd"], [mod, "pin6"]);
+      b.wire([mod, "pin11"], [drv, "in1"]);
+      b.wire([mod, "pin13"], [drv, "in2"]);
     }),
   },
 
@@ -1202,6 +1279,91 @@ export const RULE_FIXTURES: RuleFixture[] = [
       const btn = b.add("push-button-6mm");
       b.wire([uno, "d2"], [btn, "p1"]);
       b.wire([uno, "gnd1"], [btn, "p2"]);
+    }),
+  },
+  {
+    name: "a button from ESP32 GPIO34 to GND",
+    rule: "pin-capability",
+    says: "has no internal pull-up or pull-down",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const btn = b.add("push-button-6mm");
+      b.wire([esp, "gpio34"], [btn, "p1"]);
+      b.wire([esp, "gnd1"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a button from ESP32 GPIO35 to 3V3",
+    rule: "pin-capability",
+    says: "INPUT_PULLDOWN",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const btn = b.add("push-button-6mm");
+      b.wire([esp, "gpio35"], [btn, "p1"]);
+      b.wire([esp, "3v3"], [btn, "p3"]);
+    }),
+  },
+  // Rule 12: switch-short.
+  {
+    name: "a push button across 5V and GND",
+    rule: "switch-short",
+    says: "joins Arduino Uno R3's 5V to GND: a short",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "5v"], [btn, "p1"]);
+      b.wire([uno, "gnd1"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a push button with D2 and GND on one side and 5V on the other",
+    rule: "switch-short",
+    says: "Then set D2 to INPUT_PULLUP",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "d2"], [btn, "p1"]);
+      b.wire([uno, "gnd1"], [btn, "p2"]);
+      b.wire([uno, "5v"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay's COM on 5V and NO on GND",
+    rule: "switch-short",
+    says: "switches on, its COM joins NO",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([relay, "in"], [uno, "d7"]);
+      b.wire([relay, "vcc"], [uno, "5v"]);
+      b.wire([relay, "gnd"], [uno, "gnd1"]);
+      b.wire([relay, "com"], [uno, "5v"]);
+      b.wire([relay, "no"], [uno, "gnd2"]);
+    }),
+  },
+  {
+    name: "a relay's COM on 5V and NC on GND, shorted at rest",
+    rule: "switch-short",
+    says: "is off, COM is joined to NC",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([relay, "in"], [uno, "d7"]);
+      b.wire([relay, "vcc"], [uno, "5v"]);
+      b.wire([relay, "gnd"], [uno, "gnd1"]);
+      b.wire([relay, "com"], [uno, "5v"]);
+      b.wire([relay, "nc"], [uno, "gnd2"]);
+    }),
+  },
+  {
+    name: "a push button across 5V and 3.3V",
+    rule: "switch-short",
+    says: "two supplies tied together",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "5v"], [btn, "p1"]);
+      b.wire([uno, "3v3"], [btn, "p3"]);
     }),
   },
 ];

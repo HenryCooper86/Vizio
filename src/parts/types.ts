@@ -79,7 +79,21 @@ export type PinDef = {
   // output pins: gives a voltage to be measured, not a digital level (the
   // TCRT5000's AO), so it belongs on an analog input, `analogOnly` ones too.
   analogOut?: boolean;
+  // io pins: the chip has no internal pull-up or pull-down on this pin, so a
+  // switch alone leaves it floating (the ESP32's GPIO34–39).
+  noInternalPull?: boolean;
+  // input pins: the lowest level that reads as high. Volts, or `ofLevel`: a
+  // fraction of the pin's own logic level (0.7 × VDD on the A4988, whose
+  // level follows VDD).
+  minHigh?: Figure | { ofLevel: Figure };
 };
+
+/**
+ * Two contact pins the part's switch joins, and when: a button while it is
+ * pressed, a relay while its coil is on, or while it is off (at rest). Vizio
+ * never models which state the switch is in.
+ */
+export type SwitchPair = { a: string; b: string; when: "pressed" | "on" | "off" };
 
 /** A socket a cable plugs into. One cable per port. */
 export type PortDef = {
@@ -162,6 +176,9 @@ export type PartDef = {
   // A name for a tie group, keyed by its first pin id. Warnings that name the
   // whole group by one of its pins use this instead of that pin's label.
   tieNames?: Record<string, string>;
+  // Which contact pins the part's switch joins (every part with contact pins
+  // has them). Ties carry a join on to the pins tied to its ends.
+  switches?: SwitchPair[];
   pins: PinDef[] | ((s: SettingValues) => PinDef[]);
   ports?: PortDef[]; // static, not setting-dependent
   alwaysPowered?: boolean; // batteries

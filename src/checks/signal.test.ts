@@ -1312,3 +1312,127 @@ describe("pin-capability: one setting at a time is enough (B49)", () => {
     }
   });
 });
+
+describe("pin-capability: a floating ESP32 input", () => {
+  /** An ESP32 and a button: [esp pin, button pin] wires. */
+  function espButton(...wires: [string, string][]) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const btn = b.add("push-button-6mm");
+    for (const [e, p] of wires) b.wire([esp, e], [btn, p]);
+    return { b, esp, btn };
+  }
+  const rules = (d: Design) => runChecks(d).map((w) => w.rule);
+
+  it("GPIO34 and a button to GND: pull-up fix naming a free pin", () => {
+    const { b } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual(["pin-capability"]);
+    const [w] = runChecks(b.design);
+    expect(w.severity).toBe("problem");
+    expect(w.why).toContain("no internal pull-up or pull-down");
+    expect(w.fix).toContain("pull-up");
+    expect(w.fix).toContain("INPUT_PULLUP");
+    expect(w.fix).toContain("such as IO4,");
+    expect(w.fix).toContain("10 kΩ resistor from IO34 to 3V3");
+    expect(w.fix).not.toMatch(/IO(34|35|36|39)[,)]/);
+  });
+
+  it("names the button once, in both languages", () => {
+    const { b } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    const [w] = runChecks(b.design);
+    expect(w.what).toBe(
+      "ESP32 DevKitC's IO34 reads Push button (6x6 mm) with nothing to hold its level.",
+    );
+    expect(w.why).toBe(
+      "IO34 has no internal pull-up or pull-down, so while the button isn't pressed it reads random values.",
+    );
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.what).toBe("ESP32 DevKitC 的 IO34 读取 Push button (6x6 mm) 时，没有任何东西固定它的电平。");
+    expect(zh.why).toBe("IO34 没有内部上拉或下拉，所以按钮没按下时读到的是随机值。");
+    const keys = w.id.slice(w.id.indexOf(":") + 1).split(",");
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("names two buttons once each", () => {
+    const { b, esp, btn } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    const btn2 = b.add("push-button-6mm");
+    b.wire([esp, "gpio34"], [btn2, "p2"]);
+    b.wire([esp, "gnd2"], [btn2, "p4"]);
+    const [w] = runChecks(b.design);
+    const names = [btn, btn2].map((id) => b.design.parts.find((p) => p.id === id)!.name);
+    expect(w.what).toBe(
+      `ESP32 DevKitC's IO34 reads ${names[0]} and ${names[1]} with nothing to hold its level.`,
+    );
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.what).toBe(
+      `ESP32 DevKitC 的 IO34 读取 ${names[0]} 和 ${names[1]} 时，没有任何东西固定它的电平。`,
+    );
+  });
+
+  it("a relay contact on GPIO34 is called a switch, not a button", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const relay = b.add("relay-module-5v-1ch");
+    b.wire([esp, "gpio34"], [relay, "com"]);
+    b.wire([esp, "gnd1"], [relay, "no"]);
+    const [w] = runChecks(b.design).filter((x) => x.what.includes("hold its level"));
+    expect(w.why).toBe(
+      "IO34 has no internal pull-up or pull-down, so while the switch is open it reads random values.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((x) => x.what.includes("固定它的电平"));
+    expect(zh.why).toBe("IO34 没有内部上拉或下拉，所以开关断开时读到的是随机值。");
+  });
+
+  it("GPIO35 and a button to 3V3: pull-down fix", () => {
+    const { b } = espButton(["gpio35", "p1"], ["3v3", "p3"]);
+    expect(rules(b.design)).toEqual(["pin-capability"]);
+    const [w] = runChecks(b.design);
+    expect(w.fix).toContain("INPUT_PULLDOWN");
+    expect(w.fix).toContain("GND");
+  });
+
+  it("is quiet on a pin with internal pulls (GPIO32)", () => {
+    const { b } = espButton(["gpio32", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual([]);
+  });
+
+  it("is quiet when a sensor output also drives the net", () => {
+    const { b, esp } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "do"], [esp, "gpio34"]);
+    expect(runChecks(b.design).filter((w) => w.what.includes("hold its level"))).toEqual([]);
+  });
+
+  it("is quiet while the far side is unwired", () => {
+    const { b } = espButton(["gpio34", "p1"]);
+    expect(rules(b.design)).not.toContain("pin-capability");
+  });
+
+  it("gives way to switch-short when the button also shorts a supply", () => {
+    const { b } = espButton(["gpio34", "p3"], ["3v3", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual(["switch-short"]);
+    // IO34 has no pull-up: the fix moves the wire to a pin that has one.
+    const [w] = runChecks(b.design);
+    expect(w.fix).toBe(
+      "Take GND off leg 3, and wire leg 1 to GND instead of 3V3. Then move the wire from IO34 to IO4 and set IO4 to INPUT_PULLUP.",
+    );
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.fix).toBe(
+      "把 GND 从引脚 3 上取下，并把引脚 1 改接到 GND（地），不要接 3V3。然后把导线从 IO34 改接到 IO4，并在代码里把 IO4 设为 INPUT_PULLUP。",
+    );
+  });
+
+  it("switch-short with no free pull-up pin: the plain button fix", () => {
+    const { b, esp } = espButton(["gpio34", "p3"], ["3v3", "p1"], ["gnd1", "p3"]);
+    // Every output-capable pin taken.
+    const def = CATALOG.find((d) => d.id === "esp32-devkitc")!;
+    const servo = b.add("sg90");
+    for (const pin of resolvePins(def, {}))
+      if (pin.kind === "io" && pin.caps?.includes("out"))
+        b.wire([esp, pin.id], [servo, "signal"]);
+    const [w] = runChecks(b.design).filter((x) => x.rule === "switch-short");
+    expect(w.fix).toBe(
+      "Wire one side of the button to a board pin, not straight to 3V3 or GND.",
+    );
+  });
+});

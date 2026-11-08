@@ -8,6 +8,7 @@
 import { isI2cPin } from "../checks/flow";
 import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import type { Net, NetPin } from "../checks/nets";
+import { farContacts } from "../checks/switches";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
@@ -220,23 +221,6 @@ function uniqueName(part: string, label: string, taken: Set<string>): string {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/**
- * The far side of a switch from one of its contact pins: the contacts it can
- * join. A relay's COM switches to NO or NC (and NO and NC never join); a
- * button's legs join every leg outside their own inside-joined group.
- */
-function farContacts(
-  contacts: PinDef[],
-  ties: string[][],
-  pinId: string,
-): PinDef[] {
-  const com = contacts.find((c) => c.label === "COM");
-  if (com)
-    return pinId === com.id ? contacts.filter((c) => c.id !== com.id) : [com];
-  const group = ties.find((g) => g.includes(pinId)) ?? [pinId];
-  return contacts.filter((c) => !group.includes(c.id));
-}
-
 export function pinSetupModel(
   d: Design,
   boardPartId: string,
@@ -299,13 +283,6 @@ export function pinSetupModel(
   };
 
   // Contact pins and their far sides: every net a far contact sits on.
-  const pinsOfPart = (partId: string): PinDef[] => {
-    const placedP = d.parts.find((x) => x.id === partId);
-    const pd = placedP && getPart(placedP.type);
-    return pd && placedP
-      ? resolvePins(pd, { ...defaultSettings(pd), ...placedP.settings })
-      : [];
-  };
   type FarSide = "ground" | "supply" | "unknown";
   const sideOf = (net: Net): FarSide => {
     const ground = net.pins.some((p) => p.def.kind === "ground");
@@ -323,15 +300,14 @@ export function pinSetupModel(
     const sides = new Set<FarSide>();
     for (const partId of new Set(contacts.map((c) => c.ref.part))) {
       const placedP = d.parts.find((x) => x.id === partId);
-      const ties = (placedP && getPart(placedP.type)?.ties) ?? [];
-      const all = pinsOfPart(partId).filter((x) => x.kind === "contact");
+      const pd = placedP && getPart(placedP.type);
       const onNet = new Set(
         contacts.filter((c) => c.ref.part === partId).map((c) => c.ref.pin),
       );
       const far = new Set<string>();
-      for (const id of onNet)
-        for (const f of farContacts(all, ties, id))
-          if (!onNet.has(f.id)) far.add(f.id);
+      if (pd)
+        for (const id of onNet)
+          for (const f of farContacts(pd, id)) if (!onNet.has(f)) far.add(f);
       // Far contacts that are wired: an unwired relay NC is an open contact.
       const farNets = new Set<Net>();
       for (const id of far) {
@@ -403,7 +379,8 @@ export function pinSetupModel(
         );
         mode = "input";
         if (side === "ground") {
-          if (!canDrive || language === "hobot") note = "no-internal-pullup";
+          if (pin.noInternalPull || language === "hobot")
+            note = "no-internal-pullup";
           else mode = "pullup";
         } else note = side === "supply" ? "pull-down" : "switch-far-side";
       } else if (hasContact) {

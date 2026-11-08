@@ -1,10 +1,11 @@
-// Rule 2's words (a signal level too high for a pin), per language. English
-// is moved verbatim from src/checks/rules/voltageMismatch.ts. Which shifter
-// fix is used (pins named, or "one channel per pin") is decided by the rule
-// from the English length, so both languages name the same pins.
+// Rule 2's words (a signal level too high for a pin, or a high too low for
+// an input to read), per language. English is moved verbatim from
+// src/checks/rules/voltageMismatch.ts. Which shifter fix is used (pins named,
+// or "one channel per pin") is decided by the rule from the English length,
+// so both languages name the same pins.
 
 import type { Lang } from "../lang";
-import { cn, joinList, sharedMessages, volts, type Amount } from "./shared";
+import { about, cn, joinList, range, sharedMessages, volts, type Amount } from "./shared";
 
 const zhs = sharedMessages.zh;
 
@@ -34,6 +35,25 @@ export interface VoltageMismatchMessages {
   sends(source: string, level: Amount, pins: string[], may: boolean): string;
   /** `pin` is the one victim; undefined for several ("these pins"). */
   why(may: boolean, pin: string | undefined, parts: string[]): string;
+  /**
+   * A driver's high below the level `part`'s inputs need to read as high:
+   * its pins named, or counted when a list would be too long.
+   */
+  lowWhat(source: string, level: Amount, part: string, pins: string[] | number, need: Amount, may: boolean): string;
+  /** Why a high below that level is a problem. */
+  lowWhy(may: boolean, parts: string[]): string;
+  /** Move the victims' logic supply pins (`pins`) to a board pin the driver's level suits. */
+  lowPowerFix(pins: string[], to: string, min?: Amount, max?: Amount): string;
+  /** The shifter the other way round, for one victim: the driver on LV, the input on HV. */
+  upOne(shifter: string, from: string, to: string, lv: number, hv: number): string;
+  /** The same for several victims at one level, each on its own channel. */
+  upNamed(shifter: string, from: string, to: string[], lv: number, hv: number): string;
+  /** The same, too many to name, or victims at more than one level (`hv` undefined). */
+  upPerPin(shifter: string, from: string, lv: number, hv: number | undefined): string;
+  /** Several signals, one channel each: each sending pin on LV, its input on HV. */
+  upPairs(shifter: string, pairs: { from: string; to: string }[], lv: number, hv: number): string;
+  /** The same, too many to name. */
+  upPerSignal(shifter: string, lv: number, hv: number | undefined): string;
 }
 
 const levelText = (lv: number | undefined) =>
@@ -64,6 +84,12 @@ const rails = (hv: number, lv: number | undefined) =>
 const shifterHead = (shifter: string) => `Put the ${shifter} between them`;
 const levelHead = (shifter: string, hv: number) =>
   `Put one ${shifter} per level, each with HV on ${volts(hv)} V`;
+// The shifter lifting a low high: the driver on LV, the input on HV.
+const upRails = (lv: number, hv: number | undefined) =>
+  `with LV on ${volts(lv)} V and HV on ${hv === undefined ? "that pin's own logic level" : `${volts(hv)} V`}`;
+/** "a 3.3 V high", "a high of about 3.3 V". */
+const aHigh = (level: Amount) =>
+  level.estimate ? `a high of about ${volts(level.value)} V` : `a ${volts(level.value)} V high`;
 
 const en: VoltageMismatchMessages = {
   shifterOne: (shifter, from, to, hv, lv) =>
@@ -103,12 +129,37 @@ const en: VoltageMismatchMessages = {
   },
   why: (may, pin, parts) =>
     `Too much voltage ${may ? "may" : "can"} permanently damage ${pin ?? "these pins"}, or the whole ${joinList(parts)}.`,
+  lowWhat(source, level, part, pins, need, may) {
+    const one = Array.isArray(pins) && pins.length === 1;
+    const to = Array.isArray(pins) ? `${owner(part)} ${joinList(pins)}` : `${pins} of ${owner(part)} inputs`;
+    return `${source} sends ${aHigh(level)} into ${to}, which ${may ? "may need" : one ? "needs" : "need"} at least ${about(Boolean(need.estimate))}${volts(need.value)} V to read it as high.`;
+  },
+  lowWhy: (may, parts) =>
+    `Below that, a high ${may ? "may" : "can"} read either way, so ${joinList(parts)} ${may ? "may" : "can"} miss signals or act on them at random.`,
+  lowPowerFix: (pins, to, min, max) =>
+    `Wire ${joinList(pins)} to ${to} instead (${pins.length > 1 ? "they take" : "it takes"} ${range(min, max)}).`,
+  upOne: (shifter, from, to, lv, hv) =>
+    `${shifterHead(shifter)}: ${from} → LV1 and HV1 → ${to}, ${upRails(lv, hv)}.`,
+  upNamed(shifter, from, to, lv, hv) {
+    const n = to.length;
+    const lvs = n === 2 ? "LV1 and LV2" : `LV1–LV${n}`;
+    const hvs = joinList(to.map((p, i) => `HV${i + 1} → ${p}`));
+    return `${shifterHead(shifter)}: ${from} → ${lvs}, ${hvs}, ${upRails(lv, hv)}.`;
+  },
+  upPerPin: (shifter, from, lv, hv) =>
+    `${shifterHead(shifter)}, one channel per pin: ${from} → LV and HV → the pin, ${upRails(lv, hv)}.`,
+  upPairs: (shifter, pairs, lv, hv) =>
+    `${shifterHead(shifter)}: ${pairs.map((p, i) => `${p.from} → LV${i + 1}, HV${i + 1} → ${p.to}`).join("; ")}, ${upRails(lv, hv)}.`,
+  upPerSignal: (shifter, lv, hv) =>
+    `${shifterHead(shifter)}, one channel per signal: the sending pin → LV and HV → its input, ${upRails(lv, hv)}.`,
 };
 
 const zhLevel = (lv: number | undefined) => (lv === undefined ? "较低的电源" : `${volts(lv)} V`);
 const zhRails = (hv: number, lv: number | undefined) => cn`HV 接 ${volts(hv)} V，LV 接${zhLevel(lv)}`;
 const zhLevelHead = (shifter: string, hv: number) =>
   cn`每种电平各用一个${shifter}，HV 都接 ${volts(hv)} V`;
+const zhUpRails = (lv: number, hv: number | undefined) =>
+  cn`LV 接 ${volts(lv)} V，HV 接${hv === undefined ? "该引脚自己的逻辑电平" : `${volts(hv)} V`}`;
 
 /** The Chinese for boardsCant: "X 的引脚承受不了 5 V，Y 的引脚可能也承受不了". */
 function zhBoardsCant(firm: string[], est: string[], v: string): string {
@@ -155,6 +206,26 @@ const zh: VoltageMismatchMessages = {
     cn`${source}把${zhs.v(level)}送进了${zhs.list(pins)}，${pins.length > 1 ? "这些引脚" : "它"}${may ? "可能" : ""}承受不了${zhs.v(level)}。`,
   why: (may, pin, parts) =>
     cn`过高的电压${may ? "可能会" : "会"}永久损坏${pin ?? "这些引脚"}，甚至整个${zhs.list(parts)}。`,
+  lowWhat: (source, level, part, pins, need, may) =>
+    cn`${source}输出的高电平只有${zhs.v(level)}，而${part}的${Array.isArray(pins) ? zhs.list(pins) : cn`${pins} 个输入引脚`}${may ? "可能" : ""}需要至少${zhs.v(need)}才能读成高电平。`,
+  lowWhy: (may, parts) =>
+    cn`低于这个值的高电平${may ? "可能" : ""}读数不定，${zhs.list(parts)}${may ? "可能会" : "会"}漏掉信号或随机动作。`,
+  lowPowerFix: (pins, to, min, max) =>
+    cn`改为把${zhs.list(pins)}连接到${to}（${pins.length > 1 ? "它们" : "它"}可接受${zhs.range(min, max)}）。`,
+  upOne: (shifter, from, to, lv, hv) =>
+    cn`在它们之间加上${shifter}：${from} → LV1，HV1 → ${to}，${zhUpRails(lv, hv)}。`,
+  upNamed(shifter, from, to, lv, hv) {
+    const n = to.length;
+    const lvs = n === 2 ? "LV1 和 LV2" : `LV1–LV${n}`;
+    const hvs = zhs.list(to.map((p, i) => `HV${i + 1} → ${p}`));
+    return cn`在它们之间加上${shifter}：${from} → ${lvs}，${hvs}，${zhUpRails(lv, hv)}。`;
+  },
+  upPerPin: (shifter, from, lv, hv) =>
+    cn`在它们之间加上${shifter}，每个引脚用一个通道：${from} → LV，HV → 该引脚，${zhUpRails(lv, hv)}。`,
+  upPairs: (shifter, pairs, lv, hv) =>
+    cn`在它们之间加上${shifter}：${pairs.map((p, i) => `${p.from} → LV${i + 1}，HV${i + 1} → ${p.to}`).join("；")}，${zhUpRails(lv, hv)}。`,
+  upPerSignal: (shifter, lv, hv) =>
+    cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → LV，HV → 它所接的输入引脚，${zhUpRails(lv, hv)}。`,
 };
 
 export const voltageMismatchMessages: Record<Lang, VoltageMismatchMessages> = { en, zh };

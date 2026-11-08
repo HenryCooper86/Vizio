@@ -71,6 +71,8 @@ const VSS_DRAW: Figure = { value: 36, source: L298 };
 // … max VSS" (L298), and the same for the enable pins. They run at VSS = 5 V,
 // so 5 V signals are fine and 3.3 V boards (above 2.3 V) usually drive them.
 const LOGIC: Figure = { value: 5, source: L298 };
+// The minimum high is that ViH, 2.3 V.
+const MIN_HIGH: Figure = { value: 2.3, source: L298 };
 
 function input(id: string, label: string): PinDef {
   return {
@@ -81,6 +83,7 @@ function input(id: string, label: string): PinDef {
     side: "bottom",
     logic: LOGIC,
     tolerant5V: true,
+    minHigh: MIN_HIGH,
     required: true,
   };
 }
@@ -96,6 +99,7 @@ function enable(id: string, label: string, jumpers: boolean): PinDef {
     side: "bottom",
     logic: LOGIC,
     tolerant5V: true,
+    minHigh: MIN_HIGH,
     ...(jumpers ? {} : { required: true, needs: ["pwm" as const] }),
   };
 }

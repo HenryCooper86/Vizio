@@ -39,6 +39,7 @@ import {
   textOf,
   tieGroup,
   tiePinName,
+  underFed,
   warningId,
 } from "./shared";
 
@@ -152,8 +153,27 @@ function buckFix(
   };
 }
 
+type Range = { min?: Figure; max?: Figure };
+
 /**
- * A supply elsewhere in the design that suits the victim: a live source on
+ * The voltages every one of these pins takes: the highest minimum and the
+ * lowest maximum. Undefined when no one voltage suits them all.
+ */
+function sharedRange(pins: NetPin[]): Range | undefined {
+  let min: Figure | undefined;
+  let max: Figure | undefined;
+  for (const { def } of pins) {
+    if (def.minInVolts && (!min || def.minInVolts.value > min.value))
+      min = def.minInVolts;
+    if (def.maxInVolts && (!max || def.maxInVolts.value < max.value))
+      max = def.maxInVolts;
+  }
+  return min && max && min.value > max.value ? undefined : { min, max };
+}
+
+/**
+ * A supply elsewhere in the design that suits every victim (`range`) and can
+ * carry `need` mA, on none of the victims' parts: a live source on
  * another net, or an unwired supply pin on a part that is powered by USB or
  * is a battery (so the pin is sure to be live), but not on a part waiting
  * for a cable in a required port (B56, `placedSupplies`). Never a port's
@@ -162,18 +182,20 @@ function buckFix(
 function designSupply(
   ctx: RuleContext,
   net: Net,
-  victim: NetPin,
+  victims: NetPin[],
+  { min, max }: Range,
+  need: number,
 ): Fix | undefined {
+  const own = new Set(victims.map((p) => p.ref.part));
   const candidates: { part: string; def: PinDef }[] = [];
   for (const [id, nv] of ctx.power.netVolts)
     if (id !== net.id)
       for (const s of nv.sources)
         if (!s.def.port) candidates.push({ part: s.ref.part, def: s.def });
   candidates.push(...placedSupplies(ctx));
-  const need = victim.def.drawMa?.value ?? 0;
   for (const c of candidates) {
-    if (c.part === victim.ref.part) continue;
-    if (!fits(c.def, victim.def.minInVolts, victim.def.maxInVolts)) continue;
+    if (own.has(c.part)) continue;
+    if (!fits(c.def, min, max)) continue;
     if ((c.def.maxCurrentMa?.value ?? 0) < need) continue;
     const v = sourceVolts(c.def).nominal!;
     return {
@@ -184,9 +206,13 @@ function designSupply(
   return undefined;
 }
 
-function suppliesFix(ctx: RuleContext, src: NetPin, victim: NetPin): Fix {
-  const { minInVolts: min, maxInVolts: max, drawMa } = victim.def;
-  const names = batteryNames(min, max, drawMa?.value ?? 0, src.partType);
+function suppliesFix(
+  ctx: RuleContext,
+  src: NetPin,
+  { min, max }: Range,
+  need: number,
+): Fix {
+  const names = batteryNames(min, max, need, src.partType);
   const m = msgs(ctx);
   if (names.length) return { text: m.useBatteries(names), estimate: false };
   return {
@@ -195,18 +221,29 @@ function suppliesFix(ctx: RuleContext, src: NetPin, victim: NetPin): Fix {
   };
 }
 
+/**
+ * A ground pin among `pins` that these live sources would be shorted to.
+ * Battery packs in series (one pack's + on another pack's −) aren't a short,
+ * so another pack's − doesn't count when every source is a pack.
+ */
+export function shortingGround(
+  pins: NetPin[],
+  sources: NetPin[],
+): NetPin | undefined {
+  const isBattery = (p: NetPin) => !!getPart(p.partType)?.alwaysPowered;
+  const sourceParts = new Set(sources.map((p) => p.ref.part));
+  const inSeries = (p: NetPin) =>
+    isBattery(p) && !sourceParts.has(p.ref.part) && sources.every(isBattery);
+  return pins.find((p) => p.def.kind === "ground" && !inSeries(p));
+}
+
 /** A live supply on a net with a ground pin: a short circuit. */
 function short(
   ctx: RuleContext,
   net: Net,
   sources: NetPin[],
 ): Warning | undefined {
-  // Battery packs in series (one pack's + on another pack's −) aren't a short.
-  const isBattery = (p: NetPin) => !!getPart(p.partType)?.alwaysPowered;
-  const sourceParts = new Set(sources.map((p) => p.ref.part));
-  const inSeries = (p: NetPin) =>
-    isBattery(p) && !sourceParts.has(p.ref.part) && sources.every(isBattery);
-  const ground = net.pins.find((p) => p.def.kind === "ground" && !inSeries(p));
+  const ground = shortingGround(net.pins, sources);
   if (!ground) return undefined;
   const src = sources[0];
   // Point at the wire to remove: one from a supply straight to ground, else
@@ -619,17 +656,10 @@ function tooLow(
   sources: NetPin[],
 ): Warning | undefined {
   const nv = ctx.power.netVolts.get(net.id)!;
-  const live = new Set(sources.map((p) => pinKey(p.ref)));
   // A live rail makes its own voltage, so only sinks can be under-fed.
   const victims = onePerTiedLine(
     ctx,
-    net.pins.filter(
-      (p) =>
-        isPower(p) &&
-        !live.has(pinKey(p.ref)) &&
-        p.def.minInVolts &&
-        nv.volts < p.def.minInVolts.value,
-    ),
+    net.pins.filter((p) => underFed(ctx, net, p)),
   );
   if (!victims.length) return undefined;
   // Always found: nv.volts is the nominal voltage (volts ?? maxVolts, as in
@@ -637,12 +667,19 @@ function tooLow(
   const src = sources.find(
     (p) => sourceVolts(p.def).nominal?.value === nv.volts,
   )!;
-  const victim = victims[0];
   const need = Math.min(...victims.map((p) => p.def.minInVolts!.value));
   const needEst = victims.some(
     (p) => p.def.minInVolts!.value === need && p.def.minInVolts!.estimate,
   );
-  const fix = designSupply(ctx, net, victim) ?? suppliesFix(ctx, src, victim);
+  // The supply must carry every under-fed load that moves to it.
+  const draw = victims.reduce((sum, p) => sum + (p.def.drawMa?.value ?? 0), 0);
+  // A supply that suits every load: an SG90 and a relay take 4.8–5.5 V, so
+  // neither 6 V (over the relay) nor 4.5 V (under the SG90) is offered.
+  const range = sharedRange(victims);
+  const fix: Fix = range
+    ? (designSupply(ctx, net, victims, range, draw) ??
+      suppliesFix(ctx, src, range, draw))
+    : { text: msgs(ctx).lowSplit, estimate: false };
   const figureEst = nv.estimate || needEst;
   // A tied port line stands for its group (onePerTiedLine).
   const victimNames = victims.map((p) => tiePinName(ctx, p));
@@ -720,16 +757,42 @@ export const powerWrongPlace: Rule = (ctx) => {
     out.push(...offWithOwnSupply(ctx, placed.id));
   }
   for (const net of ctx.nets) {
-    const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
-    if (!sources.length) continue;
-    const w =
-      short(ctx, net, sources) ??
-      signalPin(ctx, net, sources) ??
-      tooHigh(ctx, net, sources) ??
-      tiedTogether(ctx, net, sources) ??
-      backFeed(ctx, net, sources) ??
-      tooLow(ctx, net, sources);
+    const w = firstNetProblem(ctx, net)?.warning;
     if (w) out.push(w);
   }
   return out;
 };
+
+/** The per-net branches, in the order they are tried: the first that applies is the net's warning. */
+const NET_BRANCHES = [
+  ["short", short],
+  ["signalPin", signalPin],
+  ["tooHigh", tooHigh],
+  ["tiedTogether", tiedTogether],
+  ["backFeed", backFeed],
+  ["tooLow", tooLow],
+] as const;
+
+type NetBranch = (typeof NET_BRANCHES)[number][0];
+
+function firstNetProblem(
+  ctx: RuleContext,
+  net: Net,
+): { branch: NetBranch; warning: Warning } | undefined {
+  const sources = ctx.power.netVolts.get(net.id)?.sources ?? [];
+  if (!sources.length) return undefined;
+  for (const [branch, test] of NET_BRANCHES) {
+    const warning = test(ctx, net, sources);
+    if (warning) return { branch, warning };
+  }
+  return undefined;
+}
+
+/**
+ * The per-net branch power-wrong-place reports for this net ("short",
+ * "signalPin", "tooHigh", "tiedTogether", "backFeed" or "tooLow"), or null.
+ * Other rules use it to give way to that warning (one mistake, one warning).
+ */
+export function netProblem(ctx: RuleContext, net: Net): NetBranch | null {
+  return firstNetProblem(ctx, net)?.branch ?? null;
+}

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
-import type { PinDef } from "../parts/types";
+import type { PartDef, PinDef } from "../parts/types";
 import { runChecks } from "./index";
 import { setTestParts } from "../parts/catalog";
 import { builder, TEST_5V_LOAD, TEST_BENCH_SUPPLY } from "./testing";
@@ -1095,5 +1095,131 @@ describe("power-wrong-place: a VIN-fed board with an outside supply on its 5V (A
     b.wire([buck, "out_plus"], [uno, "5v"]);
     b.wire([buck, "out_minus"], [uno, "gnd2"]);
     expect(ofRule(b.design, "power-wrong-place")).toEqual([]);
+  });
+});
+
+// An under-fed load gets one warning, not two: power-wrong-place says to move
+// it, and too-much-current leaves its draw out of the rail's count.
+describe("an under-fed load on the ESP32's 3V3", () => {
+  const vcc = (TEST_5V_LOAD.pins as PinDef[])[0];
+  // Takes 3.0-3.6 V and draws 100 mA: fed correctly, over the 80 mA USB 3V3 budget.
+  const THREE_V_LOAD: PartDef = {
+    ...TEST_5V_LOAD,
+    id: "test-3v3-load",
+    name: "Test 3.3 V load",
+    pins: [
+      {
+        ...(TEST_5V_LOAD.pins as PinDef[])[0],
+        minInVolts: { ...vcc.minInVolts!, value: 3 },
+        maxInVolts: { ...vcc.maxInVolts!, value: 3.6 },
+        drawMa: { ...vcc.drawMa!, value: 100 },
+      },
+      (TEST_5V_LOAD.pins as PinDef[])[1],
+    ],
+  };
+  // Takes 3.5-4.2 V: under-fed on 3V3, and no voltage suits it and an SG90 both.
+  const FOUR_V_LOAD: PartDef = {
+    ...THREE_V_LOAD,
+    id: "test-4v-load",
+    name: "Test 4 V load",
+    pins: [
+      {
+        ...(THREE_V_LOAD.pins as PinDef[])[0],
+        minInVolts: { ...vcc.minInVolts!, value: 3.5 },
+        maxInVolts: { ...vcc.maxInVolts!, value: 4.2 },
+      },
+      (THREE_V_LOAD.pins as PinDef[])[1],
+    ],
+  };
+  beforeAll(() => setTestParts([THREE_V_LOAD, FOUR_V_LOAD]));
+  afterAll(() => setTestParts(null));
+
+  function relayOn3v3() {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const relay = b.add("relay-module-5v-1ch");
+    b.wire([esp, "3v3"], [relay, "vcc"]);
+    b.wire([esp, "gnd1"], [relay, "gnd"]);
+    b.wire([esp, "gpio18"], [relay, "in"]);
+    return { b, esp, relay };
+  }
+
+  it("a relay on 3V3 gets only power-wrong-place, pointing at the 5V", () => {
+    const { b } = relayOn3v3();
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["power-wrong-place"]);
+    expect(found[0].fix).toContain("ESP32 DevKitC's 5V");
+  });
+
+  it("a correctly rated 3.3 V load over budget still warns", () => {
+    const { b, esp } = relayOn3v3();
+    const load = b.add(THREE_V_LOAD.id);
+    b.wire([esp, "3v3"], [load, "vcc"]);
+    b.wire([esp, "gnd1"], [load, "gnd"]);
+    const rules = runChecks(b.design).map((w) => w.rule);
+    expect(rules).toContain("too-much-current");
+    expect(rules).toContain("power-wrong-place");
+  });
+
+  it("a relay and a servo on 3V3: the fix names no rail below 915 mA", () => {
+    const { b, esp } = relayOn3v3();
+    const servo = b.add("sg90");
+    b.wire([esp, "3v3"], [servo, "vplus"]);
+    b.wire([esp, "gnd1"], [servo, "gnd"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    expect(found[0].fix).not.toContain("ESP32 DevKitC's 5V");
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
+  });
+
+  /** An SG90 and a relay on the ESP32's 3V3, in the order given. */
+  function servoAndRelay(servoFirst: boolean) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const add = (type: string, vcc: string, gnd: string) => {
+      const id = b.add(type);
+      b.wire([esp, "3v3"], [id, vcc]);
+      b.wire([esp, "gnd1"], [id, gnd]);
+    };
+    const servo = () => add("sg90", "vplus", "gnd");
+    const relay = () => add("relay-module-5v-1ch", "vcc", "gnd");
+    if (servoFirst) {
+      servo();
+      relay();
+    } else {
+      relay();
+      servo();
+    }
+    return b.design;
+  }
+
+  // The SG90 takes 4.8–6 V and the relay about 4.5–5.5 V: the 4×AA pack's
+  // 6 V would over-volt the relay, and 4.5 V would under-feed the SG90.
+  for (const servoFirst of [true, false])
+    it(`an SG90 and a relay on 3V3 (${servoFirst ? "servo" : "relay"} first): a supply that suits both`, () => {
+      const d = servoAndRelay(servoFirst);
+      const [w] = ofRule(d, "power-wrong-place");
+      expect(w.fix).toBe("Use a supply of about 4.8–5.5 V instead.");
+      const [zh] = runChecks(d, "zh").filter((x) => x.rule === "power-wrong-place");
+      expect(zh.fix).toBe("改用约 4.8–5.5 V 的电源。");
+    });
+
+  it("loads with no voltage in common: no one supply is offered", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    for (const [type, vcc] of [
+      ["sg90", "vplus"],
+      [FOUR_V_LOAD.id, "vcc"],
+    ]) {
+      const id = b.add(type);
+      b.wire([esp, "3v3"], [id, vcc]);
+      b.wire([esp, "gnd1"], [id, "gnd"]);
+    }
+    const [w] = ofRule(b.design, "power-wrong-place");
+    expect(w.fix).toBe(
+      "No one supply suits all of these parts: give each one a supply in its own range.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((x) => x.rule === "power-wrong-place");
+    expect(zh.fix).toBe("没有一个电源能同时适合这些元件：请给每个元件接一个电压在它自己范围内的电源。");
   });
 });

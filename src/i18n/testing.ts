@@ -84,7 +84,7 @@ export const PART_TEXT_NAMES = [
   // the to-do fix's slot for the pin list
   "{pins}",
   // code the maker types
-  "INPUT_PULLUP",
+  "INPUT_PULLUP", "INPUT_PULLDOWN",
   // silkscreen labels quoted in text
   "STATE", "RXD", "TXD", "VCC", "COM", "Uno",
 ];

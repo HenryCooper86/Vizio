@@ -2352,7 +2352,9 @@ describe("power and helper facts", () => {
     for (const id of ["en", "ms1", "ms2", "ms3"]) {
       expect(get(id).required, id).toBeUndefined();
     }
-    expect(get("rst").todoFix).toBe("Wire RST to SLP's net, or both to a logic-high pin.");
+    expect(get("rst").todoFix).toBe(
+      "Wire RST to SLP's net, or both to a board pin you set HIGH in code.",
+    );
     expect(get("slp").todoFix).toBe(get("rst").todoFix);
     for (const id of ["out1a", "out1b", "out2a", "out2b"]) {
       expect(get(id).kind, id).toBe("motor-out");
@@ -4371,5 +4373,127 @@ describe("searching in Chinese", () => {
   it("English search does not read the Chinese text", () => {
     expect(searchParts("舵机")).toEqual([]);
     expect(searchParts("舵机", "en")).toEqual([]);
+  });
+});
+
+describe("switch, pull and logic-high data", () => {
+  it("every part with a contact pin lists its switches, between its own contact pins", () => {
+    for (const part of CATALOG) {
+      for (const s of settingsCombos(part)) {
+        const contacts = new Set(
+          resolvePins(part, s)
+            .filter((p) => p.kind === "contact")
+            .map((p) => p.id),
+        );
+        if (!contacts.size) {
+          expect(part.switches, part.id).toBeUndefined();
+          continue;
+        }
+        expect(part.switches?.length, part.id).toBeGreaterThan(0);
+        for (const pair of part.switches ?? []) {
+          expect(contacts.has(pair.a), `${part.id} ${pair.a}`).toBe(true);
+          expect(contacts.has(pair.b), `${part.id} ${pair.b}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  // Flow leaves contact wires still and relies on every contact switching.
+  it("every contact pin is in one of its part's switch pairs, directly or through a tie", () => {
+    for (const part of CATALOG) {
+      const paired = new Set(
+        (part.switches ?? []).flatMap(({ a, b }) => [a, b]),
+      );
+      const reaches = (id: string) =>
+        paired.has(id) ||
+        (part.ties ?? []).some((g) => g.includes(id) && g.some((t) => paired.has(t)));
+      for (const s of settingsCombos(part))
+        for (const pin of resolvePins(part, s))
+          if (pin.kind === "contact")
+            expect(reaches(pin.id), `${part.id} ${pin.id}`).toBe(true);
+    }
+  });
+
+  it("the push button joins its sides when pressed", () => {
+    expect(getPart("push-button-6mm")!.switches).toEqual([
+      { a: "p1", b: "p3", when: "pressed" },
+    ]);
+  });
+
+  it("the relay joins COM to NO when on and to NC when off", () => {
+    expect(getPart("relay-module-5v-1ch")!.switches).toEqual([
+      { a: "com", b: "no", when: "on" },
+      { a: "com", b: "nc", when: "off" },
+    ]);
+  });
+
+  it("only the ESP32 DevKitC's GPIO34–39 have no internal pull", () => {
+    const flagged = new Set<string>();
+    eachResolved((part, pins) => {
+      for (const pin of pins)
+        if (pin.noInternalPull !== undefined) {
+          expect(pin.noInternalPull, `${part.id} ${pin.id}`).toBe(true);
+          flagged.add(`${part.id} ${pin.id}`);
+        }
+    });
+    // GPIO37 and GPIO38 are not on the DevKitC's headers.
+    expect([...flagged].sort()).toEqual([
+      "esp32-devkitc gpio34",
+      "esp32-devkitc gpio35",
+      "esp32-devkitc gpio36",
+      "esp32-devkitc gpio39",
+    ]);
+    for (const id of ["gpio34", "gpio35", "gpio36", "gpio39"])
+      expect(pinOf("esp32-devkitc", id).kind, id).toBe("io");
+  });
+
+  it("the A4988 and TB6612 inputs read high at 0.7 × their own level", () => {
+    for (const partId of ["a4988", "tb6612fng"]) {
+      const inputs = pinsOf(partId).filter((p) => p.kind === "input");
+      expect(inputs.length, partId).toBeGreaterThan(0);
+      for (const p of inputs) {
+        const mh = p.minHigh;
+        expect(mh && "ofLevel" in mh ? mh.ofLevel.value : undefined, `${partId} ${p.id}`).toBe(0.7);
+        expect(mh && "ofLevel" in mh ? mh.ofLevel.estimate : true, `${partId} ${p.id}`).toBeUndefined();
+      }
+    }
+  });
+
+  it("the L298N's IN1–4, ENA and ENB read high from 2.3 V, with or without the jumpers", () => {
+    for (const enJumpers of [true, false]) {
+      const pins = pinsOf("l298n", { enJumpers });
+      for (const id of ["in1", "in2", "in3", "in4", "ena", "enb"]) {
+        const mh = pins.find((p) => p.id === id)!.minHigh;
+        expect(mh && "value" in mh ? fig(mh) : undefined, `${id} ${enJumpers}`).toEqual({
+          value: 2.3,
+          estimate: false,
+        });
+      }
+    }
+  });
+
+  it("minHigh is set only on those inputs, and the relay has none", () => {
+    const withMinHigh = new Set<string>();
+    eachResolved((part, pins) => {
+      for (const pin of pins)
+        if (pin.minHigh) {
+          expect(pin.kind, `${part.id} ${pin.id}`).toBe("input");
+          withMinHigh.add(part.id);
+        }
+    });
+    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "tb6612fng"]);
+    expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
+  });
+
+  it("every minHigh has a source from the part's sources", () => {
+    eachResolved((part, pins) => {
+      for (const pin of pins) {
+        if (!pin.minHigh) continue;
+        const f = "ofLevel" in pin.minHigh ? pin.minHigh.ofLevel : pin.minHigh;
+        const where = `${part.id} ${pin.id}.minHigh`;
+        expect(f.source, where).toMatch(/^https?:\/\//);
+        expect(part.sources, where).toContain(f.source);
+      }
+    });
   });
 });

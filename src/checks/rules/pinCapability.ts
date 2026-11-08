@@ -13,6 +13,9 @@
 // give one warning that lists them all (A30). A digital signal (a part's
 // input or digital output) on a pin that reaches only the ADC (`analogOnly`:
 // the Nano's A6/A7) is a problem of its own, in place of the others (B70).
+// A button read on a pin with no internal pull (`noInternalPull`: ESP32
+// GPIO34–39) with nothing else setting its level floats while open: one
+// warning per pin, quiet when rule 12 (switch-short) fires for that button.
 
 import { pick } from "../../i18n/lang";
 import {
@@ -24,7 +27,9 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
+import { farContacts, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
+import { shortsSupply } from "./switchShort";
 import {
   fits,
   freePins,
@@ -384,9 +389,97 @@ function analogOnly(
   };
 }
 
+/**
+ * An io pin with no internal pull-up or pull-down, read through a switch
+ * whose far side is ground or a live supply, with nothing else on the net
+ * setting the level: it floats while the switch is open. The fix depends on
+ * the far side: ground needs a pull-up, a supply needs a pull-down.
+ *
+ * The other GPIOs have both: "Most of the digital GPIOs can be configured as
+ * internal pull-up or pull-down" (ESP32 datasheet v5.3, GPIO section), while
+ * "GPIO pins 34-39 ... do not feature an output driver or internal
+ * pull-up/pull-down circuitry" (Appendix A.1, Table 6-1 note 2).
+ */
+function floatingInput(
+  ctx: RuleContext,
+  net: RuleContext["nets"][number],
+  io: NetPin,
+): Warning | undefined {
+  // Something else sets the level: a driver, a pulled-up line, a rail or ground.
+  if (
+    net.pins.some(
+      (p) =>
+        p.def.kind === "output" ||
+        p.def.kind === "shifted" ||
+        (p.def.kind === "input" && p.def.pullUp) ||
+        p.def.kind === "ground" ||
+        (p !== io && p.def.kind === "io"),
+    ) ||
+    ctx.power.netVolts.get(net.id)?.sources.length
+  )
+    return undefined;
+  const contacts = net.pins.filter((p) => p.def.kind === "contact");
+  let side: "ground" | "supply" | undefined;
+  // A button's tied legs are both on the net and each reaches both far legs:
+  // each contact counts once.
+  const used = new Set<NetPin>();
+  // True while every switch read is a button's (not a relay contact's).
+  let buttons = true;
+  const wires = new Set(net.wireIds);
+  for (const c of contacts) {
+    const placed = ctx.design.parts.find((p) => p.id === c.ref.part);
+    const def = placed && getPart(placed.type);
+    if (!def || shortsSupply(ctx, c.ref.part)) continue;
+    for (const id of farContacts(def, c.ref.pin)) {
+      const key = pinKey({ part: c.ref.part, pin: id });
+      const far = ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
+      if (!far || far === net) continue;
+      const kind = far.pins.some((p) => p.def.kind === "ground")
+        ? "ground"
+        : ctx.power.netVolts.get(far.id)?.sources.length
+          ? "supply"
+          : undefined;
+      if (!kind) continue;
+      // Ground first when buttons go both ways: it has the simpler fix.
+      if (side !== "ground") side = kind;
+      used.add(c);
+      if (switchPairs(def).some((p) => p.when !== "pressed")) buttons = false;
+      far.wireIds.forEach((w) => wires.add(w));
+    }
+  }
+  if (!side) return undefined;
+  const m = msgs(ctx);
+  const board = io.ref.part;
+  const label = pinLabel(ctx, io.def.label);
+  const { labels, more } = freePins(ctx, board, ["out"]);
+  return {
+    id: warningId(
+      "pin-capability",
+      [io, ...used].map((p) => pinKey(p.ref)),
+    ),
+    rule: "pin-capability",
+    severity: "problem",
+    // Each part once.
+    what: m.floatWhat(
+      pinName(ctx, io),
+      partsOf([...used]).map((id) => partName(ctx, id)),
+    ),
+    why: m.floatWhy(label, buttons),
+    fix: m.floatFix(side === "ground", label, labels, more),
+    parts: partsOf([io, ...used]),
+    wires: [...wires],
+    estimate: false,
+  };
+}
+
 export const pinCapability: Rule = (ctx) => {
   const out: Warning[] = reservedPins(ctx);
   for (const net of ctx.nets) {
+    for (const io of net.pins) {
+      if (io.def.kind !== "io" || !io.def.noInternalPull) continue;
+      const w = floatingInput(ctx, net, io);
+      if (w) out.push(w);
+    }
     const inputs = net.pins.filter((p) => p.def.kind === "input");
     const allIos = net.pins.filter((p) => p.def.kind === "io");
     for (const io of allIos) {

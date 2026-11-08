@@ -33,8 +33,8 @@ const VDD_TYPICAL: Figure = { value: 5, source: DATASHEET, estimate: true };
 // Logic inputs: "VIN(1) … VDD × 0.7 min", "VIN(0) … VDD × 0.3 max", and
 // "Logic Input Voltage VIN … −0.3 to 5.5 V" as an absolute maximum whatever
 // VDD is (datasheet), so a 5 V signal is safe even with VDD at 3.3 V. The
-// minimum high is 0.7 × VDD, so a 3.3 V board needs VDD on 3.3 V; the data
-// model has no minimum-high field, so the description says so.
+// minimum high is 0.7 × VDD, so a 3.3 V board needs VDD on 3.3 V.
+const MIN_HIGH: Figure = { value: 0.7, source: DATASHEET };
 function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
   return {
     id,
@@ -44,6 +44,7 @@ function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
     side: "left",
     logic: { followsPin: "vdd" },
     tolerant5V: true,
+    minHigh: { ofLevel: MIN_HIGH },
     ...extra,
   };
 }
@@ -75,7 +76,8 @@ function coil(id: string, label: string): PinDef {
 // can connect it to the adjacent SLP pin on the PCB to bring it high and
 // enable the board" (Pololu). Pololu's schematic pulls SLP up through 100k,
 // but clones differ, so SLP is required too.
-const RST_SLP_FIX = "Wire RST to SLP's net, or both to a logic-high pin.";
+const RST_SLP_FIX =
+  "Wire RST to SLP's net, or both to a board pin you set HIGH in code.";
 
 export const a4988: PartDef = {
   id: "a4988",

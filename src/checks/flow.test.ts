@@ -3,7 +3,8 @@ import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
 import { RULE_FIXTURES } from "../i18n/checks/fixtures";
 import { wireFlow } from "./flow";
-import { setTestParts } from "../parts/catalog";
+import { CATALOG, setTestParts } from "../parts/catalog";
+import { switchPairs } from "./switches";
 import type { PartDef, PinDef } from "../parts/types";
 import {
   builder,
@@ -314,6 +315,130 @@ describe("wireFlow: ground and motors", () => {
     const flow = wireFlow(b.design);
     expect(flow.has(w1)).toBe(false);
     expect(flow.has(w2)).toBe(false);
+  });
+});
+
+describe("wireFlow: switches", () => {
+  // A wire moves only if it runs the same way with the switch open and with
+  // it closed; the switch's own wires never move.
+  it("a supply wire beside a button leg moves; the leg wires stay still", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const sensor = b.add("hc-sr04");
+    const btn = b.add("push-button-6mm");
+    const vcc = b.wire([uno, "5v"], [sensor, "vcc"]);
+    const leg1 = b.wire([uno, "5v"], [btn, "p1"]);
+    const leg3 = b.wire([uno, "d2"], [btn, "p3"]);
+    const flow = wireFlow(b.design);
+    expect(flow.get(vcc)).toBe("forward");
+    expect(flow.has(leg1)).toBe(false);
+    expect(flow.has(leg3)).toBe(false);
+  });
+
+  it("a button between 5V and GND keeps the 5V net still", () => {
+    // Pressed, the button puts GND on the 5V net.
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const sensor = b.add("hc-sr04");
+    const btn = b.add("push-button-6mm");
+    const vcc = b.wire([uno, "5v"], [sensor, "vcc"]);
+    const leg1 = b.wire([uno, "5v"], [btn, "p1"]);
+    const leg3 = b.wire([uno, "gnd1"], [btn, "p3"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(vcc)).toBe(false);
+    expect(flow.has(leg1)).toBe(false);
+    expect(flow.has(leg3)).toBe(false);
+  });
+
+  it("a button between two supplies keeps both nets still", () => {
+    // Pressed, the Uno's 5V and the pack's + meet on one net: two source
+    // parts, no one way.
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const sensor = b.add("hc-sr04");
+    const pack = b.add("aa-pack-4");
+    const drv = b.add("l298n");
+    const btn = b.add("push-button-6mm");
+    const v5 = b.wire([uno, "5v"], [sensor, "vcc"]);
+    const vs = b.wire([pack, "plus"], [drv, "vs"]);
+    b.wire([uno, "5v"], [btn, "p1"]);
+    b.wire([pack, "plus"], [btn, "p3"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(v5)).toBe(false);
+    expect(flow.has(vs)).toBe(false);
+  });
+
+  it("relay COM on 5V with NO on a motor keeps the 5V net still", () => {
+    // On, the relay puts the motor on the 5V net, and a motor keeps a net
+    // still (R68).
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const relay = b.add("relay-module-5v-1ch");
+    const motor = b.add("tt-gear-motor");
+    b.wire([relay, "in"], [uno, "d7"]);
+    const vcc = b.wire([uno, "5v"], [relay, "vcc"]);
+    b.wire([relay, "gnd"], [uno, "gnd1"]);
+    const com = b.wire([uno, "5v"], [relay, "com"]);
+    const no = b.wire([relay, "no"], [motor, "m1"]);
+    const flow = wireFlow(b.design);
+    expect(flow.has(vcc)).toBe(false);
+    expect(flow.has(com)).toBe(false);
+    expect(flow.has(no)).toBe(false);
+  });
+
+  it("relay VCC on 5V moves while COM on a battery and NO on a motor stay still", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const relay = b.add("relay-module-5v-1ch");
+    const motor = b.add("tt-gear-motor");
+    const pack = b.add("aa-pack-4");
+    const sig = b.wire([uno, "d7"], [relay, "in"]);
+    const vcc = b.wire([uno, "5v"], [relay, "vcc"]);
+    b.wire([relay, "gnd"], [uno, "gnd1"]);
+    const com = b.wire([pack, "plus"], [relay, "com"]);
+    const no = b.wire([relay, "no"], [motor, "m1"]);
+    b.wire([motor, "m2"], [pack, "minus"]);
+    const flow = wireFlow(b.design);
+    expect(flow.get(sig)).toBe("forward");
+    expect(flow.get(vcc)).toBe("forward");
+    expect(flow.has(com)).toBe(false);
+    expect(flow.has(no)).toBe(false);
+  });
+
+  it("a switch whose far side is unwired changes nothing", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const sensor = b.add("hc-sr04");
+    const btn = b.add("push-button-6mm");
+    const vcc = b.wire([uno, "5v"], [sensor, "vcc"]);
+    b.wire([uno, "5v"], [btn, "p2"]);
+    expect(wireFlow(b.design).get(vcc)).toBe("forward");
+  });
+
+  it("a design with no switches gives the same map with an unwired button added", () => {
+    // Every switch-free fixture keeps its map when a button joins it unwired:
+    // the closed run changes only nets a switch touches.
+    const withSwitches = new Set(
+      CATALOG.filter((p) => switchPairs(p).length).map((p) => p.id),
+    );
+    let checked = 0;
+    for (const fx of RULE_FIXTURES) {
+      if (fx.testParts) continue;
+      const d = fx.build();
+      if (d.parts.some((p) => withSwitches.has(p.type))) continue;
+      const button = {
+        id: "flow-test-button",
+        type: "push-button-6mm",
+        name: "Button",
+        x: 0,
+        y: 0,
+        settings: {},
+      };
+      const more: Design = { ...d, parts: [...d.parts, button] };
+      expect(wireFlow(more), fx.name).toEqual(wireFlow(d));
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(10);
   });
 });
 

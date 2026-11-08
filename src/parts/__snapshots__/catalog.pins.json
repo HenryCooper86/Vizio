@@ -10,6 +10,12 @@
           "logic": {
             "followsPin": "vdd"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
+          },
           "side": "left",
           "tolerant5V": true
         },
@@ -20,6 +26,12 @@
           "label": "MS1",
           "logic": {
             "followsPin": "vdd"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
           },
           "side": "left",
           "tolerant5V": true
@@ -32,6 +44,12 @@
           "logic": {
             "followsPin": "vdd"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
+          },
           "side": "left",
           "tolerant5V": true
         },
@@ -42,6 +60,12 @@
           "label": "MS3",
           "logic": {
             "followsPin": "vdd"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
           },
           "side": "left",
           "tolerant5V": true
@@ -54,9 +78,15 @@
           "logic": {
             "followsPin": "vdd"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
+          },
           "required": true,
           "side": "left",
-          "todoFix": "Wire RST to SLP's net, or both to a logic-high pin.",
+          "todoFix": "Wire RST to SLP's net, or both to a board pin you set HIGH in code.",
           "tolerant5V": true
         },
         {
@@ -67,9 +97,15 @@
           "logic": {
             "followsPin": "vdd"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
+          },
           "required": true,
           "side": "left",
-          "todoFix": "Wire RST to SLP's net, or both to a logic-high pin.",
+          "todoFix": "Wire RST to SLP's net, or both to a board pin you set HIGH in code.",
           "tolerant5V": true
         },
         {
@@ -79,6 +115,12 @@
           "label": "STEP",
           "logic": {
             "followsPin": "vdd"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
           },
           "required": true,
           "side": "left",
@@ -91,6 +133,12 @@
           "label": "DIR",
           "logic": {
             "followsPin": "vdd"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+              "value": 0.7
+            }
           },
           "required": true,
           "side": "left",
@@ -3137,6 +3185,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3160,6 +3209,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3183,6 +3233,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3206,6 +3257,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3926,6 +3978,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3949,6 +4002,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3972,6 +4026,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -3995,6 +4050,7 @@
             "source": "https://documentation.espressif.com/esp32_datasheet_en.pdf",
             "value": 20
           },
+          "noInternalPull": true,
           "routable": [
             "uart-rx"
           ],
@@ -6942,6 +6998,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "needs": [
             "pwm"
           ],
@@ -6958,6 +7018,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -6970,6 +7034,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -6984,6 +7052,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -6997,6 +7069,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7009,6 +7085,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "needs": [
             "pwm"
@@ -7137,6 +7217,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "side": "bottom",
           "tolerant5V": true
         },
@@ -7148,6 +7232,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -7162,6 +7250,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7174,6 +7266,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -7188,6 +7284,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7200,6 +7300,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "side": "bottom",
           "tolerant5V": true
@@ -7321,6 +7425,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "needs": [
             "pwm"
           ],
@@ -7337,6 +7445,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7349,6 +7461,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -7363,6 +7479,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7376,6 +7496,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7388,6 +7512,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "needs": [
             "pwm"
@@ -7513,6 +7641,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "side": "bottom",
           "tolerant5V": true
         },
@@ -7524,6 +7656,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -7538,6 +7674,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7550,6 +7690,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "required": true,
           "side": "bottom",
@@ -7564,6 +7708,10 @@
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
           },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
+          },
           "required": true,
           "side": "bottom",
           "tolerant5V": true
@@ -7576,6 +7724,10 @@
           "logic": {
             "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
             "value": 5
+          },
+          "minHigh": {
+            "source": "https://www.st.com/resource/en/datasheet/l298.pdf",
+            "value": 2.3
           },
           "side": "bottom",
           "tolerant5V": true
@@ -9933,6 +10085,13 @@
       ]
     },
     "ports": null,
+    "switches": [
+      {
+        "a": "p1",
+        "b": "p3",
+        "when": "pressed"
+      }
+    ],
     "ties": [
       [
         "p1",
@@ -30774,6 +30933,18 @@
       ]
     },
     "ports": null,
+    "switches": [
+      {
+        "a": "com",
+        "b": "no",
+        "when": "on"
+      },
+      {
+        "a": "com",
+        "b": "nc",
+        "when": "off"
+      }
+    ],
     "ties": null
   },
   "sg90": {
@@ -31026,6 +31197,12 @@
           "logic": {
             "followsPin": "vcc"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
+          },
           "needs": [
             "pwm"
           ],
@@ -31041,6 +31218,12 @@
           "logic": {
             "followsPin": "vcc"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
+          },
           "required": true,
           "side": "left",
           "tolerant5V": false
@@ -31052,6 +31235,12 @@
           "label": "AIN1",
           "logic": {
             "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
           },
           "required": true,
           "side": "left",
@@ -31065,6 +31254,12 @@
           "logic": {
             "followsPin": "vcc"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
+          },
           "required": true,
           "side": "left",
           "tolerant5V": false
@@ -31076,6 +31271,12 @@
           "label": "BIN1",
           "logic": {
             "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
           },
           "required": true,
           "side": "left",
@@ -31089,6 +31290,12 @@
           "logic": {
             "followsPin": "vcc"
           },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
+          },
           "required": true,
           "side": "left",
           "tolerant5V": false
@@ -31100,6 +31307,12 @@
           "label": "PWMB",
           "logic": {
             "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf",
+              "value": 0.7
+            }
           },
           "needs": [
             "pwm"

@@ -36,6 +36,7 @@ import {
   textOf,
   tieGroup,
   tiePinName,
+  underFed,
   warningId,
 } from "./shared";
 
@@ -165,6 +166,8 @@ function supplyOf(
   const counted = new Set<string>();
   const loads = net.pins.filter((p) => {
     if (!p.def.drawMa) return false;
+    // Moving an under-fed load to the right rail is power-wrong-place's fix.
+    if (underFed(ctx, net, p)) return false;
     if (p.def.kind === "power-rail") {
       if (liveKeys.has(pinKey(p.ref))) return false;
     } else if (p.def.kind !== "power-in") return false;

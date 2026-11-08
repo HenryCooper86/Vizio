@@ -140,7 +140,8 @@ const S100_LIPO_DESIGN = {
   prices: {},
 };
 
-// What base 4b20737 gave for it.
+// What base 4b20737 gave for it, except that the S100's DC+ is under-fed (7.4 V
+// against 12 V): power-wrong-place alone reports it: no too-much-current, no short-runtime.
 const WANT_S100_WARNINGS = [
   {
     id: "voltage-mismatch:s100:pin13,sonar:echo",
@@ -163,17 +164,6 @@ const WANT_S100_WARNINGS = [
     parts: ["lipo", "s100"],
     wires: ["w1"],
     estimate: false,
-  },
-  {
-    id: "too-much-current:lipo:plus,s100:dc-in",
-    rule: "too-much-current",
-    severity: "problem",
-    what: "RDK S100's DC+ can draw up to about 5,500 mA, more than LiPo's + can supply.",
-    why: "LiPo's + can supply about 5,000 mA, and drawing more may make parts reset or damage LiPo.",
-    fix: "Power RDK S100 from its own supply that can give at least about 5,500 mA, and join its ground to LiPo's −.",
-    parts: ["lipo", "s100"],
-    wires: ["w1"],
-    estimate: true,
   },
 ];
 

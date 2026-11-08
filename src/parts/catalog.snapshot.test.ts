@@ -67,7 +67,8 @@ function stableJson(value: unknown): string {
 
 /**
  * What the snapshot records of a part: its pins for every combination of its
- * settings, its ports and its ties, with the ties' names when it has any. A key whose value is `undefined` shows as
+ * settings, its ports and its ties, with the ties' names and its switches when
+ * it has any. A key whose value is `undefined` shows as
  * "<undefined>" and a function as "<function>", so a refactor that drops or
  * adds one is seen.
  */
@@ -79,6 +80,7 @@ export function snapshotOf(def: PartDef): unknown {
     ports: def.ports ?? null,
     ties: def.ties ?? null,
     ...(def.tieNames ? { tieNames: def.tieNames } : {}),
+    ...(def.switches ? { switches: def.switches } : {}),
   });
 }
 

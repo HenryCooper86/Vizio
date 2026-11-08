@@ -19,6 +19,11 @@ const VCC_MAX: Figure = { value: 5.5, source: SONGLE, estimate: true };
 // so it is both the worst case and the typical (rulings R49).
 const VCC_DRAW: Figure = { value: 90, source: SONGLE, estimate: true };
 
+// "The relay is triggered when the input goes below about 2 V" (RNT): the
+// description's "about 2 V". That is the active-LOW input's turn-on level, not
+// a minimum high, so IN gets no `minHigh`: by it a 3.3 V high releases the
+// relay, and any other figure would be invented. The 3.3 V doubt stays as
+// wording in the description.
 export const relayModule5v1ch: PartDef = {
   id: "relay-module-5v-1ch",
   name: "5 V relay module (1 channel)",
@@ -30,6 +35,11 @@ export const relayModule5v1ch: PartDef = {
   priceCny: estimatedCny(3, "5V 继电器模块 1路 光耦隔离"),
   buy: searchBuy("5V 继电器模块 1路 光耦隔离"),
   sources: [SONGLE, RNT],
+  // Form C: COM joins NO while the coil is on and NC while it is off (at rest).
+  switches: [
+    { a: "com", b: "no", when: "on" },
+    { a: "com", b: "nc", when: "off" },
+  ],
   pins: [
     // The input follows the module's supply: the optocoupler LED is biased
     // from VCC, and "you can send a 3.3V or 5V signal" is a reader comment

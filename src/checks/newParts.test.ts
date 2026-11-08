@@ -89,11 +89,11 @@ describe("5 V relay module", () => {
     expect(runChecks(b.design)).toEqual([]);
   });
 
-  it("COM on the Uno 5V and NO on GND raises nothing, and is not flagged by switch-same-side", () => {
+  it("COM on the Uno 5V and NO on GND is a switch short, and is not flagged by switch-same-side", () => {
     const { b, uno, relay } = unoRelay();
     b.wire([relay, "com"], [uno, "5v"]);
     b.wire([relay, "no"], [uno, "gnd2"]);
-    expect(runChecks(b.design)).toEqual([]);
+    expect(rules(b.design)).toEqual(["switch-short"]);
   });
 
   it("wireFlow leaves the COM and NO nets still", () => {
@@ -161,7 +161,7 @@ describe("A4988 and NEMA 17", () => {
       (w) => w.rule === "unfinished" && JSON.stringify(w).includes("RST"),
     );
     expect(JSON.stringify(todo)).toContain(
-      "Wire RST to SLP's net, or both to a logic-high pin.",
+      "Wire RST to SLP's net, or both to a board pin you set HIGH in code.",
     );
   });
 

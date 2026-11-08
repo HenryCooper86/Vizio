@@ -44,14 +44,16 @@ Each part is one file in `src/parts/defs/`. Pins are wired one by one; connector
 Warnings appear live and explain the problem, why it matters and how to fix it. They never block you from wiring or saving. The checks are:
 
 - **Motor on a board pin:** a DC motor wired directly to a board GPIO or supply pin.
-- **Voltage mismatch:** a 5 V output into a 3.3 V pin (or 3.3 V into a 1.8 V pin), such as the HC-SR04 Echo into an ESP32 or Pi.
+- **Voltage mismatch:** a 5 V output into a 3.3 V pin (or 3.3 V into a 1.8 V pin), such as the HC-SR04 Echo into an ESP32 or Pi, or a high too low for the input, such as an ESP32 into an A4988 with VDD on 5V.
 - **Power into the wrong place:** a source above the rated voltage of a pin or input.
 - **Too much current from the board:** servos or motors powered from a board's 5V or 3.3V pin beyond its rating.
 - **Missing common ground:** parts that exchange signals but share no ground.
 - **Two outputs fighting:** two output pins wired together on a signal net.
 - **Unfinished:** a part is missing power, ground, a needed signal or a cable.
-- **Wrong pin capability:** for example a servo signal on a pin without PWM.
+- **Wrong pin capability:** for example a servo signal on a pin without PWM, or a button on an ESP32 GPIO34–39 pin, which has no pull-up or pull-down.
 - **Plug doesn't fit:** a cable between sockets that take different plugs, between two power inputs, or to an accessory its maker lists for other boards only.
+- **Button on one side:** both wires on push button legs that are joined inside it, so pressing changes nothing.
+- **Switch short:** a button or relay that would join a supply to ground or to another supply when pressed, switched on or at rest.
 - **Short battery runtime:** a to-finish note when a battery lasts under 30 minutes at typical draw, the same figure the Power tab marks with a warning sign.
 
 A short hands-on tutorial (offered on first launch, and any time from the Tutorial button in the top bar) walks you through wiring an Arduino Uno to an HC-SR04, pointing at each part and pin as you go. Help lists five tutorials: First wiring, Drive a motor, Power a board from a battery, Move a servo and Read an I²C sensor.
