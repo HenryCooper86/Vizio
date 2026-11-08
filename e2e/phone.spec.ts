@@ -39,17 +39,24 @@ async function tapPin(page: Page, pin: string, step: "first" | "second", label =
     return texts.some((t) => t.includes(`· ${label} — tap the other pin`) || t.includes(`· ${label}——点按另一个引脚`));
   };
   const viewport = () => page.locator("[data-viewport]").getAttribute("transform");
-  // The zoom note stays until the next tap, so a zoom is told by the view changing.
+  const noteText = async () => ((await zoomed.isVisible()) ? ((await zoomed.textContent()) ?? "") : "");
+  // The note stays until the next tap, so a new note is told by its text changing and a
+  // zoom by the view changing. A note with no zoom means the tap was refused (a pin
+  // covered, or already at the top zoom).
   for (let i = 0; i < 4; i++) {
     const before = await viewport();
+    const noteBefore = await noteText();
     const c = await pinCentre(page, pin);
     await page.touchscreen.tap(c.x, c.y);
     await expect
-      .poll(async () => (await done()) || ((await viewport()) !== before && (await zoomed.isVisible())), {
+      .poll(async () => (await done()) || (await viewport()) !== before || (await noteText()) !== noteBefore, {
         timeout: 5000,
       })
       .toBe(true);
     if (await done()) return;
+    if ((await viewport()) === before) {
+      throw new Error(`tap on ${pin} was refused: "${await noteText()}"`);
+    }
   }
   throw new Error(`could not pick ${pin} on the ${step} tap: still ambiguous after 4 tries`);
 }
@@ -293,4 +300,45 @@ test("phone: Power a board from a battery, through the Powered by USB step by to
   await expect(usb).not.toBeChecked();
   await expect(card).toContainText("Step 4 of 4");
   await noSideScroll(page);
+});
+
+test("phone: a held Powered by USB step keeps its checkbox and the warning badge clear on a short screen", async ({ page }) => {
+  const card = page.locator('section[aria-label="Tutorial"]');
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Tutorial" }).click();
+  await page.getByRole("dialog", { name: "Tutorials" }).getByRole("button", { name: "Power a board from a battery" }).tap();
+  await addPartFromDrawer(page, "arduino-uno-r3");
+  await addPartFromDrawer(page, "aa-pack-6");
+  const ids = await page.locator("[data-part]").evaluateAll((els) => els.map((e) => e.getAttribute("data-part") ?? ""));
+  const [uno, pack] = ids;
+  const ringed = () =>
+    page.locator("[data-tour-pin]").evaluateAll((els) => els.map((e) => e.getAttribute("data-tour-pin") ?? ""));
+  await tapPin(page, `${pack}:plus`, "first", "+");
+  await tapPin(page, `${uno}:vin`, "second");
+  const unoGround = (await ringed()).find((id) => id.startsWith(`${uno}:`) && id !== `${uno}:vin`);
+  if (!unoGround) throw new Error("step 2 rings no Uno ground pin");
+  await tapPin(page, `${pack}:minus`, "first", "−");
+  await tapPin(page, unoGround, "second");
+  await expect(card).toContainText("Step 3 of 4");
+  // A sensor left unwired keeps a warning up once USB is off, which holds the step.
+  await addPartFromDrawer(page, "hc-sr04");
+  await expect(card).toContainText("Step 3 of 4");
+  // The wiring steps' tall cards leave the pins hidden on a screen this short, so the
+  // screen shrinks only now, for the setting step.
+  await page.setViewportSize({ width: 390, height: 667 });
+  await expect.poll(() => uncovered(page, `[data-part="${uno}"]`)).toBe(true);
+  await page.locator(`[data-part="${uno}"]`).tap();
+  await expect(page.locator(".selection-card")).toBeVisible();
+  // The sheet scrolls on a short screen: bring the checkbox into view, as a maker would.
+  await page.getByRole("checkbox", { name: "Powered by USB" }).scrollIntoViewIfNeeded();
+  await expect.poll(() => uncovered(page, '.selection-card input[type="checkbox"]')).toBe(true);
+  // Unchecking USB leaves a warning, so the step is held on it.
+  await page.getByRole("checkbox", { name: "Powered by USB" }).tap();
+  await expect(card).toContainText("Step 3 of 4");
+  await expect(page.locator(".warn-badge")).toBeVisible();
+  await expect.poll(() => uncovered(page, '.selection-card input[type="checkbox"]')).toBe(true);
+  await expect.poll(() => uncovered(page, ".warn-badge")).toBe(true);
 });

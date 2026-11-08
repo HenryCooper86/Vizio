@@ -99,6 +99,16 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .topbar-group .icon-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 .topbar-group .icon-btn:disabled { opacity: 0.35; }
 .topbar-actions { margin-left: auto; }
+/* From 760 px the bar stays one row: the name shrinks and Designs and Share go icon-only
+   (they carry an aria-label and a tooltip); lower still, the brand gives way too. */
+@media (min-width: 760px) and (max-width: 959px) {
+  .design-name { flex: 0 1 140px; }
+  .topbar-actions > .icon-btn span { display: none; }
+}
+@media (min-width: 760px) and (max-width: 859px) {
+  .brand { display: none; }
+  .design-name { flex-basis: 110px; }
+}
 .zoom-level { min-width: 3.6em; justify-content: center; font-variant-numeric: tabular-nums; }
 .export-menu { position: relative; }
 .export-list {

@@ -244,3 +244,15 @@ for (const w of WALKS) {
     expect(await wireCount()).toBe(wired);
   });
 }
+
+for (const width of [940, 800]) {
+  test(`the top bar stays one row at ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
+    expect(height).toBeLessThan(70);
+    await expect(page.getByRole("button", { name: "Designs" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Share" })).toBeVisible();
+  });
+}

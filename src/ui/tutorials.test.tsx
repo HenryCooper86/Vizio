@@ -467,6 +467,32 @@ describe("the docked card and a setting step", () => {
     // Other steps keep the card above the bottom panel.
     expect(card()!.style.bottom).toBe(`${window.innerHeight - 500}px`);
   });
+
+  it("docked with the sheet open, the card is capped to the room below the sheet and scrolls", async () => {
+    setWidth(700);
+    seed();
+    render(<App {...noHash} />);
+    await click("Tutorial");
+    await userEvent.click(within(list()).getByRole("button", { name: tutorialListText("en", "battery-board").title }));
+    await addPart(UNO.name);
+    await addPart(PACK.name);
+    await wire([PACK, "plus"], [UNO, "vin"]);
+    await wire([PACK, "minus"], [UNO, "gnd1"]);
+    expect(card()).toHaveTextContent("Step 3 of 4");
+    const sheet = document.querySelector(".selection-card") as HTMLElement;
+    expect(sheet).not.toBeNull();
+    const innerHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { value: 700, configurable: true, writable: true });
+    vi.spyOn(sheet, "getBoundingClientRect").mockReturnValue({ left: 0, top: 300, width: 700, height: 200, right: 700, bottom: 500, x: 0, y: 300, toJSON: () => ({}) });
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    const max = parseFloat(card()!.style.maxHeight);
+    expect(max).toBeGreaterThanOrEqual(120);
+    expect(max).toBeLessThanOrEqual(700 - 500);
+    expect(card()!.style.overflowY).toBe("auto");
+    Object.defineProperty(window, "innerHeight", { value: innerHeight, configurable: true, writable: true });
+  });
 });
 
 describe("list and focus details", () => {

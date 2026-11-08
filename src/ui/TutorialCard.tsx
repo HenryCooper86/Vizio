@@ -37,6 +37,8 @@ type Place = {
   pos: { left: number; top: number } | null;
   docked: boolean;
   dockBottom: number;
+  /** Docked over an open selection sheet: the most height the card may take, so it stays below the sheet. */
+  dockMax: number | null;
   /** Docked beside an open drawer: the card's left edge. */
   dockLeft: number | null;
   /** Docked over a drawer too wide to leave room: the card goes behind it. */
@@ -47,6 +49,7 @@ const NONE: Place = {
   pos: null,
   docked: false,
   dockBottom: 0,
+  dockMax: null,
   dockLeft: null,
   behind: false,
 };
@@ -56,6 +59,7 @@ const samePlace = (a: Place, b: Place) =>
   sameBox(a.ring, b.ring) &&
   a.docked === b.docked &&
   a.dockBottom === b.dockBottom &&
+  a.dockMax === b.dockMax &&
   a.dockLeft === b.dockLeft &&
   a.behind === b.behind &&
   a.pos?.left === b.pos?.left &&
@@ -122,10 +126,16 @@ export function TutorialCard(p: Props) {
       // A setting step is done in the selection sheet, which sits at the diagram's
       // bottom, right where the card docks above the bottom panel: while the sheet
       // is open, dock at the screen's bottom instead, over the panel.
-      const sheetOpen =
-        docked &&
-        running.state.kind === "setting" &&
-        !!document.querySelector(".selection-card");
+      const sheet =
+        docked && running.state.kind === "setting"
+          ? document.querySelector(".selection-card")
+          : null;
+      const sheetOpen = !!sheet;
+      // At the screen's bottom the card must not climb over the sheet: cap it to the room
+      // below the sheet (never under 120 px, and it scrolls).
+      const dockMax = sheet
+        ? Math.max(120, Math.round(vh - sheet.getBoundingClientRect().bottom))
+        : null;
       const dockBottom =
         docked && bottom && !sheetOpen
           ? Math.max(0, Math.round(vh - bottom.getBoundingClientRect().top))
@@ -175,7 +185,7 @@ export function TutorialCard(p: Props) {
         if (vw - left >= DOCK_MIN_WIDTH) dockLeft = left;
         else behind = true;
       }
-      next = { ring, pos, docked, dockBottom, dockLeft, behind };
+      next = { ring, pos, docked, dockBottom, dockMax, dockLeft, behind };
       // A pin step starts: bring far-off pins into view once. Fitting adds no undo step.
       if (pinEls.length > 0 && fitted.current !== running.state.step) {
         if (pinEls.every(Boolean) && areaBox) {
@@ -251,9 +261,10 @@ export function TutorialCard(p: Props) {
   }
   const { state, copy, error } = p.view;
   const style: CSSProperties | undefined = place.docked
-    ? place.dockBottom > 0 || place.dockLeft !== null
+    ? place.dockBottom > 0 || place.dockLeft !== null || place.dockMax !== null
       ? {
           ...(place.dockBottom > 0 ? { bottom: place.dockBottom } : {}),
+          ...(place.dockMax !== null ? { maxHeight: place.dockMax, overflowY: "auto" as const } : {}),
           ...(place.dockLeft !== null ? { left: place.dockLeft } : {}),
         }
       : undefined
