@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
-import type { PinDef } from "../parts/types";
+import type { PartDef, PinDef } from "../parts/types";
 import { runChecks } from "./index";
 import { setTestParts } from "../parts/catalog";
 import { builder, TEST_5V_LOAD, TEST_BENCH_SUPPLY } from "./testing";
@@ -1095,5 +1095,66 @@ describe("power-wrong-place: a VIN-fed board with an outside supply on its 5V (A
     b.wire([buck, "out_plus"], [uno, "5v"]);
     b.wire([buck, "out_minus"], [uno, "gnd2"]);
     expect(ofRule(b.design, "power-wrong-place")).toEqual([]);
+  });
+});
+
+// An under-fed load gets one warning, not two: power-wrong-place says to move
+// it, and too-much-current leaves its draw out of the rail's count.
+describe("an under-fed load on the ESP32's 3V3", () => {
+  const vcc = (TEST_5V_LOAD.pins as PinDef[])[0];
+  // Takes 3.0-3.6 V and draws 100 mA: fed correctly, over the 80 mA USB 3V3 budget.
+  const THREE_V_LOAD: PartDef = {
+    ...TEST_5V_LOAD,
+    id: "test-3v3-load",
+    name: "Test 3.3 V load",
+    pins: [
+      {
+        ...(TEST_5V_LOAD.pins as PinDef[])[0],
+        minInVolts: { ...vcc.minInVolts!, value: 3 },
+        maxInVolts: { ...vcc.maxInVolts!, value: 3.6 },
+        drawMa: { ...vcc.drawMa!, value: 100 },
+      },
+      (TEST_5V_LOAD.pins as PinDef[])[1],
+    ],
+  };
+  beforeAll(() => setTestParts([THREE_V_LOAD]));
+  afterAll(() => setTestParts(null));
+
+  function relayOn3v3() {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const relay = b.add("relay-module-5v-1ch");
+    b.wire([esp, "3v3"], [relay, "vcc"]);
+    b.wire([esp, "gnd1"], [relay, "gnd"]);
+    b.wire([esp, "gpio18"], [relay, "in"]);
+    return { b, esp, relay };
+  }
+
+  it("a relay on 3V3 gets only power-wrong-place, pointing at the 5V", () => {
+    const { b } = relayOn3v3();
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["power-wrong-place"]);
+    expect(found[0].fix).toContain("ESP32 DevKitC's 5V");
+  });
+
+  it("a correctly rated 3.3 V load over budget still warns", () => {
+    const { b, esp } = relayOn3v3();
+    const load = b.add(THREE_V_LOAD.id);
+    b.wire([esp, "3v3"], [load, "vcc"]);
+    b.wire([esp, "gnd1"], [load, "gnd"]);
+    const rules = runChecks(b.design).map((w) => w.rule);
+    expect(rules).toContain("too-much-current");
+    expect(rules).toContain("power-wrong-place");
+  });
+
+  it("a relay and a servo on 3V3: the fix names no rail below 915 mA", () => {
+    const { b, esp } = relayOn3v3();
+    const servo = b.add("sg90");
+    b.wire([esp, "3v3"], [servo, "vplus"]);
+    b.wire([esp, "gnd1"], [servo, "gnd"]);
+    const found = ofRule(b.design, "power-wrong-place");
+    expect(found).toHaveLength(1);
+    expect(found[0].fix).not.toContain("ESP32 DevKitC's 5V");
+    expect(ofRule(b.design, "too-much-current")).toEqual([]);
   });
 });

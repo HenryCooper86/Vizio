@@ -477,3 +477,16 @@ export function swappedShifter(
   if (!lv || !hv || lv.volts.volts <= hv.volts.volts) return undefined;
   return { lv, hv };
 }
+
+/**
+ * A power input on a net whose live voltage is below what it needs: power-wrong-place's
+ * "too low" victim. A live rail makes its own voltage, so only sinks qualify. Rules that
+ * count current (too-much-current) leave these loads out: the wrong rail is the one mistake.
+ */
+export function underFed(ctx: RuleContext, net: Net, np: NetPin): boolean {
+  if (np.def.kind !== "power-in" && np.def.kind !== "power-rail") return false;
+  const nv = ctx.power.netVolts.get(net.id);
+  if (!nv || !np.def.minInVolts) return false;
+  const live = nv.sources.some((s) => pinKey(s.ref) === pinKey(np.ref));
+  return !live && nv.volts < np.def.minInVolts.value;
+}

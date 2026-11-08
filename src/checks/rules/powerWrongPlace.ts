@@ -39,6 +39,7 @@ import {
   textOf,
   tieGroup,
   tiePinName,
+  underFed,
   warningId,
 } from "./shared";
 
@@ -163,6 +164,7 @@ function designSupply(
   ctx: RuleContext,
   net: Net,
   victim: NetPin,
+  need: number,
 ): Fix | undefined {
   const candidates: { part: string; def: PinDef }[] = [];
   for (const [id, nv] of ctx.power.netVolts)
@@ -170,7 +172,6 @@ function designSupply(
       for (const s of nv.sources)
         if (!s.def.port) candidates.push({ part: s.ref.part, def: s.def });
   candidates.push(...placedSupplies(ctx));
-  const need = victim.def.drawMa?.value ?? 0;
   for (const c of candidates) {
     if (c.part === victim.ref.part) continue;
     if (!fits(c.def, victim.def.minInVolts, victim.def.maxInVolts)) continue;
@@ -630,17 +631,10 @@ function tooLow(
   sources: NetPin[],
 ): Warning | undefined {
   const nv = ctx.power.netVolts.get(net.id)!;
-  const live = new Set(sources.map((p) => pinKey(p.ref)));
   // A live rail makes its own voltage, so only sinks can be under-fed.
   const victims = onePerTiedLine(
     ctx,
-    net.pins.filter(
-      (p) =>
-        isPower(p) &&
-        !live.has(pinKey(p.ref)) &&
-        p.def.minInVolts &&
-        nv.volts < p.def.minInVolts.value,
-    ),
+    net.pins.filter((p) => underFed(ctx, net, p)),
   );
   if (!victims.length) return undefined;
   // Always found: nv.volts is the nominal voltage (volts ?? maxVolts, as in
@@ -653,7 +647,9 @@ function tooLow(
   const needEst = victims.some(
     (p) => p.def.minInVolts!.value === need && p.def.minInVolts!.estimate,
   );
-  const fix = designSupply(ctx, net, victim) ?? suppliesFix(ctx, src, victim);
+  // The supply must carry every under-fed load that moves to it.
+  const draw = victims.reduce((sum, p) => sum + (p.def.drawMa?.value ?? 0), 0);
+  const fix = designSupply(ctx, net, victim, draw) ?? suppliesFix(ctx, src, victim);
   const figureEst = nv.estimate || needEst;
   // A tied port line stands for its group (onePerTiedLine).
   const victimNames = victims.map((p) => tiePinName(ctx, p));
