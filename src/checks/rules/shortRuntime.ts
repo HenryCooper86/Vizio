@@ -7,14 +7,15 @@
 // the bigger mistake and fixing it changes the load anyway (one mistake, one
 // warning). An overload on another supply that only shares a load with the
 // pack (a USB Uno's 5V on the L298N's +5V) leaves the pack's runtime as it is,
-// so the note stays.
+// so the note stays. A battery feeding a load that is under-fed (power-wrong-place's
+// "too low") is skipped too.
 
 import { pick } from "../../i18n/lang";
 import { shortRuntimeMessages } from "../../i18n/checks/shortRuntime";
 import { getPart } from "../../parts/catalog";
 import { powerBudget, type SupplyBlock } from "../../tables/powerBudget";
 import type { Rule, RuleContext, Warning } from "../types";
-import { partName, warningId } from "./shared";
+import { partName, underFed, warningId } from "./shared";
 import { overloads } from "./tooMuchCurrent";
 
 /** A battery lasting less than this many (rounded) minutes gets a note. */
@@ -35,8 +36,17 @@ export function shortRuntimeBlocks(ctx: RuleContext, all: SupplyBlock[]): Supply
   );
   if (!short.length) return [];
   const flagged = new Set(overloads(ctx).map((o) => o.supply));
+  // A load on too low a voltage is power-wrong-place's mistake; fixing it
+  // changes the load, so the pack feeding it gets no runtime note either.
+  const wrongRail = new Set(
+    ctx.nets.flatMap((n) =>
+      n.pins.filter((p) => underFed(ctx, n, p)).map((p) => p.ref.part),
+    ),
+  );
   return short.filter(
-    (b) => !flagged.has(b.supplies[0]) && !b.loads.some((l) => flagged.has(l.part)),
+    (b) =>
+      !flagged.has(b.supplies[0]) &&
+      !b.loads.some((l) => flagged.has(l.part) || wrongRail.has(l.part)),
   );
 }
 

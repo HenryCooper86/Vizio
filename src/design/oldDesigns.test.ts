@@ -141,7 +141,7 @@ const S100_LIPO_DESIGN = {
 };
 
 // What base 4b20737 gave for it, except that the S100's DC+ is under-fed (7.4 V
-// against 12 V): power-wrong-place alone reports it, no longer too-much-current.
+// against 12 V): power-wrong-place alone reports it: no too-much-current, no short-runtime.
 const WANT_S100_WARNINGS = [
   {
     id: "voltage-mismatch:s100:pin13,sonar:echo",
@@ -164,17 +164,6 @@ const WANT_S100_WARNINGS = [
     parts: ["lipo", "s100"],
     wires: ["w1"],
     estimate: false,
-  },
-  {
-    id: "short-runtime:lipo",
-    rule: "short-runtime",
-    severity: "todo",
-    what: "LiPo lasts about 25 minutes at typical draw.",
-    why: "Its 1,000 mAh (80% usable) is spread across about 2,115 mA of typical draw. This assumes everything draws its typical current all the time, so the real runtime is often longer.",
-    fix: "Use a pack with more capacity (more mAh) at the same voltage, or run fewer loads from this pack. If your pack is bigger, set its capacity in its settings.",
-    parts: ["lipo", "s100", "sonar"],
-    wires: ["w3", "w1"],
-    estimate: true,
   },
 ];
 

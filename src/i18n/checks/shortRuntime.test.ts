@@ -109,6 +109,32 @@ describe("short-runtime", () => {
     expect(short(d)).toHaveLength(0);
   });
 
+  it("a battery feeding an under-fed load gets no runtime note; a rated load still does", () => {
+    const build = (minV: number) => {
+      const part = heavy(3000);
+      const pins = (part.pins as typeof part.pins & unknown[]) as import("../../parts/types").PinDef[];
+      setTestParts([
+        {
+          ...part,
+          pins: [
+            { ...pins[0], minInVolts: { ...pins[0].minInVolts!, value: minV }, maxInVolts: { ...pins[0].maxInVolts!, value: 20 } },
+            pins[1],
+          ],
+        },
+      ]);
+      const b = builder();
+      const bat = b.add("lipo-2s", { capacityMah: 100 });
+      const load = b.add("test-heavy");
+      b.wire([bat, "plus"], [load, "vcc"]);
+      b.wire([bat, "minus"], [load, "gnd"]);
+      return b.design;
+    };
+    const wrong = build(12);
+    expect(runChecks(wrong).some((w) => w.rule === "power-wrong-place")).toBe(true);
+    expect(short(wrong)).toHaveLength(0);
+    expect(short(build(5))).toHaveLength(1);
+  });
+
   it("lights the pack's + net and the rails in its block, not ground", () => {
     setTestParts([heavy(1000)]);
     const b = builder();
@@ -131,7 +157,7 @@ describe("short-runtime", () => {
     // pack also feeds; the pack's runtime is unchanged, so it keeps its note.
     const d = shortLipoBesideOverloadedUsb();
     const pack = d.parts.find((p) => p.type === "lipo-2s")!.id;
-    const driver = d.parts.find((p) => p.type === "l298n")!.id;
+    const driver = d.parts.find((p) => p.type === "tb6612fng")!.id;
     const block = powerBudget(d).find((x) => x.supplies[0] === pack)!;
     expect(block.runtimeMin).toBe(25);
     const over = runChecks(d).filter((w) => w.rule === "too-much-current");
