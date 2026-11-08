@@ -321,6 +321,48 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([mod, "pin11"], [drv, "in1"]);
     }),
   },
+  {
+    name: "a high too low on three A4988 inputs: one warning naming them",
+    rule: "voltage-mismatch",
+    says: "A4988 stepper driver's EN, STEP and DIR, which need",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "step"]);
+      b.wire([esp, "gpio19"], [drv, "dir"]);
+      b.wire([esp, "gpio21"], [drv, "en"]);
+    }),
+  },
+  {
+    name: "a high too low on eight inputs of a long-named A4988: counted",
+    rule: "voltage-mismatch",
+    says: "into 8 of Stepper driver for the left rear wheel's inputs",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.rename(drv, "Stepper driver for the left rear wheel");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      const gpio = ["gpio16", "gpio17", "gpio18", "gpio19", "gpio21", "gpio22", "gpio23", "gpio13"];
+      ["en", "ms1", "ms2", "ms3", "rst", "slp", "step", "dir"].forEach((x, i) =>
+        b.wire([esp, gpio[i]], [drv, x]),
+      );
+    }),
+  },
+  {
+    name: "a high too low on L298N IN1 and IN2 from two 1.8 V pins: a channel each",
+    rule: "voltage-mismatch",
+    says: "→ LV2, HV2 → IN2",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module", { io: "1.8" });
+      const drv = b.add("l298n");
+      b.wire([drv, "gnd"], [mod, "pin6"]);
+      b.wire([mod, "pin11"], [drv, "in1"]);
+      b.wire([mod, "pin13"], [drv, "in2"]);
+    }),
+  },
 
   // Rule 3: power-wrong-place.
   {

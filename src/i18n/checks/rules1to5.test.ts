@@ -104,8 +104,10 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
   sends: [[P("HC-SR04 ultrasonic sensor", "Echo"), fig(5), [P(ESP, "IO23")], false], [P(UNO, "D1"), fig(5, true), [P(ESP, "IO23"), P(ESP, "IO22")], true]],
   why: [[false, "IO23", [ESP]], [true, undefined, [ESP, MOD]]],
   lowWhat: [
-    [P(ESP, "IO18"), fig(3.3), [P("A4988 stepper driver", "STEP")], fig(3.5), false],
-    [P(MOD, L("GPIO17 (pin 11)")), fig(1.8, true), [P("L298N motor driver", "IN1"), P("L298N motor driver", "IN2")], fig(2.3, true), true],
+    [P(ESP, "IO18"), fig(3.3), "A4988 stepper driver", ["STEP"], fig(3.5), false],
+    [ESP, fig(3.3), "A4988 stepper driver", ["STEP", "DIR", "EN"], fig(3.5), false],
+    [P(MOD, L("GPIO17 (pin 11)")), fig(1.8, true), "L298N motor driver", ["IN1", "IN2"], fig(2.3, true), true],
+    [ESP, fig(3.3), "A4988 stepper driver", 8, fig(3.5), false],
   ],
   lowWhy: [[false, ["A4988 stepper driver"]], [true, ["A4988 stepper driver", "L298N motor driver"]]],
   lowPowerFix: [
@@ -115,6 +117,8 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
   upOne: [[SHIFTER, L("GPIO17 (pin 11)"), "IN1", 1.8, 5]],
   upNamed: [[SHIFTER, "IO18", ["IN1", "IN2"], 3.3, 5], [SHIFTER, "IO18", ["IN1", "IN2", "IN3"], 3.3, 5]],
   upPerPin: [[SHIFTER, "IO18", 3.3, 5], [SHIFTER, "IO18", 3.3, undefined]],
+  upPairs: [[SHIFTER, [{ from: "IO18", to: "STEP" }, { from: "IO19", to: "DIR" }], 3.3, 5]],
+  upPerSignal: [[SHIFTER, 3.3, 5], [SHIFTER, 1.8, undefined]],
 };
 
 const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {

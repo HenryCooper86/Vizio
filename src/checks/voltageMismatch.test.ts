@@ -1,6 +1,7 @@
 // Rule 2's "too low" branch: a driver whose high is below the lowest level an
-// input reads as high (its datasheet minimum high, `minHigh`). The
-// over-voltage branch is tested in signal.test.ts.
+// input reads as high (its datasheet minimum high, `minHigh`), one warning per
+// driving part and driven part. The over-voltage branch is tested in
+// signal.test.ts.
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { Design } from "../design/types";
@@ -133,8 +134,157 @@ describe("voltage-mismatch: a high too low for the input", () => {
       pinKey({ part: esp, pin: "gpio18" }),
       pinKey({ part: drv, pin: "step" }),
     ];
-    expect(v.id).toBe(warningId("voltage-mismatch", [...keys, "low"]));
+    expect(v.id).toBe(warningId("voltage-mismatch", [esp, drv, "low", ...keys]));
     expect(v.id).not.toBe(warningId("voltage-mismatch", keys));
+  });
+});
+
+// One mistake, one warning: an A4988 with VDD on 5V is one wrong supply wire,
+// however many of its inputs the board drives.
+describe("voltage-mismatch: one too-low warning per driven part", () => {
+  const A4988_INPUTS = ["en", "ms1", "ms2", "ms3", "rst", "slp", "step", "dir"];
+  const ESP_PINS = ["gpio16", "gpio17", "gpio18", "gpio19", "gpio21", "gpio22", "gpio23", "gpio13"];
+
+  function espDriving(inputs: string[]) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const drv = b.add("a4988");
+    b.wire([drv, "vdd"], [esp, "5v"]);
+    b.wire([drv, "gnd2"], [esp, "gnd1"]);
+    const wires = inputs.map((x, i) => b.wire([esp, ESP_PINS[i]], [drv, x]));
+    return { b, esp, drv, wires };
+  }
+
+  it("names STEP, DIR and EN in one warning, with one fix", () => {
+    const { b, esp, drv, wires } = espDriving(["step", "dir", "en"]);
+    expect(problems(b.design)).toEqual(["voltage-mismatch"]);
+    const [v] = ofRule(b.design);
+    expect(v.what).toBe(
+      "ESP32 DevKitC sends a 3.3 V high into A4988 stepper driver's EN, STEP and DIR, which need at least 3.5 V to read it as high.",
+    );
+    expect(v.fix).toBe(
+      "Wire A4988 stepper driver's VDD to ESP32 DevKitC's 3V3 instead (it takes 3–5.5 V).",
+    );
+    expect(v.parts).toEqual([esp, drv]);
+    expect([...v.wires].sort()).toEqual([...wires].sort());
+  });
+
+  it("all eight A4988 inputs: one warning, every field within 160 characters in both languages", () => {
+    const { b } = espDriving(A4988_INPUTS);
+    for (const lang of ["en", "zh"] as const) {
+      const ws = runChecks(b.design, lang).filter((w) => w.rule === "voltage-mismatch");
+      expect(ws).toHaveLength(1);
+      for (const field of [ws[0].what, ws[0].why, ws[0].fix])
+        expect(field.length, `${lang}: ${field}`).toBeLessThanOrEqual(160);
+    }
+    expect(ofRule(b.design)[0].what).toContain("EN, MS1, MS2, MS3, RST, SLP, STEP and DIR");
+  });
+
+  it("counts the inputs when a list would run past 160 characters", () => {
+    const { b, drv } = espDriving(A4988_INPUTS);
+    b.rename(drv, "Stepper driver for the left rear wheel");
+    const [v] = ofRule(b.design);
+    expect(v.what).toBe(
+      "ESP32 DevKitC sends a 3.3 V high into 8 of Stepper driver for the left rear wheel's inputs, which need at least 3.5 V to read it as high.",
+    );
+  });
+
+  it("names each signal's shifter channel when one board drives two inputs it can't power", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    const drv = b.add("l298n");
+    b.wire([drv, "gnd"], [mod, "pin6"]);
+    b.wire([mod, "pin11"], [drv, "in1"]);
+    b.wire([mod, "pin13"], [drv, "in2"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].what).toBe(
+      "RDK X3 Module sends a 1.8 V high into L298N motor driver's IN1 and IN2, which need at least 2.3 V to read it as high.",
+    );
+    expect(ws[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: GPIO17 (pin 11) → LV1, HV1 → IN1; GPIO27 (pin 13) → LV2, HV2 → IN2, with LV on 1.8 V and HV on 5 V.",
+    );
+  });
+
+  it("never understates the figure: an A4988 and an L298N on one 1.8 V pin each get their own", () => {
+    const b = builder();
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    const l298 = b.add("l298n");
+    const a4988 = b.add("a4988");
+    const uno = b.add("arduino-uno-r3");
+    b.wire([a4988, "vdd"], [uno, "5v"]);
+    b.wire([a4988, "gnd2"], [uno, "gnd1"]);
+    b.wire([uno, "gnd2"], [mod, "pin6"]);
+    b.wire([l298, "gnd"], [mod, "pin9"]);
+    b.wire([mod, "pin11"], [l298, "in1"]);
+    b.wire([mod, "pin11"], [a4988, "step"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(2);
+    const of = (part: string) => ws.find((w) => w.parts.includes(part))!;
+    expect(of(a4988).what).toContain("A4988 stepper driver's STEP, which needs at least 3.5 V");
+    expect(of(l298).what).toContain("L298N motor driver's IN1, which needs at least 2.3 V");
+  });
+
+  it("offers the Pico 2's 3V3(OUT), never VSYS (an estimated voltage)", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const drv = b.add("a4988");
+    b.wire([drv, "vdd"], [pico, "pin40"]);
+    b.wire([drv, "gnd2"], [pico, "pin38"]);
+    b.wire([pico, "pin1"], [drv, "step"]);
+    const [v] = ofRule(b.design);
+    expect(v.fix).toBe(
+      "Wire A4988 stepper driver's VDD to Raspberry Pi Pico 2's 3V3(OUT) (pin 36) instead (it takes 3–5.5 V).",
+    );
+    expect(v.fix).not.toContain("VSYS");
+  });
+});
+
+describe("voltage-mismatch: the supply pin a too-low fix offers", () => {
+  afterEach(() => setTestParts(null));
+
+  // A 3.3 V board with a 5 V pin and three that would each do for VDD: an
+  // estimated 4.6 V first, then 4 V, then 3.3 V.
+  const supply = (id: string, label: string, value: number, estimate = false): PinDef => ({
+    id,
+    label,
+    kind: "power-out",
+    group: "header",
+    side: "left",
+    volts: { value, source: SRC, estimate },
+    maxCurrentMa: { value: 500, source: SRC },
+  });
+  const BOARD: PartDef = {
+    id: "test-33-board",
+    name: "Test board",
+    category: "Boards",
+    description: "Test fixture.",
+    keywords: [],
+    priceUsd: 0,
+    sources: [SRC],
+    alwaysPowered: true,
+    pins: [
+      supply("v5", "5V", 5),
+      supply("vest", "VEST", 4.6, true),
+      supply("v4", "4V", 4),
+      supply("v33", "3V3", 3.3),
+      { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+      { id: "io", label: "IO", kind: "io", group: "header", side: "left", logic: { value: 3.3, source: SRC } },
+    ],
+  };
+
+  it("offers the lowest fitting pin, never one whose voltage is an estimate", () => {
+    setTestParts([BOARD]);
+    const b = builder();
+    const board = b.add("test-33-board");
+    const drv = b.add("a4988");
+    b.wire([drv, "vdd"], [board, "v5"]);
+    b.wire([drv, "gnd2"], [board, "gnd"]);
+    b.wire([board, "io"], [drv, "step"]);
+    const [v] = ofRule(b.design);
+    expect(v.fix).toBe(
+      "Wire A4988 stepper driver's VDD to Test board's 3V3 instead (it takes 3–5.5 V).",
+    );
   });
 });
 

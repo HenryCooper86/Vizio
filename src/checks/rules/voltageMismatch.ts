@@ -366,16 +366,24 @@ function lowVictims(
 
 const inEnglish = (ctx: RuleContext): RuleContext => ({ ...ctx, lang: "en" });
 
+/** One net's too-low finding: its one driver, and the inputs it can't drive high. */
+type LowNet = { net: Net; src: Source; victims: LowVictim[] };
+
+/** A driving part's too-low findings on one victim part: one mistake, one warning. */
+type LowGroup = { driver: string; victim: string; nets: LowNet[] };
+
 /**
  * For inputs whose minimum high is a fraction of the supply they follow: a
  * power pin on the driver's part that the supply pins take and whose voltage
  * times the fraction is within the driver's level ("Wire A4988's VDD to ESP32
- * DevKitC's 3V3 instead"). Never a port's line, and only while the English
- * fits 160 characters.
+ * DevKitC's 3V3 instead"), the lowest such pin. Never a port's line or a pin
+ * whose voltage is an estimate (the Pico 2's VSYS), and only while the
+ * English fits 160 characters.
  */
 function powerPinFix(
   ctx: RuleContext,
-  src: Source,
+  driver: string,
+  level: number,
   victims: LowVictim[],
 ): string | undefined {
   const follows: { part: string; def: PinDef }[] = [];
@@ -394,21 +402,25 @@ function powerPinFix(
   const min = follows.reduce<Figure | undefined>((r, f) => higher(r, f.def.minInVolts), undefined);
   const max = follows.reduce<Figure | undefined>((r, f) => lower(r, f.def.maxInVolts), undefined);
   const draw = follows.reduce((n, f) => n + (f.def.drawMa?.value ?? 0), 0);
-  const alt = pinsOfPart(ctx, src.pin.ref.part).find((p) => {
+  const fitting = pinsOfPart(ctx, driver).filter((p) => {
     if (p.port || (p.kind !== "power-out" && p.kind !== "power-rail")) return false;
-    const top = sourceVolts(p).top?.value;
+    const { nominal, top } = sourceVolts(p);
+    if (!nominal || !top || nominal.estimate || top.estimate) return false;
     return (
-      top !== undefined &&
       fits(p, min, max) &&
       (p.maxCurrentMa?.value ?? 0) >= draw &&
-      victims.every((v) => top * v.ofLevel!.fraction <= src.volts)
+      victims.every((v) => top.value * v.ofLevel!.fraction <= level)
     );
   });
+  const alt = fitting.reduce<PinDef | undefined>(
+    (best, p) => (!best || sourceVolts(p).top!.value < sourceVolts(best).top!.value ? p : best),
+    undefined,
+  );
   if (!alt) return undefined;
   const text = (c: RuleContext) =>
     pick(voltageMismatchMessages, c.lang).lowPowerFix(
       follows.map((f) => labelOn(c, f.part, f.def.label)),
-      labelOn(c, src.pin.ref.part, alt.label),
+      labelOn(c, driver, alt.label),
       min,
       max,
     );
@@ -417,26 +429,39 @@ function powerPinFix(
 
 /**
  * The level shifter the other way round: the driver on LV at its own level,
- * each input on an HV channel at the inputs' level. Inputs at more than one
- * level get the one-channel-per-pin form, HV on each pin's own level.
+ * each input on an HV channel at the inputs' level. One signal keeps the
+ * one-driver forms; several signals get a channel each, named while they fit.
+ * Inputs at more than one level get HV on each pin's own level.
  */
-function shifterUpFix(ctx: RuleContext, src: Source, victims: LowVictim[]): string {
+function shifterUpFix(ctx: RuleContext, nets: LowNet[], lv: number): string {
   const shifter = catalogName(SHIFTER);
-  const from = src.pin.def.label;
   const m = msgs(ctx);
   const shown = (label: string) => pinLabel(ctx, label);
-  const levels = new Set(victims.map((v) => v.level));
-  const hv = levels.size === 1 ? victims[0].level : undefined;
-  if (victims.length === 1)
-    return m.upOne(shifter, shown(from), shown(victims[0].pin.def.label), src.volts, victims[0].level);
-  const to = victims.map((v) => v.pin.def.label);
+  const all = nets.flatMap((n) => n.victims);
+  const levels = new Set(all.map((v) => v.level));
+  const hv = levels.size === 1 ? all[0].level : undefined;
+  if (nets.length > 1) {
+    const pairs = nets.map((n) => ({ from: n.src.pin.def.label, to: n.victims[0].pin.def.label }));
+    const named =
+      hv !== undefined &&
+      nets.every((n) => n.victims.length === 1) &&
+      nets.length <= shifterChannels() &&
+      EN.upPairs(shifter, pairs, lv, hv).length <= 160;
+    return named
+      ? m.upPairs(shifter, pairs.map((x) => ({ from: shown(x.from), to: shown(x.to) })), lv, hv)
+      : m.upPerSignal(shifter, lv, hv);
+  }
+  const from = nets[0].src.pin.def.label;
+  if (all.length === 1)
+    return m.upOne(shifter, shown(from), shown(all[0].pin.def.label), lv, all[0].level);
+  const to = all.map((v) => v.pin.def.label);
   if (
     hv !== undefined &&
     to.length <= shifterChannels() &&
-    EN.upNamed(shifter, from, to, src.volts, hv).length <= 160
+    EN.upNamed(shifter, from, to, lv, hv).length <= 160
   )
-    return m.upNamed(shifter, shown(from), to.map(shown), src.volts, hv);
-  return m.upPerPin(shifter, shown(from), src.volts, hv);
+    return m.upNamed(shifter, shown(from), to.map(shown), lv, hv);
+  return m.upPerPin(shifter, shown(from), lv, hv);
 }
 
 /** The net's one driver sends a high too low for an input to read as high. */
@@ -444,7 +469,7 @@ function tooLow(
   ctx: RuleContext,
   netOfPin: Map<string, Net>,
   net: Net,
-): Warning | undefined {
+): LowNet | undefined {
   // Two or more drivers: their levels fight, and outputs-fighting (rule 6)
   // is about that.
   const drivers = driversOf(ctx, net);
@@ -452,35 +477,65 @@ function tooLow(
   const src = signalLevel(ctx, netOfPin, drivers[0], -Infinity);
   if (!src) return undefined;
   const victims = lowVictims(ctx, netOfPin, net, src);
-  if (!victims.length) return undefined;
+  return victims.length ? { net, src, victims } : undefined;
+}
 
-  const estimate = src.estimate || victims.some((v) => v.need.estimate);
-  // Every victim needs at least the lowest of their minimums.
-  const least = victims.reduce((a, b) => (b.need.volts < a.need.volts ? b : a));
-  const need = {
-    value: least.need.volts,
-    estimate: victims.some((v) => v.need.volts === least.need.volts && v.need.estimate),
+/**
+ * One driving part's too-low signals into one part, across nets, as one
+ * warning: an A4988 with VDD on 5 V is one wrong supply wire, however many
+ * of its inputs a 3.3 V board drives.
+ */
+function lowWarning(ctx: RuleContext, g: LowGroup): Warning {
+  const order = pinsOfPart(ctx, g.victim).map((p) => p.id);
+  const at = (v: LowVictim) => order.indexOf(v.pin.def.id);
+  const nets = g.nets
+    .map((n) => ({ ...n, victims: [...n.victims].sort((a, b) => at(a) - at(b)) }))
+    .sort((a, b) => at(a.victims[0]) - at(b.victims[0]));
+  const victims = nets.flatMap((n) => n.victims).sort((a, b) => at(a) - at(b));
+  const srcs = nets.map((n) => n.src);
+
+  const estimate =
+    srcs.some((s) => s.estimate) || victims.some((v) => v.need.estimate);
+  // The highest level any driver sends, and the highest minimum any named
+  // input needs, so neither figure is understated.
+  const top = Math.max(...srcs.map((s) => s.volts));
+  const level = {
+    value: top,
+    estimate: srcs.some((s) => s.volts === top && s.estimate),
   };
-  const m = msgs(ctx);
-  const pins = victims.map((v) => v.pin);
+  const most = Math.max(...victims.map((v) => v.need.volts));
+  const need = {
+    value: most,
+    estimate: victims.some((v) => v.need.volts === most && v.need.estimate),
+  };
+  const what = (c: RuleContext, pins: string[] | number) =>
+    pick(voltageMismatchMessages, c.lang).lowWhat(
+      srcs.length === 1 ? pinName(c, srcs[0].pin) : partName(c, g.driver),
+      level,
+      partName(c, g.victim),
+      pins,
+      need,
+      estimate,
+    );
+  const labels = (c: RuleContext) => victims.map((v) => pinLabel(c, v.pin.def.label));
+  // The English decides whether the pins are named or counted.
+  const listed = what(inEnglish(ctx), labels(inEnglish(ctx))).length <= 160;
+  const pins = [...srcs.map((s) => s.pin), ...victims.map((v) => v.pin)];
+  const low = Math.min(...srcs.map((s) => s.volts));
   return {
     id: warningId("voltage-mismatch", [
-      ...[src.pin, ...pins].map((p) => pinKey(p.ref)),
+      g.driver,
+      g.victim,
       "low",
+      ...pins.map((p) => pinKey(p.ref)),
     ]),
     rule: "voltage-mismatch",
     severity: "problem",
-    what: m.lowWhat(
-      pinName(ctx, src.pin),
-      { value: src.volts, estimate: src.estimate },
-      pins.map((p) => pinName(ctx, p)),
-      need,
-      estimate,
-    ),
-    why: m.lowWhy(estimate, [...new Set(pins.map((p) => partName(ctx, p.ref.part)))]),
-    fix: powerPinFix(ctx, src, victims) ?? shifterUpFix(ctx, src, victims),
-    parts: partsOf([src.pin, ...pins]),
-    wires: [...net.wireIds],
+    what: what(ctx, listed ? labels(ctx) : victims.length),
+    why: msgs(ctx).lowWhy(estimate, [partName(ctx, g.victim)]),
+    fix: powerPinFix(ctx, g.driver, low, victims) ?? shifterUpFix(ctx, nets, top),
+    parts: [g.driver, g.victim],
+    wires: [...new Set(nets.flatMap((n) => [...n.net.wireIds]))],
     estimate,
   };
 }
@@ -491,12 +546,26 @@ export const voltageMismatch: Rule = (ctx) => {
     for (const p of n.pins) netOfPin.set(pinKey(p.ref), n);
 
   const out: Warning[] = [];
+  const groups = new Map<string, LowGroup>();
   for (const net of ctx.nets) {
     // A live supply here is rule 3's: one mistake, one warning (R20).
     if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
-    // One warning per net: too high first, then too low.
-    const w = tooHigh(ctx, netOfPin, net) ?? tooLow(ctx, netOfPin, net);
-    if (w) out.push(w);
+    // Too high first: a net it warns about gets nothing more.
+    const high = tooHigh(ctx, netOfPin, net);
+    if (high) {
+      out.push(high);
+      continue;
+    }
+    const low = tooLow(ctx, netOfPin, net);
+    if (!low) continue;
+    const driver = low.src.pin.ref.part;
+    for (const victim of new Set(low.victims.map((v) => v.pin.ref.part))) {
+      const key = `${driver}\n${victim}`;
+      const g = groups.get(key) ?? { driver, victim, nets: [] };
+      g.nets.push({ ...low, victims: low.victims.filter((v) => v.pin.ref.part === victim) });
+      groups.set(key, g);
+    }
   }
+  for (const g of groups.values()) out.push(lowWarning(ctx, g));
   return out;
 };
