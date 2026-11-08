@@ -4,6 +4,7 @@
 // src/export/csv.ts, summary.ts and diagramSvg.ts; Chinese follows
 // GLOSSARY.md. File names stay English.
 
+import { cn } from "./checks/shared";
 import type { Lang } from "./lang";
 
 export interface ExportMessages {
@@ -83,7 +84,11 @@ export type SetupNote =
   | "other-board"
   | "analog-only"
   | "no-internal-pullup"
-  | "motor";
+  | "motor"
+  | "pull-down"
+  | "switch-far-side"
+  | "input-only"
+  | "mixed-switch";
 
 export interface PinSetupMessages {
   designLine(name: string): string;
@@ -95,7 +100,8 @@ export interface PinSetupMessages {
   connects(part: string, pin: string): string;
   /** A list of connection texts on one line. */
   list(items: string[]): string;
-  note(note: SetupNote, p: { number: string; board?: string }): string;
+  /** `board` is the other board's pin, `about` the partner pin a note names (both as connection texts). */
+  note(note: SetupNote, p: { number: string; board?: string; about?: string }): string;
   unnumbered(pins: string[]): string;
   /** `sda`/`scl` are constant names, or null when they can't be told. */
   i2c(kind: BusKind, sda: string | null, scl: string | null): string;
@@ -113,7 +119,8 @@ const pinEn: PinSetupMessages = {
       problems ? `${problems} ${problems === 1 ? "problem" : "problems"}` : "",
       todos ? `${todos} to finish` : "",
     ].filter(Boolean);
-    return `This design still has ${parts.join(" and ")}. Fix ${problems + todos === 1 ? "it" : "them"} first.`;
+    const it = problems + todos === 1 ? "it" : "them";
+    return `This design still has ${parts.join(" and ")}. ${problems ? "Fix" : "Finish"} ${it} first.`;
   },
   connects: (part, pin) => `${part} · ${pin}`,
   list: (items) => items.join(", "),
@@ -131,6 +138,14 @@ const pinEn: PinSetupMessages = {
         return "no internal pull-up here: add a 10 kΩ pull-up resistor";
       case "motor":
         return "a motor is wired straight to this pin; see the warning in Vizio";
+      case "pull-down":
+        return "add a 10 kΩ pull-down resistor to GND";
+      case "switch-far-side":
+        return "wire the button's other side to GND (then use a pull-up) or to a supply (then add a pull-down)";
+      case "input-only":
+        return `input-only pin: it can't drive ${p.about}`;
+      case "mixed-switch":
+        return "this pin's net mixes a button and other parts: set the mode yourself";
     }
   },
   unnumbered: (pins) => `not in this code (no pin number to use): ${pins.join(", ")}`,
@@ -169,8 +184,9 @@ const pinZh: PinSetupMessages = {
   boardLine: (name) => `主板：${name}`,
   madeBy: "由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。",
   countLine: (problems, todos) => {
-    const parts = [problems ? `${problems} 个问题` : "", todos ? `${todos} 项待完成` : ""].filter(Boolean);
-    return `这个设计还有${parts.join("和")}，请先解决。`;
+    const then = problems ? "请先解决。" : "请先完成。";
+    if (problems && todos) return cn`这个设计还有${problems} 个问题和${todos} 项待完成，${then}`;
+    return problems ? cn`这个设计还有${problems} 个问题，${then}` : cn`这个设计还有${todos} 项待完成，${then}`;
   },
   connects: (part, pin) => `${part} · ${pin}`,
   list: (items) => items.join("、"),
@@ -188,6 +204,14 @@ const pinZh: PinSetupMessages = {
         return "这里没有内部上拉：请外接 10 kΩ 上拉电阻";
       case "motor":
         return "电机直接接在这个引脚上；请看 Vizio 里的警告";
+      case "pull-down":
+        return "请外接 10 kΩ 下拉电阻到 GND";
+      case "switch-far-side":
+        return "请把按钮的另一侧接到 GND（然后使用上拉）或接到电源（然后外接下拉电阻）";
+      case "input-only":
+        return cn`这是只能输入的引脚：它无法驱动${p.about ?? ""}`;
+      case "mixed-switch":
+        return "这个引脚连接的线路上既有按钮也有其他元件：请自己设置模式";
     }
   },
   unnumbered: (pins) => `不在这份代码里（没有可用的引脚编号）：${pins.join("、")}`,

@@ -73,14 +73,14 @@ export function PinSetupDialog(p: Props) {
       }}
     >
       <h2 id="pin-setup-title">{t.title}</h2>
-      {!result ? (
+      {!board ? (
         <p>{t.noBoard}</p>
       ) : (
         <>
           {boards.length > 1 && (
             <label className="pin-setup-board">
               {t.board}{" "}
-              <select value={board!.id} onChange={(e) => (setPick(e.target.value), setStatus(""))}>
+              <select value={board.id} onChange={(e) => (setPick(e.target.value), setStatus(""))}>
                 {boards.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -89,12 +89,18 @@ export function PinSetupDialog(p: Props) {
               </select>
             </label>
           )}
-          <p className="pin-setup-lang">
-            {t.language}: {t.languageNames[result.language]}
-          </p>
-          <pre className="pin-setup-code" tabIndex={0} aria-label={t.codeLabel}>
-            {result.code}
-          </pre>
+          {result ? (
+            <>
+              <p className="pin-setup-lang">
+                {t.language}: {t.languageNames[result.language]}
+              </p>
+              <pre className="pin-setup-code" tabIndex={0} aria-label={t.codeLabel}>
+                {result.code}
+              </pre>
+            </>
+          ) : (
+            p.make && <p>{t.noCode}</p>
+          )}
         </>
       )}
       <div className="dialog-actions">

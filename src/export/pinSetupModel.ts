@@ -6,7 +6,7 @@
 // none, and a mode is only given when the wiring and the pin allow exactly it.
 
 import { isI2cPin } from "../checks/flow";
-import { buildNets, pinKey } from "../checks/nets";
+import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import type { Net, NetPin } from "../checks/nets";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
@@ -77,9 +77,15 @@ export type SetupPin = {
     | "other-board"
     | "analog-only"
     | "no-internal-pullup"
-    | "motor";
+    | "motor"
+    | "pull-down" // a switch to a supply: input, add a pull-down
+    | "switch-far-side" // a switch whose other side is unwired, mixed or unknown
+    | "input-only" // an input partner on a pin that can't drive: `noteAbout`
+    | "mixed-switch"; // a switch and other parts on one net
   bus: null | "i2c-sda" | "i2c-scl" | "uart";
   otherBoard?: { part: string; pin: string };
+  /** The partner pin a note is about (the input an input-only pin can't drive). */
+  noteAbout?: { part: string; pin: string };
 };
 export type SetupModel = {
   language: CodeLanguage;
@@ -129,14 +135,43 @@ function snake(text: string): string {
     .toUpperCase();
 }
 
-function uniqueName(base: string, taken: Set<string>): string {
-  let name = base.slice(0, NAME_CAP);
-  for (let n = 2; taken.has(name); n++) {
-    const suffix = `_${n}`;
-    name = base.slice(0, NAME_CAP - suffix.length) + suffix;
-  }
+/**
+ * `<PART>_<LABEL><suffix>` in at most NAME_CAP characters: the part is cut,
+ * never the pin label or the suffix, and a cut leaves no trailing underscore.
+ */
+function fitName(part: string, label: string, suffix: string): string {
+  const tail = `${label}${suffix}`;
+  const room = NAME_CAP - tail.length - 1;
+  const cut = part.slice(0, Math.max(0, room)).replace(/_+$/, "");
+  if (cut) return `${cut}_${tail}`;
+  // No room for the part (a label of 30 characters or more): cut the label.
+  return `${label.slice(0, NAME_CAP - suffix.length).replace(/_+$/, "")}${suffix}`;
+}
+
+function uniqueName(part: string, label: string, taken: Set<string>): string {
+  let name = fitName(part, label, "");
+  for (let n = 2; taken.has(name); n++) name = fitName(part, label, `_${n}`);
   taken.add(name);
   return name;
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The far side of a switch from one of its contact pins: the contacts it can
+ * join. A relay's COM switches to NO or NC (and NO and NC never join); a
+ * button's legs join every leg outside their own inside-joined group.
+ */
+function farContacts(
+  contacts: PinDef[],
+  ties: string[][],
+  pinId: string,
+): PinDef[] {
+  const com = contacts.find((c) => c.label === "COM");
+  if (com)
+    return pinId === com.id ? contacts.filter((c) => c.id !== com.id) : [com];
+  const group = ties.find((g) => g.includes(pinId)) ?? [pinId];
+  return contacts.filter((c) => !group.includes(c.id));
 }
 
 export function pinSetupModel(
@@ -154,6 +189,7 @@ export function pinSetupModel(
   });
 
   const nets = buildNets(d);
+  const power = analyzePower(d, nets);
   const netOf = new Map<string, Net>();
   for (const net of nets)
     for (const p of net.pins) netOf.set(pinKey(p.ref), net);
@@ -180,19 +216,69 @@ export function pinSetupModel(
   const isBoard = (p: NetPin) => getPart(p.partType)?.category === "Boards";
 
   // Names: the maker's own name when they renamed the part and it is plain
-  // ASCII, otherwise the catalog id ("hc-sr04" gives HC_SR04).
-  const displayName = (partId: string): string => {
+  // ASCII, otherwise the catalog id ("hc-sr04" gives HC_SR04). The app's own
+  // name for a second copy ("<catalog name> 2") is not a rename: HC_SR04_2.
+  const partSnake = (partId: string): string => {
     const part = d.parts.find((p) => p.id === partId);
     if (!part) return "";
-    const catalogName = getPart(part.type)?.name;
-    // eslint-disable-next-line no-control-regex
+    const catalogName = getPart(part.type)?.name ?? "";
+    const copy = part.name.match(
+      new RegExp(`^${escapeRe(catalogName)} (\\d+)$`),
+    );
+    if (copy) return `${snake(part.type)}_${copy[1]}`;
     if (
       part.name !== catalogName &&
       /^[\x00-\x7f]*$/.test(part.name) &&
       snake(part.name)
     )
-      return part.name;
-    return part.type;
+      return snake(part.name);
+    return snake(part.type);
+  };
+
+  // Contact pins and their far sides: every net a far contact sits on.
+  const pinsOfPart = (partId: string): PinDef[] => {
+    const placedP = d.parts.find((x) => x.id === partId);
+    const pd = placedP && getPart(placedP.type);
+    return pd && placedP
+      ? resolvePins(pd, { ...defaultSettings(pd), ...placedP.settings })
+      : [];
+  };
+  type FarSide = "ground" | "supply" | "unknown";
+  const sideOf = (net: Net): FarSide => {
+    const ground = net.pins.some((p) => p.def.kind === "ground");
+    const supply =
+      power.netVolts.has(net.id) ||
+      net.pins.some(
+        (p) => p.def.kind === "power-out" || p.def.kind === "power-rail",
+      );
+    if (ground && !supply) return "ground";
+    if (supply && !ground) return "supply";
+    return "unknown";
+  };
+  /** What every switch on this net reaches on its other side, as one answer. */
+  const farSide = (net: Net, contacts: NetPin[]): FarSide => {
+    const sides = new Set<FarSide>();
+    for (const partId of new Set(contacts.map((c) => c.ref.part))) {
+      const placedP = d.parts.find((x) => x.id === partId);
+      const ties = (placedP && getPart(placedP.type)?.ties) ?? [];
+      const all = pinsOfPart(partId).filter((x) => x.kind === "contact");
+      const onNet = new Set(
+        contacts.filter((c) => c.ref.part === partId).map((c) => c.ref.pin),
+      );
+      const far = new Set<string>();
+      for (const id of onNet)
+        for (const f of farContacts(all, ties, id))
+          if (!onNet.has(f.id)) far.add(f.id);
+      // Far contacts that are wired: an unwired relay NC is an open contact.
+      const farNets = new Set<Net>();
+      for (const id of far) {
+        const n = netOf.get(pinKey({ part: partId, pin: id }));
+        if (n && n !== net) farNets.add(n);
+      }
+      if (!farNets.size) return "unknown";
+      for (const n of farNets) sides.add(sideOf(n));
+    }
+    return sides.size === 1 ? [...sides][0] : "unknown";
   };
 
   const taken = new Set<string>();
@@ -231,6 +317,7 @@ export function pinSetupModel(
 
     let mode: SetupPin["mode"] = null;
     let note: SetupPin["note"] = null;
+    let noteAbout: SetupPin["noteAbout"];
     if (pin.analogOnly) {
       note = "analog-only";
     } else if (kinds.has("motor-in") || kinds.has("motor-out")) {
@@ -243,27 +330,42 @@ export function pinSetupModel(
       note = "both-directions";
     } else if (bus === undefined) {
       if (hasContact && !hasIn && !hasOut) {
-        if (!canDrive || language === "hobot") {
-          mode = "input";
-          note = "no-internal-pullup";
-        } else mode = "pullup";
-      } else if (!hasContact && hasIn) {
-        mode = canDrive ? "output" : null;
-      } else if (!hasContact && hasOut) {
+        // A switch: the pin's resting level comes from what the far side
+        // reaches. GND needs a pull-up, a supply a pull-down (external only:
+        // no internal pull-down is offered, RP2350 erratum E9), anything else
+        // can't be told.
+        const side = farSide(
+          net,
+          partners.filter((p) => p.def.kind === "contact"),
+        );
+        mode = "input";
+        if (side === "ground") {
+          if (!canDrive || language === "hobot") note = "no-internal-pullup";
+          else mode = "pullup";
+        } else note = side === "supply" ? "pull-down" : "switch-far-side";
+      } else if (hasContact) {
+        note = "mixed-switch";
+      } else if (hasIn) {
+        if (canDrive) mode = "output";
+        else {
+          note = "input-only";
+          const about = partners.find((p) => p.def.kind === "input")!;
+          noteAbout = { part: about.ref.part, pin: about.ref.pin };
+        }
+      } else if (hasOut) {
         mode = "input";
       }
     }
     if (bus !== undefined) mode = null;
 
-    const first = partners[0];
-    const nameBase = first
-      ? `${snake(displayName(first.ref.part))}_${snake(first.def.label)}`
-      : `${snake(displayName(otherBoardPin.ref.part))}_${snake(otherBoardPin.def.label)}`;
-    const cleaned = nameBase.replace(/^_+|_+$/g, "") || "PIN";
-    const name = uniqueName(
-      /^[0-9]/.test(cleaned) ? `P_${cleaned}` : cleaned,
-      taken,
-    );
+    const first = partners[0] ?? otherBoardPin;
+    let part = partSnake(first.ref.part);
+    let label = snake(first.def.label) || "PIN";
+    if (/^[0-9]/.test(part || label)) {
+      if (part) part = `P_${part}`;
+      else label = `P_${label}`;
+    }
+    const name = uniqueName(part, label, taken);
 
     const out: SetupPin = {
       boardPin: pin.id,
@@ -274,6 +376,7 @@ export function pinSetupModel(
       note,
       bus: bus ?? null,
     };
+    if (noteAbout) out.noteAbout = noteAbout;
     if (otherBoardPin)
       out.otherBoard = {
         part: otherBoardPin.ref.part,

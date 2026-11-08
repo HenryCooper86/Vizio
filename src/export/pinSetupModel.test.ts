@@ -29,6 +29,15 @@ function combos(part: PartDef): SettingValues[] {
 function ioPins(part: PartDef, settings: SettingValues): PinDef[] {
   return resolvePins(part, settings).filter((p) => p.kind === "io");
 }
+/** The first pin of a part whose label is `text` or starts with "`text` (". */
+const label = (type: string, text: string): string => {
+  const part = getPart(type)!;
+  const found = resolvePins(part, defaultSettings(part)).find(
+    (p) => p.label === text || p.label.startsWith(`${text} (`),
+  );
+  if (!found) throw new Error(`${type} has no ${text}`);
+  return found.id;
+};
 const pin = (type: string, id: string): PinDef => {
   const part = getPart(type)!;
   return resolvePins(part, defaultSettings(part)).find((p) => p.id === id)!;
@@ -83,7 +92,8 @@ describe("pinNumber over every io pin of every board", () => {
           switch (board.id) {
             case "arduino-uno-r3":
             case "arduino-nano":
-              expect(p.label.startsWith(n!.startsWith("A") ? n! : `D${n}`)).toBe(true);
+              // Exact: D1 must not pass on D10's label ("D1/TX" is the Nano's D1).
+              expect(p.label).toMatch(new RegExp(`^${n!.startsWith("A") ? n! : `D${n}`}(?![0-9])`));
               break;
             case "esp32-devkitc":
             case "esp32-s3-devkitc-1":
@@ -120,7 +130,12 @@ describe("pinNumber over every io pin of every board", () => {
     expect(pinNumber("pi-pico-2", pin("pi-pico-2", "pin20"))).toBe("15");
     expect(pinNumber("raspberry-pi-5", pin("raspberry-pi-5", "pin11"))).toBe("17");
     expect(pinNumber("rdk-x5", pin("rdk-x5", "pin11"))).toBe("11");
-    expect(pinNumber("rdk-x5", pin("rdk-x5", "pin11"))).toBe("11");
+    expect(pinNumber("raspberry-pi-5", pin("raspberry-pi-5", "pin3"))).toBe("2");
+    expect(pinNumber("pi-pico-2", pin("pi-pico-2", "pin1"))).toBe("0");
+    expect(pinNumber("esp32-s3-devkitc-1", pin("esp32-s3-devkitc-1", "gpio8"))).toBe("8");
+    expect(pinNumber("rdk-s100", pin("rdk-s100", "pin11"))).toBe("11");
+    expect(pinNumber("rdk-x3", pin("rdk-x3", "pin11"))).toBe("11");
+    expect(pinNumber("rdk-x3-module", pin("rdk-x3-module", "pin11"))).toBe("11");
   });
   it("gives non-io pins and unknown parts no number", () => {
     expect(pinNumber("arduino-uno-r3", pin("arduino-uno-r3", "5v"))).toBeNull();
@@ -166,14 +181,87 @@ describe("partner rules", () => {
       note: null,
     });
   });
-  it("a button alone is a pull-up", () => {
+  it("a button with its other side on GND is a pull-up", () => {
     const { b, board } = uno();
     const s = b.add("push-button-6mm");
     b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, label("arduino-uno-r3", "GND")], [s, "p3"]);
     expect(only(b.design, board)[0]).toMatchObject({
       mode: "pullup",
       note: null,
     });
+  });
+  it("a button with its other side on 5V is an input with a pull-down note", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, label("arduino-uno-r3", "5V")], [s, "p3"]);
+    expect(only(b.design, board)[0]).toMatchObject({
+      mode: "input",
+      note: "pull-down",
+    });
+  });
+  it("a button whose other side is unwired: input and the far-side note", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    expect(only(b.design, board)[0]).toMatchObject({
+      mode: "input",
+      note: "switch-far-side",
+    });
+  });
+  it("a button between two board pins: the far side is unknown", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, "d3"], [s, "p3"]);
+    const pins = only(b.design, board);
+    expect(pins.map((p) => [p.boardPin, p.mode, p.note])).toEqual([
+      ["d3", "input", "switch-far-side"],
+      ["d2", "input", "switch-far-side"],
+    ]);
+  });
+  it("a button across GND on one leg and 5V on the other leg of the far side: mixed", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, label("arduino-uno-r3", "GND")], [s, "p3"]);
+    b.wire([board, label("arduino-uno-r3", "5V")], [s, "p4"]);
+    expect(only(b.design, board)[0]).toMatchObject({
+      mode: "input",
+      note: "switch-far-side",
+    });
+  });
+  it("relay contacts: COM's far side is NO and NC, NO's is COM", () => {
+    const { b, board } = uno();
+    const r = b.add("relay-module-5v-1ch");
+    b.wire([board, "d2"], [r, "com"]);
+    b.wire([board, label("arduino-uno-r3", "GND")], [r, "no"]);
+    expect(only(b.design, board)[0]).toMatchObject({ mode: "pullup", note: null });
+
+    const u = uno();
+    const r2 = u.b.add("relay-module-5v-1ch");
+    u.b.wire([u.board, "d2"], [r2, "no"]);
+    u.b.wire([u.board, label("arduino-uno-r3", "5V")], [r2, "com"]);
+    // NC on GND is never joined to NO: it doesn't count.
+    u.b.wire([u.board, label("arduino-uno-r3", "GND")], [r2, "nc"]);
+    expect(only(u.b.design, u.board)[0]).toMatchObject({ mode: "input", note: "pull-down" });
+
+    const m = uno();
+    const r3 = m.b.add("relay-module-5v-1ch");
+    m.b.wire([m.board, "d2"], [r3, "com"]);
+    m.b.wire([m.board, label("arduino-uno-r3", "GND")], [r3, "no"]);
+    m.b.wire([m.board, label("arduino-uno-r3", "5V")], [r3, "nc"]);
+    expect(only(m.b.design, m.board)[0]).toMatchObject({ mode: "input", note: "switch-far-side" });
+  });
+  it("a button and another part on one net: no mode, mixed-switch note", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, label("arduino-uno-r3", "GND")], [s, "p3"]);
+    const t = b.add("hc-sr04");
+    b.wire([board, "d2"], [t, "echo"]);
+    expect(only(b.design, board)[0]).toMatchObject({ mode: null, note: "mixed-switch" });
   });
   it("inputs and outputs on one net: constant only, both-directions", () => {
     const { b, board } = uno();
@@ -233,40 +321,59 @@ describe("partner rules", () => {
       note: "analog-only",
     });
   });
-  it("ESP32 GPIO34 with a button: input, no internal pull-up", () => {
+  it("ESP32 GPIO34 with a button to GND: input, no internal pull-up", () => {
     const b = builder();
     const board = b.add("esp32-devkitc");
     const s = b.add("push-button-6mm");
     b.wire([board, "gpio34"], [s, "p1"]);
+    b.wire([board, label("esp32-devkitc", "GND")], [s, "p3"]);
     expect(only(b.design, board)[0]).toMatchObject({
       number: "34",
       mode: "input",
       note: "no-internal-pullup",
     });
   });
-  it("ESP32 GPIO34 never gets an output mode", () => {
+  it("ESP32 GPIO34 with a button to 3V3: input and the pull-down note, no pull-up advice", () => {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "gpio34"], [s, "p1"]);
+    b.wire([board, label("esp32-devkitc", "3V3")], [s, "p3"]);
+    expect(only(b.design, board)[0]).toMatchObject({
+      number: "34",
+      mode: "input",
+      note: "pull-down",
+    });
+  });
+  it("ESP32 GPIO34 never gets an output mode, and says why", () => {
     const b = builder();
     const board = b.add("esp32-devkitc");
     const s = b.add("hc-sr04");
     b.wire([board, "gpio34"], [s, "trig"]);
-    expect(only(b.design, board)[0].mode).toBeNull();
+    expect(only(b.design, board)[0]).toMatchObject({
+      mode: null,
+      note: "input-only",
+      noteAbout: { part: s, pin: "trig" },
+    });
   });
-  it("an RDK button: input, no internal pull-up", () => {
+  it("an RDK button to GND: input, no internal pull-up", () => {
     const b = builder();
     const board = b.add("rdk-x5");
     const s = b.add("push-button-6mm");
     b.wire([board, "pin11"], [s, "p1"]);
+    b.wire([board, label("rdk-x5", "GND")], [s, "p3"]);
     expect(only(b.design, board)[0]).toMatchObject({
       number: "11",
       mode: "input",
       note: "no-internal-pullup",
     });
   });
-  it("a Pico button is a pull-up", () => {
+  it("a Pico button to GND is a pull-up", () => {
     const b = builder();
     const board = b.add("pi-pico-2");
     const s = b.add("push-button-6mm");
     b.wire([board, "pin20"], [s, "p1"]);
+    b.wire([board, label("pi-pico-2", "GND")], [s, "p3"]);
     expect(only(b.design, board)[0]).toMatchObject({
       number: "15",
       mode: "pullup",
@@ -380,16 +487,46 @@ describe("names", () => {
   it("caps names at 32 characters, keeping the suffix", () => {
     const { b, board } = uno();
     const long = "A very long robot sensor name that goes on";
-    for (const [i, pinId] of ["d2", "d3"].entries()) {
+    for (const pinId of ["d2", "d3"]) {
       const s = b.add("hc-sr04");
       b.rename(s, long);
       b.wire([board, pinId], [s, "trig"]);
-      void i;
     }
     const names = only(b.design, board).map((p) => p.name);
     expect(names.every((n) => n.length <= NAME_CAP)).toBe(true);
     expect(new Set(names).size).toBe(2);
-    expect(names[1].endsWith("_2")).toBe(true);
+    expect(names[0].endsWith("_TRIG")).toBe(true);
+    expect(names[1].endsWith("_TRIG_2")).toBe(true);
+  });
+  it("names an app-numbered second copy from the catalog id and its number", () => {
+    const { b, board } = uno();
+    const s1 = b.add("hc-sr04");
+    const s2 = b.add("hc-sr04");
+    expect(b.design.parts.find((p) => p.id === s2)!.name).toBe(
+      `${getPart("hc-sr04")!.name} 2`,
+    );
+    b.wire([board, "d9"], [s1, "trig"]);
+    b.wire([board, "d10"], [s2, "trig"]);
+    expect(only(b.design, board).map((p) => [p.boardPin, p.name])).toEqual([
+      ["d10", "HC_SR04_2_TRIG"],
+      ["d9", "HC_SR04_TRIG"],
+    ]);
+  });
+  it("cuts the part, never the pin label, to fit 32 characters", () => {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    b.add("ssd1306-oled-i2c");
+    const o = b.add("ssd1306-oled-i2c");
+    b.wire([board, "gpio21"], [o, "sda"]);
+    expect(only(b.design, board)[0].name).toBe("SSD1306_OLED_I2C_2_SDA");
+    const { b: u, board: ub } = uno();
+    const s = u.add("hc-sr04");
+    u.rename(s, "A very long robot sensor name that goes on");
+    u.wire([ub, "d9"], [s, "trig"]);
+    const name = only(u.design, ub)[0].name;
+    expect(name.length).toBeLessThanOrEqual(NAME_CAP);
+    expect(name).toMatch(/^A_VERY_LONG_ROBOT_[A-Z_]*[A-Z]_TRIG$/);
+    expect(name).not.toContain("__");
   });
   it("is a valid identifier even when the name starts with a digit", () => {
     const { b, board } = uno();

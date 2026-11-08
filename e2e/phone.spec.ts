@@ -354,4 +354,14 @@ test("phone: Export > Pin setup code fits with no sideways scroll", async ({ pag
   expect(wide).toBe(false);
   const box = await dlg.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  // The spec's narrowest phone: 360 px wide, the code scrolling sideways inside.
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect.poll(() => page.evaluate(() => document.documentElement.clientWidth)).toBe(360);
+  const narrow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(narrow).toBe(false);
+  const small = await dlg.boundingBox();
+  expect(small!.x).toBeGreaterThanOrEqual(0);
+  expect(small!.x + small!.width).toBeLessThanOrEqual(360);
+  const pre = await dlg.locator("pre").boundingBox();
+  expect(pre!.x + pre!.width).toBeLessThanOrEqual(360);
 });

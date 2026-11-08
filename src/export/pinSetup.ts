@@ -11,7 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { pinSetupModel } from "./pinSetupModel";
+import { boardLanguage, pinSetupModel } from "./pinSetupModel";
 import type { CodeLanguage, SetupPin } from "./pinSetupModel";
 import { slugOf } from "./slug";
 
@@ -25,8 +25,37 @@ const BUS_KIND: Record<string, BusKind> = {
   "pi-pico-2": "pico",
 };
 
-/** One line of text for a comment: a line break could end the comment. */
-const oneLine = (s: string): string => s.replace(/\s+/g, " ").trim();
+/**
+ * One line of text for a comment. A line break (any kind: \r, U+2028, NEL) or
+ * another control character could end the comment or upset a compiler, and a
+ * trailing backslash (or its trigraph ??/) would join the next line to a C++
+ * `//` comment, so those go.
+ */
+const oneLine = (s: string): string =>
+  s
+    .replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ")
+    .trim()
+    .replace(/(?:\\|\?\?\/|\s)+$/, "");
+
+/**
+ * The board's part of the filename: the placed board's name ("arduino-uno-r3",
+ * "arduino-uno-r3-2" for the app's second copy), or its type when the name has
+ * no ASCII to use. Two boards that would still share one get -2, -3 in design
+ * order, so each board's file has its own name.
+ */
+function boardStem(d: Design, boardPartId: string): string {
+  const own = (p: Design["parts"][number]) =>
+    /[A-Za-z0-9]/.test(p.name.normalize("NFKD")) ? slugOf(p.name) : slugOf(p.type);
+  const boards = d.parts.filter((p) => boardLanguage(p.type) !== null);
+  const seen = new Map<string, number>();
+  for (const p of boards) {
+    const stem = own(p);
+    const n = (seen.get(stem) ?? 0) + 1;
+    seen.set(stem, n);
+    if (p.id === boardPartId) return n === 1 ? stem : `${stem}-${n}`;
+  }
+  return slugOf(d.parts.find((p) => p.id === boardPartId)?.type ?? "");
+}
 
 export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupResult | null {
   const model = pinSetupModel(d, boardPartId);
@@ -69,7 +98,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
 
   // Constants.
   const trailing = (p: SetupPin): string => {
-    const text = partnersText(p.partners);
+    const text = oneLine(partnersText(p.partners));
     return text ? `  ${c} ${text}` : "";
   };
   const noteText = (p: SetupPin): string | null =>
@@ -78,6 +107,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
           t.note(p.note, {
             number: p.number,
             board: p.otherBoard ? connectsText(p.otherBoard) : undefined,
+            about: p.noteAbout ? connectsText(p.noteAbout) : undefined,
           }),
         )
       : null;
@@ -161,7 +191,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   const ext = language === "arduino" ? "ino" : "py";
   return {
     code: out.join("\n") + "\n",
-    filename: `${slugOf(d.name)}-${slugOf(placed.type)}.${ext}`,
+    filename: `${slugOf(d.name)}-${boardStem(d, boardPartId)}.${ext}`,
     language,
   };
 }

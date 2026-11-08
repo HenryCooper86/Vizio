@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { builder } from "../checks/testing";
 import { obstacleCar } from "../examples/obstacleCar";
+import { pinSetupMessages } from "../i18n/export";
 import { strayEnglish } from "../i18n/testing";
 import type { Lang } from "../i18n/lang";
 import { pinSetup } from "./pinSetup";
@@ -116,15 +117,189 @@ describe("header", () => {
     expect(code).not.toMatch(/to finish|problem/);
     expect(code).toContain("Made by Vizio from your wiring. Check each pin against your board before running.");
   });
-  it("cannot be broken out of by a part name with a line break", () => {
+  for (const [what, br] of [
+    ["\\n", "\n"],
+    ["\\r", "\r"],
+    ["\\r\\n", "\r\n"],
+    ["U+2028", "\u2028"],
+    ["U+2029", "\u2029"],
+    ["U+0085", "\u0085"],
+  ] as const)
+    for (const board of ["arduino-uno-r3", "raspberry-pi-5"] as const)
+      it(`cannot be broken out of by a name with ${what} (${board})`, () => {
+        // "ev-il" can only come from the names: identifiers turn the dash into "_".
+        const b = builder();
+        const bd = b.add(board);
+        const s = b.add("hc-sr04");
+        b.rename(s, `x${br}int ev-il;`);
+        b.rename(bd, `y${br}int ev-il;`);
+        b.wire([bd, board === "raspberry-pi-5" ? "pin11" : "d9"], [s, "trig"]);
+        const d = { ...b.design, name: `z${br}int ev-il;` };
+        const code = pinSetup(d, bd, "en")!.code;
+        expect(code).not.toMatch(/[\r\u2028\u2029\u0085]/);
+        const c = board === "raspberry-pi-5" ? "#" : "//";
+        const lines = code.split("\n");
+        expect(lines.slice(0, 2).every((l) => l.startsWith(c) && l.includes("ev-il"))).toBe(true);
+        const hits = lines.filter((x) => x.includes("ev-il"));
+        expect(hits.length).toBe(3);
+        // Every line with the name is a comment line, or code with the name in its trailing comment.
+        for (const l of hits) {
+          const mark = l.indexOf(c);
+          expect(mark >= 0 && mark < l.indexOf("ev-il"), l).toBe(true);
+          expect(l.startsWith(c) || /^[A-Za-z_][^#/]*;?  (#|\/\/) /.test(l), l).toBe(true);
+        }
+      });
+  it("drops a trailing backslash, which would join the next line to a // comment", () => {
     const b = builder();
     const board = b.add("arduino-uno-r3");
+    b.rename(board, "Motor\\");
     const s = b.add("hc-sr04");
-    b.rename(s, "x\nint evil;");
+    b.rename(s, "Motor\\");
     b.wire([board, "d9"], [s, "trig"]);
-    const lines = pinSetup(b.design, board, "en")!.code.split("\n");
-    expect(lines.filter((l) => l.includes("evil")).every((l) => l.trimStart().startsWith("//") || l.includes("//"))).toBe(true);
-    expect(lines.some((l) => l.startsWith("int evil"))).toBe(false);
+    const t = b.add("tcrt5000");
+    b.rename(t, "Eye??/");
+    b.wire([board, "d10"], [t, "do"]);
+    const code = pinSetup({ ...b.design, name: "Motor\\" }, board, "en")!.code;
+    const lines = code.split("\n");
+    expect(lines.filter((l) => /\\\s*$|\?\?\/\s*$/.test(l))).toEqual([]);
+    expect(lines).toContain("// Design: Motor");
+    expect(lines).toContain("// Board: Motor");
+    // Every line outside a comment is code that stands on its own.
+    const codeLines = lines.map((l) => l.split("//")[0].trim()).filter(Boolean);
+    expect(codeLines).toEqual([
+      "const int EYE_DO = 10;",
+      "const int MOTOR_TRIG = 9;",
+      "void setup() {",
+      "pinMode(EYE_DO, INPUT);",
+      "pinMode(MOTOR_TRIG, OUTPUT);",
+      "}",
+      "void loop() {",
+      "}",
+    ]);
+  });
+});
+
+describe("count line", () => {
+  it("says Finish for to-finish notes and Fix for problems", () => {
+    const en = pinSetupMessages.en;
+    expect(en.countLine(0, 1)).toBe("This design still has 1 to finish. Finish it first.");
+    expect(en.countLine(0, 3)).toBe("This design still has 3 to finish. Finish them first.");
+    expect(en.countLine(1, 0)).toBe("This design still has 1 problem. Fix it first.");
+    expect(en.countLine(2, 0)).toBe("This design still has 2 problems. Fix them first.");
+    expect(en.countLine(2, 1)).toBe("This design still has 2 problems and 1 to finish. Fix them first.");
+  });
+  it("spaces the numbers the same way in Chinese", () => {
+    const zh = pinSetupMessages.zh;
+    expect(zh.countLine(2, 1)).toBe("这个设计还有 2 个问题和 1 项待完成，请先解决。");
+    expect(zh.countLine(1, 0)).toBe("这个设计还有 1 个问题，请先解决。");
+    expect(zh.countLine(0, 2)).toBe("这个设计还有 2 项待完成，请先完成。");
+  });
+});
+
+describe("switch modes follow the far side", () => {
+  const uno = (far: "GND" | "5V" | null) => {
+    const b = builder();
+    const board = b.add("arduino-uno-r3");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    if (far) b.wire([board, far === "GND" ? "gnd1" : "5v"], [s, "p3"]);
+    return pinSetup(b.design, board, "en")!.code;
+  };
+  it("Uno D2 with a button to GND: INPUT_PULLUP", () => {
+    expect(uno("GND")).toContain("pinMode(PUSH_BUTTON_6MM_1, INPUT_PULLUP);");
+  });
+  it("Uno D2 with a button to 5V: INPUT and a pull-down note, never INPUT_PULLDOWN", () => {
+    const code = uno("5V");
+    expect(code).toContain("pinMode(PUSH_BUTTON_6MM_1, INPUT);");
+    expect(code).toContain("// add a 10 kΩ pull-down resistor to GND");
+    expect(code).not.toMatch(/PULLUP|PULLDOWN|PULL_DOWN/);
+  });
+  it("Uno D2 with the far side unwired: INPUT and the far-side note", () => {
+    const code = uno(null);
+    expect(code).toContain("pinMode(PUSH_BUTTON_6MM_1, INPUT);");
+    expect(code).toContain(
+      "// wire the button's other side to GND (then use a pull-up) or to a supply (then add a pull-down)",
+    );
+    expect(code).not.toContain("INPUT_PULLUP");
+  });
+  it("ESP32 GPIO34 with a button to 3V3: INPUT and the pull-down note, no pull-up advice", () => {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "gpio34"], [s, "p1"]);
+    b.wire([board, "3v3"], [s, "p3"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("pinMode(PUSH_BUTTON_6MM_1, INPUT);");
+    expect(code).toContain("pull-down resistor to GND");
+    expect(code).not.toMatch(/pull-up|PULLUP|PULLDOWN/);
+  });
+  it("RDK with a button to GND: GPIO.IN and the pull-up note", () => {
+    const b = builder();
+    const board = b.add("rdk-x5");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "pin11"], [s, "p1"]);
+    b.wire([board, "pin9"], [s, "p3"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("GPIO.setup(PUSH_BUTTON_6MM_1, GPIO.IN)");
+    expect(code).toContain("add a 10 kΩ pull-up resistor");
+  });
+  it("Pico with a button to 3V3: Pin.IN, never PULL_DOWN (RP2350 erratum E9)", () => {
+    const b = builder();
+    const board = b.add("pi-pico-2");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "pin20"], [s, "p1"]);
+    b.wire([board, "pin36"], [s, "p3"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN)");
+    expect(code).not.toMatch(/PULL_DOWN|PULL_UP/);
+    expect(code).toContain("pull-down resistor to GND");
+  });
+});
+
+describe("why a pin has no mode", () => {
+  it("an input on an input-only ESP32 pin", () => {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    const s = b.add("hc-sr04");
+    b.wire([board, "gpio34"], [s, "trig"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("// input-only pin: it can't drive HC-SR04 ultrasonic sensor · Trig");
+    expect(code).not.toContain("pinMode(");
+    expect(pinSetup(b.design, board, "zh")!.code).toContain("HC-SR04 ultrasonic sensor · Trig");
+  });
+  it("a button and another part on one net", () => {
+    const b = builder();
+    const board = b.add("arduino-uno-r3");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, "gnd1"], [s, "p3"]);
+    const t = b.add("hc-sr04");
+    b.wire([board, "d2"], [t, "echo"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("// this pin's net mixes a button and other parts: set the mode yourself");
+    expect(code).not.toContain("pinMode(");
+  });
+});
+
+describe("filename", () => {
+  it("names each board's file after the placed board, so two of a type differ", () => {
+    const b = builder();
+    const one = b.add("arduino-uno-r3");
+    const two = b.add("arduino-uno-r3");
+    const d = { ...b.design, name: "Rover" };
+    expect(pinSetup(d, one, "en")!.filename).toBe("rover-arduino-uno-r3.ino");
+    expect(pinSetup(d, two, "en")!.filename).toBe("rover-arduino-uno-r3-2.ino");
+  });
+  it("keeps them apart when the boards' names have no ASCII", () => {
+    const b = builder();
+    const one = b.add("arduino-uno-r3");
+    const two = b.add("arduino-uno-r3");
+    b.rename(one, "主板");
+    b.rename(two, "主板");
+    const d = { ...b.design, name: "Rover" };
+    const names = [pinSetup(d, one, "en")!.filename, pinSetup(d, two, "en")!.filename];
+    expect(names[0]).toBe("rover-arduino-uno-r3.ino");
+    expect(new Set(names).size).toBe(2);
   });
 });
 
@@ -149,6 +324,10 @@ describe("python", () => {
 
 describe("arduino structure", () => {
   const cases = [() => carBoard(), () => esp()];
+  it("leaves nothing but comments and code: every line closes", () => {
+    const { d, board } = carBoard();
+    for (const l of pinSetup(d, board, "en")!.code.split("\n")) expect(l.endsWith("\\")).toBe(false);
+  });
   for (const make of cases)
     it(`is well formed (${make().board})`, () => {
       const { d, board } = make();
@@ -210,6 +389,17 @@ describe("bus comments", () => {
     expect(code).toMatch(/Wire\.begin\(SSD1306_OLED_I2C_SDA, SSD1306_OLED_I2C_SCL\)/);
     expect(code).not.toContain("pinMode(SSD1306");
   });
+  it("ESP32 with a second OLED: Wire.begin names the second copy", () => {
+    const b = builder();
+    const board = b.add("esp32-devkitc");
+    b.add("ssd1306-oled-i2c");
+    const o = b.add("ssd1306-oled-i2c");
+    b.wire([board, "gpio21"], [o, "sda"]);
+    b.wire([board, "gpio22"], [o, "scl"]);
+    const code = pinSetup(b.design, board, "en")!.code;
+    expect(code).toContain("const int SSD1306_OLED_I2C_2_SDA = 21;");
+    expect(code).toContain("// I2C: Wire.begin(SSD1306_OLED_I2C_2_SDA, SSD1306_OLED_I2C_2_SCL);");
+  });
 });
 
 describe("chinese", () => {
@@ -234,7 +424,6 @@ describe("chinese", () => {
     for (const l of code.split("\n")) {
       const i = l.search(/\/\//);
       const codePart = i < 0 ? l : l.slice(0, i);
-      // eslint-disable-next-line no-control-regex
       expect(/^[\x00-\x7f]*$/.test(codePart)).toBe(true);
     }
   });

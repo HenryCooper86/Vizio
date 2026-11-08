@@ -73,6 +73,8 @@ export interface UiMessages {
     language: string;
     languageNames: Record<"arduino" | "micropython" | "gpiozero" | "hobot", string>;
     noBoard: string;
+    /** A board is there, but no code could be made for it. */
+    noCode: string;
     copy: string;
     copied: string;
     copyFailed: string;
@@ -334,6 +336,7 @@ const en: UiMessages = {
     language: "Language",
     languageNames: { arduino: "Arduino (C++)", micropython: "MicroPython", gpiozero: "Python (gpiozero)", hobot: "Python (Hobot.GPIO)" },
     noBoard: "Add a board first.",
+    noCode: "Vizio couldn't write code for this board.",
     copy: "Copy",
     copied: "Copied",
     copyFailed: "Couldn't copy",
@@ -588,6 +591,7 @@ const zh: UiMessages = {
     language: "语言",
     languageNames: { arduino: "Arduino (C++)", micropython: "MicroPython", gpiozero: "Python (gpiozero)", hobot: "Python (Hobot.GPIO)" },
     noBoard: "请先添加一块主板。",
+    noCode: "Vizio 无法为这块主板生成代码。",
     copy: "复制",
     copied: "已复制",
     copyFailed: "无法复制",
