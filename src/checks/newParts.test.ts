@@ -161,7 +161,7 @@ describe("A4988 and NEMA 17", () => {
       (w) => w.rule === "unfinished" && JSON.stringify(w).includes("RST"),
     );
     expect(JSON.stringify(todo)).toContain(
-      "Wire RST to SLP's net, or both to a logic-high pin.",
+      "Wire RST to SLP's net, or both to a board pin you set HIGH in code.",
     );
   });
 

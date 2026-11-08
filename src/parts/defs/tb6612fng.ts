@@ -31,8 +31,8 @@ const VCC_TYPICAL: Figure = { value: 1.5, source: DATASHEET };
 // Control inputs: "VIH … Vcc×0.7 … Vcc+0.2" (datasheet). Their level follows
 // VCC, so they take 5 V signals only when VCC is 5 V; with VCC at 3.3 V a 5 V
 // signal is over the limit. The minimum high is 0.7 × VCC (3.5 V at 5 V), so a
-// 3.3 V board needs VCC on 3.3 V; the description says so, since the data model
-// has no minimum-high field.
+// 3.3 V board needs VCC on 3.3 V.
+const MIN_HIGH: Figure = { value: 0.7, source: DATASHEET };
 function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
   return {
     id,
@@ -42,6 +42,7 @@ function input(id: string, label: string, extra: Partial<PinDef> = {}): PinDef {
     side: "left",
     logic: { followsPin: "vcc" },
     tolerant5V: false,
+    minHigh: { ofLevel: MIN_HIGH },
     required: true,
     ...extra,
   };

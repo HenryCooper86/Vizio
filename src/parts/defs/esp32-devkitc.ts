@@ -106,8 +106,10 @@ const BOARD_TYPICAL: Figure = { value: 110, source: ESP32, estimate: true };
 // not a pin, so the 5V pin has no `drawsFrom` (rulings R56).
 const FROM_5V = { pins: ["5v"], converter: "linear" as const };
 
-// "GPIO pins 34-39 are input-only. These pins do not feature an output driver"
-// (datasheet, Appendix). GPIO36 and GPIO39 are printed SVP and SVN.
+// "GPIO pins 34-39 are input-only. These pins do not feature an output driver
+// or internal pull-up/pull-down circuitry" (datasheet v5.3, Appendix A.1,
+// Table 6-1 note 2), so they get no `out` caps and `noInternalPull`. GPIO36
+// and GPIO39 are printed SVP and SVN.
 const INPUT_ONLY = new Set([34, 35, 36, 37, 38, 39]);
 // ADC1 channels on the DevKitC headers (datasheet pin list: GPIO32–39). ADC2
 // pins are left out because ADC2 can't be read while Wi-Fi is on.
@@ -175,6 +177,7 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,
+    ...(INPUT_ONLY.has(n) ? { noInternalPull: true } : {}),
   };
 }
 

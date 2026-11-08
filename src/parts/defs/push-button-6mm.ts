@@ -28,5 +28,7 @@ export const pushButton6mm: PartDef = {
     ["p1", "p2"],
     ["p3", "p4"],
   ],
+  // Pressing joins leg 1's side to leg 3's; the ties carry it to 2 and 4.
+  switches: [{ a: "p1", b: "p3", when: "pressed" }],
   pins: [leg(1, "left"), leg(2, "left"), leg(3, "right"), leg(4, "right")],
 };
