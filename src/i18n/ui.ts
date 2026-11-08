@@ -43,6 +43,10 @@ export interface UiMessages {
     /** Group label of the language switch; bilingual on purpose. */
     language: string;
     more: string;
+    /** The theme menu's name, its button's label for the current choice, and its three rows. */
+    theme: string;
+    themeButton(choice: string): string;
+    themeChoices: Record<"light" | "dark" | "system", string>;
     /** Save status: the short visible word, the words only screen readers hear after it, and the whole. */
     saved: string;
     savedSr: string;
@@ -309,6 +313,9 @@ const en: UiMessages = {
     assistantTitle: "Ask an AI about your design (uses your own key)",
     language: "Language / 语言",
     more: "More",
+    theme: "Theme",
+    themeButton: (c) => `Theme: ${c}`,
+    themeChoices: { light: "Light", dark: "Dark", system: "Match system" },
     saved: "Saved",
     savedSr: " on this device",
     savedFull: "Saved on this device",
@@ -566,6 +573,9 @@ const zh: UiMessages = {
     assistantTitle: "向 AI 询问你的设计（使用你自己的密钥）",
     language: "Language / 语言",
     more: "更多",
+    theme: "主题",
+    themeButton: (c) => `主题：${c}`,
+    themeChoices: { light: "浅色", dark: "深色", system: "跟随系统" },
     saved: "已保存",
     savedSr: "到这台设备",
     savedFull: "已保存到这台设备",

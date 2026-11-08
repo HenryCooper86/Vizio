@@ -165,20 +165,25 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .topbar-group .icon-btn:disabled { opacity: 0.35; }
 .topbar-actions { margin-left: auto; }
 /* From 760 px the bar stays one row: the name shrinks and Designs and Share go icon-only
-   (they carry an aria-label and a tooltip); lower still, the brand gives way too. */
+   (they carry an aria-label and a tooltip); lower still, the brand gives way too.
+   The name's widths leave room for the theme button at each step's narrow edge. */
 @media (min-width: 760px) and (max-width: 959px) {
-  .design-name { flex: 0 1 140px; }
+  .design-name { flex: 0 1 124px; }
   .topbar-actions > .icon-btn span { display: none; }
 }
 @media (min-width: 760px) and (max-width: 859px) {
   .brand { display: none; }
-  .design-name { flex-basis: 110px; }
+  .design-name { flex-basis: 90px; }
 }
 /* 960–1119 px: the Assistant button keeps its label, so Designs and Share go icon-only
    and the name narrows a little; from 1120 px everything is labelled. */
 @media (min-width: 960px) and (max-width: 1119px) {
   .design-name { flex-basis: 170px; }
   .topbar-actions > .icon-btn.label-step span { display: none; }
+}
+/* 1120–1199 px: everything is labelled; the name gives a little room to the theme button. */
+@media (min-width: 1120px) and (max-width: 1199px) {
+  .design-name { flex-basis: 176px; }
 }
 .zoom-level { min-width: 3.6em; justify-content: center; font-variant-numeric: tabular-nums; }
 .export-menu { position: relative; }
@@ -596,6 +601,11 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .flow-btn span { display: none; }
 }
 .menu-check { margin-left: auto; color: var(--accent); }
+/* The theme menu (desktop) and the Theme group inside More (phone). */
+.theme-list { min-width: 180px; }
+.theme-list button { display: flex; align-items: center; gap: 8px; }
+.menu-group { display: flex; flex-direction: column; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.menu-heading { padding: 4px 10px 2px; font-size: 12px; color: var(--muted); }
 .lang-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 
 /* Tutorials list (Help) */

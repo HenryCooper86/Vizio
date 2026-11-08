@@ -11,6 +11,7 @@ import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
 import { READ_ONLY_REASON, readOnlyReason } from "./readOnlyReason";
+import { ThemeMenu } from "./ThemeMenu";
 import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
 
@@ -212,6 +213,7 @@ export function TopBar(p: Props) {
             >
               <CircleQuestionMark aria-hidden size={16} />
             </button>
+            <ThemeMenu />
             <div className="topbar-group lang-switch" role="group" aria-label={t.language}>
               <button type="button" className="icon-btn" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
                 中文

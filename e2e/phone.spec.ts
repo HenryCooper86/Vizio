@@ -472,3 +472,23 @@ test("phone: the assistant opens from More, fills the screen, and closes back to
   await expect(panel).toHaveCount(0);
   await expect(page.getByRole("button", { name: "More" })).toBeFocused();
 });
+
+test("phone: Theme in More switches to Dark and is remembered", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await expect(page.locator("[data-theme-btn]")).toHaveCount(0);
+  await page.getByRole("button", { name: "More" }).click();
+  const group = page.getByRole("menu", { name: "More" }).getByRole("group", { name: "Theme" });
+  await expect(group.getByRole("menuitemradio")).toHaveText(["Light", "Dark", "Match system"]);
+  await expect(group.getByRole("menuitemradio", { name: "Match system" })).toHaveAttribute("aria-checked", "true");
+  await group.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect(page.getByRole("menu", { name: "More" })).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect.poll(() => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(18, 23, 28)");
+  await page.reload();
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "More" }).click();
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+});

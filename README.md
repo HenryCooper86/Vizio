@@ -74,6 +74,10 @@ Vizio speaks English and Simplified Chinese. Use the 中文 / EN switch in the t
 
 The Chinese was written without native review, so corrections are welcome.
 
+## Theme
+
+Vizio has a light and a dark look. The theme button in the top bar (More on a phone) chooses Light, Dark or Match system; the choice is remembered on this device, and with nothing remembered the app follows the system. Exports and the printable summary always stay light.
+
 ## Sharing and privacy
 
 Designs are saved in your browser and never leave it. A share link carries the whole design in the URL fragment (the part after `#`), which browsers don't send to any server, so nothing is uploaded. Anyone with the link sees a read-only view and can make their own copy. Clearing site data deletes your saved designs, so export a JSON backup for anything you care about.

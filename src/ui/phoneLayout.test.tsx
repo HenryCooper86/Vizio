@@ -162,6 +162,7 @@ describe("wide top bar", () => {
       "Share",
       "Assistant",
       "Tutorial",
+      "Theme: Match system",
       "中文",
       "EN",
       "Export",
