@@ -179,14 +179,20 @@ export function pinSetupModel(
     (pinOrder.get(pinKey(a.ref)) ?? 0) - (pinOrder.get(pinKey(b.ref)) ?? 0);
   const isBoard = (p: NetPin) => getPart(p.partType)?.category === "Boards";
 
-  // Names: the part's own name if it is plain ASCII, else the catalog name.
+  // Names: the maker's own name when they renamed the part and it is plain
+  // ASCII, otherwise the catalog id ("hc-sr04" gives HC_SR04).
   const displayName = (partId: string): string => {
     const part = d.parts.find((p) => p.id === partId);
     if (!part) return "";
+    const catalogName = getPart(part.type)?.name;
     // eslint-disable-next-line no-control-regex
-    if (/^[\x00-\x7f]*$/.test(part.name) && snake(part.name))
+    if (
+      part.name !== catalogName &&
+      /^[\x00-\x7f]*$/.test(part.name) &&
+      snake(part.name)
+    )
       return part.name;
-    return getPart(part.type)?.name ?? part.type;
+    return part.type;
   };
 
   const taken = new Set<string>();
@@ -200,7 +206,9 @@ export function pinSetupModel(
     if (net.pins.some((p) => LEAVE_OUT.has(p.def.kind))) continue;
 
     const others = net.pins.filter(
-      (p) => !(p.ref.part === boardPartId && isBoard(p)) && p.def.kind !== "reserved",
+      (p) =>
+        !(p.ref.part === boardPartId && isBoard(p)) &&
+        p.def.kind !== "reserved",
     );
     const partners = others.filter((p) => !isBoard(p)).sort(byDesignOrder);
     const otherBoardPin = others
@@ -252,7 +260,10 @@ export function pinSetupModel(
       ? `${snake(displayName(first.ref.part))}_${snake(first.def.label)}`
       : `${snake(displayName(otherBoardPin.ref.part))}_${snake(otherBoardPin.def.label)}`;
     const cleaned = nameBase.replace(/^_+|_+$/g, "") || "PIN";
-    const name = uniqueName(/^[0-9]/.test(cleaned) ? `P_${cleaned}` : cleaned, taken);
+    const name = uniqueName(
+      /^[0-9]/.test(cleaned) ? `P_${cleaned}` : cleaned,
+      taken,
+    );
 
     const out: SetupPin = {
       boardPin: pin.id,

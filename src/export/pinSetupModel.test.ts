@@ -143,7 +143,6 @@ describe("partner rules", () => {
   it("an input partner (the board drives it) is an output", () => {
     const { b, board } = uno();
     const s = b.add("hc-sr04");
-    b.rename(s, "HC-SR04");
     b.wire([board, "d9"], [s, "trig"]);
     const [p] = only(b.design, board);
     expect(p).toMatchObject({
@@ -159,7 +158,6 @@ describe("partner rules", () => {
   it("an output partner is an input", () => {
     const { b, board } = uno();
     const s = b.add("hc-sr04");
-    b.rename(s, "HC-SR04");
     b.wire([board, "d10"], [s, "echo"]);
     expect(only(b.design, board)[0]).toMatchObject({
       number: "10",
@@ -199,7 +197,7 @@ describe("partner rules", () => {
     expect(only(b.design, board)[0]).toMatchObject({
       mode: null,
       note: "shifter",
-      name: "LOGIC_LEVEL_SHIFTER_4_CHANNEL_HV1".slice(0, NAME_CAP),
+      name: "LEVEL_SHIFTER_BSS138_HV1",
     });
   });
   it("another board's io pin: constant only, other-board with the pin", () => {
@@ -348,12 +346,18 @@ describe("exclusions", () => {
 });
 
 describe("names", () => {
-  it("falls back to the catalog name when the display name is Chinese", () => {
+  it("falls back to the catalog id when the display name is Chinese", () => {
     const { b, board } = uno();
     const s = b.add("hc-sr04");
     b.rename(s, "超声波");
     b.wire([board, "d9"], [s, "trig"]);
-    expect(only(b.design, board)[0].name).toBe("HC_SR04_ULTRASONIC_SENSOR_TRIG".slice(0, NAME_CAP));
+    expect(only(b.design, board)[0].name).toBe("HC_SR04_TRIG");
+  });
+  it("uses the catalog id for an unrenamed part", () => {
+    const { b, board } = uno();
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    expect(only(b.design, board)[0].name).toBe("PUSH_BUTTON_6MM_1");
   });
   it("uses the maker's ASCII name", () => {
     const { b, board } = uno();
