@@ -2,7 +2,7 @@ import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import type { Net, PowerState } from "./nets";
 
-/** Rule ids in the spec's order (1–10). Warnings sort by this order. */
+/** Rule ids in the spec's order (1–11). Warnings sort by this order. */
 export const RULE_ORDER = [
   "motor-on-pin",
   "voltage-mismatch",
@@ -14,6 +14,7 @@ export const RULE_ORDER = [
   "pin-capability",
   "plug-fit",
   "short-runtime",
+  "switch-same-side",
 ] as const;
 
 export type RuleId = (typeof RULE_ORDER)[number];

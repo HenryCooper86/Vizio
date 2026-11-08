@@ -13,14 +13,15 @@ import type { Net, NetPin } from "./nets";
 export type Flow = "forward" | "backward";
 
 // Any of these on a net keeps the whole net still: ground returns, two-way
-// level-shifter channels, pins not meant for wiring, and H-bridge outputs
-// whose direction reverses.
+// level-shifter channels, pins not meant for wiring, H-bridge outputs
+// whose direction reverses, and switch contacts.
 const STILL_NET_KINDS = new Set<PinKind>([
   "ground",
   "shifted",
   "reserved",
   "motor-out",
   "motor-in",
+  "contact", // the switch may be open, so no direction is certain
 ]);
 const POWER_KINDS = new Set<PinKind>(["power-out", "power-rail", "power-in"]);
 

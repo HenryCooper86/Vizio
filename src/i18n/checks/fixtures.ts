@@ -1192,4 +1192,16 @@ export const RULE_FIXTURES: RuleFixture[] = [
     says: "lasts about 25 minutes at typical draw",
     build: shortLipo(250),
   },
+  // Rule 11: switch-same-side.
+  {
+    name: "a push button with both wires on the same side",
+    rule: "switch-same-side",
+    says: "go to legs that are always joined",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "d2"], [btn, "p1"]);
+      b.wire([uno, "gnd1"], [btn, "p2"]);
+    }),
+  },
 ];

@@ -80,6 +80,7 @@ const JD_URLS: [string, string][] = [
   ["level-shifter-bss138", "https://search.jd.com/Search?keyword=4%E8%B7%AF%20%E5%8F%8C%E5%90%91%E7%94%B5%E5%B9%B3%E8%BD%AC%E6%8D%A2%E6%A8%A1%E5%9D%97%205V%203.3V&enc=utf-8"],
   ["rdk-x3-camera-adapter", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%E8%BD%AC%E6%8E%A5%E6%9D%BF&enc=utf-8"],
   ["rdk-s100-camera-board", "https://search.jd.com/Search?keyword=RDK%20S100%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%89%A9%E5%B1%95%E6%9D%BF&enc=utf-8"],
+  ["push-button-6mm", "https://search.jd.com/Search?keyword=6x6%20%E8%BD%BB%E8%A7%A6%E5%BC%80%E5%85%B3%20%E5%9B%9B%E8%84%9A&enc=utf-8"],
   ["pi-5-camera-cable", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE5%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%8E%92%E7%BA%BF%20%E6%A0%87%E5%87%86%E8%BD%AC%E8%BF%B7%E4%BD%A0%2022pin%2015pin&enc=utf-8"],
   ["bus-servo-cable", "https://search.jd.com/Search?keyword=3P%20%E6%80%BB%E7%BA%BF%E8%88%B5%E6%9C%BA%E7%BA%BF%20%E9%A3%9E%E7%89%B9%20300mm&enc=utf-8"],
   ["seeed-mini-fakra-4in1-cable", "https://search.jd.com/Search?keyword=Seeed%20Mini-Fakra%204%E5%90%881%20%E7%BA%BF%E7%BC%86%20GMSL&enc=utf-8"],

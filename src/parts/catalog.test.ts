@@ -230,6 +230,7 @@ describe("part catalog", () => {
         "sts3215",
         "bus-servo-adapter",
         "pi-pico-2",
+        "push-button-6mm",
         "esp32-s3-devkitc-1",
         "arduino-nano",
       ].sort(),
@@ -2247,6 +2248,32 @@ describe("power and helper facts", () => {
       pinOf("lm2596", "in_plus", { outVolts: 12 }).minInVolts!.value,
     ).toBeGreaterThan(12);
     expect(sameTie("lm2596", ["in_minus", "out_minus"])).toBe(true);
+  });
+
+  it("push button has four contact legs, tied 1-2 and 3-4, and no figures", () => {
+    const part = getPart("push-button-6mm")!;
+    expect(part.name).toBe("Push button (6x6 mm)");
+    expect(part.category).toBe("Helpers");
+    expect(part.settings ?? []).toEqual([]);
+    expect(part.ties).toEqual([
+      ["p1", "p2"],
+      ["p3", "p4"],
+    ]);
+    const pins = pinsOf(part.id);
+    expect(pins.map((p) => [p.id, p.label, p.kind, p.side])).toEqual([
+      ["p1", "1", "contact", "left"],
+      ["p2", "2", "contact", "left"],
+      ["p3", "3", "contact", "right"],
+      ["p4", "4", "contact", "right"],
+    ]);
+    expect(sameTie(part.id, ["p1", "p2"])).toBe(true);
+    expect(sameTie(part.id, ["p3", "p4"])).toBe(true);
+    expect(sameTie(part.id, ["p1", "p3"])).toBe(false);
+    for (const p of pins) {
+      expect(p.required).toBeUndefined();
+      expect(p.volts ?? p.drawMa ?? p.logic ?? p.minInVolts).toBeUndefined();
+    }
+    expect(part.priceUsd).toBe(0.1);
   });
 
   it("level shifter channels follow their rail", () => {

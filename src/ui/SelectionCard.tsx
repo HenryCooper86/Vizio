@@ -89,6 +89,9 @@ export function describePin(pin: PinDef, pins: PinDef[] = [], lang: Lang = "en")
     case "motor-in":
       words.push(m.motorTerminal);
       break;
+    case "contact":
+      words.push(m.switchContact);
+      break;
     case "reserved":
       words.push(m.reserved);
       break;

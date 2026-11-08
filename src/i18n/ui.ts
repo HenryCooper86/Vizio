@@ -162,6 +162,7 @@ export interface UiMessages {
     shifted: string;
     motorOutput: string;
     motorTerminal: string;
+    switchContact: string;
     reserved: string;
     follows(rail: string): string;
     logic(volts: string): string;
@@ -407,6 +408,7 @@ const en: UiMessages = {
     shifted: "level-shifted signal",
     motorOutput: "motor output",
     motorTerminal: "motor terminal",
+    switchContact: "switch contact",
     reserved: "reserved, not for wiring",
     follows: (rail) => `logic level follows ${rail}`,
     logic: (v) => `${v} logic`,
@@ -651,6 +653,7 @@ const zh: UiMessages = {
     shifted: "电平转换后的信号",
     motorOutput: "电机输出",
     motorTerminal: "电机接线端",
+    switchContact: "开关触点",
     reserved: "保留，不用于接线",
     follows: (rail) => `逻辑电平跟随 ${rail}`,
     logic: (v) => `${v} 逻辑电平`,

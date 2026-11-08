@@ -33,6 +33,7 @@ import { rdkX5PowerAdapter } from "./defs/rdk-x5-power-adapter";
 import { sg90 } from "./defs/sg90";
 import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
+import { pushButton6mm } from "./defs/push-button-6mm";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
 import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
@@ -80,6 +81,7 @@ export const CATALOG: PartDef[] = [
   levelShifterBss138,
   rdkX3CameraAdapter,
   rdkS100CameraBoard,
+  pushButton6mm,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production

@@ -208,6 +208,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "经典的 5 V HC-SR04 超声波测距传感器（2–400 cm）。不是可用于 3.3 V 的 HC-SR04P：这款的 Echo 输出为 5 V，对 3.3 V 主板的引脚来说太高。",
   },
+  "push-button-6mm": {
+    description:
+      "6x6 mm 4 脚轻触按键。每一侧的两个引脚（1 和 2、3 和 4）在内部始终相通；按下时两侧接通。把一侧接到主板引脚，另一侧接到 GND，并在代码里使用 INPUT_PULLUP（或另加一个 10 kΩ 电阻）。",
+  },
   tcrt5000: {
     description:
       "4 针 TCRT5000 红外循迹传感器模块，带 LM393 比较器和阈值调节电位器（VCC、GND、DO、AO），适用 3.3–5 V。它的输出最高可到 VCC。",

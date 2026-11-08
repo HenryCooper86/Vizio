@@ -81,4 +81,6 @@ export const PART_TEXT_NAMES = [
   "CAM0", "CAM1", "CAM2", "PCM0", "VSYS", "VBUS",
   // the to-do fix's slot for the pin list
   "{pins}",
+  // code the maker types
+  "INPUT_PULLUP",
 ];

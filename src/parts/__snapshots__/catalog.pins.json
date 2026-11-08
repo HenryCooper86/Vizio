@@ -9502,6 +9502,51 @@
       ]
     ]
   },
+  "push-button-6mm": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "legs",
+          "id": "p1",
+          "kind": "contact",
+          "label": "1",
+          "side": "left"
+        },
+        {
+          "group": "legs",
+          "id": "p2",
+          "kind": "contact",
+          "label": "2",
+          "side": "left"
+        },
+        {
+          "group": "legs",
+          "id": "p3",
+          "kind": "contact",
+          "label": "3",
+          "side": "right"
+        },
+        {
+          "group": "legs",
+          "id": "p4",
+          "kind": "contact",
+          "label": "4",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": [
+      [
+        "p1",
+        "p2"
+      ],
+      [
+        "p3",
+        "p4"
+      ]
+    ]
+  },
   "raspberry-pi-5": {
     "pins": {
       "usb=false": [

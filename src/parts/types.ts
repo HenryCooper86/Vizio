@@ -20,6 +20,7 @@ export type PinKind =
   | "shifted" // level-shifter channel side; level follows its rail
   | "motor-out" // driver output terminal
   | "motor-in" // motor terminal
+  | "contact" // a switch contact: no voltage or direction of its own (relay COM/NO/NC, push-button legs)
   | "reserved"; // exposed but not for user wiring (ESP32 flash pins, RESET, AREF…)
 
 export type PinDef = {
