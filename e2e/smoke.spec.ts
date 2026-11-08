@@ -349,6 +349,31 @@ test("the top bar stays one row with nothing cut off in the fallback font", asyn
   }
 });
 
+test("a save error at 960 px gets its own row: all of it readable, Export in view", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  // Storage full from here on: every write throws.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  const name = page.getByRole("textbox", { name: "Design name" });
+  await name.fill("Storage full test");
+  await name.press("Enter");
+  const status = page.locator(".topbar .save-error");
+  await expect(status).toContainText("Export a JSON backup");
+  const fits = (sel: string) =>
+    page.locator(sel).evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left >= 0 && r.right <= window.innerWidth && e.scrollWidth <= e.clientWidth;
+    });
+  expect(await fits(".topbar .save-error"), "the whole error is on screen").toBe(true);
+  expect(await page.getByRole("button", { name: "Export" }).evaluate((e) => e.getBoundingClientRect().right)).toBeLessThanOrEqual(960);
+  expect(await page.locator(".topbar").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
 test("the assistant panel sits below the top bar, and keeps its chat when closed", async ({ page }) => {
   const bodies = await fakeClaude(page, "Kept after closing.");
   await page.goto("/");
