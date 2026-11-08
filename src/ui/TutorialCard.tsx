@@ -170,7 +170,7 @@ export function TutorialCard(p: Props) {
     const view = pinStep ? document.querySelector(".diagram-view") : null;
     if (!view || typeof MutationObserver === "undefined") return;
     const mo = new MutationObserver(() => setTick((t) => t + 1));
-    mo.observe(view, { childList: true });
+    mo.observe(view, { childList: true, attributes: true, subtree: true, attributeFilter: ["data-waiting"] });
     return () => mo.disconnect();
   }, [pinStep]);
   const fitted = useRef<string | null>(null);

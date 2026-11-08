@@ -162,6 +162,20 @@ describe("the docked card on a short phone", () => {
     expect(screen.getByRole("button", { name: "Hide step" })).toBeInTheDocument();
   });
 
+  it("folds when an existing wire hint only gains data-waiting", async () => {
+    const view_ = document.createElement("div");
+    view_.className = "diagram-view";
+    scene.appendChild(view_);
+    const hint = document.createElement("div");
+    hint.className = "wire-hint";
+    view_.appendChild(hint);
+    const first = view(wireState({ step: "power", number: 3, firstWire: true }));
+    render(<TutorialCard view={first} {...base} onFrame={() => {}} />);
+    expect(screen.getByRole("button", { name: "Hide step" })).toBeInTheDocument();
+    await act(async () => void hint.setAttribute("data-waiting", "wire"));
+    expect(screen.getByRole("button", { name: "Show step" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("labels the button in Chinese", () => {
     render(
       <LangProvider initial="zh">

@@ -404,6 +404,32 @@ describe("bus comments", () => {
       "# I2C：SDA 和 SCL 在 I2C 总线 1（i2c_arm）上。请在 raspi-config 里打开 I2C；设备是 /dev/i2c-1。gpiozero 没有 I2C 功能：请使用 smbus2，例如 SMBus(1)",
     );
   });
+  it("Pi 5 with SDA and SCL crossed: no bus line, the lookup comment instead", () => {
+    const x = oledOn("raspberry-pi-5", "pin5", "pin3");
+    const en = code(x);
+    expect(en).toContain("# I2C: run `ls /dev/i2c*` to find the bus\n");
+    expect(en).not.toContain("bus 1");
+    expect(en).not.toContain("SMBus");
+    const zh = code(x, "zh");
+    expect(zh).toContain("# I2C：运行 `ls /dev/i2c*` 查找总线");
+    expect(zh).not.toContain("总线 1");
+    expect(zh).not.toContain("SMBus");
+  });
+  it("RDK X5 with two OLEDs on 3/5 and 27/28: no controller is named for either pair", () => {
+    const b = builder();
+    const board = b.add("rdk-x5");
+    const o1 = b.add("ssd1306-oled-i2c");
+    const o2 = b.add("ssd1306-oled-i2c");
+    b.wire([board, "pin3"], [o1, "sda"]);
+    b.wire([board, "pin5"], [o1, "scl"]);
+    b.wire([board, "pin27"], [o2, "sda"]);
+    b.wire([board, "pin28"], [o2, "scl"]);
+    const c = pinSetup(b.design, board, "en")!.code;
+    // Two SDA lines and two SCL lines: no single pair to name, so the generic lookup comment.
+    expect(c).toContain("# I2C: run `ls /dev/i2c*` to find the bus\n");
+    expect(c).not.toMatch(/I2C[0-9]/);
+    expect(c).not.toContain("controller");
+  });
   it("RDK: names the controller and keeps ls /dev/i2c*", () => {
     const cases: [string, string, string, string][] = [
       ["rdk-x3", "pin3", "pin5", "I2C0"],
