@@ -6530,6 +6530,98 @@
     "ports": null,
     "ties": null
   },
+  "hc05-bluetooth": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "state",
+          "kind": "output",
+          "label": "STATE",
+          "logic": {
+            "estimate": true,
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 3.3
+          },
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "rxd",
+          "kind": "input",
+          "label": "RXD",
+          "logic": {
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": false
+        },
+        {
+          "group": "header",
+          "id": "txd",
+          "kind": "output",
+          "label": "TXD",
+          "logic": {
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://components101.com/wireless/hc-05-bluetooth-module",
+            "value": 45
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 6
+          },
+          "minInVolts": {
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 3.6
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://components101.com/wireless/hc-05-bluetooth-module",
+            "value": 30
+          }
+        },
+        {
+          "group": "header",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "estimate": true,
+            "source": "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": false
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "l298n": {
     "pins": {
       "reg5v=false,enJumpers=false": [
@@ -30302,6 +30394,83 @@
     ],
     "ties": null
   },
+  "relay-module-5v-1ch": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "control",
+          "id": "in",
+          "kind": "input",
+          "label": "IN",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://components101.com/sites/default/files/component_datasheet/5V%20Relay%20Datasheet.pdf",
+            "value": 90
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://components101.com/sites/default/files/component_datasheet/5V%20Relay%20Datasheet.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://components101.com/sites/default/files/component_datasheet/5V%20Relay%20Datasheet.pdf",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://components101.com/sites/default/files/component_datasheet/5V%20Relay%20Datasheet.pdf",
+            "value": 90
+          }
+        },
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "contacts",
+          "id": "com",
+          "kind": "contact",
+          "label": "COM",
+          "side": "right"
+        },
+        {
+          "group": "contacts",
+          "id": "no",
+          "kind": "contact",
+          "label": "NO",
+          "side": "right"
+        },
+        {
+          "group": "contacts",
+          "id": "nc",
+          "kind": "contact",
+          "label": "NC",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "sg90": {
     "pins": {
       "(no settings)": [
@@ -30349,6 +30518,85 @@
           ],
           "required": true,
           "side": "left",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ssd1306-oled-i2c": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 20
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://shillehtek.com/blogs/shillehtek-product-manuals/0-96-i2c-white-oled-display-module-4-pin-ssd1306-manual",
+            "value": 20
+          }
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "estimate": true,
+            "source": "https://docs.circuit.rocks/displays/oled-ssd1306/",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "estimate": true,
+            "source": "https://docs.circuit.rocks/displays/oled-ssd1306/",
+            "value": 3.3
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "bottom",
           "tolerant5V": true
         }
       ]

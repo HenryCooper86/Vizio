@@ -34,6 +34,9 @@ import { sg90 } from "./defs/sg90";
 import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
 import { pushButton6mm } from "./defs/push-button-6mm";
+import { ssd1306OledI2c } from "./defs/ssd1306-oled-i2c";
+import { hc05Bluetooth } from "./defs/hc05-bluetooth";
+import { relayModule5v1ch } from "./defs/relay-module-5v-1ch";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
 import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
@@ -82,6 +85,9 @@ export const CATALOG: PartDef[] = [
   rdkX3CameraAdapter,
   rdkS100CameraBoard,
   pushButton6mm,
+  ssd1306OledI2c,
+  hc05Bluetooth,
+  relayModule5v1ch,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production

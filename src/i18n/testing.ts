@@ -75,6 +75,7 @@ export const PART_TEXT_NAMES = [
   "Yahboom RDK MIPI HD Camera Module", "X3 Pi CSI Adapter", "BOB-12009", "BSS138", "MOSFET", "LM393",
   "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
   "MPU-6050",
+  "SSD1306 OLED", "SoftwareSerial", "Songle SRD-05VDC-SL-C", "HC-05",
   // connectors, standards and silkscreen as printed
   "micro-USB", "Mini-B", "CAM/DISP", "mini-FAKRA", "mini-Fakra", "Mini-Fakra", "FAKRA", "GMSL2", "ZH1.5", "DTOF",
   "IEEE", "RGB", "FPS", "VREF", "40PIN", "24PIN", "15PIN", "UART ~ SERVO", "USB ~ SERVO",
@@ -83,4 +84,6 @@ export const PART_TEXT_NAMES = [
   "{pins}",
   // code the maker types
   "INPUT_PULLUP",
+  // silkscreen labels quoted in text
+  "STATE", "RXD", "TXD", "VCC", "COM", "Uno",
 ];

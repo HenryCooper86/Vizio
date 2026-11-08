@@ -212,6 +212,18 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "6x6 mm 4 脚轻触按键。每一侧的两个引脚（1 和 2、3 和 4）在内部始终相通；按下时两侧接通。把一侧接到主板引脚，另一侧接到 GND，并在代码里使用 INPUT_PULLUP（或另加一个 10 kΩ 电阻）。",
   },
+  "ssd1306-oled-i2c": {
+    description:
+      "常见的 0.96 英寸 128x64 SSD1306 OLED 模块，4 个引脚，通过 I²C 通信，地址为 0x3C（个别为 0x3D）。大多数带 3.3 V 稳压器和 I²C 上拉电阻，可用 3.3 V 或 5 V 供电；请查看你手上的这块，因为有些板子只能用 3.3 V。SDA 和 SCL 接主板的 I²C 引脚（Uno 上是 A4 和 A5）。",
+  },
+  "hc05-bluetooth": {
+    description:
+      "HC-05 蓝牙串口模块，常见的 6 脚模块板（STATE、RXD、TXD、GND、VCC、EN）。供电 3.6–6 V（通常 5 V）。它的 RXD 和 TXD 是 3.3 V：5 V 主板的 TX 接到 RXD 前需要电平转换器，而它的 TXD 在 5 V 主板上可以直接读取。Uno 的 D0 和 D1 与 USB 共用；其他引脚可以用 SoftwareSerial。交叉连接：主板 TX 接 RXD，TXD 接主板 RX。",
+  },
+  "relay-module-5v-1ch": {
+    description:
+      "常见的蓝色 1 路 5 V 继电器模块，使用 Songle SRD-05VDC-SL-C 继电器：一侧是 IN、VCC、GND，另一侧是 COM、NO、NC 接线端子。多数为低电平触发（IN 接 GND 时继电器吸合），“低”大约指 2 V 以下。在 3.3 V 主板上，用 5 V 供电的低电平触发模块可能无法可靠断开。继电器的转换触点额定值为 30 V 直流下 7 A。Vizio 只用于低压接线：请勿接入市电。",
+  },
   tcrt5000: {
     description:
       "4 针 TCRT5000 红外循迹传感器模块，带 LM393 比较器和阈值调节电位器（VCC、GND、DO、AO），适用 3.3–5 V。它的输出最高可到 VCC。",

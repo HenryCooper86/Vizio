@@ -231,6 +231,9 @@ describe("part catalog", () => {
         "bus-servo-adapter",
         "pi-pico-2",
         "push-button-6mm",
+        "ssd1306-oled-i2c",
+        "hc05-bluetooth",
+        "relay-module-5v-1ch",
         "esp32-s3-devkitc-1",
         "arduino-nano",
       ].sort(),
@@ -2276,6 +2279,58 @@ describe("power and helper facts", () => {
     expect(part.priceUsd).toBe(0.1);
   });
 
+  it("the OLED, HC-05 and relay module facts", () => {
+    const oled = getPart("ssd1306-oled-i2c")!;
+    expect(oled.category).toBe("Helpers");
+    const oledPins = pinsOf(oled.id);
+    expect(oledPins.map((p) => p.id)).toEqual(["gnd", "vcc", "scl", "sda"]);
+    const vcc = oledPins.find((p) => p.id === "vcc")!;
+    expect([vcc.minInVolts?.value, vcc.maxInVolts?.value, vcc.drawMa?.value]).toEqual([3.3, 5.5, 20]);
+    for (const id of ["scl", "sda"]) {
+      const p = oledPins.find((q) => q.id === id)!;
+      expect([p.pullUp, p.tolerant5V, p.required]).toEqual([true, true, true]);
+      expect(p.needs).toEqual([id === "sda" ? "i2c-sda" : "i2c-scl"]);
+    }
+
+    const hc = getPart("hc05-bluetooth")!;
+    expect(hc.category).toBe("Helpers");
+    const hcPins = pinsOf(hc.id);
+    expect(hcPins.map((p) => p.id)).toEqual(["state", "rxd", "txd", "gnd", "vcc", "en"]);
+    const rxd = hcPins.find((p) => p.id === "rxd")!;
+    expect([rxd.kind, rxd.tolerant5V, rxd.required, rxd.logic]).toEqual([
+      "input",
+      false,
+      true,
+      expect.objectContaining({ value: 3.3 }),
+    ]);
+    expect(rxd.needs).toBeUndefined();
+    expect(hcPins.find((p) => p.id === "txd")!.needs).toBeUndefined();
+    const hv = hcPins.find((p) => p.id === "vcc")!;
+    expect([hv.minInVolts?.value, hv.maxInVolts?.value, hv.drawMa?.value]).toEqual([3.6, 6, 45]);
+    expect(hcPins.find((p) => p.id === "en")!.required).toBeUndefined();
+
+    const relay = getPart("relay-module-5v-1ch")!;
+    expect(relay.category).toBe("Helpers");
+    expect(relay.ties).toBeUndefined();
+    const rPins = pinsOf(relay.id);
+    expect(rPins.map((p) => p.id)).toEqual(["in", "vcc", "gnd", "com", "no", "nc"]);
+    const inPin = rPins.find((p) => p.id === "in")!;
+    expect([inPin.kind, inPin.logic, inPin.tolerant5V, inPin.required, inPin.needs]).toEqual([
+      "input",
+      { followsPin: "vcc" },
+      true,
+      true,
+      undefined,
+    ]);
+    const rv = rPins.find((p) => p.id === "vcc")!;
+    expect([rv.minInVolts?.value, rv.maxInVolts?.value, rv.drawMa?.value]).toEqual([4.5, 5.5, 90]);
+    for (const id of ["com", "no", "nc"]) {
+      const p = rPins.find((q) => q.id === id)!;
+      expect(p.kind).toBe("contact");
+      expect(p.required).toBeUndefined();
+    }
+  });
+
   it("level shifter channels follow their rail", () => {
     expect(getPart("level-shifter-bss138")!.category).toBe("Helpers");
     for (let n = 1; n <= 4; n++) {
@@ -3526,6 +3581,21 @@ describe("pinned figures", () => {
       "arduino-nano [usb=false] vin.minInVolts": "7",
       "arduino-nano [usb=false] vin.maxInVolts": "12",
       "arduino-nano [usb=false] vin.drawMa": "19e",
+      "hc05-bluetooth [] en.logic": "3.3",
+      "hc05-bluetooth [] rxd.logic": "3.3",
+      "hc05-bluetooth [] state.logic": "3.3",
+      "hc05-bluetooth [] txd.logic": "3.3",
+      "hc05-bluetooth [] vcc.drawMa": "45e",
+      "hc05-bluetooth [] vcc.maxInVolts": "6",
+      "hc05-bluetooth [] vcc.minInVolts": "3.6",
+      "relay-module-5v-1ch [] vcc.drawMa": "90e",
+      "relay-module-5v-1ch [] vcc.maxInVolts": "5.5e",
+      "relay-module-5v-1ch [] vcc.minInVolts": "4.5e",
+      "ssd1306-oled-i2c [] scl.logic": "3.3",
+      "ssd1306-oled-i2c [] sda.logic": "3.3",
+      "ssd1306-oled-i2c [] vcc.drawMa": "20e",
+      "ssd1306-oled-i2c [] vcc.maxInVolts": "5.5e",
+      "ssd1306-oled-i2c [] vcc.minInVolts": "3.3",
     });
   });
 
