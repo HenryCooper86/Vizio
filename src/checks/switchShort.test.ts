@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { deleteWire } from "../design/commands";
 import type { Design } from "../design/types";
-import { CATALOG } from "../parts/catalog";
+import { CATALOG, getPart } from "../parts/catalog";
+import { resolvePins } from "../parts/types";
 import { runChecks } from "./index";
 import { analyzePower, buildNets } from "./nets";
 import { shortsSupply } from "./rules/switchShort";
@@ -50,7 +51,7 @@ describe("switch-short fires", () => {
       id: `switch-short:${btn}:p1,${btn}:p3`,
       severity: "problem",
       what: "Pressing Push button (6x6 mm) joins Arduino Uno R3's 5V to GND: a short.",
-      why: "A short pulls the supply down: the board can reset, the wires can heat up, and the USB port or regulator can be damaged.",
+      why: "A short pulls the supply down: the board can reset, the wires can heat up, a regulator or USB port can be damaged, and a LiPo can catch fire.",
       fix: "Wire one side of the button to a board pin, not straight to 5V or GND.",
       parts: [btn, uno],
       estimate: false,
@@ -85,10 +86,32 @@ describe("switch-short fires", () => {
     const found = runChecks(b.design);
     expect(found.map((w) => w.rule)).toEqual(["switch-short"]);
     expect(found[0].what).toBe(
-      "While 5 V relay module (1 channel) is off, COM is joined to NC, so Arduino Uno R3's 5V is shorted to GND as soon as the board has power.",
+      "While 5 V relay module (1 channel) is off, COM is joined to NC, so Arduino Uno R3's 5V is shorted to GND for as long as the relay stays off.",
     );
     expect(found[0].what).toContain("off");
     expect(found[0].fix).toContain("between NC and GND");
+  });
+
+  it("a battery pack across a relay's COM and NC, no board: the copy never waits for a board", () => {
+    // The 12 V supply has only a DC plug, which takes no wire.
+    for (const pack of ["lipo-2s", "aa-pack-4", "aa-pack-6"]) {
+      const b = builder();
+      const bat = b.add(pack);
+      const relay = b.add("relay-module-5v-1ch");
+      const plus = resolvePins(getPart(pack)!, {});
+      const out = plus.find((p) => p.kind === "power-out" && !p.port)!;
+      const gnd = plus.find((p) => p.kind === "ground" && !p.port)!;
+      b.wire([relay, "com"], [bat, out.id]);
+      b.wire([relay, "nc"], [bat, gnd.id]);
+      for (const lang of ["en", "zh"] as const) {
+        const found = runChecks(b.design, lang).filter((w) => w.rule === "switch-short");
+        expect(found, `${pack} ${lang}`).toHaveLength(1);
+        expect(found[0].what, `${pack} ${lang}`).not.toMatch(/board|主板|一通电/);
+      }
+      const [w] = runChecks(b.design).filter((x) => x.rule === "switch-short");
+      expect(w.what).toContain("for as long as the relay stays off");
+      expect(w.why).toContain("a LiPo can catch fire");
+    }
   });
 
   it("a button across 5V and 3.3V: two supplies tied together on pressing", () => {

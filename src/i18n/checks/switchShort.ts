@@ -41,9 +41,9 @@ const en: SwitchShortMessages = {
   off: (part, a, b, supply, other) =>
     other
       ? `While ${part} is off, ${a} is joined to ${b}, tying ${supply} to ${other}.`
-      : `While ${part} is off, ${a} is joined to ${b}, so ${supply} is shorted to GND as soon as the board has power.`,
+      : `While ${part} is off, ${a} is joined to ${b}, so ${supply} is shorted to GND for as long as the relay stays off.`,
   shortWhy:
-    "A short pulls the supply down: the board can reset, the wires can heat up, and the USB port or regulator can be damaged.",
+    "A short pulls the supply down: the board can reset, the wires can heat up, a regulator or USB port can be damaged, and a LiPo can catch fire.",
   tiedWhy:
     "The higher supply pushes current back into the lower one, which can damage the board or its regulator.",
   pullupFix: (ground, leg, supply, io) =>
@@ -68,8 +68,8 @@ const zh: SwitchShortMessages = {
   off: (part, a, b, supply, other) =>
     other
       ? cn`${part}未吸合时，公共端${a}与常闭端${b}相通，把${supply}和${other}连在了一起。`
-      : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，所以一通电，${supply}就与 GND（地）短路。`,
-  shortWhy: "短路会把电源电压拉低：主板可能复位，导线可能发热，USB 接口或稳压器也可能损坏。",
+      : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，所以只要继电器未吸合，${supply}就与 GND（地）短路。`,
+  shortWhy: "短路会把电源电压拉低：主板可能复位，导线可能发热，稳压器或 USB 接口可能损坏，LiPo 电池甚至可能起火。",
   tiedWhy: "电压较高的电源会把电流倒灌进电压较低的电源，可能损坏主板或它的稳压器。",
   pullupFix: (ground, leg, supply, io) =>
     cn`把 GND 从引脚${ground}上取下，并把引脚${leg}改接到 GND（地），不要接${supply}。然后在代码里把${io}设为 INPUT_PULLUP。`,
