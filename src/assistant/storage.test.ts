@@ -44,4 +44,10 @@ describe("key storage", () => {
     localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "x", kind: "openai", baseUrl: "", model: "" }, key: "k" }));
     expect(loadSaved()).toBeNull();
   });
+  it("rejects inherited preset names and unsafe saved URLs", () => {
+    localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "constructor", kind: "openai", baseUrl: "", model: "" }, key: "k" }));
+    expect(loadSaved()).toBeNull();
+    localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "custom", kind: "openai", baseUrl: "http://evil.test", model: "m" }, key: "k" }));
+    expect(loadSaved()).toBeNull();
+  });
 });

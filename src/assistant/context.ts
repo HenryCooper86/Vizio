@@ -9,6 +9,7 @@ import { partText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings } from "../parts/types";
 import { pinTable } from "../tables/pinTable";
+import { tablesMessages } from "../i18n/tables";
 import { powerBudget } from "../tables/powerBudget";
 import type { ChatMessage } from "./providers";
 
@@ -61,7 +62,7 @@ export function assistantContext(d: Design, lang: Lang): string {
   const rows = pinTable(d, lang).map((r) =>
     r.kind === "cable"
       ? `- ${r.from} -> ${r.to} (${m.cableWord}: ${r.name})`
-      : `- ${r.from} -> ${r.to} (${r.type})`,
+      : `- ${r.from} -> ${r.to} (${tablesMessages[lang].typeCell(r.type)})`,
   );
 
   const build = (wireRows: string[], note: string): string =>
@@ -102,9 +103,18 @@ export function assistantContext(d: Design, lang: Lang): string {
 
 export function systemPrompt(d: Design, lang: Lang): string {
   const m = ASSISTANT[lang];
-  return [m.instructions, m.answerIn, "", assistantContext(d, lang)].filter((x, i) => i === 2 || x).join("\n");
+  const head = m.answerIn ? [m.instructions, m.answerIn] : [m.instructions];
+  return [...head, "", assistantContext(d, lang)].join("\n");
 }
 
 export function trimHistory(h: ChatMessage[]): ChatMessage[] {
-  return h.slice(-HISTORY_MAX_MESSAGES).map((x) => ({ ...x, content: x.content.slice(0, HISTORY_MAX_CHARS) }));
+  const last = h.slice(-HISTORY_MAX_MESSAGES);
+  // The first kept message must be the maker's.
+  const first = last.findIndex((x) => x.role === "user");
+  if (first < 0) return [];
+  // Cut by code points so a surrogate pair is never split.
+  return last.slice(first).map((x) => ({
+    ...x,
+    content: x.content.length > HISTORY_MAX_CHARS ? Array.from(x.content).slice(0, HISTORY_MAX_CHARS).join("") : x.content,
+  }));
 }

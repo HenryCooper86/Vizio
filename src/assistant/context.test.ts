@@ -47,6 +47,7 @@ describe("assistantContext", () => {
     expect(text).toContain("## 接线");
     expect(text).toContain("设计名称");
     expect(strayEnglish(assistantContext(newDesign("空"), "zh"))).toEqual([]);
+    expect(strayEnglish(text)).toEqual([]);
   });
   it("handles an empty design", () => {
     const text = assistantContext(newDesign("Empty"), "en");
@@ -75,6 +76,15 @@ describe("trimHistory", () => {
     expect(t).toHaveLength(10);
     expect(t[0].content.startsWith("4")).toBe(true);
     expect(t.every((m) => m.content.length === 4000)).toBe(true);
+    expect(t[0].role).toBe("user");
     expect(trimHistory([])).toEqual([]);
+  });
+  it("starts with a user message and never splits a surrogate pair", () => {
+    const h = Array.from({ length: 11 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: "a" }));
+    const t = trimHistory(h); // last 10 start with an assistant message
+    expect(t[0].role).toBe("user");
+    const emoji = trimHistory([{ role: "user", content: "😀".repeat(4001) }]);
+    expect(Array.from(emoji[0].content)).toHaveLength(4000);
+    expect(emoji[0].content.endsWith("😀")).toBe(true);
   });
 });

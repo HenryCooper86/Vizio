@@ -55,6 +55,8 @@ describe("presets and checkBaseUrl", () => {
     expect(checkBaseUrl("http://127.0.0.1:8080")).toBe("ok");
     expect(checkBaseUrl("http://a.test/v1")).toBe("not-https");
     expect(checkBaseUrl("http://localhost.evil.test")).toBe("not-https");
+    expect(checkBaseUrl("http://127.0.0.1.nip.io")).toBe("not-https");
+    expect(checkBaseUrl("http://localhost@evil.com")).toBe("not-https");
     expect(checkBaseUrl("ftp://a.test")).toBe("not-https");
     expect(checkBaseUrl("nonsense")).toBe("not-https");
     expect(checkBaseUrl("")).toBe("not-https");

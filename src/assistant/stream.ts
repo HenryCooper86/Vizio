@@ -103,6 +103,8 @@ export async function* streamChat(
   if (!res.ok) throw await failure(res, key);
   if (!res.body) throw new ChatFailure({ kind: "unreachable" });
   const parse = parseSse(kind);
+  const scrub = (m: string) => (key ? m.split(key).join("[key]") : m);
+  let ended = false;
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   try {
@@ -110,14 +112,33 @@ export async function* streamChat(
       const { done, value } = await reader.read();
       const events = parse(done ? dec.decode() + "\n" : dec.decode(value, { stream: true }));
       for (const ev of events) {
+        if (ev.type === "error") {
+          ended = true;
+          yield { type: "error", message: scrub(ev.message) };
+          return;
+        }
         yield ev;
-        if (ev.type === "done" || ev.type === "error") return;
+        if (ev.type === "done") {
+          ended = true;
+          return;
+        }
       }
-      if (done) return;
+      if (done) {
+        // The stream ended without a terminal event: close it cleanly.
+        ended = true;
+        yield { type: "done" };
+        return;
+      }
     }
   } catch (e) {
     if (signal.aborted || (e as Error)?.name === "AbortError") return;
-    throw new ChatFailure({ kind: "unreachable" });
+    // A drop mid-stream is a terminal error event; its message is the fixed
+    // word "unreachable" (the consumer shows its own wording for it).
+    if (!ended) {
+      ended = true;
+      yield { type: "error", message: "unreachable" };
+    }
+    return;
   } finally {
     try {
       await reader.cancel();

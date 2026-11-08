@@ -1,7 +1,7 @@
 // The only place the key may rest: `vizio-maker-v1:ai`, after the explicit
 // "Remember on this device" opt-in. Every access is wrapped.
 
-import { PRESETS, type PresetId, type ProviderSettings } from "./providers";
+import { checkBaseUrl, PRESETS, type PresetId, type ProviderSettings } from "./providers";
 
 export const AI_KEY = "vizio-maker-v1:ai";
 
@@ -12,9 +12,10 @@ export function loadSaved(): { settings: ProviderSettings; key: string } | null 
     const j = JSON.parse(raw);
     const s = j?.settings;
     if (
-      !s || typeof j.key !== "string" || !j.key || !(s.preset in PRESETS) ||
+      !s || typeof j.key !== "string" || !j.key || !Object.hasOwn(PRESETS, s.preset) ||
       (s.kind !== "anthropic" && s.kind !== "openai") ||
-      typeof s.baseUrl !== "string" || typeof s.model !== "string"
+      typeof s.baseUrl !== "string" || typeof s.model !== "string" ||
+      (s.baseUrl !== "" && checkBaseUrl(s.baseUrl) !== "ok")
     )
       return null;
     return { settings: { preset: s.preset as PresetId, kind: s.kind, baseUrl: s.baseUrl, model: s.model }, key: j.key };

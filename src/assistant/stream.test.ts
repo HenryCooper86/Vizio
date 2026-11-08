@@ -46,6 +46,11 @@ describe("parseSse", () => {
       ]);
     }
   });
+  it("parses several events in one chunk", () => {
+    expect(feed("anthropic", [td("a") + td("b") + ant({ type: "message_stop" })])).toEqual([
+      { type: "text", text: "a" }, { type: "text", text: "b" }, { type: "done" },
+    ]);
+  });
   it("ignores comments, blank lines and bad JSON", () => {
     expect(feed("openai", [": ping\n\ndata: {bad\n\n", oc("x")])).toEqual([{ type: "text", text: "x" }]);
   });
@@ -84,7 +89,7 @@ describe("streamChat", () => {
   it("flushes a final line with no newline", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([`data: ${JSON.stringify({ choices: [{ delta: { content: "z" } }] })}`]))));
     const r = buildRequest({ ...s, kind: "openai", baseUrl: "https://x.test" }, KEY, "S", []);
-    expect(await collect(streamChat(r, "openai", new AbortController().signal))).toEqual([{ type: "text", text: "z" }]);
+    expect(await collect(streamChat(r, "openai", new AbortController().signal))).toEqual([{ type: "text", text: "z" }, { type: "done" }]);
   });
   it("maps a TypeError to unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
@@ -134,6 +139,45 @@ describe("streamChat", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([td("A"), ant({ type: "error", error: { type: "e", message: "boom" } }), td("late")]))));
     expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
       { type: "text", text: "A" }, { type: "error", message: "boom" },
+    ]);
+  });
+  it("scrubs the key from a mid-stream error event", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([ant({ type: "error", error: { type: "e", message: `invalid ${KEY} here` } })]))));
+    const ev = await collect(streamChat(req, "anthropic", new AbortController().signal));
+    expect(ev).toEqual([{ type: "error", message: "invalid [key] here" }]);
+    expect(JSON.stringify(ev)).not.toContain(KEY);
+  });
+  it("yields done when the stream ends without a terminal event", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([td("A")]))));
+    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
+      { type: "text", text: "A" }, { type: "done" },
+    ]);
+  });
+  it("yields a terminal error when the connection drops after text", async () => {
+    const rs = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(td("A")));
+      },
+      pull() {
+        throw new TypeError("network error");
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rs)));
+    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
+      { type: "text", text: "A" }, { type: "error", message: "unreachable" },
+    ]);
+  });
+  it("decodes a multi-byte character split across byte chunks", async () => {
+    const bytes = new TextEncoder().encode(td("你好😀") + ant({ type: "message_stop" }));
+    const rs = new ReadableStream<Uint8Array>({
+      start(c) {
+        for (let i = 0; i < bytes.length; i += 3) c.enqueue(bytes.slice(i, i + 3));
+        c.close();
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rs)));
+    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
+      { type: "text", text: "你好😀" }, { type: "done" },
     ]);
   });
 });
