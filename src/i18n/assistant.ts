@@ -112,3 +112,113 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     cutShort: "（回答被截断。）",
   },
 };
+
+// ---- The panel's own labels ----
+
+export interface PanelMessages {
+  title: string;
+  close: string;
+  settings: string;
+  newChat: string;
+  provider: string;
+  baseUrl: string;
+  baseUrlBad: string;
+  model: string;
+  key: string;
+  remember: string;
+  rememberHint: string;
+  forgetKey: string;
+  start: string;
+  privacy(provider: string): string;
+  customName: string;
+  starters: string[];
+  composer: string;
+  send: string;
+  stop: string;
+  thinking: string;
+  you: string;
+  assistant: string;
+  answerDone: string;
+  unreachable(provider: string): string;
+  keyRejected(provider: string): string;
+  rate(provider: string): string;
+  other(status: number | undefined, detail: string): string;
+  streamError(detail: string): string;
+  preset: Record<string, string>;
+}
+
+const en: PanelMessages = {
+  title: "Assistant",
+  close: "Close assistant",
+  settings: "Assistant settings",
+  newChat: "New chat",
+  provider: "Provider",
+  baseUrl: "Base URL",
+  baseUrlBad: "Use an https address, or http on localhost.",
+  model: "Model",
+  key: "Key",
+  remember: "Remember on this device",
+  rememberHint: "Off by default. When on, the key is stored in this browser.",
+  forgetKey: "Forget key",
+  start: "Start",
+  privacy: (p) =>
+    `Your design (parts, wiring and warnings) and your questions are sent to ${p} using your key. Vizio has no server and doesn't see them.`,
+  customName: "your custom provider",
+  starters: ["Explain my warnings", "Check my wiring", "What should I wire next?"],
+  composer: "Ask about your design",
+  send: "Send",
+  stop: "Stop",
+  thinking: "Thinking…",
+  you: "You",
+  assistant: "Assistant",
+  answerDone: "Answer ready.",
+  unreachable: (p) =>
+    `Your browser couldn't reach ${p}. It may not accept calls from web pages, or it may be blocked where you are. Try another provider.`,
+  keyRejected: (p) => `${p} didn't accept the key.`,
+  rate: (p) => `${p} says too many requests. Wait a moment and try again.`,
+  other: (status, detail) => `Error${status ? ` ${status}` : ""}${detail ? `: ${detail}` : "."}`,
+  streamError: (detail) => `The provider reported an error${detail ? `: ${detail}` : "."}`,
+  preset: { ollama: "Ollama on this computer", custom: "Custom" },
+};
+
+const zh: PanelMessages = {
+  title: "助手",
+  close: "关闭助手",
+  settings: "助手设置",
+  newChat: "新对话",
+  provider: "服务商",
+  baseUrl: "接口地址",
+  baseUrlBad: "请使用 https 地址，或本机的 http 地址。",
+  model: "模型",
+  key: "密钥",
+  remember: "在此设备上记住",
+  rememberHint: "默认关闭。开启后，密钥会保存在这个浏览器里。",
+  forgetKey: "忘记密钥",
+  start: "开始",
+  privacy: (p) => `你的设计（元件、接线和警告）和你的问题会用你的密钥发送给 ${p}。Vizio 没有服务器，也看不到这些内容。`,
+  customName: "你自定义的服务商",
+  starters: ["解释我的警告", "检查我的接线", "接下来该连什么？"],
+  composer: "询问你的设计",
+  send: "发送",
+  stop: "停止",
+  thinking: "思考中…",
+  you: "你",
+  assistant: "助手",
+  answerDone: "回答已完成。",
+  unreachable: (p) => `你的浏览器无法连接 ${p}。它可能不接受来自网页的请求，或者在你所在的地区被屏蔽。请换一个服务商试试。`,
+  keyRejected: (p) => `${p} 不接受这个密钥。`,
+  rate: (p) => `${p} 提示请求太多。请稍等片刻再试。`,
+  other: (status, detail) => `错误${status ? ` ${status}` : ""}${detail ? `：${detail}` : "。"}`,
+  streamError: (detail) => `服务商返回了错误${detail ? `：${detail}` : "。"}`,
+  preset: {
+    "qwen-cn": "Qwen（中国）",
+    "qwen-intl": "Qwen（国际）",
+    "kimi-cn": "Kimi（中国）",
+    "kimi-intl": "Kimi（国际）",
+    "zhipu-intl": "智谱 GLM（国际）",
+    ollama: "本机 Ollama",
+    custom: "自定义",
+  },
+};
+
+export const PANEL: Record<Lang, PanelMessages> = { en, zh };
