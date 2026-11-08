@@ -1,7 +1,7 @@
 # Design: Untitled robot
 # Board: RDK X5
 # Made by Vizio from your wiring. Check each pin against your board before running.
-# This design still has 1 to finish. Fix them first.
+# This design still has 1 to finish. Fix it first.
 
 import Hobot.GPIO as GPIO
 

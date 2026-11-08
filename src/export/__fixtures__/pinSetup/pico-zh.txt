@@ -4,9 +4,11 @@
 
 from machine import Pin
 
-SSD1306_OLED_I2C_SDA = 4  # SSD1306 OLED display (0.96 inch) · SDA
+PUSH_BUTTON_6MM_1 = 15  # Push button (6x6 mm) · 1/2
 SSD1306_OLED_I2C_SCL = 5  # SSD1306 OLED display (0.96 inch) · SCL
-PUSH_BUTTON_6MM_1 = Pin(15, Pin.IN, Pin.PULL_UP)  # Push button (6x6 mm) · 1/2
-# I2C：machine.I2C(bus, sda=Pin(SSD1306_OLED_I2C_SDA), scl=Pin(SSD1306_OLED_I2C_SCL))：请对照 Pico 引脚图，确认这些引脚属于哪条 I2C 总线（0 或 1）
+SSD1306_OLED_I2C_SDA = 4  # SSD1306 OLED display (0.96 inch) · SDA
+# I2C：machine.I2C(bus, sda=Pin(SSD1306_OLED_I2C_SDA), scl=Pin(SSD1306_OLED_I2C_SCL))。请对照 Pico 引脚图，确认这些引脚属于哪条 I2C 总线（0 或 1）。
+
+push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN, Pin.PULL_UP)
 
 # 在这里写你的代码

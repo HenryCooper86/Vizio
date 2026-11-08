@@ -113,7 +113,7 @@ const pinEn: PinSetupMessages = {
       problems ? `${problems} ${problems === 1 ? "problem" : "problems"}` : "",
       todos ? `${todos} to finish` : "",
     ].filter(Boolean);
-    return `This design still has ${parts.join(" and ")}. Fix them first.`;
+    return `This design still has ${parts.join(" and ")}. Fix ${problems + todos === 1 ? "it" : "them"} first.`;
   },
   connects: (part, pin) => `${part} · ${pin}`,
   list: (items) => items.join(", "),
@@ -200,7 +200,7 @@ const pinZh: PinSetupMessages = {
           ? `I2C：Wire.begin(${sda}, ${scl});`
           : "I2C：Wire.begin(sda, scl) 使用你接线的引脚";
       case "pico":
-        return `I2C：machine.I2C(bus, sda=Pin(${sda ?? "sda"}), scl=Pin(${scl ?? "scl"}))：请对照 Pico 引脚图，确认这些引脚属于哪条 I2C 总线（0 或 1）`;
+        return `I2C：machine.I2C(bus, sda=Pin(${sda ?? "sda"}), scl=Pin(${scl ?? "scl"}))。请对照 Pico 引脚图，确认这些引脚属于哪条 I2C 总线（0 或 1）。`;
       case "linux":
         return "I2C：运行 `ls /dev/i2c*` 查找总线";
     }
@@ -212,7 +212,7 @@ const pinZh: PinSetupMessages = {
       case "esp32":
         return "串口：在你接线的引脚上启动 Serial1 或 Serial2，例如 Serial2.begin(9600, SERIAL_8N1, rxPin, txPin)";
       case "pico":
-        return "串口：machine.UART(bus, tx=Pin(..), rx=Pin(..))：请对照 Pico 引脚图，确认这些引脚属于哪个 UART（0 或 1）";
+        return "串口：machine.UART(bus, tx=Pin(..), rx=Pin(..))。请对照 Pico 引脚图，确认这些引脚属于哪个 UART（0 或 1）。";
       case "linux":
         return "串口：运行 `ls /dev/tty*` 查找端口";
     }

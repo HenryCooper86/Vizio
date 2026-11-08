@@ -68,10 +68,6 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   out.push("");
 
   // Constants.
-  const constLine = (p: SetupPin): string => {
-    const value = language === "arduino" ? `const int ${p.name} = ${p.number};` : "";
-    return value;
-  };
   const trailing = (p: SetupPin): string => {
     const text = partnersText(p.partners);
     return text ? `  ${c} ${text}` : "";
@@ -90,29 +86,32 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   const setupLines: string[] = [];
   const imports = new Set<string>();
 
-  for (const p of model.pins) {
+  // Name order, numbers counted as numbers (IN2 before IN10).
+  const sorted = [...model.pins].sort((x, y) => x.name.localeCompare(y.name, "en", { numeric: true }));
+  for (const p of sorted) {
     let line: string;
     let init: string | null = null;
     if (language === "arduino") {
-      line = constLine(p);
+      line = `const int ${p.name} = ${p.number};`;
       if (p.mode)
         init = `pinMode(${p.name}, ${p.mode === "output" ? "OUTPUT" : p.mode === "input" ? "INPUT" : "INPUT_PULLUP"});`;
-    } else if (language === "micropython") {
-      imports.add("Pin");
-      line = p.mode
-        ? `${p.name} = Pin(${p.number}, ${
-            p.mode === "output" ? "Pin.OUT" : p.mode === "input" ? "Pin.IN" : "Pin.IN, Pin.PULL_UP"
-          })`
-        : `${p.name} = ${p.number}`;
-    } else if (language === "gpiozero") {
-      if (p.mode) {
-        const cls = p.mode === "output" ? "DigitalOutputDevice" : p.mode === "input" ? "DigitalInputDevice" : "Button";
-        imports.add(cls);
-        line = `${p.name} = ${cls}(${p.number})`;
-      } else line = `${p.name} = ${p.number}`;
     } else {
+      // Python: the number is the constant; a mode adds a lowercase pin object.
       line = `${p.name} = ${p.number}`;
-      if (p.mode === "output") init = `GPIO.setup(${p.name}, GPIO.OUT)`;
+      const obj = p.name.toLowerCase();
+      if (language === "micropython") {
+        imports.add("Pin");
+        if (p.mode)
+          init = `${obj} = Pin(${p.name}, ${
+            p.mode === "output" ? "Pin.OUT" : p.mode === "input" ? "Pin.IN" : "Pin.IN, Pin.PULL_UP"
+          })`;
+      } else if (language === "gpiozero") {
+        if (p.mode) {
+          const cls = p.mode === "output" ? "DigitalOutputDevice" : p.mode === "input" ? "DigitalInputDevice" : "Button";
+          imports.add(cls);
+          init = `${obj} = ${cls}(${p.name})`;
+        }
+      } else if (p.mode === "output") init = `GPIO.setup(${p.name}, GPIO.OUT)`;
       else if (p.mode === "input") init = `GPIO.setup(${p.name}, GPIO.IN)`;
     }
     constants.push(line + trailing(p));
@@ -154,9 +153,8 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     out.push("void setup() {", ...setupLines.map((l) => `  ${l}`), "}", "");
     out.push("void loop() {", `  // ${t.yourCode}`, "}");
   } else {
-    if (language === "hobot") {
-      out.push("GPIO.setmode(GPIO.BOARD)", ...setupLines, "");
-    }
+    if (language === "hobot") out.push("GPIO.setmode(GPIO.BOARD)", ...setupLines, "");
+    else if (setupLines.length) out.push(...setupLines, "");
     out.push(`# ${t.yourCode}`);
   }
 
