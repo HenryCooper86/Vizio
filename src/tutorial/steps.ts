@@ -1,5 +1,6 @@
 import type { Warning } from "../checks/types";
 import type { Design, PinRef, PlacedPart } from "../design/types";
+import { isIdleLine } from "../checks/nets";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { Lang } from "../i18n/lang";
@@ -71,7 +72,11 @@ function groundLinks(d: Design, isGround: (ref: PinRef) => boolean) {
     if (ra !== rb) up.set(ra, rb);
   };
   for (const part of d.parts) {
-    const ground = new Set(pinsOf(part).filter((p) => p.kind === "ground").map((p) => p.id));
+    const ground = new Set(
+      pinsOf(part)
+        .filter((p) => p.kind === "ground" && !isIdleLine(d, part.id, p))
+        .map((p) => p.id),
+    );
     for (const group of getPart(part.type)?.ties ?? []) {
       const g = group.filter((id) => ground.has(id));
       for (const id of g.slice(1)) join(`${part.id}:${g[0]}`, `${part.id}:${id}`);

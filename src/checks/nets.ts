@@ -23,6 +23,15 @@ export type PowerState = {
   levels: Map<string, number>; // resolved logic level per pin key `${part}:${pin}`
 };
 
+/** A port's line pin with no cable in that port: it carries nothing. */
+export function isIdleLine(d: Design, partId: string, pin: PinDef): boolean {
+  const port = pin.port;
+  if (!port) return false;
+  return !d.cables.some((c) =>
+    [c.a, c.b].some((e) => e.part === partId && e.port === port.id),
+  );
+}
+
 export function pinKey(r: PinRef): string {
   return `${r.part}:${r.pin}`;
 }
@@ -131,13 +140,10 @@ export function buildNets(d: Design): Net[] {
     }
     if (keys.length) cableEnds.set(c.id, keys);
   }
-  const plugged = new Set<string>();
-  for (const c of d.cables)
-    for (const e of [c.a, c.b]) plugged.add(`${e.part}\0${e.port}`);
   const idle = new Set<string>(); // line pins of ports with no cable
   for (const p of infos)
     for (const pin of p.pins)
-      if (pin.port && !plugged.has(`${p.id}\0${pin.port.id}`))
+      if (isIdleLine(d, p.id, pin))
         idle.add(pinKey({ part: p.id, pin: pin.id }));
 
   for (const p of infos) {

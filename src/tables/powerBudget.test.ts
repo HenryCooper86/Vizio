@@ -149,7 +149,7 @@ describe("powerBudget", () => {
     expect(motors[0].label).toBe(
       "TT gear motor via TB6612FNG motor driver A01",
     );
-    expect(motors[1].label).toContain("via TB6612FNG motor driver B0");
+    expect(motors[1].label).toBe("TT gear motor 2 via TB6612FNG motor driver B01");
     expect(block.loads.some((l) => l.part === drv)).toBe(true);
   });
 
@@ -167,6 +167,21 @@ describe("powerBudget", () => {
       stall("l298n", "vs") + stall("tt-gear-motor", "m1"),
       6,
     );
+  });
+
+  it("a motor drawing from drivers on two supplies counts once", () => {
+    const b = builder();
+    const p1 = b.add("aa-pack-6");
+    const p2 = b.add("aa-pack-6");
+    const d1 = b.add("l298n");
+    const d2 = b.add("l298n");
+    const m = b.add("tt-gear-motor");
+    b.wire([p1, "plus"], [d1, "vs"]);
+    b.wire([p2, "plus"], [d2, "vs"]);
+    b.wire([d1, "out1"], [m, "m1"]);
+    b.wire([d2, "out3"], [m, "m2"]);
+    const all = powerBudget(b.design).flatMap((x) => x.loads);
+    expect(all.filter((l) => l.part === m)).toHaveLength(1);
   });
 
   it("a load behind an LM2596", () => {

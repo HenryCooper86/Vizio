@@ -5,7 +5,7 @@
 // computed"): follow each part that passes power on through its `drawsFrom`
 // feeds, and push what is found below it back up, converted.
 
-import { analyzePower, buildNets, pinKey } from "../checks/nets";
+import { analyzePower, buildNets, isIdleLine, pinKey } from "../checks/nets";
 import type { Net, NetPin, PowerState } from "../checks/nets";
 import { tieGroup } from "../checks/rules/shared";
 import type { RuleContext } from "../checks/types";
@@ -60,12 +60,18 @@ type Found = BudgetLoad;
 type Walk = {
   visited: Set<string>; // tie groups entered, loads and outputs alike
   outputs: Set<string>; // tie groups that are the source of a net being walked
-  motors: Set<string>;
+  motors: Set<string>; // shared by every block: a motor counts once in the budget
   loop: boolean;
 };
 
 const isOutput = (p: PinDef) =>
   p.kind === "power-out" || p.kind === "power-rail" || p.kind === "motor-out";
+
+/** A part's outputs in label order (B01 before B02), not pin order. */
+const outputsOf = (i: Info): PinDef[] =>
+  i.pins
+    .filter(isOutput)
+    .sort((x, y) => x.label.localeCompare(y.label, "en", { numeric: true }));
 
 /** 220 → "about 3 h 40 min"; the words live in src/i18n/tables.ts. */
 export { runtimeText };
@@ -183,14 +189,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
     for (const p of i.pins) {
       if (p.kind !== "power-out" && p.kind !== "power-rail") continue;
       // A port's power line with no cable in the port gives nothing.
-      if (
-        !i.def.alwaysPowered &&
-        p.port &&
-        !design.cables.some((c) =>
-          [c.a, c.b].some((e) => e.part === i.id && e.port === p.port!.id),
-        )
-      )
-        continue;
+      if (!i.def.alwaysPowered && isIdleLine(design, i.id, p)) continue;
       const net = netOf(i.id, p.id);
       const on = net
         ? Boolean(
@@ -319,8 +318,8 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
       // (its two camera 3V3 lines) is not a second visit.
       const group = tieGroup(ctx, part, np.def.id);
       const followed = new Set<string>();
-      for (const o of info.pins) {
-        if (!isOutput(o) || group.includes(o.id)) continue;
+      for (const o of outputsOf(info)) {
+        if (group.includes(o.id)) continue;
         if (followed.has(groupKey(part, o.id))) continue;
         if (!o.drawsFrom?.pins.some((x) => group.includes(x))) continue;
         if (!liveOut(part, o)) continue;
@@ -345,8 +344,8 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
     const info = infos.get(part)!;
     const own = tieGroup(ctx, part, o.id);
     const followed = new Set<string>();
-    for (const q of info.pins) {
-      if (!isOutput(q) || own.includes(q.id)) continue;
+    for (const q of outputsOf(info)) {
+      if (own.includes(q.id)) continue;
       if (followed.has(groupKey(part, q.id))) continue;
       if (q.drawsFrom?.pins.some((x) => own.includes(x)) && liveOut(part, q)) {
         followed.add(groupKey(part, q.id));
@@ -388,6 +387,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
   // ---- Steps 6-8: one block per group of roots ----
   const order = new Map(design.parts.map((p, n) => [p.id, n]));
   const blocks: SupplyBlock[] = [];
+  const motors = new Set<string>();
   const sorted = [...groups.values()].sort(
     (a, b) => order.get(a[0].id)! - order.get(b[0].id)!,
   );
@@ -395,7 +395,7 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
     const w: Walk = {
       visited: new Set(),
       outputs: new Set(),
-      motors: new Set(),
+      motors,
       loop: false,
     };
     for (const r of group)
