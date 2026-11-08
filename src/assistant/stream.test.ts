@@ -1,0 +1,139 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildRequest, type ProviderSettings } from "./providers";
+import { ChatFailure, parseSse, streamChat, type StreamEvent } from "./stream";
+
+const KEY = "sk-test-SECRET-123";
+const ant = (o: object) => `event: x\ndata: ${JSON.stringify(o)}\n\n`;
+const td = (t: string) => ant({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } });
+const oai = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+const oc = (t: string) => oai({ choices: [{ delta: { content: t } }] });
+
+function feed(kind: "anthropic" | "openai", chunks: string[]): StreamEvent[] {
+  const p = parseSse(kind);
+  return chunks.flatMap(p);
+}
+
+describe("parseSse", () => {
+  it("parses Anthropic text, stop and done", () => {
+    const ev = feed("anthropic", [
+      ant({ type: "message_start", message: {} }), td("Hel"), td("lo"),
+      ant({ type: "message_delta", delta: { stop_reason: "end_turn" } }), ant({ type: "message_stop" }),
+    ]);
+    expect(ev).toEqual([{ type: "text", text: "Hel" }, { type: "text", text: "lo" }, { type: "done" }]);
+  });
+  it("gives cut-off for max_tokens and length", () => {
+    expect(feed("anthropic", [ant({ type: "message_delta", delta: { stop_reason: "max_tokens" } })])).toEqual([{ type: "cut-off" }]);
+    expect(feed("openai", [oai({ choices: [{ delta: {}, finish_reason: "length" }] })])).toEqual([{ type: "cut-off" }]);
+  });
+  it("reads an Anthropic error event", () => {
+    expect(feed("anthropic", [ant({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } })])).toEqual([
+      { type: "error", message: "Overloaded" },
+    ]);
+  });
+  it("parses OpenAI content, ignores reasoning_content, ends at [DONE]", () => {
+    const ev = feed("openai", [
+      oai({ choices: [{ delta: { reasoning_content: "think" } }] }), oc("Hi"), "data: [DONE]\n\n",
+    ]);
+    expect(ev).toEqual([{ type: "text", text: "Hi" }, { type: "done" }]);
+  });
+  it("handles frames split anywhere, including mid-JSON and CRLF", () => {
+    const whole = (td("Hello") + td(" wörld") + ant({ type: "message_stop" })).replace(/\n/g, "\r\n");
+    for (let n = 1; n <= 7; n++) {
+      const chunks: string[] = [];
+      for (let i = 0; i < whole.length; i += n) chunks.push(whole.slice(i, i + n));
+      expect(feed("anthropic", chunks)).toEqual([
+        { type: "text", text: "Hello" }, { type: "text", text: " wörld" }, { type: "done" },
+      ]);
+    }
+  });
+  it("ignores comments, blank lines and bad JSON", () => {
+    expect(feed("openai", [": ping\n\ndata: {bad\n\n", oc("x")])).toEqual([{ type: "text", text: "x" }]);
+  });
+});
+
+const s: ProviderSettings = { preset: "claude", kind: "anthropic", baseUrl: "", model: "m" };
+const req = buildRequest(s, KEY, "S", []);
+
+function body(chunks: string[]): ReadableStream<Uint8Array> {
+  const enc = new TextEncoder();
+  return new ReadableStream({
+    start(c) {
+      for (const x of chunks) c.enqueue(enc.encode(x));
+      c.close();
+    },
+  });
+}
+async function collect(it: AsyncGenerator<StreamEvent>) {
+  const out: StreamEvent[] = [];
+  for await (const e of it) out.push(e);
+  return out;
+}
+afterEach(() => vi.unstubAllGlobals());
+
+describe("streamChat", () => {
+  it("streams events from a mocked response and passes the signal", async () => {
+    const f = vi.fn().mockResolvedValue(new Response(body([td("A"), td("B"), ant({ type: "message_stop" })])));
+    vi.stubGlobal("fetch", f);
+    const ac = new AbortController();
+    expect(await collect(streamChat(req, "anthropic", ac.signal))).toEqual([
+      { type: "text", text: "A" }, { type: "text", text: "B" }, { type: "done" },
+    ]);
+    expect(f.mock.calls[0][0]).toBe(req.url);
+    expect(f.mock.calls[0][1].signal).toBe(ac.signal);
+  });
+  it("flushes a final line with no newline", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([`data: ${JSON.stringify({ choices: [{ delta: { content: "z" } }] })}`]))));
+    const r = buildRequest({ ...s, kind: "openai", baseUrl: "https://x.test" }, KEY, "S", []);
+    expect(await collect(streamChat(r, "openai", new AbortController().signal))).toEqual([{ type: "text", text: "z" }]);
+  });
+  it("maps a TypeError to unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
+    const e = await collect(streamChat(req, "anthropic", new AbortController().signal)).catch((x) => x);
+    expect(e).toBeInstanceOf(ChatFailure);
+    expect(e.chat).toEqual({ kind: "unreachable" });
+  });
+  it.each([[401, "key"], [403, "key"], [429, "rate"]])("maps %i to %s", async (status, kind) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status })));
+    const e = await collect(streamChat(req, "anthropic", new AbortController().signal)).catch((x) => x);
+    expect(e.chat.kind).toBe(kind);
+    expect(e.chat.status).toBe(status);
+  });
+  it("maps other statuses with the message cut to 200 chars and no key", async () => {
+    const msg = `bad ${KEY} ` + "x".repeat(400);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: { message: msg } }), { status: 500 })));
+    const e = await collect(streamChat(req, "anthropic", new AbortController().signal)).catch((x) => x);
+    expect(e.chat.kind).toBe("other");
+    expect(e.chat.status).toBe(500);
+    expect(e.chat.detail.length).toBe(200);
+    expect(JSON.stringify(e.chat)).not.toContain(KEY);
+    expect(e.message).not.toContain(KEY);
+  });
+  it("stops quietly on abort", async () => {
+    const ac = new AbortController();
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => {
+      ac.abort();
+      throw new DOMException("aborted", "AbortError");
+    }));
+    expect(await collect(streamChat(req, "anthropic", ac.signal))).toEqual([]);
+  });
+  it("stops quietly when aborted mid-stream", async () => {
+    const ac = new AbortController();
+    const rs = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(td("A")));
+      },
+      pull() {
+        ac.abort();
+        throw new DOMException("aborted", "AbortError");
+      },
+    });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rs)));
+    expect(await collect(streamChat(req, "anthropic", ac.signal))).toEqual([{ type: "text", text: "A" }]);
+  });
+  it("yields a mid-stream error event and stops", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([td("A"), ant({ type: "error", error: { type: "e", message: "boom" } }), td("late")]))));
+    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
+      { type: "text", text: "A" }, { type: "error", message: "boom" },
+    ]);
+  });
+});

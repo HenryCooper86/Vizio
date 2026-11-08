@@ -1,0 +1,110 @@
+// What the assistant sees: the design as plain text, built from the same
+// modules the app shows (warnings, pin table, power budget). Pure.
+
+import { runChecks } from "../checks";
+import type { Design } from "../design/types";
+import { ASSISTANT } from "../i18n/assistant";
+import type { Lang } from "../i18n/lang";
+import { partText } from "../i18n/partText";
+import { getPart } from "../parts/catalog";
+import { defaultSettings } from "../parts/types";
+import { pinTable } from "../tables/pinTable";
+import { powerBudget } from "../tables/powerBudget";
+import type { ChatMessage } from "./providers";
+
+export const CONTEXT_MAX = 40_000;
+export const HISTORY_MAX_MESSAGES = 10;
+export const HISTORY_MAX_CHARS = 4_000;
+
+function partLines(d: Design, lang: Lang): string[] {
+  const m = ASSISTANT[lang];
+  return d.parts.map((p) => {
+    const def = getPart(p.type);
+    const catalog = def && def.name !== p.name ? ` (${def.name})` : "";
+    const base = def ? defaultSettings(def) : {};
+    const text = partText(lang, p.type);
+    const changed: string[] = [];
+    for (const s of def?.settings ?? []) {
+      const v = p.settings[s.id];
+      if (v === undefined || v === base[s.id]) continue;
+      const shown =
+        s.type === "boolean" ? (v ? m.on : m.off) : s.type === "choice" ? text.option(s.id, String(v)) : `${v}${s.unit ? ` ${s.unit}` : ""}`;
+      changed.push(m.setting(text.setting(s.id).label, shown));
+    }
+    return `- ${p.name}${catalog}${changed.length ? `; ${changed.join("; ")}` : ""}`;
+  });
+}
+
+function warningLines(d: Design, lang: Lang): string[] {
+  const m = ASSISTANT[lang];
+  const colon = lang === "zh" ? "：" : ": ";
+  return runChecks(d, lang).map(
+    (w) =>
+      `- [${w.severity === "problem" ? m.problem : m.todo}] ${w.what} ${m.why}${colon}${w.why} ${m.fix}${colon}${w.fix}${w.estimate ? ` (${m.estimate})` : ""}`,
+  );
+}
+
+function powerLines(d: Design, lang: Lang): string[] {
+  const m = ASSISTANT[lang];
+  return powerBudget(d, lang).map((b) => {
+    const can = b.canGiveMa !== undefined ? m.canGive(b.canGiveMa, b.canGiveEstimate) : "";
+    const run = b.runtimeMin !== undefined ? `, ${m.runtime(Math.round(b.runtimeMin))}` : "";
+    return `- ${m.supplyLine(b.title, can, b.typicalMa, b.peakMa, b.overPeak)}${run}`;
+  });
+}
+
+export function assistantContext(d: Design, lang: Lang): string {
+  const m = ASSISTANT[lang];
+  const parts = partLines(d, lang);
+  const warns = warningLines(d, lang);
+  const power = powerLines(d, lang);
+  const rows = pinTable(d, lang).map((r) =>
+    r.kind === "cable"
+      ? `- ${r.from} -> ${r.to} (${m.cableWord}: ${r.name})`
+      : `- ${r.from} -> ${r.to} (${r.type})`,
+  );
+
+  const build = (wireRows: string[], note: string): string =>
+    [
+      m.contextIntro,
+      m.design(d.name),
+      "",
+      `## ${m.parts}`,
+      ...(parts.length ? parts : [m.noParts]),
+      "",
+      `## ${m.warnings}`,
+      ...(warns.length ? warns : [m.noWarnings]),
+      "",
+      `## ${m.power}`,
+      ...(power.length ? power : [m.noPower]),
+      "",
+      `## ${m.wires}`,
+      ...(wireRows.length ? wireRows : [m.noWires]),
+      ...(note ? [note] : []),
+    ].join("\n");
+
+  let kept = rows;
+  let text = build(kept, "");
+  if (text.length <= CONTEXT_MAX) return text;
+  // Trim pin rows first: binary search the most rows that fit with the note.
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (build(rows.slice(0, mid), m.trimmed(rows.length - mid, rows.length)).length <= CONTEXT_MAX) lo = mid;
+    else hi = mid - 1;
+  }
+  kept = rows.slice(0, lo);
+  text = build(kept, m.trimmed(rows.length - lo, rows.length));
+  // Warnings or parts alone too long (absurd): hard cap.
+  return text.length > CONTEXT_MAX ? text.slice(0, CONTEXT_MAX) : text;
+}
+
+export function systemPrompt(d: Design, lang: Lang): string {
+  const m = ASSISTANT[lang];
+  return [m.instructions, m.answerIn, "", assistantContext(d, lang)].filter((x, i) => i === 2 || x).join("\n");
+}
+
+export function trimHistory(h: ChatMessage[]): ChatMessage[] {
+  return h.slice(-HISTORY_MAX_MESSAGES).map((x) => ({ ...x, content: x.content.slice(0, HISTORY_MAX_CHARS) }));
+}
