@@ -10,6 +10,8 @@ import type { Shop } from "../parts/shops";
 import { SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
 import { slugOf } from "../export/slug";
+import type { pinSetup as PinSetupFn } from "../export/pinSetup";
+import { PinSetupDialog } from "./PinSetupDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
@@ -43,6 +45,8 @@ type Props = {
 
 export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly }: Props) {
   const [open, setOpen] = useState(false);
+  // The pin setup dialog: its code loads on demand, like the other exports.
+  const [setup, setSetup] = useState<{ make: typeof PinSetupFn } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -130,6 +134,13 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
         downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`);
       }),
     },
+    {
+      label: t.pinSetup,
+      run: guarded(async () => {
+        const { pinSetup } = await load(import("../export/pinSetup"));
+        setSetup({ make: pinSetup });
+      }),
+    },
   ];
 
   const close = (refocus: boolean) => {
@@ -202,6 +213,18 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
             </button>
           ))}
         </div>
+      )}
+      {setup && (
+        <PinSetupDialog
+          open
+          design={design}
+          make={setup.make}
+          onDownload={downloadBlob}
+          onClose={() => {
+            setSetup(null);
+            button.current?.focus();
+          }}
+        />
       )}
     </div>
   );

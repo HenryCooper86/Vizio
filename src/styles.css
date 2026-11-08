@@ -376,6 +376,13 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .design-list li:hover { background: var(--panel-2); }
 .design-actions, .dialog-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .design-item-name em { color: var(--muted); font-style: normal; }
+.pin-setup-dialog { width: min(720px, calc(100vw - 32px)); }
+.pin-setup-code {
+  margin: 0 0 12px; padding: 10px; max-height: 50vh; overflow: auto; white-space: pre;
+  background: var(--panel-2); border-radius: var(--r-control); font: 0.8rem/1.4 ui-monospace, monospace;
+}
+.pin-setup-board, .pin-setup-lang { display: block; margin: 0 0 8px; }
+.pin-setup-status { align-self: center; color: var(--muted); }
 .dialog-error { color: var(--danger); margin: 0 0 8px; }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; padding: 10px; background: var(--panel-2); border-radius: var(--r-control); }
 .confirm p { margin: 0; flex: 1 0 100%; }

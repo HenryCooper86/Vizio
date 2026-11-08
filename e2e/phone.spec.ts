@@ -342,3 +342,16 @@ test("phone: a held Powered by USB step keeps its checkbox and the warning badge
   await expect.poll(() => uncovered(page, '.selection-card input[type="checkbox"]')).toBe(true);
   await expect.poll(() => uncovered(page, ".warn-badge")).toBe(true);
 });
+
+test("phone: Export > Pin setup code fits with no sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: "Pin setup code…" }).click();
+  const dlg = page.getByRole("dialog", { name: "Pin setup code" });
+  await expect(dlg.locator("pre")).toContainText("pinMode(");
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  expect(wide).toBe(false);
+  const box = await dlg.boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+});

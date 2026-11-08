@@ -65,6 +65,20 @@ export interface UiMessages {
     diagramSvg: string;
     summary: string;
     backup: string;
+    pinSetup: string;
+  };
+  pinSetupDialog: {
+    title: string;
+    board: string;
+    language: string;
+    languageNames: Record<"arduino" | "micropython" | "gpiozero" | "hobot", string>;
+    noBoard: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    download: string;
+    close: string;
+    codeLabel: string;
   };
   designs: {
     title: string;
@@ -312,6 +326,20 @@ const en: UiMessages = {
     diagramSvg: "Diagram (SVG)",
     summary: "Printable summary",
     backup: "Design backup (JSON)",
+    pinSetup: "Pin setup code…",
+  },
+  pinSetupDialog: {
+    title: "Pin setup code",
+    board: "Board",
+    language: "Language",
+    languageNames: { arduino: "Arduino (C++)", micropython: "MicroPython", gpiozero: "Python (gpiozero)", hobot: "Python (Hobot.GPIO)" },
+    noBoard: "Add a board first.",
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Couldn't copy",
+    download: "Download",
+    close: "Close",
+    codeLabel: "Pin setup code",
   },
   designs: {
     title: "Designs",
@@ -552,6 +580,20 @@ const zh: UiMessages = {
     diagramSvg: "接线图（SVG）",
     summary: "可打印摘要",
     backup: "设计备份（JSON）",
+    pinSetup: "引脚设置代码…",
+  },
+  pinSetupDialog: {
+    title: "引脚设置代码",
+    board: "主板",
+    language: "语言",
+    languageNames: { arduino: "Arduino (C++)", micropython: "MicroPython", gpiozero: "Python (gpiozero)", hobot: "Python (Hobot.GPIO)" },
+    noBoard: "请先添加一块主板。",
+    copy: "复制",
+    copied: "已复制",
+    copyFailed: "无法复制",
+    download: "下载",
+    close: "关闭",
+    codeLabel: "引脚设置代码",
   },
   designs: {
     title: "设计",

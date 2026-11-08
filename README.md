@@ -6,6 +6,8 @@ Vizio is a wiring planner for hobby robot makers. You pick real boards and parts
 
 **[Open Vizio](https://vizio.bionicloud.net/)**
 
+Export → Pin setup code… writes the pins you have wired on one board as code you can copy or download: pin constants and pin modes for Arduino (C++) on the Uno, Nano and ESP32s, MicroPython on the Pico 2, gpiozero on the Pi 5 and Hobot.GPIO on the RDK boards, with a comment on each pin saying what it connects to. It is a starting point, not a finished program: check each pin against your board before you power it.
+
 Turn on Show flow (in the More menu on a phone) to see power and one-way signals move along the wires in the direction they run; it is off by default and never appears in exports.
 
 Vizio works on a phone too: tap one pin, then the pin it connects to, to make a wire, and pinch to zoom.

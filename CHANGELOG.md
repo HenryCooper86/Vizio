@@ -11,6 +11,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Pin setup code, in the Export menu: for a board in your design, the wired pins as constants and modes in the language of that board (Arduino C++ for the Uno, Nano and ESP32s, MicroPython for the Pico 2, gpiozero for the Pi 5, Hobot.GPIO for the RDK boards), to copy or download. Check each pin against your board.
 - Six new parts: a 6x6 mm push button, an SSD1306 OLED display (I²C), an HC-05 Bluetooth module, a 5 V one-channel relay module, an A4988 stepper driver and a NEMA 17 stepper motor, each with Chinese text.
 - A problem warning, switch-same-side, when both wires on a push button go to legs that are joined inside it, so pressing changes nothing. It replaces only the problem warnings the button itself causes; other problems on the same wires still show.
 - Four more hands-on tutorials (Drive a motor, Power a board from a battery, Move a servo, Read an I²C sensor), chosen from a Tutorials list that Help now opens (More → Tutorial on phones), with a done mark on each finished one. Smoke tests in the desktop, phone and Chinese projects cover them.
