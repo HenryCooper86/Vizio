@@ -332,6 +332,48 @@ test("the top bar stays one row at every width from 760 to 1200 px", async ({ pa
   await expect(page.getByRole("button", { name: "Assistant" }).locator("span")).toBeVisible();
 });
 
+test("the top bar stays one row with nothing cut off in the fallback font", async ({ page }) => {
+  // Without the web font (slow or out of reach) the labels set wider; the name gives way.
+  await page.route("https://fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const bar = page.locator(".topbar");
+  const oneRow = await bar.evaluate((e) => e.getBoundingClientRect().height);
+  expect(oneRow).toBeLessThan(70);
+  const exportBtn = page.getByRole("button", { name: "Export" });
+  for (const width of [760, 859, 860, 959, 960, 1039, 1119, 1120, 1199, 1200]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => bar.evaluate((e) => e.getBoundingClientRect().height), { message: `${width} px` }).toBe(oneRow);
+    expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth), `${width} px: no overflow`).toBe(true);
+    expect(await exportBtn.evaluate((e) => e.getBoundingClientRect().right), `${width} px: Export in view`).toBeLessThanOrEqual(width);
+  }
+});
+
+test("a save error at 960 px gets its own row: all of it readable, Export in view", async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 800 });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  // Storage full from here on: every write throws.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("full", "QuotaExceededError");
+    };
+  });
+  const name = page.getByRole("textbox", { name: "Design name" });
+  await name.fill("Storage full test");
+  await name.press("Enter");
+  const status = page.locator(".topbar .save-error");
+  await expect(status).toContainText("Export a JSON backup");
+  const fits = (sel: string) =>
+    page.locator(sel).evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left >= 0 && r.right <= window.innerWidth && e.scrollWidth <= e.clientWidth;
+    });
+  expect(await fits(".topbar .save-error"), "the whole error is on screen").toBe(true);
+  expect(await page.getByRole("button", { name: "Export" }).evaluate((e) => e.getBoundingClientRect().right)).toBeLessThanOrEqual(960);
+  expect(await page.locator(".topbar").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+});
+
 test("the assistant panel sits below the top bar, and keeps its chat when closed", async ({ page }) => {
   const bodies = await fakeClaude(page, "Kept after closing.");
   await page.goto("/");

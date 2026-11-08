@@ -164,9 +164,25 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .topbar-group .icon-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent); }
 .topbar-group .icon-btn:disabled { opacity: 0.35; }
 .topbar-actions { margin-left: auto; }
-/* From 760 px the bar stays one row: the name shrinks and Designs and Share go icon-only
-   (they carry an aria-label and a tooltip); lower still, the brand gives way too.
-   The name's widths leave room for the theme button at each step's narrow edge. */
+/* From 760 px the bar stays one row. It does not wrap at all (font metrics differ by OS
+   and by whether the web font has loaded yet, so no fixed width can be trusted to fit):
+   the buttons keep their size and only the design name gives way, down to 72 px, which
+   still shows about seven characters of it and an ellipsis (50 px of text at 13 px).
+   The steps below still decide what is shown: Designs and Share go icon-only (they carry
+   an aria-label and a tooltip) and, lower still, the brand gives way too. The name's
+   widths are its preferred widths at each step, leaving room for the theme button.
+   A conflict notice needs its own row, and a shared link's read-only note and a save
+   error's note are long (the maker must read all of it and still reach Export), so
+   each keeps the bar wrapping as before. */
+@media (min-width: 760px) {
+  .topbar:not(:has(> .conflict-actions, > .save-readonly, > .save-error)) { flex-wrap: nowrap; }
+  .topbar:not(:has(> .conflict-actions, > .save-readonly, > .save-error)) > *,
+  .topbar:not(:has(> .conflict-actions, > .save-readonly, > .save-error)) .topbar-group > *,
+  .topbar:not(:has(> .conflict-actions, > .save-readonly, > .save-error)) .export-menu { flex-shrink: 0; }
+  .topbar:not(:has(> .conflict-actions, > .save-readonly, > .save-error)) > .design-name {
+    flex-shrink: 1; min-width: 72px; text-overflow: ellipsis;
+  }
+}
 @media (min-width: 760px) and (max-width: 959px) {
   .design-name { flex: 0 1 124px; }
   .topbar-actions > .icon-btn span { display: none; }
