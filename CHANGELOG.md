@@ -17,6 +17,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Dark mode: choose Light, Dark or Match system from the theme button in the top bar (More on a phone). The choice is remembered on this device, Match system follows the system as it changes, and the page opens in the right theme with no flash. The diagram turns dark on screen, with each wire type keeping its colour and dash; exports and the printable summary stay light.
 - A problem warning, switch-short, when pressing a button or switching a relay would join a supply to ground or to another supply, such as a relay with COM on 5V and NO on GND, or one that shorts at rest through NC. When the button is also read by a board pin, the fix says how to rewire it for INPUT_PULLUP, moving the wire to a pin with a pull-up when the pin has none (ESP32 GPIO34–39).
 - A warning when an ESP32 GPIO34–39 pin reads a button with nothing to hold its level: those pins have no internal pull-up or pull-down, so the input floats while the button is up. The fix names free pins that have one, or a 10 kΩ resistor.
 - A warning when a board's logic high is too low for an A4988, TB6612 or L298N input, such as an ESP32 into an A4988 with VDD on 5V, which needs at least 3.5 V. One warning names every input of that part it affects, and the fix moves the part's logic supply to a board pin that suits, or adds a level shifter.

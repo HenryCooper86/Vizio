@@ -353,3 +353,91 @@ test("the assistant panel sits below the top bar, and keeps its chat when closed
   await expect(panel).toContainText("Kept after closing.");
   expect(bodies).toHaveLength(1);
 });
+
+// ---- theme ----
+
+const DARK_CANVAS = "rgb(18, 23, 28)"; // #12171c
+const LIGHT_CANVAS = "rgb(232, 235, 238)"; // #e8ebee
+const canvasBg = (page: Page) => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor);
+const htmlTheme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+
+async function chooseTheme(page: Page, name: string) {
+  await page.locator("[data-theme-btn]").click();
+  const menu = page.getByRole("menu", { name: "Theme" });
+  await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
+  await expect(menu.locator('[aria-checked="true"]')).toHaveCount(1);
+  await menu.getByRole("menuitemradio", { name }).click();
+  await expect(menu).toHaveCount(0);
+}
+
+test.describe("with the system in dark mode", () => {
+  test.use({ colorScheme: "dark" });
+
+  test("nothing stored: the canvas is dark with no data-theme", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await expect.poll(() => canvasBg(page)).toBe(DARK_CANVAS);
+    expect(await htmlTheme(page)).toBeNull();
+    await expect(page.getByRole("button", { name: "Theme: Match system" })).toBeVisible();
+  });
+
+  test("Match system follows the system as it changes", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await expect.poll(() => canvasBg(page)).toBe(DARK_CANVAS);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect.poll(() => canvasBg(page)).toBe(LIGHT_CANVAS);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(() => canvasBg(page)).toBe(DARK_CANVAS);
+  });
+
+  test("choosing Light stays light after a reload", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await chooseTheme(page, "Light");
+    await expect.poll(() => canvasBg(page)).toBe(LIGHT_CANVAS);
+    await page.reload();
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    expect(await htmlTheme(page)).toBe("light");
+    await expect.poll(() => canvasBg(page)).toBe(LIGHT_CANVAS);
+    await expect(page.getByRole("button", { name: "Theme: Light" })).toBeVisible();
+  });
+
+  test("the exported SVG keeps its white background", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    await expect.poll(() => canvasBg(page)).toBe(DARK_CANVAS);
+    await page.getByRole("button", { name: "Export" }).click();
+    const [d] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator('[role="menu"][aria-label="Export"]').getByRole("menuitem", { name: "Diagram (SVG)" }).click(),
+    ]);
+    const svg = (await readFile((await d.path())!)).toString("utf8");
+    expect(svg.match(/<rect[^>]*>/)?.[0]).toContain('fill="#FFFFFF"');
+  });
+});
+
+test("Dark chosen with a light system is set at first paint after a reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await expect.poll(() => canvasBg(page)).toBe(LIGHT_CANVAS);
+  await chooseTheme(page, "Dark");
+  expect(await htmlTheme(page)).toBe("dark");
+  await expect.poll(() => canvasBg(page)).toBe(DARK_CANVAS);
+  // Reload with the app's code held back: only the inline script in index.html runs.
+  await page.route("**/assets/*.js", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" }));
+  await page.reload();
+  expect(await htmlTheme(page)).toBe("dark");
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(DARK_CANVAS);
+});
+
+for (const width of [760, 960, 1119]) {
+  test(`the top bar with the theme button stays one row at ${width} px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
+    expect(height).toBeLessThan(70);
+    await expect(page.getByRole("button", { name: "Theme: Match system" })).toBeVisible();
+  });
+}

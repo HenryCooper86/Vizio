@@ -4,16 +4,8 @@
 
 import type { WireType } from "../tables/pinTable";
 import type { Flow } from "../checks/flow";
+import { LIGHT, type Palette } from "./palette";
 import { pathOf, type Point } from "./routing";
-
-export const WIRE_STYLE: Record<WireType, { stroke: string; dash?: string; label: string }> = {
-  power: { stroke: "#C62828", label: "Power (solid)" },
-  ground: { stroke: "#263238", dash: "10 4", label: "Ground (long dashes)" },
-  signal: { stroke: "#2E7D32", dash: "3 3", label: "Signal (short dashes)" },
-};
-
-const ACCENT = "#4A3FBF";
-const WARNING = "#D9731A";
 
 type Props = {
   id: string;
@@ -24,6 +16,8 @@ type Props = {
   warning?: boolean;
   /** On screen only: moving dashes (and a still arrowhead for reduced motion) in this direction. */
   flow?: Flow;
+  /** The colours: the screen passes its theme's; exports keep LIGHT. */
+  palette?: Palette;
 };
 
 /** The point halfway along the route and the direction of travel there, in degrees. */
@@ -46,9 +40,9 @@ function midpoint(points: Point[]): { x: number; y: number; angle: number } | nu
   return null;
 }
 
-export function WireView({ id, points, type, selected = false, highlighted = false, warning = false, flow }: Props) {
+export function WireView({ id, points, type, selected = false, highlighted = false, warning = false, flow, palette = LIGHT }: Props) {
   const d = pathOf(points);
-  const style = WIRE_STYLE[type];
+  const style = palette.wire[type];
   const mid = flow ? midpoint(points) : null;
   return (
     <g
@@ -58,16 +52,16 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
       data-warning={warning ? "true" : undefined}
     >
       {(selected || highlighted) && (
-        <path d={d} fill="none" stroke={ACCENT} strokeOpacity={0.3} strokeWidth={9} strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={palette.accent} strokeOpacity={0.3} strokeWidth={9} strokeLinejoin="round" />
       )}
       {warning && (
-        <path d={d} fill="none" stroke={WARNING} strokeOpacity={0.45} strokeWidth={6} strokeLinejoin="round" />
+        <path d={d} fill="none" stroke={palette.warning} strokeOpacity={0.45} strokeWidth={6} strokeLinejoin="round" />
       )}
       <path
         d={d}
         data-type={type}
         fill="none"
-        stroke={style.stroke}
+        stroke={style.color}
         strokeWidth={selected ? 3 : 2.25}
         strokeDasharray={style.dash}
         strokeLinejoin="round"
@@ -78,7 +72,7 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
           data-flow={flow}
           className={`wire-flow wire-flow-${flow}`}
           fill="none"
-          stroke={style.stroke}
+          stroke={style.color}
           strokeOpacity={0.75}
           strokeWidth={3.5}
           strokeLinecap="round"
@@ -91,8 +85,8 @@ export function WireView({ id, points, type, selected = false, highlighted = fal
           d="M -5 -4.5 L 5 0 L -5 4.5 Z"
           data-flow-arrow=""
           className="wire-flow-arrow"
-          fill={style.stroke}
-          stroke="#fff"
+          fill={style.color}
+          stroke={palette.halo}
           strokeWidth={1}
           strokeLinejoin="round"
           pointerEvents="none"

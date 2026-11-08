@@ -4,7 +4,9 @@ import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText } from "../i18n/partText";
 import { CATALOG, searchParts } from "../parts/catalog";
 import type { Category, PartDef } from "../parts/types";
+import { paletteFor } from "./palette";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";
+import { useTheme } from "./ThemeProvider";
 
 export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"];
 
@@ -86,7 +88,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
 /** One part as a tile: its icon on its kind's tint, then its name. The description is the tooltip. */
 function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledReason?: string; onAdd(type: string): void }) {
   const { lang } = useLang();
-  const look = partLook(part.id);
+  const look = partLook(part.id, paletteFor(useTheme().theme));
   return (
     <button
       type="button"

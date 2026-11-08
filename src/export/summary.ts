@@ -36,6 +36,7 @@ export function esc(s: string): string {
 }
 
 const CSS = `
+:root{color-scheme:light}
 body{font:14px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;color:#16222C;margin:24px auto;max-width:900px;padding:0 16px}
 h1{font-size:1.6rem;margin:0}h2{font-size:1.1rem;margin:1.4em 0 .4em;border-bottom:1px solid #B7C0C8}
 .date{color:#5E6D7A;margin:0 0 1em}
@@ -119,6 +120,7 @@ export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = 
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>${esc(m.summaryTitle(d.name))}</title>
 <style>${CSS}</style>
 </head>

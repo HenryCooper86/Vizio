@@ -1,20 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { contrast } from "../test/contrast";
 import { CATALOG } from "../parts/catalog";
 import { CATEGORY_ORDER } from "./Library";
 import { ICON_NODES, PART_ICON_NAMES } from "./partIcons";
-import { KIND_LOOK, partLook } from "./partLook";
-
-/** WCAG contrast ratio between two #rrggbb colours. */
-function contrast(a: string, b: string): number {
-  const lum = (hex: string) => {
-    const [r, g, bl] = [1, 3, 5]
-      .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
-      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
-  };
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
+import { DARK, LIGHT } from "./palette";
+import { KIND_LOOK, partLook, portColor } from "./partLook";
 
 describe("part look", () => {
   it("gives every catalog part its own icon", () => {
@@ -65,5 +55,14 @@ describe("part look", () => {
     expect(partLook("l298n")).toMatchObject(KIND_LOOK.Drivers);
     expect(partLook("l298n").icon).toBe(ICON_NODES["circuit-board"]);
     expect(partLook("no-such-part").icon).toBe(ICON_NODES.box);
+  });
+
+  it("takes its colours from the palette it is given, light by default", () => {
+    expect(KIND_LOOK).toBe(LIGHT.kind);
+    expect(partLook("l298n", DARK)).toMatchObject(DARK.kind.Drivers);
+    expect(partLook("no-such-part", DARK)).toMatchObject(DARK.kind.Helpers);
+    expect(portColor("usb-c")).toBe(LIGHT.kind.Power.color);
+    expect(portColor("feetech-bus", DARK)).toBe(DARK.kind.Motors.color);
+    expect(portColor("csi-22", DARK)).toBe(DARK.kind.Sensors.color);
   });
 });

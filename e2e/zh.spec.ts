@@ -150,3 +150,26 @@ test("the top bar stays one row at every width from 760 to 1200 px", async ({ pa
     await expect.poll(() => bar.evaluate((e) => e.getBoundingClientRect().height), { message: `${width} px` }).toBe(oneRow);
   }
 });
+
+test("the theme menu in Chinese", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "主题：跟随系统" }).click();
+  const menu = page.getByRole("menu", { name: "主题" });
+  await expect(menu.getByRole("menuitemradio")).toHaveText(["浅色", "深色", "跟随系统"]);
+  await menu.getByRole("menuitemradio", { name: "深色" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", { name: "主题：深色" })).toBeFocused();
+});
+
+for (const width of [760, 960, 1119]) {
+  test(`the top bar with the theme button stays one row at ${width} px in Chinese`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(page.locator("[data-part]").first()).toBeVisible();
+    const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
+    expect(height).toBeLessThan(70);
+    await expect(page.getByRole("button", { name: "主题：跟随系统" })).toBeVisible();
+  });
+}

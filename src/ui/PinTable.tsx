@@ -6,14 +6,15 @@ import { useLang, useUi } from "../i18n/LangProvider";
 import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTable";
 import type { Selection } from "./useDesign";
 import { PHONE, useMedia } from "./useMedia";
-import { WIRE_STYLE } from "./WireView";
+import { paletteFor } from "./palette";
+import { useTheme } from "./ThemeProvider";
 
 /** A tiny line sample in the wire's color and dash, so type doesn't rely on color alone. */
 export function Swatch({ type }: { type: WireType }) {
-  const s = WIRE_STYLE[type];
+  const s = paletteFor(useTheme().theme).wire[type];
   return (
     <svg className="swatch" width="28" height="8" viewBox="0 0 28 8" aria-hidden focusable="false">
-      <line x1="1" y1="4" x2="27" y2="4" stroke={s.stroke} strokeWidth="3" strokeDasharray={s.dash} />
+      <line x1="1" y1="4" x2="27" y2="4" stroke={s.color} strokeWidth="3" strokeDasharray={s.dash} />
     </svg>
   );
 }

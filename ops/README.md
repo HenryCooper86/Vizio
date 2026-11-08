@@ -61,3 +61,7 @@ The first deploy replaces the `placeholder` release that the server setup left i
 ## Deployment regression check
 
 Run `python3 ops/test-release.py` after `npm run build` (works on macOS and Linux). It uses temporary directories and a stub HTTP response to test asset retention and rollback without changing the running site.
+
+## Content-Security-Policy and the theme script
+
+`index.html` has a small inline classic `<script>` in `<head>` that sets `data-theme` on `<html>` from the stored theme choice before the first paint (no flash of the wrong theme). The site sends no Content-Security-Policy today. If one is ever added, either allow this script by its `sha256-...` hash in `script-src` (recompute the hash whenever the script text changes) or move it to a same-origin file; otherwise a remembered Light or Dark choice would flash the system theme on load. The font link's inline `onload` handler needs the same treatment.

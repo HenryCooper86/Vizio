@@ -1,10 +1,12 @@
-// The More menu of the narrow top bar: Designs, Share and Tutorial.
+// The More menu of the narrow top bar: Designs, Share and Tutorial, then the
+// language and the Theme group.
 
 import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { readOnlyReason } from "./readOnlyReason";
+import { ThemeRows } from "./ThemeMenu";
 
 type Props = {
   readOnly: boolean;
@@ -28,6 +30,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssis
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
+  const themeId = useId();
   const { lang, setLang } = useLang();
   const t = useUi().topBar;
 
@@ -150,6 +153,12 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssis
               {it.checked && <Check aria-hidden size={16} className="menu-check" data-checked-mark="" />}
             </button>
           ))}
+          <div role="group" aria-labelledby={themeId} className="menu-group">
+            <div id={themeId} role="presentation" className="menu-heading">
+              {t.theme}
+            </div>
+            <ThemeRows onPick={() => close(true)} />
+          </div>
         </div>
       )}
     </div>

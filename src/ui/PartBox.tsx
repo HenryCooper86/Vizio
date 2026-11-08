@@ -10,21 +10,10 @@ import { UI } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
-import { ICON_STROKE, IconShapes, PORT_LOOK, partLook } from "./partLook";
+import { LIGHT, type Palette } from "./palette";
+import { ICON_STROKE, IconShapes, partLook, portColor } from "./partLook";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
-const C = {
-  fill: "#FFFFFF",
-  border: "#B7C0C8",
-  boardHeader: "#2E3D4B", // a board's silkscreen band: dark, so a board reads as a board at any zoom
-  onBoard: "#FFFFFF",
-  text: "#16222C",
-  sub: "#5E6D7A",
-  pin: "#4C5B68",
-  muted: "#A3AEB7",
-  accent: "#4A3FBF",
-  warning: "#D9731A",
-};
 const RADIUS = 4;
 /** The dash of a pin or port waiting for its other end (focus is solid). */
 const PENDING_DASH = "2 2";
@@ -100,10 +89,12 @@ type Props = {
   usedPorts?: ReadonlySet<string>; // ids of this part's ports that have a cable
   /** The language of port labels and spoken names; the layout never depends on it. */
   lang?: Lang;
+  /** The colours: the screen passes its theme's; exports keep LIGHT. */
+  palette?: Palette;
 };
 
 export function PartBox(props: Props) {
-  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en" } = props;
+  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en", palette: C = LIGHT } = props;
   const ui = UI[lang];
   const text = partText(lang, part.type);
   const def = getPart(part.type);
@@ -116,7 +107,7 @@ export function PartBox(props: Props) {
   const hasRight = pins.some((p) => p.side === "right");
   const sideMax = sideLabelMax(width, hasLeft && hasRight);
 
-  const look = partLook(part.type);
+  const look = partLook(part.type, C);
   const tileSize = isBoard ? TILE.boardSize : TILE.size;
   const tileY = topH + (headerH - tileSize) / 2;
   const iconAt = (tileSize - ICON) / 2;
@@ -152,8 +143,8 @@ export function PartBox(props: Props) {
         <rect x={-5} y={-5} width={width + 10} height={height + 10} rx={RADIUS + 4}
           fill="none" stroke={C.accent} strokeWidth={2} />
       )}
-      <rect data-body="" width={width} height={height} rx={RADIUS} fill={C.fill}
-        stroke={warning ? C.warning : C.border} strokeWidth={warning ? 2.5 : 1} />
+      <rect data-body="" width={width} height={height} rx={RADIUS} fill={C.partFill}
+        stroke={warning ? C.warning : C.partBorder} strokeWidth={warning ? 2.5 : 1} />
       {!isBoard && (
         // The kind's colour down the left side, following the body's rounded corners.
         <path data-kind-edge="" pointerEvents="none" fill={look.color}
@@ -205,7 +196,7 @@ export function PartBox(props: Props) {
         // Not color alone: a warning triangle in the header corner.
         <g pointerEvents="none" transform={`translate(${width - 24} ${topH + 7})`}>
           <path d="M8 0 L16 14 H0 Z" fill={C.warning} />
-          <text x={8} y={12.5} fontSize={10} fontWeight={700} textAnchor="middle" fill="#FFFFFF">
+          <text x={8} y={12.5} fontSize={10} fontWeight={700} textAnchor="middle" fill={C.onWarning}>
             !
           </text>
         </g>
@@ -257,7 +248,7 @@ export function PartBox(props: Props) {
                 strokeDasharray={pending ? PENDING_DASH : undefined} />
             )}
             <circle cx={pos.x} cy={pos.y} r={8} fill="transparent" />
-            <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? "#ECEFF1" : C.fill}
+            <circle cx={pos.x} cy={pos.y} r={3.5} fill={reserved ? C.reserved : C.partFill}
               stroke={reserved ? C.muted : C.pin} strokeWidth={1.5} />
             {text}
           </g>
@@ -290,9 +281,9 @@ export function PartBox(props: Props) {
                 strokeDasharray={PENDING_DASH} pointerEvents="none" />
             )}
             <rect className="port-pill" x={pos.x - pos.w / 2} y={pos.y - PORT_PILL_H} width={pos.w}
-              height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={target ? C.accent : C.fill}
+              height={PORT_PILL_H} rx={PORT_PILL_H / 2} fill={target ? C.accent : C.partFill}
               fillOpacity={target ? 0.2 : undefined}
-              stroke={pending || target ? C.accent : empty ? C.muted : PORT_LOOK[portDef.type].color}
+              stroke={pending || target ? C.accent : empty ? C.muted : portColor(portDef.type, C)}
               strokeWidth={pending || target ? 2 : 1.5} strokeDasharray={empty ? "3 2" : undefined} />
             <text x={pos.x} y={pos.y - PORT_PILL_H / 2 + SIDE_LABEL * 0.35} fontSize={SIDE_LABEL}
               textAnchor="middle" fill={C.text} pointerEvents="none"
