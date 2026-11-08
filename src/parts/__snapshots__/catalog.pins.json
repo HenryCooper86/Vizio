@@ -1,4 +1,229 @@
 {
+  "a4988": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "control",
+          "id": "en",
+          "kind": "input",
+          "label": "EN",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "ms1",
+          "kind": "input",
+          "label": "MS1",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "ms2",
+          "kind": "input",
+          "label": "MS2",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "ms3",
+          "kind": "input",
+          "label": "MS3",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "required": true,
+          "side": "left",
+          "todoFix": "Wire RST to SLP's net, or both to a logic-high pin.",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "slp",
+          "kind": "input",
+          "label": "SLP",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "required": true,
+          "side": "left",
+          "todoFix": "Wire RST to SLP's net, or both to a logic-high pin.",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "step",
+          "kind": "input",
+          "label": "STEP",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "dir",
+          "kind": "input",
+          "label": "DIR",
+          "logic": {
+            "followsPin": "vdd"
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 4
+          },
+          "group": "power",
+          "id": "vmot",
+          "kind": "power-in",
+          "label": "VMOT",
+          "maxInVolts": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 35
+          },
+          "minInVolts": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 8
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 2
+          }
+        },
+        {
+          "group": "power",
+          "id": "gnd1",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vmot"
+            ]
+          },
+          "group": "motors",
+          "id": "out2b",
+          "kind": "motor-out",
+          "label": "2B",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vmot"
+            ]
+          },
+          "group": "motors",
+          "id": "out2a",
+          "kind": "motor-out",
+          "label": "2A",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vmot"
+            ]
+          },
+          "group": "motors",
+          "id": "out1a",
+          "kind": "motor-out",
+          "label": "1A",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vmot"
+            ]
+          },
+          "group": "motors",
+          "id": "out1b",
+          "kind": "motor-out",
+          "label": "1B",
+          "side": "right"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 8
+          },
+          "group": "power",
+          "id": "vdd",
+          "kind": "power-in",
+          "label": "VDD",
+          "maxInVolts": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 3
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf",
+            "value": 5
+          }
+        },
+        {
+          "group": "power",
+          "id": "gnd2",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": [
+      [
+        "gnd1",
+        "gnd2"
+      ]
+    ]
+  },
   "aa-pack-4": {
     "pins": {
       "cells=alkaline,capacityMah=100": [
@@ -8109,6 +8334,86 @@
             "value": 3.3
           },
           "side": "bottom"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "nema17-stepper": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          },
+          "group": "motor",
+          "id": "a1",
+          "kind": "motor-in",
+          "label": "A+",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          },
+          "group": "motor",
+          "id": "a2",
+          "kind": "motor-in",
+          "label": "A−",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          },
+          "group": "motor",
+          "id": "b1",
+          "kind": "motor-in",
+          "label": "B+",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          }
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          },
+          "group": "motor",
+          "id": "b2",
+          "kind": "motor-in",
+          "label": "B−",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.pololu.com/product/2267",
+            "value": 1680
+          }
         }
       ]
     },

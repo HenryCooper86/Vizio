@@ -30,6 +30,8 @@ import { rdkX5 } from "./defs/rdk-x5";
 import { rdkX5CameraRs800w } from "./defs/rdk-x5-camera-rs800w";
 import { rdkX5PoeModule } from "./defs/rdk-x5-poe-module";
 import { rdkX5PowerAdapter } from "./defs/rdk-x5-power-adapter";
+import { a4988 } from "./defs/a4988";
+import { nema17Stepper } from "./defs/nema17-stepper";
 import { sg90 } from "./defs/sg90";
 import { sts3215 } from "./defs/sts3215";
 import { tb6612fng } from "./defs/tb6612fng";
@@ -60,8 +62,10 @@ export const CATALOG: PartDef[] = [
   sg90,
   mg996r,
   sts3215,
+  nema17Stepper,
   l298n,
   tb6612fng,
+  a4988,
   busServoAdapter,
   hcSr04,
   tcrt5000,

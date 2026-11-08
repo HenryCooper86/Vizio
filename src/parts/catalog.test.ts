@@ -234,6 +234,8 @@ describe("part catalog", () => {
         "ssd1306-oled-i2c",
         "hc05-bluetooth",
         "relay-module-5v-1ch",
+        "a4988",
+        "nema17-stepper",
         "esp32-s3-devkitc-1",
         "arduino-nano",
       ].sort(),
@@ -2331,6 +2333,49 @@ describe("power and helper facts", () => {
     }
   });
 
+  it("the A4988 and the NEMA 17 facts", () => {
+    const drv = getPart("a4988")!;
+    expect(drv.category).toBe("Drivers");
+    expect(drv.ties).toEqual([["gnd1", "gnd2"]]);
+    const pins = pinsOf(drv.id);
+    expect(pins.map((p) => p.label)).toEqual([
+      "EN", "MS1", "MS2", "MS3", "RST", "SLP", "STEP", "DIR",
+      "VMOT", "GND", "2B", "2A", "1A", "1B", "VDD", "GND",
+    ]);
+    const get = (id: string) => pins.find((p) => p.id === id)!;
+    for (const id of ["step", "dir", "rst", "slp"]) {
+      expect([get(id).kind, get(id).required, get(id).logic, get(id).tolerant5V], id).toEqual([
+        "input", true, { followsPin: "vdd" }, true,
+      ]);
+      expect(get(id).needs, id).toBeUndefined();
+    }
+    for (const id of ["en", "ms1", "ms2", "ms3"]) {
+      expect(get(id).required, id).toBeUndefined();
+    }
+    expect(get("rst").todoFix).toBe("Wire RST to SLP's net, or both to a logic-high pin.");
+    expect(get("slp").todoFix).toBe(get("rst").todoFix);
+    for (const id of ["out1a", "out1b", "out2a", "out2b"]) {
+      expect(get(id).kind, id).toBe("motor-out");
+      expect(get(id).drawsFrom, id).toEqual({ pins: ["vmot"], converter: "linear" });
+    }
+    expect(get("vmot").typicalMa?.estimate).toBe(true);
+    expect(get("vdd").typicalMa?.estimate).toBe(true);
+
+    const motor = getPart("nema17-stepper")!;
+    expect(motor.category).toBe("Motors");
+    expect(motor.ties).toBeUndefined();
+    const mp = pinsOf(motor.id);
+    expect(mp.map((p) => [p.id, p.label, p.kind, p.required])).toEqual([
+      ["a1", "A+", "motor-in", true],
+      ["a2", "A\u2212", "motor-in", true],
+      ["b1", "B+", "motor-in", true],
+      ["b2", "B\u2212", "motor-in", true],
+    ]);
+    for (const p of mp) {
+      expect([p.drawMa?.value, p.typicalMa?.value, p.drawMa?.estimate], p.id).toEqual([1680, 1680, true]);
+    }
+  });
+
   it("level shifter channels follow their rail", () => {
     expect(getPart("level-shifter-bss138")!.category).toBe("Helpers");
     for (let n = 1; n <= 4; n++) {
@@ -3581,7 +3626,17 @@ describe("pinned figures", () => {
       "arduino-nano [usb=false] vin.minInVolts": "7",
       "arduino-nano [usb=false] vin.maxInVolts": "12",
       "arduino-nano [usb=false] vin.drawMa": "19e",
+      "a4988 [] vdd.drawMa": "8",
+      "a4988 [] vdd.maxInVolts": "5.5",
+      "a4988 [] vdd.minInVolts": "3",
+      "a4988 [] vmot.drawMa": "4",
+      "a4988 [] vmot.maxInVolts": "35",
+      "a4988 [] vmot.minInVolts": "8",
       "hc05-bluetooth [] en.logic": "3.3",
+      "nema17-stepper [] a1.drawMa": "1680e",
+      "nema17-stepper [] a2.drawMa": "1680e",
+      "nema17-stepper [] b1.drawMa": "1680e",
+      "nema17-stepper [] b2.drawMa": "1680e",
       "hc05-bluetooth [] rxd.logic": "3.3",
       "hc05-bluetooth [] state.logic": "3.3",
       "hc05-bluetooth [] txd.logic": "3.3",

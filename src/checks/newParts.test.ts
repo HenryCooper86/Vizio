@@ -1,9 +1,11 @@
-// The SSD1306 OLED, the HC-05 Bluetooth module and the 5 V relay module, run
+// The SSD1306 OLED, the HC-05 Bluetooth module, the 5 V relay module and the
+// A4988 with a NEMA 17 stepper, run
 // against all the rules.
 
 import { describe, expect, it } from "vitest";
 import { wireFlow } from "./flow";
 import { runChecks } from "./index";
+import { powerBudget } from "../tables/powerBudget";
 import { builder } from "./testing";
 
 const rules = (d: Parameters<typeof runChecks>[0]) =>
@@ -101,5 +103,71 @@ describe("5 V relay module", () => {
     const flow = wireFlow(b.design);
     expect(flow.has(com)).toBe(false);
     expect(flow.has(no)).toBe(false);
+  });
+});
+
+describe("A4988 and NEMA 17", () => {
+  // Uno + A4988 + NEMA 17 on a 6xAA pack, wired the way the maker's guides do.
+  function stepperRig() {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const drv = b.add("a4988");
+    const motor = b.add("nema17-stepper");
+    const pack = b.add("aa-pack-6");
+    b.wire([pack, "plus"], [drv, "vmot"]);
+    b.wire([pack, "minus"], [drv, "gnd1"]);
+    b.wire([drv, "gnd2"], [uno, "gnd1"]);
+    b.wire([drv, "vdd"], [uno, "5v"]);
+    b.wire([uno, "d3"], [drv, "step"]);
+    b.wire([uno, "d4"], [drv, "dir"]);
+    // RST joined to SLP on the same part, and SLP to a logic-high pin (D5).
+    b.wire([drv, "rst"], [drv, "slp"]);
+    b.wire([drv, "slp"], [uno, "d5"]);
+    b.wire([drv, "out1a"], [motor, "a1"]);
+    b.wire([drv, "out1b"], [motor, "a2"]);
+    b.wire([drv, "out2a"], [motor, "b1"]);
+    b.wire([drv, "out2b"], [motor, "b2"]);
+    return { b, uno, drv, motor, pack };
+  }
+
+  it("the full rig on a 6xAA pack ends with no warnings", () => {
+    const { b } = stepperRig();
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("VMOT on a 4xAA pack says it may be too low", () => {
+    const b = builder();
+    const drv = b.add("a4988");
+    const pack = b.add("aa-pack-4");
+    b.wire([pack, "plus"], [drv, "vmot"]);
+    b.wire([pack, "minus"], [drv, "gnd1"]);
+    const w = runChecks(b.design).filter((x) => x.rule === "power-wrong-place");
+    expect(w).toHaveLength(1);
+    expect(JSON.stringify(w[0])).toContain("may be too low");
+  });
+
+  it("a NEMA 17 coil pin on Uno D8 gives motor-on-pin", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const motor = b.add("nema17-stepper");
+    b.wire([uno, "d8"], [motor, "a1"]);
+    expect(rules(b.design)).toContain("motor-on-pin");
+  });
+
+  it("an unwired RST and SLP are one todo with the to-finish fix", () => {
+    const b = builder();
+    b.add("a4988");
+    const todo = runChecks(b.design).find(
+      (w) => w.rule === "unfinished" && JSON.stringify(w).includes("RST"),
+    );
+    expect(JSON.stringify(todo)).toContain(
+      "Wire RST to SLP's net, or both to a logic-high pin.",
+    );
+  });
+
+  it("the Power tab lists the stepper once", () => {
+    const { b, motor } = stepperRig();
+    const loads = powerBudget(b.design).flatMap((blk) => blk.loads);
+    expect(loads.filter((l) => l.part === motor)).toHaveLength(1);
   });
 });
