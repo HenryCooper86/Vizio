@@ -17,7 +17,7 @@ export const pushButton6mm: PartDef = {
   name: "Push button (6x6 mm)",
   category: "Helpers",
   description:
-    "A 6x6 mm tactile push button with 4 legs. The two legs on each side (1 and 2, 3 and 4) are always joined inside; pressing joins the two sides. Wire one side to a board pin and the other to GND, and use INPUT_PULLUP in code (or add a 10 kΩ resistor).",
+    "A 6x6 mm tactile push button with 4 legs. The two legs on each side (1 and 2, 3 and 4) are always joined inside; pressing joins the two sides. Wire one side to a board pin and the other to GND, and use INPUT_PULLUP in code (or add a 10 kΩ resistor). ESP32 GPIO34–39 have no internal pull-up: add a 10 kΩ resistor to 3.3 V, or use another pin.",
   keywords: ["button", "push button", "tactile", "switch", "tact", "6x6"],
   // Cents each by the hundred: a small estimate.
   priceUsd: 0.1,

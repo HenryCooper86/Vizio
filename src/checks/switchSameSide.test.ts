@@ -99,6 +99,26 @@ describe("switch-same-side", () => {
     expect(rules(b.design)).toEqual(["switch-same-side"]);
   });
 
+  it("a separate 5V-to-GND wire is still a short, beside the button's warning", () => {
+    // The button joins D2 to the ground net; the short is its own mistake.
+    const { b, uno } = unoButton(["d2", "p1"], ["gnd1", "p2"]);
+    const short = b.wire([uno, "5v"], [uno, "gnd2"]);
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["power-wrong-place", "switch-same-side"]);
+    expect(found[0].wires).toEqual([short]);
+  });
+
+  it("an MG996R on the Uno 5V is still too much current with a same-side button on D2/5V", () => {
+    const { b, uno } = unoButton(["d2", "p1"], ["5v", "p2"]);
+    const servo = b.add("mg996r");
+    b.wire([servo, "vplus"], [uno, "5v"]);
+    b.wire([servo, "gnd"], [uno, "gnd1"]);
+    b.wire([servo, "signal"], [uno, "d9"]);
+    const found = rules(b.design);
+    expect(found).toContain("too-much-current");
+    expect(found).toContain("switch-same-side");
+  });
+
   it("a mistake elsewhere in the design is still reported", () => {
     const { b, uno } = unoButton(["d2", "p1"], ["gnd1", "p2"]);
     const motor = b.add("tt-gear-motor");

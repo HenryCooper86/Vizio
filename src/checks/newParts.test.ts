@@ -41,7 +41,7 @@ describe("HC-05", () => {
     expect(runChecks(b.design)).toEqual([]);
   });
 
-  it("TXD on an ordinary Uno pin raises no capability warning", () => {
+  it("RXD on an ordinary Uno pin (D3) raises no capability warning", () => {
     const { b, uno, hc } = unoHc();
     b.wire([uno, "d3"], [hc, "rxd"]);
     expect(rules(b.design)).not.toContain("pin-capability");

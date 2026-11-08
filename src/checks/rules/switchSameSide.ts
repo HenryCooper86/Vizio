@@ -3,14 +3,16 @@
 // every wired contact sits in one tie group: the legs are joined inside, so
 // pressing it changes nothing. Once per part.
 //
-// This is also the one warning for any net that runs through such a group:
-// `sameSideNets` names those nets and runChecks drops other problems on them,
-// since the mistake is the button's (one mistake, one warning). A supply and
-// ground on the two legs, for instance, is the same-side button's mistake
-// rather than a bare short.
+// It also stands in for the problems the button causes (one mistake, one
+// warning): runChecks runs the rules again with the flagged parts' leg wires
+// taken out (`withoutSameSideLegs`) and keeps only the problems that are
+// still there. A supply and ground on the two legs, for instance, is the
+// same-side button's mistake rather than a bare short; a separate short or
+// overload elsewhere on those nets is still reported.
 
 import { pick } from "../../i18n/lang";
 import { switchSameSideMessages } from "../../i18n/checks/switchSameSide";
+import type { Design } from "../../design/types";
 import type { PinDef } from "../../parts/types";
 import { pinKey } from "../nets";
 import type { Net } from "../nets";
@@ -74,9 +76,23 @@ const netsOf = (nets: Net[], s: SameSide): Net[] =>
     ),
   );
 
-/** Ids of the wires on nets that run through a same-side switch's wired legs. */
-export function sameSideWires(ctx: RuleContext): Set<string> {
-  return new Set(
-    sameSide(ctx).flatMap((s) => netsOf(ctx.nets, s).flatMap((n) => n.wireIds)),
+/**
+ * The design with every wire on the contact pins of these parts taken out:
+ * what the rest of the design would raise if the same-side switch weren't
+ * there joining its nets.
+ */
+export function withoutSameSideLegs(ctx: RuleContext, parts: string[]): Design {
+  const legs = new Set(
+    parts.flatMap((part) =>
+      pinsOfPart(ctx, part)
+        .filter((d) => d.kind === "contact")
+        .map((d) => pinKey({ part, pin: d.id })),
+    ),
   );
+  return {
+    ...ctx.design,
+    wires: ctx.design.wires.filter(
+      (w) => !legs.has(pinKey(w.a)) && !legs.has(pinKey(w.b)),
+    ),
+  };
 }

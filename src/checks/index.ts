@@ -10,12 +10,12 @@ import { pinCapability } from "./rules/pinCapability";
 import { plugFit } from "./rules/plugFit";
 import { powerWrongPlace } from "./rules/powerWrongPlace";
 import { shortRuntime } from "./rules/shortRuntime";
-import { sameSideWires, switchSameSide } from "./rules/switchSameSide";
+import { switchSameSide, withoutSameSideLegs } from "./rules/switchSameSide";
 import { tooMuchCurrent } from "./rules/tooMuchCurrent";
 import { unfinished } from "./rules/unfinished";
 import { voltageMismatch } from "./rules/voltageMismatch";
 import { RULE_ORDER } from "./types";
-import type { Rule, Warning } from "./types";
+import type { Rule, RuleContext, Warning } from "./types";
 
 export type { Rule, RuleContext, RuleId, Warning } from "./types";
 
@@ -42,21 +42,41 @@ const rank = (w: Warning) => RULE_ORDER.indexOf(w.rule);
  * is the same in every language.
  */
 export function runChecks(d: Design, lang: Lang = "en"): Warning[] {
-  const nets = buildNets(d);
-  const ctx = { design: d, nets, power: analyzePower(d, nets), lang };
-  // A net through a same-side switch is that switch's mistake: rule 11 is the
-  // one problem there (one mistake, one warning).
-  const sameSide = sameSideWires(ctx);
-  const found = RULES.flatMap((rule) => rule(ctx)).filter(
-    (w) =>
-      w.rule === "switch-same-side" ||
-      w.severity === "todo" ||
-      !w.wires.some((id) => sameSide.has(id)),
+  const ctx = contextOf(d, lang);
+  const found = preEmpt(
+    ctx,
+    RULES.flatMap((rule) => rule(ctx)),
   );
   return found.sort(
     (a, b) =>
       Number(a.severity === "todo") - Number(b.severity === "todo") ||
       rank(a) - rank(b) ||
       (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+}
+
+function contextOf(d: Design, lang: Lang): RuleContext {
+  const nets = buildNets(d);
+  return { design: d, nets, power: analyzePower(d, nets), lang };
+}
+
+/**
+ * A same-side switch's warning stands in for the problems the switch causes
+ * (one mistake, one warning): run the rules again with its leg wires taken
+ * out and keep only the problems that are still there. Rule 11 itself and
+ * todos always stay. Only runs when rule 11 fired.
+ */
+function preEmpt(ctx: RuleContext, found: Warning[]): Warning[] {
+  const flagged = found
+    .filter((w) => w.rule === "switch-same-side")
+    .flatMap((w) => w.parts);
+  if (!flagged.length) return found;
+  const without = contextOf(withoutSameSideLegs(ctx, flagged), ctx.lang);
+  const still = new Set(
+    RULES.flatMap((rule) => rule(without)).map((w) => w.id),
+  );
+  return found.filter(
+    (w) =>
+      w.rule === "switch-same-side" || w.severity === "todo" || still.has(w.id),
   );
 }
