@@ -173,29 +173,29 @@ function zhKind(w: PinWant): string {
   }
 }
 
-const zhWires = (w: PinWant) => (w.many ? "这些导线" : "这根导线");
+const zhWires = (w: PinWant) => (w.many ? "这些导线" : "这条导线");
 
 const zh: PinCapabilityMessages = {
   move: (want, labels, more) =>
     cn`把${zhWires(want)}改接到${zhKind(want)}${more ? "，例如" : "："}${zhs.list(labels, "or")}。`,
   moveNone: (want, board) =>
     cn`把${zhWires(want)}改接到${zhKind(want)}。${board}上的这类引脚都已占用，请先空出一个。`,
-  moveTo: (label) => cn`把这根导线改接到${label}。`,
-  removeWire: "删除这根导线。",
+  moveTo: (label) => cn`把这条导线改接到${label}。`,
+  removeWire: "删除这条导线。",
   i2cFix: (steps, board) => cn`连接${zhs.list(steps)}（${board}的 I²C 引脚）。`,
   noI2c: (board) => cn`${board}没有固定的 I²C 引脚，请换一块有固定 I²C 引脚的主板。`,
 
   jumperWhat: (input, driver, en) => cn`${input}连接到了${driver}，但${en}的跳线帽还插着。`,
   jumperWhy: (en, driver) => cn`跳线帽把${en}接到了 5V，所以${driver}输出低电平时会和它冲突。`,
   jumperFix: (en, setting, driver) =>
-    cn`拔掉${en}的跳线帽（在元件设置中关闭“${setting ?? partText("zh", "l298n").setting("enJumpers").label}”），改由${driver}控制速度；或者删除这根导线。`,
+    cn`拔掉${en}的跳线帽（在元件设置中关闭“${setting ?? partText("zh", "l298n").setting("enJumpers").label}”），改由${driver}控制速度；或者删除这条导线。`,
 
   switchedWhat: (label, board, setting, current) =>
     cn`“${setting}”设为“${current}”时，${zhs.possessive(board, label)}没有接通。`,
   switchedWhy: (board, other) =>
     cn`这个引脚上的信号到不了${board}，所以${other ?? "接在它上面的元件"}无法与它通信。`,
   switchedFix: (setting, enable, jumper) =>
-    cn`在元件设置中把“${setting}”改为“${enable}”，并相应地${jumper ? "移动跳线帽" : "拨动开关"}；或者删除这根导线。`,
+    cn`在元件设置中把“${setting}”改为“${enable}”，并相应地${jumper ? "移动跳线帽" : "拨动开关"}；或者删除这条导线。`,
 
   reservedWhat: (label, board) =>
     cn`${zhs.possessive(board, label)}由主板自己使用（例如闪存或复位），不要把元件连接到它上面。`,

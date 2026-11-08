@@ -190,7 +190,7 @@ describe("portTypeLabel", () => {
 describe("接口 for a socket, 连接器 for a cable end", () => {
   // Every use of 连接器 in Chinese part text is the plug on a cable or ribbon
   // end, or on a module's attached lead. Anything else is a socket: 接口.
-  const ALLOWED_IN_TEXT = ["FAKRA（C 码）连接器", "ZH1.5 连接器"];
+  const ALLOWED_IN_TEXT = ["FAKRA（C 型）连接器", "ZH1.5 连接器"];
   const ALLOWED_PORT_LABELS = ["摄像头连接器"]; // the camera modules' attached ribbon
 
   it("uses 连接器 only for cable-end plugs", () => {

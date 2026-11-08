@@ -99,7 +99,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "rdk-x3-module": {
     description:
-      "D-Robotics RDK X3 Module（Sunrise 3 芯片），装在它的官方载板 RDK X3 MD Carrier Board 上，带载板的 40 针排针、12 V DC 输入（12 V、2 A 电源适配器）和三个摄像头接口：CAM0 和 CAM2（15 针）以及 CAM1（24 针）。排针的 GPIO 引脚默认为 3.3 V，插上电平跳线帽并使用 1.8 V 启动固件时为 1.8 V，都不耐受 5 V。价格为 2GB、32GB eMMC 无线版模组（RDK X3 MD 102032）含载板。",
+      "D-Robotics RDK X3 Module（Sunrise 3 芯片），装在它的官方载板 RDK X3 MD Carrier Board 上，带载板的 40 针排针、12 V DC 输入（12 V、2 A 电源适配器）和三个摄像头接口：CAM0 和 CAM2（15 针）以及 CAM1（24 针）。排针的 GPIO 引脚默认为 3.3 V，插上电平跳线帽并使用 1.8 V 启动固件时为 1.8 V，都不耐受 5 V。价格为 2GB、32GB eMMC 无线版模组（RDK X3 MD 102032），含载板。",
     settings: {
       io: {
         label: "排针逻辑电平",
@@ -276,7 +276,7 @@ export const PARTS_ZH: Record<string, PartZh> = {
   },
   "realsense-d457": {
     description:
-      "Intel RealSense Depth Camera D457：IP65 主动双目深度摄像头，带一个 RGB 摄像头，通过一根带蓝色 FAKRA（C 码）连接器的 GMSL2 同轴线传输数据流，并从这根线取得 12 V 电源。附带一根 1 m 的 GMSL 线缆。D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 接口，这个接口是 mini-FAKRA：用 Seeed Mini-Fakra 4-in-1 Cable（第三方产品，需另购）最多可以把四台 D457 接到它上面。D-Robotics 要求使用它推荐的线缆，而这根线缆不在它的推荐列表里。",
+      "Intel RealSense Depth Camera D457：IP65 主动双目深度摄像头，带一个 RGB 摄像头，通过一根带蓝色 FAKRA（C 型）连接器的 GMSL2 同轴线传输数据流，并从这根线取得 12 V 电源。附带一根 1 m 的 GMSL 线缆。D-Robotics 列出它可用于 RDK S100 Camera Expansion Board 的 GMSL 接口，这个接口是 mini-FAKRA：用 Seeed Mini-Fakra 4-in-1 Cable（第三方产品，需另购）最多可以把四台 D457 接到它上面。D-Robotics 要求使用它推荐的线缆，而这根线缆不在它的推荐列表里。",
     ports: { gmsl: "GMSL（FAKRA）" },
   },
   "ld19-lidar": {

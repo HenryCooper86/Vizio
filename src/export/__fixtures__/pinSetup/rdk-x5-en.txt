@@ -1,4 +1,4 @@
-# Design: Untitled robot
+# Design: Test robot
 # Board: RDK X5
 # Made by Vizio from your wiring. Check each pin against your board before running.
 # This design still has 1 to finish. Finish it first.
@@ -6,6 +6,9 @@
 import Hobot.GPIO as GPIO
 
 RELAY_MODULE_5V_1CH_IN = 11  # 5 V relay module (1 channel) · IN
+SSD1306_OLED_I2C_SCL = 5  # SSD1306 OLED display (0.96 inch) · SCL
+SSD1306_OLED_I2C_SDA = 3  # SSD1306 OLED display (0.96 inch) · SDA
+# I2C: SDA and SCL are on the board's I2C5 controller; run `ls /dev/i2c*` to find its bus number
 
 GPIO.setmode(GPIO.BOARD)
 GPIO.setup(RELAY_MODULE_5V_1CH_IN, GPIO.OUT)

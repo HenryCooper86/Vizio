@@ -1,12 +1,14 @@
-import { X } from "lucide-react";
+import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { errorText } from "../i18n/errors";
 import { useLang, useUi } from "../i18n/LangProvider";
+import { tutorialMessages } from "../i18n/tutorial";
 import type { TutorialView } from "../tutorial/useTutorial";
 import {
   boxOf,
   DOCK_AT,
+  framePins,
   htmlTarget,
   inside,
   placeBeside,
@@ -30,8 +32,15 @@ type Props = {
   libraryShown: boolean;
   /** Fits the diagram to the design; used when a step's pins are off-screen. */
   onFit(): void;
-  /** Moves the diagram's view; used to bring a step's pins out from under the docked card. */
-  onPan(dx: number, dy: number): void;
+  /**
+   * Frames a step's pins above the docked card: zooms by `factor` about `about`
+   * (a point in the window), then pans by (dx, dy) screen pixels.
+   */
+  onFrame(dx: number, dy: number, factor: number, about: { x: number; y: number }): void;
+  /** The diagram's zoom now, so framing keeps above the lowest zoom a tap can pick at. */
+  zoom?: number;
+  /** How many times the maker has panned or zoomed the diagram by hand; once it changes, framing stops for the step. */
+  userMoves?: number;
 };
 
 type Place = {
@@ -45,6 +54,10 @@ type Place = {
   dockLeft: number | null;
   /** Docked over a drawer too wide to leave room: the card goes behind it. */
   behind: boolean;
+  /** Docked on a short screen: the step's text can fold away. */
+  short: boolean;
+  /** A tapped wire waits for its other pin: the hint strip along the diagram's top says what to do. */
+  waiting: boolean;
 };
 const NONE: Place = {
   ring: null,
@@ -54,8 +67,16 @@ const NONE: Place = {
   dockMax: null,
   dockLeft: null,
   behind: false,
+  short: false,
+  waiting: false,
 };
 const DOCK_GUTTER = 16;
+/** Below this viewport height a docked card is compact: wiring steps after the first fold their text away. */
+const SHORT_BELOW = 760;
+/** Room kept clear around a framed pin, for a fingertip. */
+const FINGER = 24;
+/** The overlays along the diagram's top: a framed pin keeps below them. */
+const TOP_COVERS = ".diagram .warn-badge, .diagram .wire-hint";
 const DOCK_MIN_WIDTH = 240;
 const samePlace = (a: Place, b: Place) =>
   sameBox(a.ring, b.ring) &&
@@ -64,6 +85,8 @@ const samePlace = (a: Place, b: Place) =>
   a.dockMax === b.dockMax &&
   a.dockLeft === b.dockLeft &&
   a.behind === b.behind &&
+  a.short === b.short &&
+  a.waiting === b.waiting &&
   a.pos?.left === b.pos?.left &&
   a.pos?.top === b.pos?.top;
 const FALLBACK = { w: 320, h: 180 };
@@ -87,6 +110,9 @@ export function TutorialCard(p: Props) {
   const running = p.view.kind === "running" ? p.view : null;
   const step = running?.state.step ?? null;
   const title = running?.copy.title ?? "";
+
+  // On a short screen the maker can fold a step's text away (or open it); the choice lasts for the step.
+  const [fold, setFold] = useState<{ step: string; open: boolean } | null>(null);
 
   // The one polite live region says the title when the step changes.
   const [announce, setAnnounce] = useState("");
@@ -136,8 +162,25 @@ export function TutorialCard(p: Props) {
       clearInterval(poll);
     };
   }, [assistantOpen]);
+  // The wire hint strip comes and goes along the diagram's top with no render of
+  // the app: measure again when the diagram's overlays change, so framing keeps
+  // the pins clear of it. Only while a step points at pins.
+  const pinStep = !!running?.state.targets.some((t) => t.kind === "pin");
+  useEffect(() => {
+    const view = pinStep ? document.querySelector(".diagram-view") : null;
+    if (!view || typeof MutationObserver === "undefined") return;
+    const mo = new MutationObserver(() => setTick((t) => t + 1));
+    mo.observe(view, { childList: true, attributes: true, subtree: true, attributeFilter: ["data-waiting"] });
+    return () => mo.disconnect();
+  }, [pinStep]);
   const fitted = useRef<string | null>(null);
-  const revealed = useRef<string | null>(null);
+  // The last framing done (step, pins and free area), so it re-runs only when one changes.
+  const framedKey = useRef<string | null>(null);
+  // The step the maker moved the diagram in by hand: no more framing in it.
+  const manual = useRef<string | null>(null);
+  const seenMoves = useRef<number | null>(null);
+  // The pins the last framing brought into view ("part:pin", space-separated).
+  const [framed, setFramed] = useState("");
   const scrolled = useRef<string | null>(null);
   useLayoutEffect(() => {
     let next = NONE;
@@ -169,8 +212,9 @@ export function TutorialCard(p: Props) {
       const sheetOpen = !!sheet;
       // At the screen's bottom the card must not climb over the sheet: cap it to the room
       // below the sheet (never under 120 px, and it scrolls).
+      // Docked, a card never takes more than 40% of the screen either.
       const dockMax = sheet
-        ? Math.max(120, Math.round(vh - sheet.getBoundingClientRect().bottom))
+        ? Math.min(Math.round(vh * 0.4), Math.max(120, Math.round(vh - sheet.getBoundingClientRect().bottom)))
         : null;
       const dockBottom =
         docked && bottom && !sheetOpen
@@ -227,39 +271,83 @@ export function TutorialCard(p: Props) {
       }
       // Docked, a panel that covers the screen hides the card too; it waits behind it.
       if (docked && panelEl) behind = true;
-      next = { ring, pos, docked, dockBottom, dockMax, dockLeft, behind };
+      const short = docked && vh < SHORT_BELOW;
+      const waiting = !!document.querySelector(".diagram-view > .wire-hint[data-waiting]");
+      next = { ring, pos, docked, dockBottom, dockMax, dockLeft, behind, short, waiting };
+      const step = running.state.step;
+      // The maker panned or zoomed by hand: leave the view to them for the rest of the step.
+      const moves = p.userMoves ?? 0;
+      if (seenMoves.current !== null && seenMoves.current !== moves) manual.current = step;
+      seenMoves.current = moves;
       // A pin step starts: bring far-off pins into view once. Fitting adds no undo step.
-      if (pinEls.length > 0 && fitted.current !== running.state.step) {
+      let fitting = false;
+      if (pinEls.length > 0 && fitted.current !== step) {
         if (pinEls.every(Boolean) && areaBox) {
-          fitted.current = running.state.step;
-          if (pinBoxes.some((b) => !inside(b, areaBox))) p.onFit();
+          fitted.current = step;
+          if (pinBoxes.some((b) => !inside(b, areaBox))) {
+            p.onFit();
+            fitting = true;
+            // The pins move once the diagram draws the fit: measure again then.
+            setTimeout(() => setTick((t) => t + 1), 0);
+          }
         }
       } else if (pinEls.length === 0) fitted.current = null;
       // Docked, the card covers the bottom of the diagram: a pin under it is as
-      // hidden as one off-screen. Once per step, once the pins are on screen,
-      // move the view up so they sit above the card (keeping them in the diagram).
+      // hidden as one off-screen. Frame the pins in the diagram above the card
+      // (and clear of the overlays along the diagram's top and the selection
+      // sheet), zooming out if they need it. It runs again when that free area
+      // changes (the card grows or shrinks, the screen's height changes), but
+      // never after the maker has moved the view by hand in this step.
       const cardBox = docked && ref.current ? boxOf(ref.current) : null;
       if (
         cardBox &&
         areaBox &&
+        !panelEl &&
+        !fitting &&
         pinBoxes.length > 0 &&
         pinEls.every(Boolean) &&
-        pinBoxes.every((b) => inside(b, areaBox)) &&
-        revealed.current !== running.state.step
+        manual.current !== step
       ) {
-        revealed.current = running.state.step;
-        const lowest = Math.max(...pinBoxes.map((b) => b.top + b.height));
-        const highest = Math.min(...pinBoxes.map((b) => b.top));
-        const room = cardBox.top - DOCK_GUTTER;
-        if (lowest > room) {
-          // Up by enough to clear the card, but never past the diagram's top.
-          const dy = Math.max(room - lowest, areaBox.top + DOCK_GUTTER - highest);
-          if (dy < 0) p.onPan(0, dy);
+        const coverTop = Math.max(
+          areaBox.top,
+          ...[...document.querySelectorAll(TOP_COVERS)].map((e) => {
+            const b = boxOf(e);
+            return b.height > 0 ? b.top + b.height : areaBox.top;
+          }),
+        );
+        const sheetEl = document.querySelector(".diagram .selection-card");
+        const sheetBox = sheetEl ? boxOf(sheetEl) : null;
+        const coverBottom = Math.min(
+          areaBox.top + areaBox.height,
+          cardBox.top,
+          sheetBox && sheetBox.height > 0 ? sheetBox.top : Infinity,
+        );
+        const free = {
+          left: areaBox.left + DOCK_GUTTER,
+          top: coverTop + DOCK_GUTTER,
+          width: areaBox.width - 2 * DOCK_GUTTER,
+          height: coverBottom - DOCK_GUTTER - (coverTop + DOCK_GUTTER),
+        };
+        const keys = targets.flatMap((t) => (t.kind === "pin" ? [`${t.ref.part}:${t.ref.pin}`] : []));
+        const key = [step, keys.join(" "), vh, ...[free.left, free.top, free.width, free.height].map(Math.round)].join("|");
+        if (framedKey.current !== key && free.width > 0 && free.height > 0) {
+          framedKey.current = key;
+          const padded = pinBoxes.map((b) => ({
+            left: b.left - FINGER,
+            top: b.top - FINGER,
+            width: b.width + 2 * FINGER,
+            height: b.height + 2 * FINGER,
+          }));
+          const r = framePins(padded, free, p.zoom ?? 1);
+          if (r.dx !== 0 || r.dy !== 0 || r.factor !== 1)
+            p.onFrame(r.dx, r.dy, r.factor, { x: free.left + free.width / 2, y: free.top + free.height / 2 });
+          setFramed(keys.slice(0, r.framed).join(" "));
         }
-      } else if (pinEls.length === 0) revealed.current = null;
+      } else if (pinEls.length === 0) framedKey.current = null;
     } else {
       fitted.current = null;
-      revealed.current = null;
+      framedKey.current = null;
+      manual.current = null;
     }
     setPlace((cur) => (samePlace(cur, next) ? cur : next));
   });
@@ -303,14 +391,26 @@ export function TutorialCard(p: Props) {
     );
   }
   const { state, copy, error } = p.view;
+  const tt = tutorialMessages[lang];
+  // Compact (docked on a short screen): wiring steps after the first open folded,
+  // to the step line, the title, the fold button and Skip. Every other step opens.
+  // The first wiring step folds too once a tapped wire waits for its other pin:
+  // the maker has read it, the hint strip says what to do, and the pins need the room.
+  // A fold or unfold by the maker wins for the rest of the step.
+  const compact = place.short;
+  const open =
+    !compact ||
+    (fold?.step === state.step
+      ? fold.open
+      : !(state.kind === "wire" && (!state.firstWire || place.waiting)));
   const style: CSSProperties | undefined = place.docked
-    ? place.dockBottom > 0 || place.dockLeft !== null || place.dockMax !== null
-      ? {
-          ...(place.dockBottom > 0 ? { bottom: place.dockBottom } : {}),
-          ...(place.dockMax !== null ? { maxHeight: place.dockMax, overflowY: "auto" as const } : {}),
-          ...(place.dockLeft !== null ? { left: place.dockLeft } : {}),
-        }
-      : undefined
+    ? {
+        ...(place.dockBottom > 0 ? { bottom: place.dockBottom } : {}),
+        // Capped at 40% of the screen (less over an open selection sheet); it scrolls.
+        maxHeight: place.dockMax ?? "40vh",
+        overflowY: "auto" as const,
+        ...(place.dockLeft !== null ? { left: place.dockLeft } : {}),
+      }
     : place.pos
       ? {
           left: place.pos.left,
@@ -337,11 +437,12 @@ export function TutorialCard(p: Props) {
       )}
       <section
         ref={ref}
-        className={`tutorial-card${place.docked ? " is-docked" : ""}${place.behind ? " is-behind" : ""}`}
+        className={`tutorial-card${place.docked ? " is-docked" : ""}${compact && !open ? " is-folded" : ""}${place.behind ? " is-behind" : ""}`}
         style={style}
         role="region"
         aria-label={t.region}
         tabIndex={-1}
+        data-framed={framed || undefined}
       >
         <p
           className="sr-only"
@@ -351,36 +452,65 @@ export function TutorialCard(p: Props) {
         >
           {announce}
         </p>
-        {state.number !== null && (
-          <p className="tutorial-step">
-            {t.step(state.number, state.total)}
-          </p>
+        {compact ? (
+          <div className="tutorial-head">
+            {state.number !== null && (
+              <p className="tutorial-step">
+                {t.step(state.number, state.total)}
+              </p>
+            )}
+            <h2 className="tutorial-title">{copy.title}</h2>
+            <button
+              type="button"
+              className="icon-btn tutorial-fold"
+              aria-expanded={open}
+              aria-label={open ? tt.hideStep : tt.showStep}
+              onClick={() => setFold({ step: state.step, open: !open })}
+            >
+              {open ? <ChevronUp aria-hidden size={16} /> : <ChevronDown aria-hidden size={16} />}
+            </button>
+            {!open && state.kind !== "done" && (
+              <button type="button" className="tutorial-skip" onClick={p.onSkip}>
+                {t.skip}
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {state.number !== null && (
+              <p className="tutorial-step">
+                {t.step(state.number, state.total)}
+              </p>
+            )}
+            <h2 className="tutorial-title">{copy.title}</h2>
+          </>
         )}
-        <h2 className="tutorial-title">{copy.title}</h2>
-        <p className="tutorial-body">{copy.body}</p>
-        {copy.hint && <p className="tutorial-hint">{copy.hint}</p>}
+        {open && <p className="tutorial-body">{copy.body}</p>}
+        {open && copy.hint && <p className="tutorial-hint">{copy.hint}</p>}
         {error && (
           <p className="tutorial-error" role="alert">
             {error}
           </p>
         )}
-        <div className="tutorial-actions">
-          {state.kind === "panel" && (
-            <button type="button" className="icon-btn" onClick={p.onNext}>
-              {t.next}
-            </button>
-          )}
-          {state.kind === "done" && (
-            <button type="button" className="icon-btn" onClick={p.onFinish}>
-              {t.finish}
-            </button>
-          )}
-          {state.kind !== "done" && (
-            <button type="button" className="tutorial-skip" onClick={p.onSkip}>
-              {t.skip}
-            </button>
-          )}
-        </div>
+        {open && (
+          <div className="tutorial-actions">
+            {state.kind === "panel" && (
+              <button type="button" className="icon-btn" onClick={p.onNext}>
+                {t.next}
+              </button>
+            )}
+            {state.kind === "done" && (
+              <button type="button" className="icon-btn" onClick={p.onFinish}>
+                {t.finish}
+              </button>
+            )}
+            {state.kind !== "done" && (
+              <button type="button" className="tutorial-skip" onClick={p.onSkip}>
+                {t.skip}
+              </button>
+            )}
+          </div>
+        )}
       </section>
     </>
   );

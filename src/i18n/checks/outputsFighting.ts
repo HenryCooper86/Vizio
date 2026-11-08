@@ -29,7 +29,7 @@ const zh: OutputsFightingMessages = {
   why: "当一个把导线拉高、另一个把它拉低时，信号就无法读取，元件也可能损坏。",
   moveFix: (moved, free, board) =>
     cn`让每个输出各用一个主板引脚：把${moved}改接到${zhs.possessive(board, free)}。`,
-  fix: "让每个输出各用一个主板引脚，这样每根导线只由一个元件驱动。",
+  fix: "让每个输出各用一个主板引脚，这样每条导线只由一个元件驱动。",
 };
 
 export const outputsFightingMessages: Record<Lang, OutputsFightingMessages> = { en, zh };

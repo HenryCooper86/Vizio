@@ -227,15 +227,15 @@ function zhUnhook(items: Unhook[]): string {
 
 const zh: PowerWrongPlaceMessages = {
   movePin: (from, to, min, max) =>
-    cn`把这根导线从${from}改接到${to}，它可接受${zhs.range(min, max)}。`,
+    cn`把这条导线从${from}改接到${to}，它可接受${zhs.range(min, max)}。`,
   buck: (buck, target, source, input, output, victim) =>
     cn`在它们之间加上${buck}，并设为 ${volts(target)} V：${source} → ${input}，${output} → ${victim}。`,
-  moveTo: (supply, v) => cn`把这根导线改接到${supply}，它提供${zhs.v(v)}。`,
+  moveTo: (supply, v) => cn`把这条导线改接到${supply}，它提供${zhs.v(v)}。`,
   useBatteries: (names) => cn`改用${zhs.list(names, "or")}。`,
   useSupply: (min, max) => cn`改用${zhs.range(min, max)}的电源。`,
   shortWhat: (source, ground) => cn`${source}直接连接到了${ground}，也就是 GND（地）。`,
   shortWhy: "这会造成短路：电池或稳压器可能过热，LiPo 电池甚至可能起火。",
-  shortFix: "去掉这根导线：电源只能经过元件的 VCC → GND 才能到达 GND（地）。",
+  shortFix: "删除这条导线：电源只能经过元件的 VCC → GND 才能到达 GND（地）。",
   signalWhat(source, signals, kind) {
     const plural = signals.length > 1;
     const kindText = kind.reserved
@@ -251,10 +251,14 @@ const zh: PowerWrongPlaceMessages = {
   },
   signalWhy: (reserved, plural, parts) =>
     cn`${reserved ? (plural ? "这些引脚" : "这个引脚") : "信号引脚"}不是用来传输电源的，在这里接电源可能会损坏${zhs.list(parts)}。`,
-  signalFix: (pin) => cn`把这根导线从${pin}上取下：电源只能接电源引脚，绝不能接信号引脚。`,
+  signalFix: (pin) => cn`把这条导线从${pin}上取下：电源只能接电源引脚，绝不能接信号引脚。`,
   highWhat(source, upTo, high, victims, limit) {
     const limitText =
-      victims.length > 1 || !limit ? "它们承受不了这么高的电压" : cn`它最多只能承受${zhs.v(limit)}`;
+      victims.length > 1
+        ? "它们承受不了这么高的电压"
+        : limit
+          ? cn`它最多只能承受${zhs.v(limit)}`
+          : "它承受不了这么高的电压";
     return cn`${source}（${upTo ? "最高" : ""}${zhs.v(high)}）连接到了${zhs.list(victims)}，${limitText}。`;
   },
   highWhy: (may, parts) => cn`过高的电压${may ? "可能会" : "会"}永久损坏${zhs.list(parts)}。`,

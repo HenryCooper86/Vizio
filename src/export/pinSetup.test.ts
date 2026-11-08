@@ -15,6 +15,7 @@ const CODE_WORDS = [
   "Wire", "begin", "Serial", "SoftwareSerial", "Serial1", "Serial2", "SERIAL_8N1", "analogRead",
   "machine", "UART", "ls", "dev", "tty", "Pin", "Hobot", "gpiozero", "INPUT_PULLUP",
   "rxPin", "txPin", "sda", "scl", "bus", "baud", "tx", "rx",
+  "raspi-config", "i2c_arm", "smbus2", "SMBus",
 ];
 
 function carBoard(lang: Lang = "en") {
@@ -35,21 +36,40 @@ function pico(lang: Lang = "en") {
   b.wire([board, "pin38"], [oled, "gnd"]);
   return { d: { ...b.design, name: NAME[lang] }, board };
 }
-function pi5() {
+function pi5(lang: Lang = "en") {
   const b = builder();
   const board = b.add("raspberry-pi-5");
   const s = b.add("hc-sr04");
+  const oled = b.add("ssd1306-oled-i2c");
   b.wire([board, "pin11"], [s, "trig"]);
   b.wire([board, "pin13"], [s, "echo"]);
   b.wire([board, "pin2"], [s, "vcc"]);
   b.wire([board, "pin6"], [s, "gnd"]);
-  return { d: b.design, board };
+  b.wire([board, "pin3"], [oled, "sda"]);
+  b.wire([board, "pin5"], [oled, "scl"]);
+  b.wire([board, "pin1"], [oled, "vcc"]);
+  b.wire([board, "pin9"], [oled, "gnd"]);
+  return { d: { ...b.design, name: NAME[lang] }, board };
 }
-function rdk() {
+function rdk(lang: Lang = "en") {
   const b = builder();
   const board = b.add("rdk-x5");
   const r = b.add("relay-module-5v-1ch");
+  const oled = b.add("ssd1306-oled-i2c");
   b.wire([board, "pin11"], [r, "in"]);
+  b.wire([board, "pin3"], [oled, "sda"]);
+  b.wire([board, "pin5"], [oled, "scl"]);
+  b.wire([board, "pin1"], [oled, "vcc"]);
+  b.wire([board, "pin9"], [oled, "gnd"]);
+  return { d: { ...b.design, name: NAME[lang] }, board };
+}
+/** A board with an OLED's SDA and SCL on the given pin ids (null: not wired). */
+function oledOn(type: string, sda: string | null, scl: string | null, settings?: Record<string, string>) {
+  const b = builder();
+  const board = b.add(type, settings);
+  const o = b.add("ssd1306-oled-i2c");
+  if (sda) b.wire([board, sda], [o, "sda"]);
+  if (scl) b.wire([board, scl], [o, "scl"]);
   return { d: b.design, board };
 }
 function esp(lang: Lang = "en") {
@@ -66,8 +86,10 @@ const CASES: [string, () => { d: ReturnType<typeof builder>["design"]; board: st
   ["car-zh", () => carBoard("zh"), "zh"],
   ["pico-en", () => pico("en"), "en"],
   ["pico-zh", () => pico("zh"), "zh"],
-  ["pi5-en", pi5, "en"],
-  ["rdk-x5-en", rdk, "en"],
+  ["pi5-en", () => pi5("en"), "en"],
+  ["pi5-zh", () => pi5("zh"), "zh"],
+  ["rdk-x5-en", () => rdk("en"), "en"],
+  ["rdk-x5-zh", () => rdk("zh"), "zh"],
   ["esp32-en", () => esp("en"), "en"],
   ["esp32-zh", () => esp("zh"), "zh"],
 ];
@@ -355,23 +377,116 @@ describe("arduino structure", () => {
 });
 
 describe("bus comments", () => {
-  it("Pico: check which bus", () => {
-    const { d, board } = pico();
-    expect(pinSetup(d, board, "en")!.code).toContain("check which I2C bus (0 or 1)");
+  const code = (x: { d: ReturnType<typeof builder>["design"]; board: string }, lang: Lang = "en") =>
+    pinSetup(x.d, x.board, lang)!.code;
+  it("Pico GP4/GP5: a real I2C(0, ...) line, I2C imported", () => {
+    for (const lang of ["en", "zh"] as Lang[]) {
+      const c = code(pico(lang), lang);
+      expect(c).toContain("from machine import I2C, Pin\n");
+      expect(c).toContain("\ni2c = I2C(0, sda=Pin(SSD1306_OLED_I2C_SDA), scl=Pin(SSD1306_OLED_I2C_SCL))\n");
+      expect(c).not.toContain("machine.I2C(bus");
+    }
   });
-  it("Pi 5 and RDK: ls /dev/i2c*", () => {
+  it("Pico on pins outside the map: today's check-which-bus comment, no I2C line", () => {
+    const c = code(oledOn("pi-pico-2", "pin9", "pin10"));
+    expect(c).toContain("check which I2C bus (0 or 1)");
+    expect(c).toContain("from machine import Pin\n");
+    expect(c).not.toContain("i2c = I2C(");
+  });
+  it("Pi 5 GPIO2/GPIO3: I2C bus 1, /dev/i2c-1 and SMBus(1)", () => {
+    const en = code(oledOn("raspberry-pi-5", "pin3", "pin5"));
+    expect(en).toContain(
+      "# I2C: SDA and SCL are on I2C bus 1 (i2c_arm). Turn on I2C in raspi-config; the device is /dev/i2c-1. gpiozero has no I2C: use smbus2, e.g. SMBus(1)",
+    );
+    expect(en).not.toContain("ls /dev/i2c*");
+    const zh = code(oledOn("raspberry-pi-5", "pin3", "pin5"), "zh");
+    expect(zh).toContain(
+      "# I2C：SDA 和 SCL 在 I2C 总线 1（i2c_arm）上。请在 raspi-config 里打开 I2C；设备是 /dev/i2c-1。gpiozero 没有 I2C 功能：请使用 smbus2，例如 SMBus(1)",
+    );
+  });
+  it("Pi 5 with SDA and SCL crossed: no bus line, the lookup comment instead", () => {
+    const x = oledOn("raspberry-pi-5", "pin5", "pin3");
+    const en = code(x);
+    expect(en).toContain("# I2C: run `ls /dev/i2c*` to find the bus\n");
+    expect(en).not.toContain("bus 1");
+    expect(en).not.toContain("SMBus");
+    const zh = code(x, "zh");
+    expect(zh).toContain("# I2C：运行 `ls /dev/i2c*` 查找总线");
+    expect(zh).not.toContain("总线 1");
+    expect(zh).not.toContain("SMBus");
+  });
+  it("RDK X5 with two OLEDs on 3/5 and 27/28: no controller is named for either pair", () => {
     const b = builder();
-    const board = b.add("raspberry-pi-5");
-    const o = b.add("ssd1306-oled-i2c");
-    b.wire([board, "pin3"], [o, "sda"]);
-    b.wire([board, "pin5"], [o, "scl"]);
-    expect(pinSetup(b.design, board, "en")!.code).toContain("ls /dev/i2c*");
-    const r = builder();
-    const x5 = r.add("rdk-x5");
-    const o2 = r.add("ssd1306-oled-i2c");
-    r.wire([x5, "pin3"], [o2, "sda"]);
-    r.wire([x5, "pin5"], [o2, "scl"]);
-    expect(pinSetup(r.design, x5, "en")!.code).toContain("ls /dev/i2c*");
+    const board = b.add("rdk-x5");
+    const o1 = b.add("ssd1306-oled-i2c");
+    const o2 = b.add("ssd1306-oled-i2c");
+    b.wire([board, "pin3"], [o1, "sda"]);
+    b.wire([board, "pin5"], [o1, "scl"]);
+    b.wire([board, "pin27"], [o2, "sda"]);
+    b.wire([board, "pin28"], [o2, "scl"]);
+    const c = pinSetup(b.design, board, "en")!.code;
+    // Two SDA lines and two SCL lines: no single pair to name, so the generic lookup comment.
+    expect(c).toContain("# I2C: run `ls /dev/i2c*` to find the bus\n");
+    expect(c).not.toMatch(/I2C[0-9]/);
+    expect(c).not.toContain("controller");
+  });
+  it("RDK: names the controller and keeps ls /dev/i2c*", () => {
+    const cases: [string, string, string, string][] = [
+      ["rdk-x3", "pin3", "pin5", "I2C0"],
+      ["rdk-x3-module", "pin3", "pin5", "I2C0"],
+      ["rdk-x5", "pin3", "pin5", "I2C5"],
+      ["rdk-x5", "pin27", "pin28", "I2C0"],
+      ["rdk-s100", "pin3", "pin5", "I2C5"],
+      ["rdk-s100", "pin27", "pin28", "I2C4"],
+    ];
+    for (const [type, sda, scl, ctl] of cases) {
+      expect(code(oledOn(type, sda, scl)), `${type} ${sda}`).toContain(
+        `# I2C: SDA and SCL are on the board's ${ctl} controller; run \`ls /dev/i2c*\` to find its bus number`,
+      );
+      expect(code(oledOn(type, sda, scl), "zh"), `${type} ${sda}`).toContain(
+        `# I2C：SDA 和 SCL 在主板的 ${ctl} 控制器上；运行 \`ls /dev/i2c*\` 查找它的总线编号`,
+      );
+    }
+  });
+  it("RDK pins outside the map: today's lookup comment", () => {
+    const c = code(oledOn("rdk-x3", "pin27", "pin28"));
+    expect(c).toContain("# I2C: run `ls /dev/i2c*` to find the bus\n");
+    expect(c).not.toContain("controller");
+  });
+  it("X5 SDA on pin 3 and SCL on pin 28: different buses, no bus line", () => {
+    const en = code(oledOn("rdk-x5", "pin3", "pin28"));
+    expect(en).toContain("# SDA is on I2C5 and SCL is on I2C0: both lines must be on the same bus.\n");
+    expect(en).not.toContain("ls /dev/i2c*");
+    const zh = code(oledOn("rdk-x5", "pin3", "pin28"), "zh");
+    expect(zh).toContain("# SDA 在 I2C5 上，SCL 在 I2C0 上：两条信号线必须在同一条总线上。\n");
+  });
+  it("only one line wired: names the missing line, no bus line", () => {
+    const x5 = code(oledOn("rdk-x5", "pin3", null));
+    expect(x5).toContain("# I2C: SCL is not wired yet: an I2C bus needs both SDA and SCL\n");
+    expect(x5).not.toContain("ls /dev/i2c*");
+    const pi = code(oledOn("pi-pico-2", null, "pin7"));
+    expect(pi).toContain("# I2C: SDA is not wired yet: an I2C bus needs both SDA and SCL\n");
+    expect(pi).not.toContain("i2c = I2C(");
+    expect(code(oledOn("rdk-x5", "pin3", null), "zh")).toContain(
+      "# I2C：SCL 还没有连接：I2C 总线需要 SDA 和 SCL 两条信号线\n",
+    );
+  });
+  it("has no stray English in the Chinese bus comments", () => {
+    for (const x of [
+      oledOn("raspberry-pi-5", "pin3", "pin5"),
+      oledOn("rdk-x5", "pin3", "pin28"),
+      oledOn("rdk-x5", "pin27", "pin28"),
+      oledOn("rdk-x5", "pin3", null),
+      oledOn("pi-pico-2", "pin9", "pin10"),
+    ]) {
+      const comments = code(x, "zh")
+        .split("\n")
+        .filter((l) => l.startsWith("# I2C") || l.startsWith("# SDA"))
+        .join("\n")
+        .replace(/\b[A-Z0-9]+(?:_[A-Z0-9]+)+\b/g, " ");
+      expect(comments).not.toBe("");
+      expect(strayEnglish(comments, [...CODE_WORDS, "Pico"])).toEqual([]);
+    }
   });
   it("Uno: Wire.begin uses A4/A5; ESP32 passes the wired pins", () => {
     const u = builder();

@@ -11,8 +11,8 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { boardLanguage, pinSetupModel } from "./pinSetupModel";
-import type { CodeLanguage, SetupPin } from "./pinSetupModel";
+import { boardLanguage, i2cBus, pinSetupModel } from "./pinSetupModel";
+import type { CodeLanguage, I2cLine, SetupPin } from "./pinSetupModel";
 import { slugOf } from "./slug";
 
 export type PinSetupResult = { code: string; filename: string; language: CodeLanguage };
@@ -150,10 +150,11 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     if (init) setupLines.push(init);
   }
 
+  const boardDef = getPart(placed.type);
+  const boardPins = boardDef ? resolvePins(boardDef, { ...defaultSettings(boardDef), ...placed.settings }) : [];
   if (model.unnumbered.length) {
     const labels = model.unnumbered.map((id) => {
-      const def = getPart(placed.type);
-      const pin = def && resolvePins(def, { ...defaultSettings(def), ...placed.settings }).find((x) => x.id === id);
+      const pin = boardPins.find((x) => x.id === id);
       return pin ? pinLabelText(lang, pin.label) : id;
     });
     constants.push(`${c} ${oneLine(t.unnumbered(labels))}`);
@@ -161,16 +162,38 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   if (!model.pins.length && !model.unnumbered.length) constants.push(`${c} ${t.nothingWired}`);
 
   // One comment per bus.
-  const names = (bus: SetupPin["bus"]) => model.pins.filter((p) => p.bus === bus).map((p) => p.name);
+  const ofBus = (bus: SetupPin["bus"]) => model.pins.filter((p) => p.bus === bus);
+  const names = (bus: SetupPin["bus"]) => ofBus(bus).map((p) => p.name);
   const sda = names("i2c-sda");
   const scl = names("i2c-scl");
   const busLines: string[] = [];
-  if (sda.length || scl.length)
-    busLines.push(t.i2c(busKind, sda.length === 1 ? sda[0] : null, scl.length === 1 ? scl[0] : null));
+  if (sda.length || scl.length) {
+    // The pin's I²C line from the board map (ruling R76), only when the board
+    // pin carries that line in the catalog too and it is the line wired there.
+    const lineOf = (p: SetupPin, want: I2cLine["line"]): I2cLine | null => {
+      const l = i2cBus(placed.type, p.number);
+      const caps = boardPins.find((x) => x.id === p.boardPin)?.caps ?? [];
+      return l && l.line === want && caps.includes(`i2c-${want}`) ? l : null;
+    };
+    const sdaLine = sda.length === 1 ? lineOf(ofBus("i2c-sda")[0], "sda") : null;
+    const sclLine = scl.length === 1 ? lineOf(ofBus("i2c-scl")[0], "scl") : null;
+    const lookup = () =>
+      t.i2c(busKind, sda.length === 1 ? sda[0] : null, scl.length === 1 ? scl[0] : null);
+    if (busKind === "avr" || busKind === "esp32") busLines.push(lookup());
+    else if (!sda.length || !scl.length) busLines.push(t.i2cMissing(sda.length ? "SCL" : "SDA"));
+    else if (!sdaLine || !sclLine) busLines.push(lookup());
+    else if (sdaLine.controller !== sclLine.controller)
+      busLines.push(t.i2cSplit(sdaLine.controller, sclLine.controller));
+    else if (language === "micropython" && sdaLine.bus !== undefined) {
+      imports.add("I2C");
+      setupLines.push(`i2c = I2C(${sdaLine.bus}, sda=Pin(${sda[0]}), scl=Pin(${scl[0]}))`);
+    } else if (language === "gpiozero" && sdaLine.bus !== undefined) busLines.push(t.i2cPi(sdaLine.bus));
+    else busLines.push(t.i2cController(sdaLine.controller));
+  }
   if (names("uart").length) busLines.push(t.uart(busKind));
 
   // Assemble.
-  if (language === "micropython") out.push("from machine import Pin", "");
+  if (language === "micropython") out.push(`from machine import ${[...new Set(["Pin", ...imports])].sort().join(", ")}`, "");
   else if (language === "gpiozero") {
     if (imports.size) out.push(`from gpiozero import ${[...imports].sort().join(", ")}`, "");
   } else if (language === "hobot") out.push("import Hobot.GPIO as GPIO", "");

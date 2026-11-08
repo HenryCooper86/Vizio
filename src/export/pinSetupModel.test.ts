@@ -5,6 +5,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, PinDef, SettingValues } from "../parts/types";
 import {
   boardLanguage,
+  i2cBus,
   NAME_CAP,
   pinNumber,
   pinSetupModel,
@@ -535,4 +536,48 @@ describe("names", () => {
     b.wire([board, "d9"], [s, "trig"]);
     expect(only(b.design, board)[0].name).toMatch(/^[A-Z][A-Z0-9_]*$/);
   });
+});
+
+describe("i2cBus", () => {
+  const table: [string, string, ReturnType<typeof i2cBus>][] = [
+    ["pi-pico-2", "4", { controller: "I2C0", line: "sda", bus: 0 }],
+    ["pi-pico-2", "5", { controller: "I2C0", line: "scl", bus: 0 }],
+    ["pi-pico-2", "6", null],
+    ["raspberry-pi-5", "2", { controller: "I2C1", line: "sda", bus: 1 }],
+    ["raspberry-pi-5", "3", { controller: "I2C1", line: "scl", bus: 1 }],
+    ["raspberry-pi-5", "4", null],
+    ["rdk-x3", "3", { controller: "I2C0", line: "sda" }],
+    ["rdk-x3", "5", { controller: "I2C0", line: "scl" }],
+    ["rdk-x3", "27", null],
+    ["rdk-x3-module", "3", { controller: "I2C0", line: "sda" }],
+    ["rdk-x3-module", "5", { controller: "I2C0", line: "scl" }],
+    ["rdk-x3-module", "27", null],
+    ["rdk-x5", "3", { controller: "I2C5", line: "sda" }],
+    ["rdk-x5", "5", { controller: "I2C5", line: "scl" }],
+    ["rdk-x5", "27", { controller: "I2C0", line: "sda" }],
+    ["rdk-x5", "28", { controller: "I2C0", line: "scl" }],
+    ["rdk-s100", "3", { controller: "I2C5", line: "sda" }],
+    ["rdk-s100", "5", { controller: "I2C5", line: "scl" }],
+    ["rdk-s100", "27", { controller: "I2C4", line: "sda" }],
+    ["rdk-s100", "28", { controller: "I2C4", line: "scl" }],
+    ["arduino-uno-r3", "18", null],
+  ];
+  for (const [type, n, want] of table)
+    it(`${type} ${n}`, () => expect(i2cBus(type, n)).toEqual(want));
+
+  // The map covers exactly the board pins the catalog marks with I2C caps
+  // (spec §4 Scope), in every settings combination.
+  for (const board of BOARDS)
+    it(`matches the catalog's I2C caps (${board.id})`, () => {
+      for (const settings of combos(board))
+        for (const pin of resolvePins(board, settings)) {
+          const n = pinNumber(board.id, pin);
+          if (n === null) continue;
+          const line = i2cBus(board.id, n);
+          const cap = (pin.caps ?? []).find((c) => c === "i2c-sda" || c === "i2c-scl");
+          const mapped = boardLanguage(board.id) !== "arduino";
+          if (!cap || !mapped) expect(line, `${pin.id}`).toBeNull();
+          else expect(line?.line, `${pin.id}`).toBe(cap === "i2c-sda" ? "sda" : "scl");
+        }
+    });
 });

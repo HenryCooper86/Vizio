@@ -70,6 +70,10 @@ export default function AssistantPanel({
   useEffect(() => {
     if (open) (a.view === "chat" ? composer.current : keyField.current)?.focus();
   }, [a.view, open]);
+  const { stop } = a;
+  useEffect(() => {
+    if (!open) stop("closed");
+  }, [open, stop]);
   useEffect(() => {
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [a.messages]);
@@ -183,6 +187,7 @@ export default function AssistantPanel({
                     <p className="assistant-thinking">{m.thinking}</p>
                   ) : null}
                   {msg.cutOff && <p className="assistant-note">{ASSISTANT[lang].cutShort}</p>}
+                  {msg.stopped && <p className="assistant-note">{ASSISTANT[lang].stoppedOnClose}</p>}
                 </div>
               );
             })}
@@ -203,7 +208,7 @@ export default function AssistantPanel({
               }}
             />
             {a.streaming ? (
-              <button type="button" className="icon-btn" onClick={a.stop}>{m.stop}</button>
+              <button type="button" className="icon-btn" onClick={() => a.stop()}>{m.stop}</button>
             ) : (
               <button type="submit" className="icon-btn primary" disabled={!draft.trim()}>{m.send}</button>
             )}

@@ -6,11 +6,15 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Chinese wording fixes from the review: 复位 for reset, 条 as the measure word for 导线, 删除 for removing a wire, and the other suggested changes. Applied without a native-speaker review.
+- Closing the assistant while it answers now stops the answer and keeps the part already written, with a note.
+- On short phones the tutorial card folds to one row, and the diagram moves the step's pins into view above it.
 - Chinese pin notes read naturally (`（N 脚）`, `DC 插座 ±`, `舵机 N …`, `总线 N …`, `信号`), sockets on parts say 接口, and a number setting shows its unit once. English and all pin data are unchanged.
 - The phone smoke test now runs the hands-on tutorial by touch, from Start to Finish, in English and in Chinese.
 
 ### Added
 
+- Pin setup code names the I²C bus where it is confirmed: a working `I2C(0, …)` line on the Pico 2's GP4/GP5, bus 1 on the Pi 5's GPIO2/GPIO3, and the controller on RDK boards. It says so when SDA and SCL are on different buses or one is missing.
 - Assistant, in the top bar (under More on a phone): ask questions about your design, its warnings and its pin table, using your own key with the provider you choose. It is off until opened, nothing is sent before you press Send, the key stays in memory unless you opt in to remembering it, and its code is loaded only when you first open it.
 - Pin setup code, in the Export menu: for a board in your design, the wired pins as constants and modes in the language of that board (Arduino C++ for the Uno, Nano and ESP32s, MicroPython for the Pico 2, gpiozero for the Pi 5, Hobot.GPIO for the RDK boards), to copy or download. Check each pin against your board.
 - Six new parts: a 6x6 mm push button, an SSD1306 OLED display (I²C), an HC-05 Bluetooth module, a 5 V one-channel relay module, an A4988 stepper driver and a NEMA 17 stepper motor, each with Chinese text.

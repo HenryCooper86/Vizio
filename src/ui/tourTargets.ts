@@ -1,4 +1,6 @@
 import type { TourTarget } from "../tutorial/steps";
+import { PIN_SPACING } from "./layout";
+import { CLEAR_MARGIN } from "./touchPick";
 
 /** Same split as BottomPanel's WIDE: at or below it the tables are tabs. */
 export const TABLE_TABS_AT = 1100;
@@ -140,3 +142,58 @@ export const inside = (r: Box, area: Box) =>
   r.top >= area.top &&
   r.left + r.width <= area.left + area.width &&
   r.top + r.height <= area.top + area.height;
+
+/**
+ * The lowest zoom framing goes to: below it, neighbouring pins sit closer than
+ * touchPick's clear margin, so a tap turns into "zoom in" instead of a pick.
+ */
+export const FRAME_MIN_ZOOM = CLEAR_MARGIN / PIN_SPACING; // 0.4
+
+/**
+ * The move that brings a step's pins into the free part of the diagram (above
+ * the docked card): zoom by `factor` about `free`'s centre, then pan by
+ * (dx, dy), all in screen pixels. `pins` are screen boxes, already padded for
+ * a finger. It pans as little as it can, zooms out only when the pins can't
+ * fit otherwise, never zooms in, and never takes the zoom below `minZoom`.
+ * When they can't all fit, it frames pins[0] (the pin the step starts from)
+ * plus as many of the following pins, in order, as fit; `framed` says how many.
+ */
+export function framePins(
+  pins: Box[],
+  free: Box,
+  zoom: number,
+  minZoom: number = FRAME_MIN_ZOOM,
+): { dx: number; dy: number; factor: number; framed: number } {
+  if (pins.length === 0) return { dx: 0, dy: 0, factor: 1, framed: 0 };
+  const lowest = Math.min(1, minZoom / zoom);
+  const span = (n: number) => {
+    const some = pins.slice(0, n);
+    const left = Math.min(...some.map((b) => b.left));
+    const top = Math.min(...some.map((b) => b.top));
+    const right = Math.max(...some.map((b) => b.left + b.width));
+    const bottom = Math.max(...some.map((b) => b.top + b.height));
+    return { left, top, width: right - left, height: bottom - top };
+  };
+  // The zoom factor that fits a span (1 when it fits as it is).
+  const need = (u: Box) =>
+    Math.min(1, u.width > 0 ? free.width / u.width : 1, u.height > 0 ? free.height / u.height : 1);
+  let framed = pins.length;
+  while (framed > 1 && need(span(framed)) < lowest) framed--;
+  const u = span(framed);
+  const factor = Math.max(lowest, need(u));
+  // Where the span lands after the zoom, then the least pan that brings it inside
+  // (centred on an axis where even the first pin is too big to fit).
+  const cx = free.left + free.width / 2;
+  const cy = free.top + free.height / 2;
+  const shift = (start: number, size: number, c: number, lo: number, room: number) => {
+    const a = c + (start - c) * factor;
+    const b = a + size * factor;
+    if (size * factor > room) return lo + room / 2 - (a + b) / 2;
+    if (a < lo) return lo - a;
+    if (b > lo + room) return lo + room - b;
+    return 0;
+  };
+  const dx = shift(u.left, u.width, cx, free.left, free.width);
+  const dy = shift(u.top, u.height, cy, free.top, free.height);
+  return { dx: dx + 0, dy: dy + 0, factor, framed };
+}

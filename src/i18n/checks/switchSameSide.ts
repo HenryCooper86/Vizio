@@ -26,12 +26,12 @@ const en: SwitchSameSideMessages = {
 
 const zh: SwitchSameSideMessages = {
   what: (part, legs) =>
-    cn`${part}上的${legs.length === 2 ? "两根" : "所有"}导线都接在始终相通的引脚上（${zhs.list(legs)}），所以按下它不会有任何变化。`,
+    cn`${part}上的${legs.length === 2 ? "两条" : "所有"}导线都接在始终相通的引脚上（${zhs.list(legs)}），所以按下它不会有任何变化。`,
   why: "同一侧的引脚在开关内部本来就是连通的，所以不管有没有按下，这些导线都已经接通了。",
   fix: (others) =>
     others.length
-      ? cn`把其中一根导线改接到另一侧的引脚（${zhs.list(others, "or")}）。`
-      : "把其中一根导线改接到另一侧的引脚。",
+      ? cn`把其中一条导线改接到另一侧的引脚（${zhs.list(others, "or")}）。`
+      : "把其中一条导线改接到另一侧的引脚。",
 };
 
 export const switchSameSideMessages: Record<Lang, SwitchSameSideMessages> = { en, zh };

@@ -251,3 +251,17 @@ describe("tutorial steps", () => {
     );
   });
 });
+
+describe("the first wiring step", () => {
+  it("is marked, so a short phone opens it expanded and later wiring steps collapsed", () => {
+    const { d, uno, sensor } = setup();
+    const first = tourState(d, runChecks(d), false);
+    expect(first.step).toBe("power");
+    expect(first.firstWire).toBe(true);
+    const x = wire(d, [sensor, "vcc"], [uno, "5v"]);
+    const later = tourState(x, runChecks(x), false);
+    expect(later.step).toBe("signals");
+    expect(later.firstWire).toBe(false);
+    expect(tourState(newDesign("Test"), [], false).firstWire).toBe(false);
+  });
+});

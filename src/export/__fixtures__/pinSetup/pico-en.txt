@@ -2,13 +2,13 @@
 # Board: Raspberry Pi Pico 2
 # Made by Vizio from your wiring. Check each pin against your board before running.
 
-from machine import Pin
+from machine import I2C, Pin
 
 PUSH_BUTTON_6MM_1 = 15  # Push button (6x6 mm) · 1/2
 SSD1306_OLED_I2C_SCL = 5  # SSD1306 OLED display (0.96 inch) · SCL
 SSD1306_OLED_I2C_SDA = 4  # SSD1306 OLED display (0.96 inch) · SDA
-# I2C: machine.I2C(bus, sda=Pin(SSD1306_OLED_I2C_SDA), scl=Pin(SSD1306_OLED_I2C_SCL)): check which I2C bus (0 or 1) these pins belong to on the Pico pinout
 
 push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN, Pin.PULL_UP)
+i2c = I2C(0, sda=Pin(SSD1306_OLED_I2C_SDA), scl=Pin(SSD1306_OLED_I2C_SCL))
 
 # your code here

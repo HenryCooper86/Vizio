@@ -64,6 +64,69 @@ export function pinNumber(partType: string, pin: PinDef): string | null {
   }
 }
 
+/**
+ * One board pin's I²C line: the controller as the board's documents print it,
+ * the line, and the bus number code can open, only where a source gives one.
+ */
+export type I2cLine = { controller: string; line: "sda" | "scl"; bus?: number };
+
+// Only the board pins the catalog marks with I²C caps (rule 8 warns about an
+// I²C part on any other pin), keyed by `pinNumber`. Ruling R76.
+const I2C_MAP: Record<string, Record<string, I2cLine>> = {
+  // RP2350 datasheet §1.2.3 Table 3 (https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf):
+  // GPIO 4 "I2C0 SDA", GPIO 5 "I2C0 SCL"; the Pico 2 pinout marks them "I2C (default)".
+  // MicroPython's rp2 quick reference (https://docs.micropython.org/en/latest/rp2/quickref.html):
+  // "i2c = I2C(0)   # default assignment for Pico: scl=Pin(5), sda=Pin(4)".
+  "pi-pico-2": {
+    "4": { controller: "I2C0", line: "sda", bus: 0 },
+    "5": { controller: "I2C0", line: "scl", bus: 0 },
+  },
+  // Raspberry Pi's kernel tree, Pi 5 device tree
+  // (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/bcm2712-rpi.dtsi):
+  // "i2c1_pins: &rp1_i2c1_2_3 {};", "i2c_arm: &i2c1 {", alias "i2c1 = &i2c1;".
+  // Overlay README (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm/boot/dts/overlays/README):
+  // "i2c1-pi5 … pins_2_3 Use GPIOs 2 and 3 (default)", "Use i2c-1 with jumper wires from GPIOs 2&3".
+  "raspberry-pi-5": {
+    "2": { controller: "I2C1", line: "sda", bus: 1 },
+    "3": { controller: "I2C1", line: "scl", bus: 1 },
+  },
+  // D-Robotics 40-pin I2C page (https://github.com/D-Robotics/rdk_x_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/01_40pin_user_sample/i2c.md):
+  // "By default, RDK X3 enables I2C0 on pin 40, with physical pin numbers 3 and 5"
+  // (scoped to the RDK X3 series, the Module included). It names no /dev node.
+  "rdk-x3": {
+    "3": { controller: "I2C0", line: "sda" },
+    "5": { controller: "I2C0", line: "scl" },
+  },
+  "rdk-x3-module": {
+    "3": { controller: "I2C0", line: "sda" },
+    "5": { controller: "I2C0", line: "scl" },
+  },
+  // Same page: "By default, RDK X5 enables I2C5 (physical pin numbers 3 and 5)
+  // and I2C0 (physical pin numbers 27 and 28)".
+  "rdk-x5": {
+    "3": { controller: "I2C5", line: "sda" },
+    "5": { controller: "I2C5", line: "scl" },
+    "27": { controller: "I2C0", line: "sda" },
+    "28": { controller: "I2C0", line: "scl" },
+  },
+  // S100 I2C page (https://github.com/D-Robotics/rdk_s_doc/blob/main/i18n/en/docusaurus-plugin-content-docs/current/03_Basic_Application/03_40pin_user_guide/01_s100/05_i2c.md):
+  // "By default, the RDX S100 enables I2C5 (physical pins 3 and 5) and I2C4
+  // (physical pins 27 and 28) on the 40-pin header". Pins 3 and 5 need the
+  // 40PIN lever on I2C5; on UART2 they are reserved and never reach here.
+  "rdk-s100": {
+    "3": { controller: "I2C5", line: "sda" },
+    "5": { controller: "I2C5", line: "scl" },
+    "27": { controller: "I2C4", line: "sda" },
+    "28": { controller: "I2C4", line: "scl" },
+  },
+};
+
+/** The I²C line a board pin (by `pinNumber`) carries, or null outside the map. */
+export function i2cBus(partType: string, pinNumber: string): I2cLine | null {
+  const board = Object.hasOwn(I2C_MAP, partType) ? I2C_MAP[partType] : null;
+  return board && Object.hasOwn(board, pinNumber) ? { ...board[pinNumber] } : null;
+}
+
 export type SetupPin = {
   boardPin: string; // pin id on the board
   number: string;

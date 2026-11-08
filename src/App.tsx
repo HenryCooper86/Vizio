@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
 import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
@@ -408,6 +408,9 @@ export default function App({
   // The zoom level and what changed it: the top bar says it, but not the fit
   // a design opens with, and wheel steps once they settle (A65).
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
+  // Counts the maker's own pans and zooms: the tutorial card stops framing a step's pins after one.
+  const [userMoves, setUserMoves] = useState(0);
+  const userMove = useCallback(() => setUserMoves((n) => n + 1), []);
 
   const [currency, setCurrency] = useCurrency();
   const [shop, setShop] = useShop();
@@ -495,10 +498,22 @@ export default function App({
         designsRef={designsBtn}
         zoom={zoom.value}
         zoomSource={zoom.source}
-        onZoomIn={() => diagram.current?.zoomIn()}
-        onZoomOut={() => diagram.current?.zoomOut()}
-        onZoomReset={() => diagram.current?.resetZoom()}
-        onFit={() => diagram.current?.fit()}
+        onZoomIn={() => {
+          userMove();
+          diagram.current?.zoomIn();
+        }}
+        onZoomOut={() => {
+          userMove();
+          diagram.current?.zoomOut();
+        }}
+        onZoomReset={() => {
+          userMove();
+          diagram.current?.resetZoom();
+        }}
+        onFit={() => {
+          userMove();
+          diagram.current?.fit();
+        }}
       />
       {shared && <ShareBanner onCopy={makeCopy} />}
       {/* Always mounted, so an info notice put in it later is announced. Errors are alerts of their own. */}
@@ -579,6 +594,7 @@ export default function App({
               onCenterChange={(p) => (center.current = p)}
               controls={diagram}
               onZoomChange={(value, source) => setZoom({ value, source })}
+              onUserMove={userMove}
               tourPins={tourPins}
               showFlow={showFlow}
             />
@@ -632,7 +648,9 @@ export default function App({
         drawerOpen={drawer}
         libraryShown={libraryShown}
         onFit={() => diagram.current?.fit()}
-        onPan={(dx, dy) => diagram.current?.panBy(dx, dy)}
+        onFrame={(dx, dy, factor, about) => diagram.current?.frame(dx, dy, factor, about)}
+        zoom={zoom.value}
+        userMoves={userMoves}
       />
     </div>
   );

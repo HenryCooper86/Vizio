@@ -1,4 +1,4 @@
-# Design: Untitled robot
+# Design: Test robot
 # Board: Raspberry Pi 5
 # Made by Vizio from your wiring. Check each pin against your board before running.
 # This design still has 1 problem. Fix it first.
@@ -7,6 +7,9 @@ from gpiozero import DigitalInputDevice, DigitalOutputDevice
 
 HC_SR04_ECHO = 27  # HC-SR04 ultrasonic sensor · Echo
 HC_SR04_TRIG = 17  # HC-SR04 ultrasonic sensor · Trig
+SSD1306_OLED_I2C_SCL = 3  # SSD1306 OLED display (0.96 inch) · SCL
+SSD1306_OLED_I2C_SDA = 2  # SSD1306 OLED display (0.96 inch) · SDA
+# I2C: SDA and SCL are on I2C bus 1 (i2c_arm). Turn on I2C in raspi-config; the device is /dev/i2c-1. gpiozero has no I2C: use smbus2, e.g. SMBus(1)
 
 hc_sr04_echo = DigitalInputDevice(HC_SR04_ECHO)
 hc_sr04_trig = DigitalOutputDevice(HC_SR04_TRIG)

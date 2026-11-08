@@ -34,6 +34,7 @@ export interface AssistantMessages {
   runtime(min: number): string;
   trimmed(left: number, total: number): string;
   cutShort: string;
+  stoppedOnClose: string;
 }
 
 export const ASSISTANT: Record<Lang, AssistantMessages> = {
@@ -73,6 +74,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     runtime: (min) => `runtime about ${min} min`,
     trimmed: (left, total) => `(${left} of ${total} wiring rows were left out to keep this short.)`,
     cutShort: "(The answer was cut off.)",
+    stoppedOnClose: "Stopped when the panel was closed.",
   },
   zh: {
     instructions: [
@@ -110,6 +112,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     runtime: (min) => `续航约 ${min} 分钟`,
     trimmed: (left, total) => `（为控制长度，${total} 条接线中有 ${left} 条未列出。）`,
     cutShort: "（回答被截断。）",
+    stoppedOnClose: "关闭面板时已停止。",
   },
 };
 
