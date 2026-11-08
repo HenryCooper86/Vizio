@@ -78,7 +78,7 @@ Designs are saved in your browser and never leave it. A share link carries the w
 
 ## The assistant
 
-The top bar has an optional Assistant that answers questions about your design, its warnings and its pin table. It is off until you open it and bring your own key: Vizio has no server and no key of its own. Nothing is fetched or sent until you press Send; then your question and a text summary of the open design go, with your key, only to the provider you choose (Claude, DeepSeek, Qwen, Kimi, Zhipu GLM international, OpenAI, OpenRouter, Ollama on your own computer, or a custom address). The key stays in memory unless you tick "Remember on this device", and Forget key removes it. It is never put in a design, backup, share link or export. The assistant only answers; it cannot change your design, and its answers can be wrong, so check pins against the datasheet.
+The top bar has an optional Assistant that answers questions about your design, its warnings and its pin table. It is off until you open it and bring your own key: Vizio has no server and no key of its own. Nothing is sent to a provider until you press Send (opening the panel only loads its code from Vizio's own site); then your question and a text summary of the open design go, with your key, only to the provider you choose (Claude, DeepSeek, Qwen, Kimi, Zhipu GLM international, OpenAI, OpenRouter, Ollama on your own computer, or a custom address). The key stays in memory unless you tick "Remember on this device", and Forget key removes it. It is never put in a design, backup, share link or export. The assistant only answers; it cannot change your design, and its answers can be wrong, so check pins against the datasheet.
 
 ## More
 

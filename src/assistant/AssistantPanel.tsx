@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Design } from "../design/types";
 import { ASSISTANT, PANEL } from "../i18n/assistant";
 import type { Lang } from "../i18n/lang";
@@ -7,14 +7,48 @@ import { PRESETS, checkBaseUrl, type PresetId } from "./providers";
 import { hostOf, presetSettings, setupReady, useAssistant, type Failure } from "./useAssistant";
 
 const MODELS: Partial<Record<PresetId, string[]>> = {
-  claude: ["claude-sonnet-5-5", "claude-opus-4-5", "claude-haiku-4-5"],
+  claude: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"],
   deepseek: ["deepseek-chat", "deepseek-reasoner"],
   "qwen-cn": ["qwen-plus", "qwen-max", "qwen-turbo"],
   "qwen-intl": ["qwen-plus", "qwen-max", "qwen-turbo"],
   openai: ["gpt-4o", "gpt-4o-mini"],
 };
 
-export default function AssistantPanel({ design, lang, onClose }: { design: Design; lang: Lang; onClose: () => void }) {
+/** The panel's top: just below the top bar's real bottom (it can grow), with the same 8 px gutter as its other edges. */
+function useBarBottom(open: boolean): number | null {
+  const [top, setTop] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const bar = document.querySelector(".topbar");
+    if (!bar) return;
+    const measure = () => setTop(Math.round(bar.getBoundingClientRect().bottom) + 8);
+    measure();
+    window.addEventListener("resize", measure);
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    ro?.observe(bar);
+    return () => {
+      window.removeEventListener("resize", measure);
+      ro?.disconnect();
+    };
+  }, [open]);
+  return top;
+}
+
+/**
+ * Mounted on first open and kept for the session: closing only hides it, so the
+ * chat and an un-remembered key survive until another design opens or the page reloads.
+ */
+export default function AssistantPanel({
+  design,
+  lang,
+  open = true,
+  onClose,
+}: {
+  design: Design;
+  lang: Lang;
+  open?: boolean;
+  onClose: () => void;
+}) {
   const m = PANEL[lang];
   const a = useAssistant(design, lang);
   const [draft, setDraft] = useState("");
@@ -32,15 +66,20 @@ export default function AssistantPanel({ design, lang, onClose }: { design: Desi
     }
   })();
 
+  const top = useBarBottom(open);
   useEffect(() => {
-    (a.view === "chat" ? composer.current : keyField.current)?.focus();
-  }, [a.view]);
+    if (open) (a.view === "chat" ? composer.current : keyField.current)?.focus();
+  }, [a.view, open]);
   useEffect(() => {
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [a.messages]);
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") onClose();
+    if (e.key !== "Escape") return;
+    onClose();
+    // The diagram listens on the window: don't let it also cancel a waiting wire.
+    e.preventDefault();
+    e.stopPropagation();
   };
   const submit = (text: string) => {
     if (!text.trim() || a.streaming) return;
@@ -58,7 +97,14 @@ export default function AssistantPanel({ design, lang, onClose }: { design: Desi
   const privacy = <p className="assistant-note">{m.privacy(provider)}</p>;
 
   return (
-    <section className="assistant-panel" role="region" aria-label={m.title} onKeyDown={onKeyDown}>
+    <section
+      className="assistant-panel"
+      role="region"
+      aria-label={m.title}
+      hidden={!open}
+      style={top === null ? undefined : ({ "--assistant-top": `${top}px` } as CSSProperties)}
+      onKeyDown={onKeyDown}
+    >
       <header className="assistant-head">
         <h2>{m.title}</h2>
         <div className="assistant-actions">
@@ -85,10 +131,16 @@ export default function AssistantPanel({ design, lang, onClose }: { design: Desi
           </label>
           {a.settings.kind === "openai" && (
             <label>{m.baseUrl}
-              <input type="text" value={a.settings.baseUrl} spellCheck={false} onChange={(e) => a.setSettings({ ...a.settings, baseUrl: e.target.value })} />
+              <input type="text" value={a.settings.baseUrl} spellCheck={false} onChange={(e) => {
+                  const next = { ...a.settings, baseUrl: e.target.value };
+                  // A key typed for one host never follows the address to another.
+                  if (hostOf(next) !== hostOf(a.settings)) a.setKey("");
+                  a.setSettings(next);
+                }} />
               {urlBad && <span className="field-error">{m.baseUrlBad}</span>}
             </label>
           )}
+          {a.settings.preset === "ollama" && <p className="assistant-note">{m.ollamaNote}</p>}
           <label>{m.model}
             <input type="text" list="assistant-models" value={a.settings.model} spellCheck={false} onChange={(e) => a.setSettings({ ...a.settings, model: e.target.value })} />
             <datalist id="assistant-models">{(MODELS[a.settings.preset] ?? []).map((x) => <option key={x} value={x} />)}</datalist>

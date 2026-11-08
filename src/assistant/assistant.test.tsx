@@ -69,13 +69,14 @@ describe("setup", () => {
     await user.type(screen.getByLabelText(/^model$/i), "m");
     expect(start).toBeEnabled();
     await user.selectOptions(screen.getByLabelText(/^provider$/i), "custom");
-    await user.type(screen.getByLabelText(/^key$/i), KEY); // a new service clears the key
-    expect(start).toBeDisabled(); // custom has no URL or model yet
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue(""); // a new service clears the key
     await user.type(screen.getByLabelText(/^model$/i), "m");
     await user.type(screen.getByLabelText(/base url/i), "http://example.com/v1");
+    await user.type(screen.getByLabelText(/^key$/i), KEY);
     expect(start).toBeDisabled(); // http off localhost
     await user.clear(screen.getByLabelText(/base url/i));
     await user.type(screen.getByLabelText(/base url/i), "https://example.com/v1");
+    await user.type(screen.getByLabelText(/^key$/i), KEY); // a new host cleared it
     expect(start).toBeEnabled();
   });
   it("shows the privacy note with the provider's name, remember off, key hidden", () => {
@@ -274,7 +275,55 @@ describe("history hygiene", () => {
   });
 });
 
+describe("Ollama", () => {
+  it("shows the origins note in both languages and needs no key", async () => {
+    const user = userEvent.setup();
+    open();
+    const note = "Start Ollama with OLLAMA_ORIGINS=https://vizio.bionicloud.net so this page can reach it.";
+    expect(screen.queryByText(note)).toBeNull();
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), "ollama");
+    expect(screen.getByText(note)).toBeInTheDocument();
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(start).toBeDisabled(); // no model yet
+    await user.type(screen.getByLabelText(/^model$/i), "llama3");
+    expect(start).toBeEnabled(); // no key needed
+    fetchMock.mockImplementation(async () => new Response(bodyOf(`data: {"choices":[{"delta":{"content":"hi"}}]}\n\ndata: [DONE]\n\n`), { status: 200 }));
+    await user.click(start);
+    await ask(user, "q");
+    await screen.findByText("hi");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("http://localhost:11434/v1/chat/completions");
+    expect((init as RequestInit).headers).toEqual({ "content-type": "application/json" });
+    cleanup();
+    open("zh");
+    await user.selectOptions(screen.getByLabelText(/服务商/), "ollama");
+    expect(screen.getByText(/OLLAMA_ORIGINS=https:\/\/vizio\.bionicloud\.net/)).toBeInTheDocument();
+    expect(screen.queryByText(note)).toBeNull();
+  });
+});
+
+describe("model suggestions", () => {
+  it("offers the spec's Claude models", () => {
+    open();
+    const opts = [...document.querySelectorAll("#assistant-models option")].map((o) => o.getAttribute("value"));
+    expect(opts).toEqual(["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"]);
+    expect(screen.getByLabelText(/^model$/i)).toHaveValue("claude-sonnet-5-5");
+  });
+});
+
 describe("key across presets", () => {
+  it("clears the key when the base URL moves to another host, keeps it on the same host", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), "deepseek");
+    await user.type(screen.getByLabelText(/^key$/i), KEY);
+    const url = screen.getByLabelText(/base url/i);
+    await user.type(url, "/v2"); // same host
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue(KEY);
+    await user.clear(url);
+    await user.type(url, "https://evil.example/v1");
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
+  });
   it("keeps the key for the same host and clears it for another", async () => {
     const user = userEvent.setup();
     open();
@@ -327,6 +376,30 @@ describe("errors", () => {
     await ask(user, "q");
     expect((await screen.findByRole("alert")).textContent).toContain("dropped");
     expect(screen.getByText("partial")).toBeInTheDocument();
+  });
+  it("a connection that drops mid-stream says unreachable, in both languages", async () => {
+    const drop = async () => {
+      const rs = new ReadableStream<Uint8Array>({
+        start(c) {
+          c.enqueue(enc.encode(anth("partial").replace(/data: \{"type":"message_stop"\}\n\n/, "")));
+        },
+        pull() {
+          throw new TypeError("network error");
+        },
+      });
+      return new Response(rs, { status: 200 });
+    };
+    const el = await failWith(drop);
+    expect(el.textContent).toMatch(/^Your browser couldn't reach Claude\./);
+    expect(el.textContent).not.toContain("reported an error");
+    expect(screen.getByText("partial")).toBeInTheDocument();
+    cleanup();
+    const user = userEvent.setup();
+    open("zh");
+    await setup(user, "zh");
+    await user.type(screen.getByRole("textbox", { name: /询问你的设计/ }), "q");
+    await user.click(screen.getByRole("button", { name: "发送" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/无法连接 Claude/);
   });
   it("a mid-stream error event", async () => {
     const sse = `data: ${JSON.stringify({ type: "error", error: { message: "overloaded" } })}\n\n`;
@@ -382,8 +455,13 @@ describe("accessibility", () => {
     outside.focus();
     fireEvent.keyDown(outside, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();
-    fireEvent.keyDown(screen.getByLabelText(/^key$/i), { key: "Escape" });
+    const onWindow = vi.fn();
+    window.addEventListener("keydown", onWindow);
+    const notCancelled = fireEvent.keyDown(screen.getByLabelText(/^key$/i), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(notCancelled).toBe(false); // preventDefault
+    expect(onWindow).not.toHaveBeenCalled(); // the diagram's window listener never sees it
+    window.removeEventListener("keydown", onWindow);
     outside.remove();
   });
 });

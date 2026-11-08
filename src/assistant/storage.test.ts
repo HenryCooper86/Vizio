@@ -44,6 +44,13 @@ describe("key storage", () => {
     localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "x", kind: "openai", baseUrl: "", model: "" }, key: "k" }));
     expect(loadSaved()).toBeNull();
   });
+  it("keeps an Ollama entry with no key, but no other preset without one", () => {
+    const o: ProviderSettings = { preset: "ollama", kind: "openai", baseUrl: PRESETS.ollama.baseUrl, model: "llama3" };
+    save(o, "");
+    expect(loadSaved()).toEqual({ settings: o, key: "" });
+    save(s, "");
+    expect(loadSaved()).toBeNull();
+  });
   it("rejects inherited preset names and unsafe saved URLs", () => {
     localStorage.setItem(AI_KEY, JSON.stringify({ settings: { preset: "constructor", kind: "openai", baseUrl: "", model: "" }, key: "k" }));
     expect(loadSaved()).toBeNull();

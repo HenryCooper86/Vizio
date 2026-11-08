@@ -179,11 +179,11 @@ export function TopBar(p: Props) {
           </>
         ) : (
           <>
-            <button type="button" className="icon-btn" ref={p.designsRef} aria-label={t.designs} title={t.designsTitle} onClick={p.onOpenDesigns}>
+            <button type="button" className="icon-btn label-step" ref={p.designsRef} aria-label={t.designs} title={t.designsTitle} onClick={p.onOpenDesigns}>
               <FolderOpen aria-hidden size={16} />
               <span>{t.designs}</span>
             </button>
-            <button type="button" className="icon-btn" aria-label={t.share} title={t.shareTitle} onClick={p.onShare}>
+            <button type="button" className="icon-btn label-step" aria-label={t.share} title={t.shareTitle} onClick={p.onShare}>
               <Share2 aria-hidden size={16} />
               <span>{t.share}</span>
             </button>

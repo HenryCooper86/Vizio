@@ -67,6 +67,11 @@ const samePlace = (a: Place, b: Place) =>
   a.pos?.left === b.pos?.left &&
   a.pos?.top === b.pos?.top;
 const FALLBACK = { w: 320, h: 180 };
+/** The assistant panel on screen (closed, it stays mounted but hidden). */
+const PANEL_SHOWN = ".assistant-panel:not([hidden])";
+
+/** The whole viewport, for when there is no diagram to place the card in. */
+const zoneOf = (vw: number, vh: number): Box => ({ left: 0, top: 0, width: vw, height: vh });
 
 /** A small non-modal card: the offer, or the step the maker is on. It never handles Escape. */
 export function TutorialCard(p: Props) {
@@ -121,7 +126,7 @@ export function TutorialCard(p: Props) {
     const bump = () => setTick((t) => t + 1);
     const timers = [setTimeout(bump, 50), setTimeout(bump, 400)];
     const poll = setInterval(() => {
-      if (document.querySelector(".assistant-panel")) {
+      if (document.querySelector(PANEL_SHOWN)) {
         bump();
         clearInterval(poll);
       }
@@ -136,7 +141,19 @@ export function TutorialCard(p: Props) {
   const scrolled = useRef<string | null>(null);
   useLayoutEffect(() => {
     let next = NONE;
-    if (running) {
+    const offer = p.view.kind === "offer";
+    if (offer && p.assistantOpen) {
+      // The offer has no target, but an open panel is still covered ground: keep off it
+      // on a desktop, and wait behind it where it fills the screen.
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const panelEl = document.querySelector(PANEL_SHOWN);
+      if (panelEl && vw <= DOCK_AT) next = { ...NONE, behind: true };
+      else if (panelEl) {
+        const size = { w: ref.current?.offsetWidth || FALLBACK.w, h: ref.current?.offsetHeight || FALLBACK.h };
+        next = { ...NONE, pos: placeInCorner(zoneOf(vw, vh), [boxOf(panelEl)], size, vw, vh) };
+      }
+    } else if (running) {
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const { targets } = running.state;
@@ -187,14 +204,15 @@ export function TutorialCard(p: Props) {
       const pinBoxes = pinEls.flatMap((e) => (e ? [boxOf(e)] : []));
       const area = document.querySelector("section.diagram");
       const areaBox = area ? boxOf(area) : null;
-      const panelEl = p.assistantOpen ? document.querySelector(".assistant-panel") : null;
+      const panelEl = p.assistantOpen ? document.querySelector(PANEL_SHOWN) : null;
       const panelBox = panelEl ? boxOf(panelEl) : null;
       const avoid = panelBox ? [...pinBoxes, panelBox] : pinBoxes;
       let pos: Place["pos"] = null;
       if (!docked) {
         if (ring) pos = placeBeside(ring, size, vw, vh, avoid);
-        if (!pos && avoid.length > 0 && areaBox)
-          pos = placeInCorner(areaBox, avoid, size, vw, vh);
+        // An open panel counts whatever the step, even one with no target and no diagram to measure.
+        if (!pos && avoid.length > 0 && (areaBox || panelBox))
+          pos = placeInCorner(areaBox ?? zoneOf(vw, vh), avoid, size, vw, vh);
         else if (!pos && ring) pos = placeBeside(ring, size, vw, vh);
       }
       let dockLeft: number | null = null;
@@ -251,7 +269,8 @@ export function TutorialCard(p: Props) {
     return (
       <section
         ref={ref}
-        className="tutorial-card"
+        className={`tutorial-card${place.behind ? " is-behind" : ""}`}
+        style={place.pos ? { left: place.pos.left, top: place.pos.top, right: "auto", bottom: "auto" } : undefined}
         role="region"
         aria-label={t.region}
         tabIndex={-1}

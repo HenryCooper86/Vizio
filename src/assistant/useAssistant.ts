@@ -6,7 +6,7 @@ import type { Design } from "../design/types";
 import { PANEL } from "../i18n/assistant";
 import type { Lang } from "../i18n/lang";
 import { systemPrompt, trimHistory } from "./context";
-import { PRESETS, buildRequest, checkBaseUrl, type PresetId, type ProviderSettings } from "./providers";
+import { PRESETS, buildRequest, checkBaseUrl, keyOptional, type PresetId, type ProviderSettings } from "./providers";
 import { forget, loadSaved, save } from "./storage";
 import { ChatFailure, streamChat, type ChatError } from "./stream";
 
@@ -20,7 +20,7 @@ export function presetSettings(preset: PresetId): ProviderSettings {
 
 /** True when the setup form is complete enough to Start. */
 export function setupReady(s: ProviderSettings, key: string): boolean {
-  if (!key.trim() || !s.model.trim()) return false;
+  if ((!key.trim() && !keyOptional(s)) || !s.model.trim()) return false;
   return s.kind === "anthropic" || checkBaseUrl(s.baseUrl) === "ok";
 }
 
@@ -135,7 +135,10 @@ export function useAssistant(design: Design, lang: Lang) {
   const start = useCallback(() => {
     const cur = latest.current;
     if (!setupReady(cur.settings, cur.key)) return;
-    if (remember) save(cur.settings, cur.key);
+    // Trimmed once on entry: what is kept is what the request header carries.
+    const k = cur.key.trim();
+    if (k !== cur.key) setKey(k);
+    if (remember) save(cur.settings, k);
     else forget();
     setView("chat");
   }, [remember]);

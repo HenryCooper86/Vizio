@@ -20,7 +20,13 @@ export class ChatFailure extends Error {
   }
 }
 
-function lineEvents(kind: ProviderKind, data: string): StreamEvent[] {
+/** The key comes out first, then the cut: a key straddling the cut can't leak in part. */
+function errorText(raw: unknown, key: string): string {
+  const text = String(raw ?? "");
+  return (key ? text.split(key).join("[key]") : text).slice(0, 200);
+}
+
+function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[] {
   if (kind === "openai" && data === "[DONE]") return [{ type: "done" }];
   let j: any;
   try {
@@ -34,10 +40,10 @@ function lineEvents(kind: ProviderKind, data: string): StreamEvent[] {
       if (j.delta.text) out.push({ type: "text", text: j.delta.text });
     } else if (j?.type === "message_delta" && j.delta?.stop_reason === "max_tokens") out.push({ type: "cut-off" });
     else if (j?.type === "message_stop") out.push({ type: "done" });
-    else if (j?.type === "error") out.push({ type: "error", message: String(j.error?.message ?? "").slice(0, 200) });
+    else if (j?.type === "error") out.push({ type: "error", message: errorText(j.error?.message, key) });
     return out;
   }
-  if (j?.error) return [{ type: "error", message: String(j.error?.message ?? "").slice(0, 200) }];
+  if (j?.error) return [{ type: "error", message: errorText(typeof j.error === "string" ? j.error : j.error?.message, key) }];
   const c = j?.choices?.[0];
   if (typeof c?.delta?.content === "string" && c.delta.content) out.push({ type: "text", text: c.delta.content });
   if (c?.finish_reason === "length") out.push({ type: "cut-off" });
@@ -45,7 +51,7 @@ function lineEvents(kind: ProviderKind, data: string): StreamEvent[] {
 }
 
 /** Stateful: feed chunks as they arrive; lines may split anywhere. */
-export function parseSse(kind: ProviderKind): (chunk: string) => StreamEvent[] {
+export function parseSse(kind: ProviderKind, key = ""): (chunk: string) => StreamEvent[] {
   let buf = "";
   return (chunk) => {
     buf += chunk;
@@ -55,7 +61,7 @@ export function parseSse(kind: ProviderKind): (chunk: string) => StreamEvent[] {
     const out: StreamEvent[] = [];
     for (const line of lines) {
       if (!line.startsWith("data:")) continue;
-      out.push(...lineEvents(kind, line.slice(5).trim()));
+      out.push(...lineEvents(kind, line.slice(5).trim(), key));
     }
     return out;
   };
@@ -83,8 +89,7 @@ async function failure(res: Response, key: string): Promise<ChatFailure> {
   } catch {
     /* no body */
   }
-  if (key) detail = detail.split(key).join("[key]");
-  return new ChatFailure({ kind: "other", status, detail: detail.slice(0, 200) });
+  return new ChatFailure({ kind: "other", status, detail: errorText(detail, key) });
 }
 
 export async function* streamChat(
@@ -102,9 +107,7 @@ export async function* streamChat(
   }
   if (!res.ok) throw await failure(res, key);
   if (!res.body) throw new ChatFailure({ kind: "unreachable" });
-  const parse = parseSse(kind);
-  const scrub = (m: string) => (key ? m.split(key).join("[key]") : m);
-  let ended = false;
+  const parse = parseSse(kind, key);
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   try {
@@ -112,33 +115,19 @@ export async function* streamChat(
       const { done, value } = await reader.read();
       const events = parse(done ? dec.decode() + "\n" : dec.decode(value, { stream: true }));
       for (const ev of events) {
-        if (ev.type === "error") {
-          ended = true;
-          yield { type: "error", message: scrub(ev.message) };
-          return;
-        }
         yield ev;
-        if (ev.type === "done") {
-          ended = true;
-          return;
-        }
+        if (ev.type === "error" || ev.type === "done") return;
       }
       if (done) {
         // The stream ended without a terminal event: close it cleanly.
-        ended = true;
         yield { type: "done" };
         return;
       }
     }
   } catch (e) {
     if (signal.aborted || (e as Error)?.name === "AbortError") return;
-    // A drop mid-stream is a terminal error event; its message is the fixed
-    // word "unreachable" (the consumer shows its own wording for it).
-    if (!ended) {
-      ended = true;
-      yield { type: "error", message: "unreachable" };
-    }
-    return;
+    // The connection dropped mid-stream: the same failure as never reaching it.
+    throw new ChatFailure({ kind: "unreachable" });
   } finally {
     try {
       await reader.cancel();

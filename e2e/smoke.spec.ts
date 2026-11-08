@@ -313,3 +313,43 @@ for (const width of [940, 800]) {
     await expect(page.getByRole("button", { name: "Assistant" }).locator("span")).toBeHidden();
   });
 }
+
+test("the top bar stays one row at every width from 760 to 1200 px", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const bar = page.locator(".topbar");
+  const oneRow = await bar.evaluate((e) => e.getBoundingClientRect().height);
+  expect(oneRow).toBeLessThan(70);
+  // Every 20 px, plus each step's edges and 1050 px.
+  const widths = new Set([959, 1039, 1050, 1119]);
+  for (let w = 760; w <= 1200; w += 20) widths.add(w);
+  for (const width of [...widths].sort((a, b) => a - b)) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => bar.evaluate((e) => e.getBoundingClientRect().height), { message: `${width} px` }).toBe(oneRow);
+  }
+  // The Assistant keeps its label from 960 px.
+  await page.setViewportSize({ width: 960, height: 800 });
+  await expect(page.getByRole("button", { name: "Assistant" }).locator("span")).toBeVisible();
+});
+
+test("the assistant panel sits below the top bar, and keeps its chat when closed", async ({ page }) => {
+  const bodies = await fakeClaude(page, "Kept after closing.");
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Assistant" }).click();
+  const panel = page.getByRole("region", { name: "Assistant" });
+  await expect(panel).toBeVisible();
+  const barBottom = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().bottom);
+  const top = await panel.evaluate((e) => e.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(barBottom);
+  expect(top - barBottom).toBeLessThanOrEqual(10);
+  await panel.getByLabel(/^key$/i).fill("dummy-key-not-real");
+  await panel.getByRole("button", { name: "Start" }).click();
+  await panel.getByRole("button", { name: "Check my wiring" }).click();
+  await expect(panel).toContainText("Kept after closing.");
+  await panel.getByRole("button", { name: "Close assistant" }).click();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole("button", { name: "Assistant" }).click();
+  await expect(panel).toContainText("Kept after closing.");
+  expect(bodies).toHaveLength(1);
+});

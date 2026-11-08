@@ -135,3 +135,18 @@ test("the assistant in Chinese: labels, setup and an answer", async ({ page }) =
   await panel.getByRole("button", { name: "关闭助手" }).click();
   await expect(btn).toBeFocused();
 });
+
+test("the top bar stays one row at every width from 760 to 1200 px", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const bar = page.locator(".topbar");
+  const oneRow = await bar.evaluate((e) => e.getBoundingClientRect().height);
+  expect(oneRow).toBeLessThan(70);
+  // Every 20 px, plus each step's edges and 1050 px.
+  const widths = new Set([959, 1039, 1050, 1119]);
+  for (let w = 760; w <= 1200; w += 20) widths.add(w);
+  for (const width of [...widths].sort((a, b) => a - b)) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => bar.evaluate((e) => e.getBoundingClientRect().height), { message: `${width} px` }).toBe(oneRow);
+  }
+});

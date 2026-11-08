@@ -144,6 +144,8 @@ export interface PanelMessages {
   rate(provider: string): string;
   other(status: number | undefined, detail: string): string;
   streamError(detail: string): string;
+  /** Shown with the Ollama preset: it must allow calls from this page. */
+  ollamaNote: string;
   preset: Record<string, string>;
 }
 
@@ -178,6 +180,7 @@ const en: PanelMessages = {
   rate: (p) => `${p} says too many requests. Wait a moment and try again.`,
   other: (status, detail) => `Error${status ? ` ${status}` : ""}${detail ? `: ${detail}` : "."}`,
   streamError: (detail) => `The provider reported an error${detail ? `: ${detail}` : "."}`,
+  ollamaNote: "Start Ollama with OLLAMA_ORIGINS=https://vizio.bionicloud.net so this page can reach it.",
   preset: { ollama: "Ollama on this computer", custom: "Custom" },
 };
 
@@ -210,6 +213,7 @@ const zh: PanelMessages = {
   rate: (p) => `${p} 提示请求太多。请稍等片刻再试。`,
   other: (status, detail) => `错误${status ? ` ${status}` : ""}${detail ? `：${detail}` : "。"}`,
   streamError: (detail) => `服务商返回了错误${detail ? `：${detail}` : "。"}`,
+  ollamaNote: "启动 Ollama 时请设置 OLLAMA_ORIGINS=https://vizio.bionicloud.net，这个页面才能连接到它。",
   preset: {
     "qwen-cn": "Qwen（中国）",
     "qwen-intl": "Qwen（国际）",

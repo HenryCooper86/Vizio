@@ -39,12 +39,17 @@ export function checkBaseUrl(url: string): "ok" | "not-https" {
   return "not-https";
 }
 
+/** Ollama on the maker's own computer takes no key. */
+export const keyOptional = (s: { preset: PresetId }) => s.preset === "ollama";
+
 export function buildRequest(
   s: ProviderSettings,
   key: string,
   system: string,
   history: ChatMessage[],
 ): { url: string; init: RequestInit } {
+  // Trimmed once here, so the header holds exactly what the stream scrubs.
+  key = key.trim();
   if (s.kind === "anthropic") {
     return {
       url: ANTHROPIC_URL,
@@ -64,7 +69,7 @@ export function buildRequest(
     url: `${s.baseUrl.trim().replace(/\/+$/, "")}/chat/completions`,
     init: {
       method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: key ? { authorization: `Bearer ${key}`, "content-type": "application/json" } : { "content-type": "application/json" },
       body: JSON.stringify({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...history] }),
     },
   };

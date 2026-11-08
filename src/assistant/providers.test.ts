@@ -32,6 +32,17 @@ describe("buildRequest", () => {
     const body = JSON.parse(r.init.body as string);
     expect(body).toEqual({ model: "deepseek-chat", stream: true, messages: [{ role: "system", content: "SYS" }, ...hist] });
   });
+  it("sends no Authorization header for Ollama without a key", () => {
+    const s: ProviderSettings = { preset: "ollama", kind: "openai", baseUrl: PRESETS.ollama.baseUrl, model: "llama3" };
+    const h = buildRequest(s, "", "S", hist).init.headers as Record<string, string>;
+    expect(h).toEqual({ "content-type": "application/json" });
+    expect((buildRequest(s, "  ", "S", hist).init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+  it("trims the key before it goes into a header", () => {
+    const s: ProviderSettings = { preset: "deepseek", kind: "openai", baseUrl: PRESETS.deepseek.baseUrl, model: "m" };
+    expect((buildRequest(s, ` ${KEY} `, "S", hist).init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
+    expect((buildRequest(claude, ` ${KEY}\t`, "S", hist).init.headers as Record<string, string>)["x-api-key"]).toBe(KEY);
+  });
   it("puts the key only in a header", () => {
     for (const s of [claude, { ...claude, kind: "openai" as const, baseUrl: "https://x.test" }]) {
       const r = buildRequest(s, KEY, "S", hist);

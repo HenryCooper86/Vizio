@@ -109,6 +109,12 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .brand { display: none; }
   .design-name { flex-basis: 110px; }
 }
+/* 960–1119 px: the Assistant button keeps its label, so Designs and Share go icon-only
+   and the name narrows a little; from 1120 px everything is labelled. */
+@media (min-width: 960px) and (max-width: 1119px) {
+  .design-name { flex-basis: 170px; }
+  .topbar-actions > .icon-btn.label-step span { display: none; }
+}
 .zoom-level { min-width: 3.6em; justify-content: center; font-variant-numeric: tabular-nums; }
 .export-menu { position: relative; }
 .export-list {
@@ -531,7 +537,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 
 /* Assistant panel: docked right, non-modal, over the diagram's edge. */
 .assistant-panel {
-  position: fixed; z-index: 25; top: 56px; right: 8px; bottom: 8px; width: min(380px, calc(100vw - 16px));
+  position: fixed; z-index: 25; top: var(--assistant-top, 64px); right: 8px; bottom: 8px; width: min(380px, calc(100vw - 16px));
   display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
   background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface);
 }
@@ -558,4 +564,6 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .assistant-composer { display: flex; gap: 6px; align-items: flex-end; padding: 8px 10px; border-top: 1px solid var(--line); }
 .assistant-composer textarea { flex: 1; resize: none; padding: 6px 8px; font: inherit; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }
 .assistant-composer textarea:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
-@media (max-width: 760px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }
+/* Closed, it stays mounted (its chat lives on) but is gone from view, focus and the accessibility tree. */
+.assistant-panel[hidden] { display: none; }
+@media (max-width: 759px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }

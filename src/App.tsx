@@ -153,7 +153,7 @@ function focusTutorialButton() {
   )?.focus();
 }
 
-/** The panel unmounts under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
+/** The panel hides under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
 function focusAssistantButton() {
   (
     document.querySelector<HTMLElement>("button[data-assistant-btn]") ??
@@ -197,8 +197,10 @@ export default function App({
   );
   const [designsOpen, setDesignsOpen] = useState(false);
   const [tutorialsOpen, setTutorialsOpen] = useState(false);
-  // The assistant panel lives only while open; its chat resets with the design (see useAssistant).
+  // The assistant panel mounts on first open and then stays for the session, hidden
+  // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantLoaded, setAssistantLoaded] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -486,6 +488,7 @@ export default function App({
         }}
         onAssistant={() => {
           cancelPending();
+          setAssistantLoaded(true);
           setAssistantOpen(true);
         }}
         assistantOpen={assistantOpen}
@@ -599,11 +602,12 @@ export default function App({
           />
         </main>
       </div>
-      {assistantOpen && (
+      {assistantLoaded && (
         <Suspense fallback={null}>
           <AssistantPanel
             design={d.design}
             lang={lang}
+            open={assistantOpen}
             onClose={() => {
               setAssistantOpen(false);
               focusAssistantButton();

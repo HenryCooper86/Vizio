@@ -8,8 +8,8 @@ const td = (t: string) => ant({ type: "content_block_delta", index: 0, delta: { 
 const oai = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
 const oc = (t: string) => oai({ choices: [{ delta: { content: t } }] });
 
-function feed(kind: "anthropic" | "openai", chunks: string[]): StreamEvent[] {
-  const p = parseSse(kind);
+function feed(kind: "anthropic" | "openai", chunks: string[], key?: string): StreamEvent[] {
+  const p = parseSse(kind, key);
   return chunks.flatMap(p);
 }
 
@@ -153,7 +153,7 @@ describe("streamChat", () => {
       { type: "text", text: "A" }, { type: "done" },
     ]);
   });
-  it("yields a terminal error when the connection drops after text", async () => {
+  it("throws unreachable when the connection drops after text", async () => {
     const rs = new ReadableStream<Uint8Array>({
       start(c) {
         c.enqueue(new TextEncoder().encode(td("A")));
@@ -163,9 +163,29 @@ describe("streamChat", () => {
       },
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(rs)));
-    expect(await collect(streamChat(req, "anthropic", new AbortController().signal))).toEqual([
-      { type: "text", text: "A" }, { type: "error", message: "unreachable" },
-    ]);
+    const got: StreamEvent[] = [];
+    const e = await (async () => {
+      for await (const ev of streamChat(req, "anthropic", new AbortController().signal)) got.push(ev);
+    })().catch((x) => x);
+    expect(got).toEqual([{ type: "text", text: "A" }]);
+    expect(e).toBeInstanceOf(ChatFailure);
+    expect(e.chat).toEqual({ kind: "unreachable" });
+  });
+  it("scrubs a key that straddles the 200-character cut, in both formats", async () => {
+    const msg = "x".repeat(190) + KEY + " tail";
+    const a = parseSse("anthropic", KEY)(ant({ type: "error", error: { message: msg } }));
+    const o = parseSse("openai", KEY)(oai({ error: { message: msg } }));
+    for (const out of [a, o]) {
+      const m = (out[0] as { message: string }).message;
+      expect(m).toBe(("x".repeat(190) + "[key] tail").slice(0, 200));
+      expect(m).not.toContain(KEY.slice(0, 5));
+    }
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body([ant({ type: "error", error: { message: msg } })]))));
+    const streamed = await collect(streamChat(req, "anthropic", new AbortController().signal));
+    expect(JSON.stringify(streamed)).not.toContain(KEY.slice(0, 5));
+  });
+  it("keeps the text of an OpenAI-style error given as a string", () => {
+    expect(feed("openai", [oai({ error: "model not found" })])).toEqual([{ type: "error", message: "model not found" }]);
   });
   it("decodes a multi-byte character split across byte chunks", async () => {
     const bytes = new TextEncoder().encode(td("你好😀") + ant({ type: "message_stop" }));
