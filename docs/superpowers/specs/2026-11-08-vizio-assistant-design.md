@@ -162,3 +162,35 @@ The context is rebuilt for every message, so answers follow edits.
   - Playwright `page.route` mocks the provider endpoints, so no real key is used
   - desktop: set up a Claude provider, ask a starter question, and see the streamed answer
   - phone: open it from More
+
+## Settled after the builder check *(Claude's calls)*
+
+1. **The top bar button.**
+   - **Width steps:** icon-only with an `aria-label` and tooltip below 960 px, with its label from 960 px. Below 760 px it's reached through More.
+   - **Where:** it sits in the actions group just before Help.
+   - **The cleanup round's one-row e2e checks** (940 px and 800 px, en and zh) must still pass. If the name field would go under its minimum, the builder adds a narrower media step, such as a shorter name basis. The bar never wraps.
+2. **The desktop panel.**
+   - **Layout:** an overlay docked to the right of the diagram area, about 380 px wide and at most 100 % − 16 px. The diagram doesn't resize. It's non-modal: the maker can keep editing while it's open.
+   - **Warnings:** the warnings list is at the diagram's top-left, so a right-side panel doesn't cover it.
+   - **Escape** closes the panel only when focus is inside it.
+   - **The tutorial card:** when the panel is open, the card's placement treats the panel's rectangle as covered, in the same way it avoids the selection sheet. A test pins it.
+3. **The stream versus the design.**
+   - **Opening another design:** aborts the stream and clears the chat.
+   - **Edits:** leave the history alone. The next message carries fresh context.
+   - **Switching language:** the change applies from the next message.
+4. **What is sent.**
+   - **The system prompt:** the instructions plus the design context, rebuilt every turn.
+   - **History:** the last 10 messages (5 exchanges), each cut to 4,000 characters.
+5. **The setup form.**
+   - **Saving:** one saved provider entry (the last used).
+   - **Start** is disabled until there's a key, a model, and a valid URL.
+   - **Model suggestions** come from a `<datalist>`.
+   - **Qwen (China)** stays as a preset, with its URL editable like every preset's.
+6. **Claude's limits and waiting.**
+   - **The request:** `max_tokens` 2048, no thinking parameter.
+   - **While waiting:** a "Thinking…" / 「思考中…」 indicator shows until the first text arrives.
+   - **Cut off:** an Anthropic `stop_reason: "max_tokens"` or an OpenAI `finish_reason: "length"` adds "(The answer was cut off.)".
+   - **No timeout** beyond Stop.
+7. **The privacy wording elsewhere** becomes accurate when the assistant is used:
+   - **README:** "has no server" stays true. Add a paragraph on the assistant: your own key, it's sent only to the provider you choose, and it's off until used.
+   - **SECURITY.md:** add a sentence. The assistant sends the design summary and questions to the maker's chosen provider with their key, and the key is in memory unless they opt in to remembering it.
