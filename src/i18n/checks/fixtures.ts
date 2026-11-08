@@ -286,6 +286,41 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([uno, "d1"], [mod, "pin3"]);
     }),
   },
+  {
+    name: "a high too low: ESP32 into an A4988 with VDD on 5V",
+    rule: "voltage-mismatch",
+    says: "needs at least 3.5 V to read it as high",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "step"]);
+    }),
+  },
+  {
+    name: "a high too low: ESP32 into a TB6612 with VCC on 5V",
+    rule: "voltage-mismatch",
+    says: "VCC to ESP32 DevKitC's 3V3 instead",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const drv = b.add("tb6612fng");
+      b.wire([drv, "vcc"], [esp, "5v"]);
+      b.wire([drv, "gnd1"], [esp, "gnd1"]);
+      b.wire([esp, "gpio18"], [drv, "ain1"]);
+    }),
+  },
+  {
+    name: "a high too low: RDK X3 Module at 1.8 V into L298N IN1",
+    rule: "voltage-mismatch",
+    says: "→ LV1 and HV1 → IN1",
+    build: make((b) => {
+      const mod = b.add("rdk-x3-module", { io: "1.8" });
+      const drv = b.add("l298n");
+      b.wire([drv, "gnd"], [mod, "pin6"]);
+      b.wire([mod, "pin11"], [drv, "in1"]);
+    }),
+  },
 
   // Rule 3: power-wrong-place.
   {
