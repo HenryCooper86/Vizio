@@ -1204,6 +1204,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([uno, "gnd1"], [btn, "p2"]);
     }),
   },
+  {
+    name: "a button from ESP32 GPIO34 to GND",
+    rule: "pin-capability",
+    says: "has no internal pull-up or pull-down",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const btn = b.add("push-button-6mm");
+      b.wire([esp, "gpio34"], [btn, "p1"]);
+      b.wire([esp, "gnd1"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a button from ESP32 GPIO35 to 3V3",
+    rule: "pin-capability",
+    says: "INPUT_PULLDOWN",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const btn = b.add("push-button-6mm");
+      b.wire([esp, "gpio35"], [btn, "p1"]);
+      b.wire([esp, "3v3"], [btn, "p3"]);
+    }),
+  },
   // Rule 12: switch-short.
   {
     name: "a push button across 5V and GND",

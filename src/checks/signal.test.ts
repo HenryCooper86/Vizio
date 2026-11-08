@@ -1312,3 +1312,58 @@ describe("pin-capability: one setting at a time is enough (B49)", () => {
     }
   });
 });
+
+describe("pin-capability: a floating ESP32 input", () => {
+  /** An ESP32 and a button: [esp pin, button pin] wires. */
+  function espButton(...wires: [string, string][]) {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const btn = b.add("push-button-6mm");
+    for (const [e, p] of wires) b.wire([esp, e], [btn, p]);
+    return { b, esp, btn };
+  }
+  const rules = (d: Design) => runChecks(d).map((w) => w.rule);
+
+  it("GPIO34 and a button to GND: pull-up fix naming a free pin", () => {
+    const { b } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual(["pin-capability"]);
+    const [w] = runChecks(b.design);
+    expect(w.severity).toBe("problem");
+    expect(w.why).toContain("no internal pull-up or pull-down");
+    expect(w.fix).toContain("pull-up");
+    expect(w.fix).toContain("INPUT_PULLUP");
+    expect(w.fix).toContain("such as IO4,");
+    expect(w.fix).toContain("10 kΩ resistor from IO34 to 3V3");
+    expect(w.fix).not.toMatch(/IO(34|35|36|39)[,)]/);
+  });
+
+  it("GPIO35 and a button to 3V3: pull-down fix", () => {
+    const { b } = espButton(["gpio35", "p1"], ["3v3", "p3"]);
+    expect(rules(b.design)).toEqual(["pin-capability"]);
+    const [w] = runChecks(b.design);
+    expect(w.fix).toContain("INPUT_PULLDOWN");
+    expect(w.fix).toContain("GND");
+  });
+
+  it("is quiet on a pin with internal pulls (GPIO32)", () => {
+    const { b } = espButton(["gpio32", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual([]);
+  });
+
+  it("is quiet when a sensor output also drives the net", () => {
+    const { b, esp } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "do"], [esp, "gpio34"]);
+    expect(runChecks(b.design).filter((w) => w.what.includes("hold its level"))).toEqual([]);
+  });
+
+  it("is quiet while the far side is unwired", () => {
+    const { b } = espButton(["gpio34", "p1"]);
+    expect(rules(b.design)).not.toContain("pin-capability");
+  });
+
+  it("gives way to switch-short when the button also shorts a supply", () => {
+    const { b } = espButton(["gpio34", "p3"], ["3v3", "p1"], ["gnd1", "p3"]);
+    expect(rules(b.design)).toEqual(["switch-short"]);
+  });
+});
