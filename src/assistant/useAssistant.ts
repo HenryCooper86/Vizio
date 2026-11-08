@@ -24,6 +24,31 @@ export function setupReady(s: ProviderSettings, key: string): boolean {
   return s.kind === "anthropic" || checkBaseUrl(s.baseUrl) === "ok";
 }
 
+/** Where the key would go: the host a request is sent to. */
+export function hostOf(s: ProviderSettings): string {
+  if (s.kind === "anthropic") return "api.anthropic.com";
+  try {
+    return new URL(s.baseUrl.trim()).host;
+  } catch {
+    return "";
+  }
+}
+
+/** Alternating, non-empty messages: drops empties and an earlier unanswered user message. */
+export function requestHistory(ms: { role: "user" | "assistant"; content: string }[]) {
+  const out: { role: "user" | "assistant"; content: string }[] = [];
+  for (const m of ms) {
+    if (!m.content.trim()) continue;
+    const prev = out[out.length - 1];
+    if (prev && prev.role === m.role && m.role === "user") out.pop();
+    out.push({ role: m.role, content: m.content });
+  }
+  return out;
+}
+
+const dropEmptyTail = (ms: Msg[]) =>
+  ms.length && ms[ms.length - 1]!.role === "assistant" && !ms[ms.length - 1]!.content ? ms.slice(0, -1) : ms;
+
 export function useAssistant(design: Design, lang: Lang) {
   const saved = useRef(loadSaved()).current;
   const [settings, setSettings] = useState<ProviderSettings>(saved?.settings ?? presetSettings("claude"));
@@ -42,6 +67,7 @@ export function useAssistant(design: Design, lang: Lang) {
     abort.current?.abort();
     abort.current = null;
     setStreaming(false);
+    setMessages(dropEmptyTail);
   }, []);
 
   const reset = useCallback(() => {
@@ -68,7 +94,7 @@ export function useAssistant(design: Design, lang: Lang) {
       const cur = latest.current;
       if (!q || abort.current) return;
       if (!setupReady(cur.settings, cur.key)) return;
-      const history = trimHistory(([...cur.messages, { role: "user" as const, content: q }] as Msg[]).map(({ role, content }) => ({ role, content })));
+      const history = trimHistory(requestHistory([...cur.messages, { role: "user" as const, content: q }]));
       const ac = new AbortController();
       abort.current = ac;
       setFailure(null);
@@ -98,7 +124,7 @@ export function useAssistant(design: Design, lang: Lang) {
           abort.current = null;
           setStreaming(false);
           // Drop an assistant bubble that never got text.
-          if (!got) setMessages((ms) => (ms.length && ms[ms.length - 1]!.role === "assistant" && !ms[ms.length - 1]!.content ? ms.slice(0, -1) : ms));
+          if (!got) setMessages(dropEmptyTail);
           if (ok && got) setAnnounce(PANEL[cur.lang].answerDone);
         }
       }

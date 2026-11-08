@@ -4,7 +4,7 @@ import { ASSISTANT, PANEL } from "../i18n/assistant";
 import type { Lang } from "../i18n/lang";
 import Answer from "./Answer";
 import { PRESETS, checkBaseUrl, type PresetId } from "./providers";
-import { presetSettings, setupReady, useAssistant, type Failure } from "./useAssistant";
+import { hostOf, presetSettings, setupReady, useAssistant, type Failure } from "./useAssistant";
 
 const MODELS: Partial<Record<PresetId, string[]>> = {
   claude: ["claude-sonnet-5-5", "claude-opus-4-5", "claude-haiku-4-5"],
@@ -64,7 +64,7 @@ export default function AssistantPanel({ design, lang, onClose }: { design: Desi
         <div className="assistant-actions">
           {a.view === "chat" && (
             <>
-              <button type="button" className="icon-btn" onClick={a.reset}>{m.newChat}</button>
+              <button type="button" className="icon-btn" onClick={() => { a.reset(); setDraft(""); composer.current?.focus(); }}>{m.newChat}</button>
               <button type="button" className="icon-btn" aria-label={m.settings} title={m.settings} onClick={() => { a.stop(); a.setView("setup"); }}>⚙</button>
             </>
           )}
@@ -75,7 +75,11 @@ export default function AssistantPanel({ design, lang, onClose }: { design: Desi
       {a.view === "setup" ? (
         <form className="assistant-setup" onSubmit={(e) => { e.preventDefault(); a.start(); }}>
           <label>{m.provider}
-            <select value={a.settings.preset} onChange={(e) => a.setSettings(presetSettings(e.target.value as PresetId))}>
+            <select value={a.settings.preset} onChange={(e) => {
+                const next = presetSettings(e.target.value as PresetId);
+                if (hostOf(next) !== hostOf(a.settings)) a.setKey("");
+                a.setSettings(next);
+              }}>
               {(Object.keys(PRESETS) as PresetId[]).map((id) => <option key={id} value={id}>{label(id)}</option>)}
             </select>
           </label>

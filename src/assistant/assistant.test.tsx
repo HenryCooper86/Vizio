@@ -69,6 +69,7 @@ describe("setup", () => {
     await user.type(screen.getByLabelText(/^model$/i), "m");
     expect(start).toBeEnabled();
     await user.selectOptions(screen.getByLabelText(/^provider$/i), "custom");
+    await user.type(screen.getByLabelText(/^key$/i), KEY); // a new service clears the key
     expect(start).toBeDisabled(); // custom has no URL or model yet
     await user.type(screen.getByLabelText(/^model$/i), "m");
     await user.type(screen.getByLabelText(/base url/i), "http://example.com/v1");
@@ -218,6 +219,74 @@ describe("chat", () => {
     await screen.findByText("old answer");
     rerender(<AssistantPanel design={newDesign("Other")} lang="en" onClose={onClose} />);
     expect(screen.queryByText("old answer")).toBeNull();
+  });
+});
+
+describe("history hygiene", () => {
+  const bodies = () => fetchMock.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string).messages as { role: string; content: string }[]);
+  it("Stop before any text, then Send: no empty message goes out", async () => {
+    const user = userEvent.setup();
+    const m = manual();
+    fetchMock.mockResolvedValueOnce(new Response(m.body, { status: 200 }));
+    open();
+    await setup(user);
+    await ask(user, "first");
+    await user.click(await screen.findByRole("button", { name: "Stop" }));
+    fetchMock.mockImplementation(async () => new Response(bodyOf(anth("ok")), { status: 200 }));
+    await ask(user, "second");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const msgs = bodies()[1]!;
+    expect(msgs.every((x) => x.content !== "")).toBe(true);
+    expect(msgs.map((x) => x.role)).toEqual(["user"]);
+    expect(msgs[0]!.content).toBe("second");
+  });
+  it("a failed send then a retry sends one user message", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 500 }));
+    open();
+    await setup(user);
+    await ask(user, "one");
+    await screen.findByRole("alert");
+    fetchMock.mockImplementation(async () => new Response(bodyOf(anth("ok")), { status: 200 }));
+    await ask(user, "two");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    expect(bodies()[1]).toEqual([{ role: "user", content: "two" }]);
+  });
+  it("a thrown failure ends the busy state", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue(new Response("{}", { status: 401 }));
+    open();
+    await setup(user);
+    await ask(user, "q");
+    await screen.findByRole("alert");
+    expect(screen.queryByText("Thinking…")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    await user.type(screen.getByRole("textbox", { name: /ask about your design/i }), "again");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+  });
+  it("New chat focuses the composer", async () => {
+    const user = userEvent.setup();
+    open();
+    await setup(user);
+    screen.getByRole("button", { name: "Check my wiring" }).focus();
+    await user.click(screen.getByRole("button", { name: "New chat" }));
+    expect(screen.getByRole("textbox", { name: /ask about your design/i })).toHaveFocus();
+  });
+});
+
+describe("key across presets", () => {
+  it("keeps the key for the same host and clears it for another", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.type(screen.getByLabelText(/^key$/i), KEY);
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), "openai");
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
+    await user.type(screen.getByLabelText(/^key$/i), KEY);
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), "claude");
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
+    await user.type(screen.getByLabelText(/^key$/i), KEY);
+    await user.selectOptions(screen.getByLabelText(/^provider$/i), "claude");
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue(KEY);
   });
 });
 
