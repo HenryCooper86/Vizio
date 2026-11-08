@@ -115,6 +115,13 @@ test("share link opens read-only", async ({ page, context }) => {
   await expect(shared.getByRole("button", { name: "Tutorial" })).toBeDisabled();
 });
 
+test("the push button can be added and appears in the parts list", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await partId(page, "push-button-6mm");
+  await expect(page.locator('section[aria-label="Parts list"]')).toContainText("Push button (6x6 mm)");
+});
+
 test("Show flow animates the example car's wires", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-wire]").first()).toBeVisible();

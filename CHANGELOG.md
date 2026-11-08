@@ -11,6 +11,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Six new parts: a 6x6 mm push button, an SSD1306 OLED display (I²C), an HC-05 Bluetooth module, a 5 V one-channel relay module, an A4988 stepper driver and a NEMA 17 stepper motor, each with Chinese text.
+- A to-finish-style warning, switch-same-side, when both wires on a push button go to legs that are joined inside it, so pressing changes nothing. It replaces other problem warnings on those same wires.
 - Four more hands-on tutorials (Drive a motor, Power a board from a battery, Move a servo, Read an I²C sensor), chosen from a Tutorials list that Help now opens (More → Tutorial on phones), with a done mark on each finished one. Smoke tests in the desktop, phone and Chinese projects cover them.
 - A JD / Taobao switch beside the USD / ¥ switch in the parts list: Buy links, the CSV and the summary search the chosen shop, remembered per browser. JD stays the default.
 - Show flow: a top-bar button (in More on phones) animates which way power and one-way signals run along the wires, with a still arrowhead under reduced motion. It is off by default, remembered, and never appears in exports.
