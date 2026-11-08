@@ -5,6 +5,7 @@ import App from "../App";
 import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import { saveDesign, setLastOpened } from "../storage/store";
+import { LangProvider } from "../i18n/LangProvider";
 import { TutorialCard } from "./TutorialCard";
 
 const noHash = { getHash: () => "", clearHash: vi.fn() };
@@ -256,5 +257,101 @@ describe("loading", () => {
     await panel();
     expect(loaded).toHaveBeenCalledTimes(1);
     vi.doUnmock("../assistant/AssistantPanel");
+  });
+});
+
+describe("closing stops the answer", () => {
+  const sse = (t: string) => `data: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: t } })}\n\n`;
+  const DONE = `data: {"type":"message_stop"}\n\n`;
+  function manualStream() {
+    let ctl!: ReadableStreamDefaultController<Uint8Array>;
+    let signal!: AbortSignal;
+    fetchMock.mockImplementation((_url: string, init: RequestInit) => {
+      signal = init.signal as AbortSignal;
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          ctl = c;
+          signal.addEventListener("abort", () => { try { c.error(new DOMException("a", "AbortError")); } catch { /* closed */ } });
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+    return { push: (s: string) => ctl.enqueue(enc.encode(s)), signal: () => signal };
+  }
+  async function startAnswer(startLabel = "Start", askLabel = "Explain my warnings", closeLabel = "Close assistant") {
+    const m = manualStream();
+    render(<App initial={newDesign("T")} />);
+    const btn = screen.getByRole("button", { name: "Assistant" });
+    await userEvent.click(btn);
+    const p = within(await panel());
+    await userEvent.type(p.getByLabelText(/^key$|密钥/i), "dummy-key");
+    await userEvent.click(p.getByRole("button", { name: startLabel }));
+    await userEvent.click(p.getByRole("button", { name: askLabel }));
+    return { m, btn, p, closeLabel };
+  }
+  const NOTE = "Stopped when the panel was closed.";
+
+  async function expectKept(btn: HTMLElement, m: ReturnType<typeof manualStream>) {
+    expect(m.signal().aborted).toBe(true);
+    await userEvent.click(btn);
+    const p = within(await panel());
+    expect(p.getByText("Partial")).toBeInTheDocument();
+    expect(p.getByText(NOTE)).toBeInTheDocument();
+    expect(p.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(p.getByRole("textbox", { name: /ask about your design/i })).toBeEnabled();
+    expect(p.queryByRole("alert")).toBeNull();
+  }
+
+  it("closing mid-answer aborts and keeps the partial answer", async () => {
+    const { m, btn, p } = await startAnswer();
+    await act(async () => m.push(sse("Partial")));
+    await screen.findByText("Partial");
+    await userEvent.click(p.getByRole("button", { name: "Close assistant" }));
+    await expectKept(btn, m);
+  });
+
+  it("Escape mid-answer does the same", async () => {
+    const { m, btn } = await startAnswer();
+    await act(async () => m.push(sse("Partial")));
+    await screen.findByText("Partial");
+    screen.getByRole("textbox", { name: /ask about your design/i }).focus();
+    await userEvent.keyboard("{Escape}");
+    await expectKept(btn, m);
+  });
+
+  it("closing after the answer finished adds no note", async () => {
+    const { m, btn, p } = await startAnswer();
+    await act(async () => m.push(sse("Partial") + DONE));
+    await screen.findByText("Partial");
+    await waitFor(() => expect(p.queryByRole("button", { name: "Stop" })).toBeNull());
+    await userEvent.click(p.getByRole("button", { name: "Close assistant" }));
+    await userEvent.click(btn);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("announces nothing while closed (live region sits in the hidden panel)", async () => {
+    const { m, p } = await startAnswer();
+    await act(async () => m.push(sse("Partial")));
+    await userEvent.click(p.getByRole("button", { name: "Close assistant" }));
+    const live = document.querySelector(".assistant-panel [aria-live]") as HTMLElement;
+    expect(live.closest("[hidden]")).not.toBeNull();
+    expect(live).toHaveTextContent("");
+  });
+
+  it("zh note", async () => {
+    localStorage.setItem("vizio-maker-v1:lang", "zh");
+    const m = manualStream();
+    render(<LangProvider><App initial={newDesign("T")} /></LangProvider>);
+    const btn = screen.getByRole("button", { name: "助手" });
+    await userEvent.click(btn);
+    const p = within(await screen.findByRole("region", { name: "助手" }));
+    await userEvent.type(p.getByLabelText(/密钥/), "dummy-key");
+    await userEvent.click(p.getByRole("button", { name: "开始" }));
+    await userEvent.click(p.getByRole("button", { name: "解释我的警告" }));
+    await act(async () => m.push(sse("Partial")));
+    await screen.findByText("Partial");
+    await userEvent.click(p.getByRole("button", { name: "关闭助手" }));
+    await userEvent.click(btn);
+    expect(within(await screen.findByRole("region", { name: "助手" })).getByText("关闭面板时已停止。")).toBeInTheDocument();
   });
 });

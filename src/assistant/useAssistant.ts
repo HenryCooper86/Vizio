@@ -10,7 +10,7 @@ import { PRESETS, buildRequest, checkBaseUrl, keyOptional, type PresetId, type P
 import { forget, loadSaved, save } from "./storage";
 import { ChatFailure, streamChat, type ChatError } from "./stream";
 
-export type Msg = { role: "user" | "assistant"; content: string; cutOff?: boolean };
+export type Msg = { role: "user" | "assistant"; content: string; cutOff?: boolean; stopped?: boolean };
 export type Failure = ChatError | { kind: "stream"; detail: string };
 
 export function presetSettings(preset: PresetId): ProviderSettings {
@@ -63,11 +63,18 @@ export function useAssistant(design: Design, lang: Lang) {
   const latest = useRef({ design, lang, settings, key, messages });
   latest.current = { design, lang, settings, key, messages };
 
-  const stop = useCallback(() => {
+  const stop = useCallback((reason?: "closed") => {
+    const running = abort.current !== null;
     abort.current?.abort();
     abort.current = null;
     setStreaming(false);
-    setMessages(dropEmptyTail);
+    setMessages((ms) => {
+      const ms2 = dropEmptyTail(ms);
+      const tail = ms2[ms2.length - 1];
+      if (reason === "closed" && running && tail && tail.role === "assistant" && tail.content && !tail.cutOff)
+        return [...ms2.slice(0, -1), { ...tail, stopped: true }];
+      return ms2;
+    });
   }, []);
 
   const reset = useCallback(() => {
