@@ -819,6 +819,20 @@ export const RULE_FIXTURES: RuleFixture[] = [
 
   // Rule 7: unfinished.
   {
+    name: "a shifter channel to STEP with nothing on the other side",
+    rule: "unfinished",
+    says: "has nothing wired to it",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      const drv = b.add("a4988");
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [esp, "5v"]);
+      b.wire([ls, "gnd1"], [esp, "gnd1"]);
+      b.wire([ls, "lv1"], [drv, "step"]);
+    }),
+  },
+  {
     name: "the tutorial's sensor still needs GND",
     rule: "unfinished",
     says: "still needs: GND.",

@@ -78,6 +78,12 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   needs: [[HC, ["GND"]], [HC, ["VCC", "GND", "Trig", "Echo"]]],
   pinsWhy: [[HC, true], [HC, false]],
   powerWhy: [[UNO]],
+  channelWhat: [
+    [[`${P("A4988 stepper driver", "STEP")}`], 1, "Logic level shifter (4-channel)", "LV1", "HV1", false],
+    [[`${P("A4988 stepper driver", "STEP 和 DIR")}`], 2, "Logic level shifter (4-channel)", "HV2", "LV2", true],
+  ],
+  channelWhy: [[["STEP"]], [["STEP", "DIR"]]],
+  channelFix: [["HV1", "HV", ["STEP"]], ["LV2", "LV", ["STEP", "DIR"]]],
   step: [
     { args: ["feed", ["VCC"]], absent: ["feed"] },
     { args: ["out", ["+5V"]], absent: ["out"] },

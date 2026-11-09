@@ -38,6 +38,7 @@ import {
   tieName,
   tieWired,
   warningId,
+  words,
 } from "./shared";
 
 const msgs = (ctx: RuleContext) => pick(unfinishedMessages, ctx.lang);
@@ -445,6 +446,96 @@ function portPowerFix(
   );
 }
 
+const DRIVER_KINDS: PinKind[] = ["output", "io", "shifted"];
+
+/** A shifter channel's other side: HV1 for LV1, LV1 for HV1. */
+const otherSide = (id: string) => {
+  const m = /^(lv|hv)(\d+)$/.exec(id);
+  return m ? `${m[1] === "lv" ? "hv" : "lv"}${m[2]}` : undefined;
+};
+
+/**
+ * One todo per shifter channel that passes nothing on: an input sits on one
+ * side with no driver, and the other side is unwired or holds no driver
+ * either. An input that pulls its line up (I²C) sets a level, so it counts
+ * as a driver. A shifter with no rails doesn't get one: its own "still
+ * needs" warning says so.
+ */
+function undrivenChannels(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+): Warning[] {
+  const m = msgs(ctx);
+  const out: Warning[] = [];
+  for (const part of ctx.design.parts) {
+    if (part.type !== "level-shifter-bss138") continue;
+    for (const pin of pinsOfPart(ctx, part.id)) {
+      if (pin.kind !== "shifted" || pin.group !== "lv") continue;
+      const farId = otherSide(pin.id);
+      if (!farId || !ctx.power.levels.has(pinKey({ part: part.id, pin: pin.id })))
+        continue;
+      const chan = [pin.id, farId].map((id) => pinKey({ part: part.id, pin: id }));
+      const side = (id: string) => {
+        const net = netOfPin.get(pinKey({ part: part.id, pin: id }));
+        const others = (net?.pins ?? []).filter((p) => !chan.includes(pinKey(p.ref)));
+        return {
+          wired: Boolean(net),
+          driven: others.some(
+            (p) =>
+              DRIVER_KINDS.includes(p.def.kind) ||
+              (p.def.kind === "input" && p.def.pullUp),
+          ),
+          inputs: others.filter((p) => p.def.kind === "input"),
+        };
+      };
+      const lv = side(pin.id);
+      const hv = side(farId);
+      if (lv.driven || hv.driven) continue;
+      const near = lv.inputs.length ? pin.id : hv.inputs.length ? farId : undefined;
+      if (!near) continue;
+      const far = near === pin.id ? farId : pin.id;
+      const inputs = [...lv.inputs, ...hv.inputs];
+      const farWired = (near === pin.id ? hv : lv).wired;
+      const labelOf = (id: string) =>
+        pinsOfPart(ctx, part.id).find((p) => p.id === id)?.label ?? id;
+      const byPart = new Map<string, string[]>();
+      for (const i of inputs)
+        byPart.set(i.ref.part, [...(byPart.get(i.ref.part) ?? []), pinLabel(ctx, i.def.label)]);
+      const targets = [...byPart].map(([id, labels]) =>
+        labelOn(ctx, id, words(ctx).list(labels)),
+      );
+      const labels = inputs.map((i) => pinLabel(ctx, i.def.label));
+      out.push({
+        id: warningId("unfinished", [part.id, pin.id]),
+        rule: "unfinished",
+        severity: "todo",
+        what: m.channelWhat(
+          targets,
+          inputs.length,
+          partName(ctx, part.id),
+          pinLabel(ctx, labelOf(near)),
+          pinLabel(ctx, labelOf(far)),
+          farWired,
+        ),
+        why: m.channelWhy(labels),
+        fix: m.channelFix(
+          pinLabel(ctx, labelOf(far)),
+          far.startsWith("hv") ? "HV" : "LV",
+          labels,
+        ),
+        parts: [part.id],
+        wires: ctx.design.wires
+          .filter((w) =>
+            [w.a, w.b].some((e) => e.part === part.id && chan.includes(pinKey(e))),
+          )
+          .map((w) => w.id),
+        estimate: false,
+      });
+    }
+  }
+  return out;
+}
+
 export const unfinished: Rule = (ctx) => {
   const m = msgs(ctx);
   const netOfPin = new Map<string, Net>();
@@ -556,5 +647,6 @@ export const unfinished: Rule = (ctx) => {
       estimate: Boolean(power?.estimate),
     });
   }
+  out.push(...undrivenChannels(ctx, netOfPin));
   return out;
 };
