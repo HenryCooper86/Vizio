@@ -14,12 +14,16 @@ const zhs = sharedMessages.zh;
 export type LevelGroup = { level: number | undefined; pins: string[] };
 
 export interface VoltageMismatchMessages {
-  /** One victim pin: the shifter's first channel, with its rails. */
-  shifterOne(shifter: string, from: string, to: string, hv: number, lv: number | undefined): string;
+  /** One victim pin: a free channel of the shifter, with its rails. */
+  shifterOne(shifter: string, from: string, to: string, hv: number, lv: number | undefined, channel: number): string;
   /** Several victims at one level, each on its own channel. */
-  shifterNamed(shifter: string, from: string, to: string[], hv: number, lv: number | undefined): string;
+  shifterNamed(shifter: string, from: string, to: string[], hv: number, lv: number | undefined, channels: number[]): string;
   /** Several victims at one level, too many to name. */
   shifterPerPin(shifter: string, from: string, hv: number, lv: number | undefined): string;
+  /** The sender is a shifter channel itself, so no pin is named: one channel per signal. */
+  downPerSignal(shifter: string, hv: number, lv: number | undefined): string;
+  /** The sending shifter channel's other side is free: move the receiving pins onto it. */
+  downMove(moves: { pins: string[]; from: string; to: string }[], lv: number): string;
   /** Victims at more than one level, highest first: one shifter each, pins named. */
   perLevelNamed(shifter: string, from: string, hv: number, groups: LevelGroup[]): string;
   /** The same, too many to name: only the levels. */
@@ -112,16 +116,19 @@ const aHigh = (level: Amount) =>
   level.estimate ? `a high of about ${volts(level.value)} V` : `a ${volts(level.value)} V high`;
 
 const en: VoltageMismatchMessages = {
-  shifterOne: (shifter, from, to, hv, lv) =>
-    `${shifterHead(shifter)}: ${from} → HV1 and LV1 → ${to}, ${rails(hv, lv)}.`,
-  shifterNamed(shifter, from, to, hv, lv) {
-    const n = to.length;
-    const hvs = n === 2 ? "HV1 and HV2" : `HV1–HV${n}`;
-    const lvs = joinList(to.map((p, i) => `LV${i + 1} → ${p}`));
+  shifterOne: (shifter, from, to, hv, lv, c) =>
+    `${shifterHead(shifter)}: ${from} → HV${c} and LV${c} → ${to}, ${rails(hv, lv)}.`,
+  shifterNamed(shifter, from, to, hv, lv, channels) {
+    const hvs = channelRun("HV", channels, (x) => joinList(x), "and");
+    const lvs = joinList(to.map((p, i) => `LV${channels[i]} → ${p}`));
     return `${shifterHead(shifter)}: ${from} → ${hvs}, ${lvs}, ${rails(hv, lv)}.`;
   },
   shifterPerPin: (shifter, from, hv, lv) =>
     `${shifterHead(shifter)}, one channel per pin: ${from} → HV and the pin → LV, ${rails(hv, lv)}.`,
+  downPerSignal: (shifter, hv, lv) =>
+    `${shifterHead(shifter)}, one channel per signal: the sending pin → HV and the receiving pin → LV, ${rails(hv, lv)}.`,
+  downMove: (moves, lv) =>
+    `Move ${joinList(moves.map((m) => `${joinList(m.pins)} from ${m.from} to ${m.to}`))}, with LV on ${volts(lv)} V.`,
   perLevelNamed: (shifter, from, hv, groups) =>
     `${levelHead(shifter, hv)}: ${groups
       .map((g) => `LV on ${levelText(g.level)} for ${joinList(g.pins)}`)
@@ -205,16 +212,19 @@ function zhBoardsCant(firm: string[], est: string[], v: string): string {
 }
 
 const zh: VoltageMismatchMessages = {
-  shifterOne: (shifter, from, to, hv, lv) =>
-    cn`在它们之间加上${shifter}：${from} → HV1，LV1 → ${to}，${zhRails(hv, lv)}。`,
-  shifterNamed(shifter, from, to, hv, lv) {
-    const n = to.length;
-    const hvs = n === 2 ? "HV1 和 HV2" : `HV1–HV${n}`;
-    const lvs = zhs.list(to.map((p, i) => `LV${i + 1} → ${p}`));
+  shifterOne: (shifter, from, to, hv, lv, c) =>
+    cn`在它们之间加上${shifter}：${from} → HV${c}，LV${c} → ${to}，${zhRails(hv, lv)}。`,
+  shifterNamed(shifter, from, to, hv, lv, channels) {
+    const hvs = channelRun("HV", channels, (x) => zhs.list(x), "和");
+    const lvs = zhs.list(to.map((p, i) => `LV${channels[i]} → ${p}`));
     return cn`在它们之间加上${shifter}：${from} → ${hvs}，${lvs}，${zhRails(hv, lv)}。`;
   },
   shifterPerPin: (shifter, from, hv, lv) =>
     cn`在它们之间加上${shifter}，每个引脚用一个通道：${from} → HV，该引脚 → LV，${zhRails(hv, lv)}。`,
+  downPerSignal: (shifter, hv, lv) =>
+    cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → HV，接收信号的引脚 → LV，${zhRails(hv, lv)}。`,
+  downMove: (moves, lv) =>
+    cn`把${moves.map((m) => cn`${zhs.list(m.pins)}从${m.from}改接到${m.to}`).join("、")}，LV 接 ${volts(lv)} V。`,
   perLevelNamed: (shifter, from, hv, groups) =>
     cn`${zhLevelHead(shifter, hv)}：${groups
       .map((g) => cn`LV 接${zhLevel(g.level)}的那个用于${zhs.list(g.pins)}`)

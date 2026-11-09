@@ -627,7 +627,7 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     expect(ofRule(b.design)).toEqual([]);
   });
 
-  it("leaves the over-voltage branch as it was: an ESP32 pin on a lone HV1", () => {
+  it("moves the pin to the channel's other side: an ESP32 pin on a lone HV1", () => {
     const b = builder();
     const esp = b.add("esp32-devkitc");
     const ls = b.add("level-shifter-bss138");
@@ -647,11 +647,76 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
       severity: "problem",
       what: "Logic level shifter (4-channel)'s HV1 sends 5 V into ESP32 DevKitC's IO18, which can't take 5 V.",
       why: "Too much voltage can permanently damage IO18, or the whole ESP32 DevKitC.",
-      fix: "Put the Logic level shifter (4-channel) between them: HV1 → HV1 and LV1 → IO18, with HV on 5 V and LV on 3.3 V.",
+      fix: "Move IO18 from HV1 to LV1, with LV on 3.3 V.",
       parts: [ls, esp],
       wires: [w],
       estimate: false,
     });
+  });
+
+  /** The powered shifter of the lone-HV1 case, plus an Uno on its own 5 V. */
+  function overShifter() {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "hv"], [esp, "5v"]);
+    b.wire([ls, "gnd2"], [esp, "gnd2"]);
+    return { b, esp, ls };
+  }
+  const overFixes = (d: Design) =>
+    (["en", "zh"] as const).flatMap((lang) =>
+      runChecks(d, lang)
+        .filter((w) => w.rule === "voltage-mismatch")
+        .map((w) => w.fix),
+    );
+
+  it("an over-voltage fix from a shifter channel with LV1 wired: per-signal, no pin names", () => {
+    const { b, esp, ls } = overShifter();
+    b.wire([esp, "gpio18"], [ls, "hv1"]);
+    b.wire([esp, "gpio19"], [ls, "lv1"]);
+    const fixes = overFixes(b.design);
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) expect(f).not.toMatch(/\b([LH]V\d) → \1(?!\d)/);
+    const [v] = ofRule(b.design);
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them, one channel per signal: the sending pin → HV and the receiving pin → LV, with HV on 5 V and LV on 3.3 V.",
+    );
+  });
+
+  it("names a free channel when channel 1 is wired: Uno D3 into IO19 beside a working HV1/LV1", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "hv"], [uno, "5v"]);
+    b.wire([ls, "gnd2"], [uno, "gnd2"]);
+    b.wire([uno, "d2"], [ls, "hv1"]);
+    b.wire([ls, "lv1"], [esp, "gpio18"]);
+    b.wire([uno, "d3"], [esp, "gpio19"]);
+    const ws = ofRule(b.design).filter((w) => w.fix.includes("D3"));
+    expect(ws).toHaveLength(1);
+    expect(ws[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: D3 → HV2 and LV2 → IO19, with HV on 5 V and LV on 3.3 V.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch" && w.fix.includes("D3"));
+    expect(zh.fix).toContain("D3 → HV2");
+    expect(zh.fix).toContain("LV2 → IO19");
+  });
+
+  it("keeps the channel-1 text with a shifter in the design that is free: Uno D2 into IO18", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const esp = b.add("esp32-devkitc");
+    b.add("level-shifter-bss138");
+    b.wire([uno, "gnd1"], [esp, "gnd1"]);
+    b.wire([uno, "d2"], [esp, "gpio18"]);
+    const [v] = ofRule(b.design);
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: D2 → HV1 and LV1 → IO18, with HV on 5 V and LV on 3.3 V.",
+    );
   });
 
   it("never wires a pin to itself in a too-low fix, in either language", () => {

@@ -347,6 +347,36 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a high too high from a lone HV1: the pin moves to LV1",
+    rule: "voltage-mismatch",
+    says: "Move IO18 from HV1 to LV1",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [esp, "5v"]);
+      b.wire([ls, "gnd2"], [esp, "gnd2"]);
+      b.wire([esp, "gpio18"], [ls, "hv1"]);
+    }),
+  },
+  {
+    name: "a high too high with channel 1 wired: the fix names channel 2",
+    rule: "voltage-mismatch",
+    says: "D3 → HV2",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      b.wire([uno, "gnd1"], [esp, "gnd1"]);
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [uno, "5v"]);
+      b.wire([ls, "gnd2"], [uno, "gnd2"]);
+      b.wire([uno, "d2"], [ls, "hv1"]);
+      b.wire([ls, "lv1"], [esp, "gpio18"]);
+      b.wire([uno, "d3"], [esp, "gpio19"]);
+    }),
+  },
+  {
     name: "a high too low: RDK X3 Module at 1.8 V into L298N IN1",
     rule: "voltage-mismatch",
     says: "→ LV1 and HV1 → IN1",

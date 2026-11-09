@@ -166,7 +166,12 @@ const EN = voltageMismatchMessages.en;
  * one level (a 3.3 V and a 1.8 V pin) get one shifter per level, highest
  * first: LV on 3.3 V would still be too much for the 1.8 V pin.
  */
-function shifterFix(ctx: RuleContext, src: Source, victims: NetPin[]): string {
+function shifterFix(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  src: Source,
+  victims: NetPin[],
+): string {
   const levelOf = (p: NetPin) => ctx.power.levels.get(pinKey(p.ref));
   const groups = new Map<number | undefined, NetPin[]>();
   for (const p of victims) {
@@ -179,15 +184,52 @@ function shifterFix(ctx: RuleContext, src: Source, victims: NetPin[]): string {
   const shifter = catalogName(SHIFTER);
   const m = msgs(ctx);
   const shown = (label: string) => pinLabel(ctx, label);
+  // A shifter channel sending the signal itself: naming it would wire a pin
+  // to itself ("HV1 → HV1"). Move the receivers to the channel's other side
+  // when that is free, otherwise the form that names no pins.
+  if (src.pin.def.kind === "shifted") {
+    const move = lv === undefined ? undefined : moveDownFix(ctx, netOfPin, src, victims, lv);
+    return move ?? m.downPerSignal(shifter, src.volts, lv);
+  }
+  // Only channels with nothing on them yet, first free first.
+  const free = freeChannels(ctx, netOfPin);
+  if (!free.length) return m.shifterPerPin(shifter, shown(from), src.volts, lv);
   if (victims.length === 1)
-    return m.shifterOne(shifter, shown(from), shown(victims[0].def.label), src.volts, lv);
+    return m.shifterOne(shifter, shown(from), shown(victims[0].def.label), src.volts, lv, free[0]);
   const n = victims.length;
-  const channels = shifterChannels();
   const to = victims.map((p) => p.def.label);
-  const named = EN.shifterNamed(shifter, from, to, src.volts, lv);
-  return n <= channels && named.length <= 160
-    ? m.shifterNamed(shifter, shown(from), to.map(shown), src.volts, lv)
+  const channels = free.slice(0, n);
+  const named = EN.shifterNamed(shifter, from, to, src.volts, lv, channels);
+  return n <= free.length && named.length <= 160
+    ? m.shifterNamed(shifter, shown(from), to.map(shown), src.volts, lv, channels)
     : m.shifterPerPin(shifter, shown(from), src.volts, lv);
+}
+
+/**
+ * The sending channel's other side is unwired: the receiving pins move onto
+ * it ("Move IO18 from HV1 to LV1, with LV on 3.3 V"), when the English fits
+ * 160 characters.
+ */
+function moveDownFix(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  src: Source,
+  victims: NetPin[],
+  lv: number,
+): string | undefined {
+  const far = farSide(src.pin);
+  if (!far || netOfPin.has(pinKey({ part: src.pin.ref.part, pin: far })))
+    return undefined;
+  const to = pinsOfPart(ctx, src.pin.ref.part).find((p) => p.id === far);
+  if (!to) return undefined;
+  const text = (c: RuleContext) => {
+    const shown = (label: string) => pinLabel(c, label);
+    return pick(voltageMismatchMessages, c.lang).downMove(
+      [{ pins: victims.map((p) => shown(p.def.label)), from: shown(src.pin.def.label), to: shown(to.label) }],
+      lv,
+    );
+  };
+  return text(inEnglish(ctx)).length <= 160 ? text(ctx) : undefined;
 }
 
 /** One shifter per victim level, each pin named while it fits 160 characters. */
@@ -270,7 +312,7 @@ function boardToBoard(
       severity: "problem",
       what: m.boardWhat(pinName(ctx, src.pin), to, level, all),
       why: m.boardWhy(victims.length > 1, boards(false), boards(true), level),
-      fix: shifterFix(ctx, src, victims),
+      fix: shifterFix(ctx, netOfPin, src, victims),
       parts: partsOf([src.pin, ...victims]),
       wires: [...net.wireIds],
       estimate: src.estimate || limitEstimate,
@@ -317,7 +359,7 @@ function tooHigh(
     firm.length && est.length
       ? m.sendsMixed(source, level, names(firm), names(est))
       : m.sends(source, level, names(victims), limitEstimate);
-  const fix = shifterFix(ctx, src, victims);
+  const fix = shifterFix(ctx, netOfPin, src, victims);
 
   return {
     id: warningId(

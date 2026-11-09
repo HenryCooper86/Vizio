@@ -499,7 +499,7 @@
           "severity": "problem",
           "what": "If uno's D13 sends signals to esp's IO19, its 5 V level may damage esp.",
           "why": "Either pin may be set as an output in code, and esp's pins can't take 5 V.",
-          "fix": "Put the Logic level shifter (4-channel) between them: D13 → HV1 and LV1 → IO19, with HV on 5 V and LV on 3.3 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D13 → HV2 and LV2 → IO19, with HV on 5 V and LV on 3.3 V.",
           "parts": ["uno", "esp"],
           "wires": ["w31"],
           "estimate": false
@@ -510,7 +510,7 @@
           "severity": "problem",
           "what": "ir1's AO sends 5 V into esp's IO4, which can't take 5 V.",
           "why": "Too much voltage can permanently damage IO4, or the whole esp.",
-          "fix": "Put the Logic level shifter (4-channel) between them: AO → HV1 and LV1 → IO4, with HV on 5 V and LV on 3.3 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: AO → HV2 and LV2 → IO4, with HV on 5 V and LV on 3.3 V.",
           "parts": ["ir1", "esp"],
           "wires": ["w32"],
           "estimate": false
@@ -521,7 +521,7 @@
           "severity": "problem",
           "what": "uno's D11 sends 5 V into tb's AIN1, which can't take 5 V.",
           "why": "Too much voltage can permanently damage AIN1, or the whole tb.",
-          "fix": "Put the Logic level shifter (4-channel) between them: D11 → HV1 and LV1 → AIN1, with HV on 5 V and LV on 3 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D11 → HV2 and LV2 → AIN1, with HV on 5 V and LV on 3 V.",
           "parts": ["uno", "tb"],
           "wires": ["w24"],
           "estimate": false
@@ -1201,7 +1201,7 @@
           "severity": "problem",
           "what": "sonar's Echo sends 5 V into esp's IO26, which can't take 5 V.",
           "why": "Too much voltage can permanently damage IO26, or the whole esp.",
-          "fix": "Put the Logic level shifter (4-channel) between them: Echo → HV1 and LV1 → IO26, with HV on 5 V and LV on 3.3 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: Echo → HV2 and LV2 → IO26, with HV on 5 V and LV on 3.3 V.",
           "parts": ["sonar", "esp"],
           "wires": ["w12"],
           "estimate": false
@@ -1212,7 +1212,7 @@
           "severity": "problem",
           "what": "If uno's D0 sends signals to pi's GPIO14 (pin 8), its 5 V level may damage pi.",
           "why": "Either pin may be set as an output in code, and pi's pins can't take 5 V.",
-          "fix": "Put the Logic level shifter (4-channel) between them: D0 → HV1 and LV1 → GPIO14 (pin 8), with HV on 5 V and LV on 3.3 V.",
+          "fix": "Put the Logic level shifter (4-channel) between them: D0 → HV2 and LV2 → GPIO14 (pin 8), with HV on 5 V and LV on 3.3 V.",
           "parts": ["uno", "pi"],
           "wires": ["w24"],
           "estimate": false
