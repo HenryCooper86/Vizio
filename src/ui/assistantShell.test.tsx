@@ -213,7 +213,7 @@ describe("tutorial card", () => {
     vi.spyOn(fake, "getBoundingClientRect").mockReturnValue(rect(900, 56, 372, 700));
     const view = {
       kind: "running" as const,
-      state: { step: "done", kind: "done" as const, number: null, total: 6, targets: [], wrongWire: null },
+      state: { step: "done", kind: "done" as const, number: null, total: 6, targets: [], wrongWire: null, firstWire: false },
       copy: { title: "Done", body: "That's it", hint: null },
       error: null,
       focusToken: 0,

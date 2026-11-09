@@ -179,6 +179,14 @@ export function TutorialCard(p: Props) {
   // The step the maker moved the diagram in by hand: no more framing in it.
   const manual = useRef<string | null>(null);
   const seenMoves = useRef<number | null>(null);
+  // The deferred re-measure after a fit: cleared on unmount.
+  const remeasure = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (remeasure.current !== null) clearTimeout(remeasure.current);
+    },
+    [],
+  );
   // The pins the last framing brought into view ("part:pin", space-separated).
   const [framed, setFramed] = useState("");
   const scrolled = useRef<string | null>(null);
@@ -288,7 +296,11 @@ export function TutorialCard(p: Props) {
             p.onFit();
             fitting = true;
             // The pins move once the diagram draws the fit: measure again then.
-            setTimeout(() => setTick((t) => t + 1), 0);
+            if (remeasure.current !== null) clearTimeout(remeasure.current);
+            remeasure.current = setTimeout(() => {
+              remeasure.current = null;
+              setTick((t) => t + 1);
+            }, 0);
           }
         }
       } else if (pinEls.length === 0) fitted.current = null;
@@ -300,6 +312,7 @@ export function TutorialCard(p: Props) {
       // never after the maker has moved the view by hand in this step.
       const cardBox = docked && ref.current ? boxOf(ref.current) : null;
       if (
+        place.docked && // the card wears its docked style, so its box is the one to clear
         cardBox &&
         areaBox &&
         !panelEl &&
@@ -348,6 +361,7 @@ export function TutorialCard(p: Props) {
       fitted.current = null;
       framedKey.current = null;
       manual.current = null;
+      seenMoves.current = null;
     }
     setPlace((cur) => (samePlace(cur, next) ? cur : next));
   });

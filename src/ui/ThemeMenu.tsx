@@ -4,10 +4,10 @@
 
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
 import { useUi } from "../i18n/LangProvider";
 import type { ThemeChoice } from "./theme";
 import { useTheme } from "./ThemeProvider";
+import { useMenuKeys } from "./useMenuKeys";
 
 const CHOICES: ThemeChoice[] = ["light", "dark", "system"];
 const ICON = { light: Sun, dark: Moon, system: Monitor } as const;
@@ -65,35 +65,12 @@ export function ThemeMenu() {
     return () => document.removeEventListener("pointerdown", onDown);
   }, [open]);
 
-  const close = () => {
+  const close = (refocus = true) => {
     setOpen(false);
-    button.current?.focus();
+    if (refocus) button.current?.focus();
   };
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-      return;
-    }
-    if (e.key === "Tab") {
-      setOpen(false);
-      return;
-    }
-    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]') ?? [])];
-    const i = els.indexOf(document.activeElement as HTMLElement);
-    const move = (n: number) => {
-      e.preventDefault();
-      els[(n + els.length) % els.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(i + 1);
-    else if (e.key === "ArrowUp") move(i < 0 ? els.length - 1 : i - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(els.length - 1);
-  };
-
+  const onKeyDown = useMenuKeys(root, '[role="menuitemradio"]', close, open);
   return (
     <div className="export-menu theme-menu" ref={root} onKeyDown={onKeyDown}>
       <button
@@ -118,7 +95,7 @@ export function ThemeMenu() {
       </button>
       {open && (
         <div id={menuId} role="menu" aria-label={t.theme} className="export-list theme-list">
-          <ThemeRows onPick={close} />
+          <ThemeRows onPick={() => close()} />
         </div>
       )}
     </div>

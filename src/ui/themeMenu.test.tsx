@@ -93,6 +93,29 @@ describe("desktop theme button", () => {
     expect(btn).toHaveFocus();
   });
 
+  it("ArrowDown, ArrowUp, Home and End move focus between the rows", () => {
+    app();
+    fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
+    const rows = radios(screen.getByRole("menu", { name: "Theme" }));
+    expect(rows[2]).toHaveFocus();
+    fireEvent.keyDown(rows[2]!, { key: "ArrowDown" });
+    expect(rows[0]).toHaveFocus();
+    fireEvent.keyDown(rows[0]!, { key: "ArrowUp" });
+    expect(rows[2]).toHaveFocus();
+    fireEvent.keyDown(rows[2]!, { key: "Home" });
+    expect(rows[0]).toHaveFocus();
+    fireEvent.keyDown(rows[0]!, { key: "End" });
+    expect(rows[2]).toHaveFocus();
+  });
+
+  it("a click outside closes the menu", () => {
+    app();
+    fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
+    expect(screen.getByRole("menu", { name: "Theme" })).toBeInTheDocument();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu", { name: "Theme" })).toBeNull();
+  });
+
   it("is in Chinese, with no English left", () => {
     app("zh");
     const btn = bar().getByRole("button", { name: "主题：跟随系统" });
@@ -125,6 +148,15 @@ describe("phone: Theme in More", () => {
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     expect(checked(screen.getByRole("group", { name: "Theme" })).map((r) => r.textContent)).toEqual(["Dark"]);
+  });
+
+  it("returns focus to More after a pick", () => {
+    stubNarrow();
+    app();
+    const more = bar().getByRole("button", { name: "More" });
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(more).toHaveFocus();
   });
 
   it("is in Chinese, with no English left", () => {

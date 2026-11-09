@@ -1400,7 +1400,7 @@ describe("pin-capability: a floating ESP32 input", () => {
     const { b, esp } = espButton(["gpio34", "p1"], ["gnd1", "p3"]);
     const ir = b.add("tcrt5000");
     b.wire([ir, "do"], [esp, "gpio34"]);
-    expect(runChecks(b.design).filter((w) => w.what.includes("hold its level"))).toEqual([]);
+    expect(rules(b.design)).not.toContain("pin-capability");
   });
 
   it("is quiet while the far side is unwired", () => {
