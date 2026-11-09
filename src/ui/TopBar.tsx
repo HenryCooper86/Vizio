@@ -255,7 +255,9 @@ function SaveStatus(p: { compact?: boolean; readOnly?: boolean; saveState: SaveS
     );
   }
   return (
-    <p role="status" className={`save-state save-${state}`} title={state === "saved" ? saveText.saved : undefined}>
+    // A shared link's note may be cut short with an ellipsis from 760 px (CSS only):
+    // its text stays whole, and the title carries it to the tooltip and the accessible name.
+    <p role="status" className={`save-state save-${state}`} title={state === "saved" ? saveText.saved : p.readOnly ? reason : undefined}>
       {state === "saved" ? (
         <>
           <Check aria-hidden size={14} />

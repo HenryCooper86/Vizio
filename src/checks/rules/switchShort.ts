@@ -22,6 +22,7 @@ import { switchShortMessages } from "../../i18n/checks/switchShort";
 import { getPart } from "../../parts/catalog";
 import type { SwitchPair } from "../../parts/types";
 import { pinKey } from "../nets";
+import { pullAdvice } from "../pullPhrase";
 import type { Net, NetPin, NetVolts } from "../nets";
 import { switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
@@ -58,7 +59,7 @@ const netOf = (ctx: RuleContext, part: string, pin: string) => {
 };
 
 /** The source that sets the net's voltage. */
-const supplyOf = (nv: NetVolts): NetPin =>
+export const supplyOf = (nv: NetVolts): NetPin =>
   nv.sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
   nv.sources[0];
 
@@ -154,7 +155,8 @@ function warningOf(ctx: RuleContext, f: Found): Warning {
     fix = m.relayFix(a, b, f.ground ? label(f.far.pin) : undefined);
   } else {
     // The ground side also holds a board pin: a pull-down without its
-    // resistor. The board's own pull-up does the job with no supply wire.
+    // resistor. The board's own pull-up does the job with no supply wire,
+    // worded for the board (pullAdvice: a resistor where none is documented).
     const io = f.ground && f.far.net.pins.find((p) => p.def.kind === "io");
     const live = new Set(
       ctx.power.netVolts.get(f.live.net.id)!.sources.map((p) => pinKey(p.ref)),
@@ -171,6 +173,7 @@ function warningOf(ctx: RuleContext, f: Found): Warning {
             label(legOn(ctx, f.part, f.live, (p) => live.has(pinKey(p.ref)))),
             supplyLabel,
             pinLabel(ctx, io.def.label),
+            pullAdvice(ctx, io),
             to,
           )
         : m.buttonFix(

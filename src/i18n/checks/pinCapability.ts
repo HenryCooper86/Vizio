@@ -7,6 +7,7 @@
 import type { Capability } from "../../parts/types";
 import type { Lang } from "../lang";
 import { partText } from "../partText";
+import { pullMessages, type PullAdvice } from "./pull";
 import { cn, joinList, sharedMessages } from "./shared";
 
 const zhs = sharedMessages.zh;
@@ -72,8 +73,28 @@ export interface PinCapabilityMessages {
   floatWhat(io: string, buttons: string[]): string;
   /** `button` when every switch read is a button's, else a relay contact is among them. */
   floatWhy(label: string, button: boolean): string;
-  /** `toGround`: the button's far side goes to ground (else a supply); `labels`: free pins with a pull-up and pull-down. */
-  floatFix(toGround: boolean, label: string, labels: string[], more: boolean): string;
+  /**
+   * `toGround`: the button's far side goes to ground (else a supply);
+   * `labels`: free pins with a pull-up and pull-down; `pull`: the board's
+   * pulls, which decide whether moving to another pin is offered.
+   */
+  floatFix(toGround: boolean, label: string, labels: string[], more: boolean, pull: PullAdvice): string;
+
+  // A pin with a pull-up but no pull-down, read through a switch to a supply (a to-finish note).
+  /** `button` when every switch read is a button's, else a relay contact is among them. */
+  noPullDownWhat(io: string, button: boolean): string;
+  /**
+   * `supply`: the far side's supply label; `label`: the board pin's; `weak`:
+   * the board has a pull-down that can't hold the pin low (RP2350 erratum
+   * E9), rather than none.
+   */
+  noPullDownWhy(board: string, supply: string, label: string, button: boolean, weak: boolean): string;
+  /**
+   * `pull`: how the board turns on its pull-up, and the pull-down resistor's
+   * limit; `resistor`: a pull-down resistor is offered too (not when the
+   * supply is above the pin's level, which pressing would still put on it).
+   */
+  noPullDownFix(supply: string, label: string, pull: PullAdvice, button: boolean, resistor: boolean): string;
 }
 
 const CAP_NAME: Record<Capability, string> = {
@@ -103,6 +124,9 @@ function kindText(w: PinWant): string {
 }
 
 const wires = (w: PinWant) => (w.many ? "the wires" : "the wire");
+
+/** "add …" → "Add …": a phrase that starts a sentence. */
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const en: PinCapabilityMessages = {
   move: (want, labels, more) =>
@@ -156,10 +180,26 @@ const en: PinCapabilityMessages = {
   floatWhat: (io, buttons) => `${io} reads ${joinList(buttons)} with nothing to hold its level.`,
   floatWhy: (label, button) =>
     `${label} has no internal pull-up or pull-down, so while the ${button ? "button isn't pressed" : "switch is open"} it reads random values.`,
-  floatFix: (toGround, label, labels, more) =>
-    toGround
-      ? `Move the wire to a pin with a pull-up${labels.length ? ` (${more ? "such as " : ""}${joinList(labels, "or")})` : ""} and use INPUT_PULLUP, or add a 10 kΩ resistor from ${label} to 3V3.`
-      : `Move the wire to a pin with a pull-down${labels.length ? ` (${more ? "such as " : ""}${joinList(labels, "or")})` : ""} and use INPUT_PULLDOWN, or add a 10 kΩ resistor from ${label} to GND.`,
+  floatFix: (toGround, label, labels, more, pull) => {
+    const p = pullMessages.en;
+    const list = labels.length ? ` (${more ? "such as " : ""}${joinList(labels, "or")})` : "";
+    if (toGround)
+      return pull.up
+        ? `Move the wire to a pin with a pull-up${list} and ${p.useUp(pull.up)}, or add a 10 kΩ resistor from ${label} to ${p.rail(pull.rail)}.`
+        : `${capital(p.setUp(label, pull))}.`;
+    return pull.down
+      ? `Move the wire to a pin with a pull-down${list} and ${p.useDown(pull.down)}, or ${p.downResistor(label, pull.downMax)}.`
+      : `${capital(p.downResistor(label, pull.downMax))}.`;
+  },
+
+  noPullDownWhat: (io, button) =>
+    `${io} floats while the ${button ? "button is up" : "switch is open"}.`,
+  noPullDownWhy: (board, supply, label, button, weak) =>
+    weak
+      ? `${board}'s pins have a pull-up, but on some chips the pull-down can't hold them low, so ${label} reads random values while the ${button ? "button is up" : "switch is open"}.`
+      : `${board}'s pins have a pull-up but no pull-down, so with the ${button ? "button" : "switch"} to ${supply}, ${label} reads random values until it's ${button ? "pressed" : "closed"}.`,
+  noPullDownFix: (supply, label, pull, button, resistor) =>
+    `Wire the ${button ? "button" : "switch"} to GND instead of ${supply} and ${pullMessages.en.setUp(label, pull)}${resistor ? `, or ${pullMessages.en.downResistor(label, pull.downMax)}` : ""}.`,
 };
 
 const CAP_ZH: Record<Capability, string> = {
@@ -238,10 +278,25 @@ const zh: PinCapabilityMessages = {
   floatWhat: (io, buttons) => cn`${io}读取${zhs.list(buttons)}时，没有任何东西固定它的电平。`,
   floatWhy: (label, button) =>
     cn`${label}没有内部上拉或下拉，所以${button ? "按钮没按下" : "开关断开"}时读到的是随机值。`,
-  floatFix: (toGround, label, labels, more) =>
-    toGround
-      ? cn`把这条导线改接到带上拉的引脚${labels.length ? `（${more ? "例如" : ""}${zhs.list(labels, "or")}）` : ""}，并使用 INPUT_PULLUP；或者在${label}和 3V3 之间加一个 10 kΩ 电阻。`
-      : cn`把这条导线改接到带下拉的引脚${labels.length ? `（${more ? "例如" : ""}${zhs.list(labels, "or")}）` : ""}，并使用 INPUT_PULLDOWN；或者在${label}和 GND 之间加一个 10 kΩ 电阻。`,
+  floatFix: (toGround, label, labels, more, pull) => {
+    const p = pullMessages.zh;
+    const list = labels.length ? cn`（${more ? "例如" : ""}${zhs.list(labels, "or")}）` : "";
+    if (toGround)
+      return pull.up
+        ? cn`把这条导线改接到带上拉的引脚${list}，并${p.useUp(pull.up)}；或者在${label}和${p.rail(pull.rail)}之间加一个 10 kΩ 电阻。`
+        : cn`${p.setUp(label, pull)}。`;
+    return pull.down
+      ? cn`把这条导线改接到带下拉的引脚${list}，并${p.useDown(pull.down)}；或者${p.downResistor(label, pull.downMax)}。`
+      : cn`${p.downResistor(label, pull.downMax)}。`;
+  },
+
+  noPullDownWhat: (io, button) => cn`${io}在${button ? "按钮没按下" : "开关断开"}时是悬空的。`,
+  noPullDownWhy: (board, supply, label, button, weak) =>
+    weak
+      ? cn`${board}的引脚有上拉，但部分芯片的下拉无法把引脚拉低，所以${label}在${button ? "按钮没按下" : "开关断开"}时读到的是随机值。`
+      : cn`${board}的引脚有上拉但没有下拉，所以${button ? "按钮" : "开关"}接到${supply}时，${label}在${button ? "按下" : "开关闭合"}之前读到的是随机值。`,
+  noPullDownFix: (supply, label, pull, button, resistor) =>
+    cn`把${button ? "按钮" : "开关"}改接到 GND（地），不要接${supply}，并${pullMessages.zh.setUp(label, pull)}${resistor ? cn`；或者${pullMessages.zh.downResistor(label, pull.downMax)}` : ""}。`,
 };
 
 export const pinCapabilityMessages: Record<Lang, PinCapabilityMessages> = { en, zh };

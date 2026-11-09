@@ -11,7 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { boardLanguage, i2cBus, pinSetupModel } from "./pinSetupModel";
+import { boardLanguage, i2cBus, pinSetupModel, pullDownMaxKohm } from "./pinSetupModel";
 import type { CodeLanguage, I2cLine, SetupPin } from "./pinSetupModel";
 import { slugOf } from "./slug";
 
@@ -108,6 +108,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
             number: p.number,
             board: p.otherBoard ? connectsText(p.otherBoard) : undefined,
             about: p.noteAbout ? connectsText(p.noteAbout) : undefined,
+            pullDownMax: pullDownMaxKohm(placed.type),
           }),
         )
       : null;

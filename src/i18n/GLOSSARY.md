@@ -27,6 +27,8 @@ The same English term always gets the same Chinese term.
 | driver | 驱动板 |
 | sensor | 传感器 |
 | level shifter | 电平转换器 |
+| pull-up / pull-down (a pin's, or a resistor's role) | 上拉 / 下拉 (上拉电阻, 内部上拉) |
+| floating (a pin with nothing to hold its level) | 悬空 |
 | pin table | 引脚表 |
 | parts list | 元件清单 |
 | power budget | 电源预算 |

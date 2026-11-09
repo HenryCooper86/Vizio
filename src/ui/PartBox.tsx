@@ -208,7 +208,7 @@ export function PartBox(props: Props) {
         // label, so a slightly longer Chinese note squeezes instead.
         const label = pin ? pinLabelText(lang, pin.label) : pos.pin;
         const reserved = pin?.kind === "reserved";
-        const color = reserved ? C.muted : C.text;
+        const color = reserved ? C.reservedText : C.text;
         let text;
         if (pos.side === "left" || pos.side === "right") {
           const left = pos.side === "left";

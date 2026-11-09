@@ -116,6 +116,19 @@ const FROM_5V = { pins: ["5v"], converter: "linear" as const };
 
 const PWM = new Set([3, 5, 6, 9, 10, 11]);
 
+// Every I/O pin is an ATmega328P port pin (D0–D13 on Port D and B, A0–A5 on
+// Port C), with a pull-up and no pull-down: "The ports are bi-directional
+// I/O ports with optional internal pull-ups" (ATmega328P datasheet
+// DS40002061B, §14.2, page 85), "All port pins have individually selectable
+// pull-up resistors with a supply-voltage invariant resistance" (§14.1,
+// page 84), and "If PORTxn is written logic one when the pin is configured as
+// an input pin, the pull-up resistor is activated" (§14.2.1). The port
+// descriptions (§1.1.3, §1.1.4, §1.1.6) likewise give each port "internal
+// pull-up resistors (selected for each bit)"; the datasheet names no internal
+// pull-down (it suggests "an external pull-up or pull-down" only for unused
+// pins, §14.2.6). So a button to 5V needs INPUT_PULLUP wiring or a resistor.
+export const NO_PULL_DOWN = { noInternalPullDown: true } as const;
+
 function digital(n: number): PinDef {
   const caps: Capability[] = ["out"];
   if (PWM.has(n)) caps.push("pwm");
@@ -131,6 +144,7 @@ function digital(n: number): PinDef {
     logic: LOGIC,
     tolerant5V: true,
     maxCurrentMa: IO_MAX,
+    ...NO_PULL_DOWN,
   };
 }
 
@@ -148,6 +162,7 @@ function analog(n: number): PinDef {
     logic: LOGIC,
     tolerant5V: true,
     maxCurrentMa: IO_MAX,
+    ...NO_PULL_DOWN,
   };
 }
 

@@ -188,6 +188,25 @@ describe("the docked card on a short phone", () => {
 });
 
 describe("framing the step's pins above the card", () => {
+  it("does not frame before the card is docked", () => {
+    const onFrame = vi.fn();
+    const { rerender } = render(<TutorialCard view={view(wireState())} {...base} onFrame={onFrame} />);
+    // The first layout pass runs with the card not yet docked: any framing waits for the next.
+    expect(onFrame.mock.calls.length).toBeLessThanOrEqual(1);
+    rerender(<TutorialCard view={view(wireState())} {...base} onFrame={onFrame} />);
+    expect(card()).toHaveClass("is-docked");
+  });
+
+  it("forgets the moves it saw when no tutorial runs, so a restart is not read as a manual move", () => {
+    const onFrame = vi.fn();
+    const props = { ...base, onFrame };
+    const { rerender } = render(<TutorialCard view={view(wireState())} {...props} userMoves={0} />);
+    rerender(<TutorialCard view={{ kind: "off" } as TutorialView} {...props} userMoves={5} />);
+    onFrame.mockClear();
+    rerender(<TutorialCard view={view(wireState())} {...props} userMoves={7} />);
+    expect(onFrame).toHaveBeenCalled();
+  });
+
   it("frames the pins, and again when the card's height changes", () => {
     const onFrame = vi.fn();
     render(<TutorialCard view={view(wireState())} {...base} onFrame={onFrame} />);

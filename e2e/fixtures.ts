@@ -74,3 +74,60 @@ export async function fakeClaude(page: Page, answer: string) {
   });
   return bodies;
 }
+
+/** Shares the example car from `page` (its Share button is named `share`) and opens the link in a new tab, read-only. */
+export async function openShared(page: Page, share: string): Promise<Page> {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: share, exact: true }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("#d=");
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const shared = await page.context().newPage();
+  await shared.goto(link);
+  await expect(shared.locator(".topbar .save-readonly")).toBeVisible();
+  return shared;
+}
+
+/**
+ * At `width`, a shared link's top bar is one row with nothing cut off but the
+ * read-only note, which keeps a few words and its full text in its title and
+ * accessible name.
+ */
+export async function expectReadOnlyBarOneRow(page: Page, width: number, reason: string) {
+  await page.setViewportSize({ width, height: 800 });
+  const bar = page.locator(".topbar");
+  const at = `${width} px`;
+  await expect
+    .poll(
+      () =>
+        bar.evaluate((e) => {
+          const boxes = [...e.children]
+            .filter((k) => getComputedStyle(k).display !== "none" && getComputedStyle(k).position !== "absolute")
+            .map((k) => k.getBoundingClientRect());
+          return Math.max(...boxes.map((b) => b.top)) < Math.min(...boxes.map((b) => b.bottom));
+        }),
+      { message: `${at}: one row` },
+    )
+    .toBe(true);
+  expect(await bar.evaluate((e) => e.getBoundingClientRect().height), `${at}: bar height`).toBeLessThan(70);
+  expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth), `${at}: no overflow`).toBe(true);
+  // Every button at full size and on screen.
+  const cut = await bar.locator("button").evaluateAll((els, w) =>
+    els
+      .filter((b) => b.getBoundingClientRect().width > 0)
+      .filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > w)
+      .map((b) => b.getAttribute("aria-label") ?? b.textContent),
+    width,
+  );
+  expect(cut, `${at}: buttons cut off`).toEqual([]);
+  const note = bar.getByRole("status", { name: reason, exact: true });
+  await expect(note).toBeVisible();
+  await expect(note).toHaveAttribute("title", reason);
+  expect(await note.textContent(), `${at}: the note's text stays whole`).toBe(reason);
+  const box = (await note.boundingBox())!;
+  // The CSS sets no floor (the note gives way before any button); in the fonts
+  // tested it still keeps "Not saved" and more (about 52 px of text at 12 px).
+  expect(box.width, `${at}: a few words of the note show`).toBeGreaterThanOrEqual(64);
+  expect(box.x + box.width, `${at}: the note on screen`).toBeLessThanOrEqual(width);
+}

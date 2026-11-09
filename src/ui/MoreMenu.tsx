@@ -3,10 +3,11 @@
 
 import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, Ref } from "react";
+import type { Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { readOnlyReason } from "./readOnlyReason";
 import { ThemeRows } from "./ThemeMenu";
+import { useMenuKeys } from "./useMenuKeys";
 
 type Props = {
   readOnly: boolean;
@@ -80,30 +81,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssis
     setOpen(true);
   };
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close(true);
-      return;
-    }
-    if (e.key === "Tab") {
-      setOpen(false);
-      return;
-    }
-    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
-    const i = els.indexOf(document.activeElement as HTMLElement);
-    const move = (n: number) => {
-      e.preventDefault();
-      els[(n + els.length) % els.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(i + 1);
-    else if (e.key === "ArrowUp") move(i < 0 ? els.length - 1 : i - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(els.length - 1);
-  };
-
+  const onKeyDown = useMenuKeys(root, '[role^="menuitem"]', close, open);
   return (
     <div className="export-menu more-menu" ref={root} onKeyDown={onKeyDown}>
       <button

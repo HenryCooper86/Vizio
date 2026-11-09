@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, dragPin, fakeClaude } from "./fixtures";
+import { test, expect, dragPin, expectReadOnlyBarOneRow, fakeClaude, openShared } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 const tutorial = (page: Page) => page.locator('section[aria-label="Tutorial"]');
@@ -347,6 +347,21 @@ test("the top bar stays one row with nothing cut off in the fallback font", asyn
     expect(await bar.evaluate((e) => e.scrollWidth <= e.clientWidth), `${width} px: no overflow`).toBe(true);
     expect(await exportBtn.evaluate((e) => e.getBoundingClientRect().right), `${width} px: Export in view`).toBeLessThanOrEqual(width);
   }
+});
+
+const READ_ONLY = "Not saved — make your own copy to keep it.";
+
+for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) {
+  test(`a shared link's top bar stays one row at ${width} px, the note cut short but whole for screen readers`, async ({ page }) => {
+    const shared = await openShared(page, "Share");
+    await expectReadOnlyBarOneRow(shared, width, READ_ONLY);
+  });
+}
+
+test("a shared link's top bar stays one row in the fallback font", async ({ page }) => {
+  await page.context().route("https://fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
+  const shared = await openShared(page, "Share");
+  for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) await expectReadOnlyBarOneRow(shared, width, READ_ONLY);
 });
 
 test("a save error at 960 px gets its own row: all of it readable, Export in view", async ({ page }) => {

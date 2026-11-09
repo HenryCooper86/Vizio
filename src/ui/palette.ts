@@ -24,7 +24,8 @@ export type Palette = {
   text: string;
   sub: string;
   pin: string;
-  muted: string; // reserved pins and empty ports: drawn faint on purpose
+  muted: string; // a reserved pin's dot outline and empty ports: drawn faint on purpose
+  reservedText: string; // a reserved pin's label: faint, but still readable as text
   reserved: string; // a reserved pin's dot
   accent: string; // selection, focus, the wire being drawn
   warning: string;
@@ -35,7 +36,13 @@ export type Palette = {
   kind: Record<KindKey, { color: string; tint: string }>;
 };
 
-export const LIGHT: Palette = {
+/** Freezes a palette and everything in it: screen code can never change the colours an export draws with. */
+function deepFreeze<T extends object>(o: T): T {
+  for (const v of Object.values(o)) if (v && typeof v === "object") deepFreeze(v);
+  return Object.freeze(o);
+}
+
+export const LIGHT = deepFreeze<Palette>({
   canvas: "#E8EBEE",
   partFill: "#FFFFFF",
   partBorder: "#B7C0C8",
@@ -46,6 +53,7 @@ export const LIGHT: Palette = {
   sub: "#5E6D7A",
   pin: "#4C5B68",
   muted: "#A3AEB7",
+  reservedText: "#A3AEB7", // muted's value, so exports stay byte-identical
   reserved: "#ECEFF1",
   accent: "#4A3FBF",
   warning: "#D9731A",
@@ -67,19 +75,20 @@ export const LIGHT: Palette = {
     Power: { color: "#1E7F4A", tint: "#E3F4EA" },
     Helpers: { color: "#64538A", tint: "#EEEBF3" },
   },
-};
+});
 
-export const DARK: Palette = {
+export const DARK = deepFreeze<Palette>({
   canvas: "#12171c",
   partFill: "#1b2229", // --panel: parts are dark panels with lighter borders
   partBorder: "#687886", // --line-strong
-  boardHeader: "#2F3E4C",
+  boardHeader: "#3D5266", // clear of the part body, with onBoard and the Boards colour readable on it
   onBoard: "#E6EBEF",
   onWarning: "#12171c",
   text: "#e6ebef",
   sub: "#9fadb9", // --muted
   pin: "#8D9CA9",
   muted: "#66737F",
+  reservedText: "#7E8B97", // 4.5:1 on the part body
   reserved: "#2F3A44", // --line
   accent: "#a39bf2",
   warning: "#f0923f",
@@ -101,7 +110,7 @@ export const DARK: Palette = {
     Power: { color: "#5FCF8A", tint: "#15301F" },
     Helpers: { color: "#B9A6D9", tint: "#2A2438" },
   },
-};
+});
 
 /** The palette for a theme. */
 export const paletteFor = (theme: "light" | "dark"): Palette => (theme === "dark" ? DARK : LIGHT);

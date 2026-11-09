@@ -363,6 +363,26 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([mod, "pin13"], [drv, "in2"]);
     }),
   },
+  {
+    name: "a high too low through a level shifter's LV1, HV1 free: move the input",
+    rule: "voltage-mismatch",
+    says: "DIR from LV1 to HV1, with HV on 5 V",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const ir = b.add("tcrt5000");
+      const drv = b.add("a4988");
+      const ls = b.add("level-shifter-bss138");
+      b.wire([ir, "vcc"], [esp, "3v3"]);
+      b.wire([ir, "gnd"], [esp, "gnd1"]);
+      b.wire([drv, "vdd"], [esp, "5v"]);
+      b.wire([drv, "gnd2"], [esp, "gnd2"]);
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [esp, "5v"]);
+      b.wire([ls, "gnd2"], [esp, "gnd3"]);
+      b.wire([ir, "do"], [ls, "lv1"]);
+      b.wire([ls, "lv1"], [drv, "dir"]);
+    }),
+  },
 
   // Rule 3: power-wrong-place.
   {
@@ -1140,6 +1160,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
       const uno = b.add("arduino-uno-r3");
       const servo = b.add("sg90");
       b.wire([servo, "signal"], [uno, "d4"]);
+    }),
+  },
+  {
+    name: "a button from the Uno's D2 to 5V: a to-finish note",
+    rule: "pin-capability",
+    says: "set D2 to INPUT_PULLUP, or add a 10 kΩ resistor from D2 to GND",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "d2"], [btn, "p1"]);
+      b.wire([uno, "5v"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay's COM on the Pico 2's GP15 and NO on 3V3: a to-finish note",
+    rule: "pin-capability",
+    says: "floats while the switch is open",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([pico, "pin20"], [relay, "com"]);
+      b.wire([pico, "pin36"], [relay, "no"]);
     }),
   },
 

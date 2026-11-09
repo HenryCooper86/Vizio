@@ -6,6 +6,10 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Pull-up advice is worded for each board: INPUT_PULLUP on Arduino boards, `Pin.PULL_UP` on the Pico 2, gpiozero's Button on the Pi 5, and a 10 kΩ resistor to the pin's own level on RDK boards, whose internal pulls are undocumented. Pin setup code now says "8.2 kΩ or less" for a Pico 2 pull-down resistor instead of 10 kΩ.
+- Level shifter: an ESP32 pin into a shifter's LV1 that also feeds an A4988 STEP with VDD on 5V now gets the too-low warning. Its fix is to wire the A4988's VDD to the ESP32's 3V3 when a fitting power pin exists; "Move STEP from LV1 to HV1, with HV on 5 V" appears only when no board power pin fits, or when the board drives the shifter's HV side (an Uno's D2 on HV1, LV1 on STEP). Fixes no longer name a channel that is already wired or print a pin to itself, and a shifter channel with nothing driving it no longer raises a warning.
+- A shared link's top bar now stays on one row from 760 px: the read-only note shrinks with an ellipsis before any button is cut off, and its full text is in its tooltip.
+- Dark mode: brighter reserved pin labels and a clearer board band on the diagram.
 - Chinese wording fixes from the review: 复位 for reset, 条 as the measure word for 导线, 删除 for removing a wire, and the other suggested changes. Applied without a native-speaker review.
 - Closing the assistant while it answers now stops the answer and keeps the part already written, with a note.
 - On short phones the tutorial card folds to one row, and the diagram moves the step's pins into view above it.
@@ -17,6 +21,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A to-finish note when a button or relay joins an Uno, Nano or Pico 2 pin to a supply: those pins have a pull-up but no usable pull-down (the Pico 2's is unreliable on some chips, RP2350 erratum E9), so the pin reads random values while the button is up. The fix wires the button to GND with the pull-up on, or adds a resistor to GND (8.2 kΩ or less on the Pico 2).
 - Dark mode: choose Light, Dark or Match system from the theme button in the top bar (More on a phone). The choice is remembered on this device, Match system follows the system as it changes, and the page opens in the right theme with no flash. The diagram turns dark on screen, with each wire type keeping its colour and dash; exports and the printable summary stay light.
 - A problem warning, switch-short, when pressing a button or switching a relay would join a supply to ground or to another supply, such as a relay with COM on 5V and NO on GND, or one that shorts at rest through NC. When the button is also read by a board pin, the fix says how to rewire it for INPUT_PULLUP, moving the wire to a pin with a pull-up when the pin has none (ESP32 GPIO34–39).
 - A warning when an ESP32 GPIO34–39 pin reads a button with nothing to hold its level: those pins have no internal pull-up or pull-down, so the input floats while the button is up. The fix names free pins that have one, or a 10 kΩ resistor.

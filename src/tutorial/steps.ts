@@ -31,7 +31,7 @@ export type TourState = {
   targets: TourTarget[];
   wrongWire: WrongWire | null;
   /** The tutorial's first wiring step: a short phone opens its card expanded, later wiring steps collapsed. */
-  firstWire?: boolean;
+  firstWire: boolean;
 };
 export type TourCopy = { title: string; body: string; hint: string | null };
 

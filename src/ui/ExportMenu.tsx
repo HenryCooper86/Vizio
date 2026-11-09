@@ -2,7 +2,6 @@
 
 import { Download } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
@@ -13,6 +12,7 @@ import { slugOf } from "../export/slug";
 import type { pinSetup as PinSetupFn } from "../export/pinSetup";
 import { PinSetupDialog } from "./PinSetupDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
+import { useMenuKeys } from "./useMenuKeys";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 
@@ -148,30 +148,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
     if (refocus) button.current?.focus();
   };
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!open) return;
-    if (e.key === "Escape") {
-      e.preventDefault(); // handled: the diagram leaves a waiting wire alone
-      e.stopPropagation();
-      close(true);
-      return;
-    }
-    if (e.key === "Tab") {
-      setOpen(false);
-      return;
-    }
-    const els = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const i = els.indexOf(document.activeElement as HTMLElement);
-    const move = (n: number) => {
-      e.preventDefault();
-      els[(n + els.length) % els.length]?.focus();
-    };
-    if (e.key === "ArrowDown") move(i + 1);
-    else if (e.key === "ArrowUp") move(i < 0 ? els.length - 1 : i - 1);
-    else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(els.length - 1);
-  };
-
+  const onKeyDown = useMenuKeys(root, '[role="menuitem"]', close, open);
   return (
     <div className="export-menu" ref={root} onKeyDown={onKeyDown}>
       <button

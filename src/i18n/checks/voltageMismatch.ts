@@ -45,15 +45,17 @@ export interface VoltageMismatchMessages {
   /** Move the victims' logic supply pins (`pins`) to a board pin the driver's level suits. */
   lowPowerFix(pins: string[], to: string, min?: Amount, max?: Amount): string;
   /** The shifter the other way round, for one victim: the driver on LV, the input on HV. */
-  upOne(shifter: string, from: string, to: string, lv: number, hv: number): string;
-  /** The same for several victims at one level, each on its own channel. */
-  upNamed(shifter: string, from: string, to: string[], lv: number, hv: number): string;
+  upOne(shifter: string, from: string, to: string, lv: number, hv: number, channel: number): string;
+  /** The same for several victims at one level, each on its own channel (`channels`, in order). */
+  upNamed(shifter: string, from: string, to: string[], lv: number, hv: number, channels: number[]): string;
   /** The same, too many to name, or victims at more than one level (`hv` undefined). */
   upPerPin(shifter: string, from: string, lv: number, hv: number | undefined): string;
   /** Several signals, one channel each: each sending pin on LV, its input on HV. */
-  upPairs(shifter: string, pairs: { from: string; to: string }[], lv: number, hv: number): string;
+  upPairs(shifter: string, pairs: { from: string; to: string; channel: number }[], lv: number, hv: number): string;
   /** The same, too many to name. */
   upPerSignal(shifter: string, lv: number, hv: number | undefined): string;
+  /** Inputs already on the shifter's LV channels, their HV pins free: move each to its HV pin. */
+  upMove(part: string, moves: { pins: string[]; from: string; to: string }[], hv: number): string;
 }
 
 const levelText = (lv: number | undefined) =>
@@ -87,6 +89,14 @@ const levelHead = (shifter: string, hv: number) =>
 // The shifter lifting a low high: the driver on LV, the input on HV.
 const upRails = (lv: number, hv: number | undefined) =>
   `with LV on ${volts(lv)} V and HV on ${hv === undefined ? "that pin's own logic level" : `${volts(hv)} V`}`;
+/** Channels in order: "LV1 and LV2", "LV1–LV3" when they run on, otherwise a list. */
+const channelRun = (side: string, chans: number[], list: (items: string[]) => string, and: string) => {
+  const names = chans.map((c) => `${side}${c}`);
+  if (names.length === 2) return `${names[0]} ${and} ${names[1]}`;
+  const run = chans.every((c, i) => i === 0 || c === chans[i - 1] + 1);
+  return run ? `${names[0]}–${names[names.length - 1]}` : list(names);
+};
+
 /** "a 3.3 V high", "a high of about 3.3 V". */
 const aHigh = (level: Amount) =>
   level.estimate ? `a high of about ${volts(level.value)} V` : `a ${volts(level.value)} V high`;
@@ -138,20 +148,21 @@ const en: VoltageMismatchMessages = {
     `Below that, a high ${may ? "may" : "can"} read either way, so ${joinList(parts)} ${may ? "may" : "can"} miss signals or act on them at random.`,
   lowPowerFix: (pins, to, min, max) =>
     `Wire ${joinList(pins)} to ${to} instead (${pins.length > 1 ? "they take" : "it takes"} ${range(min, max)}).`,
-  upOne: (shifter, from, to, lv, hv) =>
-    `${shifterHead(shifter)}: ${from} → LV1 and HV1 → ${to}, ${upRails(lv, hv)}.`,
-  upNamed(shifter, from, to, lv, hv) {
-    const n = to.length;
-    const lvs = n === 2 ? "LV1 and LV2" : `LV1–LV${n}`;
-    const hvs = joinList(to.map((p, i) => `HV${i + 1} → ${p}`));
+  upOne: (shifter, from, to, lv, hv, c) =>
+    `${shifterHead(shifter)}: ${from} → LV${c} and HV${c} → ${to}, ${upRails(lv, hv)}.`,
+  upNamed(shifter, from, to, lv, hv, channels) {
+    const lvs = channelRun("LV", channels, (x) => joinList(x), "and");
+    const hvs = joinList(to.map((p, i) => `HV${channels[i]} → ${p}`));
     return `${shifterHead(shifter)}: ${from} → ${lvs}, ${hvs}, ${upRails(lv, hv)}.`;
   },
   upPerPin: (shifter, from, lv, hv) =>
     `${shifterHead(shifter)}, one channel per pin: ${from} → LV and HV → the pin, ${upRails(lv, hv)}.`,
   upPairs: (shifter, pairs, lv, hv) =>
-    `${shifterHead(shifter)}: ${pairs.map((p, i) => `${p.from} → LV${i + 1}, HV${i + 1} → ${p.to}`).join("; ")}, ${upRails(lv, hv)}.`,
+    `${shifterHead(shifter)}: ${pairs.map((p) => `${p.from} → LV${p.channel}, HV${p.channel} → ${p.to}`).join("; ")}, ${upRails(lv, hv)}.`,
   upPerSignal: (shifter, lv, hv) =>
     `${shifterHead(shifter)}, one channel per signal: the sending pin → LV and HV → its input, ${upRails(lv, hv)}.`,
+  upMove: (part, moves, hv) =>
+    `Move ${owner(part)} ${joinList(moves.map((m) => `${joinList(m.pins)} from ${m.from} to ${m.to}`))}, with HV on ${volts(hv)} V.`,
 };
 
 const zhLevel = (lv: number | undefined) => (lv === undefined ? "较低的电源" : `${volts(lv)} V`);
@@ -212,20 +223,21 @@ const zh: VoltageMismatchMessages = {
     cn`低于这个值的高电平${may ? "可能" : ""}读数不定，${zhs.list(parts)}${may ? "可能会" : "会"}漏掉信号或随机动作。`,
   lowPowerFix: (pins, to, min, max) =>
     cn`改为把${zhs.list(pins)}连接到${to}（${pins.length > 1 ? "它们" : "它"}可接受${zhs.range(min, max)}）。`,
-  upOne: (shifter, from, to, lv, hv) =>
-    cn`在它们之间加上${shifter}：${from} → LV1，HV1 → ${to}，${zhUpRails(lv, hv)}。`,
-  upNamed(shifter, from, to, lv, hv) {
-    const n = to.length;
-    const lvs = n === 2 ? "LV1 和 LV2" : `LV1–LV${n}`;
-    const hvs = zhs.list(to.map((p, i) => `HV${i + 1} → ${p}`));
+  upOne: (shifter, from, to, lv, hv, c) =>
+    cn`在它们之间加上${shifter}：${from} → LV${c}，HV${c} → ${to}，${zhUpRails(lv, hv)}。`,
+  upNamed(shifter, from, to, lv, hv, channels) {
+    const lvs = channelRun("LV", channels, (x) => zhs.list(x), "和");
+    const hvs = zhs.list(to.map((p, i) => `HV${channels[i]} → ${p}`));
     return cn`在它们之间加上${shifter}：${from} → ${lvs}，${hvs}，${zhUpRails(lv, hv)}。`;
   },
   upPerPin: (shifter, from, lv, hv) =>
     cn`在它们之间加上${shifter}，每个引脚用一个通道：${from} → LV，HV → 该引脚，${zhUpRails(lv, hv)}。`,
   upPairs: (shifter, pairs, lv, hv) =>
-    cn`在它们之间加上${shifter}：${pairs.map((p, i) => `${p.from} → LV${i + 1}，HV${i + 1} → ${p.to}`).join("；")}，${zhUpRails(lv, hv)}。`,
+    cn`在它们之间加上${shifter}：${pairs.map((p) => `${p.from} → LV${p.channel}，HV${p.channel} → ${p.to}`).join("；")}，${zhUpRails(lv, hv)}。`,
   upPerSignal: (shifter, lv, hv) =>
     cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → LV，HV → 它所接的输入引脚，${zhUpRails(lv, hv)}。`,
+  upMove: (part, moves, hv) =>
+    cn`把${part}的${moves.map((m) => cn`${zhs.list(m.pins)}从${m.from}改接到${m.to}`).join("、")}，HV 接 ${volts(hv)} V。`,
 };
 
 export const voltageMismatchMessages: Record<Lang, VoltageMismatchMessages> = { en, zh };

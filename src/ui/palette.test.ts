@@ -19,6 +19,7 @@ describe("light palette", () => {
       sub: "#5E6D7A",
       pin: "#4C5B68",
       muted: "#A3AEB7",
+      reservedText: "#A3AEB7", // today's muted, so exports stay byte-identical
       reserved: "#ECEFF1",
       accent: "#4A3FBF",
       warning: "#D9731A",
@@ -40,6 +41,18 @@ describe("light palette", () => {
       },
     };
     expect(LIGHT).toEqual(expected);
+  });
+});
+
+describe("both palettes", () => {
+  it("are frozen, deep: no screen code can change the colours an export draws with", () => {
+    for (const [name, p] of Object.entries({ LIGHT, DARK })) {
+      expect(Object.isFrozen(p), name).toBe(true);
+      expect(Object.isFrozen(p.wire), `${name}.wire`).toBe(true);
+      expect(Object.isFrozen(p.kind), `${name}.kind`).toBe(true);
+      for (const t of WIRES) expect(Object.isFrozen(p.wire[t]), `${name}.wire.${t}`).toBe(true);
+      for (const c of CATEGORY_ORDER) expect(Object.isFrozen(p.kind[c]), `${name}.kind.${c}`).toBe(true);
+    }
   });
 });
 
@@ -70,6 +83,21 @@ describe("dark palette", () => {
     expect(contrast(DARK.labelText, DARK.labelPill), "cable label").toBeGreaterThanOrEqual(4.5);
     expect(contrast(DARK.onBoard, DARK.boardHeader), "board header text").toBeGreaterThanOrEqual(4.5);
     expect(contrast(DARK.onWarning, DARK.warning), "warning mark").toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("has reserved pin labels at 4.5:1 or more on the part body", () => {
+    expect(DARK.reservedText).toBe("#7E8B97");
+    expect(contrast(DARK.reservedText, DARK.partFill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("has a board band its text reads on (4.5:1, the faded type line too) and the Boards colour stands out from (3:1)", () => {
+    expect(DARK.boardHeader).toBe("#3D5266");
+    expect(contrast(DARK.onBoard, DARK.boardHeader), "name").toBeGreaterThanOrEqual(4.5);
+    // The type line under a board's name is onBoard at 0.8 opacity over the band.
+    const mix = (a: string, b: string, t: number) =>
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * t + parseInt(b.slice(i, i + 2), 16) * (1 - t)).toString(16).padStart(2, "0")).join("");
+    expect(contrast(mix(DARK.onBoard, DARK.boardHeader, 0.8), DARK.boardHeader), "type line").toBeGreaterThanOrEqual(4.5);
+    expect(contrast(DARK.kind.Boards.color, DARK.boardHeader), "Boards colour").toBeGreaterThanOrEqual(3);
   });
 
   it("has every wire, pin, border, accent and warning at 3:1 or more on the canvas and the part body", () => {

@@ -100,8 +100,12 @@ export interface PinSetupMessages {
   connects(part: string, pin: string): string;
   /** A list of connection texts on one line. */
   list(items: string[]): string;
-  /** `board` is the other board's pin, `about` the partner pin a note names (both as connection texts). */
-  note(note: SetupNote, p: { number: string; board?: string; about?: string }): string;
+  /**
+   * `board` is the other board's pin, `about` the partner pin a note names
+   * (both as connection texts); `pullDownMax` the largest pull-down resistor
+   * in kΩ that holds the pin low, where a source limits it (RP2350 erratum E9).
+   */
+  note(note: SetupNote, p: { number: string; board?: string; about?: string; pullDownMax?: number | null }): string;
   unnumbered(pins: string[]): string;
   /** `sda`/`scl` are constant names, or null when they can't be told. */
   i2c(kind: BusKind, sda: string | null, scl: string | null): string;
@@ -147,7 +151,9 @@ const pinEn: PinSetupMessages = {
       case "motor":
         return "a motor is wired straight to this pin; see the warning in Vizio";
       case "pull-down":
-        return "add a 10 kΩ pull-down resistor to GND";
+        return p.pullDownMax
+          ? `add a pull-down resistor of ${p.pullDownMax} kΩ or less to GND (RP2350 erratum E9)`
+          : "add a 10 kΩ pull-down resistor to GND";
       case "switch-far-side":
         return "wire the button's other side to GND (then use a pull-up) or to a supply (then add a pull-down)";
       case "input-only":
@@ -220,7 +226,9 @@ const pinZh: PinSetupMessages = {
       case "motor":
         return "电机直接接在这个引脚上；请看 Vizio 里的警告";
       case "pull-down":
-        return "请外接 10 kΩ 下拉电阻到 GND";
+        return p.pullDownMax
+          ? `请外接不大于 ${p.pullDownMax} kΩ 的下拉电阻到 GND（RP2350 勘误 E9）`
+          : "请外接 10 kΩ 下拉电阻到 GND";
       case "switch-far-side":
         return "请把按钮的另一侧接到 GND（然后使用上拉）或接到电源（然后外接下拉电阻）";
       case "input-only":
