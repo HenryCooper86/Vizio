@@ -1142,6 +1142,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([servo, "signal"], [uno, "d4"]);
     }),
   },
+  {
+    name: "a button from the Uno's D2 to 5V: a to-finish note",
+    rule: "pin-capability",
+    says: "set D2 to INPUT_PULLUP, or add a 10 kΩ resistor from D2 to GND",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const btn = b.add("push-button-6mm");
+      b.wire([uno, "d2"], [btn, "p1"]);
+      b.wire([uno, "5v"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay's COM on the Pico 2's GP15 and NO on 3V3: a to-finish note",
+    rule: "pin-capability",
+    says: "floats while the switch is open",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([pico, "pin20"], [relay, "com"]);
+      b.wire([pico, "pin36"], [relay, "no"]);
+    }),
+  },
 
   // Rule 9: plug-fit.
   {

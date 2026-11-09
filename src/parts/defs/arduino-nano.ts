@@ -7,7 +7,14 @@ import type {
 } from "../types";
 // Same ATmega328P chip as the Uno, so the Uno's chip figures (and their
 // source, Microchip's datasheet) are reused as they are.
-import { ATMEGA328P, RAIL_5V_MAX_IN, RAIL_5V_MIN_IN } from "./arduino-uno";
+// Its port pins have a pull-up and no pull-down (NO_PULL_DOWN: the quotes
+// from the ATmega328P datasheet are beside it in the Uno's file).
+import {
+  ATMEGA328P,
+  NO_PULL_DOWN,
+  RAIL_5V_MAX_IN,
+  RAIL_5V_MIN_IN,
+} from "./arduino-uno";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Official Arduino documents for the classic Nano (SKU A000005, Nano 3.x).
@@ -101,6 +108,7 @@ function digital(n: number, side: PinDef["side"]): PinDef {
     logic: LOGIC,
     tolerant5V: true,
     maxCurrentMa: IO_MAX,
+    ...NO_PULL_DOWN,
   };
 }
 
@@ -122,7 +130,8 @@ function analog(n: number): PinDef {
     logic: LOGIC,
     tolerant5V: true,
     maxCurrentMa: IO_MAX,
-    ...(n <= 5 ? {} : { analogOnly: true }),
+    // A6/A7 have no port pin, so no pull-up either: they get no pull field.
+    ...(n <= 5 ? NO_PULL_DOWN : { analogOnly: true }),
   };
 }
 

@@ -120,6 +120,16 @@ function caps(n: number): Capability[] {
 // is 3.63 V (Table 1680), so a 5 V part that is on while the Pico is off
 // damages them. GPIO26–29 are not FT at all: "the
 // input voltage must not exceed IOVDD plus about 300 mV" (datasheet §5.2).
+//
+// A pull-up but no usable pull-down. RP2350 erratum E9 (RP2350 datasheet,
+// Appendix D.5.1, "Affects RP2350 A2"), for GPIO 0 through 47: "The pad
+// pull-down (if enabled) is significantly weaker than the leakage current in
+// this state and therefore isn't strong enough to pull the pad voltage low",
+// "Driving / pulling the pad input low with a low impedance source of 8.2 kΩ
+// or less will overcome the erroneous leakage", and "The pad pull-up still
+// works". The A3 stepping fixes it (Appendix C.2.1), but a Pico 2 doesn't say
+// which stepping it carries, so the pull-down is never relied on, as the pin
+// setup code already does (rulings R74).
 function gpio(n: number, pin: number): Omit<PinDef, "id" | "side"> {
   return {
     label: `GP${n} (pin ${pin})`,
@@ -129,6 +139,7 @@ function gpio(n: number, pin: number): Omit<PinDef, "id" | "side"> {
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,
+    noInternalPullDown: true,
   };
 }
 

@@ -16,6 +16,9 @@
 // A button read on a pin with no internal pull (`noInternalPull`: ESP32
 // GPIO34–39) with nothing else setting its level floats while open: one
 // warning per pin, quiet when rule 12 (switch-short) fires for that button.
+// A button to a supply on a pin with a pull-up but no pull-down
+// (`noInternalPullDown`: the Uno, Nano and Pico 2) floats the same way: a
+// to-finish note, with the same guards (rulings R93).
 
 import { pick } from "../../i18n/lang";
 import {
@@ -29,7 +32,8 @@ import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
 import { farContacts, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
-import { shortsSupply } from "./switchShort";
+import { boardLanguage } from "../../export/pinSetupModel";
+import { shortsSupply, supplyOf } from "./switchShort";
 import {
   fits,
   freePins,
@@ -389,22 +393,31 @@ function analogOnly(
   };
 }
 
+/** What a board pin reads through switches, when nothing else sets its level. */
+type SwitchRead = {
+  /** The far side: ground first when switches go both ways (it has the simpler fix). */
+  side: "ground" | "supply";
+  /** The first supply a switch reaches, when one does. */
+  supply?: NetPin;
+  /** The contacts read, each once. */
+  used: NetPin[];
+  /** True while every switch read is a button's (not a relay contact's). */
+  buttons: boolean;
+  wires: string[];
+};
+
 /**
- * An io pin with no internal pull-up or pull-down, read through a switch
- * whose far side is ground or a live supply, with nothing else on the net
- * setting the level: it floats while the switch is open. The fix depends on
- * the far side: ground needs a pull-up, a supply needs a pull-down.
- *
- * The other GPIOs have both: "Most of the digital GPIOs can be configured as
- * internal pull-up or pull-down" (ESP32 datasheet v5.3, GPIO section), while
- * "GPIO pins 34-39 ... do not feature an output driver or internal
- * pull-up/pull-down circuitry" (Appendix A.1, Table 6-1 note 2).
+ * An io pin read through a switch whose far side is ground or a live supply,
+ * with nothing else on the net setting the level: the pin's level while the
+ * switch is open is whatever its own pulls give it. Undefined when something
+ * else sets the level, when no switch reaches ground or a supply, and for a
+ * switch rule 12 (switch-short) fires for.
  */
-function floatingInput(
+function switchRead(
   ctx: RuleContext,
   net: RuleContext["nets"][number],
   io: NetPin,
-): Warning | undefined {
+): SwitchRead | undefined {
   // Something else sets the level: a driver, a pulled-up line, a rail or ground.
   if (
     net.pins.some(
@@ -419,11 +432,11 @@ function floatingInput(
   )
     return undefined;
   const contacts = net.pins.filter((p) => p.def.kind === "contact");
-  let side: "ground" | "supply" | undefined;
+  let side: SwitchRead["side"] | undefined;
+  let supply: NetPin | undefined;
   // A button's tied legs are both on the net and each reaches both far legs:
   // each contact counts once.
   const used = new Set<NetPin>();
-  // True while every switch read is a button's (not a relay contact's).
   let buttons = true;
   const wires = new Set(net.wireIds);
   for (const c of contacts) {
@@ -434,20 +447,43 @@ function floatingInput(
       const key = pinKey({ part: c.ref.part, pin: id });
       const far = ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
       if (!far || far === net) continue;
+      const live = ctx.power.netVolts.get(far.id);
       const kind = far.pins.some((p) => p.def.kind === "ground")
         ? "ground"
-        : ctx.power.netVolts.get(far.id)?.sources.length
+        : live?.sources.length
           ? "supply"
           : undefined;
       if (!kind) continue;
-      // Ground first when buttons go both ways: it has the simpler fix.
       if (side !== "ground") side = kind;
+      if (kind === "supply" && live) supply ??= supplyOf(live);
       used.add(c);
       if (switchPairs(def).some((p) => p.when !== "pressed")) buttons = false;
       far.wireIds.forEach((w) => wires.add(w));
     }
   }
   if (!side) return undefined;
+  return { side, supply, used: [...used], buttons, wires: [...wires] };
+}
+
+/**
+ * An io pin with no internal pull-up or pull-down (`noInternalPull`), read
+ * through a switch whose far side is ground or a live supply, with nothing
+ * else on the net setting the level: it floats while the switch is open. The
+ * fix depends on the far side: ground needs a pull-up, a supply a pull-down.
+ *
+ * The other GPIOs have both: "Most of the digital GPIOs can be configured as
+ * internal pull-up or pull-down" (ESP32 datasheet v5.3, GPIO section), while
+ * "GPIO pins 34-39 ... do not feature an output driver or internal
+ * pull-up/pull-down circuitry" (Appendix A.1, Table 6-1 note 2).
+ */
+function floatingInput(
+  ctx: RuleContext,
+  net: RuleContext["nets"][number],
+  io: NetPin,
+): Warning | undefined {
+  const read = switchRead(ctx, net, io);
+  if (!read) return undefined;
+  const { side, used, buttons, wires } = read;
   const m = msgs(ctx);
   const board = io.ref.part;
   const label = pinLabel(ctx, io.def.label);
@@ -462,12 +498,56 @@ function floatingInput(
     // Each part once.
     what: m.floatWhat(
       pinName(ctx, io),
-      partsOf([...used]).map((id) => partName(ctx, id)),
+      partsOf(used).map((id) => partName(ctx, id)),
     ),
     why: m.floatWhy(label, buttons),
     fix: m.floatFix(side === "ground", label, labels, more),
     parts: partsOf([io, ...used]),
-    wires: [...wires],
+    wires,
+    estimate: false,
+  };
+}
+
+/**
+ * An io pin with a pull-up but no usable pull-down (`noInternalPullDown`:
+ * the Uno's and Nano's ATmega328P pins, the Pico 2's GPIOs), read through a
+ * switch to a live supply with nothing else setting its level: it floats
+ * while the switch is open. A to-finish note, not a problem: the wiring is
+ * one resistor or one moved wire from working, and nothing is at risk. With
+ * a switch to ground the pin's own pull-up does the job, so that is quiet.
+ */
+function noPullDown(
+  ctx: RuleContext,
+  net: RuleContext["nets"][number],
+  io: NetPin,
+): Warning | undefined {
+  const read = switchRead(ctx, net, io);
+  if (!read || read.side !== "supply" || !read.supply) return undefined;
+  const { used, buttons, wires, supply } = read;
+  const m = msgs(ctx);
+  const board = io.ref.part;
+  const label = pinLabel(ctx, io.def.label);
+  const type = ctx.design.parts.find((p) => p.id === board)?.type;
+  // The Uno and Nano (Arduino code) name their pull-up mode, INPUT_PULLUP,
+  // and take the usual 10 kΩ resistor to GND. The only other board with the
+  // field is the Pico 2, where RP2350 erratum E9 says a pull-down must be
+  // "8.2 kΩ or less" to hold the pin low, so no 10 kΩ resistor is offered
+  // there; wiring to GND with the pull-up always works.
+  const arduino = type !== undefined && boardLanguage(type) === "arduino";
+  const mode = arduino ? "INPUT_PULLUP" : undefined;
+  const supplyLabel = pinLabel(ctx, supply.def.label);
+  return {
+    id: warningId(
+      "pin-capability",
+      [io, ...used].map((p) => pinKey(p.ref)),
+    ),
+    rule: "pin-capability",
+    severity: "todo",
+    what: m.noPullDownWhat(pinName(ctx, io), buttons),
+    why: m.noPullDownWhy(partName(ctx, board), supplyLabel, label, buttons),
+    fix: m.noPullDownFix(supplyLabel, label, mode, arduino, buttons),
+    parts: partsOf([io, ...used]),
+    wires,
     estimate: false,
   };
 }
@@ -476,8 +556,12 @@ export const pinCapability: Rule = (ctx) => {
   const out: Warning[] = reservedPins(ctx);
   for (const net of ctx.nets) {
     for (const io of net.pins) {
-      if (io.def.kind !== "io" || !io.def.noInternalPull) continue;
-      const w = floatingInput(ctx, net, io);
+      if (io.def.kind !== "io") continue;
+      const w = io.def.noInternalPull
+        ? floatingInput(ctx, net, io)
+        : io.def.noInternalPullDown
+          ? noPullDown(ctx, net, io)
+          : undefined;
       if (w) out.push(w);
     }
     const inputs = net.pins.filter((p) => p.def.kind === "input");

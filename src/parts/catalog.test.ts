@@ -4447,6 +4447,54 @@ describe("switch, pull and logic-high data", () => {
       expect(pinOf("esp32-devkitc", id).kind, id).toBe("io");
   });
 
+  it("only the Uno's and Nano's digital pins and A0–A5, and the Pico 2's GP pins, have no internal pull-down", () => {
+    const flagged = new Set<string>();
+    eachResolved((part, pins) => {
+      for (const pin of pins)
+        if (pin.noInternalPullDown !== undefined) {
+          expect(pin.noInternalPullDown, `${part.id} ${pin.id}`).toBe(true);
+          expect(pin.kind, `${part.id} ${pin.id}`).toBe("io");
+          // "No pulls at all" is `noInternalPull`'s, and A6/A7 have no pull-up.
+          expect(pin.noInternalPull, `${part.id} ${pin.id}`).toBeUndefined();
+          expect(pin.analogOnly, `${part.id} ${pin.id}`).toBeUndefined();
+          flagged.add(`${part.id} ${pin.id}`);
+        }
+    });
+    const arduino = [
+      ...Array.from({ length: 14 }, (_, n) => `d${n}`),
+      ...Array.from({ length: 6 }, (_, n) => `a${n}`),
+    ];
+    const pico = pinsOf("pi-pico-2").filter((p) => p.kind === "io");
+    // GP0–GP22 and GP26–GP28.
+    expect(pico).toHaveLength(26);
+    expect([...flagged].sort()).toEqual(
+      [
+        ...arduino.map((id) => `arduino-uno-r3 ${id}`),
+        ...arduino.map((id) => `arduino-nano ${id}`),
+        ...pico.map((p) => `pi-pico-2 ${p.id}`),
+      ].sort(),
+    );
+    for (const id of ["a6", "a7"])
+      expect(pinOf("arduino-nano", id).noInternalPullDown, id).toBeUndefined();
+  });
+
+  it("every part with no internal pull-down lists the datasheet that says so", () => {
+    const ATMEGA328P =
+      "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf";
+    const RP2350 = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf";
+    const source: Record<string, string> = {
+      "arduino-uno-r3": ATMEGA328P,
+      "arduino-nano": ATMEGA328P,
+      "pi-pico-2": RP2350,
+    };
+    const parts = new Set<string>();
+    eachResolved((part, pins) => {
+      if (pins.some((p) => p.noInternalPullDown)) parts.add(part.id);
+    });
+    expect([...parts].sort()).toEqual(Object.keys(source).sort());
+    for (const id of parts) expect(getPart(id)!.sources, id).toContain(source[id]);
+  });
+
   it("the A4988 and TB6612 inputs read high at 0.7 × their own level", () => {
     for (const partId of ["a4988", "tb6612fng"]) {
       const inputs = pinsOf(partId).filter((p) => p.kind === "input");

@@ -58,7 +58,7 @@ const netOf = (ctx: RuleContext, part: string, pin: string) => {
 };
 
 /** The source that sets the net's voltage. */
-const supplyOf = (nv: NetVolts): NetPin =>
+export const supplyOf = (nv: NetVolts): NetPin =>
   nv.sources.find((p) => sourceVolts(p.def).nominal?.value === nv.volts) ??
   nv.sources[0];
 

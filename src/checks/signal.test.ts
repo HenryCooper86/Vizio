@@ -1436,3 +1436,162 @@ describe("pin-capability: a floating ESP32 input", () => {
     );
   });
 });
+
+describe("pin-capability: a button to a supply on a pin with no pull-down", () => {
+  /** A board and a button: [board pin, button pin] wires. */
+  function boardButton(board: string, ...wires: [string, string][]) {
+    const b = builder();
+    const id = b.add(board);
+    const btn = b.add("push-button-6mm");
+    for (const [e, p] of wires) b.wire([id, e], [btn, p]);
+    return { b, id, btn };
+  }
+  const notes = (d: Design, lang: "en" | "zh" = "en") =>
+    runChecks(d, lang).filter((w) => w.rule === "pin-capability");
+
+  it("Uno D2 to leg 1 and 5V to leg 3: one to-finish note", () => {
+    const { b } = boardButton("arduino-uno-r3", ["d2", "p1"], ["5v", "p3"]);
+    const all = runChecks(b.design);
+    expect(all.map((w) => [w.rule, w.severity])).toEqual([
+      ["pin-capability", "todo"],
+    ]);
+    const [w] = all;
+    expect(w.what).toBe("Arduino Uno R3's D2 floats while the button is up.");
+    expect(w.why).toBe(
+      "Arduino Uno R3's pins have a pull-up but no pull-down, so with the button to 5V, D2 reads random values until it's pressed.",
+    );
+    expect(w.fix).toBe(
+      "Wire the button to GND instead of 5V and set D2 to INPUT_PULLUP, or add a 10 kΩ resistor from D2 to GND.",
+    );
+    expect(w.wires).toHaveLength(2);
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.what).toBe("Arduino Uno R3 的 D2 在按钮没按下时是悬空的。");
+    expect(zh.why).toBe(
+      "Arduino Uno R3 的引脚有上拉但没有下拉，所以按钮接到 5V 时，D2 在按下之前读到的是随机值。",
+    );
+    expect(zh.fix).toBe(
+      "把按钮改接到 GND（地），不要接 5V，并在代码里把 D2 设为 INPUT_PULLUP；或者在 D2 和 GND 之间加一个 10 kΩ 电阻。",
+    );
+  });
+
+  it("the Nano's A0 the same way", () => {
+    const { b } = boardButton("arduino-nano", ["a0", "p1"], ["5v", "p3"]);
+    const all = runChecks(b.design);
+    expect(all.map((w) => [w.rule, w.severity])).toEqual([
+      ["pin-capability", "todo"],
+    ]);
+    expect(all[0].fix).toContain("from A0 to GND");
+  });
+
+  it("Pico 2 GP15 to 3V3: one note that never offers a pull-down", () => {
+    const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin36", "p3"]);
+    const all = runChecks(b.design);
+    expect(all.map((w) => [w.rule, w.severity])).toEqual([
+      ["pin-capability", "todo"],
+    ]);
+    const [w] = all;
+    expect(w.what).toBe(
+      "Raspberry Pi Pico 2's GP15 (pin 20) floats while the button is up.",
+    );
+    // No resistor to GND: RP2350 erratum E9 says a pull-down must be 8.2 kΩ
+    // or less to hold the pin low, so the usual 10 kΩ would not.
+    expect(w.fix).toBe(
+      "Wire the button to GND instead of 3V3(OUT) (pin 36) and turn on the pull-up on GP15 (pin 20).",
+    );
+    for (const lang of ["en", "zh"] as const)
+      for (const x of runChecks(b.design, lang))
+        expect(x.fix).not.toMatch(/pull-?down|PULL_?DOWN|INPUT_PULLUP|下拉|kΩ/i);
+  });
+
+  it("a relay contact is called a switch", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const relay = b.add("relay-module-5v-1ch");
+    b.wire([uno, "d2"], [relay, "com"]);
+    b.wire([uno, "5v"], [relay, "no"]);
+    const [w] = notes(b.design);
+    expect(w.severity).toBe("todo");
+    expect(w.what).toBe("Arduino Uno R3's D2 floats while the switch is open.");
+    expect(w.why).toBe(
+      "Arduino Uno R3's pins have a pull-up but no pull-down, so with the switch to 5V, D2 reads random values until it's closed.",
+    );
+    expect(w.fix).toBe(
+      "Wire the switch to GND instead of 5V and set D2 to INPUT_PULLUP, or add a 10 kΩ resistor from D2 to GND.",
+    );
+  });
+
+  it("two buttons to 5V on one pin: one note", () => {
+    const { b, id } = boardButton("arduino-uno-r3", ["d2", "p1"], ["5v", "p3"]);
+    const btn2 = b.add("push-button-6mm");
+    b.wire([id, "d2"], [btn2, "p1"]);
+    b.wire([id, "5v"], [btn2, "p3"]);
+    expect(notes(b.design)).toHaveLength(1);
+  });
+
+  it("is quiet with the far side on GND", () => {
+    const { b } = boardButton("arduino-uno-r3", ["d2", "p1"], ["gnd1", "p3"]);
+    expect(runChecks(b.design)).toEqual([]);
+  });
+
+  it("is quiet while the far side is unwired", () => {
+    const { b } = boardButton("arduino-uno-r3", ["d2", "p1"]);
+    expect(notes(b.design)).toEqual([]);
+  });
+
+  it("gives way to switch-short when the button also shorts 5V to GND", () => {
+    const { b } = boardButton(
+      "arduino-uno-r3",
+      ["d2", "p3"],
+      ["5v", "p1"],
+      ["gnd1", "p3"],
+    );
+    expect(runChecks(b.design).map((w) => w.rule)).toEqual(["switch-short"]);
+  });
+
+  it("is quiet when a sensor output also drives the pin", () => {
+    const { b, id } = boardButton("arduino-uno-r3", ["d2", "p1"], ["5v", "p3"]);
+    const ir = b.add("tcrt5000");
+    b.wire([ir, "do"], [id, "d2"]);
+    expect(notes(b.design)).toEqual([]);
+  });
+
+  it("is quiet on a pin with both pulls (ESP32 GPIO32) and on the Nano's A6", () => {
+    for (const [board, pin, supply] of [
+      ["esp32-devkitc", "gpio32", "3v3"],
+      ["arduino-nano", "a6", "5v"],
+    ] as const) {
+      const { b } = boardButton(board, [pin, "p1"], [supply, "p3"]);
+      expect(notes(b.design), `${board} ${pin}`).toEqual([]);
+    }
+  });
+
+  it("every field stays within 160 characters on every flagged pin and rail", () => {
+    let checked = 0;
+    for (const board of ["arduino-uno-r3", "arduino-nano", "pi-pico-2"]) {
+      const def = CATALOG.find((d) => d.id === board)!;
+      const pins = resolvePins(def, {});
+      const rails = pins.filter(
+        (p) => !p.port && (p.kind === "power-rail" || p.kind === "power-out"),
+      );
+      for (const io of pins.filter((p) => p.noInternalPullDown))
+        for (const rail of rails)
+          for (const sw of ["push-button-6mm", "relay-module-5v-1ch"])
+            for (const lang of ["en", "zh"] as const) {
+              const b = builder();
+              const id = b.add(board);
+              const s = b.add(sw);
+              const [x, y] = sw === "push-button-6mm" ? ["p1", "p3"] : ["com", "no"];
+              b.wire([id, io.id], [s, x]);
+              b.wire([id, rail.id], [s, y]);
+              for (const w of runChecks(b.design, lang).filter(
+                (v) => v.rule === "pin-capability",
+              )) {
+                checked++;
+                for (const t of [w.what, w.why, w.fix])
+                  expect(t.length, `${board} ${io.id} ${rail.id} ${lang}: ${t}`).toBeLessThanOrEqual(160);
+              }
+            }
+    }
+    expect(checked).toBeGreaterThan(100);
+  });
+});

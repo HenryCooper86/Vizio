@@ -82,6 +82,11 @@ export type PinDef = {
   // io pins: the chip has no internal pull-up or pull-down on this pin, so a
   // switch alone leaves it floating (the ESP32's GPIO34–39).
   noInternalPull?: boolean;
+  // io pins: the chip has an internal pull-up but no usable pull-down on this
+  // pin, so a switch to a supply alone leaves it floating while open (the
+  // ATmega328P's port pins; the RP2350's GPIOs, whose pull-down erratum E9
+  // defeats). Never set from a guess: the part's sources must say so.
+  noInternalPullDown?: boolean;
   // input pins: the lowest level that reads as high. Volts, or `ofLevel`: a
   // fraction of the pin's own logic level (0.7 × VDD on the A4988, whose
   // level follows VDD).

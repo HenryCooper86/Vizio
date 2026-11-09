@@ -151,6 +151,13 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
     [false, "IO34", ["IO32", "IO33"], true],
     [true, "IO34", [], false],
   ],
+  noPullDownWhat: [[P(UNO, "D2"), true], [P(UNO, "D2"), false]],
+  noPullDownWhy: [[UNO, "5V", "D2", true], ["Raspberry Pi Pico 2", L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), false]],
+  noPullDownFix: [
+    ["5V", "D2", "INPUT_PULLUP", true, true],
+    [L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), undefined, false, false],
+    ["5V", "D2", undefined, true, false],
+  ],
 };
 
 const END_A = P("Raspberry Pi 5", PI_USB);
