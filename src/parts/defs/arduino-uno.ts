@@ -127,11 +127,12 @@ const PWM = new Set([3, 5, 6, 9, 10, 11]);
 // pull-up resistors (selected for each bit)"; the datasheet names no internal
 // pull-down (it suggests "an external pull-up or pull-down" only for unused
 // pins, §14.2.6). So a button to 5V needs INPUT_PULLUP wiring or a resistor.
-// "Voltage on any Pin except RESET with respect to Ground: -0.5V to VCC+0.5V"
-// (ATmega328P datasheet, section 29.1 Absolute Maximum Ratings): 5.5 V at a
-// 5 V VCC.
-export const MAX_SIGNAL_VOLTS: Figure = { value: 5.5, source: ATMEGA328P };
 export const NO_PULL_DOWN = { noInternalPullDown: true } as const;
+
+// The most a port pin may be driven to: "Voltage on any Pin except RESET with
+// respect to Ground: -0.5V to VCC+0.5V" (ATmega328P datasheet, section 29.1
+// Absolute Maximum Ratings), so 5.5 V at a 5 V VCC.
+export const MAX_SIGNAL_VOLTS: Figure = { value: 5.5, source: ATMEGA328P };
 
 function digital(n: number): PinDef {
   const caps: Capability[] = ["out"];
