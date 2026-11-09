@@ -6,6 +6,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- A Pico 2 driving an A4988, TB6612 or L298N input with the part's logic supply on the Pico's VSYS now gets a "may" warning: on USB VSYS can be up to 5 V, so the input may need about 3.5 V and the Pico sends 3.3 V. The fix is the Pico's 3V3(OUT).
+- Level shifter, over-voltage: the fix now names a channel that is free (or, for a pin already on a shifter channel, "Move IO18 from HV1 to LV1, with LV on 3.3 V") instead of always HV1 and LV1. It no longer names a channel that is already wired or prints a pin to itself, and for pins at different levels it puts LV on the lowest one.
 - Pull-up advice is worded for each board: INPUT_PULLUP on Arduino boards, `Pin.PULL_UP` on the Pico 2, gpiozero's Button on the Pi 5, and a 10 kΩ resistor to the pin's own level on RDK boards, whose internal pulls are undocumented. Pin setup code now says "8.2 kΩ or less" for a Pico 2 pull-down resistor instead of 10 kΩ.
 - Level shifter: an ESP32 pin into a shifter's LV1 that also feeds an A4988 STEP with VDD on 5V now gets the too-low warning. Its fix is to wire the A4988's VDD to the ESP32's 3V3 when a fitting power pin exists; "Move STEP from LV1 to HV1, with HV on 5 V" appears only when no board power pin fits, or when the board drives the shifter's HV side (an Uno's D2 on HV1, LV1 on STEP). Fixes no longer name a channel that is already wired or print a pin to itself, and a shifter channel with nothing driving it no longer raises a warning.
 - A shared link's top bar now stays on one row from 760 px: the read-only note shrinks with an ellipsis before any button is cut off, and its full text is in its tooltip.
@@ -21,6 +23,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A problem warning when pressing a button or switching a relay puts a supply above the pin's limit onto a board pin, such as a Pico 2 pin to VBUS, a Pi 5 or ESP32 pin to 5V, or an Uno pin to a 7.4 V battery. The fix wires the switch to GND instead and turns on the pin's pull-up. Pin setup code gives the same advice for such a pin instead of suggesting a pull-down.
+- A to-finish note when a level shifter channel feeds an input but nothing drives it, such as LV1 wired to an A4988 STEP with nothing on HV1.
 - A to-finish note when a button or relay joins an Uno, Nano or Pico 2 pin to a supply: those pins have a pull-up but no usable pull-down (the Pico 2's is unreliable on some chips, RP2350 erratum E9), so the pin reads random values while the button is up. The fix wires the button to GND with the pull-up on, or adds a resistor to GND (8.2 kΩ or less on the Pico 2).
 - Dark mode: choose Light, Dark or Match system from the theme button in the top bar (More on a phone). The choice is remembered on this device, Match system follows the system as it changes, and the page opens in the right theme with no flash. The diagram turns dark on screen, with each wire type keeping its colour and dash; exports and the printable summary stay light.
 - A problem warning, switch-short, when pressing a button or switching a relay would join a supply to ground or to another supply, such as a relay with COM on 5V and NO on GND, or one that shorts at rest through NC. When the button is also read by a board pin, the fix says how to rewire it for INPUT_PULLUP, moving the wire to a pin with a pull-up when the pin has none (ESP32 GPIO34–39).

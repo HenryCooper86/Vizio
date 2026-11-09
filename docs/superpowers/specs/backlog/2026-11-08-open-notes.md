@@ -9,24 +9,18 @@ The new-warnings round (2026-11-08, spec `docs/superpowers/specs/2026-11-08-vizi
 1. **A relay driven at 3.3 V.** Decided 2026-11-09 (owner): no warning. No
    sourced threshold exists (R79); the doubt stays as wording in the part's
    description.
-2. **A Pico 2 into an A4988 with VDD on the Pico's VSYS** stays quiet:
-   0.7 × 4.7 V (VSYS, an estimate) = 3.29 V, at or below the Pico's 3.3 V
-   high. On USB, VSYS is about 4.7 V per the Pico datasheet, so 3.29 V is
-   borderline, and the comparison rests on an estimated figure (R90).
+2. **A Pico 2 into an A4988 with VDD on the Pico's VSYS** (was quiet:
+   0.7 × 4.7 V = 3.29 V). Built 2026-11-09 (R96): VSYS gets a 5 V top and the
+   estimated level is judged at its top, so it is a "may" warning.
 
 ## Open after the backlog round
 
 The backlog round (2026-11-09, rulings R93 and R94, amendments to R74, R89 and R92) built the no-pull-down to-finish note, per-board pull wording, the level-shifter too-low case, the shared-link top bar and the dark-mode polish. Found on the way, and not built:
 
-3. **A switch that puts a supply above the pin's level onto it when pressed**
-   (a Pico GP pin to VBUS, a Pi 5 GPIO to 5V) raises nothing. It is an
-   over-voltage through a switch. The pin setup export still suggests a
-   pull-down for a Pico switch to VBUS.
-   The new to-finish note's "why" for that case says the pin reads random
-   values but does not warn that pressing puts the higher supply on the pin;
-   its fix (button to GND) does resolve it.
-4. **The over-voltage fix can print "HV1 → HV1"** for an ESP32 pin on a lone
-   HV1 ("Put the Logic level shifter (4-channel) between them: HV1 → HV1 and
-   LV1 → IO18, …"). The round froze that branch.
+3. **A switch that puts a supply above the pin's level onto it when pressed.**
+   Built 2026-11-09 (R95): a rule 2 problem on every board, the Pico 2
+   included; the pin setup export gets a `switch-over` note.
+4. **The over-voltage fix can print "HV1 → HV1".** Built 2026-11-09 (R97): it
+   names a free channel or moves the pin to the channel's other side.
 5. **A shifter channel with nothing on either side feeding an input is
-   silent.** The unfinished rule could flag it.
+   silent.** Built 2026-11-09 (R98): a rule 7 to-finish note.
