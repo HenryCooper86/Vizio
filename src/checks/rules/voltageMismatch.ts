@@ -198,7 +198,12 @@ function shifterFix(
   // to itself ("HV1 → HV1"). Move the receivers to the channel's other side
   // when that is free, otherwise the form that names no pins.
   if (shifted) {
-    const move = lv === undefined ? undefined : moveDownFix(ctx, netOfPin, src, victims, lv);
+    // Only an HV-side sender can move its receivers down: from an LV-side
+    // sender, HV1 sits at the HV rail and would keep the high level.
+    const move =
+      lv === undefined || !/^hv\d+$/.test(src.pin.def.id)
+        ? undefined
+        : moveDownFix(ctx, netOfPin, src, victims, lv);
     return move ?? m.downPerSignal(shifter, src.volts, lv);
   }
   // Only channels with nothing on them yet, first free first.

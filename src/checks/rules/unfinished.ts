@@ -446,7 +446,9 @@ function portPowerFix(
   );
 }
 
-const DRIVER_KINDS: PinKind[] = ["output", "io", "shifted"];
+// A button or relay leg (contact) counts: the shifter's pull-ups make a
+// switch to GND a working input.
+const DRIVER_KINDS: PinKind[] = ["output", "io", "shifted", "contact"];
 
 /** A shifter channel's other side: HV1 for LV1, LV1 for HV1. */
 const otherSide = (id: string) => {

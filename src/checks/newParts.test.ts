@@ -205,12 +205,30 @@ describe("shifter channel that drives nothing (rule 7 note)", () => {
     expect(found[0].fix).toContain("Wire HV1");
   });
 
+  it("Chinese note keeps the Latin/Chinese gap before 还没有接线", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    const [n] = runChecks(b.design, "zh").filter(
+      (w) => w.rule === "unfinished" && /,(lv|hv)\d$/.test(w.id),
+    );
+    expect(n.what).toContain("HV1 还没有接线");
+  });
+
   it("HV1 to STEP with LV1 unwired", () => {
     const { b, ls, drv } = rig();
     b.wire([ls, "hv1"], [drv, "step"]);
     const found = notes(b.design, ls);
     expect(found).toHaveLength(1);
     expect(found[0].what).toContain("LV1 has nothing wired to it");
+  });
+
+  it("stays quiet when a button to GND sits on the far side: the shifter's pull-ups make it an input", () => {
+    const { b, esp, ls, drv } = rig();
+    const btn = b.add("push-button-6mm");
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [btn, "p1"]);
+    b.wire([btn, "p3"], [esp, "gnd2"]);
+    expect(notes(b.design, ls)).toEqual([]);
   });
 
   it("one note, not two, when both sides are undriven inputs", () => {

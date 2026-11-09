@@ -684,6 +684,26 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     );
   });
 
+  it("an LV-side sender is never told to move to HV: LV on 5 V, ESP32 IO18 on LV1", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([ls, "lv"], [esp, "5v"]);
+    b.wire([ls, "hv"], [esp, "5v"]);
+    b.wire([ls, "gnd2"], [esp, "gnd2"]);
+    b.wire([esp, "gpio18"], [ls, "lv1"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].what).toContain("LV1");
+    const fixes = overFixes(b.design);
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) {
+      expect(f).not.toMatch(/\b([LH]V\d) → \1(?!\d)/);
+      expect(f).not.toMatch(/to HV|HV1|改接到/);
+    }
+    expect(ws[0].fix).toContain("one channel per signal");
+  });
+
   it("a shifter channel sending to two levels gets per-signal copy, no channel named", () => {
     const { b, esp, ls } = overShifter();
     const mod = b.add("rdk-x3-module", { io: "1.8" });

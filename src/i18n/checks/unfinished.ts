@@ -206,7 +206,7 @@ const zh: UnfinishedMessages = {
   needs: (part, labels) => cn`${part}还需要连接：${labels.join("、")}。`,
   channelWhat: (targets, n, shifter, near, far, farWired, compact) =>
     cn`没有东西驱动${channelSubjectZh(targets, n, compact)}：它接在${zhs.possessive(shifter, near)}上，${
-      farWired ? `${far}上也没有信号发出` : `${far}还没有接线`
+      farWired ? cn`${far}上也没有信号发出` : cn`${far}还没有接线`
     }。`,
   channelWhy: (labels, compact) =>
     compact || labels.length > 2
