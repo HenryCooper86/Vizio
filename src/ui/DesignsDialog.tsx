@@ -263,9 +263,9 @@ export function DesignsDialog(p: Props) {
               <li key={ex.id} data-example={ex.id}>
                 <div className="example-text">
                   <span className="example-title">
-                    {text.title}
+                    {text.title}{" "}
                     <small className="example-board">{getPart(ex.board)?.name ?? ex.board}</small>
-                  </span>
+                  </span>{" "}
                   <span className="example-blurb">{text.blurb}</span>
                 </div>
                 <button type="button" className="icon-btn" data-action="open-example" aria-label={t.openExample(text.title)} onClick={() => openExample(ex)}>
