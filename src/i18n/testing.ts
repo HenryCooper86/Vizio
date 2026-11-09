@@ -75,6 +75,9 @@ export const PART_TEXT_NAMES = [
   "Yahboom RDK MIPI HD Camera Module", "X3 Pi CSI Adapter", "BOB-12009", "BSS138", "MOSFET", "LM393",
   "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
   "MPU-6050",
+  // the example projects' blurbs name boards and parts as printed
+  "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
+  "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",
   "SSD1306 OLED", "SoftwareSerial", "Songle SRD-05VDC-SL-C", "HC-05",
   "NEMA", "Pololu", "A4988", "ESP32",
   // connectors, standards and silkscreen as printed

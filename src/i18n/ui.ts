@@ -106,6 +106,11 @@ export interface UiMessages {
     newDesign: string;
     importJson: string;
     close: string;
+    /** The ready-made projects under the maker's own designs. */
+    examples: string;
+    examplesHint: string;
+    openExample(name: string): string;
+    exampleOpened(name: string): string;
   };
   banner: { viewing: string; makeCopy: string };
   notice: { dismiss: string; copyThisLink: string; close: string };
@@ -375,6 +380,10 @@ const en: UiMessages = {
     confirmDelete: (n) => `Delete "${n}"? This can't be undone.`,
     cancel: "Cancel",
     newDesign: "New design",
+    examples: "Examples",
+    examplesHint: "Ready-made projects. Opening one makes your own copy to change.",
+    openExample: (n) => `Open the ${n} example`,
+    exampleOpened: (n) => `Opened a copy of the ${n} example.`,
     importJson: "Import JSON",
     close: "Close",
   },
@@ -638,6 +647,10 @@ const zh: UiMessages = {
     confirmDelete: (n) => `删除“${n}”？此操作无法撤销。`,
     cancel: "取消",
     newDesign: "新建设计",
+    examples: "示例",
+    examplesHint: "现成的项目。打开后会得到一份属于你自己的副本，可以随意修改。",
+    openExample: (n) => `打开示例：${n}`,
+    exampleOpened: (n) => `已打开示例「${n}」的副本。`,
     importJson: "导入 JSON",
     close: "关闭",
   },

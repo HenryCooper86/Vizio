@@ -9,6 +9,9 @@ import { IMPORT_LOAD_FAIL, load } from "../export/loadFail";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import type { Design } from "../design/types";
 import { openNewDesign } from "./openNewDesign";
+import { EXAMPLES, type ExampleDef } from "../examples";
+import { exampleText } from "../i18n/examples";
+import { getPart } from "../parts/catalog";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, type LoadResult } from "./useDesign";
 
 type Props = {
@@ -39,7 +42,7 @@ export function DesignsDialog(p: Props) {
   const t = useUi().designs;
   // An open the editor refused, waiting for the maker to drop the edits or not.
   // `created`: a new or imported design, stored only once it is opened.
-  const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import"; reason: "unsaved" | "conflict" } | null>(null);
+  const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import" | "example"; reason: "unsaved" | "conflict" } | null>(null);
   const store = p.store ?? storeFor();
   const refresh = () => setItems(store.listDesigns());
   // Where focus goes once the list or the confirm has rendered.
@@ -89,7 +92,7 @@ export function DesignsDialog(p: Props) {
     }
   };
 
-  const open = (d: Design, discard = false, created?: "new" | "import") => {
+  const open = (d: Design, discard = false, created?: "new" | "import" | "example") => {
     const r = p.onOpenDesign(d, discard);
     if (!r.ok) {
       // The dialog stays, with the reason; the open design keeps its edits,
@@ -158,6 +161,18 @@ export function DesignsDialog(p: Props) {
       refresh();
       setFocusNext({ at: Math.max(0, at) }); // the row that took its place
     }
+  };
+
+  /** An example opens as the maker's own copy: saved first (fresh ids every build), then opened like an import. */
+  const openExample = (ex: ExampleDef) => {
+    const d = ex.build(lang);
+    const r = store.saveDesign(d);
+    if (!r.ok) {
+      setError({ text: r.message, code: r.code });
+      return;
+    }
+    setError(null);
+    open(d, false, "example");
   };
 
   const doImport = async (file: File | undefined) => {
@@ -238,6 +253,29 @@ export function DesignsDialog(p: Props) {
           </li>
         ))}
       </ul>
+      <section className="example-section" aria-labelledby="examples-title">
+        <h3 id="examples-title">{t.examples}</h3>
+        <p className="example-hint">{t.examplesHint}</p>
+        <ul className="example-list">
+          {EXAMPLES.map((ex) => {
+            const text = exampleText(lang, ex.id);
+            return (
+              <li key={ex.id} data-example={ex.id}>
+                <div className="example-text">
+                  <span className="example-title">
+                    {text.title}
+                    <small className="example-board">{getPart(ex.board)?.name ?? ex.board}</small>
+                  </span>
+                  <span className="example-blurb">{text.blurb}</span>
+                </div>
+                <button type="button" className="icon-btn" data-action="open-example" aria-label={t.openExample(text.title)} onClick={() => openExample(ex)}>
+                  {t.openBtn}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
       {confirming && (
         <div className="confirm" role="group" aria-label={t.confirmGroup}>
           <p>{t.confirmDelete(confirming.name)}</p>

@@ -1,0 +1,46 @@
+// The ready-made example projects: one per board family, each a complete,
+// correctly wired design a maker can open as their own copy (Designs →
+// Examples). Every example has no warnings and every part ready, which the
+// shared tests in examples.test.ts hold them to. Titles and blurbs are in
+// src/i18n/examples.ts.
+
+import type { Design } from "../design/types";
+import type { Lang } from "../i18n/lang";
+import { esp32Radar } from "./esp32Radar";
+import { nanoTurntable } from "./nanoTurntable";
+import { obstacleCar } from "./obstacleCar";
+import { unoLineFollower } from "./unoLineFollower";
+import { pi5Lidar } from "./pi5Lidar";
+import { picoTiltDisplay } from "./picoTiltDisplay";
+import { rdkX5Vision } from "./rdkX5Vision";
+
+export type ExampleId =
+  | "obstacle-car"
+  | "esp32-radar"
+  | "nano-turntable"
+  | "uno-line-follower"
+  | "pico-tilt-display"
+  | "pi5-lidar"
+  | "rdk-x5-vision";
+
+export type ExampleDef = {
+  id: ExampleId;
+  /** The board part type the example is built around (its kind colours the row). */
+  board: string;
+  /** A fresh design with new ids; `lang` names the design and its parts. */
+  build(lang: Lang): Design;
+};
+
+/** In the order the Designs dialog lists them. Each new example registers here. */
+export const EXAMPLES: ExampleDef[] = [
+  { id: "obstacle-car", board: "arduino-uno-r3", build: obstacleCar },
+  { id: "esp32-radar", board: "esp32-devkitc", build: esp32Radar },
+  { id: "nano-turntable", board: "arduino-nano", build: nanoTurntable },
+  { id: "uno-line-follower", board: "arduino-uno-r3", build: unoLineFollower },
+  // Pico 2, Pi 5 and RDK X5 examples register below.
+  { id: "pico-tilt-display", board: "pi-pico-2", build: picoTiltDisplay },
+  { id: "pi5-lidar", board: "raspberry-pi-5", build: pi5Lidar },
+  { id: "rdk-x5-vision", board: "rdk-x5", build: rdkX5Vision },
+];
+
+export const exampleById = (id: string): ExampleDef | undefined => EXAMPLES.find((e) => e.id === id);

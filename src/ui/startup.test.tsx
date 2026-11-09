@@ -202,7 +202,8 @@ describe("designs dialog", () => {
     expect(screen.queryByLabelText("New name")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Designs" })).toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Designs" })).toHaveAttribute("open");
-    expect(within(dlg).getByText("Obstacle-avoiding car")).toBeInTheDocument();
+    // The Examples section names the car too: look in the maker's own list.
+    expect(within(dlg.querySelector(".design-list")!).getByText("Obstacle-avoiding car")).toBeInTheDocument();
     expect(listDesigns().map((d) => d.name)).toEqual(["Obstacle-avoiding car"]);
   });
 

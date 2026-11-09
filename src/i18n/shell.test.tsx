@@ -8,7 +8,7 @@ import { encodeShare } from "../share/share";
 import { WireHint } from "../ui/WireHint";
 import { NARROW } from "../ui/useMedia";
 import { LangProvider } from "./LangProvider";
-import { strayEnglish } from "./testing";
+import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
@@ -16,7 +16,8 @@ afterEach(() => vi.unstubAllGlobals());
 const noHash = { getHash: () => "", clearHash: vi.fn() };
 const zh = (ui: React.ReactElement) => render(<LangProvider initial="zh">{ui}</LangProvider>);
 // Allowed leftovers: the product name, file formats, key names and the language switch's own bilingual label.
-const EXTRA = ["Vizio", "JSON", "CSV", "PNG", "SVG", "Ctrl", "Shift", "Language", "English", "http", "localhost"];
+// The Designs dialog's Examples name boards and parts as printed (PART_TEXT_NAMES).
+const EXTRA = [...PART_TEXT_NAMES, "Vizio", "JSON", "CSV", "PNG", "SVG", "Ctrl", "Shift", "Language", "English", "http", "localhost"];
 const noEnglish = (text: string) => expect(strayEnglish(text, EXTRA)).toEqual([]);
 
 /** Visible text plus every aria-label and title inside `el` (and on it). */

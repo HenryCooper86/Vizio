@@ -243,6 +243,24 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   await expect(lastOut()).toHaveText("42");
 });
 
+test("Designs → Examples opens a copy of the Servo radar, named and glowing", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  const dialog = page.getByRole("dialog", { name: "Designs" });
+  await expect(dialog.getByRole("heading", { name: "Examples" })).toBeVisible();
+  const rows = dialog.locator(".example-list li");
+  expect(await rows.count()).toBeGreaterThanOrEqual(7);
+  await dialog.getByRole("button", { name: "Open the Servo radar example" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Servo radar");
+  const parts = await page.locator("[data-part]").count();
+  expect(parts).toBeGreaterThanOrEqual(4);
+  await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(parts);
+  await expect(page.locator("[data-tour=warnings]")).toContainText("No problems");
+});
+
 // The four tutorials chosen from Help's list. Each part is placed from the
 // library; each wire is a real pin drag. `ground` pairs read the ringed pin of
 // the board from the page, since any ground pin of the Uno will do.

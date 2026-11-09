@@ -1,0 +1,32 @@
+// The example projects' titles and one-line blurbs, in both languages. The
+// title is also the design's name when an example is opened (names.ts keeps
+// the car's, which the first visit uses too).
+
+import type { ExampleId } from "../examples";
+import { CAR_DESIGN_NAME } from "./names";
+import type { Lang } from "./lang";
+
+export type ExampleText = { title: string; blurb: string };
+
+export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
+  en: {
+    "obstacle-car": { title: CAR_DESIGN_NAME.en, blurb: "An Arduino Uno drives two motors through an L298N and stops for what the HC-SR04 sees. Battery powered." },
+    "esp32-radar": { title: "Servo radar", blurb: "An ESP32 sweeps an HC-SR04 on a servo and draws the range on an OLED; a level shifter keeps the 5 V Echo off the 3.3 V pin." },
+    "nano-turntable": { title: "Stepper turntable", blurb: "An Arduino Nano steps a NEMA 17 through an A4988 one press of a button at a time, from a 6×AA pack." },
+    "uno-line-follower": { title: "Line follower", blurb: "An Arduino Uno reads two TCRT5000 line sensors and steers two motors through a TB6612FNG." },
+    "pico-tilt-display": { title: "Tilt display", blurb: "A Raspberry Pi Pico 2 reads an MPU-6050 over I²C and shows the tilt on an OLED; a button zeroes it." },
+    "pi5-lidar": { title: "LiDAR scanner", blurb: "A Raspberry Pi 5 takes LD19 scans over UART and a Camera Module 3 picture over its camera cable." },
+    "rdk-x5-vision": { title: "Vision robot head", blurb: "An RDK X5 with its camera and power adapter turns a bus servo through the bus servo adapter, from a 2S LiPo." },
+  },
+  zh: {
+    "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
+    "esp32-radar": { title: "舵机雷达", blurb: "ESP32 用舵机带动 HC-SR04 扫描，并把距离画在 OLED 上；电平转换器把 5 V 的 Echo 挡在 3.3 V 引脚之外。" },
+    "nano-turntable": { title: "步进转台", blurb: "Arduino Nano 通过 A4988 驱动 NEMA 17，每按一次按钮走一步，由 6 节 AA 电池供电。" },
+    "uno-line-follower": { title: "循线小车", blurb: "Arduino Uno 读取两个 TCRT5000 循线传感器，通过 TB6612FNG 控制两个电机转向。" },
+    "pico-tilt-display": { title: "倾斜显示器", blurb: "Raspberry Pi Pico 2 通过 I²C 读取 MPU-6050，把倾斜角显示在 OLED 上；按钮用来归零。" },
+    "pi5-lidar": { title: "激光雷达扫描仪", blurb: "Raspberry Pi 5 通过 UART 接收 LD19 的扫描数据，并通过摄像头线缆接入 Camera Module 3。" },
+    "rdk-x5-vision": { title: "视觉云台", blurb: "RDK X5 接上它的摄像头和电源适配器，通过总线舵机适配板转动一个总线舵机，由 2S 锂电池供电。" },
+  },
+};
+
+export const exampleText = (lang: Lang, id: ExampleId): ExampleText => EXAMPLE_TEXT[lang][id];
