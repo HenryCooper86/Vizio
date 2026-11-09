@@ -365,7 +365,19 @@ function lowVictims(
     // power rules cover its supply.
     const level = ctx.power.levels.get(pinKey(p.ref));
     if (level === undefined) continue;
-    const need = resolveMinHigh(p.def, level);
+    let need = resolveMinHigh(p.def, level);
+    // A fraction of an estimated supply is judged at the supply's top too:
+    // the Pico 2's VSYS reads 4.7 V but can reach 5 V (rulings R90).
+    if (need && "ofLevel" in mh && p.def.logic && "followsPin" in p.def.logic) {
+      const followed = netOfPin.get(
+        pinKey({ part: p.ref.part, pin: p.def.logic.followsPin }),
+      );
+      const nv = followed && ctx.power.netVolts.get(followed.id);
+      if (nv?.estimate && nv.maxVolts > level) {
+        const atTop = resolveMinHigh(p.def, nv.maxVolts);
+        if (atTop && atTop.volts > need.volts) need = atTop;
+      }
+    }
     if (!need || need.volts <= src.volts) continue;
     if (!("ofLevel" in mh)) {
       out.push({ pin: p, need, level });

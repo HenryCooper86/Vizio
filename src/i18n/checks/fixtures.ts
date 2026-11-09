@@ -321,6 +321,20 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a high too low: Pico 2 into an A4988 with VDD on VSYS (an estimated 4.7 V)",
+    rule: "voltage-mismatch",
+    says: "may need at least about 3.5 V to read it as high",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [pico, "pin39"]);
+      b.wire([drv, "gnd2"], [pico, "pin38"]);
+      b.wire([pico, "pin1"], [drv, "step"]);
+      b.wire([pico, "pin2"], [drv, "dir"]);
+      b.wire([drv, "rst"], [drv, "slp"]);
+    }),
+  },
+  {
     name: "a high too low: ESP32 into a TB6612 with VCC on 5V",
     rule: "voltage-mismatch",
     says: "VCC to ESP32 DevKitC's 3V3 instead",

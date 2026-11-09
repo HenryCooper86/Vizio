@@ -683,6 +683,56 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
   });
 });
 
+describe("voltage-mismatch: a supply level that is an estimate is judged at its top", () => {
+  /** A Pico driving an A4988's STEP and DIR, VDD on `rail` (or a NiMH pack on VSYS and VDD). */
+  function picoA4988(rail: "pin39" | "pin40" | "nimh") {
+    const b = builder();
+    const pico = b.add("pi-pico-2", rail === "nimh" ? { usb: false } : undefined);
+    const drv = b.add("a4988");
+    b.wire([pico, "pin38"], [drv, "gnd2"]);
+    b.wire([pico, "pin1"], [drv, "step"]);
+    b.wire([pico, "pin2"], [drv, "dir"]);
+    b.wire([drv, "rst"], [drv, "slp"]);
+    if (rail === "nimh") {
+      const pack = b.add("aa-pack-4", { cells: "nimh" });
+      b.wire([pack, "plus"], [pico, "pin39"]);
+      b.wire([pack, "plus"], [drv, "vdd"]);
+      b.wire([pack, "minus"], [pico, "pin38"]);
+    } else {
+      b.wire([drv, "vdd"], [pico, rail]);
+    }
+    return b.design;
+  }
+
+  it("VDD on the Pico's VSYS: one 'may' warning at 3.5 V, fixed with 3V3(OUT)", () => {
+    const found = ofRule(picoA4988("pin39"));
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "Raspberry Pi Pico 2 sends a 3.3 V high into A4988 stepper driver's STEP and DIR, which may need at least about 3.5 V to read it as high.",
+    );
+    expect(found[0].fix).toBe(
+      "Wire A4988 stepper driver's VDD to Raspberry Pi Pico 2's 3V3(OUT) (pin 36) instead (it takes 3–5.5 V).",
+    );
+    expect(found[0].estimate).toBe(true);
+  });
+
+  it("VDD on VBUS (a firm 5 V) is unchanged", () => {
+    const [w] = ofRule(picoA4988("pin40"));
+    expect(w.what).toBe(
+      "Raspberry Pi Pico 2 sends a 3.3 V high into A4988 stepper driver's STEP and DIR, which need at least 3.5 V to read it as high.",
+    );
+    expect(w.estimate).toBe(false);
+  });
+
+  it("a 4.8 V NiMH pack on VSYS and VDD is unchanged", () => {
+    const [w] = ofRule(picoA4988("nimh"));
+    expect(w.what).toBe(
+      "Raspberry Pi Pico 2 sends a 3.3 V high into A4988 stepper driver's STEP and DIR, which need at least 3.4 V to read it as high.",
+    );
+    expect(w.estimate).toBe(false);
+  });
+});
+
 describe("voltage-mismatch: a switch puts a supply above a pin's limit onto it", () => {
   /** A board and a button: [board pin, button pin] wires. */
   function boardButton(board: string, ...wires: [string, string][]) {
@@ -838,6 +888,41 @@ describe("voltage-mismatch: a switch puts a supply above a pin's limit onto it",
       const { b, id } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
       const ir = b.add("tcrt5000");
       b.wire([ir, "do"], [id, "pin20"]);
+      expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+    });
+    it("a tolerant5V pin with no stated maximum, through a button to a 7.4 V LiPo", () => {
+      const SRC = "https://example.com/test-fixture";
+      setTestParts([
+        {
+          id: "test-tolerant",
+          name: "Test board",
+          category: "Boards",
+          description: "Test fixture.",
+          keywords: [],
+          priceUsd: 0,
+          sources: [SRC],
+          alwaysPowered: true,
+          pins: [
+            { id: "io", label: "IO", kind: "io", group: "header", side: "left", logic: { value: 3.3, source: SRC }, tolerant5V: true },
+          ],
+        },
+      ]);
+      try {
+        const b = builder();
+        const board = b.add("test-tolerant");
+        const btn = b.add("push-button-6mm");
+        const lipo = b.add("lipo-2s");
+        b.wire([board, "io"], [btn, "p1"]);
+        b.wire([lipo, "plus"], [btn, "p3"]);
+        expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+      } finally {
+        setTestParts(null);
+      }
+    });
+    it("a pull-up input on the pin's net (another level-setter): an OLED's SDA beside a Pico GP", () => {
+      const { b, id } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
+      const oled = b.add("ssd1306-oled-i2c");
+      b.wire([oled, "sda"], [id, "pin20"]);
       expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
     });
     it("a pin whose level isn't known", () => {
