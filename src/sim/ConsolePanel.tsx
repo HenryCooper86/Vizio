@@ -56,8 +56,14 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   const id = useId();
   const top = useBarBottom(open);
 
+  // Focus the input when the panel opens (and when a shell first appears), not
+  // on every design edit, which rebuilds the shell: an arrow-key nudge of a
+  // part must not land in the console.
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) input.current?.focus();
+    const opened = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (opened && c.shell) input.current?.focus();
   }, [open, c.shell]);
   useEffect(() => {
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
@@ -133,7 +139,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           <button type="button" className="icon-btn" aria-label={m.close} title={m.close} onClick={onClose}>×</button>
         </div>
       </header>
-      <p className="assistant-note console-note">{m.simulated}</p>
+      <p className="assistant-note console-simulated">{m.simulated}</p>
 
       {!c.boardId ? (
         <p className="console-empty">{m.noBoard}</p>
@@ -153,7 +159,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           )}
           <div className="console-log" ref={log} role="log" aria-label={m.output} aria-live="polite">
             {c.lines.map((l, i) => (
-              <div key={i} className={`console-line console-${l.kind}`}>{l.text}</div>
+              <div key={i} className={`console-line console-${l.kind}${l.text.startsWith("\u2139 ") ? " console-info" : ""}`}>{l.text}</div>
             ))}
           </div>
           <form

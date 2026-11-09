@@ -55,6 +55,14 @@ export interface SerialMonitorMessages {
   watchStopped: string;
   watchNone: string;
   watchUsage: string;
+  // Notes the shell adds after a reading or a command; the sketch cannot print them. They start with an info sign.
+  /** The device is in the design but the console does not simulate it; `why` says why. */
+  notSimulated(name: string, why: string): string;
+  /** A pin<N> read with no simulated device on the pin. */
+  nothingDrives(name: string): string;
+  whyNoModel: string;
+  whyUnpowered: string;
+  whyViaCable: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -64,6 +72,8 @@ export interface SerialMonitorMessages {
     standby: string;
     stepper: string;
     imuWake: string;
+    esp32Servo: string;
+    oledRows: string;
   };
 }
 
@@ -118,6 +128,11 @@ const en: SerialMonitorMessages = {
   watchStopped: "stopped watching",
   watchNone: "not watching anything",
   watchUsage: "watch <name> [ms], with ms from 50 to 60000",
+  notSimulated: (name, why) => `\u2139 note: ${name} isn't simulated: ${why}`,
+  nothingDrives: (name) => `\u2139 note: nothing drives ${name}; the board reads its pull`,
+  whyNoModel: "no simulation for this part yet",
+  whyUnpowered: "it has no power",
+  whyViaCable: "it is reached through a cable",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -126,6 +141,8 @@ const en: SerialMonitorMessages = {
     standby: "STBY must be HIGH for the driver to run",
     stepper: "EN is active LOW; each STEP pulse is one step, DIR picks the way",
     imuWake: "wake the MPU-6050 from sleep",
+    esp32Servo: "ESP32Servo by Kevin Harrington: install it from the Library Manager",
+    oledRows: "16 characters a row, 4 rows, 16 pixels apart",
   },
 };
 
@@ -173,13 +190,18 @@ const zh: SerialMonitorMessages = {
   motorStopped: (name) => `${name}: 已停止`,
   stepper: (name, steps) => `${name}: ${steps} 步`,
   stepLimit: (name, max) => `${name}：步数太多，最多 ${max} 步`,
-  relayOn: (name) => `${name}: 开`,
-  relayOff: (name) => `${name}: 关`,
+  relayOn: (name) => `${name}: 吸合`,
+  relayOff: (name) => `${name}: 未吸合`,
   oledShown: (name) => `${name}: 已显示`,
   watching: (name, ms) => `正在监视 ${name}，每 ${ms} 毫秒一次`,
   watchStopped: "已停止监视",
   watchNone: "没有在监视任何设备",
   watchUsage: "watch <name> [ms]，ms 取 50 到 60000",
+  notSimulated: (name, why) => `\u2139 注意：${name} 没有被模拟：${why}`,
+  nothingDrives: (name) => `\u2139 注意：没有任何东西驱动 ${name}；主板读到的是它的上拉或下拉电平`,
+  whyNoModel: "这个零件还没有模拟",
+  whyUnpowered: "它没有供电",
+  whyViaCable: "它是通过线缆连接的",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",
@@ -188,6 +210,8 @@ const zh: SerialMonitorMessages = {
     standby: "STBY 必须为 HIGH，驱动板才会工作",
     stepper: "EN 低电平有效；每个 STEP 脉冲走一步，DIR 决定方向",
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
+    esp32Servo: "ESP32Servo（作者 Kevin Harrington）：请在库管理器中安装",
+    oledRows: "每行 16 个字符，共 4 行，行距 16 像素",
   },
 };
 

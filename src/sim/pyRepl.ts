@@ -52,7 +52,6 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
     } catch (e) {
       if (!failed) banner.push(m.preRanFailed(line));
       failed = true;
-      if (!(e instanceof PyError || e instanceof PyRefusal)) throw e;
     }
   }
   for (const [name, v] of Object.entries(bindings.natives)) interp.globals.set(name, v);
@@ -75,8 +74,8 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
       return [...interp.run(line)];
     } catch (e) {
       if (e instanceof PyRefusal) return [m.refusal(understood)];
-      if (e instanceof PyError) return [`${e.pyType}: ${e.message}`];
-      throw e;
+      if (e instanceof PyError) return [e.message ? `${e.pyType}: ${e.message}` : e.pyType];
+      return [`RuntimeError: ${e instanceof Error ? e.message : String(e)}`];
     }
   };
 

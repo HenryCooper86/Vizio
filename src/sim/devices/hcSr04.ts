@@ -11,6 +11,8 @@ import type { DeviceFactory, Drive, Level, SceneKnob } from "../types";
 export const US_PER_CM = 58;
 /** "2cm - 400cm" (datasheet): past 400 cm no echo comes back. */
 export const MAX_CM = 400;
+/** The knob reaches past the range, so "out of range" can be shown. */
+const KNOB_MAX_CM = 450;
 const MIN_CM = 2;
 export const DEFAULT_CM = 42;
 /** "the ranging accuracy can reach to 3mm" (datasheet): ±0.3 cm. */
@@ -50,7 +52,7 @@ export const hcSr04: DeviceFactory = (ctx) => {
     type: "hc-sr04",
     partId: ctx.partId,
     get scene(): SceneKnob[] {
-      return [{ id: "distance", kind: "range", min: MIN_CM, max: MAX_CM, step: 1, value: distance, unit: "cm" }];
+      return [{ id: "distance", kind: "range", min: MIN_CM, max: KNOB_MAX_CM, step: 1, value: distance, unit: "cm" }];
     },
     setScene(id, value) {
       if (id === "distance" && typeof value === "number" && Number.isFinite(value)) distance = Math.max(0, value);

@@ -8,6 +8,7 @@ import type { Lang } from "../i18n/lang";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { getPart } from "../parts/catalog";
 import { pythonRepl } from "./pyRepl";
+import { roundTo } from "./py/common";
 import { GPIOZERO_UNDERSTOOD } from "./py/gpiozero";
 import { MICROPYTHON_UNDERSTOOD } from "./py/micropython";
 import type { Device, Drive, Level, SimBoard, SimDevice, UartRecord } from "./types";
@@ -450,6 +451,85 @@ describe("gpiozero REPL (Pi 5)", () => {
     expect(text).toContain("hc_sr04_trig");
     expect(shell.run("def f(): pass")).toEqual([PY_REPL.en.refusal(GPIOZERO_UNDERSTOOD)]);
     expect(shell.run("print('hi', 2)")).toEqual(["hi 2"]);
+  });
+});
+
+describe("review fixes", () => {
+  it("unwired pins read their pull (MicroPython and gpiozero)", () => {
+    const { shell } = picoShell();
+    expect(shell.run("Pin(26, Pin.IN, Pin.PULL_UP).value()")).toEqual(["1"]);
+    expect(shell.run("Pin(27, Pin.IN, Pin.PULL_DOWN).value()")).toEqual(["0"]);
+    const pi = piShell().shell;
+    pi.run("from gpiozero import Button, DigitalInputDevice");
+    expect(pi.run("Button(26).is_pressed")).toEqual(["False"]);
+    expect(pi.run("Button(26, pull_up=False).is_pressed")).toEqual(["False"]);
+    expect(pi.run("DigitalInputDevice(26, pull_up=True).value")).toEqual(["0"]);
+  });
+
+  it("MicroPython I2C answers only on the wired SDA/SCL pins", () => {
+    const { shell } = picoShell();
+    expect(shell.run("I2C(0, sda=Pin(4), scl=Pin(5)).scan()")).toEqual(["[60, 104]"]);
+    expect(shell.run("I2C(1, sda=Pin(2), scl=Pin(3)).scan()")).toEqual(["[]"]);
+    expect(shell.run("I2C(0, sda=Pin(5), scl=Pin(4)).scan()")).toEqual(["[]"]);
+    expect(shell.run("I2C(1, sda=Pin(2), scl=Pin(3)).readfrom_mem(0x68, 0x3B, 6)")).toEqual(["OSError: [Errno 5] EIO"]);
+    expect(shell.run("I2C(1, sda=Pin(2), scl=Pin(3)).writeto(0x3c, b'\\x00')")).toEqual(["OSError: [Errno 5] EIO"]);
+  });
+
+  it("smbus2: only bus 1 exists, and only when the design's I2C is on GPIO2/3", () => {
+    const { shell } = piShell();
+    shell.run("from smbus2 import SMBus");
+    expect(shell.run("SMBus(3)")).toEqual(["FileNotFoundError: [Errno 2] No such file or directory: '/dev/i2c-3'"]);
+    expect(shell.run("SMBus(1).read_byte_data(0x68, 0x3B)")).toEqual(["0"]);
+    const b = builder();
+    const board = b.add("raspberry-pi-5");
+    const imu = b.add("mpu6050-gy521");
+    b.wire([board, "pin27"], [imu, "sda"]);
+    b.wire([board, "pin28"], [imu, "scl"]);
+    const f = fakeBoard(b.design, board);
+    const other = pythonRepl(f, b.design, "en")!;
+    other.run("from smbus2 import SMBus");
+    expect(other.run("SMBus(1).read_byte_data(0x68, 0x3B)")).toEqual(["OSError: [Errno 121] Remote I/O error"]);
+  });
+
+  it("bytes() is bounded and nothing escapes run", () => {
+    const { shell } = picoShell();
+    expect(shell.run("bytes(-1)")).toEqual(["ValueError: negative count"]);
+    expect(shell.run("bytes(500000000)")).toEqual(["MemoryError"]);
+    expect(shell.run("len(bytes(4096))")).toEqual(["4096"]);
+  });
+
+  it("a non-Python error becomes one RuntimeError line", () => {
+    const { f, shell } = picoShell();
+    f.read = () => {
+      throw new Error("boom");
+    };
+    expect(shell.run("push_button_6mm_1.value()")).toEqual(["RuntimeError: boom"]);
+  });
+
+  it("big ints and int(inf)", () => {
+    const { shell } = picoShell();
+    expect(shell.run("123456789*987654321")).toEqual(["OverflowError: int too large for Vizio's console"]);
+    expect(shell.run("int(1e400)")).toEqual(["OverflowError: cannot convert float infinity to integer"]);
+    expect(shell.run("int(1e400 - 1e400)")).toEqual(["ValueError: cannot convert float NaN to integer"]);
+    expect(shell.run("2**3")).toHaveLength(1);
+  });
+
+  it("rounds half to even like Python", () => {
+    const { shell } = picoShell();
+    expect(shell.run("round(0.125, 2)")).toEqual(["0.12"]);
+    expect(shell.run("round(0.375, 2)")).toEqual(["0.38"]);
+    expect(shell.run("round(2.5)")).toEqual(["2"]);
+    expect(shell.run("round(3.5)")).toEqual(["4"]);
+    expect(shell.run("round(2.675, 2)")).toEqual(["2.67"]);
+    expect(roundTo(0.0625, 3)).toBe(0.062);
+  });
+
+  it("the shown LiDAR helper resyncs on the header and gives up", () => {
+    const { shell } = picoShell();
+    expect(shell.code).toContain("b = uart.read(1)");
+    expect(shell.code).toContain("b[0] != 0x2C");
+    expect(shell.code).toContain("skipped < 2000");
+    expect(shell.code).not.toContain("uart.read(47)");
   });
 });
 

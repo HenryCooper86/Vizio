@@ -43,14 +43,15 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   }, [boards, chosen, preferredBoard]);
   const [generation, setGeneration] = useState(0);
 
+  // Rebuilt when the design, the warnings, the board or the language change,
+  // and on Restart (`generation`). Nothing is built while the panel is hidden:
+  // a drag's preview frames would otherwise rebuild the whole simulation.
   const built = useMemo(() => {
-    if (!boardId) return null;
+    if (!open || !boardId) return null;
     const board = buildBoard(design, warnings, boardId);
     if (!board) return null;
     return { board, shell: createShell(board, design, lang) };
-    // generation restarts the simulation on purpose
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [design, warnings, boardId, lang, generation]);
+  }, [open, design, warnings, boardId, lang, generation]);
   const board = built?.board ?? null;
   const shell = built?.shell ?? null;
 

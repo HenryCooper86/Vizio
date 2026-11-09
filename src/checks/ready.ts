@@ -6,10 +6,15 @@ import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
 import { analyzePower, buildNets, pinKey } from "./nets";
+import { farContacts } from "./switches";
 import type { Warning } from "./types";
 
-/** A warning that says the part's wiring is not finished or not right. A runtime note doesn't (R100). */
-const blocks = (w: Warning) => w.severity === "problem" || w.rule === "unfinished";
+/**
+ * A warning that says the part's wiring is not finished or not right: every
+ * problem, and every todo but the runtime note (R100): an unfinished part, a
+ * pin that floats, a channel that drives nothing.
+ */
+export const blocks = (w: Warning) => w.severity === "problem" || w.rule !== "short-runtime";
 
 const hasPower = (pins: PinDef[]) =>
   pins.some((p) => p.kind === "power-in" || p.kind === "power-rail" || p.powersPart);
@@ -56,12 +61,19 @@ export function readyParts(d: Design, warnings: Warning[]): Set<string> {
           )
         );
       }
-      if (pins.some((p) => p.kind === "contact"))
-        return pins.some((p) =>
-          netOfPin
-            .get(pinKey({ part: part.id, pin: p.id }))
-            ?.pins.some((x) => x.ref.part !== part.id && power.poweredParts.has(x.ref.part)),
+      // A switch is complete when something is wired on both sides of what it
+      // joins, and one side reaches a powered part (a button to a board pin
+      // and GND; not a button with one leg wired, which can change nothing).
+      const contacts = pins.filter((p) => p.kind === "contact");
+      if (contacts.length) {
+        const netOf = (pin: string) => netOfPin.get(pinKey({ part: part.id, pin }));
+        const wiredOutside = (pin: string) => !!netOf(pin)?.pins.some((x) => x.ref.part !== part.id);
+        const touchesPower = (pin: string) => !!netOf(pin)?.pins.some((x) => x.ref.part !== part.id && power.poweredParts.has(x.ref.part));
+        const complete = contacts.some(
+          (c) => wiredOutside(c.id) && farContacts(def, c.id).some((f) => wiredOutside(f)),
         );
+        return complete && contacts.some((c) => touchesPower(c.id));
+      }
       return true;
     })();
     if (live) out.add(part.id);

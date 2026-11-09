@@ -9,12 +9,13 @@ import type { Design } from "../design/types";
 import { boardLanguage } from "../export/pinSetupModel";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
-import type { Device, Shell, SimBoard } from "./types";
+import type { NotSimulated, Shell, SimBoard } from "./types";
 import {
-  COMMANDS,
   ECHO_TIMEOUT_US,
   IMU_ADDRESS,
   OLED_ADDRESS,
+  OLED_COLUMNS,
+  OLED_ROWS,
   PWM_HZ,
   SERVO_MAX_US,
   SERVO_MIN_US,
@@ -26,12 +27,8 @@ import {
 } from "./arduinoSketch";
 import type { ConsoleDevice } from "./arduinoSketch";
 
-void COMMANDS;
-
 const isNumber = (s: string) => /^[+-]?\d+$/.test(s);
 const toInt = (s: string) => parseInt(s, 10);
-/** What an OLED model may offer to show text directly (the shell has no other way to give it characters). */
-type TextDevice = Device & { showText?(lines: string[]): void };
 
 /** A signed 16-bit value from two big-endian bytes. */
 const int16 = (hi: number, lo: number) => (((hi << 8) | lo) << 16) >> 16;
@@ -53,7 +50,23 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     if (d.kind === "relay") board.write(d.pin.boardPin, level(1));
   }
 
-  const readLine = (d: ConsoleDevice): string => {
+  const whyText = (why: NotSimulated | null): string => {
+    if (why?.status === "not-ready") return why.what;
+    if (why?.status === "unpowered") return t.whyUnpowered;
+    if (why?.status === "via-cable") return t.whyViaCable;
+    return t.whyNoModel;
+  };
+  /** The note after a command that reaches a device the console does not simulate (the sketch cannot know). */
+  const noteFor = (d: ConsoleDevice): string[] => {
+    if (d.kind === "pin") {
+      const driven = board.devices.some((s) => s.device && s.pins.some((p) => p.boardPin.boardPin === d.pin.boardPin));
+      return d.readable && !driven ? [t.nothingDrives(d.name)] : [];
+    }
+    const sim = d.partId ? board.devices.find((s) => s.part.id === d.partId) : undefined;
+    return sim && !sim.device ? [t.notSimulated(d.name, whyText(sim.why))] : [];
+  };
+
+  const readOne = (d: ConsoleDevice): string => {
     const n = d.name;
     switch (d.kind) {
       case "distance": {
@@ -106,9 +119,17 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     }
   };
 
+  const readLines = (d: ConsoleDevice): string[] => [readOne(d), ...noteFor(d)];
+
+  /** False once a command was refused, so no note follows it. */
+  let acted = true;
   const setLines = (d: ConsoleDevice, arg: string): string[] => {
     const n = d.name;
-    const bad = (hint: string) => [t.badValue(n, hint)];
+    acted = true;
+    const bad = (hint: string) => {
+      acted = false;
+      return [t.badValue(n, hint)];
+    };
     switch (d.kind) {
       case "pin": {
         if (arg !== "0" && arg !== "1") return bad(t.hintPin);
@@ -136,7 +157,10 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       case "stepper": {
         if (!isNumber(arg)) return bad(t.hintSteps(String(STEP_LIMIT)));
         const steps = toInt(arg);
-        if (Math.abs(steps) > STEP_LIMIT) return [t.stepLimit(n, String(STEP_LIMIT))];
+        if (Math.abs(steps) > STEP_LIMIT) {
+          acted = false;
+          return [t.stepLimit(n, String(STEP_LIMIT))];
+        }
         board.write(d.dir.boardPin, level(steps >= 0 ? 1 : 0));
         if (d.enable) board.write(d.enable.boardPin, level(0));
         for (let i = 0; i < Math.abs(steps); i++) {
@@ -158,11 +182,8 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       }
       case "oled": {
         if (!arg.length) return bad(t.hintText);
-        const dev = board.i2cDevice(OLED_ADDRESS) as TextDevice | null;
-        if (!dev) return [t.noAnswer(n)];
-        // The display wraps long text onto the next line, as Adafruit_GFX does: 16 characters a line here.
-        if (dev.showText) dev.showText(arg.match(/.{1,16}/g) ?? [arg]);
-        else dev.i2c?.write([0x40, ...[...arg].map((ch) => ch.charCodeAt(0) & 0x7f)], board.now());
+        // The sketch prints the text in rows of 16 characters, at most 4 rows, and says "shown" whatever the display did.
+        board.i2cDevice(OLED_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${OLED_COLUMNS}}`, "g")) ?? [arg]).slice(0, OLED_ROWS));
         return [t.oledShown(n)];
       }
       default:
@@ -186,13 +207,13 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     if (word === "help") return t.help(devices.map((d) => d.name).join(", "));
     if (word === "read") {
       if (!rest) {
-        const lines = devices.filter(isReadable).map(readLine);
+        const lines = devices.filter(isReadable).flatMap(readLines);
         return lines.length ? lines : [t.nothingToRead];
       }
       const k = kindOf(rest);
       if (k === 0) return [t.noDevice(rest)];
       if (k === 2) return [t.notReadable(rest)];
-      return [readLine(byName.get(rest)!)];
+      return readLines(byName.get(rest)!);
     }
     if (word === "stop") {
       if (watch) {
@@ -210,11 +231,15 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       if (k === 0) return [t.noDevice(target)];
       if (k === 2) return [t.notReadable(target)];
       watch = { name: target, every: toInt(every), since: 0 };
-      return [t.watching(target, every)];
+      return [t.watching(target, String(toInt(every)))];
     }
     const k = kindOf(word);
-    if (k === 1) return rest ? [t.notSettable(word)] : [readLine(byName.get(word)!)];
-    if (k === 2) return setLines(byName.get(word)!, rest);
+    if (k === 1) return rest ? [t.notSettable(word)] : readLines(byName.get(word)!);
+    if (k === 2) {
+      const d = byName.get(word)!;
+      const lines = setLines(d, rest);
+      return acted ? [...lines, ...noteFor(d)] : lines;
+    }
     return [t.unknownCommand(text)];
   };
 
@@ -225,7 +250,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     let guard = 0;
     while (watch.since >= watch.every && guard++ < 20) {
       watch.since -= watch.every;
-      out.push(readLine(byName.get(watch.name)!));
+      out.push(...readLines(byName.get(watch.name)!));
     }
     if (watch.since >= watch.every) watch.since = 0;
     return out;

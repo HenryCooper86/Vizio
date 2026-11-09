@@ -22,7 +22,7 @@ describe("HC-SR04", () => {
   it("echoes 42 cm × 58 µs = 2436 µs at the default distance, whatever the seed", () => {
     for (const seed of ["a", "b", "c", "d", "e"]) {
       const d = hcSr04(ctx(seed));
-      expect(d.scene).toEqual([{ id: "distance", kind: "range", min: 2, max: 400, step: 1, value: 42, unit: "cm" }]);
+      expect(d.scene).toEqual([{ id: "distance", kind: "range", min: 2, max: 450, step: 1, value: 42, unit: "cm" }]);
       ping(d, 0);
       expect(d.pulse!("echo", 1)).toBe(2436);
     }

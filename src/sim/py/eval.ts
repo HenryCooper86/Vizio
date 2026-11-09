@@ -3,6 +3,7 @@
 // `PyObject`. Nothing is evaluated as JavaScript: no eval, no Function.
 
 import { parseLine, type Expr, type Stmt } from "./parse";
+import { roundHalfEven, roundTo } from "./common";
 import { PyError, PyRefusal } from "./tokens";
 
 export { PyError, PyRefusal };
@@ -39,7 +40,12 @@ export type Bindings = {
 // ---- value constructors
 
 export const NONE: PyValue = { k: "none" };
-export const int = (v: number): PyValue => ({ k: "int", v: Math.trunc(v) });
+export const int = (v: number): PyValue => {
+  // Ints are JS numbers here, so a result past 2^53 would print wrong digits: refuse instead.
+  if (!Number.isFinite(v) || Math.abs(v) > Number.MAX_SAFE_INTEGER)
+    throw new PyError("OverflowError", "int too large for Vizio's console");
+  return { k: "int", v: Math.trunc(v) };
+};
 export const float = (v: number): PyValue => ({ k: "float", v });
 export const bool = (v: boolean): PyValue => ({ k: "bool", v });
 export const str = (v: string): PyValue => ({ k: "str", v });
@@ -305,14 +311,6 @@ function compare(op: string, l: PyValue, r: PyValue): boolean {
   return op === "<" ? c < 0 : op === ">" ? c > 0 : op === "<=" ? c <= 0 : c >= 0;
 }
 
-function roundHalfEven(x: number): number {
-  const f = Math.floor(x);
-  const d = x - f;
-  if (d < 0.5) return f;
-  if (d > 0.5) return f + 1;
-  return f % 2 === 0 ? f : f + 1;
-}
-
 // ---- the interpreter
 
 export class Interp {
@@ -363,7 +361,11 @@ export class Interp {
     b("bytes", (args) => {
       if (args.length === 0) return bytes([]);
       const a = args[0];
-      if (a.k === "int") return bytes(new Array<number>(a.v).fill(0));
+      if (a.k === "int") {
+        if (a.v < 0) throw new PyError("ValueError", "negative count");
+        if (a.v > 4096) throw new PyError("MemoryError", "");
+        return bytes(new Array<number>(a.v).fill(0));
+      }
       if (a.k === "list" || a.k === "bytes") {
         const items = a.k === "bytes" ? a.v : a.v.map((x) => asInt(x, "bytes"));
         for (const n of items) if (n < 0 || n > 255) throw new PyError("ValueError", "bytes must be in range(0, 256)");
@@ -376,7 +378,7 @@ export class Interp {
       const n = asNum(x, "round");
       if (nd === undefined || nd.k === "none") return int(roundHalfEven(n));
       const d = asInt(nd, "round");
-      const r = Number(n.toFixed(Math.max(0, Math.min(d, 100))));
+      const r = roundTo(n, d);
       return x!.k === "float" ? float(r) : int(r);
     });
     b("abs", (args) => {
@@ -390,7 +392,10 @@ export class Interp {
         if (!/^\s*[+-]?\d+\s*$/.test(x.v)) throw new PyError("ValueError", `invalid literal for int() with base 10: ${reprStr(x.v)}`);
         return int(parseInt(x.v, 10));
       }
-      return int(asNum(x, "int"));
+      const n = asNum(x, "int");
+      if (Number.isNaN(n)) throw new PyError("ValueError", "cannot convert float NaN to integer");
+      if (!Number.isFinite(n)) throw new PyError("OverflowError", "cannot convert float infinity to integer");
+      return int(n);
     });
     b("float", (args) => {
       const [x] = parseArgs("float", args, {}, ["x"]);

@@ -93,7 +93,7 @@ const zh: ConsoleMessages = {
     viaCable: "通过线缆连接：未模拟。",
     unpowered: "未模拟：没有供电。",
   },
-  knob: { distance: "距离", pressed: "按住", dark: "深色表面", pitch: "俯仰", roll: "横滚" },
+  knob: { distance: "距离", pressed: "按下", dark: "深色表面", pitch: "俯仰", roll: "横滚" },
   unit: { cm: "cm", deg: "°" },
   showCode: "显示代码",
   hideCode: "隐藏代码",

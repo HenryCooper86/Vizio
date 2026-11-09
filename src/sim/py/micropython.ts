@@ -26,6 +26,7 @@ export const MICROPYTHON_UNDERSTOOD =
   "time.sleep() .sleep_ms() .sleep_us() .ticks_ms(); bytes(), len(), round(), print(), help(), dir(); " +
   "names, numbers, text, True, False, None, lists, + - * / // %, comparisons";
 
+const eio = () => new PyError("OSError", "[Errno 5] EIO");
 const enodev = () => new PyError("OSError", "[Errno 19] ENODEV");
 
 class PinObj {
@@ -54,7 +55,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
   };
   const readPin = (p: PinObj): Level => {
     if (p.st.mode === OUT) return p.st.latch;
-    return p.boardPin ? board.read(p.boardPin, pullName(p.st.pull)) : 0;
+    // nothing wired: the pin sits at whatever its pull gives
+    return p.boardPin ? board.read(p.boardPin, pullName(p.st.pull)) : p.st.pull === PULL_UP ? 1 : 0;
   };
   const applyMode = (p: PinObj, mode: number) => {
     p.st.mode = mode;
@@ -162,25 +164,36 @@ export function micropythonBindings(board: SimBoard): Bindings {
 
   // ---- I2C
   const makeI2c = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
-    parseArgs("I2C", args, kw, ["id", "scl", "sda", "freq"], 0);
+    const [idv, sclv, sdav] = parseArgs("I2C", args, kw, ["id", "scl", "sda", "freq"], 0);
+    // Pico defaults when the pins are not given: I2C0 is GP4/GP5, I2C1 is GP6/GP7.
+    const id = idv ? asInt(idv, "id") : 0;
+    const lineOf = (v: PyValue | undefined, dflt: number): string | null =>
+      v && v.k !== "none" ? pinOf(v, "I2C").boardPin : boardPinFor(board, dflt);
+    const busOf = (bp: string | null) => (bp ? board.setup.pins.find((p) => p.boardPin === bp)?.bus : undefined);
+    const wired =
+      busOf(lineOf(sdav, id === 1 ? 6 : 4)) === "i2c-sda" && busOf(lineOf(sclv, id === 1 ? 7 : 5)) === "i2c-scl";
+    const i2cDevice = (addr: number) => {
+      if (!wired) throw eio();
+      return board.i2cDevice(addr);
+    };
     return instance("I2C", {
-      scan: () => list(board.i2cScan().sort((a, b) => a - b).map(int)),
+      scan: () => list(wired ? board.i2cScan().sort((a, b) => a - b).map(int) : []),
       readfrom_mem: (a, k) => {
         const [addr, reg, n] = parseArgs("readfrom_mem", a, k, ["addr", "memaddr", "nbytes"], 3);
-        const d = board.i2cDevice(asInt(addr, "addr"));
+        const d = i2cDevice(asInt(addr, "addr"));
         if (!d?.i2c) throw enodev();
         return bytes(d.i2c.read(asInt(n, "nbytes"), asInt(reg, "memaddr"), board.now()).map((x) => x & 0xff));
       },
       readfrom: (a, k) => {
         const [addr, n] = parseArgs("readfrom", a, k, ["addr", "nbytes"], 2);
-        const d = board.i2cDevice(asInt(addr, "addr"));
+        const d = i2cDevice(asInt(addr, "addr"));
         if (!d?.i2c) throw enodev();
         return bytes(d.i2c.read(asInt(n, "nbytes"), undefined, board.now()).map((x) => x & 0xff));
       },
       writeto: (a, k) => {
         const [addr, buf] = parseArgs("writeto", a, k, ["addr", "buf"], 2);
         const data = asByteList(buf, "buf");
-        const d = board.i2cDevice(asInt(addr, "addr"));
+        const d = i2cDevice(asInt(addr, "addr"));
         if (!d?.i2c) throw enodev();
         d.i2c.write(data, board.now());
         return int(data.length);
@@ -188,7 +201,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
       writeto_mem: (a, k) => {
         const [addr, reg, buf] = parseArgs("writeto_mem", a, k, ["addr", "memaddr", "buf"], 3);
         const data = asByteList(buf, "buf");
-        const d = board.i2cDevice(asInt(addr, "addr"));
+        const d = i2cDevice(asInt(addr, "addr"));
         if (!d?.i2c) throw enodev();
         d.i2c.write([asInt(reg, "memaddr") & 0xff, ...data], board.now());
         return NONE;
@@ -289,9 +302,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
     natives.oled_text = fn("oled_text", (a, k) => {
       const [l1, l2, l3, l4] = parseArgs("oled_text", a, k, ["line1", "line2", "line3", "line4"], 1);
       const lines = [l1, l2 ?? str(""), l3 ?? str(""), l4 ?? str("")].map((v) => asStr(v, "oled_text"));
-      // `showText` is the SSD1306 model's own hook; the Device type does not list it.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (oled.device as any)?.showText?.(lines);
+      oled.device?.showText?.(lines);
       return NONE;
     });
     src.push(
@@ -325,10 +336,22 @@ export function micropythonBindings(board: SimBoard): Bindings {
       `    # LD19 sends 47-byte frames (0x54 header, 12 points each) at 230400 baud on its Tx`,
       `    uart = UART(${uartId}, baudrate=230400, rx=Pin(${tx.name}))`,
       "    points = []",
-      "    while len(points) < n:",
-      "        frame = uart.read(47)",
-      "        if frame is None or len(frame) < 47 or frame[0] != 0x54:",
+      "    skipped = 0",
+      "    while len(points) < n and skipped < 2000:",
+      "        # resync: find the 0x54 header, then its 0x2C length byte, then the other 45 bytes",
+      "        b = uart.read(1)",
+      "        if not b or b[0] != 0x54:",
+      "            skipped += 1",
       "            continue",
+      "        b = uart.read(1)",
+      "        if not b or b[0] != 0x2C:",
+      "            skipped += 1",
+      "            continue",
+      "        rest = uart.read(45)",
+      "        if rest is None or len(rest) < 45:",
+      "            skipped += 1",
+      "            continue",
+      "        frame = b'\\x54\\x2c' + rest",
       "        start = (frame[4] | frame[5] << 8) / 100",
       "        end = (frame[42] | frame[43] << 8) / 100",
       "        if end < start:",

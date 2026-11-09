@@ -58,10 +58,12 @@ export type DeviceContext = {
   fixedLevel(devicePin: string): Level | null;
   /**
    * The device on the other side of a device pin's net, by that device's pin
-   * (a TT motor's terminal reaches its driver's OUT pin). Null when the net
-   * holds no other simulated device.
+   * (a TT motor's terminal reaches its driver's OUT pin). `want` picks among
+   * several (two motors in parallel on one channel share the net with the
+   * driver: the motor asks for the device with `terminal`). Null when the net
+   * holds no other simulated device that fits.
    */
-  neighbour(devicePin: string): { device: Device; pin: string } | null;
+  neighbour(devicePin: string, want?: (device: Device) => boolean): { device: Device; pin: string } | null;
   /**
    * The live supply voltage on a device pin's net (the catalog figure
    * `analyzePower` gives it), or null when the net carries none. The

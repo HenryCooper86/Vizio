@@ -118,16 +118,31 @@ describe("simModel reads", () => {
     expect(m.visuals().get(btn)).toEqual({ kind: "button", pressed: true });
   });
 
-  it("a button to 5V reads 0 with a pull-down, 1 while held", () => {
+  it("a button to a supply reads 0 with a pull-down, 1 while held (an ESP32 pin, which has one)", () => {
+    // On an Uno the same wiring gets rule 8's pull-down note, so the button is not ready there.
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [esp, "gpio4"]);
+    b.wire([btn, "p4"], [esp, "3v3"]);
+    const m = model(b.design, esp);
+    expect(m.devices.find((x) => x.part.id === btn)!.device).not.toBeNull();
+    expect(m.read("gpio4", "down")).toBe(0);
+    m.devices.find((x) => x.part.id === btn)!.device!.setScene("pressed", true);
+    expect(m.read("gpio4", "down")).toBe(1);
+  });
+
+  it("a part a to-finish note names is not simulated, and the note is why", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3", { usb: true });
     const btn = b.add("push-button-6mm");
     b.wire([btn, "p1"], [uno, "d2"]);
     b.wire([btn, "p4"], [uno, "5v"]);
     const m = model(b.design, uno);
-    expect(m.read("d2", "down")).toBe(0);
-    m.devices.find((x) => x.part.id === btn)!.device!.setScene("pressed", true);
-    expect(m.read("d2", "down")).toBe(1);
+    const d = m.devices.find((x) => x.part.id === btn)!;
+    expect(d.device).toBeNull();
+    expect(d.why?.status).toBe("not-ready");
+    expect((d.why as { what: string }).what).toMatch(/floats/);
   });
 
   it("a relay's COM follows the coil", () => {

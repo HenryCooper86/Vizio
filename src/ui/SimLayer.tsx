@@ -91,7 +91,7 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
             <line x1={-14} y1={0} x2={-14} y2={-10} stroke={color} strokeWidth={1.5} />
           </g>
           <circle cx={-14} cy={0} r={1.5} fill={color} />
-          {text(`${fmt(((v.angle % 360) + 360) % 360)}°`, -2)}
+          {text(v.sweeping ? "10 Hz" : "—", -2)}
         </>
       );
     case "sonar":

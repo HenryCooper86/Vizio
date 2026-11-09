@@ -93,6 +93,36 @@ describe("consoleSketch", () => {
     expect(code).toContain("void loop() {");
   });
 
+  it("the OLED prints 4 rows of 16 characters, 16 pixels apart", () => {
+    const { d, board } = fullRobot();
+    const code = consoleSketch(d, board, "en")!.code;
+    expect(code).toContain("for (int row = 0; row < 4; row++)");
+    expect(code).toContain("oledDisplay.setCursor(0, 16 * row);");
+    expect(code).toContain("arg.substring(row * 16, (row + 1) * 16)");
+    expect(code).not.toContain("oled: no answer");
+  });
+
+  it("uses a cast Wire.requestFrom and integer lidar angles", () => {
+    const { d, board } = fullRobot();
+    const code = consoleSketch(d, board, "en")!.code;
+    expect(code).toContain("Wire.requestFrom((uint8_t)0x68, (uint8_t)14, (uint8_t)true)");
+    expect(code).toContain("(long)round(from)");
+  });
+
+  it("an ESP32 sketch includes ESP32Servo, an Uno keeps Servo.h", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const servo = b.add("sg90");
+    b.wire([esp, "gpio18"], [servo, "signal"]);
+    const code = consoleSketch(b.design, esp, "en")!.code;
+    expect(code).toContain("#include <ESP32Servo.h> // ESP32Servo by Kevin Harrington");
+    expect(code).not.toContain("<Servo.h>");
+    const full = fullRobot();
+    const uno = consoleSketch(full.d, full.board, "en")!.code;
+    expect(uno).toContain("#include <Servo.h>");
+    expect(uno).not.toContain("ESP32Servo");
+  });
+
   it("names devices by design order", () => {
     const { d, board } = fullRobot();
     const names = consoleDevices(d, board)!.map((x) => x.name);

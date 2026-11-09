@@ -25,11 +25,11 @@ Both rest on the same fact: the nets, power state and warnings Vizio already com
 `readyParts(design, warnings): Set<partId>` in `src/checks/ready.ts`, pure, from the design, `buildNets`/`analyzePower` and the warnings already computed. A part is ready when all three hold:
 
 1. **Connected.** At least one wire or cable ends on it.
-2. **Clean.** No warning of severity `problem` names it in `parts`, and no `unfinished` todo names it. A `short-runtime` todo does **not** block: a small battery is a planning fact, not a wiring mistake.
+2. **Clean.** No warning names it in `parts`, except a `short-runtime` todo, which does **not** block: a small battery is a planning fact, not a wiring mistake. Every other todo (an unfinished part, a floating pin, an undriven channel) says the wiring isn't right yet.
 3. **Live.**
    - A part with any `power-in`, `power-rail` or `powersPart` pin, or with `alwaysPowered`/`poweredBySetting`: it is in `PowerState.poweredParts`.
    - A motor (only `motor-in` pins, no power pins): every wired `motor-in` pin's net holds a `motor-out` pin of a powered part.
-   - A contact-only part (the push button): at least one of its nets holds a pin of a powered part.
+   - A contact-only part (the push button): its switch is complete, with something wired on both sides of a pair it joins, and one of its nets holds a pin of a powered part. A button with one leg wired can change nothing, so it is not ready.
    - Anything else without power pins: connected and clean is enough.
 
 A battery is ready when something draws from it cleanly (it is `alwaysPowered`, so only 1 and 2 bite). A board on USB with nothing wired is not ready (rule 1).

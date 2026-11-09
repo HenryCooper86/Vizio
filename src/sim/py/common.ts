@@ -34,5 +34,34 @@ export function int16s(bytes: number[]): number[] {
   return out;
 }
 
-/** Round to `d` decimals the way Python's round() does for these small figures. */
-export const roundTo = (x: number, d: number): number => Number(x.toFixed(d));
+/** Python's round-half-to-even for a whole number. */
+export function roundHalfEven(x: number): number {
+  const f = Math.floor(x);
+  const diff = x - f;
+  if (diff < 0.5) return f;
+  if (diff > 0.5) return f + 1;
+  return f % 2 === 0 ? f : f + 1;
+}
+
+/**
+ * Round to `d` decimals the way Python's round() does. `toFixed` rounds the
+ * exact binary value correctly, except that an exact tie goes away from zero;
+ * Python sends an exact tie to the even neighbour, so ties are found from the
+ * exact decimal expansion and handled here.
+ */
+export function roundTo(x: number, d: number): number {
+  if (!Number.isFinite(x) || d > 15) return x;
+  if (d < 0) {
+    const scale = 10 ** -d;
+    return roundHalfEven(x / scale) * scale;
+  }
+  const exact = Math.abs(x).toFixed(Math.min(100, d + 60));
+  const dot = exact.indexOf(".");
+  const tail = exact.slice(dot + 1 + d);
+  const nearest = Number(x.toFixed(d));
+  if (!/^50*$/.test(tail)) return nearest;
+  const kept = exact.slice(0, dot + 1 + d).replace(/\.$/, "");
+  const lastDigit = Number(kept[kept.length - 1]);
+  if (lastDigit % 2 !== 0) return nearest;
+  return x < 0 ? -Number(kept) : Number(kept);
+}

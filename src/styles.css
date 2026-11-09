@@ -710,7 +710,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .assistant-panel[hidden] { display: none; }
 
 /* The console panel shares the assistant's frame. */
-.console-note { padding: 6px 10px 0; }
+.console-simulated { padding: 6px 10px 0; }
 .console-empty { margin: 0; padding: 12px 10px; color: var(--muted); }
 .console-board select { padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); max-width: 150px; }
 .console-devices { list-style: none; margin: 0; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); max-height: 34%; overflow-y: auto; font-size: 0.82rem; }
@@ -731,6 +731,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .console-log { flex: 1; min-height: 80px; overflow-y: auto; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .console-line.console-in { color: var(--accent); }
 .console-line.console-note { color: var(--muted); }
+/* The shell's own notes (a device that isn't simulated): the board didn't print these. */
+.console-line.console-info { color: var(--muted); font-style: italic; }
 .console-input { display: flex; gap: 6px; align-items: center; padding: 8px 10px 4px; border-top: 1px solid var(--line); }
 .console-prompt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); }
 .console-input input { flex: 1; min-width: 0; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }

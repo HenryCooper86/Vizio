@@ -41,7 +41,9 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
     const pull = pullUp === undefined && defaultPullUp ? "up" : pullFor(pullUp);
     // gpiozero: with a pull-up the device is active when the pin is low
     const activeLow = pull === "up";
-    const active = () => (bp ? (board.read(bp, pull) === (activeLow ? 0 : 1) ? 1 : 0) : activeLow ? 1 : 0);
+    // nothing wired: the pin sits at whatever its pull gives (up reads high, anything else low)
+    const raw = () => (bp ? board.read(bp, pull) : pull === "up" ? 1 : 0);
+    const active = () => (raw() === (activeLow ? 0 : 1) ? 1 : 0);
     const props: Record<string, Prop> = {
       value: { get: () => int(active()) },
       is_active: { get: () => bool(active() === 1) },
@@ -250,14 +252,20 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
   });
 
   // ---- smbus2: the Pi's I2C bus 1 is the board's I2C
+  // SMBus(1) is GPIO2 (SDA) and GPIO3 (SCL); it answers only when the design's I2C lines are there.
+  const bus1Wired = () =>
+    board.setup.pins.some((p) => p.number === "2" && p.bus === "i2c-sda") &&
+    board.setup.pins.some((p) => p.number === "3" && p.bus === "i2c-scl");
   const device = (addr: PyValue | undefined) => {
-    const d = board.i2cDevice(asInt(addr, "address"));
+    const d = bus1Wired() ? board.i2cDevice(asInt(addr, "address")) : null;
     if (!d?.i2c) throw new PyError("OSError", "[Errno 121] Remote I/O error");
     return d.i2c;
   };
   const smbus2 = module("smbus2", {
     SMBus: cls("SMBus", (a, k) => {
-      parseArgs("SMBus", a, k, ["bus"]);
+      const [busV] = parseArgs("SMBus", a, k, ["bus"], 1);
+      const busN = asInt(busV, "bus");
+      if (busN !== 1) throw new PyError("FileNotFoundError", `[Errno 2] No such file or directory: '/dev/i2c-${busN}'`);
       return instance("SMBus", {
         write_byte_data: (x, y) => {
           const [addr, reg, v] = parseArgs("write_byte_data", x, y, ["i2c_addr", "register", "value"], 3);

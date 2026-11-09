@@ -119,6 +119,37 @@ describe("readyParts", () => {
     expect(ready(lone.design).size).toBe(0);
   });
 
+  it("a floating-pin to-finish note blocks (a button to a supply on a pin with no pull-down)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [uno, "d2"]);
+    b.wire([btn, "p3"], [uno, "5v"]);
+    const ws = runChecks(b.design);
+    expect(ws.some((w) => w.rule === "pin-capability" && w.severity === "todo")).toBe(true);
+    const r = readyParts(b.design, ws);
+    expect(r.has(btn)).toBe(false);
+    expect(r.has(uno)).toBe(false);
+  });
+
+  it("a button with one leg wired is not ready, nor is one between two board pins with no supply or ground", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [uno, "gnd1"]);
+    expect(runChecks(b.design)).toEqual([]);
+    expect(ready(b.design).has(btn)).toBe(false);
+    expect(ready(b.design).has(uno)).toBe(true);
+    const c = builder();
+    const uno2 = c.add("arduino-uno-r3", { usb: true });
+    const btn2 = c.add("push-button-6mm");
+    c.wire([btn2, "p1"], [uno2, "d2"]);
+    expect(ready(c.design).has(btn2)).toBe(false);
+    // Both legs on one side only: the switch joins nothing.
+    c.wire([btn2, "p2"], [uno2, "gnd1"]);
+    expect(ready(c.design).has(btn2)).toBe(false);
+  });
+
   it("an unpowered board with wires is not ready", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3", { usb: false });

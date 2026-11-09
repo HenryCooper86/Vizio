@@ -6,7 +6,7 @@ import type { DeviceFactory, SceneKnob } from "../types";
 
 export const ttMotor: DeviceFactory = (ctx) => {
   const terminal = (pin: string, t: number) => {
-    const n = ctx.neighbour(pin);
+    const n = ctx.neighbour(pin, (d) => !!d.terminal);
     return n?.device.terminal?.(n.pin, t) ?? 0;
   };
   const speed = (t: number) => Math.min(1, Math.max(-1, terminal("m1", t) - terminal("m2", t)));

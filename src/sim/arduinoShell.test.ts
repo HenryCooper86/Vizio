@@ -5,7 +5,7 @@ import type { Lang } from "../i18n/lang";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { consoleDevices } from "./arduinoSketch";
 import { serialMonitor } from "./arduinoShell";
-import type { Device, Drive, Level, SimBoard, UartRecord } from "./types";
+import type { Device, Drive, Level, NotSimulated, SimBoard, SimDevice, UartRecord } from "./types";
 
 function robot(lang: Lang = "en") {
   const b = builder();
@@ -45,7 +45,8 @@ function robot(lang: Lang = "en") {
   return { d: { ...b.design, name: lang === "en" ? "Test robot" : "测试机器人" } as Design, board: uno };
 }
 
-type Fake = SimBoard & {
+type Fake = Omit<SimBoard, "devices"> & {
+  devices: SimDevice[];
   writes: [string, Drive][];
   levels: Record<string, Level>;
   analog: Record<string, number>;
@@ -70,7 +71,7 @@ function fakeBoard(d: Design, boardId: string): Fake {
     board: placed,
     language: "arduino",
     setup: { language: "arduino", pins: [], unnumbered: [] },
-    devices: [],
+    devices: [] as SimDevice[],
     now: () => f.clock.t,
     tick: (dt) => void (f.clock.t += dt),
     write: (pin, drive) => void f.writes.push([pin, drive]),
@@ -109,7 +110,7 @@ const be = (v: number) => [(v >> 8) & 0xff, v & 0xff];
 describe("serialMonitor", () => {
   it("is null for a board that isn't Arduino-language", () => {
     const { d, board } = robot();
-    const fake = { ...fakeBoard(d, board), language: "micropython" } as SimBoard;
+    const fake = { ...fakeBoard(d, board), language: "micropython" } as unknown as SimBoard;
     expect(serialMonitor(fake, d, "en")).toBeNull();
   });
 
@@ -142,7 +143,7 @@ describe("serialMonitor", () => {
     fake.imuBytes = [...be(0), ...be(0), ...be(16384), ...be(0), ...be(0), ...be(0), ...be(0)];
     fake.records = Array.from({ length: 12 }, (_, i) => ({ angle: i, distanceMm: 1500 + i * 10, intensity: 100 }));
     const out = shell.run("read");
-    expect(out.map((l) => l.split(":")[0])).toEqual(["distance", "imu", "line", "button1", "lidar", "pinA0"]);
+    expect(out.map((l) => l.split(":")[0])).toEqual(["distance", "imu", "line", "button1", "lidar", "pinA0", "\u2139 note"]);
   });
 
   it("button1: pull-up wiring reads 0 as pressed", () => {
@@ -203,6 +204,59 @@ describe("serialMonitor", () => {
     expect(fake.shown.slice(1)).toEqual(["abcdefghijklmnop", "qrstuvwxyz"]);
   });
 
+  it("a pin read with a simulated device on it has no note", () => {
+    const { shell, fake, pin, board, d } = setup();
+    const boardPin = pin("pinA0").pin.boardPin;
+    fake.devices = [{ part: d.parts.find((p) => p.id !== board)!, pins: [{ boardPin: { boardPin } as never, devicePin: "p1" }], device: {} as Device, why: null } as unknown as SimDevice];
+    expect(shell.run("read pinA0")).toEqual(["pinA0: 0"]);
+  });
+
+  it("watch echoes the parsed interval, not the typed text", () => {
+    const { shell } = setup();
+    expect(shell.run("watch distance 0500")).toEqual(["watching distance every 500 ms"]);
+    expect(shell.run("watch distance +250")).toEqual(["watching distance every 250 ms"]);
+  });
+
+  it("oled always says shown, with a note when it is not simulated, and keeps 4 rows of 16", () => {
+    const { shell, fake, d } = setup();
+    expect(shell.run("oled a".padEnd(200, "b"))).toEqual(["oled: shown"]);
+    expect(fake.shown).toHaveLength(4);
+    const oledPart = d.parts.find((p) => p.type === "ssd1306-oled-i2c")!;
+    fake.devices = [{ part: oledPart, pins: [], device: null, why: { status: "no-model" } } as unknown as SimDevice];
+    fake.i2cDevice = () => null; // nothing at 0x3C
+    expect(shell.run("oled hi")).toEqual(["oled: shown", "\u2139 note: oled isn't simulated: no simulation for this part yet"]);
+    expect(shell.run("oled").join()).not.toContain("no answer");
+  });
+
+  it("a device the console does not simulate gets a note after its readings and commands", () => {
+    const { shell, fake, d } = setup();
+    const partOf = (type: string) => d.parts.find((p) => p.type === type)!;
+    const sim = (type: string, why: NotSimulated) => ({ part: partOf(type), pins: [], device: null, why }) as unknown as SimDevice;
+    fake.devices = [
+      sim("tcrt5000", { status: "not-ready", what: "line has a problem" }),
+      sim("hc-sr04", { status: "unpowered" }),
+      sim("sg90", { status: "via-cable" }),
+      sim("push-button-6mm", { status: "no-model" }),
+    ];
+    const note = (n: string, why: string) => `\u2139 note: ${n} isn't simulated: ${why}`;
+    expect(shell.run("line")).toEqual(["line: light 0.00 V", note("line", "line has a problem")]);
+    expect(shell.run("read distance")).toEqual(["distance: 42 cm", note("distance", "it has no power")]);
+    expect(shell.run("servo1 90")).toEqual(["servo1: 90 deg", note("servo1", "it is reached through a cable")]);
+    expect(shell.run("servo1 999")).toHaveLength(1); // refused: no note
+    expect(shell.run("button1")).toEqual(["button1: released", note("button1", "no simulation for this part yet")]);
+    expect(shell.run("read").filter((l) => l.startsWith("\u2139"))).toHaveLength(4); // three devices and the bare pinA0
+    shell.run("watch line 100");
+    expect(shell.tick(100)).toHaveLength(2);
+  });
+
+  it("Chinese notes and relay states use the glossary terms", () => {
+    const { shell, fake, d } = setup("zh");
+    fake.devices = [{ part: d.parts.find((p) => p.type === "hc-sr04")!, pins: [], device: null, why: { status: "unpowered" } } as unknown as SimDevice];
+    expect(shell.run("distance")).toEqual(["distance: 42 厘米", "\u2139 注意：distance 没有被模拟：它没有供电"]);
+    expect(shell.run("relay on")).toEqual(["relay: 吸合"]);
+    expect(shell.run("relay off")).toEqual(["relay: 未吸合"]);
+  });
+
   it("imu reads big-endian registers", () => {
     const { shell, fake } = setup();
     fake.imuBytes = [...be(8192), ...be(-8192), ...be(16384), ...be(0), ...be(131), ...be(-262), ...be(0)];
@@ -260,7 +314,7 @@ describe("serialMonitor", () => {
 
   it("reads an unlabelled input as pin<N>", () => {
     const { shell } = setup();
-    expect(shell.run("read pinA0")).toEqual(["pinA0: 0"]);
+    expect(shell.run("read pinA0")).toEqual(["pinA0: 0", "\u2139 note: nothing drives pinA0; the board reads its pull"]);
   });
 
   it("unknown command and unknown name", () => {

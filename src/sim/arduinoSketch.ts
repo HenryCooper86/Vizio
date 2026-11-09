@@ -18,7 +18,7 @@ import type { Lang } from "../i18n/lang";
 /** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
 export type ConsolePin = { boardPin: string; constName: string; mode: SetupPin["mode"] };
 
-export type ConsoleDevice =
+export type ConsoleDevice = (
   | { kind: "distance"; name: string; trig: ConsolePin; echo: ConsolePin }
   | { kind: "button"; name: string; pin: ConsolePin; pressed: 0 | 1; pull: "up" | "down" }
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
@@ -29,7 +29,8 @@ export type ConsoleDevice =
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
   | { kind: "oled"; name: string }
-  | { kind: "pin"; name: string; pin: ConsolePin; readable: boolean; pull: "up" | null };
+  | { kind: "pin"; name: string; pin: ConsolePin; readable: boolean; pull: "up" | null }
+  ) & { /** The design part the device comes from; none for a bare pin. */ partId?: string };
 
 export const SERVO_MIN_US = 1000;
 export const SERVO_MAX_US = 2000;
@@ -39,9 +40,10 @@ export const STEP_LIMIT = 10000;
 export const IMU_ADDRESS = 0x68;
 export const OLED_ADDRESS = 0x3c;
 export const ECHO_TIMEOUT_US = 30000;
-
-/** Which command words exist. */
-export const COMMANDS = ["help", "read", "watch", "stop"];
+/** The OLED text area the model and the badge show: 16 characters by 4 rows, 16 pixels apart. */
+export const OLED_COLUMNS = 16;
+export const OLED_ROWS = 4;
+export const OLED_ROW_PX = 16;
 
 const MOTOR_LETTERS = "abcdefgh";
 
@@ -72,6 +74,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 
   for (const part of design.parts) {
     const id = part.id;
+    const before = devices.length;
     switch (part.type) {
       case "hc-sr04": {
         if (!has(id, "trig") || !has(id, "echo")) break;
@@ -151,6 +154,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         break;
       }
     }
+    for (let i = before; i < devices.length; i++) devices[i].partId = id;
   }
   for (const p of model.pins) {
     if (used.has(p.boardPin) || p.bus !== null || p.mode === null) continue;
@@ -167,7 +171,6 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 
 export const isReadable = (d: ConsoleDevice): boolean =>
   d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
-export const isSettable = (d: ConsoleDevice): boolean => !isReadable(d);
 
 // ---- C++ text -------------------------------------------------------------
 
@@ -192,7 +195,7 @@ function say(fn: (...slots: string[]) => string, ...exprs: string[]): string {
   return `Serial.println(${pieces[0].startsWith("String(") ? "" : "String() + "}${pieces.join(" + ")});`;
 }
 
-function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], lang: Lang, boardType: string, boardName: string): {
+function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   includes: string[];
   globals: string[];
   setup: string[];
@@ -218,15 +221,14 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
       setup.push(`pinMode(${p.constName}, ${mode});`);
     }
   };
-  const ident = (n: string) => n;
 
   for (const d of devices) {
     const n = d.name;
     const q = lit(n);
     kindLine.push(`if (n == ${q}) return ${isReadable(d) ? 1 : 2};`);
     if (isReadable(d)) {
-      readCases.push(`if (name == ${q}) { read_${ident(n)}(); return; }`);
-      readAll.push(`read_${ident(n)}();`);
+      readCases.push(`if (name == ${q}) { read_${n}(); return; }`);
+      readAll.push(`read_${n}();`);
     }
     switch (d.kind) {
       case "distance": {
@@ -290,7 +292,7 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
           `  Wire.beginTransmission(${addr});`,
           `  Wire.write(0x3B);`,
           `  Wire.endTransmission(false);`,
-          `  if (Wire.requestFrom(${addr}, 14, true) != 14) {`,
+          `  if (Wire.requestFrom((uint8_t)${addr}, (uint8_t)14, (uint8_t)true) != 14) {`,
           `    ${say(() => t.noAnswer(n))}`,
           `    return;`,
           `  }`,
@@ -342,7 +344,7 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
           `      if (mm < low) low = mm;`,
           `      if (mm > high) high = mm;`,
           `    }`,
-          `    ${say((a, b, e, f) => t.lidar(n, "12", a, b, e, f), "round(from)", "round(to)", "low", "high")}`,
+          `    ${say((a, b, e, f) => t.lidar(n, "12", a, b, e, f), "(long)round(from)", "(long)round(to)", "low", "high")}`,
           `    return;`,
           `  }`,
           `  ${say(() => t.lidarNone(n))}`,
@@ -369,7 +371,7 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
         break;
       }
       case "servo": {
-        addInclude("<Servo.h>");
+        addInclude(esp ? "<ESP32Servo.h>" : "<Servo.h>");
         ensureMode(d.pin, "OUTPUT");
         globals.push(`Servo ${n};`);
         setup.push(`// ${oneLine(c.servo)}`, `${n}.attach(${d.pin.constName}, ${SERVO_MIN_US}, ${SERVO_MAX_US});`);
@@ -470,8 +472,12 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
           `if (name == ${q}) {`,
           `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
           `  ${g}.clearDisplay();`,
-          `  ${g}.setCursor(0, 0);`,
-          `  ${g}.print(arg);`,
+          `  // ${oneLine(c.oledRows)}`,
+          `  for (int row = 0; row < ${OLED_ROWS}; row++) {`,
+          `    if ((int)arg.length() <= row * ${OLED_COLUMNS}) break;`,
+          `    ${g}.setCursor(0, ${OLED_ROW_PX} * row);`,
+          `    ${g}.print(arg.substring(row * ${OLED_COLUMNS}, (row + 1) * ${OLED_COLUMNS}));`,
+          `  }`,
           `  ${g}.display();`,
           `  ${say(() => t.oledShown(n))}`,
           `  return 1;`,
@@ -579,9 +585,6 @@ function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], l
     "}",
     "",
   );
-  void boardName;
-  void design;
-  void boardId;
   return { includes, globals, setup, funcs };
 }
 
@@ -605,17 +608,18 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   const head = base.code.slice(0, at);
   const setupBody = base.code.slice(at + marker.length, end).split("\n").filter((l) => l.trim() !== "");
 
-  const body = sketchBody(design, boardId, devices, lang, placed.type, placed.name);
+  const body = sketchBody(devices, lang, placed.type);
 
   // Includes go after the header comments, before the constants.
+  const include = (x: string) => `#include ${x}` + (x === "<ESP32Servo.h>" ? ` // ${oneLine(t.comments.esp32Servo)}` : "");
   const headLines = head.split("\n");
   let k = 0;
   while (k < headLines.length && headLines[k].startsWith("//")) k++;
   const out: string[] = [...headLines.slice(0, k)];
-  const incs = ["<Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
+  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
   if (k > 0 && headLines[k] === "" && incs.length) {
-    out.push("", ...incs.map((x) => `#include ${x}`));
-  } else if (incs.length) out.push(...incs.map((x) => `#include ${x}`));
+    out.push("", ...incs.map(include));
+  } else if (incs.length) out.push(...incs.map(include));
   out.push(...headLines.slice(k));
   while (out[out.length - 1] === "") out.pop();
   out.push("");

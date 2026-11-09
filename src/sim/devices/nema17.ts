@@ -13,7 +13,7 @@ const TERMINALS = ["a1", "a2", "b1", "b2"];
 export const nema17: DeviceFactory = (ctx) => {
   const angle = (t: number) => {
     for (const pin of TERMINALS) {
-      const n = ctx.neighbour(pin);
+      const n = ctx.neighbour(pin, (d) => !!d.rotor);
       if (n?.device.rotor) return n.device.rotor(t);
     }
     return 0;

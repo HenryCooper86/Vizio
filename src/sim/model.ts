@@ -4,7 +4,7 @@
 // design, its warnings and the catalog; it never edits the design.
 
 import { analyzePower, buildNets, pinKey, type Net } from "../checks/nets";
-import { readyParts } from "../checks/ready";
+import { blocks, readyParts } from "../checks/ready";
 import type { Warning } from "../checks/types";
 import type { Design, PlacedPart } from "../design/types";
 import { boardLanguage, pinSetupModel, type SetupPin } from "../export/pinSetupModel";
@@ -19,8 +19,7 @@ export function boardsIn(design: Design): PlacedPart[] {
   return design.parts.filter((p) => boardLanguage(p.type) !== null);
 }
 
-/** A warning that keeps a part from being ready, as `readyParts` counts it. */
-const blocks = (w: Warning) => w.severity === "problem" || w.rule === "unfinished";
+// `blocks` (from ../checks/ready): the warnings that keep a part from being ready.
 
 export function simModel(design: Design, warnings: Warning[], boardId: string): SimBoard {
   const board = design.parts.find((p) => p.id === boardId);
@@ -104,11 +103,11 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
           const n = net(pin);
           return (n && power.netVolts.get(n.id)?.volts) ?? null;
         },
-        neighbour(pin) {
+        neighbour(pin, want) {
           for (const np of net(pin)?.pins ?? []) {
             if (np.ref.part === part.id) continue;
             const d = devices.get(np.ref.part);
-            if (d) return { device: d, pin: np.ref.pin };
+            if (d && (!want || want(d))) return { device: d, pin: np.ref.pin };
           }
           return null;
         },
