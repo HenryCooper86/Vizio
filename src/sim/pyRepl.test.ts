@@ -10,6 +10,7 @@ import { getPart } from "../parts/catalog";
 import { pythonRepl } from "./pyRepl";
 import { roundTo } from "./py/common";
 import { GPIOZERO_UNDERSTOOD } from "./py/gpiozero";
+import { HOBOT_UNDERSTOOD } from "./py/hobot";
 import { MICROPYTHON_UNDERSTOOD } from "./py/micropython";
 import type { Device, Drive, Level, SimBoard, SimDevice, UartRecord } from "./types";
 
@@ -451,6 +452,146 @@ describe("gpiozero REPL (Pi 5)", () => {
     expect(text).toContain("hc_sr04_trig");
     expect(shell.run("def f(): pass")).toEqual([PY_REPL.en.refusal(GPIOZERO_UNDERSTOOD)]);
     expect(shell.run("print('hi', 2)")).toEqual(["hi 2"]);
+  });
+});
+
+// ---- RDK boards (Hobot.GPIO)
+
+function rdk(wireI2c = true) {
+  const b = builder();
+  const board = b.add("rdk-x5");
+  const relay = b.add("relay-module-5v-1ch");
+  const sonar = b.add("hc-sr04");
+  const imu = b.add("mpu6050-gy521");
+  const oled = b.add("ssd1306-oled-i2c");
+  b.wire([board, "pin11"], [relay, "in"]);
+  b.wire([board, "pin13"], [sonar, "trig"]);
+  b.wire([board, "pin15"], [sonar, "echo"]);
+  if (wireI2c) {
+    b.wire([board, "pin3"], [imu, "sda"]);
+    b.wire([board, "pin5"], [imu, "scl"]);
+    b.wire([board, "pin3"], [oled, "sda"]);
+    b.wire([board, "pin5"], [oled, "scl"]);
+  } else {
+    b.wire([board, "pin7"], [imu, "sda"]);
+    b.wire([board, "pin8"], [imu, "scl"]);
+  }
+  return { d: { ...b.design, name: "Test robot" }, board };
+}
+function rdkShell(wireI2c = true, lang: Lang = "en") {
+  const { d, board } = rdk(wireI2c);
+  const f = fakeBoard(d, board);
+  const shell = pythonRepl(f, d, lang)!;
+  f.writes.length = 0;
+  f.reads.length = 0;
+  return { f, shell };
+}
+
+describe("Hobot.GPIO REPL (RDK)", () => {
+  it("banner and pre-run define GPIO and the names", () => {
+    const { shell } = rdkShell();
+    expect(shell.banner[0]).toBe("Python 3.10.12 (main) [GCC 11.4.0] on linux");
+    expect(shell.banner.join("\n")).toMatch(/Simulated by Vizio/);
+    expect(shell.banner.join("\n")).not.toMatch(/stopped at/);
+    expect(shell.banner.at(-1)).toMatch(/^ran /);
+    expect(shell.run("RELAY_MODULE_5V_1CH_IN")).toEqual(["11"]);
+    expect(shell.run("GPIO.getmode() == GPIO.BOARD")).toEqual(["True"]);
+  });
+
+  it("output writes a level on the right board pin", () => {
+    const { f, shell } = rdkShell();
+    shell.run("GPIO.output(RELAY_MODULE_5V_1CH_IN, GPIO.LOW)");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "level", level: 0 }]);
+    shell.run("GPIO.output(RELAY_MODULE_5V_1CH_IN, GPIO.HIGH)");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "level", level: 1 }]);
+    expect(shell.run("GPIO.output(40, 1)")).toEqual(["RuntimeError: The GPIO channel has not been set up as an OUTPUT"]);
+  });
+
+  it("input reads with the pull from setup", () => {
+    const { f, shell } = rdkShell();
+    shell.run("GPIO.setup(21, GPIO.IN, pull_up_down=GPIO.PUD_UP)");
+    expect(shell.run("GPIO.input(21)")).toEqual(["1"]);
+    shell.run("GPIO.setup(23, GPIO.IN)");
+    expect(shell.run("GPIO.input(23)")).toEqual(["0"]);
+    shell.run("GPIO.setup(15, GPIO.IN, pull_up_down=GPIO.PUD_UP)");
+    f.reads.length = 0;
+    shell.run("GPIO.input(15)");
+    expect(f.reads.at(-1)).toEqual(["pin15", "up"]);
+    shell.run("GPIO.setup(15, GPIO.IN)");
+    shell.run("GPIO.input(15)");
+    expect(f.reads.at(-1)).toEqual(["pin15", null]);
+    expect(shell.run("GPIO.input(29)")).toEqual(["RuntimeError: You must setup() the GPIO channel first"]);
+  });
+
+  it("BCM mode raises, and setup needs a mode", () => {
+    const { shell } = rdkShell();
+    expect(shell.run("GPIO.setmode(GPIO.BCM)")[0]).toMatch(/^ValueError: .*BOARD/);
+    shell.run("GPIO.cleanup()");
+    expect(shell.run("GPIO.setup(11, GPIO.OUT)")[0]).toMatch(/^RuntimeError: Please set pin numbering mode/);
+  });
+
+  it("PWM writes a pwm Drive", () => {
+    const { f, shell } = rdkShell();
+    shell.run("p = GPIO.PWM(RELAY_MODULE_5V_1CH_IN, 1000)");
+    shell.run("p.start(25)");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "pwm", freqHz: 1000, duty: 0.25 }]);
+    shell.run("p.ChangeDutyCycle(80)");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "pwm", freqHz: 1000, duty: 0.8 }]);
+    shell.run("p.ChangeFrequency(50)");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "pwm", freqHz: 50, duty: 0.8 }]);
+    expect(shell.run("p.start(101)")[0]).toMatch(/^ValueError/);
+    shell.run("p.stop()");
+    expect(f.writes.at(-1)).toEqual(["pin11", { kind: "level", level: 0 }]);
+  });
+
+  it("SMBus answers when SDA and SCL are on the I2C pins", () => {
+    const { shell } = rdkShell();
+    shell.run("from smbus2 import SMBus");
+    expect(shell.run("SMBus(5).read_byte_data(0x68, 0x3B)")).toEqual(["0"]);
+    expect(shell.run("SMBus(0).read_i2c_block_data(0x68, 0x3B, 6)")).toEqual(["[0, 0, 0, 0, 64, 0]"]);
+  });
+
+  it("SMBus raises FileNotFoundError when I2C is not wired to the header pins", () => {
+    const { shell } = rdkShell(false);
+    shell.run("import smbus2");
+    expect(shell.run("smbus2.SMBus(5)")).toEqual(["FileNotFoundError: [Errno 2] No such file or directory: '/dev/i2c-5'"]);
+  });
+
+  it("WHO_AM_I reads 104", () => {
+    const { f, shell } = rdkShell();
+    f.i2c[0x68].data = [104];
+    shell.run("from smbus2 import SMBus");
+    expect(shell.run("SMBus(5).read_byte_data(0x68, 0x75)")).toEqual(["104"]);
+  });
+
+  it("distance_cm, imu and oled helpers", () => {
+    const { f, shell } = rdkShell();
+    expect(shell.run("distance_cm()")).toEqual(["42.0"]);
+    expect(shell.run("imu_accel()")).toEqual(["[0.0, 0.0, 1.0]"]);
+    shell.run("oled_text('hi', 'there')");
+    expect(f.shown.at(-1)).toEqual(["hi", "there", "", ""]);
+  });
+
+  it("help lists the names and helpers; the shown code ends with real Python helpers", () => {
+    const { shell } = rdkShell();
+    const text = shell.run("help()").join("\n");
+    expect(text).toContain("RELAY_MODULE_5V_1CH_IN");
+    expect(text).toContain("distance_cm()");
+    expect(text).toContain(HOBOT_UNDERSTOOD.slice(0, 20));
+    expect(shell.code).toContain("import Hobot.GPIO as GPIO");
+    expect(shell.code).toContain("def distance_cm():");
+    expect(shell.code).toContain("GPIO.input(");
+    expect(shell.code).toContain("luma.oled");
+    expect(shell.code.trimEnd().endsWith("# your code here")).toBe(true);
+  });
+
+  it("Chinese help and refusal carry no stray English", () => {
+    const { shell } = rdkShell(true, "zh");
+    const extra = [...PART_TEXT_NAMES, "Vizio", "Python", "RDK", "X5", "def", "if", "for", "while",
+      ...(HOBOT_UNDERSTOOD.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []), ...(shell.code.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? []), ...(shell.codeFilename.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [])];
+    const text = [...shell.banner.slice(2), ...shell.run("def f():"), ...shell.run("help()")].join("\n");
+    expect(text).toContain("Vizio 的控制台不运行这一行");
+    expect(strayEnglish(text, extra)).toEqual([]);
   });
 });
 

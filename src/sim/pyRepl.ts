@@ -1,4 +1,4 @@
-// The Python REPL shells: MicroPython on the Pico 2, gpiozero on the Pi 5.
+// The Python REPL shells: MicroPython on the Pico 2, gpiozero on the Pi 5, Hobot.GPIO on the RDK boards.
 // A small evaluator (./py) runs one line at a time over a fixed API; the
 // board's generated setup code is pre-run so its names exist. Nothing is
 // evaluated as JavaScript.
@@ -9,24 +9,27 @@ import { PY_REPL } from "../i18n/pyRepl";
 import type { Lang } from "../i18n/lang";
 import { Interp, NONE, PyError, PyRefusal, fn, type Bindings } from "./py/eval";
 import { GPIOZERO_UNDERSTOOD, gpiozeroBindings } from "./py/gpiozero";
+import { HOBOT_UNDERSTOOD, hobotBindings } from "./py/hobot";
 import { MICROPYTHON_UNDERSTOOD, micropythonBindings } from "./py/micropython";
 import type { Shell, SimBoard } from "./types";
 
-const BANNER: Record<"micropython" | "gpiozero", string[]> = {
+const BANNER: Record<"micropython" | "gpiozero" | "hobot", string[]> = {
   micropython: [
     "MicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico2 with RP2350",
     'Type "help()" for more information.',
   ],
+  hobot: ["Python 3.10.12 (main) [GCC 11.4.0] on linux", 'Type "help", "copyright", "credits" or "license" for more information.'],
   gpiozero: ["Python 3.11.2 (main) [GCC 12.2.0] on linux", 'Type "help", "copyright", "credits" or "license" for more information.'],
 };
 
-/** The Python REPL for a Pico 2 or Pi 5 board, or null for any other board. */
+/** The Python REPL for a Pico 2, Pi 5 or RDK board, or null for any other board. */
 export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell | null {
   const language = board.language;
-  if (language !== "micropython" && language !== "gpiozero") return null;
+  if (language !== "micropython" && language !== "gpiozero" && language !== "hobot") return null;
   const m = PY_REPL[lang];
-  const bindings: Bindings = language === "micropython" ? micropythonBindings(board) : gpiozeroBindings(board);
-  const understood = language === "micropython" ? MICROPYTHON_UNDERSTOOD : GPIOZERO_UNDERSTOOD;
+  const bindings: Bindings =
+    language === "micropython" ? micropythonBindings(board) : language === "hobot" ? hobotBindings(board) : gpiozeroBindings(board);
+  const understood = language === "micropython" ? MICROPYTHON_UNDERSTOOD : language === "hobot" ? HOBOT_UNDERSTOOD : GPIOZERO_UNDERSTOOD;
 
   const setup = pinSetup(design, board.board.id, lang);
   const setupCode = setup?.code ?? "";
