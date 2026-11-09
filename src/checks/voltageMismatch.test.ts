@@ -502,26 +502,74 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     );
   });
 
-  it("keeps the shifter copy when HV1 is wired to a pin that doesn't drive it", () => {
+  it("keeps the shifter copy when HV1 is wired to a pin that doesn't drive it, on a free channel", () => {
     const { b, board, drv, ls } = boardShifter();
     b.wire([board, "io1"], [ls, "lv1"]);
     b.wire([ls, "lv1"], [drv, "step"]);
     b.wire([ls, "hv1"], [drv, "dir"]);
     const ws = ofRule(b.design);
     expect(ws).toHaveLength(1);
+    // HV1 is on DIR's net: naming channel 1 would tie STEP to DIR.
     expect(ws[0].fix).toBe(
-      "Put the Logic level shifter (4-channel) between them: IO1 → LV1 and HV1 → STEP, with LV on 3.3 V and HV on 5 V.",
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV2 and HV2 → STEP, with LV on 3.3 V and HV on 5 V.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch");
+    expect(zh.fix).toBe(
+      "在它们之间加上 Logic level shifter (4-channel)：IO1 → LV2，HV2 → STEP，LV 接 3.3 V，HV 接 5 V。",
     );
   });
 
-  it("keeps the shifter copy for an HV channel a 3.3 V pin drives directly", () => {
+  it("keeps the shifter copy for an HV channel a 3.3 V pin drives directly, on a free channel", () => {
     const { b, board, drv, ls } = boardShifter();
     b.wire([board, "io1"], [ls, "hv1"]);
     b.wire([ls, "hv1"], [drv, "step"]);
     const ws = ofRule(b.design);
     expect(ws).toHaveLength(1);
     expect(ws[0].fix).toBe(
-      "Put the Logic level shifter (4-channel) between them: IO1 → LV1 and HV1 → STEP, with LV on 3.3 V and HV on 5 V.",
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV2 and HV2 → STEP, with LV on 3.3 V and HV on 5 V.",
+    );
+  });
+
+  it("never names a channel that's already wired, and names no channel when none is free", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "hv1"]);
+    b.wire([ls, "hv1"], [drv, "step"]);
+    b.wire([board, "io2"], [drv, "dir"]);
+    // Channels 1 and 3 in use: the two signals get channels 2 and 4.
+    b.wire([ls, "lv3"], [drv, "ms1"]);
+    const two = ofRule(b.design);
+    expect(two).toHaveLength(1);
+    expect(two[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV2, HV2 → STEP; IO2 → LV4, HV4 → DIR, with LV on 3.3 V and HV on 5 V.",
+    );
+    const [zhTwo] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch");
+    expect(zhTwo.fix).toBe(
+      "在它们之间加上 Logic level shifter (4-channel)：IO1 → LV2，HV2 → STEP；IO2 → LV4，HV4 → DIR，LV 接 3.3 V，HV 接 5 V。",
+    );
+    // Every channel in use: the copy that names none.
+    b.wire([ls, "hv2"], [drv, "ms2"]);
+    b.wire([ls, "lv4"], [drv, "ms3"]);
+    const none = ofRule(b.design);
+    expect(none).toHaveLength(1);
+    expect(none[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them, one channel per signal: the sending pin → LV and HV → its input, with LV on 3.3 V and HV on 5 V.",
+    );
+    for (const w of [...none, ...runChecks(b.design, "zh").filter((x) => x.rule === "voltage-mismatch")])
+      expect(w.fix).not.toMatch(/[LH]V\d/);
+  });
+
+  it("names a free channel for one input when channel 1 is in use, or none when all are", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [drv, "step"]);
+    b.wire([ls, "lv1"], [drv, "ms1"]);
+    expect(ofRule(b.design)[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV2 and HV2 → STEP, with LV on 3.3 V and HV on 5 V.",
+    );
+    b.wire([ls, "lv2"], [drv, "ms2"]);
+    b.wire([ls, "hv3"], [drv, "ms3"]);
+    b.wire([ls, "hv4"], [drv, "en"]);
+    expect(ofRule(b.design)[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them, one channel per pin: IO1 → LV and HV → the pin, with LV on 3.3 V and HV on 5 V.",
     );
   });
 
@@ -562,10 +610,10 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     );
     expect(v.parts).toEqual([ls, drv]);
     expect(v.wires).toEqual([w]);
-    // The sending pin is the channel itself, so the fix names no pins: never "LV1 → LV1".
-    expect(v.fix).toBe(
-      "Put the Logic level shifter (4-channel) between them, one channel per signal: the sending pin → LV and HV → its input, with LV on 3.3 V and HV on 5 V.",
-    );
+    // The Uno's 5 V pin already drives HV1: STEP moves across, beside it.
+    expect(v.fix).toBe("Move A4988 stepper driver's STEP from LV1 to HV1, with HV on 5 V.");
+    const [zh] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch");
+    expect(zh.fix).toBe("把 A4988 stepper driver 的 STEP 从 LV1 改接到 HV1，HV 接 5 V。");
   });
 
   it("counts an io pin on the far side as its driver, with no input on that net", () => {

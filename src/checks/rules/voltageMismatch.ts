@@ -156,6 +156,23 @@ function shifterChannels(): number {
     : 0;
 }
 
+/**
+ * The shifter channels a fix may name: those with neither pin wired on any
+ * level shifter in the design. Naming a wired one would join the signal to
+ * whatever is already on it (STEP onto DIR's net).
+ */
+function freeChannels(ctx: RuleContext, netOfPin: Map<string, Net>): number[] {
+  const shifters = ctx.design.parts.filter((p) => p.type === SHIFTER);
+  const out: number[] = [];
+  for (let n = 1; n <= shifterChannels(); n++) {
+    const wired = shifters.some((p) =>
+      [`lv${n}`, `hv${n}`].some((pin) => netOfPin.has(pinKey({ part: p.id, pin }))),
+    );
+    if (!wired) out.push(n);
+  }
+  return out;
+}
+
 const msgs = (ctx: RuleContext) => pick(voltageMismatchMessages, ctx.lang);
 // The English decides which fix fits 160 characters, so every language
 // names the same pins.
@@ -461,7 +478,12 @@ function powerPinFix(
  * one-driver forms; several signals get a channel each, named while they fit.
  * Inputs at more than one level get HV on each pin's own level.
  */
-function shifterUpFix(ctx: RuleContext, nets: LowNet[], lv: number): string {
+function shifterUpFix(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  nets: LowNet[],
+  lv: number,
+): string {
   const shifter = catalogName(SHIFTER);
   const m = msgs(ctx);
   const shown = (label: string) => pinLabel(ctx, label);
@@ -472,35 +494,44 @@ function shifterUpFix(ctx: RuleContext, nets: LowNet[], lv: number): string {
   // to itself ("LV1 → LV1"), so the form that names no pins.
   if (nets.some((n) => n.src.pin.def.kind === "shifted"))
     return m.upPerSignal(shifter, lv, hv);
+  // Only channels with nothing on them yet, first free first.
+  const free = freeChannels(ctx, netOfPin);
   if (nets.length > 1) {
-    const pairs = nets.map((n) => ({ from: n.src.pin.def.label, to: n.victims[0].pin.def.label }));
+    const pairs = nets.map((n, i) => ({
+      from: n.src.pin.def.label,
+      to: n.victims[0].pin.def.label,
+      channel: free[i],
+    }));
     const named =
       hv !== undefined &&
       nets.every((n) => n.victims.length === 1) &&
-      nets.length <= shifterChannels() &&
+      nets.length <= free.length &&
       EN.upPairs(shifter, pairs, lv, hv).length <= 160;
     return named
-      ? m.upPairs(shifter, pairs.map((x) => ({ from: shown(x.from), to: shown(x.to) })), lv, hv)
+      ? m.upPairs(shifter, pairs.map((x) => ({ ...x, from: shown(x.from), to: shown(x.to) })), lv, hv)
       : m.upPerSignal(shifter, lv, hv);
   }
   const from = nets[0].src.pin.def.label;
-  if (all.length === 1)
-    return m.upOne(shifter, shown(from), shown(all[0].pin.def.label), lv, all[0].level);
+  if (all.length === 1 && free.length)
+    return m.upOne(shifter, shown(from), shown(all[0].pin.def.label), lv, all[0].level, free[0]);
   const to = all.map((v) => v.pin.def.label);
+  const channels = free.slice(0, to.length);
   if (
+    all.length > 1 &&
     hv !== undefined &&
-    to.length <= shifterChannels() &&
-    EN.upNamed(shifter, from, to, lv, hv).length <= 160
+    to.length <= free.length &&
+    EN.upNamed(shifter, from, to, lv, hv, channels).length <= 160
   )
-    return m.upNamed(shifter, shown(from), to.map(shown), lv, hv);
+    return m.upNamed(shifter, shown(from), to.map(shown), lv, hv, channels);
   return m.upPerPin(shifter, shown(from), lv, hv);
 }
 
 /**
- * Inputs on a shifter's LV channels whose HV pins are unwired: the driver
- * stays on LV and the inputs move to HV ("Move A4988 stepper driver's STEP
- * from LV1 to HV1, with HV on 5 V"). Only when every signal has one such
- * channel, the inputs share one level, and the English fits 160 characters.
+ * Inputs on a shifter's LV channels that belong on HV: the channel's HV pin
+ * is unwired, or the channel itself is what sends the signal, so its HV pin
+ * holds the sending board's pin ("Move A4988 stepper driver's STEP from LV1
+ * to HV1, with HV on 5 V"). Only when every signal has one such channel, the
+ * inputs share one level, and the English fits 160 characters.
  */
 function moveFix(
   ctx: RuleContext,
@@ -515,7 +546,7 @@ function moveFix(
       return (
         p.def.group === "lv" &&
         far !== undefined &&
-        !netOfPin.has(pinKey({ part: p.ref.part, pin: far }))
+        (p === n.src.pin || !netOfPin.has(pinKey({ part: p.ref.part, pin: far })))
       );
     });
     if (lvs.length !== 1) return undefined;
@@ -619,7 +650,7 @@ function lowWarning(
     fix:
       powerPinFix(ctx, g.driver, low, victims) ??
       moveFix(ctx, netOfPin, g.victim, nets) ??
-      shifterUpFix(ctx, nets, top),
+      shifterUpFix(ctx, netOfPin, nets, top),
     parts: [g.driver, g.victim],
     wires: [...new Set(nets.flatMap((n) => [...n.net.wireIds]))],
     estimate,

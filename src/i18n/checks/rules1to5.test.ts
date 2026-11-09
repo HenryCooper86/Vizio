@@ -114,10 +114,17 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
     [[P("A4988 stepper driver", "VDD")], P(ESP, "3V3"), fig(3), fig(5.5)],
     [[P("A4988 stepper driver", "VDD"), P("A4988 stepper driver 2", "VDD")], P(ESP, "3V3"), fig(3), fig(5.5)],
   ],
-  upOne: [[SHIFTER, L("GPIO17 (pin 11)"), "IN1", 1.8, 5]],
-  upNamed: [[SHIFTER, "IO18", ["IN1", "IN2"], 3.3, 5], [SHIFTER, "IO18", ["IN1", "IN2", "IN3"], 3.3, 5]],
+  upOne: [[SHIFTER, L("GPIO17 (pin 11)"), "IN1", 1.8, 5, 1], [SHIFTER, "IO18", "STEP", 3.3, 5, 2]],
+  upNamed: [
+    [SHIFTER, "IO18", ["IN1", "IN2"], 3.3, 5, [1, 2]],
+    [SHIFTER, "IO18", ["IN1", "IN2", "IN3"], 3.3, 5, [1, 2, 3]],
+    [SHIFTER, "IO18", ["IN1", "IN2", "IN3"], 3.3, 5, [1, 3, 4]],
+  ],
   upPerPin: [[SHIFTER, "IO18", 3.3, 5], [SHIFTER, "IO18", 3.3, undefined]],
-  upPairs: [[SHIFTER, [{ from: "IO18", to: "STEP" }, { from: "IO19", to: "DIR" }], 3.3, 5]],
+  upPairs: [
+    [SHIFTER, [{ from: "IO18", to: "STEP", channel: 1 }, { from: "IO19", to: "DIR", channel: 2 }], 3.3, 5],
+    [SHIFTER, [{ from: "IO18", to: "STEP", channel: 2 }, { from: "IO19", to: "DIR", channel: 4 }], 3.3, 5],
+  ],
   upPerSignal: [[SHIFTER, 3.3, 5], [SHIFTER, 1.8, undefined]],
   upMove: [
     ["A4988 stepper driver", [{ pins: ["STEP"], from: "LV1", to: "HV1" }], 5],
