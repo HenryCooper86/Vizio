@@ -5,6 +5,7 @@
 // so both languages name the same pins.
 
 import type { Lang } from "../lang";
+import { pullMessages, type PullAdvice } from "./pull";
 import { about, cn, joinList, range, sharedMessages, volts, type Amount } from "./shared";
 
 const zhs = sharedMessages.zh;
@@ -13,12 +14,16 @@ const zhs = sharedMessages.zh;
 export type LevelGroup = { level: number | undefined; pins: string[] };
 
 export interface VoltageMismatchMessages {
-  /** One victim pin: the shifter's first channel, with its rails. */
-  shifterOne(shifter: string, from: string, to: string, hv: number, lv: number | undefined): string;
+  /** One victim pin: a free channel of the shifter, with its rails. */
+  shifterOne(shifter: string, from: string, to: string, hv: number, lv: number | undefined, channel: number): string;
   /** Several victims at one level, each on its own channel. */
-  shifterNamed(shifter: string, from: string, to: string[], hv: number, lv: number | undefined): string;
+  shifterNamed(shifter: string, from: string, to: string[], hv: number, lv: number | undefined, channels: number[]): string;
   /** Several victims at one level, too many to name. */
   shifterPerPin(shifter: string, from: string, hv: number, lv: number | undefined): string;
+  /** The sender is a shifter channel itself, so no pin is named: one channel per signal. */
+  downPerSignal(shifter: string, hv: number, lv: number | undefined): string;
+  /** The sending shifter channel's other side is free: move the receiving pins onto it. */
+  downMove(moves: { pins: string[]; from: string; to: string }[], lv: number): string;
   /** Victims at more than one level, highest first: one shifter each, pins named. */
   perLevelNamed(shifter: string, from: string, hv: number, groups: LevelGroup[]): string;
   /** The same, too many to name: only the levels. */
@@ -56,6 +61,15 @@ export interface VoltageMismatchMessages {
   upPerSignal(shifter: string, lv: number, hv: number | undefined): string;
   /** Inputs already on the shifter's LV channels, their HV pins free: move each to its HV pin. */
   upMove(part: string, moves: { pins: string[]; from: string; to: string }[], hv: number): string;
+  /**
+   * A switch puts a supply's level on a board pin that can't take it: `part`
+   * the button or relay, `when` how its contacts `a` and `b` join (a button:
+   * pressed), `supply` and `pin` as named in the text, `may` when the limit or
+   * the level is an estimate.
+   */
+  switchOver(part: string, when: "pressed" | "on" | "off", a: string, b: string, supply: string, pin: string, level: Amount, may: boolean): string;
+  /** Move the switch to GND and use the board's pull-up (`label`: the board pin's label). */
+  switchOverFix(supply: string, label: string, pull: PullAdvice, button: boolean): string;
 }
 
 const levelText = (lv: number | undefined) =>
@@ -102,16 +116,19 @@ const aHigh = (level: Amount) =>
   level.estimate ? `a high of about ${volts(level.value)} V` : `a ${volts(level.value)} V high`;
 
 const en: VoltageMismatchMessages = {
-  shifterOne: (shifter, from, to, hv, lv) =>
-    `${shifterHead(shifter)}: ${from} → HV1 and LV1 → ${to}, ${rails(hv, lv)}.`,
-  shifterNamed(shifter, from, to, hv, lv) {
-    const n = to.length;
-    const hvs = n === 2 ? "HV1 and HV2" : `HV1–HV${n}`;
-    const lvs = joinList(to.map((p, i) => `LV${i + 1} → ${p}`));
+  shifterOne: (shifter, from, to, hv, lv, c) =>
+    `${shifterHead(shifter)}: ${from} → HV${c} and LV${c} → ${to}, ${rails(hv, lv)}.`,
+  shifterNamed(shifter, from, to, hv, lv, channels) {
+    const hvs = channelRun("HV", channels, (x) => joinList(x), "and");
+    const lvs = joinList(to.map((p, i) => `LV${channels[i]} → ${p}`));
     return `${shifterHead(shifter)}: ${from} → ${hvs}, ${lvs}, ${rails(hv, lv)}.`;
   },
   shifterPerPin: (shifter, from, hv, lv) =>
     `${shifterHead(shifter)}, one channel per pin: ${from} → HV and the pin → LV, ${rails(hv, lv)}.`,
+  downPerSignal: (shifter, hv, lv) =>
+    `${shifterHead(shifter)}, one channel per signal: the sending pin → HV and the receiving pin → LV, ${rails(hv, lv)}.`,
+  downMove: (moves, lv) =>
+    `Move ${joinList(moves.map((m) => `${joinList(m.pins)} from ${m.from} to ${m.to}`))}, with LV on ${volts(lv)} V.`,
   perLevelNamed: (shifter, from, hv, groups) =>
     `${levelHead(shifter, hv)}: ${groups
       .map((g) => `LV on ${levelText(g.level)} for ${joinList(g.pins)}`)
@@ -163,6 +180,16 @@ const en: VoltageMismatchMessages = {
     `${shifterHead(shifter)}, one channel per signal: the sending pin → LV and HV → its input, ${upRails(lv, hv)}.`,
   upMove: (part, moves, hv) =>
     `Move ${owner(part)} ${joinList(moves.map((m) => `${joinList(m.pins)} from ${m.from} to ${m.to}`))}, with HV on ${volts(hv)} V.`,
+  switchOver(part, when, a, b, supply, pin, level, may) {
+    const v = `${level.estimate ? "about " : ""}${volts(level.value)} V`;
+    const cant = `which ${may ? "may not" : "can't"} take ${v}`;
+    if (when === "pressed") return `Pressing ${part} puts ${v} from ${supply} onto ${pin}, ${cant}.`;
+    return when === "on"
+      ? `When ${part} switches on, its ${a} joins ${b} and puts ${v} from ${supply} onto ${pin}, ${cant}.`
+      : `While ${part} is off, its ${a} joins ${b} and keeps ${v} from ${supply} on ${pin}, ${cant}.`;
+  },
+  switchOverFix: (supply, label, pull, button) =>
+    `Wire the ${button ? "button" : "relay's contact"} to GND instead of ${supply} and ${pullMessages.en.setUp(label, pull)}.`,
 };
 
 const zhLevel = (lv: number | undefined) => (lv === undefined ? "较低的电源" : `${volts(lv)} V`);
@@ -185,16 +212,19 @@ function zhBoardsCant(firm: string[], est: string[], v: string): string {
 }
 
 const zh: VoltageMismatchMessages = {
-  shifterOne: (shifter, from, to, hv, lv) =>
-    cn`在它们之间加上${shifter}：${from} → HV1，LV1 → ${to}，${zhRails(hv, lv)}。`,
-  shifterNamed(shifter, from, to, hv, lv) {
-    const n = to.length;
-    const hvs = n === 2 ? "HV1 和 HV2" : `HV1–HV${n}`;
-    const lvs = zhs.list(to.map((p, i) => `LV${i + 1} → ${p}`));
+  shifterOne: (shifter, from, to, hv, lv, c) =>
+    cn`在它们之间加上${shifter}：${from} → HV${c}，LV${c} → ${to}，${zhRails(hv, lv)}。`,
+  shifterNamed(shifter, from, to, hv, lv, channels) {
+    const hvs = channelRun("HV", channels, (x) => zhs.list(x), "和");
+    const lvs = zhs.list(to.map((p, i) => `LV${channels[i]} → ${p}`));
     return cn`在它们之间加上${shifter}：${from} → ${hvs}，${lvs}，${zhRails(hv, lv)}。`;
   },
   shifterPerPin: (shifter, from, hv, lv) =>
     cn`在它们之间加上${shifter}，每个引脚用一个通道：${from} → HV，该引脚 → LV，${zhRails(hv, lv)}。`,
+  downPerSignal: (shifter, hv, lv) =>
+    cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → HV，接收信号的引脚 → LV，${zhRails(hv, lv)}。`,
+  downMove: (moves, lv) =>
+    cn`把${moves.map((m) => cn`${zhs.list(m.pins)}从${m.from}改接到${m.to}`).join("、")}，LV 接 ${volts(lv)} V。`,
   perLevelNamed: (shifter, from, hv, groups) =>
     cn`${zhLevelHead(shifter, hv)}：${groups
       .map((g) => cn`LV 接${zhLevel(g.level)}的那个用于${zhs.list(g.pins)}`)
@@ -238,6 +268,16 @@ const zh: VoltageMismatchMessages = {
     cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → LV，HV → 它所接的输入引脚，${zhUpRails(lv, hv)}。`,
   upMove: (part, moves, hv) =>
     cn`把${part}的${moves.map((m) => cn`${zhs.list(m.pins)}从${m.from}改接到${m.to}`).join("、")}，HV 接 ${volts(hv)} V。`,
+  switchOver(part, when, a, b, supply, pin, level, may) {
+    const v = zhs.v(level);
+    const cant = cn`它${may ? "可能" : ""}承受不了${v}`;
+    if (when === "pressed") return cn`按下${part}会把来自${supply}的${v}送到${pin}上，${cant}。`;
+    return when === "on"
+      ? cn`${part}吸合时，公共端${a}会与常开端${b}接通，把来自${supply}的${v}送到${pin}上，${cant}。`
+      : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，来自${supply}的${v}会一直留在${pin}上，${cant}。`;
+  },
+  switchOverFix: (supply, label, pull, button) =>
+    cn`把${button ? "按钮" : "继电器的触点"}改接到 GND（地），不要接${supply}，并${pullMessages.zh.setUp(label, pull)}。`,
 };
 
 export const voltageMismatchMessages: Record<Lang, VoltageMismatchMessages> = { en, zh };

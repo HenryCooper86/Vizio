@@ -174,6 +174,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
 
   // Rule 2: voltage-mismatch.
   {
+    name: "a button that puts VBUS on a Pico pin",
+    rule: "voltage-mismatch",
+    says: "onto GP15 (pin 20), which can't take 5 V",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const btn = b.add("push-button-6mm");
+      b.wire([pico, "pin20"], [btn, "p1"]);
+      b.wire([pico, "pin40"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay at rest that keeps an estimated VSYS on a Pico pin",
+    rule: "voltage-mismatch",
+    says: "its COM joins NC and keeps about 5 V",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([pico, "pin20"], [relay, "com"]);
+      b.wire([pico, "pin39"], [relay, "nc"]);
+    }),
+  },
+  {
     name: "a 5 V output into one 3.3 V pin",
     rule: "voltage-mismatch",
     says: "→ HV1 and LV1 →",
@@ -299,6 +321,20 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a high too low: Pico 2 into an A4988 with VDD on VSYS (an estimated 4.7 V)",
+    rule: "voltage-mismatch",
+    says: "may need at least about 3.5 V to read it as high",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const drv = b.add("a4988");
+      b.wire([drv, "vdd"], [pico, "pin39"]);
+      b.wire([drv, "gnd2"], [pico, "pin38"]);
+      b.wire([pico, "pin1"], [drv, "step"]);
+      b.wire([pico, "pin2"], [drv, "dir"]);
+      b.wire([drv, "rst"], [drv, "slp"]);
+    }),
+  },
+  {
     name: "a high too low: ESP32 into a TB6612 with VCC on 5V",
     rule: "voltage-mismatch",
     says: "VCC to ESP32 DevKitC's 3V3 instead",
@@ -308,6 +344,36 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([drv, "vcc"], [esp, "5v"]);
       b.wire([drv, "gnd1"], [esp, "gnd1"]);
       b.wire([esp, "gpio18"], [drv, "ain1"]);
+    }),
+  },
+  {
+    name: "a high too high from a lone HV1: the pin moves to LV1",
+    rule: "voltage-mismatch",
+    says: "Move IO18 from HV1 to LV1",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [esp, "5v"]);
+      b.wire([ls, "gnd2"], [esp, "gnd2"]);
+      b.wire([esp, "gpio18"], [ls, "hv1"]);
+    }),
+  },
+  {
+    name: "a high too high with channel 1 wired: the fix names channel 2",
+    rule: "voltage-mismatch",
+    says: "D3 → HV2",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      b.wire([uno, "gnd1"], [esp, "gnd1"]);
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [uno, "5v"]);
+      b.wire([ls, "gnd2"], [uno, "gnd2"]);
+      b.wire([uno, "d2"], [ls, "hv1"]);
+      b.wire([ls, "lv1"], [esp, "gpio18"]);
+      b.wire([uno, "d3"], [esp, "gpio19"]);
     }),
   },
   {
@@ -752,6 +818,20 @@ export const RULE_FIXTURES: RuleFixture[] = [
   },
 
   // Rule 7: unfinished.
+  {
+    name: "a shifter channel to STEP with nothing on the other side",
+    rule: "unfinished",
+    says: "has nothing wired to it",
+    build: make((b) => {
+      const esp = b.add("esp32-devkitc");
+      const ls = b.add("level-shifter-bss138");
+      const drv = b.add("a4988");
+      b.wire([ls, "lv"], [esp, "3v3"]);
+      b.wire([ls, "hv"], [esp, "5v"]);
+      b.wire([ls, "gnd1"], [esp, "gnd1"]);
+      b.wire([ls, "lv1"], [drv, "step"]);
+    }),
+  },
   {
     name: "the tutorial's sensor still needs GND",
     rule: "unfinished",

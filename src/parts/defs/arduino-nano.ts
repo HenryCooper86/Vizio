@@ -11,6 +11,7 @@ import type {
 // from the ATmega328P datasheet are beside it in the Uno's file).
 import {
   ATMEGA328P,
+  MAX_SIGNAL_VOLTS,
   NO_PULL_DOWN,
   RAIL_5V_MAX_IN,
   RAIL_5V_MIN_IN,
@@ -107,6 +108,7 @@ function digital(n: number, side: PinDef["side"]): PinDef {
     caps,
     logic: LOGIC,
     tolerant5V: true,
+    maxSignalVolts: MAX_SIGNAL_VOLTS,
     maxCurrentMa: IO_MAX,
     ...NO_PULL_DOWN,
   };
@@ -129,6 +131,8 @@ function analog(n: number): PinDef {
     caps,
     logic: LOGIC,
     tolerant5V: true,
+    // A6/A7 are analog-only ADC inputs: no signal-pin maximum field.
+    ...(n <= 5 ? { maxSignalVolts: MAX_SIGNAL_VOLTS } : {}),
     maxCurrentMa: IO_MAX,
     // A6/A7 have no port pin, so no pull-up either: they get no pull field.
     ...(n <= 5 ? NO_PULL_DOWN : { analogOnly: true }),

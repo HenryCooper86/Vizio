@@ -8,6 +8,7 @@
 import { isI2cPin } from "../checks/flow";
 import { analyzePower, buildNets, pinKey } from "../checks/nets";
 import type { Net, NetPin } from "../checks/nets";
+import { switchLimit } from "../checks/rules/shared";
 import { farContacts } from "../checks/switches";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
@@ -157,6 +158,7 @@ export type SetupPin = {
     | "no-internal-pullup"
     | "motor"
     | "pull-down" // a switch to a supply: input, add a pull-down
+    | "switch-over" // a switch to a supply above the pin's limit: input, wire it to GND
     | "switch-far-side" // a switch whose other side is unwired, mixed or unknown
     | "input-only" // an input partner on a pin that can't drive: `noteAbout`
     | "mixed-switch"; // a switch and other parts on one net
@@ -297,7 +299,7 @@ export function pinSetupModel(
   };
 
   // Contact pins and their far sides: every net a far contact sits on.
-  type FarSide = "ground" | "supply" | "unknown";
+  type FarSide = "ground" | "supply" | "over" | "unknown";
   const sideOf = (net: Net): FarSide => {
     const ground = net.pins.some((p) => p.def.kind === "ground");
     const supply =
@@ -310,8 +312,13 @@ export function pinSetupModel(
     return "unknown";
   };
   /** What every switch on this net reaches on its other side, as one answer. */
-  const farSide = (net: Net, contacts: NetPin[]): FarSide => {
+  const farSide = (net: Net, contacts: NetPin[], io: NetPin): FarSide => {
     const sides = new Set<FarSide>();
+    // A far net with a supply above what the pin can take (and no ground on
+    // it) is "over", whatever else the switch reaches: that is rule 2's
+    // problem, and a pull-down is never advised for it.
+    const limit = switchLimit({ power }, io);
+    let over = false;
     for (const partId of new Set(contacts.map((c) => c.ref.part))) {
       const placedP = d.parts.find((x) => x.id === partId);
       const pd = placedP && getPart(placedP.type);
@@ -329,8 +336,19 @@ export function pinSetupModel(
         if (n && n !== net) farNets.add(n);
       }
       if (!farNets.size) return "unknown";
-      for (const n of farNets) sides.add(sideOf(n));
+      for (const n of farNets) {
+        sides.add(sideOf(n));
+        const top = power.netVolts.get(n.id)?.maxVolts;
+        if (
+          limit &&
+          top !== undefined &&
+          top > limit.volts &&
+          !n.pins.some((p) => p.def.kind === "ground")
+        )
+          over = true;
+      }
     }
+    if (over) return "over";
     return sides.size === 1 ? [...sides][0] : "unknown";
   };
 
@@ -387,16 +405,26 @@ export function pinSetupModel(
         // reaches. GND needs a pull-up, a supply a pull-down (external only:
         // no internal pull-down is offered, RP2350 erratum E9), anything else
         // can't be told.
+        const io = net.pins.find(
+          (p) => p.ref.part === boardPartId && p.ref.pin === pin.id,
+        )!;
         const side = farSide(
           net,
           partners.filter((p) => p.def.kind === "contact"),
+          io,
         );
         mode = "input";
         if (side === "ground") {
           if (pin.noInternalPull || language === "hobot")
             note = "no-internal-pullup";
           else mode = "pullup";
-        } else note = side === "supply" ? "pull-down" : "switch-far-side";
+        } else
+          note =
+            side === "supply"
+              ? "pull-down"
+              : side === "over"
+                ? "switch-over"
+                : "switch-far-side";
       } else if (hasContact) {
         note = "mixed-switch";
       } else if (hasIn) {

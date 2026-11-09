@@ -86,6 +86,7 @@ export type SetupNote =
   | "no-internal-pullup"
   | "motor"
   | "pull-down"
+  | "switch-over"
   | "switch-far-side"
   | "input-only"
   | "mixed-switch";
@@ -154,6 +155,8 @@ const pinEn: PinSetupMessages = {
         return p.pullDownMax
           ? `add a pull-down resistor of ${p.pullDownMax} kΩ or less to GND (RP2350 erratum E9)`
           : "add a 10 kΩ pull-down resistor to GND";
+      case "switch-over":
+        return "wire the switch's other side to GND instead (then use a pull-up): that supply is more than this pin can take";
       case "switch-far-side":
         return "wire the button's other side to GND (then use a pull-up) or to a supply (then add a pull-down)";
       case "input-only":
@@ -229,6 +232,8 @@ const pinZh: PinSetupMessages = {
         return p.pullDownMax
           ? `请外接不大于 ${p.pullDownMax} kΩ 的下拉电阻到 GND（RP2350 勘误 E9）`
           : "请外接 10 kΩ 下拉电阻到 GND";
+      case "switch-over":
+        return "请改把开关的另一侧接到 GND（然后使用上拉）：那个电源超出了这个引脚能承受的电压";
       case "switch-far-side":
         return "请把按钮的另一侧接到 GND（然后使用上拉）或接到电源（然后外接下拉电阻）";
       case "input-only":

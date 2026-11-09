@@ -1,3 +1,4 @@
+import { sourceVolts } from "../checks/rules/shared";
 import { CATALOG, getPart, searchParts } from "./catalog";
 import { CELL_SETTING, packBudget, packVolts } from "./defs/aa-cells";
 import {
@@ -3556,6 +3557,7 @@ describe("pinned figures", () => {
       "pi-pico-2 [usb=true] pin39.maxCurrentMa": "60e",
       "pi-pico-2 [usb=true] pin39.minInVolts": "1.8",
       "pi-pico-2 [usb=true] pin39.maxInVolts": "5.5",
+      "pi-pico-2 [usb=true] pin39.maxVolts": "5e",
       "pi-pico-2 [usb=true] pin39.drawMa": "20e",
       "pi-pico-2 [usb=true] pin40.volts": "5",
       "pi-pico-2 [usb=true] pin40.maxCurrentMa": "120e",
@@ -3568,6 +3570,7 @@ describe("pinned figures", () => {
       "pi-pico-2 [usb=false] pin39.maxCurrentMa": "60e",
       "pi-pico-2 [usb=false] pin39.minInVolts": "1.8",
       "pi-pico-2 [usb=false] pin39.maxInVolts": "5.5",
+      "pi-pico-2 [usb=false] pin39.maxVolts": "5e",
       "pi-pico-2 [usb=false] pin39.drawMa": "20e",
       "pi-pico-2 [usb=false] pin40.volts": "5",
       "pi-pico-2 [usb=false] pin40.maxCurrentMa": "120e",
@@ -4543,5 +4546,37 @@ describe("switch, pull and logic-high data", () => {
         expect(part.sources, where).toContain(f.source);
       }
     });
+  });
+});
+
+describe("signal-pin maximum and VSYS top", () => {
+  it("every Uno and Nano io pin has maxSignalVolts 5.5 with a source; A6/A7 and other parts' pins have none", () => {
+    for (const part of CATALOG) {
+      for (const s of settingsCombos(part)) {
+        for (const pin of resolvePins(part, s)) {
+          const board =
+            part.id === "arduino-uno-r3" || part.id === "arduino-nano";
+          const wants = board && pin.kind === "io" && !pin.analogOnly;
+          const at = `${part.id} ${pin.id}`;
+          if (wants) {
+            expect(pin.maxSignalVolts?.value, at).toBe(5.5);
+            expect(pin.maxSignalVolts?.source, at).toBeTruthy();
+          } else {
+            expect(pin.maxSignalVolts, at).toBeUndefined();
+          }
+        }
+      }
+    }
+    expect(pinOf("arduino-nano", "a6").maxSignalVolts).toBeUndefined();
+    expect(pinOf("arduino-nano", "a7").maxSignalVolts).toBeUndefined();
+  });
+
+  it("the Pico 2 VSYS pin has an estimated 5 V top and still 4.7 V nominal", () => {
+    const vsys = pinOf("pi-pico-2", "pin39");
+    expect(vsys.label).toContain("VSYS");
+    expect(fig(vsys.maxVolts)).toEqual({ value: 5, estimate: true });
+    expect(vsys.volts?.value).toBe(4.7);
+    expect(sourceVolts(vsys).top?.value).toBe(5);
+    expect(sourceVolts(vsys).nominal?.value).toBe(4.7);
   });
 });

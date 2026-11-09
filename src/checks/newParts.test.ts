@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { wireFlow } from "./flow";
 import { runChecks } from "./index";
 import { powerBudget } from "../tables/powerBudget";
+import { NAME_MAX } from "../design/types";
 import { builder } from "./testing";
 
 const rules = (d: Parameters<typeof runChecks>[0]) =>
@@ -169,5 +170,146 @@ describe("A4988 and NEMA 17", () => {
     const { b, motor } = stepperRig();
     const loads = powerBudget(b.design).flatMap((blk) => blk.loads);
     expect(loads.filter((l) => l.part === motor)).toHaveLength(1);
+  });
+});
+
+describe("shifter channel that drives nothing (rule 7 note)", () => {
+  function rig() {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const uno = b.add("arduino-uno-r3");
+    const ls = b.add("level-shifter-bss138");
+    const drv = b.add("a4988");
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "hv"], [esp, "5v"]);
+    b.wire([ls, "gnd1"], [esp, "gnd1"]);
+    return { b, esp, uno, ls, drv };
+  }
+  const notes = (d: Parameters<typeof runChecks>[0], ls: string) =>
+    runChecks(d).filter(
+      (w) =>
+        w.rule === "unfinished" &&
+        w.id.includes(ls) &&
+        /,(lv|hv)\d$/.test(w.id),
+    );
+
+  it("LV1 to STEP with HV1 unwired: one todo naming both pins", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    const found = notes(b.design, ls);
+    expect(found).toHaveLength(1);
+    expect(found[0].severity).toBe("todo");
+    expect(found[0].what).toContain("Nothing drives");
+    expect(found[0].what).toContain("LV1");
+    expect(found[0].what).toContain("HV1 has nothing wired to it");
+    expect(found[0].fix).toContain("Wire HV1");
+  });
+
+  it("Chinese note keeps the Latin/Chinese gap before 还没有接线", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    const [n] = runChecks(b.design, "zh").filter(
+      (w) => w.rule === "unfinished" && /,(lv|hv)\d$/.test(w.id),
+    );
+    expect(n.what).toContain("HV1 还没有接线");
+  });
+
+  it("HV1 to STEP with LV1 unwired", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "hv1"], [drv, "step"]);
+    const found = notes(b.design, ls);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toContain("LV1 has nothing wired to it");
+  });
+
+  it("stays quiet when a button to GND sits on the far side: the shifter's pull-ups make it an input", () => {
+    const { b, esp, ls, drv } = rig();
+    const btn = b.add("push-button-6mm");
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [btn, "p1"]);
+    b.wire([btn, "p3"], [esp, "gnd2"]);
+    expect(notes(b.design, ls)).toEqual([]);
+  });
+
+  it("one note, not two, when both sides are undriven inputs", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const found = notes(b.design, ls);
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toContain("LV1 and HV1");
+  });
+
+  it("both sides undriven: neutral wording naming both pins", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const [n] = notes(b.design, ls);
+    expect(n.what).toBe(
+      "Nothing drives A4988 stepper driver's STEP and DIR: they sit on Logic level shifter (4-channel)'s LV1 and HV1, and nothing sends a signal into either.",
+    );
+    expect(n.fix).toBe(
+      "Wire a board pin that sends the signal to LV1 or HV1, with that side's rail on the board's level.",
+    );
+  });
+
+  it("stays within 160 characters with the longest part names", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const long = (name: string) => name.padEnd(NAME_MAX, "x");
+    const d = {
+      ...b.design,
+      parts: b.design.parts.map((p) =>
+        p.id === ls || p.id === drv ? { ...p, name: long(p.name) } : p,
+      ),
+    };
+    const [n] = notes(d, ls);
+    for (const t of [n.what, n.why, n.fix]) expect(t.length).toBeLessThanOrEqual(160);
+  });
+
+  it("waits for the rails: LV wired, HV and GND not, only the rails note", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    const drv = b.add("a4988");
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    expect(notes(b.design, ls)).toEqual([]);
+    expect(
+      runChecks(b.design).some((w) => w.what.includes("Logic level shifter (4-channel) still needs: HV, GND")),
+    ).toBe(true);
+  });
+
+  it("is quiet when HV1 goes to an ESP32 IO pin", () => {
+    const { b, esp, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [esp, "gpio18"]);
+    expect(notes(b.design, ls)).toEqual([]);
+  });
+
+  it("is quiet when an Uno D2 drives the far side", () => {
+    const { b, uno, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [uno, "d2"]);
+    expect(notes(b.design, ls)).toEqual([]);
+  });
+
+  it("is quiet while the shifter is unpowered (only the rails note)", () => {
+    const b = builder();
+    const ls = b.add("level-shifter-bss138");
+    const drv = b.add("a4988");
+    b.wire([ls, "lv1"], [drv, "step"]);
+    expect(notes(b.design, ls)).toEqual([]);
+    expect(
+      runChecks(b.design).some((w) => w.what.includes("still needs: LV, HV, GND")),
+    ).toBe(true);
+  });
+
+  it("leaves an I2C line (pulled-up input) alone", () => {
+    const { b, ls } = rig();
+    const oled = b.add("ssd1306-oled-i2c");
+    b.wire([ls, "lv1"], [oled, "sda"]);
+    expect(notes(b.design, ls)).toEqual([]);
   });
 });

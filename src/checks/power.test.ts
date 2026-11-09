@@ -463,6 +463,23 @@ describe("unfinished", () => {
     ]);
   });
 
+  // R96: rule 4 quotes VSYS at its top, not its nominal 4.7 V.
+  it("words a Pico 2's VSYS on an ESP32's 3V3 as up to about 5 V, in both languages", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const esp = b.add("esp32-devkitc");
+    b.wire([pico, "pin39"], [esp, "3v3"]);
+    for (const [lang, expected] of [
+      ["en", "Raspberry Pi Pico 2's VSYS (pin 39) (up to about 5 V) is wired to ESP32 DevKitC's 3V3, which takes at most 3.6 V."],
+      ["zh", "（最高约 5 V）"],
+    ] as const) {
+      const [w] = runChecks(b.design, lang).filter((x) => x.rule === "power-wrong-place");
+      expect(w, lang).toBeDefined();
+      if (lang === "en") expect(w.what).toBe(expected);
+      else expect(w.what).toContain(expected);
+    }
+  });
+
   // R67: VSYS can't feed VBUS back through the board's Schottky diode.
   it("says a sensor on a Pico 2's VBUS has no power when the board is fed on VSYS", () => {
     const b = builder();
