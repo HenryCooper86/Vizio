@@ -235,6 +235,12 @@ describe("switch modes follow the far side", () => {
     expect(code).toContain("pinMode(PUSH_BUTTON_6MM_1, INPUT);");
     expect(code).toContain("// add a 10 kΩ pull-down resistor to GND");
     expect(code).not.toMatch(/PULLUP|PULLDOWN|PULL_DOWN/);
+    const b = builder();
+    const board = b.add("arduino-uno-r3");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "d2"], [s, "p1"]);
+    b.wire([board, "5v"], [s, "p3"]);
+    expect(pinSetup(b.design, board, "zh")!.code).toContain("// 请外接 10 kΩ 下拉电阻到 GND");
   });
   it("Uno D2 with the far side unwired: INPUT and the far-side note", () => {
     const code = uno(null);
@@ -274,7 +280,14 @@ describe("switch modes follow the far side", () => {
     const code = pinSetup(b.design, board, "en")!.code;
     expect(code).toContain("push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN)");
     expect(code).not.toMatch(/PULL_DOWN|PULL_UP/);
-    expect(code).toContain("pull-down resistor to GND");
+    // E9: only a pull-down of "8.2 kΩ or less" holds the pin low, so no 10 kΩ.
+    expect(code).toContain(
+      "# add a pull-down resistor of 8.2 kΩ or less to GND (RP2350 erratum E9)",
+    );
+    expect(code).not.toContain("10 kΩ");
+    expect(pinSetup(b.design, board, "zh")!.code).toContain(
+      "# 请外接不大于 8.2 kΩ 的下拉电阻到 GND（RP2350 勘误 E9）",
+    );
   });
 });
 

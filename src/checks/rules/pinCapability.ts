@@ -18,7 +18,8 @@
 // warning per pin, quiet when rule 12 (switch-short) fires for that button.
 // A button to a supply on a pin with a pull-up but no pull-down
 // (`noInternalPullDown`: the Uno, Nano and Pico 2) floats the same way: a
-// to-finish note, with the same guards (rulings R93).
+// to-finish note, with the same guards (rulings R93). Pull advice is worded
+// for the board's language (src/checks/pullPhrase.ts, rulings R94).
 
 import { pick } from "../../i18n/lang";
 import {
@@ -32,7 +33,7 @@ import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
 import { farContacts, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
-import { boardLanguage } from "../../export/pinSetupModel";
+import { pullAdvice } from "../pullPhrase";
 import { shortsSupply, supplyOf } from "./switchShort";
 import {
   fits,
@@ -42,6 +43,7 @@ import {
   pinLabel,
   pinName,
   pinsOfPart,
+  sourceVolts,
   switchedOff,
   textOf,
   warningId,
@@ -469,7 +471,9 @@ function switchRead(
  * An io pin with no internal pull-up or pull-down (`noInternalPull`), read
  * through a switch whose far side is ground or a live supply, with nothing
  * else on the net setting the level: it floats while the switch is open. The
- * fix depends on the far side: ground needs a pull-up, a supply a pull-down.
+ * fix depends on the far side: ground needs a pull-up, a supply a pull-down,
+ * each worded for the board (pullAdvice: only the ESP32 has such pins today,
+ * so the other boards' words are tested on the messages alone).
  *
  * The other GPIOs have both: "Most of the digital GPIOs can be configured as
  * internal pull-up or pull-down" (ESP32 datasheet v5.3, GPIO section), while
@@ -501,7 +505,7 @@ function floatingInput(
       partsOf(used).map((id) => partName(ctx, id)),
     ),
     why: m.floatWhy(label, buttons),
-    fix: m.floatFix(side === "ground", label, labels, more),
+    fix: m.floatFix(side === "ground", label, labels, more, pullAdvice(ctx, io)),
     parts: partsOf([io, ...used]),
     wires,
     estimate: false,
@@ -527,15 +531,21 @@ function noPullDown(
   const m = msgs(ctx);
   const board = io.ref.part;
   const label = pinLabel(ctx, io.def.label);
-  const type = ctx.design.parts.find((p) => p.id === board)?.type;
-  // The Uno and Nano (Arduino code) name their pull-up mode, INPUT_PULLUP,
-  // and take the usual 10 kΩ resistor to GND. The only other board with the
-  // field is the Pico 2, where RP2350 erratum E9 says a pull-down must be
-  // "8.2 kΩ or less" to hold the pin low, so no 10 kΩ resistor is offered
-  // there; wiring to GND with the pull-up always works.
-  const arduino = type !== undefined && boardLanguage(type) === "arduino";
-  const mode = arduino ? "INPUT_PULLUP" : undefined;
+  // The Uno and Nano (Arduino code) name INPUT_PULLUP and take the usual
+  // 10 kΩ resistor to GND. The Pico 2 names Pin.PULL_UP, and its resistor is
+  // "8.2 kΩ or less": RP2350 erratum E9 says only that holds the pin low
+  // (pullDownMaxKohm), which is also why its "why" says the pull-down is
+  // weak rather than missing.
+  const pull = pullAdvice(ctx, io);
   const supplyLabel = pinLabel(ctx, supply.def.label);
+  // A pull-down resistor leaves the supply on the pin while the switch is
+  // closed, so it is offered only when that supply is no higher than the
+  // pin's own level (not a Pico 2 pin switched to VBUS); wiring the switch
+  // to GND always works.
+  const level = ctx.power.levels.get(pinKey(io.ref));
+  const supplyVolts = sourceVolts(supply.def).nominal?.value;
+  const resistor =
+    level === undefined || supplyVolts === undefined || supplyVolts <= level;
   return {
     id: warningId(
       "pin-capability",
@@ -544,8 +554,14 @@ function noPullDown(
     rule: "pin-capability",
     severity: "todo",
     what: m.noPullDownWhat(pinName(ctx, io), buttons),
-    why: m.noPullDownWhy(partName(ctx, board), supplyLabel, label, buttons),
-    fix: m.noPullDownFix(supplyLabel, label, mode, arduino, buttons),
+    why: m.noPullDownWhy(
+      partName(ctx, board),
+      supplyLabel,
+      label,
+      buttons,
+      pull.downMax !== null,
+    ),
+    fix: m.noPullDownFix(supplyLabel, label, pull, buttons, resistor),
     parts: partsOf([io, ...used]),
     wires,
     estimate: false,

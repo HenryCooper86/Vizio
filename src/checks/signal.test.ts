@@ -1483,7 +1483,7 @@ describe("pin-capability: a button to a supply on a pin with no pull-down", () =
     expect(all[0].fix).toContain("from A0 to GND");
   });
 
-  it("Pico 2 GP15 to 3V3: one note that never offers a pull-down", () => {
+  it("Pico 2 GP15 to 3V3: one note that never offers an internal pull-down", () => {
     const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin36", "p3"]);
     const all = runChecks(b.design);
     expect(all.map((w) => [w.rule, w.severity])).toEqual([
@@ -1493,14 +1493,38 @@ describe("pin-capability: a button to a supply on a pin with no pull-down", () =
     expect(w.what).toBe(
       "Raspberry Pi Pico 2's GP15 (pin 20) floats while the button is up.",
     );
-    // No resistor to GND: RP2350 erratum E9 says a pull-down must be 8.2 kΩ
-    // or less to hold the pin low, so the usual 10 kΩ would not.
+    // The RP2350 has a pull-down, but erratum E9 says it can't hold the pin
+    // low on A2 chips: only "8.2 kΩ or less" does, so the usual 10 kΩ isn't
+    // offered.
+    expect(w.why).toBe(
+      "Raspberry Pi Pico 2's pins have a pull-up, but on some chips the pull-down can't hold them low, so GP15 (pin 20) reads random values while the button is up.",
+    );
     expect(w.fix).toBe(
-      "Wire the button to GND instead of 3V3(OUT) (pin 36) and turn on the pull-up on GP15 (pin 20).",
+      "Wire the button to GND instead of 3V3(OUT) (pin 36) and set GP15 (pin 20) to Pin.PULL_UP, or add a resistor of 8.2 kΩ or less from GP15 (pin 20) to GND.",
+    );
+    const [zh] = runChecks(b.design, "zh");
+    expect(zh.why).toBe(
+      "Raspberry Pi Pico 2 的引脚有上拉，但部分芯片的下拉无法把引脚拉低，所以 GP15（20 脚）在按钮没按下时读到的是随机值。",
+    );
+    expect(zh.fix).toBe(
+      "把按钮改接到 GND（地），不要接 3V3(OUT)（36 脚），并在代码里把 GP15（20 脚）设为 Pin.PULL_UP；或者在 GP15（20 脚）和 GND 之间加一个不大于 8.2 kΩ 的电阻。",
     );
     for (const lang of ["en", "zh"] as const)
-      for (const x of runChecks(b.design, lang))
-        expect(x.fix).not.toMatch(/pull-?down|PULL_?DOWN|INPUT_PULLUP|下拉|kΩ/i);
+      for (const x of runChecks(b.design, lang)) {
+        expect(x.fix).not.toMatch(/PULL_?DOWN|INPUT_PULLUP|10 kΩ/);
+        expect(x.why).not.toMatch(/no pull-down|没有下拉/);
+      }
+  });
+
+  it("Pico 2 GP15 to VBUS: no pull-down resistor, which would leave 5 V on the pin when pressed", () => {
+    const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
+    const [w] = notes(b.design);
+    expect(w.fix).toBe(
+      "Wire the button to GND instead of VBUS (pin 40) and set GP15 (pin 20) to Pin.PULL_UP.",
+    );
+    expect(notes(b.design, "zh")[0].fix).toBe(
+      "把按钮改接到 GND（地），不要接 VBUS（40 脚），并在代码里把 GP15（20 脚）设为 Pin.PULL_UP。",
+    );
   });
 
   it("a relay contact is called a switch", () => {

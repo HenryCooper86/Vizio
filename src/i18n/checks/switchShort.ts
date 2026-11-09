@@ -4,6 +4,7 @@
 // ground.
 
 import type { Lang } from "../lang";
+import { pullMessages, type PullAdvice } from "./pull";
 import { cn } from "./shared";
 
 export interface SwitchShortMessages {
@@ -20,10 +21,11 @@ export interface SwitchShortMessages {
   /**
    * A button whose ground side also holds a board pin: `ground` the leg the
    * ground wire is on, `leg` the leg the supply wire is on, `supply` that
-   * supply's label, `io` the board pin's label. `to` a free pin to move
-   * the wire to, when `io` has no pull-up of its own.
+   * supply's label, `io` the board pin's label, `pull` how the board turns
+   * on a pull-up. `to` a free pin to move the wire to, when `io` has no
+   * pull-up of its own.
    */
-  pullupFix(ground: string, leg: string, supply: string, io: string, to?: string): string;
+  pullupFix(ground: string, leg: string, supply: string, io: string, pull: PullAdvice, to?: string): string;
   /** Any other button: `supply` and `other` are the labels of what it joins (GND when `other` is missing). */
   buttonFix(supply: string, other?: string): string;
   /** A relay: `a` and `b` its contacts, `ground` the one on the ground side (missing for two supplies). */
@@ -47,8 +49,8 @@ const en: SwitchShortMessages = {
     "A short pulls the supply down: the board can reset, the wires can heat up, a regulator or USB port can be damaged, and a LiPo can catch fire.",
   tiedWhy:
     "The higher supply pushes current back into the lower one, which can damage the board or its regulator.",
-  pullupFix: (ground, leg, supply, io, to) =>
-    `Take GND off leg ${ground}, and wire leg ${leg} to GND instead of ${supply}. Then ${to ? `move the wire from ${io} to ${to} and set ${to}` : `set ${io}`} to INPUT_PULLUP.`,
+  pullupFix: (ground, leg, supply, io, pull, to) =>
+    `Take GND off leg ${ground}, and wire leg ${leg} to GND instead of ${supply}. Then ${to ? `move the wire from ${io} to ${to} and ${pullMessages.en.setUp(to, pull)}` : pullMessages.en.setUp(io, pull)}.`,
   buttonFix: (supply, other) =>
     `Wire one side of the button to a board pin, not straight to ${supply} or ${other ?? "GND"}.`,
   relayFix: (a, b, ground) =>
@@ -76,10 +78,10 @@ const zh: SwitchShortMessages = {
       : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，所以只要继电器未吸合，${supply}就与 GND（地）短路。`,
   shortWhy: "短路会把电源电压拉低：主板可能复位，导线可能发热，稳压器或 USB 接口可能损坏，LiPo 电池甚至可能起火。",
   tiedWhy: "电压较高的电源会把电流倒灌进电压较低的电源，可能损坏主板或它的稳压器。",
-  pullupFix: (ground, leg, supply, io, to) =>
+  pullupFix: (ground, leg, supply, io, pull, to) =>
     to
-      ? cn`把 GND 从引脚${ground}上取下，并把引脚${leg}改接到 GND（地），不要接${supply}。然后把导线从${io}改接到${to}，并在代码里把${to}设为 INPUT_PULLUP。`
-      : cn`把 GND 从引脚${ground}上取下，并把引脚${leg}改接到 GND（地），不要接${supply}。然后在代码里把${io}设为 INPUT_PULLUP。`,
+      ? cn`把 GND 从引脚${ground}上取下，并把引脚${leg}改接到 GND（地），不要接${supply}。然后把导线从${io}改接到${to}，并${pullMessages.zh.setUp(to, pull)}。`
+      : cn`把 GND 从引脚${ground}上取下，并把引脚${leg}改接到 GND（地），不要接${supply}。然后${pullMessages.zh.setUp(io, pull)}。`,
   buttonFix: (supply, other) =>
     cn`把按键的一侧接到主板引脚，不要直接接到${supply}或${other ?? "GND"}。`,
   relayFix: (a, b, ground) =>

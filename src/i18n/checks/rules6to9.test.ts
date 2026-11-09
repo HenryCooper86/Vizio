@@ -13,6 +13,7 @@ import { checkFixture, checkModule, type Cases } from "./messageTests";
 import { outputsFightingMessages } from "./outputsFighting";
 import { pinCapabilityMessages } from "./pinCapability";
 import { plugFitMessages } from "./plugFit";
+import type { PullAdvice } from "./pull";
 import { sharedMessages } from "./shared";
 import { unfinishedMessages } from "./unfinished";
 
@@ -28,6 +29,11 @@ const ADAPTER = "Bus Servo Adapter (A)";
 const MOD = "RDK X3 Module";
 const S100 = "RDK S100";
 const fig = (value: number, estimate = false) => ({ value, estimate });
+/** Pull advice as rule 8 passes it in (src/checks/pullPhrase.ts). */
+const ESP_PULL: PullAdvice = { up: "INPUT_PULLUP", down: "INPUT_PULLDOWN", rail: "3V3", downMax: null };
+const UNO_PULL: PullAdvice = { up: "INPUT_PULLUP", down: null, rail: "5V", downMax: null };
+const PICO_PULL: PullAdvice = { up: "Pin.PULL_UP", down: null, rail: L("3V3(OUT) (pin 36)"), downMax: 8.2 };
+const RDK_PULL: PullAdvice = { up: null, down: null, rail: L("3V3 (pin 1)"), downMax: null };
 /** Port type labels as the rules pass them in, in Chinese. */
 const T = (t: Parameters<typeof portTypeLabel>[1]) => portTypeLabel("zh", t);
 
@@ -147,16 +153,21 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   floatWhat: [[P(ESP, "IO34"), ["Push button (6x6 mm)"]]],
   floatWhy: [["IO34", true], ["IO34", false]],
   floatFix: [
-    [true, "IO34", ["IO32", "IO33"], false],
-    [false, "IO34", ["IO32", "IO33"], true],
-    [true, "IO34", [], false],
+    { args: [true, "IO34", ["IO32", "IO33"], false, ESP_PULL], absent: ["INPUT_PULLDOWN"] },
+    { args: [false, "IO34", ["IO32", "IO33"], true, ESP_PULL], absent: ["INPUT_PULLUP", "3V3"] },
+    { args: [true, "IO34", [], false, ESP_PULL], absent: ["INPUT_PULLDOWN"] },
+    { args: [true, L("GPIO17 (pin 11)"), ["IO32"], false, RDK_PULL], absent: ["IO32"] },
+    { args: [false, L("GP15 (pin 20)"), ["IO32"], false, PICO_PULL], absent: ["IO32", "Pin.PULL_UP", L("3V3(OUT) (pin 36)")] },
   ],
   noPullDownWhat: [[P(UNO, "D2"), true], [P(UNO, "D2"), false]],
-  noPullDownWhy: [[UNO, "5V", "D2", true], ["Raspberry Pi Pico 2", L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), false]],
+  noPullDownWhy: [
+    [UNO, "5V", "D2", true, false],
+    { args: ["Raspberry Pi Pico 2", L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), false, true], absent: [L("3V3(OUT) (pin 36)")] },
+  ],
   noPullDownFix: [
-    ["5V", "D2", "INPUT_PULLUP", true, true],
-    [L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), undefined, false, false],
-    ["5V", "D2", undefined, true, false],
+    { args: ["5V", "D2", UNO_PULL, true, true], absent: ["5V"] },
+    { args: [L("3V3(OUT) (pin 36)"), L("GP15 (pin 20)"), PICO_PULL, false, true], absent: [] },
+    { args: [L("VBUS (pin 40)"), L("GP15 (pin 20)"), PICO_PULL, true, false], absent: [L("3V3(OUT) (pin 36)"), 8.2] },
   ],
 };
 

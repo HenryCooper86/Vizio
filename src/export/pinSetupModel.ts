@@ -34,6 +34,20 @@ export function boardLanguage(partType: string): CodeLanguage | null {
   return Object.hasOwn(LANGUAGE, partType) ? LANGUAGE[partType] : null;
 }
 
+// The largest pull-down resistor (kΩ) that holds a pin low, where a source
+// limits it. RP2350 erratum E9 (RP2350 datasheet, Appendix D.5.1, "Affects
+// RP2350 A2"; https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf),
+// for GPIO 0 through 47: "Driving / pulling the pad input low with a low
+// impedance source of 8.2 kΩ or less will overcome the erroneous leakage".
+// A Pico 2 doesn't say which stepping it carries, so the limit always holds
+// (rulings R74, R94). Elsewhere the usual 10 kΩ does.
+const PULL_DOWN_MAX_KOHM: Record<string, number> = { "pi-pico-2": 8.2 };
+
+/** The largest pull-down resistor in kΩ that holds this board's pins low, or null for no limit (10 kΩ is fine). */
+export function pullDownMaxKohm(partType: string): number | null {
+  return Object.hasOwn(PULL_DOWN_MAX_KOHM, partType) ? PULL_DOWN_MAX_KOHM[partType] : null;
+}
+
 /**
  * The number the board's language uses for an io pin, or null when there is
  * none to read (never guessed). Uno/Nano: the id (`d9` is 9, `a4` is A4).
