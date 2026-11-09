@@ -36,6 +36,7 @@ export type PinDef = {
   routable?: Capability[];
   logic?: Figure | { followsPin: string }; // io/input/output/shifted level in volts
   tolerant5V?: boolean; // io/input: accepts 5 V signals
+  maxSignalVolts?: Figure; // io/input: the most a signal pin may be driven to
   volts?: Figure; // power-out/power-rail nominal
   maxVolts?: Figure; // power-out max (e.g. LiPo full 8.4 V)
   maxCurrentMa?: Figure; // power-out/power-rail budget; io per-pin limit

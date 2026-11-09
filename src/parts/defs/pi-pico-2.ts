@@ -179,6 +179,10 @@ function special(name: string, pin: number): Omit<PinDef, "id" | "side"> {
         kind: "power-rail",
         group: "power",
         volts: VOLTS_VSYS,
+        // Estimate, an upper bound: on USB "VSYS becomes VBUS minus the
+        // Schottky diode drop" (datasheet §5.4, §5.5) and VBUS "is nominally
+        // 5V"; the drop is unknown, so 5 V is the most VSYS can be.
+        maxVolts: { value: 5, source: DATASHEET, estimate: true },
         maxCurrentMa: VSYS_BUDGET,
         minInVolts: VSYS_MIN_IN,
         maxInVolts: VSYS_MAX_IN,

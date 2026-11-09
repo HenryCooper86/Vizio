@@ -663,6 +663,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -712,6 +716,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -732,6 +740,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -754,6 +766,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -774,6 +790,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -797,6 +817,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -818,6 +842,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -958,6 +986,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -978,6 +1010,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1000,6 +1036,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1021,6 +1061,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1041,6 +1085,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1060,6 +1108,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1082,6 +1134,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1103,6 +1159,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1122,6 +1182,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1144,6 +1208,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1163,6 +1231,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1199,6 +1271,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1219,6 +1295,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1241,6 +1321,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -1291,6 +1375,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -1311,6 +1399,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -1333,6 +1425,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -1353,6 +1449,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -1376,6 +1476,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "left",
           "tolerant5V": true
@@ -1397,6 +1501,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "left",
@@ -1537,6 +1645,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1557,6 +1669,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1579,6 +1695,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1600,6 +1720,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1620,6 +1744,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1639,6 +1767,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1661,6 +1793,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1682,6 +1818,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1701,6 +1841,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1723,6 +1867,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1742,6 +1890,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1778,6 +1930,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "right",
           "tolerant5V": true
@@ -1798,6 +1954,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000005-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "right",
@@ -1850,6 +2010,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -1869,6 +2033,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -1891,6 +2059,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -1911,6 +2083,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -1933,6 +2109,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -1953,6 +2133,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -1972,6 +2156,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -1994,6 +2182,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2015,6 +2207,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2034,6 +2230,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2056,6 +2256,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2075,6 +2279,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2097,6 +2305,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2117,6 +2329,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2256,6 +2472,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2276,6 +2496,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -2298,6 +2522,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2318,6 +2546,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -2341,6 +2573,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2362,6 +2598,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -2399,6 +2639,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2418,6 +2662,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2440,6 +2688,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2460,6 +2712,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2482,6 +2738,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2502,6 +2762,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2521,6 +2785,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2543,6 +2811,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2564,6 +2836,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2583,6 +2859,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2605,6 +2885,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2624,6 +2908,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2646,6 +2934,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "top",
           "tolerant5V": true
@@ -2666,6 +2958,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "top",
@@ -2804,6 +3100,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2824,6 +3124,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -2846,6 +3150,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2866,6 +3174,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -2889,6 +3201,10 @@
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
           },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
+          },
           "noInternalPullDown": true,
           "side": "bottom",
           "tolerant5V": true
@@ -2910,6 +3226,10 @@
           "maxCurrentMa": {
             "source": "https://docs.arduino.cc/resources/pinouts/A000066-full-pinout.pdf",
             "value": 20
+          },
+          "maxSignalVolts": {
+            "source": "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf",
+            "value": 5.5
           },
           "noInternalPullDown": true,
           "side": "bottom",
@@ -9384,6 +9704,11 @@
             "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
             "value": 5.5
           },
+          "maxVolts": {
+            "estimate": true,
+            "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
+            "value": 5
+          },
           "minInVolts": {
             "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
             "value": 1.8
@@ -10116,6 +10441,11 @@
           "maxInVolts": {
             "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
             "value": 5.5
+          },
+          "maxVolts": {
+            "estimate": true,
+            "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
+            "value": 5
           },
           "minInVolts": {
             "source": "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf",
