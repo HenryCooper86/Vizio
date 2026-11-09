@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { RuleId } from "../../checks/types";
-import { setTestParts } from "../../parts/catalog";
+import { CATALOG, setTestParts } from "../../parts/catalog";
 import { partText, pinLabelText, portTypeLabel } from "../partText";
 import { RULE_FIXTURES } from "./fixtures";
 import { checkFixture, checkModule, type Cases } from "./messageTests";
@@ -79,11 +79,13 @@ const unfinishedCases: Cases<typeof unfinishedMessages.zh> = {
   pinsWhy: [[HC, true], [HC, false]],
   powerWhy: [[UNO]],
   channelWhat: [
-    [[`${P("A4988 stepper driver", "STEP")}`], 1, "Logic level shifter (4-channel)", "LV1", "HV1", false],
-    [[`${P("A4988 stepper driver", "STEP 和 DIR")}`], 2, "Logic level shifter (4-channel)", "HV2", "LV2", true],
+    [[P("A4988 stepper driver", "STEP")], 1, "Logic level shifter (4-channel)", "LV1", "HV1", false, false],
+    [[P("A4988 stepper driver", "STEP 和 DIR")], 2, "Logic level shifter (4-channel)", "HV2", "LV2", true, false],
   ],
-  channelWhy: [[["STEP"]], [["STEP", "DIR"]]],
-  channelFix: [["HV1", "HV", ["STEP"]], ["LV2", "LV", ["STEP", "DIR"]]],
+  channelWhy: [[["STEP"], false], [["STEP", "DIR"], false]],
+  channelFix: [["HV1", "HV", ["STEP"], false], ["LV2", "LV", ["STEP", "DIR"], false]],
+  channelBothWhat: [[[P("A4988 stepper driver", "STEP 和 DIR")], 1, "Logic level shifter (4-channel)", "LV1", "HV1", false]],
+  channelBothFix: [["LV1", "HV1"]],
   step: [
     { args: ["feed", ["VCC"]], absent: ["feed"] },
     { args: ["out", ["+5V"]], absent: ["out"] },
@@ -291,4 +293,26 @@ describe("every warning in Chinese, end to end", () => {
     const covered = new Set(RULE_FIXTURES.map((f) => f.rule));
     for (const r of RULES_6_TO_9) expect(covered.has(r), r).toBe(true);
   });
+});
+
+describe("the shifter channel note fits 160 characters, longest names included", () => {
+  const longest = (names: string[]) => names.reduce((a, b) => (b.length > a.length ? b : a));
+  const part = longest(CATALOG.map((d) => d.name));
+  const shifter = "Logic level shifter (4-channel)";
+  const pins = ["Trig", "Echo", "STEP"];
+  for (const lang of ["en", "zh"] as const) {
+    const m = unfinishedMessages[lang];
+    const own = (a: string, b: string) => sharedMessages[lang].possessive(a, b);
+    const targets = [own(part, pins[0]), own(part + " 2", pins[1]), own(part + " 3", pins[2])];
+    it(`counts the inputs when naming them runs long (${lang})`, () => {
+      const out = [
+        m.channelWhat(targets, 3, shifter, "LV1", "HV1", true, true),
+        m.channelWhy(pins, true),
+        m.channelFix("HV1", "HV", pins, true),
+        m.channelBothWhat(targets, 3, shifter, "LV1", "HV1", true),
+        m.channelBothFix("LV1", "HV1"),
+      ];
+      for (const t of out) expect(t.length, t).toBeLessThanOrEqual(160);
+    });
+  }
 });

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { wireFlow } from "./flow";
 import { runChecks } from "./index";
 import { powerBudget } from "../tables/powerBudget";
+import { NAME_MAX } from "../design/types";
 import { builder } from "./testing";
 
 const rules = (d: Parameters<typeof runChecks>[0]) =>
@@ -218,7 +219,48 @@ describe("shifter channel that drives nothing (rule 7 note)", () => {
     b.wire([ls, "hv1"], [drv, "dir"]);
     const found = notes(b.design, ls);
     expect(found).toHaveLength(1);
-    expect(found[0].what).toContain("nothing on HV1 sends a signal");
+    expect(found[0].what).toContain("LV1 and HV1");
+  });
+
+  it("both sides undriven: neutral wording naming both pins", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const [n] = notes(b.design, ls);
+    expect(n.what).toBe(
+      "Nothing drives A4988 stepper driver's STEP and DIR: they sit on Logic level shifter (4-channel)'s LV1 and HV1, and nothing sends a signal into either.",
+    );
+    expect(n.fix).toBe(
+      "Wire a board pin that sends the signal to LV1 or HV1, with that side's rail on the board's level.",
+    );
+  });
+
+  it("stays within 160 characters with the longest part names", () => {
+    const { b, ls, drv } = rig();
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const long = (name: string) => name.padEnd(NAME_MAX, "x");
+    const d = {
+      ...b.design,
+      parts: b.design.parts.map((p) =>
+        p.id === ls || p.id === drv ? { ...p, name: long(p.name) } : p,
+      ),
+    };
+    const [n] = notes(d, ls);
+    for (const t of [n.what, n.why, n.fix]) expect(t.length).toBeLessThanOrEqual(160);
+  });
+
+  it("waits for the rails: LV wired, HV and GND not, only the rails note", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    const drv = b.add("a4988");
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    expect(notes(b.design, ls)).toEqual([]);
+    expect(
+      runChecks(b.design).some((w) => w.what.includes("Logic level shifter (4-channel) still needs: HV, GND")),
+    ).toBe(true);
   });
 
   it("is quiet when HV1 goes to an ESP32 IO pin", () => {

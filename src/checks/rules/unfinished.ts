@@ -464,11 +464,13 @@ const otherSide = (id: string) => {
 function undrivenChannels(
   ctx: RuleContext,
   netOfPin: Map<string, Net>,
+  done: Warning[],
 ): Warning[] {
-  const m = msgs(ctx);
   const out: Warning[] = [];
   for (const part of ctx.design.parts) {
     if (part.type !== "level-shifter-bss138") continue;
+    // Missing or unpowered rails already have their own warning.
+    if (done.some((w) => w.id === warningId("unfinished", [part.id]))) continue;
     for (const pin of pinsOfPart(ctx, part.id)) {
       if (pin.kind !== "shifted" || pin.group !== "lv") continue;
       const farId = otherSide(pin.id);
@@ -496,33 +498,42 @@ function undrivenChannels(
       const far = near === pin.id ? farId : pin.id;
       const inputs = [...lv.inputs, ...hv.inputs];
       const farWired = (near === pin.id ? hv : lv).wired;
-      const labelOf = (id: string) =>
-        pinsOfPart(ctx, part.id).find((p) => p.id === id)?.label ?? id;
-      const byPart = new Map<string, string[]>();
-      for (const i of inputs)
-        byPart.set(i.ref.part, [...(byPart.get(i.ref.part) ?? []), pinLabel(ctx, i.def.label)]);
-      const targets = [...byPart].map(([id, labels]) =>
-        labelOn(ctx, id, words(ctx).list(labels)),
-      );
-      const labels = inputs.map((i) => pinLabel(ctx, i.def.label));
+      const both = lv.inputs.length > 0 && hv.inputs.length > 0;
+      const text = (c: RuleContext, compact: boolean) => {
+        const mm = pick(unfinishedMessages, c.lang);
+        const label = (id: string) =>
+          pinLabel(c, pinsOfPart(c, part.id).find((p) => p.id === id)?.label ?? id);
+        const byPart = new Map<string, string[]>();
+        for (const i of inputs)
+          byPart.set(i.ref.part, [...(byPart.get(i.ref.part) ?? []), pinLabel(c, i.def.label)]);
+        const targets = [...byPart].map(([id, ls]) =>
+          labelOn(c, id, words(c).list(ls)),
+        );
+        const labels = inputs.map((i) => pinLabel(c, i.def.label));
+        const shifter = partName(c, part.id);
+        return both
+          ? {
+              what: mm.channelBothWhat(targets, inputs.length, shifter, label(pin.id), label(farId), compact),
+              why: mm.channelWhy(labels, compact),
+              fix: mm.channelBothFix(label(pin.id), label(farId)),
+            }
+          : {
+              what: mm.channelWhat(targets, inputs.length, shifter, label(near), label(far), farWired, compact),
+              why: mm.channelWhy(labels, compact),
+              fix: mm.channelFix(label(far), far.startsWith("hv") ? "HV" : "LV", labels, compact),
+            };
+      };
+      const fits160 = (t: { what: string; why: string; fix: string }) =>
+        Math.max(t.what.length, t.why.length, t.fix.length) <= 160;
+      const compact = !fits160(text({ ...ctx, lang: "en" }, false));
+      const { what, why, fix } = text(ctx, compact);
       out.push({
         id: warningId("unfinished", [part.id, pin.id]),
         rule: "unfinished",
         severity: "todo",
-        what: m.channelWhat(
-          targets,
-          inputs.length,
-          partName(ctx, part.id),
-          pinLabel(ctx, labelOf(near)),
-          pinLabel(ctx, labelOf(far)),
-          farWired,
-        ),
-        why: m.channelWhy(labels),
-        fix: m.channelFix(
-          pinLabel(ctx, labelOf(far)),
-          far.startsWith("hv") ? "HV" : "LV",
-          labels,
-        ),
+        what,
+        why,
+        fix,
         parts: [part.id],
         wires: ctx.design.wires
           .filter((w) =>
@@ -647,6 +658,6 @@ export const unfinished: Rule = (ctx) => {
       estimate: Boolean(power?.estimate),
     });
   }
-  out.push(...undrivenChannels(ctx, netOfPin));
+  out.push(...undrivenChannels(ctx, netOfPin, out));
   return out;
 };

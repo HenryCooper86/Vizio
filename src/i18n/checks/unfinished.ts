@@ -8,15 +8,11 @@ import { article, catalogLabel, cn, joinList, range, sharedMessages, volts, type
 
 const zhs = sharedMessages.zh;
 
-/** The undriven inputs as a subject: named while few and short, else counted. */
-const channelSubject = (targets: string[], n: number) =>
-  targets.length > 2 || targets.join("").length > 70
-    ? `${n} inputs`
-    : joinList(targets);
-const channelSubjectZh = (targets: string[], n: number) =>
-  targets.length > 2 || targets.join("").length > 70
-    ? cn`${n} 个输入引脚`
-    : zhs.list(targets);
+/** The undriven inputs as a subject: named, or counted when `compact`. */
+const channelSubject = (targets: string[], n: number, compact: boolean) =>
+  compact ? `${n} inputs` : joinList(targets);
+const channelSubjectZh = (targets: string[], n: number, compact: boolean) =>
+  compact ? cn`${n} 个输入引脚` : zhs.list(targets);
 
 /** The fix's groups of missing pins, in listing order, by what they connect to. */
 export type WireGroup = "feed" | "out" | "ground" | "signal" | "motorIn" | "motorOut";
@@ -46,12 +42,16 @@ export interface UnfinishedMessages {
 
   // A shifter channel that drives nothing. `targets` are the undriven inputs
   // on it, each "Part's PIN" (a part's pins already joined); `labels` are the
-  // bare pin labels. Past two targets, or a long name, a count stands in.
+  // bare pin labels. `compact` counts the inputs instead of naming them, for
+  // when the named text would pass 160 characters.
   /** "Nothing drives A4988's STEP: it's on the shifter's LV1, and HV1 has nothing wired to it." */
-  channelWhat(targets: string[], n: number, shifter: string, near: string, far: string, farWired: boolean): string;
-  channelWhy(labels: string[]): string;
+  channelWhat(targets: string[], n: number, shifter: string, near: string, far: string, farWired: boolean, compact: boolean): string;
+  channelWhy(labels: string[], compact: boolean): string;
   /** `rail` is the far side's rail, "HV" or "LV". */
-  channelFix(far: string, rail: string, labels: string[]): string;
+  channelFix(far: string, rail: string, labels: string[], compact: boolean): string;
+  /** Undriven inputs on both sides of one channel (`lv`, `hv`: its two pins). */
+  channelBothWhat(targets: string[], n: number, shifter: string, lv: string, hv: string, compact: boolean): string;
+  channelBothFix(lv: string, hv: string): string;
 
   // The wiring fix: one step per group, then the pins' own to-dos.
   step(group: WireGroup, labels: string[]): string;
@@ -113,18 +113,22 @@ const en: UnfinishedMessages = {
   noPower: (part) => `${part} has no power.`,
   noPowerNeeds: (part, labels) => `${part} has no power and still needs: ${labels.join(", ")}.`,
   needs: (part, labels) => `${part} still needs: ${labels.join(", ")}.`,
-  channelWhat: (targets, n, shifter, near, far, farWired) =>
-    `Nothing drives ${channelSubject(targets, n)}: it's on ${catalogLabel(shifter, near)}, and ${
+  channelWhat: (targets, n, shifter, near, far, farWired, compact) =>
+    `Nothing drives ${channelSubject(targets, n, compact)}: it's on ${catalogLabel(shifter, near)}, and ${
       farWired ? `nothing on ${far} sends a signal` : `${far} has nothing wired to it`
     }.`,
-  channelWhy: (labels) =>
-    labels.length > 2
+  channelWhy: (labels, compact) =>
+    compact || labels.length > 2
       ? "A shifter channel only passes a signal through, so these inputs get no signal until a board pin is wired to the other side."
-      : `A shifter channel only passes a signal through, so ${joinList(labels)} gets no signal until a board pin is wired to the other side.`,
-  channelFix: (far, rail, labels) =>
+      : `A shifter channel only passes a signal through, so ${joinList(labels)} ${labels.length > 1 ? "get" : "gets"} no signal until a board pin is wired to the other side.`,
+  channelFix: (far, rail, labels, compact) =>
     `Wire ${far} to the board pin that sends ${
-      labels.length === 1 ? `${labels[0]}'s` : "the"
+      labels.length === 1 && !compact ? `${labels[0]}'s` : "the"
     } signal, with ${rail} on that board's level.`,
+  channelBothWhat: (targets, n, shifter, lv, hv, compact) =>
+    `Nothing drives ${channelSubject(targets, n, compact)}: they sit on ${catalogLabel(shifter, `${lv} and ${hv}`)}, and nothing sends a signal into either.`,
+  channelBothFix: (lv, hv) =>
+    `Wire a board pin that sends the signal to ${lv} or ${hv}, with that side's rail on the board's level.`,
   pinsWhy: (part, many) =>
     `${part} won't work until ${many ? "these pins are" : "this pin is"} connected.`,
   powerWhy: (part) => `${part} won't run until it gets power.`,
@@ -200,16 +204,20 @@ const zh: UnfinishedMessages = {
   noPower: (part) => cn`${part}还没有供电。`,
   noPowerNeeds: (part, labels) => cn`${part}还没有供电，并且还需要连接：${labels.join("、")}。`,
   needs: (part, labels) => cn`${part}还需要连接：${labels.join("、")}。`,
-  channelWhat: (targets, n, shifter, near, far, farWired) =>
-    cn`没有东西驱动${channelSubjectZh(targets, n)}：它接在${zhs.possessive(shifter, near)}上，${
+  channelWhat: (targets, n, shifter, near, far, farWired, compact) =>
+    cn`没有东西驱动${channelSubjectZh(targets, n, compact)}：它接在${zhs.possessive(shifter, near)}上，${
       farWired ? `${far}上也没有信号发出` : `${far}还没有接线`
     }。`,
-  channelWhy: (labels) =>
-    labels.length > 2
+  channelWhy: (labels, compact) =>
+    compact || labels.length > 2
       ? "电平转换通道只负责传递信号，所以要等另一侧接上主板引脚后，这些输入才有信号。"
       : cn`电平转换通道只负责传递信号，所以要等另一侧接上主板引脚后，${zhs.list(labels)}才有信号。`,
-  channelFix: (far, rail, labels) =>
-    cn`把${far}接到发出${zhs.list(labels)}信号的主板引脚，并让${rail}接该主板的电平。`,
+  channelFix: (far, rail, labels, compact) =>
+    cn`把${far}接到发出${compact ? "" : zhs.list(labels)}信号的主板引脚，并让${rail}接该主板的电平。`,
+  channelBothWhat: (targets, n, shifter, lv, hv, compact) =>
+    cn`没有东西驱动${channelSubjectZh(targets, n, compact)}：它们接在${zhs.possessive(shifter, zhs.list([lv, hv]))}上，两侧都没有信号发出。`,
+  channelBothFix: (lv, hv) =>
+    cn`把发出信号的主板引脚接到${lv}或${hv}，并让该侧的电源接该主板的电平。`,
   pinsWhy: (part, many) => cn`${part}要等${many ? "这些引脚" : "这个引脚"}连接好后才能工作。`,
   powerWhy: (part) => cn`${part}要通电后才能运行。`,
 
