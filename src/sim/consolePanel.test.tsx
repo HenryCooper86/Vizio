@@ -6,6 +6,7 @@ import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import App from "../App";
+import { builder } from "../checks/testing";
 import { addPart } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
@@ -43,6 +44,12 @@ async function openCar(lang: "en" | "zh" = "en") {
 }
 
 const logText = (p: HTMLElement) => within(p).getByRole("log").textContent ?? "";
+const logLines = (p: HTMLElement) => [...within(p).getByRole("log").querySelectorAll(".console-line")].map((l) => l.textContent);
+/** The line printed right after the last `>>> line` echo. */
+const answerTo = (p: HTMLElement, line: string) => {
+  const lines = logLines(p);
+  return lines[lines.lastIndexOf(`>>> ${line}`) + 1];
+};
 
 describe("the console panel", () => {
   it("opens from the top bar, lists the car's devices and answers `read`", async () => {
@@ -126,6 +133,29 @@ describe("the console panel", () => {
     render(<App initial={rdk} />);
     await userEvent.click(screen.getByRole("button", { name: "Console" }));
     expect(within(await panel()).getByText(/doesn't simulate RDK X5 yet/)).toBeInTheDocument();
+  });
+
+  it("a Pico 2 gets the MicroPython REPL; Pressed latches the button so the next read sees it", async () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [pico, "pin20"]);
+    b.wire([btn, "p3"], [pico, "pin18"]);
+    render(<App initial={b.design} />);
+    await userEvent.click(screen.getByRole("button", { name: "Console" }));
+    const p = await panel();
+    expect(logText(p)).toContain("MicroPython v1.24.0");
+    const input = within(p).getByLabelText("Console input");
+    await userEvent.type(input, "push_button_6mm_1.value(){Enter}");
+    expect(answerTo(p, "push_button_6mm_1.value()")).toBe("1");
+    const pressed = within(p).getByRole("button", { name: "Pressed" });
+    await userEvent.click(pressed);
+    expect(pressed).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(`[data-sim="${btn}"][data-sim-kind="button"]`)).not.toBeNull();
+    await userEvent.type(input, "push_button_6mm_1.value(){Enter}");
+    expect(answerTo(p, "push_button_6mm_1.value()")).toBe("0");
+    await userEvent.type(input, "for x in y: pass{Enter}");
+    expect(logText(p)).toContain("Vizio's console doesn't run this line.");
   });
 
   it("speaks Chinese: the chrome has no stray English, and the shell's banner and prose are Chinese", async () => {

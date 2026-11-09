@@ -37,7 +37,7 @@ export type SimVisual =
 export type SceneKnob =
   | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" }
   | { id: "pitch" | "roll"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
-  | { id: "pressed"; kind: "hold"; value: boolean }
+  | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
   | { id: "dark"; kind: "toggle"; value: boolean };
 
 export type SceneValue = number | boolean;

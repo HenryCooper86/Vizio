@@ -62,7 +62,7 @@ const en: ConsoleMessages = {
     viaCable: "Reached through a cable: not simulated.",
     unpowered: "Not simulated: it has no power.",
   },
-  knob: { distance: "Distance", pressed: "Hold", dark: "Dark surface", pitch: "Pitch", roll: "Roll" },
+  knob: { distance: "Distance", pressed: "Pressed", dark: "Dark surface", pitch: "Pitch", roll: "Roll" },
   unit: { cm: "cm", deg: "°" },
   showCode: "Show code",
   hideCode: "Hide code",

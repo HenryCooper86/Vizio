@@ -247,29 +247,10 @@ function Knob({ knob, lang, onChange }: { knob: SceneKnob; lang: Lang; onChange:
       </label>
     );
   }
-  // hold: pressed while the pointer or Space is down
+  // hold: a press that stays until pressed again, so the maker can press the
+  // button and then type the line that reads it (R111).
   return (
-    <button
-      type="button"
-      className="icon-btn console-hold"
-      aria-pressed={knob.value}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        onChange(true);
-      }}
-      onPointerUp={() => onChange(false)}
-      onPointerCancel={() => onChange(false)}
-      onKeyDown={(e) => {
-        if ((e.key === " " || e.key === "Enter") && !e.repeat) {
-          e.preventDefault();
-          onChange(true);
-        }
-      }}
-      onKeyUp={(e) => {
-        if (e.key === " " || e.key === "Enter") onChange(false);
-      }}
-      onBlur={() => onChange(false)}
-    >
+    <button type="button" className="icon-btn console-hold" aria-pressed={knob.value} onClick={() => onChange(!knob.value)}>
       {label}
     </button>
   );
