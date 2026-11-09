@@ -1,4 +1,4 @@
-import { test, expect, dragPin, fakeClaude } from "./fixtures";
+import { test, expect, dragPin, expectReadOnlyBarOneRow, fakeClaude, openShared } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 // The browser opens with locale zh-CN, so the app starts in Chinese.
@@ -171,5 +171,12 @@ for (const width of [760, 960, 1119]) {
     const height = await page.locator(".topbar").evaluate((e) => e.getBoundingClientRect().height);
     expect(height).toBeLessThan(70);
     await expect(page.getByRole("button", { name: "主题：跟随系统" })).toBeVisible();
+  });
+}
+
+for (const width of [760, 960, 1120, 1300]) {
+  test(`a shared link's top bar stays one row at ${width} px in Chinese`, async ({ page }) => {
+    const shared = await openShared(page, "分享");
+    await expectReadOnlyBarOneRow(shared, width, "未保存——请保存为你自己的副本来保留它。");
   });
 }

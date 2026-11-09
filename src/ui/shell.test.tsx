@@ -8,6 +8,9 @@ import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { partBox } from "./layout";
 import { KIND_LOOK } from "./partLook";
+import { readOnlyReason } from "./readOnlyReason";
+import { LangProvider } from "../i18n/LangProvider";
+import { encodeShare } from "../share/share";
 import type { SaveResult } from "../storage/store";
 
 const okStore = () => ({ saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: true })) });
@@ -228,6 +231,26 @@ describe("top bar", () => {
     expect(status.querySelector(".sr-only")?.textContent).toBe(" on this device");
     expect(status).toHaveAttribute("title", "Saved on this device");
   });
+});
+
+describe("a shared link's read-only note", () => {
+  // From 760 px the note may be cut short with an ellipsis (CSS only), so the
+  // full words stay in its text, its tooltip and its accessible name.
+  for (const lang of ["en", "zh"] as const) {
+    it(`keeps its full text in its title and accessible name (${lang})`, async () => {
+      const link = await encodeShare(newDesign("Shared"), "http://x/");
+      render(
+        <LangProvider initial={lang}>
+          <App getHash={() => link.slice(link.indexOf("#"))} clearHash={vi.fn()} />
+        </LangProvider>,
+      );
+      const reason = readOnlyReason(lang);
+      const note = await screen.findByRole("status", { name: reason });
+      expect(note).toHaveClass("save-readonly");
+      expect(note).toHaveAttribute("title", reason);
+      expect(note.textContent).toBe(reason);
+    });
+  }
 });
 
 describe("save state", () => {

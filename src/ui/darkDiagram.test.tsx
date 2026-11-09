@@ -1,7 +1,7 @@
 // Dark mode on the diagram: the screen takes the active palette, the exports
 // never do. useTheme is mocked so a test can switch the theme under a render.
 
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -102,6 +102,22 @@ describe("the diagram on screen", () => {
     expect(driver.querySelector("[data-kind-edge]")!.getAttribute("fill")).toBe(DARK.kind.Drivers.color);
     expect(driver.querySelector("[data-icon-tile]")!.getAttribute("fill")).toBe(DARK.kind.Drivers.tint);
     expect(driver.querySelector("text")!.getAttribute("fill")).toBe(DARK.text);
+  });
+
+  it("draws reserved pin labels in reservedText, their dots still muted", () => {
+    for (const [name, palette] of [["dark", DARK], ["light", LIGHT]] as const) {
+      theme.current = name;
+      const c = diagram(addPart(newDesign("R"), "arduino-uno-r3", { x: 0, y: 0 }).design);
+      const reserved = [...c.querySelectorAll('[data-reserved="true"]')];
+      expect(reserved.length, name).toBeGreaterThan(0);
+      for (const pin of reserved) {
+        expect(pin.querySelector("text")!.getAttribute("fill"), name).toBe(palette.reservedText);
+        expect(pin.querySelector("circle[r='3.5']")!.getAttribute("stroke"), name).toBe(palette.muted);
+      }
+      const plain = c.querySelector("[data-pin]:not([data-reserved]) text")!;
+      expect(plain.getAttribute("fill"), name).toBe(palette.text);
+      cleanup();
+    }
   });
 
   it("draws a cable in its port kind's dark colour", () => {
