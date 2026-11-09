@@ -34,7 +34,11 @@ export type Palette = {
   labelText: string;
   wire: Record<WireType, { color: string; dash?: string }>;
   kind: Record<KindKey, { color: string; tint: string }>;
+  /** The ready glow's hues (src/ui/glow.ts picks one per part): deep on the light canvas, bright on the dark one. */
+  glow: Record<GlowHue, string>;
 };
+
+export type GlowHue = "teal" | "sky" | "violet" | "amber" | "pink" | "ice" | "bluetooth" | "orange" | "ember" | "green";
 
 /** Freezes a palette and everything in it: screen code can never change the colours an export draws with. */
 function deepFreeze<T extends object>(o: T): T {
@@ -75,6 +79,19 @@ export const LIGHT = deepFreeze<Palette>({
     Power: { color: "#1E7F4A", tint: "#E3F4EA" },
     Helpers: { color: "#64538A", tint: "#EEEBF3" },
   },
+  // Each ≥ 3:1 against the light canvas (#E8EBEE), so a band reads as a colour, not a tint.
+  glow: {
+    teal: "#0D9488",
+    sky: "#0284C7",
+    violet: "#7C3AED",
+    amber: "#A16207",
+    pink: "#DB2777",
+    ice: "#475569",
+    bluetooth: "#2563EB",
+    orange: "#B45309",
+    ember: "#C2410C",
+    green: "#15803D",
+  },
 });
 
 export const DARK = deepFreeze<Palette>({
@@ -109,6 +126,19 @@ export const DARK = deepFreeze<Palette>({
     Sensors: { color: "#4FC3CC", tint: "#122E30" },
     Power: { color: "#5FCF8A", tint: "#15301F" },
     Helpers: { color: "#B9A6D9", tint: "#2A2438" },
+  },
+  // The same hues, bright: each ≥ 4.5:1 against the dark canvas (#12171c).
+  glow: {
+    teal: "#14B8A6",
+    sky: "#38BDF8",
+    violet: "#A78BFA",
+    amber: "#F59E0B",
+    pink: "#F472B6",
+    ice: "#BAE6FD",
+    bluetooth: "#3B82F6",
+    orange: "#FB923C",
+    ember: "#EF4444",
+    green: "#22C55E",
   },
 });
 

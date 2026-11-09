@@ -880,7 +880,7 @@ export function Diagram(props: DiagramProps) {
                 selected={selection?.kind === "part" && selection.id === p.id}
                 highlighted={hiParts.has(p.id)}
                 warning={warnParts.has(p.id)}
-                glow={ready.has(p.id) ? glowColor(p.type) : undefined}
+                glow={ready.has(p.id) ? glowColor(p.type, palette) : undefined}
                 usedPorts={usedPorts.get(p.id)}
                 lang={lang}
                 palette={palette}

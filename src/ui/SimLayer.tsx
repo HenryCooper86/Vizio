@@ -164,7 +164,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         if (!v || v.kind === "none") return null;
         const { width } = partBox(p);
         const bw = widthOf(v);
-        const color = glowColor(p.type);
+        const color = glowColor(p.type, C);
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - H / 2})`}>
             <rect x={-bw / 2} y={-H / 2 - 2} width={bw} height={H + 4} rx={6} fill={C.labelPill} stroke={color} strokeOpacity={0.6} strokeWidth={1} />

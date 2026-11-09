@@ -13,6 +13,7 @@ import { LangProvider } from "../i18n/LangProvider";
 import { CATALOG } from "../parts/catalog";
 import { Diagram } from "./Diagram";
 import { glowColor } from "./glow";
+import { DARK, LIGHT } from "./palette";
 import { KIND_LOOK } from "./partLook";
 
 function draw(design = obstacleCar(), lang: "en" | "zh" = "en", selection: Parameters<typeof Diagram>[0]["selection"] = null) {
@@ -45,6 +46,25 @@ describe("glowColor", () => {
     expect(glowColor("no-such-part")).toBe(KIND_LOOK.Helpers.color);
     expect(ids.has("hc-sr04")).toBe(true);
   });
+
+  it("is deep on the light canvas and bright on the dark one, each hue readable (≥ 3:1 light, ≥ 4.5:1 dark)", () => {
+    const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const lum = (h: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(h.slice(i, i + 2), 16) / 255));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string) => {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+      return (x + 0.05) / (y + 0.05);
+    };
+    for (const hue of Object.keys(LIGHT.glow) as (keyof typeof LIGHT.glow)[]) {
+      expect(contrast(LIGHT.glow[hue], LIGHT.canvas), `${hue} on light`).toBeGreaterThanOrEqual(3);
+      expect(contrast(DARK.glow[hue], DARK.canvas), `${hue} on dark`).toBeGreaterThanOrEqual(4.5);
+      expect(LIGHT.glow[hue]).not.toBe(DARK.glow[hue]);
+    }
+    expect(glowColor("hc-sr04", DARK)).toBe(DARK.glow.sky);
+    expect(glowColor("hc-sr04")).toBe(LIGHT.glow.sky);
+  });
 });
 
 describe("the glow on screen", () => {
@@ -58,7 +78,7 @@ describe("the glow on screen", () => {
       const glow = el.querySelector(".part-glow");
       if (ready.has(p.id)) {
         expect(glow).not.toBeNull();
-        expect(glow!.querySelector("rect")!.getAttribute("stroke")).toBe(glowColor(p.type));
+        expect(glow!.querySelector("rect")!.getAttribute("stroke")).toBe(glowColor(p.type, LIGHT));
         expect(glow!.getAttribute("pointer-events")).toBe("none");
       } else expect(glow).toBeNull();
     }

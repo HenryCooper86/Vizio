@@ -39,6 +39,19 @@ describe("light palette", () => {
         Power: { color: "#1E7F4A", tint: "#E3F4EA" },
         Helpers: { color: "#64538A", tint: "#EEEBF3" },
       },
+      // The ready glow (added after dark mode; screen only, so exports are unchanged).
+      glow: {
+        teal: "#0D9488",
+        sky: "#0284C7",
+        violet: "#7C3AED",
+        amber: "#A16207",
+        pink: "#DB2777",
+        ice: "#475569",
+        bluetooth: "#2563EB",
+        orange: "#B45309",
+        ember: "#C2410C",
+        green: "#15803D",
+      },
     };
     expect(LIGHT).toEqual(expected);
   });
