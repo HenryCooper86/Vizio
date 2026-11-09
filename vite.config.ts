@@ -18,6 +18,12 @@ export default defineConfig({
       },
     },
   ],
+  // The console's MicroPython worker (src/sim/mpy/worker.ts) is a module
+  // worker: the port's glue uses top-level await, which an iife can't hold.
+  worker: { format: "es" },
+  // Pre-bundled at dev start: found only when the worker first loads, it
+  // would otherwise make the dev server reload the page that opened it.
+  optimizeDeps: { include: ["@micropython/micropython-webassembly-pyscript/micropython.mjs"] },
   server: {
     port: 5173,
     strictPort: true,

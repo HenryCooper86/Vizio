@@ -739,3 +739,15 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .console-input input:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
 .console-hint { padding: 0 10px 8px; }
 @media (max-width: 759px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }
+/* The console's real MicroPython: the shell switch, the program editor and a traceback's lines. */
+.console-mode { display: flex; margin: 6px 10px 0; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; }
+.console-mode button { padding: 4px 10px; font: inherit; font-size: 0.82rem; border: 0; background: var(--panel); color: var(--text); cursor: pointer; }
+.console-mode button + button { border-left: 1px solid var(--line-strong); }
+.console-mode button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.console-mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.console-knobs-wait { padding: 4px 10px 0; }
+.console-program { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); max-height: 45%; min-height: 0; }
+.console-program textarea { flex: 1; min-height: 140px; resize: vertical; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; tab-size: 4; white-space: pre; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--text); }
+.console-program textarea:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
+.console-program-actions { display: flex; gap: 6px; }
+.console-line.console-err { color: var(--danger); }

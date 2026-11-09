@@ -181,6 +181,68 @@ test("the console simulates the example car's Uno: read, motor, watch; the diagr
   await expect(page.getByRole("button", { name: "Console" })).toBeFocused();
 });
 
+test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button, a program, Stop", async ({ page }) => {
+  // Nothing of MicroPython (its worker or its wasm) loads before the console asks for it.
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(0);
+  const pico = await partId(page, "pi-pico-2");
+  const btn = await partId(page, "push-button-6mm");
+  // Pins in view at the canvas's first scroll: GP16 and a GND on the board's right edge.
+  await dragPin(page, `${btn}:p3`, `${pico}:pin21`); // GP16
+  await expect(page.locator("[data-wire]")).toHaveCount(1);
+  await dragPin(page, `${btn}:p1`, `${pico}:pin23`); // GND
+  await expect(page.locator("[data-wire]")).toHaveCount(2);
+  expect(requests.filter((u) => /micropython|worker/i.test(u))).toEqual([]);
+
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel.getByRole("button", { name: "Real MicroPython" })).toHaveAttribute("aria-pressed", "true");
+  const log = panel.getByRole("log");
+  await expect(log).toContainText(/MicroPython v1\.\d+/, { timeout: 20_000 });
+  await expect(log).toContainText("Real MicroPython, running in your browser.");
+  expect(requests.some((u) => /micropython-[^/]*\.wasm/.test(u))).toBe(true);
+  const lastOut = () => log.locator(".console-out").last();
+  const input = panel.getByLabel("Console input");
+  await expect(input).not.toHaveAttribute("readonly");
+  await input.fill("print(1+1)");
+  await input.press("Enter");
+  await expect(log).toContainText(">>> print(1+1)");
+  await expect(lastOut()).toHaveText("2");
+
+  await panel.getByRole("button", { name: "Pressed" }).click();
+  await expect(input).not.toHaveAttribute("readonly");
+  await input.fill("Pin(16, Pin.IN, Pin.PULL_UP).value()");
+  await input.press("Enter");
+  await expect(log).toContainText(">>> Pin(16, Pin.IN, Pin.PULL_UP).value()");
+  await expect(lastOut()).toHaveText("0");
+
+  await panel.getByRole("button", { name: "Program" }).click();
+  const editor = panel.getByRole("textbox", { name: "Program" });
+  await expect(editor).toContainText("from machine import Pin");
+  await editor.fill("import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.1)\n");
+  const run = panel.getByRole("button", { name: "Run" });
+  await run.click();
+  await expect(lastOut()).toHaveText("tick 2");
+  await expect(run).toBeEnabled();
+
+  // Stop cuts a program that never ends; the board restarts and answers again.
+  await editor.fill("import time\nwhile True:\n    print('loop')\n    time.sleep(0.05)\n");
+  await run.click();
+  await expect(lastOut()).toHaveText("loop");
+  await panel.getByRole("button", { name: "Stop" }).click();
+  await expect(log).toContainText("Stopped. The board restarted.");
+  await expect(input).not.toHaveAttribute("readonly", { timeout: 20_000 });
+  await input.fill("print(6*7)");
+  await input.press("Enter");
+  await expect(lastOut()).toHaveText("42");
+});
+
 // The four tutorials chosen from Help's list. Each part is placed from the
 // library; each wire is a real pin drag. `ground` pairs read the ringed pin of
 // the board from the page, since any ground pin of the Uno will do.

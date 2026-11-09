@@ -11,6 +11,7 @@
     "smoke": "npm run build && playwright test"
   },
   "dependencies": {
+    "@micropython/micropython-webassembly-pyscript": "1.29.0-6",
     "lucide-react": "^1.54.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

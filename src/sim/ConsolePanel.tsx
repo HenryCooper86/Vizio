@@ -50,6 +50,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   const [draft, setDraft] = useState("");
   const [steps, setSteps] = useState(0); // history recall position
   const [showCode, setShowCode] = useState(false);
+  const [showProgram, setShowProgram] = useState(false);
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -81,7 +82,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
     e.stopPropagation();
   };
   const submit = () => {
-    if (!c.shell) return;
+    if (!c.shell || c.busy || c.loading) return;
     c.run(draft);
     setDraft("");
     setSteps(0);
@@ -95,6 +96,15 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
       setSteps(next);
       setDraft(text);
     }
+  };
+  // Tab in the program editor indents (four spaces), as a code editor does; Escape still closes the panel.
+  const onProgramKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== "Tab" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const t = e.currentTarget;
+    const { selectionStart: a, selectionEnd: b, value } = t;
+    c.setProgram(value.slice(0, a) + "    " + value.slice(b));
+    requestAnimationFrame(() => t.setSelectionRange(a + 4, a + 4));
   };
   const copyCode = async () => {
     if (!c.shell) return;
@@ -133,13 +143,23 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           {c.shell && (
             <>
               <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
-              <button type="button" className="icon-btn" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)}>{showCode ? m.hideCode : m.showCode}</button>
+              {c.mode === "real" ? (
+                <button type="button" className="icon-btn" aria-expanded={showProgram} onClick={() => setShowProgram((s) => !s)}>{m.program}</button>
+              ) : (
+                <button type="button" className="icon-btn" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)}>{showCode ? m.hideCode : m.showCode}</button>
+              )}
             </>
           )}
           <button type="button" className="icon-btn" aria-label={m.close} title={m.close} onClick={onClose}>×</button>
         </div>
       </header>
       <p className="assistant-note console-simulated">{m.simulated}</p>
+      {c.realCapable && (
+        <div className="console-mode" role="group" aria-label={m.modeLabel}>
+          <button type="button" aria-pressed={c.mode === "real"} onClick={() => c.setMode("real")}>{m.real}</button>
+          <button type="button" aria-pressed={c.mode === "scripted"} onClick={() => c.setMode("scripted")}>{m.scripted}</button>
+        </div>
+      )}
 
       {!c.boardId ? (
         <p className="console-empty">{m.noBoard}</p>
@@ -148,7 +168,27 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
       ) : (
         <>
           <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />
-          {showCode && (
+          {c.busy && c.board.devices.some((d) => d.device?.scene.length) && <p className="assistant-hint console-knobs-wait">{m.knobsWait}</p>}
+          {c.mode === "real" && showProgram && (
+            <div className="console-program">
+              <textarea
+                aria-label={m.program}
+                value={c.program}
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                autoComplete="off"
+                wrap="off"
+                onChange={(e) => c.setProgram(e.target.value)}
+                onKeyDown={onProgramKey}
+              />
+              <div className="console-program-actions">
+                <button type="button" className="icon-btn primary" disabled={c.busy || c.loading} onClick={c.runProgram}>{m.run}</button>
+                <button type="button" className="icon-btn danger" disabled={!c.busy} onClick={c.stopProgram}>{m.stop}</button>
+              </div>
+            </div>
+          )}
+          {c.mode === "scripted" && showCode && (
             <div className="console-code">
               <div className="console-code-head">
                 <span>{m.code(c.shell.codeFilename)}</span>
@@ -169,7 +209,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
               submit();
             }}
           >
-            <span className="console-prompt" aria-hidden="true">{c.shell.prompt}</span>
+            <span className="console-prompt" aria-hidden="true">{c.prompt}</span>
             <input
               ref={input}
               id={`${id}-in`}
@@ -180,13 +220,18 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
+              readOnly={c.busy || c.loading}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onInputKey}
             />
-            <button type="submit" className="icon-btn primary">{m.send}</button>
+            <button type="submit" className="icon-btn primary" disabled={c.busy || c.loading}>{m.send}</button>
+            {/* A line that never ends blocks the board as a program does: Stop is here too while the Program editor is closed. */}
+            {c.busy && !showProgram && (
+              <button type="button" className="icon-btn danger" onClick={c.stopProgram}>{m.stop}</button>
+            )}
             <button type="button" className="icon-btn" onClick={c.clear}>{m.clear}</button>
           </form>
-          <p id={`${id}-hint`} className="assistant-hint console-hint">{m.inputHint}</p>
+          <p id={`${id}-hint`} className="assistant-hint console-hint">{c.busy ? m.running : c.mode === "real" ? m.realHint : m.inputHint}</p>
         </>
       )}
     </section>

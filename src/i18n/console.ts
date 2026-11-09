@@ -44,6 +44,32 @@ export interface ConsoleMessages {
   restart: string;
   /** The hint under the input: history keys. */
   inputHint: string;
+
+  // ---- Real MicroPython (the Pico 2)
+  /** The switch between the real MicroPython and the scripted REPL. */
+  modeLabel: string;
+  real: string;
+  scripted: string;
+  /** The log's line while the real MicroPython loads. */
+  loading: string;
+  /** The real MicroPython couldn't start: the scripted REPL runs instead. */
+  realFailed: string;
+  /** Under the port's own banner. */
+  realNote: string;
+  realPreRan(filename: string): string;
+  realPreRunFailed(filename: string, error: string): string;
+  /** The hint under the input in the real REPL. */
+  realHint: string;
+  /** The hint under the input while a program or a line runs. */
+  running: string;
+  /** Under the device list while something runs: the knobs wait. */
+  knobsWait: string;
+  program: string;
+  run: string;
+  stop: string;
+  stopped: string;
+  /** Comments of the example program in the editor. */
+  example: { loop: string; count: string; oled: string };
 }
 
 const en: ConsoleMessages = {
@@ -75,6 +101,26 @@ const en: ConsoleMessages = {
   clear: "Clear",
   restart: "Restart",
   inputHint: "Enter runs a line. ↑ and ↓ recall earlier lines.",
+  modeLabel: "Python",
+  real: "Real MicroPython",
+  scripted: "Scripted",
+  loading: "Loading MicroPython (about 0.8 MB)…",
+  realFailed: "Real MicroPython couldn't start in this browser, so the scripted console runs instead.",
+  realNote: "Real MicroPython, running in your browser. The board's pins and the parts wired to them are simulated by Vizio.",
+  realPreRan: (filename) => `Ran ${filename} first, so its names are ready.`,
+  realPreRunFailed: (filename, error) => `${filename} stopped with an error before its names were ready: ${error}`,
+  realHint: "Enter runs a line. A line ending in : starts a block; an empty line ends it. ↑ and ↓ recall earlier lines.",
+  running: "Running. Stop ends it.",
+  knobsWait: "While something runs, changes here reach the board when it ends.",
+  program: "Program",
+  run: "Run",
+  stop: "Stop",
+  stopped: "Stopped. The board restarted.",
+  example: {
+    loop: "Example: print what the wired parts read, every 0.5 s. Stop ends it.",
+    count: "Example: count to 3, half a second apart.",
+    oled: "Show two lines on the display",
+  },
 };
 
 const zh: ConsoleMessages = {
@@ -106,6 +152,26 @@ const zh: ConsoleMessages = {
   clear: "清空",
   restart: "重新开始",
   inputHint: "按 Enter 运行一行。↑ 和 ↓ 调出之前输入的行。",
+  modeLabel: "Python",
+  real: "真实 MicroPython",
+  scripted: "脚本模拟",
+  loading: "正在加载 MicroPython（约 0.8 MB）…",
+  realFailed: "真实 MicroPython 无法在这个浏览器中启动，已改用脚本模拟控制台。",
+  realNote: "这是真实的 MicroPython，在你的浏览器中运行。主板的引脚和连接在上面的元件由 Vizio 模拟。",
+  realPreRan: (filename) => `已先运行 ${filename}，其中的名称可以直接使用。`,
+  realPreRunFailed: (filename, error) => `${filename} 运行出错，其中的名称未能全部定义：${error}`,
+  realHint: "按 Enter 运行一行。以 : 结尾的行开始一个代码块，空行结束它。↑ 和 ↓ 调出之前输入的行。",
+  running: "正在运行。按“停止”结束。",
+  knobsWait: "运行期间，这里的改动要等运行结束后才传到主板。",
+  program: "程序",
+  run: "运行",
+  stop: "停止",
+  stopped: "已停止。主板已复位。",
+  example: {
+    loop: "示例：每 0.5 秒打印一次已连接元件的读数。按“停止”结束。",
+    count: "示例：数到 3，每次间隔半秒。",
+    oled: "在显示屏上显示两行文字",
+  },
 };
 
 export const CONSOLE: Record<Lang, ConsoleMessages> = { en, zh };
