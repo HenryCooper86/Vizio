@@ -29,7 +29,9 @@ afterEach(() => {
   setWidth(realWidth);
 });
 
-const panel = (name = "Console") => screen.findByRole("region", { name });
+// The panel is a lazy chunk and its first simulation build runs on a cold
+// worker: on the CI runner that takes well over the default one second.
+const panel = (name = "Console") => screen.findByRole("region", { name }, { timeout: 15_000 });
 
 async function openCar(lang: "en" | "zh" = "en") {
   const d = obstacleCar(lang);
