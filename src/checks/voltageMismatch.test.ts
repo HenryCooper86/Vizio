@@ -684,6 +684,23 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     );
   });
 
+  it("a shifter channel sending to two levels gets per-signal copy, no channel named", () => {
+    const { b, esp, ls } = overShifter();
+    const mod = b.add("rdk-x3-module", { io: "1.8" });
+    b.wire([esp, "gpio18"], [ls, "hv1"]);
+    b.wire([mod, "pin11"], [ls, "hv1"]);
+    const fixes = overFixes(b.design);
+    expect(fixes.length).toBeGreaterThan(0);
+    for (const f of fixes) {
+      expect(f).not.toMatch(/\b([LH]V\d) → \1(?!\d)/);
+      expect(f).not.toContain("HV1 →");
+      expect(f).not.toContain("HV1 → HV");
+    }
+    expect(ofRule(b.design).map((w) => w.fix)).toContain(
+      "Put the Logic level shifter (4-channel) between them, one channel per signal: the sending pin → HV and the receiving pin → LV, with HV on 5 V and LV on 1.8 V.",
+    );
+  });
+
   it("names a free channel when channel 1 is wired: Uno D3 into IO19 beside a working HV1/LV1", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

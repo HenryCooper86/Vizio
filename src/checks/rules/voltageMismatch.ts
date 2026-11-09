@@ -178,6 +178,16 @@ function shifterFix(
     const lv = levelOf(p);
     groups.set(lv, [...(groups.get(lv) ?? []), p]);
   }
+  const shifted = src.pin.def.kind === "shifted";
+  // A shifter channel as the sender is never named, whatever the levels
+  // ("HV1 → HV"). Victims at several levels: LV on the lowest, which every
+  // pin can take.
+  if (shifted && groups.size > 1) {
+    const known = [...groups.keys()].filter((l): l is number => l !== undefined);
+    const lowest =
+      groups.has(undefined) || !known.length ? undefined : Math.min(...known);
+    return msgs(ctx).downPerSignal(catalogName(SHIFTER), src.volts, lowest);
+  }
   if (groups.size > 1) return perLevelFix(ctx, src, groups);
   const lv = levelOf(victims[0]);
   const from = src.pin.def.label;
@@ -187,7 +197,7 @@ function shifterFix(
   // A shifter channel sending the signal itself: naming it would wire a pin
   // to itself ("HV1 → HV1"). Move the receivers to the channel's other side
   // when that is free, otherwise the form that names no pins.
-  if (src.pin.def.kind === "shifted") {
+  if (shifted) {
     const move = lv === undefined ? undefined : moveDownFix(ctx, netOfPin, src, victims, lv);
     return move ?? m.downPerSignal(shifter, src.volts, lv);
   }
