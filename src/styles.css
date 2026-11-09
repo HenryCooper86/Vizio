@@ -171,10 +171,11 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
    The steps below still decide what is shown: Designs and Share go icon-only (they carry
    an aria-label and a tooltip) and, lower still, the brand gives way too. The name's
    widths are its preferred widths at each step, leaving room for the theme button.
-   A shared link's read-only note gives way too, with an ellipsis, down to 64 px, which
-   still shows "Not saved" (about 52 px of text at 12 px); at 760 px it keeps about
-   80 px, and the floor leaves room for wider fonts. Its full words stay in its text
-   (read by screen readers) and in its title (the tooltip and its accessible name).
+   A shared link's read-only note gives way too, with an ellipsis, and has no floor: it
+   gives way before any button does. At 760 px it keeps about 80 px ("Not saved — …")
+   in the fonts tested; a much wider font (a minimum font size, text-only zoom) eats
+   into the note, never into Export. Its full words stay in its text (read by screen
+   readers) and in its title (the tooltip and its accessible name).
    A conflict notice needs its own row, and a save error's note is long (the maker
    must read all of it and still reach Export), so each keeps the bar wrapping. */
 @media (min-width: 760px) {
@@ -186,7 +187,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
     flex-shrink: 1; min-width: 72px; text-overflow: ellipsis;
   }
   .topbar:not(:has(> .conflict-actions, > .save-error)) > .save-readonly {
-    display: block; flex-shrink: 1; min-width: 64px;
+    display: block; flex-shrink: 1; min-width: 0;
     overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   }
 }

@@ -174,7 +174,7 @@ for (const width of [760, 960, 1119]) {
   });
 }
 
-for (const width of [760, 960, 1120, 1300]) {
+for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) {
   test(`a shared link's top bar stays one row at ${width} px in Chinese`, async ({ page }) => {
     const shared = await openShared(page, "分享");
     await expectReadOnlyBarOneRow(shared, width, "未保存——请保存为你自己的副本来保留它。");

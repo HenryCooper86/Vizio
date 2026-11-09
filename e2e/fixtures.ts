@@ -126,6 +126,8 @@ export async function expectReadOnlyBarOneRow(page: Page, width: number, reason:
   await expect(note).toHaveAttribute("title", reason);
   expect(await note.textContent(), `${at}: the note's text stays whole`).toBe(reason);
   const box = (await note.boundingBox())!;
+  // The CSS sets no floor (the note gives way before any button); in the fonts
+  // tested it still keeps "Not saved" and more (about 52 px of text at 12 px).
   expect(box.width, `${at}: a few words of the note show`).toBeGreaterThanOrEqual(64);
   expect(box.x + box.width, `${at}: the note on screen`).toBeLessThanOrEqual(width);
 }

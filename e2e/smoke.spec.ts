@@ -351,7 +351,7 @@ test("the top bar stays one row with nothing cut off in the fallback font", asyn
 
 const READ_ONLY = "Not saved — make your own copy to keep it.";
 
-for (const width of [760, 960, 1120, 1300]) {
+for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) {
   test(`a shared link's top bar stays one row at ${width} px, the note cut short but whole for screen readers`, async ({ page }) => {
     const shared = await openShared(page, "Share");
     await expectReadOnlyBarOneRow(shared, width, READ_ONLY);
@@ -361,7 +361,7 @@ for (const width of [760, 960, 1120, 1300]) {
 test("a shared link's top bar stays one row in the fallback font", async ({ page }) => {
   await page.context().route("https://fonts.googleapis.com/**", (r) => r.fulfill({ status: 200, contentType: "text/css", body: "" }));
   const shared = await openShared(page, "Share");
-  for (const width of [760, 960, 1120, 1300]) await expectReadOnlyBarOneRow(shared, width, READ_ONLY);
+  for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) await expectReadOnlyBarOneRow(shared, width, READ_ONLY);
 });
 
 test("a save error at 960 px gets its own row: all of it readable, Export in view", async ({ page }) => {
