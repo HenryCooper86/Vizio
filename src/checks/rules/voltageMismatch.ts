@@ -7,7 +7,9 @@
 // Then the other way: a net's one driver whose high is below the lowest level
 // an input reads as high (its `minHigh`), such as a 3.3 V board into an A4988
 // with VDD on 5 V (0.7 × VDD = 3.5 V). One warning per net: a net the
-// too-high branch already warns about gets nothing more.
+// too-high branch already warns about gets nothing more. There a level
+// shifter channel with nothing driving its far side isn't a driver: it only
+// passes the level through.
 
 import { pick } from "../../i18n/lang";
 import { voltageMismatchMessages } from "../../i18n/checks/voltageMismatch";
@@ -105,6 +107,32 @@ function driversOf(ctx: RuleContext, net: Net): NetPin[] {
       pulled
     );
   });
+}
+
+/** A shifter channel's other side: HV1 for LV1, LV1 for HV1. */
+function farSide(np: NetPin): string | undefined {
+  if (np.partType !== SHIFTER) return undefined;
+  const m = /^(lv|hv)(\d+)$/.exec(np.def.id);
+  return m ? `${m[1] === "lv" ? "hv" : "lv"}${m[2]}` : undefined;
+}
+
+/**
+ * A shifter channel whose far side has no output, io or shifted pin of its
+ * own, whether or not an input is there: it only passes a level through, so
+ * it isn't a source. Only the too-low branch asks; the over-voltage branch
+ * still counts the channel (an ESP32 pin on a lone HV1 gets 5 V).
+ */
+function passesThrough(netOfPin: Map<string, Net>, np: NetPin): boolean {
+  const far = farSide(np);
+  if (np.def.kind !== "shifted" || !far) return false;
+  const farKey = pinKey({ part: np.ref.part, pin: far });
+  const channel = new Set([pinKey(np.ref), farKey]);
+  const net = netOfPin.get(farKey);
+  return !net?.pins.some(
+    (p) =>
+      !channel.has(pinKey(p.ref)) &&
+      (p.def.kind === "output" || p.def.kind === "io" || p.def.kind === "shifted"),
+  );
 }
 
 function sourcesOf(
@@ -440,6 +468,10 @@ function shifterUpFix(ctx: RuleContext, nets: LowNet[], lv: number): string {
   const all = nets.flatMap((n) => n.victims);
   const levels = new Set(all.map((v) => v.level));
   const hv = levels.size === 1 ? all[0].level : undefined;
+  // A shifter channel sending the signal itself: naming it would wire a pin
+  // to itself ("LV1 → LV1"), so the form that names no pins.
+  if (nets.some((n) => n.src.pin.def.kind === "shifted"))
+    return m.upPerSignal(shifter, lv, hv);
   if (nets.length > 1) {
     const pairs = nets.map((n) => ({ from: n.src.pin.def.label, to: n.victims[0].pin.def.label }));
     const named =
@@ -464,15 +496,62 @@ function shifterUpFix(ctx: RuleContext, nets: LowNet[], lv: number): string {
   return m.upPerPin(shifter, shown(from), lv, hv);
 }
 
+/**
+ * Inputs on a shifter's LV channels whose HV pins are unwired: the driver
+ * stays on LV and the inputs move to HV ("Move A4988 stepper driver's STEP
+ * from LV1 to HV1, with HV on 5 V"). Only when every signal has one such
+ * channel, the inputs share one level, and the English fits 160 characters.
+ */
+function moveFix(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  victim: string,
+  nets: LowNet[],
+): string | undefined {
+  const moves: { pins: string[]; from: string; to: string }[] = [];
+  for (const n of nets) {
+    const lvs = n.net.pins.filter((p) => {
+      const far = farSide(p);
+      return (
+        p.def.group === "lv" &&
+        far !== undefined &&
+        !netOfPin.has(pinKey({ part: p.ref.part, pin: far }))
+      );
+    });
+    if (lvs.length !== 1) return undefined;
+    const far = farSide(lvs[0])!;
+    const to = pinsOfPart(ctx, lvs[0].ref.part).find((p) => p.id === far);
+    if (!to) return undefined;
+    moves.push({
+      pins: n.victims.map((v) => v.pin.def.label),
+      from: lvs[0].def.label,
+      to: to.label,
+    });
+  }
+  const all = nets.flatMap((n) => n.victims);
+  if (new Set(all.map((v) => v.level)).size !== 1) return undefined;
+  const hv = all[0].level;
+  const text = (c: RuleContext) => {
+    const shown = (label: string) => pinLabel(c, label);
+    return pick(voltageMismatchMessages, c.lang).upMove(
+      partName(c, victim),
+      moves.map((x) => ({ pins: x.pins.map(shown), from: shown(x.from), to: shown(x.to) })),
+      hv,
+    );
+  };
+  return text(inEnglish(ctx)).length <= 160 ? text(ctx) : undefined;
+}
+
 /** The net's one driver sends a high too low for an input to read as high. */
 function tooLow(
   ctx: RuleContext,
   netOfPin: Map<string, Net>,
   net: Net,
 ): LowNet | undefined {
-  // Two or more drivers: their levels fight, and outputs-fighting (rule 6)
-  // is about that.
-  const drivers = driversOf(ctx, net);
+  // Two or more drivers: which one sets the level isn't known, so the net
+  // stays quiet. A shifter channel with nothing driving its far side only
+  // passes the level through, so it isn't one of them.
+  const drivers = driversOf(ctx, net).filter((np) => !passesThrough(netOfPin, np));
   if (drivers.length !== 1) return undefined;
   const src = signalLevel(ctx, netOfPin, drivers[0], -Infinity);
   if (!src) return undefined;
@@ -485,7 +564,11 @@ function tooLow(
  * warning: an A4988 with VDD on 5 V is one wrong supply wire, however many
  * of its inputs a 3.3 V board drives.
  */
-function lowWarning(ctx: RuleContext, g: LowGroup): Warning {
+function lowWarning(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  g: LowGroup,
+): Warning {
   const order = pinsOfPart(ctx, g.victim).map((p) => p.id);
   const at = (v: LowVictim) => order.indexOf(v.pin.def.id);
   const nets = g.nets
@@ -533,7 +616,10 @@ function lowWarning(ctx: RuleContext, g: LowGroup): Warning {
     severity: "problem",
     what: what(ctx, listed ? labels(ctx) : victims.length),
     why: msgs(ctx).lowWhy(estimate, [partName(ctx, g.victim)]),
-    fix: powerPinFix(ctx, g.driver, low, victims) ?? shifterUpFix(ctx, nets, top),
+    fix:
+      powerPinFix(ctx, g.driver, low, victims) ??
+      moveFix(ctx, netOfPin, g.victim, nets) ??
+      shifterUpFix(ctx, nets, top),
     parts: [g.driver, g.victim],
     wires: [...new Set(nets.flatMap((n) => [...n.net.wireIds]))],
     estimate,
@@ -566,6 +652,6 @@ export const voltageMismatch: Rule = (ctx) => {
       groups.set(key, g);
     }
   }
-  for (const g of groups.values()) out.push(lowWarning(ctx, g));
+  for (const g of groups.values()) out.push(lowWarning(ctx, netOfPin, g));
   return out;
 };

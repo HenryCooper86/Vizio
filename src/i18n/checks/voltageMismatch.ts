@@ -54,6 +54,8 @@ export interface VoltageMismatchMessages {
   upPairs(shifter: string, pairs: { from: string; to: string }[], lv: number, hv: number): string;
   /** The same, too many to name. */
   upPerSignal(shifter: string, lv: number, hv: number | undefined): string;
+  /** Inputs already on the shifter's LV channels, their HV pins free: move each to its HV pin. */
+  upMove(part: string, moves: { pins: string[]; from: string; to: string }[], hv: number): string;
 }
 
 const levelText = (lv: number | undefined) =>
@@ -152,6 +154,8 @@ const en: VoltageMismatchMessages = {
     `${shifterHead(shifter)}: ${pairs.map((p, i) => `${p.from} → LV${i + 1}, HV${i + 1} → ${p.to}`).join("; ")}, ${upRails(lv, hv)}.`,
   upPerSignal: (shifter, lv, hv) =>
     `${shifterHead(shifter)}, one channel per signal: the sending pin → LV and HV → its input, ${upRails(lv, hv)}.`,
+  upMove: (part, moves, hv) =>
+    `Move ${owner(part)} ${joinList(moves.map((m) => `${joinList(m.pins)} from ${m.from} to ${m.to}`))}, with HV on ${volts(hv)} V.`,
 };
 
 const zhLevel = (lv: number | undefined) => (lv === undefined ? "较低的电源" : `${volts(lv)} V`);
@@ -226,6 +230,8 @@ const zh: VoltageMismatchMessages = {
     cn`在它们之间加上${shifter}：${pairs.map((p, i) => `${p.from} → LV${i + 1}，HV${i + 1} → ${p.to}`).join("；")}，${zhUpRails(lv, hv)}。`,
   upPerSignal: (shifter, lv, hv) =>
     cn`在它们之间加上${shifter}，每路信号用一个通道：发出信号的引脚 → LV，HV → 它所接的输入引脚，${zhUpRails(lv, hv)}。`,
+  upMove: (part, moves, hv) =>
+    cn`把${part}的${moves.map((m) => cn`${zhs.list(m.pins)}从${m.from}改接到${m.to}`).join("、")}，HV 接 ${volts(hv)} V。`,
 };
 
 export const voltageMismatchMessages: Record<Lang, VoltageMismatchMessages> = { en, zh };

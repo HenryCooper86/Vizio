@@ -119,6 +119,10 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
   upPerPin: [[SHIFTER, "IO18", 3.3, 5], [SHIFTER, "IO18", 3.3, undefined]],
   upPairs: [[SHIFTER, [{ from: "IO18", to: "STEP" }, { from: "IO19", to: "DIR" }], 3.3, 5]],
   upPerSignal: [[SHIFTER, 3.3, 5], [SHIFTER, 1.8, undefined]],
+  upMove: [
+    ["A4988 stepper driver", [{ pins: ["STEP"], from: "LV1", to: "HV1" }], 5],
+    ["A4988 stepper driver", [{ pins: ["STEP", "DIR"], from: "LV1", to: "HV1" }, { pins: ["EN"], from: "LV2", to: "HV2" }], 5],
+  ],
 };
 
 const wrongPlaceCases: Cases<typeof powerWrongPlaceMessages.zh> = {

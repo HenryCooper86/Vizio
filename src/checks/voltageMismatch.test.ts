@@ -363,3 +363,274 @@ describe("voltage-mismatch: too low gives way to too high", () => {
     expect(ws[0].what).toContain("sends 2.5 V into");
   });
 });
+
+// R89 overturned: a level shifter channel whose far side (HV1 for LV1, and
+// the other way round) has no output, io or shifted pin of its own only
+// passes a level through, so the too-low branch doesn't count it as a
+// driver. The over-voltage branch still does.
+describe("voltage-mismatch: a level shifter channel with nothing on its far side", () => {
+  afterEach(() => setTestParts(null));
+
+  // A 3.3 V board with only a 5 V supply pin: no pin fits an A4988's VDD
+  // (0.7 × 5 V = 3.5 V is above its 3.3 V high), so the shifter fix is used.
+  const BOARD_5V: PartDef = {
+    id: "test-5v-only-board",
+    name: "Test board",
+    category: "Boards",
+    description: "Test fixture.",
+    keywords: [],
+    priceUsd: 0,
+    sources: [SRC],
+    alwaysPowered: true,
+    pins: [
+      {
+        id: "v5",
+        label: "5V",
+        kind: "power-out",
+        group: "header",
+        side: "left",
+        volts: { value: 5, source: SRC },
+        maxCurrentMa: { value: 500, source: SRC },
+      },
+      { id: "gnd", label: "GND", kind: "ground", group: "header", side: "left" },
+      { id: "io1", label: "IO1", kind: "io", group: "header", side: "left", logic: { value: 3.3, source: SRC } },
+      { id: "io2", label: "IO2", kind: "io", group: "header", side: "left", logic: { value: 3.3, source: SRC } },
+    ],
+  };
+
+  /** The ESP32, an A4988 with VDD on 5V, and a shifter with LV on 3V3 and HV on `hv` (5V). */
+  function espShifter(hv = "5v") {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const drv = b.add("a4988");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([drv, "vdd"], [esp, "5v"]);
+    b.wire([drv, "gnd2"], [esp, "gnd1"]);
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "hv"], [esp, hv]);
+    b.wire([ls, "gnd2"], [esp, "gnd2"]);
+    return { b, esp, drv, ls };
+  }
+
+  /** The test board, an A4988 with VDD on its 5V, and a shifter with HV on 5V. */
+  function boardShifter() {
+    setTestParts([BOARD_5V]);
+    const b = builder();
+    const board = b.add("test-5v-only-board");
+    const drv = b.add("a4988");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([drv, "vdd"], [board, "v5"]);
+    b.wire([drv, "gnd2"], [board, "gnd"]);
+    b.wire([ls, "hv"], [board, "v5"]);
+    b.wire([ls, "gnd1"], [board, "gnd"]);
+    return { b, board, drv, ls };
+  }
+
+  /** Every too-low fix of the design, in both languages. */
+  const lowFixes = (d: Design) =>
+    (["en", "zh"] as const).flatMap((lang) =>
+      runChecks(d, lang)
+        .filter((w) => w.rule === "voltage-mismatch" && w.id.split(/[:,]/).includes("low"))
+        .map((w) => w.fix),
+    );
+  const SELF = /\b([LH]V\d) → \1(?!\d)/;
+
+  it("fires for an ESP32 into LV1 with LV1 on an A4988's STEP (HV1 unwired); the power-pin fix wins", () => {
+    const { b, esp, drv, ls } = espShifter();
+    const w1 = b.wire([esp, "gpio18"], [ls, "lv1"]);
+    const w2 = b.wire([ls, "lv1"], [drv, "step"]);
+    expect(problems(b.design)).toEqual(["voltage-mismatch"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    const [v] = ws;
+    expect(v.what).toBe(
+      "ESP32 DevKitC's IO18 sends a 3.3 V high into A4988 stepper driver's STEP, which needs at least 3.5 V to read it as high.",
+    );
+    expect(v.fix).toBe(
+      "Wire A4988 stepper driver's VDD to ESP32 DevKitC's 3V3 instead (it takes 3–5.5 V).",
+    );
+    expect(v.parts).toEqual([esp, drv]);
+    expect([...v.wires].sort()).toEqual([w1, w2].sort());
+    expect(v.id).toBe(
+      warningId("voltage-mismatch", [
+        esp,
+        drv,
+        "low",
+        pinKey({ part: esp, pin: "gpio18" }),
+        pinKey({ part: drv, pin: "step" }),
+      ]),
+    );
+  });
+
+  it("moves the input from LV1 to HV1 when no power pin fits", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "lv1"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].what).toBe(
+      "Test board's IO1 sends a 3.3 V high into A4988 stepper driver's STEP, which needs at least 3.5 V to read it as high.",
+    );
+    expect(ws[0].fix).toBe("Move A4988 stepper driver's STEP from LV1 to HV1, with HV on 5 V.");
+    const [zh] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch");
+    expect(zh.fix).toBe("把 A4988 stepper driver 的 STEP 从 LV1 改接到 HV1，HV 接 5 V。");
+  });
+
+  it("moves two inputs on one channel together", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "lv1"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "lv1"], [drv, "dir"]);
+    const [v] = ofRule(b.design);
+    expect(v.fix).toBe("Move A4988 stepper driver's STEP and DIR from LV1 to HV1, with HV on 5 V.");
+  });
+
+  it("moves each input to its own channel's HV pin", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "lv1"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([board, "io2"], [ls, "lv2"]);
+    b.wire([ls, "lv2"], [drv, "dir"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].fix).toBe(
+      "Move A4988 stepper driver's STEP from LV1 to HV1 and DIR from LV2 to HV2, with HV on 5 V.",
+    );
+    const [zh] = runChecks(b.design, "zh").filter((w) => w.rule === "voltage-mismatch");
+    expect(zh.fix).toBe(
+      "把 A4988 stepper driver 的 STEP 从 LV1 改接到 HV1、DIR 从 LV2 改接到 HV2，HV 接 5 V。",
+    );
+  });
+
+  it("keeps the shifter copy when HV1 is wired to a pin that doesn't drive it", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "lv1"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    b.wire([ls, "hv1"], [drv, "dir"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV1 and HV1 → STEP, with LV on 3.3 V and HV on 5 V.",
+    );
+  });
+
+  it("keeps the shifter copy for an HV channel a 3.3 V pin drives directly", () => {
+    const { b, board, drv, ls } = boardShifter();
+    b.wire([board, "io1"], [ls, "hv1"]);
+    b.wire([ls, "hv1"], [drv, "step"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0].fix).toBe(
+      "Put the Logic level shifter (4-channel) between them: IO1 → LV1 and HV1 → STEP, with LV on 3.3 V and HV on 5 V.",
+    );
+  });
+
+  /** An Uno's D2 on HV1, and LV1 on an A4988's STEP with VDD on 5V: LV1 drives it at 3.3 V. */
+  function unoFarSide() {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const drv = b.add("a4988");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([drv, "vdd"], [uno, "5v"]);
+    b.wire([drv, "gnd2"], [uno, "gnd1"]);
+    b.wire([ls, "lv"], [uno, "3v3"]);
+    b.wire([ls, "hv"], [uno, "5v"]);
+    b.wire([ls, "gnd2"], [uno, "gnd2"]);
+    b.wire([uno, "d2"], [ls, "hv1"]);
+    const w = b.wire([ls, "lv1"], [drv, "step"]);
+    return { b, uno, drv, ls, w };
+  }
+
+  it("still warns when the far side has a driver: the Uno's D2 on HV1, LV1 on STEP", () => {
+    const { b, drv, ls, w } = unoFarSide();
+    expect(problems(b.design)).toEqual(["voltage-mismatch"]);
+    const [v] = ofRule(b.design);
+    expect(v.id).toBe(
+      warningId("voltage-mismatch", [
+        ls,
+        drv,
+        "low",
+        pinKey({ part: ls, pin: "lv1" }),
+        pinKey({ part: drv, pin: "step" }),
+      ]),
+    );
+    expect(v.what).toBe(
+      "Logic level shifter (4-channel)'s LV1 sends a 3.3 V high into A4988 stepper driver's STEP, which needs at least 3.5 V to read it as high.",
+    );
+    expect(v.why).toBe(
+      "Below that, a high can read either way, so A4988 stepper driver can miss signals or act on them at random.",
+    );
+    expect(v.parts).toEqual([ls, drv]);
+    expect(v.wires).toEqual([w]);
+    // The sending pin is the channel itself, so the fix names no pins: never "LV1 → LV1".
+    expect(v.fix).toBe(
+      "Put the Logic level shifter (4-channel) between them, one channel per signal: the sending pin → LV and HV → its input, with LV on 3.3 V and HV on 5 V.",
+    );
+  });
+
+  it("counts an io pin on the far side as its driver, with no input on that net", () => {
+    const { b, esp, drv, ls } = espShifter();
+    const uno = b.add("arduino-uno-r3");
+    b.wire([uno, "gnd1"], [esp, "gnd3"]);
+    b.wire([uno, "d2"], [ls, "hv1"]);
+    b.wire([esp, "gpio18"], [ls, "lv1"]);
+    b.wire([ls, "lv1"], [drv, "step"]);
+    // Two drivers on LV1's net (IO18 and LV1 itself): quiet, as before.
+    expect(ofRule(b.design)).toEqual([]);
+  });
+
+  it("leaves the over-voltage branch as it was: an ESP32 pin on a lone HV1", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const ls = b.add("level-shifter-bss138");
+    b.wire([ls, "lv"], [esp, "3v3"]);
+    b.wire([ls, "hv"], [esp, "5v"]);
+    b.wire([ls, "gnd2"], [esp, "gnd2"]);
+    const w = b.wire([esp, "gpio18"], [ls, "hv1"]);
+    expect(problems(b.design)).toEqual(["voltage-mismatch"]);
+    const ws = ofRule(b.design);
+    expect(ws).toHaveLength(1);
+    expect(ws[0]).toEqual({
+      id: warningId("voltage-mismatch", [
+        pinKey({ part: ls, pin: "hv1" }),
+        pinKey({ part: esp, pin: "gpio18" }),
+      ]),
+      rule: "voltage-mismatch",
+      severity: "problem",
+      what: "Logic level shifter (4-channel)'s HV1 sends 5 V into ESP32 DevKitC's IO18, which can't take 5 V.",
+      why: "Too much voltage can permanently damage IO18, or the whole ESP32 DevKitC.",
+      fix: "Put the Logic level shifter (4-channel) between them: HV1 → HV1 and LV1 → IO18, with HV on 5 V and LV on 3.3 V.",
+      parts: [ls, esp],
+      wires: [w],
+      estimate: false,
+    });
+  });
+
+  it("never wires a pin to itself in a too-low fix, in either language", () => {
+    const designs: Design[] = [unoFarSide().b.design];
+    {
+      const { b, esp, drv, ls } = espShifter();
+      b.wire([esp, "gpio18"], [ls, "lv1"]);
+      b.wire([ls, "lv1"], [drv, "step"]);
+      designs.push(b.design);
+    }
+    for (const side of ["lv1", "hv1"]) {
+      const { b, board, drv, ls } = boardShifter();
+      b.wire([board, "io1"], [ls, side]);
+      b.wire([ls, side], [drv, "step"]);
+      designs.push(b.design);
+    }
+    {
+      // HV on 3V3 lifts nothing: HV1 sends 3.3 V into STEP, with IO18 on LV1.
+      const { b, esp, drv, ls } = espShifter("3v3");
+      b.wire([esp, "gpio18"], [ls, "lv1"]);
+      b.wire([ls, "hv1"], [drv, "step"]);
+      designs.push(b.design);
+    }
+    for (const d of designs) {
+      const fixes = lowFixes(d);
+      expect(fixes.length).toBeGreaterThan(0);
+      for (const fix of fixes) expect(fix, fix).not.toMatch(SELF);
+    }
+  });
+});
