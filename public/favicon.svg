@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <!-- The top bar's pin dot (.brand::before in src/styles.css): a ring in the
+       accent with a dot inside. The dark-theme accent takes over on a dark tab
+       bar, so the ring stays visible there too. -->
+  <style>
+    .mark { fill: #4a3fbf; }
+    @media (prefers-color-scheme: dark) { .mark { fill: #a39bf2; } }
+  </style>
+  <path class="mark" fill-rule="evenodd" d="M16 2a14 14 0 1 1 0 28 14 14 0 0 1 0-28Zm0 5a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z"/>
+  <circle class="mark" cx="16" cy="16" r="5"/>
+</svg>

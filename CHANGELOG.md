@@ -23,6 +23,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A site icon: the top bar's pin-dot mark as the browser tab's favicon (it follows the system theme), with a home-screen icon and web manifest for phones.
 - A problem warning when pressing a button or switching a relay puts a supply above the pin's limit onto a board pin, such as a Pico 2 pin to VBUS, a Pi 5 or ESP32 pin to 5V, or an Uno pin to a 7.4 V battery. The fix wires the switch to GND instead and turns on the pin's pull-up. Pin setup code gives the same advice for such a pin instead of suggesting a pull-down.
 - A to-finish note when a level shifter channel feeds an input but nothing drives it, such as LV1 wired to an A4988 STEP with nothing on HV1.
 - A to-finish note when a button or relay joins an Uno, Nano or Pico 2 pin to a supply: those pins have a pull-up but no usable pull-down (the Pico 2's is unreliable on some chips, RP2350 erratum E9), so the pin reads random values while the button is up. The fix wires the button to GND with the pull-up on, or adds a resistor to GND (8.2 kΩ or less on the Pico 2).

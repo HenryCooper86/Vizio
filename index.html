@@ -6,6 +6,13 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#1b2229" media="(prefers-color-scheme: dark)" />
+    <!-- The pin-dot mark from the top bar (public/): the SVG follows the system
+         theme, the .ico is for browsers that ask for /favicon.ico, the touch icon
+         and manifest are for home screens. -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <!-- First paint: a remembered Light or Dark is set before the stylesheet loads.
          Match system needs no script (styles.css reads prefers-color-scheme).
          If a Content-Security-Policy is ever added, this script needs its hash (ops/README.md). -->
