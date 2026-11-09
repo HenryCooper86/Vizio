@@ -502,18 +502,18 @@ for (const width of [760, 960, 1119]) {
 test("the site icon is served in every form the head links", async ({ page, request }) => {
   await page.goto("/");
   const links = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"]').evaluateAll((els) => els.map((e) => e.getAttribute("href") ?? ""));
-  expect(links).toEqual(["/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/site.webmanifest"]);
+  expect(links).toEqual(["/favicon.ico", "/favicon.svg", "/apple-touch-icon.png", "/manifest.json"]);
   const types: Record<string, string> = {
     "/favicon.ico": "image/",
     "/favicon.svg": "image/svg+xml",
     "/apple-touch-icon.png": "image/png",
-    "/site.webmanifest": "application/manifest+json",
+    "/manifest.json": "application/json",
   };
   for (const [href, type] of Object.entries(types)) {
     const r = await request.get(href);
     expect(r.status(), href).toBe(200);
     expect(r.headers()["content-type"], href).toContain(type);
   }
-  const manifest = await (await request.get("/site.webmanifest")).json();
+  const manifest = await (await request.get("/manifest.json")).json();
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status(), icon.src).toBe(200);
 });
