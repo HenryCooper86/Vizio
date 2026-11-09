@@ -22,6 +22,9 @@ The backlog round (2026-11-09, rulings R93 and R94, amendments to R74, R89 and R
    (a Pico GP pin to VBUS, a Pi 5 GPIO to 5V) raises nothing. It is an
    over-voltage through a switch. The pin setup export still suggests a
    pull-down for a Pico switch to VBUS.
+   The new to-finish note's "why" for that case says the pin reads random
+   values but does not warn that pressing puts the higher supply on the pin;
+   its fix (button to GND) does resolve it.
 4. **The over-voltage fix can print "HV1 → HV1"** for an ESP32 pin on a lone
    HV1 ("Put the Logic level shifter (4-channel) between them: HV1 → HV1 and
    LV1 → IO18, …"). The round froze that branch.

@@ -7,7 +7,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 ### Changed
 
 - Pull-up advice is worded for each board: INPUT_PULLUP on Arduino boards, `Pin.PULL_UP` on the Pico 2, gpiozero's Button on the Pi 5, and a 10 kΩ resistor to the pin's own level on RDK boards, whose internal pulls are undocumented. Pin setup code now says "8.2 kΩ or less" for a Pico 2 pull-down resistor instead of 10 kΩ.
-- Level shifter: an ESP32 pin into a shifter's LV1 that also feeds an A4988 STEP with VDD on 5V now gets the too-low warning, with "Move STEP from LV1 to HV1, with HV on 5 V" as the fix. Fixes no longer name a channel that is already wired or print a pin to itself, and a shifter channel with nothing driving it no longer raises a warning.
+- Level shifter: an ESP32 pin into a shifter's LV1 that also feeds an A4988 STEP with VDD on 5V now gets the too-low warning. Its fix is to wire the A4988's VDD to the ESP32's 3V3 when a fitting power pin exists; "Move STEP from LV1 to HV1, with HV on 5 V" appears only when no board power pin fits, or when the board drives the shifter's HV side (an Uno's D2 on HV1, LV1 on STEP). Fixes no longer name a channel that is already wired or print a pin to itself, and a shifter channel with nothing driving it no longer raises a warning.
 - A shared link's top bar now stays on one row from 760 px: the read-only note shrinks with an ellipsis before any button is cut off, and its full text is in its tooltip.
 - Dark mode: brighter reserved pin labels and a clearer board band on the diagram.
 - Chinese wording fixes from the review: 复位 for reset, 条 as the measure word for 导线, 删除 for removing a wire, and the other suggested changes. Applied without a native-speaker review.
