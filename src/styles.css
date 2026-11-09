@@ -620,6 +620,20 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .wire-flow-arrow { display: inline; }
 }
 
+/* The console's device badges: a horn or rotor turns to its angle, a wheel spins at its speed,
+   a LiDAR sweeps, sonar rings ripple on each ping. Final states only with reduced motion. */
+.sim-turn { transition: transform 0.4s ease-in-out, y 0.15s, fill 0.15s, height 0.3s; }
+.sim-spin { animation: sim-spin 1.6s linear infinite; }
+@keyframes sim-spin { to { transform: rotate(360deg); } }
+.sim-sweep { animation: sim-spin 2s linear infinite; }
+.sim-ping { animation: sim-ping 0.6s ease-out infinite; }
+.sim-ping-late { animation-delay: 0.3s; }
+@keyframes sim-ping { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .sim-turn { transition: none !important; }
+  .sim-spin, .sim-sweep, .sim-ping { animation: none !important; }
+}
+
 /* The ready glow: brightens as it appears, then breathes slowly. Static with reduced motion. */
 .part-glow { animation: part-glow-in 0.6s ease-out, part-glow-breathe 3s ease-in-out 0.6s infinite; }
 @keyframes part-glow-in { from { opacity: 0; } to { opacity: 1; } }
@@ -632,6 +646,16 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 /* Below 1040 px the labelled button would wrap the desktop bar: icon only, like Fit. */
 @media (max-width: 1039px) {
   .flow-btn span { display: none; }
+}
+/* The Console button keeps the bar one row: labelled only from 1200 px, icon-only below.
+   On a shared link between 760 and 799 px the read-only note would lose its last words
+   to the button, so the button gives way there (ruling R103); More carries it under 760 px. */
+.console-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+@media (max-width: 1199px) {
+  .console-btn span { display: none; }
+}
+@media (min-width: 760px) and (max-width: 799px) {
+  .topbar:has(> .save-readonly) .console-btn { display: none; }
 }
 .menu-check { margin-left: auto; color: var(--accent); }
 /* The theme menu (desktop) and the Theme group inside More (phone). */
@@ -684,4 +708,32 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .assistant-composer textarea:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
 /* Closed, it stays mounted (its chat lives on) but is gone from view, focus and the accessibility tree. */
 .assistant-panel[hidden] { display: none; }
+
+/* The console panel shares the assistant's frame. */
+.console-note { padding: 6px 10px 0; }
+.console-empty { margin: 0; padding: 12px 10px; color: var(--muted); }
+.console-board select { padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); max-width: 150px; }
+.console-devices { list-style: none; margin: 0; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); max-height: 34%; overflow-y: auto; font-size: 0.82rem; }
+.console-devices li { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-control); }
+.console-devices li.is-off { color: var(--muted); }
+.console-device-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.console-device-name { font-weight: 600; overflow-wrap: anywhere; }
+.console-device-status { color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+.is-simulated .console-device-status { color: var(--ok-ink); }
+.console-knobs { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.console-knob { display: inline-flex; align-items: center; gap: 6px; }
+.console-knob input[type="range"] { width: 110px; }
+.console-knob output { min-width: 3.5em; font-variant-numeric: tabular-nums; }
+.console-hold[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.console-code { border-bottom: 1px solid var(--line); max-height: 40%; display: flex; flex-direction: column; min-height: 0; }
+.console-code-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; font-size: 0.8rem; color: var(--muted); }
+.console-code pre { margin: 0; padding: 0 10px 8px; overflow: auto; font-size: 11.5px; line-height: 1.4; white-space: pre; }
+.console-log { flex: 1; min-height: 80px; overflow-y: auto; padding: 8px 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-line.console-in { color: var(--accent); }
+.console-line.console-note { color: var(--muted); }
+.console-input { display: flex; gap: 6px; align-items: center; padding: 8px 10px 4px; border-top: 1px solid var(--line); }
+.console-prompt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--muted); }
+.console-input input { flex: 1; min-width: 0; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }
+.console-input input:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
+.console-hint { padding: 0 10px 8px; }
 @media (max-width: 759px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }

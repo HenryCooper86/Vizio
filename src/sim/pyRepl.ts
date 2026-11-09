@@ -1,0 +1,91 @@
+// The Python REPL shells: MicroPython on the Pico 2, gpiozero on the Pi 5.
+// A small evaluator (./py) runs one line at a time over a fixed API; the
+// board's generated setup code is pre-run so its names exist. Nothing is
+// evaluated as JavaScript.
+
+import { pinSetup } from "../export/pinSetup";
+import type { Design } from "../design/types";
+import { PY_REPL } from "../i18n/pyRepl";
+import type { Lang } from "../i18n/lang";
+import { Interp, NONE, PyError, PyRefusal, fn, type Bindings } from "./py/eval";
+import { GPIOZERO_UNDERSTOOD, gpiozeroBindings } from "./py/gpiozero";
+import { MICROPYTHON_UNDERSTOOD, micropythonBindings } from "./py/micropython";
+import type { Shell, SimBoard } from "./types";
+
+const BANNER: Record<"micropython" | "gpiozero", string[]> = {
+  micropython: [
+    "MicroPython v1.24.0 on 2024-10-25; Raspberry Pi Pico2 with RP2350",
+    'Type "help()" for more information.',
+  ],
+  gpiozero: ["Python 3.11.2 (main) [GCC 12.2.0] on linux", 'Type "help", "copyright", "credits" or "license" for more information.'],
+};
+
+/** The Python REPL for a Pico 2 or Pi 5 board, or null for any other board. */
+export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell | null {
+  const language = board.language;
+  if (language !== "micropython" && language !== "gpiozero") return null;
+  const m = PY_REPL[lang];
+  const bindings: Bindings = language === "micropython" ? micropythonBindings(board) : gpiozeroBindings(board);
+  const understood = language === "micropython" ? MICROPYTHON_UNDERSTOOD : GPIOZERO_UNDERSTOOD;
+
+  const setup = pinSetup(design, board.board.id, lang);
+  const setupCode = setup?.code ?? "";
+  const codeFilename = setup?.filename ?? "";
+
+  // The shown program: the setup code with the helpers (real Python) before its "your code here" line.
+  let code = setupCode;
+  if (bindings.helperSource && setupCode) {
+    const lines = setupCode.replace(/\n+$/, "").split("\n");
+    const last = lines.pop() ?? "";
+    code = [...lines, bindings.helperSource.replace(/\n+$/, ""), "", last].join("\n") + "\n";
+  }
+
+  const interp = new Interp(bindings.modules);
+  const helperNames = Object.keys(bindings.natives);
+  const banner = [...BANNER[language], m.simulated];
+
+  // Pre-run the setup code, then make the helper functions available.
+  let failed = false;
+  for (const line of setupCode.split("\n")) {
+    try {
+      interp.run(line);
+    } catch (e) {
+      if (!failed) banner.push(m.preRanFailed(line));
+      failed = true;
+      if (!(e instanceof PyError || e instanceof PyRefusal)) throw e;
+    }
+  }
+  for (const [name, v] of Object.entries(bindings.natives)) interp.globals.set(name, v);
+  if (setup && !failed) banner.push(m.preRan(codeFilename));
+
+  interp.defineBuiltin(
+    "help",
+    fn("help", () => {
+      interp.print(m.helpIntro);
+      interp.print(m.helpUnderstands(understood));
+      const names = interp.globalNames().filter((n) => !helperNames.includes(n));
+      interp.print(names.length ? m.helpNames(names) : m.helpNoNames);
+      if (helperNames.length) interp.print(m.helpHelpers(helperNames.map((n) => `${n}()`)));
+      return NONE;
+    }),
+  );
+
+  const runOne = (line: string): string[] => {
+    try {
+      return [...interp.run(line)];
+    } catch (e) {
+      if (e instanceof PyRefusal) return [m.refusal(understood)];
+      if (e instanceof PyError) return [`${e.pyType}: ${e.message}`];
+      throw e;
+    }
+  };
+
+  return {
+    banner,
+    prompt: ">>> ",
+    code,
+    codeFilename,
+    run: (line) => line.split("\n").flatMap(runOne),
+    tick: () => [],
+  };
+}

@@ -1,7 +1,7 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial, then the
 // language and the Theme group.
 
-import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, Waves } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, SquareTerminal, Waves } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -16,6 +16,8 @@ type Props = {
   onTutorial(): void;
   /** Opens the assistant panel; the item is left out when absent. */
   onAssistant?(): void;
+  /** Opens the console panel; the item is left out when absent. */
+  onConsole?(): void;
   /** The menu is opening. */
   onOpen?(): void;
   /** On a phone Redo lives here: given, it is the first item. */
@@ -26,7 +28,7 @@ type Props = {
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssistant, onOpen, redo, flow, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssistant, onConsole, onOpen, redo, flow, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -51,6 +53,9 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssis
       : []),
     { label: t.designs, icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
     { label: t.share, icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
+    ...(onConsole
+      ? [{ label: t.console, icon: <SquareTerminal aria-hidden size={16} />, run: onConsole, disabled: false, reason: undefined }]
+      : []),
     ...(onAssistant
       ? [{ label: t.assistant, icon: <Bot aria-hidden size={16} />, run: onAssistant, disabled: false, reason: undefined }]
       : []),

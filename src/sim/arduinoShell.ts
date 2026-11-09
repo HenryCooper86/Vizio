@@ -1,0 +1,235 @@
+// The Serial Monitor shell: prints exactly what the console sketch
+// (arduinoSketch.ts) would print for a line, by driving the simulated board
+// the way the sketch's code would. It builds its device list with the same
+// `consoleDevices` the sketch is written from, and its words with the same
+// message module, so the two agree. Every number printed is read from the
+// board or comes from the command; nothing here makes up a figure.
+
+import type { Design } from "../design/types";
+import { boardLanguage } from "../export/pinSetupModel";
+import { SERIAL_MONITOR } from "../i18n/serialMonitor";
+import type { Lang } from "../i18n/lang";
+import type { Device, Shell, SimBoard } from "./types";
+import {
+  COMMANDS,
+  ECHO_TIMEOUT_US,
+  IMU_ADDRESS,
+  OLED_ADDRESS,
+  PWM_HZ,
+  SERVO_MAX_US,
+  SERVO_MIN_US,
+  SERVO_PERIOD_US,
+  STEP_LIMIT,
+  consoleDevices,
+  consoleSketch,
+  isReadable,
+} from "./arduinoSketch";
+import type { ConsoleDevice } from "./arduinoSketch";
+
+void COMMANDS;
+
+const isNumber = (s: string) => /^[+-]?\d+$/.test(s);
+const toInt = (s: string) => parseInt(s, 10);
+/** What an OLED model may offer to show text directly (the shell has no other way to give it characters). */
+type TextDevice = Device & { showText?(lines: string[]): void };
+
+/** A signed 16-bit value from two big-endian bytes. */
+const int16 = (hi: number, lo: number) => (((hi << 8) | lo) << 16) >> 16;
+
+export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shell | null {
+  if (board.language !== "arduino" || boardLanguage(board.board.type) !== "arduino") return null;
+  const devices = consoleDevices(design, board.board.id);
+  const sketch = consoleSketch(design, board.board.id, lang);
+  if (!devices || !sketch) return null;
+  const t = SERIAL_MONITOR[lang];
+  const byName = new Map(devices.map((d) => [d.name, d]));
+  const level = (v: 0 | 1) => ({ kind: "level", level: v }) as const;
+
+  // setup(): what the sketch does before its loop.
+  const wake = board.i2cDevice(IMU_ADDRESS);
+  if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
+  for (const d of devices) {
+    if (d.kind === "motor" && d.standby) board.write(d.standby.boardPin, level(1));
+    if (d.kind === "relay") board.write(d.pin.boardPin, level(1));
+  }
+
+  const readLine = (d: ConsoleDevice): string => {
+    const n = d.name;
+    switch (d.kind) {
+      case "distance": {
+        board.write(d.trig.boardPin, level(0));
+        board.write(d.trig.boardPin, level(1));
+        board.write(d.trig.boardPin, level(0));
+        const us = board.pulseIn(d.echo.boardPin, ECHO_TIMEOUT_US);
+        return us === 0 ? t.outOfRange(n) : t.distance(n, String(Math.floor(us / 58)));
+      }
+      case "button":
+        return board.read(d.pin.boardPin, d.pull) === d.pressed ? t.buttonPressed(n) : t.buttonReleased(n);
+      case "line": {
+        const volts = board.readAnalog(d.analog.boardPin).toFixed(2);
+        return board.read(d.digital.boardPin, null) === 1 ? t.lineDark(n, volts) : t.lineLight(n, volts);
+      }
+      case "imu": {
+        const dev = board.i2cDevice(IMU_ADDRESS);
+        const b = dev?.i2c?.read(14, 0x3b, board.now()) ?? [];
+        if (b.length !== 14) return t.noAnswer(n);
+        const w = (i: number) => int16(b[2 * i], b[2 * i + 1]);
+        return t.imu(
+          n,
+          (w(0) / 16384).toFixed(2),
+          (w(1) / 16384).toFixed(2),
+          (w(2) / 16384).toFixed(2),
+          (w(4) / 131).toFixed(1),
+          (w(5) / 131).toFixed(1),
+          (w(6) / 131).toFixed(1),
+          (w(3) / 340 + 36.53).toFixed(1),
+        );
+      }
+      case "lidar": {
+        const dev = board.uartInto(d.rx.boardPin);
+        const recs = dev?.uart?.records(12, board.now()) ?? [];
+        if (!recs.length) return t.lidarNone(n);
+        const mm = recs.map((r) => Math.round(r.distanceMm));
+        return t.lidar(
+          n,
+          String(recs.length),
+          String(Math.round(recs[0].angle)),
+          String(Math.round(recs[recs.length - 1].angle)),
+          String(Math.min(...mm)),
+          String(Math.max(...mm)),
+        );
+      }
+      case "pin":
+        return t.pinValue(n, String(board.read(d.pin.boardPin, d.pull)));
+      default:
+        return "";
+    }
+  };
+
+  const setLines = (d: ConsoleDevice, arg: string): string[] => {
+    const n = d.name;
+    const bad = (hint: string) => [t.badValue(n, hint)];
+    switch (d.kind) {
+      case "pin": {
+        if (arg !== "0" && arg !== "1") return bad(t.hintPin);
+        board.write(d.pin.boardPin, level(arg === "1" ? 1 : 0));
+        return [t.pinValue(n, arg)];
+      }
+      case "servo": {
+        if (!isNumber(arg) || toInt(arg) < 0 || toInt(arg) > 180) return bad(t.hintServo);
+        const deg = toInt(arg);
+        const us = SERVO_MIN_US + ((SERVO_MAX_US - SERVO_MIN_US) * deg) / 180;
+        board.write(d.pin.boardPin, { kind: "pwm", freqHz: 1e6 / SERVO_PERIOD_US, duty: us / SERVO_PERIOD_US });
+        return [t.servo(n, String(deg))];
+      }
+      case "motor": {
+        if (!isNumber(arg) || toInt(arg) < -255 || toInt(arg) > 255) return bad(t.hintMotor);
+        const v = toInt(arg);
+        board.write(d.in1.boardPin, level(v > 0 ? 1 : 0));
+        board.write(d.in2.boardPin, level(v < 0 ? 1 : 0));
+        if (d.speed) board.write(d.speed.boardPin, { kind: "pwm", freqHz: PWM_HZ, duty: Math.abs(v) / 255 });
+        const pct = String(Math.round((Math.abs(v) * 100) / 255));
+        if (v === 0) return [t.motorStopped(n)];
+        if (v > 0) return [d.speed ? t.motorForward(n, pct) : t.motorForwardFull(n)];
+        return [d.speed ? t.motorReverse(n, pct) : t.motorReverseFull(n)];
+      }
+      case "stepper": {
+        if (!isNumber(arg)) return bad(t.hintSteps(String(STEP_LIMIT)));
+        const steps = toInt(arg);
+        if (Math.abs(steps) > STEP_LIMIT) return [t.stepLimit(n, String(STEP_LIMIT))];
+        board.write(d.dir.boardPin, level(steps >= 0 ? 1 : 0));
+        if (d.enable) board.write(d.enable.boardPin, level(0));
+        for (let i = 0; i < Math.abs(steps); i++) {
+          board.write(d.step.boardPin, level(1));
+          board.write(d.step.boardPin, level(0));
+        }
+        return [t.stepper(n, String(steps))];
+      }
+      case "relay": {
+        if (arg === "on") {
+          board.write(d.pin.boardPin, level(0));
+          return [t.relayOn(n)];
+        }
+        if (arg === "off") {
+          board.write(d.pin.boardPin, level(1));
+          return [t.relayOff(n)];
+        }
+        return bad(t.hintRelay);
+      }
+      case "oled": {
+        if (!arg.length) return bad(t.hintText);
+        const dev = board.i2cDevice(OLED_ADDRESS) as TextDevice | null;
+        if (!dev) return [t.noAnswer(n)];
+        // The display wraps long text onto the next line, as Adafruit_GFX does: 16 characters a line here.
+        if (dev.showText) dev.showText(arg.match(/.{1,16}/g) ?? [arg]);
+        else dev.i2c?.write([0x40, ...[...arg].map((ch) => ch.charCodeAt(0) & 0x7f)], board.now());
+        return [t.oledShown(n)];
+      }
+      default:
+        return [];
+    }
+  };
+
+  const kindOf = (name: string): 0 | 1 | 2 => {
+    const d = byName.get(name);
+    return d ? (isReadable(d) ? 1 : 2) : 0;
+  };
+
+  let watch: { name: string; every: number; since: number } | null = null;
+
+  const run = (input: string): string[] => {
+    const text = input.trim();
+    if (!text) return [];
+    const space = text.indexOf(" ");
+    const word = space < 0 ? text : text.slice(0, space);
+    const rest = space < 0 ? "" : text.slice(space + 1).trim();
+    if (word === "help") return t.help(devices.map((d) => d.name).join(", "));
+    if (word === "read") {
+      if (!rest) {
+        const lines = devices.filter(isReadable).map(readLine);
+        return lines.length ? lines : [t.nothingToRead];
+      }
+      const k = kindOf(rest);
+      if (k === 0) return [t.noDevice(rest)];
+      if (k === 2) return [t.notReadable(rest)];
+      return [readLine(byName.get(rest)!)];
+    }
+    if (word === "stop") {
+      if (watch) {
+        watch = null;
+        return [t.watchStopped];
+      }
+      return [t.watchNone];
+    }
+    if (word === "watch") {
+      const gap = rest.indexOf(" ");
+      const target = gap < 0 ? rest : rest.slice(0, gap);
+      const every = gap < 0 ? "500" : rest.slice(gap + 1).trim();
+      if (!target || !isNumber(every) || toInt(every) < 50 || toInt(every) > 60000) return [t.watchUsage];
+      const k = kindOf(target);
+      if (k === 0) return [t.noDevice(target)];
+      if (k === 2) return [t.notReadable(target)];
+      watch = { name: target, every: toInt(every), since: 0 };
+      return [t.watching(target, every)];
+    }
+    const k = kindOf(word);
+    if (k === 1) return rest ? [t.notSettable(word)] : [readLine(byName.get(word)!)];
+    if (k === 2) return setLines(byName.get(word)!, rest);
+    return [t.unknownCommand(text)];
+  };
+
+  const tick = (dtMs: number): string[] => {
+    if (!watch) return [];
+    watch.since += dtMs;
+    const out: string[] = [];
+    let guard = 0;
+    while (watch.since >= watch.every && guard++ < 20) {
+      watch.since -= watch.every;
+      out.push(readLine(byName.get(watch.name)!));
+    }
+    if (watch.since >= watch.every) watch.since = 0;
+    return out;
+  };
+
+  return { banner: t.banner(design.name, board.board.name), prompt: "> ", code: sketch.code, codeFilename: sketch.filename, run, tick };
+}

@@ -152,6 +152,35 @@ test("the example car's parts glow as ready", async ({ page }) => {
   await expect(page.locator(".part-glow").first()).toBeAttached();
 });
 
+test("the console simulates the example car's Uno: read, motor, watch; the diagram shows device badges", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("list", { name: "Devices" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.locator('[data-layer="sim"] [data-sim-kind="sonar"]')).toBeAttached();
+  const input = panel.getByLabel("Console input");
+  await input.fill("read");
+  await input.press("Enter");
+  await expect(panel.getByRole("log")).toContainText("distance: 42 cm");
+  await input.fill("motor_a 200");
+  await input.press("Enter");
+  await expect(panel.getByRole("log")).toContainText("motor_a: forward");
+  await expect(page.locator('[data-sim-kind="motor"] .sim-spin').first()).toBeAttached();
+  await input.fill("watch distance 200");
+  await input.press("Enter");
+  await expect.poll(() => panel.getByRole("log").locator("text=distance: 42 cm").count(), { timeout: 3000 }).toBeGreaterThanOrEqual(3);
+  await input.fill("stop");
+  await input.press("Enter");
+  await panel.getByRole("button", { name: "Show code" }).click();
+  await expect(panel.locator(".console-code pre")).toContainText("Serial.begin(115200);");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.locator('[data-layer="sim"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Console" })).toBeFocused();
+});
+
 // The four tutorials chosen from Help's list. Each part is placed from the
 // library; each wire is a real pin drag. `ground` pairs read the ringed pin of
 // the board from the page, since any ground pin of the Uno will do.

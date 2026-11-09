@@ -1,0 +1,194 @@
+// The Serial Monitor in the console: every line of prose the console sketch
+// prints, in English and Chinese. The sketch (src/sim/arduinoSketch.ts) and
+// the shell that stands in for it (src/sim/arduinoShell.ts) both build their
+// lines from these, so the two cannot drift apart. Device names (distance,
+// servo1, motor_a ...) and command words (read, watch, stop, help, on, off)
+// are protocol: they stay as typed in both languages. Every argument is a
+// string; numbers arrive already formatted.
+
+import type { Lang } from "./lang";
+
+export interface SerialMonitorMessages {
+  /** What the sketch prints at start. */
+  banner(design: string, board: string): string[];
+  /** The help text; `names` is the comma-joined device names, empty for none. */
+  help(names: string): string[];
+  unknownCommand(line: string): string;
+  noDevice(name: string): string;
+  notReadable(name: string): string;
+  notSettable(name: string): string;
+  /** A device on the bus that did not answer. */
+  noAnswer(name: string): string;
+  nothingToRead: string;
+  badValue(name: string, hint: string): string;
+  hintServo: string;
+  hintMotor: string;
+  hintSteps(max: string): string;
+  hintRelay: string;
+  hintText: string;
+  hintPin: string;
+  // Readings.
+  distance(name: string, cm: string): string;
+  outOfRange(name: string): string;
+  buttonPressed(name: string): string;
+  buttonReleased(name: string): string;
+  lineDark(name: string, volts: string): string;
+  lineLight(name: string, volts: string): string;
+  imu(name: string, ax: string, ay: string, az: string, gx: string, gy: string, gz: string, t: string): string;
+  lidar(name: string, count: string, a0: string, a1: string, d0: string, d1: string): string;
+  lidarNone(name: string): string;
+  pinValue(name: string, value: string): string;
+  // Confirmations.
+  servo(name: string, deg: string): string;
+  motorForward(name: string, pct: string): string;
+  motorReverse(name: string, pct: string): string;
+  /** A bridge with no speed pin wired: direction only. */
+  motorForwardFull(name: string): string;
+  motorReverseFull(name: string): string;
+  motorStopped(name: string): string;
+  stepper(name: string, steps: string): string;
+  stepLimit(name: string, max: string): string;
+  relayOn(name: string): string;
+  relayOff(name: string): string;
+  oledShown(name: string): string;
+  watching(name: string, ms: string): string;
+  watchStopped: string;
+  watchNone: string;
+  watchUsage: string;
+  /** Comments in the sketch. */
+  comments: {
+    protocol: string;
+    servo: string;
+    relay: string;
+    lidarSlow: string;
+    standby: string;
+    stepper: string;
+    imuWake: string;
+  };
+}
+
+const en: SerialMonitorMessages = {
+  banner: (design, board) => [`Vizio console: ${design}`, `Board: ${board}. Serial at 115200.`, "Type help for the commands."],
+  help: (names) => [
+    "Commands:",
+    "  read              read every sensor",
+    "  read <name>       read one device",
+    "  <name> <value>    set an output: servo1 90, motor_a 200, stepper 200, relay on, oled hello",
+    "  watch <name> [ms] print a reading every ms (default 500)",
+    "  stop              stop watching",
+    "  help              this list",
+    names ? `Devices: ${names}` : "Devices: none wired yet",
+  ],
+  unknownCommand: (line) => `unknown command: ${line}. Type help.`,
+  noDevice: (name) => `no device named ${name}.`,
+  notReadable: (name) => `${name}: nothing to read, it is an output.`,
+  notSettable: (name) => `${name}: cannot be set, it only gives readings.`,
+  noAnswer: (name) => `${name}: no answer`,
+  nothingToRead: "nothing to read",
+  badValue: (name, hint) => `${name}: ${hint}`,
+  hintServo: "give an angle from 0 to 180",
+  hintMotor: "give a speed from -255 to 255",
+  hintSteps: (max) => `give a number of steps, - for the other way (at most ${max})`,
+  hintRelay: "say on or off",
+  hintText: "give some text to show",
+  hintPin: "give 0 or 1",
+  distance: (name, cm) => `${name}: ${cm} cm`,
+  outOfRange: (name) => `${name}: out of range`,
+  buttonPressed: (name) => `${name}: pressed`,
+  buttonReleased: (name) => `${name}: released`,
+  lineDark: (name, v) => `${name}: dark ${v} V`,
+  lineLight: (name, v) => `${name}: light ${v} V`,
+  imu: (name, ax, ay, az, gx, gy, gz, t) =>
+    `${name}: ax ${ax} g ay ${ay} g az ${az} g gx ${gx} dps gy ${gy} dps gz ${gz} dps t ${t} C`,
+  lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} points, ${a0}-${a1} deg, ${d0}-${d1} mm`,
+  lidarNone: (name) => `${name}: no data`,
+  pinValue: (name, v) => `${name}: ${v}`,
+  servo: (name, deg) => `${name}: ${deg} deg`,
+  motorForward: (name, pct) => `${name}: forward ${pct}%`,
+  motorReverse: (name, pct) => `${name}: reverse ${pct}%`,
+  motorForwardFull: (name) => `${name}: forward`,
+  motorReverseFull: (name) => `${name}: reverse`,
+  motorStopped: (name) => `${name}: stopped`,
+  stepper: (name, steps) => `${name}: ${steps} steps`,
+  stepLimit: (name, max) => `${name}: too many steps, at most ${max}`,
+  relayOn: (name) => `${name}: on`,
+  relayOff: (name) => `${name}: off`,
+  oledShown: (name) => `${name}: shown`,
+  watching: (name, ms) => `watching ${name} every ${ms} ms`,
+  watchStopped: "stopped watching",
+  watchNone: "not watching anything",
+  watchUsage: "watch <name> [ms], with ms from 50 to 60000",
+  comments: {
+    protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
+    servo: "1000 to 2000 microseconds is 0 to 180 degrees",
+    relay: "Most relay modules are active LOW: LOW switches the relay on",
+    lidarSlow: "SoftwareSerial may be too slow for this baud rate: use a hardware serial port if you can",
+    standby: "STBY must be HIGH for the driver to run",
+    stepper: "EN is active LOW; each STEP pulse is one step, DIR picks the way",
+    imuWake: "wake the MPU-6050 from sleep",
+  },
+};
+
+const zh: SerialMonitorMessages = {
+  banner: (design, board) => [`Vizio 控制台：${design}`, `主板：${board}，串口 115200。`, "输入 help 查看命令。"],
+  help: (names) => [
+    "命令：",
+    "  read              读取所有传感器",
+    "  read <name>       读取一个设备",
+    "  <name> <value>    设置输出：servo1 90、motor_a 200、stepper 200、relay on、oled hello",
+    "  watch <name> [ms] 每隔 ms 毫秒输出一次读数（默认 500）",
+    "  stop              停止监视",
+    "  help              显示本列表",
+    names ? `设备：${names}` : "设备：还没有连接任何设备",
+  ],
+  unknownCommand: (line) => `未知命令：${line}。输入 help 查看命令。`,
+  noDevice: (name) => `没有名为 ${name} 的设备。`,
+  notReadable: (name) => `${name}：没有可读取的内容，它是输出。`,
+  notSettable: (name) => `${name}：不能设置，它只提供读数。`,
+  noAnswer: (name) => `${name}：没有应答`,
+  nothingToRead: "没有可读取的内容",
+  badValue: (name, hint) => `${name}：${hint}`,
+  hintServo: "请给出 0 到 180 的角度",
+  hintMotor: "请给出 -255 到 255 的速度",
+  hintSteps: (max) => `请给出步数，负数为反方向（最多 ${max}）`,
+  hintRelay: "请输入 on 或 off",
+  hintText: "请给出要显示的文字",
+  hintPin: "请给出 0 或 1",
+  distance: (name, cm) => `${name}: ${cm} 厘米`,
+  outOfRange: (name) => `${name}: 超出范围`,
+  buttonPressed: (name) => `${name}: 按下`,
+  buttonReleased: (name) => `${name}: 松开`,
+  lineDark: (name, v) => `${name}: 深色 ${v} V`,
+  lineLight: (name, v) => `${name}: 浅色 ${v} V`,
+  imu: (name, ax, ay, az, gx, gy, gz, t) =>
+    `${name}: ax ${ax} g ay ${ay} g az ${az} g gx ${gx} 度/秒 gy ${gy} 度/秒 gz ${gz} 度/秒 温度 ${t} °C`,
+  lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} 个点，${a0}-${a1} 度，${d0}-${d1} 毫米`,
+  lidarNone: (name) => `${name}: 没有数据`,
+  pinValue: (name, v) => `${name}: ${v}`,
+  servo: (name, deg) => `${name}: ${deg} 度`,
+  motorForward: (name, pct) => `${name}: 正转 ${pct}%`,
+  motorReverse: (name, pct) => `${name}: 反转 ${pct}%`,
+  motorForwardFull: (name) => `${name}: 正转`,
+  motorReverseFull: (name) => `${name}: 反转`,
+  motorStopped: (name) => `${name}: 已停止`,
+  stepper: (name, steps) => `${name}: ${steps} 步`,
+  stepLimit: (name, max) => `${name}：步数太多，最多 ${max} 步`,
+  relayOn: (name) => `${name}: 开`,
+  relayOff: (name) => `${name}: 关`,
+  oledShown: (name) => `${name}: 已显示`,
+  watching: (name, ms) => `正在监视 ${name}，每 ${ms} 毫秒一次`,
+  watchStopped: "已停止监视",
+  watchNone: "没有在监视任何设备",
+  watchUsage: "watch <name> [ms]，ms 取 50 到 60000",
+  comments: {
+    protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
+    servo: "1000 到 2000 微秒对应 0 到 180 度",
+    relay: "多数继电器模块低电平有效：LOW 时继电器吸合",
+    lidarSlow: "SoftwareSerial 的速度可能跟不上这个波特率：能用硬件串口就用硬件串口",
+    standby: "STBY 必须为 HIGH，驱动板才会工作",
+    stepper: "EN 低电平有效；每个 STEP 脉冲走一步，DIR 决定方向",
+    imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
+  },
+};
+
+export const SERIAL_MONITOR: Record<Lang, SerialMonitorMessages> = { en, zh };

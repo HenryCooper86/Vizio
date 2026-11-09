@@ -1,0 +1,185 @@
+// Design: Obstacle-avoiding car
+// Board: Arduino Uno R3
+// Made by Vizio from your wiring. Check each pin against your board before running.
+
+const int HC_SR04_ECHO = 12;  // HC-SR04 ultrasonic sensor · Echo
+const int HC_SR04_TRIG = 11;  // HC-SR04 ultrasonic sensor · Trig
+const int L298N_IN1 = 4;  // L298N motor driver · IN1
+const int L298N_IN2 = 5;  // L298N motor driver · IN2
+const int L298N_IN3 = 6;  // L298N motor driver · IN3
+const int L298N_IN4 = 7;  // L298N motor driver · IN4
+
+// One command per line, as the Serial Monitor sends it. Type help to see them.
+String inputLine = "";
+
+void setup() {
+  pinMode(HC_SR04_ECHO, INPUT);
+  pinMode(HC_SR04_TRIG, OUTPUT);
+  pinMode(L298N_IN1, OUTPUT);
+  pinMode(L298N_IN2, OUTPUT);
+  pinMode(L298N_IN3, OUTPUT);
+  pinMode(L298N_IN4, OUTPUT);
+  Serial.begin(115200);
+  Serial.println("Vizio console: Obstacle-avoiding car");
+  Serial.println("Board: Arduino Uno R3. Serial at 115200.");
+  Serial.println("Type help for the commands.");
+}
+
+void read_distance() {
+  digitalWrite(HC_SR04_TRIG, LOW);
+  delayMicroseconds(2);
+  digitalWrite(HC_SR04_TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(HC_SR04_TRIG, LOW);
+  unsigned long us = pulseIn(HC_SR04_ECHO, HIGH, 30000UL);
+  if (us == 0) {
+    Serial.println("distance: out of range");
+  } else {
+    Serial.println(String() + "distance: " + String(us / 58) + " cm");
+  }
+}
+
+bool isNumber(const String& s) {
+  if (s.length() == 0) return false;
+  for (unsigned int i = 0; i < s.length(); i++) {
+    char ch = s.charAt(i);
+    if (!(isDigit(ch) || (i == 0 && s.length() > 1 && (ch == '-' || ch == '+')))) return false;
+  }
+  return true;
+}
+
+// 0 = no such device, 1 = it gives readings, 2 = it is an output
+int kindOf(const String& n) {
+  if (n == "distance") return 1;
+  if (n == "motor_a") return 2;
+  if (n == "motor_b") return 2;
+  return 0;
+}
+
+void readDevice(const String& name) {
+  if (name == "distance") { read_distance(); return; }
+}
+
+void readEverything() {
+  read_distance();
+}
+
+// Returns 1 once the command is handled, 0 for a name that is not an output.
+int setDevice(const String& name, const String& arg) {
+  if (name == "motor_a") {
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_a: give a speed from -255 to 255"); return 1; }
+    int v = arg.toInt();
+    digitalWrite(L298N_IN1, v > 0 ? HIGH : LOW);
+    digitalWrite(L298N_IN2, v < 0 ? HIGH : LOW);
+    if (v == 0) {
+      Serial.println("motor_a: stopped");
+    } else if (v > 0) {
+      Serial.println("motor_a: forward");
+    } else {
+      Serial.println("motor_a: reverse");
+    }
+    return 1;
+  }
+  if (name == "motor_b") {
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_b: give a speed from -255 to 255"); return 1; }
+    int v = arg.toInt();
+    digitalWrite(L298N_IN3, v > 0 ? HIGH : LOW);
+    digitalWrite(L298N_IN4, v < 0 ? HIGH : LOW);
+    if (v == 0) {
+      Serial.println("motor_b: stopped");
+    } else if (v > 0) {
+      Serial.println("motor_b: forward");
+    } else {
+      Serial.println("motor_b: reverse");
+    }
+    return 1;
+  }
+  return 0;
+}
+
+void printHelp() {
+  Serial.println("Commands:");
+  Serial.println("  read              read every sensor");
+  Serial.println("  read <name>       read one device");
+  Serial.println("  <name> <value>    set an output: servo1 90, motor_a 200, stepper 200, relay on, oled hello");
+  Serial.println("  watch <name> [ms] print a reading every ms (default 500)");
+  Serial.println("  stop              stop watching");
+  Serial.println("  help              this list");
+  Serial.println("Devices: distance, motor_a, motor_b");
+}
+
+String watchName = "";
+unsigned long watchEvery = 500;
+unsigned long lastWatch = 0;
+
+void handleLine(String text) {
+  text.trim();
+  if (text.length() == 0) return;
+  int space = text.indexOf(' ');
+  String word = space < 0 ? text : text.substring(0, space);
+  String rest = space < 0 ? "" : text.substring(space + 1);
+  rest.trim();
+  if (word == "help") {
+    printHelp();
+  } else if (word == "read") {
+    if (rest.length() == 0) {
+      readEverything();
+    } else if (kindOf(rest) == 0) {
+      Serial.println(String() + "no device named " + String(rest) + ".");
+    } else if (kindOf(rest) == 2) {
+      Serial.println(String(rest) + ": nothing to read, it is an output.");
+    } else {
+      readDevice(rest);
+    }
+  } else if (word == "stop") {
+    if (watchName.length() > 0) {
+      watchName = "";
+      Serial.println("stopped watching");
+    } else {
+      Serial.println("not watching anything");
+    }
+  } else if (word == "watch") {
+    int gap = rest.indexOf(' ');
+    String target = gap < 0 ? rest : rest.substring(0, gap);
+    String every = gap < 0 ? "500" : rest.substring(gap + 1);
+    every.trim();
+    if (target.length() == 0 || !isNumber(every) || every.toInt() < 50 || every.toInt() > 60000) {
+      Serial.println("watch <name> [ms], with ms from 50 to 60000");
+    } else if (kindOf(target) == 0) {
+      Serial.println(String() + "no device named " + String(target) + ".");
+    } else if (kindOf(target) == 2) {
+      Serial.println(String(target) + ": nothing to read, it is an output.");
+    } else {
+      watchName = target;
+      watchEvery = every.toInt();
+      lastWatch = millis();
+      Serial.println(String() + "watching " + String(target) + " every " + String(watchEvery) + " ms");
+    }
+  } else if (kindOf(word) == 1) {
+    if (rest.length() == 0) {
+      readDevice(word);
+    } else {
+      Serial.println(String(word) + ": cannot be set, it only gives readings.");
+    }
+  } else if (kindOf(word) == 2) {
+    setDevice(word, rest);
+  } else {
+    Serial.println(String() + "unknown command: " + String(text) + ". Type help.");
+  }
+}
+
+void loop() {
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\n') {
+      handleLine(inputLine);
+      inputLine = "";
+    } else if (ch != '\r') {
+      inputLine += ch;
+    }
+  }
+  if (watchName.length() > 0 && millis() - lastWatch >= watchEvery) {
+    lastWatch = millis();
+    readDevice(watchName);
+  }
+}

@@ -1,0 +1,179 @@
+// The console's view of the diagram: one small badge above each simulated
+// part, drawn from its SimVisual (a servo horn at its angle, a spinning
+// wheel, a relay contact, OLED text, a LiDAR sweep, sonar rings, a pressed
+// button cap, a tilted IMU bar). Screen only: Diagram renders it when the
+// console is open, exports never do. Pointer-events off, aria-hidden: the
+// console panel carries the same state in words.
+
+import type { CSSProperties } from "react";
+import type { Design } from "../design/types";
+import type { SimVisual } from "../sim/types";
+import { partBox } from "./layout";
+import { LIGHT, type Palette } from "./palette";
+import { glowColor } from "./glow";
+
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const W = 52; // the badge's width; the OLED's is wider
+const H = 26;
+const RISE = 10; // the gap between the badge and the part's top edge
+
+type Props = { design: Design; visuals: ReadonlyMap<string, SimVisual>; palette?: Palette };
+
+const fmt = (n: number, digits = 0) => n.toFixed(digits);
+
+/** One badge's drawing, in badge-local coordinates: origin at the badge's centre. */
+function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
+  const text = (s: string, x = 8) => (
+    <text x={x} y={4} fontSize={10} fontFamily={MONO} fill={C.text} textAnchor="start">{s}</text>
+  );
+  switch (v.kind) {
+    case "servo":
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+          <g className="sim-turn" style={{ transform: `rotate(${v.angle - 90}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+            <line x1={-14} y1={0} x2={-14} y2={-12} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+          </g>
+          <circle cx={-14} cy={0} r={1.6} fill={color} />
+          {text(`${fmt(v.angle)}°`, -2)}
+        </>
+      );
+    case "motor": {
+      const speed = Math.abs(v.speed);
+      const style: CSSProperties | undefined = speed > 0.01
+        ? { animationDuration: `${(1.6 / speed).toFixed(2)}s`, animationDirection: v.speed < 0 ? "reverse" : "normal", transformOrigin: "-14px 0px" }
+        : undefined;
+      return (
+        <>
+          <g className={speed > 0.01 ? "sim-spin" : undefined} style={style} data-sim-speed={fmt(v.speed, 2)}>
+            <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+            <line x1={-14} y1={-9} x2={-14} y2={9} stroke={color} strokeWidth={1.5} />
+            <line x1={-23} y1={0} x2={-5} y2={0} stroke={color} strokeWidth={1.5} />
+          </g>
+          {text(speed > 0.01 ? `${v.speed < 0 ? "−" : ""}${fmt(speed * 100)}%` : "0%", -2)}
+        </>
+      );
+    }
+    case "stepper":
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+          <g className="sim-turn" style={{ transform: `rotate(${v.angle}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+            <circle cx={-14} cy={-6} r={2} fill={color} />
+          </g>
+          {text(`${fmt(((v.angle % 360) + 360) % 360)}°`, -2)}
+        </>
+      );
+    case "relay":
+      return (
+        <>
+          <line x1={-22} y1={4} x2={-14} y2={4} stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <line className="sim-turn" x1={-14} y1={4} x2={-5} y2={v.on ? 4 : -4} stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <line x1={-5} y1={4} x2={2} y2={4} stroke={color} strokeWidth={2} strokeLinecap="round" />
+          <circle cx={14} cy={0} r={5} fill={v.on ? color : "none"} stroke={color} strokeWidth={1.5} />
+        </>
+      );
+    case "oled":
+      return (
+        <>
+          <rect x={-48} y={-17} width={96} height={34} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          {v.lines.slice(0, 4).map((line, i) => (
+            <text key={i} x={-44} y={-9 + i * 8} fontSize={6.5} fontFamily={MONO} fill="#CFE8FF">{line.slice(0, 16)}</text>
+          ))}
+        </>
+      );
+    case "lidar":
+      return (
+        <>
+          <circle cx={-14} cy={0} r={10} fill="none" stroke={color} strokeWidth={1} strokeDasharray="2 2" />
+          <g className={v.sweeping ? "sim-sweep" : undefined} style={{ transformOrigin: "-14px 0px" } as CSSProperties}>
+            <path d="M-14 0 L-14 -10 A10 10 0 0 1 -6.9 -7.1 Z" fill={color} fillOpacity={0.45} />
+            <line x1={-14} y1={0} x2={-14} y2={-10} stroke={color} strokeWidth={1.5} />
+          </g>
+          <circle cx={-14} cy={0} r={1.5} fill={color} />
+          {text(`${fmt(((v.angle % 360) + 360) % 360)}°`, -2)}
+        </>
+      );
+    case "sonar":
+      return (
+        <>
+          <circle cx={-18} cy={0} r={2} fill={color} />
+          {v.pinging && (
+            <>
+              <path className="sim-ping" d="M-14 -6 A7 7 0 0 1 -14 6" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-18px 0px" } as CSSProperties} />
+              <path className="sim-ping sim-ping-late" d="M-14 -6 A7 7 0 0 1 -14 6" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-18px 0px" } as CSSProperties} />
+            </>
+          )}
+          {text(v.distanceCm === null ? "—" : `${fmt(v.distanceCm)} cm`, -6)}
+        </>
+      );
+    case "button":
+      return (
+        <>
+          <rect x={-22} y={2} width={18} height={6} rx={1.5} fill={C.partBorder} />
+          <rect className="sim-turn" x={-19} y={v.pressed ? -1 : -6} width={12} height={7} rx={2} fill={v.pressed ? color : C.partFill} stroke={color} strokeWidth={1.5} />
+          <circle cx={14} cy={0} r={5} fill={v.pressed ? color : "none"} stroke={color} strokeWidth={1.5} />
+        </>
+      );
+    case "line":
+      return (
+        <>
+          <rect x={-22} y={-8} width={16} height={16} rx={2} fill={v.dark ? "#1F2937" : "#F8FAFC"} stroke={color} strokeWidth={1.5} />
+          <circle cx={-14} cy={0} r={2} fill={v.dark ? "#F8FAFC" : "#1F2937"} />
+          <circle cx={14} cy={0} r={5} fill={v.dark ? color : "none"} stroke={color} strokeWidth={1.5} />
+        </>
+      );
+    case "imu":
+      return (
+        <>
+          <g className="sim-turn" style={{ transform: `rotate(${v.roll}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+            <rect x={-24} y={-3} width={20} height={6} rx={2} fill="none" stroke={color} strokeWidth={1.5} />
+          </g>
+          <circle cx={-14} cy={Math.max(-9, Math.min(9, -v.pitch / 10))} r={2} fill={color} />
+          {text(`${fmt(v.pitch)}° ${fmt(v.roll)}°`, -2)}
+        </>
+      );
+    case "driver":
+      return (
+        <>
+          {v.channels.slice(0, 2).map((ch, i) => {
+            const h = Math.min(1, Math.abs(ch)) * 16;
+            return (
+              <g key={i}>
+                <rect x={-20 + i * 12} y={-8} width={8} height={16} rx={1.5} fill="none" stroke={C.partBorder} strokeWidth={1} />
+                <rect className="sim-turn" x={-20 + i * 12} y={8 - h} width={8} height={h} rx={1.5} fill={color} fillOpacity={ch < 0 ? 0.5 : 0.9} />
+              </g>
+            );
+          })}
+          {text(v.channels.slice(0, 2).map((c) => `${c < 0 ? "−" : ""}${fmt(Math.abs(c) * 100)}`).join(" "), 6)}
+        </>
+      );
+    case "none":
+      return null;
+  }
+}
+
+/** The badge's width: the OLED needs room for 16 characters. */
+const widthOf = (v: SimVisual) => (v.kind === "oled" ? 104 : v.kind === "imu" || v.kind === "driver" ? 78 : W);
+
+export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
+  return (
+    <g data-layer="sim" pointerEvents="none" aria-hidden="true">
+      {design.parts.map((p) => {
+        const v = visuals.get(p.id);
+        if (!v || v.kind === "none") return null;
+        const { width } = partBox(p);
+        const bw = widthOf(v);
+        const color = glowColor(p.type);
+        return (
+          <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - H / 2})`}>
+            <rect x={-bw / 2} y={-H / 2 - 2} width={bw} height={H + 4} rx={6} fill={C.labelPill} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
+            <g transform={v.kind === "oled" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+              <Glyph v={v} color={color} C={C} />
+            </g>
+          </g>
+        );
+      })}
+    </g>
+  );
+}

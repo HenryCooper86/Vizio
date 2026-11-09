@@ -34,6 +34,8 @@ import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { readyParts } from "../checks/ready";
 import { glowColor } from "./glow";
+import { SimLayer } from "./SimLayer";
+import type { SimVisual } from "../sim/types";
 import { wireFlow } from "../checks/flow";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
@@ -80,6 +82,8 @@ export type DiagramProps = {
   tourPins?: PinRef[];
   /** Show which way power and one-way signals run (on screen only). */
   showFlow?: boolean;
+  /** The console's device visuals by part id; the layer is drawn only while the console is open. */
+  sim?: ReadonlyMap<string, SimVisual>;
 };
 
 /**
@@ -169,7 +173,7 @@ export function Diagram(props: DiagramProps) {
   // For the window key handler, which is set up once.
   const uiRef = useRef(ui);
   uiRef.current = ui;
-  const { design, warnings, selection, highlight, readOnly, tourPins, showFlow } = props;
+  const { design, warnings, selection, highlight, readOnly, tourPins, showFlow, sim } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const viewRef = useRef(view);
@@ -890,6 +894,7 @@ export function Diagram(props: DiagramProps) {
               />
             ))}
           </g>
+          {sim && sim.size > 0 && <SimLayer design={design} visuals={sim} palette={palette} />}
           {view.zoom >= LABEL_ZOOM && (
             <g data-layer="cable-labels" pointerEvents="none" aria-hidden="true">
               {design.cables.map((c) => {

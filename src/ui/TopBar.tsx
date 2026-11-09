@@ -1,4 +1,4 @@
-import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -47,6 +47,9 @@ type Props = {
   /** Opens the assistant panel. */
   onAssistant?(): void;
   assistantOpen?: boolean;
+  /** Opens the console panel. */
+  onConsole?(): void;
+  consoleOpen?: boolean;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
   /** The diagram's zoom level (1 = 100%), what changed it, and the controls that change it. */
@@ -172,6 +175,7 @@ export function TopBar(p: Props) {
               onShare={p.onShare}
               onTutorial={p.onTutorial}
               onAssistant={p.onAssistant}
+              onConsole={p.onConsole}
               onOpen={p.onOpenExport}
               flow={{ on: !!p.showFlow, set: (on) => p.onShowFlow?.(on) }}
               redo={redoInMore ? { disabled: !p.canRedo, run: p.onRedo } : undefined}
@@ -188,6 +192,20 @@ export function TopBar(p: Props) {
               <Share2 aria-hidden size={16} />
               <span>{t.share}</span>
             </button>
+            {p.onConsole && (
+              <button
+                type="button"
+                className="icon-btn console-btn"
+                data-console-btn=""
+                aria-label={t.console}
+                aria-pressed={!!p.consoleOpen}
+                title={t.consoleTitle}
+                onClick={p.onConsole}
+              >
+                <SquareTerminal aria-hidden size={16} />
+                <span>{t.console}</span>
+              </button>
+            )}
             {p.onAssistant && (
               <button
                 type="button"

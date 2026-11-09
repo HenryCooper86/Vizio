@@ -1,0 +1,185 @@
+// 设计：避障小车
+// 主板：Arduino Uno R3
+// 由 Vizio 根据你的接线生成。运行前请对照你的主板检查每个引脚。
+
+const int HC_SR04_ECHO = 12;  // HC-SR04 ultrasonic sensor · Echo
+const int HC_SR04_TRIG = 11;  // HC-SR04 ultrasonic sensor · Trig
+const int L298N_IN1 = 4;  // L298N motor driver · IN1
+const int L298N_IN2 = 5;  // L298N motor driver · IN2
+const int L298N_IN3 = 6;  // L298N motor driver · IN3
+const int L298N_IN4 = 7;  // L298N motor driver · IN4
+
+// 每行一条命令，由串口监视器发来。输入 help 查看命令。
+String inputLine = "";
+
+void setup() {
+  pinMode(HC_SR04_ECHO, INPUT);
+  pinMode(HC_SR04_TRIG, OUTPUT);
+  pinMode(L298N_IN1, OUTPUT);
+  pinMode(L298N_IN2, OUTPUT);
+  pinMode(L298N_IN3, OUTPUT);
+  pinMode(L298N_IN4, OUTPUT);
+  Serial.begin(115200);
+  Serial.println("Vizio 控制台：避障小车");
+  Serial.println("主板：Arduino Uno R3，串口 115200。");
+  Serial.println("输入 help 查看命令。");
+}
+
+void read_distance() {
+  digitalWrite(HC_SR04_TRIG, LOW);
+  delayMicroseconds(2);
+  digitalWrite(HC_SR04_TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(HC_SR04_TRIG, LOW);
+  unsigned long us = pulseIn(HC_SR04_ECHO, HIGH, 30000UL);
+  if (us == 0) {
+    Serial.println("distance: 超出范围");
+  } else {
+    Serial.println(String() + "distance: " + String(us / 58) + " 厘米");
+  }
+}
+
+bool isNumber(const String& s) {
+  if (s.length() == 0) return false;
+  for (unsigned int i = 0; i < s.length(); i++) {
+    char ch = s.charAt(i);
+    if (!(isDigit(ch) || (i == 0 && s.length() > 1 && (ch == '-' || ch == '+')))) return false;
+  }
+  return true;
+}
+
+// 0 = no such device, 1 = it gives readings, 2 = it is an output
+int kindOf(const String& n) {
+  if (n == "distance") return 1;
+  if (n == "motor_a") return 2;
+  if (n == "motor_b") return 2;
+  return 0;
+}
+
+void readDevice(const String& name) {
+  if (name == "distance") { read_distance(); return; }
+}
+
+void readEverything() {
+  read_distance();
+}
+
+// Returns 1 once the command is handled, 0 for a name that is not an output.
+int setDevice(const String& name, const String& arg) {
+  if (name == "motor_a") {
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_a：请给出 -255 到 255 的速度"); return 1; }
+    int v = arg.toInt();
+    digitalWrite(L298N_IN1, v > 0 ? HIGH : LOW);
+    digitalWrite(L298N_IN2, v < 0 ? HIGH : LOW);
+    if (v == 0) {
+      Serial.println("motor_a: 已停止");
+    } else if (v > 0) {
+      Serial.println("motor_a: 正转");
+    } else {
+      Serial.println("motor_a: 反转");
+    }
+    return 1;
+  }
+  if (name == "motor_b") {
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_b：请给出 -255 到 255 的速度"); return 1; }
+    int v = arg.toInt();
+    digitalWrite(L298N_IN3, v > 0 ? HIGH : LOW);
+    digitalWrite(L298N_IN4, v < 0 ? HIGH : LOW);
+    if (v == 0) {
+      Serial.println("motor_b: 已停止");
+    } else if (v > 0) {
+      Serial.println("motor_b: 正转");
+    } else {
+      Serial.println("motor_b: 反转");
+    }
+    return 1;
+  }
+  return 0;
+}
+
+void printHelp() {
+  Serial.println("命令：");
+  Serial.println("  read              读取所有传感器");
+  Serial.println("  read <name>       读取一个设备");
+  Serial.println("  <name> <value>    设置输出：servo1 90、motor_a 200、stepper 200、relay on、oled hello");
+  Serial.println("  watch <name> [ms] 每隔 ms 毫秒输出一次读数（默认 500）");
+  Serial.println("  stop              停止监视");
+  Serial.println("  help              显示本列表");
+  Serial.println("设备：distance, motor_a, motor_b");
+}
+
+String watchName = "";
+unsigned long watchEvery = 500;
+unsigned long lastWatch = 0;
+
+void handleLine(String text) {
+  text.trim();
+  if (text.length() == 0) return;
+  int space = text.indexOf(' ');
+  String word = space < 0 ? text : text.substring(0, space);
+  String rest = space < 0 ? "" : text.substring(space + 1);
+  rest.trim();
+  if (word == "help") {
+    printHelp();
+  } else if (word == "read") {
+    if (rest.length() == 0) {
+      readEverything();
+    } else if (kindOf(rest) == 0) {
+      Serial.println(String() + "没有名为 " + String(rest) + " 的设备。");
+    } else if (kindOf(rest) == 2) {
+      Serial.println(String(rest) + "：没有可读取的内容，它是输出。");
+    } else {
+      readDevice(rest);
+    }
+  } else if (word == "stop") {
+    if (watchName.length() > 0) {
+      watchName = "";
+      Serial.println("已停止监视");
+    } else {
+      Serial.println("没有在监视任何设备");
+    }
+  } else if (word == "watch") {
+    int gap = rest.indexOf(' ');
+    String target = gap < 0 ? rest : rest.substring(0, gap);
+    String every = gap < 0 ? "500" : rest.substring(gap + 1);
+    every.trim();
+    if (target.length() == 0 || !isNumber(every) || every.toInt() < 50 || every.toInt() > 60000) {
+      Serial.println("watch <name> [ms]，ms 取 50 到 60000");
+    } else if (kindOf(target) == 0) {
+      Serial.println(String() + "没有名为 " + String(target) + " 的设备。");
+    } else if (kindOf(target) == 2) {
+      Serial.println(String(target) + "：没有可读取的内容，它是输出。");
+    } else {
+      watchName = target;
+      watchEvery = every.toInt();
+      lastWatch = millis();
+      Serial.println(String() + "正在监视 " + String(target) + "，每 " + String(watchEvery) + " 毫秒一次");
+    }
+  } else if (kindOf(word) == 1) {
+    if (rest.length() == 0) {
+      readDevice(word);
+    } else {
+      Serial.println(String(word) + "：不能设置，它只提供读数。");
+    }
+  } else if (kindOf(word) == 2) {
+    setDevice(word, rest);
+  } else {
+    Serial.println(String() + "未知命令：" + String(text) + "。输入 help 查看命令。");
+  }
+}
+
+void loop() {
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\n') {
+      handleLine(inputLine);
+      inputLine = "";
+    } else if (ch != '\r') {
+      inputLine += ch;
+    }
+  }
+  if (watchName.length() > 0 && millis() - lastWatch >= watchEvery) {
+    lastWatch = millis();
+    readDevice(watchName);
+  }
+}

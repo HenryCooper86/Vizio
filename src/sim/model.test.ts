@@ -1,0 +1,328 @@
+import { describe, expect, it } from "vitest";
+import { runChecks } from "../checks";
+import { builder } from "../checks/testing";
+import type { Design } from "../design/types";
+import { obstacleCar } from "../examples/obstacleCar";
+import { CATALOG } from "../parts/catalog";
+import { DEVICE_FACTORIES } from "./devices";
+import { boardsIn, simModel } from "./model";
+
+const model = (d: Design, boardId: string) => simModel(d, runChecks(d), boardId);
+const byType = (m: ReturnType<typeof simModel>, type: string) => m.devices.filter((x) => x.part.type === type);
+
+describe("DEVICE_FACTORIES", () => {
+  it("is keyed by catalog part types", () => {
+    const ids = new Set(CATALOG.map((p) => p.id));
+    for (const type of Object.keys(DEVICE_FACTORIES)) expect(ids.has(type)).toBe(true);
+  });
+});
+
+describe("boardsIn", () => {
+  it("lists the parts with a code language, in design order", () => {
+    const d = obstacleCar();
+    expect(boardsIn(d).map((p) => p.type)).toEqual(["arduino-uno-r3"]);
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    b.add("hc-sr04");
+    const pico = b.add("pi-pico-2");
+    expect(boardsIn(b.design).map((p) => p.id)).toEqual([esp, pico]);
+  });
+});
+
+describe("simModel on the example car", () => {
+  const car = () => {
+    const d = obstacleCar();
+    const uno = d.parts.find((p) => p.type === "arduino-uno-r3")!;
+    return { d, uno, m: model(d, uno.id) };
+  };
+
+  it("simulates the HC-SR04, the L298N and both TT motors; the pack is not listed", () => {
+    const { m, uno } = car();
+    expect(m.board.id).toBe(uno.id);
+    expect(m.language).toBe("arduino");
+    expect(m.devices.map((x) => x.part.type)).toEqual(["hc-sr04", "l298n", "tt-gear-motor", "tt-gear-motor"]);
+    for (const x of m.devices) {
+      expect(x.device).not.toBeNull();
+      expect(x.why).toBeNull();
+    }
+    const sonar = byType(m, "hc-sr04")[0];
+    expect(sonar.pins.map((p) => [p.boardPin.boardPin, p.devicePin]).sort()).toEqual([
+      ["d11", "trig"],
+      ["d12", "echo"],
+    ]);
+    expect(byType(m, "tt-gear-motor")[0].pins).toEqual([]);
+  });
+
+  it("pulseIn after a trigger: 2436 µs at the default 42 cm", () => {
+    const { m } = car();
+    expect(m.pulseIn("d12")).toBe(0);
+    m.write("d11", { kind: "level", level: 1 });
+    m.tick(1);
+    m.write("d11", { kind: "level", level: 0 });
+    expect(m.pulseIn("d12")).toBe(2436);
+    expect(m.pulseIn("d12")).toBe(0);
+    m.write("d11", { kind: "level", level: 1 });
+    m.write("d11", { kind: "level", level: 0 });
+    expect(m.pulseIn("d12", 1000)).toBe(0); // past the timeout
+    expect(m.visuals().get(sonar(m))).toEqual({ kind: "sonar", pinging: true, distanceCm: 42 });
+  });
+  const sonar = (m: ReturnType<typeof simModel>) => byType(m, "hc-sr04")[0].part.id;
+
+  it("IN1–IN4 turn the motors", () => {
+    const { m } = car();
+    const [left, right] = byType(m, "tt-gear-motor").map((x) => x.part.id);
+    const driver = byType(m, "l298n")[0].part.id;
+    expect(m.visuals().get(left)).toEqual({ kind: "motor", speed: 0 });
+    m.write("d4", { kind: "level", level: 1 });
+    m.write("d5", { kind: "level", level: 0 });
+    m.write("d6", { kind: "level", level: 0 });
+    m.write("d7", { kind: "level", level: 1 });
+    const v = m.visuals();
+    expect(v.get(left)).toEqual({ kind: "motor", speed: 1 });
+    expect(v.get(right)).toEqual({ kind: "motor", speed: -1 });
+    expect(v.get(driver)).toEqual({ kind: "driver", channels: [1, -1] });
+    expect(m.visuals().get(left)).not.toBe(v.get(left));
+  });
+
+  it("reads: Echo idles low; a pin with nothing on it reads its pull", () => {
+    const { m } = car();
+    expect(m.read("d12", "up")).toBe(0);
+    expect(m.read("d2", "up")).toBe(1);
+    expect(m.read("d2", "down")).toBe(0);
+    expect(m.read("d2", null)).toBe(0);
+    expect(m.deviceOn("d12")?.pin).toBe("echo");
+    expect(m.deviceOn("d2")).toBeNull();
+  });
+
+  it("tick advances the clock", () => {
+    const { m } = car();
+    expect(m.now()).toBe(0);
+    m.tick(16);
+    m.tick(16);
+    expect(m.now()).toBe(32);
+  });
+});
+
+describe("simModel reads", () => {
+  it("a button to GND reads 1 with a pull-up, 0 while held", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [uno, "d2"]);
+    b.wire([btn, "p3"], [uno, "gnd1"]);
+    const m = model(b.design, uno);
+    const dev = m.devices.find((x) => x.part.id === btn)!.device!;
+    expect(m.read("d2", "up")).toBe(1);
+    dev.setScene("pressed", true);
+    expect(m.read("d2", "up")).toBe(0);
+    expect(m.visuals().get(btn)).toEqual({ kind: "button", pressed: true });
+  });
+
+  it("a button to 5V reads 0 with a pull-down, 1 while held", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [uno, "d2"]);
+    b.wire([btn, "p4"], [uno, "5v"]);
+    const m = model(b.design, uno);
+    expect(m.read("d2", "down")).toBe(0);
+    m.devices.find((x) => x.part.id === btn)!.device!.setScene("pressed", true);
+    expect(m.read("d2", "down")).toBe(1);
+  });
+
+  it("a relay's COM follows the coil", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const r = b.add("relay-module-5v-1ch");
+    b.wire([r, "vcc"], [uno, "5v"]);
+    b.wire([r, "gnd"], [uno, "gnd1"]);
+    b.wire([r, "in"], [uno, "d7"]);
+    b.wire([r, "com"], [uno, "d8"]);
+    b.wire([r, "nc"], [uno, "gnd2"]);
+    b.wire([r, "no"], [uno, "3v3"]);
+    const m = model(b.design, uno);
+    expect(m.read("d8", null)).toBe(0); // at rest COM–NC, on GND
+    m.write("d7", { kind: "level", level: 0 }); // active LOW
+    expect(m.read("d8", null)).toBe(1); // COM–NO, on 3.3V
+    expect(m.visuals().get(r)).toEqual({ kind: "relay", on: true });
+  });
+
+  it("a TCRT5000's AO reads its VCC's catalog voltage over dark", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const s = b.add("tcrt5000");
+    b.wire([s, "vcc"], [uno, "5v"]);
+    b.wire([s, "gnd"], [uno, "gnd1"]);
+    b.wire([s, "do"], [uno, "d3"]);
+    b.wire([s, "ao"], [uno, "a0"]);
+    const m = model(b.design, uno);
+    expect(m.readAnalog("a0")).toBe(0);
+    expect(m.read("d3", null)).toBe(0);
+    m.devices.find((x) => x.part.id === s)!.device!.setScene("dark", true);
+    expect(m.readAnalog("a0")).toBe(5);
+    expect(m.read("d3", null)).toBe(1);
+    expect(m.readAnalog("d2")).toBe(0);
+  });
+});
+
+describe("simModel: why a part isn't simulated", () => {
+  it("a part with a warning is not-ready with that warning's what", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const s = b.add("hc-sr04");
+    b.wire([s, "vcc"], [uno, "5v"]);
+    b.wire([s, "gnd"], [uno, "gnd1"]);
+    b.wire([s, "trig"], [uno, "d11"]);
+    const warnings = runChecks(b.design);
+    const w = warnings.find((x) => x.parts.includes(s))!;
+    const m = simModel(b.design, warnings, uno);
+    expect(m.devices).toHaveLength(1);
+    expect(m.devices[0].device).toBeNull();
+    expect(m.devices[0].why).toEqual({ status: "not-ready", what: w.what });
+    // Nothing simulated: the pin reads its pull, and pulseIn gives 0.
+    m.write("d11", { kind: "level", level: 1 });
+    m.write("d11", { kind: "level", level: 0 });
+    expect(m.pulseIn("d11")).toBe(0);
+    expect(m.visuals().size).toBe(0);
+  });
+
+  it("a motor on an unpowered driver is unpowered", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const h = b.add("l298n");
+    const motor = b.add("tt-gear-motor");
+    for (const [pin, io] of [
+      ["in1", "d4"],
+      ["in2", "d5"],
+      ["in3", "d6"],
+      ["in4", "d7"],
+    ])
+      b.wire([h, pin], [uno, io]);
+    b.wire([h, "gnd"], [uno, "gnd1"]);
+    b.wire([h, "out1"], [motor, "m1"]);
+    b.wire([h, "out2"], [motor, "m2"]);
+    const m = model(b.design, uno);
+    expect(m.devices.find((x) => x.part.id === h)!.why?.status).toBe("not-ready");
+    expect(m.devices.find((x) => x.part.id === motor)!.why).toEqual({ status: "unpowered" });
+  });
+
+  it("an unpowered design: parts with no warning naming them are unpowered", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const s = b.add("hc-sr04");
+    b.wire([s, "vcc"], [uno, "5v"]);
+    b.wire([s, "gnd"], [uno, "gnd1"]);
+    b.wire([s, "trig"], [uno, "d11"]);
+    b.wire([s, "echo"], [uno, "d12"]);
+    // The checks name the sensor ("has no power"); without those words, the
+    // model still knows it isn't live.
+    const named = model(b.design, uno).devices[0].why;
+    expect(named?.status).toBe("not-ready");
+    expect(simModel(b.design, [], uno).devices[0].why).toEqual({ status: "unpowered" });
+  });
+
+  it("a ready part with no model is no-model", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc");
+    const h = b.add("hc05-bluetooth");
+    b.wire([h, "vcc"], [esp, "5v"]);
+    b.wire([h, "gnd"], [esp, "gnd1"]);
+    b.wire([h, "txd"], [esp, "gpio16"]);
+    b.wire([h, "rxd"], [esp, "gpio17"]);
+    expect(runChecks(b.design)).toEqual([]);
+    const m = model(b.design, esp);
+    expect(m.devices.map((x) => x.why)).toEqual([{ status: "no-model" }]);
+    expect(m.uartInto("gpio16")).toBeNull();
+  });
+
+  it("a camera on a cable is via-cable", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const cam = b.add("pi-camera-module-3");
+    b.cable([pi, "cam0"], [cam, "cam"]);
+    const m = model(b.design, pi);
+    expect(m.devices.map((x) => [x.part.id, x.why, x.pins])).toEqual([[cam, { status: "via-cable" }, []]]);
+  });
+
+  it("a part on another board's pins is not listed", () => {
+    const b = builder();
+    const a = b.add("arduino-uno-r3", { usb: true });
+    const other = b.add("arduino-uno-r3", { usb: true });
+    const s = b.add("hc-sr04");
+    b.wire([s, "vcc"], [other, "5v"]);
+    b.wire([s, "gnd"], [other, "gnd1"]);
+    b.wire([s, "trig"], [other, "d11"]);
+    b.wire([s, "echo"], [other, "d12"]);
+    expect(model(b.design, a).devices).toEqual([]);
+    expect(model(b.design, other).devices.map((x) => x.part.id)).toEqual([s]);
+  });
+
+  it("throws for a part that isn't a board", () => {
+    const b = builder();
+    const s = b.add("hc-sr04");
+    expect(() => model(b.design, s)).toThrow();
+    expect(() => model(b.design, "nope")).toThrow();
+  });
+});
+
+describe("simModel buses", () => {
+  it("i2cScan on a Pico 2 with an SSD1306 and an MPU-6050", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const imu = b.add("mpu6050-gy521");
+    const oled = b.add("ssd1306-oled-i2c");
+    b.wire([oled, "vcc"], [pico, "pin36"]);
+    b.wire([oled, "gnd"], [pico, "pin3"]);
+    b.wire([imu, "vcc"], [pico, "pin36"]);
+    b.wire([imu, "gnd"], [pico, "pin8"]);
+    b.wire([oled, "sda"], [pico, "pin6"]); // GP4
+    b.wire([oled, "scl"], [pico, "pin7"]); // GP5
+    b.wire([imu, "sda"], [oled, "sda"]);
+    b.wire([imu, "scl"], [oled, "scl"]);
+    const m = model(b.design, pico);
+    expect(m.language).toBe("micropython");
+    expect(m.i2cScan()).toEqual([0x3c, 0x68]);
+    const dev = m.i2cDevice(0x68)!;
+    expect(dev.type).toBe("mpu6050-gy521");
+    expect(dev.i2c!.read(1, 0x75, m.now())).toEqual([0x68]);
+    expect(m.i2cDevice(0x3c)!.type).toBe("ssd1306-oled-i2c");
+    expect(m.i2cDevice(0x50)).toBeNull();
+    m.i2cDevice(0x3c)!.showText!(["Hi"]);
+    expect(m.visuals().get(oled)).toEqual({ kind: "oled", lines: ["Hi"] });
+    expect(m.visuals().get(imu)).toEqual({ kind: "imu", pitch: 0, roll: 0 });
+  });
+
+  it("uartInto finds an LD19 on a Pi 5's RX pin, and the lidar sweeps", () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const l = b.add("ld19-lidar");
+    b.wire([l, "p5v"], [pi, "pin2"]);
+    b.wire([l, "gnd"], [pi, "pin6"]);
+    b.wire([l, "pwm"], [pi, "pin9"]); // GND
+    b.wire([l, "tx"], [pi, "pin10"]); // GPIO15, RXD
+    const m = model(b.design, pi);
+    expect(m.language).toBe("gpiozero");
+    const dev = m.uartInto("pin10")!;
+    expect(dev.type).toBe("ld19-lidar");
+    expect(dev.uart!.records(2, m.now()).map((r) => r.angle)).toEqual([0, 1]);
+    expect(m.uartInto("pin8")).toBeNull();
+    m.tick(25);
+    expect(m.visuals().get(l)).toEqual({ kind: "lidar", sweeping: true, angle: 90 });
+  });
+
+  it("the same design gives the same readings", () => {
+    const d = obstacleCar();
+    const uno = d.parts.find((p) => p.type === "arduino-uno-r3")!.id;
+    const read = () => {
+      const m = model(d, uno);
+      const sensor = m.devices.find((x) => x.part.type === "hc-sr04")!.device!;
+      sensor.setScene("distance", 42.4);
+      return [0, 1, 2, 3, 4, 5].map(() => {
+        m.write("d11", { kind: "level", level: 1 });
+        m.write("d11", { kind: "level", level: 0 });
+        return m.pulseIn("d12");
+      });
+    };
+    expect(read()).toEqual(read());
+  });
+});

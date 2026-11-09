@@ -1,0 +1,358 @@
+// The Pi 5's Python with gpiozero, over a SimBoard: Button, LED, the digital
+// and PWM output devices, servos, DistanceSensor, Motor, plus time and smbus2
+// and the Vizio helper functions. Pin numbers are BCM numbers;
+// `board.setup.pins` maps them to board pins. A number nothing is wired to
+// still works: it reads 0 and writes nothing.
+
+import type { Drive, Level, SimBoard } from "../types";
+import { HCSR04, MPU6050, MPU_ADDR, boardPinFor, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import {
+  NONE, PyError, asBool, asInt, asNum, bool, cls, float, fn, instance, int, list, module, parseArgs, str,
+  type Bindings, type Prop, type PyValue,
+} from "./eval";
+
+export const GPIOZERO_UNDERSTOOD =
+  "Button(n).is_pressed; DigitalInputDevice(n).value; LED(n), DigitalOutputDevice(n), OutputDevice(n) .on() .off() .toggle() .value; " +
+  "PWMOutputDevice(n).value; AngularServo(n).angle; Servo(n).value; DistanceSensor(echo=, trigger=).distance; " +
+  "Motor(forward=, backward=, enable=) .forward() .backward() .stop(); time.sleep(); " +
+  "print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons";
+
+const num = (v: PyValue | undefined, name: string) => asNum(v, name);
+
+export function gpiozeroBindings(board: SimBoard): Bindings {
+  const pinOf = (v: PyValue | undefined, name: string) => boardPinFor(board, asInt(v, name));
+  const level = (p: string | null, l: Level) => {
+    if (p) board.write(p, { kind: "level", level: l });
+  };
+  const drive = (p: string | null, d: Drive) => {
+    if (p) board.write(p, d);
+  };
+  /** 0 and 1 are plain levels; anything between is PWM. */
+  const value = (p: string | null, freqHz: number, v: number) =>
+    drive(p, v <= 0 ? { kind: "level", level: 0 } : v >= 1 ? { kind: "level", level: 1 } : { kind: "pwm", freqHz, duty: v });
+
+  // ---- inputs
+  const pullFor = (pullUp: PyValue | undefined): "up" | "down" | null =>
+    pullUp === undefined ? "down" : pullUp.k === "none" ? null : asBool(pullUp) ? "up" : "down";
+
+  const inputDevice = (name: string, args: PyValue[], kw: Record<string, PyValue>, defaultPullUp: boolean | undefined): PyValue => {
+    const [pin, pullUp] = parseArgs(name, args, kw, ["pin", "pull_up"], 1);
+    const bp = pinOf(pin, "pin");
+    const pull = pullUp === undefined && defaultPullUp ? "up" : pullFor(pullUp);
+    // gpiozero: with a pull-up the device is active when the pin is low
+    const activeLow = pull === "up";
+    const active = () => (bp ? (board.read(bp, pull) === (activeLow ? 0 : 1) ? 1 : 0) : activeLow ? 1 : 0);
+    const props: Record<string, Prop> = {
+      value: { get: () => int(active()) },
+      is_active: { get: () => bool(active() === 1) },
+      pin: { get: () => str(`GPIO${asInt(pin, "pin")}`) },
+    };
+    if (name === "Button") props.is_pressed = { get: () => bool(active() === 1) };
+    return instance(name, {}, props);
+  };
+
+  // ---- outputs
+  const outputDevice = (name: string, args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [pin, activeHigh, initial] = parseArgs(name, args, kw, ["pin", "active_high", "initial_value"], 1);
+    const bp = pinOf(pin, "pin");
+    const high = activeHigh === undefined || asBool(activeHigh);
+    let on = initial !== undefined && initial.k !== "none" && asBool(initial);
+    const push = () => level(bp, (on === high ? 1 : 0) as Level);
+    push();
+    const set = (v: boolean) => {
+      on = v;
+      push();
+      return NONE;
+    };
+    const props: Record<string, Prop> = {
+      value: {
+        get: () => int(on ? 1 : 0),
+        set: (v) => void set(asBool(v)),
+      },
+      is_active: { get: () => bool(on) },
+    };
+    if (name === "LED") props.is_lit = { get: () => bool(on) };
+    return instance(name, { on: () => set(true), off: () => set(false), toggle: () => set(!on) }, props);
+  };
+
+  const pwmDevice = (name: string, args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [pin, , initial, freq] = parseArgs(name, args, kw, ["pin", "active_high", "initial_value", "frequency"], 1);
+    const bp = pinOf(pin, "pin");
+    const hz = freq ? num(freq, "frequency") : 100;
+    let v = initial ? num(initial, "initial_value") : 0;
+    const check = (x: number) => {
+      if (x < 0 || x > 1) throw new PyError("OutputDeviceBadValue", "PWM value must be between 0 and 1");
+      return x;
+    };
+    check(v);
+    value(bp, hz, v);
+    const set = (x: number) => {
+      v = check(x);
+      value(bp, hz, v);
+      return NONE;
+    };
+    return instance(
+      name,
+      { on: () => set(1), off: () => set(0), toggle: () => set(1 - v) },
+      {
+        value: { get: () => float(v), set: (x) => void set(num(x, "value")) },
+        is_active: { get: () => bool(v > 0) },
+      },
+    );
+  };
+
+  // ---- servos: 50 Hz frames, a pulse width inside the frame
+  const servoPulse = (name: string, args: PyValue[], kw: Record<string, PyValue>, angular: boolean): PyValue => {
+    const names = angular
+      ? ["pin", "initial_angle", "min_angle", "max_angle", "min_pulse_width", "max_pulse_width", "frame_width"]
+      : ["pin", "initial_value", "min_pulse_width", "max_pulse_width", "frame_width"];
+    const got = parseArgs(name, args, kw, names, 1);
+    const at = (n: string) => got[names.indexOf(n)];
+    const bp = pinOf(at("pin"), "pin");
+    const minPw = at("min_pulse_width") ? num(at("min_pulse_width"), "min_pulse_width") : 1 / 1000;
+    const maxPw = at("max_pulse_width") ? num(at("max_pulse_width"), "max_pulse_width") : 2 / 1000;
+    const frame = at("frame_width") ? num(at("frame_width"), "frame_width") : 20 / 1000;
+    const minA = angular && at("min_angle") ? num(at("min_angle"), "min_angle") : -90;
+    const maxA = angular && at("max_angle") ? num(at("max_angle"), "max_angle") : 90;
+    const initial = angular ? at("initial_angle") : at("initial_value");
+    let current: number | null = null; // angle, or value for Servo; null is detached
+    const send = (unit: number) => {
+      // unit is -1..1 across the pulse range
+      const pw = minPw + ((unit + 1) / 2) * (maxPw - minPw);
+      drive(bp, { kind: "pwm", freqHz: 1 / frame, duty: pw / frame });
+    };
+    const setAngle = (a: number) => {
+      if (a < minA || a > maxA) throw new PyError("OutputDeviceBadValue", `Servo angle must be between ${minA} and ${maxA} degrees`);
+      current = a;
+      send(((a - minA) / (maxA - minA)) * 2 - 1);
+    };
+    const setValue = (x: number) => {
+      if (x < -1 || x > 1) throw new PyError("OutputDeviceBadValue", "Servo value must be between -1 and 1, or None");
+      current = x;
+      send(x);
+    };
+    const detach = () => {
+      current = null;
+      drive(bp, { kind: "float" });
+      return NONE;
+    };
+    const set = angular ? setAngle : setValue;
+    if (initial === undefined) set(0);
+    else if (initial.k === "none") detach();
+    else set(num(initial, "initial"));
+    const val = (): PyValue => (current === null ? NONE : float(current));
+    const assign = (v: PyValue) => (v.k === "none" ? void detach() : void set(num(v, angular ? "angle" : "value")));
+    if (angular)
+      return instance(
+        name,
+        { detach },
+        {
+          angle: { get: val, set: assign },
+          min_angle: { get: () => float(minA) },
+          max_angle: { get: () => float(maxA) },
+          is_active: { get: () => bool(current !== null) },
+        },
+      );
+    return instance(
+      name,
+      { detach, min: () => (setValue(-1), NONE), mid: () => (setValue(0), NONE), max: () => (setValue(1), NONE) },
+      { value: { get: val, set: assign }, is_active: { get: () => bool(current !== null) } },
+    );
+  };
+
+  // ---- DistanceSensor
+  const ping = (trig: string | null, echo: string | null): number => {
+    level(trig, 0);
+    board.tick(0.002);
+    level(trig, 1);
+    board.tick(0.01);
+    level(trig, 0);
+    return echo ? board.pulseIn(echo, 30000) : 0;
+  };
+  const makeDistance = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [echo, trigger, , maxD] = parseArgs("DistanceSensor", args, kw, ["echo", "trigger", "queue_len", "max_distance"], 2);
+    const e = pinOf(echo, "echo");
+    const t = pinOf(trigger, "trigger");
+    const max = maxD ? num(maxD, "max_distance") : 1;
+    const metres = () => {
+      const us = ping(t, e);
+      return us <= 0 ? max : Math.min(max, us / 58 / 100);
+    };
+    return instance("DistanceSensor", {}, {
+      distance: { get: () => float(metres()) },
+      value: { get: () => float(metres() / max) },
+      max_distance: { get: () => float(max) },
+    });
+  };
+
+  // ---- Motor
+  const makeMotor = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [fwd, bwd, enable] = parseArgs("Motor", args, kw, ["forward", "backward", "enable"], 2);
+    const f = pinOf(fwd, "forward");
+    const b = pinOf(bwd, "backward");
+    const en = enable && enable.k !== "none" ? pinOf(enable, "enable") : null;
+    let speed = 0;
+    const apply = (s: number) => {
+      speed = s;
+      level(en, 1);
+      value(f, 100, Math.max(s, 0));
+      value(b, 100, Math.max(-s, 0));
+    };
+    apply(0);
+    const check = (x: number, n: string) => {
+      if (x < 0 || x > 1) throw new PyError("OutputDeviceBadValue", `${n} must be between 0 and 1`);
+      return x;
+    };
+    const speedArg = (a: PyValue[], k: Record<string, PyValue>, n: string) => {
+      const [s] = parseArgs(n, a, k, ["speed"]);
+      return s ? check(num(s, "speed"), "speed") : 1;
+    };
+    return instance(
+      "Motor",
+      {
+        forward: (a, k) => (apply(speedArg(a, k, "forward")), NONE),
+        backward: (a, k) => (apply(-speedArg(a, k, "backward")), NONE),
+        stop: () => (apply(0), NONE),
+        reverse: () => (apply(-speed), NONE),
+      },
+      {
+        value: {
+          get: () => float(speed),
+          set: (v) => {
+            const x = num(v, "value");
+            if (x < -1 || x > 1) throw new PyError("OutputDeviceBadValue", "Motor value must be between -1 and 1");
+            apply(x);
+          },
+        },
+        is_active: { get: () => bool(speed !== 0) },
+      },
+    );
+  };
+
+  const gpiozero = module("gpiozero", {
+    DigitalInputDevice: cls("DigitalInputDevice", (a, k) => inputDevice("DigitalInputDevice", a, k, false)),
+    Button: cls("Button", (a, k) => inputDevice("Button", a, k, true)),
+    DigitalOutputDevice: cls("DigitalOutputDevice", (a, k) => outputDevice("DigitalOutputDevice", a, k)),
+    OutputDevice: cls("OutputDevice", (a, k) => outputDevice("OutputDevice", a, k)),
+    LED: cls("LED", (a, k) => outputDevice("LED", a, k)),
+    PWMOutputDevice: cls("PWMOutputDevice", (a, k) => pwmDevice("PWMOutputDevice", a, k)),
+    PWMLED: cls("PWMLED", (a, k) => pwmDevice("PWMLED", a, k)),
+    AngularServo: cls("AngularServo", (a, k) => servoPulse("AngularServo", a, k, true)),
+    Servo: cls("Servo", (a, k) => servoPulse("Servo", a, k, false)),
+    DistanceSensor: cls("DistanceSensor", makeDistance),
+    Motor: cls("Motor", makeMotor),
+  });
+
+  const time = module("time", {
+    sleep: fn("sleep", (a) => (board.tick(num(a[0], "sleep") * 1000), NONE)),
+    time: fn("time", () => float(board.now() / 1000)),
+    monotonic: fn("monotonic", () => float(board.now() / 1000)),
+  });
+
+  // ---- smbus2: the Pi's I2C bus 1 is the board's I2C
+  const device = (addr: PyValue | undefined) => {
+    const d = board.i2cDevice(asInt(addr, "address"));
+    if (!d?.i2c) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+    return d.i2c;
+  };
+  const smbus2 = module("smbus2", {
+    SMBus: cls("SMBus", (a, k) => {
+      parseArgs("SMBus", a, k, ["bus"]);
+      return instance("SMBus", {
+        write_byte_data: (x, y) => {
+          const [addr, reg, v] = parseArgs("write_byte_data", x, y, ["i2c_addr", "register", "value"], 3);
+          device(addr).write([asInt(reg, "register") & 0xff, asInt(v, "value") & 0xff], board.now());
+          return NONE;
+        },
+        read_byte_data: (x, y) => {
+          const [addr, reg] = parseArgs("read_byte_data", x, y, ["i2c_addr", "register"], 2);
+          return int(device(addr).read(1, asInt(reg, "register"), board.now())[0] & 0xff);
+        },
+        read_i2c_block_data: (x, y) => {
+          const [addr, reg, n] = parseArgs("read_i2c_block_data", x, y, ["i2c_addr", "register", "length"], 3);
+          return list(device(addr).read(asInt(n, "length"), asInt(reg, "register"), board.now()).map((b) => int(b & 0xff)));
+        },
+        close: () => NONE,
+      });
+    }),
+  });
+
+  // ---- Vizio helpers
+  const natives: Record<string, PyValue> = {};
+  const src: string[] = [];
+  const imports = new Set<string>();
+  // The setup code's own objects, by their lowercase names, so a helper never opens a pin twice.
+  const objectFor = (boardPin: string, modes: SetupMode[]) => {
+    const p = board.setup.pins.find((x) => x.boardPin === boardPin);
+    return p && p.mode && modes.includes(p.mode) ? p.name.toLowerCase() : null;
+  };
+  type SetupMode = "output" | "input" | "pullup";
+
+  wiredOfType(board, HCSR04).forEach((d, i) => {
+    const trig = setupPinOf(d, "trig");
+    const echo = setupPinOf(d, "echo");
+    const trigObj = trig && objectFor(trig.boardPin, ["output"]);
+    const echoObj = echo && objectFor(echo.boardPin, ["input"]);
+    if (!trig || !echo || !trigObj || !echoObj) return;
+    const name = i === 0 ? "distance_cm" : `distance_cm_${i + 1}`;
+    imports.add("import time");
+    natives[name] = fn(name, () => {
+      const us = ping(trig.boardPin, echo.boardPin);
+      return us <= 0 ? NONE : float(roundTo(us / 58, 1));
+    });
+    src.push(
+      `def ${name}():`,
+      `    # HC-SR04: a 10 us pulse on Trig, then the Echo pulse width / 58 is the distance in cm`,
+      `    ${trigObj}.off()`,
+      `    time.sleep(0.000002)`,
+      `    ${trigObj}.on()`,
+      `    time.sleep(0.00001)`,
+      `    ${trigObj}.off()`,
+      `    deadline = time.monotonic() + 0.03`,
+      `    while not ${echoObj}.is_active:`,
+      `        if time.monotonic() > deadline:`,
+      `            return None`,
+      `    rise = time.monotonic()`,
+      `    while ${echoObj}.is_active:`,
+      `        if time.monotonic() > deadline:`,
+      `            return None`,
+      `    return round((time.monotonic() - rise) * 1e6 / 58, 1)`,
+      "",
+    );
+  });
+
+  const imu = wiredOfType(board, MPU6050)[0];
+  const sda = imu && setupPinOf(imu, "sda");
+  const scl = imu && setupPinOf(imu, "scl");
+  // Bus 1 is GPIO 2 and 3 on the Pi 5 (the pin setup code says so too).
+  if (imu && sda && scl && sda.number === "2" && scl.number === "3") {
+    imports.add("import struct").add("from smbus2 import SMBus");
+    const read = (reg: number, scale: number, digits: number): PyValue => {
+      const i2c = device(int(MPU_ADDR));
+      i2c.write([0x6b, 0], board.now()); // wake the chip
+      const raw = int16s(i2c.read(6, reg, board.now()).map((x) => x & 0xff));
+      return list(raw.map((x) => float(roundTo(x / scale, digits))));
+    };
+    natives.imu_accel = fn("imu_accel", () => read(0x3b, 16384, 3));
+    natives.imu_gyro = fn("imu_gyro", () => read(0x43, 131, 2));
+    src.push(
+      "def imu_accel():",
+      "    # MPU-6050 at 0x68 on I2C bus 1: wake it, read ACCEL_XOUT_H.. (6 bytes); at +/-2 g, 16384 counts is 1 g",
+      "    with SMBus(1) as bus:",
+      "        bus.write_byte_data(0x68, 0x6B, 0)",
+      "        ax, ay, az = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(0x68, 0x3B, 6)))",
+      "    return [round(ax / 16384, 3), round(ay / 16384, 3), round(az / 16384, 3)]",
+      "",
+      "def imu_gyro():",
+      "    # GYRO_XOUT_H.. (6 bytes); at +/-250 deg/s, 131 counts is 1 deg/s",
+      "    with SMBus(1) as bus:",
+      "        bus.write_byte_data(0x68, 0x6B, 0)",
+      "        gx, gy, gz = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(0x68, 0x43, 6)))",
+      "    return [round(gx / 131, 2), round(gy / 131, 2), round(gz / 131, 2)]",
+      "",
+    );
+  }
+
+  const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
+  return { modules: { gpiozero, time, smbus2 }, natives, helperSource };
+}

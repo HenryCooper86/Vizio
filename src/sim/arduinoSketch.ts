@@ -1,0 +1,647 @@
+// The Vizio console sketch: the pin setup code for a board, plus a loop()
+// that reads one command per line from Serial and answers a small protocol
+// (help, read, <name> <value>, watch, stop). `consoleDevices` is the one place
+// that decides which devices a board has and what each is called; the sketch
+// is written from it here and the Serial Monitor shell (arduinoShell.ts)
+// behaves from the same list, so the two agree. The words the sketch prints
+// come from src/i18n/serialMonitor.ts. Code and identifiers are ASCII; the
+// sketch's comments, and the prose in the strings it prints, follow `lang`.
+
+import { pinSetup } from "../export/pinSetup";
+import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
+import type { SetupPin } from "../export/pinSetupModel";
+import type { Design } from "../design/types";
+import { SERIAL_MONITOR } from "../i18n/serialMonitor";
+import type { SerialMonitorMessages } from "../i18n/serialMonitor";
+import type { Lang } from "../i18n/lang";
+
+/** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
+export type ConsolePin = { boardPin: string; constName: string; mode: SetupPin["mode"] };
+
+export type ConsoleDevice =
+  | { kind: "distance"; name: string; trig: ConsolePin; echo: ConsolePin }
+  | { kind: "button"; name: string; pin: ConsolePin; pressed: 0 | 1; pull: "up" | "down" }
+  | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
+  | { kind: "imu"; name: string }
+  | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
+  | { kind: "servo"; name: string; pin: ConsolePin }
+  | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null }
+  | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
+  | { kind: "relay"; name: string; pin: ConsolePin }
+  | { kind: "oled"; name: string }
+  | { kind: "pin"; name: string; pin: ConsolePin; readable: boolean; pull: "up" | null };
+
+export const SERVO_MIN_US = 1000;
+export const SERVO_MAX_US = 2000;
+export const SERVO_PERIOD_US = 20000;
+export const PWM_HZ = 490;
+export const STEP_LIMIT = 10000;
+export const IMU_ADDRESS = 0x68;
+export const OLED_ADDRESS = 0x3c;
+export const ECHO_TIMEOUT_US = 30000;
+
+/** Which command words exist. */
+export const COMMANDS = ["help", "read", "watch", "stop"];
+
+const MOTOR_LETTERS = "abcdefgh";
+
+type Role = Record<string, string>; // device pin id -> board pin id (first)
+
+/** The devices on a board, in design order, each with its name; pins no device uses come last as pin<N>. */
+export function consoleDevices(design: Design, boardId: string): ConsoleDevice[] | null {
+  const model = pinSetupModel(design, boardId);
+  if (!model || model.language !== "arduino") return null;
+  const byPartPin = new Map<string, SetupPin>();
+  for (const p of model.pins) for (const r of p.partners) if (!byPartPin.has(`${r.part}/${r.pin}`)) byPartPin.set(`${r.part}/${r.pin}`, p);
+  const pinOf = (sp: SetupPin): ConsolePin => ({ boardPin: sp.boardPin, constName: sp.name, mode: sp.mode });
+  const used = new Set<string>();
+  const take = (partId: string, pin: string): ConsolePin | null => {
+    const sp = byPartPin.get(`${partId}/${pin}`);
+    if (!sp) return null;
+    used.add(sp.boardPin);
+    return pinOf(sp);
+  };
+  const has = (partId: string, pin: string) => byPartPin.has(`${partId}/${pin}`);
+  const count: Record<string, number> = {};
+  const next = (kind: string, bare: boolean): string => {
+    const n = (count[kind] = (count[kind] ?? 0) + 1);
+    return bare && n === 1 ? kind : `${kind}${n}`;
+  };
+  let channel = 0;
+  const devices: ConsoleDevice[] = [];
+
+  for (const part of design.parts) {
+    const id = part.id;
+    switch (part.type) {
+      case "hc-sr04": {
+        if (!has(id, "trig") || !has(id, "echo")) break;
+        devices.push({ kind: "distance", name: next("distance", true), trig: take(id, "trig")!, echo: take(id, "echo")! });
+        break;
+      }
+      case "sg90":
+      case "mg996r": {
+        const pin = take(id, "signal");
+        if (pin) devices.push({ kind: "servo", name: next("servo", false), pin });
+        break;
+      }
+      case "l298n":
+      case "tb6612fng": {
+        const tb = part.type === "tb6612fng";
+        const chans: Role[] = tb
+          ? [
+              { in1: "ain1", in2: "ain2", speed: "pwma" },
+              { in1: "bin1", in2: "bin2", speed: "pwmb" },
+            ]
+          : [
+              { in1: "in1", in2: "in2", speed: "ena" },
+              { in1: "in3", in2: "in4", speed: "enb" },
+            ];
+        for (const c of chans) {
+          if (!has(id, c.in1) || !has(id, c.in2)) continue;
+          const name = `motor_${MOTOR_LETTERS[channel++] ?? channel}`;
+          const standby = tb ? take(id, "stby") : null;
+          devices.push({
+            kind: "motor",
+            name,
+            in1: take(id, c.in1)!,
+            in2: take(id, c.in2)!,
+            speed: take(id, c.speed),
+            standby,
+          });
+        }
+        break;
+      }
+      case "a4988": {
+        if (!has(id, "step") || !has(id, "dir")) break;
+        devices.push({ kind: "stepper", name: next("stepper", true), step: take(id, "step")!, dir: take(id, "dir")!, enable: take(id, "en") });
+        break;
+      }
+      case "relay-module-5v-1ch": {
+        const pin = take(id, "in");
+        if (pin) devices.push({ kind: "relay", name: next("relay", true), pin });
+        break;
+      }
+      case "ssd1306-oled-i2c":
+      case "mpu6050-gy521": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        const oled = part.type === "ssd1306-oled-i2c";
+        devices.push({ kind: oled ? "oled" : "imu", name: next(oled ? "oled" : "imu", true) });
+        break;
+      }
+      case "tcrt5000": {
+        if (!has(id, "do") || !has(id, "ao")) break;
+        devices.push({ kind: "line", name: next("line", true), digital: take(id, "do")!, analog: take(id, "ao")! });
+        break;
+      }
+      case "push-button-6mm": {
+        const leg = ["p1", "p2", "p3", "p4"].map((l) => byPartPin.get(`${id}/${l}`)).find((x) => x);
+        if (!leg) break;
+        const pressed = leg.note === "pull-down" ? 1 : leg.mode === "pullup" || leg.note === "no-internal-pullup" ? 0 : null;
+        if (pressed === null) break;
+        used.add(leg.boardPin);
+        devices.push({ kind: "button", name: next("button", false), pin: pinOf(leg), pressed, pull: pressed === 1 ? "down" : "up" });
+        break;
+      }
+      case "ld19-lidar": {
+        const rx = take(id, "tx");
+        take(id, "pwm");
+        if (rx) devices.push({ kind: "lidar", name: next("lidar", true), rx, baud: 230400 });
+        break;
+      }
+    }
+  }
+  for (const p of model.pins) {
+    if (used.has(p.boardPin) || p.bus !== null || p.mode === null) continue;
+    devices.push({
+      kind: "pin",
+      name: `pin${p.number}`,
+      pin: pinOf(p),
+      readable: p.mode !== "output",
+      pull: p.mode === "pullup" ? "up" : null,
+    });
+  }
+  return devices;
+}
+
+export const isReadable = (d: ConsoleDevice): boolean =>
+  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
+export const isSettable = (d: ConsoleDevice): boolean => !isReadable(d);
+
+// ---- C++ text -------------------------------------------------------------
+
+const SLOT = /([\u0001-\u0008])/;
+/** A C string literal: backslashes, quotes and control characters made safe. */
+const lit = (s: string): string =>
+  `"${s.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\?\?/g, '?\\?')}"`;
+const oneLine = (s: string): string => s.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ").trim().replace(/(?:\\|\?\?\/|\s)+$/, "");
+
+const wrapString = (e: string): string => (e.startsWith("String(") ? e : `String(${e})`);
+
+/**
+ * `Serial.println(...)` for a message with run-time values: `fn` gets one
+ * placeholder per C++ expression in `exprs` and the text around them becomes
+ * string literals.
+ */
+function say(fn: (...slots: string[]) => string, ...exprs: string[]): string {
+  const text = fn(...exprs.map((_, i) => String.fromCharCode(i + 1)));
+  const parts = text.split(SLOT).filter((x) => x !== "");
+  const pieces = parts.map((x) => (SLOT.test(x) ? wrapString(exprs[x.charCodeAt(0) - 1]) : lit(x)));
+  if (pieces.length === 1) return `Serial.println(${pieces[0]});`;
+  return `Serial.println(${pieces[0].startsWith("String(") ? "" : "String() + "}${pieces.join(" + ")});`;
+}
+
+function sketchBody(design: Design, boardId: string, devices: ConsoleDevice[], lang: Lang, boardType: string, boardName: string): {
+  includes: string[];
+  globals: string[];
+  setup: string[];
+  funcs: string[];
+} {
+  const t: SerialMonitorMessages = SERIAL_MONITOR[lang];
+  const c = t.comments;
+  const esp = boardType.startsWith("esp32");
+  const includes: string[] = [];
+  const globals: string[] = [];
+  const setup: string[] = [];
+  const funcs: string[] = [];
+  const addInclude = (x: string) => !includes.includes(x) && includes.push(x);
+  const kindLine: string[] = []; // `if (n == "x") return k;`
+  const readCases: string[] = [];
+  const readAll: string[] = [];
+  const setCases: string[] = [];
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu");
+  const modeLines = new Set<string>();
+  const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
+    if (p.mode === null && !modeLines.has(p.constName)) {
+      modeLines.add(p.constName);
+      setup.push(`pinMode(${p.constName}, ${mode});`);
+    }
+  };
+  const ident = (n: string) => n;
+
+  for (const d of devices) {
+    const n = d.name;
+    const q = lit(n);
+    kindLine.push(`if (n == ${q}) return ${isReadable(d) ? 1 : 2};`);
+    if (isReadable(d)) {
+      readCases.push(`if (name == ${q}) { read_${ident(n)}(); return; }`);
+      readAll.push(`read_${ident(n)}();`);
+    }
+    switch (d.kind) {
+      case "distance": {
+        ensureMode(d.trig, "OUTPUT");
+        ensureMode(d.echo, "INPUT");
+        funcs.push(
+          `void read_${n}() {`,
+          `  digitalWrite(${d.trig.constName}, LOW);`,
+          `  delayMicroseconds(2);`,
+          `  digitalWrite(${d.trig.constName}, HIGH);`,
+          `  delayMicroseconds(10);`,
+          `  digitalWrite(${d.trig.constName}, LOW);`,
+          `  unsigned long us = pulseIn(${d.echo.constName}, HIGH, ${ECHO_TIMEOUT_US}UL);`,
+          `  if (us == 0) {`,
+          `    ${say(() => t.outOfRange(n))}`,
+          `  } else {`,
+          `    ${say((v) => t.distance(n, v), "us / 58")}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "button": {
+        ensureMode(d.pin, "INPUT");
+        funcs.push(
+          `void read_${n}() {`,
+          `  if (digitalRead(${d.pin.constName}) == ${d.pressed ? "HIGH" : "LOW"}) {`,
+          `    ${say(() => t.buttonPressed(n))}`,
+          `  } else {`,
+          `    ${say(() => t.buttonReleased(n))}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "line": {
+        ensureMode(d.digital, "INPUT");
+        const volts = esp ? "analogRead(" + d.analog.constName + ") * 3.3 / 4095.0" : "analogRead(" + d.analog.constName + ") * 5.0 / 1023.0";
+        funcs.push(
+          `void read_${n}() {`,
+          `  float volts = ${volts};`,
+          `  if (digitalRead(${d.digital.constName}) == HIGH) {`,
+          `    ${say((v) => t.lineDark(n, v), "String(volts, 2)")}`,
+          `  } else {`,
+          `    ${say((v) => t.lineLight(n, v), "String(volts, 2)")}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "imu": {
+        const addr = "0x" + IMU_ADDRESS.toString(16);
+        setup.push(`Wire.begin();`, `// ${oneLine(c.imuWake)}`, `Wire.beginTransmission(${addr});`, `Wire.write(0x6B);`, `Wire.write(0);`, `Wire.endTransmission();`);
+        if (!funcs.includes("int16_t readInt16() {"))
+          funcs.push("int16_t readInt16() {", "  int hi = Wire.read();", "  int lo = Wire.read();", "  return (int16_t)((hi << 8) | lo);", "}", "");
+        funcs.push(
+          `void read_${n}() {`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(0x3B);`,
+          `  Wire.endTransmission(false);`,
+          `  if (Wire.requestFrom(${addr}, 14, true) != 14) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  int16_t ax = readInt16();`,
+          `  int16_t ay = readInt16();`,
+          `  int16_t az = readInt16();`,
+          `  int16_t raw = readInt16();`,
+          `  int16_t gx = readInt16();`,
+          `  int16_t gy = readInt16();`,
+          `  int16_t gz = readInt16();`,
+          `  ${say(
+            (a, b, cc, e, f, g, h) => t.imu(n, a, b, cc, e, f, g, h),
+            "String(ax / 16384.0, 2)",
+            "String(ay / 16384.0, 2)",
+            "String(az / 16384.0, 2)",
+            "String(gx / 131.0, 1)",
+            "String(gy / 131.0, 1)",
+            "String(gz / 131.0, 1)",
+            "String(raw / 340.0 + 36.53, 1)",
+          )}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "lidar": {
+        const ser = `${n}Serial`;
+        if (esp) {
+          globals.push(`HardwareSerial ${ser}(2);`);
+          setup.push(`${ser}.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, -1);`);
+        } else {
+          addInclude("<SoftwareSerial.h>");
+          globals.push(`// ${oneLine(c.lidarSlow)}`, `SoftwareSerial ${ser}(${d.rx.constName}, 255);`);
+          setup.push(`${ser}.begin(${d.baud});`);
+        }
+        funcs.push(
+          `void read_${n}() {`,
+          `  unsigned long until = millis() + 500;`,
+          `  while (millis() < until) {`,
+          `    if (!${ser}.available() || ${ser}.read() != 0x54) continue;`,
+          `    byte frame[47];`,
+          `    frame[0] = 0x54;`,
+          `    if (${ser}.readBytes(frame + 1, 46) != 46 || frame[1] != 0x2C) continue;`,
+          `    float from = (frame[4] | (frame[5] << 8)) / 100.0;`,
+          `    float to = (frame[42] | (frame[43] << 8)) / 100.0;`,
+          `    unsigned int low = 65535, high = 0;`,
+          `    for (int i = 0; i < 12; i++) {`,
+          `      unsigned int mm = frame[6 + 3 * i] | (frame[7 + 3 * i] << 8);`,
+          `      if (mm < low) low = mm;`,
+          `      if (mm > high) high = mm;`,
+          `    }`,
+          `    ${say((a, b, e, f) => t.lidar(n, "12", a, b, e, f), "round(from)", "round(to)", "low", "high")}`,
+          `    return;`,
+          `  }`,
+          `  ${say(() => t.lidarNone(n))}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "pin": {
+        if (d.readable) {
+          ensureMode(d.pin, "INPUT");
+          funcs.push(`void read_${n}() {`, `  ${say((v) => t.pinValue(n, v), `digitalRead(${d.pin.constName})`)}`, `}`, "");
+        } else {
+          ensureMode(d.pin, "OUTPUT");
+          setCases.push(
+            `if (name == ${q}) {`,
+            `  if (arg != "0" && arg != "1") { ${say(() => t.badValue(n, t.hintPin))} return 1; }`,
+            `  digitalWrite(${d.pin.constName}, arg == "1" ? HIGH : LOW);`,
+            `  ${say((v) => t.pinValue(n, v), "arg")}`,
+            `  return 1;`,
+            `}`,
+          );
+        }
+        break;
+      }
+      case "servo": {
+        addInclude("<Servo.h>");
+        ensureMode(d.pin, "OUTPUT");
+        globals.push(`Servo ${n};`);
+        setup.push(`// ${oneLine(c.servo)}`, `${n}.attach(${d.pin.constName}, ${SERVO_MIN_US}, ${SERVO_MAX_US});`);
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (!isNumber(arg) || arg.toInt() < 0 || arg.toInt() > 180) { ${say(() => t.badValue(n, t.hintServo))} return 1; }`,
+          `  ${n}.write(arg.toInt());`,
+          `  ${say((v) => t.servo(n, v), "arg.toInt()")}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "motor": {
+        ensureMode(d.in1, "OUTPUT");
+        ensureMode(d.in2, "OUTPUT");
+        if (d.speed) ensureMode(d.speed, "OUTPUT");
+        if (d.standby && !modeLines.has(d.standby.constName + "!")) {
+          modeLines.add(d.standby.constName + "!");
+          ensureMode(d.standby, "OUTPUT");
+          setup.push(`// ${oneLine(c.standby)}`, `digitalWrite(${d.standby.constName}, HIGH);`);
+        }
+        const body: string[] = [
+          `if (name == ${q}) {`,
+          `  if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { ${say(() => t.badValue(n, t.hintMotor))} return 1; }`,
+          `  int v = arg.toInt();`,
+          `  digitalWrite(${d.in1.constName}, v > 0 ? HIGH : LOW);`,
+          `  digitalWrite(${d.in2.constName}, v < 0 ? HIGH : LOW);`,
+        ];
+        if (d.speed) body.push(`  analogWrite(${d.speed.constName}, abs(v));`, `  int pct = (abs(v) * 100 + 127) / 255;`);
+        body.push(
+          `  if (v == 0) {`,
+          `    ${say(() => t.motorStopped(n))}`,
+          `  } else if (v > 0) {`,
+          `    ${d.speed ? say((p) => t.motorForward(n, p), "pct") : say(() => t.motorForwardFull(n))}`,
+          `  } else {`,
+          `    ${d.speed ? say((p) => t.motorReverse(n, p), "pct") : say(() => t.motorReverseFull(n))}`,
+          `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        setCases.push(...body);
+        break;
+      }
+      case "stepper": {
+        ensureMode(d.step, "OUTPUT");
+        ensureMode(d.dir, "OUTPUT");
+        if (d.enable) ensureMode(d.enable, "OUTPUT");
+        const body = [
+          `if (name == ${q}) {`,
+          `  // ${oneLine(c.stepper)}`,
+          `  if (!isNumber(arg)) { ${say(() => t.badValue(n, t.hintSteps(String(STEP_LIMIT))))} return 1; }`,
+          `  long steps = arg.toInt();`,
+          `  if (abs(steps) > ${STEP_LIMIT}) { ${say(() => t.stepLimit(n, String(STEP_LIMIT)))} return 1; }`,
+          `  digitalWrite(${d.dir.constName}, steps >= 0 ? HIGH : LOW);`,
+        ];
+        if (d.enable) body.push(`  digitalWrite(${d.enable.constName}, LOW);`);
+        body.push(
+          `  for (long i = 0; i < abs(steps); i++) {`,
+          `    digitalWrite(${d.step.constName}, HIGH);`,
+          `    delayMicroseconds(800);`,
+          `    digitalWrite(${d.step.constName}, LOW);`,
+          `    delayMicroseconds(800);`,
+          `  }`,
+          `  ${say((v) => t.stepper(n, v), "steps")}`,
+          `  return 1;`,
+          `}`,
+        );
+        setCases.push(...body);
+        break;
+      }
+      case "relay": {
+        ensureMode(d.pin, "OUTPUT");
+        setup.push(`// ${oneLine(c.relay)}`, `digitalWrite(${d.pin.constName}, HIGH);`);
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "on") {`,
+          `    digitalWrite(${d.pin.constName}, LOW);`,
+          `    ${say(() => t.relayOn(n))}`,
+          `  } else if (arg == "off") {`,
+          `    digitalWrite(${d.pin.constName}, HIGH);`,
+          `    ${say(() => t.relayOff(n))}`,
+          `  } else {`,
+          `    ${say(() => t.badValue(n, t.hintRelay))}`,
+          `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "oled": {
+        addInclude("<Adafruit_GFX.h>");
+        addInclude("<Adafruit_SSD1306.h>");
+        const g = `${n}Display`;
+        globals.push(`Adafruit_SSD1306 ${g}(128, 64, &Wire, -1);`);
+        setup.push(`${g}.begin(SSD1306_SWITCHCAPVCC, 0x${OLED_ADDRESS.toString(16)});`, `${g}.setTextSize(1);`, `${g}.setTextColor(SSD1306_WHITE);`);
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
+          `  ${g}.clearDisplay();`,
+          `  ${g}.setCursor(0, 0);`,
+          `  ${g}.print(arg);`,
+          `  ${g}.display();`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+    }
+  }
+  if (needsWire) addInclude("<Wire.h>");
+
+  // Dispatch helpers.
+  funcs.push(
+    "bool isNumber(const String& s) {",
+    "  if (s.length() == 0) return false;",
+    "  for (unsigned int i = 0; i < s.length(); i++) {",
+    "    char ch = s.charAt(i);",
+    "    if (!(isDigit(ch) || (i == 0 && s.length() > 1 && (ch == '-' || ch == '+')))) return false;",
+    "  }",
+    "  return true;",
+    "}",
+    "",
+    "// 0 = no such device, 1 = it gives readings, 2 = it is an output",
+    "int kindOf(const String& n) {",
+    ...kindLine.map((l) => `  ${l}`),
+    "  return 0;",
+    "}",
+    "",
+    "void readDevice(const String& name) {",
+    ...readCases.map((l) => `  ${l}`),
+    "}",
+    "",
+    "void readEverything() {",
+    ...(readAll.length ? readAll.map((l) => `  ${l}`) : [`  ${say(() => t.nothingToRead)}`]),
+    "}",
+    "",
+    "// Returns 1 once the command is handled, 0 for a name that is not an output.",
+    "int setDevice(const String& name, const String& arg) {",
+    ...setCases.map((l) => `  ${l}`),
+    "  return 0;",
+    "}",
+    "",
+    "void printHelp() {",
+    ...t.help(devices.map((d) => d.name).join(", ")).map((l) => `  Serial.println(${lit(l)});`),
+    "}",
+    "",
+    "String watchName = \"\";",
+    "unsigned long watchEvery = 500;",
+    "unsigned long lastWatch = 0;",
+    "",
+    "void handleLine(String text) {",
+    "  text.trim();",
+    "  if (text.length() == 0) return;",
+    "  int space = text.indexOf(' ');",
+    "  String word = space < 0 ? text : text.substring(0, space);",
+    "  String rest = space < 0 ? \"\" : text.substring(space + 1);",
+    "  rest.trim();",
+    "  if (word == \"help\") {",
+    "    printHelp();",
+    "  } else if (word == \"read\") {",
+    "    if (rest.length() == 0) {",
+    "      readEverything();",
+    "    } else if (kindOf(rest) == 0) {",
+    `      ${say((v) => t.noDevice(v), "rest")}`,
+    "    } else if (kindOf(rest) == 2) {",
+    `      ${say((v) => t.notReadable(v), "rest")}`,
+    "    } else {",
+    "      readDevice(rest);",
+    "    }",
+    "  } else if (word == \"stop\") {",
+    "    if (watchName.length() > 0) {",
+    "      watchName = \"\";",
+    `      ${say(() => t.watchStopped)}`,
+    "    } else {",
+    `      ${say(() => t.watchNone)}`,
+    "    }",
+    "  } else if (word == \"watch\") {",
+    "    int gap = rest.indexOf(' ');",
+    "    String target = gap < 0 ? rest : rest.substring(0, gap);",
+    "    String every = gap < 0 ? \"500\" : rest.substring(gap + 1);",
+    "    every.trim();",
+    "    if (target.length() == 0 || !isNumber(every) || every.toInt() < 50 || every.toInt() > 60000) {",
+    `      ${say(() => t.watchUsage)}`,
+    "    } else if (kindOf(target) == 0) {",
+    `      ${say((v) => t.noDevice(v), "target")}`,
+    "    } else if (kindOf(target) == 2) {",
+    `      ${say((v) => t.notReadable(v), "target")}`,
+    "    } else {",
+    "      watchName = target;",
+    "      watchEvery = every.toInt();",
+    "      lastWatch = millis();",
+    `      ${say((a, b) => t.watching(a, b), "target", "watchEvery")}`,
+    "    }",
+    "  } else if (kindOf(word) == 1) {",
+    "    if (rest.length() == 0) {",
+    "      readDevice(word);",
+    "    } else {",
+    `      ${say((v) => t.notSettable(v), "word")}`,
+    "    }",
+    "  } else if (kindOf(word) == 2) {",
+    "    setDevice(word, rest);",
+    "  } else {",
+    `    ${say((v) => t.unknownCommand(v), "text")}`,
+    "  }",
+    "}",
+    "",
+  );
+  void boardName;
+  void design;
+  void boardId;
+  return { includes, globals, setup, funcs };
+}
+
+/**
+ * The console sketch for one board, or null when the board's language isn't
+ * Arduino. It starts with the pin setup code's header, constants and setup()
+ * pin modes, unchanged, and adds the console to them.
+ */
+export function consoleSketch(design: Design, boardId: string, lang: Lang): { code: string; filename: string } | null {
+  const placed = design.parts.find((p) => p.id === boardId);
+  if (!placed || boardLanguage(placed.type) !== "arduino") return null;
+  const base = pinSetup(design, boardId, lang);
+  const devices = consoleDevices(design, boardId);
+  if (!base || !devices) return null;
+  const t = SERIAL_MONITOR[lang];
+
+  const marker = "void setup() {\n";
+  const at = base.code.indexOf(marker);
+  const end = base.code.indexOf("\n}\n", at);
+  if (at < 0 || end < 0) return null;
+  const head = base.code.slice(0, at);
+  const setupBody = base.code.slice(at + marker.length, end).split("\n").filter((l) => l.trim() !== "");
+
+  const body = sketchBody(design, boardId, devices, lang, placed.type, placed.name);
+
+  // Includes go after the header comments, before the constants.
+  const headLines = head.split("\n");
+  let k = 0;
+  while (k < headLines.length && headLines[k].startsWith("//")) k++;
+  const out: string[] = [...headLines.slice(0, k)];
+  const incs = ["<Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
+  if (k > 0 && headLines[k] === "" && incs.length) {
+    out.push("", ...incs.map((x) => `#include ${x}`));
+  } else if (incs.length) out.push(...incs.map((x) => `#include ${x}`));
+  out.push(...headLines.slice(k));
+  while (out[out.length - 1] === "") out.pop();
+  out.push("");
+  out.push(`// ${oneLine(t.comments.protocol)}`, "String inputLine = \"\";");
+  if (body.globals.length) out.push(...body.globals);
+  out.push("");
+  out.push("void setup() {", ...setupBody);
+  out.push("  Serial.begin(115200);", ...body.setup.map((l) => `  ${l}`));
+  out.push(...t.banner(design.name, placed.name).map((l) => `  Serial.println(${lit(l)});`), "}", "");
+  out.push(...body.funcs);
+  out.push(
+    "void loop() {",
+    "  while (Serial.available()) {",
+    "    char ch = Serial.read();",
+    "    if (ch == '\\n') {",
+    "      handleLine(inputLine);",
+    "      inputLine = \"\";",
+    "    } else if (ch != '\\r') {",
+    "      inputLine += ch;",
+    "    }",
+    "  }",
+    "  if (watchName.length() > 0 && millis() - lastWatch >= watchEvery) {",
+    "    lastWatch = millis();",
+    "    readDevice(watchName);",
+    "  }",
+    "}",
+  );
+  return { code: out.join("\n") + "\n", filename: base.filename };
+}

@@ -18,6 +18,7 @@ import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
+import type { SimVisual } from "./sim/types";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
@@ -38,6 +39,7 @@ import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, t
 
 // The assistant's code is its own chunk, fetched when the panel is first opened.
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
+const ConsolePanel = lazy(() => import("./sim/ConsolePanel"));
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -153,6 +155,12 @@ function focusTutorialButton() {
   )?.focus();
 }
 
+/** After closing the console: focus its top-bar button, or More on a phone. */
+function focusConsoleButton() {
+  const btn = document.querySelector<HTMLElement>("[data-console-btn]") ?? document.querySelector<HTMLElement>("[data-more-btn]");
+  btn?.focus();
+}
+
 /** The panel hides under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
 function focusAssistantButton() {
   (
@@ -201,6 +209,11 @@ export default function App({
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
+  // The console panel: mounted on first open and kept, like the assistant; its
+  // simulated devices' visuals reach the diagram while it is open.
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const [consoleLoaded, setConsoleLoaded] = useState(false);
+  const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -491,10 +504,18 @@ export default function App({
         }}
         onAssistant={() => {
           cancelPending();
+          setConsoleOpen(false);
           setAssistantLoaded(true);
           setAssistantOpen(true);
         }}
         assistantOpen={assistantOpen}
+        onConsole={() => {
+          cancelPending();
+          setAssistantOpen(false);
+          setConsoleLoaded(true);
+          setConsoleOpen(true);
+        }}
+        consoleOpen={consoleOpen}
         designsRef={designsBtn}
         zoom={zoom.value}
         zoomSource={zoom.source}
@@ -597,6 +618,7 @@ export default function App({
               onUserMove={userMove}
               tourPins={tourPins}
               showFlow={showFlow}
+              sim={consoleOpen ? (simVisuals ?? undefined) : undefined}
             />
             <WarningsPanel
               warnings={warnings}
@@ -631,9 +653,25 @@ export default function App({
           />
         </Suspense>
       )}
+      {consoleLoaded && (
+        <Suspense fallback={null}>
+          <ConsolePanel
+            design={d.design}
+            warnings={warnings}
+            lang={lang}
+            open={consoleOpen}
+            preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
+            onVisuals={setSimVisuals}
+            onClose={() => {
+              setConsoleOpen(false);
+              focusConsoleButton();
+            }}
+          />
+        </Suspense>
+      )}
       <TutorialCard
         view={tour.view}
-        assistantOpen={assistantOpen}
+        assistantOpen={assistantOpen || consoleOpen}
         onStart={() => tour.start()}
         onNoThanks={tour.noThanks}
         onSkip={() => {

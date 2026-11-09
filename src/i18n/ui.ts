@@ -40,6 +40,8 @@ export interface UiMessages {
     chooseTutorial: string;
     assistant: string;
     assistantTitle: string;
+    console: string;
+    consoleTitle: string;
     /** Group label of the language switch; bilingual on purpose. */
     language: string;
     more: string;
@@ -313,6 +315,8 @@ const en: UiMessages = {
     chooseTutorial: "Choose a tutorial",
     assistant: "Assistant",
     assistantTitle: "Ask an AI about your design (uses your own key)",
+    console: "Console",
+    consoleTitle: "Simulate a board and the parts wired to it",
     language: "Language / 语言",
     more: "More",
     theme: "Theme",
@@ -574,6 +578,8 @@ const zh: UiMessages = {
     chooseTutorial: "选择教程",
     assistant: "助手",
     assistantTitle: "向 AI 询问你的设计（使用你自己的密钥）",
+    console: "控制台",
+    consoleTitle: "模拟一块主板和接在它上面的元件",
     language: "Language / 语言",
     more: "更多",
     theme: "主题",
