@@ -5,6 +5,7 @@
 
 import { analyzePower, buildNets, pinKey, type Net } from "../checks/nets";
 import { blocks, readyParts } from "../checks/ready";
+import { throughShifters } from "./shifters";
 import type { Warning } from "../checks/types";
 import type { Design, PlacedPart } from "../design/types";
 import { boardLanguage, pinSetupModel, type SetupPin } from "../export/pinSetupModel";
@@ -47,6 +48,24 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
       const here = wireNetOf.get(pinKey({ part: boardId, pin: sp.boardPin }));
       if (here && here === wireNetOf.get(pinKey(partner))) byWire.add(partner.part);
     }
+  // Parts reached through a level shifter's channel (R117): a ready shifter
+  // conducts, so its far side's pins count as the board pin's partners; a
+  // shifter that isn't ready blocks them, and the far part says so.
+  const through = throughShifters(design, setup, boardId, ready);
+  const viaShifter = new Map<string, string>();
+  for (const sp of setup.pins) {
+    for (const r of through.partners.get(sp.boardPin) ?? []) {
+      const list = pinsOf.get(r.part) ?? [];
+      if (!list.some((x) => x.boardPin === sp && x.devicePin === r.pin)) list.push({ boardPin: sp, devicePin: r.pin, through: r.through });
+      pinsOf.set(r.part, list);
+      byWire.add(r.part);
+    }
+    // A pin blocked by a shifter that isn't ready keeps the whole part out:
+    // a sonar whose Trig reaches the board but whose Echo doesn't would
+    // otherwise show as simulated and never answer.
+    for (const r of through.blocked.get(sp.boardPin) ?? []) viaShifter.set(r.part, r.through);
+  }
+  for (const [partId] of viaShifter) if (!pinsOf.has(partId)) pinsOf.set(partId, []);
   // Parts plugged into the board by a cable and wired to none of its io pins.
   for (const c of design.cables)
     for (const [mine, other] of [
@@ -79,7 +98,11 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     if (!pins || !def) continue;
     const factory = deviceFactory(part.type);
     let why: NotSimulated | null = null;
-    if (!byWire.has(part.id)) why = { status: "via-cable" };
+    const shifter = viaShifter.get(part.id);
+    if (shifter) {
+      const w = warnings.find((x) => blocks(x) && x.parts.includes(shifter));
+      why = { status: "via-shifter", shifter, what: w?.what ?? null };
+    } else if (!byWire.has(part.id)) why = { status: "via-cable" };
     else if (!ready.has(part.id)) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(part.id));
       why = w ? { status: "not-ready", what: w.what } : { status: "unpowered" };

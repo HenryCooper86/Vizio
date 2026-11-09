@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runChecks } from "../checks";
 import { builder } from "../checks/testing";
 import { obstacleCar } from "../examples/obstacleCar";
 import { pinSetup } from "../export/pinSetup";
@@ -137,5 +138,29 @@ describe("consoleSketch", () => {
     const d = obstacleCar("en");
     const board = d.parts.find((p) => p.type === "arduino-uno-r3")!.id;
     expect(consoleDevices(d, board)!.map((x) => x.name)).toEqual(["distance", "motor_a", "motor_b"]);
+  });
+});
+
+describe("through a level shifter (R117)", () => {
+  it("an ESP32 names the HC-SR04 whose Echo crosses a BSS138 channel, and the sketch sets the echo pin's mode", () => {
+    const b = builder();
+    const esp = b.add("esp32-devkitc", { usb: true });
+    const sonar = b.add("hc-sr04");
+    const shifter = b.add("level-shifter-bss138");
+    b.wire([sonar, "vcc"], [esp, "5v"]);
+    b.wire([sonar, "gnd"], [esp, "gnd1"]);
+    b.wire([sonar, "trig"], [esp, "gpio16"]);
+    b.wire([sonar, "echo"], [shifter, "hv1"]);
+    b.wire([shifter, "lv1"], [esp, "gpio17"]);
+    b.wire([shifter, "lv"], [esp, "3v3"]);
+    b.wire([shifter, "hv"], [esp, "5v"]);
+    b.wire([shifter, "gnd1"], [esp, "gnd2"]);
+    expect(runChecks(b.design).filter((w) => w.severity === "problem")).toEqual([]);
+    const devices = consoleDevices(b.design, esp)!;
+    const d = devices.find((x) => x.kind === "distance");
+    expect(d && d.kind === "distance" ? [d.trig.boardPin, d.echo.boardPin] : null).toEqual(["gpio16", "gpio17"]);
+    const code = consoleSketch(b.design, esp, "en")!.code;
+    expect(code).toMatch(/pinMode\(\w*ECHO\w*|pinMode\(\w+, INPUT\);/);
+    expect(code).toContain("pulseIn(");
   });
 });

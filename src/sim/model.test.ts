@@ -259,6 +259,51 @@ describe("simModel: why a part isn't simulated", () => {
     expect(m.devices.map((x) => [x.part.id, x.why, x.pins])).toEqual([[cam, { status: "via-cable" }, []]]);
   });
 
+  // A 5 V HC-SR04 on a Pico 2: Trig straight from GP16 (TTL takes 3.3 V), Echo
+  // through a BSS138 channel (HV1 → LV1 → GP17). Rulings R117.
+  const shifted = (wireHv = true) => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const sonar = b.add("hc-sr04");
+    const shifter = b.add("level-shifter-bss138");
+    b.wire([sonar, "vcc"], [pico, "pin40"]); // VBUS
+    b.wire([sonar, "gnd"], [pico, "pin38"]);
+    b.wire([sonar, "trig"], [pico, "pin21"]); // GP16
+    b.wire([sonar, "echo"], [shifter, "hv1"]);
+    b.wire([shifter, "lv1"], [pico, "pin22"]); // GP17
+    b.wire([shifter, "lv"], [pico, "pin36"]); // 3V3(OUT)
+    b.wire([shifter, "gnd1"], [pico, "pin28"]);
+    if (wireHv) b.wire([shifter, "hv"], [pico, "pin40"]);
+    return { d: b.design, pico, sonar, shifter };
+  };
+
+  it("sees through a ready level shifter: the sonar behind it is simulated and its Echo reaches GP17", () => {
+    const { d, pico, sonar, shifter } = shifted();
+    expect(runChecks(d).filter((w) => w.severity === "problem")).toEqual([]);
+    const m = model(d, pico);
+    const s = m.devices.find((x) => x.part.id === sonar)!;
+    expect(s.device).not.toBeNull();
+    expect(s.pins.map((p) => [p.boardPin.boardPin, p.devicePin, p.through ?? null])).toEqual([
+      ["pin21", "trig", null],
+      ["pin22", "echo", shifter],
+    ]);
+    expect(m.devices.find((x) => x.part.id === shifter)!.device).not.toBeNull();
+    m.write("pin21", { kind: "level", level: 1 });
+    m.write("pin21", { kind: "level", level: 0 });
+    expect(m.pulseIn("pin22")).toBe(2436);
+  });
+
+  it("a shifter that isn't ready blocks its far side: the sonar says so with the shifter's todo", () => {
+    const { d, pico, sonar, shifter } = shifted(false);
+    const m = model(d, pico);
+    const s = m.devices.find((x) => x.part.id === sonar)!;
+    expect(s.device).toBeNull();
+    expect(s.why?.status).toBe("via-shifter");
+    expect((s.why as { shifter: string }).shifter).toBe(shifter);
+    expect((s.why as { what: string }).what).toMatch(/still needs: HV/);
+    expect(m.pulseIn("pin22")).toBe(0);
+  });
+
   it("a part on another board's pins is not listed", () => {
     const b = builder();
     const a = b.add("arduino-uno-r3", { usb: true });

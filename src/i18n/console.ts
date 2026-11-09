@@ -23,6 +23,10 @@ export interface ConsoleMessages {
     noModel: string;
     viaCable: string;
     unpowered: string;
+    /** A simulated part whose signal crosses a level shifter. */
+    through(shifter: string): string;
+    /** A part behind a shifter that isn't ready: the shifter's warning, or that it has no power. */
+    viaShifter(shifter: string, what: string | null): string;
   };
   knob: {
     distance: string;
@@ -87,6 +91,8 @@ const en: ConsoleMessages = {
     noModel: "No simulation for this part yet.",
     viaCable: "Reached through a cable: not simulated.",
     unpowered: "Not simulated: it has no power.",
+    through: (shifter) => `Simulated, through ${shifter}`,
+    viaShifter: (shifter, what) => `Not simulated: reached through ${shifter}, ${what ? `and ${what.replace(/\.$/, "")}` : "which has no power"}.`,
   },
   knob: { distance: "Distance", pressed: "Pressed", dark: "Dark surface", pitch: "Pitch", roll: "Roll" },
   unit: { cm: "cm", deg: "°" },
@@ -138,6 +144,8 @@ const zh: ConsoleMessages = {
     noModel: "这个元件暂时没有模拟。",
     viaCable: "通过线缆连接：未模拟。",
     unpowered: "未模拟：没有供电。",
+    through: (shifter) => `模拟中，经过${zhGap("过", shifter[0] ?? "")}${shifter}`,
+    viaShifter: (shifter, what) => `未模拟：经过${zhGap("过", shifter[0] ?? "")}${shifter}${zhGap(shifter.slice(-1), "连")}连接，${what ? what.replace(/。$/, "") : "它没有供电"}。`,
   },
   knob: { distance: "距离", pressed: "按下", dark: "深色表面", pitch: "俯仰", roll: "横滚" },
   unit: { cm: "cm", deg: "°" },

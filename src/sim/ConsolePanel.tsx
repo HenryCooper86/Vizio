@@ -242,10 +242,16 @@ function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang:
   const m = CONSOLE[lang];
   if (!devices.length) return <p className="console-empty">{m.noDevices}</p>;
   const status = (d: SimDevice) => {
-    if (d.device) return m.status.simulated;
-    switch (d.why?.status) {
+    if (d.device) {
+      const through = d.pins.find((p) => p.through)?.through;
+      const shifter = through && devices.find((x) => x.part.id === through)?.part.name;
+      return shifter ? m.status.through(shifter) : m.status.simulated;
+    }
+    const why = d.why;
+    if (why?.status === "via-shifter") return m.status.viaShifter(devices.find((x) => x.part.id === why.shifter)?.part.name ?? "", why.what);
+    switch (why?.status) {
       case "not-ready":
-        return m.status.notReady(d.why.what);
+        return m.status.notReady(why.what);
       case "no-model":
         return m.status.noModel;
       case "via-cable":

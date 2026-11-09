@@ -134,13 +134,14 @@ export type NotSimulated =
   | { status: "not-ready"; what: string } // a warning's `what`, or the part's own unfinished todo
   | { status: "no-model" }
   | { status: "via-cable" }
-  | { status: "unpowered" };
+  | { status: "unpowered" }
+  | { status: "via-shifter"; shifter: string; what: string | null }; // reached only through a shifter that isn't ready (`what`: its warning, or null when unpowered)
 
 export type SimDevice = {
   part: PlacedPart;
   def: PartDef;
-  /** The board pins this part's signal pins reach, with the part's own pin on each. */
-  pins: { boardPin: SetupPin; devicePin: string }[];
+  /** The board pins this part's signal pins reach, with the part's own pin on each; `through` names the level shifter a signal crosses. */
+  pins: { boardPin: SetupPin; devicePin: string; through?: string }[];
   device: Device | null;
   why: NotSimulated | null; // null when `device` is set
 };

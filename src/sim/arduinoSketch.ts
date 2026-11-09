@@ -9,6 +9,9 @@
 
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
+import { readyParts } from "../checks/ready";
+import { runChecks } from "../checks";
+import { throughShifters, withThroughPartners } from "./shifters";
 import type { SetupPin } from "../export/pinSetupModel";
 import type { Design } from "../design/types";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
@@ -54,7 +57,9 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
   const model = pinSetupModel(design, boardId);
   if (!model || model.language !== "arduino") return null;
   const byPartPin = new Map<string, SetupPin>();
-  for (const p of model.pins) for (const r of p.partners) if (!byPartPin.has(`${r.part}/${r.pin}`)) byPartPin.set(`${r.part}/${r.pin}`, p);
+  // Through a ready level shifter too, so a 5 V sensor behind a BSS138 gets its name (R117).
+  const through = throughShifters(design, model, boardId, readyParts(design, runChecks(design))).partners;
+  for (const { sp, part, pin } of withThroughPartners(model, through)) if (!byPartPin.has(`${part}/${pin}`)) byPartPin.set(`${part}/${pin}`, sp);
   const pinOf = (sp: SetupPin): ConsolePin => ({ boardPin: sp.boardPin, constName: sp.name, mode: sp.mode });
   const used = new Set<string>();
   const take = (partId: string, pin: string): ConsolePin | null => {
