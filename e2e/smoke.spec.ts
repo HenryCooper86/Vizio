@@ -143,6 +143,15 @@ test("Show flow animates the example car's wires", async ({ page }) => {
   await expect(page.locator('[data-flow="backward"]').first()).toBeAttached();
 });
 
+test("the example car's parts glow as ready", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  // Every part of the car is wired, powered and clean, so every one glows.
+  const parts = await page.locator("[data-part]").count();
+  await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(parts);
+  await expect(page.locator(".part-glow").first()).toBeAttached();
+});
+
 // The four tutorials chosen from Help's list. Each part is placed from the
 // library; each wire is a real pin drag. `ground` pairs read the ringed pin of
 // the board from the page, since any ground pin of the Uno will do.

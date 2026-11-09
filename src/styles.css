@@ -423,6 +423,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .swatch { vertical-align: middle; margin-right: 6px; }
 .table-scroll { overflow-x: auto; max-width: 100%; }
 .card-description { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+.card-ready { color: var(--ok-ink); font-weight: 500; }
 /* Phone pin list: one entry per wire, both ends, then its type. */
 .pin-list { list-style: none; margin: 0; padding: 0; }
 .pin-list li {
@@ -617,6 +618,14 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 @media (prefers-reduced-motion: reduce) {
   .wire-flow { animation: none !important; display: none; }
   .wire-flow-arrow { display: inline; }
+}
+
+/* The ready glow: brightens as it appears, then breathes slowly. Static with reduced motion. */
+.part-glow { animation: part-glow-in 0.6s ease-out, part-glow-breathe 3s ease-in-out 0.6s infinite; }
+@keyframes part-glow-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes part-glow-breathe { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .part-glow { animation: none !important; }
 }
 
 .flow-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }

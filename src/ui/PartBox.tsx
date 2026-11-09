@@ -91,10 +91,12 @@ type Props = {
   lang?: Lang;
   /** The colours: the screen passes its theme's; exports keep LIGHT. */
   palette?: Palette;
+  /** The ready glow's colour (screen only; exports never pass it). */
+  glow?: string;
 };
 
 export function PartBox(props: Props) {
-  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en", palette: C = LIGHT } = props;
+  const { part, selected = false, highlighted = false, warning = false, interaction, usedPorts, lang = "en", palette: C = LIGHT, glow } = props;
   const ui = UI[lang];
   const text = partText(lang, part.type);
   const def = getPart(part.type);
@@ -132,9 +134,19 @@ export function PartBox(props: Props) {
       data-selected={selected ? "true" : undefined}
       data-highlighted={highlighted ? "true" : undefined}
       data-warning={warning ? "true" : undefined}
+      data-ready={glow ? "true" : undefined}
       fontFamily={FONT}
     >
       {part.name !== shown && <title>{part.name}</title>}
+      {glow && (
+        // The ready glow: a soft outer band and a firmer inner one, behind everything else.
+        <g className="part-glow" pointerEvents="none" aria-hidden="true">
+          <rect x={-6} y={-6} width={width + 12} height={height + 12} rx={RADIUS + 6}
+            fill="none" stroke={glow} strokeOpacity={0.18} strokeWidth={10} />
+          <rect x={-2} y={-2} width={width + 4} height={height + 4} rx={RADIUS + 2}
+            fill="none" stroke={glow} strokeOpacity={0.55} strokeWidth={3} />
+        </g>
+      )}
       {highlighted && (
         <rect x={-3} y={-3} width={width + 6} height={height + 6} rx={RADIUS + 3}
           fill="none" stroke={C.accent} strokeOpacity={0.3} strokeWidth={8} />

@@ -32,6 +32,8 @@ import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
+import { readyParts } from "../checks/ready";
+import { glowColor } from "./glow";
 import { wireFlow } from "../checks/flow";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
@@ -803,6 +805,7 @@ export function Diagram(props: DiagramProps) {
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
   const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
+  const ready = useMemo(() => readyParts(design, warnings), [design, warnings]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
   // Skipped while a part is dragged: the routes are the simple ones then.
   const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);
@@ -873,6 +876,7 @@ export function Diagram(props: DiagramProps) {
                 selected={selection?.kind === "part" && selection.id === p.id}
                 highlighted={hiParts.has(p.id)}
                 warning={warnParts.has(p.id)}
+                glow={ready.has(p.id) ? glowColor(p.type) : undefined}
                 usedPorts={usedPorts.get(p.id)}
                 lang={lang}
                 palette={palette}
@@ -948,6 +952,7 @@ export function Diagram(props: DiagramProps) {
         design={design}
         selection={selection}
         readOnly={readOnly}
+        ready={ready}
         onApply={props.onApply}
         onSelect={props.onSelect}
         onNotice={props.onNotice}

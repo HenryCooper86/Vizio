@@ -167,6 +167,8 @@ export interface UiMessages {
     empty: string;
     cableGone: string;
     wireTitle: Record<WireType, string>;
+    /** On a ready part's card: what its glow means. */
+    ready: string;
   };
   /** One plain line about a pin (describePin) and a pin's spoken name. */
   pin: {
@@ -427,6 +429,7 @@ const en: UiMessages = {
     empty: "Empty",
     cableGone: "This cable's other end is gone.",
     wireTitle: { power: "Power wire", ground: "Ground wire", signal: "Signal wire" },
+    ready: "Ready: powered, wired, nothing to fix.",
   },
   pin: {
     name: (part, label) => `${part}, pin ${label}`,
@@ -691,6 +694,7 @@ const zh: UiMessages = {
       ground: `${typeWordZh.ground}导线`,
       signal: `${typeWordZh.signal}导线`,
     },
+    ready: "已就绪：已供电、已连接，没有需要修改的地方。",
   },
   pin: {
     // A name or label can be Chinese ("左电机", "信号", "舵机 1 G"): no gap next to it then.

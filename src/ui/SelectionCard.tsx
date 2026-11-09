@@ -120,6 +120,8 @@ type Props = {
   design: Design;
   selection: Selection;
   readOnly: boolean;
+  /** The ready parts (readyParts): a ready part's card says so in words, not only by its glow. */
+  ready?: ReadonlySet<string>;
   onApply(d: Design): void;
   onSelect(s: Selection): void;
   /** Tells the maker why an edit was refused (the part cap). */
@@ -383,6 +385,7 @@ function PartCard(props: Inner & { part: PlacedPart }) {
       onClose={() => onSelect(null)}
     >
       {def?.description && <p className="card-line card-description">{text.description}</p>}
+      {props.ready?.has(part.id) && <p className="card-line card-ready">{ui.card.ready}</p>}
       {readOnly && !!def?.settings?.length && (
         <dl className="card-settings">
           {def.settings.map((s) => (
