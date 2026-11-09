@@ -174,6 +174,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
 
   // Rule 2: voltage-mismatch.
   {
+    name: "a button that puts VBUS on a Pico pin",
+    rule: "voltage-mismatch",
+    says: "onto GP15 (pin 20), which can't take 5 V",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const btn = b.add("push-button-6mm");
+      b.wire([pico, "pin20"], [btn, "p1"]);
+      b.wire([pico, "pin40"], [btn, "p3"]);
+    }),
+  },
+  {
+    name: "a relay at rest that keeps an estimated VSYS on a Pico pin",
+    rule: "voltage-mismatch",
+    says: "its COM joins NC and keeps about 5 V",
+    build: make((b) => {
+      const pico = b.add("pi-pico-2");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([pico, "pin20"], [relay, "com"]);
+      b.wire([pico, "pin39"], [relay, "nc"]);
+    }),
+  },
+  {
     name: "a 5 V output into one 3.3 V pin",
     rule: "voltage-mismatch",
     says: "→ HV1 and LV1 →",

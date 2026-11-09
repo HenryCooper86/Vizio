@@ -682,3 +682,192 @@ describe("voltage-mismatch: a level shifter channel with nothing on its far side
     }
   });
 });
+
+describe("voltage-mismatch: a switch puts a supply above a pin's limit onto it", () => {
+  /** A board and a button: [board pin, button pin] wires. */
+  function boardButton(board: string, ...wires: [string, string][]) {
+    const b = builder();
+    const id = b.add(board);
+    const btn = b.add("push-button-6mm");
+    for (const [e, p] of wires) b.wire([id, e], [btn, p]);
+    return { b, id, btn };
+  }
+  const all = (d: Design, lang: "en" | "zh" = "en") => runChecks(d, lang);
+
+  it("Pico GP15 to VBUS: one problem, naming the supply and the pin, fixed with GND and the pull-up", () => {
+    const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
+    const found = all(b.design);
+    expect(found.map((w) => [w.rule, w.severity])).toEqual([
+      ["voltage-mismatch", "problem"],
+    ]);
+    const [w] = found;
+    expect(w.what).toBe(
+      "Pressing Push button (6x6 mm) puts 5 V from Raspberry Pi Pico 2's VBUS (pin 40) onto GP15 (pin 20), which can't take 5 V.",
+    );
+    expect(w.why).toBe(
+      "Too much voltage can permanently damage GP15 (pin 20), or the whole Raspberry Pi Pico 2.",
+    );
+    expect(w.fix).toBe(
+      "Wire the button to GND instead of VBUS (pin 40) and set GP15 (pin 20) to Pin.PULL_UP.",
+    );
+    expect(w.estimate).toBe(false);
+    expect(w.wires).toHaveLength(2);
+    const [zh] = all(b.design, "zh");
+    expect(zh.what).toBe(
+      "按下 Push button (6x6 mm) 会把来自 Raspberry Pi Pico 2 的 VBUS（40 脚）的 5 V 送到 GP15（20 脚）上，它承受不了 5 V。",
+    );
+    expect(zh.fix).toBe(
+      "把按钮改接到 GND（地），不要接 VBUS（40 脚），并在代码里把 GP15（20 脚）设为 Pin.PULL_UP。",
+    );
+  });
+
+  it("Pico GP15 to VSYS: an estimate, so 'may' and 'about'", () => {
+    const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin39", "p3"]);
+    const [w] = all(b.design);
+    expect(w.rule).toBe("voltage-mismatch");
+    expect(w.what).toContain("about 5 V from Raspberry Pi Pico 2's VSYS (pin 39)");
+    expect(w.what).toContain("which may not take about 5 V");
+    expect(w.why).toContain("may permanently damage");
+    expect(w.estimate).toBe(true);
+  });
+
+  it("Pi 5 GPIO17 to 5V, ESP32 IO18 to 5V: a problem each, with their own pull-up", () => {
+    const pi = boardButton("raspberry-pi-5", ["pin11", "p1"], ["pin2", "p3"]);
+    const [p] = all(pi.b.design);
+    expect(all(pi.b.design).map((w) => w.rule)).toEqual(["voltage-mismatch"]);
+    expect(p.fix).toContain("gpiozero's Button");
+    const esp = boardButton("esp32-devkitc", ["gpio18", "p1"], ["5v", "p3"]);
+    const [e] = all(esp.b.design);
+    expect(all(esp.b.design).map((w) => w.rule)).toEqual(["voltage-mismatch"]);
+    expect(e.what).toContain("onto IO18, which can't take 5 V");
+    expect(e.fix).toBe("Wire the button to GND instead of 5V and set IO18 to INPUT_PULLUP.");
+  });
+
+  it("Uno D2 to a 2S LiPo's +: the Uno's own 5.5 V limit, the supply named with its battery", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3");
+    const btn = b.add("push-button-6mm");
+    const lipo = b.add("lipo-2s");
+    b.wire([uno, "d2"], [btn, "p1"]);
+    b.wire([lipo, "plus"], [btn, "p3"]);
+    const found = all(b.design).filter((w) => w.rule !== "unfinished");
+    expect(found.map((w) => w.rule)).toEqual(["voltage-mismatch"]);
+    const [w] = found;
+    expect(w.what).toContain("8.4 V from 2S LiPo battery's +");
+    expect(w.what).toContain("onto Arduino Uno R3's D2, which can't take 8.4 V");
+    expect(w.fix).toBe(
+      "Wire the button to GND instead of 2S LiPo battery's + and set D2 to INPUT_PULLUP.",
+    );
+  });
+
+  it("a relay with COM on GP15, NO on VBUS and NC on GND: fires, naming VBUS", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const relay = b.add("relay-module-5v-1ch");
+    b.wire([pico, "pin20"], [relay, "com"]);
+    b.wire([pico, "pin40"], [relay, "no"]);
+    b.wire([pico, "pin38"], [relay, "nc"]);
+    const found = all(b.design).filter((w) => w.rule === "voltage-mismatch");
+    expect(found).toHaveLength(1);
+    expect(found[0].what).toBe(
+      "When 5 V relay module (1 channel) switches on, its COM joins NO and puts 5 V from Raspberry Pi Pico 2's VBUS (pin 40) onto GP15 (pin 20), which can't take 5 V.",
+    );
+    expect(found[0].fix).toContain("Wire the relay's contact to GND instead of VBUS (pin 40)");
+    expect(all(b.design).filter((w) => w.rule === "pin-capability")).toEqual([]);
+  });
+
+  it("no pin-capability warning beside it, and an input-only ESP32 pin gets no floating warning", () => {
+    const { b } = boardButton("esp32-devkitc", ["gpio34", "p1"], ["5v", "p3"]);
+    const found = all(b.design);
+    expect(found.map((w) => w.rule)).toEqual(["voltage-mismatch"]);
+  });
+
+  it("every field stays within 160 characters on every board pin and rail", () => {
+    let checked = 0;
+    for (const board of ["arduino-uno-r3", "pi-pico-2", "esp32-devkitc", "raspberry-pi-5"])
+      for (const sw of ["push-button-6mm", "relay-module-5v-1ch"])
+        for (const lang of ["en", "zh"] as const) {
+          const b = builder();
+          const id = b.add(board);
+          const s = b.add(sw);
+          const [x, y] = sw === "push-button-6mm" ? ["p1", "p3"] : ["com", "no"];
+          const pin = { "arduino-uno-r3": "d2", "pi-pico-2": "pin20", "esp32-devkitc": "gpio18", "raspberry-pi-5": "pin11" }[board]!;
+          const rail = { "arduino-uno-r3": "vin", "pi-pico-2": "pin39", "esp32-devkitc": "5v", "raspberry-pi-5": "pin2" }[board]!;
+          b.wire([id, pin], [s, x]);
+          b.wire([id, rail], [s, y]);
+          for (const w of runChecks(b.design, lang).filter((v) => v.rule === "voltage-mismatch")) {
+            checked++;
+            for (const t of [w.what, w.why, w.fix]) expect(t.length, t).toBeLessThanOrEqual(160);
+          }
+        }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  describe("stays quiet", () => {
+    it("Uno D2 to the Uno's 5V: the to-finish note only, unchanged", () => {
+      const { b } = boardButton("arduino-uno-r3", ["d2", "p1"], ["5v", "p3"]);
+      expect(all(b.design).map((w) => [w.rule, w.severity])).toEqual([
+        ["pin-capability", "todo"],
+      ]);
+    });
+    it("a Pico on battery (USB off): VBUS isn't live", () => {
+      const b = builder();
+      const pico = b.add("pi-pico-2", { usb: false });
+      const btn = b.add("push-button-6mm");
+      b.wire([pico, "pin20"], [btn, "p1"]);
+      b.wire([pico, "pin40"], [btn, "p3"]);
+      expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+    });
+    it("the far side on GND, unwired, or a button across VBUS and GND (rule 12's)", () => {
+      const gnd = boardButton("pi-pico-2", ["pin20", "p1"], ["pin38", "p3"]);
+      expect(all(gnd.b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+      const open = boardButton("pi-pico-2", ["pin20", "p1"]);
+      expect(all(open.b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+      // A relay joining VBUS (COM) to GND (NO) is rule 12's, even with GP15 on NC.
+      const b = builder();
+      const pico = b.add("pi-pico-2");
+      const relay = b.add("relay-module-5v-1ch");
+      b.wire([pico, "pin40"], [relay, "com"]);
+      b.wire([pico, "pin38"], [relay, "no"]);
+      b.wire([pico, "pin20"], [relay, "nc"]);
+      const rules = all(b.design).map((w) => w.rule);
+      expect(rules).toContain("switch-short");
+      expect(rules).not.toContain("voltage-mismatch");
+    });
+    it("a pin whose net also holds an output", () => {
+      const { b, id } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
+      const ir = b.add("tcrt5000");
+      b.wire([ir, "do"], [id, "pin20"]);
+      expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+    });
+    it("a pin whose level isn't known", () => {
+      const SRC = "https://example.com/test-fixture";
+      setTestParts([
+        {
+          id: "test-no-level",
+          name: "Test board",
+          category: "Boards",
+          description: "Test fixture.",
+          keywords: [],
+          priceUsd: 0,
+          sources: [SRC],
+          alwaysPowered: true,
+          pins: [
+            { id: "v5", label: "5V", kind: "power-out", group: "header", side: "left", volts: { value: 5, source: SRC } },
+            { id: "io", label: "IO", kind: "io", group: "header", side: "left", tolerant5V: false },
+          ],
+        },
+      ]);
+      try {
+        const b = builder();
+        const board = b.add("test-no-level");
+        const btn = b.add("push-button-6mm");
+        b.wire([board, "io"], [btn, "p1"]);
+        b.wire([board, "v5"], [btn, "p3"]);
+        expect(all(b.design).filter((w) => w.rule === "voltage-mismatch")).toEqual([]);
+      } finally {
+        setTestParts(null);
+      }
+    });
+  });
+});

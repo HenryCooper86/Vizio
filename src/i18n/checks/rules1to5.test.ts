@@ -18,6 +18,7 @@ import { motorOnPinMessages } from "./motorOnPin";
 import { powerWrongPlaceMessages } from "./powerWrongPlace";
 import { sharedMessages } from "./shared";
 import { tooMuchCurrentMessages } from "./tooMuchCurrent";
+import type { PullAdvice } from "./pull";
 import { voltageMismatchMessages } from "./voltageMismatch";
 
 // ---------------------------------------------------------------------------
@@ -126,6 +127,16 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
     [SHIFTER, [{ from: "IO18", to: "STEP", channel: 2 }, { from: "IO19", to: "DIR", channel: 4 }], 3.3, 5],
   ],
   upPerSignal: [[SHIFTER, 3.3, 5], [SHIFTER, 1.8, undefined]],
+  switchOver: [
+    { args: ["Push button (6x6 mm)", "pressed", "", "", P("Raspberry Pi Pico 2", L("VBUS (pin 40)")), L("GP15 (pin 20)"), fig(5), false], absent: ["pressed"] },
+    { args: ["Push button (6x6 mm)", "pressed", "", "", P("Raspberry Pi Pico 2", L("VSYS (pin 39)")), L("GP15 (pin 20)"), fig(5, true), true], absent: ["pressed"] },
+    { args: ["5 V relay module (1 channel)", "on", "COM", "NO", LIPO_PLUS, P(UNO, "D2"), fig(8.4), false], absent: ["on", "COM", "NO"] },
+    { args: ["5 V relay module (1 channel)", "off", "COM", "NC", UNO_5V, P(ESP, "IO18"), fig(5), false], absent: ["off", "COM", "NC"] },
+  ],
+  switchOverFix: [
+    { args: [L("VBUS (pin 40)"), L("GP15 (pin 20)"), { up: "Pin.PULL_UP", down: null, rail: null, downMax: 8.2 } as PullAdvice, true], absent: [8.2] },
+    { args: [LIPO_PLUS, "D2", { up: "INPUT_PULLUP", down: null, rail: "5V", downMax: null } as PullAdvice, false], absent: ["5V"] },
+  ],
   upMove: [
     ["A4988 stepper driver", [{ pins: ["STEP"], from: "LV1", to: "HV1" }], 5],
     ["A4988 stepper driver", [{ pins: ["STEP", "DIR"], from: "LV1", to: "HV1" }, { pins: ["EN"], from: "LV2", to: "HV2" }], 5],

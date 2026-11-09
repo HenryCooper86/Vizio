@@ -291,6 +291,39 @@ describe("switch modes follow the far side", () => {
   });
 });
 
+describe("a switch that puts a supply above the pin's limit", () => {
+  function picoVbus() {
+    const b = builder();
+    const board = b.add("pi-pico-2");
+    const s = b.add("push-button-6mm");
+    b.wire([board, "pin20"], [s, "p1"]);
+    b.wire([board, "pin40"], [s, "p3"]);
+    return { b, board };
+  }
+  it("Pico GP15 to VBUS: Pin.IN with the switch-over note, no pull-down advice", () => {
+    const { b, board } = picoVbus();
+    const en = pinSetup(b.design, board, "en")!.code;
+    expect(en).toContain("push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN)");
+    expect(en).toContain(
+      "# wire the switch's other side to GND instead (then use a pull-up): that supply is more than this pin can take",
+    );
+    expect(en).not.toMatch(/pull-down|PULL_DOWN|PULL_UP|10 kΩ/);
+    const zh = pinSetup(b.design, board, "zh")!.code;
+    expect(zh).toContain("push_button_6mm_1 = Pin(PUSH_BUTTON_6MM_1, Pin.IN)");
+    expect(zh).toContain("# 请改把开关的另一侧接到 GND（然后使用上拉）：那个电源超出了这个引脚能承受的电压");
+    expect(zh).not.toContain("下拉");
+  });
+  it("a relay with NO on VBUS and NC on GND is over too", () => {
+    const b = builder();
+    const board = b.add("pi-pico-2");
+    const r = b.add("relay-module-5v-1ch");
+    b.wire([board, "pin20"], [r, "com"]);
+    b.wire([board, "pin40"], [r, "no"]);
+    b.wire([board, "pin38"], [r, "nc"]);
+    expect(pinSetup(b.design, board, "en")!.code).toContain("more than this pin can take");
+  });
+});
+
 describe("why a pin has no mode", () => {
   it("an input on an input-only ESP32 pin", () => {
     const b = builder();

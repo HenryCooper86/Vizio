@@ -18,12 +18,15 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Figure, PinDef } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
-import { resolveMinHigh } from "../switches";
+import { resolveMinHigh, switchPairs } from "../switches";
+import { pullAdvice } from "../pullPhrase";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
   catalogName,
   fits,
+  HIGH,
   labelOn,
+  limitOf,
   partName,
   partsOf,
   pinLabel,
@@ -34,34 +37,11 @@ import {
   warningId,
   words,
 } from "./shared";
+import { switchedOver } from "./switchReads";
 
-// The top of the 3.3 V logic range: "VIH High-level input voltage … max
-// VDD + 0.3" = 3.6 V (ESP32 datasheet, Table 5-3,
-// https://documentation.espressif.com/esp32_datasheet_en.pdf). A level above
-// it is a 5 V-class level for this rule.
-const HIGH = 3.6;
-// R8: a pin below the 3.3 V class (a 1.8 V pin) takes up to its own level plus
-// the same 0.3 V margin, a generic figure (2.1 V for a 1.8 V pin), so warnings
-// there say "may". A pin above LOW_CLASS keeps the firm 3.6 V limit, as in
-// version 1. R24: only a pin with a fixed board level gets the estimate; a pin
-// whose level follows a supply (a TB6612 input on its VCC) keeps the firm
-// limit whatever that supply gives, as in version 1.
-const MARGIN = 0.3;
-const LOW_CLASS = 2.5;
 const SHIFTER = "level-shifter-bss138";
 
 type Source = { pin: NetPin; volts: number; estimate: boolean };
-type Limit = { volts: number; estimate: boolean };
-
-/** The highest level a victim pin can take, and whether that's an estimate. */
-function limitOf(ctx: RuleContext, victim: NetPin): Limit {
-  const own = ctx.power.levels.get(pinKey(victim.ref));
-  const fixed = victim.def.logic !== undefined && "value" in victim.def.logic;
-  if (!fixed || own === undefined || own > LOW_CLASS)
-    return { volts: HIGH, estimate: false };
-  return { volts: own + MARGIN, estimate: true };
-}
-
 /** Whether a pin's own logic level is an estimate: its figure, or the supply it follows. */
 function levelEstimate(
   ctx: RuleContext,
@@ -657,6 +637,78 @@ function lowWarning(
   };
 }
 
+/**
+ * A board io pin read through a button or relay contact whose far side is a
+ * live supply above what the pin can take: pressing (or switching on) puts
+ * that supply on the pin. The nets never join through the switch, so the
+ * checks above can't see it. One warning per pin, naming the highest supply;
+ * rule 8's floating notes give way to it (one mistake, one warning).
+ */
+function switchOver(ctx: RuleContext, net: Net): Warning[] {
+  const out: Warning[] = [];
+  for (const io of net.pins) {
+    if (io.def.kind !== "io") continue;
+    const over = switchedOver(ctx, net, io);
+    if (!over) continue;
+    const { supply, volts: top, limit, far } = over;
+    const contactPart = far.contact.ref.part;
+    const def = getPart(far.contact.partType);
+    const pair =
+      (def &&
+        switchPairs(def).find(
+          (p) =>
+            [p.a, p.b].includes(far.contact.ref.pin) &&
+            [p.a, p.b].includes(far.farPin),
+        )) ||
+      undefined;
+    const when = far.buttons ? "pressed" : (pair?.when ?? "on");
+    const labels = pinsOfPart(ctx, contactPart);
+    const labelOfPinIn = (c: RuleContext, id: string) =>
+      pinLabel(c, labels.find((p) => p.id === id)?.label ?? id);
+    const m = msgs(ctx);
+    const may = top.estimate === true || limit.estimate;
+    const sameBoard = supply.ref.part === io.ref.part;
+    const ioLabel = pinLabel(ctx, io.def.label);
+    const level = { value: top.value, estimate: top.estimate === true };
+    // The supply is named with its board while the English fits 160
+    // characters, otherwise by its label alone (the board is on the pin's
+    // side too).
+    const whatOf = (c: RuleContext, full: boolean) =>
+      pick(voltageMismatchMessages, c.lang).switchOver(
+        partName(c, contactPart),
+        when,
+        pair ? labelOfPinIn(c, pair.a) : "",
+        pair ? labelOfPinIn(c, pair.b) : "",
+        full || !sameBoard ? pinName(c, supply) : pinLabel(c, supply.def.label),
+        sameBoard ? pinLabel(c, io.def.label) : pinName(c, io),
+        level,
+        may,
+      );
+    const full = whatOf(inEnglish(ctx), true).length <= 160;
+    out.push({
+      id: warningId("voltage-mismatch", [
+        pinKey(io.ref),
+        pinKey(supply.ref),
+        "switch",
+      ]),
+      rule: "voltage-mismatch",
+      severity: "problem",
+      what: whatOf(ctx, full),
+      why: m.why(may, ioLabel, [partName(ctx, io.ref.part)]),
+      fix: m.switchOverFix(
+        sameBoard ? pinLabel(ctx, supply.def.label) : pinName(ctx, supply),
+        ioLabel,
+        pullAdvice(ctx, io),
+        far.buttons,
+      ),
+      parts: partsOf([io, far.contact, supply]),
+      wires: [...new Set([...net.wireIds, ...far.net.wireIds])],
+      estimate: may,
+    });
+  }
+  return out;
+}
+
 export const voltageMismatch: Rule = (ctx) => {
   const netOfPin = new Map<string, Net>();
   for (const n of ctx.nets)
@@ -667,6 +719,12 @@ export const voltageMismatch: Rule = (ctx) => {
   for (const net of ctx.nets) {
     // A live supply here is rule 3's: one mistake, one warning (R20).
     if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
+    // A switch that puts a supply on the pin: nothing else here is left to say.
+    const over = switchOver(ctx, net);
+    if (over.length) {
+      out.push(...over);
+      continue;
+    }
     // Too high first: a net it warns about gets nothing more.
     const high = tooHigh(ctx, netOfPin, net);
     if (high) {

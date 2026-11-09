@@ -1516,15 +1516,12 @@ describe("pin-capability: a button to a supply on a pin with no pull-down", () =
       }
   });
 
-  it("Pico 2 GP15 to VBUS: no pull-down resistor, which would leave 5 V on the pin when pressed", () => {
+  it("Pico 2 GP15 to VBUS: rule 2's problem instead, with no note beside it", () => {
     const { b } = boardButton("pi-pico-2", ["pin20", "p1"], ["pin40", "p3"]);
-    const [w] = notes(b.design);
-    expect(w.fix).toBe(
-      "Wire the button to GND instead of VBUS (pin 40) and set GP15 (pin 20) to Pin.PULL_UP.",
-    );
-    expect(notes(b.design, "zh")[0].fix).toBe(
-      "把按钮改接到 GND（地），不要接 VBUS（40 脚），并在代码里把 GP15（20 脚）设为 Pin.PULL_UP。",
-    );
+    expect(notes(b.design)).toEqual([]);
+    expect(runChecks(b.design).map((w) => [w.rule, w.severity])).toEqual([
+      ["voltage-mismatch", "problem"],
+    ]);
   });
 
   it("a relay contact is called a switch", () => {

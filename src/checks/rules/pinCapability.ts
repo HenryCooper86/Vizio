@@ -31,10 +31,9 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
 import { pinKey } from "../nets";
-import { farContacts, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
 import { pullAdvice } from "../pullPhrase";
-import { shortsSupply, supplyOf } from "./switchShort";
+import { switchedOver, switchReads } from "./switchReads";
 import {
   fits,
   freePins,
@@ -420,51 +419,19 @@ function switchRead(
   net: RuleContext["nets"][number],
   io: NetPin,
 ): SwitchRead | undefined {
-  // Something else sets the level: a driver, a pulled-up line, a rail or ground.
-  if (
-    net.pins.some(
-      (p) =>
-        p.def.kind === "output" ||
-        p.def.kind === "shifted" ||
-        (p.def.kind === "input" && p.def.pullUp) ||
-        p.def.kind === "ground" ||
-        (p !== io && p.def.kind === "io"),
-    ) ||
-    ctx.power.netVolts.get(net.id)?.sources.length
-  )
-    return undefined;
-  const contacts = net.pins.filter((p) => p.def.kind === "contact");
-  let side: SwitchRead["side"] | undefined;
-  let supply: NetPin | undefined;
-  // A button's tied legs are both on the net and each reaches both far legs:
-  // each contact counts once.
-  const used = new Set<NetPin>();
-  let buttons = true;
+  const reads = switchReads(ctx, net, io);
+  if (!reads?.length) return undefined;
   const wires = new Set(net.wireIds);
-  for (const c of contacts) {
-    const placed = ctx.design.parts.find((p) => p.id === c.ref.part);
-    const def = placed && getPart(placed.type);
-    if (!def || shortsSupply(ctx, c.ref.part)) continue;
-    for (const id of farContacts(def, c.ref.pin)) {
-      const key = pinKey({ part: c.ref.part, pin: id });
-      const far = ctx.nets.find((n) => n.pins.some((p) => pinKey(p.ref) === key));
-      if (!far || far === net) continue;
-      const live = ctx.power.netVolts.get(far.id);
-      const kind = far.pins.some((p) => p.def.kind === "ground")
-        ? "ground"
-        : live?.sources.length
-          ? "supply"
-          : undefined;
-      if (!kind) continue;
-      if (side !== "ground") side = kind;
-      if (kind === "supply" && live) supply ??= supplyOf(live);
-      used.add(c);
-      if (switchPairs(def).some((p) => p.when !== "pressed")) buttons = false;
-      far.wireIds.forEach((w) => wires.add(w));
-    }
-  }
-  if (!side) return undefined;
-  return { side, supply, used: [...used], buttons, wires: [...wires] };
+  for (const r of reads) r.net.wireIds.forEach((w) => wires.add(w));
+  return {
+    side: reads.some((r) => r.kind === "ground") ? "ground" : "supply",
+    supply: reads.find((r) => r.supply)?.supply,
+    // A button's tied legs are both on the net and each reaches both far
+    // legs: each contact counts once.
+    used: [...new Set(reads.map((r) => r.contact))],
+    buttons: reads.every((r) => r.buttons),
+    wires: [...wires],
+  };
 }
 
 /**
@@ -485,6 +452,9 @@ function floatingInput(
   net: RuleContext["nets"][number],
   io: NetPin,
 ): Warning | undefined {
+  // A switch that puts a supply above the pin's limit is rule 2's problem,
+  // and its fix finishes this pin too (one mistake, one warning).
+  if (switchedOver(ctx, net, io)) return undefined;
   const read = switchRead(ctx, net, io);
   if (!read) return undefined;
   const { side, used, buttons, wires } = read;
@@ -525,6 +495,7 @@ function noPullDown(
   net: RuleContext["nets"][number],
   io: NetPin,
 ): Warning | undefined {
+  if (switchedOver(ctx, net, io)) return undefined;
   const read = switchRead(ctx, net, io);
   if (!read || read.side !== "supply" || !read.supply) return undefined;
   const { used, buttons, wires, supply } = read;

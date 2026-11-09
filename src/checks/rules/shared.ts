@@ -67,6 +67,47 @@ export function pinName(ctx: RuleContext, np: NetPin): string {
   return labelOn(ctx, np.ref.part, np.def.label);
 }
 
+// The top of the 3.3 V logic range: "VIH High-level input voltage … max
+// VDD + 0.3" = 3.6 V (ESP32 datasheet, Table 5-3,
+// https://documentation.espressif.com/esp32_datasheet_en.pdf). A level above
+// it is a 5 V-class level for rule 2.
+export const HIGH = 3.6;
+// R8: a pin below the 3.3 V class (a 1.8 V pin) takes up to its own level plus
+// the same 0.3 V margin, a generic figure (2.1 V for a 1.8 V pin), so warnings
+// there say "may". A pin above LOW_CLASS keeps the firm 3.6 V limit, as in
+// version 1. R24: only a pin with a fixed board level gets the estimate; a pin
+// whose level follows a supply (a TB6612 input on its VCC) keeps the firm
+// limit whatever that supply gives, as in version 1.
+const MARGIN = 0.3;
+const LOW_CLASS = 2.5;
+
+export type Limit = { volts: number; estimate: boolean };
+
+/** The highest level a victim pin can take, and whether that's an estimate. */
+export function limitOf(ctx: Pick<RuleContext, "power">, victim: NetPin): Limit {
+  const own = ctx.power.levels.get(pinKey(victim.ref));
+  const fixed = victim.def.logic !== undefined && "value" in victim.def.logic;
+  if (!fixed || own === undefined || own > LOW_CLASS)
+    return { volts: HIGH, estimate: false };
+  return { volts: own + MARGIN, estimate: true };
+}
+
+/**
+ * The most a switch may put on a board io pin: `limitOf` for a pin that isn't
+ * 5 V tolerant, the pin's own `maxSignalVolts` for one that is. Undefined
+ * when the limit isn't known (a tolerant pin without the figure, or a pin
+ * whose level isn't known): never guessed.
+ */
+export function switchLimit(
+  ctx: Pick<RuleContext, "power">,
+  io: NetPin,
+): Limit | undefined {
+  if (ctx.power.levels.get(pinKey(io.ref)) === undefined) return undefined;
+  if (io.def.tolerant5V !== true) return limitOf(ctx, io);
+  const max = io.def.maxSignalVolts;
+  return max ? { volts: max.value, estimate: Boolean(max.estimate) } : undefined;
+}
+
 /** A source pin's nominal volts and its highest volts (a full LiPo). */
 export function sourceVolts(def: PinDef): { nominal?: Figure; top?: Figure } {
   return {
