@@ -15,7 +15,7 @@ import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
 import { useMedia } from "../ui/useMedia";
 import { useConsole } from "./useConsole";
-import type { SceneKnob, SimDevice, SimVisual } from "./types";
+import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 
 // xterm.js and its stylesheet: fetched only once a companion has answered.
 const LabTerminal = lazy(() => import("./lab/Terminal"));
@@ -311,7 +311,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   );
 }
 
-function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang: Lang; onScene: (partId: string, id: SceneKnob["id"], value: number | boolean) => void; tick: number }) {
+function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang: Lang; onScene: (partId: string, id: SceneKnob["id"], value: SceneValue) => void; tick: number }) {
   const m = CONSOLE[lang];
   if (!devices.length) return <p className="console-empty">{m.noDevices}</p>;
   const status = (d: SimDevice) => {
@@ -327,8 +327,8 @@ function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang:
         return m.status.notReady(why.what);
       case "no-model":
         return m.status.noModel;
-      case "via-cable":
-        return m.status.viaCable;
+      case "usb-only":
+        return m.status.usbOnly;
       case "unpowered":
         return m.status.unpowered;
       default:
@@ -356,9 +356,10 @@ function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang:
   );
 }
 
-function Knob({ knob, lang, onChange }: { knob: SceneKnob; lang: Lang; onChange: (v: number | boolean) => void }) {
+function Knob({ knob, lang, onChange }: { knob: SceneKnob; lang: Lang; onChange: (v: SceneValue) => void }) {
   const m = CONSOLE[lang];
   const label = m.knob[knob.id];
+  if (knob.kind === "text") return <TextKnob label={label} send={m.send} onSend={onChange} />;
   if (knob.kind === "range") {
     const unit = m.unit[knob.unit];
     return (
@@ -383,5 +384,28 @@ function Knob({ knob, lang, onChange }: { knob: SceneKnob; lang: Lang; onChange:
     <button type="button" className="icon-btn console-hold" aria-pressed={knob.value} onClick={() => onChange(!knob.value)}>
       {label}
     </button>
+  );
+}
+
+/** A line "the phone" sends (the HC-05): the strip owns the text; the device gets it on Send. */
+function TextKnob({ label, send, onSend }: { label: string; send: string; onSend: (v: string) => void }) {
+  const [text, setText] = useState("");
+  return (
+    <form
+      className="console-knob console-knob-text"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const line = text.trim();
+        if (!line) return;
+        onSend(line);
+        setText("");
+      }}
+    >
+      <label>
+        <span>{label}</span>
+        <input type="text" value={text} maxLength={120} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <button type="submit" className="icon-btn" disabled={!text.trim()}>{send}</button>
+    </form>
   );
 }

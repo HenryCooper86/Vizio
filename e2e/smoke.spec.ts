@@ -164,7 +164,7 @@ test("the console simulates the example car's Uno: read, motor, watch; the diagr
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("list", { name: "Devices" }).getByRole("listitem")).toHaveCount(4);
+  await expect(panel.getByRole("list", { name: "Devices" }).getByRole("listitem")).toHaveCount(5);
   await expect(page.locator('[data-layer="sim"] [data-sim-kind="sonar"]')).toBeAttached();
   const input = panel.getByLabel("Console input");
   await input.fill("read");

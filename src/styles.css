@@ -763,6 +763,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .is-simulated .console-device-status { color: var(--ok-ink); }
 .console-knobs { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
 .console-knob { display: inline-flex; align-items: center; gap: 6px; }
+.console-knob-text label { display: inline-flex; align-items: center; gap: 6px; }
+.console-knob-text input[type="text"] { width: 160px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--text); font: inherit; font-size: 0.85rem; }
 .console-knob input[type="range"] { width: 110px; }
 .console-knob output { min-width: 3.5em; font-variant-numeric: tabular-nums; }
 .console-hold[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
