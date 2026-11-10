@@ -31544,7 +31544,87 @@
   },
   "sts3215": {
     "pins": {
-      "(no settings)": [
+      "id=1": [
+        {
+          "drawMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 2700
+          },
+          "group": "port",
+          "id": "bus1-vplus",
+          "kind": "power-in",
+          "label": "Bus 1 Vcc",
+          "maxInVolts": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 14
+          },
+          "minInVolts": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 4
+          },
+          "port": {
+            "id": "bus1",
+            "line": "vplus"
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 180
+          }
+        },
+        {
+          "group": "port",
+          "id": "bus1-gnd",
+          "kind": "ground",
+          "label": "Bus 1 GND",
+          "port": {
+            "id": "bus1",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        },
+        {
+          "drawMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 2700
+          },
+          "group": "port",
+          "id": "bus2-vplus",
+          "kind": "power-in",
+          "label": "Bus 2 Vcc",
+          "maxInVolts": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 14
+          },
+          "minInVolts": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 4
+          },
+          "port": {
+            "id": "bus2",
+            "line": "vplus"
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",
+            "value": 180
+          }
+        },
+        {
+          "group": "port",
+          "id": "bus2-gnd",
+          "kind": "ground",
+          "label": "Bus 2 GND",
+          "port": {
+            "id": "bus2",
+            "line": "gnd"
+          },
+          "side": "bottom"
+        }
+      ],
+      "id=253": [
         {
           "drawMa": {
             "source": "https://www.feetechrc.com/Data/feetechrc/upload/file/20260622/6391772519923113075854851.pdf",

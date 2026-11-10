@@ -181,6 +181,14 @@ export const rdkS100CameraBoard: PartDef = {
   priceUsd: 50, // Waveshare, $49.99 (see PRICE)
   priceCny: estimatedCny(50, "RDK S100 摄像头扩展板"),
   buy: searchBuy("RDK S100 摄像头扩展板"),
+  // Simulated frame (the console's camera model). The board has no sensor of its own; it carries whichever camera is on its sockets. Its frame is a default
+  // 1920 x 1080 at 30 fps, not a printed figure. Estimates.
+  camera: {
+    width: { value: 1920, source: SHEET, estimate: true },
+    height: { value: 1080, source: SHEET, estimate: true },
+    fps: { value: 30, source: SHEET, estimate: true },
+    depth: false,
+  },
   sources: [HW_PAGE, PINLIST_EN, SHEET, S100_HW_INTRO, PRICE],
   // Warnings name a tie by its name in `tieNames`, else by its first pin.
   ties: [

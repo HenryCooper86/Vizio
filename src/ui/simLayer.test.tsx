@@ -24,6 +24,10 @@ const ALL: SimVisual[] = [
   { kind: "line", dark: true },
   { kind: "imu", pitch: 10, roll: -20 },
   { kind: "driver", channels: [0.5, -1] },
+  { kind: "busServo", angle: 180, id: 3 },
+  { kind: "bluetooth", paired: true, toPhone: "hello from the board", fromPhone: "go" },
+  { kind: "camera", frame: { width: 640, height: 480, light: 80, distanceCm: 42, counter: 12 } },
+  { kind: "power", volts: 7.4, amps: 0.18, charge: 60 },
   { kind: "none" },
 ];
 
@@ -70,6 +74,52 @@ describe("SimLayer", () => {
       }
       unmount();
     }
+  });
+
+  it("draws the four new kinds' contents", () => {
+    const d = obstacleCar();
+    const draw = (v: SimVisual) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, v]])} />
+        </svg>,
+      );
+    const texts = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent);
+
+    let r = draw({ kind: "busServo", angle: 180, id: 3 });
+    expect(texts(r.container)).toEqual(["#3 180°"]);
+    r.unmount();
+
+    r = draw({ kind: "bluetooth", paired: true, toPhone: "hello from the board", fromPhone: "go" });
+    expect(texts(r.container)).toEqual(["paired", "> hello fro", "< go"]);
+    expect(r.container.querySelector('[data-sim-paired="yes"]')).not.toBeNull();
+    r.unmount();
+    r = draw({ kind: "bluetooth", paired: false, toPhone: "", fromPhone: "" });
+    expect(r.container.querySelector('[data-sim-paired="no"]')).not.toBeNull();
+    r.unmount();
+
+    r = draw({ kind: "camera", frame: { width: 640, height: 480, light: 80, distanceCm: 42, counter: 12 } });
+    expect(texts(r.container)).toEqual(["#12 80%"]);
+    // The thumbnail is rects, merged along rows: far fewer than 48 x 32, and covering the full width of every row.
+    const rects = r.container.querySelectorAll("[data-sim-thumb] rect");
+    expect(rects.length).toBeGreaterThanOrEqual(32);
+    expect(rects.length).toBeLessThan(48 * 32 / 4);
+    r.unmount();
+    // A different light level changes the drawing.
+    const dark = draw({ kind: "camera", frame: { width: 640, height: 480, light: 10, distanceCm: 42, counter: 12 } });
+    const fills = (c: HTMLElement) => [...c.querySelectorAll("[data-sim-thumb] rect")].map((e) => e.getAttribute("fill")).join();
+    r = draw({ kind: "camera", frame: { width: 640, height: 480, light: 80, distanceCm: 42, counter: 12 } });
+    expect(fills(r.container)).not.toBe(fills(dark.container));
+    dark.unmount();
+    r.unmount();
+
+    r = draw({ kind: "power", volts: 7.4, amps: 0.18, charge: 60 });
+    expect(texts(r.container)).toEqual(["7.4 V", "0.18 A"]);
+    expect(r.container.querySelector('[data-sim-charge="60"]')).not.toBeNull();
+    r.unmount();
+    r = draw({ kind: "power", volts: 12, amps: 1.5, charge: null }); // a supply has no battery bar
+    expect(r.container.querySelector("[data-sim-charge]")).toBeNull();
+    r.unmount();
   });
 
   it("a stopped motor has no spin class", () => {

@@ -62,6 +62,15 @@ export const piCameraModule3: PartDef = {
   priceUsd: 25,
   priceCny: estimatedCny(25, "树莓派 摄像头 Camera Module 3"),
   buy: searchBuy("树莓派 摄像头 Camera Module 3"),
+  // Simulated frame (the console's camera model). The IMX708 sensor is 4608 x 2592 (12 megapixels, the description), but the usual video mode is 2304 x 1296 at
+  // up to 56 fps; the figures are the maker's published video mode, written from memory of the product
+  // brief and not re-read, so they are estimates.
+  camera: {
+    width: { value: 2304, source: BRIEF, estimate: true },
+    height: { value: 1296, source: BRIEF, estimate: true },
+    fps: { value: 30, source: BRIEF, estimate: true },
+    depth: false,
+  },
   sources: [PRODUCT, BRIEF, CM3_DOC, INSTALL, PINOUT, POWER_DOC],
   pins: [
     portLine(PORT.id, "3v3", "3V3", "power-in", {

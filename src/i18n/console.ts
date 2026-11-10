@@ -22,7 +22,8 @@ export interface ConsoleMessages {
     simulated: string;
     notReady(what: string): string;
     noModel: string;
-    viaCable: string;
+    /** The bus servo adapter with its jumper on B: only a computer's USB reaches the bus. */
+    usbOnly: string;
     unpowered: string;
     /** A simulated part whose signal crosses a level shifter. */
     through(shifter: string): string;
@@ -35,8 +36,13 @@ export interface ConsoleMessages {
     dark: string;
     pitch: string;
     roll: string;
+    charge: string;
+    light: string;
+    load: string;
+    paired: string;
+    message: string;
   };
-  unit: { cm: string; deg: string };
+  unit: { cm: string; deg: string; "%": string };
   showCode: string;
   hideCode: string;
   copyCode: string;
@@ -110,13 +116,24 @@ const en: ConsoleMessages = {
     simulated: "Simulated",
     notReady: (what) => `Not simulated: ${what}`,
     noModel: "No simulation for this part yet.",
-    viaCable: "Reached through a cable: not simulated.",
+    usbOnly: "Not simulated: with the jumper on B only a computer's USB reaches the servos, not this board.",
     unpowered: "Not simulated: it has no power.",
     through: (shifter) => `Simulated, through ${shifter}`,
     viaShifter: (shifter, what) => `Not simulated: reached through ${shifter}, ${what ? `and ${what.replace(/\.$/, "")}` : "which has no power"}.`,
   },
-  knob: { distance: "Distance", pressed: "Pressed", dark: "Dark surface", pitch: "Pitch", roll: "Roll" },
-  unit: { cm: "cm", deg: "°" },
+  knob: {
+    distance: "Distance",
+    pressed: "Pressed",
+    dark: "Dark surface",
+    pitch: "Pitch",
+    roll: "Roll",
+    charge: "Charge",
+    light: "Light",
+    load: "Load on the horn",
+    paired: "Phone paired",
+    message: "Message from the phone",
+  },
+  unit: { cm: "cm", deg: "°", "%": "%" },
   showCode: "Show code",
   hideCode: "Hide code",
   copyCode: "Copy",
@@ -189,13 +206,24 @@ const zh: ConsoleMessages = {
     simulated: "模拟中",
     notReady: (what) => `未模拟：${what}`,
     noModel: "这个元件暂时没有模拟。",
-    viaCable: "通过线缆连接：未模拟。",
+    usbOnly: "未模拟：跳线帽在 B 时只有电脑的 USB 能控制舵机，这块主板不行。",
     unpowered: "未模拟：没有供电。",
     through: (shifter) => `模拟中，经过${zhGap("过", shifter[0] ?? "")}${shifter}`,
     viaShifter: (shifter, what) => `未模拟：经过${zhGap("过", shifter[0] ?? "")}${shifter}${zhGap(shifter.slice(-1), "连")}连接，${what ? what.replace(/。$/, "") : "它没有供电"}。`,
   },
-  knob: { distance: "距离", pressed: "按下", dark: "深色表面", pitch: "俯仰", roll: "横滚" },
-  unit: { cm: "cm", deg: "°" },
+  knob: {
+    distance: "距离",
+    pressed: "按下",
+    dark: "深色表面",
+    pitch: "俯仰",
+    roll: "横滚",
+    charge: "电量",
+    light: "光照",
+    load: "舵机负载",
+    paired: "手机已配对",
+    message: "手机发来的消息",
+  },
+  unit: { cm: "cm", deg: "°", "%": "%" },
   showCode: "显示代码",
   hideCode: "隐藏代码",
   copyCode: "复制",

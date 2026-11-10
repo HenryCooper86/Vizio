@@ -3,15 +3,20 @@
 
 import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
+import { busServoAdapter } from "./busServoAdapter";
+import { camera } from "./camera";
+import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
 import { l298n, tb6612fng } from "./hBridge";
 import { ld19 } from "./ld19";
 import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
 import { nema17 } from "./nema17";
+import { power } from "./power";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { servo } from "./servo";
+import { sts3215 } from "./sts3215";
 import { ssd1306 } from "./ssd1306";
 import { tcrt5000 } from "./tcrt5000";
 import { ttMotor } from "./ttMotor";
@@ -32,6 +37,27 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "mpu6050-gy521": mpu6050,
   "ld19-lidar": ld19,
   "level-shifter-bss138": levelShifter,
+  "bus-servo-adapter": busServoAdapter,
+  sts3215,
+  "hc05-bluetooth": hc05,
+  // The cameras: one factory, the frame from the def's `camera` field.
+  "pi-camera-module-3": camera,
+  "realsense-d457": camera,
+  "rdk-stereo-camera": camera,
+  "rdk-x5-camera-rs800w": camera,
+  "rdk-x3-camera-rs400w": camera,
+  "rdk-x3-camera-rs800w": camera,
+  "yahboom-imx219-camera": camera,
+  "rdk-s100-camera-board": camera,
+  // The power parts: one factory.
+  "lipo-2s": power,
+  "aa-pack-4": power,
+  "aa-pack-6": power,
+  lm2596: power,
+  "dc-power-supply-12v": power,
+  "rdk-x5-poe-module": power,
+  "rdk-x5-power-adapter": power,
+  "rdk-x3-camera-adapter": power,
 });
 
 /** The factory for a part type, or null when it has no model yet. */

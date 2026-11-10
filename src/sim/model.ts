@@ -11,7 +11,9 @@ import type { Design, PlacedPart } from "../design/types";
 import { boardLanguage, pinSetupModel, type SetupPin } from "../export/pinSetupModel";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
+import { loadOn, powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import { deviceFactory } from "./devices";
+import { POWER_TYPES } from "./devices/power";
 import { noiseFor } from "./noise";
 import type { Device, DeviceContext, Drive, Level, NotSimulated, SimBoard, SimDevice, SimVisual } from "./types";
 
@@ -35,6 +37,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
   const wireNetOf = new Map<string, Net>();
   for (const n of buildNets({ ...design, cables: [] })) for (const p of n.pins) wireNetOf.set(pinKey(p.ref), n);
   const ready = readyParts(design, warnings);
+  let budget: SupplyBlock[] | null = null; // the power budget, computed when a power part first asks
 
   // Which parts are listed, and the board pins each reaches.
   const pinsOf = new Map<string, SimDevice["pins"]>();
@@ -66,13 +69,49 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     for (const r of through.blocked.get(sp.boardPin) ?? []) viaShifter.set(r.part, r.through);
   }
   for (const [partId] of viaShifter) if (!pinsOf.has(partId)) pinsOf.set(partId, []);
-  // Parts plugged into the board by a cable and wired to none of its io pins.
-  for (const c of design.cables)
-    for (const [mine, other] of [
-      [c.a, c.b],
-      [c.b, c.a],
-    ])
-      if (mine.part === boardId && other.part !== boardId && !pinsOf.has(other.part)) pinsOf.set(other.part, []);
+  const typeOf = (id: string) => design.parts.find((p) => p.id === id)?.type ?? "";
+  /** The bus servo adapter with its jumper on B: only a computer's USB reaches the bus. */
+  const usbOnly = (p: PlacedPart) => p.type === "bus-servo-adapter" && (p.settings.jumper ?? "a") === "b";
+  // Parts a cable reaches, from the board or from a part already listed (the
+  // adapter's servos, and the servos beyond them): they get their pins from
+  // the far port (none), and are listed when they have a model. A cable's far
+  // end with no pins and no model (a plain plug) is not listed at all.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of design.cables)
+      for (const [mine, other] of [
+        [c.a, c.b],
+        [c.b, c.a],
+      ]) {
+        const from = design.parts.find((p) => p.id === mine.part);
+        const reaches = mine.part === boardId || (pinsOf.has(mine.part) && from && !usbOnly(from));
+        if (reaches && other.part !== boardId && !pinsOf.has(other.part) && deviceFactory(typeOf(other.part))) {
+          pinsOf.set(other.part, []);
+          grew = true;
+        }
+      }
+  }
+  // Power parts on the board's nets (a battery on VIN, a supply on a power
+  // pin; ground alone doesn't count), the bus servo adapter wired to it, and
+  // the supplies and regulators behind a listed power part.
+  for (const n of nets)
+    if (n.pins.some((np) => np.ref.part === boardId && np.def.kind !== "ground"))
+      for (const np of n.pins) {
+        const t = typeOf(np.ref.part);
+        if (np.ref.part !== boardId && !pinsOf.has(np.ref.part) && (POWER_TYPES.includes(t) || t === "bus-servo-adapter"))
+          pinsOf.set(np.ref.part, []);
+      }
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const n of nets) {
+      if (!n.pins.some((np) => pinsOf.has(np.ref.part) && POWER_TYPES.includes(typeOf(np.ref.part)))) continue;
+      for (const np of n.pins)
+        if (!pinsOf.has(np.ref.part) && np.ref.part !== boardId && POWER_TYPES.includes(typeOf(np.ref.part))) {
+          pinsOf.set(np.ref.part, []);
+          grew = true;
+        }
+    }
+  }
   // Motors on the outputs of a part wired to the board.
   for (const partId of [...byWire]) {
     const placed = design.parts.find((p) => p.id === partId);
@@ -102,7 +141,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     if (shifter) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(shifter));
       why = { status: "via-shifter", shifter, what: w?.what ?? null };
-    } else if (!byWire.has(part.id)) why = { status: "via-cable" };
+    } else if (usbOnly(part)) why = { status: "usb-only" };
     else if (!ready.has(part.id)) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(part.id));
       why = w ? { status: "not-ready", what: w.what } : { status: "unpowered" };
@@ -126,6 +165,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
           const n = net(pin);
           return (n && power.netVolts.get(n.id)?.volts) ?? null;
         },
+        loadMa: () => loadOn(design, part.id, (budget ??= powerBudget(design))),
         neighbour(pin, want) {
           for (const np of net(pin)?.pins ?? []) {
             if (np.ref.part === part.id) continue;
@@ -199,6 +239,8 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     i2cScan: () => [...new Set(busDevices().map((d) => d.i2c!.address))].sort((a, b) => a - b),
     i2cDevice: (address) => busDevices().find((d) => d.i2c!.address === address) ?? null,
     uartInto: (boardPin) => at(boardPin).find(({ device, pin }) => device.uart?.txPin === pin)?.device ?? null,
+    serialInto: (boardPin) => at(boardPin).find(({ device, pin }) => device.serial?.txPin === pin)?.device ?? null,
+    serialFrom: (boardPin) => at(boardPin).find(({ device, pin }) => device.serial?.rxPin === pin)?.device ?? null,
     deviceOn(boardPin) {
       const first = at(boardPin)[0];
       return first ? { device: first.device, pin: first.pin } : null;

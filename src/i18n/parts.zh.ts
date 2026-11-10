@@ -168,6 +168,9 @@ export const PARTS_ZH: Record<string, PartZh> = {
   sts3215: {
     description:
       "Feetech STS3215 串行总线舵机，12 V 30 kg·cm 版本（ST-3215-C018；Waveshare 以 ST3215 Servo 的名称销售）。输入 4–14 V，堵转时电流可达 2.7 A。它的两个 3 针接口可以把多个舵机级联（菊花链）起来，每个舵机的线缆把电源传给下一个。",
+    settings: {
+      id: { label: "总线 ID", help: "这个舵机在总线上响应的 ID。同一条总线上的舵机 ID 必须各不相同；新舵机的 ID 为 1。" },
+    },
     ports: { bus1: "总线 1", bus2: "总线 2" },
   },
   l298n: {

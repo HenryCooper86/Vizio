@@ -1679,7 +1679,10 @@ describe("motor facts", () => {
     expect(part.description).toMatch(/Feetech STS3215/);
     expect(part.description).toMatch(/12 V/);
     expect(part.description).toMatch(/ST-3215-C018/);
-    expect(part.settings).toBeUndefined();
+    // The bus ID (memory address 5, default 1; 254 is the broadcast address).
+    expect(part.settings).toEqual([
+      expect.objectContaining({ id: "id", type: "number", default: 1, min: 1, max: 253, step: 1 }),
+    ]);
     expect(part.alwaysPowered).toBeUndefined();
     // Two sockets, neither required on its own: the last servo in a chain
     // uses only one.
@@ -3498,12 +3501,12 @@ describe("pinned figures", () => {
       "ld19-lidar [] p5v.minInVolts": "4.5",
       "ld19-lidar [] p5v.maxInVolts": "5.5",
       "ld19-lidar [] p5v.drawMa": "300",
-      "sts3215 [] bus1-vplus.minInVolts": "4",
-      "sts3215 [] bus1-vplus.maxInVolts": "14",
-      "sts3215 [] bus1-vplus.drawMa": "2700",
-      "sts3215 [] bus2-vplus.minInVolts": "4",
-      "sts3215 [] bus2-vplus.maxInVolts": "14",
-      "sts3215 [] bus2-vplus.drawMa": "2700",
+      "sts3215 [id=1] bus1-vplus.minInVolts": "4",
+      "sts3215 [id=1] bus1-vplus.maxInVolts": "14",
+      "sts3215 [id=1] bus1-vplus.drawMa": "2700",
+      "sts3215 [id=1] bus2-vplus.minInVolts": "4",
+      "sts3215 [id=1] bus2-vplus.maxInVolts": "14",
+      "sts3215 [id=1] bus2-vplus.drawMa": "2700",
       "bus-servo-adapter [jumper=a] dc-plus.maxInVolts": "12.6",
       "bus-servo-adapter [jumper=a] tx.logic": "3.3",
       "bus-servo-adapter [jumper=a] rx.logic": "3.3",

@@ -74,6 +74,14 @@ export const realsenseD457: PartDef = {
   priceUsd: 599, // RealSense store, $599.00 (see PRICE)
   priceCny: estimatedCny(599, "Intel RealSense D457 GMSL"),
   buy: searchBuy("Intel RealSense D457 GMSL"),
+  // Simulated frame (the console's camera model). The RGB stream is 1280 x 800 at 30 fps (the OV9782 colour sensor) and the depth stream 1280 x 720; one
+  // size is kept for the whole camera. Written from memory of the datasheet and not re-read: estimates.
+  camera: {
+    width: { value: 1280, source: DATASHEET, estimate: true },
+    height: { value: 800, source: DATASHEET, estimate: true },
+    fps: { value: 30, source: DATASHEET, estimate: true },
+    depth: true,
+  },
   sources: [DATASHEET, BOX, CABLE_LENGTH, PRICE, BOARD_PAGE],
   pins: [
     portLine(PORT.id, "12v", "GMSL 12V", "power-in", {
