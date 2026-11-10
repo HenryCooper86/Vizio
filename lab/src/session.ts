@@ -19,8 +19,10 @@
 //   code and ~/console/console.ino from the console's sketch; the AVR worker
 //   (./avr/worker.ts) runs the program the maker builds against its own
 //   SimBoard, and the visuals come from it. The bridge carries `avr.*`.
-// - esp32: `maker@esp32` in ~/sketch, sketch.ino from the pin setup code, the
-//   bridge on the Unix socket (the native core's session wiring is Task 3.8).
+// - esp32: `maker@esp32` in ~/sketch, sketch.ino from the pin setup code and
+//   ~/console/console.ino from the console's sketch; arduino-cli builds them
+//   with the native core (lab/esp32) into Linux programs that run on the PTY
+//   and reach the board over the bridge on the Unix socket.
 
 import { runChecks } from "../../src/checks";
 import { CodedError } from "../../src/design/errors";
@@ -205,8 +207,15 @@ export function motd(b: Built, setupFile: string | null, busy: string[] = [], ex
       );
       return [...lines, ...end].map((l) => `${l}\r\n`).join("");
     case "esp32":
-      lines.push(`Vizio Lab: an ${b.lab.name} for the design ${design}.`, simulated);
-      if (setupFile) lines.push(`Workspace: ~/sketch (${plain(setupFile.replace(/^sketch\//, ""))}: the pin setup code).`);
+      lines.push(
+        `Vizio Lab: an ${b.lab.name} for the design ${design}. Your sketch, compiled by arduino-cli with Vizio's native core, runs as a Linux program on this terminal against the diagram's parts.`,
+        simulated,
+        `Workspace: ~/sketch${setupFile ? ` (${plain(setupFile.replace(/^sketch\//, ""))}: the pin setup code)` : ""}${
+          extra.consoleFile ? `; ~/${plain(extra.consoleFile)} is the console's sketch (vizio run console)` : ""
+        }.`,
+        "vizio build compiles; vizio run builds and runs it with Serial on this terminal (Ctrl-C stops it).",
+        "This is not real ESP32 firmware: the code runs on the computer's CPU, not an ESP32, so timing, memory and speed are the computer's. There is no Wi-Fi or Bluetooth (WiFi.status() is WL_NO_SHIELD), and a driver header such as driver/rmt.h stops the build and says it is not emulated.",
+      );
       return [...lines, ...end].map((l) => `${l}\r\n`).join("");
     default:
       break;
@@ -407,7 +416,7 @@ export function createSession(opts: SessionOptions) {
     const name =
       b.lab.family === "pico" ? `${b.lab.workspace}/main.py` : b.lab.workspace ? `${b.lab.workspace}/${b.lab.workspace}.ino` : setup.filename;
     const written = await writeFile(name, setup.code);
-    if (b.lab.family === "avr") {
+    if (b.lab.family === "avr" || b.lab.family === "esp32") {
       // In a folder of its own: arduino-cli builds every .ino of a sketch folder as one program.
       const sketch = consoleSketch(b.design, b.board.id, b.lang);
       consoleFile = sketch ? await writeFile("console/console.ino", sketch.code) : null;

@@ -7,7 +7,7 @@ import type { AvrWorker } from "./avr/host";
 import type { AvrIn, AvrOut } from "./avr/protocol";
 import type { Bridge, BridgeClient, BridgeReply } from "./bridge";
 import { oneOwnerPerUart, type BatteryFiles, type DevLayer, type UartPort } from "./devNodes";
-import { picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
+import { esp32Imu, picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
 import { BACKLOG_HIGH, BACKLOG_LOW, LINGER_MS, createSession, type Clock, type Pty, type System } from "./session";
 
 function fakeClock() {
@@ -529,6 +529,20 @@ describe("session families", () => {
     expect(h.of("updated")).toHaveLength(1);
     expect(h.sys.ptys).toHaveLength(1);
     expect(h.sys.bridges).toHaveLength(1);
+  });
+
+  it("ESP32: maker@esp32 in ~/sketch, sketch.ino and console/console.ino, VIZIO_BOARD for the build, the bridge on the Unix socket", async () => {
+    const h = harness({ family: "esp32" });
+    await h.send(design(esp32Imu(), "esp32-devkitc"));
+    expect(h.of("ready")).toEqual([{ type: "ready", user: "maker", host: "esp32", uarts: [], setupFile: "sketch/sketch.ino" }]);
+    expect(h.sys.files.get("sketch/sketch.ino")).toMatch(/void setup\(\)/);
+    expect(h.sys.files.get("console/console.ino")).toMatch(/void loop\(\)/);
+    expect(h.sys.ptys[0].env).toMatchObject({ VIZIO_LAB_FAMILY: "esp32", VIZIO_BOARD: "esp32-devkitc", VIZIO_HOST: "esp32" });
+    expect(h.sys.ptys[0].env.VIZIO_BOARD_SOCK).toBeTruthy();
+    expect(h.sys.ptys[0].env.VIZIO_BOARD_TCP).toBeUndefined();
+    const motd = h.of("term.out")[0].data;
+    expect(motd).toContain("not real ESP32 firmware");
+    expect(motd).toContain("console/console.ino");
   });
 
   it("AVR: maker@uno in ~/sketch, sketch.ino and console/console.ino, the worker gets the design and the knobs", async () => {

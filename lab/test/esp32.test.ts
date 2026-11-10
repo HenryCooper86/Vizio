@@ -1,0 +1,134 @@
+// @vitest-environment node
+// The ESP32 image end to end (`npm run lab:test:esp32` builds it as
+// vizio-lab-esp32:test): arduino-cli builds sketches the test writes with the
+// native core (gcc, no ESP32 firmware), `vizio run` runs the Linux program on
+// the terminal, and the companion's visuals follow the pins. Skipped unless
+// VIZIO_LAB_IT is set.
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { esp32Bench } from "../src/fixtures";
+import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
+
+const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab-esp32:test";
+let lab: Lab;
+
+// The built-in LED is GPIO2 on the DevKitC; the design wires a relay there.
+const BLINK = `void setup() {
+  Serial.begin(115200);
+  pinMode(LED_BUILTIN, OUTPUT);
+  Serial.println("blink up");
+}
+void loop() {
+  digitalWrite(LED_BUILTIN, HIGH);
+  delay(500);
+  digitalWrite(LED_BUILTIN, LOW);
+  delay(500);
+  if (Serial.available()) {
+    String s = Serial.readStringUntil('\\n');
+    Serial.print("got ");
+    Serial.println(s);
+  }
+}`;
+
+const SCAN = `#include <Wire.h>
+void setup() {
+  Serial.begin(115200);
+  Wire.begin(21, 22);
+  for (byte a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.print("found 0x");
+      Serial.println(a, HEX);
+    }
+  }
+  Serial.println("scan done");
+  Serial.flush();
+  exit(0);
+}
+void loop() {}`;
+
+const WIFI = `#include <WiFi.h>
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin("vizio-lab", "not-a-real-network");
+  delay(300);
+  Serial.print("status ");
+  Serial.println((int)WiFi.status());
+  Serial.println(WiFi.status() == WL_NO_SHIELD ? "no shield" : "has a radio?");
+  Serial.flush();
+  exit(0);
+}
+void loop() {}`;
+
+const RMT = `#include <driver/rmt.h>
+void setup() {}
+void loop() {}`;
+
+describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
+  beforeAll(async () => {
+    lab = await startLab(IMAGE, "esp32");
+  }, 60_000);
+
+  afterAll(() => lab?.stop());
+
+  it("builds and runs sketches: a blink toggles the relay on GPIO2, Wire finds the OLED, WiFi has no radio, driver/rmt.h is not emulated, the S3 builds", async () => {
+    const d = esp32Bench();
+    const c = await lab.session(d, "esp32-devkitc");
+    expect(await c.waitFor("ready", 30_000)).toMatchObject({ user: "maker", host: "esp32", setupFile: "sketch/sketch.ino", uarts: [] });
+    await c.waitText(/maker@esp32:~\/sketch \$ /);
+    expect(c.text()).toContain("not real ESP32 firmware");
+    // The pin setup code and the console's sketch build as they are.
+    // (Each check prints a sum, so the echo of the typed line can't match it.)
+    await run(c, "vizio build && echo BUILD-$((40+2))", /BUILD-42/, 120_000);
+    await run(c, "vizio build console && echo CONSOLE-$((40+2))", /CONSOLE-42/, 120_000);
+
+    // A blink: the relay follows GPIO2 at 1 Hz; Serial goes both ways; Ctrl-C stops it.
+    await run(c, heredoc("sketch.ino", BLINK), /\$ $/);
+    const relayId = d.parts.find((p) => p.type === "relay-module-5v-1ch")!.id;
+    const flips = () => {
+      const out: { at: number; on: boolean }[] = [];
+      c.out.forEach((m, i) => {
+        if (m.type !== "visuals") return;
+        const v = m.entries.find(([id]) => id === relayId)?.[1];
+        if (v?.kind === "relay" && out.at(-1)?.on !== v.on) out.push({ at: c.at[i], on: v.on });
+      });
+      return out;
+    };
+    await run(c, "vizio run", /blink up/, 120_000);
+    const from = flips().length;
+    await new Promise((r) => setTimeout(r, 4500));
+    const seen = flips().slice(from);
+    const gaps = seen.slice(1).map((f, i) => f.at - seen[i].at);
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    expect(gaps.length, `flips at ${seen.map((f) => f.at).join(",")}`).toBeGreaterThanOrEqual(4);
+    expect(mean).toBeGreaterThan(400);
+    expect(mean).toBeLessThan(600);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "hello esp\r" }));
+    await c.waitText(/got hello esp/, 10_000);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    await waitUntil(c, () => /maker@esp32:~\/sketch \$ $/.test(c.text()), 10_000, "the shell after Ctrl-C");
+
+    // Wire: a scan finds the design's SSD1306 at 0x3C.
+    await run(c, "mkdir -p ~/scan", /\$ $/);
+    await run(c, heredoc("~/scan/scan.ino", SCAN), /\$ $/);
+    await run(c, "timeout -s INT 10 vizio run ~/scan", /scan done/, 120_000);
+    await waitUntil(c, () => /maker@esp32:~\/sketch \$ $/.test(c.text()), 15_000, "the shell after the scan");
+    expect(c.text()).toContain("found 0x3C");
+
+    // WiFi compiles and reports no radio.
+    await run(c, "mkdir -p ~/wifi", /\$ $/);
+    await run(c, heredoc("~/wifi/wifi.ino", WIFI), /\$ $/);
+    await run(c, "timeout -s INT 10 vizio run ~/wifi", /no shield/, 120_000);
+    await waitUntil(c, () => /maker@esp32:~\/sketch \$ $/.test(c.text()), 15_000, "the shell after the wifi sketch");
+
+    // A driver header the lab doesn't emulate stops the build and says so.
+    await run(c, "mkdir -p ~/rmt", /\$ $/);
+    await run(c, heredoc("~/rmt/rmt.ino", RMT), /\$ $/);
+    await run(c, "vizio build ~/rmt || echo BUILD-FAILED-$((40+2))", /BUILD-FAILED-42/, 120_000);
+    expect(c.text()).toMatch(/not emulated by Vizio Lab/);
+
+    // The ESP32-S3 core builds the blink too.
+    await run(c, "arduino-cli compile --fqbn vizio:esp32:s3devkitc1 --output-dir ~/s3out ~/sketch > /dev/null && ls ~/s3out && echo S3-$((40+2))", /sketch\.ino\.elf[\s\S]*S3-42/, 120_000);
+    c.ws.close();
+  }, 480_000);
+});

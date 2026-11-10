@@ -116,7 +116,62 @@ avr_build_if_stale() {
   [ -f "$hex" ] || { echo "vizio: the build made no $hex" >&2; exit 1; }
 }
 
+# ---- esp32: arduino-cli with Vizio's native core (vizio:esp32), workspace ~/sketch
+
+esp32_help() {
+  cat <<'EOF3'
+vizio: the ESP32 lab's workspace command (the sketch is ~/sketch)
+
+  vizio build [SKETCH]   compile with arduino-cli (into SKETCH/out)
+  vizio run [SKETCH]     build if the sources changed, then run the program on
+                         this terminal; Ctrl-C stops it
+  vizio help             this text
+
+SKETCH is a sketch folder (default ~/sketch); "console" is ~/console, the
+console's own sketch. The program is a Linux executable built by Vizio's
+native ESP32 core, not ESP32 firmware: it reaches the diagram's parts over
+the board bridge. There is no Wi-Fi or Bluetooth, and a driver header such as
+driver/rmt.h stops the build and says it is not emulated.
+EOF3
+}
+
+esp32_fqbn() {
+  case "${VIZIO_BOARD:-}" in
+    esp32-s3-devkitc-1) echo "vizio:esp32:s3devkitc1" ;;
+    *) echo "vizio:esp32:devkitc" ;;
+  esac
+}
+
+esp32_elf() { echo "$1/out/$(basename "$1").ino.elf"; }
+
+esp32_build() {
+  local dir="$1"
+  arduino-cli compile --fqbn "$(esp32_fqbn)" --output-dir "$dir/out" "$dir"
+}
+
+esp32_build_if_stale() {
+  local dir="$1" elf
+  elf="$(esp32_elf "$dir")"
+  if [ ! -f "$elf" ] || [ -n "$(find "$dir" -path "$dir/out" -prune -o -type f -newer "$elf" -print -quit)" ]; then
+    esp32_build "$dir" || exit 1
+  fi
+  [ -x "$elf" ] || { echo "vizio: the build made no $elf" >&2; exit 1; }
+}
+
 case "$family" in
+  esp32)
+    : "${ARDUINO_DIRECTORIES_USER:=/opt/arduino/user}"
+    export ARDUINO_DIRECTORIES_USER
+    case "$cmd" in help|-h|--help) ;; *) command -v arduino-cli >/dev/null 2>&1 || not_here "$cmd" ;; esac
+    case "$cmd" in
+      build) esp32_build "$(avr_dir "${1:-}")" ;;
+      run)
+        dir="$(avr_dir "${1:-}")"
+        esp32_build_if_stale "$dir"
+        exec "$(esp32_elf "$dir")" ;;
+      help|-h|--help) esp32_help ;;
+      *) echo "vizio: unknown command '$cmd' (try: vizio help)" >&2; exit 2 ;;
+    esac ;;
   avr)
     # The family's tools are this image's: elsewhere the verbs aren't here.
     case "$cmd" in help|-h|--help) ;; *) command -v arduino-cli >/dev/null 2>&1 || not_here "$cmd" ;; esac

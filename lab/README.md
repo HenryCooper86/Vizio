@@ -187,13 +187,18 @@ npm run lab:test    # builds the image (running lab/py's pytest inside), starts 
 
 ## Publishing
 
-`lab/publish.sh` builds amd64 and arm64 and pushes
-`ghcr.io/henrycooper86/vizio-lab:<package.json version>` and `:latest`. It is
-the owner's step, after `docker login ghcr.io`. The first run makes a buildx
-builder named `vizio-lab` (docker-container driver; the default builder of
-OrbStack and Docker Desktop can't push a two-platform image). The other
-platform is built under emulation, with the image's pytest run included, so
-the build takes a while; `docker buildx rm vizio-lab` removes the builder.
+`lab/publish.sh` builds amd64 and arm64 and pushes each family's image, tagged
+`<package.json version>` and `:latest`: `ghcr.io/henrycooper86/vizio-lab`
+(Linux boards, `lab/Dockerfile`), `vizio-lab-avr` (`lab/Dockerfile.avr`),
+`vizio-lab-esp32` (`lab/Dockerfile.esp32`) and `vizio-lab-pico`
+(`lab/Dockerfile.pico`). With no arguments it publishes all four;
+`./lab/publish.sh avr esp32` publishes just those. It is the owner's step,
+after `docker login ghcr.io`. The first run makes a buildx builder named
+`vizio-lab` (docker-container driver; the default builder of OrbStack and
+Docker Desktop can't push a two-platform image). The other platform is built
+under emulation, with each image's own tests run inside the build (the Linux
+and Pico images' pytest, the ESP32 image's `lab/esp32/test/run.sh`), so the
+build takes a while; `docker buildx rm vizio-lab` removes the builder.
 
 ## Licences
 
@@ -203,6 +208,9 @@ The image bundles: [ws](https://github.com/websockets/ws) (MIT),
 [pyserial](https://github.com/pyserial/pyserial) (BSD-3-Clause), Node.js (MIT
 and others, its own LICENSE), and Debian 12's packages under their own
 licences (`/usr/share/doc/*/copyright` in the image). Vizio's own code is MIT.
+The AVR and ESP32 images carry more (the toolchains and libraries named in
+"Licences of the AVR image" and "Licences of the ESP32 image" below); the
+repository's `THIRD_PARTY_NOTICES.md` lists them all with their sources.
 
 ## Boards in the lab: one image per family
 
@@ -296,10 +304,51 @@ the sketch is just slower than the wall clock (rulings R131, R132).
 
 ### ESP32 DevKitC and ESP32-S3
 
-The ESP32 image is its own task (the native core, `lab/esp32/`). The
-companion already knows the boards (`maker@esp32`, `maker@esp32-s3`, the
-workspace `~/sketch` with `sketch.ino` from the pin setup code) and the
-bridge's `gpio` numbering (ESP32 GPIO numbers).
+Start: `docker run --rm --init -p 127.0.0.1:7342:7340 ghcr.io/henrycooper86/vizio-lab-esp32`
+(or `docker build -f lab/Dockerfile.esp32 -t vizio-lab-esp32 .`). The image is
+about 760 MB on disk (the AVR image's is 710 MB): Debian's gcc 12 and g++, arduino-cli 1.5.1, Vizio's native core
+(`lab/esp32`, the arduino-cli platform `vizio:esp32` with the boards
+`devkitc` and `s3devkitc1`) and these libraries, baked in at exact versions so
+a build needs no network: Adafruit SSD1306 2.5.17, Adafruit GFX Library 1.13.0,
+Adafruit BusIO 1.17.4, MPU6050 1.4.5 (Electronic Cats), ESP32Servo 3.2.1 and
+SCServo 1.0.2 (Feetech's `SMS_STS`), all checked to compile against the core,
+plus the core's own Wire, SPI, WiFi, Preferences and FreeRTOS shims.
+`arduino-cli lib install` puts more in `/opt/arduino/user/libraries` (it needs
+the network). NewPing isn't baked in, for the AVR image's reason (its licence
+doesn't let others redistribute it): `arduino-cli lib install NewPing@1.9.7`
+fetches it, and it builds.
+
+What's real: your sketch, compiled by arduino-cli with the image's gcc against
+Vizio's Arduino API, so the language, the libraries and the build errors are a
+maker's own. `digitalRead/Write`, `attachInterrupt`, `analogRead`,
+`ledcAttach`/`ledcWrite`/`analogWrite`, `Wire` (both controllers, any GPIO),
+`Serial1`/`Serial2` to a serial device wired to their pins, `pulseIn`,
+`millis`/`delay`, FreeRTOS tasks on threads, `Preferences` and `ESP.*` talk to
+the diagram's parts over the board bridge, the way the Pico and Linux images
+do. The pins are numbered by GPIO, and an input-only pin (GPIO34-39) refuses
+to be an output.
+
+- `~/sketch/sketch.ino` is the pin setup code. `~/console/console.ino` is the
+  scripted console's sketch: `vizio run console` runs it for real. It has a
+  folder of its own because arduino-cli builds every `.ino` in a folder as
+  one program.
+- `vizio build [SKETCH]` runs `arduino-cli compile --fqbn vizio:esp32:devkitc`
+  (or `vizio:esp32:s3devkitc1`, chosen by the board) with output in `SKETCH/out`.
+- `vizio run [SKETCH]` builds when a source is newer than the program, then
+  runs it in the foreground on the terminal: Serial is the terminal (lines you
+  type reach `Serial`), and Ctrl-C stops it and releases its pins.
+- `arduino-cli upload` only says there is nothing to flash.
+
+What isn't: **real ESP32 firmware.** The sketch becomes a Linux program that
+runs on the computer's CPU, so timing, speed, memory and the Xtensa/RISC-V
+instruction sets are the computer's, not the chip's. There is no Wi-Fi or
+Bluetooth (`WiFi.status()` is `WL_NO_SHIELD`; `BluetoothSerial`, `esp_now`,
+`esp_camera` are refused), and no ESP-IDF drivers: a sketch that includes
+`driver/rmt.h`, `esp_wifi.h` and the like fails the build with "not emulated by
+Vizio Lab" and the peripheral's name. SPI compiles but sends nothing (no part in
+Vizio's catalog talks SPI). A library that writes the GPIO registers itself
+compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
+RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 
 ### Linux boards: serial devices, cameras, battery
 
@@ -355,7 +404,8 @@ symlink on the way, a plain file with no other hard links, at most 512 KB.
 npm run lab:test:linux   # lab/Dockerfile → vizio-lab:test, lab/test/lab.test.ts
 npm run lab:test:pico    # lab/Dockerfile.pico → vizio-lab-pico:test, lab/test/pico.test.ts
 npm run lab:test:avr     # lab/Dockerfile.avr → vizio-lab-avr:test, lab/test/avr.test.ts
-npm run lab:test         # all three
+npm run lab:test:esp32   # lab/Dockerfile.esp32 → vizio-lab-esp32:test, lab/test/esp32.test.ts
+npm run lab:test         # all four
 ```
 
 ### Licences of the AVR image
@@ -371,3 +421,17 @@ Adafruit SSD1306 and Adafruit GFX Library (BSD), Adafruit BusIO (MIT), MPU6050
 by Electronic Cats (MIT) and SCServo (GPL-3.0). Each library's licence file is
 in `/opt/arduino/libraries` in the image. The emulator,
 [avr8js](https://github.com/wokwi/avr8js), is MIT.
+
+### Licences of the ESP32 image
+
+The image is Debian 12 with gcc 12, g++ and build-essential (GPL-3.0 with the
+GCC Runtime Library Exception; each package's terms are in
+`/usr/share/doc/<package>/copyright`, sources via `apt source` or
+https://sources.debian.org), [arduino-cli](https://github.com/arduino/arduino-cli)
+1.5.1 (GPL-3.0) and Vizio's own core (`lab/esp32`, MIT), which carries files
+from [ArduinoCore-API](https://github.com/arduino/ArduinoCore-API) 1.5.2
+(LGPL-2.1 or later; `lab/esp32/cores/vizio/api/LICENSE`). The libraries are
+Adafruit SSD1306 and Adafruit GFX Library (BSD), Adafruit BusIO (MIT), MPU6050
+by Electronic Cats (MIT), ESP32Servo 3.2.1 (LGPL-2.1) and SCServo 1.0.2
+(GPL-3.0); each library's licence file is in `/opt/arduino/libraries`. NewPing
+(not baked in) is left to the maker's own install.

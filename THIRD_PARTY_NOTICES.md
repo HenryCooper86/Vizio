@@ -253,3 +253,42 @@ THE USE OR OTHER DEALINGS IN THE SOFTWARE.)
 
 The rest of the core is Vizio's own; it follows the public API (names,
 signatures, constant values) of arduino-esp32 3.3 and takes no code from it.
+
+## Vizio Lab images: the AVR and ESP32 toolchains
+
+Not part of the site. The Vizio Lab images (`lab/Dockerfile.avr`,
+`lab/Dockerfile.esp32`; the owner publishes them to ghcr.io) redistribute the
+following, each under its own licence. The full licence texts are in the image
+(`/usr/share/doc/<package>/copyright` for Debian packages, and the `LICENSE`
+or header files in `/opt/arduino/data/packages` and `/opt/arduino/libraries`).
+
+AVR image (`vizio-lab-avr`), as `lab/Dockerfile.avr` pins them:
+
+- arduino-cli 1.5.1 (GPL-3.0): https://github.com/arduino/arduino-cli
+- ArduinoCore-avr `arduino:avr` 1.8.8 (LGPL-2.1): https://github.com/arduino/ArduinoCore-avr
+- avr-gcc 7.3.0-atmel3.6.1-arduino7 (GPL-3.0, with the GCC Runtime Library
+  Exception for the code it links into a sketch): sources at https://github.com/arduino/toolchain-avr
+- avr-libc, in the avr-gcc package (modified BSD): https://github.com/avrdudes/avr-libc
+- avrdude 8.0.0-arduino1 (GPL-2.0): https://github.com/avrdudes/avrdude
+- arduinoOTA 1.3.0 (GPL-3.0): https://github.com/arduino/arduinoOTA
+- Servo 1.3.0 and Stepper 1.1.3 (LGPL-2.1): https://github.com/arduino-libraries/Servo, https://github.com/arduino-libraries/Stepper
+- Adafruit SSD1306 2.5.17 and Adafruit GFX Library 1.13.0 (BSD): https://github.com/adafruit/Adafruit_SSD1306, https://github.com/adafruit/Adafruit-GFX-Library
+- Adafruit BusIO 1.17.4 (MIT): https://github.com/adafruit/Adafruit_BusIO
+- MPU6050 1.4.5 by Electronic Cats (MIT): https://github.com/electroniccats/mpu6050
+- SCServo 1.0.2 (GPL-3.0): https://github.com/workloads/scservo
+
+ESP32 image (`vizio-lab-esp32`):
+
+- gcc, g++ and build-essential from Debian 12 (gcc 12.2.0-14+deb12u1, glibc
+  2.36; GPL-3.0 with the GCC Runtime Library Exception, glibc LGPL-2.1): the
+  package terms are `/usr/share/doc/<package>/copyright` in the image, and the
+  sources come from `apt source gcc-12` or https://sources.debian.org
+- arduino-cli 1.5.1 (GPL-3.0), as above
+- Vizio's native core (`lab/esp32`, MIT), with the ArduinoCore-API files
+  noticed in the section above
+- Adafruit SSD1306 2.5.17, Adafruit GFX Library 1.13.0, Adafruit BusIO 1.17.4,
+  MPU6050 1.4.5 and SCServo 1.0.2, as above
+- ESP32Servo 3.2.1 (LGPL-2.1): https://github.com/madhephaestus/ESP32Servo
+
+NewPing is not included in either image: its licence grants use but not
+redistribution, so a maker installs it with `arduino-cli lib install`.

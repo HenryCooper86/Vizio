@@ -132,6 +132,22 @@ export function unoRelay(): Design {
   return { ...b.design, name: "Uno relay" };
 }
 
+/** An ESP32 DevKitC with a relay on GPIO2 (LED_BUILTIN, for a blink) and an SSD1306 on GPIO21/22 (Wire's default pins). */
+export function esp32Bench(): Design {
+  const b = builder();
+  const esp = b.add("esp32-devkitc");
+  const relay = b.add("relay-module-5v-1ch");
+  const oled = b.add("ssd1306-oled-i2c");
+  b.wire([relay, "vcc"], [esp, "5v"]);
+  b.wire([relay, "gnd"], [esp, "gnd1"]);
+  b.wire([relay, "in"], [esp, "gpio2"]);
+  b.wire([oled, "vcc"], [esp, "3v3"]);
+  b.wire([oled, "gnd"], [esp, "gnd2"]);
+  b.wire([oled, "sda"], [esp, "gpio21"]);
+  b.wire([oled, "scl"], [esp, "gpio22"]);
+  return { ...b.design, name: "ESP32 bench" };
+}
+
 /** An ESP32 DevKitC with an MPU-6050 on GPIO21/22 (Wire's default pins). */
 export function esp32Imu(): Design {
   const b = builder();

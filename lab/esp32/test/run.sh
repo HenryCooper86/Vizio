@@ -79,7 +79,14 @@ export ARDUINO_DIRECTORIES_DATA="${ARDUINO_DIRECTORIES_DATA:-$WORK/data}"
 export ARDUINO_BUILD_CACHE_PATH="$WORK/cache"
 export ARDUINO_UPDATER_ENABLE_NOTIFICATION=false
 "$CLI" board listall vizio
-"$CLI" lib install "${LIBS[@]}" 2>&1 | grep -v '%' || true
+# Install only what is missing (the lab image bakes them in and has no network).
+MISSING=()
+for lib in "${LIBS[@]}"; do
+  "$CLI" lib list "${lib%@*}" 2>/dev/null | grep -q "${lib#*@}" || MISSING+=("$lib")
+done
+if [ ${#MISSING[@]} -gt 0 ]; then
+  "$CLI" lib install "${MISSING[@]}" 2>&1 | grep -v '%' || true
+fi
 for lib in "${LIBS[@]}"; do
   name="${lib%@*}"
   "$CLI" lib list "$name" | grep -q "${lib#*@}" || { echo "library $lib is not installed" >&2; exit 1; }
