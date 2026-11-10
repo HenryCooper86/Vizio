@@ -4,7 +4,8 @@
 // then the builders run on real designs in both languages, with the same
 // figures and no English left.
 
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { builder } from "../checks/testing";
 import type { Design } from "../design/types";
@@ -278,8 +279,9 @@ describe("power budget in Chinese", () => {
     for (const x of zh) for (const l of x.loads) noEnglish(l.label);
   });
 
-  it("the on-screen budget for the example car has no English", () => {
+  it("the on-screen budget for the example car has no English", async () => {
     const { container, unmount } = panel(obstacleCar("zh"), "cny");
+    await userEvent.click(screen.getByRole("tab", { name: "电源预算" }));
     expect(container.querySelector(".power-view")).not.toBeNull();
     noEnglish(words(container));
     unmount();

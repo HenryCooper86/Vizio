@@ -207,10 +207,11 @@ describe("Chinese bottom panel chrome", () => {
     }
   }
 
-  it("side by side, for the example car with an edited price", () => {
+  it("wide, for the example car with an edited price", async () => {
     const car = setPrice(obstacleCar("zh"), "l298n", "5").design;
     for (const ro of [false, true]) {
       const r = atWidth(1200, () => panel(car, ro));
+      await userEvent.click(screen.getByRole("tab", { name: "元件清单" }));
       const el = screen.getByRole("region", { name: "引脚表、元件清单和电源预算" });
       noEnglish(chrome(el), ro ? "read-only" : "editable");
       expect(el.textContent).toContain("已修改");

@@ -65,6 +65,8 @@ export default function Terminal({ onData, onResize, subscribe, theme, label }: 
     const off = subscribe((data) => t.write(data));
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(refit) : null;
     ro?.observe(el);
+    // The column around it changes size when the panel is dragged, maximised or expanded from collapsed.
+    if (el.parentElement) ro?.observe(el.parentElement);
     return () => {
       ro?.disconnect();
       off();

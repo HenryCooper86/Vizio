@@ -1,0 +1,238 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { newDesign } from "../design/schema";
+import { BottomPanel } from "./BottomPanel";
+
+const KEY = "vizio-maker-v1:panel";
+const HEIGHT = "vizio-maker-v1:panel-height";
+
+type Extra = Partial<React.ComponentProps<typeof BottomPanel>>;
+const panel = (extra: Extra = {}) => (
+  <BottomPanel
+    design={newDesign("x")}
+    selection={null}
+    readOnly={false}
+    currency="usd"
+    onCurrency={() => {}}
+    onSelect={() => {}}
+    onApply={() => {}}
+    {...extra}
+  />
+);
+const withConsole = (extra: Extra = {}) =>
+  panel({ hasConsole: true, console: <p>console body</p>, ...extra });
+const tab = (name: string) => screen.getByRole("tab", { name });
+const selected = () =>
+  screen
+    .getAllByRole("tab")
+    .find((t) => t.getAttribute("aria-selected") === "true")?.textContent;
+
+beforeEach(() => {
+  localStorage.clear();
+  Object.defineProperty(window, "innerHeight", {
+    value: 1000,
+    configurable: true,
+    writable: true,
+  });
+});
+afterEach(cleanup);
+
+describe("the bottom panel", () => {
+  it("lists three tabs without a board and four with one", () => {
+    const r = render(panel());
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Pin table",
+      "Parts list",
+      "Power",
+    ]);
+    expect(screen.queryByText("console body")).toBeNull();
+    r.unmount();
+    render(withConsole());
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Pin table",
+      "Parts list",
+      "Power",
+      "Console",
+    ]);
+  });
+
+  it("switches tabs by click and keeps the console mounted, hidden", async () => {
+    render(withConsole());
+    expect(selected()).toBe("Pin table");
+    expect(screen.getByText("console body")).not.toBeVisible();
+    await userEvent.click(tab("Console"));
+    expect(screen.getByText("console body")).toBeVisible();
+    expect(
+      screen.getByRole("tabpanel", { name: "Console" }),
+    ).toBeInTheDocument();
+    await userEvent.click(tab("Power"));
+    expect(screen.getByText("console body")).not.toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "Power" })).toBeInTheDocument();
+  });
+
+  it("arrow keys, Home and End move across the tabs", async () => {
+    render(withConsole());
+    tab("Pin table").focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(selected()).toBe("Parts list");
+    expect(tab("Parts list")).toHaveFocus();
+    await userEvent.keyboard("{End}");
+    expect(selected()).toBe("Console");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(selected()).toBe("Pin table");
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(selected()).toBe("Console");
+    await userEvent.keyboard("{Home}");
+    expect(selected()).toBe("Pin table");
+  });
+
+  it("collapses to the tab bar, remembers it, and a tab click expands", async () => {
+    const r = render(panel());
+    const btn = screen.getByRole("button", { name: "Collapse panel" });
+    expect(btn).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(btn);
+    expect(
+      screen.getByRole("button", { name: "Expand panel" }),
+    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    expect(screen.queryByRole("separator")).toBeNull();
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({
+      tab: "pins",
+      collapsed: true,
+    });
+    r.unmount();
+    render(panel());
+    expect(screen.queryByRole("tabpanel")).toBeNull();
+    await userEvent.click(tab("Power"));
+    expect(screen.getByRole("tabpanel", { name: "Power" })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toEqual({
+      tab: "power",
+      collapsed: false,
+    });
+  });
+
+  it("remembers the tab, and falls back to the pin table when the console is gone", async () => {
+    const r = render(withConsole());
+    await userEvent.click(tab("Console"));
+    r.unmount();
+    const again = render(withConsole());
+    expect(selected()).toBe("Console");
+    again.unmount();
+    render(panel());
+    expect(selected()).toBe("Pin table");
+  });
+
+  it("ignores unreadable stored state", () => {
+    localStorage.setItem(KEY, "{nope");
+    render(panel());
+    expect(selected()).toBe("Pin table");
+    cleanup();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ tab: "elsewhere", collapsed: true }),
+    );
+    render(panel());
+    expect(selected()).toBe("Pin table");
+    expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+  });
+
+  it("reports when the Console tab is selected and expanded, and follows a request", async () => {
+    const seen: boolean[] = [];
+    const { rerender } = render(
+      withConsole({ onConsoleActive: (a) => seen.push(a), consoleRequest: 0 }),
+    );
+    expect(seen.at(-1)).toBe(false);
+    rerender(
+      withConsole({ onConsoleActive: (a) => seen.push(a), consoleRequest: 1 }),
+    );
+    expect(selected()).toBe("Console");
+    expect(seen.at(-1)).toBe(true);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Collapse panel" }),
+    );
+    expect(seen.at(-1)).toBe(false);
+    rerender(
+      withConsole({ onConsoleActive: (a) => seen.push(a), consoleRequest: 2 }),
+    );
+    expect(seen.at(-1)).toBe(true);
+    expect(
+      screen.getByRole("button", { name: "Collapse panel" }),
+    ).toBeInTheDocument();
+    // A further press while the console shows collapses the panel: the button toggles.
+    rerender(
+      withConsole({ onConsoleActive: (a) => seen.push(a), consoleRequest: 3 }),
+    );
+    expect(seen.at(-1)).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Expand panel" }),
+    ).toBeInTheDocument();
+  });
+
+  it("forgets a remembered Console tab when the board goes, so a new board doesn't reopen it", () => {
+    localStorage.setItem(KEY, JSON.stringify({ tab: "console", collapsed: false }));
+    const { rerender } = render(withConsole());
+    expect(selected()).toBe("Console");
+    rerender(panel({ hasConsole: false }));
+    expect(selected()).toBe("Pin table");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "{}").tab).toBe("pins");
+    rerender(withConsole());
+    expect(selected()).toBe("Pin table");
+  });
+
+  it("points aria-controls only at a panel that exists", () => {
+    render(withConsole());
+    const tabs = screen.getAllByRole("tab");
+    for (const t of tabs) {
+      const c = t.getAttribute("aria-controls");
+      if (c) expect(document.getElementById(c)).not.toBeNull();
+    }
+    expect(tabs.filter((t) => t.getAttribute("aria-controls")).length).toBe(2);
+  });
+
+  it("caps the height at 60 % of a phone-width window", () => {
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true });
+    localStorage.setItem(HEIGHT, "900");
+    render(panel());
+    expect(screen.getByRole("separator").getAttribute("aria-valuemax")).toBe("600");
+    Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true, writable: true });
+  });
+
+  it("allows 80 % of the window, and a double-click on the handle toggles it and the remembered height", async () => {
+    localStorage.setItem(HEIGHT, "300");
+    render(panel());
+    const handle = screen.getByRole("separator");
+    const section = screen.getByRole("region", { name: /Pin table/ });
+    expect(handle).toHaveAttribute("aria-valuemax", "800");
+    expect(section).toHaveStyle({ height: "300px" });
+    fireEvent.doubleClick(handle);
+    expect(section).toHaveStyle({ height: "800px" });
+    fireEvent.doubleClick(handle);
+    expect(section).toHaveStyle({ height: "300px" });
+    // The arrow keys still resize, and the new height is what a double-click returns to.
+    handle.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(localStorage.getItem(HEIGHT)).toBe("324");
+    fireEvent.doubleClick(handle);
+    fireEvent.doubleClick(handle);
+    expect(section).toHaveStyle({ height: "324px" });
+  });
+
+  it("works without storage", async () => {
+    const get = vi
+      .spyOn(Storage.prototype, "getItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    const set = vi
+      .spyOn(Storage.prototype, "setItem")
+      .mockImplementation(() => {
+        throw new Error("blocked");
+      });
+    render(panel());
+    await userEvent.click(tab("Parts list"));
+    expect(selected()).toBe("Parts list");
+    get.mockRestore();
+    set.mockRestore();
+  });
+});

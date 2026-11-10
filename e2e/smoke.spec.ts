@@ -46,7 +46,7 @@ async function doTutorial(page: Page) {
   await dragPin(page, `${sensor}:gnd`, `${uno}:gnd1`);
   await expect(page.locator("[data-wire]")).toHaveCount(4);
   await expect(badge(page)).toContainText("No problems");
-  await expect(page.locator('section[aria-label="Pin table"] tbody tr')).toHaveCount(4);
+  await expect(page.getByRole("tabpanel", { name: "Pin table" }).locator("tbody tr")).toHaveCount(4);
 
   await tutorial(page).getByRole("button", { name: "Next" }).click();
   await tutorial(page).getByRole("button", { name: "Finish" }).click();
@@ -130,7 +130,8 @@ test("the push button can be added and appears in the parts list", async ({ page
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await partId(page, "push-button-6mm");
-  await expect(page.locator('section[aria-label="Parts list"]')).toContainText("Push button (6x6 mm)");
+  await page.getByRole("tab", { name: "Parts list" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Parts list" })).toContainText("Push button (6x6 mm)");
 });
 
 test("Show flow animates the example car's wires", async ({ page }) => {
@@ -178,12 +179,17 @@ test("the console simulates the example car's Uno: read, motor, watch; the diagr
   await expect.poll(() => panel.getByRole("log").locator("text=distance: 42 cm").count(), { timeout: 3000 }).toBeGreaterThanOrEqual(3);
   await input.fill("stop");
   await input.press("Enter");
-  await panel.getByRole("button", { name: "Show code" }).click();
+  // Show code sits in the tab bar's actions, not in the console itself.
+  await page.getByRole("button", { name: "Show code" }).click();
   await expect(panel.locator(".console-code pre")).toContainText("Serial.begin(115200);");
-  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("button", { name: "Console" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: "Pin table" }).click();
   await expect(panel).toBeHidden();
   await expect(page.locator('[data-layer="sim"]')).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Console" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Console" })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Console" }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("log")).toContainText("Type help for the commands.");
 });
 
 test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button, a program, Stop", async ({ page }) => {
@@ -227,7 +233,7 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   await expect(log).toContainText(">>> Pin(16, Pin.IN, Pin.PULL_UP).value()");
   await expect(lastOut()).toHaveText("0");
 
-  await panel.getByRole("button", { name: "Program" }).click();
+  await page.getByRole("button", { name: "Program" }).click();
   const editor = panel.getByRole("textbox", { name: "Program" });
   await expect(editor).toContainText("from machine import Pin");
   await editor.fill("import time\nfor i in range(3):\n    print('tick', i)\n    time.sleep(0.1)\n");
@@ -691,4 +697,22 @@ test("Lab: a companion's shell shows in the terminal, and keys travel to it", as
   await expect(panel.locator(".xterm-rows")).toContainText("pi@lidar-scanner:~ $");
   await page.keyboard.type("ls");
   await expect.poll(() => typed.join("")).toBe("ls");
+});
+
+test("the bottom panel is tabs: switch, collapse, and remember both after a reload", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "Bottom panel" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console"]);
+  await expect(page.getByRole("tabpanel", { name: "Pin table" })).toBeVisible();
+  await tabs.getByRole("tab", { name: "Power" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Power" })).toBeVisible();
+  await page.getByRole("button", { name: "Collapse panel" }).click();
+  await expect(page.getByRole("tabpanel")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await expect(tabs.getByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("button", { name: "Expand panel" })).toHaveAttribute("aria-expanded", "false");
+  await tabs.getByRole("tab", { name: "Parts list" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Parts list" })).toBeVisible();
 });

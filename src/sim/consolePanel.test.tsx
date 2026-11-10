@@ -103,7 +103,7 @@ describe("the console panel", () => {
     const names = within(devices).getAllByRole("listitem").map((li) => li.querySelector(".console-device-name")!.textContent);
     expect(names).toEqual(["HC-SR04 ultrasonic sensor", "L298N motor driver", "Left motor", "Right motor"]);
     for (const li of within(devices).getAllByRole("listitem")) expect(li.textContent).toContain("Simulated");
-    expect(logText(p)).toContain("Type help for the commands.");
+    await waitFor(() => expect(logText(p)).toContain("Type help for the commands."));
     const input = within(p).getByLabelText("Console input");
     await userEvent.type(input, "read{Enter}");
     expect(logText(p)).toContain("> read");
@@ -140,28 +140,26 @@ describe("the console panel", () => {
     await userEvent.type(within(p).getByLabelText("Console input"), "motor_a 200{Enter}");
     expect(logText(p)).toContain("motor_a: forward");
     expect(document.querySelector(`[data-sim="${left.id}"] .sim-spin`)).not.toBeNull();
-    await userEvent.click(within(p).getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Pin table" }));
     expect(screen.queryByRole("region", { name: "Console" })).toBeNull();
     expect(document.querySelector('[data-layer="sim"]')).toBeNull();
-    expect(screen.getByRole("button", { name: "Console" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Console" })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("Escape closes it; opening the assistant closes it too", async () => {
+  it("another tab hides it but keeps it mounted; the top-bar button brings it back", async () => {
     const { p } = await openCar();
-    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("button", { name: "Console" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
     expect(screen.queryByRole("region", { name: "Console" })).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Console" }));
-    await panel();
-    await userEvent.click(screen.getByRole("button", { name: "Assistant" }));
-    expect(screen.queryByRole("region", { name: "Console" })).toBeNull();
-    expect(await screen.findByRole("region", { name: "Assistant" })).toBeInTheDocument();
-    // Kept mounted while hidden, like the assistant, so the log survives reopening.
     expect(p).toHaveAttribute("hidden");
+    await userEvent.click(screen.getByRole("button", { name: "Console" }));
+    expect(await panel()).toBe(p);
+    expect(screen.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("Show code shows the sketch the simulated board runs", async () => {
     const { p } = await openCar();
-    await userEvent.click(within(p).getByRole("button", { name: "Show code" }));
+    await userEvent.click(screen.getByRole("button", { name: "Show code" }));
     const code = p.querySelector(".console-code pre")!.textContent!;
     expect(code).toContain("const int HC_SR04_ECHO = 12;");
     expect(code).toContain("Serial.begin(115200);");
@@ -170,8 +168,8 @@ describe("the console panel", () => {
 
   it("with no board it says so; an RDK board gets its Python REPL", async () => {
     render(<App initial={newDesign("Empty")} />);
-    await userEvent.click(screen.getByRole("button", { name: "Console" }));
-    expect(within(await panel()).getByText("Add a board to open a console.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Console" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Console" })).toBeNull();
     cleanup();
     const rdk = addPart(newDesign("RDK"), "rdk-x5", { x: 0, y: 0 }).design;
     render(<App initial={rdk} />);
@@ -298,7 +296,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
   it("Program shows the setup code with an example; Run sends it, Stop restarts the board", async () => {
     const { p, shell } = await openReal();
     ready(shell);
-    await userEvent.click(within(p).getByRole("button", { name: "Program" }));
+    await userEvent.click(screen.getByRole("button", { name: "Program" }));
     const editor = within(p).getByRole("textbox", { name: "Program" }) as HTMLTextAreaElement;
     expect(editor.value).toContain("from machine import Pin");
     expect(editor.value).toContain("PUSH_BUTTON_6MM_1 = 15");
@@ -338,9 +336,11 @@ describe("the console's real MicroPython (a Pico 2)", () => {
     expect(logText(p)).toContain("MicroPython v1.24.0");
     expect(localStorage.getItem("vizio-maker-v1:console-real")).toBe("0");
     expect(within(p).queryByRole("button", { name: "Program" })).toBeNull();
-    expect(within(p).getByRole("button", { name: "Show code" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show code" })).toBeInTheDocument();
     cleanup();
     fake.shells.length = 0;
+    // The Console tab is remembered too; forget it so the button opens the console rather than toggling it shut.
+    localStorage.removeItem("vizio-maker-v1:panel");
     render(<App initial={picoWithButton().d} />);
     await userEvent.click(screen.getByRole("button", { name: "Console" }));
     const again = await panel();
@@ -385,7 +385,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
     expect(logText(p)).toContain("正在加载 MicroPython（约 0.8 MB）…");
     expect(shell.args[3]).toBe("zh");
     act(() => shell.hooks.onReady!(["MicroPython v1.29.0"], ">>> "));
-    await userEvent.click(within(p).getByRole("button", { name: "程序" }));
+    await userEvent.click(screen.getByRole("button", { name: "程序" }));
     const editor = within(p).getByRole("textbox", { name: "程序" }) as HTMLTextAreaElement;
     expect(editor.value).toContain("# 示例：每 0.5 秒打印一次已连接元件的读数。按“停止”结束。");
     // The chrome only: the program is code, ASCII in every language but its comments.

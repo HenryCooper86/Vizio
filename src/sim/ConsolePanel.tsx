@@ -1,16 +1,19 @@
-// The console: a simulated board in a side panel. Pick a board, see the
+// The console: a simulated board in the bottom panel's Console tab. Pick a board, see the
 // devices wired to it (simulated, or why not), turn the scene's knobs, type
 // into the board's own shell, and read the program the simulated board runs.
-// Lazy-loaded from App on first open and kept mounted while hidden, like the
-// assistant. Nothing here edits the design.
+// Lazy-loaded from App on first open and kept mounted while another tab shows,
+// so a lab session stays connected. Nothing here edits the design.
 
-import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import type { LabErrorCode } from "./lab/protocol";
+import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
+import { useMedia } from "../ui/useMedia";
 import { useConsole } from "./useConsole";
 import type { SceneKnob, SimDevice, SimVisual } from "./types";
 
@@ -20,25 +23,8 @@ const LabTerminal = lazy(() => import("./lab/Terminal"));
 /** What the status block shows to start the Lab: the published image, bound to this computer only. */
 const LAB_COMMAND = "docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab";
 
-/** The panel's top: just below the top bar, like the assistant's. */
-function useBarBottom(open: boolean): number | null {
-  const [top, setTop] = useState<number | null>(null);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const bar = document.querySelector(".topbar");
-    if (!bar) return;
-    const measure = () => setTop(Math.round(bar.getBoundingClientRect().bottom) + 8);
-    measure();
-    window.addEventListener("resize", measure);
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
-    ro?.observe(bar);
-    return () => {
-      window.removeEventListener("resize", measure);
-      ro?.disconnect();
-    };
-  }, [open]);
-  return top;
-}
+/** Below this width the board and parts column stacks above the shell and folds. */
+const STACK = "(max-width: 639px)";
 
 type Props = {
   design: Design;
@@ -47,12 +33,11 @@ type Props = {
   open?: boolean;
   /** The selected part's id, so a selected board is the console's default. */
   preferredBoard: string | null;
-  onClose: () => void;
   /** The simulated devices' visuals for the diagram, or null when the panel is closed. */
   onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, preferredBoard, onClose, onVisuals }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, preferredBoard, onVisuals }: Props) {
   const m = CONSOLE[lang];
   const c = useConsole(design, warnings, lang, open, preferredBoard, onVisuals);
   const [draft, setDraft] = useState("");
@@ -66,7 +51,8 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   const { theme } = useTheme();
   const [labCopied, setLabCopied] = useState(false);
   const [showUpdated, setShowUpdated] = useState(false);
-  const top = useBarBottom(open);
+  const actionsEl = useContext(PanelActionsContext);
+  const stacked = useMedia(STACK);
 
   // Focus the input when the panel opens (and when a shell first appears), not
   // on every design edit, which rebuilds the shell: an arrow-key nudge of a
@@ -98,12 +84,6 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
     return () => window.clearTimeout(t);
   }, [copied]);
 
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Escape") return;
-    onClose();
-    e.preventDefault();
-    e.stopPropagation();
-  };
   const submit = () => {
     if (!c.shell || c.busy || c.loading) return;
     c.run(draft);
@@ -120,7 +100,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
       setDraft(text);
     }
   };
-  // Tab in the program editor indents (four spaces), as a code editor does; Escape still closes the panel.
+  // Tab in the program editor indents (four spaces), as a code editor does.
   const onProgramKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Tab" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
@@ -153,42 +133,31 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
 
   const boardPart = c.boards.find((b) => b.id === c.boardId) ?? null;
 
-  return (
-    <section
-      className="assistant-panel console-panel"
-      role="region"
-      aria-label={m.title}
-      hidden={!open}
-      style={top === null ? undefined : ({ "--assistant-top": `${top}px` } as CSSProperties)}
-      onKeyDown={onKeyDown}
-    >
-      <header className="assistant-head">
-        <h2>{m.title}</h2>
-        <div className="assistant-actions">
-          {c.boards.length > 1 && (
-            <label className="console-board">
-              <span className="sr-only">{m.board}</span>
-              <select value={c.boardId ?? ""} onChange={(e) => c.setBoardId(e.target.value)}>
-                {c.boards.map((b) => (
-                  <option key={b.id} value={b.id}>{b.name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-          {c.shell && (
-            <>
-              <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
-              {c.mode === "lab" ? null : c.mode === "real" ? (
-                <button type="button" className="icon-btn" aria-expanded={showProgram} onClick={() => setShowProgram((s) => !s)}>{m.program}</button>
-              ) : (
-                <button type="button" className="icon-btn" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)}>{showCode ? m.hideCode : m.showCode}</button>
-              )}
-            </>
-          )}
-          <button type="button" className="icon-btn" aria-label={m.close} title={m.close} onClick={onClose}>×</button>
-        </div>
-      </header>
+  const actions = c.shell ? (
+    <>
+      <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
+      {c.mode === "lab" ? null : c.mode === "real" ? (
+        <button type="button" className="icon-btn" aria-expanded={showProgram} onClick={() => setShowProgram((s) => !s)}>{m.program}</button>
+      ) : (
+        <button type="button" className="icon-btn" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)}>{showCode ? m.hideCode : m.showCode}</button>
+      )}
+    </>
+  ) : null;
+
+  const labLive = c.labCapable && c.lab.enabled && c.lab.status !== "connected";
+  const side: ReactNode = (
+    <>
       <p className="assistant-note console-simulated">{m.simulated}</p>
+      {c.boards.length > 1 && (
+        <label className="console-board">
+          <span className="sr-only">{m.board}</span>
+          <select value={c.boardId ?? ""} onChange={(e) => c.setBoardId(e.target.value)}>
+            {c.boards.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </select>
+        </label>
+      )}
       {c.labCapable && (
         <div className="console-mode" role="group" aria-label={m.lab.modeLabel}>
           <button type="button" aria-pressed={c.lab.enabled} onClick={() => c.setLabEnabled(true)}>{m.lab.lab}</button>
@@ -201,41 +170,26 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           <button type="button" aria-pressed={c.mode === "scripted"} onClick={() => c.setMode("scripted")}>{m.scripted}</button>
         </div>
       )}
-
-      {!c.boardId ? (
-        <p className="console-empty">{m.noBoard}</p>
-      ) : c.mode === "lab" ? (
-        // The terminal stays mounted while the session lives, even with the panel hidden (no board is built then),
-        // so its scrollback and a full-screen editor survive closing and reopening.
-            <>
-              {c.board && <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />}
-              <p className="console-lab-status console-lab-line" role="status">
-                {c.lab.user && c.lab.host ? m.lab.connectedAs(c.lab.version ?? "", c.lab.user, c.lab.host) : m.lab.connected(c.lab.version ?? "")}
-                {showUpdated && <span className="console-lab-updated"> · {m.lab.updated}</span>}
-                {c.lab.error && <span className="console-lab-updated"> · {labErrorText(c.lab.error)}</span>}
-              </p>
-              {c.lab.exited && (
-                <p className="console-lab-status console-lab-line">
-                  {m.lab.exited} <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
-                </p>
-              )}
-              <Suspense fallback={<div className="console-terminal" />}>
-                <LabTerminal
-                  theme={theme}
-                  label={m.lab.terminal}
-                  subscribe={c.lab.term.subscribe}
-                  onData={c.lab.sendTerm}
-                  onResize={c.lab.resize}
-                />
-              </Suspense>
-            </>
-      ) : !c.board || !c.shell ? (
-        <p className="console-empty">{m.notYet(boardPart?.name ?? "")}</p>
-      ) : (
+      {c.boardId && c.mode === "lab" && (
+        <>
+          {c.board && <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />}
+          <p className="console-lab-status console-lab-line" role="status">
+            {c.lab.user && c.lab.host ? m.lab.connectedAs(c.lab.version ?? "", c.lab.user, c.lab.host) : m.lab.connected(c.lab.version ?? "")}
+            {showUpdated && <span className="console-lab-updated"> · {m.lab.updated}</span>}
+            {c.lab.error && <span className="console-lab-updated"> · {labErrorText(c.lab.error)}</span>}
+          </p>
+          {c.lab.exited && (
+            <p className="console-lab-status console-lab-line">
+              {m.lab.exited} <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
+            </p>
+          )}
+        </>
+      )}
+      {c.boardId && c.mode !== "lab" && c.board && c.shell && (
         <>
           <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />
           {c.busy && c.board.devices.some((d) => d.device?.scene.length) && <p className="assistant-hint console-knobs-wait">{m.knobsWait}</p>}
-          {c.labCapable && c.lab.enabled && c.lab.status !== "connected" && (
+          {labLive && (
             <div className="console-lab-status" role="status">
               {c.lab.status === "looking" && <p>{m.lab.looking}</p>}
               {c.lab.status === "unavailable" && (
@@ -251,72 +205,109 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
               {c.lab.status === "error" && <p>{c.lab.error ? labErrorText(c.lab.error) : m.lab.refused}</p>}
             </div>
           )}
-          {c.mode === "real" && showProgram && (
-            <div className="console-program">
-              <textarea
-                aria-label={m.program}
-                value={c.program}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                autoComplete="off"
-                wrap="off"
-                onChange={(e) => c.setProgram(e.target.value)}
-                onKeyDown={onProgramKey}
-              />
-              <div className="console-program-actions">
-                <button type="button" className="icon-btn primary" disabled={c.busy || c.loading} onClick={c.runProgram}>{m.run}</button>
-                <button type="button" className="icon-btn danger" disabled={!c.busy} onClick={c.stopProgram}>{m.stop}</button>
-              </div>
-            </div>
-          )}
-          {c.mode === "scripted" && showCode && (
-            <div className="console-code">
-              <div className="console-code-head">
-                <span>{m.code(c.shell.codeFilename)}</span>
-                <button type="button" className="icon-btn" onClick={() => void copyCode()}>{copied ? m.copied : m.copyCode}</button>
-              </div>
-              <pre tabIndex={0}>{c.shell.code}</pre>
-            </div>
-          )}
-          <div className="console-log" ref={log} role="log" aria-label={m.output} aria-live="polite">
-            {c.lines.map((l, i) => (
-              <div key={i} className={`console-line console-${l.kind}${l.text.startsWith("\u2139 ") ? " console-info" : ""}`}>{l.text}</div>
-            ))}
-          </div>
-          <form
-            className="console-input"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submit();
-            }}
-          >
-            <span className="console-prompt" aria-hidden="true">{c.prompt}</span>
-            <input
-              ref={input}
-              id={`${id}-in`}
-              aria-label={m.input}
-              aria-describedby={`${id}-hint`}
-              value={draft}
-              autoComplete="off"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              readOnly={c.busy || c.loading}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={onInputKey}
-            />
-            <button type="submit" className="icon-btn primary" disabled={c.busy || c.loading}>{m.send}</button>
-            {/* A line that never ends blocks the board as a program does: Stop is here too while the Program editor is closed. */}
-            {c.busy && !showProgram && (
-              <button type="button" className="icon-btn danger" onClick={c.stopProgram}>{m.stop}</button>
-            )}
-            <button type="button" className="icon-btn" onClick={c.clear}>{m.clear}</button>
-          </form>
-          <p id={`${id}-hint`} className="assistant-hint console-hint">{c.busy ? m.running : c.mode === "real" ? m.realHint : m.inputHint}</p>
         </>
       )}
-    </section>
+    </>
+  );
+
+  const main: ReactNode = !c.boardId ? (
+    <p className="console-empty">{m.noBoard}</p>
+  ) : c.mode === "lab" ? (
+    // The terminal stays mounted while the session lives, even with the tab hidden (no board is built then),
+    // so its scrollback and a full-screen editor survive switching tabs.
+    <Suspense fallback={<div className="console-terminal" />}>
+      <LabTerminal
+        theme={theme}
+        label={m.lab.terminal}
+        subscribe={c.lab.term.subscribe}
+        onData={c.lab.sendTerm}
+        onResize={c.lab.resize}
+      />
+    </Suspense>
+  ) : !c.board || !c.shell ? (
+    <p className="console-empty">{m.notYet(boardPart?.name ?? "")}</p>
+  ) : (
+    <>
+      {c.mode === "real" && showProgram && (
+        <div className="console-program">
+          <textarea
+            aria-label={m.program}
+            value={c.program}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            autoComplete="off"
+            wrap="off"
+            onChange={(e) => c.setProgram(e.target.value)}
+            onKeyDown={onProgramKey}
+          />
+          <div className="console-program-actions">
+            <button type="button" className="icon-btn primary" disabled={c.busy || c.loading} onClick={c.runProgram}>{m.run}</button>
+            <button type="button" className="icon-btn danger" disabled={!c.busy} onClick={c.stopProgram}>{m.stop}</button>
+          </div>
+        </div>
+      )}
+      {c.mode === "scripted" && showCode && (
+        <div className="console-code">
+          <div className="console-code-head">
+            <span>{m.code(c.shell.codeFilename)}</span>
+            <button type="button" className="icon-btn" onClick={() => void copyCode()}>{copied ? m.copied : m.copyCode}</button>
+          </div>
+          <pre tabIndex={0}>{c.shell.code}</pre>
+        </div>
+      )}
+      <div className="console-log" ref={log} role="log" aria-label={m.output} aria-live="polite">
+        {c.lines.map((l, i) => (
+          <div key={i} className={`console-line console-${l.kind}${l.text.startsWith("\u2139 ") ? " console-info" : ""}`}>{l.text}</div>
+        ))}
+      </div>
+      <form
+        className="console-input"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <span className="console-prompt" aria-hidden="true">{c.prompt}</span>
+        <input
+          ref={input}
+          id={`${id}-in`}
+          aria-label={m.input}
+          aria-describedby={`${id}-hint`}
+          value={draft}
+          autoComplete="off"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          readOnly={c.busy || c.loading}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={onInputKey}
+        />
+        <button type="submit" className="icon-btn primary" disabled={c.busy || c.loading}>{m.send}</button>
+        {/* A line that never ends blocks the board as a program does: Stop is here too while the Program editor is closed. */}
+        {c.busy && !showProgram && (
+          <button type="button" className="icon-btn danger" onClick={c.stopProgram}>{m.stop}</button>
+        )}
+        <button type="button" className="icon-btn" onClick={c.clear}>{m.clear}</button>
+      </form>
+      <p id={`${id}-hint`} className="assistant-hint console-hint">{c.busy ? m.running : c.mode === "real" ? m.realHint : m.inputHint}</p>
+    </>
+  );
+
+  return (
+    <div className="console-dock" role="region" aria-label={m.title} hidden={!open}>
+      {/* The tab bar's actions slot while the tab shows; a plain row where there is no panel around. */}
+      {actionsEl ? (open && actions ? createPortal(actions, actionsEl) : null) : actions && <div className="console-actions">{actions}</div>}
+      {stacked ? (
+        <details className="console-side" open>
+          <summary>{m.sideSummary}</summary>
+          {side}
+        </details>
+      ) : (
+        <div className="console-side">{side}</div>
+      )}
+      <div className="console-main">{main}</div>
+    </div>
   );
 }
 

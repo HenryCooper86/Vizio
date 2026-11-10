@@ -1,8 +1,9 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { newDesign } from "../design/schema";
 import { BottomPanel } from "./BottomPanel";
-import { FRAME_MIN_ZOOM, framePins, htmlTarget, TABLE_TABS_AT, type Box } from "./tourTargets";
+import { FRAME_MIN_ZOOM, framePins, htmlTarget, type Box } from "./tourTargets";
 import { CLEAR_MARGIN } from "./touchPick";
 import { PIN_SPACING } from "./layout";
 
@@ -25,8 +26,7 @@ const setWidth = (w: number) => {
 afterEach(() => setWidth(old));
 
 describe("what a step points at", () => {
-  it("the Power tab on narrow screens", () => {
-    setWidth(800);
+  it("the Power tab while another tab shows", () => {
     render(panel());
     const el = htmlTarget([{ kind: "power-tab" }], false, 800);
     expect(el).not.toBeNull();
@@ -34,13 +34,12 @@ describe("what a step points at", () => {
     expect(el).toHaveTextContent("Power");
   });
 
-  it("the Power section when the tables sit side by side", () => {
-    const w = TABLE_TABS_AT + 180;
-    setWidth(w);
+  it("the Power panel once its tab is selected", async () => {
     render(panel());
-    const el = htmlTarget([{ kind: "power-tab" }], false, w);
-    expect(el?.tagName).toBe("SECTION");
-    expect(el).toHaveAttribute("aria-label", "Power");
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
+    const el = htmlTarget([{ kind: "power-tab" }], false, 1280);
+    expect(el).toHaveAttribute("role", "tabpanel");
+    expect(el).toHaveAttribute("data-tour", "power");
   });
 
   it("a part on the diagram", () => {

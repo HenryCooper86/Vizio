@@ -492,3 +492,22 @@ test("phone: Theme in More switches to Dark and is remembered", async ({ page })
   await page.getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
 });
+
+test("phone: the bottom panel's tabs include Console, and it collapses", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  const tabs = page.getByRole("tablist", { name: "Bottom panel" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console"]);
+  await tabs.getByRole("tab", { name: "Console" }).tap();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel).toBeVisible();
+  // The board and parts column is a section that folds, open to start with.
+  await expect(panel.locator("details.console-side")).toHaveAttribute("open", "");
+  await expect(panel.getByLabel("Console input")).toBeVisible();
+  await noSideScroll(page);
+  await page.getByRole("button", { name: "Collapse panel" }).tap();
+  await expect(panel).toBeHidden();
+  await tabs.getByRole("tab", { name: "Power" }).tap();
+  await expect(page.getByRole("tabpanel", { name: "Power" })).toBeVisible();
+});

@@ -2,8 +2,6 @@ import type { TourTarget } from "../tutorial/steps";
 import { PIN_SPACING } from "./layout";
 import { CLEAR_MARGIN } from "./touchPick";
 
-/** Same split as BottomPanel's WIDE: at or below it the tables are tabs. */
-export const TABLE_TABS_AT = 1100;
 /** At or below this width the card docks at the bottom. */
 export const DOCK_AT = 759;
 
@@ -11,7 +9,7 @@ export const DOCK_AT = 759;
 export function htmlTarget(
   targets: TourTarget[],
   drawerOpen: boolean,
-  width: number,
+  _width?: number,
 ): Element | null {
   // The Parts button and the tile come as a pair: the tile once the drawer is open.
   const ordered = drawerOpen
@@ -29,14 +27,15 @@ export function htmlTarget(
         : '[data-tour="parts"]';
     else if (t.kind === "warnings") sel = '[data-tour="warnings"]';
     else if (t.kind === "part") sel = `[data-part="${CSS.escape(t.part)}"]`;
-    else if (t.kind === "power-tab")
-      sel =
-        width <= TABLE_TABS_AT ? '[data-tour="power-tab"]' : '[data-tour="power"]';
-    else
-      sel =
-        width <= TABLE_TABS_AT
-          ? '[data-tour="pin-table-tab"]'
-          : '[data-tour="pin-table"]';
+    else {
+      // The tab's panel while that tab shows expanded, otherwise the tab button.
+      const [panel, tab] =
+        t.kind === "power-tab" ? ["power", "power-tab"] : ["pin-table", "pin-table-tab"];
+      return (
+        document.querySelector(`[data-tour="${panel}"]`) ??
+        document.querySelector(`[data-tour="${tab}"]`)
+      );
+    }
     return document.querySelector(sel);
   }
   return null;

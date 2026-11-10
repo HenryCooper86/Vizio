@@ -81,7 +81,7 @@ describe("the whole app in Chinese", () => {
     app({ initial: obstacleCar("zh") });
     noEnglish("car");
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(3);
+    expect(tabs).toHaveLength(4); // the car has a board: Console too
     for (const tab of tabs) {
       await userEvent.click(tab);
       noEnglish(`car, tab ${tab.textContent}`);

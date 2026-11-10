@@ -10,6 +10,8 @@ import { zhGap } from "./lang";
 export interface ConsoleMessages {
   title: string;
   close: string;
+  /** The summary of the board and parts column on a narrow screen. */
+  sideSummary: string;
   board: string;
   noBoard: string;
   /** The honesty line under the title. */
@@ -100,6 +102,7 @@ export interface ConsoleMessages {
 const en: ConsoleMessages = {
   title: "Console",
   close: "Close",
+  sideSummary: "Board and parts",
   board: "Board",
   noBoard: "Add a board to open a console.",
   simulated: "Simulated. Readings are made up to show what the code does; they are not measurements.",
@@ -179,6 +182,7 @@ const en: ConsoleMessages = {
 const zh: ConsoleMessages = {
   title: "控制台",
   close: "关闭",
+  sideSummary: "主板和元件",
   board: "主板",
   noBoard: "添加一块主板后即可打开控制台。",
   simulated: "这是模拟。读数是为了展示代码的行为而生成的，不是真实测量值。",

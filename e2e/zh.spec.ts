@@ -47,7 +47,7 @@ test("the tutorial, end to end, in Chinese", async ({ page }) => {
   await dragPin(page, `${sensor}:gnd`, `${uno}:gnd1`);
   await expect(page.locator("[data-wire]")).toHaveCount(4);
   await expect(badge(page)).toContainText("没有问题");
-  await expect(page.locator('section[aria-label="引脚表"] tbody tr')).toHaveCount(4);
+  await expect(page.getByRole("tabpanel", { name: "引脚表" }).locator("tbody tr")).toHaveCount(4);
 
   await tutorial(page).getByRole("button", { name: "下一步" }).click();
   await tutorial(page).getByRole("button", { name: "完成" }).click();
@@ -180,3 +180,15 @@ for (const width of [760, 860, 960, 1040, 1120, 1200, 1300]) {
     await expectReadOnlyBarOneRow(shared, width, "未保存——请保存为你自己的副本来保留它。");
   });
 }
+
+test("the bottom panel's tabs and buttons are in Chinese", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  const tabs = page.getByRole("tablist", { name: "底部面板" });
+  await expect(tabs.getByRole("tab")).toHaveText(["引脚表", "元件清单", "电源预算", "控制台"]);
+  await tabs.getByRole("tab", { name: "控制台" }).click();
+  await expect(page.getByRole("region", { name: "控制台" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "重新开始" })).toBeVisible();
+  await page.getByRole("button", { name: "收起面板" }).click();
+  await expect(page.getByRole("button", { name: "展开面板" })).toHaveAttribute("aria-expanded", "false");
+});

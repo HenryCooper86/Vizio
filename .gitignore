@@ -14,3 +14,6 @@ lab/py/.venv/
 __pycache__/
 *.egg-info/
 .pytest_cache/
+
+# agent worktrees
+.claude/worktrees/

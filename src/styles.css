@@ -400,16 +400,23 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 .panel-handle:hover::after { background: var(--line-strong); }
 .panel-handle:focus-visible::after { background: var(--accent); }
-.panel-tabs { flex: none; display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.panel-bar { flex: none; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.panel-tabs { flex: 0 1 auto; display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.panel-tabs [role="tab"] { white-space: nowrap; }
+.panel-actions { flex: none; margin-left: auto; display: flex; gap: 4px; align-items: center; }
+.panel-collapse { flex: none; padding: 2px 6px; }
+.bottom-panel.is-collapsed { flex: none; height: auto; padding-top: 4px; padding-bottom: 0; }
+.bottom-panel.is-collapsed .panel-bar { border-bottom: 0; margin-bottom: 0; }
 .panel-tabs [role="tab"] {
   min-height: 36px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
   background: none; cursor: pointer; color: var(--muted); font-weight: 500;
 }
 .panel-tabs [role="tab"]:hover { color: var(--text); }
 .panel-tabs [role="tab"][aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
-.panel-body, .panel-cols > section { overflow: auto; min-height: 0; flex: 1; }
-.panel-cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
-.panel-title { margin: 6px 0 6px; font-size: 0.93rem; font-weight: 600; }
+.panel-body { overflow: auto; min-height: 0; flex: 1; }
+.panel-body[hidden] { display: none; }
+.panel-body.is-console { display: flex; flex-direction: column; overflow: hidden; margin: 0 -16px -12px; }
+.panel-body.is-console[hidden] { display: none; }
 .bottom-panel table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
 .bottom-panel th, .bottom-panel td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-weight: normal; }
 .bottom-panel thead th { font-weight: 500; color: var(--muted); position: sticky; top: 0; background: var(--panel); box-shadow: inset 0 -1px var(--line); border-bottom: 0; }
@@ -731,11 +738,23 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 /* Closed, it stays mounted (its chat lives on) but is gone from view, focus and the accessibility tree. */
 .assistant-panel[hidden] { display: none; }
 
-/* The console panel shares the assistant's frame. */
+/* The console: two columns inside the bottom panel's Console tab. */
+.console-dock { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+.console-dock[hidden] { display: none; }
+.console-side { min-height: 0; overflow-y: auto; border-right: 1px solid var(--line); display: flex; flex-direction: column; padding-bottom: 8px; }
+.console-side > summary { padding: 8px 10px; cursor: pointer; font-weight: 600; }
+.console-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.console-actions { grid-column: 1 / -1; display: flex; gap: 4px; padding: 4px 10px; border-bottom: 1px solid var(--line); }
+.console-board { margin: 6px 10px 0; }
+@media (max-width: 639px) {
+  .console-dock { display: flex; flex-direction: column; overflow-y: auto; }
+  .console-side { flex: none; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  .console-main { flex: 1; min-height: 240px; }
+}
 .console-simulated { padding: 6px 10px 0; }
 .console-empty { margin: 0; padding: 12px 10px; color: var(--muted); }
 .console-board select { padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); max-width: 150px; }
-.console-devices { list-style: none; margin: 0; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); max-height: 34%; overflow-y: auto; font-size: 0.82rem; }
+.console-devices { list-style: none; margin: 0; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
 .console-devices li { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-control); }
 .console-devices li.is-off { color: var(--muted); }
 .console-device-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }

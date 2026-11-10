@@ -32,7 +32,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: "./src/test/setup.ts",
     globals: true,
-    exclude: [...configDefaults.exclude, "e2e/**"],
+    exclude: [...configDefaults.exclude, "e2e/**", ".claude/**"],
     // The UI tests at the part and wire caps take under a second here but
     // several seconds on CI's two-core runner, past vitest's 5 s default.
     testTimeout: 30_000,

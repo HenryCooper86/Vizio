@@ -1,13 +1,16 @@
-// The pin table, parts list and power budget. Tabs on narrow screens, side by side when wide.
-// The height is resizable by drag or keyboard and remembered per viewer.
+// The pin table, parts list, power budget and (with a board placed) the console, as tabs at every
+// width. The height is resizable by drag or keyboard, the tab and collapsed state are remembered.
 
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import type { Design } from "../design/types";
-import { useUi } from "../i18n/LangProvider";
+import { CONSOLE } from "../i18n/console";
+import { useLang, useUi } from "../i18n/LangProvider";
 import type { UiMessages } from "../i18n/ui";
 import type { Currency } from "../parts/types";
 import type { Shop } from "../parts/shops";
+import { PanelActionsContext } from "./panelActions";
 import { PartsList } from "./PartsList";
 import { PinTable } from "./PinTable";
 import { PowerBudget } from "./PowerBudget";
@@ -17,9 +20,11 @@ const KEY = "vizio-maker-v1:panel-height";
 const MIN = 120;
 const STEP = 24;
 const DEFAULT = 220;
-const WIDE = 1100;
+const TAB_KEY = "vizio-maker-v1:panel";
 
-const maxHeight = () => Math.max(MIN, Math.round(window.innerHeight * 0.6));
+// Four fifths of the window on a desktop (a terminal wants room); three fifths on a phone, where the
+// diagram would otherwise all but vanish.
+const maxHeight = () => Math.max(MIN, Math.round(window.innerHeight * (window.innerWidth <= 640 ? 0.6 : 0.8)));
 const clamp = (n: number) => Math.min(maxHeight(), Math.max(MIN, Math.round(n)));
 
 function loadHeight(): number {
@@ -32,6 +37,19 @@ function loadHeight(): number {
   return clamp(DEFAULT);
 }
 
+type Tab = "pins" | "parts" | "power" | "console";
+const TAB_IDS: Tab[] = ["pins", "parts", "power", "console"];
+
+function loadTab(): { tab: Tab; collapsed: boolean } {
+  try {
+    const v = JSON.parse(localStorage.getItem(TAB_KEY) ?? "null");
+    if (v && TAB_IDS.includes(v.tab)) return { tab: v.tab, collapsed: v.collapsed === true };
+  } catch {
+    /* unreadable: the defaults */
+  }
+  return { tab: "pins", collapsed: false };
+}
+
 type Props = {
   design: Design;
   selection: Selection;
@@ -42,9 +60,16 @@ type Props = {
   onShop?(s: Shop): void;
   onSelect(s: Selection): void;
   onApply(d: Design): void;
+  /** True when a board is placed: the Console tab is listed. */
+  hasConsole?: boolean;
+  /** The console, rendered inside its tab panel and kept mounted (hidden) while another tab shows. */
+  console?: ReactNode;
+  /** Bumped by App to select the Console tab and expand the panel. */
+  consoleRequest?: number;
+  /** Told whenever the Console tab is selected and the panel expanded. */
+  onConsoleActive?(active: boolean): void;
 };
 
-type Tab = "pins" | "parts" | "power";
 const TABS: { id: Tab; label: (ui: UiMessages) => string }[] = [
   { id: "pins", label: (ui) => ui.panel.pinTable },
   { id: "parts", label: (ui) => ui.panel.partsList },
@@ -56,17 +81,66 @@ const TOUR_TABS: Partial<Record<Tab, string>> = { pins: "pin-table-tab", power: 
 
 export function BottomPanel(p: Props) {
   const ui = useUi();
-  const [tab, setTab] = useState<Tab>("pins");
+  const { lang } = useLang();
+  const first = useRef(loadTab()).current;
+  const [chosen, setChosen] = useState<Tab>(first.tab);
+  const [collapsed, setCollapsed] = useState(first.collapsed);
   const [height, setHeight] = useState(loadHeight);
-  const [wide, setWide] = useState(() => window.innerWidth > WIDE);
+  const [actions, setActions] = useState<HTMLElement | null>(null);
   const id = useId();
   const drag = useRef<{ y: number; h: number } | null>(null);
+  const remembered = useRef(height);
+
+  const tabs = [...TABS, ...(p.hasConsole ? [{ id: "console" as Tab, label: () => CONSOLE[lang].title }] : [])];
+  const tab: Tab = chosen === "console" && !p.hasConsole ? "pins" : chosen;
+  const consoleActive = tab === "console" && !collapsed;
+
+  const remember = (t: Tab, c: boolean) => {
+    try {
+      localStorage.setItem(TAB_KEY, JSON.stringify({ tab: t, collapsed: c }));
+    } catch {
+      /* remembering the tab is a convenience only */
+    }
+  };
+  const select = (t: Tab) => {
+    setChosen(t);
+    setCollapsed(false);
+    remember(t, false);
+  };
+  const toggle = () => {
+    setCollapsed(!collapsed);
+    remember(chosen, !collapsed);
+  };
+
+  const onActive = useRef(p.onConsoleActive);
+  onActive.current = p.onConsoleActive;
+  useEffect(() => {
+    onActive.current?.(consoleActive);
+  }, [consoleActive]);
+  const lastRequest = useRef(p.consoleRequest ?? 0);
+  useEffect(() => {
+    const n = p.consoleRequest ?? 0;
+    if (n === lastRequest.current) return;
+    lastRequest.current = n;
+    if (!p.hasConsole) return;
+    // The Console button toggles, as an IDE's terminal button does: a second press collapses the panel.
+    if (chosen === "console" && !collapsed) toggle();
+    else select("console");
+    // select/toggle only set state and storage.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.consoleRequest, p.hasConsole]);
+  // The board was removed while the Console tab was remembered: forget it, or placing a board later
+  // would reopen the console (and start a lab connection) with no click.
+  useEffect(() => {
+    if (!p.hasConsole && chosen === "console") {
+      setChosen("pins");
+      remember("pins", collapsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.hasConsole]);
 
   useEffect(() => {
-    const onResize = () => {
-      setWide(window.innerWidth > WIDE);
-      setHeight((h) => clamp(h));
-    };
+    const onResize = () => setHeight((h) => clamp(h));
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
@@ -74,10 +148,19 @@ export function BottomPanel(p: Props) {
   const resize = (n: number) => {
     const h = clamp(n);
     setHeight(h);
+    remembered.current = h;
     try {
       localStorage.setItem(KEY, String(h));
     } catch {
       /* remembering the height is a convenience only */
+    }
+  };
+  /** Double-click on the handle: the tallest the panel goes, or back to the remembered height. */
+  const toggleMax = () => {
+    if (height >= maxHeight()) setHeight(clamp(remembered.current));
+    else {
+      remembered.current = height;
+      setHeight(maxHeight());
     }
   };
   const onSepKey = (e: KeyboardEvent) => {
@@ -102,92 +185,113 @@ export function BottomPanel(p: Props) {
     }
   };
   const onTabKey = (e: KeyboardEvent) => {
-    const i = TABS.findIndex((t) => t.id === tab);
+    const i = tabs.findIndex((t) => t.id === tab);
     let n = i;
-    if (e.key === "ArrowRight") n = (i + 1) % TABS.length;
-    else if (e.key === "ArrowLeft") n = (i + TABS.length - 1) % TABS.length;
+    if (e.key === "ArrowRight") n = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") n = (i + tabs.length - 1) % tabs.length;
     else if (e.key === "Home") n = 0;
-    else if (e.key === "End") n = TABS.length - 1;
+    else if (e.key === "End") n = tabs.length - 1;
     else return;
     e.preventDefault();
-    setTab(TABS[n].id);
-    document.getElementById(`${id}-tab-${TABS[n].id}`)?.focus();
+    select(tabs[n].id);
+    document.getElementById(`${id}-tab-${tabs[n].id}`)?.focus();
   };
 
-  const pins = <PinTable design={p.design} selection={p.selection} onSelect={p.onSelect} />;
-  const parts = (
-    <PartsList
-      design={p.design}
-      readOnly={p.readOnly}
-      currency={p.currency}
-      onCurrency={p.onCurrency}
-      shop={p.shop}
-      onShop={p.onShop}
-      onApply={p.onApply}
-    />
-  );
-  const power = <PowerBudget design={p.design} />;
+  const content =
+    tab === "pins" ? (
+      <PinTable design={p.design} selection={p.selection} onSelect={p.onSelect} />
+    ) : tab === "parts" ? (
+      <PartsList
+        design={p.design}
+        readOnly={p.readOnly}
+        currency={p.currency}
+        onCurrency={p.onCurrency}
+        shop={p.shop}
+        onShop={p.onShop}
+        onApply={p.onApply}
+      />
+    ) : tab === "power" ? (
+      <PowerBudget design={p.design} />
+    ) : null;
+  const tour = collapsed ? undefined : tab === "pins" ? "pin-table" : tab === "power" ? "power" : undefined;
 
   return (
-    <section className="bottom-panel" aria-label={ui.panel.region} style={{ height }}>
-      <div
-        className="panel-handle"
-        role="separator"
-        aria-orientation="horizontal"
-        aria-label={ui.panel.resize}
-        aria-valuemin={MIN}
-        aria-valuemax={maxHeight()}
-        aria-valuenow={height}
-        tabIndex={0}
-        onKeyDown={onSepKey}
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      />
-      {wide ? (
-        <div className="panel-cols">
-          <section aria-label={ui.panel.pinTable} data-tour="pin-table">
-            <h2 className="panel-title">{ui.panel.pinTable}</h2>
-            {pins}
-          </section>
-          <section aria-label={ui.panel.partsList}>
-            <h2 className="panel-title">{ui.panel.partsList}</h2>
-            {parts}
-          </section>
-          <section aria-label={ui.panel.power} data-tour="power">
-            <h2 className="panel-title">{ui.panel.power}</h2>
-            {power}
-          </section>
+    <section
+      className={`bottom-panel${collapsed ? " is-collapsed" : ""}`}
+      aria-label={ui.panel.region}
+      style={collapsed ? undefined : { height }}
+    >
+      {!collapsed && (
+        <div
+          className="panel-handle"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label={ui.panel.resize}
+          aria-valuemin={MIN}
+          aria-valuemax={maxHeight()}
+          aria-valuenow={height}
+          title={ui.panel.maximize}
+          tabIndex={0}
+          onKeyDown={onSepKey}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+          onDoubleClick={toggleMax}
+        />
+      )}
+      <div className="panel-bar">
+        <div role="tablist" aria-label={ui.panel.tabs} className="panel-tabs" onKeyDown={onTabKey}>
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              id={`${id}-tab-${t.id}`}
+              type="button"
+              role="tab"
+              data-tour={TOUR_TABS[t.id]}
+              aria-selected={tab === t.id}
+              aria-controls={tab === t.id || t.id === "console" ? `${id}-panel-${t.id}` : undefined}
+              tabIndex={tab === t.id ? 0 : -1}
+              onClick={() => select(t.id)}
+            >
+              {t.label(ui)}
+            </button>
+          ))}
         </div>
-      ) : (
-        <>
-          <div role="tablist" aria-label={ui.panel.tabs} className="panel-tabs" onKeyDown={onTabKey}>
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                id={`${id}-tab-${t.id}`}
-                type="button"
-                role="tab"
-                data-tour={TOUR_TABS[t.id]}
-                aria-selected={tab === t.id}
-                aria-controls={`${id}-panel-${t.id}`}
-                tabIndex={tab === t.id ? 0 : -1}
-                onClick={() => setTab(t.id)}
-              >
-                {t.label(ui)}
-              </button>
-            ))}
-          </div>
-          <div
-            role="tabpanel"
-            id={`${id}-panel-${tab}`}
-            aria-labelledby={`${id}-tab-${tab}`}
-            className="panel-body"
-          >
-            {tab === "pins" ? pins : tab === "parts" ? parts : power}
-          </div>
-        </>
+        <div className="panel-actions" ref={setActions} />
+        <button
+          type="button"
+          className="icon-btn panel-collapse"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? ui.panel.expand : ui.panel.collapse}
+          title={collapsed ? ui.panel.expand : ui.panel.collapse}
+          onClick={toggle}
+        >
+          {collapsed ? <ChevronUp aria-hidden size={16} /> : <ChevronDown aria-hidden size={16} />}
+        </button>
+      </div>
+      {content && (
+        <div
+          role="tabpanel"
+          id={`${id}-panel-${tab}`}
+          aria-labelledby={`${id}-tab-${tab}`}
+          className="panel-body"
+          hidden={collapsed}
+          data-tour={tour}
+        >
+          {content}
+        </div>
+      )}
+      {p.hasConsole && (
+        <div
+          role="tabpanel"
+          id={`${id}-panel-console`}
+          aria-labelledby={`${id}-tab-console`}
+          className="panel-body is-console"
+          hidden={!consoleActive}
+        >
+          <PanelActionsContext.Provider value={actions}>{p.console}</PanelActionsContext.Provider>
+        </div>
       )}
     </section>
   );

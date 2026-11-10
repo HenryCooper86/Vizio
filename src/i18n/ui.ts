@@ -219,6 +219,9 @@ export interface UiMessages {
     pinTable: string;
     partsList: string;
     power: string;
+    collapse: string;
+    expand: string;
+    maximize: string;
   };
   pinTable: {
     none: string;
@@ -492,6 +495,9 @@ const en: UiMessages = {
     pinTable: "Pin table",
     partsList: "Parts list",
     power: "Power",
+    collapse: "Collapse panel",
+    expand: "Expand panel",
+    maximize: "Resize to the tallest or back",
   },
   pinTable: {
     none: "No wires yet.",
@@ -764,6 +770,9 @@ const zh: UiMessages = {
     pinTable: "引脚表",
     partsList: "元件清单",
     power: "电源预算",
+    collapse: "收起面板",
+    expand: "展开面板",
+    maximize: "调到最高或还原",
   },
   pinTable: {
     none: "还没有导线。",

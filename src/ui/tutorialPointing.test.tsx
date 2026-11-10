@@ -134,24 +134,14 @@ describe("tutorial pointing", () => {
     expect(rings[0]!.closest("[data-viewport]")).toBeTruthy();
   });
 
-  it("rings the Pin table tab at 1000 px and the section at 1280 px", async () => {
-    setWidth(1000);
+  it("rings the Pin table panel while its tab shows, the tab while another does", async () => {
+    setWidth(1280);
     await toStep6();
     expect(card()).toHaveTextContent("Step 6 of 6");
-    const tab = screen.getByRole("tab", { name: "Pin table" });
-    expect(tab).toHaveAttribute("data-tour", "pin-table-tab");
-    vi.spyOn(tab, "getBoundingClientRect").mockReturnValue(
-      rect(5, 500, 90, 30),
-    );
-    act(() => {
-      window.dispatchEvent(new Event("resize"));
-    });
-    expect(ring()).toHaveStyle({ left: "5px", top: "500px" });
-    setWidth(1280);
     const section = document.querySelector(
       '[data-tour="pin-table"]',
     ) as HTMLElement;
-    expect(section).toBeTruthy();
+    expect(section).toHaveAttribute("role", "tabpanel");
     vi.spyOn(section, "getBoundingClientRect").mockReturnValue(
       rect(300, 600, 200, 100),
     );
@@ -159,6 +149,14 @@ describe("tutorial pointing", () => {
       window.dispatchEvent(new Event("resize"));
     });
     expect(ring()).toHaveStyle({ left: "300px", top: "600px" });
+    await userEvent.click(screen.getByRole("tab", { name: "Power" }));
+    const tab = screen.getByRole("tab", { name: "Pin table" });
+    expect(tab).toHaveAttribute("data-tour", "pin-table-tab");
+    vi.spyOn(tab, "getBoundingClientRect").mockReturnValue(rect(5, 500, 90, 30));
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect(ring()).toHaveStyle({ left: "5px", top: "500px" });
   });
 
   it("docks at 700 px", async () => {

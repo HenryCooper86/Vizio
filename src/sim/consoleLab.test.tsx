@@ -12,6 +12,7 @@ import { obstacleCar } from "../examples/obstacleCar";
 import { pi5Lidar } from "../examples/pi5Lidar";
 import { LangProvider } from "../i18n/LangProvider";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
+import App from "../App";
 import ConsolePanel from "./ConsolePanel";
 import { FakeSocket } from "./lab/fakeSocket";
 import { LAB_PROTOCOL } from "./lab/protocol";
@@ -71,7 +72,7 @@ function Harness({ design, lang = "en", open = true, preferredBoard = null, chil
   const warnings: Warning[] = runChecks(design, lang);
   return (
     <LangProvider initial={lang}>
-      <ConsolePanel design={design} warnings={warnings} lang={lang} open={open} preferredBoard={preferredBoard} onClose={() => {}} onVisuals={() => {}} />
+      <ConsolePanel design={design} warnings={warnings} lang={lang} open={open} preferredBoard={preferredBoard} onVisuals={() => {}} />
       {children}
     </LangProvider>
   );
@@ -247,6 +248,27 @@ describe("Vizio Lab in the console panel", () => {
     expect(document.querySelector('[aria-label="Vizio Lab terminal"]')).not.toBeNull();
     expect(term.mounts).toBe(1);
     expect(s.closed).toBe(false);
+  });
+
+  it("switching bottom tabs keeps the terminal mounted and the session connected", async () => {
+    render(
+      <LangProvider initial="en">
+        <App initial={pi5Lidar()} />
+      </LangProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Console" }));
+    const s = await connect();
+    await screen.findByRole("group", { name: "Vizio Lab terminal" });
+    expect(term.mounts).toBe(1);
+    await userEvent.click(screen.getByRole("tab", { name: "Pin table" }));
+    expect(screen.queryByRole("group", { name: "Vizio Lab terminal" })).toBeNull();
+    expect(document.querySelector('[aria-label="Vizio Lab terminal"]')).not.toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Console" }));
+    expect(await screen.findByRole("group", { name: "Vizio Lab terminal" })).toBeInTheDocument();
+    expect(term.mounts).toBe(1);
+    expect(s.closed).toBe(false);
+    expect(FakeSocket.all).toHaveLength(1);
   });
 
   it("clicking another board's part in the diagram doesn't switch boards under a live session", async () => {

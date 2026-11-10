@@ -11,3 +11,12 @@ if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.sho
     this.dispatchEvent(new Event("close"));
   };
 }
+
+// The bottom panel remembers its tab; a test must not inherit the previous one's.
+afterEach(() => {
+  try {
+    localStorage.removeItem("vizio-maker-v1:panel");
+  } catch {
+    /* no storage in this environment */
+  }
+});

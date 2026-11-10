@@ -18,6 +18,7 @@ import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
+import { boardLanguage } from "./export/pinSetupModel";
 import type { SimVisual } from "./sim/types";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
@@ -155,12 +156,6 @@ function focusTutorialButton() {
   )?.focus();
 }
 
-/** After closing the console: focus its top-bar button, or More on a phone. */
-function focusConsoleButton() {
-  const btn = document.querySelector<HTMLElement>("[data-console-btn]") ?? document.querySelector<HTMLElement>("[data-more-btn]");
-  btn?.focus();
-}
-
 /** The panel hides under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
 function focusAssistantButton() {
   (
@@ -209,9 +204,11 @@ export default function App({
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
-  // The console panel: mounted on first open and kept, like the assistant; its
-  // simulated devices' visuals reach the diagram while it is open.
+  // The console lives in the bottom panel's Console tab: mounted on first open and kept while another
+  // tab shows. It is "open" while that tab is selected and the panel expanded; its simulated devices'
+  // visuals reach the diagram then.
   const [consoleOpen, setConsoleOpen] = useState(false);
+  const [consoleRequest, setConsoleRequest] = useState(0);
   const [consoleLoaded, setConsoleLoaded] = useState(false);
   const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
   const [shareLink, setShareLink] = useState<string | null>(null);
@@ -415,6 +412,8 @@ export default function App({
     partsBtn.current?.focus();
   };
   const warnings = useMemo(() => runChecks(d.design, lang), [d.design, lang]);
+  // The Console tab (and the top-bar button) exist while a board is placed.
+  const hasBoard = useMemo(() => d.design.parts.some((p) => boardLanguage(p.type) !== null), [d.design]);
   // `wires` holds wire and cable ids alike, as warnings do.
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
@@ -504,16 +503,14 @@ export default function App({
         }}
         onAssistant={() => {
           cancelPending();
-          setConsoleOpen(false);
           setAssistantLoaded(true);
           setAssistantOpen(true);
         }}
         assistantOpen={assistantOpen}
-        onConsole={() => {
+        onConsole={!hasBoard ? undefined : () => {
           cancelPending();
-          setAssistantOpen(false);
           setConsoleLoaded(true);
-          setConsoleOpen(true);
+          setConsoleRequest((n) => n + 1);
         }}
         consoleOpen={consoleOpen}
         designsRef={designsBtn}
@@ -637,6 +634,26 @@ export default function App({
             onShop={setShop}
             onSelect={d.select}
             onApply={d.apply}
+            hasConsole={hasBoard}
+            consoleRequest={consoleRequest}
+            onConsoleActive={(active) => {
+              setConsoleOpen(active);
+              if (active) setConsoleLoaded(true);
+            }}
+            console={
+              consoleLoaded && (
+                <Suspense fallback={null}>
+                  <ConsolePanel
+                    design={d.design}
+                    warnings={warnings}
+                    lang={lang}
+                    open={consoleOpen}
+                    preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
+                    onVisuals={setSimVisuals}
+                  />
+                </Suspense>
+              )
+            }
           />
         </main>
       </div>
@@ -653,25 +670,9 @@ export default function App({
           />
         </Suspense>
       )}
-      {consoleLoaded && (
-        <Suspense fallback={null}>
-          <ConsolePanel
-            design={d.design}
-            warnings={warnings}
-            lang={lang}
-            open={consoleOpen}
-            preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
-            onVisuals={setSimVisuals}
-            onClose={() => {
-              setConsoleOpen(false);
-              focusConsoleButton();
-            }}
-          />
-        </Suspense>
-      )}
       <TutorialCard
         view={tour.view}
-        assistantOpen={assistantOpen || consoleOpen}
+        assistantOpen={assistantOpen}
         onStart={() => tour.start()}
         onNoThanks={tour.noThanks}
         onSkip={() => {
