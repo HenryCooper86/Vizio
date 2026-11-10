@@ -46,6 +46,17 @@ describe("the Assistant button", () => {
     expect(btn).toHaveFocus();
   });
 
+  it("shrinks the workspace beside the open panel (a class on the app root), and gives it back on close", async () => {
+    const { container } = render(<App initial={newDesign("T")} />);
+    const root = container.querySelector(".app")!;
+    expect(root).not.toHaveClass("with-assistant");
+    await userEvent.click(screen.getByRole("button", { name: "Assistant" }));
+    await panel();
+    expect(root).toHaveClass("with-assistant");
+    await userEvent.click(within(await panel()).getByRole("button", { name: "Close assistant" }));
+    expect(root).not.toHaveClass("with-assistant");
+  });
+
   it("closes with Escape and returns focus too", async () => {
     render(<App initial={newDesign("T")} />);
     const btn = screen.getByRole("button", { name: "Assistant" });

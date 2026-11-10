@@ -301,14 +301,20 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
       {/* The tab bar's actions slot while the tab shows; a plain row where there is no panel around. */}
       {actionsEl ? (open && actions ? createPortal(actions, actionsEl) : null) : actions && <div className="console-actions">{actions}</div>}
       {stacked ? (
-        <details className="console-side" open>
-          <summary>{m.sideSummary}</summary>
-          {side}
-        </details>
+        <>
+          {/* On a phone the shell comes first and the board and parts fold below it, closed. */}
+          <div className="console-main">{main}</div>
+          <details className="console-side">
+            <summary>{m.sideSummary}</summary>
+            {side}
+          </details>
+        </>
       ) : (
-        <div className="console-side">{side}</div>
+        <>
+          <div className="console-side">{side}</div>
+          <div className="console-main">{main}</div>
+        </>
       )}
-      <div className="console-main">{main}</div>
     </div>
   );
 }

@@ -112,6 +112,25 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
         }
     }
   }
+  // Servos reached only through a jumper-B adapter (and the servos beyond them) are listed too,
+  // as usb-only with no device, like the adapter itself.
+  const usbReached = new Set<string>();
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const c of design.cables)
+      for (const [mine, other] of [
+        [c.a, c.b],
+        [c.b, c.a],
+      ]) {
+        const from = design.parts.find((p) => p.id === mine.part);
+        const reaches = from && pinsOf.has(mine.part) && (usbOnly(from) || usbReached.has(mine.part));
+        if (reaches && other.part !== boardId && !pinsOf.has(other.part) && deviceFactory(typeOf(other.part))) {
+          pinsOf.set(other.part, []);
+          usbReached.add(other.part);
+          grew = true;
+        }
+      }
+  }
   // Motors on the outputs of a part wired to the board.
   for (const partId of [...byWire]) {
     const placed = design.parts.find((p) => p.id === partId);
@@ -141,7 +160,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     if (shifter) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(shifter));
       why = { status: "via-shifter", shifter, what: w?.what ?? null };
-    } else if (usbOnly(part)) why = { status: "usb-only" };
+    } else if (usbOnly(part) || usbReached.has(part.id)) why = { status: "usb-only" };
     else if (!ready.has(part.id)) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(part.id));
       why = w ? { status: "not-ready", what: w.what } : { status: "unpowered" };

@@ -441,13 +441,33 @@ describe("simModel on the RDK X5 vision example (cables, power, the bus servo)",
     expect(m.visuals().get(dev(m, "bus-servo-adapter").part.id)).toEqual({ kind: "none" });
   });
 
-  it("the adapter with its jumper on B is usb-only, and its servo is left out", () => {
+  it("the adapter with its jumper on B is usb-only, and so is its servo, with no device", () => {
     const { d, x5 } = vision();
     const adapter = d.parts.find((p) => p.type === "bus-servo-adapter")!;
     adapter.settings = { ...adapter.settings, jumper: "b" };
     const m = model(d, x5.id);
     expect(m.devices.find((x) => x.part.id === adapter.id)?.why).toEqual({ status: "usb-only" });
-    expect(m.devices.some((x) => x.part.type === "sts3215")).toBe(false);
+    const servos = m.devices.filter((x) => x.part.type === "sts3215");
+    expect(servos).toHaveLength(1);
+    expect(servos[0].why).toEqual({ status: "usb-only" });
+    expect(servos[0].device).toBeNull();
     expect(m.serialFrom("pin8")).toBeNull();
+  });
+
+  it("two servos on a jumper-B adapter are listed usb-only, three entries with the adapter", () => {
+    const b = builder();
+    const pico = b.add("pi-pico-2");
+    const bus = b.add("bus-servo-adapter", { jumper: "b" });
+    const s1 = b.add("sts3215", { id: 1 });
+    const s2 = b.add("sts3215", { id: 2 });
+    b.wire([pico, "pin1"], [bus, "tx"]);
+    b.wire([pico, "pin2"], [bus, "rx"]);
+    b.wire([pico, "pin3"], [bus, "gnd"]);
+    b.cable([bus, "servo1"], [s1, "bus1"]);
+    b.cable([bus, "servo2"], [s2, "bus1"]);
+    const m = model(b.design, pico);
+    const usb = m.devices.filter((x) => x.why?.status === "usb-only");
+    expect(usb.map((x) => x.part.id).sort()).toEqual([bus, s1, s2].sort());
+    expect(usb.every((x) => x.device === null)).toBe(true);
   });
 });

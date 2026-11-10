@@ -223,6 +223,19 @@ describe("vizio.camera, vizio.battery and vizio.rail (Hobot.GPIO on an RDK X5)",
     expect(sh.run("p.read(1)")).toEqual(["b''"]);
   });
 
+  it("pyserial refuses a str in write (TypeError) while MicroPython's UART.write accepts it", () => {
+    const { sh } = x5();
+    sh.run("import serial");
+    sh.run("p = serial.Serial('/dev/ttyS1', 1000000)");
+    expect(sh.run("p.write('text')")).toEqual([expect.stringMatching(/^TypeError: /)]);
+    expect(sh.run("p.write(b'text')")).toEqual(["4"]);
+    const { d, pico } = picoServo();
+    const pico2 = open(d, pico).sh;
+    pico2.run("from machine import UART");
+    pico2.run("u = UART(0, 1000000)");
+    expect(pico2.run("u.write('text')")).toEqual(["4"]);
+  });
+
   it("works through the bus servo shortcut on the Hobot dialect too", () => {
     const { sh } = x5();
     expect(sh.run("vizio.bus_servo(1).position()")).toEqual(["2048"]);

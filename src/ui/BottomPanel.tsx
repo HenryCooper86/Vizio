@@ -108,6 +108,8 @@ export function BottomPanel(p: Props) {
     setChosen(t);
     setCollapsed(false);
     remember(t, false);
+    // On a phone the console wants room: raise the panel to the phone's top height (60 %) if it is shorter.
+    if (t === "console" && window.innerWidth <= 640 && height < maxHeight()) resize(maxHeight());
   };
   const toggle = () => {
     setCollapsed(!collapsed);

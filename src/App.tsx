@@ -458,7 +458,7 @@ export default function App({
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 
   return (
-    <div className="app">
+    <div className={`app${assistantOpen ? " with-assistant" : ""}`}>
       <TopBar
         showFlow={showFlow}
         onShowFlow={setShowFlow}

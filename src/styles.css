@@ -525,7 +525,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   /* flex: none alone shrinks it to the pin table's width; min-height lets the panel reach the bottom */
   .main { flex: none; width: 100%; min-height: 100%; }
   .diagram { flex: none; height: min(60svh, 560px); }
-  .bottom-panel { flex: 1; }
+  /* its set height is the least it takes (the Console tab raises it to 60 %); it still grows to fill the page */
+  .bottom-panel { flex: 1 0 auto; }
 
   /* One slim row: the brand gives way to the design name, groups lose their pills. */
   .brand { display: none; }
@@ -748,7 +749,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .console-board { margin: 6px 10px 0; }
 @media (max-width: 639px) {
   .console-dock { display: flex; flex-direction: column; overflow-y: auto; }
-  .console-side { flex: none; overflow: visible; border-right: 0; border-bottom: 1px solid var(--line); }
+  .console-side { flex: none; overflow: visible; border-right: 0; border-top: 1px solid var(--line); }
   .console-main { flex: 1; min-height: 240px; }
 }
 .console-simulated { padding: 6px 10px 0; }
@@ -781,6 +782,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .console-input input { flex: 1; min-width: 0; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); }
 .console-input input:focus-visible { outline: 2px solid var(--accent); border-color: var(--accent); }
 .console-hint { padding: 0 10px 8px; }
+/* Wide enough, the Assistant is a column beside the workspace (diagram and bottom panel), not over it; narrower, it stays an overlay. */
+@media (min-width: 760px) { .app.with-assistant .body { margin-right: calc(380px + 16px); } }
 @media (max-width: 759px) { .assistant-panel { top: 0; right: 0; bottom: 0; width: 100vw; border-radius: 0; } }
 /* The console's real MicroPython: the shell switch, the program editor and a traceback's lines. */
 .console-mode { display: flex; margin: 6px 10px 0; align-self: flex-start; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; }

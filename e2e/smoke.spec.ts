@@ -730,3 +730,26 @@ test("Lab: the example car's Uno console, with no companion, shows the Arduino i
   await expect(panel.getByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeVisible({ timeout: 5000 });
   await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeVisible();
 });
+
+test("the Assistant sits beside the workspace: the console's region and the Assistant do not overlap", async ({ page }) => {
+  await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Console" }).click();
+  const dock = page.getByRole("region", { name: "Console" });
+  await expect(dock.getByLabel("Console input")).toBeVisible();
+  const wide = await dock.boundingBox();
+  await page.getByRole("button", { name: "Assistant" }).click();
+  const assistant = page.getByRole("region", { name: "Assistant" });
+  await expect(assistant).toBeVisible();
+  await expect(dock.getByLabel("Console input")).toBeVisible();
+  const [d, a, dia] = await Promise.all([
+    dock.boundingBox(),
+    assistant.boundingBox(),
+    page.getByRole("region", { name: "Wiring diagram" }).boundingBox(),
+  ]);
+  expect(d!.x + d!.width).toBeLessThanOrEqual(a!.x + 0.5);
+  expect(dia!.x + dia!.width).toBeLessThanOrEqual(a!.x + 0.5);
+  expect(d!.width).toBeLessThan(wide!.width);
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+});

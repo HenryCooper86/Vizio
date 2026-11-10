@@ -207,6 +207,24 @@ describe("the bottom panel", () => {
     Object.defineProperty(window, "innerWidth", { value: 1280, configurable: true, writable: true });
   });
 
+  it("raises a short panel to 60 % when Console is selected on a phone, and leaves a taller one and a desktop alone", async () => {
+    const width = (n: number) => Object.defineProperty(window, "innerWidth", { value: n, configurable: true, writable: true });
+    width(390);
+    localStorage.setItem(HEIGHT, "220");
+    const r = render(withConsole());
+    const section = screen.getByRole("region", { name: /Pin table/ });
+    expect(section).toHaveStyle({ height: "220px" });
+    await userEvent.click(tab("Console"));
+    expect(section).toHaveStyle({ height: "600px" });
+    expect(localStorage.getItem(HEIGHT)).toBe("600");
+    r.unmount();
+    width(1280);
+    localStorage.setItem(HEIGHT, "220");
+    render(withConsole());
+    await userEvent.click(tab("Console"));
+    expect(screen.getByRole("region", { name: /Pin table/ })).toHaveStyle({ height: "220px" });
+  });
+
   it("allows 80 % of the window, and a double-click on the handle toggles it and the remembered height", async () => {
     localStorage.setItem(HEIGHT, "300");
     render(panel());

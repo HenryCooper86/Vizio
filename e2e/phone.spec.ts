@@ -504,9 +504,15 @@ test("phone: the bottom panel's tabs include Console, and it collapses", async (
   await tabs.getByRole("tab", { name: "Console" }).tap();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel).toBeVisible();
-  // The board and parts column is a section that folds, open to start with.
-  await expect(panel.locator("details.console-side")).toHaveAttribute("open", "");
+  // The shell comes first; the board and parts section folds below it, closed to start with.
+  const side = panel.locator("details.console-side");
+  await expect(side).not.toHaveAttribute("open", "");
   await expect(panel.getByLabel("Console input")).toBeVisible();
+  const [shell, fold] = await Promise.all([panel.locator(".console-main").boundingBox(), side.boundingBox()]);
+  expect(shell!.y).toBeLessThan(fold!.y);
+  // Selecting Console raised the panel to at least 60 % of the window.
+  const box = await page.getByRole("region", { name: "Pin table, parts list and power" }).boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(page.viewportSize()!.height * 0.6 - 2);
   await noSideScroll(page);
   await page.getByRole("button", { name: "Collapse panel" }).tap();
   await expect(panel).toBeHidden();
