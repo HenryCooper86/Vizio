@@ -15,6 +15,7 @@ import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import ConsolePanel from "./ConsolePanel";
 import { FakeSocket } from "./lab/fakeSocket";
 import { LAB_PROTOCOL } from "./lab/protocol";
+import { LAB_DEADLINE_MS } from "./lab/client";
 import { LAB_RETRY_MS } from "./useConsole";
 import type { Design } from "../design/types";
 import type { Warning } from "../checks/types";
@@ -93,7 +94,7 @@ describe("Vizio Lab in the console panel", () => {
     render(<Harness design={pi5Lidar()} />);
     expect(await screen.findByText("Looking for Vizio Lab…")).toBeInTheDocument();
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    act(() => void vi.advanceTimersByTime(1600));
+    act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
     expect(await screen.findByText("Vizio Lab isn't running on this computer.")).toBeInTheDocument();
     expect(screen.getByText(COMMAND)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lab" })).toHaveAttribute("aria-pressed", "true");
@@ -182,7 +183,7 @@ describe("Vizio Lab in the console panel", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Harness design={pi5Lidar("zh")} lang="zh" />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    act(() => void vi.advanceTimersByTime(1600));
+    act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
     expect(await screen.findByText("这台电脑上没有运行 Vizio Lab。")).toBeInTheDocument();
     // The Lab's own text (the scripted REPL's banner below it is Python's, in English). Product names and the command stay as they are.
     const text = [...document.querySelectorAll(".console-lab-status, .console-mode")].map((e) => e.textContent).join(" ");
@@ -214,7 +215,7 @@ describe("Vizio Lab in the console panel", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Harness design={pi5Lidar()} />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    act(() => void vi.advanceTimersByTime(1600));
+    act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
     await screen.findByText("Vizio Lab isn't running on this computer.");
     act(() => void vi.advanceTimersByTime(LAB_RETRY_MS));
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
@@ -226,7 +227,7 @@ describe("Vizio Lab in the console panel", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<Harness design={pi5Lidar()} />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
-    act(() => void vi.advanceTimersByTime(1600));
+    act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
     await screen.findByText("Vizio Lab isn't running on this computer.");
     act(() => {
       FakeSocket.all[0].open();

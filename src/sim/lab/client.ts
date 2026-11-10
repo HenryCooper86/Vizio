@@ -11,8 +11,13 @@ import type { Lang } from "../../i18n/lang";
 import type { SimVisual } from "../types";
 import { LAB_PORT, LAB_PROTOCOL, type LabErrorCode, type LabIn, type LabOut } from "./protocol";
 
-/** How long a companion has to open the socket and say hello. */
-export const LAB_DEADLINE_MS = 1500;
+/**
+ * How long a companion has to open the socket and say hello. A port nobody listens on is refused
+ * in milliseconds whatever this is, so the deadline only matters while the socket stays pending:
+ * on Chrome's first connection from the site to 127.0.0.1 (its local network access check) a
+ * shorter deadline said "isn't running" for a few seconds before the late hello connected.
+ */
+export const LAB_DEADLINE_MS = 6000;
 
 export type LabHooks = {
   /** Hello both ways, protocol agreed: the panel may send its design. */

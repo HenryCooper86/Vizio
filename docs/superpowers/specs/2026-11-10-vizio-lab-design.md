@@ -30,7 +30,7 @@ Everything under `lab/`: `Dockerfile`, `compose.yaml`, `README.md`, the companio
 
 ## A session
 
-1. The maker opens the Console on a Linux board. `useConsole` opens `ws://127.0.0.1:7340/` (the port is fixed; `VIZIO_LAB_PORT` changes it on both sides, the panel reading `?lab=PORT` from the page URL for a non-default one). Within 1.5 s it is either connected or not.
+1. The maker opens the Console on a Linux board. `useConsole` opens `ws://127.0.0.1:7340/` (the port is fixed; `VIZIO_LAB_PORT` changes it on both sides, the panel reading `?lab=PORT` from the page URL for a non-default one). Within 6 s it is either connected or not (a refused port fails at once; the deadline only bounds a pending socket, such as Chrome's first local-network check for the site).
 2. **Not connected**: the panel shows a one-line status, "Vizio Lab isn't running on this computer", the command to start it with a Copy button, and the scripted REPL below exactly as today. Nothing else changes. It retries every 5 s while the panel is open.
 3. **Connected**: `hello` both ways (protocol version; the companion names its image version). The panel sends `design` (the design, its warnings, the board id, the language). The companion validates the design with `parseDesign` (size cap 1 MB), builds the `SimBoard` with `simModel`, writes the device nodes and the home directory, starts bash as the board's user, and answers `ready`. The panel replaces the log and input with the terminal; the device strip and knobs stay above it; the header's switch reads **Lab / Scripted** (remembered under `vizio-maker-v1:console-lab`, default Lab).
 4. Typing goes to the PTY (`term.in`); output comes back (`term.out`); resizing the panel sends `term.resize`. Visuals stream (`visuals`, at most 10 Hz, only when changed) and drive `SimLayer` as the worker's do today. Knobs send `scene`.
@@ -50,7 +50,7 @@ Everything under `lab/`: `Dockerfile`, `compose.yaml`, `README.md`, the companio
 ## The browser side
 
 - `src/sim/lab/protocol.ts`: the message types (`LabIn` browser→companion, `LabOut` companion→browser), the port, the protocol version.
-- `src/sim/lab/client.ts`: the WebSocket client (connect with a 1.5 s deadline, hello, send design, term and scene messages, callbacks for term output, visuals, status; reconnect every 5 s while wanted).
+- `src/sim/lab/client.ts`: the WebSocket client (connect with a 6 s deadline, hello, send design, term and scene messages, callbacks for term output, visuals, status; reconnect every 5 s while wanted).
 - `src/sim/lab/Terminal.tsx`: xterm.js (`@xterm/xterm`, `@xterm/addon-fit`; exact versions; MIT, added to `THIRD_PARTY_NOTICES.md`), lazy-loaded only once a session is connected, so the hosted site loads nothing of it otherwise. Theme follows the app's (light/dark).
 - `useConsole`: `lab` state (`status`: `off` for a non-Linux board or the Scripted choice, `looking`, `connected`, `unavailable`; `version`; `send`), the Lab/Scripted preference, the design re-send on edits, the visuals from the lab replacing the scripted clock's while connected.
 - `ConsolePanel`: the status line and command with Copy when unavailable; the terminal when connected; the device strip in both. Text in `src/i18n/console.ts` under `lab.*`, English and Chinese. The panel's "simulated readings" note stays: the readings are still the models'.
