@@ -494,6 +494,8 @@ test("phone: Theme in More switches to Dark and is remembered", async ({ page })
 });
 
 test("phone: the bottom panel's tabs include Console, and it collapses", async ({ page }) => {
+  // The example car's Uno looks for its lab on 7341; a refused socket is a console error the fixture flags.
+  await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await dismissOffer(page);
