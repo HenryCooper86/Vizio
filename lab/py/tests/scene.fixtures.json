@@ -1,0 +1,188 @@
+{
+  "about": "Corner and centre pixels of three frames, from src/sim/scene.ts. The Python lab (lab/py/vizio_lab/scene.py) must reproduce every value exactly. depth is 0 for a frame with distanceCm null.",
+  "frames": [
+    {
+      "frame": {
+        "width": 640,
+        "height": 480,
+        "light": 100,
+        "distanceCm": 42,
+        "counter": 0
+      },
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            31,
+            103,
+            198
+          ],
+          "depth": 4007
+        },
+        {
+          "x": 639,
+          "y": 0,
+          "rgb": [
+            29,
+            99,
+            201
+          ],
+          "depth": 4003
+        },
+        {
+          "x": 0,
+          "y": 479,
+          "rgb": [
+            254,
+            255,
+            253
+          ],
+          "depth": 512
+        },
+        {
+          "x": 639,
+          "y": 479,
+          "rgb": [
+            58,
+            55,
+            38
+          ],
+          "depth": 509
+        },
+        {
+          "x": 320,
+          "y": 297,
+          "rgb": [
+            222,
+            61,
+            52
+          ],
+          "depth": 418
+        }
+      ]
+    },
+    {
+      "frame": {
+        "width": 320,
+        "height": 240,
+        "light": 30,
+        "distanceCm": 150,
+        "counter": 7
+      },
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            6,
+            31,
+            61
+          ],
+          "depth": 3994
+        },
+        {
+          "x": 319,
+          "y": 0,
+          "rgb": [
+            6,
+            30,
+            57
+          ],
+          "depth": 4013
+        },
+        {
+          "x": 0,
+          "y": 239,
+          "rgb": [
+            16,
+            17,
+            16
+          ],
+          "depth": 518
+        },
+        {
+          "x": 319,
+          "y": 239,
+          "rgb": [
+            20,
+            15,
+            13
+          ],
+          "depth": 518
+        },
+        {
+          "x": 160,
+          "y": 148,
+          "rgb": [
+            67,
+            17,
+            16
+          ],
+          "depth": 1507
+        }
+      ]
+    },
+    {
+      "frame": {
+        "width": 64,
+        "height": 48,
+        "light": 70,
+        "distanceCm": null,
+        "counter": 123
+      },
+      "samples": [
+        {
+          "x": 0,
+          "y": 0,
+          "rgb": [
+            22,
+            75,
+            139
+          ],
+          "depth": 0
+        },
+        {
+          "x": 63,
+          "y": 0,
+          "rgb": [
+            25,
+            72,
+            143
+          ],
+          "depth": 0
+        },
+        {
+          "x": 0,
+          "y": 47,
+          "rgb": [
+            45,
+            35,
+            30
+          ],
+          "depth": 0
+        },
+        {
+          "x": 63,
+          "y": 47,
+          "rgb": [
+            44,
+            38,
+            25
+          ],
+          "depth": 0
+        },
+        {
+          "x": 32,
+          "y": 29,
+          "rgb": [
+            154,
+            43,
+            33
+          ],
+          "depth": 0
+        }
+      ]
+    }
+  ]
+}

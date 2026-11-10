@@ -36,6 +36,21 @@ class FakeBridge:
         self.i2c_addresses = [0x3C, 0x68]
         self.i2c_mem: dict[tuple, list[int]] = {}
         self.echo_us = 0
+        # cameras and power (Task 2.6)
+        self.cameras = [
+            {"camera": 0, "partId": "cam1", "name": "Pi Camera 3", "model": "imx708",
+             "width": 640, "height": 480, "fps": 30, "depth": False},
+            {"camera": 1, "partId": "cam2", "name": "RealSense D457", "model": "Intel RealSense D457",
+             "width": 640, "height": 400, "fps": 30, "depth": True},
+        ]
+        self.light = 80
+        self.distance_cm = 100
+        self.counter = 12
+        self.rails = [
+            {"partId": "psu", "name": "12 V Power Supply", "volts": 12, "amps": 0.8, "charge": None},
+            {"partId": "buck", "name": "LM2596", "volts": 5, "amps": 0.6, "charge": None},
+            {"partId": "bat", "name": "2S LiPo", "volts": 7.4, "amps": 0.2, "charge": 50},
+        ]
         self.lock = threading.Lock()
         self.conns: list[socket.socket] = []
         self.connections = 0
@@ -129,6 +144,17 @@ class FakeBridge:
         if op == "hello":
             return {"board": "raspberry-pi-5", "language": "gpiozero",
                     "pins": [], "i2c": [{"bus": 1}]}
+        if op == "camera.list":
+            return {"cameras": self.cameras}
+        if op == "camera.frame":
+            cams = [c for c in self.cameras if c["camera"] == req["camera"]]
+            if not cams:
+                raise BridgeError("ValueError", f"no camera {req['camera']}")
+            c = cams[0]
+            return {"width": c["width"], "height": c["height"], "light": self.light,
+                    "distanceCm": self.distance_cm if c["depth"] else None, "counter": self.counter}
+        if op == "power.list":
+            return {"rails": self.rails}
         if op == "gpio.setup":
             self.pulls[req["pin"]] = req["pull"]
             return {}
