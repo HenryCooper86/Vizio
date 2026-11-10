@@ -49,6 +49,17 @@ class FakeBridge:
     def on(self, op, fn):
         self.handlers[op] = fn
 
+    def serve_tcp(self) -> int:
+        """Also serve on 127.0.0.1 (a free port), for clients without AF_UNIX
+        (MicroPython's unix port). Same handlers, same request log."""
+        self._tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._tcp.bind(("127.0.0.1", 0))
+        self._tcp.listen(8)
+        self._tcp_thread = threading.Thread(target=self._accept, args=(self._tcp,), daemon=True)
+        self._tcp_thread.start()
+        return self._tcp.getsockname()[1]
+
     @property
     def requests(self) -> list[dict]:
         # Read under the server thread's lock: the lock is the memory barrier
@@ -78,6 +89,14 @@ class FakeBridge:
             pass
         self._srv.close()
         self._thread.join(5)
+        tcp = getattr(self, "_tcp", None)
+        if tcp is not None:
+            try:
+                tcp.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            tcp.close()
+            self._tcp_thread.join(5)
         self.drop_connections()
 
     def drop_connections(self):
@@ -90,10 +109,11 @@ class FakeBridge:
         self.conns.clear()
 
     # -- server
-    def _accept(self):
+    def _accept(self, srv=None):
+        srv = srv or self._srv
         while self._alive:
             try:
-                c, _ = self._srv.accept()
+                c, _ = srv.accept()
             except OSError:
                 return
             if not self._alive:
@@ -160,6 +180,18 @@ def fake(monkeypatch):
     yield f
     f.close()
     bridge.close()
+    shutil.rmtree(f.dir, ignore_errors=True)
+
+
+@pytest.fixture
+def fake_tcp(monkeypatch):
+    """The fake bridge also on 127.0.0.1: VIZIO_BOARD_TCP points at it."""
+    f = FakeBridge()
+    port = f.serve_tcp()
+    monkeypatch.setenv("VIZIO_BOARD_TCP", f"127.0.0.1:{port}")
+    f.tcp_port = port
+    yield f
+    f.close()
     shutil.rmtree(f.dir, ignore_errors=True)
 
 
