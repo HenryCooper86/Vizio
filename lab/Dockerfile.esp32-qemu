@@ -1,0 +1,316 @@
+# Vizio Lab, ESP32 DevKitC and ESP32-S3 with real firmware under QEMU: the
+# ESP32 image (lab/Dockerfile.esp32, whose stages are copied here verbatim, so
+# lab/src/dockerfile.test.ts can hold the two to the same text and a local
+# build reuses their cache) plus Espressif's arduino-esp32 core and Espressif's
+# QEMU. `vizio firmware build` compiles a sketch with the real core into an
+# ESP32 flash image, and `vizio firmware run` boots it under QEMU with UART0 on
+# the terminal: real firmware, serial only. The diagram's parts are not driven
+# (stock QEMU has no way to reach them), and there is no Wi-Fi or Bluetooth.
+# `vizio build`/`vizio run` keep the native core and its bridge to the parts.
+# Build from the repository root:
+#   docker build -f lab/Dockerfile.esp32-qemu -t vizio-lab-esp32-qemu .
+# Built for the host's platform (arm64 or amd64); lab/publish.sh builds both.
+# Everything a build needs is baked in, so it needs no network.
+
+# Espressif's core, installed from the index file its release publishes (the
+# hash pins every archive the index names, and arduino-cli checks each one).
+# Only the pieces an esp32 or esp32s3 build needs are installed: the Xtensa
+# toolchain, esptool and the two chips' ESP-IDF libraries (the RISC-V
+# toolchain, the debuggers, openocd and the other chips' libraries, about
+# 1.2 GB of downloads, are left out of the index arduino-cli sees).
+ARG ARDUINO_ESP32_CORE=esp32:esp32@3.3.12
+ARG ESP32_INDEX_URL=https://github.com/espressif/arduino-esp32/releases/download/3.3.12/package_esp32_index.json
+ARG ESP32_INDEX_SHA256=d5f26e5ee0b06c8e2c66c2196aa16fdffdbbc317c832159795f2caa5405d0f7d
+ARG ESP32_TOOLS="esp-x32 esptool_py esp32-libs esp32s3-libs"
+# Espressif's QEMU (qemu-system-xtensa), from https://github.com/espressif/qemu/releases;
+# the hashes are the ones the release publishes for each asset.
+ARG QEMU_RELEASE=esp-develop-9.2.2-20261109
+ARG QEMU_VERSION=esp_develop_9.2.2_20261109
+ARG QEMU_SHA256_AMD64=fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815
+ARG QEMU_SHA256_ARM64=dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281
+# What qemu-system-xtensa links against, from Debian 12.
+ARG QEMU_RUNTIME="libgcrypt20 libpixman-1-0 libsdl2-2.0-0 libslirp0 zlib1g"
+
+# ======== shared with lab/Dockerfile.esp32 (verbatim, checked by lab/src/dockerfile.test.ts)
+ARG ARDUINO_CLI_VERSION=1.5.1
+# From https://github.com/arduino/arduino-cli/releases/download/v1.5.1/1.5.1-checksums.txt
+ARG ARDUINO_CLI_SHA256_AMD64=28a8e119c498a25607821c36cb2dc49e8463941b261a0d99091baa7bc692dd2b
+ARG ARDUINO_CLI_SHA256_ARM64=1e69e077479f300614d4551334e0a33f08ee40b04315d83b8e7e0e94f0d0ee62
+# Library index names at exact versions. NewPing is left out: its licence
+# grants use "as-is" but not redistribution, so a maker installs it
+# (`arduino-cli lib install NewPing@1.9.7`).
+ARG ARDUINO_LIBRARIES="Adafruit SSD1306@2.5.17|Adafruit GFX Library@1.13.0|Adafruit BusIO@1.17.4|MPU6050@1.4.5|ESP32Servo@3.2.1|SCServo@1.0.2"
+
+# ---- the companion bundle (lab/dist/companion.mjs)
+FROM node:22-bookworm-slim AS bundle
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY . .
+RUN npm run lab:build && test -f lab/dist/companion.mjs
+
+# ---- ws and node-pty for the runtime, node-pty compiled for this platform
+FROM node:22-bookworm-slim AS native
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/vizio
+RUN echo '{"name":"vizio-lab-companion","private":true,"type":"module"}' > package.json \
+ && npm install --omit=dev --no-audit --no-fund node-pty@1.1.0 ws@8.22.2 \
+ && node -e "require('node-pty'); require('ws')"
+
+# ---- the toolchain a sketch builds with: gcc 12 and g++ from Debian. (The
+# prototype generator, ctags, is a builtin tool arduino-cli downloads on its
+# first build, for amd64 and arm64 alike; the warm build below bakes it in.)
+FROM debian:bookworm-slim AS toolchain
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential curl ca-certificates python3 \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---- arduino-cli, the platform and the libraries under /opt/arduino, with a warm build cache
+FROM toolchain AS arduino
+ARG TARGETARCH
+ARG ARDUINO_CLI_VERSION
+ARG ARDUINO_CLI_SHA256_AMD64
+ARG ARDUINO_CLI_SHA256_ARM64
+ARG ARDUINO_LIBRARIES
+WORKDIR /tmp/cli
+# The tarball's hash is pinned here and must also be the one the release's
+# checksums file publishes.
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) file="arduino-cli_${ARDUINO_CLI_VERSION}_Linux_64bit.tar.gz"; sum="$ARDUINO_CLI_SHA256_AMD64" ;; \
+      arm64) file="arduino-cli_${ARDUINO_CLI_VERSION}_Linux_ARM64.tar.gz"; sum="$ARDUINO_CLI_SHA256_ARM64" ;; \
+      *) echo "no arduino-cli for $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    base="https://github.com/arduino/arduino-cli/releases/download/v${ARDUINO_CLI_VERSION}"; \
+    curl -fsSL -o "$file" "$base/$file"; \
+    curl -fsSL -o sums.txt "$base/${ARDUINO_CLI_VERSION}-checksums.txt"; \
+    grep -qx "$sum  $file" sums.txt; \
+    echo "$sum  $file" | sha256sum -c -; \
+    tar -xzf "$file" -C /usr/local/bin arduino-cli; \
+    arduino-cli version
+# The libraries are installed with /opt/arduino as the sketchbook (so they land
+# in /opt/arduino/libraries) and found at run time as built-in libraries. The
+# platform lives in the user directory /opt/arduino/user, where arduino-cli
+# looks for hardware/<vendor>/<arch>; a maker's own `arduino-cli lib install`
+# goes to /opt/arduino/user/libraries.
+ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
+    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache \
+    ARDUINO_UPDATER_ENABLE_NOTIFICATION=false
+RUN set -eu; \
+    export ARDUINO_DIRECTORIES_USER=/opt/arduino; \
+    arduino-cli lib update-index; \
+    IFS='|'; for lib in $ARDUINO_LIBRARIES; do arduino-cli lib install --no-deps "$lib"; done; unset IFS; \
+    arduino-cli lib list
+# The platform ships without its test (lab/esp32/test runs in the test stage from its own copy).
+COPY lab/esp32 /opt/arduino/user/hardware/vizio/esp32
+RUN rm -rf /opt/arduino/user/hardware/vizio/esp32/test
+ENV ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries
+# A warm cache: the core compiled for both boards, and every library compiled
+# against the core with an empty sketchbook (which proves the built-in path).
+RUN set -eu; \
+    mkdir -p /tmp/warm/warm /tmp/libcheck/libcheck; \
+    printf 'void setup() { pinMode(LED_BUILTIN, OUTPUT); }\nvoid loop() { digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN)); delay(500); }\n' > /tmp/warm/warm/warm.ino; \
+    printf '%s\n' '#include <Wire.h>' '#include <Adafruit_GFX.h>' '#include <Adafruit_SSD1306.h>' '#include <MPU6050.h>' '#include <ESP32Servo.h>' '#include <SCServo.h>' \
+      'Adafruit_SSD1306 oled(128, 64, &Wire, -1); MPU6050 imu; SMS_STS sts; Servo s;' \
+      'void setup() { Wire.begin(); imu.initialize(); oled.begin(SSD1306_SWITCHCAPVCC, 0x3C); s.attach(18); Serial1.begin(1000000); sts.pSerial = &Serial1; }' \
+      'void loop() { s.write(90); sts.WritePosEx(1, 2048, 1500, 50); }' > /tmp/libcheck/libcheck/libcheck.ino; \
+    for fqbn in vizio:esp32:devkitc vizio:esp32:s3devkitc1; do \
+      arduino-cli compile --fqbn "$fqbn" /tmp/warm/warm; \
+      arduino-cli compile --fqbn "$fqbn" /tmp/libcheck/libcheck; \
+    done; \
+    rm -rf /opt/arduino/data/staging /opt/arduino/cache/sketches /tmp/warm /tmp/libcheck /root/.cache /tmp/arduino; \
+    du -sh /opt/arduino/*
+
+# ---- the gate: lab/esp32/test/run.sh against the baked arduino-cli, offline
+FROM toolchain AS test
+COPY --from=arduino /usr/local/bin/arduino-cli /usr/local/bin/arduino-cli
+COPY --from=arduino /opt/arduino /opt/arduino
+COPY lab/esp32 /src/lab/esp32
+# The fake board bridge the test runs programs against is the Python package's test helper.
+COPY lab/py /src/lab/py
+ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
+    ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries \
+    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache \
+    ARDUINO_UPDATER_ENABLE_NOTIFICATION=false
+# The test installs and downloads nothing when the baked pieces satisfy it, so a
+# missing piece fails here rather than on a maker's machine.
+RUN bash /src/lab/esp32/test/run.sh && touch /esp32-passed
+
+# ======== end of the shared stages
+
+# ---- Espressif's QEMU under /opt/qemu: the binary (stripped) and the esp32 and esp32s3 ROMs
+FROM debian:bookworm-slim AS qemu
+ARG TARGETARCH
+ARG QEMU_RELEASE
+ARG QEMU_VERSION
+ARG QEMU_SHA256_AMD64
+ARG QEMU_SHA256_ARM64
+ARG QEMU_RUNTIME
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates xz-utils binutils $QEMU_RUNTIME \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /tmp/qemu
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) host=x86_64; sum="$QEMU_SHA256_AMD64" ;; \
+      arm64) host=aarch64; sum="$QEMU_SHA256_ARM64" ;; \
+      *) echo "no Espressif QEMU for $TARGETARCH" >&2; exit 1 ;; \
+    esac; \
+    file="qemu-xtensa-softmmu-${QEMU_VERSION}-${host}-linux-gnu.tar.xz"; \
+    curl -fsSL -o "$file" "https://github.com/espressif/qemu/releases/download/${QEMU_RELEASE}/$file"; \
+    echo "$sum  $file" | sha256sum -c -; \
+    tar -xJf "$file" -C /opt; \
+    rm -rf /opt/qemu/include /opt/qemu/lib "$file"; \
+    find /opt/qemu/share/qemu -type f ! -name 'esp32-*' ! -name 'esp32s3*' -delete; \
+    strip /opt/qemu/bin/qemu-system-xtensa; \
+    if ldd /opt/qemu/bin/qemu-system-xtensa | grep 'not found'; then exit 1; fi; \
+    /opt/qemu/bin/qemu-system-xtensa --version; \
+    /opt/qemu/bin/qemu-system-xtensa -machine help | grep -E '^esp32 |^esp32s3 '; \
+    ls -la /opt/qemu/share/qemu; du -sh /opt/qemu
+
+# ---- Espressif's arduino-esp32 core beside Vizio's native one in /opt/arduino, with a warm build cache
+FROM arduino AS espcore
+ARG ARDUINO_ESP32_CORE
+ARG ESP32_INDEX_URL
+ARG ESP32_INDEX_SHA256
+ARG ESP32_TOOLS
+WORKDIR /tmp/esp
+# The release's index, checked against its pinned hash, trimmed to this core
+# version and the tools above, is the board manager index arduino-cli installs
+# from (a file:// URL, kept in the image for `arduino-cli core list`).
+RUN set -eu; \
+    curl -fsSL -o index.json "$ESP32_INDEX_URL"; \
+    echo "$ESP32_INDEX_SHA256  index.json" | sha256sum -c -; \
+    mkdir -p /opt/arduino/esp32-index; \
+    python3 -I -c 'import json, sys; \
+src, out, version, keep = sys.argv[1], sys.argv[2], sys.argv[3], set(sys.argv[4].split()); \
+d = json.load(open(src)); p = d["packages"][0]; assert p["name"] == "esp32"; \
+p["platforms"] = [x for x in p["platforms"] if x["version"] == version]; assert len(p["platforms"]) == 1; \
+deps = p["platforms"][0]["toolsDependencies"] = [t for t in p["platforms"][0]["toolsDependencies"] if t["name"] in keep]; \
+assert {t["name"] for t in deps} == keep, deps; \
+want = {(t["name"], t["version"]) for t in deps}; \
+p["tools"] = [t for t in p["tools"] if (t["name"], t["version"]) in want]; \
+json.dump(d, open(out, "w"), indent=1)' \
+      index.json /opt/arduino/esp32-index/package_esp32_index.json "${ARDUINO_ESP32_CORE##*@}" "$ESP32_TOOLS"; \
+    rm index.json
+ENV ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=file:///opt/arduino/esp32-index/package_esp32_index.json
+# The installed platform.txt finds each tool by its runtime.tools path.
+RUN set -eu; \
+    arduino-cli core update-index; \
+    arduino-cli core install "$ARDUINO_ESP32_CORE"; \
+    arduino-cli core list; \
+    rm -rf /opt/arduino/data/staging
+# What no esp32 or esp32s3 build reads: the toolchain's picolibc (ESP-IDF 5.5
+# links newlib) and its ESP32-S2 libraries, and the platform's Windows tools.
+# The warm builds below prove both boards still build: blink, with Serial, for
+# the DevKitC and the S3, in DIO flash mode as `vizio firmware build` makes them.
+RUN set -eu; \
+    cd /opt/arduino/data/packages/esp32; \
+    rm -rf tools/esp-x32/*/picolibc tools/esp-x32/*/xtensa-esp-elf/lib/esp32s2 tools/esp-x32/*/lib/gcc/xtensa-esp-elf/*/esp32s2; \
+    rm -f hardware/esp32/*/tools/*.exe; \
+    mkdir -p /tmp/warm/warm; \
+    printf 'void setup() { Serial.begin(115200); pinMode(2, OUTPUT); Serial.println("warm"); }\nvoid loop() { digitalWrite(2, !digitalRead(2)); delay(500); }\n' > /tmp/warm/warm/warm.ino; \
+    for fqbn in esp32:esp32:esp32 esp32:esp32:esp32s3; do \
+      arduino-cli compile --fqbn "$fqbn" --board-options FlashMode=dio --build-path /tmp/warm/out /tmp/warm/warm; \
+      test -s /tmp/warm/out/warm.ino.merged.bin; \
+      rm -rf /tmp/warm/out; \
+    done; \
+    rm -rf /opt/arduino/cache/sketches /tmp/warm /root/.cache /tmp/arduino; \
+    du -sh /opt/arduino/* /opt/arduino/data/packages/esp32/tools/*
+
+# ---- the firmware gate: `vizio firmware build` of a serial-print sketch with
+# the baked core (offline), then `vizio firmware run` boots it in QEMU headless
+# until its line appears; the S3 builds and boots too
+FROM toolchain AS firmware-test
+ARG QEMU_RUNTIME
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends $QEMU_RUNTIME \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=espcore /usr/local/bin/arduino-cli /usr/local/bin/arduino-cli
+COPY --from=espcore /opt/arduino /opt/arduino
+COPY --from=qemu /opt/qemu /opt/qemu
+RUN ln -s /opt/qemu/bin/qemu-system-xtensa /usr/local/bin/qemu-system-xtensa
+COPY lab/bin/vizio /usr/local/bin/vizio
+ENV ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
+    ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries \
+    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache \
+    ARDUINO_UPDATER_ENABLE_NOTIFICATION=false \
+    ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=file:///opt/arduino/esp32-index/package_esp32_index.json \
+    VIZIO_LAB_FAMILY=esp32
+# QEMU's stdio stops on an end of input, so its input is a FIFO held open (a
+# terminal, as in a session, never ends).
+RUN set -eu; \
+    mkdir -p /tmp/fw/hello; \
+    printf '%s\n' 'void setup() { Serial.begin(115200); }' \
+      'void loop() { Serial.printf("hello from %s at %lu ms\n", ESP.getChipModel(), millis()); delay(500); }' > /tmp/fw/hello/hello.ino; \
+    mkfifo /tmp/fw/in; exec 3<>/tmp/fw/in; \
+    boot() { \
+      : > /tmp/fw/run.log; \
+      VIZIO_BOARD="$1" timeout 60 vizio firmware run /tmp/fw/hello > /tmp/fw/run.log 2>&1 < /tmp/fw/in & \
+      pid=$!; \
+      for i in $(seq 120); do grep -q "hello from $2" /tmp/fw/run.log && break; sleep 0.5; done; \
+      kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; \
+      grep -m1 "hello from $2" /tmp/fw/run.log || { cat /tmp/fw/run.log; exit 1; }; \
+    }; \
+    boot esp32-devkitc ESP32-D0WD; \
+    boot esp32-s3-devkitc-1 ESP32-S3; \
+    rm -rf /tmp/fw; \
+    touch /firmware-passed
+
+# ---- the image: lab/Dockerfile.esp32's, with the real core and QEMU
+FROM debian:bookworm-slim
+ARG QEMU_RUNTIME
+COPY --from=native /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential python3 bash nano vim-tiny less procps ca-certificates $QEMU_RUNTIME \
+ && rm -rf /var/lib/apt/lists/*
+# The shell's user, `maker` (uid 1000), with the prompt's host from the session (VIZIO_HOST).
+RUN printf '%s\n' '' '# Vizio Lab: the board' "PS1='\\[\\e[01;32m\\]\\u@\${VIZIO_HOST:-\\h}\\[\\e[00m\\]:\\[\\e[01;34m\\]\\w \\\$\\[\\e[00m\\] '" >> /etc/skel/.bashrc \
+ && useradd --create-home --uid 1000 --shell /bin/bash --groups dialout maker \
+ && mkdir -p /run/vizio
+COPY --from=espcore /usr/local/bin/arduino-cli /usr/local/bin/arduino-cli
+COPY --from=espcore /opt/arduino /opt/arduino
+COPY --from=qemu /opt/qemu /opt/qemu
+# The build cache is shared and the maker's builds add to it; the cores and the
+# libraries stay read-only. A maker's own `arduino-cli lib install` goes to
+# /opt/arduino/user/libraries.
+RUN ln -s /opt/qemu/bin/qemu-system-xtensa /usr/local/bin/qemu-system-xtensa \
+ && mkdir -p /opt/arduino/user/libraries \
+ && chown -R maker:maker /opt/arduino/cache /opt/arduino/user/libraries \
+ && printf '%s\n' \
+      'export ARDUINO_DIRECTORIES_DATA=/opt/arduino/data' \
+      'export ARDUINO_DIRECTORIES_USER=/opt/arduino/user' \
+      'export ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries' \
+      'export ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache' \
+      'export ARDUINO_UPDATER_ENABLE_NOTIFICATION=false' \
+      'export ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=file:///opt/arduino/esp32-index/package_esp32_index.json' \
+      'export ARDUINO_DIRECTORIES_DOWNLOADS="$HOME/.arduino15/staging"' > /etc/profile.d/arduino.sh
+COPY lab/bin/hostname /usr/local/bin/hostname
+COPY lab/bin/vizio /usr/local/bin/vizio
+COPY --from=native /opt/vizio/node_modules /opt/vizio/node_modules
+COPY --from=native /opt/vizio/package.json /opt/vizio/package.json
+COPY --from=bundle /src/lab/dist/companion.mjs /opt/vizio/companion.mjs
+COPY lab/bin/vizio-tty /opt/vizio/bin/vizio-tty
+COPY --from=test /esp32-passed /opt/vizio/.esp32-passed
+COPY --from=firmware-test /firmware-passed /opt/vizio/.firmware-passed
+# Licence notices for everything the image bundles (lab/README.md, Licences).
+COPY THIRD_PARTY_NOTICES.md LICENSE /usr/share/doc/vizio-lab/
+ARG VIZIO_LAB_VERSION=dev
+ENV VIZIO_LAB_VERSION=$VIZIO_LAB_VERSION \
+    VIZIO_TTY_HELPER=/opt/vizio/bin/vizio-tty \
+    VIZIO_RUN_DIR=/run/vizio \
+    VIZIO_LAB_FAMILY=esp32 \
+    VIZIO_LAB_FIRMWARE=1 \
+    ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
+    ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
+    ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries \
+    ARDUINO_BUILD_CACHE_PATH=/opt/arduino/cache \
+    ARDUINO_UPDATER_ENABLE_NOTIFICATION=false \
+    ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=file:///opt/arduino/esp32-index/package_esp32_index.json
+EXPOSE 7340
+CMD ["node", "/opt/vizio/companion.mjs"]

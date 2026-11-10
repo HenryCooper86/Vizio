@@ -25,6 +25,8 @@ const server = await startServer({
   version,
   arch,
   family,
+  // The vizio-lab-esp32-qemu image: real firmware under QEMU beside the native core.
+  firmware: family === "esp32" && env.VIZIO_LAB_FIRMWARE === "1",
   origins: allowedOrigins(env.VIZIO_LAB_ORIGINS),
   system: realSystem({ runDir, ttyHelper, log, spawnPty }),
 });

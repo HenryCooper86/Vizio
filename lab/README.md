@@ -190,15 +190,16 @@ npm run lab:test    # builds the image (running lab/py's pytest inside), starts 
 `lab/publish.sh` builds amd64 and arm64 and pushes each family's image, tagged
 `<package.json version>` and `:latest`: `ghcr.io/henrycooper86/vizio-lab`
 (Linux boards, `lab/Dockerfile`), `vizio-lab-avr` (`lab/Dockerfile.avr`),
-`vizio-lab-esp32` (`lab/Dockerfile.esp32`) and `vizio-lab-pico`
-(`lab/Dockerfile.pico`). With no arguments it publishes all four;
+`vizio-lab-esp32` (`lab/Dockerfile.esp32`), `vizio-lab-esp32-qemu`
+(`lab/Dockerfile.esp32-qemu`) and `vizio-lab-pico` (`lab/Dockerfile.pico`).
+With no arguments it publishes all five;
 `./lab/publish.sh avr esp32` publishes just those. It is the owner's step,
 after `docker login ghcr.io`. The first run makes a buildx builder named
 `vizio-lab` (docker-container driver; the default builder of OrbStack and
 Docker Desktop can't push a two-platform image). The other platform is built
 under emulation, with each image's own tests run inside the build (the Linux
-and Pico images' pytest, the ESP32 image's `lab/esp32/test/run.sh`), so the
-build takes a while; `docker buildx rm vizio-lab` removes the builder.
+and Pico images' pytest, the ESP32 image's `lab/esp32/test/run.sh`, the
+firmware image's QEMU boot of both chips), so the build takes a while; `docker buildx rm vizio-lab` removes the builder.
 
 ## Licences
 
@@ -209,7 +210,8 @@ The image bundles: [ws](https://github.com/websockets/ws) (MIT),
 and others, its own LICENSE), and Debian 12's packages under their own
 licences (`/usr/share/doc/*/copyright` in the image). Vizio's own code is MIT.
 The AVR and ESP32 images carry more (the toolchains and libraries named in
-"Licences of the AVR image" and "Licences of the ESP32 image" below); the
+"Licences of the AVR image", "Licences of the ESP32 image" and "Licences of
+the ESP32 firmware image" below); the
 repository's `THIRD_PARTY_NOTICES.md` lists them all with their sources. Every
 image carries that file and Vizio's `LICENSE` in `/usr/share/doc/vizio-lab/`.
 
@@ -225,6 +227,7 @@ naming the image that does, so the panel can say which one to start.
 | linux | Pi 5, RDK X5/X3/X3 Module/S100 | `ghcr.io/henrycooper86/vizio-lab` | 7340 | `pi@<design>`, `sunrise@ubuntu` |
 | avr | Uno R3, Nano | `ghcr.io/henrycooper86/vizio-lab-avr` | 7341 | `maker@uno`, `maker@nano` in `~/sketch` |
 | esp32 | ESP32 DevKitC, ESP32-S3 | `ghcr.io/henrycooper86/vizio-lab-esp32` | 7342 | `maker@esp32`, `maker@esp32-s3` in `~/sketch` |
+| esp32 + real firmware | ESP32 DevKitC, ESP32-S3 | `ghcr.io/henrycooper86/vizio-lab-esp32-qemu` | 7342 | as esp32, plus `vizio firmware` |
 | pico | Pico 2 | `ghcr.io/henrycooper86/vizio-lab-pico` | 7343 | `maker@pico2` in `~/pico` |
 
 Every microcontroller session is bash in a workspace whose first file is the
@@ -365,6 +368,71 @@ Vizio's catalog talks SPI). A library that writes the GPIO registers itself
 compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
 RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 
+### Real firmware under QEMU (ESP32 and ESP32-S3)
+
+Start: `docker run --rm --init -p 127.0.0.1:7342:7340 ghcr.io/henrycooper86/vizio-lab-esp32-qemu`
+(or `docker compose -f lab/compose.yaml --profile esp32-qemu up --build`, or
+`docker build -f lab/Dockerfile.esp32-qemu -t vizio-lab-esp32-qemu .`). It is
+the ESP32 image above (same family, same port: run one or the other) with two
+things added, so it is much bigger: about 2.1 GB on disk against 760 MB.
+
+- Espressif's [arduino-esp32](https://github.com/espressif/arduino-esp32) core
+  3.3.12 (`esp32:esp32`, ESP-IDF 5.5.5 inside), installed from the index file
+  its release publishes (pinned by sha256) with only what an ESP32 or ESP32-S3
+  build needs: the Xtensa toolchain (GCC 14.2.0, `esp-x32` 2601), esptool
+  5.3.1 and the two chips' ESP-IDF libraries. The RISC-V toolchain, the
+  debuggers, openocd and the other chips' libraries are never downloaded
+  (about 1.2 GB), and the toolchain's unused picolibc and ESP32-S2 parts
+  (half a gigabyte unpacked) are deleted. The core and a
+  blink for both boards are compiled once into the build cache, so a first
+  build takes seconds.
+- Espressif's [QEMU](https://github.com/espressif/qemu) `esp-develop-9.2.2-20261109`
+  (`qemu-system-xtensa`, 18 MB stripped, with the ESP32 and ESP32-S3 ROMs).
+
+The commands:
+
+- `vizio firmware build [SKETCH]` compiles the sketch (default `~/sketch`)
+  with `arduino-cli compile --fqbn esp32:esp32:esp32` (`esp32:esp32:esp32s3`
+  on an ESP32-S3) `--board-options FlashMode=dio --build-path SKETCH/firmware`.
+  The core writes `SKETCH/firmware/<sketch>.ino.merged.bin`: the whole 4 MB
+  flash (bootloader, partition table, boot_app0, your app).
+- `vizio firmware run [SKETCH]` builds when a source is newer than the image
+  (or the board changed), then runs
+
+  ```
+  qemu-system-xtensa -machine esp32 -drive file=SKETCH/firmware/<sketch>.ino.merged.bin,if=mtd,format=raw \
+    -display none -monitor none -chardev stdio,id=c0,signal=on -serial chardev:c0 \
+    -global driver=timer.esp32.timg,property=wdt_disable,value=true
+  ```
+
+  (`esp32s3` for the S3). UART0, which is `Serial`, is the terminal: you see
+  the ROM's boot lines, then your sketch's output, and every key you type
+  reaches `Serial` as it is (QEMU puts the terminal in raw mode, so Enter
+  sends `\r`). **Ctrl-C quits QEMU** ("terminating on signal 2") and the
+  prompt comes back with the terminal as it was. Flash writes (`Preferences`,
+  NVS) go into the image file and last until the next build. Run it from the
+  terminal: QEMU's serial stops at the end of its input, so with input from
+  a file or `/dev/null` it prints nothing.
+- `vizio build` and `vizio run` are the native core's, as in the ESP32 image.
+
+What it is: **real ESP32 firmware**. Your sketch, the Arduino core, FreeRTOS
+and ESP-IDF are compiled for the Xtensa chip and run on QEMU's model of it,
+from the ROM bootloader on, so `Serial`, `millis()`, tasks, `ESP.*` and the
+heap are the firmware's own. The chip model reads `ESP32-D0WDQ6` (QEMU's
+default eFuses) or `ESP32-S3`, there is no PSRAM, as on a DevKitC, and the
+watchdogs are off.
+
+What it isn't: **anything beyond the serial port**. Stock QEMU can't drive or
+read the GPIO (rulings R134 says why), so the diagram's parts are not driven
+and show nothing, `digitalRead` reads 0, and I²C, the ADC and LEDC reach no
+part. There is no Wi-Fi or Bluetooth: QEMU has no radio, and starting it
+(`WiFi.mode`, `WiFi.begin`) aborts the firmware in `esp_phy_enable` ("assert
+failed: ... phy_module_has_clock_bits"), which then reboots, over and over,
+until Ctrl-C. Timing is QEMU's, not the chip's.
+The ESP32-S3 under QEMU is **experimental**: a blink with `Serial` boots and
+prints, but Espressif's S3 machine is younger and covers less. Use the native
+`vizio run` for anything that talks to the diagram (rulings R138).
+
 ### Linux boards: serial devices, cameras, battery
 
 - A serial device on the header UART (the bus servo adapter, an HC-05) is
@@ -420,7 +488,8 @@ npm run lab:test:linux   # lab/Dockerfile → vizio-lab:test, lab/test/lab.test.
 npm run lab:test:pico    # lab/Dockerfile.pico → vizio-lab-pico:test, lab/test/pico.test.ts
 npm run lab:test:avr     # lab/Dockerfile.avr → vizio-lab-avr:test, lab/test/avr.test.ts
 npm run lab:test:esp32   # lab/Dockerfile.esp32 → vizio-lab-esp32:test, lab/test/esp32.test.ts
-npm run lab:test         # all four
+npm run lab:test:esp32-qemu  # lab/Dockerfile.esp32-qemu → vizio-lab-esp32-qemu:test, lab/test/esp32-qemu.test.ts
+npm run lab:test         # all five
 ```
 
 ### Licences of the AVR image
@@ -450,3 +519,23 @@ Adafruit SSD1306 and Adafruit GFX Library (BSD), Adafruit BusIO (MIT), MPU6050
 by Electronic Cats (MIT), ESP32Servo 3.2.1 (LGPL-2.1) and SCServo 1.0.2
 (GPL-3.0); each library's licence file is in `/opt/arduino/libraries`. NewPing
 (not baked in) is left to the maker's own install.
+
+### Licences of the ESP32 firmware image
+
+Everything in the ESP32 image, plus: Espressif's QEMU
+`esp-develop-9.2.2-20261109` (GPL-2.0; source at
+https://github.com/espressif/qemu, that tag), with the ESP32 and ESP32-S3 ROM
+images as Espressif's release ships them; the arduino-esp32 core 3.3.12
+(LGPL-2.1; https://github.com/espressif/arduino-esp32); the ESP-IDF 5.5.5
+libraries it links, as prebuilt by esp32-arduino-lib-builder (`esp32-libs` and
+`esp32s3-libs` 3.3.12; Apache-2.0, with the licences of the components they
+carry; https://github.com/espressif/esp-idf); the xtensa-esp-elf toolchain
+14.2.0_20260121 (GCC and binutils GPL-3.0, with the GCC Runtime Library
+Exception for the code it links into firmware, newlib under its BSD-style
+licences; sources at https://github.com/espressif/crosstool-NG, licence texts in
+the toolchain's `share/licenses`); esptool 5.3.1 (GPL-2.0;
+https://github.com/espressif/esptool); and the tools arduino-cli installs with a
+core: serial-discovery 1.5.2, mdns-discovery 1.1.0, dfu-discovery 0.1.2 and
+serial-monitor 0.15.0 (GPL-3.0; https://github.com/arduino), beside ctags.
+QEMU links Debian 12's libgcrypt20, libpixman-1-0, libsdl2-2.0-0, libslirp0 and
+zlib1g, under their own licences.

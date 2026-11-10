@@ -22,7 +22,10 @@
 // - esp32: `maker@esp32` in ~/sketch, sketch.ino from the pin setup code and
 //   ~/console/console.ino from the console's sketch; arduino-cli builds them
 //   with the native core (lab/esp32) into Linux programs that run on the PTY
-//   and reach the board over the bridge on the Unix socket.
+//   and reach the board over the bridge on the Unix socket. The
+//   vizio-lab-esp32-qemu image (VIZIO_LAB_FIRMWARE, `firmware` below) also
+//   has Espressif's core and QEMU: `vizio firmware run` boots real firmware,
+//   serial only, and the MOTD says what that does and doesn't reach.
 
 import { runChecks } from "../../src/checks";
 import { CodedError } from "../../src/design/errors";
@@ -177,7 +180,12 @@ const PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
  */
 export const plain = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
 
-export function motd(b: Built, setupFile: string | null, busy: string[] = [], extra: { powerSupply?: string | null; consoleFile?: string | null } = {}): string {
+export function motd(
+  b: Built,
+  setupFile: string | null,
+  busy: string[] = [],
+  extra: { powerSupply?: string | null; consoleFile?: string | null; firmware?: boolean } = {},
+): string {
   const name = (dev: unknown) => {
     const n = dev ? b.sim.devices.find((d) => d.device === dev)?.part.name : null;
     return n ? plain(n) : null;
@@ -217,8 +225,15 @@ export function motd(b: Built, setupFile: string | null, busy: string[] = [], ex
           extra.consoleFile ? `; ~/${plain(extra.consoleFile)} is the console's sketch (vizio run console)` : ""
         }.`,
         "vizio build compiles; vizio run builds and runs it with Serial on this terminal (Ctrl-C stops it).",
-        "This is not real ESP32 firmware: the code runs on the computer's CPU, not an ESP32, so timing, memory and speed are the computer's. There is no Wi-Fi or Bluetooth (WiFi.status() is WL_NO_SHIELD), and a driver header such as driver/rmt.h stops the build and says it is not emulated.",
+        `${extra.firmware ? "vizio run is" : "This is"} not real ESP32 firmware: the code runs on the computer's CPU, not an ESP32, so timing, memory and speed are the computer's. There is no Wi-Fi or Bluetooth (WiFi.status() is WL_NO_SHIELD), and a driver header such as driver/rmt.h stops the build and says it is not emulated.`,
       );
+      if (extra.firmware)
+        lines.push(
+          "Real firmware: vizio firmware build compiles the sketch with Espressif's arduino-esp32 core, and vizio firmware run boots it in Espressif's QEMU with Serial on this terminal (Ctrl-C quits QEMU).",
+          `That is serial only: the diagram's parts are not driven and show nothing, and there is no Wi-Fi or Bluetooth (starting the radio aborts the firmware, which reboots).${
+            b.lab.type === "esp32-s3-devkitc-1" ? " The ESP32-S3 under QEMU is experimental." : ""
+          }`,
+        );
       return [...lines, ...end].map((l) => `${l}\r\n`).join("");
     default:
       break;
@@ -256,6 +271,8 @@ export type SessionOptions = {
   n: number;
   /** The board family this companion runs (its image); "linux" when left out. */
   family?: LabFamily;
+  /** The esp32 image has real firmware under QEMU (VIZIO_LAB_FIRMWARE): the MOTD names `vizio firmware`. */
+  firmware?: boolean;
   send: (m: LabOut) => void;
   system: System;
   clock?: Clock;
@@ -454,7 +471,7 @@ export function createSession(opts: SessionOptions) {
 
   const startShell = (b: Built, setupFile: string | null) => {
     if (!home) return;
-    send({ type: "term.out", data: motd(b, setupFile, busy, { powerSupply, consoleFile }) });
+    send({ type: "term.out", data: motd(b, setupFile, busy, { powerSupply, consoleFile, firmware: family === "esp32" && !!opts.firmware }) });
     const env: Record<string, string> = {
       HOME: home.home,
       USER: home.user,

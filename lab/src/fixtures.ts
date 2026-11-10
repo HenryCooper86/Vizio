@@ -177,6 +177,13 @@ export function esp32Imu(): Design {
   return { ...b.design, name: "ESP32 IMU" };
 }
 
+/** An ESP32-S3 DevKitC-1 on its own (the S3's session and MOTD). */
+export function esp32S3Bare(): Design {
+  const b = builder();
+  b.add("esp32-s3-devkitc-1");
+  return { ...b.design, name: "ESP32-S3" };
+}
+
 /** A Pi 5 on a 2S LiPo through an LM2596 (5 V) into its 5V pin, with an HC-05 on UART0 (pins 8/10). */
 export function piBattery(): Design {
   const b = builder();

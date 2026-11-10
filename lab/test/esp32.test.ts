@@ -151,6 +151,10 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
 
     // The ESP32-S3 core builds the blink too.
     await run(c, "arduino-cli compile --fqbn vizio:esp32:s3devkitc1 --output-dir ~/s3out ~/sketch > /dev/null && ls ~/s3out && echo S3-$((40+2))", /sketch\.ino\.elf[\s\S]*S3-42/, 120_000);
+
+    // Real firmware under QEMU is the other image's, and the command says which.
+    await run(c, "vizio firmware run || echo NOFW-$((40+2))", /ghcr\.io\/henrycooper86\/vizio-lab-esp32-qemu[\s\S]*NOFW-42/);
+    await run(c, "vizio help | grep -c 'vizio firmware'; echo HELP-$((40+2))", /[\r\n]0\r?\n[\s\S]*HELP-42/);
     c.ws.close();
   }, 480_000);
 

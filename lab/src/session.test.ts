@@ -7,7 +7,7 @@ import type { AvrWorker } from "./avr/host";
 import type { AvrIn, AvrOut } from "./avr/protocol";
 import type { Bridge, BridgeClient, BridgeReply } from "./bridge";
 import { oneOwnerPerUart, type BatteryFiles, type DevLayer, type UartPort } from "./devNodes";
-import { esp32Imu, picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
+import { esp32Imu, esp32S3Bare, picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
 import { BACKLOG_HIGH, BACKLOG_LOW, LINGER_MS, createSession, type Clock, type Pty, type System } from "./session";
 
 function fakeClock() {
@@ -188,7 +188,14 @@ function fakeSystem(wrap: (d: DevLayer) => DevLayer = (d) => d) {
 }
 
 function harness(
-  opts: { sys?: ReturnType<typeof fakeSystem>; clock?: ReturnType<typeof fakeClock>; n?: number; backlog?: () => number; family?: LabFamily } = {},
+  opts: {
+    sys?: ReturnType<typeof fakeSystem>;
+    clock?: ReturnType<typeof fakeClock>;
+    n?: number;
+    backlog?: () => number;
+    family?: LabFamily;
+    firmware?: boolean;
+  } = {},
 ) {
   const out: LabOut[] = [];
   const clock = opts.clock ?? fakeClock();
@@ -197,6 +204,7 @@ function harness(
   const s = createSession({
     n: opts.n ?? 1,
     family: opts.family,
+    firmware: opts.firmware,
     send: (m) => out.push(m),
     system: sys.system,
     clock,
@@ -544,6 +552,31 @@ describe("session families", () => {
     const motd = h.of("term.out")[0].data;
     expect(motd).toContain("not real ESP32 firmware");
     expect(motd).toContain("console/console.ino");
+  });
+
+  it("ESP32 with real firmware (the esp32-qemu image): the MOTD names vizio firmware and its limits", async () => {
+    const plainMotd = async (firmware: boolean) => {
+      const h = harness({ family: "esp32", firmware });
+      await h.send(design(esp32Imu(), "esp32-devkitc"));
+      return h.of("term.out")[0].data.replace(/\r\n/g, "\n");
+    };
+    const without = await plainMotd(false);
+    expect(without).not.toContain("vizio firmware");
+    expect(without).toContain("This is not real ESP32 firmware");
+    const motd = await plainMotd(true);
+    expect(motd).toContain("vizio run is not real ESP32 firmware");
+    expect(motd).toMatch(/vizio firmware build compiles the sketch with Espressif's arduino-esp32 core, and vizio firmware run boots it in Espressif's QEMU/);
+    expect(motd).toContain("Ctrl-C quits QEMU");
+    expect(motd).toContain("serial only: the diagram's parts are not driven and show nothing");
+    expect(motd).toContain("no Wi-Fi or Bluetooth");
+    expect(motd).not.toContain("experimental"); // the DevKitC; only the S3 is
+    const s3 = harness({ family: "esp32", firmware: true });
+    await s3.send(design(esp32S3Bare(), "esp32-s3-devkitc-1"));
+    expect(s3.of("term.out")[0].data).toContain("The ESP32-S3 under QEMU is experimental.");
+    // Another family ignores it.
+    const pico = harness({ family: "pico", firmware: true });
+    await pico.send(design(picoBench(), "pi-pico-2"));
+    expect(pico.of("term.out")[0].data).not.toContain("vizio firmware");
   });
 
   it("AVR: maker@uno in ~/sketch, sketch.ino and console/console.ino, the worker gets the design and the knobs", async () => {

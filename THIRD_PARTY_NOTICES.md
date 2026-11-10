@@ -293,6 +293,46 @@ ESP32 image (`vizio-lab-esp32`):
 NewPing is not included in either image: its licence grants use but not
 redistribution, so a maker installs it with `arduino-cli lib install`.
 
+## Vizio Lab images: the ESP32 firmware image (QEMU)
+
+Not part of the site. `lab/Dockerfile.esp32-qemu` (`vizio-lab-esp32-qemu`)
+carries everything the ESP32 image above does, and adds the following, each
+under its own licence, at the versions that Dockerfile pins:
+
+- Espressif's QEMU, release `esp-develop-9.2.2-20261109` (QEMU 9.2.2,
+  `qemu-system-xtensa`, stripped; GPL-2.0, with parts under other
+  GPL-compatible licences as QEMU's `LICENSE` file lists): the corresponding
+  source is the tag `esp-develop-9.2.2-20261109` at https://github.com/espressif/qemu.
+  The ESP32 and ESP32-S3 ROM images in `/opt/qemu/share/qemu` are as
+  Espressif's release ships them.
+- arduino-esp32, the `esp32:esp32` core 3.3.12 (LGPL-2.1, with its bundled
+  libraries under their own licences): https://github.com/espressif/arduino-esp32
+- The ESP-IDF 5.5.5 libraries the core links, prebuilt by
+  esp32-arduino-lib-builder as the `esp32-libs` and `esp32s3-libs` 3.3.12
+  tools (Apache-2.0, with the licences of the components they include, such
+  as TinyUSB (MIT) and FreeRTOS (MIT)): https://github.com/espressif/esp-idf,
+  https://github.com/espressif/esp32-arduino-lib-builder
+- The xtensa-esp-elf toolchain 14.2.0_20260121 (`esp-x32` 2601): GCC and
+  binutils (GPL-3.0; the GCC Runtime Library Exception covers the runtime code
+  GCC links into firmware), newlib (BSD-style licences) and their support
+  libraries (GMP, MPFR, MPC: LGPL-3.0; ISL: MIT; zlib, zstd); the licence texts
+  are in the toolchain's `share/licenses` in the image, and the sources are at
+  https://github.com/espressif/crosstool-NG (release esp-14.2.0_20260121)
+- esptool 5.3.1 (GPL-2.0-or-later): https://github.com/espressif/esptool
+- The tools arduino-cli installs beside a core: serial-discovery 1.5.2,
+  mdns-discovery 1.1.0, dfu-discovery 0.1.2 and serial-monitor 0.15.0
+  (GPL-3.0): https://github.com/arduino/serial-discovery,
+  https://github.com/arduino/mdns-discovery,
+  https://github.com/arduino/dfu-discovery, https://github.com/arduino/serial-monitor;
+  and ctags 5.8-arduino11, noticed below
+- From Debian 12, what QEMU links: libgcrypt20 (LGPL-2.1), libpixman-1-0
+  (MIT), libsdl2-2.0-0 (zlib), libslirp0 (BSD-3-Clause) and zlib1g (zlib), with
+  their terms in `/usr/share/doc/<package>/copyright`
+
+The installed core's index (`/opt/arduino/esp32-index/package_esp32_index.json`)
+is the one Espressif publishes with the 3.3.12 release, trimmed to the pieces
+above.
+
 ## Vizio Lab images: the Pico 2 and Linux images
 
 Not part of the site. `lab/Dockerfile.pico` and `lab/Dockerfile` redistribute
@@ -375,7 +415,7 @@ DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS
 ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
 SOFTWARE.
 
-AVR and ESP32 images, one more tool: ctags 5.8-arduino11 (GPL-2.0), the
+AVR, ESP32 and ESP32 firmware images, one more tool: ctags 5.8-arduino11 (GPL-2.0), the
 sketch prototype generator arduino-cli downloads as a builtin tool during the
 warm build and leaves in `/opt/arduino/data/packages/builtin/tools/ctags/5.8-arduino11`
 (with its own licence files): https://github.com/arduino/ctags

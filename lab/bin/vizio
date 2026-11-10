@@ -1,7 +1,8 @@
 #!/bin/bash
 # vizio: the lab's workspace command. One script for every image; the family
 # (VIZIO_LAB_FAMILY: linux, pico, avr, esp32) decides what the verbs do, and
-# other families add theirs to the case below.
+# other families add theirs to the case below. The ESP32 family's `firmware`
+# verbs need QEMU, which only the vizio-lab-esp32-qemu image has.
 
 family="${VIZIO_LAB_FAMILY:-linux}"
 cmd="${1:-help}"
@@ -134,6 +135,22 @@ native ESP32 core, not ESP32 firmware: it reaches the diagram's parts over
 the board bridge. There is no Wi-Fi or Bluetooth, and a driver header such as
 driver/rmt.h stops the build and says it is not emulated.
 EOF3
+  if command -v qemu-system-xtensa >/dev/null 2>&1; then
+    cat <<'EOF4'
+
+Real firmware under QEMU (this image has it):
+
+  vizio firmware build [SKETCH]   compile with Espressif's arduino-esp32 core
+                                  into an ESP32 flash image (SKETCH/firmware)
+  vizio firmware run [SKETCH]     build if the sources changed, then boot the
+                                  image in Espressif's QEMU with Serial on this
+                                  terminal; Ctrl-C quits QEMU
+
+That is real ESP32 firmware, serial only: the diagram's parts are not driven
+and show nothing, and there is no Wi-Fi or Bluetooth (starting the radio
+aborts the firmware, which reboots). The ESP32-S3 under QEMU is experimental.
+EOF4
+  fi
 }
 
 esp32_fqbn() {
@@ -150,13 +167,110 @@ esp32_build() {
   arduino-cli compile --fqbn "$(esp32_fqbn)" --output-dir "$dir/out" "$dir"
 }
 
+# Whether a source in the sketch folder is newer than the built file $2 (the
+# build folders, out and firmware, aren't sources).
+esp32_newer() {
+  local h
+  h="$(realpath "$2")"
+  [ -n "$(cd "$1" && find . \( -path ./out -o -path ./firmware \) -prune -o -type f -newer "$h" -print -quit)" ]
+}
+
 esp32_build_if_stale() {
   local dir="$1" elf
   elf="$(esp32_elf "$dir")"
-  if [ ! -f "$elf" ] || [ -n "$(h="$(realpath "$elf")"; cd "$dir" && find . -path ./out -prune -o -type f -newer "$h" -print -quit)" ]; then
+  if [ ! -f "$elf" ] || esp32_newer "$dir" "$elf"; then
     esp32_build "$dir" || exit 1
   fi
   [ -x "$elf" ] || { echo "vizio: the build made no $elf" >&2; exit 1; }
+}
+
+# ---- esp32, real firmware: Espressif's arduino-esp32 core and Espressif's
+# QEMU (only in the vizio-lab-esp32-qemu image). The core's postobjcopy hook
+# writes <sketch>.ino.merged.bin, the whole flash (bootloader, partition
+# table, boot_app0, the app), padded to the flash size: QEMU boots that.
+
+FIRMWARE_IMAGE=ghcr.io/henrycooper86/vizio-lab-esp32-qemu
+
+fw_fqbn() {
+  case "${VIZIO_BOARD:-}" in
+    esp32-s3-devkitc-1) echo "esp32:esp32:esp32s3" ;;
+    *) echo "esp32:esp32:esp32" ;;
+  esac
+}
+
+fw_machine() {
+  case "${VIZIO_BOARD:-}" in
+    esp32-s3-devkitc-1) echo "esp32s3" ;;
+    *) echo "esp32" ;;
+  esac
+}
+
+fw_image() { echo "$1/firmware/$(basename "$1").ino.merged.bin"; }
+
+fw_note() {
+  [ "$(fw_machine)" = "esp32s3" ] && echo "vizio firmware: the ESP32-S3 under QEMU is experimental." >&2
+  return 0
+}
+
+fw_build() {
+  local dir="$1" fqbn
+  fqbn="$(fw_fqbn)"
+  fw_note
+  # Espressif's QEMU reads the flash as DIO, so the image is built for it. The
+  # whole build lives in SKETCH/firmware (--output-dir would also have the
+  # core export a copy into SKETCH/build).
+  arduino-cli compile --fqbn "$fqbn" --board-options FlashMode=dio --build-path "$dir/firmware" "$dir" || return 1
+  [ -f "$(fw_image "$dir")" ] || { echo "vizio firmware: the build made no $(fw_image "$dir")" >&2; return 1; }
+  echo "$fqbn" > "$dir/firmware/.fqbn"
+  echo "vizio firmware: $(fw_image "$dir")"
+}
+
+fw_build_if_stale() {
+  local dir="$1" img
+  img="$(fw_image "$dir")"
+  if [ ! -f "$img" ] || [ "$(cat "$dir/firmware/.fqbn" 2>/dev/null)" != "$(fw_fqbn)" ] || esp32_newer "$dir" "$img"; then
+    fw_build "$dir" || exit 1
+  else
+    fw_note
+  fi
+}
+
+fw_help() {
+  cat <<'EOF5'
+usage: vizio firmware build [SKETCH]   compile real ESP32 firmware (SKETCH/firmware)
+       vizio firmware run [SKETCH]     build if needed, boot it in QEMU; Ctrl-C quits
+EOF5
+}
+
+fw_run() {
+  local dir="$1" img machine
+  fw_build_if_stale "$dir"
+  img="$(fw_image "$dir")"
+  machine="$(fw_machine)"
+  echo "vizio firmware: booting $(basename "$img") on QEMU's $machine; Serial is this terminal, Ctrl-C quits." >&2
+  # signal=on keeps Ctrl-C a signal, so it quits QEMU and the shell comes back.
+  # The watchdogs are off: QEMU's clock isn't the chip's, and a slow host would
+  # trip them.
+  exec qemu-system-xtensa -machine "$machine" \
+    -drive "file=$img,if=mtd,format=raw" \
+    -display none -monitor none \
+    -chardev stdio,id=c0,signal=on -serial chardev:c0 \
+    -global "driver=timer.$machine.timg,property=wdt_disable,value=true"
+}
+
+esp32_firmware() {
+  if ! command -v qemu-system-xtensa >/dev/null 2>&1; then
+    echo "vizio firmware: real ESP32 firmware under QEMU is in the image $FIRMWARE_IMAGE, not this one (in the repository: docker compose -f lab/compose.yaml --profile esp32-qemu up --build)." >&2
+    exit 2
+  fi
+  local sub="${1:-help}"
+  [ $# -gt 0 ] && shift
+  case "$sub" in
+    build) fw_build "$(avr_dir "${1:-}")" ;;
+    run) fw_run "$(avr_dir "${1:-}")" ;;
+    help|-h|--help) fw_help ;;
+    *) echo "vizio firmware: unknown command '$sub'" >&2; fw_help >&2; exit 2 ;;
+  esac
 }
 
 case "$family" in
@@ -170,6 +284,7 @@ case "$family" in
         dir="$(avr_dir "${1:-}")"
         esp32_build_if_stale "$dir"
         exec "$(esp32_elf "$dir")" ;;
+      firmware) esp32_firmware "$@" ;;
       help|-h|--help) esp32_help ;;
       *) echo "vizio: unknown command '$cmd' (try: vizio help)" >&2; exit 2 ;;
     esac ;;

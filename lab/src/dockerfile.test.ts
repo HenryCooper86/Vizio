@@ -24,7 +24,7 @@ describe("lab/Dockerfile", () => {
   });
 });
 
-const FILES = ["Dockerfile", "Dockerfile.pico", "Dockerfile.avr", "Dockerfile.esp32"];
+const FILES = ["Dockerfile", "Dockerfile.pico", "Dockerfile.avr", "Dockerfile.esp32", "Dockerfile.esp32-qemu"];
 /** The Dockerfile with `\` continuations joined and comments dropped. */
 const instructions = (name: string) =>
   read(`../${name}`)
@@ -91,6 +91,50 @@ describe.each(FILES)("%s pins what it fetches", (name) => {
 describe("lab/Dockerfile.esp32", () => {
   it("leaves the platform's test folder out of the shipped image", () => {
     const text = instructions("Dockerfile.esp32");
+    expect(text).toContain("rm -rf /opt/arduino/user/hardware/vizio/esp32/test");
+  });
+});
+
+describe("lab/Dockerfile.esp32-qemu", () => {
+  const raw = read("../Dockerfile.esp32-qemu");
+  const text = instructions("Dockerfile.esp32-qemu");
+  const arg = (name: string) => raw.match(new RegExp(`^ARG ${name}=(.+)$`, "m"))?.[1];
+
+  it("carries lab/Dockerfile.esp32's stages verbatim", () => {
+    const esp32 = read("../Dockerfile.esp32");
+    const from = esp32.indexOf("ARG ARDUINO_CLI_VERSION=");
+    const to = esp32.indexOf("# ---- the image");
+    expect(from).toBeGreaterThan(0);
+    expect(to).toBeGreaterThan(from);
+    expect(raw).toContain(esp32.slice(from, to));
+  });
+
+  it("pins Espressif's QEMU release and checks each architecture's sha256", () => {
+    const release = arg("QEMU_RELEASE");
+    expect(release).toMatch(/^esp-develop-\d+\.\d+\.\d+-\d{8}$/);
+    expect(arg("QEMU_VERSION")).toBe(release!.replace(/^esp-develop-/, "esp_develop_").replace(/-/g, "_"));
+    for (const a of ["AMD64", "ARM64"]) expect(arg(`QEMU_SHA256_${a}`)).toMatch(/^[0-9a-f]{64}$/);
+    expect(text).toMatch(/curl [^\n]*qemu\/releases\/download\/\$\{QEMU_RELEASE\}[^\n]*sha256sum -c -/);
+  });
+
+  it("installs the core from its release's index, pinned by sha256", () => {
+    const core = arg("ARDUINO_ESP32_CORE");
+    expect(core).toMatch(/^esp32:esp32@\d+\.\d+\.\d+$/);
+    const version = core!.split("@")[1];
+    expect(arg("ESP32_INDEX_URL")).toBe(`https://github.com/espressif/arduino-esp32/releases/download/${version}/package_esp32_index.json`);
+    expect(arg("ESP32_INDEX_SHA256")).toMatch(/^[0-9a-f]{64}$/);
+    expect(text).toMatch(/curl -fsSL -o index\.json "\$ESP32_INDEX_URL"; *echo "\$ESP32_INDEX_SHA256  index\.json" \| sha256sum -c -/);
+    // arduino-cli sees only the trimmed copy, as a local file.
+    expect(text).toContain("ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS=file:///opt/arduino/esp32-index/package_esp32_index.json");
+    expect(text).not.toMatch(/--additional-urls/);
+  });
+
+  it("is the esp32 family with firmware, gated on both images' tests", () => {
+    expect(text).toMatch(/VIZIO_LAB_FAMILY=esp32/);
+    expect(text).toMatch(/VIZIO_LAB_FIRMWARE=1/);
+    expect(text).toMatch(/^EXPOSE 7340$/m);
+    expect(text).toContain("COPY --from=test /esp32-passed");
+    expect(text).toContain("COPY --from=firmware-test /firmware-passed");
     expect(text).toContain("rm -rf /opt/arduino/user/hardware/vizio/esp32/test");
   });
 });

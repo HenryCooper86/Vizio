@@ -2,7 +2,7 @@
 # Build the Vizio Lab images for amd64 and arm64 and push them to GitHub's registry, each as
 # ghcr.io/henrycooper86/<image>:<version> and :latest, the version taken from package.json.
 #
-#   ./lab/publish.sh            # every family: vizio-lab, vizio-lab-avr, vizio-lab-esp32, vizio-lab-pico
+#   ./lab/publish.sh            # every family: vizio-lab, vizio-lab-avr, vizio-lab-esp32, vizio-lab-esp32-qemu, vizio-lab-pico
 #   ./lab/publish.sh avr pico   # only these families
 #
 # The owner's step, like deploying: run it from a clean, committed tree after `docker login ghcr.io`.
@@ -22,7 +22,7 @@ fi
 VERSION=$(node -p "require('./package.json').version")
 BUILDER=vizio-lab
 FAMILIES=("$@")
-[ ${#FAMILIES[@]} -eq 0 ] && FAMILIES=(linux avr esp32 pico)
+[ ${#FAMILIES[@]} -eq 0 ] && FAMILIES=(linux avr esp32 esp32-qemu pico)
 
 if ! docker buildx inspect "$BUILDER" >/dev/null 2>&1; then
   docker buildx create --name "$BUILDER" --driver docker-container
@@ -31,8 +31,8 @@ fi
 for family in "${FAMILIES[@]}"; do
   case "$family" in
     linux) IMAGE=ghcr.io/henrycooper86/vizio-lab; DOCKERFILE=lab/Dockerfile ;;
-    avr | esp32 | pico) IMAGE=ghcr.io/henrycooper86/vizio-lab-$family; DOCKERFILE=lab/Dockerfile.$family ;;
-    *) echo "publish: unknown family '$family' (linux, avr, esp32, pico)" >&2; exit 1 ;;
+    avr | esp32 | esp32-qemu | pico) IMAGE=ghcr.io/henrycooper86/vizio-lab-$family; DOCKERFILE=lab/Dockerfile.$family ;;
+    *) echo "publish: unknown family '$family' (linux, avr, esp32, esp32-qemu, pico)" >&2; exit 1 ;;
   esac
   docker buildx build \
     --builder "$BUILDER" \

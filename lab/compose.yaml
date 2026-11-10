@@ -4,9 +4,11 @@
 #   docker compose -f lab/compose.yaml up --build                 # the Linux boards (Pi 5, RDK)
 #   docker compose -f lab/compose.yaml --profile avr up --build   # Uno, Nano
 #   docker compose -f lab/compose.yaml --profile esp32 up --build # ESP32 DevKitC, ESP32-S3
+#   docker compose -f lab/compose.yaml --profile esp32-qemu up --build # the same, plus real firmware under QEMU
 #   docker compose -f lab/compose.yaml --profile pico up --build  # Pico 2
 #
 # Several profiles can run at once; the Console panel connects to the port of the design's board.
+# esp32 and esp32-qemu are the same family on the same port (7342): run one of them.
 x-lab: &lab
   # A small init as PID 1 reaps what a session's shell leaves behind.
   init: true
@@ -37,6 +39,15 @@ services:
       context: ..
       dockerfile: lab/Dockerfile.esp32
     image: ghcr.io/henrycooper86/vizio-lab-esp32
+    ports:
+      - "127.0.0.1:7342:7340"
+  esp32-qemu:
+    <<: *lab
+    profiles: [esp32-qemu]
+    build:
+      context: ..
+      dockerfile: lab/Dockerfile.esp32-qemu
+    image: ghcr.io/henrycooper86/vizio-lab-esp32-qemu
     ports:
       - "127.0.0.1:7342:7340"
   pico:

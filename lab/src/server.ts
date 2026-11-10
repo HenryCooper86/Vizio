@@ -39,6 +39,8 @@ export type ServerOptions = {
   arch: string;
   /** Which image this companion is: decides the boards it runs. */
   family: LabFamily;
+  /** The esp32 image with real firmware under QEMU (VIZIO_LAB_FIRMWARE). */
+  firmware?: boolean;
   origins: Set<string>;
   system: System;
   clock?: Clock;
@@ -91,6 +93,7 @@ export function startServer(opts: ServerOptions): Promise<{ wss: WebSocketServer
         const s = createSession({
           n,
           family: opts.family,
+          firmware: opts.firmware,
           send,
           system: opts.system,
           clock: opts.clock,
