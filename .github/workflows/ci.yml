@@ -41,11 +41,17 @@ jobs:
       - name: Deploy script tests
         run: python3 ops/test-release.py
 
-  # Vizio Lab: the companion's unit tests, then the image (built natively for
-  # amd64 here, with lab/py's pytest inside the build) driven end to end.
+  # Vizio Lab: the companion's unit tests, then each family's image (built natively for amd64
+  # here, with lab/py's pytest inside the build where the image has one) driven end to end.
+  # One leg per image, so a slow build (the AVR toolchain, the ESP32 core) doesn't hold the rest.
   lab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [linux, pico, avr]
+    name: lab (${{ matrix.family }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -55,6 +61,7 @@ jobs:
       - name: Install
         run: npm ci
       - name: Companion unit tests
+        if: matrix.family == 'linux'
         run: npm run lab:unit
       - name: Image and integration test
-        run: npm run lab:test
+        run: npm run lab:test:${{ matrix.family }}
