@@ -24,7 +24,7 @@ import type { Lang } from "../i18n/lang";
 import { boardsIn, buildBoard, createShell } from "./console";
 import { realMicroPython, realSupported, type Prompt, type RealShell } from "./mpy/client";
 import { connectLab, labSupported, type LabHandle } from "./lab/client";
-import { labRuns, type LabErrorCode } from "./lab/protocol";
+import { labFamilyOf, type LabErrorCode } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
 import type { SceneKnob, SceneValue, Shell, SimBoard, SimVisual } from "./types";
 
@@ -145,7 +145,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   }, [boards, chosen, preferredBoard]);
   const [generation, setGeneration] = useState(0);
   const boardType = boards.find((b) => b.id === boardId)?.type ?? "";
-  const labCapable = labRuns(boardType) && labSupported();
+  // The Linux family only until the panel knows the other families' ports and images (plan task 3.9).
+  const labCapable = labFamilyOf(boardType) === "linux" && labSupported();
 
   // Rebuilt when the design, the warnings, the board or the language change,
   // and on Restart (`generation`). Nothing is built while the panel is hidden:

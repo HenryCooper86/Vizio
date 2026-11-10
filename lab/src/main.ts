@@ -16,12 +16,15 @@ const root = typeof process.getuid === "function" && process.getuid() === 0;
 const runDir = env.VIZIO_RUN_DIR || (root ? "/run/vizio" : `${env.TMPDIR ?? "/tmp"}/vizio-lab-run`);
 const ttyHelper = env.VIZIO_TTY_HELPER || fileURLToPath(new URL("../bin/vizio-tty", import.meta.url));
 const version = env.VIZIO_LAB_VERSION || "dev";
+const FAMILIES = ["linux", "avr", "esp32", "pico"] as const;
+const family = (FAMILIES as readonly string[]).includes(env.VIZIO_LAB_FAMILY ?? "") ? (env.VIZIO_LAB_FAMILY as (typeof FAMILIES)[number]) : "linux";
 
 const server = await startServer({
   host: env.VIZIO_LAB_HOST || "0.0.0.0",
   port,
   version,
   arch,
+  family,
   origins: allowedOrigins(env.VIZIO_LAB_ORIGINS),
   system: realSystem({ runDir, ttyHelper, log, spawnPty }),
 });

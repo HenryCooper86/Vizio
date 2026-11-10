@@ -44,7 +44,7 @@ describe("the WebSocket server", () => {
   });
 
   const start = async () => {
-    const s = await startServer({ host: "127.0.0.1", port: 0, version: "test", arch: "arm64", origins: allowedOrigins(undefined), system: idle });
+    const s = await startServer({ host: "127.0.0.1", port: 0, version: "test", arch: "arm64", family: "linux", origins: allowedOrigins(undefined), system: idle });
     close = s.close;
     return `ws://127.0.0.1:${(s.wss.address() as AddressInfo).port}/`;
   };
@@ -76,7 +76,14 @@ describe("the WebSocket server", () => {
     const url = await start();
     const c = await open(url, "http://127.0.0.1:5173");
     c.ws.send(JSON.stringify({ type: "hello", protocol: LAB_PROTOCOL, app: "test" }));
-    expect(await c.next()).toEqual({ type: "hello", protocol: LAB_PROTOCOL, version: "test", arch: "arm64" });
+    expect(await c.next()).toEqual({
+      type: "hello",
+      protocol: LAB_PROTOCOL,
+      version: "test",
+      arch: "arm64",
+      family: "linux",
+      boards: ["raspberry-pi-5", "rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"],
+    });
     c.ws.close();
   });
 

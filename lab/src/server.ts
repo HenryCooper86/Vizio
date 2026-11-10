@@ -7,7 +7,7 @@
 
 import type { IncomingMessage } from "node:http";
 import { WebSocketServer, type WebSocket } from "ws";
-import { LAB_DESIGN_CAP, LAB_PROTOCOL, type LabIn, type LabOut } from "../../src/sim/lab/protocol";
+import { LAB_DESIGN_CAP, LAB_PROTOCOL, type LabIn, type LabOut, type LabFamily, labBoardsOf } from "../../src/sim/lab/protocol";
 import { createSession, type Clock, type Session, type System } from "./session";
 
 export const DEFAULT_ORIGINS = [
@@ -37,6 +37,8 @@ export type ServerOptions = {
   port: number;
   version: string;
   arch: string;
+  /** Which image this companion is: decides the boards it runs. */
+  family: LabFamily;
   origins: Set<string>;
   system: System;
   clock?: Clock;
@@ -101,7 +103,7 @@ export function startServer(opts: ServerOptions): Promise<{ wss: WebSocketServer
         session = s;
         sessions.add(s);
         opts.system.log(`session ${n} started`);
-        send({ type: "hello", protocol: LAB_PROTOCOL, version: opts.version, arch: opts.arch });
+        send({ type: "hello", protocol: LAB_PROTOCOL, version: opts.version, arch: opts.arch, family: opts.family, boards: labBoardsOf(opts.family) });
         return;
       }
       void session?.receive(text);
