@@ -225,7 +225,7 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
       if (!echo) return {};
       const us = sonar.sd.device!.pulse?.("echo", b.now()) ?? 0;
       echoes.set(sonar.echo, { us, at: b.now() });
-      return { echo: { pin: echo.physical, bcm: echo.bcm, us } };
+      return { echo: { pin: echo.physical, bcm: echo.bcm, gp: echo.gp ?? null, gpio: echo.gpio ?? null, us } };
     },
 
     "gpio.read": (req) => {

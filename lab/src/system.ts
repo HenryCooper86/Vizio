@@ -43,19 +43,26 @@ function openPlain(path: string, extra: number): number {
 }
 
 function readAll(fd: number): string {
-  return readBytes(fd).toString("utf8");
+  return readBytes(fd, HOME_FILE_CAP).toString("utf8");
 }
 
-function readBytes(fd: number): Buffer {
-  const size = fstatSync(fd).size;
-  const buf = Buffer.alloc(size);
+/**
+ * Read a file through its fd, at most `cap + 1` bytes: the size is never
+ * trusted (a file can grow after it was checked), and more than `cap` bytes
+ * arriving is a refusal.
+ */
+export function readBytes(fd: number, cap: number): Buffer {
+  const chunks: Buffer[] = [];
   let got = 0;
-  while (got < size) {
-    const n = readSync(fd, buf, got, size - got, got);
+  while (got <= cap) {
+    const buf = Buffer.alloc(Math.min(64 * 1024, cap + 1 - got));
+    const n = readSync(fd, buf, 0, buf.length, got);
     if (n === 0) break;
+    chunks.push(buf.subarray(0, n));
     got += n;
   }
-  return buf.subarray(0, got);
+  if (got > cap) throw new Error(`the file is over ${cap} bytes`);
+  return Buffer.concat(chunks);
 }
 
 function writeAll(fd: number, content: string, home: UserHome) {
@@ -173,8 +180,13 @@ export function realSystem(opts: SystemOptions): System {
     }
     if (fd !== null)
       try {
-        const now = readAll(fd);
-        if (now === content || wrote.get(path) === now) {
+        let now: string | null;
+        try {
+          now = readAll(fd);
+        } catch {
+          now = null; // grew past the cap since it was opened: the maker's
+        }
+        if (now !== null && (now === content || wrote.get(path) === now)) {
           if (now !== content) writeAll(fd, content, home);
           wrote.set(path, content);
           return name;
@@ -267,7 +279,7 @@ export function realSystem(opts: SystemOptions): System {
           if (!st.isFile()) throw new Error(`${path} is not a plain file`);
           if (st.nlink !== 1) throw new Error(`${path} has other hard links`);
           if (st.size > cap) throw new Error(`${path} is over ${cap} bytes`);
-          return readBytes(fd);
+          return readBytes(fd, cap);
         } finally {
           closeSync(fd);
         }

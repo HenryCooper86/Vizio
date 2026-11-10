@@ -75,7 +75,7 @@ def install(fake: FakeBridge, scenario: str, board: str, stamps: list) -> None:
     def write(req):
         stamps.append((time.monotonic(), req["pin"], req["level"]))
         if scenario == "sonar" and req["pin"] == TRIG and req["level"] == 0:
-            return {"echo": {"pin": 99, "bcm": ECHO, "gpio": ECHO, "us": ECHO_US}}
+            return {"echo": {"pin": None, "bcm": None, "gp": None, "gpio": ECHO, "us": ECHO_US}}
         return {}
 
     def pulse(req):

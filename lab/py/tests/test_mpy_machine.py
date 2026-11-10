@@ -313,3 +313,47 @@ def test_vizio_imu_accel(fake_tcp):
         print(vizio.imu_accel(I2C(0, sda=Pin(4), scl=Pin(5))))
     """, fake_tcp))
     assert out.strip() == "[1.0, 0.0, -1.0]"
+
+
+def test_polling_measures_an_echo_pulse(fake_tcp):
+    # The write that ends Trig answers with the Echo window; reads of that
+    # Echo GP then see 1 for `us` microseconds, so a poll loop can time it.
+    def write(req):
+        if req["pin"] == 16 and req["level"] == 0:
+            return {"echo": {"pin": 22, "bcm": None, "gp": 17, "gpio": None, "us": 3000}}
+
+    fake_tcp.on("gpio.write", write)
+    fake_tcp.on("gpio.read", lambda r: {"level": 0})
+    out = ok(run_mpy("""
+        import time
+        from machine import Pin
+        trig = Pin(16, Pin.OUT)
+        echo = Pin(17, Pin.IN)
+        trig.value(1)
+        trig.value(0)
+        while echo.value() == 0:
+            pass
+        t0 = time.ticks_us()
+        while echo.value() == 1:
+            pass
+        dt = time.ticks_diff(time.ticks_us(), t0)
+        print(dt)
+    """, fake_tcp))
+    dt = int(out.split()[-1])
+    assert 2000 <= dt <= 5000
+    # Spinning on the window does not hit the bridge once per read.
+    assert len(fake_tcp.of("gpio.read")) < 50
+
+
+def test_vizio_rail_and_battery_prefer_the_boards_rails(fake_tcp):
+    fake_tcp.on("power.list", lambda r: {"rails": [
+        {"name": "Motor 5 V", "volts": 5.0, "charge": None, "board": False},
+        {"name": "Spare", "volts": 7.9, "charge": 80, "board": False},
+        {"name": "Buck", "volts": 5.1, "charge": None, "board": True},
+        {"name": "Main", "volts": 7.2, "charge": 60, "board": True},
+    ]})
+    out = ok(run_mpy("""
+        import vizio
+        print(vizio.rail(), vizio.battery(), vizio.rail("motor"))
+    """, fake_tcp))
+    assert out.split() == ["5.1", "(7.2,", "60)", "5.0"]

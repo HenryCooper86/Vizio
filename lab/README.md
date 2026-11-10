@@ -210,7 +210,8 @@ and others, its own LICENSE), and Debian 12's packages under their own
 licences (`/usr/share/doc/*/copyright` in the image). Vizio's own code is MIT.
 The AVR and ESP32 images carry more (the toolchains and libraries named in
 "Licences of the AVR image" and "Licences of the ESP32 image" below); the
-repository's `THIRD_PARTY_NOTICES.md` lists them all with their sources.
+repository's `THIRD_PARTY_NOTICES.md` lists them all with their sources. Every
+image carries that file and Vizio's `LICENSE` in `/usr/share/doc/vizio-lab/`.
 
 ## Boards in the lab: one image per family
 

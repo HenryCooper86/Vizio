@@ -47,9 +47,9 @@ class FakeBridge:
         self.distance_cm = 100
         self.counter = 12
         self.rails = [
-            {"partId": "psu", "name": "12 V Power Supply", "volts": 12, "amps": 0.8, "charge": None},
-            {"partId": "buck", "name": "LM2596", "volts": 5, "amps": 0.6, "charge": None},
-            {"partId": "bat", "name": "2S LiPo", "volts": 7.4, "amps": 0.2, "charge": 50},
+            {"partId": "psu", "name": "12 V Power Supply", "volts": 12, "amps": 0.8, "charge": None, "board": False},
+            {"partId": "buck", "name": "LM2596", "volts": 5, "amps": 0.6, "charge": None, "board": True},
+            {"partId": "bat", "name": "2S LiPo", "volts": 7.4, "amps": 0.2, "charge": 50, "board": False},
         ]
         self.lock = threading.Lock()
         self.conns: list[socket.socket] = []

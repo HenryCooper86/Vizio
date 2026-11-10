@@ -97,3 +97,45 @@ def test_a_dropped_connection_reconnects_once(vb, fake_tcp):
     vb.gpio_write(1, 0)
     assert fake_tcp.connections == 2
     assert [r["level"] for r in fake_tcp.of("gpio.write")] == [1, 0]
+
+
+def test_a_connection_dropped_while_idle_is_reopened_before_a_write(vb, fake_tcp):
+    # Covered by test_a_dropped_connection_reconnects_once: no request is sent twice.
+    vb.gpio_write(1, 1)
+    fake_tcp.drop_connections()
+    vb.gpio_write(1, 0)
+    assert [r["level"] for r in fake_tcp.of("gpio.write")] == [1, 0]
+
+
+def test_a_write_cut_off_mid_call_is_not_sent_again(vb, fake_tcp):
+    import socket
+
+    def cut(req):
+        for c in list(fake_tcp.conns):
+            try:
+                c.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # already shut by an earlier cut
+        return {}
+
+    fake_tcp.on("gpio.write", cut)
+    with pytest.raises(OSError):
+        vb.gpio_write(1, 1)
+    assert len(fake_tcp.of("gpio.write")) == 1
+    # A read goes again once: cut the first time, answered the second.
+    seen = []
+
+    def read(req):
+        seen.append(1)
+        if len(seen) == 1:
+            cut(req)
+        return {"level": 1}
+
+    fake_tcp.on("gpio.read", read)
+    assert vb.gpio_read(1) == 1
+    assert len(seen) == 2
+
+
+def test_an_os_error_keeps_the_bridge_message(vb):
+    e = vb._error({"type": "OSError", "errno": 121, "message": "[Errno 121] Remote I/O error"})
+    assert e.args[0] == 121 and "Remote I/O" in str(e.args[1])

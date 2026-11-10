@@ -400,13 +400,22 @@ Reply parseReply(const std::string &raw) {
   return r;
 }
 
+// Ops that only read: safe to send again after a dropped connection. Anything
+// else may already have been delivered, so it fails rather than repeat.
+bool isReadOp(const std::string &op) {
+  static const char *const reads[] = {"hello", "gpio.read", "adc.read", "i2c.scan", "power.list", "avr.status"};
+  for (const char *r : reads)
+    if (op == r) return true;
+  return op.compare(0, 7, "camera.") == 0;
+}
+
 Reply sendLocked(const Request &req) {
   Reply r;
   unsigned long id = ++nextId;
   std::string line = req.line(id), raw;
   bool sent = roundTrip(line, raw);
-  if (!sent && sock >= 0) {
-    // The companion restarted its socket: reconnect once.
+  if (!sent && sock >= 0 && isReadOp(req.op())) {
+    // The companion restarted its socket: reconnect once (reads only).
     drop();
     id = ++nextId;
     line = req.line(id);

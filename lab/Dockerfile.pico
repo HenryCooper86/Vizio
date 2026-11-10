@@ -84,6 +84,8 @@ COPY --from=native /opt/vizio/node_modules /opt/vizio/node_modules
 COPY --from=native /opt/vizio/package.json /opt/vizio/package.json
 COPY --from=bundle /src/lab/dist/companion.mjs /opt/vizio/companion.mjs
 COPY lab/bin/vizio-tty /opt/vizio/bin/vizio-tty
+# Licence notices for everything the image bundles (lab/README.md, Licences).
+COPY THIRD_PARTY_NOTICES.md LICENSE /usr/share/doc/vizio-lab/
 ARG VIZIO_LAB_VERSION=dev
 ENV VIZIO_LAB_VERSION=$VIZIO_LAB_VERSION \
     VIZIO_TTY_HELPER=/opt/vizio/bin/vizio-tty \

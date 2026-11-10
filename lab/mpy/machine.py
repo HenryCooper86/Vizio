@@ -84,6 +84,34 @@ def _pull_name(pull):
     return None
 
 
+# gp -> (start tick, microseconds): the Echo pulse an HC-SR04 answered a Trig
+# pulse with. The model's own read of Echo is always 0, so reads answer from
+# this window (as lab/py/vizio_lab/gpio.py does) and a spin on value() does
+# not hammer the bridge.
+_echo = {}
+# Echo starts a little after the Trig write returns, as a real sensor's does.
+_ECHO_DELAY_US = 200
+
+
+def _write(gp, level):
+    reply = _b.gpio_write(gp, level)
+    echo = reply.get("echo") if reply else None
+    if echo and (echo.get("us") or 0) > 0 and echo.get("gp") is not None:
+        _echo[int(echo["gp"])] = (time.ticks_add(time.ticks_us(), _ECHO_DELAY_US), int(echo["us"]))
+
+
+def _read(gp):
+    win = _echo.get(gp)
+    if win is not None:
+        d = time.ticks_diff(time.ticks_us(), win[0])
+        if d < 0:
+            return 0
+        if d < win[1]:
+            return 1
+        del _echo[gp]
+    return _b.gpio_read(gp)
+
+
 def _gp_of(pin):
     if isinstance(pin, Pin):
         return pin._id
@@ -109,7 +137,7 @@ def _irq_loop():
         _irq_lock.release()
         for it in items:
             try:
-                lvl = _b.gpio_read(it[0]._id)
+                lvl = _read(it[0]._id)
             except Exception:
                 continue
             last = it[3]
@@ -176,7 +204,7 @@ class Pin:
             if s[0] == _IN:
                 _b.gpio_setup(gp, "in", _pull_name(pull))
         elif value is not None and s[0] == _OUT:
-            _b.gpio_write(gp, s[2])
+            _write(gp, s[2])
 
     def value(self, x=None):
         s = _state(self._id)
@@ -184,10 +212,10 @@ class Pin:
         if x is None:
             if s[0] == _OUT:
                 return s[2]
-            return _b.gpio_read(gp)
+            return _read(gp)
         s[2] = 1 if x else 0
         if s[0] == _OUT:
-            _b.gpio_write(gp, s[2])
+            _write(gp, s[2])
         elif s[0] == _OPEN_DRAIN:
             if s[2]:
                 _b.gpio_setup(gp, "in", None)

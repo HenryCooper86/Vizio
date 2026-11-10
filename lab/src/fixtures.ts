@@ -148,6 +148,23 @@ export function esp32Bench(): Design {
   return { ...b.design, name: "ESP32 bench" };
 }
 
+/** An ESP32 DevKitC with an HC-SR04 (Trig GPIO5, Echo GPIO18 through a BSS138). */
+export function esp32Sonar(): Design {
+  const b = builder();
+  const esp = b.add("esp32-devkitc");
+  const sonar = b.add("hc-sr04");
+  const shifter = b.add("level-shifter-bss138");
+  b.wire([sonar, "vcc"], [esp, "5v"]);
+  b.wire([sonar, "gnd"], [esp, "gnd1"]);
+  b.wire([sonar, "trig"], [esp, "gpio5"]);
+  b.wire([sonar, "echo"], [shifter, "hv1"]);
+  b.wire([shifter, "lv1"], [esp, "gpio18"]);
+  b.wire([shifter, "lv"], [esp, "3v3"]);
+  b.wire([shifter, "hv"], [esp, "5v"]);
+  b.wire([shifter, "gnd1"], [esp, "gnd2"]);
+  return { ...b.design, name: "ESP32 sonar" };
+}
+
 /** An ESP32 DevKitC with an MPU-6050 on GPIO21/22 (Wire's default pins). */
 export function esp32Imu(): Design {
   const b = builder();
@@ -180,3 +197,4 @@ export function piBattery(): Design {
 
 export const picoExample = () => built(picoBench(), "pi-pico-2");
 export const esp32Example = () => built(esp32Imu(), "esp32-devkitc");
+export const esp32SonarExample = () => built(esp32Sonar(), "esp32-devkitc");

@@ -110,7 +110,7 @@ avr_build() {
 avr_build_if_stale() {
   local dir="$1" hex
   hex="$(avr_hex "$dir")"
-  if [ ! -f "$hex" ] || [ -n "$(find "$dir" -path "$dir/out" -prune -o -type f -newer "$hex" -print -quit)" ]; then
+  if [ ! -f "$hex" ] || [ -n "$(h="$(realpath "$hex")"; cd "$dir" && find . -path ./out -prune -o -type f -newer "$h" -print -quit)" ]; then
     avr_build "$dir" || exit 1
   fi
   [ -f "$hex" ] || { echo "vizio: the build made no $hex" >&2; exit 1; }
@@ -152,7 +152,7 @@ esp32_build() {
 esp32_build_if_stale() {
   local dir="$1" elf
   elf="$(esp32_elf "$dir")"
-  if [ ! -f "$elf" ] || [ -n "$(find "$dir" -path "$dir/out" -prune -o -type f -newer "$elf" -print -quit)" ]; then
+  if [ ! -f "$elf" ] || [ -n "$(h="$(realpath "$elf")"; cd "$dir" && find . -path ./out -prune -o -type f -newer "$h" -print -quit)" ]; then
     esp32_build "$dir" || exit 1
   fi
   [ -x "$elf" ] || { echo "vizio: the build made no $elf" >&2; exit 1; }

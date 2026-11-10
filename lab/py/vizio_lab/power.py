@@ -19,24 +19,29 @@ class Rail:
     volts: float
     amps: float
     charge: float | None  # percent, batteries only
+    board: bool = False  # on one of the board's own supply pins (VIN, 5V)
 
 
 def rails() -> list[Rail]:
     return [Rail(r.get("partId", ""), r.get("name", ""), float(r["volts"]), float(r.get("amps", 0)),
-                 None if r.get("charge") is None else float(r["charge"]))
+                 None if r.get("charge") is None else float(r["charge"]), bool(r.get("board", False)))
             for r in bridge.call("power.list").get("rails", [])]
 
 
 def supply_rail(rs: list[Rail] | None = None) -> Rail | None:
-    """The rail that feeds a 5 V board: the first one between 4.5 and 5.5 V."""
-    for r in (rails() if rs is None else rs):
+    """The rail that feeds the board: the first one marked `board` that is not a
+    battery. Only when no rail carries the flag, the first one between 4.5 and 5.5 V."""
+    rs = rails() if rs is None else rs
+    if any(r.board for r in rs):
+        return next((r for r in rs if r.board and r.charge is None), None)
+    for r in rs:
         if 4.5 <= r.volts <= 5.5:
             return r
     return None
 
 
 def battery_rail(rs: list[Rail] | None = None) -> Rail | None:
-    for r in (rails() if rs is None else rs):
-        if r.charge is not None:
-            return r
-    return None
+    """The battery on the board's supply pins if there is one, else the first battery."""
+    rs = rails() if rs is None else rs
+    batts = [r for r in rs if r.charge is not None]
+    return next((r for r in batts if r.board), batts[0] if batts else None)

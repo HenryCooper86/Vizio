@@ -292,3 +292,90 @@ ESP32 image (`vizio-lab-esp32`):
 
 NewPing is not included in either image: its licence grants use but not
 redistribution, so a maker installs it with `arduino-cli lib install`.
+
+## Vizio Lab images: the Pico 2 and Linux images
+
+Not part of the site. `lab/Dockerfile.pico` and `lab/Dockerfile` redistribute
+the following; every Vizio Lab image carries this file and Vizio's `LICENSE`
+in `/usr/share/doc/vizio-lab/`.
+
+Pico 2 image (`vizio-lab-pico`):
+
+- MicroPython 1.29.0, the unix port and `mpy-cross`, built from the release
+  tarball with the sha256 `lab/Dockerfile.pico` pins (MIT): https://micropython.org
+- `ssd1306.py` from micropython-lib (MIT), copied from the same tarball's
+  `lib/micropython-lib/micropython/drivers/display/ssd1306`:
+  https://github.com/micropython/micropython-lib
+
+Both are covered by MicroPython's licence:
+
+The MIT License (MIT)
+
+Copyright (c) 2013-2026 Damien P. George and contributors (micropython-lib:
+Copyright (c) 2013-2026 micropython-lib contributors)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Linux image (`vizio-lab`, for the Pi 5 and RDK boards), in addition to what
+`lab/README.md` lists (ws, node-pty, gpiozero, pyserial, Node.js):
+
+- NumPy 2.4.6 (BSD-3-Clause, with the licences of the libraries its wheel
+  bundles in `/usr/local/lib/python3.11/dist-packages/numpy-2.4.6.dist-info/licenses`):
+  https://numpy.org
+- Pillow 13.0.0 (MIT-CMU, with the licences of the libraries its wheel bundles
+  in `/usr/local/lib/python3.11/dist-packages/pillow-13.0.0.dist-info/licenses`):
+  https://python-pillow.org
+
+NumPy: Copyright (c) 2005-2025, NumPy Developers. All rights reserved.
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+(1) redistributions of source code retain the above copyright notice, this
+list of conditions and the following disclaimer; (2) redistributions in binary
+form reproduce the above copyright notice, this list of conditions and the
+following disclaimer in the documentation and/or other materials provided
+with the distribution; (3) neither the name of the NumPy Developers nor the
+names of its contributors may be used to endorse or promote products derived
+from this software without specific prior written permission. THIS SOFTWARE
+IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES
+OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO
+EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT,
+INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES.
+
+Pillow: The Python Imaging Library (PIL) is Copyright (c) 1997-2011 by Secret
+Labs AB and Copyright (c) 1995-2011 by Fredrik Lundh and contributors. Pillow
+is Copyright (c) 2010 by Jeffrey 'Alex' Clark and contributors. Permission to
+use, copy, modify and distribute this software and its documentation for any
+purpose and without fee is hereby granted, provided that the above copyright
+notice appears in all copies, and that both that copyright notice and this
+permission notice appear in supporting documentation, and that the name of
+Secret Labs AB or the author not be used in advertising or publicity pertaining
+to distribution of the software without specific, written prior permission.
+SECRET LABS AB AND THE AUTHOR DISCLAIM ALL WARRANTIES WITH REGARD TO THIS
+SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN
+NO EVENT SHALL SECRET LABS AB OR THE AUTHOR BE LIABLE FOR ANY SPECIAL, INDIRECT
+OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE,
+DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS
+ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS
+SOFTWARE.
+
+AVR and ESP32 images, one more tool: ctags 5.8-arduino11 (GPL-2.0), the
+sketch prototype generator arduino-cli downloads as a builtin tool during the
+warm build and leaves in `/opt/arduino/data/packages/builtin/tools/ctags/5.8-arduino11`
+(with its own licence files): https://github.com/arduino/ctags

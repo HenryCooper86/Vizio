@@ -12,6 +12,7 @@ Pin numbers are GP numbers: every request carries numbering "gp".
 """
 
 import socket
+import select
 import os
 import _thread
 
@@ -77,8 +78,29 @@ def _send_all(s, data):
         data = data[n:]
 
 
+# Ops that only read: safe to send again if the connection drops mid-call.
+# A write that may have been delivered is never re-sent.
+_READ_OPS = ("hello", "gpio.read", "adc.read", "i2c.scan", "power.list", "avr.status")
+
+
+def _is_read(op):
+    return op in _READ_OPS or op.startswith("camera.")
+
+
+def _stale():
+    """True when the peer closed the connection while it sat idle: no reply is
+    pending between calls, so a readable socket is a closed one."""
+    p = select.poll()
+    p.register(_sock, select.POLLIN)
+    return bool(p.poll(0))
+
+
 def _exchange(line):
     global _sock, _buf
+    if _sock is not None and _stale():
+        # Dropped while idle (a design update): nothing was sent on it, so
+        # reconnecting before the send is safe for any op.
+        _drop()
     if _sock is None:
         _sock = _connect()
     _send_all(_sock, line)
@@ -103,7 +125,7 @@ def _error(err):
     if kind == "ValueError":
         return ValueError(msg)
     if kind in ("OSError", "FileNotFoundError"):
-        return OSError(num if isinstance(num, int) else (2 if kind == "FileNotFoundError" else 5))
+        return OSError(num if isinstance(num, int) else (2 if kind == "FileNotFoundError" else 5), msg)
     return RuntimeError(msg)
 
 
@@ -119,8 +141,11 @@ def call(op, **fields):
         try:
             raw = _exchange(line)
         except OSError:
-            # The companion dropped the connection (a design update): once more.
+            # The connection broke mid-call. A read goes again once; a write may
+            # already have been delivered, so it fails (the next call reconnects).
             _drop()
+            if not _is_read(op):
+                raise
             raw = _exchange(line)
         reply = json.loads(raw)
     finally:

@@ -6,7 +6,7 @@
 // VIZIO_LAB_IT is set.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { esp32Bench } from "../src/fixtures";
+import { esp32Bench, esp32Sonar } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
 const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab-esp32:test";
@@ -62,6 +62,28 @@ void loop() {}`;
 
 const RMT = `#include <driver/rmt.h>
 void setup() {}
+void loop() {}`;
+
+// A sonar read by polling digitalRead(), not pulseIn(): the echo window the
+// bridge reports (gpio.write's `echo.gpio`) is what the loops see.
+const SONAR_POLL = `void setup() {
+  Serial.begin(115200);
+  pinMode(5, OUTPUT);
+  pinMode(18, INPUT);
+  digitalWrite(5, LOW);
+  delayMicroseconds(2);
+  digitalWrite(5, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(5, LOW);
+  unsigned long guard = micros();
+  while (digitalRead(18) == LOW && micros() - guard < 50000UL) {}
+  unsigned long t0 = micros();
+  while (digitalRead(18) == HIGH && micros() - t0 < 50000UL) {}
+  Serial.print("polled ");
+  Serial.println((long)(micros() - t0));
+  Serial.flush();
+  exit(0);
+}
 void loop() {}`;
 
 describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
@@ -131,4 +153,16 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
     await run(c, "arduino-cli compile --fqbn vizio:esp32:s3devkitc1 --output-dir ~/s3out ~/sketch > /dev/null && ls ~/s3out && echo S3-$((40+2))", /sketch\.ino\.elf[\s\S]*S3-42/, 120_000);
     c.ws.close();
   }, 480_000);
+
+  it("a sketch that polls the Echo pin measures the sonar's pulse", async () => {
+    const c = await lab.session(esp32Sonar(), "esp32-devkitc");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@esp32:~\/sketch \$ /);
+    await run(c, "mkdir -p ~/poll", /\$ $/);
+    await run(c, heredoc("~/poll/poll.ino", SONAR_POLL), /\$ $/);
+    await run(c, "timeout -s INT 20 vizio run ~/poll", /polled \d+/, 120_000);
+    const us = Number(c.text().match(/polled (\d+)/)![1]);
+    expect(Math.abs(us - 42 * 58)).toBeLessThan(800); // the model's 42 cm, give or take scheduling
+    c.ws.close();
+  }, 240_000);
 });

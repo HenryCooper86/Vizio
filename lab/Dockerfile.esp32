@@ -79,7 +79,9 @@ RUN set -eu; \
     arduino-cli lib update-index; \
     IFS='|'; for lib in $ARDUINO_LIBRARIES; do arduino-cli lib install --no-deps "$lib"; done; unset IFS; \
     arduino-cli lib list
+# The platform ships without its test (lab/esp32/test runs in the test stage from its own copy).
 COPY lab/esp32 /opt/arduino/user/hardware/vizio/esp32
+RUN rm -rf /opt/arduino/user/hardware/vizio/esp32/test
 ENV ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
     ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries
 # A warm cache: the core compiled for both boards, and every library compiled
@@ -145,6 +147,8 @@ COPY --from=native /opt/vizio/package.json /opt/vizio/package.json
 COPY --from=bundle /src/lab/dist/companion.mjs /opt/vizio/companion.mjs
 COPY lab/bin/vizio-tty /opt/vizio/bin/vizio-tty
 COPY --from=test /esp32-passed /opt/vizio/.esp32-passed
+# Licence notices for everything the image bundles (lab/README.md, Licences).
+COPY THIRD_PARTY_NOTICES.md LICENSE /usr/share/doc/vizio-lab/
 ARG VIZIO_LAB_VERSION=dev
 ENV VIZIO_LAB_VERSION=$VIZIO_LAB_VERSION \
     VIZIO_TTY_HELPER=/opt/vizio/bin/vizio-tty \

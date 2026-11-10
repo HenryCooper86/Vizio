@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createBridge, serveBridge, type BridgeReply, type BridgeRequest } from "./bridge";
-import { built, lidarExample, piSonar, x5Example } from "./fixtures";
+import { built, esp32SonarExample, lidarExample, picoExample, piSonar, x5Example } from "./fixtures";
 
 const bridgeOf = (b: ReturnType<typeof built>) => {
   const br = createBridge(b.sim, b.lab);
@@ -107,7 +107,7 @@ describe("bridge over a Pi 5 with an HC-SR04 and an MPU-6050", () => {
     expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toBeUndefined();
     expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 1 })).echo).toBeUndefined();
     // 42 cm, the model's default scene: 42 × 58 µs.
-    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toEqual({ pin: 18, bcm: 24, us: 2436 });
+    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toEqual({ pin: 18, bcm: 24, gp: null, gpio: null, us: 2436 });
     // Idle, the Echo pin reads low.
     expect(ok(call("gpio.read", { pin: 24, numbering: "bcm" })).level).toBe(0);
     // In BOARD numbering too.
@@ -186,5 +186,20 @@ describe("serveBridge", () => {
     await server.close();
     expect(existsSync(path)).toBe(false);
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("the echo reply names the Echo pin in every numbering the board has", () => {
+  const ping = (call: ReturnType<typeof bridgeOf>["call"], pin: number, numbering: string) => {
+    ok(call("gpio.write", { pin, numbering, level: 1 }));
+    return ok(call("gpio.write", { pin, numbering, level: 0 })).echo as Record<string, unknown>;
+  };
+  it("Pico 2: gp 17 and header pin 22, no bcm or gpio", () => {
+    const { call } = bridgeOf(picoExample());
+    expect(ping(call, 16, "gp")).toMatchObject({ pin: 22, bcm: null, gp: 17, gpio: null });
+  });
+  it("ESP32: gpio 18, no header pin", () => {
+    const { call } = bridgeOf(esp32SonarExample());
+    expect(ping(call, 5, "gpio")).toMatchObject({ pin: null, bcm: null, gp: null, gpio: 18 });
   });
 });

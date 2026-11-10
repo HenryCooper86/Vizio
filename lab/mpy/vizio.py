@@ -208,16 +208,25 @@ camera = _Camera()
 
 
 def battery():
-    # (volts, charge %) of the battery the board's power parts list
-    for r in _b.power_list():
-        if r.get("charge") is not None:
+    # (volts, charge %) of the battery the board's power parts list: the one on
+    # the board's own supply pins first
+    batts = [r for r in _b.power_list() if r.get("charge") is not None]
+    for r in batts:
+        if r.get("board"):
             return (r["volts"], r["charge"])
+    if batts:
+        return (batts[0]["volts"], batts[0]["charge"])
     raise OSError("No battery is listed for this board.")
 
 
 def rail(name=None):
-    # the volts of a power part: by (part of) its name, else the first that is not a battery
+    # the volts of a power part: by (part of) its name, else the board's own
+    # supply (a rail marked `board` that is not a battery), else the first that is not a battery
     rails = _b.power_list()
+    if name is None:
+        for r in rails:
+            if r.get("board") and r.get("charge") is None:
+                return r["volts"]
     for r in rails:
         if name is None:
             if r.get("charge") is None:

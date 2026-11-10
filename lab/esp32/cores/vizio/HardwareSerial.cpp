@@ -300,8 +300,16 @@ size_t HardwareSerial::write(const uint8_t *buffer, size_t size) {
     writeAll(1, buffer, size);
     return size;
   }
-  vizio::Reply r = vizio::call(vizio::Request("uart.write").integer("uart", id).bytes("bytes", buffer, size));
-  return vizio::check(r, "uart") ? size : 0;
+  // The bridge takes at most 4096 bytes a write: send them in pieces.
+  const size_t chunk = 4096;
+  size_t done = 0;
+  while (done < size) {
+    size_t n = size - done < chunk ? size - done : chunk;
+    vizio::Reply r = vizio::call(vizio::Request("uart.write").integer("uart", id).bytes("bytes", buffer + done, n));
+    if (!vizio::check(r, "uart")) return done;
+    done += n;
+  }
+  return done;
 }
 
 bool HardwareSerial::setPins(int8_t rxPin, int8_t txPin, int8_t ctsPin, int8_t rtsPin) {

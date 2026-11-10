@@ -36,6 +36,23 @@ def test_power_rails(fake):
     assert power.battery_rail().charge == 50
 
 
+def test_supply_rail_prefers_the_board_flag(fake):
+    rails = [
+        {"partId": "motor", "name": "Motor 5 V", "volts": 5.0, "amps": 1, "charge": None, "board": False},
+        {"partId": "bat", "name": "Spare", "volts": 7.4, "amps": 0, "charge": 40, "board": False},
+        {"partId": "bat2", "name": "Main", "volts": 7.2, "amps": 0, "charge": 60, "board": True},
+        {"partId": "buck", "name": "Buck", "volts": 5.1, "amps": 1, "charge": None, "board": True},
+    ]
+    fake.on("power.list", lambda r: {"rails": rails})
+    assert power.supply_rail().name == "Buck"
+    assert power.battery_rail().name == "Main"
+    # No rail carries the flag: the 4.5-5.5 V rule.
+    for r in rails:
+        r["board"] = False
+    assert power.supply_rail().name == "Motor 5 V"
+    assert power.battery_rail().name == "Spare"
+
+
 # ---- picamera2
 
 def test_picamera2_capture_shapes(fake):

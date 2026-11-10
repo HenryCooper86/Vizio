@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { realSystem } from "./system";
+import { readBytes, realSystem } from "./system";
 
 const hasMkfifo = (() => {
   try {
@@ -142,5 +142,25 @@ describe("the device layer's placeholders and battery files", () => {
     expect([at("voltage_now"), at("capacity"), at("status"), at("type")]).toEqual(["7420000\n", "50\n", "Discharging\n", "Battery\n"]);
     expect(dev.battery!(3, null)).toBe(root);
     expect(() => at("capacity")).toThrow();
+  });
+});
+
+describe("readBytes", () => {
+  it("reads at most cap + 1 bytes and refuses more, whatever the size said", () => {
+    const d = mkdtempSync(join(tmpdir(), "vizio-rb-"));
+    try {
+      const f = join(d, "f");
+      writeFileSync(f, "x".repeat(100));
+      const fd = openSync(f, "r");
+      expect(readBytes(fd, 100).length).toBe(100);
+      expect(() => readBytes(fd, 99)).toThrow(/over 99 bytes/);
+      closeSync(fd);
+      // A source that never ends is stopped at the cap.
+      const zero = openSync("/dev/zero", "r");
+      expect(() => readBytes(zero, 200_000)).toThrow(/over 200000 bytes/);
+      closeSync(zero);
+    } finally {
+      rmSync(d, { recursive: true, force: true });
+    }
   });
 });
