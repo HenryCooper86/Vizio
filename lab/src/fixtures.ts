@@ -40,3 +40,46 @@ export function piSonar(): Design {
   b.wire([imu, "scl"], [pi, "pin5"]); // GPIO3
   return { ...b.design, name: "Sonar test" };
 }
+
+/**
+ * An Uno with an HC-SR04 (Trig D11, Echo D12), a TCRT5000 (AO on A0, DO on
+ * D2) and an MPU-6050 on A4/A5 (SDA/SCL), for the AVR runner.
+ */
+export function unoBench(): Design {
+  const b = builder();
+  const uno = b.add("arduino-uno-r3");
+  const sonar = b.add("hc-sr04");
+  const line = b.add("tcrt5000");
+  const imu = b.add("mpu6050-gy521");
+  b.wire([sonar, "vcc"], [uno, "5v"]);
+  b.wire([sonar, "gnd"], [uno, "gnd1"]);
+  b.wire([sonar, "trig"], [uno, "d11"]);
+  b.wire([sonar, "echo"], [uno, "d12"]);
+  b.wire([line, "vcc"], [uno, "5v"]);
+  b.wire([line, "gnd"], [uno, "gnd2"]);
+  b.wire([line, "ao"], [uno, "a0"]);
+  b.wire([line, "do"], [uno, "d2"]);
+  b.wire([imu, "vcc"], [uno, "5v"]);
+  b.wire([imu, "gnd"], [uno, "gnd3"]);
+  b.wire([imu, "sda"], [uno, "a4"]);
+  b.wire([imu, "scl"], [uno, "a5"]);
+  return { ...b.design, name: "Uno bench" };
+}
+
+/** A Nano with a TCRT5000's AO on A6 (an ADC-only pin) and DO on D4. */
+export function nanoBench(): Design {
+  const b = builder();
+  const nano = b.add("arduino-nano");
+  const line = b.add("tcrt5000");
+  b.wire([line, "vcc"], [nano, "5v"]);
+  b.wire([line, "gnd"], [nano, "gnd1"]);
+  b.wire([line, "ao"], [nano, "a6"]);
+  b.wire([line, "do"], [nano, "d4"]);
+  return { ...b.design, name: "Nano bench" };
+}
+
+/** The design and SimBoard of an Uno or Nano fixture (the AVR boards have no Linux header). */
+export function builtAvr(d: Design, type: "arduino-uno-r3" | "arduino-nano") {
+  const board = boardOf(d, type);
+  return { design: d, board, sim: simModel(d, runChecks(d), board.id) };
+}
