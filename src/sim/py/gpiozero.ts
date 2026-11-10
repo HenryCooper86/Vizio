@@ -4,6 +4,8 @@
 // `board.setup.pins` maps them to board pins. A number nothing is wired to
 // still works: it reads 0 and writes nothing.
 
+import { pyserialModule } from "./serialPort";
+import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
 import { HCSR04, MPU6050, MPU_ADDR, boardPinFor, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
 import {
@@ -14,8 +16,8 @@ import {
 export const GPIOZERO_UNDERSTOOD =
   "Button(n).is_pressed; DigitalInputDevice(n).value; LED(n), DigitalOutputDevice(n), OutputDevice(n) .on() .off() .toggle() .value; " +
   "PWMOutputDevice(n).value; AngularServo(n).angle; Servo(n).value; DistanceSensor(echo=, trigger=).distance; " +
-  "Motor(forward=, backward=, enable=) .forward() .backward() .stop(); time.sleep(); " +
-  "print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons";
+  "Motor(forward=, backward=, enable=) .forward() .backward() .stop(); serial.Serial(port, baudrate) .write() .read() .readline() .in_waiting; time.sleep(); " +
+  "print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
 
 const num = (v: PyValue | undefined, name: string) => asNum(v, name);
 
@@ -362,5 +364,5 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
   }
 
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
-  return { modules: { gpiozero, time, smbus2 }, natives, helperSource };
+  return { modules: { gpiozero, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
 }

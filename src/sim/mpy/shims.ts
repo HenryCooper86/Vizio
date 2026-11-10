@@ -262,6 +262,65 @@ class ADC:
         return int(min(max(v, 0), 3.3) / 3.3 * 65535 + 0.5)
 
 
+class UART:
+    # rp2 quick reference: UART(0) is GP0 (TX) and GP1 (RX), UART(1) is GP4 and GP5. A port reaches the
+    # serial device wired to those pins when the device listens at this baud rate (vizio_board.serial_*).
+    def __init__(self, id, baudrate=9600, bits=8, parity=None, stop=1, *, tx=None, rx=None,
+                 txbuf=None, rxbuf=None, timeout=0, timeout_char=0, invert=0, flow=0, cts=None, rts=None):
+        if id not in (0, 1):
+            raise ValueError("UART(%s) doesn't exist" % (id,))
+        self._id = id
+        self._tx = (0 if id == 0 else 4) if tx is None else _gp_of(tx)
+        self._rx = (1 if id == 0 else 5) if rx is None else _gp_of(rx)
+        self._baud = baudrate
+        self._buf = b""
+
+    def init(self, baudrate=None, *args, **kwargs):
+        if baudrate:
+            self._baud = baudrate
+
+    def deinit(self):
+        pass
+
+    def __repr__(self):
+        return "UART(%d, baudrate=%d, tx=%d, rx=%d)" % (self._id, self._baud, self._tx, self._rx)
+
+    def write(self, buf):
+        data = bytes(buf)
+        _b.serial_write(self._tx, self._baud, [int(x) for x in data])
+        return len(data)
+
+    def _fill(self):
+        got = _b.serial_read(self._rx, self._baud, 256)
+        self._buf += bytes([int(x) for x in got])
+
+    def any(self):
+        self._fill()
+        return len(self._buf)
+
+    def read(self, nbytes=-1):
+        self._fill()
+        if not self._buf:
+            return None
+        if nbytes is None or nbytes < 0:
+            nbytes = len(self._buf)
+        data = self._buf[:nbytes]
+        self._buf = self._buf[nbytes:]
+        return data
+
+    def readline(self):
+        self._fill()
+        i = self._buf.find(b"\\n")
+        if i < 0:
+            return None
+        data = self._buf[:i + 1]
+        self._buf = self._buf[i + 1:]
+        return data
+
+    def flush(self):
+        pass
+
+
 def time_pulse_us(pin, pulse_level, timeout_us=1000000):
     us = _b.pulse_in(_gp_of(pin), pulse_level, timeout_us)
     return int(us) if us > 0 else -2
@@ -274,7 +333,7 @@ export const VIZIO_PY = `# Vizio's helper functions for the wired devices. Real 
 # records through vizio_board.
 import time
 import struct
-from machine import Pin, I2C, time_pulse_us
+from machine import Pin, I2C, UART, time_pulse_us
 
 try:
     import vizio_board as _sim
@@ -367,6 +426,144 @@ def oled_text(i2c, *lines):
     for row, text in enumerate(lines):
         oled.text(text, 0, row * 16)
     oled.show()
+
+
+# ---- serial parts: real code over machine.UART (it runs on a Pico 2 as it is)
+
+def _sts_packet(id, instr, params=b""):
+    # Feetech STS packet: FF FF id len instr params checksum (len = params + 2, checksum = ~sum & 0xFF)
+    body = bytes([id, len(params) + 2, instr]) + bytes(params)
+    return b"\\xff\\xff" + body + bytes([(~sum(body)) & 0xFF])
+
+
+class _BusServo:
+    def __init__(self, id, uart):
+        self.id = id
+        self._uart = uart
+
+    def _ask(self, instr, params=b""):
+        self._uart.write(_sts_packet(self.id, instr, params))
+        time.sleep_ms(2)
+        r = self._uart.read(64)
+        if not r or len(r) < 6 or r[0] != 0xFF or r[1] != 0xFF or r[2] != self.id:
+            raise OSError("no servo answered at ID %d" % self.id)
+        return r
+
+    def ping(self):
+        try:
+            self._ask(0x01)
+            return True
+        except OSError:
+            return False
+
+    def position(self):
+        # READ 2 bytes from 56 (present position, 0-4095 for one turn)
+        r = self._ask(0x02, bytes([56, 2]))
+        return r[5] | (r[6] << 8)
+
+    def degrees(self):
+        return round(self.position() * 360 / 4096, 1)
+
+    def move(self, pos, speed=0, acc=0):
+        # WRITE from 41: acceleration, goal position, goal time (0), goal speed in steps/s (0 = full speed)
+        if pos < 0 or pos > 4095:
+            raise ValueError("a servo position is 0 to 4095")
+        if speed < 0 or speed > 3400:
+            raise ValueError("a servo speed is 0 to 3400 steps per second (0 is full speed)")
+        self._ask(0x03, bytes([41, acc, pos & 0xFF, pos >> 8, 0, 0, speed & 0xFF, speed >> 8]))
+
+
+def bus_servo(id, uart=None):
+    # The Waveshare Bus Servo Adapter (A), jumper on A, talks at 1000000 baud on UART 0 unless told otherwise.
+    return _BusServo(id, uart if uart is not None else UART(0, 1000000))
+
+
+class _Bluetooth:
+    # An HC-05: 9600 baud in data mode; 38400 baud for AT commands while its EN pin is high.
+    def __init__(self):
+        self._uart = None
+        self._pending = b""
+
+    def use(self, uart):
+        self._uart = uart
+
+    def _data(self):
+        if self._uart is None:
+            self._uart = UART(0, 9600)
+        return self._uart
+
+    def send(self, text):
+        self._data().write(text.encode() + b"\\n")
+
+    def lines(self):
+        got = self._data().read()
+        if got:
+            self._pending += got
+        out = []
+        while True:
+            i = self._pending.find(b"\\n")
+            if i < 0:
+                break
+            out.append(self._pending[:i].decode().rstrip("\\r"))
+            self._pending = self._pending[i + 1:]
+        return out
+
+    def at(self, cmd, uart=None):
+        u = uart if uart is not None else UART(0, 38400)
+        u.write(cmd.encode() + b"\\r\\n")
+        time.sleep_ms(2)
+        got = u.read()
+        if not got:
+            raise OSError("The HC-05 did not answer. Raise its EN pin to enter AT mode.")
+        return [l for l in got.decode().replace("\\r", "").split("\\n") if l]
+
+
+bluetooth = _Bluetooth()
+
+
+class _Camera:
+    def capture(self):
+        # In Vizio's console the camera's scene is described by the model (see vizio_board.frame)
+        f = _sim.frame() if _sim is not None else None
+        if f is None:
+            raise OSError("No camera is wired to this board.")
+        at = "" if f[3] < 0 else " at %s cm" % _num(f[3])
+        print("%d\\u00d7%d frame %d: object %d px wide%s, light %s %%" % (f[0], f[1], f[4], f[5], at, _num(f[2])))
+
+
+def _num(x):
+    return str(int(x)) if x == int(x) else str(x)
+
+
+camera = _Camera()
+
+
+def _rails():
+    if _sim is None:
+        return []
+    return [(str(p[0]), str(p[1]), float(p[2]), int(p[3])) for p in _sim.power()]
+
+
+def battery():
+    # (volts, charge %) of the battery the model lists
+    for name, kind, volts, charge in _rails():
+        if charge >= 0:
+            return (volts, charge)
+    raise OSError("No battery is listed for this board.")
+
+
+def rail(name=None):
+    # the volts of a power part: by (part of) its name or type, else the first that is not a battery
+    rails = _rails()
+    for r in rails:
+        if name is None:
+            if r[3] < 0:
+                return r[2]
+        elif name.lower() in r[0].lower() or name.lower() in r[1].lower():
+            return r[2]
+    if name is None and rails:
+        return rails[0][2]
+    raise OSError("No power part is listed for this board." if name is None else 'No power part named "%s" is listed for this board.' % name)
 `;
 
 /**

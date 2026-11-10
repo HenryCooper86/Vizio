@@ -32,6 +32,8 @@ export type ConsoleDevice = (
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
   | { kind: "oled"; name: string }
+  | { kind: "busServo"; name: string; tx: ConsolePin; rx: ConsolePin; baud: number }
+  | { kind: "bluetooth"; name: string; tx: ConsolePin; rx: ConsolePin; baud: number }
   | { kind: "pin"; name: string; pin: ConsolePin; readable: boolean; pull: "up" | null }
   ) & { /** The design part the device comes from; none for a bare pin. */ partId?: string };
 
@@ -47,6 +49,12 @@ export const ECHO_TIMEOUT_US = 30000;
 export const OLED_COLUMNS = 16;
 export const OLED_ROWS = 4;
 export const OLED_ROW_PX = 16;
+/** The bus servo adapter's line speed (the STS3215's 1 Mbit/s bus) and the HC-05's data speed. */
+export const BUS_BAUD = 1_000_000;
+export const BT_BAUD = 9600;
+/** The speed (steps/s) and acceleration the console's `servo` command passes to WritePosEx. */
+export const BUS_SPEED = 1500;
+export const BUS_ACC = 50;
 
 const MOTOR_LETTERS = "abcdefgh";
 
@@ -152,6 +160,20 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: "button", name: next("button", false), pin: pinOf(leg), pressed, pull: pressed === 1 ? "down" : "up" });
         break;
       }
+      case "bus-servo-adapter": {
+        // Named from the board's side: the adapter's TX takes the board's TX. One adapter per console.
+        const tx = take(id, "tx");
+        const rx = take(id, "rx");
+        if (tx && rx && !devices.some((x) => x.kind === "busServo")) devices.push({ kind: "busServo", name: "servo", tx, rx, baud: BUS_BAUD });
+        break;
+      }
+      case "hc05-bluetooth": {
+        // RXD takes the board's TX, TXD gives the board's RX.
+        const tx = take(id, "rxd");
+        const rx = take(id, "txd");
+        if (tx && rx && !devices.some((x) => x.kind === "bluetooth")) devices.push({ kind: "bluetooth", name: "bt", tx, rx, baud: BT_BAUD });
+        break;
+      }
       case "ld19-lidar": {
         const rx = take(id, "tx");
         take(id, "pwm");
@@ -176,6 +198,15 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 
 export const isReadable = (d: ConsoleDevice): boolean =>
   d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
+
+/** The help text: the base list, with a line for each device that has its own command before the device names. */
+export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): string[] {
+  const base = t.help(devices.map((d) => d.name).join(", "));
+  const extra: string[] = [];
+  if (devices.some((d) => d.kind === "busServo")) extra.push(t.helpBusServo);
+  if (devices.some((d) => d.kind === "bluetooth")) extra.push(t.helpBluetooth);
+  return [...base.slice(0, -1), ...extra, base[base.length - 1]];
+}
 
 // ---- C++ text -------------------------------------------------------------
 
@@ -205,6 +236,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   globals: string[];
   setup: string[];
   funcs: string[];
+  loop: string[];
 } {
   const t: SerialMonitorMessages = SERIAL_MONITOR[lang];
   const c = t.comments;
@@ -213,6 +245,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const globals: string[] = [];
   const setup: string[] = [];
   const funcs: string[] = [];
+  const loop: string[] = []; // lines for loop(), after the command reader
   const addInclude = (x: string) => !includes.includes(x) && includes.push(x);
   const kindLine: string[] = []; // `if (n == "x") return k;`
   const readCases: string[] = [];
@@ -356,6 +389,89 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `}`,
           "",
         );
+        break;
+      }
+      case "busServo": {
+        addInclude("<SCServo.h>");
+        globals.push("SMS_STS st;");
+        if (esp) {
+          globals.push("HardwareSerial servoSerial(1);");
+          setup.push(`servoSerial.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, ${d.tx.constName});`);
+        } else {
+          addInclude("<SoftwareSerial.h>");
+          globals.push(`// ${oneLine(c.busServoSlow)}`, `SoftwareSerial servoSerial(${d.rx.constName}, ${d.tx.constName});`);
+          setup.push(`servoSerial.begin(${d.baud});`);
+        }
+        setup.push(`// ${oneLine(c.busServo)}`, "st.pSerial = &servoSerial;");
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  int gap = arg.indexOf(' ');`,
+          `  String idText = gap < 0 ? arg : arg.substring(0, gap);`,
+          `  String posText = gap < 0 ? "" : arg.substring(gap + 1);`,
+          `  posText.trim();`,
+          `  if (!isNumber(idText) || idText.toInt() < 1 || idText.toInt() > 253 || (posText.length() > 0 && (!isNumber(posText) || posText.toInt() < 0 || posText.toInt() > 4095))) {`,
+          `    ${say(() => t.badValue(n, t.hintBusServo))}`,
+          `    return 1;`,
+          `  }`,
+          `  int id = idText.toInt();`,
+          ...(esp
+            ? [
+                `  if (posText.length() == 0) {`,
+                `    int pos = st.ReadPos(id);`,
+                `    if (pos < 0) {`,
+                `      ${say((i) => t.busNoAnswer(n, i), "id")}`,
+                `    } else {`,
+                `      ${say((i, p) => t.busServoAt(n, i, p), "id", "pos")}`,
+                `    }`,
+                `    return 1;`,
+                `  }`,
+                `  int pos = posText.toInt();`,
+                `  if (st.WritePosEx(id, pos, ${BUS_SPEED}, ${BUS_ACC}) != 1) {`,
+                `    ${say((i) => t.busNoAnswer(n, i), "id")}`,
+                `  } else {`,
+                `    ${say((i, p) => t.busServoMoved(n, i, p), "id", "pos")}`,
+                `  }`,
+              ]
+            : [`  ${say(() => t.busServoSlow(n))}`]),
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "bluetooth": {
+        if (esp) {
+          globals.push("HardwareSerial btSerial(2);");
+          setup.push(`btSerial.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, ${d.tx.constName});`);
+        } else {
+          addInclude("<SoftwareSerial.h>");
+          globals.push(`SoftwareSerial btSerial(${d.rx.constName}, ${d.tx.constName});`);
+          setup.push(`btSerial.begin(${d.baud});`);
+        }
+        globals.push('String btLine = "";');
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
+          `  btSerial.println(arg);`,
+          `  ${say((v) => t.btSent(n, v), "arg")}`,
+          `  return 1;`,
+          `}`,
+        );
+        funcs.push(
+          `// ${oneLine(c.btReceive)}`,
+          `void pollBluetooth() {`,
+          `  while (btSerial.available()) {`,
+          `    char ch = btSerial.read();`,
+          `    if (ch == '\\n') {`,
+          `      ${say((v) => t.btReceived(n, v), "btLine")}`,
+          `      btLine = "";`,
+          `    } else if (ch != '\\r') {`,
+          `      btLine += ch;`,
+          `    }`,
+          `  }`,
+          `}`,
+          "",
+        );
+        loop.push("pollBluetooth();");
         break;
       }
       case "pin": {
@@ -526,7 +642,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
     "}",
     "",
     "void printHelp() {",
-    ...t.help(devices.map((d) => d.name).join(", ")).map((l) => `  Serial.println(${lit(l)});`),
+    ...helpLines(t, devices).map((l) => `  Serial.println(${lit(l)});`),
     "}",
     "",
     "String watchName = \"\";",
@@ -590,7 +706,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
     "}",
     "",
   );
-  return { includes, globals, setup, funcs };
+  return { includes, globals, setup, funcs, loop };
 }
 
 /**
@@ -621,7 +737,7 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   let k = 0;
   while (k < headLines.length && headLines[k].startsWith("//")) k++;
   const out: string[] = [...headLines.slice(0, k)];
-  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
+  const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
   if (k > 0 && headLines[k] === "" && incs.length) {
     out.push("", ...incs.map(include));
   } else if (incs.length) out.push(...incs.map(include));
@@ -650,6 +766,7 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
     "    lastWatch = millis();",
     "    readDevice(watchName);",
     "  }",
+    ...body.loop.map((l) => `  ${l}`),
     "}",
   );
   return { code: out.join("\n") + "\n", filename: base.filename };

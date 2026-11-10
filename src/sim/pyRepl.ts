@@ -11,6 +11,7 @@ import { Interp, NONE, PyError, PyRefusal, fn, type Bindings } from "./py/eval";
 import { GPIOZERO_UNDERSTOOD, gpiozeroBindings } from "./py/gpiozero";
 import { HOBOT_UNDERSTOOD, hobotBindings } from "./py/hobot";
 import { MICROPYTHON_UNDERSTOOD, micropythonBindings } from "./py/micropython";
+import { VIZIO_NAMES, vizioModule } from "./py/vizio";
 import type { Shell, SimBoard } from "./types";
 
 const BANNER: Record<"micropython" | "gpiozero" | "hobot", string[]> = {
@@ -43,7 +44,9 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
     code = [...lines, bindings.helperSource.replace(/\n+$/, ""), "", last].join("\n") + "\n";
   }
 
-  const interp = new Interp(bindings.modules);
+  // `vizio.*`: the serial and scene shortcuts, in every dialect. Importable, and there without an import.
+  const vizio = vizioModule(board, m, (line) => interp.print(line));
+  const interp: Interp = new Interp({ ...bindings.modules, vizio });
   const helperNames = Object.keys(bindings.natives);
   const banner = [...BANNER[language], m.simulated];
 
@@ -58,6 +61,7 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
     }
   }
   for (const [name, v] of Object.entries(bindings.natives)) interp.globals.set(name, v);
+  interp.globals.set("vizio", vizio);
   if (setup && !failed) banner.push(m.preRan(codeFilename));
 
   interp.defineBuiltin(
@@ -65,9 +69,10 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
     fn("help", () => {
       interp.print(m.helpIntro);
       interp.print(m.helpUnderstands(understood));
-      const names = interp.globalNames().filter((n) => !helperNames.includes(n));
+      const names = interp.globalNames().filter((n) => !helperNames.includes(n) && n !== "vizio");
       interp.print(names.length ? m.helpNames(names) : m.helpNoNames);
       if (helperNames.length) interp.print(m.helpHelpers(helperNames.map((n) => `${n}()`)));
+      interp.print(m.helpVizio(VIZIO_NAMES));
       return NONE;
     }),
   );

@@ -1,0 +1,186 @@
+// The `vizio` module of the scripted Python consoles: shortcuts for the parts
+// that speak serial or describe a scene. They are what the real code does,
+// shortened (the STS packets, the HC-05's UART text, a camera frame, a
+// battery's volts), worded as simulated by the console's banner. Every figure
+// printed or returned is read from the model: the servo's registers, the
+// camera's `frame()` (the object's width is the scene's own formula, scene.ts),
+// the power device's visual. Nothing here makes up a number.
+//
+//   vizio.bus_servo(id)       .position() 0-4095   .degrees()   .move(pos, speed=0, acc=0)   .ping()
+//   vizio.bluetooth           .send(text)   .lines()   .at("AT+NAME?")
+//   vizio.camera.capture()    prints "640x480 frame 12: object 38 px wide at 100 cm, light 80 %"
+//   vizio.battery()           (volts, charge %)        vizio.rail(name=None)  volts
+
+import type { PyReplMessages } from "../../i18n/pyRepl";
+import { INSTR, STEPS, packet } from "../devices/sts3215";
+import { objectRadius } from "../scene";
+import type { Device, SimBoard, SimDevice } from "../types";
+import { roundTo } from "./common";
+import { NONE, PyError, asInt, asStr, float, fn, instance, int, list, module, parseArgs, str, type PyValue } from "./eval";
+import { Rx, linkOf, openPort, type SerialLink } from "./serialPort";
+
+const BUS_TYPE = "bus-servo-adapter";
+const BLUETOOTH_TYPE = "hc05-bluetooth";
+/** The most steps a second the STS3215 turns at (its spec sheet: 3400). */
+const MAX_SPEED = 3400;
+
+export const VIZIO_NAMES = [
+  "vizio.bus_servo()",
+  "vizio.bluetooth.send()",
+  "vizio.bluetooth.lines()",
+  "vizio.bluetooth.at()",
+  "vizio.camera.capture()",
+  "vizio.battery()",
+  "vizio.rail()",
+];
+
+/** What the shortcuts say they understand, for the refusal line and `help()`. */
+export const VIZIO_UNDERSTOOD =
+  "vizio.bus_servo(id) .position() .degrees() .move() .ping(); vizio.bluetooth .send() .lines() .at(); " +
+  "vizio.camera.capture(); vizio.battery(); vizio.rail()";
+
+const oserror = (msg: string) => new PyError("OSError", msg);
+
+export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: string) => void): PyValue {
+  const first = (type: string): SimDevice | undefined => board.devices.find((d) => d.part.type === type && d.device) ?? board.devices.find((d) => d.part.type === type);
+
+  /** The wired, live serial part of `type`, or the reason it can't be used. */
+  const linkFor = (type: string, none: string): SerialLink => {
+    const sd = first(type);
+    if (!sd) throw oserror(none);
+    if (sd.why?.status === "usb-only") throw oserror(m.busUsbOnly);
+    if (sd.why || !sd.device) throw oserror(m.notLive(sd.part.name));
+    const link = linkOf(sd);
+    if (!link) throw oserror(m.serialNotWired(sd.part.name));
+    return link;
+  };
+
+  // ---- the bus servo: real STS packets through the adapter's serial device
+  const exchange = (link: SerialLink, bytes: number[]): number[] => {
+    const port = openPort(board, link.tx, link.rx, () => link.dev.serial!.baud);
+    port.write(bytes);
+    return port.pull(64);
+  };
+  const busServo = (idv: PyValue | undefined): PyValue => {
+    const id = asInt(idv, "id");
+    if (id < 0 || id > 253) throw new PyError("ValueError", "servo id out of range");
+    const ask = (instr: number, params: number[]): number[] => {
+      const r = exchange(linkFor(BUS_TYPE, m.noAdapter), packet(id, instr, params));
+      // FF FF id len error params... checksum
+      if (r.length < 6 || r[0] !== 0xff || r[1] !== 0xff || r[2] !== id) throw oserror(m.busNoAnswer(String(id)));
+      return r;
+    };
+    const position = (): number => {
+      const r = ask(INSTR.READ, [56, 2]);
+      return r[5] | (r[6] << 8);
+    };
+    return instance("BusServo", {
+      ping: () => {
+        try {
+          ask(INSTR.PING, []);
+          return { k: "bool", v: true };
+        } catch (e) {
+          if (e instanceof PyError && e.pyType === "OSError" && e.message === m.busNoAnswer(String(id))) return { k: "bool", v: false };
+          throw e;
+        }
+      },
+      position: () => int(position()),
+      degrees: () => float(roundTo((position() * 360) / STEPS, 1)),
+      move: (a, k) => {
+        const [posv, speedv, accv] = parseArgs("move", a, k, ["pos", "speed", "acc"], 1);
+        const pos = asInt(posv, "pos");
+        const speed = speedv ? asInt(speedv, "speed") : 0;
+        const acc = accv ? asInt(accv, "acc") : 0;
+        if (pos < 0 || pos >= STEPS) throw new PyError("ValueError", m.busBadPosition);
+        if (speed < 0 || speed > MAX_SPEED) throw new PyError("ValueError", m.busBadSpeed);
+        if (acc < 0 || acc > 254) throw new PyError("ValueError", "acc out of range");
+        // WritePosEx: acceleration (41), goal position (42-43), goal time (44-45), goal speed (46-47)
+        ask(INSTR.WRITE, [41, acc, pos & 0xff, pos >> 8, 0, 0, speed & 0xff, speed >> 8]);
+        return NONE;
+      },
+    });
+  };
+
+  // ---- the HC-05: data mode by default, AT commands while EN is high
+  let btRx: Rx | null = null;
+  let btQueue: string[] = [];
+  let btPartial = "";
+  const text = (bytes: number[]) => String.fromCharCode(...bytes);
+  const btPull = (link: SerialLink) => {
+    // One receive buffer for the module's life; the baud is the module's own right now.
+    btRx ??= new Rx(openPort(board, link.tx, link.rx, () => link.dev.serial!.baud));
+    const got = text(btRx.take(4096));
+    if (!got) return;
+    const parts = (btPartial + got).split("\n");
+    btPartial = parts.pop() ?? "";
+    btQueue.push(...parts.map((l) => l.replace(/\r$/, "")));
+  };
+  const btWrite = (link: SerialLink, s: string) => {
+    openPort(board, link.tx, link.rx, () => link.dev.serial!.baud).write(Array.from(s, (c) => c.charCodeAt(0) & 0xff));
+  };
+  const bluetooth = instance("Bluetooth", {
+    send: (a) => {
+      const link = linkFor(BLUETOOTH_TYPE, m.noBluetooth);
+      btWrite(link, asStr(a[0], "text") + "\n");
+      return NONE;
+    },
+    lines: () => {
+      const link = linkFor(BLUETOOTH_TYPE, m.noBluetooth);
+      btPull(link);
+      const out = btQueue;
+      btQueue = [];
+      return list(out.map(str));
+    },
+    at: (a) => {
+      const link = linkFor(BLUETOOTH_TYPE, m.noBluetooth);
+      btPull(link);
+      const mark = btQueue.length;
+      btWrite(link, asStr(a[0], "cmd") + "\r\n");
+      btPull(link);
+      const reply = btQueue.splice(mark);
+      if (!reply.length) throw oserror(m.btNoAt);
+      return list(reply.map(str));
+    },
+  });
+
+  // ---- the camera: one line about the frame the model describes
+  const camera = instance("Camera", {
+    capture: () => {
+      const cam: Device | undefined = board.devices.find((d) => d.device?.frame)?.device ?? undefined;
+      if (!cam?.frame) throw oserror(m.cameraNone);
+      const f = cam.frame(board.now());
+      const px = Math.round(2 * objectRadius(f) * f.height);
+      print(m.cameraFrame(String(f.width), String(f.height), String(f.counter), String(px), f.distanceCm === null ? null : String(f.distanceCm), String(f.light)));
+      return NONE;
+    },
+  });
+
+  // ---- power: a battery's (volts, charge) and any rail's volts, from the power devices' visuals
+  const powers = () =>
+    board.devices.flatMap((sd) => {
+      const v = sd.device?.visual(board.now());
+      return v && v.kind === "power" ? [{ sd, volts: v.volts, charge: v.charge }] : [];
+    });
+
+  return module("vizio", {
+    bus_servo: fn("bus_servo", (a, k) => busServo(parseArgs("bus_servo", a, k, ["id"], 1)[0])),
+    bluetooth,
+    camera,
+    battery: fn("battery", () => {
+      const b = powers().find((p) => p.charge !== null);
+      if (!b) throw oserror(m.batteryNone);
+      return list([float(b.volts), int(b.charge!)], true);
+    }),
+    rail: fn("rail", (a, k) => {
+      const [namev] = parseArgs("rail", a, k, ["name"]);
+      const name = namev && namev.k !== "none" ? asStr(namev, "name") : "";
+      const all = powers();
+      const want = name.toLowerCase();
+      const hit = name
+        ? all.find((p) => p.sd.part.name.toLowerCase().includes(want) || p.sd.part.type.toLowerCase().includes(want))
+        : (all.find((p) => p.charge === null) ?? all[0]);
+      if (!hit) throw oserror(m.railNone(name));
+      return float(hit.volts);
+    }),
+  });
+}

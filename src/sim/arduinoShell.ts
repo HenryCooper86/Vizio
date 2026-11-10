@@ -10,7 +10,10 @@ import { boardLanguage } from "../export/pinSetupModel";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
 import type { NotSimulated, Shell, SimBoard } from "./types";
+import { INSTR, packet } from "./devices/sts3215";
 import {
+  BUS_ACC,
+  BUS_SPEED,
   ECHO_TIMEOUT_US,
   IMU_ADDRESS,
   OLED_ADDRESS,
@@ -23,6 +26,7 @@ import {
   STEP_LIMIT,
   consoleDevices,
   consoleSketch,
+  helpLines,
   isReadable,
 } from "./arduinoSketch";
 import type { ConsoleDevice } from "./arduinoSketch";
@@ -186,9 +190,38 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         board.i2cDevice(OLED_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${OLED_COLUMNS}}`, "g")) ?? [arg]).slice(0, OLED_ROWS));
         return [t.oledShown(n)];
       }
+      case "busServo": {
+        const [idText = "", posText = ""] = arg.split(/\s+/);
+        const hasPos = posText !== "";
+        if (!isNumber(idText) || toInt(idText) < 1 || toInt(idText) > 253 || (hasPos && (!isNumber(posText) || toInt(posText) < 0 || toInt(posText) > 4095))) return bad(t.hintBusServo);
+        if (!board.board.type.startsWith("esp32")) return [t.busServoSlow(n)];
+        const id = toInt(idText);
+        // The same bytes the SCServo library sends: READ 56 (two bytes) or WritePosEx (acceleration, position, time, speed from 41).
+        const pos = hasPos ? toInt(posText) : 0;
+        const reply = busAsk(d, id, hasPos ? INSTR.WRITE : INSTR.READ, hasPos ? [41, BUS_ACC, pos & 0xff, pos >> 8, 0, 0, BUS_SPEED & 0xff, BUS_SPEED >> 8] : [56, 2]);
+        if (!reply) return [t.busNoAnswer(n, String(id))];
+        return [hasPos ? t.busServoMoved(n, String(id), String(pos)) : t.busServoAt(n, String(id), String(reply[5] | (reply[6] << 8)))];
+      }
+      case "bluetooth": {
+        if (!arg.length) return bad(t.hintText);
+        const dev = board.serialFrom(d.tx.boardPin);
+        const lines = [t.btSent(n, arg)];
+        if (dev?.serial && dev.serial.baud === d.baud) dev.serial.receive(Array.from(arg + "\r\n", (c) => c.charCodeAt(0) & 0xff), board.now());
+        else if (dev?.serial) lines.push(t.btBaud(n, String(dev.serial.baud)));
+        return lines;
+      }
       default:
         return [];
     }
+  };
+
+  /** One exchange with a bus servo: the packet out through the board's TX, the first bytes back on its RX. */
+  const busAsk = (d: Extract<ConsoleDevice, { kind: "busServo" }>, id: number, instr: number, params: number[]): number[] | null => {
+    const out = board.serialFrom(d.tx.boardPin);
+    if (!out?.serial || out.serial.baud !== d.baud) return null;
+    out.serial.receive(packet(id, instr, params), board.now());
+    const back = board.serialInto(d.rx.boardPin)?.serial?.transmit(64, board.now()) ?? [];
+    return back.length >= 6 && back[0] === 0xff && back[1] === 0xff && back[2] === id ? back : null;
   };
 
   const kindOf = (name: string): 0 | 1 | 2 => {
@@ -197,6 +230,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   };
 
   let watch: { name: string; every: number; since: number } | null = null;
+  const hasBluetooth = devices.some((d) => d.kind === "bluetooth");
 
   const run = (input: string): string[] => {
     const text = input.trim();
@@ -204,7 +238,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     const space = text.indexOf(" ");
     const word = space < 0 ? text : text.slice(0, space);
     const rest = space < 0 ? "" : text.slice(space + 1).trim();
-    if (word === "help") return t.help(devices.map((d) => d.name).join(", "));
+    if (word === "help") return helpLines(t, devices);
     if (word === "read") {
       if (!rest) {
         const lines = devices.filter(isReadable).flatMap(readLines);
@@ -243,16 +277,40 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     return [t.unknownCommand(text)];
   };
 
-  const tick = (dtMs: number): string[] => {
-    if (!watch) return [];
-    watch.since += dtMs;
+  // pollBluetooth(): the lines the phone sent, printed as they arrive; bytes the sketch's baud rate can't hear are lost.
+  const btPartial = new Map<string, string>();
+  const pollBluetooth = (): string[] => {
     const out: string[] = [];
-    let guard = 0;
-    while (watch.since >= watch.every && guard++ < 20) {
-      watch.since -= watch.every;
-      out.push(...readLines(byName.get(watch.name)!));
+    for (const d of devices) {
+      if (d.kind !== "bluetooth") continue;
+      const dev = board.serialInto(d.rx.boardPin);
+      const got = dev?.serial?.transmit(256, board.now()) ?? [];
+      if (!dev?.serial || dev.serial.baud !== d.baud) continue;
+      let buf = btPartial.get(d.name) ?? "";
+      for (const b of got) {
+        const c = String.fromCharCode(b);
+        if (c === "\n") {
+          out.push(t.btReceived(d.name, buf));
+          buf = "";
+        } else if (c !== "\r") buf += c;
+      }
+      btPartial.set(d.name, buf);
     }
-    if (watch.since >= watch.every) watch.since = 0;
+    return out;
+  };
+
+  const tick = (dtMs: number): string[] => {
+    const out: string[] = [];
+    if (watch) {
+      watch.since += dtMs;
+      let guard = 0;
+      while (watch.since >= watch.every && guard++ < 20) {
+        watch.since -= watch.every;
+        out.push(...readLines(byName.get(watch.name)!));
+      }
+      if (watch.since >= watch.every) watch.since = 0;
+    }
+    if (hasBluetooth) out.push(...pollBluetooth());
     return out;
   };
 

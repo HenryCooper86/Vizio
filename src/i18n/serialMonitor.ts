@@ -27,6 +27,7 @@ export interface SerialMonitorMessages {
   hintRelay: string;
   hintText: string;
   hintPin: string;
+  hintBusServo: string;
   // Readings.
   distance(name: string, cm: string): string;
   outOfRange(name: string): string;
@@ -38,6 +39,10 @@ export interface SerialMonitorMessages {
   lidar(name: string, count: string, a0: string, a1: string, d0: string, d1: string): string;
   lidarNone(name: string): string;
   pinValue(name: string, value: string): string;
+  /** A bus servo's position, read back. */
+  busServoAt(name: string, id: string, pos: string): string;
+  /** A line the Bluetooth module received from the phone. */
+  btReceived(name: string, text: string): string;
   // Confirmations.
   servo(name: string, deg: string): string;
   motorForward(name: string, pct: string): string;
@@ -51,6 +56,11 @@ export interface SerialMonitorMessages {
   relayOn(name: string): string;
   relayOff(name: string): string;
   oledShown(name: string): string;
+  busServoMoved(name: string, id: string, pos: string): string;
+  busNoAnswer(name: string, id: string): string;
+  /** SoftwareSerial (Uno, Nano) cannot reach the bus servo's baud rate. */
+  busServoSlow(name: string): string;
+  btSent(name: string, text: string): string;
   watching(name: string, ms: string): string;
   watchStopped: string;
   watchNone: string;
@@ -63,6 +73,11 @@ export interface SerialMonitorMessages {
   whyNoModel: string;
   whyUnpowered: string;
   whyUsbOnly: string;
+  /** The module is not listening at the sketch's baud rate (it is in AT mode). */
+  btBaud(name: string, baud: string): string;
+  /** Extra help lines for the devices that need them. */
+  helpBusServo: string;
+  helpBluetooth: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -74,6 +89,9 @@ export interface SerialMonitorMessages {
     imuWake: string;
     esp32Servo: string;
     oledRows: string;
+    busServo: string;
+    busServoSlow: string;
+    btReceive: string;
   };
 }
 
@@ -102,6 +120,7 @@ const en: SerialMonitorMessages = {
   hintRelay: "say on or off",
   hintText: "give some text to show",
   hintPin: "give 0 or 1",
+  hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
   distance: (name, cm) => `${name}: ${cm} cm`,
   outOfRange: (name) => `${name}: out of range`,
   buttonPressed: (name) => `${name}: pressed`,
@@ -113,6 +132,8 @@ const en: SerialMonitorMessages = {
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} points, ${a0}-${a1} deg, ${d0}-${d1} mm`,
   lidarNone: (name) => `${name}: no data`,
   pinValue: (name, v) => `${name}: ${v}`,
+  busServoAt: (name, id, pos) => `${name}: ID ${id} is at ${pos}`,
+  btReceived: (name, text) => `${name}: received "${text}"`,
   servo: (name, deg) => `${name}: ${deg} deg`,
   motorForward: (name, pct) => `${name}: forward ${pct}%`,
   motorReverse: (name, pct) => `${name}: reverse ${pct}%`,
@@ -124,6 +145,10 @@ const en: SerialMonitorMessages = {
   relayOn: (name) => `${name}: on`,
   relayOff: (name) => `${name}: off`,
   oledShown: (name) => `${name}: shown`,
+  busServoMoved: (name, id, pos) => `${name}: ID ${id} to ${pos}`,
+  busNoAnswer: (name, id) => `${name}: no servo answered at ID ${id}`,
+  busServoSlow: (name) => `${name}: SoftwareSerial cannot run at 1000000 baud; use a board with a spare hardware serial port`,
+  btSent: (name, text) => `${name}: sent "${text}"`,
   watching: (name, ms) => `watching ${name} every ${ms} ms`,
   watchStopped: "stopped watching",
   watchNone: "not watching anything",
@@ -133,6 +158,9 @@ const en: SerialMonitorMessages = {
   whyNoModel: "no simulation for this part yet",
   whyUnpowered: "it has no power",
   whyUsbOnly: "its jumper is on B, so only a computer's USB reaches it",
+  btBaud: (name, baud) => `\u2139 note: ${name} is not listening at 9600 baud (it talks at ${baud}, which is AT mode while EN is high)`,
+  helpBusServo: "  servo <id> <pos>  turn a bus servo to 0-4095 (servo <id> reads where it is)",
+  helpBluetooth: "  bt <text>         send a line through the Bluetooth module; lines from the phone print as they arrive",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -143,6 +171,9 @@ const en: SerialMonitorMessages = {
     imuWake: "wake the MPU-6050 from sleep",
     esp32Servo: "ESP32Servo by Kevin Harrington: install it from the Library Manager",
     oledRows: "16 characters a row, 4 rows, 16 pixels apart",
+    busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
+    busServoSlow: "SoftwareSerial cannot reach 1000000 baud: use a board with a spare hardware serial port",
+    btReceive: "lines the phone sends arrive here, one per line",
   },
 };
 
@@ -171,6 +202,7 @@ const zh: SerialMonitorMessages = {
   hintRelay: "请输入 on 或 off",
   hintText: "请给出要显示的文字",
   hintPin: "请给出 0 或 1",
+  hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
   distance: (name, cm) => `${name}: ${cm} 厘米`,
   outOfRange: (name) => `${name}: 超出范围`,
   buttonPressed: (name) => `${name}: 按下`,
@@ -182,6 +214,8 @@ const zh: SerialMonitorMessages = {
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} 个点，${a0}-${a1} 度，${d0}-${d1} 毫米`,
   lidarNone: (name) => `${name}: 没有数据`,
   pinValue: (name, v) => `${name}: ${v}`,
+  busServoAt: (name, id, pos) => `${name}: ID ${id} 在 ${pos}`,
+  btReceived: (name, text) => `${name}: 收到“${text}”`,
   servo: (name, deg) => `${name}: ${deg} 度`,
   motorForward: (name, pct) => `${name}: 正转 ${pct}%`,
   motorReverse: (name, pct) => `${name}: 反转 ${pct}%`,
@@ -193,6 +227,10 @@ const zh: SerialMonitorMessages = {
   relayOn: (name) => `${name}: 吸合`,
   relayOff: (name) => `${name}: 未吸合`,
   oledShown: (name) => `${name}: 已显示`,
+  busServoMoved: (name, id, pos) => `${name}: ID ${id} 转到 ${pos}`,
+  busNoAnswer: (name, id) => `${name}：ID ${id} 没有舵机应答`,
+  busServoSlow: (name) => `${name}：SoftwareSerial 跑不到 1000000 波特率；请用有空闲硬件串口的主板`,
+  btSent: (name, text) => `${name}: 已发送“${text}”`,
   watching: (name, ms) => `正在监视 ${name}，每 ${ms} 毫秒一次`,
   watchStopped: "已停止监视",
   watchNone: "没有在监视任何设备",
@@ -202,6 +240,9 @@ const zh: SerialMonitorMessages = {
   whyNoModel: "这个零件还没有模拟",
   whyUnpowered: "它没有供电",
   whyUsbOnly: "它的跳线帽在 B，只有电脑的 USB 能控制它",
+  btBaud: (name, baud) => `\u2139 注意：${name} 没有在 9600 波特率监听（它现在是 ${baud}，EN 为高电平时就是 AT 模式）`,
+  helpBusServo: "  servo <id> <pos>  把总线舵机转到 0-4095（servo <id> 读取当前位置）",
+  helpBluetooth: "  bt <text>         通过蓝牙模块发送一行；手机发来的行会在到达时打印",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",
@@ -212,6 +253,9 @@ const zh: SerialMonitorMessages = {
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
     esp32Servo: "ESP32Servo（作者 Kevin Harrington）：请在库管理器中安装",
     oledRows: "每行 16 个字符，共 4 行，行距 16 像素",
+    busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",
+    busServoSlow: "SoftwareSerial 跑不到 1000000 波特率：请用有空闲硬件串口的主板",
+    btReceive: "手机发来的内容会到这里，每行一条",
   },
 };
 

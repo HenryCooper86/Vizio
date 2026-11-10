@@ -20,6 +20,10 @@ export const test = base.extend({
     };
     watch(page);
     page.context().on("page", watch);
+    // No Vizio Lab runs on the test machine, and a refused socket is a console error. Close the lab
+    // ports as a companion that isn't there would; a test that mocks a companion registers its own
+    // route afterwards, and the later route wins.
+    await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:734\d\//, (ws) => void ws.close());
     await use(page);
     expect(problems, "page errors, console errors or failed requests").toEqual([]);
   },

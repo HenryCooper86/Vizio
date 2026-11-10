@@ -7,6 +7,8 @@ import type { Level, SimBoard } from "../types";
 import {
   HCSR04, LD19, MPU6050, MPU_ADDR, OLED, boardPinFor, int16s, roundTo, setupPinOf, wiredOfType,
 } from "./common";
+import { uartClass } from "./serialPort";
+import { VIZIO_UNDERSTOOD } from "./vizio";
 import {
   NONE, PyError, asByteList, asInt, asNum, asStr, bytes, cls, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type PyValue,
@@ -22,9 +24,9 @@ type PinState = { mode: number; pull: number | null; latch: Level };
 
 export const MICROPYTHON_UNDERSTOOD =
   "Pin(n, mode, pull) .value() .on() .off() .toggle(); PWM(pin) .freq() .duty_u16() .duty_ns(); " +
-  "I2C(id, sda=, scl=) .scan() .readfrom_mem() .writeto() .writeto_mem(); machine.time_pulse_us(); " +
+  "I2C(id, sda=, scl=) .scan() .readfrom_mem() .writeto() .writeto_mem(); UART(id, baudrate, tx=, rx=) .write() .read() .readline() .any(); machine.time_pulse_us(); " +
   "time.sleep() .sleep_ms() .sleep_us() .ticks_ms(); bytes(), len(), round(), print(), help(), dir(); " +
-  "names, numbers, text, True, False, None, lists, + - * / // %, comparisons";
+  "names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
 
 const eio = () => new PyError("OSError", "[Errno 5] EIO");
 const enodev = () => new PyError("OSError", "[Errno 19] ENODEV");
@@ -218,7 +220,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
     // MicroPython answers -2 when no pulse starts before the timeout.
     return int(us > 0 ? us : -2);
   });
-  const machine = module("machine", { Pin, PWM, I2C, time_pulse_us: timePulseUs });
+  const UART = uartClass(board, (v, what) => pinOf(v, what).boardPin, (n) => boardPinFor(board, n));
+  const machine = module("machine", { Pin, PWM, I2C, UART, time_pulse_us: timePulseUs });
 
   const time = module("time", {
     sleep: fn("sleep", (a) => (sleepMs(asNum(a[0], "sleep") * 1000), NONE)),

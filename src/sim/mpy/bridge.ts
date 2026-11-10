@@ -6,6 +6,7 @@
 // Plain TypeScript over a `SimBoard`: no DOM, so it runs in the worker and
 // in node tests.
 
+import { objectRadius } from "../scene";
 import type { SimBoard } from "../types";
 
 export type BridgeOptions = {
@@ -118,6 +119,37 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
       const recs = dev?.uart?.records(Math.max(0, asNumber(n) | 0), board.now()) ?? [];
       activity();
       return recs.map((r) => [r.angle, r.distanceMm, r.intensity]);
+    },
+    /**
+     * Bytes the board's TX (`tx` GP) sends to the serial device wired there, when the device listens at `baud`
+     * (the bus servo adapter at 1 000 000, the HC-05 at its data or AT baud). Bytes at another baud are lost.
+     */
+    serial_write(tx: number, baud: number, bytes: unknown) {
+      const bp = boardPin(tx);
+      const dev = bp ? board.serialFrom(bp) : null;
+      if (dev?.serial && dev.serial.baud === asNumber(baud)) dev.serial.receive(byteList(bytes), board.now());
+      activity();
+    },
+    /** Up to `max` bytes the serial device wired to the board's RX (`rx` GP) has sent, when `baud` is the one it talks at. */
+    serial_read(rx: number, baud: number, max: number): number[] {
+      const bp = boardPin(rx);
+      const dev = bp ? board.serialInto(bp) : null;
+      const bytes = dev?.serial && dev.serial.baud === asNumber(baud) ? dev.serial.transmit(Math.max(0, asNumber(max) | 0), board.now()) : [];
+      activity();
+      return bytes;
+    },
+    /** The first camera's frame as [width, height, light %, distance cm or -1, counter, object width in pixels], or null. */
+    frame(): number[] | null {
+      const f = board.devices.find((d) => d.device?.frame)?.device?.frame?.(board.now());
+      if (!f) return null;
+      return [f.width, f.height, f.light, f.distanceCm ?? -1, f.counter, Math.round(2 * objectRadius(f) * f.height)];
+    },
+    /** The listed power parts as [name, part type, volts, charge % or -1 when it is not a battery]. */
+    power(): (string | number)[][] {
+      return board.devices.flatMap((sd) => {
+        const v = sd.device?.visual(board.now());
+        return v && v.kind === "power" ? [[sd.part.name, sd.part.type, v.volts, v.charge ?? -1]] : [];
+      });
     },
     /** Text on the display at `addr` (the SSD1306): Vizio's text path, as the scripted shells use. */
     oled_text(addr: number, lines: unknown) {

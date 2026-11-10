@@ -8,6 +8,7 @@ import { readyParts } from "../checks/ready";
 import { parseDesign } from "../design/schema";
 import { EXAMPLE_TEXT } from "../i18n/examples";
 import { getPart } from "../parts/catalog";
+import { boardsIn, simModel } from "../sim/model";
 import { partBox } from "../ui/layout";
 import { EXAMPLES, type ExampleId } from "./index";
 
@@ -41,6 +42,22 @@ describe("the example projects", () => {
         expect(warnings.map((w) => `${w.rule}: ${w.what}`)).toEqual([]);
         const ready = readyParts(d, warnings);
         expect(d.parts.filter((p) => !ready.has(p.id)).map((p) => p.name)).toEqual([]);
+      });
+
+      it("is simulated in the console: no part lacks a model or sits on a USB-only jumper, and every ready part has a device", () => {
+        const d = ex.build("en");
+        const warnings = runChecks(d);
+        const ready = readyParts(d, warnings);
+        const boards = boardsIn(d);
+        expect(boards.length).toBeGreaterThan(0);
+        for (const board of boards) {
+          const m = simModel(d, warnings, board.id);
+          for (const sd of m.devices) {
+            expect([sd.part.name, sd.why?.status ?? null]).not.toEqual([sd.part.name, "no-model"]);
+            expect([sd.part.name, sd.why?.status ?? null]).not.toEqual([sd.part.name, "usb-only"]);
+            if (ready.has(sd.part.id)) expect([sd.part.name, sd.device === null]).toEqual([sd.part.name, false]);
+          }
+        }
       });
 
       it("uses fresh ids on every build and round-trips through parseDesign", () => {
