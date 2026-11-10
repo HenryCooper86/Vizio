@@ -29,7 +29,7 @@ class FakeBridge:
         # Short path: macOS limits a Unix socket path to about 100 bytes.
         self.dir = tempfile.mkdtemp(prefix="vz", dir="/tmp")
         self.path = os.path.join(self.dir, "b.sock")
-        self.requests: list[dict] = []
+        self._requests: list[dict] = []
         self.handlers: dict = {}
         self.levels: dict[tuple, int] = {}   # (numbering, pin) -> level to read
         self.pulls: dict[int, str | None] = {}
@@ -43,14 +43,42 @@ class FakeBridge:
         self._srv.bind(self.path)
         self._srv.listen(8)
         self._alive = True
-        threading.Thread(target=self._accept, daemon=True).start()
+        self._thread = threading.Thread(target=self._accept, daemon=True)
+        self._thread.start()
 
     def on(self, op, fn):
         self.handlers[op] = fn
 
-    def of(self, op):
+    @property
+    def requests(self) -> list[dict]:
+        # Read under the server thread's lock: the lock is the memory barrier
+        # that makes its appends visible here. Without it the list can read
+        # empty right after a reply arrived, seen under QEMU user emulation
+        # (the amd64 half of the published image, built on an arm64 Mac).
         with self.lock:
-            return [r for r in self.requests if r["op"] == op]
+            return list(self._requests)
+
+    def of(self, op):
+        return [r for r in self.requests if r["op"] == op]
+
+    def close(self):
+        """Stop serving: wake the accept thread and wait for it.
+
+        Closing the listening socket alone leaves the thread blocked in
+        accept() on the old file. Under QEMU user emulation (the amd64 half
+        of the published image, built on an arm64 Mac) the next fork
+        interrupts that accept and QEMU restarts it by fd number, which the
+        next test's server has reused, so the stale thread stole the
+        subprocess's connection and answered it from the wrong fixture.
+        """
+        self._alive = False
+        try:
+            self._srv.shutdown(socket.SHUT_RDWR)  # makes accept() return
+        except OSError:
+            pass
+        self._srv.close()
+        self._thread.join(5)
+        self.drop_connections()
 
     def drop_connections(self):
         for c in self.conns:
@@ -68,6 +96,9 @@ class FakeBridge:
                 c, _ = self._srv.accept()
             except OSError:
                 return
+            if not self._alive:
+                c.close()
+                return
             self.connections += 1
             self.conns.append(c)
             threading.Thread(target=self._serve, args=(c,), daemon=True).start()
@@ -79,7 +110,7 @@ class FakeBridge:
                 req = json.loads(line)
                 rid = req.pop("id")
                 with self.lock:
-                    self.requests.append(req)
+                    self._requests.append(req)
                 try:
                     fields = self._handle(req)
                     reply = {"id": rid, "ok": True, **fields}
@@ -127,9 +158,7 @@ def fake(monkeypatch):
     monkeypatch.setenv("VIZIO_BOARD_SOCK", f.path)
     bridge.close()
     yield f
-    f._alive = False
-    f.drop_connections()
-    f._srv.close()
+    f.close()
     bridge.close()
     shutil.rmtree(f.dir, ignore_errors=True)
 
