@@ -10,7 +10,8 @@ import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
-import { LAB_IMAGE_BY_FAMILY, LAB_PORT_BY_FAMILY, type LabErrorCode, type LabFamily } from "./lab/protocol";
+import { labPort } from "./lab/client";
+import { LAB_IMAGE_BY_FAMILY, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
 import { useMedia } from "../ui/useMedia";
@@ -20,8 +21,8 @@ import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 // xterm.js and its stylesheet: fetched only once a companion has answered.
 const LabTerminal = lazy(() => import("./lab/Terminal"));
 
-/** What the status block shows to start a family's Lab: its published image, bound to this computer only (the container listens on 7340 inside; the host port is the family's). */
-export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${LAB_PORT_BY_FAMILY[family]}:7340 ${LAB_IMAGE_BY_FAMILY[family]}`;
+/** What the status block shows to start a family's Lab: its published image, bound to this computer only (the container listens on 7340 inside; the host port is the family's, or the page's `?lab=PORT`). */
+export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${labPort(family)}:7340 ${LAB_IMAGE_BY_FAMILY[family]}`;
 
 /** Below this width the board and parts column stacks above the shell and folds. */
 const STACK = "(max-width: 639px)";
@@ -165,7 +166,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           <button type="button" aria-pressed={!c.lab.enabled} onClick={() => c.setLabEnabled(false)}>{m.lab.scripted}</button>
         </div>
       )}
-      {c.realCapable && (
+      {c.realCapable && c.mode !== "lab" && (
         <div className="console-mode" role="group" aria-label={m.modeLabel}>
           <button type="button" aria-pressed={c.mode === "real"} onClick={() => c.setMode("real")}>{m.real}</button>
           <button type="button" aria-pressed={c.mode === "scripted"} onClick={() => c.setMode("scripted")}>{m.scripted}</button>

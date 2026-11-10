@@ -102,6 +102,8 @@ export function BottomPanel(p: Props) {
       /* remembering the tab is a convenience only */
     }
   };
+  /** The tab holding the roving tab stop while focus is in the tablist; null when it follows the selected tab. */
+  const [focusTab, setFocusTab] = useState<Tab | null>(null);
   const select = (t: Tab) => {
     setChosen(t);
     setCollapsed(false);
@@ -184,8 +186,10 @@ export function BottomPanel(p: Props) {
       /* capture already gone */
     }
   };
+  // Manual activation: the arrow keys, Home and End move focus (and the roving tab stop) only;
+  // Enter, Space or a click selects, so arrowing past Console never opens it or starts a connection.
   const onTabKey = (e: KeyboardEvent) => {
-    const i = tabs.findIndex((t) => t.id === tab);
+    const i = Math.max(0, tabs.findIndex((t) => t.id === (focusTab ?? tab)));
     let n = i;
     if (e.key === "ArrowRight") n = (i + 1) % tabs.length;
     else if (e.key === "ArrowLeft") n = (i + tabs.length - 1) % tabs.length;
@@ -193,7 +197,7 @@ export function BottomPanel(p: Props) {
     else if (e.key === "End") n = tabs.length - 1;
     else return;
     e.preventDefault();
-    select(tabs[n].id);
+    setFocusTab(tabs[n].id);
     document.getElementById(`${id}-tab-${tabs[n].id}`)?.focus();
   };
 
@@ -251,7 +255,9 @@ export function BottomPanel(p: Props) {
               data-tour={TOUR_TABS[t.id]}
               aria-selected={tab === t.id}
               aria-controls={tab === t.id || t.id === "console" ? `${id}-panel-${t.id}` : undefined}
-              tabIndex={tab === t.id ? 0 : -1}
+              tabIndex={(focusTab ?? tab) === t.id ? 0 : -1}
+              onFocus={() => setFocusTab(t.id)}
+              onBlur={() => setFocusTab(null)}
               onClick={() => select(t.id)}
             >
               {t.label(ui)}

@@ -9,8 +9,8 @@
 //
 // Battery curves, piecewise linear in charge: empty, nominal at 50 %, full.
 //   2S LiPo      6.6 V,        the pin's volts (7.4 V),  the pin's maxVolts (8.4 V)
-//   AA pack      1.0 V / cell, the pin's volts,          nominal + 0.05 V / cell
-//                (1.55 V per alkaline cell when full; a NiMH cell tops out at 1.25 V)
+//   AA pack      1.0 V / cell, the pin's volts,          the pin's volts (the catalog figure
+//                is the top of the curve, so a full pack reads exactly that)
 // A board reading the rail with analogRead gets these volts on the part's
 // output pin (`readAnalog`). Made up to show what code does; the checks keep
 // using the catalog figures.
@@ -32,7 +32,6 @@ export const POWER_TYPES: readonly string[] = [
 
 const CELLS: Readonly<Record<string, number>> = { "aa-pack-4": 4, "aa-pack-6": 6 };
 const EMPTY_AA_CELL = 1.0;
-const FULL_AA_MARGIN = 0.05;
 const EMPTY_LIPO_2S = 6.6;
 
 /** Volts at `charge` (0-100 %) on the curve through (0, empty), (50, nominal), (100, full). */
@@ -54,7 +53,7 @@ export const power: DeviceFactory = (ctx) => {
   const volts = (): number => {
     if (battery && out) {
       const nominal = out.volts!.value;
-      if (cells) return round2(curve(charge, cells * EMPTY_AA_CELL, nominal, nominal + cells * FULL_AA_MARGIN));
+      if (cells) return round2(curve(charge, cells * EMPTY_AA_CELL, nominal, nominal));
       return round2(curve(charge, EMPTY_LIPO_2S, nominal, out.maxVolts?.value ?? nominal));
     }
     if (out) return out.volts!.value;

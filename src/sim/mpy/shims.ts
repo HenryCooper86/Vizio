@@ -286,7 +286,7 @@ class UART:
         return "UART(%d, baudrate=%d, tx=%d, rx=%d)" % (self._id, self._baud, self._tx, self._rx)
 
     def write(self, buf):
-        data = bytes(buf)
+        data = buf.encode() if isinstance(buf, str) else bytes(buf)
         _b.serial_write(self._tx, self._baud, [int(x) for x in data])
         return len(data)
 

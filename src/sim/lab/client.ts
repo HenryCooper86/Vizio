@@ -45,7 +45,7 @@ export interface LabHandle {
 export const labSupported = (): boolean => typeof WebSocket === "function";
 
 /** The family's companion port: `?lab=PORT` on the page wins for every family. */
-function labPort(family: LabFamily): number {
+export function labPort(family: LabFamily): number {
   try {
     const raw = new URLSearchParams(window.location.search).get("lab");
     const n = raw === null ? NaN : Number(raw);

@@ -6,11 +6,7 @@ import { CLEAR_MARGIN } from "./touchPick";
 export const DOCK_AT = 759;
 
 /** The one HTML element a step points at, or null for pin-only steps and missing elements. */
-export function htmlTarget(
-  targets: TourTarget[],
-  drawerOpen: boolean,
-  _width?: number,
-): Element | null {
+export function htmlTarget(targets: TourTarget[], drawerOpen: boolean): Element | null {
   // The Parts button and the tile come as a pair: the tile once the drawer is open.
   const ordered = drawerOpen
     ? [...targets].sort(

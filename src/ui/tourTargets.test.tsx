@@ -28,7 +28,7 @@ afterEach(() => setWidth(old));
 describe("what a step points at", () => {
   it("the Power tab while another tab shows", () => {
     render(panel());
-    const el = htmlTarget([{ kind: "power-tab" }], false, 800);
+    const el = htmlTarget([{ kind: "power-tab" }], false);
     expect(el).not.toBeNull();
     expect(el).toHaveAttribute("role", "tab");
     expect(el).toHaveTextContent("Power");
@@ -37,7 +37,7 @@ describe("what a step points at", () => {
   it("the Power panel once its tab is selected", async () => {
     render(panel());
     await userEvent.click(screen.getByRole("tab", { name: "Power" }));
-    const el = htmlTarget([{ kind: "power-tab" }], false, 1280);
+    const el = htmlTarget([{ kind: "power-tab" }], false);
     expect(el).toHaveAttribute("role", "tabpanel");
     expect(el).toHaveAttribute("data-tour", "power");
   });
@@ -49,7 +49,7 @@ describe("what a step points at", () => {
         <g data-part="p:2" />
       </svg>,
     );
-    const el = htmlTarget([{ kind: "part", part: "p:2" }], false, 1280);
+    const el = htmlTarget([{ kind: "part", part: "p:2" }], false);
     expect(el).toBe(container.querySelector('[data-part="p:2"]'));
   });
 });

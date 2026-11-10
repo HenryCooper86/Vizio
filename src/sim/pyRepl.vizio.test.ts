@@ -104,6 +104,15 @@ describe("vizio.bus_servo (MicroPython on a Pico 2)", () => {
     expect(sh.run("u.read()")).toEqual(["b'\\xff\\xff\\x03\\x02\\x00\\xfa'"]);
   });
 
+  it("UART.write takes a str too (UTF-8), as MicroPython does", () => {
+    const { d, pico } = picoServo();
+    const { sh } = open(d, pico);
+    sh.run("from machine import UART");
+    sh.run("u = UART(0, 1000000)");
+    expect(sh.run("u.write('hi')")).toEqual(["2"]);
+    expect(sh.run("u.write('é')")).toEqual(["2"]);
+  });
+
   it("a UART at the wrong baud hears nothing", () => {
     const { d, pico } = picoServo();
     const { sh } = open(d, pico);
@@ -138,6 +147,21 @@ describe("vizio.bluetooth", () => {
     expect(sh.run("vizio.bluetooth.at('AT+NAME?')")).toEqual(["['+NAME:HC-05', 'OK']"]);
     expect(sh.run("vizio.bluetooth.at('AT+VERSION?')")).toEqual(["['+VERSION:2.0-20100601', 'OK']"]);
     expect(sh.run("vizio.bluetooth.at('NOPE')")).toEqual(["['ERROR:(0)']"]);
+  });
+
+  it("bytes the phone sent while the UART was at the wrong baud are gone, not delivered when the baud is fixed", () => {
+    const { d, pico, hc } = picoBluetooth();
+    const { sh, board } = open(d, pico);
+    const dev = board.devices.find((x) => x.part.id === hc)!.device!;
+    dev.setScene("paired", true);
+    dev.setScene("message", "on");
+    sh.run("from machine import UART");
+    sh.run("u = UART(0, 115200)");
+    expect(sh.run("u.read()")).toEqual([]);
+    sh.run("u.init(baudrate=9600)");
+    expect(sh.run("u.read()")).toEqual([]); // None: the garbage was dropped
+    dev.setScene("message", "go");
+    expect(sh.run("u.readline()")).toEqual(["b'go\\r\\n'"]);
   });
 
   it("machine.UART at 9600 reads the phone's line as bytes", () => {

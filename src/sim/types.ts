@@ -83,6 +83,13 @@ export type DeviceContext = {
    */
   neighbour(devicePin: string, want?: (device: Device) => boolean): { device: Device; pin: string } | null;
   /**
+   * The simulated device at the far end of the cable on this part's port (or
+   * on port `port` of part `of`, to walk a chain), and that device's port, or null (no cable, or the far part has no model that
+   * is running). The bus servo adapter follows its chain with it. Optional so
+   * a test context may leave it out.
+   */
+  cabled?(port: string, of?: string): { device: Device; port: string } | null;
+  /**
    * The live supply voltage on a device pin's net (the catalog figure
    * `analyzePower` gives it), or null when the net carries none. The
    * TCRT5000's AO uses its VCC's. Optional so a test context may leave it out.

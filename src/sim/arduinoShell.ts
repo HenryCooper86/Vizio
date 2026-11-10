@@ -191,7 +191,10 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         return [t.oledShown(n)];
       }
       case "busServo": {
-        const [idText = "", posText = ""] = arg.split(/\s+/);
+        // As the sketch: the id is up to the first space, the position is everything after it.
+        const gap = arg.indexOf(" ");
+        const idText = gap < 0 ? arg : arg.slice(0, gap);
+        const posText = gap < 0 ? "" : arg.slice(gap + 1).trim();
         const hasPos = posText !== "";
         if (!isNumber(idText) || toInt(idText) < 1 || toInt(idText) > 253 || (hasPos && (!isNumber(posText) || toInt(posText) < 0 || toInt(posText) > 4095))) return bad(t.hintBusServo);
         if (!board.board.type.startsWith("esp32")) return [t.busServoSlow(n)];

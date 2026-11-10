@@ -161,3 +161,15 @@ describe("HC-05 data mode and the phone", () => {
     expect(say(d, "AT+STATE?\r\n")).toBe("+STATE:PAIRED\r\nOK\r\n");
   });
 });
+
+describe("HC-05 outgoing queue", () => {
+  it("keeps a few KB at most, dropping the oldest", () => {
+    const d = hc05(ctx());
+    d.setScene("paired", true);
+    for (let i = 0; i < 2000; i++) d.setScene("message", `line ${i}`);
+    const out = text(d.serial!.transmit(100_000, 0));
+    expect(out.length).toBeLessThanOrEqual(4096);
+    expect(out.endsWith("line 1999\r\n")).toBe(true);
+    expect(out).not.toContain("line 0\r\n");
+  });
+});

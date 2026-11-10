@@ -2,7 +2,8 @@
 // talks to the serial device wired there (the bus servo adapter, the HC-05)
 // through `SimBoard.serialFrom` / `serialInto`. A port speaks at one baud;
 // the device hears it only when that is the baud the device listens at now
-// (so a wrong baud reads nothing, as on hardware). The one-way LD19 is not a
+// (so a wrong baud reads nothing, as on hardware: bytes sent or pending at the
+// wrong baud are garbage and are dropped, not held for later). The one-way LD19 is not a
 // serial device here: its records stay with `lidar_points()`.
 
 import type { Device, SimBoard, SimDevice } from "../types";
@@ -23,7 +24,9 @@ export function openPort(board: SimBoard, tx: string | null, rx: string | null, 
     },
     pull(max) {
       const dev = rx ? board.serialInto(rx) : null;
-      return dev?.serial && dev.serial.baud === baud() ? dev.serial.transmit(max, board.now()) : [];
+      if (!dev?.serial) return [];
+      const got = dev.serial.transmit(max, board.now()); // always drained, so nothing waits for a later fix
+      return dev.serial.baud === baud() ? got : [];
     },
   };
 }
@@ -77,8 +80,12 @@ export class Rx {
 }
 
 const maxOf = (v: PyValue | undefined, name: string) => (v === undefined || v.k === "none" ? 4096 : Math.max(0, asInt(v, name)));
-const data = (v: PyValue | undefined, name: string): number[] => {
-  if (v && v.k === "str") throw new PyError("TypeError", `${name}: a bytes-like object is required, not 'str'`);
+/** Bytes to send; a str is refused (pyserial) unless `allowStr` (MicroPython's UART.write encodes it as UTF-8). */
+const data = (v: PyValue | undefined, name: string, allowStr = false): number[] => {
+  if (v && v.k === "str") {
+    if (!allowStr) throw new PyError("TypeError", `${name}: a bytes-like object is required, not 'str'`);
+    return Array.from(new TextEncoder().encode(v.v));
+  }
   return asByteList(v, name);
 };
 
@@ -110,7 +117,7 @@ export function uartClass(
       },
       deinit: () => NONE,
       write: (a) => {
-        const d = data(a[0], "write");
+        const d = data(a[0], "write", true);
         port.write(d);
         return int(d.length);
       },

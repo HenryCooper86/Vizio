@@ -69,6 +69,12 @@ describe("real MicroPython: bus servo, Bluetooth, battery", () => {
     expect(await say("print(u.read())")).toEqual(["None"]);
   });
 
+  it("UART.write accepts a str, encoded as UTF-8", async () => {
+    expect(await say("u = UART(0, 1000000)")).toEqual([]);
+    expect(await say("u.write('hi')")).toEqual(["2"]);
+    expect(await say("u.write('\u00e9')")).toEqual(["2"]);
+  });
+
   it("vizio.bus_servo reads the position and move() turns the horn", async () => {
     expect(await say("import vizio, time")).toEqual([]);
     expect(await say("s = vizio.bus_servo(3)")).toEqual([]);

@@ -84,6 +84,20 @@ describe("servo <id> <pos> (bus servo adapter)", () => {
     expect(sh.run("servo")).toEqual(["servo: give an ID and a position from 0 to 4095, or only an ID to read where it is"]);
   });
 
+  it("takes the id up to the first space and the rest as the position, exactly as the sketch does", () => {
+    const { d, esp } = espServo();
+    const { sh, board } = open(d, esp);
+    const before = sh.run("servo 3");
+    // "2048 junk" is not a number: the sketch prints the bad-value line and moves nothing.
+    expect(sh.run("servo 3 2048 junk")).toEqual(["servo: give an ID and a position from 0 to 4095, or only an ID to read where it is"]);
+    board.tick(4000);
+    expect(sh.run("servo 3")).toEqual(before);
+    expect(sh.run("servo 3   3000")).toEqual(["servo: ID 3 to 3000"]);
+    expect(sh.code).toContain("int gap = arg.indexOf(' ');");
+    expect(sh.code).toContain("String posText = gap < 0 ? \"\" : arg.substring(gap + 1);");
+    expect(sh.code).toContain("posText.trim();");
+  });
+
   it("an Uno cannot: SoftwareSerial is too slow for 1 Mbaud, in the sketch and in the monitor", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3");

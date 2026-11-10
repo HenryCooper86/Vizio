@@ -4,7 +4,8 @@
 // battery's volts), worded as simulated by the console's banner. Every figure
 // printed or returned is read from the model: the servo's registers, the
 // camera's `frame()` (the object's width is the scene's own formula, scene.ts),
-// the power device's visual. Nothing here makes up a number.
+// the power device's visual. Nothing here makes up a number, except that the battery follows the
+// model's illustrative discharge curve (R129).
 //
 //   vizio.bus_servo(id)       .position() 0-4095   .degrees()   .move(pos, speed=0, acc=0)   .ping()
 //   vizio.bluetooth           .send(text)   .lines()   .at("AT+NAME?")

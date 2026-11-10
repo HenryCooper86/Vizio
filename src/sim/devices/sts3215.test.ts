@@ -291,4 +291,41 @@ describe("Bus Servo Adapter (A)", () => {
     a.serial!.receive(packet(1, INSTR.PING), 0);
     expect(a.serial!.transmit(64, 0)).toEqual([]);
   });
+
+  it("two adapters on one supply: each hears only the servos cabled to it, along the chain", () => {
+    const s1 = servo(1);
+    const s2 = servo(2);
+    const s3 = servo(3);
+    const all = [s1, s2, s3];
+    // Adapter A: servo1 -> s1.bus1, s1.bus2 -> s2.bus1. Adapter B: servo1 -> s3.bus1.
+    const cables = (own: Record<string, [Device, string]>): DeviceContext["cabled"] =>
+      (port, of) => {
+        const key = of ? `${of}.${port}` : port;
+        const hit = own[key];
+        return hit ? { device: hit[0], port: hit[1] } : null;
+      };
+    const adapter = (partId: string, cabled: DeviceContext["cabled"]) =>
+      busServoAdapter({
+        partId,
+        part: { id: partId, type: "bus-servo-adapter", name: "", x: 0, y: 0, settings: {} },
+        def: getPart("bus-servo-adapter")!,
+        random: noiseFor("d", partId),
+        fixedLevel: () => null,
+        neighbour: (pin, want) => {
+          const device = pin === "servo1-vplus" ? all.find((d) => !want || want(d)) : undefined;
+          return device ? { device, pin: "bus1-vplus" } : null;
+        },
+        cabled,
+      });
+    const a = adapter("a", cables({ servo1: [s1, "bus1"], "s1.bus2": [s2, "bus1"] }));
+    const b = adapter("b", cables({ servo1: [s3, "bus1"] }));
+    a.serial!.receive(packet(3, INSTR.PING), 0);
+    expect(a.serial!.transmit(64, 0)).toEqual([]);
+    a.serial!.receive(packet(2, INSTR.PING), 0);
+    expect(a.serial!.transmit(64, 0)).toEqual(packet(2, 0));
+    b.serial!.receive(packet(2, INSTR.PING), 0);
+    expect(b.serial!.transmit(64, 0)).toEqual([]);
+    b.serial!.receive(packet(3, INSTR.PING), 0);
+    expect(b.serial!.transmit(64, 0)).toEqual(packet(3, 0));
+  });
 });

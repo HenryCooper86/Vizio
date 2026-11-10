@@ -166,6 +166,15 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
           return (n && power.netVolts.get(n.id)?.volts) ?? null;
         },
         loadMa: () => loadOn(design, part.id, (budget ??= powerBudget(design))),
+        cabled(port, of = part.id) {
+          for (const c of design.cables) {
+            const [mine, other] = c.a.part === of && c.a.port === port ? [c.a, c.b] : c.b.part === of && c.b.port === port ? [c.b, c.a] : [];
+            if (!mine || !other) continue;
+            const d = devices.get(other.part);
+            return d ? { device: d, port: other.port } : null;
+          }
+          return null;
+        },
         neighbour(pin, want) {
           for (const np of net(pin)?.pins ?? []) {
             if (np.ref.part === part.id) continue;

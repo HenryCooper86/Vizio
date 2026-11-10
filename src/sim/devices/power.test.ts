@@ -40,14 +40,14 @@ describe("the power parts", () => {
     expect(at("lipo-2s", 75).volts).toBe(7.9);
   });
 
-  it("AA packs: 1.55 V a cell full, 1.0 V empty, cells × that", () => {
-    expect(at("aa-pack-4", 100).volts).toBe(6.2);
+  it("AA packs: the catalog volts full and at half, 1.0 V a cell empty", () => {
+    expect(at("aa-pack-4", 100).volts).toBe(6);
     expect(at("aa-pack-4", 50).volts).toBe(6);
     expect(at("aa-pack-4", 0).volts).toBe(4);
-    expect(at("aa-pack-6", 100).volts).toBe(9.3);
+    expect(at("aa-pack-6", 100).volts).toBe(9);
     expect(at("aa-pack-6", 0).volts).toBe(6);
-    // NiMH cells are 1.2 V nominal: full is 1.25 V a cell.
-    expect(at("aa-pack-4", 100, { cells: "nimh" }).volts).toBe(5);
+    // NiMH cells are 1.2 V nominal: full reads that figure too.
+    expect(at("aa-pack-4", 100, { cells: "nimh" }).volts).toBe(4.8);
     expect(at("aa-pack-4", 50, { cells: "nimh" }).volts).toBe(4.8);
     expect(at("aa-pack-4", 0, { cells: "nimh" }).volts).toBe(4);
   });

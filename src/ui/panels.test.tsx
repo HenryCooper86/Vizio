@@ -69,11 +69,14 @@ describe("bottom panel", () => {
     expect(screen.getByRole("heading", { level: 2, name: /wire/i })).toBeInTheDocument();
   });
 
-  it("tabs switch with arrow keys", async () => {
+  it("arrow keys move focus across the tabs and Enter selects", async () => {
     setup();
     const tab = screen.getByRole("tab", { name: "Pin table" });
     tab.focus();
     await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Parts list" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
     expect(screen.getByRole("tab", { name: "Parts list" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Parts list" })).toBeInTheDocument();
   });
@@ -197,11 +200,16 @@ describe("power tab", () => {
     setup();
     screen.getByRole("tab", { name: "Pin table" }).focus();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
-    expect(screen.getByRole("tab", { name: "Power" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{Home}{End}");
-    expect(screen.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Power" })).toHaveFocus();
     expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Home}{End}");
+    expect(screen.getByRole("tab", { name: "Console" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Pin table" })).toHaveFocus();
+    await userEvent.keyboard(" ");
+    expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    expect(screen.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
   }));
 
   it("the empty state", withWidth(800, async () => {

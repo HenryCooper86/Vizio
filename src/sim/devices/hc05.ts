@@ -36,9 +36,14 @@ export const hc05: DeviceFactory = (ctx) => {
   let toPhone = "";
   let fromPhone = "";
   const out: number[] = [];
+  const OUT_MAX = 4096; // a few KB; the oldest bytes go first
+  const queue = (bytes: number[]) => {
+    out.push(...bytes);
+    if (out.length > OUT_MAX) out.splice(0, out.length - OUT_MAX);
+  };
 
   const atMode = () => enWritten === 1 || ctx.fixedLevel("en") === 1;
-  const say = (...lines: string[]) => out.push(...bytesOf(lines.map((l) => `${l}\r\n`).join("")));
+  const say = (...lines: string[]) => queue(bytesOf(lines.map((l) => `${l}\r\n`).join("")));
 
   function command(cmd: string) {
     if (cmd === "AT") return say("OK");
@@ -97,7 +102,7 @@ export const hc05: DeviceFactory = (ctx) => {
       if (id === "paired" && typeof value === "boolean") paired = value;
       else if (id === "message" && typeof value === "string" && paired && !atMode()) {
         fromPhone = value;
-        out.push(...bytesOf(`${value}\r\n`));
+        queue(bytesOf(`${value}\r\n`));
       }
     },
     write(pin, drive) {

@@ -228,7 +228,7 @@ export function TutorialCard(p: Props) {
         docked && bottom && !sheetOpen
           ? Math.max(0, Math.round(vh - bottom.getBoundingClientRect().top))
           : 0;
-      const el = htmlTarget(targets, p.libraryShown, vw);
+      const el = htmlTarget(targets, p.libraryShown);
       // A tile in the sidebar may be scrolled out of the list: bring it into view once
       // per tile (a two-part add step points at its second tile once the first is placed).
       const tile = targets.find((t) => t.kind === "tile");

@@ -14,7 +14,7 @@ import { pi5Lidar } from "../examples/pi5Lidar";
 import { LangProvider } from "../i18n/LangProvider";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import App from "../App";
-import ConsolePanel from "./ConsolePanel";
+import ConsolePanel, { labCommand } from "./ConsolePanel";
 import { FakeSocket } from "./lab/fakeSocket";
 import { LAB_PROTOCOL } from "./lab/protocol";
 import { LAB_DEADLINE_MS } from "./lab/client";
@@ -207,6 +207,36 @@ describe("Vizio Lab in the console panel", () => {
       FakeSocket.all[0].receive({ ...hello, family: "pico", boards: ["pi-pico-2"] });
     });
     expect(await screen.findByRole("group", { name: "Vizio Lab terminal" })).toBeInTheDocument();
+  });
+
+  it("a Pico 2: the Real MicroPython / Scripted switch shows while looking and goes once the Lab is connected", async () => {
+    const b = builder();
+    b.add("pi-pico-2");
+    render(<Harness design={b.design} />);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    expect(screen.getByRole("group", { name: "Python" })).toBeInTheDocument();
+    act(() => {
+      FakeSocket.all[0].open();
+      FakeSocket.all[0].receive({ ...hello, family: "pico", boards: ["pi-pico-2"] });
+    });
+    expect(await screen.findByRole("group", { name: "Vizio Lab terminal" })).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Python" })).toBeNull();
+  });
+
+  it("?lab=PORT: the command and the socket use the page's port", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    window.history.pushState({}, "", "/?lab=7399");
+    try {
+      render(<Harness design={obstacleCar()} />);
+      await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+      expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7399/");
+      expect(labCommand("avr")).toBe("docker run --rm --init -p 127.0.0.1:7399:7340 ghcr.io/henrycooper86/vizio-lab-avr");
+      act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
+      expect(await screen.findByText(labCommand("avr"))).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+    expect(labCommand("avr")).toContain("127.0.0.1:7341:7340");
   });
 
   it("a wrong-family refusal names the image this board needs, whatever the message says", async () => {

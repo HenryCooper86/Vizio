@@ -71,19 +71,28 @@ describe("the bottom panel", () => {
     expect(screen.getByRole("tabpanel", { name: "Power" })).toBeInTheDocument();
   });
 
-  it("arrow keys, Home and End move across the tabs", async () => {
+  it("arrow keys, Home and End move focus only; Enter or Space selects", async () => {
     render(withConsole());
     tab("Pin table").focus();
     await userEvent.keyboard("{ArrowRight}");
-    expect(selected()).toBe("Parts list");
     expect(tab("Parts list")).toHaveFocus();
-    await userEvent.keyboard("{End}");
-    expect(selected()).toBe("Console");
-    await userEvent.keyboard("{ArrowRight}");
+    expect(tab("Parts list")).toHaveAttribute("tabindex", "0");
+    expect(tab("Pin table")).toHaveAttribute("tabindex", "-1");
     expect(selected()).toBe("Pin table");
+    await userEvent.keyboard("{End}");
+    expect(tab("Console")).toHaveFocus();
+    expect(selected()).toBe("Pin table");
+    expect(screen.getByText("console body")).not.toBeVisible();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(tab("Pin table")).toHaveFocus();
     await userEvent.keyboard("{ArrowLeft}");
+    expect(tab("Console")).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
     expect(selected()).toBe("Console");
     await userEvent.keyboard("{Home}");
+    expect(tab("Pin table")).toHaveFocus();
+    expect(selected()).toBe("Console");
+    await userEvent.keyboard(" ");
     expect(selected()).toBe("Pin table");
   });
 
