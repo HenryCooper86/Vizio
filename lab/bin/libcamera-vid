@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""libcamera-vid for Vizio Lab (simulated); see --help."""
+import sys
+
+from vizio_lab.cli import rpicam_vid
+
+sys.exit(rpicam_vid())

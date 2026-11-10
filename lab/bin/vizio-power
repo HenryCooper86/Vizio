@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""vizio-power for Vizio Lab (simulated); see --help."""
+import sys
+
+from vizio_lab.cli import vizio_power
+
+sys.exit(vizio_power())

@@ -25,6 +25,52 @@ What a session gives you:
 - A design edit rebuilds the board and keeps your shell; Restart in the panel
   is a reboot.
 
+### Cameras and power
+
+Every camera and power part in the design is simulated. Frames are a
+synthetic test scene (sky, ground, one round object whose size follows the
+distance knob, a moving marker on the bottom edge, noise), drawn in Python from
+a description the companion sends, so no pixels cross the bridge. Volts are the
+catalog's figures (a battery's from a made-up discharge curve against its
+charge knob) and amps the power budget's typical load. Nothing is measured.
+
+- `picamera2` (Pi 5): `Picamera2(camera_num)`, `create_preview_configuration`
+  (640x480, `XBGR8888`), `create_still_configuration` (full sensor, `BGR888`),
+  `create_video_configuration` (1280x720, `XBGR8888`), `configure`, `start`,
+  `stop`, `close`, `capture_array(name)`, `capture_image`, `capture_file`,
+  `capture_metadata`, `camera_properties`, `global_camera_info()` and
+  `Preview.NULL`. Array channel order follows picamera2: `RGB888` is B, G, R
+  (OpenCV order), `BGR888` is R, G, B, `XBGR8888` is R, G, B, 255. The
+  metadata (`ExposureTime`, `AnalogueGain`, `Lux`, `SensorTimestamp`,
+  `FrameDuration`) is made up from the light knob and the frame counter.
+  Encoders, outputs and previews are not emulated.
+- `pyrealsense2` (a RealSense D457 in the design): `pipeline`, `config`
+  with `enable_stream(stream.depth | stream.color, w, h, format.z16 |
+  format.bgr8, fps)`, `wait_for_frames()`, `get_depth_frame()`,
+  `get_color_frame()`, `get_data()` (numpy), `get_distance(x, y)` (metres; the
+  object is at the distance knob) and `context().query_devices()`. Without a
+  D457 it raises `RuntimeError("No device connected")`.
+- `hobot_vio.libsrcampy` (RDK boards): `Camera().open_cam(pipe_id,
+  video_index, fps, width, height)`, `get_img(2, width, height)` (NV12 bytes)
+  and `close_cam()`. `Decoder`, `Encoder` and `Display` raise
+  `NotImplementedError("not emulated")`.
+- Commands: `rpicam-hello --list-cameras` (and `-t`, which says a preview is
+  not available), `rpicam-still -o file.png [--width --height --camera]`,
+  `rpicam-vid -t <ms> -o file` (one JPEG after another, no container, in real
+  time, at most 300 frames), the `libcamera-` names of all three,
+  `v4l2-ctl --list-devices`, `vcgencmd pmic_read_adc EXT5V_V` (the volts of
+  the 5 V rail in the design) and `BATT_V` (a battery), `vcgencmd
+  get_throttled` (always `throttled=0x0`; `measure_volts` and other commands
+  are not emulated), and `vizio-power` (the rails table, `--json` for
+  scripts). Each says it is simulated in `--help`.
+- OpenCV is not installed or shimmed: `pip install opencv-python-headless`
+  works, and `cv2.imread` of a frame saved with `rpicam-still` works.
+  `cv2.VideoCapture(0)` on `/dev/video0` is not emulated; use `picamera2`.
+- The Python modules behind these are `vizio_lab.camera` (`cameras()`,
+  `Camera(n).frame()/.rgb()/.depth()/.save(path)`), `vizio_lab.scene` (the
+  same formulas as `src/sim/scene.ts`, held to `scene.fixtures.json`) and
+  `vizio_lab.power` (`rails()`).
+
 ## Start
 
 You need the `docker` command. On a Mac, OrbStack or Docker Desktop provides it (and `docker compose`); no separate Docker install is needed with OrbStack. From this repository:

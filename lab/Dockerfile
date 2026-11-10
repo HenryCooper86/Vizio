@@ -7,7 +7,7 @@
 # The Python packages a session gets, at exact versions: gpiozero 2.0.1's
 # latest release (.post3, packaging fixes only) and its colorzero, pyserial 3.5.
 # Declared before the first stage so every stage can take it.
-ARG PY_PACKAGES="gpiozero==2.0.1.post3 colorzero==2.0 pyserial==3.5"
+ARG PY_PACKAGES="gpiozero==2.0.1.post3 colorzero==2.0 pyserial==3.5 numpy==2.4.6 Pillow==13.0.0"
 
 # ---- the companion bundle (lab/dist/companion.mjs)
 FROM node:22-bookworm-slim AS bundle
@@ -45,6 +45,10 @@ RUN printf '%s\n' '' '# Vizio Lab: the board' "PS1='\\[\\e[01;32m\\]\\u@\${VIZIO
  && useradd --create-home --shell /bin/bash --groups dialout sunrise \
  && mkdir -p /run/vizio
 COPY lab/bin/hostname /usr/local/bin/hostname
+# The camera and power tools (simulated), see lab/README.md.
+COPY lab/bin/rpicam-hello lab/bin/rpicam-still lab/bin/rpicam-vid lab/bin/libcamera-hello \
+     lab/bin/libcamera-still lab/bin/libcamera-vid lab/bin/v4l2-ctl lab/bin/vcgencmd \
+     lab/bin/vizio-power /usr/local/bin/
 
 # ---- the Python package's tests, against its fake bridge
 FROM base AS pytest

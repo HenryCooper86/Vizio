@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""v4l2-ctl for Vizio Lab (simulated); see --help."""
+import sys
+
+from vizio_lab.cli import v4l2_ctl
+
+sys.exit(v4l2_ctl())
