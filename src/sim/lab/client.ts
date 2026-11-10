@@ -9,7 +9,7 @@ import type { Warning } from "../../checks/types";
 import type { Design } from "../../design/types";
 import type { Lang } from "../../i18n/lang";
 import type { SimVisual } from "../types";
-import { LAB_PORT, LAB_PROTOCOL, type LabErrorCode, type LabIn, type LabOut } from "./protocol";
+import { LAB_PORT_BY_FAMILY, LAB_PROTOCOL, type LabErrorCode, type LabFamily, type LabIn, type LabOut } from "./protocol";
 
 /**
  * How long a companion has to open the socket and say hello. A port nobody listens on is refused
@@ -21,7 +21,7 @@ export const LAB_DEADLINE_MS = 6000;
 
 export type LabHooks = {
   /** Hello both ways, protocol agreed: the panel may send its design. */
-  onConnected(version: string): void;
+  onConnected(version: string, companion: { family: LabFamily | null; boards: string[] }): void;
   /** The shell runs. */
   onReady(info: { user: string; host: string; uarts: string[]; setupFile: string | null }): void;
   /** A later design was applied; the shell was kept. */
@@ -44,8 +44,8 @@ export interface LabHandle {
 
 export const labSupported = (): boolean => typeof WebSocket === "function";
 
-/** The companion's port: `?lab=PORT` on the page for a non-default one. */
-function labPort(): number {
+/** The family's companion port: `?lab=PORT` on the page wins for every family. */
+function labPort(family: LabFamily): number {
   try {
     const raw = new URLSearchParams(window.location.search).get("lab");
     const n = raw === null ? NaN : Number(raw);
@@ -53,12 +53,12 @@ function labPort(): number {
   } catch {
     /* no location: the default */
   }
-  return LAB_PORT;
+  return LAB_PORT_BY_FAMILY[family];
 }
 
-export const labUrl = (): string => `ws://127.0.0.1:${labPort()}/`;
+export const labUrl = (family: LabFamily = "linux"): string => `ws://127.0.0.1:${labPort(family)}/`;
 
-export function connectLab(hooks: LabHooks): LabHandle {
+export function connectLab(hooks: LabHooks, family: LabFamily = "linux"): LabHandle {
   let socket: WebSocket | null = null;
   let done = false; // no more hooks after this
   let greeted = false;
@@ -95,7 +95,7 @@ export function connectLab(hooks: LabHooks): LabHandle {
   };
 
   try {
-    socket = new WebSocket(labUrl());
+    socket = new WebSocket(labUrl(family));
   } catch {
     // A page that may not open a plain socket (a browser's mixed-content rule) throws here.
     queueMicrotask(unavailable);
@@ -144,7 +144,8 @@ export function connectLab(hooks: LabHooks): LabHandle {
         return;
       }
       greeted = true;
-      hooks.onConnected(String(m.version));
+      const known = (["linux", "avr", "esp32", "pico"] as const).find((f) => f === m.family) ?? null;
+      hooks.onConnected(String(m.version), { family: known, boards: Array.isArray(m.boards) ? m.boards.map(String) : [] });
       return;
     }
     switch (m.type) {

@@ -15,6 +15,7 @@ import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import { LangProvider } from "../i18n/LangProvider";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
+import { labCommand } from "./ConsolePanel";
 import type { RealHooks, RealShell } from "./mpy/client";
 
 type FakeReal = RealShell & { hooks: RealHooks; fed: string[]; ran: string[]; scenes: unknown[][]; stops: number; disposed: boolean; args: unknown[] };
@@ -213,7 +214,8 @@ describe("the console panel", () => {
     // The protocol itself (commands, device names, the sketch's identifiers) stays ASCII in every
     // language, and part names are the maker's data, shown as typed.
     const protocol = ["help", "read", "name", "value", "watch", "stop", "distance", "motor_a", "motor_b", "servo1", "stepper", "relay", "oled", "hello", "Serial"];
-    expect(strayEnglish(text, [...PART_TEXT_NAMES, ...protocol, ...d.parts.map((x) => x.name), "Vizio", "Enter"])).toEqual([]);
+    // The Lab's status block names a product and its docker command, which are code.
+    expect(strayEnglish(text.replaceAll(labCommand("avr"), ""), [...PART_TEXT_NAMES, ...protocol, ...d.parts.map((x) => x.name), "Vizio", "Enter", "Lab", "Nano", "Docker", "Desktop", "OrbStack", "Safari", "Chrome", "npm", "run", "dev"])).toEqual([]);
     expect(logText(p)).toContain("distance: 42 厘米");
   });
 });
@@ -331,7 +333,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
   it("Scripted switches to the scripted REPL and is remembered", async () => {
     const { p, shell } = await openReal();
     ready(shell);
-    await userEvent.click(within(p).getByRole("button", { name: "Scripted" }));
+    await userEvent.click(within(within(p).getByRole("group", { name: "Python" })).getByRole("button", { name: "Scripted" }));
     expect(shell.disposed).toBe(true);
     expect(logText(p)).toContain("MicroPython v1.24.0");
     expect(localStorage.getItem("vizio-maker-v1:console-real")).toBe("0");
@@ -344,7 +346,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
     render(<App initial={picoWithButton().d} />);
     await userEvent.click(screen.getByRole("button", { name: "Console" }));
     const again = await panel();
-    expect(within(again).getByRole("button", { name: "Scripted" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(within(again).getByRole("group", { name: "Python" })).getByRole("button", { name: "Scripted" })).toHaveAttribute("aria-pressed", "true");
     expect(fake.shells).toHaveLength(0);
   });
 
@@ -353,7 +355,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
     act(() => shell.hooks.onFailed("no WebAssembly"));
     expect(logText(p)).toContain("Real MicroPython couldn't start in this browser, so the scripted console runs instead.");
     expect(logText(p)).toContain("MicroPython v1.24.0");
-    expect(within(p).getByRole("button", { name: "Scripted" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(within(p).getByRole("group", { name: "Python" })).getByRole("button", { name: "Scripted" })).toHaveAttribute("aria-pressed", "true");
     const input = within(p).getByLabelText("Console input");
     await userEvent.type(input, "push_button_6mm_1.value(){Enter}");
     expect(answerTo(p, "push_button_6mm_1.value()")).toBe("1");
@@ -393,6 +395,7 @@ describe("the console's real MicroPython (a Pico 2)", () => {
       .filter((e) => e.tagName !== "TEXTAREA" && e !== p)
       .map((e) => `${e.textContent ?? ""} ${e.getAttribute("aria-label") ?? ""}`)
       .join(" ");
-    expect(strayEnglish(chrome, [...PART_TEXT_NAMES, ...d.parts.map((x) => x.name), "MicroPython", "Python", "Enter"])).toEqual([]);
+    // The Lab's status block (the Pico 2 has a Lab too): product names and the docker command are code, not prose.
+    expect(strayEnglish(chrome.replaceAll(labCommand("pico"), ""), [...PART_TEXT_NAMES, ...d.parts.map((x) => x.name), "MicroPython", "Python", "Enter", "Vizio", "Lab", "Docker", "Desktop", "OrbStack", "Safari", "Chrome", "npm", "run", "dev"])).toEqual([]);
   });
 });

@@ -10,7 +10,7 @@ import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
-import type { LabErrorCode } from "./lab/protocol";
+import { LAB_IMAGE_BY_FAMILY, LAB_PORT_BY_FAMILY, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
 import { useMedia } from "../ui/useMedia";
@@ -20,8 +20,8 @@ import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 // xterm.js and its stylesheet: fetched only once a companion has answered.
 const LabTerminal = lazy(() => import("./lab/Terminal"));
 
-/** What the status block shows to start the Lab: the published image, bound to this computer only. */
-const LAB_COMMAND = "docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab";
+/** What the status block shows to start a family's Lab: its published image, bound to this computer only (the container listens on 7340 inside; the host port is the family's). */
+export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${LAB_PORT_BY_FAMILY[family]}:7340 ${LAB_IMAGE_BY_FAMILY[family]}`;
 
 /** Below this width the board and parts column stacks above the shell and folds. */
 const STACK = "(max-width: 639px)";
@@ -121,7 +121,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
 
   const copyLabCommand = async () => {
     try {
-      await navigator.clipboard.writeText(LAB_COMMAND);
+      if (c.lab.family) await navigator.clipboard.writeText(labCommand(c.lab.family));
       setLabCopied(true);
     } catch {
       /* no clipboard: the command is on screen to select */
@@ -129,7 +129,8 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   };
 
   /** The sentence for the code in this language, with the companion's own message as detail. */
-  const labErrorText = (e: { code: LabErrorCode; message: string }) => `${m.lab.errors[e.code] ?? m.lab.refused} (${e.message})`;
+  // A wrong-family refusal is worded from the board's own family (its message is only detail), with the right command below.
+  const labErrorText = (e: { code: LabErrorCode; message: string }) => (e.code === "wrong-family" ? m.lab.errors[e.code] : `${m.lab.errors[e.code] ?? m.lab.refused} (${e.message})`);
 
   const boardPart = c.boards.find((b) => b.id === c.boardId) ?? null;
 
@@ -192,17 +193,17 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           {labLive && (
             <div className="console-lab-status" role="status">
               {c.lab.status === "looking" && <p>{m.lab.looking}</p>}
-              {c.lab.status === "unavailable" && (
+              {c.lab.status === "unavailable" && c.lab.family && (
                 <>
-                  <p>{m.lab.notRunning}</p>
-                  <div className="console-lab-command">
-                    <code aria-label={m.lab.command}>{LAB_COMMAND}</code>
-                    <button type="button" className="icon-btn" onClick={() => void copyLabCommand()}>{labCopied ? m.lab.copied : m.lab.copy}</button>
-                  </div>
+                  <p>{m.lab.notRunning(m.lab.families[c.lab.family])}</p>
+                  <LabCommand family={c.lab.family} label={m.lab.command} copied={labCopied} onCopy={() => void copyLabCommand()} copy={m.lab.copy} copiedText={m.lab.copied} />
                   <p className="assistant-hint">{m.lab.hint}</p>
                 </>
               )}
               {c.lab.status === "error" && <p>{c.lab.error ? labErrorText(c.lab.error) : m.lab.refused}</p>}
+              {c.lab.status === "error" && c.lab.error?.code === "wrong-family" && c.lab.family && (
+                <LabCommand family={c.lab.family} label={m.lab.command} copied={labCopied} onCopy={() => void copyLabCommand()} copy={m.lab.copy} copiedText={m.lab.copied} />
+              )}
             </div>
           )}
         </>
@@ -407,5 +408,14 @@ function TextKnob({ label, send, onSend }: { label: string; send: string; onSend
       </label>
       <button type="submit" className="icon-btn" disabled={!text.trim()}>{send}</button>
     </form>
+  );
+}
+
+function LabCommand({ family, label, copied, onCopy, copy, copiedText }: { family: LabFamily; label: string; copied: boolean; onCopy(): void; copy: string; copiedText: string }) {
+  return (
+    <div className="console-lab-command">
+      <code aria-label={label}>{labCommand(family)}</code>
+      <button type="button" className="icon-btn" onClick={onCopy}>{copied ? copiedText : copy}</button>
+    </div>
   );
 }

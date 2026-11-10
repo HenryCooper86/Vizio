@@ -8,8 +8,8 @@
 // this device. In that mode the worker's output, prompt and visuals drive
 // the panel; the scripted shell stays built underneath as the fallback.
 //
-// A Linux board (Pi 5, RDK) can also run Vizio Lab: a companion container on
-// this computer (./lab). While the panel is open and the maker wants it, the
+// A board of a lab family (Linux boards, Uno and Nano, ESP32, Pico 2) can also run Vizio Lab: a
+// companion container on this computer (./lab), on the family's own port. While the panel is open and the maker wants it, the
 // hook looks for the companion; when one answers, its real shell (a terminal)
 // replaces the scripted log and its visuals drive the diagram. Where none
 // answers the scripted shell runs exactly as before and the hook looks again
@@ -24,7 +24,7 @@ import type { Lang } from "../i18n/lang";
 import { boardsIn, buildBoard, createShell } from "./console";
 import { realMicroPython, realSupported, type Prompt, type RealShell } from "./mpy/client";
 import { connectLab, labSupported, type LabHandle } from "./lab/client";
-import { labFamilyOf, type LabErrorCode } from "./lab/protocol";
+import { labFamilyOf, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
 import type { SceneKnob, SceneValue, Shell, SimBoard, SimVisual } from "./types";
 
@@ -63,6 +63,10 @@ function writeLabPref(on: boolean) {
 export type LabState = {
   /** The Lab is the maker's choice for this board (the Lab / Scripted switch). */
   enabled: boolean;
+  /** The board's lab family: which image and port this board needs; null for a board no lab runs. */
+  family: LabFamily | null;
+  /** What the connected companion says it runs (its hello); null until connected. */
+  companion: { family: LabFamily | null; boards: string[] } | null;
   status: "off" | "looking" | "connected" | "unavailable" | "error";
   version: string | null;
   user: string | null;
@@ -145,8 +149,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   }, [boards, chosen, preferredBoard]);
   const [generation, setGeneration] = useState(0);
   const boardType = boards.find((b) => b.id === boardId)?.type ?? "";
-  // The Linux family only until the panel knows the other families' ports and images (plan task 3.9).
-  const labCapable = labFamilyOf(boardType) === "linux" && labSupported();
+  const labFamily = labFamilyOf(boardType);
+  const labCapable = labFamily !== null && labSupported();
 
   // Rebuilt when the design, the warnings, the board or the language change,
   // and on Restart (`generation`). Nothing is built while the panel is hidden:
@@ -167,7 +171,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const [realFailed, setRealFailed] = useState(() => !realSupported());
   const [labEnabled, setLabEnabledState] = useState(readLabPref);
   const [labStatus, setLabStatus] = useState<LabState["status"]>("looking");
-  const [labInfo, setLabInfo] = useState<{ version: string | null; user: string | null; host: string | null }>({ version: null, user: null, host: null });
+  const [labInfo, setLabInfo] = useState<{ version: string | null; user: string | null; host: string | null; companion: LabState["companion"] }>({ version: null, user: null, host: null, companion: null });
   const [labError, setLabError] = useState<LabState["error"]>(null);
   const [labExited, setLabExited] = useState(false);
   const [labUpdates, setLabUpdates] = useState(0);
@@ -321,7 +325,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     if (!labRetrying.current) setLabStatus("looking");
     labRetrying.current = false;
     setLabExited(false);
-    setLabInfo((i) => (i.version || i.user || i.host ? { version: null, user: null, host: null } : i));
+    setLabInfo((i) => (i.version || i.user || i.host || i.companion ? { version: null, user: null, host: null, companion: null } : i));
+    if (!labRetrying.current) setLabError(null);
     termBuffer.current = [];
     labSent.current = null;
     let retry: number | undefined;
@@ -332,7 +337,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       }, LAB_RETRY_MS);
     };
     const handle = connectLab({
-      onConnected(version) {
+      onConnected(version, companion) {
         // A late hello (after the deadline) cancels the retry; the board is pinned for the session so
         // clicking another part in the diagram doesn't switch boards and end the shell.
         window.clearTimeout(retry);
@@ -340,7 +345,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
         setLabHeld(true);
         setChosen(boardId);
         setLabError(null);
-        setLabInfo((i) => ({ ...i, version }));
+        setLabInfo((i) => ({ ...i, version, companion }));
         setLabStatus("connected");
         const now = designRef.current;
         labSent.current = { design: now.design, warnings: now.warnings, lang: now.lang };
@@ -391,7 +396,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
         setLabStatus("unavailable");
         later();
       },
-    });
+    }, labFamily ?? "linux");
     labHandle.current = handle;
     return () => {
       window.clearTimeout(retry);
@@ -400,7 +405,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       labConnected.current = false;
       setLabHeld(false);
     };
-  }, [labWanted, boardId, labAttempt]);
+  }, [labWanted, boardId, labFamily, labAttempt]);
 
   // A design edit reaches the companion once edits pause; it keeps the shell.
   useEffect(() => {
@@ -554,6 +559,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     setLabEnabled,
     lab: {
       enabled: labEnabled,
+      family: labFamily,
       status: labWanted ? labStatus : "off",
       ...labInfo,
       error: labError,

@@ -8,6 +8,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addPart } from "../design/commands";
+import { newDesign } from "../design/schema";
 import { obstacleCar } from "../examples/obstacleCar";
 import { pi5Lidar } from "../examples/pi5Lidar";
 import { LangProvider } from "../i18n/LangProvider";
@@ -53,7 +54,7 @@ function withButton(): Design {
 }
 
 const COMMAND = "docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab";
-const hello = { type: "hello", protocol: LAB_PROTOCOL, version: "0.1.0", arch: "arm64" };
+const hello = { type: "hello", protocol: LAB_PROTOCOL, version: "0.1.0", arch: "arm64", family: "linux", boards: ["raspberry-pi-5"] };
 
 beforeEach(() => {
   localStorage.clear();
@@ -96,7 +97,7 @@ describe("Vizio Lab in the console panel", () => {
     expect(await screen.findByText("Looking for Vizio Lab…")).toBeInTheDocument();
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
-    expect(await screen.findByText("Vizio Lab isn't running on this computer.")).toBeInTheDocument();
+    expect(await screen.findByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeInTheDocument();
     expect(screen.getByText(COMMAND)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Lab" })).toHaveAttribute("aria-pressed", "true");
     const input = screen.getByLabelText("Console input");
@@ -157,7 +158,7 @@ describe("Vizio Lab in the console panel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Scripted" }));
     expect(s.closed).toBe(true);
     expect(await screen.findByLabelText("Console input")).toBeInTheDocument();
-    expect(screen.queryByText("Vizio Lab isn't running on this computer.")).toBeNull();
+    expect(screen.queryByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeNull();
     expect(localStorage.getItem("vizio-maker-v1:console-lab")).toBe("0");
   });
 
@@ -172,12 +173,65 @@ describe("Vizio Lab in the console panel", () => {
     expect(screen.getByLabelText("Console input")).toBeInTheDocument();
   });
 
-  it("a board the Lab doesn't run (the car's Uno) shows no Lab UI and opens no socket", async () => {
-    render(<Harness design={obstacleCar()} />);
-    expect(await screen.findByLabelText("Console input")).toBeInTheDocument();
+  it("with no board there is no Lab UI and no socket", async () => {
+    render(<Harness design={newDesign()} />);
     expect(screen.queryByRole("button", { name: "Lab" })).toBeNull();
     expect(screen.queryByText(/Vizio Lab/)).toBeNull();
     expect(FakeSocket.all).toHaveLength(0);
+  });
+
+  it("the car's Uno shows the avr command and connects on 7341", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<Harness design={obstacleCar()} />);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7341/");
+    act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
+    expect(await screen.findByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeInTheDocument();
+    expect(screen.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeInTheDocument();
+    act(() => {
+      FakeSocket.all[0].open();
+      FakeSocket.all[0].receive({ ...hello, family: "avr", boards: ["arduino-uno-r3", "arduino-nano"] });
+    });
+    expect(await screen.findByRole("group", { name: "Vizio Lab terminal" })).toBeInTheDocument();
+    expect(designsSent(FakeSocket.all[0])).toHaveLength(1);
+  });
+
+  it("a Pico 2 connects on 7343", async () => {
+    const b = builder();
+    b.add("pi-pico-2");
+    render(<Harness design={b.design} />);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7343/");
+    act(() => {
+      FakeSocket.all[0].open();
+      FakeSocket.all[0].receive({ ...hello, family: "pico", boards: ["pi-pico-2"] });
+    });
+    expect(await screen.findByRole("group", { name: "Vizio Lab terminal" })).toBeInTheDocument();
+  });
+
+  it("a wrong-family refusal names the image this board needs, whatever the message says", async () => {
+    render(<Harness design={obstacleCar()} />);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    act(() => {
+      FakeSocket.all[0].open();
+      FakeSocket.all[0].receive({ type: "error", code: "wrong-family", message: "run ghcr.io/henrycooper86/vizio-lab-pico" });
+    });
+    expect(await screen.findByText(/is for other boards/)).toBeInTheDocument();
+    expect(screen.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeInTheDocument();
+    expect(screen.queryByText(/vizio-lab-pico/)).toBeNull();
+  });
+
+  it("switching the board to another family closes the session and looks on the new port", async () => {
+    const b = builder();
+    const pi = b.add("raspberry-pi-5");
+    const uno = b.add("arduino-uno-r3");
+    render(<Harness design={b.design} preferredBoard={pi} />);
+    const s = await connect();
+    expect(s.url).toBe("ws://127.0.0.1:7340/");
+    await userEvent.selectOptions(screen.getByRole("combobox"), uno);
+    expect(s.closed).toBe(true);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
+    expect(FakeSocket.all[1].url).toBe("ws://127.0.0.1:7341/");
   });
 
   it("speaks Chinese without stray English", async () => {
@@ -185,10 +239,10 @@ describe("Vizio Lab in the console panel", () => {
     render(<Harness design={pi5Lidar("zh")} lang="zh" />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
-    expect(await screen.findByText("这台电脑上没有运行 Vizio Lab。")).toBeInTheDocument();
+    expect(await screen.findByText("这台电脑上没有运行适用于Linux 主板的 Vizio Lab。")).toBeInTheDocument();
     // The Lab's own text (the scripted REPL's banner below it is Python's, in English). Product names and the command stay as they are.
     const text = [...document.querySelectorAll(".console-lab-status, .console-mode")].map((e) => e.textContent).join(" ");
-    expect(strayEnglish(text.replace(COMMAND, ""), [...PART_TEXT_NAMES, "Vizio", "Lab", "Docker", "Desktop", "OrbStack", "Safari", "Chrome", "npm", "run", "dev"])).toEqual([]);
+    expect(strayEnglish(text.replace(COMMAND, ""), [...PART_TEXT_NAMES, "Vizio", "Lab", "Linux", "Docker", "Desktop", "OrbStack", "Safari", "Chrome", "npm", "run", "dev"])).toEqual([]);
   });
 
   it("a refusal before hello (busy) is worded and retried; another protocol is not retried", async () => {
@@ -200,7 +254,7 @@ describe("Vizio Lab in the console panel", () => {
       FakeSocket.all[0].receive({ type: "error", code: "busy", message: "too many sessions" });
     });
     expect(await screen.findByText(/busy with other tabs/)).toBeInTheDocument();
-    expect(screen.queryByText("Vizio Lab isn't running on this computer.")).toBeNull();
+    expect(screen.queryByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeNull();
     act(() => void vi.advanceTimersByTime(LAB_RETRY_MS));
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     act(() => {
@@ -217,11 +271,11 @@ describe("Vizio Lab in the console panel", () => {
     render(<Harness design={pi5Lidar()} />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
-    await screen.findByText("Vizio Lab isn't running on this computer.");
+    await screen.findByText("Vizio Lab for the Linux boards isn't running on this computer.");
     act(() => void vi.advanceTimersByTime(LAB_RETRY_MS));
     await waitFor(() => expect(FakeSocket.all).toHaveLength(2));
     expect(screen.queryByText("Looking for Vizio Lab…")).toBeNull();
-    expect(screen.getByText("Vizio Lab isn't running on this computer.")).toBeInTheDocument();
+    expect(screen.getByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeInTheDocument();
   });
 
   it("a late hello (after the deadline) connects and cancels the retry", async () => {
@@ -229,7 +283,7 @@ describe("Vizio Lab in the console panel", () => {
     render(<Harness design={pi5Lidar()} />);
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
-    await screen.findByText("Vizio Lab isn't running on this computer.");
+    await screen.findByText("Vizio Lab for the Linux boards isn't running on this computer.");
     act(() => {
       FakeSocket.all[0].open();
       FakeSocket.all[0].receive(hello);
