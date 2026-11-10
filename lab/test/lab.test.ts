@@ -14,6 +14,21 @@ const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab:test";
 let lab: Lab;
 const connect = (origin: string) => lab.connect(origin);
 const session = (d: Parameters<Lab["session"]>[0], t: string) => lab.session(d, t);
+/**
+ * A session that owns its board's UART name. A closed session keeps its pty for the 5 s linger,
+ * and one name has one owner, so a case that follows another on the same board family can find
+ * the device "in use by another session": wait for the earlier one to end and open again.
+ */
+async function sessionWithUart(d: Parameters<Lab["session"]>[0], t: string, device: string) {
+  for (let tries = 0; ; tries++) {
+    const c = await session(d, t);
+    const ready = await c.waitFor("ready", 30_000);
+    if (ready.uarts.includes(device)) return { c, ready };
+    c.ws.close();
+    if (tries >= 15) throw new Error(`${device} never came free; last ready: ${JSON.stringify(ready)}`);
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
 const run = (c: Client, line: string, expect: RegExp, ms?: number) => runIn(c, line, expect, ms);
 
 describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
@@ -28,8 +43,7 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
   });
 
   it("Pi 5 LiDAR: logs in as pi@lidar-scanner, and /dev/ttyAMA0 carries LD19 packets", async () => {
-    const c = await session(pi5Lidar(), "raspberry-pi-5");
-    const ready = await c.waitFor("ready", 30_000);
+    const { c, ready } = await sessionWithUart(pi5Lidar(), "raspberry-pi-5", "/dev/ttyAMA0");
     expect(ready).toMatchObject({ user: "pi", host: "lidar-scanner", uarts: ["/dev/ttyAMA0"], setupFile: "lidar-scanner-raspberry-pi-5.py" });
     expect(c.text()).toContain('Raspberry Pi 5 for the design "LiDAR scanner"');
     await c.waitText(/pi@lidar-scanner:~ \$ /);
@@ -54,8 +68,7 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
   }, 90_000);
 
   it("RDK X5: logs in as sunrise, Hobot.GPIO drives BOARD 8, and the UART is listed", async () => {
-    const c = await session(rdkX5Vision(), "rdk-x5");
-    const ready = await c.waitFor("ready", 30_000);
+    const { c, ready } = await sessionWithUart(rdkX5Vision(), "rdk-x5", "/dev/ttyS1");
     expect(ready).toMatchObject({ user: "sunrise", host: "ubuntu", uarts: ["/dev/ttyS1"] });
     expect(c.text()).toContain('RDK X5 for the design "Vision robot head"');
     await c.waitText(/sunrise@ubuntu:~ \$ /);
@@ -96,8 +109,7 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
 
   it("Pi 5 on a battery with an HC-05: pyserial talks to it through /dev/ttyAMA0, the battery's files are there", async () => {
     const d = piBattery();
-    const c = await session(d, "raspberry-pi-5");
-    await c.waitFor("ready", 30_000);
+    const { c } = await sessionWithUart(d, "raspberry-pi-5", "/dev/ttyAMA0");
     await c.waitText(/pi@battery-pi:~ \$ /);
     expect(c.text()).toContain("/dev/ttyAMA0 (");
     const hc = d.parts.find((p) => p.type === "hc05-bluetooth")!.id;
