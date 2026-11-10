@@ -90,5 +90,5 @@ ENV VIZIO_LAB_VERSION=$VIZIO_LAB_VERSION \
     VIZIO_TTY_HELPER=/opt/vizio/bin/vizio-tty \
     VIZIO_RUN_DIR=/run/vizio \
     VIZIO_LAB_FAMILY=pico
-EXPOSE 7343
+EXPOSE 7340
 CMD ["node", "/opt/vizio/companion.mjs"]
