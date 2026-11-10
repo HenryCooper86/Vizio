@@ -4,21 +4,27 @@
 // `i2cBus`); only the login names and the device names are written here, each
 // with where it was read.
 
+import { buildNets } from "../../src/checks/nets";
 import type { Design, PlacedPart } from "../../src/design/types";
 import { boardLanguage, i2cBus, pinNumber } from "../../src/export/pinSetupModel";
 import { slugOf } from "../../src/export/slug";
 import { getPart } from "../../src/parts/catalog";
 import { defaultSettings, resolvePins } from "../../src/parts/types";
-import { labRuns } from "../../src/sim/lab/protocol";
+import { labFamilyOf, type LabFamily } from "../../src/sim/lab/protocol";
+import type { Numbering } from "./pins";
 
 type BoardFacts = {
   user: string;
   /** Hostname: a fixed name, or null for the design's slug. */
   host: string | null;
-  /** The header UART's device name, for the pins carrying `uart-tx`/`uart-rx` caps. */
-  uartDevice: string;
+  /** The header UART's device name, for the pins carrying `uart-tx`/`uart-rx` caps; null on a microcontroller (its UART0 is the terminal). */
+  uartDevice: string | null;
   /** Whether the board's Python numbers pins by BCM GPIO as well as by header pin. */
   bcm: boolean;
+  /** The numbering the board's own code uses: the bridge's default where a request names none (the I²C pins). */
+  native: Numbering;
+  /** The shell's workspace under the home (a microcontroller's sketch or MicroPython files), or null. */
+  workspace: string | null;
 };
 
 // Raspberry Pi OS: the first user is commonly `pi` and the shell prompt
@@ -38,22 +44,62 @@ type BoardFacts = {
 //   "For example: On RDK S100, test `/dev/ttyS2`" (UART2 on pins 8 and 10).
 //   The same page's sample output shows port='/dev/ttyS3', so the name is
 //   the one the text gives, not the sample's.
+//
+// The microcontroller boards have no login of their own: the lab's shell is a
+// workspace on the maker's computer, so the user is `maker` and the host the
+// board's short name (spec 2026-11-10-vizio-lab-2-design.md, "Boards in the
+// lab"). Their UART0 is the terminal (`vizio run`), so they get no UART device.
+const linux = (user: string, host: string | null, uartDevice: string, bcm: boolean): BoardFacts => ({
+  user,
+  host,
+  uartDevice,
+  bcm,
+  native: bcm ? "bcm" : "board",
+  workspace: null,
+});
+const mcu = (host: string, native: Numbering, workspace: string): BoardFacts => ({
+  user: "maker",
+  host,
+  uartDevice: null,
+  bcm: false,
+  native,
+  workspace,
+});
 const FACTS: Record<string, BoardFacts> = {
-  "raspberry-pi-5": { user: "pi", host: null, uartDevice: "/dev/ttyAMA0", bcm: true },
-  "rdk-x5": { user: "sunrise", host: "ubuntu", uartDevice: "/dev/ttyS1", bcm: false },
-  "rdk-x3": { user: "sunrise", host: "ubuntu", uartDevice: "/dev/ttyS3", bcm: false },
-  "rdk-x3-module": { user: "sunrise", host: "ubuntu", uartDevice: "/dev/ttyS3", bcm: false },
-  "rdk-s100": { user: "sunrise", host: "ubuntu", uartDevice: "/dev/ttyS2", bcm: false },
+  "raspberry-pi-5": linux("pi", null, "/dev/ttyAMA0", true),
+  "rdk-x5": linux("sunrise", "ubuntu", "/dev/ttyS1", false),
+  "rdk-x3": linux("sunrise", "ubuntu", "/dev/ttyS3", false),
+  "rdk-x3-module": linux("sunrise", "ubuntu", "/dev/ttyS3", false),
+  "rdk-s100": linux("sunrise", "ubuntu", "/dev/ttyS2", false),
+  "pi-pico-2": mcu("pico2", "gp", "pico"),
+  "arduino-uno-r3": mcu("uno", "board", "sketch"),
+  "arduino-nano": mcu("nano", "board", "sketch"),
+  "esp32-devkitc": mcu("esp32", "gpio", "sketch"),
+  "esp32-s3-devkitc-1": mcu("esp32-s3", "gpio", "sketch"),
 };
 
-/** One 40-pin header signal pin. */
+/**
+ * The Pico 2's on-board LED: GP25, which is not on the edge ("GP25 … Connected
+ * to user LED", Pico 2 datasheet §2.1, https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf).
+ * `Pin("LED")` names it. It has no board pin id, so it drives nothing in the
+ * diagram; it reads back what it was set to.
+ */
+export const PICO_LED: HeaderPin = { id: "led", physical: null, bcm: null, gp: 25 };
+
+/** One signal pin code can name: a 40-pin header pin, a Pico 2 edge pin, an ESP32 GPIO. */
 export type HeaderPin = {
-  /** The board part's pin id (`pin10`). */
+  /** The board part's pin id (`pin10`, `gpio21`); `led` for the Pico 2's on-board LED. */
   id: string;
-  /** The physical header pin (BOARD numbering). */
-  physical: number;
+  /** The physical header or edge pin (BOARD numbering), or null where the board has none (the ESP32 boards, the Pico's LED). */
+  physical: number | null;
   /** The BCM GPIO number, or null on a board without that column. */
   bcm: number | null;
+  /** The Pico 2's GP number. */
+  gp?: number;
+  /** The ESP32's GPIO number. */
+  gpio?: number;
+  /** The pin reaches an ADC (the catalog's `analog` cap). */
+  analog?: true;
 };
 
 export type LabUart = { device: string; rx: string | null; tx: string | null };
@@ -62,14 +108,61 @@ export type LabI2c = { bus: number; controller: string; sda: string; scl: string
 export type LabBoard = {
   type: string;
   name: string;
+  family: LabFamily;
   user: string;
   host: string;
   /** Whether `bcm` numbering exists on this board. */
   bcm: boolean;
+  /** The numberings the bridge takes for this board. */
+  numberings: Numbering[];
+  /** The board's own numbering (where a request names none). */
+  native: Numbering;
+  /** The workspace folder under the home, or null (the Linux boards). */
+  workspace: string | null;
+  /**
+   * The I²C controllers code may put on its own choice of pins (the Pico 2's
+   * and the ESP32s' two), so a request naming `sda`/`scl` is served from the
+   * devices on those pins; 0 on the Linux boards, whose buses are fixed.
+   */
+  i2cControllers: number;
+  /** The parts whose output feeds one of the board's own power pins (a battery on VIN, a supply on 5V): `power.list` marks them `board`. */
+  powerFeeds: string[];
+  /** Those parts and every supply behind them (a battery behind a regulator): what powers the board. */
+  powerChain: string[];
   pins: HeaderPin[];
   uarts: LabUart[];
   i2c: LabI2c[];
 };
+
+/**
+ * The parts whose power output shares a net with one of the board's own
+ * supply pins (`powerFeeds`), and those with every supply upstream of them,
+ * through their power inputs (`powerChain`).
+ */
+function powerOf(design: Design, boardId: string): { powerFeeds: string[]; powerChain: string[] } {
+  const nets = buildNets(design);
+  const out = (k: string) => k === "power-out" || k === "power-rail";
+  const sourcesOn = (net: (typeof nets)[number], not: string) =>
+    net.pins.filter((np) => np.ref.part !== not && np.ref.part !== boardId && out(np.def.kind)).map((np) => np.ref.part);
+  const feeds = new Set<string>();
+  for (const net of nets)
+    if (net.pins.some((np) => np.ref.part === boardId && (np.def.kind === "power-in" || out(np.def.kind))))
+      for (const p of sourcesOn(net, boardId)) feeds.add(p);
+  const chain = new Set(feeds);
+  const todo = [...feeds];
+  while (todo.length) {
+    const part = todo.pop()!;
+    for (const net of nets) {
+      if (!net.pins.some((np) => np.ref.part === part && np.def.kind === "power-in")) continue;
+      for (const p of sourcesOn(net, part))
+        if (!chain.has(p)) {
+          chain.add(p);
+          todo.push(p);
+        }
+    }
+  }
+  return { powerFeeds: [...feeds], powerChain: [...chain] };
+}
 
 /** A hostname from the design's name: its slug, cut to 63 characters (a DNS label). */
 export function hostFor(design: Design): string {
@@ -85,7 +178,8 @@ export function hostFor(design: Design): string {
 export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
   const facts = Object.hasOwn(FACTS, board.type) ? FACTS[board.type] : null;
   const def = getPart(board.type);
-  if (!facts || !def || !labRuns(board.type) || !boardLanguage(board.type)) return null;
+  const family = labFamilyOf(board.type);
+  if (!facts || !def || !family || !boardLanguage(board.type)) return null;
   const resolved = resolvePins(def, { ...defaultSettings(def), ...board.settings });
 
   const pins: HeaderPin[] = [];
@@ -93,13 +187,26 @@ export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
   let tx: string | null = null;
   const lines = new Map<string, { sda?: string; scl?: string; bus: number }>();
   for (const p of resolved) {
-    const m = p.id.match(/^pin(\d+)$/);
     const number = pinNumber(board.type, p);
-    if (!m || number === null) continue; // power, ground, reserved, or off the 40-pin header
-    pins.push({ id: p.id, physical: Number(m[1]), bcm: facts.bcm ? Number(number) : null });
+    if (number === null) continue; // power, ground, reserved, or off the header
     const caps = p.caps ?? [];
-    if (caps.includes("uart-rx")) rx = p.id;
-    if (caps.includes("uart-tx")) tx = p.id;
+    const analog = caps.includes("analog") ? ({ analog: true } as const) : {};
+    if (family === "avr") continue; // the AVR worker drives the Uno's and Nano's pins itself, not the bridge
+    if (family === "esp32") {
+      const m = p.id.match(/^gpio(\d+)$/);
+      if (!m) continue;
+      pins.push({ id: p.id, physical: null, bcm: null, gpio: Number(number), ...analog });
+      continue;
+    }
+    const m = p.id.match(/^pin(\d+)$/);
+    if (!m) continue;
+    if (family === "pico") {
+      pins.push({ id: p.id, physical: Number(m[1]), bcm: null, gp: Number(number), ...analog });
+    } else {
+      pins.push({ id: p.id, physical: Number(m[1]), bcm: facts.bcm ? Number(number) : null });
+      if (caps.includes("uart-rx")) rx = p.id;
+      if (caps.includes("uart-tx")) tx = p.id;
+    }
     const line = i2cBus(board.type, number);
     if (line && caps.includes(`i2c-${line.line}`)) {
       // Where no source gives the bus number (the RDK boards: "It names no
@@ -113,19 +220,31 @@ export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
       lines.set(line.controller, entry);
     }
   }
+  if (board.type === "pi-pico-2") pins.push(PICO_LED);
   const i2c: LabI2c[] = [];
   for (const [controller, e] of lines)
     if (e.sda && e.scl && Number.isInteger(e.bus)) i2c.push({ bus: e.bus, controller, sda: e.sda, scl: e.scl });
   i2c.sort((a, b) => a.bus - b.bus);
+  const numberings: Numbering[] =
+    family === "linux" ? (facts.bcm ? ["board", "bcm"] : ["board"]) : family === "pico" ? ["gp", "board"] : family === "esp32" ? ["gpio"] : [];
 
   return {
     type: board.type,
     name: def.name,
+    family,
     user: facts.user,
     host: facts.host ?? hostFor(design),
     bcm: facts.bcm,
-    pins: pins.sort((a, b) => a.physical - b.physical),
-    uarts: rx || tx ? [{ device: facts.uartDevice, rx, tx }] : [],
+    numberings,
+    native: facts.native,
+    workspace: facts.workspace,
+    // Two controllers each, I2C0 and I2C1: on the Pico 2 each on its own set
+    // of GPs (machine.py checks which), on the ESP32 boards on any GPIO
+    // through the GPIO matrix (Wire and Wire1).
+    i2cControllers: family === "pico" || family === "esp32" ? 2 : 0,
+    ...powerOf(design, board.id),
+    pins: pins.sort((a, b) => (a.physical ?? a.gpio ?? 99) - (b.physical ?? b.gpio ?? 99)),
+    uarts: facts.uartDevice && (rx || tx) ? [{ device: facts.uartDevice, rx, tx }] : [],
     i2c,
   };
 }

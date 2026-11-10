@@ -4,6 +4,7 @@
 import time
 import struct
 from machine import Pin, I2C, time_pulse_us
+import vizio_board as _b
 
 def distance_cm(trig, echo):
     # HC-SR04: a 10 us pulse on Trig, then the Echo pulse's width / 58 is the distance in cm
@@ -84,3 +85,145 @@ def oled_text(i2c, *lines):
     for row, text in enumerate(lines):
         oled.text(text, 0, row * 16)
     oled.show()
+
+
+# -- bus servos, the HC-05, cameras and power: as the page's console offers
+# them (src/sim/mpy/shims.ts, VIZIO_PY), over machine.UART and the bridge.
+
+def _sts_packet(id, instr, params=b""):
+    # Feetech STS packet: FF FF id len instr params checksum (len = params + 2, checksum = ~sum & 0xFF)
+    body = bytes([id, len(params) + 2, instr]) + bytes(params)
+    return b"\xff\xff" + body + bytes([(~sum(body)) & 0xFF])
+
+
+class _BusServo:
+    def __init__(self, id, uart):
+        self.id = id
+        self._uart = uart
+
+    def _ask(self, instr, params=b""):
+        import time
+        self._uart.write(_sts_packet(self.id, instr, params))
+        time.sleep_ms(2)
+        r = self._uart.read(64)
+        if not r or len(r) < 6 or r[0] != 0xFF or r[1] != 0xFF or r[2] != self.id:
+            raise OSError("no servo answered at ID %d" % self.id)
+        return r
+
+    def ping(self):
+        try:
+            self._ask(0x01)
+            return True
+        except OSError:
+            return False
+
+    def position(self):
+        # READ 2 bytes from 56 (present position, 0-4095 for one turn)
+        r = self._ask(0x02, bytes([56, 2]))
+        return r[5] | (r[6] << 8)
+
+    def degrees(self):
+        return round(self.position() * 360 / 4096, 1)
+
+    def move(self, pos, speed=0, acc=0):
+        # WRITE from 41: acceleration, goal position, goal time (0), goal speed in steps/s (0 = full speed)
+        if pos < 0 or pos > 4095:
+            raise ValueError("a servo position is 0 to 4095")
+        if speed < 0 or speed > 3400:
+            raise ValueError("a servo speed is 0 to 3400 steps per second (0 is full speed)")
+        self._ask(0x03, bytes([41, acc, pos & 0xFF, pos >> 8, 0, 0, speed & 0xFF, speed >> 8]))
+
+
+def bus_servo(id, uart=None):
+    # The Waveshare Bus Servo Adapter (A), jumper on A, talks at 1000000 baud on UART 0 unless told otherwise.
+    from machine import UART
+    return _BusServo(id, uart if uart is not None else UART(0, 1000000))
+
+
+class _Bluetooth:
+    # An HC-05: 9600 baud in data mode; 38400 baud for AT commands while its EN pin is high.
+    def __init__(self):
+        self._uart = None
+        self._pending = b""
+
+    def use(self, uart):
+        self._uart = uart
+
+    def _data(self):
+        if self._uart is None:
+            from machine import UART
+            self._uart = UART(0, 9600)
+        return self._uart
+
+    def send(self, text):
+        self._data().write(text.encode() + b"\n")
+
+    def lines(self):
+        got = self._data().read()
+        if got:
+            self._pending += got
+        out = []
+        while True:
+            i = self._pending.find(b"\n")
+            if i < 0:
+                break
+            out.append(self._pending[:i].decode().rstrip("\r"))
+            self._pending = self._pending[i + 1:]
+        return out
+
+    def at(self, cmd, uart=None):
+        import time
+        from machine import UART
+        u = uart if uart is not None else UART(0, 38400)
+        u.write(cmd.encode() + b"\r\n")
+        time.sleep_ms(2)
+        got = u.read()
+        if not got:
+            raise OSError("The HC-05 did not answer. Raise its EN pin to enter AT mode.")
+        return [l for l in got.decode().replace("\r", "").split("\n") if l]
+
+
+bluetooth = _Bluetooth()
+
+
+def _num(x):
+    return str(int(x)) if x == int(x) else str(x)
+
+
+class _Camera:
+    def capture(self, camera=0):
+        # The scene the camera model describes; the object's size as src/sim/scene.ts's objectRadius has it.
+        cams = _b.camera_list()
+        if not cams:
+            raise OSError("No camera is wired to this board.")
+        f = _b.camera_frame(camera)
+        cm = f["distanceCm"]
+        r = min(0.45, max(0.02, 6.3 / max(1, 42 if cm is None else cm)))
+        at = "" if cm is None else " at %s cm" % _num(cm)
+        print("%d\u00d7%d frame %d: object %d px wide%s, light %s %%" % (
+            f["width"], f["height"], f["counter"], round(2 * r * f["height"]), at, _num(f["light"])))
+
+
+camera = _Camera()
+
+
+def battery():
+    # (volts, charge %) of the battery the board's power parts list
+    for r in _b.power_list():
+        if r.get("charge") is not None:
+            return (r["volts"], r["charge"])
+    raise OSError("No battery is listed for this board.")
+
+
+def rail(name=None):
+    # the volts of a power part: by (part of) its name, else the first that is not a battery
+    rails = _b.power_list()
+    for r in rails:
+        if name is None:
+            if r.get("charge") is None:
+                return r["volts"]
+        elif name.lower() in str(r.get("name", "")).lower():
+            return r["volts"]
+    if name is None and rails:
+        return rails[0]["volts"]
+    raise OSError("No power part is listed for this board." if name is None else 'No power part named "%s" is listed for this board.' % name)

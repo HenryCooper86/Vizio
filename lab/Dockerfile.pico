@@ -59,8 +59,7 @@ RUN apt-get update \
       python3 python3-pip python3-venv bash nano vim-tiny less procps ca-certificates libffi8 \
  && rm -rf /var/lib/apt/lists/*
 RUN printf '%s\n' '' '# Vizio Lab: the board' "PS1='\\[\\e[01;32m\\]\\u@\${VIZIO_HOST:-\\h}\\[\\e[00m\\]:\\[\\e[01;34m\\]\\w \\\$\\[\\e[00m\\] '" >> /etc/skel/.bashrc \
- && useradd --create-home --shell /bin/bash --groups dialout pi \
- && useradd --create-home --shell /bin/bash --groups dialout sunrise \
+ && useradd --create-home --uid 1000 --shell /bin/bash --groups dialout maker \
  && mkdir -p /run/vizio
 COPY lab/bin/hostname /usr/local/bin/hostname
 COPY --from=mpbuild /out/micropython /usr/local/bin/micropython

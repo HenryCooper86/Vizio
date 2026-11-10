@@ -55,7 +55,7 @@ FROM base AS pytest
 ARG PY_PACKAGES
 COPY lab/py /opt/vizio_lab
 RUN pip install --break-system-packages --no-cache-dir pytest==9.2.0 $PY_PACKAGES /opt/vizio_lab \
- && cd /opt/vizio_lab && python3 -m pytest -q -p no:cacheprovider \
+ && cd /opt/vizio_lab && python3 -m pytest -q -p no:cacheprovider --ignore-glob="tests/test_mpy_*" \
  && touch /pytest-passed
 
 # ---- the image

@@ -55,9 +55,9 @@ describe("labBoard", () => {
     expect(l.i2c.map((x) => x.bus)).toEqual([4, 5]);
   });
 
-  it("is null for a board the lab doesn't run", () => {
+  it("is null for a part that isn't a board", () => {
     const b = builder();
-    const id = b.add("pi-pico-2");
+    const id = b.add("hc-sr04");
     expect(labBoard(b.design, b.design.parts.find((p) => p.id === id)!)).toBeNull();
   });
 

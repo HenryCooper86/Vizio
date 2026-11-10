@@ -1,151 +1,27 @@
 // @vitest-environment node
-// The lab end to end: the built image (`npm run lab:test` builds it as
-// vizio-lab:test, or VIZIO_LAB_IMAGE names another) runs on a free port, and
-// a WebSocket client does what the Console panel does. Skipped unless
+// The Linux image end to end: the built image (`npm run lab:test:linux` builds
+// it as vizio-lab:test, or VIZIO_LAB_IMAGE names another) runs on a free port,
+// and a WebSocket client does what the Console panel does. Skipped unless
 // VIZIO_LAB_IT is set, so `npm test` never needs Docker.
 
-import { execFileSync } from "node:child_process";
-import { createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import WebSocket from "ws";
-import { runChecks } from "../../src/checks";
-import type { Design } from "../../src/design/types";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
 import { rdkX5Vision } from "../../src/examples/rdkX5Vision";
-import { LAB_PROTOCOL, type LabOut } from "../../src/sim/lab/protocol";
-import { piSonar } from "../src/fixtures";
+import { piBattery, piSonar } from "../src/fixtures";
+import { run as runIn, startLab, type Client, type Lab } from "./harness";
 
 const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab:test";
-const ORIGIN = "http://127.0.0.1:5173";
-const name = `vizio-lab-it-${process.pid}`;
-let url = "";
-
-const freePort = () =>
-  new Promise<number>((resolve, reject) => {
-    const s = createServer();
-    s.once("error", reject);
-    s.listen(0, "127.0.0.1", () => {
-      const port = (s.address() as { port: number }).port;
-      s.close(() => resolve(port));
-    });
-  });
-
-type Client = {
-  ws: WebSocket;
-  out: LabOut[];
-  /** Everything the terminal printed so far. */
-  text(): string;
-  waitFor<T extends LabOut["type"]>(type: T, ms?: number): Promise<Extract<LabOut, { type: T }>>;
-  waitText(re: RegExp, ms?: number): Promise<string>;
-};
-
-function connect(origin: string): Promise<Client> {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url, { origin });
-    const out: LabOut[] = [];
-    const listeners: (() => void)[] = [];
-    ws.on("message", (d) => {
-      out.push(JSON.parse(String(d)) as LabOut);
-      for (const l of [...listeners]) l();
-    });
-    const text = () =>
-      out
-        .filter((m) => m.type === "term.out")
-        .map((m) => (m as { data: string }).data)
-        .join("")
-        // Colours, bracketed paste and window titles: the text a maker reads.
-        .replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g, "");
-    const until = <R>(check: () => R | undefined, ms: number, what: string) =>
-      new Promise<R>((res, rej) => {
-        const done = () => {
-          const r = check();
-          if (r === undefined) return;
-          listeners.splice(listeners.indexOf(done), 1);
-          clearTimeout(timer);
-          res(r);
-        };
-        const timer = setTimeout(() => {
-          listeners.splice(listeners.indexOf(done), 1);
-          rej(new Error(`timed out waiting for ${what}; terminal so far:\n${text()}\nmessages: ${out.map((m) => m.type).join(",")}`));
-        }, ms);
-        listeners.push(done);
-        done();
-      });
-    ws.on("open", () =>
-      resolve({
-        ws,
-        out,
-        text,
-        waitFor: (type, ms = 20_000) => until(() => out.find((m) => m.type === type) as never, ms, type),
-        waitText: (re, ms = 20_000) => until(() => text().match(re)?.[0], ms, String(re)),
-      }),
-    );
-    ws.on("unexpected-response", (_req, res) => reject(new Error(`HTTP ${res.statusCode}`)));
-    ws.on("error", reject);
-  });
-}
-
-async function session(design: Design, boardType: string): Promise<Client> {
-  const c = await connect(ORIGIN);
-  c.ws.send(JSON.stringify({ type: "hello", protocol: LAB_PROTOCOL, app: "lab-test" }));
-  await c.waitFor("hello");
-  const board = design.parts.find((p) => p.type === boardType)!;
-  c.ws.send(JSON.stringify({ type: "design", design, warnings: runChecks(design), boardId: board.id, lang: "en", cols: 120, rows: 30 }));
-  return c;
-}
-
-/** Type a line and wait for the shell's prompt to come back after it. */
-async function run(c: Client, line: string, expect: RegExp, ms = 30_000): Promise<string> {
-  const before = c.text().length;
-  c.ws.send(JSON.stringify({ type: "term.in", data: `${line}\r` }));
-  const got = await new Promise<string>((resolve, reject) => {
-    const start = Date.now();
-    const poll = setInterval(() => {
-      const after = c.text().slice(before);
-      if (expect.test(after)) {
-        clearInterval(poll);
-        resolve(after);
-      } else if (Date.now() - start > ms) {
-        clearInterval(poll);
-        reject(new Error(`no ${expect} after ${JSON.stringify(line)}; got:\n${JSON.stringify(after)}`));
-      }
-    }, 50);
-  });
-  return got;
-}
+let lab: Lab;
+const connect = (origin: string) => lab.connect(origin);
+const session = (d: Parameters<Lab["session"]>[0], t: string) => lab.session(d, t);
+const run = (c: Client, line: string, expect: RegExp, ms?: number) => runIn(c, line, expect, ms);
 
 describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
   beforeAll(async () => {
-    const port = await freePort();
-    url = `ws://127.0.0.1:${port}/`;
-    execFileSync("docker", ["run", "-d", "--rm", "--init", "--name", name, "-p", `127.0.0.1:${port}:7340`, "-e", "VIZIO_LAB_VERSION=it", IMAGE], {
-      stdio: "pipe",
-    });
-    // Up when a hello is answered.
-    const deadline = Date.now() + 30_000;
-    for (;;) {
-      try {
-        const c = await connect(ORIGIN);
-        c.ws.send(JSON.stringify({ type: "hello", protocol: LAB_PROTOCOL, app: "lab-test" }));
-        const h = await c.waitFor("hello", 2000);
-        expect(h).toMatchObject({ protocol: LAB_PROTOCOL, version: "it" });
-        expect(["arm64", "x64"]).toContain(h.arch);
-        c.ws.close();
-        break;
-      } catch (e) {
-        if (Date.now() > deadline) throw e;
-        await new Promise((r) => setTimeout(r, 300));
-      }
-    }
+    lab = await startLab(IMAGE, "linux");
   }, 60_000);
 
-  afterAll(() => {
-    try {
-      execFileSync("docker", ["rm", "-f", name], { stdio: "pipe" });
-    } catch {
-      // already gone
-    }
-  });
+  afterAll(() => lab?.stop());
 
   it("refuses a page from another origin", async () => {
     await expect(connect("https://evil.example")).rejects.toThrow("HTTP 403");
@@ -217,4 +93,45 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
     await run(c, `python3 -c "import smbus2; smbus2.SMBus(3)"`, /No such file or directory: '\/dev\/i2c-3'/);
     c.ws.close();
   }, 90_000);
+
+  it("Pi 5 on a battery with an HC-05: pyserial talks to it through /dev/ttyAMA0, the battery's files are there", async () => {
+    const d = piBattery();
+    const c = await session(d, "raspberry-pi-5");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/pi@battery-pi:~ \$ /);
+    expect(c.text()).toContain("/dev/ttyAMA0 (");
+    const hc = d.parts.find((p) => p.type === "hc05-bluetooth")!.id;
+    c.ws.send(JSON.stringify({ type: "scene", partId: hc, id: "paired", value: true }));
+    // The board writes a line: the phone's side of the HC-05 shows it.
+    await run(c, `python3 -c "import serial; s = serial.Serial('/dev/ttyAMA0', 9600); s.write(b'hello phone\\r\\n'); s.flush(); print('sent')"`, /\n\r?sent\r\n/);
+    const deadline = Date.now() + 5000;
+    const toPhone = () =>
+      c.out
+        .filter((m) => m.type === "visuals")
+        .flatMap((m) => (m as { entries: [string, { kind: string; toPhone?: string }][] }).entries)
+        .some(([id, v]) => id === hc && v.toPhone === "hello phone");
+    while (!toPhone()) {
+      if (Date.now() > deadline) throw new Error("the HC-05 never saw the line");
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    // The phone sends a line: the board reads it from the port.
+    await run(
+      c,
+      `python3 -c "import serial,time; s = serial.Serial('/dev/ttyAMA0', 9600, timeout=5); time.sleep(0.5); print('got', s.readline())" & sleep 0.3; echo waiting`,
+      /waiting/,
+    );
+    c.ws.send(JSON.stringify({ type: "scene", partId: hc, id: "message", value: "from phone" }));
+    await c.waitText(/got b'from phone\\r\\n'/, 10_000);
+    await run(c, "cat $VIZIO_POWER_SUPPLY/vizio-battery/voltage_now $VIZIO_POWER_SUPPLY/vizio-battery/capacity", /\n\r?8400000\r\n100\r\n/);
+    c.ws.close();
+  }, 90_000);
+
+  it("RDK X5 with its camera: /dev/video0 exists", async () => {
+    const c = await session(rdkX5Vision(), "rdk-x5");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/sunrise@ubuntu:~ \$ /);
+    expect(c.text()).toContain("Camera: /dev/video0");
+    await run(c, "ls /dev/video*", /\/dev\/video0/);
+    c.ws.close();
+  }, 60_000);
 });

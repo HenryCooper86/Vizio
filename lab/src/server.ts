@@ -90,6 +90,7 @@ export function startServer(opts: ServerOptions): Promise<{ wss: WebSocketServer
         n = nextId();
         const s = createSession({
           n,
+          family: opts.family,
           send,
           system: opts.system,
           clock: opts.clock,

@@ -83,3 +83,84 @@ export function builtAvr(d: Design, type: "arduino-uno-r3" | "arduino-nano") {
   const board = boardOf(d, type);
   return { design: d, board, sim: simModel(d, runChecks(d), board.id) };
 }
+
+/**
+ * A Pico 2 bench: a relay on GP15 (pin 20), an MPU-6050 on I2C0's default
+ * pins GP4/GP5 (pins 6/7), an HC-SR04 (Trig GP16 pin 21, Echo through a
+ * BSS138 to GP17 pin 22) and an HC-05 on UART0 (GP0 TX pin 1 → RXD, TXD →
+ * GP1 RX pin 2). The relay and sonar on VBUS (pin 40), the HC-05 on VSYS
+ * (pin 39), 3.3 V parts on 3V3(OUT) (pin 36).
+ */
+export function picoBench(): Design {
+  const b = builder();
+  const pico = b.add("pi-pico-2");
+  const relay = b.add("relay-module-5v-1ch");
+  const imu = b.add("mpu6050-gy521");
+  const sonar = b.add("hc-sr04");
+  const shifter = b.add("level-shifter-bss138");
+  const bt = b.add("hc05-bluetooth");
+  b.wire([relay, "vcc"], [pico, "pin40"]);
+  b.wire([relay, "gnd"], [pico, "pin18"]);
+  b.wire([relay, "in"], [pico, "pin20"]); // GP15
+  b.wire([imu, "vcc"], [pico, "pin36"]);
+  b.wire([imu, "gnd"], [pico, "pin3"]);
+  b.wire([imu, "sda"], [pico, "pin6"]); // GP4
+  b.wire([imu, "scl"], [pico, "pin7"]); // GP5
+  b.wire([sonar, "vcc"], [pico, "pin40"]);
+  b.wire([sonar, "gnd"], [pico, "pin23"]);
+  b.wire([sonar, "trig"], [pico, "pin21"]); // GP16
+  b.wire([sonar, "echo"], [shifter, "hv1"]);
+  b.wire([shifter, "lv1"], [pico, "pin22"]); // GP17
+  b.wire([shifter, "lv"], [pico, "pin36"]);
+  b.wire([shifter, "hv"], [pico, "pin40"]);
+  b.wire([shifter, "gnd1"], [pico, "pin28"]);
+  b.wire([bt, "vcc"], [pico, "pin39"]); // VSYS: VBUS's budget is the relay's and the sonar's
+  b.wire([bt, "gnd"], [pico, "pin38"]);
+  b.wire([bt, "rxd"], [pico, "pin1"]); // GP0, UART0 TX
+  b.wire([bt, "txd"], [pico, "pin2"]); // GP1, UART0 RX
+  return { ...b.design, name: "Pico bench" };
+}
+
+/** An Uno with a relay on D7, for a blink. */
+export function unoRelay(): Design {
+  const b = builder();
+  const uno = b.add("arduino-uno-r3");
+  const relay = b.add("relay-module-5v-1ch");
+  b.wire([relay, "vcc"], [uno, "5v"]);
+  b.wire([relay, "gnd"], [uno, "gnd1"]);
+  b.wire([relay, "in"], [uno, "d7"]);
+  return { ...b.design, name: "Uno relay" };
+}
+
+/** An ESP32 DevKitC with an MPU-6050 on GPIO21/22 (Wire's default pins). */
+export function esp32Imu(): Design {
+  const b = builder();
+  const esp = b.add("esp32-devkitc");
+  const imu = b.add("mpu6050-gy521");
+  b.wire([imu, "vcc"], [esp, "3v3"]);
+  b.wire([imu, "gnd"], [esp, "gnd1"]);
+  b.wire([imu, "sda"], [esp, "gpio21"]);
+  b.wire([imu, "scl"], [esp, "gpio22"]);
+  return { ...b.design, name: "ESP32 IMU" };
+}
+
+/** A Pi 5 on a 2S LiPo through an LM2596 (5 V) into its 5V pin, with an HC-05 on UART0 (pins 8/10). */
+export function piBattery(): Design {
+  const b = builder();
+  const pi = b.add("raspberry-pi-5");
+  const pack = b.add("lipo-2s");
+  const buck = b.add("lm2596");
+  const bt = b.add("hc05-bluetooth");
+  b.wire([pack, "plus"], [buck, "in_plus"]);
+  b.wire([pack, "minus"], [buck, "in_minus"]);
+  b.wire([buck, "out_plus"], [pi, "pin2"]);
+  b.wire([buck, "out_minus"], [pi, "pin6"]);
+  b.wire([bt, "vcc"], [pi, "pin4"]);
+  b.wire([bt, "gnd"], [pi, "pin14"]);
+  b.wire([bt, "rxd"], [pi, "pin8"]); // GPIO14, TX
+  b.wire([bt, "txd"], [pi, "pin10"]); // GPIO15, RX
+  return { ...b.design, name: "Battery Pi" };
+}
+
+export const picoExample = () => built(picoBench(), "pi-pico-2");
+export const esp32Example = () => built(esp32Imu(), "esp32-devkitc");

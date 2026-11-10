@@ -201,3 +201,17 @@ def uart_read(uid, maxn):
 
 def uart_close(uid):
     call("uart.close", uart=uid)
+
+
+# -- cameras and power rails (the lab's Linux shims read the same ops)
+
+def camera_list():
+    return call("camera.list")["cameras"]
+
+
+def camera_frame(camera=0):
+    return call("camera.frame", camera=camera)
+
+
+def power_list():
+    return call("power.list")["rails"]

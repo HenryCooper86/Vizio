@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""vizio-avr-monitor: the Uno's or Nano's Serial on this terminal, for Vizio Lab.
+
+  vizio-avr-monitor                  attach to the running sketch's Serial
+  vizio-avr-monitor --load HEX       load HEX into the emulator, start it, attach
+  vizio-avr-monitor --load HEX --stop-on-exit
+                                     ... and stop the sketch on Ctrl-C (vizio run)
+  vizio-avr-monitor --upload HEX     load and start, without attaching
+  vizio-avr-monitor --stop           stop the sketch
+  vizio-avr-monitor --status         say whether a sketch runs, and how fast
+
+It talks to the session's board bridge (VIZIO_BOARD_SOCK, newline JSON; ops
+avr.load, avr.attach, avr.serial, avr.stop, avr.status). While attached, what
+the sketch prints appears here, and each line typed is sent to its Serial
+with a newline, as the Arduino IDE's Serial Monitor sends it. Ctrl-C (or
+Ctrl-D) leaves; another terminal attaching takes the port.
+"""
+
+import json
+import os
+import selectors
+import socket
+import sys
+import time
+
+BOARDS = {"arduino-uno-r3": "Uno", "arduino-nano": "Nano"}
+
+
+class Bridge:
+    def __init__(self):
+        path = os.environ.get("VIZIO_BOARD_SOCK", "/run/vizio/board.sock")
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            self.sock.connect(path)
+        except OSError:
+            sys.exit("vizio: the board isn't running (no bridge at %s). Restart it from the panel." % path)
+        self.buf = b""
+        self.next = 0
+        self.events = []
+        self.replies = {}
+
+    def send(self, op, **fields):
+        self.next += 1
+        fields.update(id=self.next, op=op)
+        self.sock.sendall((json.dumps(fields) + "\n").encode())
+        return self.next
+
+    def pump(self):
+        """Read what is there; False once the bridge closed."""
+        chunk = self.sock.recv(65536)
+        if not chunk:
+            return False
+        self.buf += chunk
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            if not line.strip():
+                continue
+            msg = json.loads(line)
+            if "event" in msg:
+                self.events.append(msg)
+            else:
+                self.replies[msg.get("id")] = msg
+        return True
+
+    def call(self, op, **fields):
+        rid = self.send(op, **fields)
+        while rid not in self.replies:
+            if not self.pump():
+                sys.exit("vizio: the board stopped")
+        reply = self.replies.pop(rid)
+        if not reply.get("ok"):
+            sys.exit("vizio: " + str((reply.get("error") or {}).get("message", "the bridge refused " + op)))
+        return reply
+
+
+def board_name():
+    return BOARDS.get(os.environ.get("VIZIO_BOARD", ""), "board")
+
+
+def speed_line(status):
+    x, cap = status.get("speed"), status.get("capacity")
+    if not isinstance(x, (int, float)):
+        return None
+    line = "the %s runs at %.2f× real time" % (board_name(), x)
+    if isinstance(cap, (int, float)):
+        line += " (the emulator could run %.1f×)" % cap
+    return line
+
+
+def attach(b, stop_on_exit):
+    b.call("avr.attach")
+    out = sys.stdout.buffer
+    sel = selectors.DefaultSelector()
+    sel.register(b.sock, selectors.EVENT_READ, "bridge")
+    try:
+        sel.register(sys.stdin, selectors.EVENT_READ, "stdin")
+    except (ValueError, OSError):
+        pass  # no terminal to type into: show the output only
+    status_at = time.monotonic() + 1.5
+    status_id = None
+    try:
+        while True:
+            for key, _ in sel.select(timeout=0.25):
+                if key.data == "bridge":
+                    if not b.pump():
+                        print("\r\n[vizio] the board stopped", file=sys.stderr)
+                        return 1
+                else:
+                    line = sys.stdin.buffer.readline()
+                    if not line:
+                        if sys.stdin.isatty():
+                            raise KeyboardInterrupt  # Ctrl-D leaves, as Ctrl-C does
+                        sel.unregister(sys.stdin)  # piped input ran out: keep showing the output
+                        continue
+                    b.send("avr.serial", bytes=list(line.rstrip(b"\r\n") + b"\n"))
+            for ev in b.events:
+                if ev.get("event") == "serial":
+                    out.write(bytes(int(x) & 0xFF for x in ev.get("bytes", [])))
+                    out.flush()
+                elif ev.get("event") == "detached":
+                    print("\r\n[vizio] another terminal attached to the Serial port", file=sys.stderr)
+                    return 0
+            b.events.clear()
+            for rid in list(b.replies):
+                reply = b.replies.pop(rid)
+                if rid == status_id and reply.get("ok"):
+                    line = speed_line(reply)
+                    if line:
+                        print("\r\n[vizio] %s" % line, file=sys.stderr)
+                elif not reply.get("ok"):
+                    print("\r\n[vizio] %s" % (reply.get("error") or {}).get("message"), file=sys.stderr)
+            if status_id is None and stop_on_exit and time.monotonic() >= status_at:
+                status_id = b.send("avr.status")
+    except KeyboardInterrupt:
+        pass
+    if stop_on_exit:
+        b.call("avr.stop")
+        print("\r\n[vizio] stopped", file=sys.stderr)
+    else:
+        print("\r\n[vizio] left the Serial port; the sketch runs on (vizio stop stops it)", file=sys.stderr)
+    return 0
+
+
+def main(argv):
+    args = argv[1:]
+    if "-h" in args or "--help" in args:
+        print(__doc__.strip())
+        return 0
+    b = Bridge()
+    if args == ["--stop"]:
+        b.call("avr.stop")
+        print("vizio: stopped")
+        return 0
+    if args == ["--status"]:
+        s = b.call("avr.status")
+        if s.get("running"):
+            print("vizio: a sketch runs (%s bytes of flash)%s" % (s.get("loaded"), "; " + speed_line(s) if speed_line(s) else ""))
+        else:
+            print("vizio: no sketch runs" + (" (one is loaded: vizio run starts it)" if s.get("loaded") else ""))
+        return 0
+    stop_on_exit = "--stop-on-exit" in args
+    args = [a for a in args if a != "--stop-on-exit"]
+    if len(args) == 2 and args[0] in ("--load", "--upload"):
+        path = os.path.abspath(args[1])
+        r = b.call("avr.load", path=path)
+        name = os.path.basename(path)
+        if args[0] == "--upload":
+            print("vizio: %s is running on the %s (%d bytes of flash). vizio monitor shows its Serial." % (name, board_name(), r["bytes"]))
+            return 0
+        print("vizio: running %s on the %s (%d bytes of flash). Ctrl-C stops it." % (name, board_name(), r["bytes"]), file=sys.stderr)
+        return attach(b, stop_on_exit)
+    if not args:
+        if not b.call("avr.status").get("running"):
+            print("vizio: no sketch runs; showing its Serial once one does (vizio run starts one)", file=sys.stderr)
+        return attach(b, stop_on_exit)
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

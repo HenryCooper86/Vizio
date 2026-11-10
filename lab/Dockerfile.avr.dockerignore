@@ -1,0 +1,19 @@
+# The build context is the repository root (docker build -f lab/Dockerfile .);
+# only the sources the companion bundle and the Python package need go in.
+**/node_modules
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.venv
+.git
+dist
+lab/dist
+test-results
+playwright-report
+e2e
+ops
+docs
+*.pem
+*.key
+*.log
+.DS_Store

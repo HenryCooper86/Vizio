@@ -51,7 +51,98 @@ pico_build() {
   echo "vizio build: $n files OK"
 }
 
+# ---- avr: arduino-cli and avr8js, workspace ~/sketch (the Uno R3 and the Nano)
+
+# The image bakes the core and libraries in under /opt/arduino; a login
+# shell gets these from /etc/profile.d, and here they hold for any shell.
+: "${ARDUINO_DIRECTORIES_DATA:=/opt/arduino/data}"
+: "${ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES:=/opt/arduino/libraries}"
+: "${ARDUINO_BUILD_CACHE_PATH:=/opt/arduino/cache}"
+: "${ARDUINO_UPDATER_ENABLE_NOTIFICATION:=false}"
+# The image's staging folder is gone; a download (a maker's lib install) goes to the home.
+: "${ARDUINO_DIRECTORIES_DOWNLOADS:=$HOME/.arduino15/staging}"
+export ARDUINO_DIRECTORIES_DATA ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES ARDUINO_BUILD_CACHE_PATH ARDUINO_UPDATER_ENABLE_NOTIFICATION ARDUINO_DIRECTORIES_DOWNLOADS
+
+avr_help() {
+  cat <<'EOF2'
+vizio: the Uno/Nano lab's workspace command (the sketch is ~/sketch)
+
+  vizio build [SKETCH]   compile with arduino-cli (into SKETCH/out)
+  vizio run [SKETCH]     build if the sources changed, then run it in the
+                         emulator with Serial on this terminal; Ctrl-C stops it
+  vizio monitor          Serial of the running sketch (Ctrl-C leaves it running)
+  vizio stop             stop the running sketch
+  vizio status           whether a sketch runs, and how fast
+  vizio upload [SKETCH]  build if needed and start it, without the monitor
+  vizio help             this text
+
+SKETCH is a sketch folder (default ~/sketch); "console" is ~/console, the
+console's own sketch. Lines typed while attached go to Serial with a newline.
+arduino-cli upload -p /dev/ttyACM0 --fqbn <fqbn> ~/sketch also works: it
+starts the sketch as vizio upload does.
+EOF2
+}
+
+avr_fqbn() {
+  case "${VIZIO_BOARD:-}" in
+    arduino-nano) echo "arduino:avr:nano" ;;
+    *) echo "arduino:avr:uno" ;;
+  esac
+}
+
+# The sketch folder an argument names (default ~/sketch; "console" is ~/console).
+avr_dir() {
+  local a="${1:-$HOME/sketch}"
+  [ "$a" = "console" ] && a="$HOME/console"
+  [ -f "$a" ] && a="$(dirname "$a")"
+  [ -d "$a" ] || { echo "vizio: no sketch folder $a" >&2; exit 1; }
+  (cd "$a" && pwd)
+}
+
+avr_hex() { echo "$1/out/$(basename "$1").ino.hex"; }
+
+avr_build() {
+  local dir="$1"
+  arduino-cli compile --fqbn "$(avr_fqbn)" --output-dir "$dir/out" "$dir"
+}
+
+# Build when there is no program yet or a source is newer than it.
+avr_build_if_stale() {
+  local dir="$1" hex
+  hex="$(avr_hex "$dir")"
+  if [ ! -f "$hex" ] || [ -n "$(find "$dir" -path "$dir/out" -prune -o -type f -newer "$hex" -print -quit)" ]; then
+    avr_build "$dir" || exit 1
+  fi
+  [ -f "$hex" ] || { echo "vizio: the build made no $hex" >&2; exit 1; }
+}
+
 case "$family" in
+  avr)
+    # The family's tools are this image's: elsewhere the verbs aren't here.
+    case "$cmd" in help|-h|--help) ;; *) command -v arduino-cli >/dev/null 2>&1 || not_here "$cmd" ;; esac
+    case "$cmd" in
+      build) avr_build "$(avr_dir "${1:-}")" ;;
+      run)
+        dir="$(avr_dir "${1:-}")"
+        avr_build_if_stale "$dir"
+        exec vizio-avr-monitor --load "$(avr_hex "$dir")" --stop-on-exit ;;
+      upload)
+        dir="$(avr_dir "${1:-}")"
+        avr_build_if_stale "$dir"
+        exec vizio-avr-monitor --upload "$(avr_hex "$dir")" ;;
+      upload-hex)
+        # arduino-cli upload's recipe (platform.local.txt): the program is in
+        # arduino-cli's build cache, outside the home the bridge reads from,
+        # so it is copied in first, as this user.
+        [ -f "${1:-}" ] || { echo "vizio upload: no program ${1:-}" >&2; exit 1; }
+        mkdir -p "$HOME/.vizio" && cp "$1" "$HOME/.vizio/upload.hex" || exit 1
+        exec vizio-avr-monitor --upload "$HOME/.vizio/upload.hex" ;;
+      monitor) exec vizio-avr-monitor ;;
+      stop) exec vizio-avr-monitor --stop ;;
+      status) exec vizio-avr-monitor --status ;;
+      help|-h|--help) avr_help ;;
+      *) echo "vizio: unknown command '$cmd' (try: vizio help)" >&2; exit 2 ;;
+    esac ;;
   pico)
     case "$cmd" in
       build) pico_build ;;

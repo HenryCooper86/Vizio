@@ -11,7 +11,10 @@
     "smoke": "npm run build && playwright test",
     "lab:build": "vite build --config lab/vite.config.ts",
     "lab:unit": "vitest run lab/src",
-    "lab:test": "docker build -f lab/Dockerfile -t vizio-lab:test . && VIZIO_LAB_IT=1 vitest run lab/test"
+    "lab:test": "npm run lab:test:linux && npm run lab:test:pico && npm run lab:test:avr",
+    "lab:test:linux": "docker build -f lab/Dockerfile -t vizio-lab:test . && VIZIO_LAB_IT=1 vitest run lab/test/lab.test.ts",
+    "lab:test:pico": "docker build -f lab/Dockerfile.pico -t vizio-lab-pico:test . && VIZIO_LAB_IT=1 vitest run lab/test/pico.test.ts",
+    "lab:test:avr": "docker build -f lab/Dockerfile.avr -t vizio-lab-avr:test . && VIZIO_LAB_IT=1 vitest run lab/test/avr.test.ts"
   },
   "dependencies": {
     "@micropython/micropython-webassembly-pyscript": "1.29.0-6",

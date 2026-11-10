@@ -203,3 +203,171 @@ The image bundles: [ws](https://github.com/websockets/ws) (MIT),
 [pyserial](https://github.com/pyserial/pyserial) (BSD-3-Clause), Node.js (MIT
 and others, its own LICENSE), and Debian 12's packages under their own
 licences (`/usr/share/doc/*/copyright` in the image). Vizio's own code is MIT.
+
+## Boards in the lab: one image per family
+
+Each board family is its own image, on its own port (127.0.0.1 only; inside,
+every container listens on 7340). The Console panel connects to the board's
+family port, and a companion that runs another family answers `wrong-family`
+naming the image that does, so the panel can say which one to start.
+
+| Family | Boards | Image | Port | Shell |
+| --- | --- | --- | --- | --- |
+| linux | Pi 5, RDK X5/X3/X3 Module/S100 | `ghcr.io/henrycooper86/vizio-lab` | 7340 | `pi@<design>`, `sunrise@ubuntu` |
+| avr | Uno R3, Nano | `ghcr.io/henrycooper86/vizio-lab-avr` | 7341 | `maker@uno`, `maker@nano` in `~/sketch` |
+| esp32 | ESP32 DevKitC, ESP32-S3 | `ghcr.io/henrycooper86/vizio-lab-esp32` | 7342 | `maker@esp32`, `maker@esp32-s3` in `~/sketch` |
+| pico | Pico 2 | `ghcr.io/henrycooper86/vizio-lab-pico` | 7343 | `maker@pico2` in `~/pico` |
+
+Every microcontroller session is bash in a workspace whose first file is the
+pin setup code (Export → Pin setup code), with a `vizio` command (`vizio help`
+lists its verbs). A design edit rebuilds the board and keeps the shell;
+Restart is a reboot that ends everything the shell started.
+
+### Pico 2
+
+Start: `docker run --rm --init -p 127.0.0.1:7343:7340 ghcr.io/henrycooper86/vizio-lab-pico`
+(or `docker build -f lab/Dockerfile.pico -t vizio-lab-pico .` from this repository).
+
+What's real: MicroPython itself, the unix port of v1.29.0 built from source,
+with `mpy-cross`. Your code, the REPL, raw REPL and paste mode are
+MicroPython's own. `machine` is Vizio's module (`lab/mpy/machine.py`) over
+the bridge: `Pin` (with `Pin("LED")`, GP25, and `irq` by polling at 1 kHz),
+`PWM`, `I2C` (0 and 1, on the pins the code picks), `ADC` (GP26–28),
+`UART` (to a serial device wired to its pins), `time_pulse_us`, `Timer`,
+`unique_id`, `freq`, `reset`/`soft_reset`.
+
+- `~/pico/main.py` is the pin setup code.
+- `vizio run [FILE]` runs `boot.py`, then `main.py` (or FILE), then the REPL.
+  Ctrl-D at the REPL reboots, as a Pico does, and a second Ctrl-D within 2 s
+  leaves for the shell.
+- `vizio repl` is the bare REPL. `vizio build` checks every `.py` with `mpy-cross`.
+- The bridge is reached over TCP inside the container (`VIZIO_BOARD_TCP`):
+  the unix port's `socket` has no Unix sockets.
+
+What isn't: an RP2350. Code runs on the computer's CPU, so `_thread` is the
+host's, floats are doubles and timing is the host's. There is no
+`machine.WDT`, no PIO (`rp2` says so) and no USB. GP29's VSYS/3 reading isn't
+modelled (rulings R130).
+
+### Uno R3 and Nano
+
+Start: `docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr`
+(or `docker build -f lab/Dockerfile.avr -t vizio-lab-avr .`). The image is
+about 300 MB larger than the Pico's: arduino-cli 1.5.1, the `arduino:avr`
+1.8.8 core (avr-gcc 7.3.0) and these libraries, baked in at exact versions so a
+build needs no network: Servo 1.3.0 and Stepper 1.1.3 (Arduino's own, which
+arduino-cli installs as libraries rather than with the core), Adafruit SSD1306 2.5.17, Adafruit GFX Library 1.13.0,
+Adafruit BusIO 1.17.4, MPU6050 1.4.5 (Electronic Cats), SCServo 1.0.2
+(Feetech's `SMS_STS`), and the core's Wire, SoftwareSerial,
+SPI and EEPROM. `arduino-cli lib install` puts more in `~/Arduino` (it needs
+the network). NewPing isn't baked in: its licence lets you use it as-is but
+doesn't let others redistribute it, so `arduino-cli lib install NewPing@1.9.7`
+fetches it for you.
+
+What's real: your sketch, compiled by the real toolchain, and its `.hex`
+running on avr8js, an ATmega328P emulator (CPU, timers, ports, USART, TWI,
+ADC, SPI, EEPROM, watchdog), with the diagram's parts answering on the AVR's
+own cycle clock. A sonar echo, an I²C read or an ADC conversion lands on the
+cycle it would on the chip.
+
+- `~/sketch/sketch.ino` is the pin setup code. `~/console/console.ino` is the
+  scripted console's sketch: `vizio run console` runs it for real. It has a
+  folder of its own because arduino-cli builds every `.ino` in a folder as
+  one program.
+- `vizio build [SKETCH]` runs `arduino-cli compile --fqbn arduino:avr:uno`
+  (or `arduino:avr:nano`) with output in `SKETCH/out`.
+- `vizio run [SKETCH]` builds when a source is newer than the `.hex`, loads
+  it (`avr.load`) and attaches Serial to the terminal. Each line you type goes
+  to the sketch with a newline, as the Arduino IDE's Serial Monitor sends it.
+  After a moment it says how fast the emulator runs against real time.
+  Ctrl-C stops the sketch.
+- `vizio monitor` attaches to a running sketch (Ctrl-C leaves it running),
+  `vizio stop` stops it, `vizio status` says whether one runs and how fast,
+  `vizio upload` starts one without the monitor.
+- `arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ~/sketch` works
+  too: a `platform.local.txt` in the core sends the upload to the emulator.
+
+What isn't emulated: the bootloader and avrdude (avr8js has no SPM), the
+USB bridge's auto-reset, fuses, sleep (a no-op), input capture (ICP1), clock
+stretching, voltages and currents (the checks cover those). `SoftwareSerial`
+keeps up with 9600 baud (an HC-05), not with the bus servo adapter's
+1 000 000. Below 1× real time (a slow computer) `millis()` stays consistent;
+the sketch is just slower than the wall clock (rulings R131, R132).
+
+### ESP32 DevKitC and ESP32-S3
+
+The ESP32 image is its own task (the native core, `lab/esp32/`). The
+companion already knows the boards (`maker@esp32`, `maker@esp32-s3`, the
+workspace `~/sketch` with `sketch.ino` from the pin setup code) and the
+bridge's `gpio` numbering (ESP32 GPIO numbers).
+
+### Linux boards: serial devices, cameras, battery
+
+- A serial device on the header UART (the bus servo adapter, an HC-05) is
+  pumped both ways through the UART's pty: what your code writes reaches the
+  device on TX, and what it says comes back on RX. One writer per pty: an
+  LD19 on RX keeps its packet stream. A pty has no line speed, so the baud
+  your code sets isn't checked.
+- A cabled camera makes `/dev/video0` (`/dev/video1` for a second), a
+  placeholder like `/dev/i2c-N`. The frames come through the bridge's
+  `camera.*` ops.
+- Battery: a battery that powers the board (on its supply pins, or behind a
+  regulator that is) gets the kernel's power-supply files, `voltage_now`
+  (µV), `capacity` (%), `status`, `type` and `present`, refreshed when the
+  design or the charge knob changes. The container's `/sys` is a read-only
+  sysfs where nothing can be made, even by root, so the class directory is
+  `/run/vizio/session-<n>/power_supply` and the shell's `VIZIO_POWER_SUPPLY`
+  names it: read `$VIZIO_POWER_SUPPLY/vizio-battery/capacity` where a real
+  board has `/sys/class/power_supply/<name>/capacity`.
+
+### More bridge ops
+
+Beside the table above. Every pin op takes `numbering`: `board` (header pin;
+a Pico 2's edge pin), `bcm` (Pi 5), `gp` (Pico 2 GP number) or `gpio` (ESP32
+GPIO number), as the board has them. The Uno's and Nano's pins belong to
+the sketch, not the bridge.
+
+| op | request | reply |
+| --- | --- | --- |
+| `adc.read` | `pin`, `numbering` | `volts` (0 when nothing drives it); `ValueError` on a pin without an ADC |
+| `gpio.pulse` | `pin`, `numbering`, `level`, `timeoutUs` | `us`, the pulse's length (`pulseIn`); 0 on a timeout, or for a low pulse (no model emits one) |
+| `uart.open` | `port`, `baud`, `tx`, `rx` (pins, or null), `numbering` | `uart`, a handle (not `id`: that is the envelope's); at most 16 open |
+| `uart.write` | `uart`, `bytes` (up to 4096) | : the serial device on `tx` gets them if its baud is `baud`, else they vanish |
+| `uart.read` | `uart`, `max` | `bytes` (non-blocking, may be empty) from the serial device on `rx` |
+| `uart.close` | `uart` | |
+| `i2c.*` | also `sda`, `scl` (pins in the board's numbering) | on a Pico 2 or an ESP32, the devices on those pins answer bus `0`/`1` |
+| `camera.list` | | `cameras`: `[{camera, partId, name, model, width, height, fps, depth}]`; `model` is the sensor (`imx708`, `imx219`, `gc4663`, `sc230ai`) or the part's name |
+| `camera.frame` | `camera` | `width`, `height`, `light` (%), `distanceCm` (null without depth), `counter` |
+| `power.list` | | `rails`: `[{partId, name, volts, amps, charge, board}]`; `board` marks the rail on the board's own supply pins |
+| `avr.load` | `path` (a `.hex` in the home) | `bytes` of flash; the sketch starts |
+| `avr.stop`, `avr.reset` | | |
+| `avr.status` | | `running`, `loaded` (bytes or null), `speed` (× real time), `capacity`, `board` |
+| `avr.attach` | | `attached`; then `{"event": "serial", "bytes": [...]}` lines until another client attaches (`{"event": "detached"}`) or this one closes |
+| `avr.detach` | | |
+| `avr.serial` | `bytes` (up to 4096) | : typed into the sketch's Serial |
+
+`avr.load` reads the program as root but only inside the shell's home: no
+symlink on the way, a plain file with no other hard links, at most 512 KB.
+
+### Tests per image
+
+```
+npm run lab:test:linux   # lab/Dockerfile → vizio-lab:test, lab/test/lab.test.ts
+npm run lab:test:pico    # lab/Dockerfile.pico → vizio-lab-pico:test, lab/test/pico.test.ts
+npm run lab:test:avr     # lab/Dockerfile.avr → vizio-lab-avr:test, lab/test/avr.test.ts
+npm run lab:test         # all three
+```
+
+### Licences of the AVR image
+
+It redistributes the toolchain arduino-cli installs, under their own
+licences: [arduino-cli](https://github.com/arduino/arduino-cli) 1.5.1
+(GPL-3.0), the [ArduinoCore-avr](https://github.com/arduino/ArduinoCore-avr)
+core 1.8.8 (LGPL-2.1), avr-gcc 7.3.0-atmel3.6.1-arduino7 (GPL-3.0; sources at
+https://github.com/arduino/toolchain-avr), avr-libc (BSD), avrdude
+8.0.0-arduino1 (GPL-2.0; https://github.com/avrdudes/avrdude), arduinoOTA
+1.3.0 (GPL-3.0), and the libraries: Servo 1.3.0 and Stepper 1.1.3 (LGPL-2.1),
+Adafruit SSD1306 and Adafruit GFX Library (BSD), Adafruit BusIO (MIT), MPU6050
+by Electronic Cats (MIT) and SCServo (GPL-3.0). Each library's licence file is
+in `/opt/arduino/libraries` in the image. The emulator,
+[avr8js](https://github.com/wokwi/avr8js), is MIT.

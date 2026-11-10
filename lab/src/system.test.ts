@@ -76,3 +76,71 @@ describe("the setup file in the home", () => {
     expect(await write("y")).toBe("setup.py.new");
   }, 5000);
 });
+
+describe("workspace files and programs in the home", () => {
+  let dir = "";
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+  const setup = () => {
+    dir = mkdtempSync(join(tmpdir(), "vizio-ws-"));
+    const sys = realSystem({ runDir: join(dir, "run"), ttyHelper: "/nonexistent", log: () => {} });
+    const homeDir = join(dir, "home");
+    mkdirSync(homeDir);
+    const home = { user: "maker", home: homeDir, uid: process.getuid!(), gid: process.getgid!() };
+    return { sys, home, homeDir };
+  };
+
+  it("a workspace file is written in its folder, made when missing", async () => {
+    const { sys, home, homeDir } = setup();
+    expect(await sys.writeHomeFile(home, "pico/main.py", "print(1)")).toBe("pico/main.py");
+    expect(readFileSync(join(homeDir, "pico", "main.py"), "utf8")).toBe("print(1)");
+    expect(await sys.writeHomeFile(home, "pico/main.py", "print(2)")).toBe("pico/main.py");
+    expect(readFileSync(join(homeDir, "pico", "main.py"), "utf8")).toBe("print(2)");
+  });
+
+  it("refuses a workspace folder that is a symlink, and a name that climbs out", async () => {
+    const { sys, home, homeDir } = setup();
+    mkdirSync(join(dir, "elsewhere"));
+    symlinkSync(join(dir, "elsewhere"), join(homeDir, "pico"));
+    await expect(sys.writeHomeFile(home, "pico/main.py", "x")).rejects.toThrow();
+    expect(() => readFileSync(join(dir, "elsewhere", "main.py"))).toThrow();
+    await expect(sys.writeHomeFile(home, "../escape.py", "x")).rejects.toThrow(/not a file in/);
+  });
+
+  it("reads a program inside the home only: no symlink on the way, a plain file, under the cap", async () => {
+    const { sys, home, homeDir } = setup();
+    mkdirSync(join(homeDir, "sketch", "out"), { recursive: true });
+    writeFileSync(join(homeDir, "sketch", "out", "sketch.ino.hex"), ":00000001FF\n");
+    expect((await sys.readHomeFile!(home, join(homeDir, "sketch/out/sketch.ino.hex"), 1000)).toString()).toBe(":00000001FF\n");
+    expect((await sys.readHomeFile!(home, "sketch/out/sketch.ino.hex", 1000)).length).toBe(12);
+    await expect(sys.readHomeFile!(home, "sketch/out/sketch.ino.hex", 5)).rejects.toThrow(/over 5 bytes/);
+    await expect(sys.readHomeFile!(home, "/etc/passwd", 1e6)).rejects.toThrow(/is not in/);
+    await expect(sys.readHomeFile!(home, "sketch/../../x", 1e6)).rejects.toThrow(/not a file in/);
+    writeFileSync(join(dir, "secret"), "s");
+    symlinkSync(join(dir, "secret"), join(homeDir, "link.hex"));
+    await expect(sys.readHomeFile!(home, "link.hex", 1e6)).rejects.toThrow();
+    symlinkSync(dir, join(homeDir, "up"));
+    await expect(sys.readHomeFile!(home, "up/secret", 1e6)).rejects.toThrow();
+    await expect(sys.readHomeFile!(home, "sketch", 1e6)).rejects.toThrow();
+  });
+});
+
+describe("the device layer's placeholders and battery files", () => {
+  let dir = "";
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("/dev/videoN placeholders come and go; the battery's files are the power-supply class's, in µV and %", async () => {
+    dir = mkdtempSync(join(tmpdir(), "vizio-dev-"));
+    const { devLayer } = await import("./devNodes");
+    const dev = devLayer({ helper: "/nonexistent", log: () => {}, runDir: join(dir, "run"), devDir: dir });
+    const release = dev.video!(2);
+    expect(readFileSync(join(dir, "video1"), "utf8")).toBe("");
+    release();
+    expect(() => readFileSync(join(dir, "video0"))).toThrow();
+    const root = dev.battery!(3, { volts: 7.42, charge: 49.6, discharging: true })!;
+    expect(root).toBe(join(dir, "run", "session-3", "power_supply"));
+    const at = (n: string) => readFileSync(join(root, "vizio-battery", n), "utf8");
+    expect([at("voltage_now"), at("capacity"), at("status"), at("type")]).toEqual(["7420000\n", "50\n", "Discharging\n", "Battery\n"]);
+    expect(dev.battery!(3, null)).toBe(root);
+    expect(() => at("capacity")).toThrow();
+  });
+});

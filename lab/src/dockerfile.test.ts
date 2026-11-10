@@ -19,7 +19,7 @@ describe("lab/Dockerfile", () => {
   it("pins every Python package it installs from PyPI", () => {
     const dockerfile = read("../Dockerfile");
     const line = dockerfile.match(/^ARG PY_PACKAGES="([^"]+)"$/m)?.[1] ?? "";
-    expect(line.split(" ").every((p) => /^[a-z0-9-]+==[\w.]+$/.test(p))).toBe(true);
+    expect(line.split(" ").every((p) => /^[A-Za-z0-9-]+==[\w.]+$/.test(p))).toBe(true);
     expect(dockerfile).toMatch(/pytest==\d/);
   });
 });

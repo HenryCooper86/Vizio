@@ -2,10 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
 import { rdkX5Vision } from "../../src/examples/rdkX5Vision";
-import type { LabIn, LabOut } from "../../src/sim/lab/protocol";
-import type { Bridge } from "./bridge";
-import { oneOwnerPerUart, type DevLayer, type UartPort } from "./devNodes";
-import { piSonar } from "./fixtures";
+import type { LabFamily, LabIn, LabOut } from "../../src/sim/lab/protocol";
+import type { AvrWorker } from "./avr/host";
+import type { AvrIn, AvrOut } from "./avr/protocol";
+import type { Bridge, BridgeClient, BridgeReply } from "./bridge";
+import { oneOwnerPerUart, type BatteryFiles, type DevLayer, type UartPort } from "./devNodes";
+import { picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
 import { BACKLOG_HIGH, BACKLOG_LOW, LINGER_MS, createSession, type Clock, type Pty, type System } from "./session";
 
 function fakeClock() {
@@ -85,24 +87,58 @@ class FakePty implements Pty {
   }
 }
 
+type FakePort = UartPort & { bytes: number; closed: boolean; out: number[]; listener: ((b: Uint8Array) => void) | null };
+
+class FakeWorker implements AvrWorker {
+  sent: AvrIn[] = [];
+  terminated = false;
+  constructor(readonly post: (m: AvrOut) => void) {}
+  send(m: AvrIn) {
+    this.sent.push(m);
+    // A program loads at once, as the real worker answers.
+    if (m.type === "load") this.post({ type: "loaded", bytes: m.hex.length });
+  }
+  async terminate() {
+    this.terminated = true;
+  }
+}
+
 function fakeSystem(wrap: (d: DevLayer) => DevLayer = (d) => d) {
   const ptys: FakePty[] = [];
   const files = new Map<string, string>();
-  const ports: (UartPort & { bytes: number; closed: boolean })[] = [];
+  const ports: FakePort[] = [];
   const i2c: number[][] = [];
-  const bridges: { n: number; bridge: Bridge; closed: boolean }[] = [];
+  const video: number[] = [];
+  const batteries: (BatteryFiles | null)[] = [];
+  const workers: FakeWorker[] = [];
+  const reads: string[] = [];
+  const bridges: { n: number; bridge: Bridge; closed: boolean; tcp: boolean }[] = [];
   const dev: DevLayer = {
     i2c(buses) {
       i2c.push(buses);
       return () => void i2c.splice(i2c.indexOf(buses), 1);
     },
+    video(count) {
+      video.push(count);
+      return () => void video.splice(video.indexOf(count), 1);
+    },
+    battery(n, b) {
+      batteries.push(b);
+      return `/run/vizio/session-${n}/power_supply`;
+    },
     async uart(device) {
-      const port = {
+      const port: FakePort = {
         device,
         bytes: 0,
         closed: false,
+        out: [],
+        listener: null,
         write(b: Uint8Array) {
           port.bytes += b.length;
+          port.out.push(...b);
+        },
+        onData(cb) {
+          port.listener = cb;
         },
         close() {
           port.closed = true;
@@ -120,11 +156,27 @@ function fakeSystem(wrap: (d: DevLayer) => DevLayer = (d) => d) {
       files.set(name, content);
       return name;
     },
+    readHomeFile: async (home, path, cap) => {
+      reads.push(path);
+      const name = path.startsWith(`${home.home}/`) ? path.slice(home.home.length + 1) : path;
+      const content = files.get(name);
+      if (content === undefined || content.length > cap) throw new Error(`no ${path}`);
+      return Buffer.from(content, "latin1");
+    },
+    spawnAvr: (post) => {
+      const w = new FakeWorker(post);
+      workers.push(w);
+      return w;
+    },
     dev: wrap(dev),
-    serveBridge: async (n, bridge) => {
-      const entry = { n, bridge, closed: false };
+    serveBridge: async (n, bridge, opts) => {
+      const entry = { n, bridge, closed: false, tcp: Boolean(opts?.tcp) };
       bridges.push(entry);
-      return { path: `/run/vizio/board-${n}.sock`, server: { close: async () => void (entry.closed = true) } };
+      return {
+        path: `/run/vizio/board-${n}.sock`,
+        server: { close: async () => void (entry.closed = true) },
+        ...(opts?.tcp ? { tcp: "127.0.0.1:40123" } : {}),
+      };
     },
     spawnShell: ({ env, cols, rows }) => {
       const p = new FakePty(env, cols, rows);
@@ -132,16 +184,19 @@ function fakeSystem(wrap: (d: DevLayer) => DevLayer = (d) => d) {
       return p;
     },
   };
-  return { system, ptys, files, ports, i2c, bridges, logs };
+  return { system, ptys, files, ports, i2c, video, batteries, workers, reads, bridges, logs };
 }
 
-function harness(opts: { sys?: ReturnType<typeof fakeSystem>; clock?: ReturnType<typeof fakeClock>; n?: number; backlog?: () => number } = {}) {
+function harness(
+  opts: { sys?: ReturnType<typeof fakeSystem>; clock?: ReturnType<typeof fakeClock>; n?: number; backlog?: () => number; family?: LabFamily } = {},
+) {
   const out: LabOut[] = [];
   const clock = opts.clock ?? fakeClock();
   const sys = opts.sys ?? fakeSystem();
   let ended = false;
   const s = createSession({
     n: opts.n ?? 1,
+    family: opts.family,
     send: (m) => out.push(m),
     system: sys.system,
     clock,
@@ -313,11 +368,12 @@ describe("session", () => {
       "bad-design",
       "not-a-board",
       "not-a-board",
-      "unsupported-board",
+      "wrong-family",
       "too-large",
       "protocol",
       "protocol",
     ]);
+    expect(h.of("error").find((e) => e.code === "wrong-family")!.message).toBe("ghcr.io/henrycooper86/vizio-lab-pico");
     expect(h.sys.ptys).toEqual([]);
     expect(h.of("ready")).toEqual([]);
   });
@@ -414,5 +470,206 @@ describe("session", () => {
     expect(h.sys.ports[0].closed).toBe(true);
     expect(h.sys.bridges[0].closed).toBe(true);
     expect(h.sys.logs.some((l) => l.includes("ending: stuck"))).toBe(true);
+  });
+});
+
+const call = (bridge: Bridge, op: string, f: Record<string, unknown> = {}, client: BridgeClient | null = null) =>
+  bridge.serve({ id: 1, op, ...f }, client) as BridgeReply | Promise<BridgeReply>;
+const okOf = async (r: BridgeReply | Promise<BridgeReply>) => {
+  const v = await r;
+  if (!v.ok) throw new Error(`not ok: ${JSON.stringify(v.error)}`);
+  return v as Record<string, unknown>;
+};
+
+describe("session families", () => {
+  it("a board another image runs is wrong-family, naming that image; the session stays for a later design", async () => {
+    const h = harness();
+    await h.send(design());
+    await h.send(design(picoBench(), "pi-pico-2"));
+    expect(h.of("error")).toEqual([{ type: "error", code: "wrong-family", message: "ghcr.io/henrycooper86/vizio-lab-pico" }]);
+    expect(h.sys.ptys[0].killed).toBe(false);
+    await h.send(design());
+    expect(h.of("updated")).toHaveLength(1);
+    // And a Pico companion says the same of a Pi.
+    const p = harness({ family: "pico" });
+    await p.send(design());
+    expect(p.of("error")).toEqual([{ type: "error", code: "wrong-family", message: "ghcr.io/henrycooper86/vizio-lab" }]);
+    await p.send(design(picoBench(), "pi-pico-2"));
+    expect(p.of("ready")).toHaveLength(1);
+  });
+
+  it("Pico 2: maker@pico2 in ~/pico with main.py, the bridge on TCP too, the MOTD says what it is", async () => {
+    const h = harness({ family: "pico" });
+    await h.send(design(picoBench(), "pi-pico-2"));
+    expect(h.of("ready")).toEqual([{ type: "ready", user: "maker", host: "pico2", uarts: [], setupFile: "pico/main.py" }]);
+    expect(h.sys.files.get("pico/main.py")).toMatch(/from machine import/);
+    expect(h.sys.bridges[0].tcp).toBe(true);
+    const pty = h.sys.ptys[0];
+    expect(pty.env).toMatchObject({
+      VIZIO_BOARD_TCP: "127.0.0.1:40123",
+      VIZIO_BOARD_SOCK: "/run/vizio/board-1.sock",
+      VIZIO_LAB_FAMILY: "pico",
+      VIZIO_BOARD: "pi-pico-2",
+      VIZIO_HOST: "pico2",
+      VIZIO_PICO_HOME: "/home/maker/pico",
+      VIZIO_PICO_PINS: "/tmp/vizio-pico-pins-1",
+    });
+    expect(pty.env.GPIOZERO_PIN_FACTORY).toBeUndefined();
+    const motd = h.of("term.out")[0].data;
+    expect(motd).toContain("real MicroPython");
+    expect(motd).toContain("Workspace: ~/pico (main.py: the pin setup code)");
+    expect(motd).toMatch(/no machine\.WDT/);
+    // GP15 low switches the relay on, and the panel sees it.
+    await okOf(call(h.sys.bridges[0].bridge, "gpio.write", { pin: 15, numbering: "gp", level: 0 }));
+    h.clock.advance(200);
+    const relay = h.of("visuals").at(-1)!.entries.find(([, v]) => v.kind === "relay")![1];
+    expect(relay).toEqual({ kind: "relay", on: true });
+    // A design edit keeps the shell and the bridge.
+    await h.send(design({ ...picoBench(), name: "Pico bench 2" }, "pi-pico-2"));
+    expect(h.of("updated")).toHaveLength(1);
+    expect(h.sys.ptys).toHaveLength(1);
+    expect(h.sys.bridges).toHaveLength(1);
+  });
+
+  it("AVR: maker@uno in ~/sketch, sketch.ino and console/console.ino, the worker gets the design and the knobs", async () => {
+    const h = harness({ family: "avr" });
+    const d = unoRelay();
+    await h.send(design(d, "arduino-uno-r3"));
+    expect(h.of("ready")).toEqual([{ type: "ready", user: "maker", host: "uno", uarts: [], setupFile: "sketch/sketch.ino" }]);
+    expect(h.sys.files.get("sketch/sketch.ino")).toMatch(/void setup\(\)/);
+    expect(h.sys.files.get("console/console.ino")).toMatch(/void loop\(\)/);
+    const w = h.sys.workers[0];
+    expect(w.sent[0]).toMatchObject({ type: "design", boardId: d.parts.find((p) => p.type === "arduino-uno-r3")!.id });
+    expect(h.sys.ptys[0].env).toMatchObject({ VIZIO_LAB_FAMILY: "avr", VIZIO_BOARD: "arduino-uno-r3", VIZIO_HOST: "uno" });
+    expect(h.sys.ptys[0].env.VIZIO_BOARD_TCP).toBeUndefined();
+    expect(h.of("term.out")[0].data).toContain("avr8js");
+    // Visuals come from the worker, never a tick of the session's own board.
+    const before = h.of("visuals").length;
+    h.clock.advance(1000);
+    expect(h.of("visuals").length).toBe(before);
+    w.post({ type: "visuals", visuals: [["r", { kind: "relay", on: true }]] });
+    expect(h.of("visuals").at(-1)).toEqual({ type: "visuals", entries: [["r", { kind: "relay", on: true }]] });
+    w.post({ type: "visuals", visuals: [["r", { kind: "relay", on: true }]] });
+    expect(h.of("visuals").length).toBe(before + 1); // unchanged: not sent again
+    const relayId = d.parts.find((p) => p.type === "relay-module-5v-1ch")!.id;
+    await h.send({ type: "scene", partId: relayId, id: "pressed", value: true });
+    expect(w.sent.at(-1)).toEqual({ type: "scene", partId: relayId, id: "pressed", value: true });
+    // A design edit goes to the worker; the shell stays.
+    await h.send(design({ ...d, name: "Uno relay 2" }, "arduino-uno-r3"));
+    expect(w.sent.filter((m) => m.type === "design")).toHaveLength(2);
+    expect(h.sys.workers).toHaveLength(1);
+    // Restart ends the worker and starts another.
+    await h.send({ type: "restart" });
+    expect(w.terminated).toBe(true);
+    expect(h.sys.workers).toHaveLength(2);
+  });
+
+  it("AVR bridge: avr.load reads the HEX in the home and starts it; status, stop; Serial streams to the one attached client", async () => {
+    const h = harness({ family: "avr" });
+    await h.send(design(unoRelay(), "arduino-uno-r3"));
+    const br = h.sys.bridges[0].bridge;
+    const w = h.sys.workers[0];
+    h.sys.files.set("sketch/out/sketch.ino.hex", ":00000001FF\n");
+    expect(await okOf(call(br, "avr.load", { path: "/home/maker/sketch/out/sketch.ino.hex" }))).toMatchObject({ bytes: 12 });
+    expect(h.sys.reads).toEqual(["/home/maker/sketch/out/sketch.ino.hex"]);
+    expect(w.sent.slice(-2).map((m) => m.type)).toEqual(["load", "start"]);
+    w.post({ type: "speed", x: 1, capacity: 15.9 });
+    expect(await okOf(call(br, "avr.status"))).toMatchObject({ running: true, speed: 1, capacity: 15.9, loaded: 12 });
+    // A file that isn't there is an OSError; nothing reaches the worker.
+    const n = w.sent.length;
+    const missing = await call(br, "avr.load", { path: "/etc/shadow" });
+    expect(missing.ok).toBe(false);
+    expect(w.sent.length).toBe(n);
+    // Serial: to the attached client only, and the latest attach wins.
+    const pushed: [string, Record<string, unknown>][] = [];
+    const client = (name: string): BridgeClient & { close(): void } => {
+      const closers: (() => void)[] = [];
+      return { push: (l) => void pushed.push([name, l]), onClose: (cb) => void closers.push(cb), close: () => closers.forEach((c) => c()) };
+    };
+    const a = client("a");
+    const b = client("b");
+    await okOf(call(br, "avr.attach", {}, a));
+    w.post({ type: "serial", bytes: new Uint8Array([72, 105]) });
+    await okOf(call(br, "avr.attach", {}, b));
+    w.post({ type: "serial", bytes: new Uint8Array([33]) });
+    b.close();
+    w.post({ type: "serial", bytes: new Uint8Array([63]) });
+    expect(pushed).toEqual([
+      ["a", { event: "serial", bytes: [72, 105] }],
+      ["a", { event: "detached" }],
+      ["b", { event: "serial", bytes: [33] }],
+    ]);
+    await okOf(call(br, "avr.serial", { bytes: [104, 10] }));
+    expect(w.sent.at(-1)).toEqual({ type: "serial", bytes: new Uint8Array([104, 10]) });
+    await okOf(call(br, "avr.stop"));
+    expect(w.sent.at(-1)).toEqual({ type: "stop" });
+    expect(await okOf(call(br, "avr.status"))).toMatchObject({ running: false });
+    // The GPIO ops are the sketch's, not the bridge's.
+    expect((await call(br, "gpio.write", { pin: 7, numbering: "board", level: 1 })).ok).toBe(false);
+  });
+
+  it("AVR: a load the worker refuses is a ValueError with its message", async () => {
+    const h = harness({ family: "avr" });
+    await h.send(design(unoRelay(), "arduino-uno-r3"));
+    const w = h.sys.workers[0];
+    w.send = (m) => {
+      w.sent.push(m);
+      if (m.type === "load") w.post({ type: "error", during: "load", message: "line 1: not Intel HEX" });
+    };
+    h.sys.files.set("bad.hex", "nope");
+    const r = await call(h.sys.bridges[0].bridge, "avr.load", { path: "bad.hex" });
+    expect(r).toMatchObject({ ok: false, error: { type: "ValueError", message: "line 1: not Intel HEX" } });
+    expect(w.sent.some((m) => m.type === "start")).toBe(false);
+  });
+
+  it("Linux: a serial device on the UART is pumped both ways through the pty", async () => {
+    const h = harness();
+    const d = piBattery();
+    await h.send(design(d, "raspberry-pi-5"));
+    const port = h.sys.ports[0];
+    expect(port.device).toBe("/dev/ttyAMA0");
+    expect(h.of("term.out")[0].data).toContain("/dev/ttyAMA0 (");
+    const hcId = d.parts.find((p) => p.type === "hc05-bluetooth")!.id;
+    await h.send({ type: "scene", partId: hcId, id: "paired", value: true });
+    // The maker's code writes to /dev/ttyAMA0: the HC-05 passes it to the phone.
+    port.listener!(new Uint8Array([..."ping\r\n"].map((c) => c.charCodeAt(0))));
+    h.clock.advance(200);
+    const bt = () => h.of("visuals").at(-1)!.entries.find(([id]) => id === hcId)![1];
+    expect(bt()).toMatchObject({ kind: "bluetooth", toPhone: "ping" });
+    // The phone's line comes back into the pty.
+    await h.send({ type: "scene", partId: hcId, id: "message", value: "pong" });
+    h.clock.advance(40);
+    expect(String.fromCharCode(...port.out)).toBe("pong\r\n");
+    // An over-long text knob is refused.
+    await h.send({ type: "scene", partId: hcId, id: "message", value: "x".repeat(2000) });
+    h.clock.advance(40);
+    expect(port.out).toHaveLength(6);
+  });
+
+  it("Linux: the battery behind the regulator gets its power-supply files, refreshed by the charge knob", async () => {
+    const h = harness();
+    const d = piBattery();
+    await h.send(design(d, "raspberry-pi-5"));
+    expect(h.sys.batteries.at(-1)).toEqual({ volts: 8.4, charge: 100, discharging: true });
+    expect(h.sys.ptys[0].env.VIZIO_POWER_SUPPLY).toBe("/run/vizio/session-1/power_supply");
+    expect(h.of("term.out")[0].data).toContain("Battery: /run/vizio/session-1/power_supply/vizio-battery");
+    await h.send({ type: "scene", partId: d.parts.find((p) => p.type === "lipo-2s")!.id, id: "charge", value: 0 });
+    expect(h.sys.batteries.at(-1)).toMatchObject({ volts: 6.6, charge: 0 });
+    await h.s.end();
+    expect(h.sys.batteries.at(-1)).toBeNull();
+    // No battery on the X5 example's own supply: the files are removed (null).
+    const x = harness();
+    await x.send(design(rdkX5Vision(), "rdk-x5"));
+    expect(x.sys.batteries).toEqual([null]);
+    expect(x.of("term.out")[0].data).not.toContain("Battery:");
+  });
+
+  it("Linux: a cabled camera makes /dev/video0 and is named in the MOTD", async () => {
+    const h = harness();
+    await h.send(design(rdkX5Vision(), "rdk-x5"));
+    expect(h.sys.video).toEqual([1]);
+    expect(h.of("term.out")[0].data).toContain("Camera: /dev/video0");
+    await h.send({ type: "restart" });
+    expect(h.sys.video).toEqual([1]); // released and made again
   });
 });
