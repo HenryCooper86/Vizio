@@ -143,7 +143,11 @@ npm run lab:test    # builds the image (running lab/py's pytest inside), starts 
 
 `lab/publish.sh` builds amd64 and arm64 and pushes
 `ghcr.io/henrycooper86/vizio-lab:<package.json version>` and `:latest`. It is
-the owner's step, after `docker login ghcr.io`.
+the owner's step, after `docker login ghcr.io`. The first run makes a buildx
+builder named `vizio-lab` (docker-container driver; the default builder of
+OrbStack and Docker Desktop can't push a two-platform image). The other
+platform is built under emulation, with the image's pytest run included, so
+the build takes a while; `docker buildx rm vizio-lab` removes the builder.
 
 ## Licences
 
