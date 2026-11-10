@@ -150,6 +150,11 @@ test("the example car's parts glow as ready", async ({ page }) => {
   const parts = await page.locator("[data-part]").count();
   await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(parts);
   await expect(page.locator(".part-glow").first()).toBeAttached();
+  // The glow pulses and the icons run: the car's gear motors spin, its sonar blinks.
+  await expect(page.locator(".part-glow").first()).toHaveCSS("animation-name", /part-glow-pulse/);
+  const gear = page.locator('[data-icon-motion="spin"]').first();
+  await expect(gear).toHaveCSS("animation-name", "part-icon-spin");
+  await expect(page.locator('[data-icon-motion="blink"]').first()).toHaveCSS("animation-name", "part-icon-blink");
 });
 
 test("the console simulates the example car's Uno: read, motor, watch; the diagram shows device badges", async ({ page }) => {

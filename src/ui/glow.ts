@@ -5,6 +5,7 @@
 // the first deploy). Screen only; exports never glow.
 
 import { getPart } from "../parts/catalog";
+import type { Category } from "../parts/types";
 import { LIGHT, type GlowHue, type Palette } from "./palette";
 
 const BY_PART: Readonly<Record<string, GlowHue>> = {
@@ -42,4 +43,36 @@ export const glowHue = (type: string): GlowHue | null => BY_PART[type] ?? null;
 export function glowColor(type: string, palette: Palette = LIGHT): string {
   const hue = glowHue(type);
   return hue ? palette.glow[hue] : palette.kind[getPart(type)?.category ?? "Helpers"].color;
+}
+
+/** How a ready part's icon moves: a gear spins, a servo sways, a sensor blinks, a board or supply breathes. */
+export type IconMotion = "spin" | "sway" | "blink" | "breathe";
+
+// Parts whose icon has a motion of its own; everything else moves by kind.
+const MOTION_BY_PART: Readonly<Record<string, IconMotion>> = {
+  "tt-gear-motor": "spin",
+  "nema17-stepper": "spin",
+  "ld19-lidar": "spin",
+  sg90: "sway",
+  mg996r: "sway",
+  sts3215: "sway",
+  "ssd1306-oled-i2c": "blink",
+  "hc05-bluetooth": "blink",
+};
+
+// The motion a kind's icons share; the Helpers (a button, relay, shifter or
+// adapter) stay still, since they have nothing of their own to show running.
+const MOTION_BY_KIND: Readonly<Partial<Record<Category, IconMotion>>> = {
+  Sensors: "blink",
+  Boards: "breathe",
+  Power: "breathe",
+  Drivers: "breathe",
+};
+
+/** The motion a ready part's icon makes on screen (R120), or null for one that stays still. */
+export function iconMotion(type: string): IconMotion | null {
+  const own = MOTION_BY_PART[type];
+  if (own) return own;
+  const def = getPart(type);
+  return def ? (MOTION_BY_KIND[def.category] ?? null) : null;
 }

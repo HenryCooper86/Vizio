@@ -12,6 +12,7 @@ import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
 import { LIGHT, type Palette } from "./palette";
 import { ICON_STROKE, IconShapes, partLook, portColor } from "./partLook";
+import { iconMotion } from "./glow";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const RADIUS = 4;
@@ -110,6 +111,8 @@ export function PartBox(props: Props) {
   const sideMax = sideLabelMax(width, hasLeft && hasRight);
 
   const look = partLook(part.type, C);
+  // A ready part's icon moves by its kind (R120): screen only, like the glow.
+  const motion = glow ? iconMotion(part.type) : null;
   const tileSize = isBoard ? TILE.boardSize : TILE.size;
   const tileY = topH + (headerH - tileSize) / 2;
   const iconAt = (tileSize - ICON) / 2;
@@ -142,9 +145,9 @@ export function PartBox(props: Props) {
         // The ready glow: a soft outer band and a firmer inner one, behind everything else.
         <g className="part-glow" pointerEvents="none" aria-hidden="true">
           <rect x={-6} y={-6} width={width + 12} height={height + 12} rx={RADIUS + 6}
-            fill="none" stroke={glow} strokeOpacity={0.18} strokeWidth={10} />
+            fill="none" stroke={glow} strokeOpacity={0.22} strokeWidth={10} />
           <rect x={-2} y={-2} width={width + 4} height={height + 4} rx={RADIUS + 2}
-            fill="none" stroke={glow} strokeOpacity={0.55} strokeWidth={3} />
+            fill="none" stroke={glow} strokeOpacity={0.85} strokeWidth={3} />
         </g>
       )}
       {highlighted && (
@@ -190,7 +193,14 @@ export function PartBox(props: Props) {
           fill={isBoard ? C.onBoard : look.tint} fillOpacity={isBoard ? 0.14 : 1} />
         <g data-part-icon="" transform={`translate(${TILE.x + iconAt} ${tileY + iconAt}) scale(${ICON / 24})`}
           stroke={isBoard ? C.onBoard : look.color} {...ICON_STROKE}>
-          <IconShapes icon={look.icon} />
+          {motion ? (
+            // The icon turns or fades about its own centre (the 24-unit grid's middle).
+            <g className={`part-icon-${motion}`} data-icon-motion={motion} style={{ transformOrigin: "12px 12px" }}>
+              <IconShapes icon={look.icon} />
+            </g>
+          ) : (
+            <IconShapes icon={look.icon} />
+          )}
         </g>
         {nameLines.map((line, i) => (
           <text key={i} x={nameX} y={nameY + i * 15} fontSize={NAME_SIZE} fontWeight={600} fill={isBoard ? C.onBoard : C.text}>

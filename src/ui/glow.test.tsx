@@ -12,7 +12,7 @@ import { summaryHtml } from "../export/summary";
 import { LangProvider } from "../i18n/LangProvider";
 import { CATALOG } from "../parts/catalog";
 import { Diagram } from "./Diagram";
-import { glowColor } from "./glow";
+import { glowColor, iconMotion } from "./glow";
 import { DARK, LIGHT } from "./palette";
 import { KIND_LOOK } from "./partLook";
 
@@ -67,6 +67,26 @@ describe("glowColor", () => {
   });
 });
 
+describe("iconMotion", () => {
+  it("spins a gear, stepper and LiDAR, sways a servo, blinks a sensor, breathes a board or supply, stills a helper", () => {
+    expect(iconMotion("tt-gear-motor")).toBe("spin");
+    expect(iconMotion("nema17-stepper")).toBe("spin");
+    expect(iconMotion("ld19-lidar")).toBe("spin");
+    expect(iconMotion("sg90")).toBe("sway");
+    expect(iconMotion("sts3215")).toBe("sway");
+    expect(iconMotion("hc-sr04")).toBe("blink");
+    expect(iconMotion("pi-camera-module-3")).toBe("blink");
+    expect(iconMotion("ssd1306-oled-i2c")).toBe("blink");
+    expect(iconMotion("arduino-uno-r3")).toBe("breathe");
+    expect(iconMotion("lipo-2s")).toBe("breathe");
+    expect(iconMotion("l298n")).toBe("breathe");
+    expect(iconMotion("push-button-6mm")).toBeNull();
+    expect(iconMotion("level-shifter-bss138")).toBeNull();
+    expect(iconMotion("no-such-part")).toBeNull();
+    for (const p of CATALOG) expect([null, "spin", "sway", "blink", "breathe"]).toContain(iconMotion(p.id));
+  });
+});
+
 describe("the glow on screen", () => {
   it("every ready part of the car glows in its colour; nothing else does", () => {
     const d = obstacleCar();
@@ -83,6 +103,32 @@ describe("the glow on screen", () => {
       } else expect(glow).toBeNull();
     }
     expect(container.querySelectorAll("[data-ready]").length).toBe(d.parts.length);
+  });
+
+  it("a ready part's icon moves by its kind; a part that isn't ready keeps a still icon", () => {
+    const d = obstacleCar();
+    const { container } = draw(d);
+    const ready = readyParts(d, runChecks(d));
+    expect(ready.size).toBe(d.parts.length);
+    for (const p of d.parts) {
+      const icon = container.querySelector(`[data-part="${p.id}"] [data-part-icon]`)!;
+      const moving = icon.querySelector("[data-icon-motion]");
+      const motion = iconMotion(p.type);
+      if (motion) {
+        expect(moving, p.type).not.toBeNull();
+        expect(moving!.getAttribute("data-icon-motion")).toBe(motion);
+        expect(moving!.getAttribute("class")).toBe(`part-icon-${motion}`);
+      } else expect(moving, p.type).toBeNull();
+    }
+    expect(container.querySelectorAll('[data-icon-motion="spin"]').length).toBe(d.parts.filter((p) => p.type === "tt-gear-motor").length);
+
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: false });
+    const motor = b.add("tt-gear-motor");
+    b.wire([motor, "m1"], [uno, "d3"]);
+    const still = draw(b.design).container;
+    expect(still.querySelector("[data-ready='true']")).toBeNull();
+    expect(still.querySelector("[data-icon-motion]")).toBeNull();
   });
 
   it("a part with a to-finish todo has no glow", () => {
@@ -122,6 +168,8 @@ describe("exports never glow", () => {
     for (const out of [diagramSvg(d), diagramSvg(d, "zh"), summaryHtml(d)]) {
       expect(out).not.toContain("part-glow");
       expect(out).not.toContain("data-ready");
+      expect(out).not.toContain("part-icon-");
+      expect(out).not.toContain("data-icon-motion");
     }
   });
 });
