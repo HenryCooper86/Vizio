@@ -27,7 +27,7 @@ What a session gives you:
 
 ## Start
 
-From this repository:
+You need the `docker` command. On a Mac, OrbStack or Docker Desktop provides it (and `docker compose`); no separate Docker install is needed with OrbStack. From this repository:
 
 ```
 docker compose -f lab/compose.yaml up --build
