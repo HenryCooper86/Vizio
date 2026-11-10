@@ -30,10 +30,12 @@ def rails() -> list[Rail]:
 
 def supply_rail(rs: list[Rail] | None = None) -> Rail | None:
     """The rail that feeds the board: the first one marked `board` that is not a
-    battery. Only when no rail carries the flag, the first one between 4.5 and 5.5 V."""
+    battery. When no rail carries the flag (or only batteries do), the first
+    non-battery one between 4.5 and 5.5 V."""
     rs = rails() if rs is None else rs
-    if any(r.board for r in rs):
-        return next((r for r in rs if r.board and r.charge is None), None)
+    flagged = next((r for r in rs if r.board and r.charge is None), None)
+    if flagged is not None:
+        return flagged
     for r in rs:
         if 4.5 <= r.volts <= 5.5:
             return r

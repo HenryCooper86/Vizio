@@ -503,6 +503,7 @@ describe("session families", () => {
     await h.send(design(picoBench(), "pi-pico-2"));
     expect(h.of("ready")).toEqual([{ type: "ready", user: "maker", host: "pico2", uarts: [], setupFile: "pico/main.py" }]);
     expect(h.sys.files.get("pico/main.py")).toMatch(/from machine import/);
+    expect(h.sys.files.get("pico/console.py")).toMatch(/from machine import[\s\S]*while True:|for i in range/);
     expect(h.sys.bridges[0].tcp).toBe(true);
     const pty = h.sys.ptys[0];
     expect(pty.env).toMatchObject({
@@ -512,12 +513,12 @@ describe("session families", () => {
       VIZIO_BOARD: "pi-pico-2",
       VIZIO_HOST: "pico2",
       VIZIO_PICO_HOME: "/home/maker/pico",
-      VIZIO_PICO_PINS: "/tmp/vizio-pico-pins-1",
+      VIZIO_PICO_PINS: "/home/maker/.vizio/pins",
     });
     expect(pty.env.GPIOZERO_PIN_FACTORY).toBeUndefined();
     const motd = h.of("term.out")[0].data;
     expect(motd).toContain("real MicroPython");
-    expect(motd).toContain("Workspace: ~/pico (main.py: the pin setup code)");
+    expect(motd).toContain("Workspace: ~/pico (main.py: the pin setup code); ~/pico/console.py is the console's program (vizio run console)");
     expect(motd).toMatch(/no machine\.WDT/);
     // GP15 low switches the relay on, and the panel sees it.
     await okOf(call(h.sys.bridges[0].bridge, "gpio.write", { pin: 15, numbering: "gp", level: 0 }));

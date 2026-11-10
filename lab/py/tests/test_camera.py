@@ -183,3 +183,17 @@ def test_nv12_known_colours():
     red[:, :, 0] = 255
     b = rgb_to_nv12(red)
     assert b[:4] == bytes([82] * 4) and b[4] == 90 and b[5] == 240
+
+
+def test_supply_rail_falls_back_when_only_batteries_carry_the_flag(fake):
+    rails = [
+        {"partId": "bat", "name": "Main", "volts": 7.2, "amps": 0, "charge": 60, "board": True},
+        {"partId": "motor", "name": "Motor 5 V", "volts": 5.0, "amps": 1, "charge": None, "board": False},
+        {"partId": "pump", "name": "12 V", "volts": 12.0, "amps": 1, "charge": None, "board": False},
+    ]
+    fake.on("power.list", lambda r: {"rails": rails})
+    assert power.supply_rail().name == "Motor 5 V"
+    assert power.battery_rail().name == "Main"
+    # Nothing in range either: still None.
+    rails[1]["volts"] = 6.0
+    assert power.supply_rail() is None

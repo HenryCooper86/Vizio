@@ -36,7 +36,21 @@ _touched = set()
 
 def _state_file():
     import os
-    return os.getenv("VIZIO_PICO_PINS") or "/tmp/vizio-pico-pins"
+    # The session sets VIZIO_PICO_PINS; on its own the file sits in the home.
+    return os.getenv("VIZIO_PICO_PINS") or ((os.getenv("HOME") or "/tmp") + "/.vizio/pins")
+
+
+def _open_state(mode):
+    import os
+    path = _state_file()
+    try:
+        return open(path, mode)
+    except OSError:
+        d = path.rsplit("/", 1)[0]
+        if not d:
+            raise
+        os.mkdir(d)  # the folder is missing (once); a second failure is the caller's
+        return open(path, mode)
 
 
 def _touch(gp):
@@ -44,7 +58,7 @@ def _touch(gp):
         return
     _touched.add(gp)
     try:
-        with open(_state_file(), "a") as f:
+        with _open_state("a") as f:
             f.write("%d\n" % gp)
     except OSError:
         pass

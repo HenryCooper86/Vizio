@@ -19,7 +19,8 @@ pico_help() {
 vizio: the Pico 2 lab's workspace command (the workspace is ~/pico)
 
   vizio build        check every .py in the workspace with mpy-cross
-  vizio run [FILE]   run boot.py, then FILE (default main.py), then the REPL
+  vizio run [FILE]   run boot.py, then FILE (default main.py), then the REPL;
+                     "console" is console.py, the console's own program
   vizio repl         the bare REPL: boot.py and main.py are not run
   vizio help         this text
 
@@ -203,6 +204,8 @@ case "$family" in
       build) pico_build ;;
       run)
         if [ $# -gt 1 ]; then echo "usage: vizio run [FILE]" >&2; exit 2; fi
+        # "console" is ~/pico/console.py, the console's own program
+        if [ "${1:-}" = "console" ]; then set -- console.py; fi
         exec vizio-pico "$@" ;;
       repl) exec vizio-pico --no-autorun ;;
       help|-h|--help) pico_help ;;

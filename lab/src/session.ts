@@ -32,6 +32,7 @@ import { boardLanguage } from "../../src/export/pinSetupModel";
 import { pinSetup } from "../../src/export/pinSetup";
 import type { Lang } from "../../src/i18n/lang";
 import { consoleSketch } from "../../src/sim/arduinoSketch";
+import { exampleProgram } from "../../src/sim/mpy/example";
 import {
   LAB_DESIGN_CAP, LAB_IMAGE_BY_FAMILY, labFamilyOf, type LabErrorCode, type LabFamily, type LabIn, type LabOut,
 } from "../../src/sim/lab/protocol";
@@ -190,7 +191,9 @@ export function motd(b: Built, setupFile: string | null, busy: string[] = [], ex
       lines.push(
         `Vizio Lab: a Raspberry Pi Pico 2 for the design ${design}, running real MicroPython (its unix port) with the Pico's machine module over Vizio's board bridge.`,
         simulated,
-        `Workspace: ~/pico${setupFile ? ` (${plain(setupFile.replace(/^pico\//, ""))}: the pin setup code)` : ""}.`,
+        `Workspace: ~/pico${setupFile ? ` (${plain(setupFile.replace(/^pico\//, ""))}: the pin setup code)` : ""}${
+          extra.consoleFile ? `; ~/${plain(extra.consoleFile)} is the console's program (vizio run console)` : ""
+        }.`,
         "vizio run: boot.py, main.py, then the REPL (Ctrl-D reboots, twice leaves). vizio repl: the bare REPL. vizio build: check with mpy-cross.",
         "Not an RP2350: _thread differs, there is no machine.WDT or PIO, floats are doubles, and there is no USB.",
       );
@@ -416,6 +419,10 @@ export function createSession(opts: SessionOptions) {
     const name =
       b.lab.family === "pico" ? `${b.lab.workspace}/main.py` : b.lab.workspace ? `${b.lab.workspace}/${b.lab.workspace}.ino` : setup.filename;
     const written = await writeFile(name, setup.code);
+    if (b.lab.family === "pico") {
+      // The real-MicroPython program the page's Program editor starts with: the pin setup code plus an example loop.
+      consoleFile = await writeFile(`${b.lab.workspace}/console.py`, exampleProgram(b.sim, setup.code, b.lang));
+    }
     if (b.lab.family === "avr" || b.lab.family === "esp32") {
       // In a folder of its own: arduino-cli builds every .ino of a sketch folder as one program.
       const sketch = consoleSketch(b.design, b.board.id, b.lang);
@@ -468,8 +475,8 @@ export function createSession(opts: SessionOptions) {
     if (powerSupply) env.VIZIO_POWER_SUPPLY = powerSupply;
     if (family === "pico") {
       env.VIZIO_PICO_HOME = `${home.home}/pico`;
-      // The pins one run left driven, for the next to float: per session.
-      env.VIZIO_PICO_PINS = `/tmp/vizio-pico-pins-${n}`;
+      // The pins one run left driven, for the next to float: in the session's own home.
+      env.VIZIO_PICO_PINS = `${home.home}/.vizio/pins`;
     }
     const cwd = b.lab.workspace ? `${home.home}/${b.lab.workspace}` : undefined;
     const p = system.spawnShell({ home, env, cols: size.cols, rows: size.rows, ...(cwd ? { cwd } : {}) });

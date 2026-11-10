@@ -28,7 +28,8 @@ rm build.tar.gz
 mkdir -p /var/www/vizio/shared/assets
 for assets in /var/www/vizio/releases/*/assets; do
   [[ -d "$assets" ]] || continue
-  cp -an "$assets/." /var/www/vizio/shared/assets/
+  # Append-only: an asset already there is never overwritten (-n warns on coreutils 9.4; --update=none, 9.3+, does not).
+  cp -a --update=none "$assets/." /var/www/vizio/shared/assets/
 done
 previous="$(readlink /var/www/vizio/current || true)"
 ln -s "/var/www/vizio/releases/$release" /var/www/vizio/next

@@ -245,13 +245,19 @@ the bridge: `Pin` (with `Pin("LED")`, GP25, and `irq` by polling at 1 kHz),
 `UART` (to a serial device wired to its pins), `time_pulse_us`, `Timer`,
 `unique_id`, `freq`, `reset`/`soft_reset`.
 
-- `~/pico/main.py` is the pin setup code.
+- `~/pico/main.py` is the pin setup code. `~/pico/console.py` is the program
+  the page's Program editor starts with in real MicroPython (the setup code
+  plus an example loop for the wired parts, from `exampleProgram`);
+  `vizio run console` runs it.
 - `vizio run [FILE]` runs `boot.py`, then `main.py` (or FILE), then the REPL.
   Ctrl-D at the REPL reboots, as a Pico does, and a second Ctrl-D within 2 s
   leaves for the shell.
 - `vizio repl` is the bare REPL. `vizio build` checks every `.py` with `mpy-cross`.
 - The bridge is reached over TCP inside the container (`VIZIO_BOARD_TCP`):
   the unix port's `socket` has no Unix sockets.
+- The pins a run left driven, for the next run to float, are recorded in
+  `$VIZIO_PICO_PINS` (the session sets it to `~/.vizio/pins`; without it
+  `$HOME/.vizio/pins`).
 
 What isn't: an RP2350. Code runs on the computer's CPU, so `_thread` is the
 host's, floats are doubles and timing is the host's. There is no

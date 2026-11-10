@@ -1,7 +1,7 @@
 """Exercise the deploy script's remote phase in an isolated filesystem.
 
 HTTP is stubbed; real tar, shell, and filesystem operations run.
-The filesystem shims give macOS Linux mv -Tf and cp -an semantics.
+The filesystem shims give macOS Linux mv -Tf and cp -a --update=none semantics.
 """
 from pathlib import Path
 import shlex
@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
           {shlex.quote(sys.executable)} -c 'import os,sys; os.replace(sys.argv[1],sys.argv[2])' "$2" "$3"
         }}
         cp() {{
-          {shlex.quote(sys.executable)} -c 'import pathlib,shutil,sys; src=pathlib.Path(sys.argv[1]); dst=pathlib.Path(sys.argv[2]); [shutil.copy2(p,dst/p.name) for p in src.iterdir() if not (dst/p.name).exists()]' "$2" "$3"
+          {shlex.quote(sys.executable)} -c 'import pathlib,shutil,sys; src=pathlib.Path(sys.argv[1]); dst=pathlib.Path(sys.argv[2]); [shutil.copy2(p,dst/p.name) for p in src.iterdir() if not (dst/p.name).exists()]' "${{@: -2:1}}" "${{@: -1}}"
         }}
         curl() {{
           {'cat index.html' if html_healthy else 'printf broken'}
@@ -79,6 +79,18 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotEqual(self.deploy("failed", html_healthy=False).returncode, 0)
         self.assertEqual((self.root / "current/index.html").read_text(), "second")
         self.assertFalse((self.root / "service-events").exists())
+
+    def test_assets_are_copied_without_the_nonportable_cp_n(self):
+        script = (Path(__file__).with_name("deploy-lightsail.sh")).read_text()
+        self.assertNotRegex(script, r"\bcp\s+-\w*n\b")
+        self.assertIn("--update=none", script)
+
+    def test_an_existing_asset_is_never_overwritten(self):
+        shared = self.root / "shared/assets"
+        shared.mkdir(parents=True)
+        (shared / "first-hash.js").write_text("kept")
+        self.assertEqual(self.deploy("first").returncode, 0)
+        self.assertEqual((shared / "first-hash.js").read_text(), "kept")
 
     def test_failed_first_release_removes_current_link(self):
         self.assertNotEqual(self.deploy("first", html_healthy=False).returncode, 0)

@@ -143,3 +143,13 @@ def test_vizio_help_for_pico(tmp_path):
 def test_the_mpy_directory_has_the_modules():
     for name in ("machine.py", "vizio_board.py", "vizio.py", "rp2.py", "neopixel.py", "_boot.py"):
         assert (MPY_DIR / name).is_file(), name
+
+
+def test_the_driven_pins_file_defaults_to_the_homes_dot_vizio(tmp_path, fake_tcp):
+    env = mpy_env(fake_tcp)
+    del env["VIZIO_PICO_PINS"]
+    env["HOME"] = str(tmp_path)
+    code = "from machine import Pin; Pin(15, Pin.OUT).value(1)"
+    for _ in range(2):  # the folder is made once, then used
+        subprocess.run([MICROPYTHON, "-c", code], env=env, cwd=tmp_path, capture_output=True, text=True, timeout=20, check=True)
+    assert (tmp_path / ".vizio" / "pins").read_text().split() == ["15"] * 2

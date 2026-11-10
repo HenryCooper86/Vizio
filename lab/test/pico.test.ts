@@ -47,7 +47,8 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Pico 2 image", () => 
     expect(await c.waitFor("ready", 30_000)).toMatchObject({ user: "maker", host: "pico2", setupFile: "pico/main.py", uarts: [] });
     await c.waitText(/maker@pico2:~\/pico \$ /);
     expect(c.text()).toContain("real MicroPython");
-    await run(c, "ls; vizio build", /vizio build: 1 files OK/);
+    await run(c, "ls; vizio build", /vizio build: 2 files OK/);
+    expect(c.text()).toMatch(/console\.py\s+main\.py/);
     await run(c, heredoc("main.py", MAIN), /\$ $/);
     const relayId = d.parts.find((p) => p.type === "relay-module-5v-1ch")!.id;
     const states = () =>
@@ -86,4 +87,14 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Pico 2 image", () => 
     await waitUntil(c, () => /maker@pico2:~\/pico \$ $/.test(c.text()), 10_000, "the shell prompt");
     c.ws.close();
   }, 120_000);
+
+  it("vizio run console runs ~/pico/console.py, the console's program: its first output line comes from the wired parts", async () => {
+    const c = await lab.session(picoBench(), "pi-pico-2");
+    await c.waitFor("ready", 30_000);
+    await c.waitText(/maker@pico2:~\/pico \$ /);
+    expect(c.text()).toContain("console.py is the console's program (vizio run console)");
+    const out = await run(c, "vizio run console", /\r\n(distance_cm|accel|button|line|lidar|1)[^\r\n]*\r\n/, 30_000);
+    expect(out).toMatch(/distance_cm|accel|button|line|lidar|\b1\b/);
+    c.ws.close();
+  }, 90_000);
 });
