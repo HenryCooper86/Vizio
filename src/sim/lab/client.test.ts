@@ -21,7 +21,7 @@ function hooks() {
   };
   return { h, log };
 }
-const hello = { type: "hello", protocol: LAB_PROTOCOL, version: "1.2.3", arch: "arm64" };
+const hello = { type: "hello", protocol: LAB_PROTOCOL, version: "1.2.3", arch: "arm64", family: "linux", boards: ["raspberry-pi-5"] };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -41,6 +41,37 @@ describe("the Lab client", () => {
     window.history.replaceState(null, "", "/?lab=nope");
     expect(labUrl()).toBe("ws://127.0.0.1:7340/");
     window.history.replaceState(null, "", "/");
+  });
+
+  it("aims at the family's own port, and ?lab=PORT wins for every family", () => {
+    expect(labUrl("linux")).toBe("ws://127.0.0.1:7340/");
+    expect(labUrl("avr")).toBe("ws://127.0.0.1:7341/");
+    expect(labUrl("esp32")).toBe("ws://127.0.0.1:7342/");
+    expect(labUrl("pico")).toBe("ws://127.0.0.1:7343/");
+    window.history.replaceState(null, "", "/?lab=7400");
+    expect(labUrl("avr")).toBe("ws://127.0.0.1:7400/");
+    window.history.replaceState(null, "", "/");
+    const { h } = hooks();
+    connectLab(h, "pico");
+    expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7343/");
+  });
+
+  it("passes the hello's family and boards to onConnected, and a wrong-family refusal as an error", () => {
+    const seen: unknown[] = [];
+    const { h, log } = hooks();
+    connectLab({ ...h, onConnected: (v, c) => seen.push([v, c]) }, "linux");
+    const s = FakeSocket.all[0];
+    s.open();
+    s.receive({ ...hello, family: "avr", boards: ["arduino-uno-r3", "arduino-nano"] });
+    expect(seen).toEqual([["1.2.3", { family: "avr", boards: ["arduino-uno-r3", "arduino-nano"] }]]);
+    const b = hooks();
+    connectLab(b.h, "pico");
+    const s2 = FakeSocket.all[1];
+    s2.open();
+    s2.receive({ type: "error", code: "wrong-family", message: "run ghcr.io/henrycooper86/vizio-lab-pico" });
+    expect(b.log[0]).toMatch(/^error wrong-family /);
+    expect(s2.closed).toBe(true);
+    expect(log).toEqual([]);
   });
 
   it("reports unavailable at the deadline but keeps the socket for a late answer", () => {

@@ -3,7 +3,7 @@
 // simulated board prints is worded by the shells' modules
 // (serialMonitor.ts, pyRepl.ts). Part names come in as parameters.
 
-import type { LabErrorCode } from "../sim/lab/protocol";
+import type { LabErrorCode, LabFamily } from "../sim/lab/protocol";
 import type { Lang } from "./lang";
 import { zhGap } from "./lang";
 
@@ -81,7 +81,10 @@ export interface ConsoleMessages {
     lab: string;
     scripted: string;
     looking: string;
-    notRunning: string;
+    /** The family's human name (see `families`) in "Vizio Lab for X isn't running on this computer." */
+    notRunning(family: string): string;
+    /** The human name of each lab family. */
+    families: Record<LabFamily, string>;
     command: string;
     copy: string;
     copied: string;
@@ -153,7 +156,8 @@ const en: ConsoleMessages = {
     lab: "Lab",
     scripted: "Scripted",
     looking: "Looking for Vizio Lab…",
-    notRunning: "Vizio Lab isn't running on this computer.",
+    notRunning: (family) => `Vizio Lab for ${family} isn't running on this computer.`,
+    families: { linux: "the Linux boards", avr: "the Arduino Uno and Nano", esp32: "the ESP32 boards", pico: "the Pico 2" },
     command: "Command to start Vizio Lab",
     copy: "Copy",
     copied: "Copied",
@@ -171,6 +175,7 @@ const en: ConsoleMessages = {
       "not-a-board": "Vizio Lab didn't find that board in the design.",
       "unsupported-board": "Vizio Lab doesn't run this board yet.",
       busy: "Vizio Lab is busy with other tabs. This page tries again every few seconds.",
+      "wrong-family": "The Vizio Lab running on this port is for other boards. Start the one for this board with the command below.",
       internal: "Vizio Lab hit an internal error.",
     },
   },
@@ -232,7 +237,8 @@ const zh: ConsoleMessages = {
     lab: "Lab",
     scripted: "脚本模拟",
     looking: "正在寻找 Vizio Lab…",
-    notRunning: "这台电脑上没有运行 Vizio Lab。",
+    notRunning: (family) => `这台电脑上没有运行适用于${family}的 Vizio Lab。`,
+    families: { linux: "Linux 主板", avr: "Arduino Uno 和 Nano", esp32: "ESP32 主板", pico: "Pico 2" },
     command: "启动 Vizio Lab 的命令",
     copy: "复制",
     copied: "已复制",
@@ -250,6 +256,7 @@ const zh: ConsoleMessages = {
       "not-a-board": "Vizio Lab 在设计中找不到这块主板。",
       "unsupported-board": "Vizio Lab 暂时不支持这块主板。",
       busy: "Vizio Lab 正在被其他标签页占用。本页面每隔几秒会重试。",
+      "wrong-family": "这个端口上运行的 Vizio Lab 适用于其他主板。请用下面的命令启动适合这块主板的那个。",
       internal: "Vizio Lab 内部出错。",
     },
   },

@@ -158,6 +158,8 @@ test("the example car's parts glow as ready", async ({ page }) => {
 });
 
 test("the console simulates the example car's Uno: read, motor, watch; the diagram shows device badges", async ({ page }) => {
+  // The Uno has a Vizio Lab too (port 7341); nothing answers here, and a refused socket would be a console error.
+  await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await page.getByRole("button", { name: "Console" }).click();
@@ -187,6 +189,8 @@ test("the console simulates the example car's Uno: read, motor, watch; the diagr
 });
 
 test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button, a program, Stop", async ({ page }) => {
+  // The Pico 2 has a Vizio Lab too (port 7343); nothing answers here.
+  await page.routeWebSocket(/127\.0\.0\.1:7343/, (ws) => void ws.close());
   // Nothing of MicroPython (its worker or its wasm) loads before the console asks for it.
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
@@ -656,7 +660,7 @@ test("Lab: without a companion the Pi 5 console shows how to start it and the sc
   await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("LiDAR scanner");
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
-  await expect(panel.getByText("Vizio Lab isn't running on this computer.")).toBeVisible({ timeout: 5000 });
+  await expect(panel.getByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeVisible({ timeout: 5000 });
   await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab")).toBeVisible();
   await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
   const input = panel.getByLabel("Console input");
@@ -691,4 +695,14 @@ test("Lab: a companion's shell shows in the terminal, and keys travel to it", as
   await expect(panel.locator(".xterm-rows")).toContainText("pi@lidar-scanner:~ $");
   await page.keyboard.type("ls");
   await expect.poll(() => typed.join("")).toBe("ls");
+});
+
+test("Lab: the example car's Uno console, with no companion, shows the Arduino image's command", async ({ page }) => {
+  await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel.getByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeVisible({ timeout: 5000 });
+  await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeVisible();
 });

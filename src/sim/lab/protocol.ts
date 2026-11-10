@@ -10,10 +10,24 @@ import type { Design } from "../../design/types";
 import type { Lang } from "../../i18n/lang";
 import type { SceneKnob, SceneValue, SimVisual } from "../types";
 
-/** The port the companion listens on, 127.0.0.1 only. `VIZIO_LAB_PORT` changes it on both sides. */
-export const LAB_PORT = 7340;
+/**
+ * A board family is one lab image: the Linux boards share a Debian container; the Uno and Nano
+ * run on avr8js; the ESP32 boards on the native core; the Pico 2 on MicroPython's unix port.
+ */
+export type LabFamily = "linux" | "avr" | "esp32" | "pico";
+/** Each family's companion listens on its own port, 127.0.0.1 only, so two labs can run at once. */
+export const LAB_PORT_BY_FAMILY: Readonly<Record<LabFamily, number>> = Object.freeze({ linux: 7340, avr: 7341, esp32: 7342, pico: 7343 });
+/** The Linux family's port, and the one `VIZIO_LAB_PORT` overrides. */
+export const LAB_PORT = LAB_PORT_BY_FAMILY.linux;
+/** The published image per family. */
+export const LAB_IMAGE_BY_FAMILY: Readonly<Record<LabFamily, string>> = Object.freeze({
+  linux: "ghcr.io/henrycooper86/vizio-lab",
+  avr: "ghcr.io/henrycooper86/vizio-lab-avr",
+  esp32: "ghcr.io/henrycooper86/vizio-lab-esp32",
+  pico: "ghcr.io/henrycooper86/vizio-lab-pico",
+});
 /** Bumped when a message changes shape; each side refuses a peer on another version. */
-export const LAB_PROTOCOL = 1;
+export const LAB_PROTOCOL = 2;
 /** The largest `design` message the companion accepts, in bytes of JSON. */
 export const LAB_DESIGN_CAP = 1_000_000;
 
@@ -30,7 +44,8 @@ export type LabIn =
 
 /** Companion → browser. */
 export type LabOut =
-  | { type: "hello"; protocol: number; version: string; arch: string }
+  /** `family` and `boards`: what this companion runs, so the panel can say which image a board needs. */
+  | { type: "hello"; protocol: number; version: string; arch: string; family: LabFamily; boards: string[] }
   /** The board is built and the shell runs: who is logged in where, the UART device names made, the setup file written. */
   | { type: "ready"; user: string; host: string; uarts: string[]; setupFile: string | null }
   /** A later `design` was applied; the shell was kept. */
@@ -46,10 +61,28 @@ export type LabErrorCode =
   | "too-large" // the design message is over LAB_DESIGN_CAP
   | "bad-design" // parseDesign refused it
   | "not-a-board" // boardId isn't a board of the design
-  | "unsupported-board" // a board the lab doesn't run (an Arduino, the Pico 2)
+  | "unsupported-board" // a board no lab image runs
+  | "wrong-family" // this companion's image doesn't hold the design's board; `message` names the image that does
   | "busy" // too many sessions
   | "internal";
 
-/** The board types the lab runs: the Linux boards, whose language is gpiozero or Hobot.GPIO. */
-export const LAB_BOARDS: readonly string[] = ["raspberry-pi-5", "rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"];
-export const labRuns = (boardType: string): boolean => LAB_BOARDS.includes(boardType);
+/** Which family runs each board type. */
+export const LAB_FAMILY_OF: Readonly<Record<string, LabFamily>> = Object.freeze({
+  "raspberry-pi-5": "linux",
+  "rdk-x5": "linux",
+  "rdk-x3": "linux",
+  "rdk-x3-module": "linux",
+  "rdk-s100": "linux",
+  "arduino-uno-r3": "avr",
+  "arduino-nano": "avr",
+  "esp32-devkitc": "esp32",
+  "esp32-s3-devkitc-1": "esp32",
+  "pi-pico-2": "pico",
+});
+export const labFamilyOf = (boardType: string): LabFamily | null =>
+  Object.hasOwn(LAB_FAMILY_OF, boardType) ? LAB_FAMILY_OF[boardType] : null;
+/** The board types of one family, in catalog order. */
+export const labBoardsOf = (family: LabFamily): string[] => Object.keys(LAB_FAMILY_OF).filter((b) => LAB_FAMILY_OF[b] === family);
+/** Every board type some lab image runs. */
+export const LAB_BOARDS: readonly string[] = Object.keys(LAB_FAMILY_OF);
+export const labRuns = (boardType: string): boolean => labFamilyOf(boardType) !== null;
