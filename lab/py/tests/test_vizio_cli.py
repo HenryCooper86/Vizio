@@ -5,11 +5,15 @@ from __future__ import annotations
 import os
 import subprocess
 import time
+import shutil
 from pathlib import Path
 
 import pytest
 
-BIN = Path(__file__).resolve().parents[2] / "bin" / "vizio"
+# The script from the repository when the tests run there; inside an image, the installed one.
+_REPO_BIN = Path(__file__).resolve().parents[2] / "bin" / "vizio"
+BIN = _REPO_BIN if _REPO_BIN.exists() else Path(shutil.which("vizio") or "")
+pytestmark = pytest.mark.skipif(not BIN.name, reason="lab/bin/vizio is neither in the tree nor on PATH")
 
 FAKE = """#!/bin/bash
 printf '%s\\n' "$*" >> "$FAKE_LOG"

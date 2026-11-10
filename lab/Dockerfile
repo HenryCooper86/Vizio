@@ -45,6 +45,8 @@ RUN printf '%s\n' '' '# Vizio Lab: the board' "PS1='\\[\\e[01;32m\\]\\u@\${VIZIO
  && useradd --create-home --shell /bin/bash --groups dialout sunrise \
  && mkdir -p /run/vizio
 COPY lab/bin/hostname /usr/local/bin/hostname
+# The `vizio` command (help only on the Linux boards; the other families' images add their branches).
+COPY lab/bin/vizio /usr/local/bin/vizio
 # The camera and power tools (simulated), see lab/README.md.
 COPY lab/bin/rpicam-hello lab/bin/rpicam-still lab/bin/rpicam-vid lab/bin/libcamera-hello \
      lab/bin/libcamera-still lab/bin/libcamera-vid lab/bin/v4l2-ctl lab/bin/vcgencmd \
