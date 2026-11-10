@@ -1,0 +1,73 @@
+# Vizio Lab's native ESP32 core for arduino-cli (vizio:esp32).
+#
+# Compiles a sketch with the host's gcc/g++ into a Linux program that runs in
+# the Vizio Lab terminal and drives the diagram's parts through the board
+# bridge. Not real ESP32 firmware: see cores/vizio/Arduino.h for what is and
+# isn't emulated.
+#
+# Platform specification:
+# https://arduino.github.io/arduino-cli/1.5/platform-specification/
+
+name=Vizio Lab ESP32 (native)
+version=1.0.0
+
+# ---- compilers: the host's own (Debian bookworm: gcc 12)
+compiler.path=
+compiler.c.cmd=gcc
+compiler.cpp.cmd=g++
+compiler.ar.cmd=ar
+compiler.size.cmd=wc
+
+compiler.warning_flags=-w
+compiler.warning_flags.none=-w
+compiler.warning_flags.default=
+compiler.warning_flags.more=-Wall
+compiler.warning_flags.all=-Wall -Wextra
+
+compiler.common.flags=-O1 -g -pthread -MMD -fno-strict-aliasing
+compiler.c.flags=-c {compiler.warning_flags} -std=gnu11 {compiler.common.flags}
+compiler.cpp.flags=-c {compiler.warning_flags} -std=gnu++17 {compiler.common.flags}
+compiler.ar.flags=rcs
+compiler.c.elf.flags=-pthread
+compiler.c.elf.libs=-lm
+
+# Extra flags a user can set with --build-property.
+compiler.c.extra_flags=
+compiler.cpp.extra_flags=
+compiler.c.elf.extra_flags=
+compiler.ar.extra_flags=
+compiler.libraries.ldflags=
+build.extra_flags=
+
+compiler.define=-DARDUINO={runtime.ide.version} -DARDUINO_{build.board} -DARDUINO_ARCH_{build.arch} -DVIZIO_LAB=1
+
+# ---- recipes
+recipe.c.o.pattern="{compiler.path}{compiler.c.cmd}" {compiler.c.flags} {compiler.define} {build.extra_flags} {compiler.c.extra_flags} {includes} "{source_file}" -o "{object_file}"
+recipe.cpp.o.pattern="{compiler.path}{compiler.cpp.cmd}" {compiler.cpp.flags} {compiler.define} {build.extra_flags} {compiler.cpp.extra_flags} {includes} "{source_file}" -o "{object_file}"
+recipe.S.o.pattern="{compiler.path}{compiler.c.cmd}" -c -x assembler-with-cpp {compiler.define} {build.extra_flags} {includes} "{source_file}" -o "{object_file}"
+recipe.ar.pattern="{compiler.path}{compiler.ar.cmd}" {compiler.ar.flags} {compiler.ar.extra_flags} "{archive_file_path}" "{object_file}"
+recipe.c.combine.pattern="{compiler.path}{compiler.cpp.cmd}" {compiler.c.elf.flags} {compiler.c.elf.extra_flags} -o "{build.path}/{build.project_name}.elf" {object_files} "{archive_file_path}" {compiler.libraries.ldflags} {compiler.c.elf.libs}
+
+# The program is the ELF itself: nothing to convert.
+recipe.output.tmp_file={build.project_name}.elf
+recipe.output.save_file={build.project_name}.{build.variant}.elf
+
+# Size: the program file's bytes (a host program; the chip's flash and RAM
+# limits don't apply).
+recipe.size.pattern="{compiler.path}{compiler.size.cmd}" -c "{build.path}/{build.project_name}.elf"
+recipe.size.regex=^\s*([0-9]+)
+
+# ---- upload: there is no board to flash. Say how to run it instead.
+tools.vizio.cmd=echo
+tools.vizio.upload.params.verbose=
+tools.vizio.upload.params.quiet=
+tools.vizio.upload.pattern="{cmd}" "Vizio Lab has no board to flash: the sketch runs on Linux here. Run it with: vizio run (or run {build.path}/{build.project_name}.elf)"
+tools.vizio.program.params.verbose=
+tools.vizio.program.params.quiet=
+tools.vizio.program.pattern="{cmd}" "Vizio Lab has no board to flash: run the sketch with vizio run"
+tools.vizio.erase.params.verbose=
+tools.vizio.erase.params.quiet=
+tools.vizio.erase.pattern="{cmd}" "Vizio Lab has no flash to erase"
+tools.vizio.bootloader.params.verbose=
+tools.vizio.bootloader.params.quiet=
+tools.vizio.bootloader.pattern="{cmd}" "Vizio Lab has no bootloader"

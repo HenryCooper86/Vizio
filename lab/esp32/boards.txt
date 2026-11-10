@@ -1,0 +1,36 @@
+# Vizio Lab's native ESP32 core: the boards (FQBNs vizio:esp32:devkitc and
+# vizio:esp32:s3devkitc1).
+
+devkitc.name=ESP32 DevKitC (Vizio Lab)
+devkitc.build.core=vizio
+devkitc.build.variant=devkitc
+devkitc.build.board=ESP32_DEV
+devkitc.build.mcu=esp32
+devkitc.build.extra_flags=-DESP32 -DARDUINO_ARCH_ESP32 -DCONFIG_IDF_TARGET_ESP32 -DARDUINO_ESP32_DEV
+devkitc.upload.tool=vizio
+devkitc.upload.tool.default=vizio
+devkitc.upload.protocol=vizio
+devkitc.upload.require_upload_port=false
+devkitc.program.tool=vizio
+devkitc.program.tool.default=vizio
+devkitc.bootloader.tool=vizio
+devkitc.bootloader.tool.default=vizio
+devkitc.erase.tool=vizio
+devkitc.erase.tool.default=vizio
+
+s3devkitc1.name=ESP32-S3-DevKitC-1 (Vizio Lab)
+s3devkitc1.build.core=vizio
+s3devkitc1.build.variant=s3devkitc1
+s3devkitc1.build.board=ESP32S3_DEV
+s3devkitc1.build.mcu=esp32s3
+s3devkitc1.build.extra_flags=-DESP32 -DARDUINO_ARCH_ESP32 -DCONFIG_IDF_TARGET_ESP32S3 -DARDUINO_ESP32S3_DEV
+s3devkitc1.upload.tool=vizio
+s3devkitc1.upload.tool.default=vizio
+s3devkitc1.upload.protocol=vizio
+s3devkitc1.upload.require_upload_port=false
+s3devkitc1.program.tool=vizio
+s3devkitc1.program.tool.default=vizio
+s3devkitc1.bootloader.tool=vizio
+s3devkitc1.bootloader.tool.default=vizio
+s3devkitc1.erase.tool=vizio
+s3devkitc1.erase.tool.default=vizio
