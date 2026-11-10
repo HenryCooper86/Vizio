@@ -7,6 +7,13 @@
 // copy of the board model, chosen by the header's switch and remembered on
 // this device. In that mode the worker's output, prompt and visuals drive
 // the panel; the scripted shell stays built underneath as the fallback.
+//
+// A Linux board (Pi 5, RDK) can also run Vizio Lab: a companion container on
+// this computer (./lab). While the panel is open and the maker wants it, the
+// hook looks for the companion; when one answers, its real shell (a terminal)
+// replaces the scripted log and its visuals drive the diagram. Where none
+// answers the scripted shell runs exactly as before and the hook looks again
+// every few seconds.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Warning } from "../checks/types";
@@ -16,17 +23,61 @@ import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import { boardsIn, buildBoard, createShell } from "./console";
 import { realMicroPython, realSupported, type Prompt, type RealShell } from "./mpy/client";
+import { connectLab, labSupported, type LabHandle } from "./lab/client";
+import { labRuns, type LabErrorCode } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
 import type { SceneKnob, SceneValue, Shell, SimBoard, SimVisual } from "./types";
 
 export type ConsoleLine = { kind: "in" | "out" | "err" | "note"; text: string };
-export type ConsoleMode = "real" | "scripted";
+export type ConsoleMode = "real" | "scripted" | "lab";
 
 const TICK_MS = 100;
 const LOG_CAP = 400;
 /** A design edit restarts the real MicroPython only once edits pause (a drag changes the design every frame). */
 const REAL_DEBOUNCE_MS = 250;
 export const REAL_PREF_KEY = "vizio-maker-v1:console-real";
+export const LAB_PREF_KEY = "vizio-maker-v1:console-lab";
+/** How long to wait before looking for the companion again. */
+export const LAB_RETRY_MS = 5000;
+/** The terminal's size until it reports its own. */
+const LAB_COLS = 80;
+const LAB_ROWS = 24;
+/** Terminal output kept for a terminal that hasn't loaded yet. */
+const TERM_BUFFER_CAP = 200_000;
+
+function readLabPref(): boolean {
+  try {
+    return localStorage.getItem(LAB_PREF_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+function writeLabPref(on: boolean) {
+  try {
+    localStorage.setItem(LAB_PREF_KEY, on ? "1" : "0");
+  } catch {
+    /* not remembered: private mode or storage blocked */
+  }
+}
+
+export type LabState = {
+  /** The Lab is the maker's choice for this board (the Lab / Scripted switch). */
+  enabled: boolean;
+  status: "off" | "looking" | "connected" | "unavailable" | "error";
+  version: string | null;
+  user: string | null;
+  host: string | null;
+  /** The companion's or the client's message when status is "error". */
+  error: { code: LabErrorCode; message: string } | null;
+  /** The shell ended on its own: the panel offers Restart. */
+  exited: boolean;
+  /** Bumps each time a design update was applied to the board. */
+  updates: number;
+  /** The companion's output, for the terminal: output that arrived before a subscriber is replayed to the first one. */
+  term: { subscribe(write: (data: string) => void): () => void };
+  sendTerm(data: string): void;
+  resize(cols: number, rows: number): void;
+};
 
 function readRealPref(): boolean {
   try {
@@ -75,6 +126,12 @@ export type ConsoleState = {
   setProgram(text: string): void;
   runProgram(): void;
   stopProgram(): void;
+
+  // ---- Vizio Lab
+  /** The board is one the Lab runs and this browser can open a socket. */
+  labCapable: boolean;
+  setLabEnabled(on: boolean): void;
+  lab: LabState;
 };
 
 export function useConsole(design: Design, warnings: Warning[], lang: Lang, open: boolean, preferredBoard: string | null, onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void): ConsoleState {
@@ -87,6 +144,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     return boards[0]?.id ?? null;
   }, [boards, chosen, preferredBoard]);
   const [generation, setGeneration] = useState(0);
+  const boardType = boards.find((b) => b.id === boardId)?.type ?? "";
+  const labCapable = labRuns(boardType) && labSupported();
 
   // Rebuilt when the design, the warnings, the board or the language change,
   // and on Restart (`generation`). Nothing is built while the panel is hidden:
@@ -105,7 +164,15 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const realCapable = board?.language === "micropython" && shell !== null;
   const [preferReal, setPreferReal] = useState(readRealPref);
   const [realFailed, setRealFailed] = useState(() => !realSupported());
-  const mode: ConsoleMode = realCapable && preferReal && !realFailed ? "real" : "scripted";
+  const [labEnabled, setLabEnabledState] = useState(readLabPref);
+  const [labStatus, setLabStatus] = useState<LabState["status"]>("looking");
+  const [labInfo, setLabInfo] = useState<{ version: string | null; user: string | null; host: string | null }>({ version: null, user: null, host: null });
+  const [labError, setLabError] = useState<LabState["error"]>(null);
+  const [labExited, setLabExited] = useState(false);
+  const [labUpdates, setLabUpdates] = useState(0);
+  const [labAttempt, setLabAttempt] = useState(0);
+  const [labHeld, setLabHeld] = useState(false);
+  const mode: ConsoleMode = labCapable && labEnabled && labStatus === "connected" ? "lab" : realCapable && preferReal && !realFailed ? "real" : "scripted";
 
   const [lines, setLines] = useState<ConsoleLine[]>([]);
   const history = useRef<string[]>([]);
@@ -135,7 +202,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   // its banner; after the real one failed, with the note that says so.
   const fellBack = realCapable && preferReal && realFailed;
   useEffect(() => {
-    if (mode === "real") return;
+    if (mode !== "scripted") return;
     const note: ConsoleLine[] = fellBack ? [{ kind: "note", text: m.realFailed }] : [];
     setLines([...note, ...(shell ? shell.banner.map((text) => ({ kind: "note" as const, text })) : [])]);
   }, [shell, mode, fellBack, m]);
@@ -197,12 +264,12 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       sendVisuals(null);
       return;
     }
-    if (mode === "real") return;
+    if (mode !== "scripted") return;
     sendVisuals(board.visuals());
   }, [board, open, mode, sendVisuals]);
 
   useEffect(() => {
-    if (!open || !board || mode === "real") {
+    if (!open || !board || mode !== "scripted") {
       if (!open || !board) sendVisuals(null);
       return;
     }
@@ -215,6 +282,155 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     }, TICK_MS);
     return () => window.clearInterval(id);
   }, [open, board, shell, mode, append, pushVisuals, sendVisuals]);
+
+  // ---- Vizio Lab
+  const designRef = useRef({ design, warnings, lang, boardId });
+  designRef.current = { design, warnings, lang, boardId };
+  const labHandle = useRef<LabHandle | null>(null);
+  const labConnected = useRef(false);
+  const labRetrying = useRef(false);
+  const labSize = useRef({ cols: LAB_COLS, rows: LAB_ROWS });
+  // What the companion was last sent, so a connect and its first edit effect don't both send.
+  const labSent = useRef<{ design: Design; warnings: Warning[]; lang: Lang } | null>(null);
+  // Knobs moved since the board was built, replayed into a fresh session.
+  const labScene = useRef(new Map<string, { partId: string; id: SceneKnob["id"]; value: SceneValue }>());
+  const termWriters = useRef(new Set<(data: string) => void>());
+  const termBuffer = useRef<string[]>([]);
+  const term = useMemo<LabState["term"]>(
+    () => ({
+      // The buffer is a rolling copy of the session's recent output, kept while
+      // a terminal is attached too: a terminal mounted later (the lazy chunk
+      // arriving, or React remounting it) replays what the shell has printed.
+      subscribe(write) {
+        termWriters.current.add(write);
+        for (const chunk of termBuffer.current) write(chunk);
+        return () => void termWriters.current.delete(write);
+      },
+    }),
+    [],
+  );
+  const labWanted = labCapable && labEnabled && boardId !== null && (open || labHeld);
+
+  useEffect(() => {
+    if (!labWanted || !boardId) {
+      setLabStatus("off");
+      return;
+    }
+    // Only the first look says "looking"; a retry keeps the status block as it was, so it doesn't flicker.
+    if (!labRetrying.current) setLabStatus("looking");
+    labRetrying.current = false;
+    setLabExited(false);
+    setLabInfo((i) => (i.version || i.user || i.host ? { version: null, user: null, host: null } : i));
+    termBuffer.current = [];
+    labSent.current = null;
+    let retry: number | undefined;
+    const later = () => {
+      retry = window.setTimeout(() => {
+        labRetrying.current = true;
+        setLabAttempt((n) => n + 1);
+      }, LAB_RETRY_MS);
+    };
+    const handle = connectLab({
+      onConnected(version) {
+        // A late hello (after the deadline) cancels the retry; the board is pinned for the session so
+        // clicking another part in the diagram doesn't switch boards and end the shell.
+        window.clearTimeout(retry);
+        labConnected.current = true;
+        setLabHeld(true);
+        setChosen(boardId);
+        setLabError(null);
+        setLabInfo((i) => ({ ...i, version }));
+        setLabStatus("connected");
+        const now = designRef.current;
+        labSent.current = { design: now.design, warnings: now.warnings, lang: now.lang };
+        handle.sendDesign(now.design, now.warnings, boardId, now.lang, labSize.current.cols, labSize.current.rows);
+        for (const s of labScene.current.values()) handle.send({ type: "scene", ...s });
+      },
+      onReady(info) {
+        setLabInfo((i) => ({ ...i, user: info.user, host: info.host }));
+        setLabExited(false);
+        setLabError(null);
+      },
+      onUpdated() {
+        setLabError(null);
+        setLabUpdates((n) => n + 1);
+      },
+      onTerm(data) {
+        for (const w of termWriters.current) w(data);
+        termBuffer.current.push(data);
+        let size = 0;
+        for (let i = termBuffer.current.length - 1; i >= 0; i--) {
+          size += termBuffer.current[i].length;
+          if (size > TERM_BUFFER_CAP) {
+            termBuffer.current = termBuffer.current.slice(i + 1);
+            break;
+          }
+        }
+      },
+      onExit: () => setLabExited(true),
+      onVisuals(v) {
+        if (openRef.current) sendVisualsRef.current(v);
+        setTickCount((n) => n + 1);
+      },
+      onUnavailable() {
+        setLabStatus("unavailable");
+        later();
+      },
+      onError(code, message) {
+        setLabError({ code, message });
+        // Refused before hello: busy may clear, so it is retried; another protocol won't change.
+        if (!labConnected.current) {
+          setLabStatus("error");
+          if (code === "busy") later();
+        }
+      },
+      onClose() {
+        labConnected.current = false;
+        setLabHeld(false);
+        setLabStatus("unavailable");
+        later();
+      },
+    });
+    labHandle.current = handle;
+    return () => {
+      window.clearTimeout(retry);
+      handle.close();
+      if (labHandle.current === handle) labHandle.current = null;
+      labConnected.current = false;
+      setLabHeld(false);
+    };
+  }, [labWanted, boardId, labAttempt]);
+
+  // A design edit reaches the companion once edits pause; it keeps the shell.
+  useEffect(() => {
+    if (!labConnected.current || !open || !boardId || labStatus !== "connected") return;
+    const sent = labSent.current;
+    if (sent && sent.design === design && sent.warnings === warnings && sent.lang === lang) return;
+    const timer = window.setTimeout(() => {
+      labSent.current = { design, warnings, lang };
+      labHandle.current?.sendDesign(design, warnings, boardId, lang, labSize.current.cols, labSize.current.rows);
+    }, REAL_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [design, warnings, lang, boardId, open, labStatus]);
+
+  // The panel's board is rebuilt on a design change and its knobs start over; so does the companion's.
+  // A board rebuilt for the same design (the panel reopened) keeps its knobs: the companion still has them.
+  useEffect(() => {
+    if (!board) return;
+    if (labSent.current?.design === design) {
+      for (const s of labScene.current.values()) board.devices.find((d) => d.part.id === s.partId)?.device?.setScene(s.id, s.value);
+    } else labScene.current.clear();
+  }, [board]);
+
+  const sendTerm = useCallback((data: string) => labHandle.current?.send({ type: "term.in", data }), []);
+  const resize = useCallback((cols: number, rows: number) => {
+    labSize.current = { cols, rows };
+    labHandle.current?.send({ type: "term.resize", cols, rows });
+  }, []);
+  const setLabEnabled = useCallback((on: boolean) => {
+    writeLabPref(on);
+    setLabEnabledState(on);
+  }, []);
 
   const remember = (text: string) => {
     if (!text.trim()) return;
@@ -246,10 +462,18 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
 
   const clear = useCallback(() => setLines([]), []);
   const restart = useCallback(() => {
+    if (mode === "lab") {
+      // A reboot: the companion's board starts over, so the panel's model and knobs do too.
+      setLabExited(false);
+      labScene.current.clear();
+      setGeneration((g) => g + 1);
+      labHandle.current?.send({ type: "restart" });
+      return;
+    }
     history.current = [];
     setHistoryLength(0);
     setGeneration((g) => g + 1);
-  }, []);
+  }, [mode]);
   const recall = useCallback((steps: number) => {
     const h = history.current;
     if (steps <= 0) return "";
@@ -262,7 +486,9 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       if (!dev) return;
       // The panel's own model keeps the knob's value; in real mode the worker's board gets it too.
       dev.setScene(id, value);
-      if (mode === "real") real?.setScene(partId, id, value);
+      labScene.current.set(`${partId}:${id}`, { partId, id, value });
+      if (mode === "lab") labHandle.current?.send({ type: "scene", partId, id, value });
+      else if (mode === "real") real?.setScene(partId, id, value);
       else pushVisuals();
       setTickCount((n) => n + 1);
     },
@@ -323,5 +549,18 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     setProgram,
     runProgram,
     stopProgram,
+    labCapable,
+    setLabEnabled,
+    lab: {
+      enabled: labEnabled,
+      status: labWanted ? labStatus : "off",
+      ...labInfo,
+      error: labError,
+      exited: labExited,
+      updates: labUpdates,
+      term,
+      sendTerm,
+      resize,
+    },
   };
 }

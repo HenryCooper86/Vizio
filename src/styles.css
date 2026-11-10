@@ -767,6 +767,15 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .console-mode button + button { border-left: 1px solid var(--line-strong); }
 .console-mode button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 .console-mode button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Vizio Lab: the status block, the command to start it, and the terminal that fills the rest of the panel. */
+.console-lab-status { margin: 6px 10px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--panel-2); font-size: 0.86rem; }
+.console-lab-status p { margin: 0; }
+.console-lab-status p + .console-lab-command, .console-lab-status .console-lab-command + p { margin-top: 6px; }
+.console-lab-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.console-lab-updated { color: var(--ok-ink); }
+.console-lab-command { display: flex; gap: 6px; align-items: center; }
+.console-lab-command code { flex: 1; min-width: 0; padding: 4px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow-wrap: anywhere; user-select: all; }
+.console-terminal { flex: 1; min-height: 160px; margin: 6px 10px 8px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); overflow: hidden; }
 .console-knobs-wait { padding: 4px 10px 0; }
 .console-program { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); max-height: 45%; min-height: 0; }
 .console-program textarea { flex: 1; min-height: 140px; resize: vertical; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.4; tab-size: 4; white-space: pre; overflow: auto; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel); color: var(--text); }

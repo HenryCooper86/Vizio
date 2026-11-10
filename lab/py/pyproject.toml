@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vizio-lab"
+version = "0.1.0"
+description = "Python side of Vizio Lab: a bridge client, RPi.GPIO / Hobot.GPIO / smbus shims and a gpiozero pin factory"
+requires-python = ">=3.11"
+# The RPi, Hobot and smbus modules need nothing. gpiozero is only imported by
+# the pin factory, and only when gpiozero itself asks for it.
+dependencies = []
+
+[project.optional-dependencies]
+gpiozero = ["gpiozero"]
+
+[project.entry-points.gpiozero_pin_factories]
+vizio = "vizio_lab.gpiozero_factory:VizioFactory"
+
+[tool.setuptools]
+packages = ["vizio_lab", "RPi", "Hobot"]
+py-modules = ["smbus2", "smbus"]
+# Plain scripts, copied to the PATH by the installer; the Dockerfile also
+# copies bin/i2cdetect to /usr/local/bin/i2cdetect.
+script-files = ["bin/i2cdetect"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -40,3 +40,21 @@ jobs:
           if-no-files-found: ignore
       - name: Deploy script tests
         run: python3 ops/test-release.py
+
+  # Vizio Lab: the companion's unit tests, then the image (built natively for
+  # amd64 here, with lab/py's pytest inside the build) driven end to end.
+  lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Companion unit tests
+        run: npm run lab:unit
+      - name: Image and integration test
+        run: npm run lab:test

@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""vizio-tty DEVICE: make DEVICE a serial port the Vizio Lab companion feeds.
+
+Opens a pty pair, puts the slave in raw mode (no echo, no line editing, as a
+UART delivers bytes), links DEVICE (say /dev/ttyAMA0) to it and relays: bytes
+on stdin go out to whoever opens DEVICE, bytes they write come back on
+stdout. When nobody reads the port, its buffer fills and new bytes are
+dropped, as a real UART's receive buffer drops them: a chunk is written for as
+long as the port takes it and the rest is dropped, never carried over, so a
+reader that flushes on open (as pyserial does) starts on a chunk boundary.
+
+"ready <slave>" on stderr says the link exists. On exit the link is removed,
+unless another helper has since taken the name.
+"""
+
+import errno
+import fcntl
+import os
+import select
+import signal
+import sys
+import tty
+
+
+def write_port(master: int, data: bytes) -> None:
+    """Write as much of a chunk as the port takes; drop the rest."""
+    view = memoryview(data)
+    while view:
+        try:
+            n = os.write(master, view)
+        except BlockingIOError:
+            return  # the port's buffer is full: the rest is dropped
+        except OSError as e:
+            if e.errno == errno.EIO:
+                return
+            raise
+        view = view[n:]
+
+
+def write_all(fd: int, data: bytes) -> None:
+    view = memoryview(data)
+    while view:
+        view = view[os.write(fd, view):]
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("usage: vizio-tty DEVICE", file=sys.stderr)
+        return 2
+    path = sys.argv[1]
+    master, slave = os.openpty()
+    tty.setraw(slave)
+    name = os.ttyname(slave)
+    # The shell runs as the board's user; the port is theirs to open.
+    os.chmod(name, 0o666)
+    tmp = f"{path}.vizio-tmp"
+    try:
+        os.unlink(tmp)
+    except FileNotFoundError:
+        pass
+    os.symlink(name, tmp)
+    os.replace(tmp, path)
+
+    flags = fcntl.fcntl(master, fcntl.F_GETFL)
+    fcntl.fcntl(master, fcntl.F_SETFL, flags | os.O_NONBLOCK)
+
+    def stop(_sig, _frame):
+        raise SystemExit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+    print(f"ready {name}", file=sys.stderr, flush=True)
+
+    stdin = sys.stdin.fileno()
+    stdout = sys.stdout.fileno()
+    try:
+        while True:
+            ready, _, _ = select.select([stdin, master], [], [])
+            if stdin in ready:
+                data = os.read(stdin, 65536)
+                if not data:
+                    return 0
+                write_port(master, data)
+            if master in ready:
+                try:
+                    data = os.read(master, 65536)
+                except BlockingIOError:
+                    continue
+                except OSError as e:
+                    if e.errno == errno.EIO:
+                        continue
+                    raise
+                if data:
+                    write_all(stdout, data)
+    finally:
+        try:
+            if os.readlink(path) == name:
+                os.unlink(path)
+        except OSError:
+            pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

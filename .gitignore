@@ -9,3 +9,8 @@ dist/
 *.tsbuildinfo
 test-results/
 playwright-report/
+lab/dist/
+lab/py/.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/

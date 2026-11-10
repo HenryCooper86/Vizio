@@ -1,0 +1,190 @@
+// @vitest-environment node
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createConnection } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { createBridge, serveBridge, type BridgeReply, type BridgeRequest } from "./bridge";
+import { built, lidarExample, piSonar, x5Example } from "./fixtures";
+
+const bridgeOf = (b: ReturnType<typeof built>) => {
+  const br = createBridge(b.sim, b.lab);
+  let id = 0;
+  const call = (op: string, fields: Record<string, unknown> = {}): BridgeReply => br.handle({ id: ++id, op, ...fields });
+  return { br, call };
+};
+const ok = (r: BridgeReply) => {
+  if (!r.ok) throw new Error(`not ok: ${JSON.stringify(r.error)}`);
+  return r;
+};
+const err = (r: BridgeReply) => {
+  if (r.ok) throw new Error(`ok: ${JSON.stringify(r)}`);
+  return r.error;
+};
+
+describe("bridge over the Pi 5 LiDAR example", () => {
+  it("hello names the board, its wired pins in both numberings and its I2C bus", () => {
+    const { call } = bridgeOf(lidarExample());
+    const r = ok(call("hello"));
+    expect(r.board).toBe("raspberry-pi-5");
+    expect(r.language).toBe("gpiozero");
+    expect(r.i2c).toEqual([{ bus: 1 }]);
+    const pins = r.pins as { id: string; number: number; bcm: number; name: string }[];
+    expect(pins.map((p) => [p.id, p.number, p.bcm])).toEqual([["pin10", 10, 15]]);
+    expect(pins[0].name).toMatch(/TX$/);
+  });
+
+  it("an unwired pin reads its pull, else 0, and writes nothing", () => {
+    const { call } = bridgeOf(lidarExample());
+    expect(ok(call("gpio.read", { pin: 17, numbering: "bcm" })).level).toBe(0);
+    ok(call("gpio.setup", { pin: 17, numbering: "bcm", mode: "in", pull: "up" }));
+    expect(ok(call("gpio.read", { pin: 17, numbering: "bcm" })).level).toBe(1);
+    ok(call("gpio.setup", { pin: 11, numbering: "board", mode: "in", pull: "down" }));
+    expect(ok(call("gpio.read", { pin: 17, numbering: "bcm" })).level).toBe(0);
+    ok(call("gpio.write", { pin: 22, numbering: "bcm", level: 1 }));
+    expect(ok(call("gpio.read", { pin: 22, numbering: "bcm" })).level).toBe(1); // an output reads back
+  });
+
+  it("I2C: bus 1 is there with nothing on it; another bus is errno 2; an empty address errno 121", () => {
+    const { call } = bridgeOf(lidarExample());
+    expect(ok(call("i2c.scan", { bus: 1 })).addresses).toEqual([]);
+    expect(err(call("i2c.scan", { bus: 3 }))).toEqual({
+      type: "FileNotFoundError",
+      errno: 2,
+      message: "[Errno 2] No such file or directory: '/dev/i2c-3'",
+    });
+    expect(err(call("i2c.read", { bus: 1, addr: 0x68, reg: 0x75, n: 1 }))).toEqual({
+      type: "OSError",
+      errno: 121,
+      message: "[Errno 121] Remote I/O error",
+    });
+    expect(err(call("i2c.write", { bus: 1, addr: 0x68, bytes: [0x6b, 0] })).errno).toBe(121);
+  });
+
+  it("bad requests are ValueErrors or RuntimeErrors, with the request's id", () => {
+    const { br, call } = bridgeOf(lidarExample());
+    expect(err(call("gpio.read", { pin: 1, numbering: "board" })).type).toBe("ValueError");
+    expect(err(call("gpio.read", { pin: 0, numbering: "bcm" })).type).toBe("ValueError");
+    expect(err(call("gpio.setup", { pin: 17, numbering: "bcm", mode: "sideways", pull: null })).type).toBe("ValueError");
+    expect(err(call("pwm.set", { pin: 18, numbering: "bcm", hz: 0, duty: 0.5 })).type).toBe("ValueError");
+    expect(err(call("pwm.set", { pin: 18, numbering: "bcm", hz: 50, duty: 1.5 })).type).toBe("ValueError");
+    expect(err(call("gpio.fly")).type).toBe("RuntimeError");
+    expect(br.handle({ id: 77, op: "nope" } as BridgeRequest).id).toBe(77);
+  });
+});
+
+describe("bridge over the RDK X5 example", () => {
+  it("BOARD 8 is the UART TX pin: set up as an output it drives and reads back", () => {
+    const { call } = bridgeOf(x5Example());
+    ok(call("gpio.setup", { pin: 8, numbering: "board", mode: "out", pull: null }));
+    ok(call("gpio.write", { pin: 8, numbering: "board", level: 1 }));
+    expect(ok(call("gpio.read", { pin: 8, numbering: "board" })).level).toBe(1);
+    // GPIO.cleanup releases it as an input: nothing holds the net then.
+    ok(call("gpio.setup", { pin: 8, numbering: "board", mode: "in", pull: null }));
+    expect(ok(call("gpio.read", { pin: 8, numbering: "board" })).level).toBe(0);
+  });
+
+  it("BCM numbering is a ValueError; buses 0 and 5 exist, others don't", () => {
+    const { call } = bridgeOf(x5Example());
+    expect(err(call("gpio.setup", { pin: 17, numbering: "bcm", mode: "out", pull: null })).type).toBe("ValueError");
+    expect(ok(call("hello")).i2c).toEqual([{ bus: 0 }, { bus: 5 }]);
+    expect(ok(call("i2c.scan", { bus: 5 })).addresses).toEqual([]);
+    expect(err(call("i2c.scan", { bus: 1 })).errno).toBe(2);
+  });
+});
+
+describe("bridge over a Pi 5 with an HC-SR04 and an MPU-6050", () => {
+  const setup = () => {
+    const b = built(piSonar(), "raspberry-pi-5");
+    expect(b.sim.devices.filter((d) => d.device).map((d) => d.part.type).sort()).toEqual(["hc-sr04", "level-shifter-bss138", "mpu6050-gy521"]);
+    return bridgeOf(b);
+  };
+
+  it("the write that ends a Trig pulse answers with the Echo pulse, on the Echo's numbers", () => {
+    const { call } = setup();
+    ok(call("gpio.setup", { pin: 23, numbering: "bcm", mode: "out", pull: null }));
+    ok(call("gpio.setup", { pin: 24, numbering: "bcm", mode: "in", pull: null }));
+    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toBeUndefined();
+    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 1 })).echo).toBeUndefined();
+    // 42 cm, the model's default scene: 42 × 58 µs.
+    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toEqual({ pin: 18, bcm: 24, us: 2436 });
+    // Idle, the Echo pin reads low.
+    expect(ok(call("gpio.read", { pin: 24, numbering: "bcm" })).level).toBe(0);
+    // In BOARD numbering too.
+    ok(call("gpio.write", { pin: 16, numbering: "board", level: 1 }));
+    expect(ok(call("gpio.write", { pin: 16, numbering: "board", level: 0 })).echo).toMatchObject({ pin: 18, bcm: 24 });
+  });
+
+  it("an output set up without `initial` drives low, or keeps the level it already had", () => {
+    const b = built(piSonar(), "raspberry-pi-5");
+    const writes: unknown[] = [];
+    const write = b.sim.write.bind(b.sim);
+    b.sim.write = (pin, drive) => {
+      writes.push([pin, drive]);
+      write(pin, drive);
+    };
+    const { call } = bridgeOf(b);
+    ok(call("gpio.setup", { pin: 23, numbering: "bcm", mode: "out", pull: null }));
+    expect(writes).toEqual([["pin16", { kind: "level", level: 0 }]]);
+    ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 1 }));
+    ok(call("gpio.setup", { pin: 23, numbering: "bcm", mode: "out", pull: null }));
+    expect(writes.at(-1)).toEqual(["pin16", { kind: "level", level: 1 }]);
+    expect(ok(call("gpio.read", { pin: 23, numbering: "bcm" })).level).toBe(1);
+  });
+
+  it("I2C bus 1 finds the MPU-6050 at 0x68 and reads its WHO_AM_I", () => {
+    const { call } = setup();
+    expect(ok(call("i2c.scan", { bus: 1 })).addresses).toEqual([0x68]);
+    ok(call("i2c.write", { bus: 1, addr: 0x68, bytes: [0x6b, 0] }));
+    expect(ok(call("i2c.read", { bus: 1, addr: 0x68, reg: 0x75, n: 1 })).bytes).toEqual([0x68]);
+    expect(ok(call("i2c.read", { bus: 1, addr: 0x68, reg: 0x3b, n: 6 })).bytes).toHaveLength(6);
+    expect(err(call("i2c.read", { bus: 1, addr: 0x3c, reg: null, n: 1 })).errno).toBe(121);
+  });
+
+  it("a rebuilt board keeps the outputs the code holds and forgets nothing else", () => {
+    const { br, call } = setup();
+    ok(call("gpio.setup", { pin: 23, numbering: "bcm", mode: "out", pull: null }));
+    ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 1 }));
+    const again = built(piSonar(), "raspberry-pi-5");
+    br.setBoard(again.sim, again.lab);
+    expect(ok(call("gpio.read", { pin: 23, numbering: "bcm" })).level).toBe(1);
+    expect(ok(call("gpio.write", { pin: 23, numbering: "bcm", level: 0 })).echo).toMatchObject({ bcm: 24 });
+  });
+});
+
+describe("serveBridge", () => {
+  it("answers newline JSON from several clients on a Unix socket, and removes it on close", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vizio-bridge-"));
+    const path = join(dir, "board.sock");
+    const b = lidarExample();
+    const server = await serveBridge(path, createBridge(b.sim, b.lab));
+    const ask = (lines: string[]) =>
+      new Promise<unknown[]>((resolve, reject) => {
+        const s = createConnection(path);
+        let buf = "";
+        s.setEncoding("utf8");
+        s.on("data", (d: string) => {
+          buf += d;
+          const got = buf.split("\n").filter(Boolean);
+          if (got.length === lines.length) {
+            s.end();
+            resolve(got.map((l) => JSON.parse(l)));
+          }
+        });
+        s.on("error", reject);
+        s.write(lines.join("\n") + "\n");
+      });
+    const [a, c] = await Promise.all([
+      ask(['{"id":1,"op":"i2c.scan","bus":1}', '{"id":2,"op":"gpio.read","pin":17,"numbering":"bcm"}']),
+      ask(["not json"]),
+    ]);
+    expect(a).toEqual([
+      { id: 1, ok: true, addresses: [] },
+      { id: 2, ok: true, level: 0 },
+    ]);
+    expect(c).toEqual([{ id: null, ok: false, error: { type: "RuntimeError", errno: null, message: "A request is one line of JSON" } }]);
+    await server.close();
+    expect(existsSync(path)).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

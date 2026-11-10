@@ -86,6 +86,10 @@ Designs are saved in your browser and never leave it. A share link carries the w
 
 The top bar has an optional Assistant that answers questions about your design, its warnings and its pin table. It is off until you open it and bring your own key: Vizio has no server and no key of its own. Nothing is sent to a provider until you press Send (opening the panel only loads its code from Vizio's own site); then your question and a text summary of the open design go, with your key, only to the provider you choose (Claude, DeepSeek, Qwen, Kimi, Zhipu GLM international, OpenAI, OpenRouter, Ollama on your own computer, or a custom address). The key stays in memory unless you tick "Remember on this device", and Forget key removes it. It is never put in a design, backup, share link or export. The assistant only answers; it cannot change your design, and its answers can be wrong, so check pins against the datasheet.
 
+## The console and Vizio Lab
+
+The Console (top bar; More on a phone) simulates the design's board and the parts wired to it: a Serial Monitor for the Arduino boards, a Python REPL for the Pico 2 and the Linux boards, and real MicroPython for the Pico 2. For the Raspberry Pi 5 and the RDK boards it can go further with **Vizio Lab**, a companion that runs in a Docker container on your own computer and gives the panel a real bash shell as the board's user, with Python libraries (gpiozero, RPi.GPIO, Hobot.GPIO, smbus2, pyserial) that see the diagram's sensors through Vizio's device models, and an LD19 LiDAR streaming real frames into the board's UART device. Start it with `docker compose -f lab/compose.yaml up --build` (or the published image; see [lab/README.md](lab/README.md)); the panel finds it on 127.0.0.1 and only accepts connections from Vizio's own pages. Readings are simulated, never measurements.
+
 ## More
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): checks to run and how to add a part.

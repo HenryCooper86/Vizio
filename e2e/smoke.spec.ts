@@ -640,3 +640,55 @@ test("the site icon is served in every form the head links", async ({ page, requ
   const manifest = await (await request.get("/manifest.json")).json();
   for (const icon of manifest.icons) expect((await request.get(icon.src)).status(), icon.src).toBe(200);
 });
+
+test("Lab: without a companion the Pi 5 console shows how to start it and the scripted REPL still answers", async ({ page }) => {
+  // Nothing of the terminal (xterm.js) loads when no Vizio Lab answers.
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  // A refused socket is logged by the browser as a console error, which these tests fail on: a socket
+  // that closes before hello stands for "nothing answers" and the panel treats both the same.
+  await page.routeWebSocket(/127\.0\.0\.1:7340/, (ws) => void ws.close());
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("dialog", { name: "Designs" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("LiDAR scanner");
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel.getByText("Vizio Lab isn't running on this computer.")).toBeVisible({ timeout: 5000 });
+  await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab")).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
+  const input = panel.getByLabel("Console input");
+  await input.fill("print(6*7)");
+  await input.press("Enter");
+  await expect(panel.getByRole("log")).toContainText("42");
+  expect(requests.filter((u) => /xterm|Terminal/i.test(u))).toEqual([]);
+});
+
+test("Lab: a companion's shell shows in the terminal, and keys travel to it", async ({ page }) => {
+  const typed: string[] = [];
+  await page.routeWebSocket(/127\.0\.0\.1:7340/, (ws) => {
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw));
+      if (m.type === "hello") ws.send(JSON.stringify({ type: "hello", protocol: m.protocol, version: "0.0.0-test", arch: "arm64" }));
+      if (m.type === "design") {
+        ws.send(JSON.stringify({ type: "ready", user: "pi", host: "lidar-scanner", uarts: [], setupFile: null }));
+        ws.send(JSON.stringify({ type: "term.out", data: "pi@lidar-scanner:~ $ " }));
+      }
+      if (m.type === "term.in") typed.push(m.data);
+    });
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("dialog", { name: "Designs" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel.getByText("Connected to Vizio Lab 0.0.0-test · pi@lidar-scanner")).toBeVisible();
+  await expect(panel.locator(".console-terminal .xterm")).toBeVisible();
+  await expect(panel.locator(".xterm-rows")).toContainText("pi@lidar-scanner:~ $");
+  await page.keyboard.type("ls");
+  await expect.poll(() => typed.join("")).toBe("ls");
+});

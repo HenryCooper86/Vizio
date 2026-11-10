@@ -1,0 +1,11 @@
+#!/bin/sh
+# Every lab session shares the container's one hostname, and a container
+# can't take another without privileges it isn't given. The companion names
+# the session's board host in VIZIO_HOST (the design's slug on a Pi 5,
+# "ubuntu" on an RDK board), so plain `hostname` answers with that, as the
+# prompt does; anything with options goes to the real command.
+if [ "$#" -eq 0 ] && [ -n "${VIZIO_HOST:-}" ]; then
+  echo "$VIZIO_HOST"
+else
+  exec /bin/hostname "$@"
+fi

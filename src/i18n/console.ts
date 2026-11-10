@@ -3,6 +3,7 @@
 // simulated board prints is worded by the shells' modules
 // (serialMonitor.ts, pyRepl.ts). Part names come in as parameters.
 
+import type { LabErrorCode } from "../sim/lab/protocol";
 import type { Lang } from "./lang";
 import { zhGap } from "./lang";
 
@@ -74,6 +75,26 @@ export interface ConsoleMessages {
   stopped: string;
   /** Comments of the example program in the editor. */
   example: { loop: string; count: string; oled: string };
+  /** Vizio Lab: the companion container that gives a Linux board a real shell. */
+  lab: {
+    modeLabel: string;
+    lab: string;
+    scripted: string;
+    looking: string;
+    notRunning: string;
+    command: string;
+    copy: string;
+    copied: string;
+    hint: string;
+    connected(version: string): string;
+    connectedAs(version: string, user: string, host: string): string;
+    updated: string;
+    exited: string;
+    terminal: string;
+    refused: string;
+    /** One sentence per error code the companion can answer with; its own message is only detail. */
+    errors: Record<LabErrorCode, string>;
+  };
 }
 
 const en: ConsoleMessages = {
@@ -127,6 +148,32 @@ const en: ConsoleMessages = {
     count: "Example: count to 3, half a second apart.",
     oled: "Show two lines on the display",
   },
+  lab: {
+    modeLabel: "Shell",
+    lab: "Lab",
+    scripted: "Scripted",
+    looking: "Looking for Vizio Lab…",
+    notRunning: "Vizio Lab isn't running on this computer.",
+    command: "Command to start Vizio Lab",
+    copy: "Copy",
+    copied: "Copied",
+    hint: "Needs Docker Desktop or OrbStack. Chrome may ask to allow access to the local network: allow it. Safari may not allow the connection from this site; npm run dev works there. The scripted console runs meanwhile.",
+    connected: (version) => `Connected to Vizio Lab ${version}`,
+    connectedAs: (version, user, host) => `Connected to Vizio Lab ${version} · ${user}@${host}`,
+    updated: "Board updated from the design",
+    exited: "The shell ended.",
+    terminal: "Vizio Lab terminal",
+    refused: "Vizio Lab refused the connection.",
+    errors: {
+      protocol: "This page and Vizio Lab speak different versions. Update the Vizio Lab image, or reload this page.",
+      "too-large": "The design is too large for Vizio Lab.",
+      "bad-design": "Vizio Lab couldn't read this design.",
+      "not-a-board": "Vizio Lab didn't find that board in the design.",
+      "unsupported-board": "Vizio Lab doesn't run this board yet.",
+      busy: "Vizio Lab is busy with other tabs. This page tries again every few seconds.",
+      internal: "Vizio Lab hit an internal error.",
+    },
+  },
 };
 
 const zh: ConsoleMessages = {
@@ -179,6 +226,32 @@ const zh: ConsoleMessages = {
     loop: "示例：每 0.5 秒打印一次已连接元件的读数。按“停止”结束。",
     count: "示例：数到 3，每次间隔半秒。",
     oled: "在显示屏上显示两行文字",
+  },
+  lab: {
+    modeLabel: "终端",
+    lab: "Lab",
+    scripted: "脚本模拟",
+    looking: "正在寻找 Vizio Lab…",
+    notRunning: "这台电脑上没有运行 Vizio Lab。",
+    command: "启动 Vizio Lab 的命令",
+    copy: "复制",
+    copied: "已复制",
+    hint: "需要 Docker Desktop 或 OrbStack。Chrome 可能会询问是否允许访问本地网络，请选择允许。Safari 可能不允许从本站连接，可改用 npm run dev。在此期间脚本模拟控制台照常运行。",
+    connected: (version) => `已连接到 Vizio Lab ${version}`,
+    connectedAs: (version, user, host) => `已连接到 Vizio Lab ${version} · ${user}@${host}`,
+    updated: "已按设计更新主板",
+    exited: "终端已结束。",
+    terminal: "Vizio Lab 终端",
+    refused: "Vizio Lab 拒绝了连接。",
+    errors: {
+      protocol: "本页面与 Vizio Lab 的版本不一致。请更新 Vizio Lab 镜像，或重新加载本页面。",
+      "too-large": "这个设计太大，Vizio Lab 无法处理。",
+      "bad-design": "Vizio Lab 无法读取这个设计。",
+      "not-a-board": "Vizio Lab 在设计中找不到这块主板。",
+      "unsupported-board": "Vizio Lab 暂时不支持这块主板。",
+      busy: "Vizio Lab 正在被其他标签页占用。本页面每隔几秒会重试。",
+      internal: "Vizio Lab 内部出错。",
+    },
   },
 };
 

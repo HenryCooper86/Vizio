@@ -1,0 +1,13 @@
+# Vizio Lab on this computer: docker compose -f lab/compose.yaml up --build
+# The port is published on 127.0.0.1 only; nothing of the host is mounted.
+services:
+  lab:
+    build:
+      context: ..
+      dockerfile: lab/Dockerfile
+    image: ghcr.io/henrycooper86/vizio-lab
+    ports:
+      - "127.0.0.1:7340:7340"
+    # A small init as PID 1 reaps what a session's shell leaves behind.
+    init: true
+    restart: unless-stopped

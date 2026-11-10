@@ -4,13 +4,21 @@
 // Lazy-loaded from App on first open and kept mounted while hidden, like the
 // assistant. Nothing here edits the design.
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
+import type { LabErrorCode } from "./lab/protocol";
+import { useTheme } from "../ui/ThemeProvider";
 import { useConsole } from "./useConsole";
 import type { SceneKnob, SimDevice, SimVisual } from "./types";
+
+// xterm.js and its stylesheet: fetched only once a companion has answered.
+const LabTerminal = lazy(() => import("./lab/Terminal"));
+
+/** What the status block shows to start the Lab: the published image, bound to this computer only. */
+const LAB_COMMAND = "docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab";
 
 /** The panel's top: just below the top bar, like the assistant's. */
 function useBarBottom(open: boolean): number | null {
@@ -55,6 +63,9 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const id = useId();
+  const { theme } = useTheme();
+  const [labCopied, setLabCopied] = useState(false);
+  const [showUpdated, setShowUpdated] = useState(false);
   const top = useBarBottom(open);
 
   // Focus the input when the panel opens (and when a shell first appears), not
@@ -69,6 +80,18 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
   useEffect(() => {
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [c.lines]);
+  // "Board updated from the design" shows for a moment after each update.
+  useEffect(() => {
+    if (!c.lab.updates) return;
+    setShowUpdated(true);
+    const t = window.setTimeout(() => setShowUpdated(false), 3000);
+    return () => window.clearTimeout(t);
+  }, [c.lab.updates]);
+  useEffect(() => {
+    if (!labCopied) return;
+    const t = window.setTimeout(() => setLabCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [labCopied]);
   useEffect(() => {
     if (!copied) return;
     const t = window.setTimeout(() => setCopied(false), 1500);
@@ -116,6 +139,18 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
     }
   };
 
+  const copyLabCommand = async () => {
+    try {
+      await navigator.clipboard.writeText(LAB_COMMAND);
+      setLabCopied(true);
+    } catch {
+      /* no clipboard: the command is on screen to select */
+    }
+  };
+
+  /** The sentence for the code in this language, with the companion's own message as detail. */
+  const labErrorText = (e: { code: LabErrorCode; message: string }) => `${m.lab.errors[e.code] ?? m.lab.refused} (${e.message})`;
+
   const boardPart = c.boards.find((b) => b.id === c.boardId) ?? null;
 
   return (
@@ -143,7 +178,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           {c.shell && (
             <>
               <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
-              {c.mode === "real" ? (
+              {c.mode === "lab" ? null : c.mode === "real" ? (
                 <button type="button" className="icon-btn" aria-expanded={showProgram} onClick={() => setShowProgram((s) => !s)}>{m.program}</button>
               ) : (
                 <button type="button" className="icon-btn" aria-pressed={showCode} onClick={() => setShowCode((s) => !s)}>{showCode ? m.hideCode : m.showCode}</button>
@@ -154,6 +189,12 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
         </div>
       </header>
       <p className="assistant-note console-simulated">{m.simulated}</p>
+      {c.labCapable && (
+        <div className="console-mode" role="group" aria-label={m.lab.modeLabel}>
+          <button type="button" aria-pressed={c.lab.enabled} onClick={() => c.setLabEnabled(true)}>{m.lab.lab}</button>
+          <button type="button" aria-pressed={!c.lab.enabled} onClick={() => c.setLabEnabled(false)}>{m.lab.scripted}</button>
+        </div>
+      )}
       {c.realCapable && (
         <div className="console-mode" role="group" aria-label={m.modeLabel}>
           <button type="button" aria-pressed={c.mode === "real"} onClick={() => c.setMode("real")}>{m.real}</button>
@@ -163,12 +204,53 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
 
       {!c.boardId ? (
         <p className="console-empty">{m.noBoard}</p>
+      ) : c.mode === "lab" ? (
+        // The terminal stays mounted while the session lives, even with the panel hidden (no board is built then),
+        // so its scrollback and a full-screen editor survive closing and reopening.
+            <>
+              {c.board && <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />}
+              <p className="console-lab-status console-lab-line" role="status">
+                {c.lab.user && c.lab.host ? m.lab.connectedAs(c.lab.version ?? "", c.lab.user, c.lab.host) : m.lab.connected(c.lab.version ?? "")}
+                {showUpdated && <span className="console-lab-updated"> · {m.lab.updated}</span>}
+                {c.lab.error && <span className="console-lab-updated"> · {labErrorText(c.lab.error)}</span>}
+              </p>
+              {c.lab.exited && (
+                <p className="console-lab-status console-lab-line">
+                  {m.lab.exited} <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
+                </p>
+              )}
+              <Suspense fallback={<div className="console-terminal" />}>
+                <LabTerminal
+                  theme={theme}
+                  label={m.lab.terminal}
+                  subscribe={c.lab.term.subscribe}
+                  onData={c.lab.sendTerm}
+                  onResize={c.lab.resize}
+                />
+              </Suspense>
+            </>
       ) : !c.board || !c.shell ? (
         <p className="console-empty">{m.notYet(boardPart?.name ?? "")}</p>
       ) : (
         <>
           <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />
           {c.busy && c.board.devices.some((d) => d.device?.scene.length) && <p className="assistant-hint console-knobs-wait">{m.knobsWait}</p>}
+          {c.labCapable && c.lab.enabled && c.lab.status !== "connected" && (
+            <div className="console-lab-status" role="status">
+              {c.lab.status === "looking" && <p>{m.lab.looking}</p>}
+              {c.lab.status === "unavailable" && (
+                <>
+                  <p>{m.lab.notRunning}</p>
+                  <div className="console-lab-command">
+                    <code aria-label={m.lab.command}>{LAB_COMMAND}</code>
+                    <button type="button" className="icon-btn" onClick={() => void copyLabCommand()}>{labCopied ? m.lab.copied : m.lab.copy}</button>
+                  </div>
+                  <p className="assistant-hint">{m.lab.hint}</p>
+                </>
+              )}
+              {c.lab.status === "error" && <p>{c.lab.error ? labErrorText(c.lab.error) : m.lab.refused}</p>}
+            </div>
+          )}
           {c.mode === "real" && showProgram && (
             <div className="console-program">
               <textarea
