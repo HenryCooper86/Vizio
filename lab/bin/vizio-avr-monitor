@@ -117,6 +117,8 @@ def attach(b, stop_on_exit):
                 if ev.get("event") == "serial":
                     out.write(bytes(int(x) & 0xFF for x in ev.get("bytes", [])))
                     out.flush()
+                elif ev.get("event") == "note":
+                    print("\r\n[vizio] %s" % ev.get("text", ""), file=sys.stderr)
                 elif ev.get("event") == "detached":
                     print("\r\n[vizio] another terminal attached to the Serial port", file=sys.stderr)
                     return 0

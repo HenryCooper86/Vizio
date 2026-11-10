@@ -4,13 +4,10 @@
 // one character time apart at the baud rate the sketch set, as the wire
 // would, so a sketch reading `Serial` sees them arrive at that pace.
 //
-// TODO(software serial): `SoftwareSerial` on other pins is bit-banged by the
-// sketch; it would hook into the port listener in ./runner.ts (the TX pin's
-// edges decoded at the device's baud on the cycle clock) and drive the RX
-// pin with `port.setPin` on clock events. Not implemented here.
-// TODO(serial devices): a `serial` device wired to D0/D1 (the HC-05, the bus
-// servo adapter) would take the same bytes; the SimBoard has no byte-level
-// UART device yet.
+// A `serial` device wired to D0/D1 (an HC-05, the bus servo adapter) shares
+// the line: the runner (./runner.ts) gives it the bytes the sketch sends and
+// queues its bytes here as typed ones are, when its baud is the USART's.
+// `SoftwareSerial` on other pins is bit-level, in ./softSerial.ts.
 
 import type { AVRUSART } from "avr8js";
 

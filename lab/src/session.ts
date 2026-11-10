@@ -611,6 +611,8 @@ export function createSession(opts: SessionOptions) {
     loaded: number | null;
     /** The one client `avr.attach` streams Serial to. */
     subscriber: BridgeClient | null;
+    /** Notes from the runner (a baud SoftwareSerial can't do) with no terminal attached yet: shown to the next one. */
+    notes: string[];
     waiting: Waiting[];
     detach(): void;
   } | null = null;
@@ -625,6 +627,11 @@ export function createSession(opts: SessionOptions) {
       case "speed":
         a.speed = msg.x;
         a.capacity = msg.capacity;
+        return;
+      case "note":
+        system.log(`session ${n}: avr note: ${msg.message}`);
+        if (a.subscriber) a.subscriber.push({ event: "note", text: msg.message });
+        else a.notes.push(msg.message);
         return;
       case "visuals":
         sendVisuals(msg.visuals);
@@ -661,6 +668,7 @@ export function createSession(opts: SessionOptions) {
       capacity: null,
       loaded: null,
       subscriber: null,
+      notes: [],
       waiting: [],
       detach() {
         const s = a.subscriber;
@@ -732,6 +740,7 @@ export function createSession(opts: SessionOptions) {
       client.onClose(() => {
         if (a.subscriber === client) a.subscriber = null;
       });
+      for (const text of a.notes.splice(0)) client.push({ event: "note", text });
       return { attached: true, running: a.running };
     },
     "avr.detach": (_req, client) => {

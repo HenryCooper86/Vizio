@@ -58,6 +58,7 @@ export function createAvrHandler(
       variant: v,
       onSerial: (bytes) => post({ type: "serial", bytes }),
       onSpeed: (x, capacity) => post({ type: "speed", x, capacity }),
+      onNote: (message) => post({ type: "note", message }),
       onPins: (changes) => {
         for (const c of changes) pending.set(c.pin, c.drive);
       },

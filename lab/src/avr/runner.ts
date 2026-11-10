@@ -11,6 +11,12 @@
 // CATCHUP_MS of lag is kept; more is dropped, so a stall doesn't make it
 // sprint) and reports its speed against real time once a second.
 //
+// Serial devices (an HC-05, the bus servo adapter): on D0/D1 they share
+// USART0 with the terminal (bytes pass when the USART's baud is the device's);
+// on any other pin they are SoftwareSerial, decoded from the TX pin's edges and
+// encoded onto the RX pin as bits on the cycle clock (./softSerial.ts), up to
+// 115 200 baud; a faster device gets a note instead (ruling R136).
+//
 // Spec: docs/superpowers/specs/2026-11-10-vizio-lab-2-design.md, "Uno R3 and
 // Nano". Not emulated: the bootloader and SPM, fuses, ICP1 input capture,
 // clock stretching, SLEEP (a no-op), voltages and currents.
@@ -48,6 +54,12 @@ import { attachAdc } from "./adc";
 import { FLASH_BYTES, parseHex } from "./hex";
 import { portPins, type AvrVariant, type PortName, type PortPin } from "./pins";
 import { EDGE_PINS, PwmMeter } from "./pwm";
+import {
+  SOFT_SERIAL_MAX_BAUD,
+  SerialDecoder,
+  SerialEncoder,
+  sameBaud,
+} from "./softSerial";
 import { ECHO_DELAY_US, sonarOn } from "./sonar";
 import { createTwiHandler } from "./twi";
 import { createUart } from "./uart";
@@ -65,6 +77,9 @@ export const SLICE_MS = 10;
 export const CATCHUP_MS = 200;
 /** Speed is reported this often (wall time). */
 export const SPEED_WINDOW_MS = 1000;
+/** USART0's pins: a serial device here shares `Serial` with the terminal (./uart.ts); elsewhere it is SoftwareSerial (./softSerial.ts). */
+export const UART0_RX = "d0";
+export const UART0_TX = "d1";
 /** A started runner gives the event loop a turn at least this often (wall time). */
 const YIELD_MS = 20;
 
@@ -79,6 +94,8 @@ export type AvrRunnerOptions = {
   onSpeed?(x: number, capacity: number): void;
   /** What the AVR wrote to the board's pins over a slice, in order. */
   onPins?(changes: PinChange[]): void;
+  /** Something the maker should know, said once (a serial device too fast for SoftwareSerial). */
+  onNote?(text: string): void;
   /** Wall time in ms (tests may replace it). */
   now?(): number;
 };
@@ -142,6 +159,13 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   let withDevice: PortPin[] = []; // pins whose net holds a simulated device
   let edgePins = new Set<string>();
   let trigPins = new Set<string>(); // pins an HC-SR04's Trig reaches
+  // SoftwareSerial: pins (not D0/D1) where a serial device listens (the sketch's TX) or talks (its RX).
+  let softTx = new Set<string>();
+  let softRx = new Set<string>();
+  const decoders = new Map<string, SerialDecoder>();
+  const encoders = new Map<string, SerialEncoder>();
+  const noted = new Set<string>();
+  let hwTx: number[] = []; // USART0 bytes for a device on D1, gathered over a slice
 
   let program: Uint16Array | null = null;
   let m: Machine | null = null;
@@ -149,7 +173,12 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   let changes: PinChange[] = [];
   let serialOut: number[] = [];
 
-  const uart = createUart((b) => serialOut.push(b));
+  const uart = createUart((b) => {
+    serialOut.push(b);
+    // A device on D1 hears Serial too, when it listens at the USART's baud (else it gets garbage: dropped).
+    const dev = board.serialFrom(UART0_TX)?.serial;
+    if (dev && m && sameBaud(m.usart.baudRate, dev.baud)) hwTx.push(b);
+  });
 
   const survey = () => {
     withDevice = pins.filter((p) => board.deviceOn(p.id) !== null);
@@ -164,9 +193,63 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
           trigPins.add(p.boardPin.boardPin);
       }
     }
+    softTx = new Set();
+    softRx = new Set();
+    for (const p of pins) {
+      if (p.id === UART0_RX || p.id === UART0_TX) continue;
+      if (board.serialFrom(p.id)) {
+        softTx.add(p.id);
+        edgePins.add(p.id); // bits, never a pwm
+      }
+      if (board.serialInto(p.id)) softRx.add(p.id);
+    }
+    for (const id of [...decoders.keys()])
+      if (!softTx.has(id)) decoders.delete(id);
+    for (const [id, e] of encoders)
+      if (!softRx.has(id)) {
+        e.stop();
+        encoders.delete(id);
+      }
     for (const [id, mt] of meters) mt.allowed = !edgePins.has(id);
   };
   survey();
+
+  /** Say once that a device on a SoftwareSerial pin is faster than SoftwareSerial goes. */
+  const tooFast = (id: string, baud: number, side: "tx" | "rx") => {
+    const sd = board.devices.find((d) =>
+      d.pins.some(
+        (p) =>
+          p.boardPin.boardPin === id &&
+          p.devicePin ===
+            (side === "tx" ? d.device?.serial?.rxPin : d.device?.serial?.txPin),
+      ),
+    );
+    const name = sd ? sd.part.name || sd.def.name : "the serial device";
+    const key = `${sd?.part.id ?? id}:${baud}`;
+    if (noted.has(key)) return;
+    noted.add(key);
+    const chip = opts.variant === "uno" ? "an Uno" : "a Nano";
+    opts.onNote?.(
+      `SoftwareSerial can't run at ${baud} baud on ${chip} (${SOFT_SERIAL_MAX_BAUD} at most); ${name} on ${id.toUpperCase()} needs the hardware UART, D0 (RX) and D1 (TX)`,
+    );
+  };
+
+  /** A SoftwareSerial TX pin moved: its edge goes to the decoder, at the device's baud. */
+  const txEdge = (id: string, level: Level, cycle: number) => {
+    const dev = board.serialFrom(id)?.serial;
+    if (!dev) return;
+    let baud = dev.baud;
+    if (baud > SOFT_SERIAL_MAX_BAUD) {
+      tooFast(id, baud, "tx");
+      baud = 0; // the line is followed, but no frame starts
+    }
+    let d = decoders.get(id);
+    if (!d) {
+      d = new SerialDecoder(CPU_HZ);
+      decoders.set(id, d);
+    }
+    d.edge(level, cycle, baud);
+  };
 
   const meterOf = (id: string) => {
     let mt = meters.get(id);
@@ -188,6 +271,8 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   const inputLevel = (p: PortPin, md: PinMode): boolean => {
     const h = held.get(p.id);
     if (h !== undefined) return h === 1;
+    // A serial device's TX idles high and sends bits.
+    if (softRx.has(p.id)) return (encoders.get(p.id)?.level ?? 1) === 1;
     return board.read(p.id, md === "pullup" ? "up" : null) === 1;
   };
 
@@ -240,6 +325,12 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     }
     if (drive) write(p.id, drive);
     if (was === "high" && md === "low" && trigPins.has(p.id)) trigFell(p.id);
+    if (softTx.has(p.id)) txEdge(p.id, md === "low" ? 0 : 1, cycle);
+    if (md === "pullup" && softRx.has(p.id)) {
+      // SoftwareSerial.begin() pulls its RX up: is the device too fast for it?
+      const baud = board.serialInto(p.id)?.serial?.baud ?? 0;
+      if (baud > SOFT_SERIAL_MAX_BAUD) tooFast(p.id, baud, "rx");
+    }
     // A write can change what a device holds on other pins.
     if (drive && withDevice.length) refreshInputs(withDevice);
     else if (md === "in" || md === "pullup") refreshInputs([p]);
@@ -285,6 +376,11 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
       ports[name].addListener(portListener(name));
     nextTick = SLICE_CYCLES;
     held.clear();
+    // Bits in flight die with the old CPU.
+    for (const e of encoders.values()) e.stop();
+    encoders.clear();
+    decoders.clear();
+    hwTx = [];
     // Every pin starts as an input: what the old program drove lets go.
     for (const p of pins) {
       meterOf(p.id).clear();
@@ -294,7 +390,52 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     flush();
   };
 
+  /** Bytes the sketch sent to serial devices, to them. */
+  const deliverSerial = () => {
+    const cycle = m?.cpu.cycles ?? 0;
+    for (const [id, d] of decoders) {
+      d.advance(cycle);
+      const bytes = d.take();
+      if (bytes.length)
+        board.serialFrom(id)?.serial?.receive(bytes, board.now());
+    }
+    if (hwTx.length) {
+      const bytes = hwTx;
+      hwTx = [];
+      board.serialFrom(UART0_TX)?.serial?.receive(bytes, board.now());
+    }
+  };
+
+  /** Once a slice: what the serial devices have to say, onto the sketch's RX pins. */
+  const pollSerial = () => {
+    const mm = m;
+    if (!mm) return;
+    for (const id of softRx) {
+      const dev = board.serialInto(id)?.serial;
+      if (!dev || !(dev.baud > 0) || dev.baud > SOFT_SERIAL_MAX_BAUD) continue;
+      let e = encoders.get(id);
+      if (!e) {
+        const p = pinById.get(id)!;
+        e = new SerialEncoder(mm.cpu, CPU_HZ, () => refreshInputs([p]));
+        encoders.set(id, e);
+      }
+      const n = e.room(SLICE_CYCLES, dev.baud);
+      if (n > 0) e.send(dev.transmit(n, board.now()), dev.baud);
+    }
+    // D0: the device's bytes reach Serial when the receiver is on at the device's baud; else the line is lost on them.
+    const dev = board.serialInto(UART0_RX)?.serial;
+    if (dev && dev.baud > 0) {
+      const u = mm.usart;
+      const deliver = u.rxEnable && sameBaud(u.baudRate, dev.baud);
+      const perSlice = Math.ceil((SLICE_CYCLES * dev.baud) / (10 * CPU_HZ));
+      const n = perSlice + 1 - (deliver ? uart.queued() : 0);
+      const bytes = n > 0 ? dev.transmit(n, board.now()) : [];
+      if (deliver && bytes.length) uart.write(Uint8Array.from(bytes));
+    }
+  };
+
   const flush = () => {
+    deliverSerial();
     if (serialOut.length) {
       const bytes = Uint8Array.from(serialOut);
       serialOut = [];
@@ -325,6 +466,8 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
           const d = mt.idle(cpu.cycles);
           if (d) write(id, d);
         }
+        deliverSerial(); // first, so a device's answer can start this slice
+        pollSerial();
         uart.pump();
         // Before the next slice: the inputs as the devices hold them now.
         refreshInputs();

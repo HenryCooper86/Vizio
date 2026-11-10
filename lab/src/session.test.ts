@@ -609,11 +609,19 @@ describe("session families", () => {
     w.post({ type: "serial", bytes: new Uint8Array([33]) });
     b.close();
     w.post({ type: "serial", bytes: new Uint8Array([63]) });
+    // A runner note with nobody attached waits for the next attach; one with a terminal attached reaches it at once.
+    w.post({ type: "note", message: "SoftwareSerial can't run at 1000000 baud on an Uno" });
     expect(pushed).toEqual([
       ["a", { event: "serial", bytes: [72, 105] }],
       ["a", { event: "detached" }],
       ["b", { event: "serial", bytes: [33] }],
     ]);
+    const c = client("c");
+    await okOf(call(br, "avr.attach", {}, c));
+    expect(pushed.at(-1)).toEqual(["c", { event: "note", text: "SoftwareSerial can't run at 1000000 baud on an Uno" }]);
+    w.post({ type: "note", message: "later note" });
+    expect(pushed.at(-1)).toEqual(["c", { event: "note", text: "later note" }]);
+    c.close();
     await okOf(call(br, "avr.serial", { bytes: [104, 10] }));
     expect(w.sent.at(-1)).toEqual({ type: "serial", bytes: new Uint8Array([104, 10]) });
     await okOf(call(br, "avr.stop"));

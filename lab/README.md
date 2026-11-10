@@ -301,12 +301,20 @@ cycle it would on the chip.
   `vizio upload` starts one without the monitor.
 - `arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:uno ~/sketch` works
   too: a `platform.local.txt` in the core sends the upload to the emulator.
+- A serial device (an HC-05, the bus servo adapter) on D0/D1 shares `Serial`
+  with the terminal: what the sketch prints reaches both, and what the device
+  sends arrives in `Serial` beside what you type, as long as `Serial.begin`'s
+  baud is the device's (within 3 %); at another baud the bytes are lost, as
+  on the bench. On any other pins it is `SoftwareSerial`: the sketch's bits
+  are read off its TX pin at the device's baud, and the device's bytes are
+  sent onto its RX pin as bits, on the AVR's own clock. `SoftwareSerial`
+  tops out at 115 200 baud on a 16 MHz board, so the bus servo adapter's
+  1 000 000 can't run on it (a real Uno can't either): the terminal says so
+  once and nothing reaches the adapter. Put it on D0/D1 (rulings R136).
 
 What isn't emulated: the bootloader and avrdude (avr8js has no SPM), the
 USB bridge's auto-reset, fuses, sleep (a no-op), input capture (ICP1), clock
-stretching, voltages and currents (the checks cover those). `SoftwareSerial`
-keeps up with 9600 baud (an HC-05), not with the bus servo adapter's
-1 000 000. Below 1× real time (a slow computer) `millis()` stays consistent;
+stretching, voltages and currents (the checks cover those). Below 1× real time (a slow computer) `millis()` stays consistent;
 the sketch is just slower than the wall clock (rulings R131, R132).
 
 ### ESP32 DevKitC and ESP32-S3

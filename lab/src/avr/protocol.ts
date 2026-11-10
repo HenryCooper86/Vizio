@@ -36,6 +36,11 @@ export type AvrOut =
   | { type: "speed"; x: number; capacity: number }
   /** The pins whose drive changed since the last message, with the drive each has now. */
   | { type: "pins"; pins: [string, Drive][] }
+  /**
+   * Something the maker should see in the terminal, said once (a serial
+   * device too fast for SoftwareSerial). Plain text, one line, no newline.
+   */
+  | { type: "note"; message: string }
   /** Every simulated device's visual, when any changed. */
   | { type: "visuals"; visuals: [string, SimVisual][] }
   | { type: "error"; during: AvrIn["type"] | "worker"; message: string };

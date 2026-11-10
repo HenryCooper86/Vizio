@@ -198,3 +198,46 @@ export function piBattery(): Design {
 export const picoExample = () => built(picoBench(), "pi-pico-2");
 export const esp32Example = () => built(esp32Imu(), "esp32-devkitc");
 export const esp32SonarExample = () => built(esp32Sonar(), "esp32-devkitc");
+
+/**
+ * An Uno with an HC-05 on SoftwareSerial pins, or on D0/D1 (`uart`): its TXD
+ * straight to the board's RX (3.3 V reads high on the Uno), the board's TX to
+ * its RXD (not 5 V tolerant) through a BSS138 channel, as a maker would.
+ */
+export function unoBluetooth(pins: "soft" | "uart" = "soft"): Design {
+  const [rx, tx] = pins === "soft" ? ["d2", "d3"] : ["d0", "d1"];
+  const b = builder();
+  const uno = b.add("arduino-uno-r3");
+  const bt = b.add("hc05-bluetooth");
+  const shifter = b.add("level-shifter-bss138");
+  b.wire([bt, "vcc"], [uno, "5v"]);
+  b.wire([bt, "gnd"], [uno, "gnd1"]);
+  b.wire([bt, "txd"], [uno, rx]);
+  b.wire([uno, tx], [shifter, "hv1"]);
+  b.wire([shifter, "lv1"], [bt, "rxd"]);
+  b.wire([shifter, "lv"], [uno, "3v3"]);
+  b.wire([shifter, "hv"], [uno, "5v"]);
+  b.wire([shifter, "gnd1"], [uno, "gnd2"]);
+  return { ...b.design, name: `Uno Bluetooth (${pins})` };
+}
+
+/**
+ * An Uno with the bus servo adapter's header on D10 (its RX, the board's RX)
+ * and D11 (its TX, the board's TX), one STS3215 (ID 1) on a 2S LiPo. The
+ * checks flag both pins (no hardware UART there), so a test builds its
+ * SimBoard without warnings to reach the runner's own refusal.
+ */
+export function unoServoBus(): Design {
+  const b = builder();
+  const uno = b.add("arduino-uno-r3");
+  const bus = b.add("bus-servo-adapter");
+  const servo = b.add("sts3215", { id: 1 });
+  const lipo = b.add("lipo-2s");
+  b.wire([uno, "d11"], [bus, "tx"]);
+  b.wire([uno, "d10"], [bus, "rx"]);
+  b.wire([uno, "gnd1"], [bus, "gnd"]);
+  b.wire([lipo, "plus"], [bus, "dc-plus"]);
+  b.wire([lipo, "minus"], [bus, "dc-minus"]);
+  b.cable([bus, "servo1"], [servo, "bus1"]);
+  return { ...b.design, name: "Uno servo bus" };
+}
