@@ -1,0 +1,70 @@
+#!/bin/bash
+# vizio: the lab's workspace command. One script for every image; the family
+# (VIZIO_LAB_FAMILY: linux, pico, avr, esp32) decides what the verbs do, and
+# other families add theirs to the case below.
+
+family="${VIZIO_LAB_FAMILY:-linux}"
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+
+not_here() {
+  echo "vizio $1: not in this image (family: $family)." >&2
+  exit 2
+}
+
+# ---- pico: MicroPython's unix port, workspace ~/pico
+
+pico_help() {
+  cat <<'EOF'
+vizio: the Pico 2 lab's workspace command (the workspace is ~/pico)
+
+  vizio build        check every .py in the workspace with mpy-cross
+  vizio run [FILE]   run boot.py, then FILE (default main.py), then the REPL
+  vizio repl         the bare REPL: boot.py and main.py are not run
+  vizio help         this text
+
+At the REPL, Ctrl-D reboots (boot.py and main.py run again); a second Ctrl-D
+within 2 seconds leaves for the shell. machine.reset() and machine.soft_reset()
+reboot too.
+EOF
+}
+
+pico_build() {
+  local dir="${VIZIO_PICO_HOME:-$HOME/pico}"
+  [ -d "$dir" ] || { echo "vizio build: no workspace at $dir" >&2; exit 1; }
+  cd "$dir" || exit 1
+  local n=0 bad=0 f
+  while IFS= read -r -d '' f; do
+    n=$((n + 1))
+    if ! mpy-cross -o /dev/null "$f"; then
+      bad=$((bad + 1))
+    fi
+  done < <(find . -name '*.py' -not -path './.*' -print0 | sort -z)
+  if [ "$n" -eq 0 ]; then
+    echo "vizio build: no .py files in $dir"
+    exit 0
+  fi
+  if [ "$bad" -gt 0 ]; then
+    echo "vizio build: $bad of $n files have errors" >&2
+    exit 1
+  fi
+  echo "vizio build: $n files OK"
+}
+
+case "$family" in
+  pico)
+    case "$cmd" in
+      build) pico_build ;;
+      run)
+        if [ $# -gt 1 ]; then echo "usage: vizio run [FILE]" >&2; exit 2; fi
+        exec vizio-pico "$@" ;;
+      repl) exec vizio-pico --no-autorun ;;
+      help|-h|--help) pico_help ;;
+      *) echo "vizio: unknown command '$cmd' (try: vizio help)" >&2; exit 2 ;;
+    esac ;;
+  *)
+    case "$cmd" in
+      help|-h|--help) echo "vizio: nothing to run in this image (family: $family). The Pico 2, AVR and ESP32 images have a vizio command." ;;
+      *) not_here "$cmd" ;;
+    esac ;;
+esac

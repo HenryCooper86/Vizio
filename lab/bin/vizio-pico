@@ -1,0 +1,63 @@
+#!/bin/bash
+# vizio-pico: the Pico 2's power-up, over MicroPython's unix port.
+#
+#   vizio-pico [FILE]        run boot.py, then FILE (default main.py) from
+#                            ~/pico, then the REPL
+#   vizio-pico --no-autorun  the bare REPL (boot.py and main.py are not run)
+#
+# micropython runs on this terminal. When it exits the supervisor decides, as
+# the Pico does, what happens next:
+#   exit code 70 (machine.soft_reset())  "MPY: soft reboot", start again
+#   exit code 71 (machine.reset())       "MPY: hard reset", start again
+#   exit code 0  (Ctrl-D at the REPL)    "MPY: soft reboot", start again, but
+#                a second Ctrl-D within 2 seconds of a start leaves for the
+#                shell (so does VIZIO_PICO_QUIT_ON_EOF=1 at once)
+#   anything else (a crash, a signal) leaves for the shell with that code
+# Each start floats the pins the last run left driven (machine._release_all).
+
+autorun=1
+main=""
+for arg in "$@"; do
+  case "$arg" in
+    --no-autorun) autorun=0 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "vizio-pico: unknown option $arg" >&2; exit 2 ;;
+    *) main="$arg" ;;
+  esac
+done
+
+if [ -n "${VIZIO_PICO_HOME:-}" ]; then
+  mkdir -p "$VIZIO_PICO_HOME" && cd "$VIZIO_PICO_HOME" || exit 1
+elif [ -d "$HOME/pico" ]; then
+  cd "$HOME/pico" || exit 1
+fi
+if [ -n "$main" ] && [ ! -f "$main" ]; then
+  echo "vizio-pico: no file $main in $PWD" >&2
+  exit 1
+fi
+
+export VIZIO_PICO_AUTORUN="$autorun"
+[ -n "$main" ] && export VIZIO_PICO_MAIN="$main"
+export MICROPYPATH="${MICROPYPATH:-/opt/vizio/mpy:.frozen:/usr/local/lib/micropython}"
+
+boot='import _boot; _boot.run(globals()); del _boot'
+first=1
+while true; do
+  started=${EPOCHREALTIME:-0}
+  micropython -i -c "$boot"
+  code=$?
+  now=${EPOCHREALTIME:-0}
+  case "$code" in
+    0)
+      if [ "${VIZIO_PICO_QUIT_ON_EOF:-0}" = "1" ]; then exit 0; fi
+      # EPOCHREALTIME is seconds.microseconds: compare as microseconds
+      elapsed=$(( 10#${now/./} - 10#${started/./} ))
+      if [ "$first" = "0" ] && [ "$elapsed" -lt 2000000 ]; then exit 0; fi
+      echo "MPY: soft reboot" ;;
+    70) echo "MPY: soft reboot" ;;
+    71) echo "MPY: hard reset" ;;
+    *) echo "MPY: exited with code $code"; exit "$code" ;;
+  esac
+  first=0
+  # Whatever main.py was (a file given on the command line), a reboot reruns it.
+done

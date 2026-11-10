@@ -1,0 +1,94 @@
+# Vizio Lab, Pico 2 image: the companion plus MicroPython's unix port with
+# Vizio's `machine` module over the board bridge. Build from the repository
+# root:
+#   docker build -f lab/Dockerfile.pico -t vizio-lab-pico .
+# Built for the host's platform (arm64 or amd64); lab/publish.sh builds both.
+# It is the unix port, not an RP2350 emulator: see lab/README.md.
+
+ARG MICROPYTHON_VERSION=1.29.0
+ARG MICROPYTHON_SHA256=d925a7c664e79a2bdf3dfcb285ba5e2237041cc35a0bd4ee573b6c5711efeca0
+
+# ---- MicroPython's unix port (standard variant) and mpy-cross
+FROM debian:bookworm-slim AS mpbuild
+ARG MICROPYTHON_VERSION
+ARG MICROPYTHON_SHA256
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential libffi-dev pkg-config python3 curl xz-utils ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+# The release tarball carries the submodules the unix port needs, so no VCS
+# checkout is involved.
+RUN curl -fsSL -o mp.tar.xz "https://micropython.org/resources/source/micropython-${MICROPYTHON_VERSION}.tar.xz" \
+ && echo "${MICROPYTHON_SHA256}  mp.tar.xz" | sha256sum -c - \
+ && tar -xf mp.tar.xz \
+ && rm mp.tar.xz
+WORKDIR /build/micropython-${MICROPYTHON_VERSION}
+RUN make -j"$(nproc)" -C mpy-cross \
+ && make -j"$(nproc)" -C ports/unix \
+ && strip ports/unix/build-standard/micropython mpy-cross/build/mpy-cross \
+ && mkdir -p /out \
+ && cp ports/unix/build-standard/micropython mpy-cross/build/mpy-cross /out/ \
+ && ls -l /out
+# The SSD1306 driver from micropython-lib (MIT), for vizio.oled_text.
+RUN cp lib/micropython-lib/micropython/drivers/display/ssd1306/ssd1306.py /out/ssd1306.py
+
+# ---- the companion bundle (lab/dist/companion.mjs)
+FROM node:22-bookworm-slim AS bundle
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY . .
+RUN npm run lab:build
+
+# ---- ws and node-pty for the runtime, node-pty compiled for this platform
+FROM node:22-bookworm-slim AS native
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /opt/vizio
+RUN echo '{"name":"vizio-lab-companion","private":true,"type":"module"}' > package.json \
+ && npm install --omit=dev --no-audit --no-fund node-pty@1.1.0 ws@8.22.2 \
+ && node -e "require('node-pty'); require('ws')"
+
+# ---- the system a session's shell sees
+FROM debian:bookworm-slim AS base
+COPY --from=native /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      python3 python3-pip python3-venv bash nano vim-tiny less procps ca-certificates libffi8 \
+ && rm -rf /var/lib/apt/lists/*
+RUN printf '%s\n' '' '# Vizio Lab: the board' "PS1='\\[\\e[01;32m\\]\\u@\${VIZIO_HOST:-\\h}\\[\\e[00m\\]:\\[\\e[01;34m\\]\\w \\\$\\[\\e[00m\\] '" >> /etc/skel/.bashrc \
+ && useradd --create-home --shell /bin/bash --groups dialout pi \
+ && useradd --create-home --shell /bin/bash --groups dialout sunrise \
+ && mkdir -p /run/vizio
+COPY lab/bin/hostname /usr/local/bin/hostname
+COPY --from=mpbuild /out/micropython /usr/local/bin/micropython
+COPY --from=mpbuild /out/mpy-cross /usr/local/bin/mpy-cross
+COPY lab/mpy /opt/vizio/mpy
+COPY --from=mpbuild /out/ssd1306.py /opt/vizio/mpy/ssd1306.py
+COPY lab/bin/vizio-pico /usr/local/bin/vizio-pico
+COPY lab/bin/vizio /usr/local/bin/vizio
+ENV MICROPYPATH=/opt/vizio/mpy:.frozen:/usr/local/lib/micropython
+
+# ---- the MicroPython modules' tests, against the fake bridge
+FROM base AS pytest
+COPY lab/py /opt/vizio_lab
+RUN pip install --break-system-packages --no-cache-dir pytest==9.2.0 /opt/vizio_lab \
+ && cd /opt/vizio_lab && VIZIO_MPY_DIR=/opt/vizio/mpy VIZIO_BIN_DIR=/usr/local/bin python3 -m pytest -q -p no:cacheprovider tests/test_mpy_*.py \
+ && touch /pytest-passed
+
+# ---- the image
+FROM base
+COPY --from=pytest /pytest-passed /opt/vizio/.pytest-passed
+COPY --from=native /opt/vizio/node_modules /opt/vizio/node_modules
+COPY --from=native /opt/vizio/package.json /opt/vizio/package.json
+COPY --from=bundle /src/lab/dist/companion.mjs /opt/vizio/companion.mjs
+COPY lab/bin/vizio-tty /opt/vizio/bin/vizio-tty
+ARG VIZIO_LAB_VERSION=dev
+ENV VIZIO_LAB_VERSION=$VIZIO_LAB_VERSION \
+    VIZIO_TTY_HELPER=/opt/vizio/bin/vizio-tty \
+    VIZIO_RUN_DIR=/run/vizio \
+    VIZIO_LAB_FAMILY=pico
+EXPOSE 7343
+CMD ["node", "/opt/vizio/companion.mjs"]
