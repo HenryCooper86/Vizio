@@ -3,6 +3,7 @@ import { runChecks } from "../checks";
 import { builder } from "../checks/testing";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
+import { rdkX5Vision } from "../examples/rdkX5Vision";
 import { CATALOG } from "../parts/catalog";
 import { DEVICE_FACTORIES } from "./devices";
 import { boardsIn, simModel } from "./model";
@@ -36,11 +37,11 @@ describe("simModel on the example car", () => {
     return { d, uno, m: model(d, uno.id) };
   };
 
-  it("simulates the HC-SR04, the L298N and both TT motors; the pack is not listed", () => {
+  it("simulates the pack on the Uno's VIN, the HC-SR04, the L298N and both TT motors", () => {
     const { m, uno } = car();
     expect(m.board.id).toBe(uno.id);
     expect(m.language).toBe("arduino");
-    expect(m.devices.map((x) => x.part.type)).toEqual(["hc-sr04", "l298n", "tt-gear-motor", "tt-gear-motor"]);
+    expect(m.devices.map((x) => x.part.type)).toEqual(["aa-pack-6", "hc-sr04", "l298n", "tt-gear-motor", "tt-gear-motor"]);
     for (const x of m.devices) {
       expect(x.device).not.toBeNull();
       expect(x.why).toBeNull();
@@ -236,7 +237,7 @@ describe("simModel: why a part isn't simulated", () => {
     expect(simModel(b.design, [], uno).devices[0].why).toEqual({ status: "unpowered" });
   });
 
-  it("a ready part with no model is no-model", () => {
+  it("a ready HC-05 is simulated, and its pins reach the two-way serial lookups", () => {
     const b = builder();
     const esp = b.add("esp32-devkitc");
     const h = b.add("hc05-bluetooth");
@@ -246,17 +247,28 @@ describe("simModel: why a part isn't simulated", () => {
     b.wire([h, "rxd"], [esp, "gpio17"]);
     expect(runChecks(b.design)).toEqual([]);
     const m = model(b.design, esp);
-    expect(m.devices.map((x) => x.why)).toEqual([{ status: "no-model" }]);
-    expect(m.uartInto("gpio16")).toBeNull();
+    expect(m.devices.map((x) => x.why)).toEqual([null]);
+    expect(m.uartInto("gpio16")).toBeNull(); // not a one-way record sender
+    expect(m.serialInto("gpio16")?.type).toBe("hc05-bluetooth"); // its TXD feeds the board's RX
+    expect(m.serialFrom("gpio17")?.type).toBe("hc05-bluetooth"); // the board's TX feeds its RXD
+    expect(m.serialInto("gpio17")).toBeNull();
+    expect(m.serialFrom("gpio16")).toBeNull();
   });
 
-  it("a camera on a cable is via-cable", () => {
+  it("a camera on a cable is simulated: a device with no pins, a frame and knobs", () => {
     const b = builder();
     const pi = b.add("raspberry-pi-5");
     const cam = b.add("pi-camera-module-3");
     b.cable([pi, "cam0"], [cam, "cam"]);
     const m = model(b.design, pi);
-    expect(m.devices.map((x) => [x.part.id, x.why, x.pins])).toEqual([[cam, { status: "via-cable" }, []]]);
+    const sd = m.devices.find((x) => x.part.id === cam)!;
+    expect(sd.pins).toEqual([]);
+    // Ready or not, it is never "via-cable" any more: the reason is a warning or nothing.
+    expect(sd.why === null || sd.why.status === "not-ready" || sd.why.status === "unpowered").toBe(true);
+    if (!sd.why) {
+      expect(sd.device!.frame!(0)).toMatchObject({ distanceCm: null, counter: 0 });
+      expect(sd.device!.scene.map((k) => k.id)).toEqual(["light"]);
+    }
   });
 
   // A 5 V HC-SR04 on a Pico 2: Trig straight from GP16 (TTL takes 3.3 V), Echo
@@ -384,5 +396,58 @@ describe("simModel buses", () => {
       });
     };
     expect(read()).toEqual(read());
+  });
+});
+
+
+describe("simModel on the RDK X5 vision example (cables, power, the bus servo)", () => {
+  const vision = () => {
+    const d = rdkX5Vision();
+    const x5 = d.parts.find((p) => p.type === "rdk-x5")!;
+    return { d, x5, m: model(d, x5.id) };
+  };
+  const dev = (m: ReturnType<typeof simModel>, type: string) => m.devices.find((x) => x.part.type === type)!;
+
+  it("lists the camera, both power parts, the adapter and the servo, every one simulated", () => {
+    const { m } = vision();
+    expect(m.devices.map((x) => x.part.type).sort()).toEqual(
+      ["bus-servo-adapter", "lipo-2s", "rdk-x5-camera-rs800w", "rdk-x5-power-adapter", "sts3215"].sort(),
+    );
+    for (const x of m.devices) expect([x.part.type, x.why]).toEqual([x.part.type, null]);
+    expect(dev(m, "rdk-x5-camera-rs800w").pins).toEqual([]);
+  });
+
+  it("the TX and RX pins reach the adapter, and bytes round-trip to the servo", () => {
+    const { m } = vision();
+    expect(m.serialFrom("pin8")?.type).toBe("bus-servo-adapter");
+    expect(m.serialInto("pin10")?.type).toBe("bus-servo-adapter");
+    const bus = m.serialFrom("pin8")!.serial!;
+    expect(bus.baud).toBe(1_000_000);
+    bus.receive([0xff, 0xff, 0x01, 0x02, 0x01, 0xfb], m.now()); // PING id 1
+    expect(m.serialInto("pin10")!.serial!.transmit(16, m.now())).toEqual([0xff, 0xff, 0x01, 0x02, 0x00, 0xfc]);
+    const servo = dev(m, "sts3215").part.id;
+    expect(m.visuals().get(servo)).toEqual({ kind: "busServo", angle: 180, id: 1 });
+  });
+
+  it("the battery reports its curve and the budget's load; the adapter has no visual of its own", () => {
+    const { m } = vision();
+    const lipo = dev(m, "lipo-2s");
+    const v = m.visuals().get(lipo.part.id);
+    expect(v).toMatchObject({ kind: "power", volts: 8.4, charge: 100 });
+    lipo.device!.setScene("charge", 0);
+    expect(m.visuals().get(lipo.part.id)).toMatchObject({ volts: 6.6, charge: 0 });
+    // The pack feeds the servo: the budget's typical load on it is the servo's 180 mA.
+    expect((m.visuals().get(lipo.part.id) as { amps: number }).amps).toBe(0.18);
+    expect(m.visuals().get(dev(m, "bus-servo-adapter").part.id)).toEqual({ kind: "none" });
+  });
+
+  it("the adapter with its jumper on B is usb-only, and its servo is left out", () => {
+    const { d, x5 } = vision();
+    const adapter = d.parts.find((p) => p.type === "bus-servo-adapter")!;
+    adapter.settings = { ...adapter.settings, jumper: "b" };
+    const m = model(d, x5.id);
+    expect(m.devices.find((x) => x.part.id === adapter.id)?.why).toEqual({ status: "usb-only" });
+    expect(m.devices.some((x) => x.part.type === "sts3215")).toBe(false);
+    expect(m.serialFrom("pin8")).toBeNull();
   });
 });

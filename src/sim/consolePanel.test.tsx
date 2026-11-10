@@ -101,7 +101,7 @@ describe("the console panel", () => {
     expect(within(p).getByText(/Simulated\. Readings are made up/)).toBeInTheDocument();
     const devices = within(p).getByRole("list", { name: "Devices" });
     const names = within(devices).getAllByRole("listitem").map((li) => li.querySelector(".console-device-name")!.textContent);
-    expect(names).toEqual(["HC-SR04 ultrasonic sensor", "L298N motor driver", "Left motor", "Right motor"]);
+    expect(names).toEqual(["6×AA battery pack", "HC-SR04 ultrasonic sensor", "L298N motor driver", "Left motor", "Right motor"]);
     for (const li of within(devices).getAllByRole("listitem")) expect(li.textContent).toContain("Simulated");
     await waitFor(() => expect(logText(p)).toContain("Type help for the commands."));
     const input = within(p).getByLabelText("Console input");

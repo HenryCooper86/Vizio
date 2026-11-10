@@ -66,6 +66,13 @@ export const rdkX3CameraRs400w: PartDef = {
   priceUsd: 14, // Kubii, €14.95 incl. VAT (see PRICE)
   priceCny: estimatedCny(14, "RDK X3 摄像头 RS400W"),
   buy: searchBuy("RDK X3 摄像头 RS400W"),
+  // Simulated frame (the console's camera model). "2560x1440 at 60 FPS" (the description, from the datasheet).
+  camera: {
+    width: { value: 2560, source: DATASHEET },
+    height: { value: 1440, source: DATASHEET },
+    fps: { value: 60, source: DATASHEET },
+    depth: false,
+  },
   sources: [
     HW_INTRO,
     RDK_X_DOWNLOADS,

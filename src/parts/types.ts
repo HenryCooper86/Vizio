@@ -167,6 +167,13 @@ export type CnyPrice = {
 // pointed at either shop (buyUrl in shops.ts). Without it, `url` is fixed.
 export type BuyLink = { url: string; shop: string; checked?: string; query?: string };
 
+/**
+ * The frames a simulated camera makes: size, rate, and whether it measures
+ * distance too (a depth map). Each number is a Figure, so it carries its
+ * source or `estimate: true`.
+ */
+export type CameraSpec = { width: Figure; height: Figure; fps: Figure; depth: boolean };
+
 export type PartDef = {
   id: string; // "arduino-uno-r3"
   name: string; // "Arduino Uno R3"
@@ -187,6 +194,7 @@ export type PartDef = {
   switches?: SwitchPair[];
   pins: PinDef[] | ((s: SettingValues) => PinDef[]);
   ports?: PortDef[]; // static, not setting-dependent
+  camera?: CameraSpec; // a camera: the frames the console simulates
   alwaysPowered?: boolean; // batteries
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
 };

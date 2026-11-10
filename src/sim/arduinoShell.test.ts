@@ -87,6 +87,8 @@ function fakeBoard(d: Design, boardId: string): Fake {
       return null;
     },
     uartInto: () => ({ uart: { baud: 230400, txPin: "tx", records: () => f.records } }) as unknown as Device,
+    serialInto: () => null,
+    serialFrom: () => null,
     deviceOn: () => null,
     visuals: () => new Map(),
   };
@@ -235,13 +237,13 @@ describe("serialMonitor", () => {
     fake.devices = [
       sim("tcrt5000", { status: "not-ready", what: "line has a problem" }),
       sim("hc-sr04", { status: "unpowered" }),
-      sim("sg90", { status: "via-cable" }),
+      sim("sg90", { status: "usb-only" }),
       sim("push-button-6mm", { status: "no-model" }),
     ];
     const note = (n: string, why: string) => `\u2139 note: ${n} isn't simulated: ${why}`;
     expect(shell.run("line")).toEqual(["line: light 0.00 V", note("line", "line has a problem")]);
     expect(shell.run("read distance")).toEqual(["distance: 42 cm", note("distance", "it has no power")]);
-    expect(shell.run("servo1 90")).toEqual(["servo1: 90 deg", note("servo1", "it is reached through a cable")]);
+    expect(shell.run("servo1 90")).toEqual(["servo1: 90 deg", note("servo1", "its jumper is on B, so only a computer's USB reaches it")]);
     expect(shell.run("servo1 999")).toHaveLength(1); // refused: no note
     expect(shell.run("button1")).toEqual(["button1: released", note("button1", "no simulation for this part yet")]);
     expect(shell.run("read").filter((l) => l.startsWith("\u2139"))).toHaveLength(4); // three devices and the bare pinA0

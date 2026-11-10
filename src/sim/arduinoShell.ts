@@ -53,7 +53,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   const whyText = (why: NotSimulated | null): string => {
     if (why?.status === "not-ready") return why.what;
     if (why?.status === "unpowered") return t.whyUnpowered;
-    if (why?.status === "via-cable") return t.whyViaCable;
+    if (why?.status === "usb-only") return t.whyUsbOnly;
     return t.whyNoModel;
   };
   /** The note after a command that reaches a device the console does not simulate (the sketch cannot know). */

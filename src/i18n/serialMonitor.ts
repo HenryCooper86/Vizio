@@ -62,7 +62,7 @@ export interface SerialMonitorMessages {
   nothingDrives(name: string): string;
   whyNoModel: string;
   whyUnpowered: string;
-  whyViaCable: string;
+  whyUsbOnly: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -132,7 +132,7 @@ const en: SerialMonitorMessages = {
   nothingDrives: (name) => `\u2139 note: nothing drives ${name}; the board reads its pull`,
   whyNoModel: "no simulation for this part yet",
   whyUnpowered: "it has no power",
-  whyViaCable: "it is reached through a cable",
+  whyUsbOnly: "its jumper is on B, so only a computer's USB reaches it",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -201,7 +201,7 @@ const zh: SerialMonitorMessages = {
   nothingDrives: (name) => `\u2139 注意：没有任何东西驱动 ${name}；主板读到的是它的上拉或下拉电平`,
   whyNoModel: "这个零件还没有模拟",
   whyUnpowered: "它没有供电",
-  whyViaCable: "它是通过线缆连接的",
+  whyUsbOnly: "它的跳线帽在 B，只有电脑的 USB 能控制它",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",

@@ -64,6 +64,14 @@ export const rdkStereoCamera: PartDef = {
   priceUsd: 40, // Waveshare, $39.99 (see PRICE)
   priceCny: estimatedCny(40, "RDK 双目摄像头模组 立体相机"),
   buy: searchBuy("RDK 双目摄像头模组 立体相机"),
+  // Simulated frame (the console's camera model). The SC230AI is a 2-megapixel sensor (the description): 1920 x 1080. The 30 fps is a default, not a printed
+  // figure; the frame is one eye of the pair, with depth from the pair. Estimates.
+  camera: {
+    width: { value: 1920, source: DATASHEET, estimate: true },
+    height: { value: 1080, source: DATASHEET, estimate: true },
+    fps: { value: 30, source: DATASHEET, estimate: true },
+    depth: true,
+  },
   sources: [
     ACCESSORY_LIST,
     HW_INTRO,

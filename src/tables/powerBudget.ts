@@ -91,6 +91,34 @@ function roundRuntime(minutes: number): number {
     : Math.round(minutes / 10) * 10;
 }
 
+/**
+ * For each load, the typical current it asks of each regulator it sits behind
+ * (`part id → mA` at that part's output), recorded by the walk. Not part of a
+ * block's output; `loadOn` reads it for parts that aren't supplies.
+ */
+const behind = new WeakMap<BudgetLoad, Map<string, number>>();
+
+/**
+ * The typical current (mA) the power budget finds on a part's rail: a
+ * supply's block total, or the sum of the loads behind a regulator, measured
+ * at its output. Null for a part that is neither. Pass `blocks` when the
+ * budget is already computed.
+ */
+export function loadOn(design: Design, partId: string, blocks: SupplyBlock[] = powerBudget(design)): number | null {
+  const own = blocks.find((b) => b.supplies.includes(partId));
+  if (own) return own.typicalMa;
+  let found = false;
+  let sum = 0;
+  for (const b of blocks)
+    for (const l of b.loads) {
+      const ma = behind.get(l)?.get(partId);
+      if (ma === undefined) continue;
+      found = true;
+      sum += ma;
+    }
+  return found ? sum : null;
+}
+
 export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
   const words = tablesMessages[lang];
   const nets = buildNets(design);
@@ -360,7 +388,13 @@ export function powerBudget(design: Design, lang: Lang = "en"): SupplyBlock[] {
         below.push(...follow(part, q, outNet, w));
       }
     }
-    return convert(below, o, outNet, inNet);
+    const res = convert(below, o, outNet, inNet);
+    res.forEach((l, i) => {
+      const m = new Map(behind.get(below[i]));
+      m.set(part, below[i].typicalMa);
+      behind.set(l, m);
+    });
+    return res;
   }
 
   function convert(

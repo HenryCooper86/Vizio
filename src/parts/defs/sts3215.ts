@@ -89,6 +89,22 @@ export const sts3215: PartDef = {
   priceCny: estimatedCny(22, "STS3215 总线舵机 飞特"),
   buy: searchBuy("STS3215 总线舵机 飞特"),
   sources: [PAGE, SPEC, WIKI, PRICE, PACK],
+  // The servo's ID on the bus (memory address 5, "ID", default 1): a bus
+  // servo answers only packets addressed to its ID. 254 (0xFE) is the
+  // broadcast address, so 1-253 are the usable IDs. It changes no pin.
+  settings: [
+    {
+      id: "id",
+      label: "Bus ID",
+      type: "number",
+      default: 1,
+      min: 1,
+      max: 253,
+      step: 1,
+      unit: "",
+      help: "The ID this servo answers to on the bus. Servos on one bus need different IDs; a new servo is ID 1.",
+    },
+  ],
   ties: [
     ["bus1-vplus", "bus2-vplus"],
     ["bus1-gnd", "bus2-gnd"],

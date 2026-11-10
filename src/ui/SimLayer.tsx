@@ -5,9 +5,10 @@
 // console is open, exports never do. Pointer-events off, aria-hidden: the
 // console panel carries the same state in words.
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactElement } from "react";
 import type { Design } from "../design/types";
-import type { SimVisual } from "../sim/types";
+import { pixel } from "../sim/scene";
+import type { CameraFrame, SimVisual } from "../sim/types";
 import { partBox } from "./layout";
 import { LIGHT, type Palette } from "./palette";
 import { glowColor } from "./glow";
@@ -16,10 +17,38 @@ const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
 const W = 52; // the badge's width; the OLED's is wider
 const H = 26;
 const RISE = 10; // the gap between the badge and the part's top edge
+const THUMB_W = 48; // the camera's thumbnail, in cells
+const THUMB_H = 32;
 
 type Props = { design: Design; visuals: ReadonlyMap<string, SimVisual>; palette?: Palette };
 
 const fmt = (n: number, digits = 0) => n.toFixed(digits);
+
+/**
+ * The camera's thumbnail: the scene sampled at 48 x 32 (no per-pixel noise),
+ * each row's equal neighbours merged into one rect so it stays a few dozen
+ * shapes.
+ */
+function Thumbnail({ frame, x, y }: { frame: CameraFrame; x: number; y: number }) {
+  const rects: ReactElement[] = [];
+  for (let j = 0; j < THUMB_H; j++) {
+    let start = 0;
+    let run = "";
+    for (let i = 0; i <= THUMB_W; i++) {
+      const [r, g, b] = i < THUMB_W
+        ? pixel(frame, Math.floor(((i + 0.5) / THUMB_W) * frame.width), Math.floor(((j + 0.5) / THUMB_H) * frame.height), false)
+        : [0, 0, 0];
+      // Colours are quantised to 8 levels a channel, which merges the sky's gradient into bands.
+      const colour = i < THUMB_W ? `rgb(${r & 0xe0},${g & 0xe0},${b & 0xe0})` : "";
+      if (colour !== run) {
+        if (run) rects.push(<rect key={`${j}-${start}`} x={x + start} y={y + j} width={i - start} height={1.02} fill={run} />);
+        start = i;
+        run = colour;
+      }
+    }
+  }
+  return <g data-sim-thumb="">{rects}</g>;
+}
 
 /** One badge's drawing, in badge-local coordinates: origin at the badge's centre. */
 function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
@@ -148,13 +177,62 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           {text(v.channels.slice(0, 2).map((c) => `${c < 0 ? "−" : ""}${fmt(Math.abs(c) * 100)}`).join(" "), 6)}
         </>
       );
+    case "busServo":
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+          <g className="sim-turn" style={{ transform: `rotate(${v.angle}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+            <line x1={-14} y1={0} x2={-14} y2={-12} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
+          </g>
+          <circle cx={-14} cy={0} r={1.6} fill={color} />
+          {text(`#${v.id} ${fmt(v.angle)}°`, -2)}
+        </>
+      );
+    case "bluetooth":
+      return (
+        <>
+          <path d="M-20 -5 L-10 5 L-15 9 L-15 -9 L-10 -5 L-20 5" fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx={-3} cy={-6} r={2.5} fill={v.paired ? color : "none"} stroke={color} strokeWidth={1.2} data-sim-paired={v.paired ? "yes" : "no"} />
+          <text x={2} y={-3} fontSize={7} fontFamily={MONO} fill={C.text}>{v.paired ? "paired" : "—"}</text>
+          <text x={-4} y={8} fontSize={7} fontFamily={MONO} fill={C.text}>{`> ${v.toPhone.slice(0, 9)}`}</text>
+          <text x={-4} y={16} fontSize={7} fontFamily={MONO} fill={C.text}>{`< ${v.fromPhone.slice(0, 9)}`}</text>
+        </>
+      );
+    case "camera":
+      return (
+        <>
+          <rect x={-24.5} y={-22.5} width={THUMB_W + 1} height={THUMB_H + 1} fill="none" stroke={color} strokeWidth={1} />
+          <Thumbnail frame={v.frame} x={-24} y={-22} />
+          <text x={-24} y={20} fontSize={7} fontFamily={MONO} fill={C.text}>{`#${v.frame.counter} ${v.frame.light}%`}</text>
+        </>
+      );
+    case "power": {
+      const level = v.charge === null ? null : Math.max(0, Math.min(100, v.charge)) / 100;
+      return (
+        <>
+          <rect x={-24} y={-9} width={10} height={18} rx={1.5} fill="none" stroke={color} strokeWidth={1.2} />
+          {level !== null && <rect className="sim-turn" x={-22.5} y={7.5 - 15 * level} width={7} height={15 * level} fill={color} fillOpacity={0.8} data-sim-charge={fmt(v.charge ?? 0)} />}
+          <text x={-10} y={-1} fontSize={9} fontFamily={MONO} fill={C.text}>{`${fmt(v.volts, 1)} V`}</text>
+          <text x={-10} y={9} fontSize={8} fontFamily={MONO} fill={C.text}>{`${fmt(v.amps, 2)} A`}</text>
+        </>
+      );
+    }
     case "none":
       return null;
   }
 }
 
 /** The badge's width: the OLED needs room for 16 characters. */
-const widthOf = (v: SimVisual) => (v.kind === "oled" ? 104 : v.kind === "imu" || v.kind === "driver" ? 78 : W);
+const widthOf = (v: SimVisual) =>
+  v.kind === "oled"
+    ? 104
+    : v.kind === "imu" || v.kind === "driver" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
+      ? 78
+      : v.kind === "camera"
+        ? THUMB_W + 8
+        : W;
+/** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
+const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : H);
 
 export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
   return (
@@ -164,11 +242,12 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         if (!v || v.kind === "none") return null;
         const { width } = partBox(p);
         const bw = widthOf(v);
+        const bh = heightOf(v);
         const color = glowColor(p.type, C);
         return (
-          <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - H / 2})`}>
-            <rect x={-bw / 2} y={-H / 2 - 2} width={bw} height={H + 4} rx={6} fill={C.labelPill} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+          <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
+            <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
+            <g transform={v.kind === "oled" || v.kind === "camera" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>

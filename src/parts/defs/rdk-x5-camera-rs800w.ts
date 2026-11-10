@@ -65,6 +65,14 @@ export const rdkX5CameraRs800w: PartDef = {
   priceUsd: 23, // Kubii, €24.95 incl. VAT (see PRICE)
   priceCny: estimatedCny(23, "RDK X5 摄像头 RS800W"),
   buy: searchBuy("RDK X5 摄像头 RS800W"),
+  // Simulated frame (the console's camera model). An 8-megapixel Sony IMX219 (the description) is 3280 x 2464 at its full size. The 30 fps is a default, not
+  // a printed figure. Estimates.
+  camera: {
+    width: { value: 3280, source: DATASHEET, estimate: true },
+    height: { value: 2464, source: DATASHEET, estimate: true },
+    fps: { value: 30, source: DATASHEET, estimate: true },
+    depth: false,
+  },
   sources: [
     HW_INTRO,
     RDK_X_DOWNLOADS,

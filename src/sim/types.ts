@@ -31,16 +31,34 @@ export type SimVisual =
   | { kind: "line"; dark: boolean } // an IR line sensor over a dark (non-reflective) surface
   | { kind: "imu"; pitch: number; roll: number } // degrees
   | { kind: "driver"; channels: number[] } // an H-bridge's or stepper driver's per-channel drive, −1..1
+  | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
+  | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
+  | { kind: "camera"; frame: CameraFrame } // the scene the camera sees right now
+  | { kind: "power"; volts: number; amps: number; charge: number | null } // a rail: its volts, the budget's load, a battery's charge 0–100
   | { kind: "none" };
 
 /** A knob in the scene strip: what the world does to a sensor. Labels come from i18n by `id`. */
 export type SceneKnob =
   | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" }
   | { id: "pitch" | "roll"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
+  | { id: "charge" | "light"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
   | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
-  | { id: "dark"; kind: "toggle"; value: boolean };
+  | { id: "dark" | "load" | "paired"; kind: "toggle"; value: boolean }
+  | { id: "message"; kind: "text"; value: string }; // a line to send (the strip shows an input and a Send button)
 
-export type SceneValue = number | boolean;
+export type SceneValue = number | boolean | string;
+
+/** What a camera sees: the scene description the drawers (SVG here, Python in the lab) render. */
+export type CameraFrame = {
+  width: number;
+  height: number;
+  /** Brightness, 0–100 %. */
+  light: number;
+  /** The object's distance in cm (the depth cameras' knob), or null on a colour-only camera. */
+  distanceCm: number | null;
+  /** Frames since the camera started, at the part's frame rate. */
+  counter: number;
+};
 
 /** What a device can ask about the nets its pins sit on. */
 export type DeviceContext = {
@@ -70,6 +88,12 @@ export type DeviceContext = {
    * TCRT5000's AO uses its VCC's. Optional so a test context may leave it out.
    */
   netVolts?(devicePin: string): number | null;
+  /**
+   * The power budget's typical load on this part's rail, in mA, or null when
+   * the budget has none for it (a part that isn't a supply or a regulator).
+   * A power part shows it as amps. Optional so a test context may leave it out.
+   */
+  loadMa?(): number | null;
 };
 
 /**
@@ -106,6 +130,22 @@ export interface Device {
     /** Read `count` bytes, from `register` when given (a repeated-start read). */
     read(count: number, register: number | undefined, t: number): number[];
   };
+  /**
+   * Two-way serial bytes (the bus servo adapter, the HC-05). `rxPin` is the
+   * device pin that receives what the board's TX sends; `txPin` the one the
+   * device sends on (into the board's RX). `receive` takes what the board
+   * transmitted; `transmit` returns up to `max` bytes the device has to say.
+   * `baud` is the line speed now (it can change, as the HC-05's does in AT mode).
+   */
+  serial?: {
+    readonly baud: number;
+    rxPin: string | null;
+    txPin: string | null;
+    receive(bytes: number[], t: number): void;
+    transmit(max: number, t: number): number[];
+  };
+  /** A camera describes its scene; the drawer renders it, so bytes never cross the bridge. */
+  frame?(t: number): CameraFrame;
   /** One-way UART the device sends on (the LD19's Tx): parsed records, not bytes. */
   uart?: {
     baud: number;
@@ -133,7 +173,7 @@ export type DeviceFactory = (ctx: DeviceContext) => Device;
 export type NotSimulated =
   | { status: "not-ready"; what: string } // a warning's `what`, or the part's own unfinished todo
   | { status: "no-model" }
-  | { status: "via-cable" }
+  | { status: "usb-only" } // the bus servo adapter with its jumper on B: only a computer's USB reaches it
   | { status: "unpowered" }
   | { status: "via-shifter"; shifter: string; what: string | null }; // reached only through a shifter that isn't ready (`what`: its warning, or null when unpowered)
 
@@ -164,8 +204,12 @@ export interface SimBoard {
   pulseIn(boardPin: string, timeoutUs?: number): number;
   i2cScan(): number[];
   i2cDevice(address: number): Device | null;
-  /** The device sending UART into this board pin (RX), if any. */
+  /** The device sending one-way UART records into this board pin (RX), if any. */
   uartInto(boardPin: string): Device | null;
+  /** The two-way serial device sending into this board pin (the board's RX), if any. */
+  serialInto(boardPin: string): Device | null;
+  /** The two-way serial device receiving what this board pin (the board's TX) sends, if any. */
+  serialFrom(boardPin: string): Device | null;
   /** The device whose pin a board pin reaches, if simulated. */
   deviceOn(boardPin: string): { device: Device; pin: string } | null;
   visuals(): Map<string, SimVisual>; // by part id, every simulated device

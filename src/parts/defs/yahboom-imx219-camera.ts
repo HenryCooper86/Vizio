@@ -74,6 +74,14 @@ export const yahboomImx219Camera: PartDef = {
   priceUsd: 18, // Yahboom, $17.99 for the 77° camera (see STORE)
   priceCny: estimatedCny(18, "亚博智能 IMX219 摄像头 77度"),
   buy: searchBuy("亚博智能 IMX219 摄像头 77度"),
+  // Simulated frame (the console's camera model). An 8-megapixel Sony IMX219 (the description) is 3280 x 2464 at its full size. The 30 fps is a default, not
+  // a printed figure. Estimates.
+  camera: {
+    width: { value: 3280, source: BOARD_PAGE, estimate: true },
+    height: { value: 2464, source: BOARD_PAGE, estimate: true },
+    fps: { value: 30, source: BOARD_PAGE, estimate: true },
+    depth: false,
+  },
   sources: [
     BOARD_PAGE,
     STORE,

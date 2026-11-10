@@ -70,6 +70,8 @@ function fakeBoard(d: Design, boardId: string): Fake {
         },
       } as Device;
     },
+    serialInto: () => null,
+    serialFrom: () => null,
     uartInto: () =>
       ({
         uart: {
