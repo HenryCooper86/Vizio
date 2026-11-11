@@ -146,7 +146,7 @@ describe("Redo on a phone", () => {
 });
 
 describe("wide top bar", () => {
-  it("is unchanged", () => {
+  it("has every tool, with one button each for theme and language", () => {
     stubMedia([]);
     render(<App initial={unoAndSensor().design} store={okStore()} />);
     expect(names()).toEqual([
@@ -165,7 +165,6 @@ describe("wide top bar", () => {
       "Tutorial",
       "Theme: Match system",
       "中文",
-      "EN",
       "Export",
     ]);
   });

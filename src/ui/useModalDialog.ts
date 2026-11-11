@@ -7,7 +7,7 @@ import { useEffect, useRef, type RefObject } from "react";
  * Opens and closes the dialog with `open`; `onOpen` runs just before it shows
  * (reset the dialog's state there). Returns `close`: the dialog's own close
  * event then calls the dialog's onClose handler, so it runs once however the
- * dialog closes (a button, Escape, or the app). Where there is no dialog
+ * dialog closes (a button, Escape, a click on the page behind it, or the app). Where there is no dialog
  * support (jsdom) no close event fires, so `onClosed` is called instead.
  */
 export function useModalDialog(
@@ -30,6 +30,20 @@ export function useModalDialog(
       else el.removeAttribute("open");
     }
   }, [open, ref]);
+
+  // A click on the dimmed page behind the dialog closes it, as Escape does.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.target !== el || !el.open) return; // inside the dialog's content
+      const r = el.getBoundingClientRect();
+      const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!inside && typeof el.close === "function") el.close();
+    };
+    el.addEventListener("click", onClick);
+    return () => el.removeEventListener("click", onClick);
+  }, [ref]);
 
   return () => {
     const el = ref.current;

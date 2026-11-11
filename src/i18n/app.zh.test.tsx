@@ -187,7 +187,7 @@ describe("switching language mid-edit", () => {
     expect(hasSelection).toBe(true);
     expect(document.querySelectorAll("[data-pending]")).toHaveLength(1);
 
-    const group = screen.getByRole("group", { name: "Language / 语言" });
+    const group = screen.getByRole("banner"); // the one language button is named for the language it switches to
     await user.click(within(group).getByRole("button", { name: "EN" }));
     expect(document.documentElement.lang).toBe("en");
     expect(wires()).toBe(before + 1);
@@ -204,7 +204,7 @@ describe("switching language mid-edit", () => {
     expect(listEn.textContent).not.toMatch(/[一-鿿]/);
     await user.click(badge());
 
-    await user.click(within(screen.getByRole("group", { name: "Language / 语言" })).getByRole("button", { name: "中文" }));
+    await user.click(within(screen.getByRole("banner")).getByRole("button", { name: "中文" }));
     expect(document.documentElement.lang).toBe("zh-CN");
     expect(wires()).toBe(before + 1);
     expect(screen.getByRole("button", { name: "撤销" })).toBeEnabled();
@@ -236,12 +236,12 @@ describe("a design created in Chinese, then viewed in English", () => {
     const nameBox = screen.getByRole("textbox", { name: "设计名称" });
     expect(nameBox).toHaveValue(DEFAULT_DESIGN_NAME.zh);
     expect(DEFAULT_DESIGN_NAME.zh).toBe("未命名机器人");
-    await userEvent.click(within(screen.getByRole("group", { name: "Language / 语言" })).getByRole("button", { name: "EN" }));
+    await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "EN" }));
     expect(screen.getByRole("textbox", { name: "Design name" })).toHaveValue("未命名机器人");
     // Everything but that name is English: no Chinese left outside the name box.
     // (the name box, the designs-list entry, and the switch's own 中文 / 语言 are left out by element).
     const rest = document.body.cloneNode(true) as HTMLElement;
-    rest.querySelectorAll('input[aria-label="Design name"], .lang-switch, [role="dialog"]').forEach((e) => e.remove());
+    rest.querySelectorAll('input[aria-label="Design name"], [data-lang-btn], [role="dialog"]').forEach((e) => e.remove());
     expect(words(rest)).not.toMatch(/[一-鿿]/);
   });
 });

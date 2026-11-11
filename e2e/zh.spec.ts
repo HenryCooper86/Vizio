@@ -57,7 +57,7 @@ test("the tutorial, end to end, in Chinese", async ({ page }) => {
 test("pressing EN shows the English top bar and drops the Chinese offer", async ({ page }) => {
   await page.goto("/");
   await expect(tutorial(page)).toContainText("初次使用 Vizio");
-  await page.getByRole("group", { name: "Language / 语言" }).getByRole("button", { name: "EN" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "EN" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("Vizio — Plan your robot's wiring");
   for (const name of ["Undo", "Redo", "Designs", "Share", "Export"]) {
@@ -151,16 +151,17 @@ test("the top bar stays one row at every width from 760 to 1200 px", async ({ pa
   }
 });
 
-test("the theme menu in Chinese", async ({ page }) => {
+test("the theme button in Chinese: each press moves to the next choice", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
+  const btn = page.locator("[data-theme-btn]");
+  await expect(btn).toHaveAttribute("title", "主题：跟随系统。点按切换为浅色。");
   await page.getByRole("button", { name: "主题：跟随系统" }).click();
-  const menu = page.getByRole("menu", { name: "主题" });
-  await expect(menu.getByRole("menuitemradio")).toHaveText(["浅色", "深色", "跟随系统"]);
-  await menu.getByRole("menuitemradio", { name: "深色" }).click();
-  await expect(menu).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "主题：浅色" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await expect(page.getByRole("button", { name: "主题：深色" })).toBeFocused();
+  await expect(page.getByRole("menu", { name: "主题" })).toHaveCount(0);
 });
 
 for (const width of [760, 960, 1119]) {

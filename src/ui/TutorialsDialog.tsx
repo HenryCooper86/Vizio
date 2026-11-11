@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { tutorialListText } from "../i18n/tutorial";
@@ -31,7 +32,7 @@ export function TutorialsDialog(p: Props) {
 
   return (
     <dialog ref={ref} className="designs-dialog tutorials-dialog" aria-labelledby="tutorials-title" onClose={closed}>
-      <h2 id="tutorials-title">{t.title}</h2>
+      <DialogHead id="tutorials-title" title={t.title} closeLabel={t.close} onClose={close} />
       <ul className="design-list tutorial-list">
         {TUTORIALS.map((def) => {
           const text = tutorialListText(lang, def.id);
@@ -70,11 +71,6 @@ export function TutorialsDialog(p: Props) {
           );
         })}
       </ul>
-      <div className="dialog-actions">
-        <button type="button" className="icon-btn" onClick={close}>
-          {t.close}
-        </button>
-      </div>
     </dialog>
   );
 }

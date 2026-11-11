@@ -1,4 +1,4 @@
-import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Languages, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -191,6 +191,7 @@ export function TopBar(p: Props) {
               <Share2 aria-hidden size={16} />
               <span>{t.share}</span>
             </button>
+            <span className="topbar-sep" aria-hidden="true" />
             {p.onConsole && (
               <button
                 type="button"
@@ -219,6 +220,7 @@ export function TopBar(p: Props) {
                 <span>{t.assistant}</span>
               </button>
             )}
+            <span className="topbar-sep" aria-hidden="true" />
             <button
               type="button"
               className="icon-btn"
@@ -231,14 +233,19 @@ export function TopBar(p: Props) {
               <CircleQuestionMark aria-hidden size={16} />
             </button>
             <ThemeMenu />
-            <div className="topbar-group lang-switch" role="group" aria-label={t.language}>
-              <button type="button" className="icon-btn" lang="zh-CN" aria-pressed={lang === "zh"} onClick={() => setLang("zh")}>
-                中文
-              </button>
-              <button type="button" className="icon-btn" lang="en" aria-pressed={lang === "en"} onClick={() => setLang("en")}>
-                EN
-              </button>
-            </div>
+            {/* One press switches language. The button is named in the language it
+                switches to, so someone who can't read this one can still find it. */}
+            <button
+              type="button"
+              className="icon-btn lang-btn"
+              data-lang-btn=""
+              lang={lang === "en" ? "zh-CN" : "en"}
+              title={t.language}
+              onClick={() => setLang(lang === "en" ? "zh" : "en")}
+            >
+              <Languages aria-hidden size={16} />
+              <span>{lang === "en" ? "中文" : "EN"}</span>
+            </button>
             <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} />
           </>
         )}

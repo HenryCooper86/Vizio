@@ -120,21 +120,22 @@ function bar() {
 }
 
 describe("language switch", () => {
-  it("the top bar toggle switches and shows aria-pressed", () => {
+  it("the top bar button switches at a press, and is named for the language it switches to", () => {
     render(
       <LangProvider initial="en">
         {bar()}
       </LangProvider>,
     );
-    const group = screen.getByRole("group", { name: "Language / 语言" });
-    const zh = within(group).getByRole("button", { name: "中文" });
-    const en = within(group).getByRole("button", { name: "EN" });
-    expect(en).toHaveAttribute("aria-pressed", "true");
-    expect(zh).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(zh);
-    expect(zh).toHaveAttribute("aria-pressed", "true");
-    expect(en).toHaveAttribute("aria-pressed", "false");
+    const btn = () => document.querySelector<HTMLElement>("[data-lang-btn]")!;
+    expect(btn()).toHaveTextContent("中文");
+    expect(btn()).toHaveAttribute("lang", "zh-CN");
+    expect(btn()).toHaveAttribute("title", "Language / 语言");
+    fireEvent.click(btn());
     expect(document.documentElement.lang).toBe("zh-CN");
+    expect(btn()).toHaveTextContent("EN");
+    expect(btn()).toHaveAttribute("lang", "en");
+    fireEvent.click(btn());
+    expect(document.documentElement.lang).toBe("en");
   });
 
   it("the More item switches and is labelled in the other language", () => {

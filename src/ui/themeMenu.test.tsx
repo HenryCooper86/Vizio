@@ -1,5 +1,5 @@
-// The theme choice: an icon button with a three-row menu in the desktop top
-// bar, and the same three rows inside More on a phone.
+// The theme choice: an icon button in the desktop top bar that moves to the
+// next choice at each press, and three rows inside More on a phone.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
@@ -49,81 +49,46 @@ const radios = (menu: HTMLElement) => within(menu).getAllByRole("menuitemradio")
 const checked = (menu: HTMLElement) => radios(menu).filter((r) => r.getAttribute("aria-checked") === "true");
 
 describe("desktop theme button", () => {
-  it("sits in the top bar next to the language group, named for the current choice", () => {
+  it("sits in the top bar next to the language button, named for the current choice, and opens no menu", () => {
     app();
     const btn = bar().getByRole("button", { name: "Theme: Match system" });
-    expect(btn).toHaveAttribute("aria-haspopup", "menu");
-    expect(btn).toHaveAttribute("aria-expanded", "false");
-    // Beside the language group.
-    const lang = bar().getByRole("group", { name: "Language / 语言" });
-    const siblings = [...lang.parentElement!.children];
-    const at = siblings.indexOf(lang);
-    expect([siblings[at - 1], siblings[at + 1]].some((s) => s?.contains(btn))).toBe(true);
+    expect(btn).not.toHaveAttribute("aria-haspopup");
+    expect(btn).toHaveAttribute("title", "Theme: Match system. Press for Light.");
+    const lang = document.querySelector("[data-lang-btn]")!;
+    expect(btn.nextElementSibling === lang || btn.nextElementSibling?.nextElementSibling === lang).toBe(true);
+    fireEvent.click(btn);
+    expect(screen.queryByRole("menu", { name: "Theme" })).toBeNull();
   });
 
-  it("opens a menu of three radio rows with exactly one checked", () => {
+  it("each press moves to the next choice, Light, Dark, Match system, and remembers it", () => {
     app();
     fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
-    const menu = screen.getByRole("menu", { name: "Theme" });
-    expect(radios(menu).map((r) => r.textContent)).toEqual(["Light", "Dark", "Match system"]);
-    expect(checked(menu).map((r) => r.textContent)).toEqual(["Match system"]);
-  });
-
-  it("choosing Dark sets the theme, remembers it and closes the menu", () => {
-    app();
-    fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Dark" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem(THEME_KEY)).toBe("light");
+    fireEvent.click(bar().getByRole("button", { name: "Theme: Light" }));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");
-    expect(screen.queryByRole("menu", { name: "Theme" })).toBeNull();
-    const btn = bar().getByRole("button", { name: "Theme: Dark" });
-    expect(btn).toHaveFocus();
-    fireEvent.click(btn);
-    expect(checked(screen.getByRole("menu", { name: "Theme" })).map((r) => r.textContent)).toEqual(["Dark"]);
+    fireEvent.click(bar().getByRole("button", { name: "Theme: Dark" }));
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(localStorage.getItem(THEME_KEY)).toBe("system");
+    expect(bar().getByRole("button", { name: "Theme: Match system" })).toBeInTheDocument();
   });
 
-  it("Escape closes the menu and returns focus to the button", () => {
+  it("keeps focus on the button, so the keyboard can press again", () => {
     app();
     const btn = bar().getByRole("button", { name: "Theme: Match system" });
+    btn.focus();
     fireEvent.click(btn);
-    const menu = screen.getByRole("menu", { name: "Theme" });
-    expect(menu.contains(document.activeElement)).toBe(true);
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-    expect(screen.queryByRole("menu", { name: "Theme" })).toBeNull();
-    expect(btn).toHaveFocus();
-  });
-
-  it("ArrowDown, ArrowUp, Home and End move focus between the rows", () => {
-    app();
-    fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
-    const rows = radios(screen.getByRole("menu", { name: "Theme" }));
-    expect(rows[2]).toHaveFocus();
-    fireEvent.keyDown(rows[2]!, { key: "ArrowDown" });
-    expect(rows[0]).toHaveFocus();
-    fireEvent.keyDown(rows[0]!, { key: "ArrowUp" });
-    expect(rows[2]).toHaveFocus();
-    fireEvent.keyDown(rows[2]!, { key: "Home" });
-    expect(rows[0]).toHaveFocus();
-    fireEvent.keyDown(rows[0]!, { key: "End" });
-    expect(rows[2]).toHaveFocus();
-  });
-
-  it("a click outside closes the menu", () => {
-    app();
-    fireEvent.click(bar().getByRole("button", { name: "Theme: Match system" }));
-    expect(screen.getByRole("menu", { name: "Theme" })).toBeInTheDocument();
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole("menu", { name: "Theme" })).toBeNull();
+    expect(bar().getByRole("button", { name: "Theme: Light" })).toHaveFocus();
   });
 
   it("is in Chinese, with no English left", () => {
     app("zh");
     const btn = bar().getByRole("button", { name: "主题：跟随系统" });
-    fireEvent.click(btn);
-    const menu = screen.getByRole("menu", { name: "主题" });
-    expect(radios(menu).map((r) => r.textContent)).toEqual(["浅色", "深色", "跟随系统"]);
+    expect(btn).toHaveAttribute("title", "主题：跟随系统。点按切换为浅色。");
     expect(strayEnglish(words(btn))).toEqual([]);
-    expect(strayEnglish(words(menu))).toEqual([]);
+    fireEvent.click(btn);
+    expect(strayEnglish(words(bar().getByRole("button", { name: "主题：浅色" })))).toEqual([]);
   });
 });
 

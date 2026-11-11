@@ -2,6 +2,7 @@
 // Built like TutorialsDialog and DesignsDialog; works in read-only mode.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { boardLanguage } from "../export/pinSetupModel";
 import type { pinSetup } from "../export/pinSetup";
@@ -55,7 +56,7 @@ export function PinSetupDialog(p: Props) {
         }
       }}
     >
-      <h2 id="pin-setup-title">{t.title}</h2>
+      <DialogHead id="pin-setup-title" title={t.title} closeLabel={t.close} onClose={close} />
       {!board ? (
         <p>{t.noBoard}</p>
       ) : (
@@ -97,9 +98,6 @@ export function PinSetupDialog(p: Props) {
             </button>
           </>
         )}
-        <button type="button" className="icon-btn" onClick={close}>
-          {t.close}
-        </button>
         <span className="pin-setup-status" role="status">
           {status === "copied" ? t.copied : status === "failed" ? t.copyFailed : ""}
         </span>

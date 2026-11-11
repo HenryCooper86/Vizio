@@ -488,7 +488,21 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   box-shadow: var(--shadow-surface);
 }
 .designs-dialog::backdrop { background: var(--scrim); }
-.designs-dialog h2 { margin: 0 0 10px; font-size: 1.1rem; font-weight: 600; }
+.designs-dialog h2 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+/* The title and the close button stay put while the content scrolls under
+   them, and so do a dialog's own actions at its foot: neither end of a long
+   list has to be reached to act. The negative margins cover the padding. */
+.dialog-head {
+  position: sticky; top: -18px; z-index: 1; margin: -18px -18px 10px; padding: 12px 10px 10px 18px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--panel); border-bottom: 1px solid var(--line);
+}
+.dialog-close { border-color: transparent; padding: 0 6px; }
+.designs-dialog > .dialog-actions {
+  position: sticky; bottom: -18px; margin: 14px -18px -18px; padding: 10px 18px 12px;
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+.designs-dialog > .dialog-actions:empty { display: none; }
 .design-list { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 2px; }
 .design-list li {
   display: flex; align-items: center; gap: 8px; justify-content: space-between; flex-wrap: wrap;
@@ -687,7 +701,14 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .part-glow, .part-icon-spin, .part-icon-sway, .part-icon-blink, .part-icon-breathe { animation: none !important; }
 }
 
-.flow-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+/* A tool that is on (Show flow, Console, Assistant) is tinted, not filled: the
+   bar's one solid colour would otherwise be whichever toggle happens to be on. */
+.topbar-group .icon-btn[aria-pressed="true"],
+.topbar-group .icon-btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent-soft); color: var(--accent); }
+/* Hairlines sort the right-hand tools into what they are: files, panels, the app's own settings, and Export. */
+.topbar-sep { flex: none; width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
+/* Export is what the work is for: the one button in the bar with an outline. */
+.topbar-actions .export-menu:last-child > .icon-btn { border: 1px solid var(--line-strong); color: var(--text); margin-left: 4px; padding: 0 10px; }
 /* Below 1040 px the labelled button would wrap the desktop bar: icon only, like Fit. */
 @media (max-width: 1039px) {
   .flow-btn span { display: none; }
@@ -695,7 +716,6 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 /* The Console button keeps the bar one row: labelled only from 1200 px, icon-only below.
    On a shared link between 760 and 799 px the read-only note would lose its last words
    to the button, so the button gives way there (ruling R103); More carries it under 760 px. */
-.console-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 1199px) {
   .console-btn span { display: none; }
 }
@@ -708,9 +728,6 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .theme-list button { display: flex; align-items: center; gap: 8px; }
 .menu-group { display: flex; flex-direction: column; margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 .menu-heading { padding: 4px 10px 2px; font-size: 12px; color: var(--muted); }
-.lang-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-/* The one boxed group left in the bar: a two-way switch reads as one control. */
-.topbar-group.lang-switch { padding: 1px; border: 1px solid var(--line); border-radius: calc(var(--r-control) + 2px); }
 
 /* Tutorials list (Help) */
 .tutorial-list li { padding: 0; }

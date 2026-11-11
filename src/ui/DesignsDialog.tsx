@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import { errorText } from "../i18n/errors";
@@ -184,7 +185,7 @@ export function DesignsDialog(p: Props) {
       aria-labelledby="designs-title"
       onClose={p.onClose}
     >
-      <h2 id="designs-title">{t.title}</h2>
+      <DialogHead id="designs-title" title={t.title} closeLabel={t.close} onClose={close} />
       {error && (
         <p role="alert" className="dialog-error">
           {errorText(lang, error.code, error.params, error.text)}
@@ -321,9 +322,6 @@ export function DesignsDialog(p: Props) {
             }}
           />
         </label>
-        <button type="button" className="icon-btn" onClick={close}>
-          {t.close}
-        </button>
       </div>
     </dialog>
   );

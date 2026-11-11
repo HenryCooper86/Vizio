@@ -48,6 +48,8 @@ export interface UiMessages {
     /** The theme menu's name, its button's label for the current choice, and its three rows. */
     theme: string;
     themeButton(choice: string): string;
+    /** The theme button's tooltip: the current choice, and what the next press gives. */
+    themeTitle(choice: string, next: string): string;
     themeChoices: Record<"light" | "dark" | "system", string>;
     /** Save status: the short visible word, the words only screen readers hear after it, and the whole. */
     saved: string;
@@ -329,6 +331,7 @@ const en: UiMessages = {
     more: "More",
     theme: "Theme",
     themeButton: (c) => `Theme: ${c}`,
+    themeTitle: (c, next) => `Theme: ${c}. Press for ${next}.`,
     themeChoices: { light: "Light", dark: "Dark", system: "Match system" },
     saved: "Saved",
     savedSr: " on this device",
@@ -599,6 +602,7 @@ const zh: UiMessages = {
     more: "更多",
     theme: "主题",
     themeButton: (c) => `主题：${c}`,
+    themeTitle: (c, next) => `主题：${c}。点按切换为${next}。`,
     themeChoices: { light: "浅色", dark: "深色", system: "跟随系统" },
     saved: "已保存",
     savedSr: "到这台设备",

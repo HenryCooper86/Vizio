@@ -1,13 +1,11 @@
 // The theme choice: Light, Dark or Match system. On a desktop it is an
 // icon-only button in the top bar (the icon shows the current choice) that
-// opens a three-row menu; on a phone More renders the same rows inline.
+// moves to the next choice at each press; on a phone More lists the three.
 
 import { Check, Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
 import { useUi } from "../i18n/LangProvider";
 import type { ThemeChoice } from "./theme";
 import { useTheme } from "./ThemeProvider";
-import { useMenuKeys } from "./useMenuKeys";
 
 const CHOICES: ThemeChoice[] = ["light", "dark", "system"];
 const ICON = { light: Sun, dark: Moon, system: Monitor } as const;
@@ -43,61 +41,32 @@ export function ThemeRows({ onPick }: { onPick?(c: ThemeChoice): void }) {
   );
 }
 
-/** The top-bar button and its menu (desktop). */
+/**
+ * The top-bar button (desktop): one press moves to the next choice, Light,
+ * then Dark, then Match system. Its icon shows the current choice; its name
+ * says it, and its tooltip also says what the next press gives. No menu:
+ * three choices are three presses at most, and the page shows each at once.
+ */
 export function ThemeMenu() {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const root = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const { choice } = useTheme();
+  const { choice, setChoice } = useTheme();
   const t = useUi().topBar;
   const label = t.themeButton(t.themeChoices[choice]);
+  const next = CHOICES[(CHOICES.indexOf(choice) + 1) % CHOICES.length];
   const Icon = ICON[choice];
-
-  useEffect(() => {
-    if (!open) return;
-    const rows = root.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]');
-    ([...(rows ?? [])].find((r) => r.getAttribute("aria-checked") === "true") ?? rows?.[0])?.focus();
-    const onDown = (e: PointerEvent) => {
-      if (!root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
-  }, [open]);
-
-  const close = (refocus = true) => {
-    setOpen(false);
-    if (refocus) button.current?.focus();
-  };
-
-  const onKeyDown = useMenuKeys(root, '[role="menuitemradio"]', close, open);
   return (
-    <div className="export-menu theme-menu" ref={root} onKeyDown={onKeyDown}>
+    <>
       <button
-        ref={button}
         type="button"
         className="icon-btn"
         aria-label={label}
-        title={label}
+        title={t.themeTitle(t.themeChoices[choice], t.themeChoices[next])}
         data-theme-btn=""
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? menuId : undefined}
-        onClick={() => setOpen(!open)}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown" && !open) {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
+        data-theme-next={next}
+        onClick={() => setChoice(next)}
       >
         <Icon aria-hidden size={16} />
       </button>
-      {open && (
-        <div id={menuId} role="menu" aria-label={t.theme} className="export-list theme-list">
-          <ThemeRows onPick={() => close()} />
-        </div>
-      )}
-    </div>
+      <span className="sr-only" aria-live="polite">{label}</span>
+    </>
   );
 }

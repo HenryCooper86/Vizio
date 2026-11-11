@@ -64,7 +64,7 @@ describe("warnings in Chinese in the app", () => {
     );
     await userEvent.click(screen.getByRole("button", { name: "1 项待完成" }));
     expect(screen.getByRole("region", { name: "警告" })).toHaveTextContent(WHAT);
-    const group = screen.getByRole("group", { name: "Language / 语言" });
+    const group = screen.getByRole("banner"); // the one language button is named for the language it switches to
     await userEvent.click(within(group).getByRole("button", { name: "EN" }));
     expect(screen.getByRole("region", { name: "Warnings" })).toHaveTextContent(`${SENSOR} still needs: GND.`);
     await userEvent.click(within(group).getByRole("button", { name: "中文" }));

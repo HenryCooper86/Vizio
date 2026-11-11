@@ -552,13 +552,12 @@ const LIGHT_CANVAS = "rgb(232, 235, 238)"; // #e8ebee
 const canvasBg = (page: Page) => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor);
 const htmlTheme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 
+/** Press the theme button until it shows `name`: each press moves to the next of the three choices. */
 async function chooseTheme(page: Page, name: string) {
-  await page.locator("[data-theme-btn]").click();
-  const menu = page.getByRole("menu", { name: "Theme" });
-  await expect(menu.getByRole("menuitemradio")).toHaveCount(3);
-  await expect(menu.locator('[aria-checked="true"]')).toHaveCount(1);
-  await menu.getByRole("menuitemradio", { name }).click();
-  await expect(menu).toHaveCount(0);
+  const btn = page.locator("[data-theme-btn]");
+  for (let i = 0; i < 3 && (await btn.getAttribute("aria-label")) !== `Theme: ${name}`; i++) await btn.click();
+  await expect(btn).toHaveAttribute("aria-label", `Theme: ${name}`);
+  await expect(page.getByRole("menu", { name: "Theme" })).toHaveCount(0);
 }
 
 test.describe("with the system in dark mode", () => {
@@ -753,4 +752,23 @@ test("the Assistant sits beside the workspace: the console's region and the Assi
   expect(dia!.x + dia!.width).toBeLessThanOrEqual(a!.x + 0.5);
   expect(d!.width).toBeLessThan(wide!.width);
   await expect(page.locator("[data-part]").first()).toBeVisible();
+});
+
+test("a dialog's close button stays in view while its list scrolls, and a click outside closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 }); // short: the Designs list has to scroll
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await page.getByRole("button", { name: "Designs" }).click();
+  const dlg = page.getByRole("dialog", { name: "Designs" });
+  await dlg.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const close = dlg.getByRole("button", { name: "Close" });
+  await expect(close).toHaveCount(1);
+  await expect(close).toBeInViewport();
+  await expect(dlg.getByRole("button", { name: "New design" })).toBeInViewport();
+  await close.click();
+  await expect(dlg).toHaveCount(0);
+  await page.getByRole("button", { name: "Designs" }).click();
+  await expect(dlg).toBeVisible();
+  await page.mouse.click(20, 300); // the dimmed page beside the dialog
+  await expect(dlg).toHaveCount(0);
 });
