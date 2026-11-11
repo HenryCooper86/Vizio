@@ -1,6 +1,6 @@
-// Vizio's own part glyphs: each board and a few parts drawn as what they look
-// like from above, so ten boards are told apart by their outline rather than
-// by a borrowed symbol. Same rules as the Lucide shapes beside them
+// Vizio's own part glyphs: the boards, cameras, supplies, adapters and a few
+// other parts drawn as what they look like on the bench, so ten boards (or
+// nine cameras) are told apart by their outline rather than by a borrowed symbol. Same rules as the Lucide shapes beside them
 // (partIcons.ts): a 24×24 grid, a 2 px round stroke, no fill, and few enough
 // strokes to read at 14 px. A dot is a zero-length line ("h.01").
 
@@ -44,4 +44,50 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],
   // A4988 stepper driver: the step pulses it turns into motion.
   "part-stepper-driver": [p("M3 16h4V8h4v8h4V8h4v8h2")],
+  // LD19 LiDAR: the puck from above, its turret and one beam (the glyph spins when the part is ready).
+  "part-lidar": [circle(12, 12, 9), circle(12, 12, 3), p("M12 3v6")],
+  // L298N: the board under its tall heatsink.
+  "part-hbridge": [rect(3, 11, 18, 9, 2), rect(8, 3, 8, 8, 1), p("M12 3v8"), p("M7 16h.01M17 16h.01")],
+
+  // Cameras: each a lens on its own shape of board, most with the flat cable they plug in by.
+  // Raspberry Pi Camera Module 3: the square board with its two top mounting holes.
+  "cam-pi": [rect(5, 3, 14, 14, 1.5), circle(12, 10.5, 3), p("M8.5 6h.01M15.5 6h.01"), p("M9 17v4h6v-4")],
+  // RDK X5 camera: a wide board, a big lens.
+  "cam-rdk-x5": [rect(2, 5, 20, 12, 1.5), circle(12, 11, 3.5), p("M12 11h.01"), p("M9 17v4h6v-4")],
+  // RDK X3 camera, 4 MP: a small board and a plain lens.
+  "cam-rdk-x3-400": [rect(4, 4, 16, 12, 1.5), circle(12, 10, 3), p("M9.5 16v5h5v-5")],
+  // RDK X3 camera, 8 MP: the same board, a lens with an iris.
+  "cam-rdk-x3-800": [rect(4, 4, 16, 12, 1.5), circle(12, 10, 4), circle(12, 10, 1.2), p("M9.5 16v5h5v-5")],
+  // RDK stereo camera: two lenses on one bar.
+  "cam-stereo": [rect(2, 5, 20, 11, 2), circle(7.5, 10.5, 2.5), circle(16.5, 10.5, 2.5), p("M10 16v5h4v-5")],
+  // RDK S100 MIPI camera: a camera body with its lens barrel, seen from the side.
+  "cam-s100-mipi": [rect(2, 6, 13, 12, 2), p("M15 9h4l3-2v10l-3-2h-4"), p("M6 10h.01")],
+  // RDK S100 GMSL camera: a sealed cube on its coax lead.
+  "cam-gmsl": [rect(5, 2, 14, 13, 2), circle(12, 8.5, 3), p("M12 15v2a4 4 0 0 0 4 4h5")],
+  // Yahboom IMX219: a camera board on its bracket.
+  "cam-imx219": [rect(4, 3, 16, 12, 1.5), circle(12, 9, 3), p("M8 15l-2.5 6M16 15l2.5 6")],
+  // RealSense D457: the long bar with its row of apertures.
+  "cam-realsense": [rect(1.5, 7.5, 21, 9, 4.5), p("M6 12h.01M10 12h.01M14 12h.01M18 12h.01")],
+
+  // Power: what you would pick up off the bench.
+  // 4×AA holder: four cells side by side.
+  "power-aa-4": [rect(2, 5, 20, 14, 2), p("M7 5v14M12 5v14M17 5v14")],
+  // 6×AA holder: two rows of three.
+  "power-aa-6": [rect(2, 5, 20, 14, 2), p("M8.7 5v14M15.3 5v14"), p("M2 12h20")],
+  // 2S LiPo: the flat pack, its label band and two leads.
+  "power-lipo": [rect(2, 7, 16, 10, 1.5), p("M6.5 7v10"), p("M18 10h4M18 14h4")],
+  // LM2596 buck converter: the board with its inductor and trimmer.
+  "power-buck": [rect(2, 6, 20, 12, 2), circle(8.5, 12, 3), rect(15, 9.5, 3.5, 5, 0.5)],
+  // RDK X5 power adapter: the wall plug and its lead with a USB-C end.
+  "power-usb-adapter": [rect(3, 4, 10, 11, 2), p("M6 4V1.5M10 4V1.5"), p("M8 15v2a3 3 0 0 0 3 3h5"), rect(16, 18, 5.5, 4, 1)],
+  // 12 V supply: the brick and its barrel plug.
+  "power-brick": [rect(2, 7, 13, 10, 2), p("M5 10.5h.01"), p("M15 12h3"), rect(18, 10, 4, 4, 1)],
+  // RDK X5 PoE module: a small board, its header and transformer.
+  "power-poe": [rect(3, 5, 18, 14, 1.5), p("M7 8.5h.01M10.3 8.5h.01M13.7 8.5h.01M17 8.5h.01"), rect(7.5, 12, 9, 4, 0.5)],
+
+  // Adapters.
+  // Bus servo adapter: USB at one end, two servo sockets at the other.
+  "adapter-bus-servo": [rect(4, 6, 16, 14, 1.5), p("M10 6V2.5h4V6"), rect(7, 12.5, 3.5, 4, 0.5), rect(13.5, 12.5, 3.5, 4, 0.5)],
+  // RDK S100 camera board: the row of round GMSL sockets over its board-to-board connector.
+  "adapter-s100-camera": [rect(2, 5, 20, 14, 2), circle(7, 10.5, 1.8), circle(12, 10.5, 1.8), circle(17, 10.5, 1.8), p("M7 15.5h10")],
 };

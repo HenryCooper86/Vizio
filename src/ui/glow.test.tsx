@@ -41,7 +41,9 @@ describe("glowColor", () => {
     const ids = new Set(CATALOG.map((p) => p.id));
     for (const p of CATALOG) expect(glowColor(p.id)).toMatch(/^#[0-9A-F]{6}$/i);
     expect(glowColor("hc-sr04")).not.toBe(KIND_LOOK.Sensors.color);
-    expect(glowColor("l298n")).toBe(KIND_LOOK.Drivers.color);
+    expect(glowColor("l298n")).toBe(LIGHT.glow.lime);
+    expect(glowColor("tt-gear-motor")).toBe(KIND_LOOK.Motors.color);
+    expect(glowColor("sg90")).toBe(KIND_LOOK.Motors.color);
     expect(glowColor("arduino-uno-r3")).toBe(KIND_LOOK.Boards.color);
     expect(glowColor("no-such-part")).toBe(KIND_LOOK.Helpers.color);
     expect(ids.has("hc-sr04")).toBe(true);
@@ -64,6 +66,27 @@ describe("glowColor", () => {
     }
     expect(glowColor("hc-sr04", DARK)).toBe(DARK.glow.sky);
     expect(glowColor("hc-sr04")).toBe(LIGHT.glow.sky);
+  });
+});
+
+describe("a ready part never looks wrong", () => {
+  it("no catalog part glows in the red-to-orange range of the danger and warning colours, in either theme", () => {
+    // Hue in degrees; greys (boards) have no hue to mistake.
+    const hue = (hex: string): number | null => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+      if (d < 0.2) return null;
+      const h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return (h * 60 + 360) % 360;
+    };
+    // The warning orange is at 28°, the danger red near 3°: keep clear of 340°..40°.
+    expect(hue(LIGHT.warning)).toBeLessThan(40);
+    for (const palette of [LIGHT, DARK])
+      for (const p of CATALOG) {
+        const h = hue(glowColor(p.id, palette));
+        if (h === null) continue;
+        expect(h > 40 && h < 340, `${p.id} glows at ${Math.round(h)}°`).toBe(true);
+      }
   });
 });
 

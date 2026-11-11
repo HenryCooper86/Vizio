@@ -156,7 +156,7 @@ describe("rendering", () => {
     const icon = driver.querySelector("[data-part-icon]")!;
     expect(icon).not.toBeNull();
     expect(icon.getAttribute("stroke")).toBe(KIND_LOOK.Drivers.color);
-    expect(icon.querySelectorAll("path, rect, circle").length).toBe(ICON_NODES["circuit-board"].length);
+    expect(icon.querySelectorAll("path, rect, circle").length).toBe(ICON_NODES["part-hbridge"].length);
     expect(driver.querySelector("[data-icon-tile]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.tint);
     expect(driver.querySelector("[data-kind-edge]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.color);
   });

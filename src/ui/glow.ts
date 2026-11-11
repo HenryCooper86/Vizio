@@ -1,5 +1,5 @@
 // The colour a ready part glows in: one hue per part where the part has a
-// look of its own (a LiDAR, a camera, a servo), the kind's colour otherwise.
+// look of its own (a LiDAR, a camera, a supply), the kind's colour otherwise.
 // The hue's hex comes from the theme's palette, deep on the light canvas and
 // bright on the dark one, so a band reads in both (ruling R102, tuned after
 // the first deploy). Screen only; exports never glow.
@@ -22,11 +22,6 @@ const BY_PART: Readonly<Record<string, GlowHue>> = {
   "realsense-d457": "pink",
   "ssd1306-oled-i2c": "ice",
   "hc05-bluetooth": "bluetooth",
-  sg90: "orange",
-  mg996r: "orange",
-  sts3215: "orange",
-  "tt-gear-motor": "ember",
-  "nema17-stepper": "ember",
   "aa-pack-4": "green",
   "aa-pack-6": "green",
   "lipo-2s": "green",
@@ -36,8 +31,17 @@ const BY_PART: Readonly<Record<string, GlowHue>> = {
   "rdk-x5-poe-module": "green",
 };
 
+// A ready part must never look wrong, so no glow is a red or an orange (the
+// app's danger and warning colours). The Drivers' kind colour is a crimson,
+// right for their icon and edge but not for a glow: every driver glows lime.
+// Motors and servos take their kind's blue.
+const BY_KIND: Readonly<Partial<Record<Category, GlowHue>>> = { Drivers: "lime" };
+
 /** The hue a part type glows in, or null for a part that takes its kind's colour. */
-export const glowHue = (type: string): GlowHue | null => BY_PART[type] ?? null;
+export const glowHue = (type: string): GlowHue | null => {
+  const category = getPart(type)?.category;
+  return BY_PART[type] ?? (category ? BY_KIND[category] : undefined) ?? null;
+};
 
 /** The glow colour of a part type in a theme; an unknown type gets the Helpers colour. */
 export function glowColor(type: string, palette: Palette = LIGHT): string {

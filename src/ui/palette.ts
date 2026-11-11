@@ -38,7 +38,7 @@ export type Palette = {
   glow: Record<GlowHue, string>;
 };
 
-export type GlowHue = "teal" | "sky" | "violet" | "amber" | "pink" | "ice" | "bluetooth" | "orange" | "ember" | "green";
+export type GlowHue = "teal" | "sky" | "violet" | "amber" | "pink" | "ice" | "bluetooth" | "lime" | "green";
 
 /** Freezes a palette and everything in it: screen code can never change the colours an export draws with. */
 function deepFreeze<T extends object>(o: T): T {
@@ -84,12 +84,11 @@ export const LIGHT = deepFreeze<Palette>({
     teal: "#0D9488",
     sky: "#0284C7",
     violet: "#7C3AED",
-    amber: "#A16207",
+    amber: "#7D6A00",
     pink: "#DB2777",
     ice: "#475569",
     bluetooth: "#2563EB",
-    orange: "#B45309",
-    ember: "#C2410C",
+    lime: "#4D7C0F",
     green: "#15803D",
   },
 });
@@ -132,12 +131,11 @@ export const DARK = deepFreeze<Palette>({
     teal: "#14B8A6",
     sky: "#38BDF8",
     violet: "#A78BFA",
-    amber: "#F59E0B",
+    amber: "#FACC15",
     pink: "#F472B6",
     ice: "#BAE6FD",
     bluetooth: "#3B82F6",
-    orange: "#FB923C",
-    ember: "#EF4444",
+    lime: "#A3E635",
     green: "#22C55E",
   },
 });
