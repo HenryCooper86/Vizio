@@ -8,9 +8,8 @@
 // fixed level held on the net it is joined to.
 
 import type { DeviceFactory, Drive, Level, SceneKnob } from "../types";
+import { valueOf } from "./drive";
 
-const valueOf = (d: Drive): number | null =>
-  d.kind === "level" ? d.level : d.kind === "pwm" ? Math.min(1, Math.max(0, d.duty)) : null;
 
 export const relay: DeviceFactory = (ctx) => {
   let input: number | null = null;

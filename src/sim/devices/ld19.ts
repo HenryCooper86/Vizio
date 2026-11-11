@@ -50,7 +50,7 @@ export const ld19: DeviceFactory = (ctx) => {
       txPin: "tx",
       records(count) {
         const out: UartRecord[] = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < Math.min(count, 4096); i++) {
           const angle = cursor;
           cursor = (cursor + 1) % 360;
           const distanceMm = Math.max(0, Math.round(wallDistanceMm(angle) + noise(DIST_NOISE_MM)));

@@ -173,3 +173,53 @@ describe("no JavaScript evaluation", () => {
     expect(() => i.run("import toString")).toThrow("no module named 'toString'");
   });
 });
+
+describe("2026-11-11 audit: arithmetic and comparisons as Python has them", () => {
+  it.each([
+    ["1 // 0.1", "9.0"],
+    ["1 % 0.1", "0.09999999999999995"],
+    ["-7.5 // 2", "-4.0"],
+    ["-7.5 % 2", "0.5"],
+    ["7.5 % -2", "-0.5"],
+    ["-7 % 3", "2"],
+    ["7 // -2", "-4"],
+    ["1e300 * 1e300 <= 1e300 * 1e300", "True"],
+    ["1e300 * 1e300 > 1.0", "True"],
+    ["float('inf') > 1e308", "True"],
+    ["float('-inf') < 0", "True"],
+    ["float('nan') == float('nan')", "False"],
+    ["float(' 2.5 ')", "2.5"],
+    ["float('1e3')", "1000.0"],
+    ["(1,) == [1]", "False"],
+    ["(1, 2) == (1, 2)", "True"],
+    ["[1, 2] == [1, 2]", "True"],
+  ])("%s prints %s", (src, want) => {
+    expect(out(src)).toEqual([want]);
+  });
+
+  it("float() refuses what Python refuses", () => {
+    expect(() => out("float('0x10')")).toThrow(PyError);
+    expect(() => out("float('')")).toThrow(PyError);
+    expect(() => out("float('Infinityx')")).toThrow(PyError);
+  });
+
+  it("keeps what a line printed before it raised", () => {
+    const { interp } = make();
+    expect(() => interp.run("[print('hi'), nope]")).toThrow(PyError);
+    expect(interp.printed).toEqual(["hi"]);
+  });
+
+  it("import a.b binds the package, and from a import b finds the module", () => {
+    const sub = module("pkg.sub", { answer: int(42) });
+    const a = new Interp({ "pkg.sub": sub });
+    a.run("import pkg.sub");
+    expect(a.run("pkg.sub.answer")).toEqual(["42"]);
+    const b = new Interp({ "pkg.sub": sub });
+    b.run("from pkg import sub");
+    expect(b.run("sub.answer")).toEqual(["42"]);
+    const c = new Interp({ "pkg.sub": sub });
+    c.run("import pkg.sub as s");
+    expect(c.run("s.answer")).toEqual(["42"]);
+    expect(() => new Interp({ "pkg.sub": sub }).run("from pkg import other")).toThrow(PyError);
+  });
+});

@@ -24,6 +24,9 @@ export function boardsIn(design: Design): PlacedPart[] {
 
 // `blocks` (from ../checks/ready): the warnings that keep a part from being ready.
 
+/** The longest one `tick` advances the clock: a day. */
+const MAX_TICK_MS = 86_400_000;
+
 export function simModel(design: Design, warnings: Warning[], boardId: string): SimBoard {
   const board = design.parts.find((p) => p.id === boardId);
   const setup = board ? pinSetupModel(design, boardId) : null;
@@ -236,6 +239,9 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     devices: listed,
     now: () => t,
     tick(dtMs) {
+      // Time only runs forward: sleep(-5) or a NaN moves nothing, and one call is a day at most.
+      if (!(dtMs > 0)) return;
+      dtMs = Math.min(dtMs, MAX_TICK_MS);
       t += dtMs;
       for (const d of simulated) d.tick(dtMs, t);
     },

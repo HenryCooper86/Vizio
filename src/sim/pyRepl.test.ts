@@ -702,3 +702,18 @@ describe("Chinese", () => {
     expect(strayEnglish(text, ["Vizio", "Pin", "def", "if", "for", "while", "print", "True", "False", "None", "Python", "distance_cm", "a", "py", "A", "B"])).toEqual([]);
   });
 });
+
+describe("2026-11-11 audit: REPL", () => {
+  it("Hobot: input() on an output reads back the level just written", () => {
+    const { shell } = rdkShell();
+    shell.run("GPIO.output(RELAY_MODULE_5V_1CH_IN, GPIO.HIGH)");
+    expect(shell.run("GPIO.input(RELAY_MODULE_5V_1CH_IN)")).toEqual(["1"]);
+    shell.run("GPIO.output(RELAY_MODULE_5V_1CH_IN, GPIO.LOW)");
+    expect(shell.run("GPIO.input(RELAY_MODULE_5V_1CH_IN)")).toEqual(["0"]);
+  });
+
+  it("shows what a line printed before its error", () => {
+    const { shell } = rdkShell();
+    expect(shell.run("[print('hi'), nope]")).toEqual(["hi", "NameError: name 'nope' is not defined"]);
+  });
+});

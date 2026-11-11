@@ -471,3 +471,18 @@ describe("simModel on the RDK X5 vision example (cables, power, the bus servo)",
     expect(usb.every((x) => x.device === null)).toBe(true);
   });
 });
+
+describe("2026-11-11 audit: the board clock", () => {
+  it("only runs forward, and one tick is a day at most", () => {
+    const d = obstacleCar();
+    const m = model(d, boardsIn(d)[0].id);
+    m.tick(250);
+    expect(m.now()).toBe(250);
+    m.tick(-5000);
+    m.tick(NaN);
+    m.tick(0);
+    expect(m.now()).toBe(250);
+    m.tick(1e12);
+    expect(m.now()).toBe(250 + 86_400_000);
+  });
+});

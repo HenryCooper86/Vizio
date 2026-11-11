@@ -29,7 +29,10 @@ const C = { OUT: 0, IN: 1, LOW: 0, HIGH: 1, BOARD: 10, BCM: 11, PUD_OFF: 20, PUD
 
 export function hobotBindings(board: SimBoard): Bindings {
   const pinFor = (n: number): string | null => board.setup.pins.find((p) => p.number === String(n))?.boardPin ?? null;
+  /** What each output channel was last set to: input() on an output reads it back. */
+  const latch = new Map<number, Level>();
   const write = (n: number, level: Level) => {
+    latch.set(n, level);
     const bp = pinFor(n);
     if (bp) board.write(bp, { kind: "level", level });
   };
@@ -72,6 +75,7 @@ export function hobotBindings(board: SimBoard): Bindings {
       if (p !== C.PUD_OFF && p !== C.PUD_UP && p !== C.PUD_DOWN) throw new PyError("ValueError", "Invalid value for pull_up_down - should be either PUD_OFF, PUD_UP or PUD_DOWN");
       list_.forEach((n, i) => {
         dirs.set(n, { dir, pull: dir === C.IN ? (p === C.PUD_UP ? "up" : p === C.PUD_DOWN ? "down" : null) : null });
+        latch.delete(n);
         if (dir === C.OUT && init) write(n, init[i]);
       });
       return NONE;
@@ -94,6 +98,7 @@ export function hobotBindings(board: SimBoard): Bindings {
       const [n] = channels(ch);
       const d = dirs.get(n);
       if (!d) throw new PyError("RuntimeError", "You must setup() the GPIO channel first");
+      if (d.dir === C.OUT) return int(latch.get(n) ?? 0);
       const bp = pinFor(n);
       // nothing wired: the pin sits at whatever its pull gives (up reads high, anything else low)
       return int(bp ? board.read(bp, d.pull) : d.pull === "up" ? 1 : 0);

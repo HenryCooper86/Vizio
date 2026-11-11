@@ -24,7 +24,7 @@ export const ssd1306: DeviceFactory = (ctx) => {
     i2c: {
       address: SSD1306_ADDRESS,
       write() {},
-      read: (count) => new Array<number>(Math.max(0, count)).fill(0),
+      read: (count) => new Array<number>(Math.min(4096, Math.max(0, count | 0))).fill(0),
     },
     showText(text) {
       // A caller passing one string (not the contract, but cheap to accept)

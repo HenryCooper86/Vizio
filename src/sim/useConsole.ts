@@ -322,11 +322,12 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       return;
     }
     // Only the first look says "looking"; a retry keeps the status block as it was, so it doesn't flicker.
-    if (!labRetrying.current) setLabStatus("looking");
+    const retrying = labRetrying.current;
+    if (!retrying) setLabStatus("looking");
     labRetrying.current = false;
     setLabExited(false);
     setLabInfo((i) => (i.version || i.user || i.host || i.companion ? { version: null, user: null, host: null, companion: null } : i));
-    if (!labRetrying.current) setLabError(null);
+    if (!retrying) setLabError(null);
     termBuffer.current = [];
     labSent.current = null;
     let retry: number | undefined;

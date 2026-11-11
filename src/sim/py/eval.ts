@@ -275,14 +275,31 @@ function arith(op: string, l: PyValue, r: PyValue): PyValue {
       return float(a / b);
     case "//":
       if (b === 0) throw new PyError("ZeroDivisionError", ints ? "integer division or modulo by zero" : "float floor division by zero");
-      return ints ? int(Math.floor(a / b)) : float(Math.floor(a / b));
+      return ints ? int(Math.floor(a / b)) : float(floatDivmod(a, b)[0]);
     case "%": {
       if (b === 0) throw new PyError("ZeroDivisionError", ints ? "integer division or modulo by zero" : "float modulo");
-      const m = a - Math.floor(a / b) * b;
-      return ints ? int(m) : float(m);
+      return ints ? int(a - Math.floor(a / b) * b) : float(floatDivmod(a, b)[1]);
     }
   }
   throw new PyError("SyntaxError", "invalid syntax");
+}
+
+/** CPython's float_divmod: the remainder first (exact), then the quotient from it, so 1 // 0.1 is 9.0. */
+function floatDivmod(a: number, b: number): [number, number] {
+  let mod = a % b;
+  let div = (a - mod) / b;
+  if (mod !== 0) {
+    if (b < 0 !== mod < 0) {
+      mod += b;
+      div -= 1;
+    }
+  } else mod = b < 0 ? -0 : 0;
+  let floor: number;
+  if (div !== 0) {
+    floor = Math.floor(div);
+    if (div - floor > 0.5) floor += 1;
+  } else floor = a / b < 0 ? -0 : 0;
+  return [floor, mod];
 }
 
 function equal(l: PyValue, r: PyValue): boolean {
@@ -294,6 +311,7 @@ function equal(l: PyValue, r: PyValue): boolean {
     case "bytes":
     case "list": {
       const rv = (r as typeof l).v as unknown[];
+      if (l.k === "list" && !!l.tuple !== !!(r as typeof l).tuple) return false; // (1,) != [1]
       return l.v.length === rv.length && (l.v as unknown[]).every((x, i) => (l.k === "bytes" ? x === rv[i] : equal(x as PyValue, rv[i] as PyValue)));
     }
     case "obj": return l.o === (r as typeof l).o;
@@ -305,8 +323,11 @@ function compare(op: string, l: PyValue, r: PyValue): boolean {
   if (op === "==") return equal(l, r);
   if (op === "!=") return !equal(l, r);
   let c: number;
-  if (isNum(l) && isNum(r)) c = numOf(l) - numOf(r);
-  else if (l.k === "str" && r.k === "str") c = l.v < r.v ? -1 : l.v > r.v ? 1 : 0;
+  if (isNum(l) && isNum(r)) {
+    // Compared directly: a difference is NaN between two infinities.
+    const a = numOf(l), b = numOf(r);
+    return op === "<" ? a < b : op === ">" ? a > b : op === "<=" ? a <= b : a >= b;
+  } else if (l.k === "str" && r.k === "str") c = l.v < r.v ? -1 : l.v > r.v ? 1 : 0;
   else throw new PyError("TypeError", `'${op}' not supported between instances of '${typeOf(l)}' and '${typeOf(r)}'`);
   return op === "<" ? c < 0 : op === ">" ? c > 0 : op === "<=" ? c <= 0 : c >= 0;
 }
@@ -337,11 +358,12 @@ export class Interp {
   run(line: string): string[] {
     this.out = [];
     const stmt = parseLine(line);
-    try {
-      if (stmt) this.exec(stmt);
-    } finally {
-      // keep this.out for the caller
-    }
+    if (stmt) this.exec(stmt);
+    return this.out;
+  }
+
+  /** What the last line printed, also when it then raised. */
+  get printed(): string[] {
     return this.out;
   }
 
@@ -401,9 +423,12 @@ export class Interp {
       const [x] = parseArgs("float", args, {}, ["x"]);
       if (x === undefined) return float(0);
       if (x.k === "str") {
-        const n = Number(x.v.trim());
-        if (x.v.trim() === "" || Number.isNaN(n)) throw new PyError("ValueError", `could not convert string to float: ${reprStr(x.v)}`);
-        return float(n);
+        // Python's own forms only: Number() would take "0x10" and refuse "inf".
+        const t = x.v.trim().replace(/_(?=\d)/g, "");
+        const special = /^([+-]?)(inf|infinity|nan)$/i.exec(t);
+        if (special) return float(special[2].toLowerCase() === "nan" ? NaN : special[1] === "-" ? -Infinity : Infinity);
+        if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t)) throw new PyError("ValueError", `could not convert string to float: ${reprStr(x.v)}`);
+        return float(Number(t));
       }
       return float(asNum(x, "float"));
     });
@@ -447,11 +472,19 @@ export class Interp {
         for (const m of s.mods) {
           const mod = Object.hasOwn(this.modules, m.name) ? this.modules[m.name] : undefined;
           if (!mod) throw new PyError("ImportError", `no module named '${m.name}'`);
-          this.globals.set(m.as ?? m.name.split(".")[0], mod);
+          // `import Hobot.GPIO` binds the package, with the module as its member.
+          const [pkg, ...rest] = m.name.split(".");
+          this.globals.set(m.as ?? pkg, m.as || !rest.length ? mod : module(pkg, { [rest.join(".")]: mod }));
         }
         return;
       case "from": {
-        const mod = Object.hasOwn(this.modules, s.mod) ? this.modules[s.mod] : undefined;
+        let mod = Object.hasOwn(this.modules, s.mod) ? this.modules[s.mod] : undefined;
+        if (!mod && s.names !== "*") {
+          // `from Hobot import GPIO`: the package of the modules named "Hobot.<name>".
+          const members: Record<string, PyValue> = {};
+          for (const n of s.names) if (Object.hasOwn(this.modules, `${s.mod}.${n.name}`)) members[n.name] = this.modules[`${s.mod}.${n.name}`];
+          if (Object.keys(members).length) mod = module(s.mod, members);
+        }
         if (!mod || mod.k !== "obj") throw new PyError("ImportError", `no module named '${s.mod}'`);
         const names = s.names === "*" ? (mod.o.attrs?.() ?? []).map((n) => ({ name: n, as: undefined })) : s.names;
         for (const n of names) {

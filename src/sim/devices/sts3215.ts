@@ -252,9 +252,10 @@ export const sts3215: DeviceFactory = (ctx) => {
         const dist = target - pos;
         const d = Math.abs(dist);
         if (d < 0.5) {
+          // There: the target doesn't move within a tick, so the rest of it changes nothing.
           pos = target;
           speed = 0;
-          continue;
+          break;
         }
         const dir = Math.sign(dist);
         let mag = vmax;

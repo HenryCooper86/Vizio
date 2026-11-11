@@ -117,8 +117,7 @@ class Parser {
         this.finish();
         return { k: "pass" };
       }
-      if (KEYWORDS.has(first.v) && !["not", "lambda"].includes(first.v)) throw new PyRefusal();
-      if (first.v === "not" || first.v === "lambda") throw new PyRefusal();
+      if (KEYWORDS.has(first.v) || first.v === "not" || first.v === "lambda") throw new PyRefusal();
     }
     const exprs = this.exprList();
     if (this.eatOp("=")) {

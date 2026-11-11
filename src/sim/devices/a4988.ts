@@ -26,6 +26,7 @@
 // stepper; nema17.ts cites it).
 
 import type { Device, DeviceFactory, Drive, SceneKnob } from "../types";
+import { valueOf } from "./drive";
 import { NEMA17_STEP_DEG } from "./nema17";
 
 const DEFAULTS: Record<string, number> = { en: 0, ms1: 0, ms2: 0, ms3: 0, rst: 1, slp: 1, step: 0, dir: 0 };
@@ -36,8 +37,6 @@ function microsteps(ms1: boolean, ms2: boolean, ms3: boolean): number {
   return ms1 && ms2 ? 16 : 1;
 }
 
-const valueOf = (d: Drive): number | null =>
-  d.kind === "level" ? d.level : d.kind === "pwm" ? Math.min(1, Math.max(0, d.duty)) : null;
 
 export const a4988: DeviceFactory = (ctx): Device => {
   const written = new Map<string, number>();

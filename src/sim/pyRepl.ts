@@ -82,8 +82,10 @@ export function pythonRepl(board: SimBoard, design: Design, lang: Lang): Shell |
       return [...interp.run(line)];
     } catch (e) {
       if (e instanceof PyRefusal) return [m.refusal(understood)];
-      if (e instanceof PyError) return [e.message ? `${e.pyType}: ${e.message}` : e.pyType];
-      return [`RuntimeError: ${e instanceof Error ? e.message : String(e)}`];
+      // What the line printed before it raised still shows, as in Python.
+      const printed = [...interp.printed];
+      if (e instanceof PyError) return [...printed, e.message ? `${e.pyType}: ${e.message}` : e.pyType];
+      return [...printed, `RuntimeError: ${e instanceof Error ? e.message : String(e)}`];
     }
   };
 

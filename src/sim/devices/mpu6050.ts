@@ -21,6 +21,9 @@
 
 import type { DeviceFactory, SceneKnob } from "../types";
 
+/** The most bytes one read returns, whatever the code asks for. */
+const READ_MAX = 4096;
+
 export const MPU6050_ADDRESS = 0x68;
 const GYRO_CONFIG = 0x1b;
 const ACCEL_CONFIG = 0x1c;
@@ -73,6 +76,7 @@ export const mpu6050: DeviceFactory = (ctx) => {
 
   const writeReg = (reg: number, value: number) => {
     if ((reg >= DATA_FIRST && reg <= DATA_LAST) || reg === WHO_AM_I) return; // read-only
+    sampledAt = null; // a new range or wake-up shows in the very next read
     if (reg === PWR_MGMT_1 && value & 0x80) {
       regs = resetRegs(); // DEVICE_RESET: back to the reset values, asleep
       return;
@@ -92,6 +96,7 @@ export const mpu6050: DeviceFactory = (ctx) => {
     setScene(id, value) {
       if (typeof value !== "number" || !Number.isFinite(value)) return;
       const v = Math.min(90, Math.max(-90, value));
+      sampledAt = null;
       if (id === "pitch") pitch = v;
       else if (id === "roll") roll = v;
     },
@@ -111,7 +116,7 @@ export const mpu6050: DeviceFactory = (ctx) => {
         if (register !== undefined) pointer = register & 0x7f;
         const d = sample(t);
         const out: number[] = [];
-        for (let i = 0; i < count; i++) {
+        for (let i = 0; i < Math.min(count, READ_MAX); i++) {
           out.push(pointer >= DATA_FIRST && pointer <= DATA_LAST ? d[pointer - DATA_FIRST] : regs[pointer]);
           pointer = (pointer + 1) & 0x7f;
         }

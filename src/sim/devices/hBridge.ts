@@ -32,6 +32,7 @@
 
 import { defaultSettings } from "../../parts/types";
 import type { Device, DeviceContext, DeviceFactory, Drive, SceneKnob } from "../types";
+import { valueOf } from "./drive";
 
 type Channel = { in1: string; in2: string; en: string; out1: string; out2: string };
 
@@ -44,8 +45,6 @@ const TB6612: Channel[] = [
   { in1: "bin1", in2: "bin2", en: "pwmb", out1: "bo1", out2: "bo2" },
 ];
 
-const valueOf = (d: Drive): number | null =>
-  d.kind === "level" ? d.level : d.kind === "pwm" ? Math.min(1, Math.max(0, d.duty)) : null;
 
 function hBridge(ctx: DeviceContext, channels: Channel[], kind: "l298n" | "tb6612fng"): Device {
   const written = new Map<string, number>();

@@ -282,6 +282,12 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
           const [addr, reg, n] = parseArgs("read_i2c_block_data", x, y, ["i2c_addr", "register", "length"], 3);
           return list(device(addr).read(asInt(n, "length"), asInt(reg, "register"), board.now()).map((b) => int(b & 0xff)));
         },
+        write_i2c_block_data: (x, y) => {
+          const [addr, reg, data] = parseArgs("write_i2c_block_data", x, y, ["i2c_addr", "register", "data"], 3);
+          const bytes = data && data.k === "list" ? data.v.map((b) => asInt(b, "data") & 0xff) : [];
+          device(addr).write([asInt(reg, "register") & 0xff, ...bytes], board.now());
+          return NONE;
+        },
         close: () => NONE,
       });
     }),
