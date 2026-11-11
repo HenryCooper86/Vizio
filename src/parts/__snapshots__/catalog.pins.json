@@ -3585,6 +3585,34 @@
       ]
     ]
   },
+  "buzzer-ky006": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "s",
+          "kind": "input",
+          "label": "S",
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "−",
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "dc-power-supply-12v": {
     "pins": {
       "(no settings)": [
@@ -8344,6 +8372,34 @@
             "source": "https://botland.com.pl/img/art/inne/21991_Karta%20katalogowa.pdf",
             "value": 180
           }
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "led-5mm": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "legs",
+          "id": "anode",
+          "kind": "input",
+          "label": "+",
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "legs",
+          "id": "cathode",
+          "kind": "ground",
+          "label": "−",
+          "required": true,
+          "side": "left"
         }
       ]
     },
@@ -32467,6 +32523,207 @@
             "source": "https://www.adafruit.com/product/3777",
             "value": 160
           }
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ws2812b-strip": {
+    "pins": {
+      "leds=1": [
+        {
+          "drawMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 60
+          },
+          "group": "strip",
+          "id": "5v",
+          "kind": "power-in",
+          "label": "+5V",
+          "maxInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 5.3
+          },
+          "minInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 3.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 20
+          }
+        },
+        {
+          "group": "strip",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "strip",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "strip",
+          "id": "dout",
+          "kind": "output",
+          "label": "DOUT",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "side": "right"
+        }
+      ],
+      "leds=60": [
+        {
+          "drawMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 3600
+          },
+          "group": "strip",
+          "id": "5v",
+          "kind": "power-in",
+          "label": "+5V",
+          "maxInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 5.3
+          },
+          "minInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 3.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 1200
+          }
+        },
+        {
+          "group": "strip",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "strip",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "strip",
+          "id": "dout",
+          "kind": "output",
+          "label": "DOUT",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "side": "right"
+        }
+      ],
+      "leds=8": [
+        {
+          "drawMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 480
+          },
+          "group": "strip",
+          "id": "5v",
+          "kind": "power-in",
+          "label": "+5V",
+          "maxInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 5.3
+          },
+          "minInVolts": {
+            "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+            "value": 3.5
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels",
+            "value": 160
+          }
+        },
+        {
+          "group": "strip",
+          "id": "din",
+          "kind": "input",
+          "label": "DIN",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "strip",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "strip",
+          "id": "dout",
+          "kind": "output",
+          "label": "DOUT",
+          "logic": {
+            "followsPin": "5v"
+          },
+          "side": "right"
         }
       ]
     },

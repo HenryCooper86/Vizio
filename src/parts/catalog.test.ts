@@ -236,6 +236,9 @@ describe("part catalog", () => {
         "ssd1306-oled-i2c",
         "hc05-bluetooth",
         "relay-module-5v-1ch",
+        "ws2812b-strip",
+        "led-5mm",
+        "buzzer-ky006",
         "a4988",
         "pca9685",
         "nema17-stepper",
@@ -2180,6 +2183,35 @@ describe("sensor facts", () => {
     expect(part.keywords).not.toContain("d500");
   });
 
+  it("ws2812b strip: its draw follows the number of LEDs, and DIN needs 0.7 of its supply", () => {
+    expect(getPart("ws2812b-strip")!.category).toBe("Helpers");
+    expect(pinOf("ws2812b-strip", "5v").drawMa?.value).toBe(480); // 8 LEDs at 60 mA
+    expect(pinOf("ws2812b-strip", "5v", { leds: 1 }).drawMa?.value).toBe(60);
+    expect(pinOf("ws2812b-strip", "5v", { leds: 60 }).drawMa?.value).toBe(3600);
+    expect(pinOf("ws2812b-strip", "5v", { leds: 60 }).typicalMa?.value).toBe(1200);
+    const din = pinOf("ws2812b-strip", "din");
+    expect(din.kind).toBe("input");
+    expect(din.logic).toEqual({ followsPin: "5v" });
+    expect(din.minHigh).toEqual({ ofLevel: { value: 0.7, source: "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf" } });
+    expect(din.needs).toEqual(["out"]);
+    expect(pinOf("ws2812b-strip", "dout").required).toBeFalsy();
+    expect(pinsOf("ws2812b-strip").filter((x) => x.required).map((x) => x.id)).toEqual(["5v", "din", "gnd"]);
+  });
+
+  it("led with resistor and passive buzzer: a signal leg and a ground leg, no figures claimed", () => {
+    for (const [id, signal, ground] of [["led-5mm", "anode", "cathode"], ["buzzer-ky006", "s", "gnd"]] as const) {
+      expect(getPart(id)!.category, id).toBe("Helpers");
+      expect(pinsOf(id).map((x) => x.id), id).toEqual([signal, ground]);
+      const s = pinOf(id, signal);
+      expect([s.kind, s.needs, s.tolerant5V, s.required], id).toEqual(["input", ["out"], true, true]);
+      expect(s.logic, id).toBeUndefined();
+      expect(pinOf(id, ground).kind, id).toBe("ground");
+      expect(getPart(id)!.sources, id).toHaveLength(1);
+    }
+    expect(pinOf("led-5mm", "anode").label).toBe("+");
+    expect(pinOf("buzzer-ky006", "s").label).toBe("S");
+  });
+
   it("pca9685 (Adafruit 16-channel servo driver)", () => {
     const part = getPart("pca9685")!;
     expect(part.category).toBe("Drivers");
@@ -3547,6 +3579,9 @@ describe("pinned figures", () => {
       "mpu6050-gy521 [] xcl.logic": "3.3",
       "mpu6050-gy521 [] ad0.logic": "3.3",
       "mpu6050-gy521 [] int.logic": "3.3",
+      "ws2812b-strip [leds=8] 5v.minInVolts": "3.5",
+      "ws2812b-strip [leds=8] 5v.maxInVolts": "5.3",
+      "ws2812b-strip [leds=8] 5v.drawMa": "480",
       "pca9685 [] vcc.minInVolts": "3",
       "pca9685 [] vcc.maxInVolts": "5",
       "pca9685 [] vcc.drawMa": "10",
@@ -4124,6 +4159,8 @@ describe("power budget data", () => {
       ["mpu6050-gy521", "vcc", {}, 5, true],
       ["bme280", "vin", {}, 1, true],
       ["pca9685", "vcc", {}, 6, false],
+      ["ws2812b-strip", "5v", {}, 160, false],
+      ["ws2812b-strip", "5v", { leds: 30 }, 600, false],
       ["ld19-lidar", "p5v", {}, 180, false],
       ["pi-camera-module-3", "cam-3v3", {}, 250, true],
       ["rdk-x5-camera-rs800w", "cam-3v3", {}, 250, true],
@@ -4597,7 +4634,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "tb6612fng"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "tb6612fng", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 

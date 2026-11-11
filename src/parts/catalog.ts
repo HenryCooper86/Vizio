@@ -37,6 +37,9 @@ import { rdkX5CameraRs800w } from "./defs/rdk-x5-camera-rs800w";
 import { rdkX5PoeModule } from "./defs/rdk-x5-poe-module";
 import { rdkX5PowerAdapter } from "./defs/rdk-x5-power-adapter";
 import { relayModule5v1ch } from "./defs/relay-module-5v-1ch";
+import { ws2812bStrip } from "./defs/ws2812b-strip";
+import { led5mm } from "./defs/led-5mm";
+import { buzzerKy006 } from "./defs/buzzer-ky006";
 import { sg90 } from "./defs/sg90";
 import { ssd1306OledI2c } from "./defs/ssd1306-oled-i2c";
 import { sts3215 } from "./defs/sts3215";
@@ -96,6 +99,9 @@ export const CATALOG: PartDef[] = [
   ssd1306OledI2c,
   hc05Bluetooth,
   relayModule5v1ch,
+  ws2812bStrip,
+  led5mm,
+  buzzerKy006,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production
