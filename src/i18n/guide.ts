@@ -173,7 +173,7 @@ const en: GuideMessages = {
   firstWiring: {
     intro: `These are the steps of the first tutorial, ${b(firstTitle)}: ${article(board)} and ${article(sensor)}.`,
     steps: [
-      { title: "Start a design", text: `Your first visit opens an example. For an empty design, press ${b(u.topBar.designs)}, then ${b(u.designs.newDesign)}.` },
+      { title: "Start a design", text: `Your first visit opens an example. For an empty design, press ${b(u.topBar.designs)}, then ${b(u.designs.newDesign)}. A new design shows a start panel with three buttons: ${b(u.start.board)}, ${b(u.start.example)} and ${b(u.start.tutorial)}.` },
       { title: "Add the board", text: `Find the ${board} in the parts library on the left and click it. Type in the search box to find a part by name. On a phone, press ${b(u.topBar.parts)} first.` },
       { title: "Add the sensor", text: `Add the ${sensor} the same way. It measures distance with sound.` },
       {
@@ -267,7 +267,7 @@ const en: GuideMessages = {
     problemText: "Something that won't work or could damage a part, such as 5 V on a 3.3 V pin.",
     todoText: "Something not done yet, such as a part whose ground isn't wired.",
     paras: [
-      "Each warning says what's wrong, why, and how to fix it. Press one to point at the parts and wires it means.",
+      `Each warning says what's wrong, why, and how to fix it. Press one to point at the parts and wires it means. Its ${b(u.warnings.learnMore)} link opens that check in the table below.`,
       "One mistake gives one warning, so a single wrong wire doesn't fill the list.",
       `Warnings never stop you editing. ${u.warnings.footer}`,
     ],
@@ -457,7 +457,7 @@ const zh: GuideMessages = {
   firstWiring: {
     intro: `下面就是第一个教程“${firstTitleZh}”的步骤：一块 ${board} 和一个 ${sensor}。`,
     steps: [
-      { title: "新建设计", text: `第一次打开时显示的是示例。要从空白设计开始，请按${b(uz.topBar.designs)}，再按${b(uz.designs.newDesign)}。` },
+      { title: "新建设计", text: `第一次打开时显示的是示例。要从空白设计开始，请按${b(uz.topBar.designs)}，再按${b(uz.designs.newDesign)}。新设计会显示一个开始面板，上面有三个按钮：${b(uz.start.board)}、${b(uz.start.example)}和${b(uz.start.tutorial)}。` },
       { title: "添加主板", text: `在左侧的元件库中找到 ${board}，点击它。在搜索框里输入名称可以快速找到元件。在手机上，先按${b(uz.topBar.parts)}。` },
       { title: "添加传感器", text: `用同样的方法添加 ${sensor}。它用声波测量距离。` },
       {
@@ -551,7 +551,7 @@ const zh: GuideMessages = {
     problemText: "无法正常工作或可能损坏元件的情况，比如把 5 V 接到 3.3 V 引脚上。",
     todoText: "还没做完的事，比如元件的 GND（地）还没有连接。",
     paras: [
-      "每条警告都会说明哪里不对、为什么，以及怎么解决。按下一条警告，接线图会指出它说的元件和导线。",
+      `每条警告都会说明哪里不对、为什么，以及怎么解决。按下一条警告，接线图会指出它说的元件和导线。其中的“${uz.warnings.learnMore}”链接会打开下面表格里对应的检查。`,
       "一个错误只给一条警告，所以接错一条导线不会让列表塞满。",
       `警告从不阻止你编辑。${uz.warnings.footer}`,
     ],

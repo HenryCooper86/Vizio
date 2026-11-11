@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LEGACY_LINK_MESSAGE, encodeShare } from "../share/share";
 import { listDesigns, loadDesign, lastOpenedId, saveDesign, setLastOpened, storeFor } from "../storage/store";
+import { writeTutorial } from "../tutorial/memory";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { obstacleCar } from "../examples/obstacleCar";
@@ -390,12 +391,13 @@ describe("share", () => {
 });
 
 describe("empty design", () => {
-  it("shows the hint", async () => {
+  it("shows the start panel", async () => {
     const d = newDesign("Empty");
     saveDesign(d);
     setLastOpened(d.id);
+    writeTutorial({ answer: "dismissed" });
     render(<App {...noHash} />);
-    expect(screen.getByText("Add parts from the library on the left, then drag between pins to wire them.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pick a board" })).toBeInTheDocument();
   });
 });
 

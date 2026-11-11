@@ -27,6 +27,8 @@
 .guide-wire { flex: none; margin-top: 9px; }
 .guide .guide-badge { display: inline-block; min-height: 0; min-width: 0; line-height: 26px; cursor: default; box-shadow: none; white-space: nowrap; }
 .guide-rules dt { flex-direction: column; gap: 4px; }
+.guide-rules > div { scroll-margin-top: 16px; }
+.guide-rules > div:target { background: var(--accent-soft); box-shadow: -3px 0 0 var(--accent); padding-inline: 8px; }
 .guide-tag { font-size: 12px; font-weight: 500; line-height: 1.6; padding: 0 8px; border-radius: var(--r-control); }
 .guide-tag.is-problem { background: var(--warning-soft); color: var(--warning-ink); }
 .guide-tag.is-todo { background: var(--accent-soft); color: var(--accent); }

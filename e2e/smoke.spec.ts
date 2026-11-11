@@ -801,3 +801,47 @@ test("the app links to the guide and the parts reference: Help lists both, and a
   await expect(ref.locator(`section[id="${id}"] h3`)).toBeInViewport();
   await ref.close();
 });
+
+test("an empty design shows a start panel with three ways to begin", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(0);
+  const panel = page.getByRole("region", { name: "Start a design" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveText(["Pick a board", "Open an example", "Take the tutorial"]);
+  // The board button puts the maker in the library's search box.
+  await panel.getByRole("button", { name: "Pick a board" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search parts" })).toBeFocused();
+  await panel.getByRole("button", { name: "Open an example" }).click();
+  const gallery = page.getByRole("dialog", { name: "Examples" });
+  await expect(gallery).toBeVisible();
+  await gallery.getByRole("button", { name: "Close" }).click();
+  await partId(page, "arduino-uno-r3");
+  await expect(panel).toHaveCount(0);
+});
+
+test("a warning's Learn more link opens that check in the guide", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await partId(page, "arduino-uno-r3");
+  await partId(page, "hc-sr04");
+  await badge(page).click();
+  const list = page.locator('section[aria-label="Warnings"]');
+  const link = list.getByRole("link", { name: "Learn more" }).first();
+  await expect(link).toHaveAttribute("href", "guide.html#check-unfinished");
+  const opened = context.waitForEvent("page");
+  await link.click();
+  const guide = await opened;
+  await guide.waitForLoadState();
+  await expect(guide.locator("#check-unfinished")).toBeInViewport();
+  await expect(guide.getByRole("navigation", { name: "Guide sections" }).locator('a[aria-current="location"]')).toHaveText(
+    "Read the warnings",
+  );
+  await guide.close();
+});

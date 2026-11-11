@@ -32,6 +32,7 @@ import { useShop } from "./ui/useShop";
 import { useFlow } from "./ui/useFlow";
 import { TutorialCard } from "./ui/TutorialCard";
 import { TutorialsDialog } from "./ui/TutorialsDialog";
+import { StartPanel } from "./ui/StartPanel";
 import { openNewDesign } from "./ui/openNewDesign";
 import { TUTORIALS } from "./tutorial/defs";
 import { readTutorial, runningTutorial } from "./tutorial/memory";
@@ -625,6 +626,25 @@ export default function App({
               showFlow={showFlow}
               sim={consoleOpen ? (simVisuals ?? undefined) : undefined}
             />
+            {d.design.parts.length === 0 && !d.readOnly && tour.view.kind === "off" && (
+              <StartPanel
+                onBoard={() => {
+                  cancelPending();
+                  // Where the library is always visible, the search box is the way in.
+                  if (partsHidden) document.querySelector<HTMLInputElement>(".library-search")?.focus();
+                  else setDrawer(true);
+                }}
+                onExample={() => {
+                  cancelPending();
+                  setExamplesOpen(true);
+                }}
+                onTutorial={() => {
+                  cancelPending();
+                  tour.refreshDone();
+                  setTutorialsOpen(true);
+                }}
+              />
+            )}
             <WarningsPanel
               warnings={warnings}
               cables={d.design.cables}

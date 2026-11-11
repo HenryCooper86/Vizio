@@ -315,11 +315,24 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 /* The part's header is its keyboard "select part" button; focus outlines it. */
 .diagram-canvas .part-select { outline: none; }
 .diagram-canvas .part-select:focus-visible { stroke: var(--accent); stroke-width: 2.5; }
-.diagram-empty {
-  position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 16px;
-  text-align: center; color: var(--muted); font-size: 0.95rem; max-width: 34ch; margin-inline: auto;
-  pointer-events: none;
+/* The start panel on an empty design: only the panel takes the pointer, so the canvas still pans. */
+.start-wrap { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; pointer-events: none; z-index: 2; }
+.start-panel {
+  pointer-events: auto; width: min(360px, 100%); padding: 18px 18px 14px; text-align: left;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-surface); box-shadow: var(--shadow-surface);
 }
+.start-panel h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 600; }
+.start-panel p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+.start-actions { display: grid; gap: 8px; margin: 14px 0 12px; }
+.start-btn {
+  min-height: 40px; padding: 8px 12px; text-align: left; cursor: pointer; color: var(--text);
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-control); font: inherit;
+}
+.start-btn:hover { border-color: var(--accent); }
+.start-btn:focus-visible, .start-panel a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.start-btn.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.start-guide { font-size: 0.86rem; }
+.start-panel a { color: var(--accent); }
 
 /* Hint strip: across the top of the diagram while a tapped wire waits for its
    other end. It floats, so the diagram never shifts under the finger. */
@@ -393,6 +406,9 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 .warn-item strong { color: var(--warning-ink); font-weight: 600; }
 .warn-item span { color: var(--text); }
+.warn-list li { display: grid; gap: 2px; }
+.warn-more { justify-self: start; padding: 2px 12px 2px 12px; font-size: 0.8rem; color: var(--accent); }
+.warn-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .warn-item.is-todo { background: var(--panel-2); border-left: 3px dotted var(--accent); }
 .warn-item.is-todo strong { color: var(--text); }
 .warn-item:hover { border-color: var(--line-strong); }

@@ -145,11 +145,6 @@ describe("rendering", () => {
     expect(container.querySelector("b")).toBeNull();
   });
 
-  it("shows a hint when the design is empty", () => {
-    setup({ design: newDesign("Empty") });
-    expect(screen.getByText(/Add parts from the library on the left/)).toBeInTheDocument();
-  });
-
   it("draws each part's icon and side edge in the colour of its kind", () => {
     const { container, design } = setup();
     const driver = partEl(container, partOf(design, "l298n").id);

@@ -38,7 +38,7 @@ import { TUTORIALS } from "../tutorial/defs";
 import { CATEGORY_ORDER } from "../ui/Library";
 import { paletteFor } from "../ui/palette";
 import { useTheme } from "../ui/ThemeProvider";
-import { RULE_KIND, TOOL_IDS, type ToolId } from "./ids";
+import { RULE_KIND, TOOL_IDS, checkAnchor, type ToolId } from "./ids";
 import { PartGlyph } from "./PartGlyph";
 import { Rich } from "./Rich";
 
@@ -220,7 +220,7 @@ export function RulesReference() {
   return (
     <dl className="guide-rows guide-rules">
       {RULE_ORDER.map((id) => (
-        <div key={id} data-rule={id}>
+        <div key={id} id={checkAnchor(id)} data-rule={id}>
           <dt>
             <span>{w.rules[id].name}</span>
             <span className={`guide-tag is-${RULE_KIND[id]}`}>{w.kind[RULE_KIND[id]]}</span>

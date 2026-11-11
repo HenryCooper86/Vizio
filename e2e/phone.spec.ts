@@ -519,3 +519,16 @@ test("phone: the bottom panel's tabs include Console, and it collapses", async (
   await tabs.getByRole("tab", { name: "Power" }).tap();
   await expect(page.getByRole("tabpanel", { name: "Power" })).toBeVisible();
 });
+
+test("phone: the start panel fits with no sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  const panel = page.getByRole("region", { name: "Start a design" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toBeInViewport({ ratio: 1 });
+  await noSideScroll(page);
+});

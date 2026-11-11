@@ -8,6 +8,7 @@ import type { Warning } from "../checks/types";
 import type { Cable } from "../design/types";
 import { useUi } from "../i18n/LangProvider";
 import { UI } from "../i18n/ui";
+import { checkAnchor } from "../guide/ids";
 import type { Selection } from "./useDesign";
 
 export const WARNINGS_FOOTER = UI.en.warnings.footer;
@@ -88,6 +89,14 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
                       {w.fix}
                     </span>
                   </button>
+                  <a
+                    className="warn-more"
+                    href={`guide.html#${checkAnchor(w.rule)}`}
+                    target="_blank"
+                    rel="noopener"
+                  >
+                    {ui.warnings.learnMore}
+                  </a>
                 </li>
               ))}
             </ul>

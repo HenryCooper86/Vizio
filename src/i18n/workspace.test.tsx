@@ -288,12 +288,9 @@ describe("Chinese diagram", () => {
     return { ...r, svg, announced, press };
   };
 
-  it("the empty state and the canvas name", () => {
-    const { svg, container } = diagram(newDesign("空"));
+  it("the canvas name", () => {
+    const { svg } = diagram(newDesign("空"));
     expect(svg).toHaveAttribute("aria-label", "元件和导线");
-    const empty = container.querySelector(".diagram-empty")!;
-    expect(empty.textContent).toBe(UI.zh.diagram.empty);
-    noEnglish(empty.textContent!);
   });
 
   it("the app names the diagram region 接线图", () => {

@@ -24,7 +24,7 @@ import { CATEGORY_ORDER } from "../ui/Library";
 import { THEME_KEY } from "../ui/theme";
 import { ThemeProvider } from "../ui/ThemeProvider";
 import { EDITOR_HREF, Guide } from "./Guide";
-import { RULE_KIND, SECTION_IDS, TOOL_IDS } from "./ids";
+import { RULE_KIND, SECTION_IDS, TOOL_IDS, checkAnchor } from "./ids";
 
 beforeEach(() => localStorage.clear());
 afterEach(() => setTestParts(null));
@@ -93,6 +93,15 @@ describe.each(["en", "zh"] as const)("the guide in %s", (lang) => {
     page(lang);
     const rules = [...section("warnings").querySelectorAll("[data-rule]")].map((el) => el.getAttribute("data-rule"));
     expect(rules).toEqual([...RULE_ORDER]);
+  });
+
+  it("gives each check's row exactly one anchor, derived from its rule", () => {
+    page(lang);
+    for (const rule of RULE_ORDER) {
+      const rows = document.querySelectorAll(`[id="${checkAnchor(rule)}"]`);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].getAttribute("data-rule")).toBe(rule);
+    }
   });
 
   it("lists every example and every tutorial", async () => {

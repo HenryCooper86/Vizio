@@ -980,9 +980,6 @@ export function Diagram(props: DiagramProps) {
           onCancel={cancelFromHint}
         />
       )}
-      {design.parts.length === 0 && !readOnly && (
-        <p className="diagram-empty">{ui.diagram.empty}</p>
-      )}
     </div>
   );
 }

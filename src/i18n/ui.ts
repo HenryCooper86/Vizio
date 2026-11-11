@@ -153,6 +153,16 @@ export interface UiMessages {
     cancelWire: string;
     cancelCable: string;
   };
+  /** The start panel on an empty design. */
+  start: {
+    title: string;
+    lead: string;
+    board: string;
+    example: string;
+    tutorial: string;
+    guideLead: string;
+    guideLink: string;
+  };
   library: {
     region: string;
     search: string;
@@ -229,6 +239,8 @@ export interface UiMessages {
     toFinish: string;
     /** Before a warning's fix. */
     fix: string;
+    /** A warning's link to its check in the user guide. */
+    learnMore: string;
     footer: string;
   };
   panel: {
@@ -286,7 +298,6 @@ export interface UiMessages {
   diagram: {
     region: string;
     canvas: string;
-    empty: string;
     mixed: string;
     samePart: string;
     busy: string;
@@ -445,6 +456,15 @@ const en: UiMessages = {
     cancelWire: "Cancel wire",
     cancelCable: "Cancel cable",
   },
+  start: {
+    title: "Start a design",
+    lead: "Nothing here yet. Pick a way to begin.",
+    board: "Pick a board",
+    example: "Open an example",
+    tutorial: "Take the tutorial",
+    guideLead: "New to Vizio?",
+    guideLink: "Read the user guide",
+  },
   library: {
     region: "Parts library",
     search: "Search parts",
@@ -520,6 +540,7 @@ const en: UiMessages = {
     none: "No problems found.",
     toFinish: "To finish",
     fix: "Fix: ",
+    learnMore: "Learn more",
     footer: "These checks catch common mistakes. They don't guarantee a design is safe.",
   },
   panel: {
@@ -574,7 +595,6 @@ const en: UiMessages = {
   diagram: {
     region: "Wiring diagram",
     canvas: "Parts and wires",
-    empty: "Add parts from the library on the left, then drag between pins to wire them.",
     mixed: "Ports connect to ports, pins to pins.",
     samePart: "A cable can't join two ports of the same part.",
     busy: "That port already has a cable.",
@@ -730,6 +750,15 @@ const zh: UiMessages = {
     cancelWire: "取消连接导线",
     cancelCable: "取消连接线缆",
   },
+  start: {
+    title: "开始一个设计",
+    lead: "这里还是空的，选一种方式开始。",
+    board: "选择主板",
+    example: "打开示例",
+    tutorial: "跟着教程做",
+    guideLead: "初次使用？",
+    guideLink: "阅读使用指南",
+  },
   library: {
     region: "元件库",
     search: "搜索元件",
@@ -810,6 +839,7 @@ const zh: UiMessages = {
     none: "没有发现问题。",
     toFinish: "待完成",
     fix: "解决方法：",
+    learnMore: "了解更多",
     footer: "这些检查能发现常见错误，但不能保证设计一定安全。",
   },
   panel: {
@@ -870,7 +900,6 @@ const zh: UiMessages = {
   diagram: {
     region: "接线图",
     canvas: "元件和导线",
-    empty: "从左侧的元件库添加元件，然后在引脚之间拖动来连接导线。",
     mixed: "接口只能连接接口，引脚只能连接引脚。",
     samePart: "线缆不能连接同一个元件上的两个接口。",
     busy: "这个接口已经连接了线缆。",

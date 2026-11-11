@@ -69,3 +69,6 @@ export const RULE_KIND: Record<RuleId, RuleKind> = {
   "switch-same-side": "problem",
   "switch-short": "problem",
 };
+
+/** The anchor of a check's row in the guide's table (the app's "Learn more" links aim at it). */
+export const checkAnchor = (rule: RuleId): string => `check-${rule}`;
