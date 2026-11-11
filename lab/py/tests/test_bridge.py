@@ -27,6 +27,42 @@ def test_reconnects_once_after_a_drop(fake):
     assert fake.connections == 2
 
 
+def test_a_write_cut_off_mid_call_is_not_sent_again(fake):
+    def cut(req):
+        for c in list(fake.conns):
+            try:
+                c.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+        return {}
+
+    fake.on("gpio.write", cut)
+    with pytest.raises(OSError):
+        bridge.call("gpio.write", pin=7, level=1)
+    assert len(fake.of("gpio.write")) == 1
+
+
+def test_an_interrupted_call_never_leaves_its_reply_for_the_next(fake, monkeypatch):
+    # Ctrl-C lands while the call waits for its reply.
+    fake.on("gpio.read", lambda r: {"level": 1})
+    fake.on("gpio.setup", lambda r: {})
+    real = bridge._exchange
+    state = {"first": True}
+
+    def interrupted(line):
+        if state["first"]:
+            state["first"] = False
+            bridge._sock = bridge._connect()
+            bridge._sock.sendall(line)  # the request went; its reply is on the way
+            raise KeyboardInterrupt
+        return real(line)
+
+    monkeypatch.setattr(bridge, "_exchange", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        bridge.call("gpio.read", pin=7)
+    assert bridge.call("gpio.setup", pin=7, direction="out") == {}
+
+
 def test_oserror_has_errno_and_no_doubled_prefix(fake):
     fake.on("i2c.write", lambda r: (_ for _ in ()).throw(
         BridgeError("OSError", "[Errno 121] Remote I/O error", 121)))

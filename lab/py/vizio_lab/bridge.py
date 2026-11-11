@@ -5,9 +5,13 @@ the reply is {"id", "ok": true, ...fields} or
 {"id", "ok": false, "error": {"type", "errno", "message"}}.
 
 One connection is shared by every thread in the process. A call holds a lock
-from send to reply, so replies never interleave and the id check is only a
-safety net. The connection is opened on first use and reopened once when the
-companion drops it (a design update or restart does not kill a maker's Python).
+from send to reply, so replies never interleave. The connection is opened on
+first use and reopened when the companion drops it (a design update or restart
+does not kill a maker's Python): before the send when it went while idle, and
+once more for a read cut off mid-call. A write cut off mid-call may have been
+delivered, so it fails instead of going twice. A call interrupted between send
+and reply (Ctrl-C) closes the connection, so its late reply can never answer
+the next call.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import errno as _errno
 import json
 import os
 import re
+import select
 import socket
 import threading
 
@@ -64,8 +69,30 @@ def close() -> None:
         _drop()
 
 
+# Ops that only read: safe to send again if the connection drops mid-call.
+# A write that may have been delivered is never re-sent. (lab/mpy/vizio_board.py
+# keeps the same list.)
+_READ_OPS = ("hello", "gpio.read", "adc.read", "i2c.scan", "power.list", "avr.status")
+
+
+def _is_read(op: str) -> bool:
+    return op in _READ_OPS or op.startswith("camera.")
+
+
+def _stale() -> bool:
+    """True when the peer closed the connection while it sat idle: no reply is
+    pending between calls, so a readable socket is a closed one."""
+    try:
+        return bool(select.select([_sock], [], [], 0)[0])
+    except (OSError, ValueError):
+        return True
+
+
 def _exchange(line: bytes) -> bytes:
     global _sock, _buf
+    if _sock is not None and _stale():
+        # Nothing was sent on it, so reconnecting before the send is safe for any op.
+        _drop()
     if _sock is None:
         _sock = _connect()
     _sock.sendall(line)
@@ -111,9 +138,17 @@ def call(op: str, **fields) -> dict:
         try:
             raw = _exchange(line)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
-            # The companion restarted its socket: reconnect once.
+            # The connection broke mid-call. A read goes again once; a write may
+            # already have been delivered, so it fails (the next call reconnects).
             _drop()
+            if not _is_read(op):
+                raise
             raw = _exchange(line)
+        except BaseException:
+            # Interrupted (Ctrl-C) with the reply still on its way: a later call
+            # must not read it as its own.
+            _drop()
+            raise
         reply = json.loads(raw)
     if not reply.get("ok"):
         raise _error(reply.get("error") or {})

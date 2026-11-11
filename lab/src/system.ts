@@ -123,9 +123,6 @@ function openFolder(home: UserHome, parts: string[], make: boolean): Dir {
 
 const isRoot = () => typeof process.getuid === "function" && process.getuid() === 0;
 
-/** The largest program `avr.load` reads: a 32 KB flash is under 100 KB of Intel HEX. */
-export const HEX_FILE_CAP = 512 * 1024;
-
 export type SystemOptions = {
   /** Where bridge sockets live: /run/vizio in the container. */
   runDir: string;

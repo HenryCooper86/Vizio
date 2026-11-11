@@ -20,7 +20,9 @@ const FAMILIES = ["linux", "avr", "esp32", "pico"] as const;
 const family = (FAMILIES as readonly string[]).includes(env.VIZIO_LAB_FAMILY ?? "") ? (env.VIZIO_LAB_FAMILY as (typeof FAMILIES)[number]) : "linux";
 
 const server = await startServer({
-  host: env.VIZIO_LAB_HOST || "0.0.0.0",
+  // In the container (root) every interface, so `docker run -p 127.0.0.1:…` reaches it;
+  // run by hand on a computer, loopback only: a shell is not for the network.
+  host: env.VIZIO_LAB_HOST || (root ? "0.0.0.0" : "127.0.0.1"),
   port,
   version,
   arch,

@@ -147,6 +147,11 @@ def call(op, **fields):
             if not _is_read(op):
                 raise
             raw = _exchange(line)
+        except BaseException:
+            # Interrupted (Ctrl-C) with the reply still on its way: a later call
+            # must not read it as its own.
+            _drop()
+            raise
         reply = json.loads(raw)
     finally:
         _lock.release()

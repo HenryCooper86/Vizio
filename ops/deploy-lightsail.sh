@@ -32,11 +32,11 @@ for assets in /var/www/vizio/releases/*/assets; do
   cp -a --update=none "$assets/." /var/www/vizio/shared/assets/
 done
 previous="$(readlink /var/www/vizio/current || true)"
-ln -s "/var/www/vizio/releases/$release" /var/www/vizio/next
+ln -sfn "/var/www/vizio/releases/$release" /var/www/vizio/next
 mv -Tf /var/www/vizio/next /var/www/vizio/current
-if ! curl -fsS -H 'Host: 13.125.192.196' http://127.0.0.1/ | cmp -s - index.html; then
+if ! curl -fsS --max-time 20 -H 'Host: 13.125.192.196' http://127.0.0.1/ | cmp -s - index.html; then
   if [[ -n "$previous" ]]; then
-    ln -s "$previous" /var/www/vizio/next
+    ln -sfn "$previous" /var/www/vizio/next
     mv -Tf /var/www/vizio/next /var/www/vizio/current
   else
     rm /var/www/vizio/current

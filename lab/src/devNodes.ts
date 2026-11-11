@@ -47,7 +47,9 @@ export interface DevLayer {
  * want /dev/ttyAMA0; a second helper would re-point the link under the first
  * session's open port, and its exit would remove the link from under it. So
  * the second session gets no port, and nothing re-points when the owner lets
- * go: a later rebuild of the second session may then take it.
+ * go: a later rebuild of the second session may then take it, and the session
+ * itself tries once more after the linger (BUSY_RETRY_MS, R142), which is what
+ * gives a reloaded page its port back.
  */
 export function oneOwnerPerUart(inner: DevLayer): DevLayer {
   const held = new Set<string>();

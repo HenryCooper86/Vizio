@@ -17,6 +17,8 @@ export const DEFAULT_ORIGINS = [
   "http://127.0.0.1:4173",
 ];
 export const MAX_SESSIONS = 4;
+/** A connection has this long to say hello. */
+export const HELLO_MS = 10_000;
 
 /** The allowed origins: Vizio's own plus the comma-separated extra list. */
 export function allowedOrigins(extra: string | undefined): Set<string> {
@@ -71,6 +73,11 @@ export function startServer(opts: ServerOptions): Promise<{ wss: WebSocketServer
       send(m);
       ws.close(1008, m.code);
     };
+    // A socket that never says hello holds nothing but itself: don't keep it for ever.
+    const helloTimer = setTimeout(() => {
+      if (!greeted) ws.close(1008, "protocol");
+    }, HELLO_MS);
+    ws.on("close", () => clearTimeout(helloTimer));
 
     ws.on("message", (data, isBinary) => {
       if (isBinary) return refuse({ type: "error", code: "protocol", message: "Messages are JSON text" });

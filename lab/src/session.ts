@@ -114,6 +114,12 @@ export const VISUALS_MS = 100;
 /** A session ends this long after its socket closes. */
 export const LINGER_MS = 5000;
 /**
+ * A session that found a UART name held tries once more this long after: a
+ * reloaded page's old session still holds the name through its linger, and
+ * would otherwise leave the new one without its serial port for good.
+ */
+export const BUSY_RETRY_MS = LINGER_MS + 500;
+/**
  * Flow control: past this many bytes waiting on the socket the shell's output
  * is paused (a `yes` would otherwise fill the companion's memory), and it
  * resumes once the socket has drained below the low mark.
@@ -304,6 +310,8 @@ export function createSession(opts: SessionOptions) {
   let powerSupply: string | null = null;
   let stopTick: (() => void) | null = null;
   let stopLinger: (() => void) | null = null;
+  let stopBusyRetry: (() => void) | null = null;
+  let lastSetupFile: string | null = null;
   let ended = false;
 
   let lastTick = 0;
@@ -450,6 +458,26 @@ export function createSession(opts: SessionOptions) {
 
   const uartNames = () => [...ports.keys()];
 
+  /** After a start or update: one more try at the UART names another session held. */
+  const retryBusyLater = () => {
+    stopBusyRetry?.();
+    stopBusyRetry = null;
+    if (!busy.length) return;
+    stopBusyRetry = clock.after(BUSY_RETRY_MS, () => {
+      stopBusyRetry = null;
+      chain = chain
+        .then(async () => {
+          const b = built;
+          if (ended || !b || !busy.length) return;
+          const before = busy.length;
+          await syncNodes(b);
+          if (ended || built !== b || busy.length >= before) return;
+          send({ type: "updated", uarts: uartNames(), setupFile: lastSetupFile });
+        })
+        .catch(fail);
+    });
+  };
+
   // Flow control: pause the shell while the socket is backed up.
   let paused: Pty | null = null;
   let stopDrain: (() => void) | null = null;
@@ -539,9 +567,11 @@ export function createSession(opts: SessionOptions) {
     if (ended) return;
     const setupFile = await writeSetup(b);
     if (ended) return;
+    lastSetupFile = setupFile;
     startShell(b, setupFile);
     if (family !== "avr") startClock();
     send({ type: "ready", user: b.lab.user, host: b.lab.host, uarts: uartNames(), setupFile });
+    retryBusyLater();
     visualsKey = "";
     postVisuals(true);
   };
@@ -562,7 +592,9 @@ export function createSession(opts: SessionOptions) {
     await syncNodes(b);
     if (ended) return;
     const setupFile = await writeSetup(b);
+    lastSetupFile = setupFile;
     send({ type: "updated", uarts: uartNames(), setupFile });
+    retryBusyLater();
     visualsKey = "";
     postVisuals(true);
   };
@@ -584,6 +616,8 @@ export function createSession(opts: SessionOptions) {
     };
     stopTick?.();
     stopTick = null;
+    stopBusyRetry?.();
+    stopBusyRetry = null;
     unpause();
     const p = pty;
     pty = null;

@@ -67,6 +67,8 @@ const ECHO_HOLD_MS = 100;
 const MAX_UARTS = 16;
 /** The most bytes one `uart.write` or `uart.read` moves. */
 const UART_CHUNK = 4096;
+/** The most bytes one `i2c.write` carries. */
+const I2C_WRITE_MAX = 4096;
 
 const errorReply = (id: number | null, e: unknown): BridgeReply => {
   if (e instanceof BridgeError) return { id, ok: false, error: { type: e.type, errno: e.errno, message: e.message } };
@@ -144,7 +146,8 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
   const byteList = (v: unknown, what: string): number[] => {
     if (!Array.isArray(v) || v.some((x) => typeof x !== "number" || !Number.isInteger(x)))
       throw new BridgeError("ValueError", `${what} must be a list of whole numbers`);
-    if (v.length > 256) throw new BridgeError("ValueError", `${what} is longer than 256 bytes`);
+    // One I2C write: a 128x64 OLED's whole frame is 1025 bytes (MicroPython's ssd1306 sends it in one).
+    if (v.length > I2C_WRITE_MAX) throw new BridgeError("ValueError", `${what} is longer than ${I2C_WRITE_MAX} bytes`);
     return v.map((x: number) => x & 0xff);
   };
 

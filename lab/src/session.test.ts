@@ -8,7 +8,7 @@ import type { AvrIn, AvrOut } from "./avr/protocol";
 import type { Bridge, BridgeClient, BridgeReply } from "./bridge";
 import { oneOwnerPerUart, type BatteryFiles, type DevLayer, type UartPort } from "./devNodes";
 import { esp32Imu, esp32S3Bare, picoBench, piBattery, piSonar, unoRelay } from "./fixtures";
-import { BACKLOG_HIGH, BACKLOG_LOW, LINGER_MS, createSession, type Clock, type Pty, type System } from "./session";
+import { BACKLOG_HIGH, BACKLOG_LOW, BUSY_RETRY_MS, LINGER_MS, createSession, type Clock, type Pty, type System } from "./session";
 
 function fakeClock() {
   let now = 0;
@@ -422,6 +422,25 @@ describe("session", () => {
     const c = harness({ sys: shared, clock, n: 3 });
     await c.send(design());
     expect(c.of("ready")[0].uarts).toEqual(["/dev/ttyAMA0"]);
+  });
+
+  it("a reloaded page's new session takes the UART once the old one's linger is over", async () => {
+    const shared = fakeSystem(oneOwnerPerUart);
+    const clock = fakeClock();
+    const old = harness({ sys: shared, clock, n: 1 });
+    await old.send(design());
+    old.s.socketClosed(); // the page reloads
+    const next = harness({ sys: shared, clock, n: 2 });
+    await next.send(design());
+    expect(next.of("ready")[0].uarts).toEqual([]);
+    clock.advance(LINGER_MS);
+    await old.s.end();
+    expect(next.of("updated")).toEqual([]);
+    clock.advance(BUSY_RETRY_MS - LINGER_MS);
+    await next.s.receive(JSON.stringify({ type: "term.resize", cols: 100, rows: 30 })); // lets the retry settle
+    expect(next.of("updated").map((u) => u.uarts)).toEqual([["/dev/ttyAMA0"]]);
+    expect(shared.ports.filter((p) => !p.closed)).toHaveLength(1);
+    await next.s.end();
   });
 
   it("a start that fails part way leaves nothing half up: the next design starts afresh", async () => {

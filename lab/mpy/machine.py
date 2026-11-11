@@ -375,10 +375,26 @@ class I2C:
         except OSError:
             raise OSError(5)  # rp2: a device that doesn't acknowledge raises EIO
 
+    @staticmethod
+    def _mem(memaddr, addrsize):
+        # the memory address goes out big-endian, one or two bytes (addrsize 8 or 16)
+        if addrsize == 16:
+            return bytes([(memaddr >> 8) & 0xFF, memaddr & 0xFF])
+        if addrsize != 8:
+            raise ValueError("addrsize must be 8 or 16")
+        return bytes([memaddr & 0xFF])
+
+    def _read_mem(self, addr, memaddr, n, addrsize):
+        if addrsize == 8:
+            return self._read(addr, memaddr, n)
+        # two address bytes, then the read
+        self._write(addr, None, self._mem(memaddr, addrsize))
+        return self._read(addr, None, n)
+
     def _write(self, addr, reg, buf):
         data = bytes(buf)
         if reg is not None:
-            data = bytes([reg & 0xFF]) + data
+            data = bytes(reg) + data
         try:
             _b.i2c_write(self._id, self._sda, self._scl, addr, data)
         except OSError:
@@ -393,10 +409,10 @@ class I2C:
             buf[i] = data[i]
 
     def readfrom_mem(self, addr, memaddr, nbytes, *, addrsize=8):
-        return self._read(addr, memaddr, nbytes)
+        return self._read_mem(addr, memaddr, nbytes, addrsize)
 
     def readfrom_mem_into(self, addr, memaddr, buf, *, addrsize=8):
-        data = self._read(addr, memaddr, len(buf))
+        data = self._read_mem(addr, memaddr, len(buf), addrsize)
         for i in range(len(buf)):
             buf[i] = data[i]
 
@@ -412,7 +428,7 @@ class I2C:
         return total
 
     def writeto_mem(self, addr, memaddr, buf, *, addrsize=8):
-        self._write(addr, memaddr, buf)
+        self._write(addr, self._mem(memaddr, addrsize), buf)
 
 
 # -- ADC
@@ -541,7 +557,9 @@ class UART:
         if self._uid is None:
             raise OSError(9)
         data = buf.encode() if isinstance(buf, str) else bytes(buf)
-        _b.uart_write(self._uid, data)
+        # the bridge takes 4096 bytes a call; a real UART takes any length
+        for i in range(0, len(data), 4096):
+            _b.uart_write(self._uid, data[i:i + 4096])
         return len(data)
 
     def flush(self):

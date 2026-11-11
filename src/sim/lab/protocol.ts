@@ -83,6 +83,3 @@ export const labFamilyOf = (boardType: string): LabFamily | null =>
   Object.hasOwn(LAB_FAMILY_OF, boardType) ? LAB_FAMILY_OF[boardType] : null;
 /** The board types of one family, in catalog order. */
 export const labBoardsOf = (family: LabFamily): string[] => Object.keys(LAB_FAMILY_OF).filter((b) => LAB_FAMILY_OF[b] === family);
-/** Every board type some lab image runs. */
-export const LAB_BOARDS: readonly string[] = Object.keys(LAB_FAMILY_OF);
-export const labRuns = (boardType: string): boolean => labFamilyOf(boardType) !== null;
