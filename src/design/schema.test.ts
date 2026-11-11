@@ -175,10 +175,12 @@ describe("cables", () => {
   });
 
   it("loads exactly MAX_CABLES and rejects one more", () => {
-    // Each hub has 4 ports, so every cable gets two ports no other cable uses.
-    const hubs = Math.ceil(((MAX_CABLES + 1) * 2) / 4);
-    const ports = Array.from({ length: hubs * 4 }, (_, i) => ({ part: `h${Math.floor(i / 4)}`, port: "abcd"[i % 4] }));
-    const cable = (i: number) => ({ id: `k${i}`, a: ports[2 * i], b: ports[2 * i + 1] });
+    // Each hub has 4 ports; hubs pair up, and a pair's four cables each join the same port on both.
+    const hubs = 2 * Math.ceil((MAX_CABLES + 1) / 4);
+    const cable = (i: number) => {
+      const pair = Math.floor(i / 4), port = "abcd"[i % 4];
+      return { id: `k${i}`, a: { part: `h${2 * pair}`, port }, b: { part: `h${2 * pair + 1}`, port } };
+    };
     const big = (n: number) => ({
       ...newDesign("Hubs"),
       parts: Array.from({ length: hubs }, (_, i) => ({ id: `h${i}`, type: "test-hub", name: "Hub", x: i, y: 0, settings: {} })),

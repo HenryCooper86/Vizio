@@ -20,15 +20,7 @@ import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
 import type { RuleContext, RuleId } from "../types";
 
-export {
-  about,
-  article,
-  catalogLabel,
-  joinList,
-  ma,
-  range,
-  volts,
-} from "../../i18n/checks/shared";
+export { article, ma, range, volts } from "../../i18n/checks/shared";
 
 /** The shared words in the context's language. */
 export const words = (ctx: RuleContext): SharedMessages =>
@@ -132,16 +124,6 @@ export function fits(def: PinDef, min?: Figure, max?: Figure): boolean {
  * not a wire, and one with a required port (the PoE module on its board's
  * header) can't work alone, so neither is a battery to wire up.
  */
-export function batteriesFor(
-  min: Figure | undefined,
-  max: Figure | undefined,
-  needMa: number,
-  exceptType?: string,
-): string[] {
-  return batteryNames(min, max, needMa, exceptType).map((n) => `the ${n}`);
-}
-
-/** batteriesFor's batteries by their catalog names alone, for copy in any language. */
 export function batteryNames(
   min: Figure | undefined,
   max: Figure | undefined,

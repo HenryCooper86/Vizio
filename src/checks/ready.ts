@@ -14,7 +14,7 @@ import type { Warning } from "./types";
  * problem, and every todo but the runtime note (R100): an unfinished part, a
  * pin that floats, a channel that drives nothing.
  */
-export const blocks = (w: Warning) => w.severity === "problem" || w.rule !== "short-runtime";
+export const blocks = (w: Warning) => w.rule !== "short-runtime"; // always a todo
 
 const hasPower = (pins: PinDef[]) =>
   pins.some((p) => p.kind === "power-in" || p.kind === "power-rail" || p.powersPart);

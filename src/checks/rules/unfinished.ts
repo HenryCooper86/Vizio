@@ -23,7 +23,7 @@ import type { Net } from "../nets";
 import { pinKey } from "../nets";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
-  batteriesFor,
+  batteryNames,
   emptyRequiredPort,
   fits,
   labelOn,
@@ -180,7 +180,7 @@ function plugInFix(
  */
 function wireable(f: PinDef): boolean {
   const need = f.drawMa?.value ?? 0;
-  if (batteriesFor(f.minInVolts, f.maxInVolts, need).length) return true;
+  if (batteryNames(f.minInVolts, f.maxInVolts, need).length) return true;
   return CATALOG.some((def) => {
     const s = def.settings?.find((x) => x.type === "number" && x.unit === "V");
     if (!s || s.type !== "number") return false;
@@ -191,7 +191,7 @@ function wireable(f: PinDef): boolean {
     const out = pins.find((p) => p.kind === "power-out" && !p.port);
     if (!inp || !out || !fits(out, f.minInVolts, f.maxInVolts)) return false;
     if ((out.maxCurrentMa?.value ?? 0) < need) return false;
-    return batteriesFor(inp.minInVolts, inp.maxInVolts, 0).length > 0;
+    return batteryNames(inp.minInVolts, inp.maxInVolts, 0).length > 0;
   });
 }
 

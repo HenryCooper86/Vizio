@@ -65,8 +65,11 @@ function contextOf(d: Design, lang: Lang): RuleContext {
 /**
  * A same-side switch's warning stands in for the problems the switch causes
  * (one mistake, one warning): run the rules again with its leg wires taken
- * out and keep only the problems that are still there. Rule 11 itself and
- * todos always stay. Only runs when rule 11 fired.
+ * out and keep only the problems that are still there: the same id, or the
+ * same rule about parts that are all in the first run's warning (a switch
+ * that adds one more load to an overloaded rail changes the warning's id,
+ * not the mistake). A problem only the second run has is never added. Rule
+ * 11 itself and todos always stay. Only runs when rule 11 fired.
  */
 function preEmpt(ctx: RuleContext, found: Warning[]): Warning[] {
   const flagged = found
@@ -74,11 +77,18 @@ function preEmpt(ctx: RuleContext, found: Warning[]): Warning[] {
     .flatMap((w) => w.parts);
   if (!flagged.length) return found;
   const without = contextOf(withoutSameSideLegs(ctx, flagged), ctx.lang);
-  const still = new Set(
-    RULES.flatMap((rule) => rule(without)).map((w) => w.id),
-  );
+  const still = RULES.flatMap((rule) => rule(without));
+  const stillThere = (w: Warning) =>
+    still.some(
+      (s) =>
+        s.id === w.id ||
+        (s.rule === w.rule &&
+          s.severity === w.severity &&
+          s.parts.length > 0 &&
+          s.parts.every((p) => w.parts.includes(p))),
+    );
   return found.filter(
     (w) =>
-      w.rule === "switch-same-side" || w.severity === "todo" || still.has(w.id),
+      w.rule === "switch-same-side" || w.severity === "todo" || stillThere(w),
   );
 }

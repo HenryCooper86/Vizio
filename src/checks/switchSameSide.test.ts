@@ -119,6 +119,24 @@ describe("switch-same-side", () => {
     expect(found).toContain("switch-same-side");
   });
 
+  it("an overloaded 5V rail stays reported when a same-side button adds one more load to it", () => {
+    const { b, uno, btn } = unoButton(["5v", "p1"]);
+    const direct = b.add("sg90");
+    b.wire([direct, "vplus"], [uno, "5v"]);
+    b.wire([direct, "gnd"], [uno, "gnd1"]);
+    b.wire([direct, "signal"], [uno, "d9"]);
+    const alone = runChecks(b.design).filter((w) => w.rule === "too-much-current");
+    expect(alone).toHaveLength(1);
+    const through = b.add("sg90");
+    b.wire([through, "vplus"], [btn, "p2"]);
+    b.wire([through, "gnd"], [uno, "gnd2"]);
+    b.wire([through, "signal"], [uno, "d10"]);
+    const found = runChecks(b.design);
+    expect(found.map((w) => w.rule)).toContain("switch-same-side");
+    // Still reported, though the second servo changed the warning's id.
+    expect(found.filter((w) => w.rule === "too-much-current")).toHaveLength(1);
+  });
+
   it("a mistake elsewhere in the design is still reported", () => {
     const { b, uno } = unoButton(["d2", "p1"], ["gnd1", "p2"]);
     const motor = b.add("tt-gear-motor");

@@ -116,11 +116,15 @@ function otherPowerPin(
   };
 }
 
-/** The LM2596 set to a voltage the victim takes, if the source can feed it. */
+/**
+ * The LM2596 set to a voltage the victim takes, if the source can feed it
+ * and its output carries every over-fed load that would move behind it.
+ */
 function buckFix(
   ctx: RuleContext,
   src: NetPin,
   victim: NetPin,
+  victims: NetPin[],
 ): Fix | undefined {
   const def = getPart(BUCK);
   const { nominal } = sourceVolts(src.def);
@@ -139,6 +143,13 @@ function buckFix(
   const outPlus = pins.find((p) => p.kind === "power-out");
   if (!inPlus || !outPlus) return undefined;
   if (inPlus.minInVolts && nominal.value < inPlus.minInVolts.value)
+    return undefined;
+  const top = sourceVolts(src.def).top ?? nominal;
+  if (inPlus.maxInVolts && top.value > inPlus.maxInVolts.value)
+    return undefined;
+  // Advice that trades this warning for too-much-current on the buck is no fix.
+  const draw = victims.reduce((sum, p) => sum + (p.def.drawMa?.value ?? 0), 0);
+  if (outPlus.maxCurrentMa && draw > outPlus.maxCurrentMa.value)
     return undefined;
   return {
     text: msgs(ctx).buck(
@@ -351,7 +362,7 @@ function tooHigh(
   const limit = victim.def.maxInVolts!;
   const m = msgs(ctx);
   const fix = otherPowerPin(ctx, net, src, victim) ??
-    buckFix(ctx, src, victim) ?? {
+    buckFix(ctx, src, victim, victims) ?? {
       text: m.highFix(pinLabel(ctx, victim.def.label), victim.def.minInVolts, limit),
       estimate: est(victim.def.minInVolts, limit),
     };

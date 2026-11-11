@@ -6,7 +6,7 @@ import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
 import { partsList } from "../tables/partsList";
 import { runChecks } from "./index";
 import { analyzePower, buildNets } from "./nets";
-import { batteriesFor } from "./rules/shared";
+import { batteryNames } from "./rules/shared";
 import {
   TEST_BOARD,
   TEST_BRIDGE,
@@ -811,7 +811,7 @@ describe("a camera's power", () => {
   });
 });
 
-describe("the RDK X5 Power Adapter", () => {
+describe("RDK X5 Power Adapter", () => {
   beforeAll(removeTestPorts);
   afterAll(installTestPorts);
 
@@ -1168,7 +1168,7 @@ describe("the 12 V Power Supply", () => {
   });
 });
 
-describe("the RDK X5 PoE Module", () => {
+describe("RDK X5 PoE Module", () => {
   beforeAll(removeTestPorts);
   afterAll(installTestPorts);
 
@@ -1215,17 +1215,17 @@ describe("the RDK X5 PoE Module", () => {
   // an X5's PoE header, so neither is one.
   it("neither the adapter nor the PoE module is offered as a battery", () => {
     const SRC = "https://example.com/test-fixture";
-    const names = batteriesFor(
+    const names = batteryNames(
       { value: 4.8, source: SRC },
       { value: 6, source: SRC },
       2500,
     );
-    expect(names).not.toContain("the RDK X5 Power Adapter");
-    expect(names).not.toContain("the RDK X5 PoE Module");
-    expect(batteriesFor(undefined, undefined, 0)).toEqual([
-      "the 4×AA battery pack",
-      "the 6×AA battery pack",
-      "the 2S LiPo battery",
+    expect(names).not.toContain("RDK X5 Power Adapter");
+    expect(names).not.toContain("RDK X5 PoE Module");
+    expect(batteryNames(undefined, undefined, 0)).toEqual([
+      "4×AA battery pack",
+      "6×AA battery pack",
+      "2S LiPo battery",
     ]);
   });
 

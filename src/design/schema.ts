@@ -108,7 +108,7 @@ export function parseDesign(raw: unknown): Design {
     return true;
   });
 
-  // Cables join two different ports that exist; each port takes one cable.
+  // Cables join ports that exist on two different parts; each port takes one cable.
   const cableIds = new Set<string>();
   const usedPorts = new Set<string>();
   for (const c of d.cables) {
@@ -118,7 +118,8 @@ export function parseDesign(raw: unknown): Design {
       if (!portsByPart.get(end.part)?.has(end.port)) throw new CodedError("design-damaged", DAMAGED);
       return `${end.part}\0${end.port}`;
     });
-    if (keys[0] === keys[1]) throw new CodedError("design-damaged", DAMAGED);
+    // As addCable: never two ports of one part (an STS3215's bus1 to its own bus2).
+    if (c.a.part === c.b.part) throw new CodedError("design-damaged", DAMAGED);
     for (const k of keys) {
       if (usedPorts.has(k)) throw new CodedError("design-damaged", DAMAGED);
       usedPorts.add(k);

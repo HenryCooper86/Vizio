@@ -13,6 +13,9 @@ export const outputsFighting: Rule = (ctx) => {
   for (const net of ctx.nets) {
     const outputs = net.pins.filter((p) => p.def.kind === "output");
     if (outputs.length < 2) continue;
+    // A supply on the net is the one mistake: rule 3 says to take the wire
+    // off the outputs, as rules 2 and 8 also leave it to (R20).
+    if (ctx.power.netVolts.get(net.id)?.sources.length) continue;
 
     // Suggest a free pin on the board this net already goes to, else on the
     // first board in the design.
