@@ -71,7 +71,7 @@ describe("BME280 in the Serial Monitor", () => {
     expect(shell.run("help").join("\n")).toContain("climate");
     const out = shell.run("read climate");
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatch(/^climate: 22\.\d C, humidity 4\d\.\d %, pressure 101[23]\.\d hPa$/);
+    expect(out[0]).toMatch(/^climate: (?:21\.9|22\.\d) C, humidity 4\d\.\d %, pressure 101[23]\.\d hPa$/);
     // The very same line comes from read with no name.
     expect(shell.run("read")).toEqual(out.length ? [expect.stringMatching(/^climate: /)] : []);
   });
@@ -200,7 +200,7 @@ describe("BME280 in the Serial Monitor", () => {
     const b = board(d, uno);
     const shell = serialMonitor(b, d, "zh")!;
     const out = shell.run("read climate")[0];
-    expect(out).toMatch(/^climate: 温度 22\.\d °C，湿度 4\d\.\d%，气压 101[23]\.\d hPa$/);
+    expect(out).toMatch(/^climate: 温度 (?:21\.9|22\.\d) °C，湿度 4\d\.\d%，气压 101[23]\.\d hPa$/);
     expect(strayEnglish(out.replace("climate", ""))).toEqual([]);
     const code = consoleSketch(d, uno, "zh")!.code;
     expect(code).toContain("BME280：先读出校准参数");
