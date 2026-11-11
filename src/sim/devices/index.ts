@@ -13,6 +13,7 @@ import { ld19 } from "./ld19";
 import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
 import { nema17 } from "./nema17";
+import { pca9685 } from "./pca9685";
 import { power } from "./power";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
@@ -33,6 +34,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "tt-gear-motor": ttMotor,
   a4988,
   "nema17-stepper": nema17,
+  pca9685,
   "relay-module-5v-1ch": relay,
   "ssd1306-oled-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,

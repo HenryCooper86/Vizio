@@ -12,6 +12,7 @@ import type { Lang } from "../i18n/lang";
 import type { NotSimulated, Shell, SimBoard } from "./types";
 import { readClimate } from "./devices/bme280Math";
 import { INSTR, packet } from "./devices/sts3215";
+import { MODE1_RUN, MODE1_SETUP, PCA9685_ADDRESS, REG, SERVO_PRESCALE, SERVO_US, countsFor, ledReg } from "./devices/pca9685Math";
 import {
   BUS_ACC,
   BUS_SPEED,
@@ -51,6 +52,13 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   // setup(): what the sketch does before its loop.
   const wake = board.i2cDevice(IMU_ADDRESS);
   if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
+  // The PCA9685's wake-up, as the sketch's setup() writes it: asleep to set 50 Hz, then awake with auto-increment.
+  const pca = () => board.i2cDevice(PCA9685_ADDRESS)?.i2c;
+  if (devices.some((d) => d.kind === "driverServo")) {
+    pca()?.write([REG.MODE1, MODE1_SETUP], board.now());
+    pca()?.write([REG.PRE_SCALE, SERVO_PRESCALE], board.now());
+    pca()?.write([REG.MODE1, MODE1_RUN], board.now());
+  }
   for (const d of devices) {
     if (d.kind === "motor" && d.standby) board.write(d.standby.boardPin, level(1));
     if (d.kind === "relay") board.write(d.pin.boardPin, level(1));
@@ -60,6 +68,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     if (why?.status === "not-ready") return why.what;
     if (why?.status === "unpowered") return t.whyUnpowered;
     if (why?.status === "usb-only") return t.whyUsbOnly;
+    if (why?.status === "via-driver") return t.whyViaDriver(board.devices.find((s) => s.part.id === why.driver)?.part.name ?? "", why.what);
     return t.whyNoModel;
   };
   /** The note after a command that reaches a device the console does not simulate (the sketch cannot know). */
@@ -153,6 +162,14 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         const deg = toInt(arg);
         const us = SERVO_MIN_US + ((SERVO_MAX_US - SERVO_MIN_US) * deg) / 180;
         board.write(d.pin.boardPin, { kind: "pwm", freqHz: 1e6 / SERVO_PERIOD_US, duty: us / SERVO_PERIOD_US });
+        return [t.servo(n, String(deg))];
+      }
+      case "driverServo": {
+        if (!isNumber(arg) || toInt(arg) < 0 || toInt(arg) > 180) return bad(t.hintServo);
+        const deg = toInt(arg);
+        // The sketch's pcaServo(): whole microseconds, then the counts rounded half up, written as ON = 0 and OFF.
+        const off = countsFor(SERVO_US.min + Math.floor((deg * (SERVO_US.max - SERVO_US.min)) / 180));
+        pca()?.write([ledReg(d.channel), 0, 0, off & 0xff, off >> 8], board.now());
         return [t.servo(n, String(deg))];
       }
       case "motor": {

@@ -9,10 +9,12 @@
 // A number nothing is wired to still works: it reads 0 and writes nothing.
 
 import { pyserialModule } from "./serialPort";
+import { servoDriverNative } from "./servoDriver";
+import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
-import { BME280, HCSR04, MPU6050, MPU_ADDR, OLED, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, HCSR04, MPU6050, MPU_ADDR, OLED, PCA9685, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
 import {
   NONE, PyError, asInt, asNum, asStr, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type PyValue,
@@ -340,7 +342,20 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.climate)
+  const pca = wiredOfType(board, PCA9685)[0];
+  if (pca && onI2c(pca)) {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, () => new PyError("OSError", "[Errno 121] Remote I/O error"));
+    src.push(
+      "def servo_driver(channel, angle):",
+      "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...servoDriverPython("smbus", "        "),
+      "",
+    );
+  }
+
+  if (natives.imu_accel || natives.oled_text || natives.climate || natives.servo_driver)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
   return { modules: { "Hobot.GPIO": gpio, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };

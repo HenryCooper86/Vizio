@@ -191,6 +191,18 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           {text(v.channels.slice(0, 2).map((c) => `${c < 0 ? "−" : ""}${fmt(Math.abs(c) * 100)}`).join(" "), 6)}
         </>
       );
+    case "pwm": {
+      // A PWM driver: one thin bar per output (taller the longer it is high, a stub when it is low), and the frequency.
+      return (
+        <>
+          {v.channels.map((ch, i) => {
+            const h = ch > 0 ? 4 + 12 * Math.min(1, ch * 10) : 1.5;
+            return <rect key={i} className="sim-turn" x={-24 + i * 2.2} y={8 - h} width={1.6} height={h} fill={color} fillOpacity={ch > 0 ? 0.9 : 0.4} />;
+          })}
+          {text(v.freqHz === null ? "—" : `${fmt(v.freqHz)} Hz`, 14)}
+        </>
+      );
+    }
     case "busServo":
       return (
         <>
@@ -239,14 +251,15 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
 
 /**
  * The badge's width, for its longest text at 6 px a character: the OLED's 16
- * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%", a weather sensor's "−40.0° 100%".
+ * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%", a weather sensor's "−40.0° 100%",
+ * a PWM driver's sixteen bars and "1526 Hz".
  */
 const widthOf = (v: SimVisual) =>
   v.kind === "oled"
     ? 104
     : v.kind === "driver"
       ? 94
-      : v.kind === "climate"
+      : v.kind === "climate" || v.kind === "pwm"
         ? 90
         : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
           ? 78

@@ -5,9 +5,11 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType,
+  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType,
 } from "./common";
 import { uartClass } from "./serialPort";
+import { servoDriverNative } from "./servoDriver";
+import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import {
   NONE, PyError, asByteList, asInt, asNum, asStr, bytes, cls, float, fn, instance, int, list, module, parseArgs, str,
@@ -321,6 +323,20 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "    time.sleep_ms(15)",
       "    raw = i2c.readfrom_mem(addr, 0xF7, 8)",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const pca = wiredOfType(board, PCA9685)[0];
+  const pcaSda = pca && setupPinOf(pca, "sda");
+  const pcaScl = pca && setupPinOf(pca, "scl");
+  if (pca && pcaSda && pcaScl && pcaSda.bus === "i2c-sda" && pcaScl.bus === "i2c-scl") {
+    imports.add("import time");
+    natives.servo_driver = servoDriverNative(board, (a) => board.i2cDevice(a)?.i2c, enodev);
+    src.push(
+      "def servo_driver(channel, angle):",
+      "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+      ...servoDriverPython("machine", "    "),
       "",
     );
   }

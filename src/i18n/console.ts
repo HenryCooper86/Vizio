@@ -27,9 +27,9 @@ export interface ConsoleMessages {
     /** The bus servo adapter with its jumper on B: only a computer's USB reaches the bus. */
     usbOnly: string;
     unpowered: string;
-    /** A simulated part whose signal crosses a level shifter. */
+    /** A simulated part whose signal crosses a level shifter, or comes from a PWM driver's output (a PCA9685's). */
     through(shifter: string): string;
-    /** A part behind a shifter that isn't ready: the shifter's warning, or that it has no power. */
+    /** A part behind a shifter (or a PWM driver) that isn't ready: its warning, or that it has no power. */
     viaShifter(shifter: string, what: string | null): string;
   };
   knob: {
@@ -85,7 +85,7 @@ export interface ConsoleMessages {
   stop: string;
   stopped: string;
   /** Comments of the example program in the editor. */
-  example: { loop: string; count: string; oled: string };
+  example: { loop: string; count: string; oled: string; servoDriver: string };
   /** Vizio Lab: the companion container that gives a Linux board a real shell. */
   lab: {
     modeLabel: string;
@@ -178,6 +178,7 @@ const en: ConsoleMessages = {
     loop: "Example: print what the wired parts read, every 0.5 s. Stop ends it.",
     count: "Example: count to 3, half a second apart.",
     oled: "Show two lines on the display",
+    servoDriver: "Centre the servos on the servo driver's outputs (channel, angle)",
   },
   lab: {
     modeLabel: "Shell",
@@ -275,6 +276,7 @@ const zh: ConsoleMessages = {
     loop: "示例：每 0.5 秒打印一次已连接元件的读数。按“停止”结束。",
     count: "示例：数到 3，每次间隔半秒。",
     oled: "在显示屏上显示两行文字",
+    servoDriver: "把舵机驱动板输出上的舵机转到中间（通道，角度）",
   },
   lab: {
     modeLabel: "终端",

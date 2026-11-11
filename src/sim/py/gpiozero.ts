@@ -5,9 +5,11 @@
 // still works: it reads 0 and writes nothing.
 
 import { pyserialModule } from "./serialPort";
+import { servoDriverNative } from "./servoDriver";
+import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
-import { BME280, HCSR04, MPU6050, MPU_ADDR, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, HCSR04, MPU6050, MPU_ADDR, PCA9685, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
 import {
   NONE, PyError, asBool, asInt, asNum, bool, cls, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type Prop, type PyValue,
@@ -395,6 +397,21 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       "        time.sleep(0.015)",
       "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const pca = wiredOfType(board, PCA9685)[0];
+  const pcaSda = pca && setupPinOf(pca, "sda");
+  const pcaScl = pca && setupPinOf(pca, "scl");
+  if (pca && pcaSda && pcaScl && pcaSda.number === "2" && pcaScl.number === "3") {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.servo_driver = servoDriverNative(board, (a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), () => new PyError("OSError", "[Errno 121] Remote I/O error"));
+    src.push(
+      "def servo_driver(channel, angle):",
+      "    # a servo on output `channel` of the PCA9685 at 0x40 on I2C bus 1 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+      "    with SMBus(1) as bus:",
+      ...servoDriverPython("smbus", "        "),
       "",
     );
   }

@@ -5,7 +5,8 @@
 
 import { analyzePower, buildNets, pinKey, type Net } from "../checks/nets";
 import { blocks, readyParts } from "../checks/ready";
-import { throughShifters } from "./shifters";
+import { throughShifters, withThroughPartners } from "./shifters";
+import { behindDrivers, driversOnBus } from "./servoDrivers";
 import type { Warning } from "../checks/types";
 import type { Design, PlacedPart } from "../design/types";
 import { boardLanguage, pinSetupModel, type SetupPin } from "../export/pinSetupModel";
@@ -134,6 +135,27 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
         }
       }
   }
+  // Parts on the outputs of a PWM driver on the board's I²C (a servo's Signal
+  // on a PCA9685's PWM3): listed when they have a model, reached through the
+  // driver, whose device pushes each output's drive to them. A driver that
+  // isn't ready blocks them, as a shifter does.
+  const drivers = driversOnBus(design, withThroughPartners(setup, through.partners));
+  const behind = behindDrivers(design, drivers, boardId, ready);
+  const drivenOf = new Map<string, NonNullable<SimDevice["driven"]>>();
+  const viaDriver = new Map<string, string>();
+  for (const r of behind.partners) {
+    if (!deviceFactory(typeOf(r.part))) continue;
+    const list = drivenOf.get(r.part) ?? [];
+    list.push({ driver: r.driver, output: r.output, devicePin: r.pin });
+    drivenOf.set(r.part, list);
+    if (!pinsOf.has(r.part)) pinsOf.set(r.part, []);
+    byWire.add(r.part);
+  }
+  for (const r of behind.blocked) {
+    if (!deviceFactory(typeOf(r.part))) continue;
+    viaDriver.set(r.part, r.driver);
+    if (!pinsOf.has(r.part)) pinsOf.set(r.part, []);
+  }
   // Motors on the outputs of a part wired to the board.
   for (const partId of [...byWire]) {
     const placed = design.parts.find((p) => p.id === partId);
@@ -163,6 +185,10 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     if (shifter) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(shifter));
       why = { status: "via-shifter", shifter, what: w?.what ?? null };
+    } else if (viaDriver.has(part.id)) {
+      const driver = viaDriver.get(part.id)!;
+      const w = warnings.find((x) => blocks(x) && x.parts.includes(driver));
+      why = { status: "via-driver", driver, what: w?.what ?? null };
     } else if (usbOnly(part) || usbReached.has(part.id)) why = { status: "usb-only" };
     else if (!ready.has(part.id)) {
       const w = warnings.find((x) => blocks(x) && x.parts.includes(part.id));
@@ -209,7 +235,8 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
       device = factory(ctx);
       devices.set(part.id, device);
     }
-    listed.push({ part, def, pins, device, why });
+    const driven = drivenOf.get(part.id);
+    listed.push({ part, def, pins, ...(driven ? { driven } : {}), device, why });
   }
 
   // Board pin → the simulated device pins on its net.

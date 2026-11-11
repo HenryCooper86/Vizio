@@ -4,8 +4,14 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ## Unreleased
 
+### Added
+
+- Two parts: the BME280 weather sensor (temperature, humidity and pressure over I²C) and the PCA9685 16-channel servo driver. Both are simulated in the Console; a servo on one of the driver's outputs moves when code writes the chip.
+- Four examples: Bluetooth car, Pan-tilt camera, Weather station and Robot arm.
+
 ### Changed
 
+- Vizio Lab images are version 1.0.2: the Pico helper file gained `climate` and `servo_driver`.
 - Vizio Lab images are version 1.0.1, and the Console's `docker run` line now names that version, so copying it always starts the current image instead of an older one from Docker's cache. A Console connected to an older Vizio Lab says so and shows the command for the new one.
 - The bottom panel is tabs at every width (Pin table, Parts list, Power), with a collapse button, a taller maximum (80% of the window; double-click the handle to toggle it) and your tab and collapsed choice remembered. The Console moved into it as a fourth tab, shown when a board is placed, with the board and parts in a column beside a full-height shell; Restart and Show code sit in the tab bar, and switching tabs keeps a Vizio Lab session connected. On a phone the board and parts column folds above the shell.
 - A Pico 2 driving an A4988 or TB6612 input with the part's logic supply on the Pico's VSYS now gets a "may" warning: on USB VSYS can be up to 5 V, so the input may need about 3.5 V and the Pico sends 3.3 V. The fix is the Pico's 3V3(OUT). Rule 4's too-high text for VSYS now quotes it as "up to about 5 V" instead of "about 4.7 V".

@@ -13,6 +13,8 @@ import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
 import { runChecks } from "../checks";
 import { throughShifters, withThroughPartners } from "./shifters";
+import { behindDrivers, driversOnBus } from "./servoDrivers";
+import { MODE1_RUN, MODE1_SETUP, PCA9685_ADDRESS, REG, SERVO_PRESCALE, SERVO_US } from "./devices/pca9685Math";
 import type { SetupPin } from "../export/pinSetupModel";
 import type { Design } from "../design/types";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
@@ -30,6 +32,7 @@ export type ConsoleDevice = (
   | { kind: "climate"; name: string }
   | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
   | { kind: "servo"; name: string; pin: ConsolePin }
+  | { kind: "driverServo"; name: string; channel: number } // a servo on a PCA9685's output: the board writes the chip over I²C
   | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null }
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
@@ -69,8 +72,14 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
   if (!model || model.language !== "arduino") return null;
   const byPartPin = new Map<string, SetupPin>();
   // Through a ready level shifter too, so a 5 V sensor behind a BSS138 gets its name (R117).
-  const through = throughShifters(design, model, boardId, readyParts(design, runChecks(design))).partners;
-  for (const { sp, part, pin } of withThroughPartners(model, through)) if (!byPartPin.has(`${part}/${pin}`)) byPartPin.set(`${part}/${pin}`, sp);
+  const ready = readyParts(design, runChecks(design));
+  const through = throughShifters(design, model, boardId, ready).partners;
+  const reached = withThroughPartners(model, through);
+  for (const { sp, part, pin } of reached) if (!byPartPin.has(`${part}/${pin}`)) byPartPin.set(`${part}/${pin}`, sp);
+  // Servos on the outputs of a PCA9685 on the board's I²C, ready or not: the sketch writes the chip either way.
+  const behind = behindDrivers(design, driversOnBus(design, reached), boardId, ready);
+  const channelOf = new Map<string, number>();
+  for (const r of [...behind.partners, ...behind.blocked]) if (!channelOf.has(`${r.part}/${r.pin}`)) channelOf.set(`${r.part}/${r.pin}`, r.channel);
   const pinOf = (sp: SetupPin): ConsolePin => ({ boardPin: sp.boardPin, constName: sp.name, mode: sp.mode });
   const used = new Set<string>();
   const take = (partId: string, pin: string): ConsolePin | null => {
@@ -100,7 +109,9 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
       case "sg90":
       case "mg996r": {
         const pin = take(id, "signal");
+        const channel = channelOf.get(`${id}/signal`);
         if (pin) devices.push({ kind: "servo", name: next("servo", false), pin });
+        else if (channel !== undefined) devices.push({ kind: "driverServo", name: next("servo", false), channel });
         break;
       }
       case "l298n":
@@ -241,6 +252,9 @@ function say(fn: (...slots: string[]) => string, ...exprs: string[]): string {
   return `Serial.println(${pieces[0].startsWith("String(") ? "" : "String() + "}${pieces.join(" + ")});`;
 }
 
+/** The PCA9685 helper's first line: also how the sketch knows it wrote the helpers once. */
+const PCA_WRITE = "void pcaWrite(uint8_t reg, uint8_t value) {";
+
 function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   includes: string[];
   globals: string[];
@@ -261,7 +275,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -592,6 +606,52 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `if (name == ${q}) {`,
           `  if (!isNumber(arg) || arg.toInt() < 0 || arg.toInt() > 180) { ${say(() => t.badValue(n, t.hintServo))} return 1; }`,
           `  ${n}.write(arg.toInt());`,
+          `  ${say((v) => t.servo(n, v), "arg.toInt()")}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "driverServo": {
+        if (!funcs.includes(PCA_WRITE)) {
+          const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`;
+          const addr = hex(PCA9685_ADDRESS);
+          const span = SERVO_US.max - SERVO_US.min;
+          setup.push(
+            `// ${oneLine(c.servoDriver)}`,
+            ...(setup.includes("Wire.begin();") ? [] : ["Wire.begin();"]),
+            `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_SETUP)});`,
+            `pcaWrite(${hex(REG.PRE_SCALE)}, ${SERVO_PRESCALE});`,
+            `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_RUN)});`,
+            `delay(1);`,
+          );
+          funcs.push(
+            PCA_WRITE,
+            `  Wire.beginTransmission(${addr});`,
+            `  Wire.write(reg);`,
+            `  Wire.write(value);`,
+            `  Wire.endTransmission();`,
+            `}`,
+            "",
+            `// ${oneLine(c.servoDriverPulse)}`,
+            `void pcaServo(uint8_t channel, int deg) {`,
+            `  unsigned long us = ${SERVO_US.min}UL + (unsigned long)deg * ${span}UL / 180;`,
+            `  uint16_t off = (uint16_t)((us * 25UL + ${(SERVO_PRESCALE + 1) / 2}) / ${SERVO_PRESCALE + 1});`,
+            `  Wire.beginTransmission(${addr});`,
+            `  Wire.write(${hex(REG.LED0)} + 4 * channel);`,
+            `  Wire.write(0);`,
+            `  Wire.write(0);`,
+            `  Wire.write(off & 0xFF);`,
+            `  Wire.write(off >> 8);`,
+            `  Wire.endTransmission();`,
+            `}`,
+            "",
+          );
+        }
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (!isNumber(arg) || arg.toInt() < 0 || arg.toInt() > 180) { ${say(() => t.badValue(n, t.hintServo))} return 1; }`,
+          `  pcaServo(${d.channel}, arg.toInt());`,
           `  ${say((v) => t.servo(n, v), "arg.toInt()")}`,
           `  return 1;`,
           `}`,

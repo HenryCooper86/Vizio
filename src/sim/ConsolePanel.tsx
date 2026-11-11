@@ -331,12 +331,13 @@ function Devices({ devices, lang, onScene, tick }: { devices: SimDevice[]; lang:
   if (!devices.length) return <p className="console-empty">{m.noDevices}</p>;
   const status = (d: SimDevice) => {
     if (d.device) {
-      const through = d.pins.find((p) => p.through)?.through;
+      const through = d.pins.find((p) => p.through)?.through ?? d.driven?.[0]?.driver;
       const shifter = through && devices.find((x) => x.part.id === through)?.part.name;
       return shifter ? m.status.through(shifter) : m.status.simulated;
     }
     const why = d.why;
     if (why?.status === "via-shifter") return m.status.viaShifter(devices.find((x) => x.part.id === why.shifter)?.part.name ?? "", why.what);
+    if (why?.status === "via-driver") return m.status.viaShifter(devices.find((x) => x.part.id === why.driver)?.part.name ?? "", why.what);
     switch (why?.status) {
       case "not-ready":
         return m.status.notReady(why.what);

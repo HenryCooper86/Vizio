@@ -30,6 +30,7 @@ const ALL: SimVisual[] = [
   { kind: "power", volts: 7.4, amps: 0.18, charge: 60 },
   { kind: "none" },
   { kind: "climate", celsius: 22, humidity: 45, hpa: 1013 },
+  { kind: "pwm", channels: [0.075, 0, 1, ...Array<number>(13).fill(0)], freqHz: 50.03 },
 ];
 
 describe("SimLayer", () => {
@@ -147,6 +148,30 @@ describe("SimLayer", () => {
     r.unmount();
     r = draw(85, 0);
     expect(r.container.querySelector('[data-sim-level="100"]')).not.toBeNull();
+    r.unmount();
+  });
+
+  it("draws the PWM driver's badge: sixteen bars and the frequency, inside the badge", () => {
+    const d = obstacleCar();
+    const draw = (v: SimVisual) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, v]])} />
+        </svg>,
+      );
+    let r = draw({ kind: "pwm", channels: [0.075, ...Array<number>(15).fill(0)], freqHz: 1525.88 });
+    const bars = r.container.querySelectorAll(".sim-turn");
+    expect(bars).toHaveLength(16);
+    expect(Number(bars[0].getAttribute("height"))).toBeGreaterThan(Number(bars[1].getAttribute("height")));
+    const text = r.container.querySelector("text")!;
+    expect(text.textContent).toBe("1526 Hz");
+    const badgeWidth = Number(r.container.querySelector("rect")!.getAttribute("width"));
+    expect(Number(text.getAttribute("x")) + 7 * 6 + 26).toBeLessThanOrEqual(badgeWidth);
+    // The last bar's right edge stays inside the badge's left part too.
+    expect(Number(bars[15].getAttribute("x")) + 26).toBeLessThan(Number(text.getAttribute("x")) + 26);
+    r.unmount();
+    r = draw({ kind: "pwm", channels: Array<number>(16).fill(0), freqHz: null });
+    expect(r.container.querySelector("text")!.textContent).toBe("—");
     r.unmount();
   });
 

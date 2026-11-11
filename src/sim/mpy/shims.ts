@@ -14,6 +14,15 @@
 // what the wired devices answer to is here; anything else raises the error a
 // missing name raises.
 
+import { servoDriverPython } from "../devices/pca9685Math";
+
+/** `servo_driver(i2c, channel, angle)` in vizio.py: the scripted helpers' body (one copy, pca9685Math.ts), taking the I2C as the other I2C helpers do. */
+export const SERVO_DRIVER_PY = [
+  "def servo_driver(i2c, channel, angle):",
+  "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
+  ...servoDriverPython("machine", "    "),
+].join("\n");
+
 /** /lib/machine.py */
 export const MACHINE_PY = `# machine for Vizio's simulated Pico 2: Pin, PWM, I2C, ADC and time_pulse_us
 # over the board model (the vizio_board module). API shapes follow
@@ -419,6 +428,8 @@ def climate(i2c):
     h = max(0.0, min(100.0, h))
     return (round(celsius, 1), round(h, 1), round(pa / 100, 1))
 
+
+${SERVO_DRIVER_PY}
 
 def lidar_points(uart_rx_gp, n=12):
     # LD19: [angle in degrees, distance in mm] for the next n points it sends

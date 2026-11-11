@@ -32,6 +32,7 @@ export type SimVisual =
   | { kind: "imu"; pitch: number; roll: number } // degrees
   | { kind: "climate"; celsius: number; humidity: number; hpa: number } // °C, %RH, hPa
   | { kind: "driver"; channels: number[] } // an H-bridge's or stepper driver's per-channel drive, −1..1
+  | { kind: "pwm"; channels: number[]; freqHz: number | null } // a PWM driver's 16 outputs, 0..1 of each period high, and its frequency (null asleep)
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
   | { kind: "camera"; frame: CameraFrame } // the scene the camera sees right now
@@ -185,13 +186,16 @@ export type NotSimulated =
   | { status: "no-model" }
   | { status: "usb-only" } // the bus servo adapter with its jumper on B: only a computer's USB reaches it
   | { status: "unpowered" }
-  | { status: "via-shifter"; shifter: string; what: string | null }; // reached only through a shifter that isn't ready (`what`: its warning, or null when unpowered)
+  | { status: "via-shifter"; shifter: string; what: string | null } // reached only through a shifter that isn't ready (`what`: its warning, or null when unpowered)
+  | { status: "via-driver"; driver: string; what: string | null }; // on the outputs of a PWM driver (a PCA9685) that isn't ready (`what` as above)
 
 export type SimDevice = {
   part: PlacedPart;
   def: PartDef;
   /** The board pins this part's signal pins reach, with the part's own pin on each; `through` names the level shifter a signal crosses. */
   pins: { boardPin: SetupPin; devicePin: string; through?: string }[];
+  /** The PWM driver outputs (a PCA9685's `pwm3`) this part's pins sit on: it is reached through the driver, not a board pin. */
+  driven?: { driver: string; output: string; devicePin: string }[];
   device: Device | null;
   why: NotSimulated | null; // null when `device` is set
 };

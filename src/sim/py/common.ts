@@ -25,6 +25,7 @@ export const OLED = "ssd1306-oled-i2c";
 export const LD19 = "ld19-lidar";
 export const MPU_ADDR = 0x68;
 export const BME280 = "bme280";
+export const PCA9685 = "pca9685";
 
 /** The BME280 reading the `climate()` helpers return: the chip is read over I²C at 0x77, else 0x76, as their Python source does. */
 export function climateReading(find: (address: number) => Device["i2c"] | null | undefined, t: number): [number, number, number] | null {

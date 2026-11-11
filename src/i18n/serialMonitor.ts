@@ -7,6 +7,7 @@
 // string; numbers arrive already formatted.
 
 import type { Lang } from "./lang";
+import { zhGap } from "./lang";
 
 export interface SerialMonitorMessages {
   /** What the sketch prints at start. */
@@ -74,6 +75,8 @@ export interface SerialMonitorMessages {
   whyNoModel: string;
   whyUnpowered: string;
   whyUsbOnly: string;
+  /** A servo on the outputs of a PWM driver (a PCA9685) that isn't ready: the driver's warning, or null when it has no power. */
+  whyViaDriver(driver: string, what: string | null): string;
   /** The module is not listening at the sketch's baud rate (it is in AT mode). */
   btBaud(name: string, baud: string): string;
   /** Extra help lines for the devices that need them. */
@@ -95,6 +98,10 @@ export interface SerialMonitorMessages {
     busServo: string;
     busServoSlow: string;
     btReceive: string;
+    /** The PCA9685's wake-up in setup(): asleep to set 50 Hz, then awake. */
+    servoDriver: string;
+    /** How a servo's angle becomes the PCA9685 channel's counts. */
+    servoDriverPulse: string;
   };
 }
 
@@ -162,6 +169,7 @@ const en: SerialMonitorMessages = {
   whyNoModel: "no simulation for this part yet",
   whyUnpowered: "it has no power",
   whyUsbOnly: "its jumper is on B, so only a computer's USB reaches it",
+  whyViaDriver: (driver, what) => `it is driven through ${driver}, ${what ? `and ${what.replace(/\.$/, "")}` : "which has no power"}`,
   btBaud: (name, baud) => `\u2139 note: ${name} is not listening at 9600 baud (it talks at ${baud}, which is AT mode while EN is high)`,
   helpBusServo: "  servo <id> <pos>  turn a bus servo to 0-4095 (servo <id> reads where it is)",
   helpBluetooth: "  bt <text>         send a line through the Bluetooth module; lines from the phone print as they arrive",
@@ -180,6 +188,8 @@ const en: SerialMonitorMessages = {
     busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
     busServoSlow: "SoftwareSerial cannot reach 1000000 baud: use a board with a spare hardware serial port",
     btReceive: "lines the phone sends arrive here, one per line",
+    servoDriver: "PCA9685 at 0x40: put it to sleep to set 50 Hz (PRE_SCALE 121 = round(25 MHz / (4096 x 50 Hz)) - 1, written only while asleep), then wake it with register auto-increment on",
+    servoDriverPulse: "1000 to 2000 microseconds is 0 to 180 degrees; one count is 122 / 25 = 4.88 microseconds, so the pulse ends at count us * 25 / 122, rounded",
   },
 };
 
@@ -247,6 +257,7 @@ const zh: SerialMonitorMessages = {
   whyNoModel: "这个零件还没有模拟",
   whyUnpowered: "它没有供电",
   whyUsbOnly: "它的跳线帽在 B，只有电脑的 USB 能控制它",
+  whyViaDriver: (driver, what) => `它经过${zhGap("过", driver[0] ?? "")}${driver}${zhGap(driver.slice(-1), "驱")}驱动，${what ? what.replace(/。$/, "") : "而它没有供电"}`,
   btBaud: (name, baud) => `\u2139 注意：${name} 没有在 9600 波特率监听（它现在是 ${baud}，EN 为高电平时就是 AT 模式）`,
   helpBusServo: "  servo <id> <pos>  把总线舵机转到 0-4095（servo <id> 读取当前位置）",
   helpBluetooth: "  bt <text>         通过蓝牙模块发送一行；手机发来的行会在到达时打印",
@@ -265,6 +276,8 @@ const zh: SerialMonitorMessages = {
     busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",
     busServoSlow: "SoftwareSerial 跑不到 1000000 波特率：请用有空闲硬件串口的主板",
     btReceive: "手机发来的内容会到这里，每行一条",
+    servoDriver: "PCA9685 地址 0x40：先让芯片睡眠，设为 50 Hz（预分频值 121，只有睡眠时才能写入），再唤醒它，并打开寄存器地址自动递增",
+    servoDriverPulse: "1000 到 2000 微秒对应 0 到 180 度；每个计数是 122 / 25 = 4.88 微秒，所以脉冲在第 us × 25 / 122 个计数处结束（四舍五入）",
   },
 };
 

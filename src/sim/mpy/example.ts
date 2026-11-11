@@ -49,6 +49,13 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     imports.add("oled_text");
     before.push(`# ${m.oled}`, `oled_text(i2c, "Hello", "from Vizio")`, "");
   }
+  if (hasI2c && wired(board, "pca9685").length) {
+    const channels = [...new Set(board.devices.flatMap((d) => d.driven ?? []).map((x) => Number(x.output.slice(3))))].sort((a, b) => a - b);
+    if (channels.length) {
+      imports.add("servo_driver");
+      before.push(`# ${m.servoDriver}`, ...channels.map((c) => `servo_driver(i2c, ${c}, 90)`), "");
+    }
+  }
   const lidar = wired(board, "ld19-lidar")[0];
   const tx = lidar && pinOf(lidar, "tx");
   if (tx) {
