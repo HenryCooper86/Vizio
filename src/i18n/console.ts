@@ -100,6 +100,8 @@ export interface ConsoleMessages {
     lab: string;
     scripted: string;
     looking: string;
+    /** The design has a part the maker made: the Lab is never sent it (rulings R151). */
+    ownParts: string;
     /** The family's human name (see `families`) in "Vizio Lab for X isn't running on this computer." */
     notRunning(family: string): string;
     /** The human name of each lab family. */
@@ -201,6 +203,7 @@ const en: ConsoleMessages = {
     lab: "Lab",
     scripted: "Scripted",
     looking: "Looking for Vizio Lab…",
+    ownParts: "Vizio Lab can't run a design with your own parts yet. The scripted console below still works.",
     notRunning: (family) => `Vizio Lab for ${family} isn't running on this computer.`,
     families: { linux: "the Linux boards", avr: "the Arduino Uno and Nano", esp32: "the ESP32 boards", pico: "the Pico 2" },
     command: "Command to start Vizio Lab",
@@ -307,6 +310,7 @@ const zh: ConsoleMessages = {
     lab: "Lab",
     scripted: "脚本模拟",
     looking: "正在寻找 Vizio Lab…",
+    ownParts: "Vizio Lab 还不能运行含有自制元件的设计。下面的脚本控制台仍可使用。",
     notRunning: (family) => `这台电脑上没有运行适用于${family}的 Vizio Lab。`,
     families: { linux: "Linux 主板", avr: "Arduino Uno 和 Nano", esp32: "ESP32 主板", pico: "Pico 2" },
     command: "启动 Vizio Lab 的命令",

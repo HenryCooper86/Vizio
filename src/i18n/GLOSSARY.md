@@ -48,6 +48,11 @@ The same English term always gets the same Chinese term.
 | SPI MOSI / SPI MISO / SPI SCK (a pin's capability) | kept as printed: SPI MOSI, SPI MISO, SPI SCK (SPI 引脚) |
 | chip select (SPI) | 片选 |
 | wire type in the pin table: power / ground / signal | 电源 / GND（地） / 信号 |
+| your own part (a part the maker made, R151) | 自制元件 |
+| Your parts (the parts library's group of them) | 我的元件 |
+| power in / power out (a pin's kind) | 电源输入 / 电源输出 |
+| signal in / signal out (a pin's kind) | 信号输入 / 信号输出 |
+| motor terminal | 电机接线端 |
 
 Part text (`parts.zh.ts`) also keeps these:
 

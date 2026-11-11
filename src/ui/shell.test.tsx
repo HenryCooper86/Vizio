@@ -17,13 +17,13 @@ const okStore = () => ({ saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: tr
 const partCount = () => document.querySelectorAll("[data-part]").length;
 
 describe("library", () => {
-  it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers", () => {
+  it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers, then the maker's own parts", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     // A56: the category headings sit under the page's h1, so they are h2s,
     // after the drawer's own (hidden) heading (backlog ruling R15).
     const headings = within(lib).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"]);
+    expect(headings).toEqual(["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers", "Your parts"]);
   });
 
   it("shows each part as a tile with its icon in its kind's colour, and its description as a tooltip", () => {
@@ -41,7 +41,8 @@ describe("library", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
-    const names = within(lib).getAllByRole("button", { name: /^(?!Close parts)/ }).map((b) => b.textContent ?? "");
+    // "Make your own part" stays at the end, whatever the search finds.
+    const names = within(lib).getAllByRole("button", { name: /^(?!Close parts|Make your own part)/ }).map((b) => b.textContent ?? "");
     expect(names).toHaveLength(5);
     for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
       expect(names.some((n) => n.includes(name)), name).toBe(true);

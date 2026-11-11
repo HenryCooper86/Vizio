@@ -101,7 +101,7 @@ const en: PartsRefMessages = {
   title: "Parts reference",
   lede: "Every board, sensor and part in Vizio's library: what each pin is, the numbers Vizio checks your wiring against, and the datasheets and guides they came from.",
   provenance:
-    "Each figure comes from a document its maker published, such as a datasheet, a hardware guide or a pinout page. The figure carries a numbered link, [1], [2] and so on, to that document, and the part's sources are listed under it. Where no document gives a number, Vizio uses a careful estimate and marks it “about” and “(estimate)”. A pin with no figure has none in the catalog. The pins shown are for each part's default settings. Links go to the makers' own sites and may have moved since they were checked.",
+    "Each figure comes from a document its maker published, such as a datasheet, a hardware guide or a pinout page. The figure carries a numbered link, [1], [2] and so on, to that document, and the part's sources are listed under it. Where no document gives a number, Vizio uses a careful estimate and marks it “about” and “(estimate)”. A pin with no figure has none in the catalog. The pins shown are for each part's default settings. Links go to the makers' own sites and may have moved since they were checked. Parts you make yourself in the editor are not listed here: their figures are the ones you entered.",
   hosting: "Vizio links to these documents and does not host or copy them; they belong to their makers.",
   search: {
     placeholder: "Search by name or keyword",
@@ -180,7 +180,7 @@ const zh: PartsRefMessages = {
   title: "元件资料库",
   lede: "Vizio 元件库里的每块主板、传感器和元件：每个引脚是什么，Vizio 用来检查你接线的数据，以及这些数据来自哪些数据手册和指南。",
   provenance:
-    "每项数据都来自厂商发布的文件，如数据手册、硬件指南或引脚图页面。数据旁边有带编号的链接，如 [1]、[2]，指向对应的文件，元件的全部资料来源列在它的条目下方。没有任何文件给出数值时，Vizio 会用谨慎的估算，并标注“约”和“（估算）”。没有数据的引脚，在元件目录里就没有数据。引脚按每个元件的默认设置显示。链接指向厂商自己的网站，自检查之后可能已经变动。",
+    "每项数据都来自厂商发布的文件，如数据手册、硬件指南或引脚图页面。数据旁边有带编号的链接，如 [1]、[2]，指向对应的文件，元件的全部资料来源列在它的条目下方。没有任何文件给出数值时，Vizio 会用谨慎的估算，并标注“约”和“（估算）”。没有数据的引脚，在元件目录里就没有数据。引脚按每个元件的默认设置显示。链接指向厂商自己的网站，自检查之后可能已经变动。你在编辑器里自制的元件不在这里列出：它们的数值就是你填写的数值。",
   hosting: "Vizio 只提供这些文件的链接，不托管也不复制它们；它们归各自的厂商所有。",
   search: {
     placeholder: "按名称或关键词搜索",

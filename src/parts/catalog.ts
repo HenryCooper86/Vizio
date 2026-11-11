@@ -59,6 +59,7 @@ import { ttGearMotor } from "./defs/tt-gear-motor";
 import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
 import type { Lang } from "../i18n/lang";
 import { categoryLabel, partText } from "../i18n/partText";
+import { customPart, registeredCustomParts } from "./customRegistry";
 import type { PartDef } from "./types";
 
 // In library order: boards, motors, drivers, sensors, power, helpers.
@@ -125,21 +126,26 @@ export const CATALOG: PartDef[] = [
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production
-// never sets it, so getPart is the catalog lookup alone. Only getPart and
-// allParts see these parts; searchParts, partsList (src/tables) and
-// batteriesFor (src/checks/rules/shared.ts) read CATALOG alone.
+// never sets it. Only getPart and allParts see these parts; searchParts,
+// partsList (src/tables) and batteriesFor (src/checks/rules/shared.ts) read
+// CATALOG alone (partsList adds the design's own parts after it).
 let testParts: PartDef[] | null = null;
 export function setTestParts(parts: PartDef[] | null): void {
   testParts = parts;
 }
 
+/**
+ * The part with this id: a test part, a catalog part, or else one of the
+ * maker's own parts (customRegistry.ts), which only answers ids of the
+ * `custom-<uuid>` form and so can never shadow a catalog part.
+ */
 export function getPart(id: string): PartDef | undefined {
-  return testParts?.find((p) => p.id === id) ?? CATALOG.find((p) => p.id === id);
+  return testParts?.find((p) => p.id === id) ?? CATALOG.find((p) => p.id === id) ?? customPart(id);
 }
 
-/** Every part getPart can find: the test override parts, then the catalog. */
+/** Every part getPart can find: the test override parts, the catalog, then the maker's own parts. */
 export function allParts(): PartDef[] {
-  return [...(testParts ?? []), ...CATALOG];
+  return [...(testParts ?? []), ...CATALOG, ...registeredCustomParts()];
 }
 
 /**

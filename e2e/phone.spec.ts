@@ -532,3 +532,28 @@ test("phone: the start panel fits with no sideways scroll", async ({ page }) => 
   await expect(panel).toBeInViewport({ ratio: 1 });
   await noSideScroll(page);
 });
+
+// The form for the maker's own part at 390 px: nothing scrolls sideways, and
+// a pin of every kind still fits.
+test("phone: the form for your own part fits with no sideways scroll", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await dismissOffer(page);
+  await page.getByRole("button", { name: "Parts", exact: true }).tap();
+  await page.getByRole("button", { name: "Make your own part" }).tap();
+  const form = page.getByRole("dialog", { name: "Make your own part" });
+  await expect(form).toBeVisible();
+  const kinds = ["power-out", "signal-in", "signal-out", "motor"];
+  for (const kind of kinds) {
+    await form.getByRole("button", { name: "Add pin" }).tap();
+    await form.locator("[data-pin-row]").last().locator("[data-pin-kind]").selectOption(kind);
+  }
+  await form.locator("[data-pin-row]").last().scrollIntoViewIfNeeded();
+  await noSideScroll(page);
+  const fits = await form.evaluate((d) => d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= window.innerWidth);
+  expect(fits, "the form is wider than the screen").toBe(true);
+  await form.getByRole("button", { name: "Save part" }).tap();
+  await expect(form.getByRole("alert")).toBeVisible();
+  await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
+  await noSideScroll(page);
+});

@@ -23,6 +23,7 @@ import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import { boardsIn, buildBoard, createShell } from "./console";
 import { realMicroPython, realSupported, type Prompt, type RealShell } from "./mpy/client";
+import { isCustomPartId } from "../parts/custom";
 import { connectLab, labSupported, type LabHandle } from "./lab/client";
 import { labFamilyOf, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { exampleProgram } from "./mpy/example";
@@ -67,7 +68,9 @@ export type LabState = {
   family: LabFamily | null;
   /** What the connected companion says it runs (its hello); null until connected. */
   companion: { family: LabFamily | null; boards: string[] } | null;
-  status: "off" | "looking" | "connected" | "unavailable" | "error";
+  // "own-parts": the Lab is chosen, but the design has a part the maker made,
+  // which the companion's older design check refuses; nothing is sent (R151).
+  status: "off" | "looking" | "connected" | "unavailable" | "error" | "own-parts";
   version: string | null;
   user: string | null;
   host: string | null;
@@ -151,6 +154,10 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const boardType = boards.find((b) => b.id === boardId)?.type ?? "";
   const labFamily = labFamilyOf(boardType);
   const labCapable = labFamily !== null && labSupported();
+  // A design with the maker's own parts never goes to the Lab: its companion
+  // checks designs with an older build that doesn't know them. Adding one
+  // while connected ends the session; the scripted console carries on.
+  const ownParts = useMemo(() => design.parts.some((p) => isCustomPartId(p.type)), [design]);
 
   // Rebuilt when the design, the warnings, the board or the language change,
   // and on Restart (`generation`). Nothing is built while the panel is hidden:
@@ -177,7 +184,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const [labUpdates, setLabUpdates] = useState(0);
   const [labAttempt, setLabAttempt] = useState(0);
   const [labHeld, setLabHeld] = useState(false);
-  const mode: ConsoleMode = labCapable && labEnabled && labStatus === "connected" ? "lab" : realCapable && preferReal && !realFailed ? "real" : "scripted";
+  const mode: ConsoleMode = labCapable && labEnabled && !ownParts && labStatus === "connected" ? "lab" : realCapable && preferReal && !realFailed ? "real" : "scripted";
 
   const [lines, setLines] = useState<ConsoleLine[]>([]);
   const history = useRef<string[]>([]);
@@ -314,7 +321,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     }),
     [],
   );
-  const labWanted = labCapable && labEnabled && boardId !== null && (open || labHeld);
+  const labWanted = labCapable && labEnabled && !ownParts && boardId !== null && (open || labHeld);
 
   useEffect(() => {
     if (!labWanted || !boardId) {
@@ -410,7 +417,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
 
   // A design edit reaches the companion once edits pause; it keeps the shell.
   useEffect(() => {
-    if (!labConnected.current || !open || !boardId || labStatus !== "connected") return;
+    if (!labConnected.current || !open || !boardId || labStatus !== "connected" || ownParts) return;
     const sent = labSent.current;
     if (sent && sent.design === design && sent.warnings === warnings && sent.lang === lang) return;
     const timer = window.setTimeout(() => {
@@ -418,7 +425,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       labHandle.current?.sendDesign(design, warnings, boardId, lang, labSize.current.cols, labSize.current.rows);
     }, REAL_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [design, warnings, lang, boardId, open, labStatus]);
+  }, [design, warnings, lang, boardId, open, labStatus, ownParts]);
 
   // The panel's board is rebuilt on a design change and its knobs start over; so does the companion's.
   // A board rebuilt for the same design (the panel reopened) keeps its knobs: the companion still has them.
@@ -561,7 +568,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     lab: {
       enabled: labEnabled,
       family: labFamily,
-      status: labWanted ? labStatus : "off",
+      status: labWanted ? labStatus : labCapable && labEnabled && ownParts && boardId !== null ? "own-parts" : "off",
       ...labInfo,
       error: labError,
       exited: labExited,

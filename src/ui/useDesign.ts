@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createHistory, record, redo as redoH, undo as undoH, type History } from "../design/history";
 import { parseDesign } from "../design/schema";
 import { getPart } from "../parts/catalog";
+import { setDesignCustomParts } from "../parts/customRegistry";
 import type { ErrorCode } from "../design/errors";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { designStorageKey, storeFor, type Store } from "../storage/store";
@@ -67,6 +68,10 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
   storeRef.current = store;
 
   const [history, setHistoryState] = useState<History>(() => createHistory(initial));
+  // The one place a design reaches the app: its own parts' copies are what
+  // getPart finds for it, before anything below or in the app renders or
+  // checks it (rulings R151). The same array again costs nothing.
+  setDesignCustomParts(history.present.customParts);
   const historyRef = useRef(history);
   const dragBase = useRef<Design | null>(null);
   const [selection, select] = useState<Selection>(null);
@@ -92,6 +97,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
 
   const setHistory = useCallback((h: History) => {
     historyRef.current = h;
+    setDesignCustomParts(h.present.customParts);
     setHistoryState(h);
   }, []);
 

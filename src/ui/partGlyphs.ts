@@ -120,4 +120,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "adapter-bus-servo": [rect(4, 6, 16, 14, 1.5), p("M10 6V2.5h4V6"), rect(7, 12.5, 3.5, 4, 0.5), rect(13.5, 12.5, 3.5, 4, 0.5)],
   // RDK S100 camera board: the row of round GMSL sockets over its board-to-board connector.
   "adapter-s100-camera": [rect(2, 5, 20, 14, 2), circle(7, 10.5, 1.8), circle(12, 10.5, 1.8), circle(17, 10.5, 1.8), p("M7 15.5h10")],
+
+  // The maker's own parts (every one, R151): a module's outline with its
+  // header dots, open at the top right where a pencil writes on it.
+  "part-own": [p("M13 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6"), p("M7 16h.01M10.5 16h.01M14 16h.01"), p("M18.5 2.5a1.4 1.4 0 0 1 2 2L13 12l-3 1 1-3Z")],
 };

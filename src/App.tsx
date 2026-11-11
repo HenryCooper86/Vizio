@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { runChecks } from "./checks";
-import { addPart, PARTS_LIMIT_MESSAGE, renameDesign } from "./design/commands";
+import { addPart, OWN_PARTS_LIMIT_MESSAGE, PARTS_LIMIT_MESSAGE, renameDesign, updateCustomPart } from "./design/commands";
 import { NAME_MAX, type Design } from "./design/types";
 import { describeError, type ErrorCode, type ErrorParams } from "./design/errors";
 import { newDesign } from "./design/schema";
@@ -12,11 +12,16 @@ import { DEFAULT_DESIGN_NAME } from "./i18n/names";
 import { UI } from "./i18n/ui";
 import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
+import type { CustomPartSpec } from "./parts/custom";
+import { customPartSpec, libraryCustomParts, setLibraryCustomParts } from "./parts/customRegistry";
+import { CUSTOM_PARTS_KEY } from "./storage/customParts";
 import { defaultSettings } from "./parts/types";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
 import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
 import { ExamplesDialog } from "./ui/ExamplesDialog";
+import { CustomPartDialog } from "./ui/CustomPartDialog";
+import { CustomPartsContext, type CustomPartActions } from "./ui/customPartsContext";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { boardLanguage } from "./export/pinSetupModel";
@@ -177,6 +182,9 @@ export default function App({
   const storeAll = useMemo<Store>(() => ({ ...storeFor(), ...store }), [store]);
   const storeRef = useRef(storeAll);
   storeRef.current = storeAll;
+  // The maker's own parts on this device, there before the first render (the
+  // open design's own copies come with it, through useDesign).
+  useState(() => setLibraryCustomParts(storeAll.listCustomParts(), { quiet: true }));
   const [boot] = useState(() => {
     const noTour = { offer: false, resume: false };
     if (initial) return { design: initial, fragment: { kind: "none" } as ReturnType<typeof classifyFragment>, ...noTour };
@@ -456,7 +464,61 @@ export default function App({
   const tourPins =
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 
+  // The form for the maker's own parts: open on a new part (spec null) or on one to edit.
+  const [partForm, setPartForm] = useState<{ open: boolean; spec: CustomPartSpec | null }>({ open: false, spec: null });
+  // Where focus goes back to when the form closes: the button that opened it, if it is still there.
+  const partFormOpener = useRef<HTMLElement | null>(null);
+  const partActions = useMemo<CustomPartActions | null>(
+    () =>
+      d.readOnly
+        ? null
+        : {
+            make: () => {
+              cancelPending();
+              partFormOpener.current = document.activeElement as HTMLElement | null;
+              setPartForm({ open: true, spec: null });
+            },
+            edit: (id) => {
+              const spec = customPartSpec(id);
+              if (!spec) return;
+              cancelPending();
+              partFormOpener.current = document.activeElement as HTMLElement | null;
+              setPartForm({ open: true, spec });
+            },
+          },
+    // cancelPending reads a ref; the actions only change with read-only.
+    [d.readOnly],
+  );
+  // Another tab saved or deleted one of the maker's parts.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === CUSTOM_PARTS_KEY || e.key === null) setLibraryCustomParts(storeRef.current.listCustomParts());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  /** Saves the part on this device, and into the open design when it places it (one undo step). */
+  const saveOwnPart = (spec: CustomPartSpec) => {
+    const r = storeAll.saveCustomPart(spec);
+    if (!r.ok) return r;
+    setLibraryCustomParts(storeAll.listCustomParts());
+    if (!d.readOnly) {
+      const next = updateCustomPart(d.design, spec);
+      if (next !== d.design) {
+        cancelPending();
+        d.apply(next);
+      }
+    }
+    return r;
+  };
+  const deleteOwnPart = (id: string) => {
+    const r = storeAll.deleteCustomPart(id);
+    if (r.ok) setLibraryCustomParts(storeAll.listCustomParts());
+    return r;
+  };
+
   return (
+    <CustomPartsContext.Provider value={partActions}>
     <div className={`app${assistantOpen ? " with-assistant" : ""}`}>
       <TopBar
         showFlow={showFlow}
@@ -597,10 +659,14 @@ export default function App({
           open={drawer}
           onClose={closeDrawer}
           disabledReason={d.readOnly ? readOnlyReason(lang) : undefined}
+          designParts={d.design.customParts}
           onAdd={(type) => {
             const r = addPart(d.design, type, dropPoint(d.design, type, center.current));
             if (r.partId) d.apply(r.design);
-            else setNotice({ kind: "info", text: PARTS_LIMIT_MESSAGE, ...knownNotice(PARTS_LIMIT_MESSAGE) });
+            else {
+              const text = r.ownLimit ? OWN_PARTS_LIMIT_MESSAGE : PARTS_LIMIT_MESSAGE;
+              setNotice({ kind: "info", text, ...knownNotice(text) });
+            }
             closeDrawer();
           }}
         />
@@ -719,6 +785,21 @@ export default function App({
         zoom={zoom.value}
         userMoves={userMoves}
       />
+      <CustomPartDialog
+        open={partForm.open}
+        spec={partForm.spec}
+        inLibrary={!!partForm.spec && libraryCustomParts().some((x) => x.id === partForm.spec!.id)}
+        usedInDesign={!!partForm.spec && d.design.parts.some((p) => p.type === partForm.spec!.id)}
+        onSave={saveOwnPart}
+        onDelete={deleteOwnPart}
+        onClose={() => {
+          setPartForm((f) => ({ ...f, open: false }));
+          const back = partFormOpener.current;
+          partFormOpener.current = null;
+          if (back?.isConnected) back.focus();
+        }}
+      />
     </div>
+    </CustomPartsContext.Provider>
   );
 }

@@ -1,6 +1,7 @@
 // The shopping list: quantity, approximate price, total.
 
-import { CATALOG } from "../parts/catalog";
+import { CATALOG, getPart } from "../parts/catalog";
+import { isCustomPartId } from "../parts/custom";
 import { cableTypeFor } from "../parts/ports";
 import type { Design } from "../design/types";
 import type { BuyLink, Currency } from "../parts/types";
@@ -48,7 +49,9 @@ export function partsList(
   shop: Shop = "jd",
 ): { rows: PartRow[]; total: number; estimate: boolean } {
   const rows: PartRow[] = [];
-  for (const def of CATALOG) {
+  // Catalog parts in library order, then the maker's own in the order the design first places them.
+  const own = [...new Set(d.parts.map((p) => p.type).filter(isCustomPartId))].flatMap((t) => getPart(t) ?? []);
+  for (const def of [...CATALOG, ...own]) {
     const qty = d.parts.filter((p) => p.type === def.id).length;
     if (qty === 0) continue;
     const { unit, overridden, estimate } = priceOf(d, def, currency);

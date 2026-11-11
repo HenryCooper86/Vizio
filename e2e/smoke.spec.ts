@@ -845,3 +845,45 @@ test("a warning's Learn more link opens that check in the guide", async ({ page,
   );
   await guide.close();
 });
+
+// The maker's own part (rulings R151): made in the form, placed and wired on
+// the example's board like any part, listed in the pin table, and carried by
+// a share link, which opens it read-only on a page that has never seen it.
+test("your own part: made in the form, wired to the example's board, and carried by a share link", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  const board = (await page.locator('[data-pin$=":3v3"]').first().getAttribute("data-pin"))!.split(":")[0];
+
+  await page.getByRole("button", { name: "Make your own part" }).click();
+  const form = page.getByRole("dialog", { name: "Make your own part" });
+  await form.getByLabel("Name", { exact: true }).fill("Soil probe");
+  const pins = form.locator("[data-pin-row]");
+  await expect(pins).toHaveCount(2); // VCC and GND to start with
+  await pins.nth(0).getByLabel("Lowest voltage (V)").fill("3");
+  await pins.nth(0).getByLabel("Highest voltage (V)").fill("3.6");
+  await form.getByRole("button", { name: "Save part" }).click();
+  await expect(form).toBeHidden();
+
+  const own = page.locator("[data-own-parts]");
+  await expect(own.getByRole("button", { name: "Soil probe", exact: true })).toBeVisible();
+  const type = (await own.locator("[data-part-type]").getAttribute("data-part-type"))!;
+  expect(type).toMatch(/^custom-/);
+  const probe = await partId(page, type);
+  await dragPin(page, `${probe}:p1`, `${board}:3v3`);
+  await dragPin(page, `${probe}:p2`, `${board}:gnd1`);
+  await page.getByRole("tab", { name: "Pin table" }).click();
+  const table = page.getByRole("tabpanel", { name: "Pin table" });
+  await expect(table).toContainText("Soil probe · VCC");
+  await expect(table).toContainText("Soil probe · GND");
+  await expect(page.locator(`[data-part="${probe}"]`)).toHaveAttribute("data-ready", "true");
+
+  const shared = await openShared(page, "Share");
+  await expect(shared.locator(`[data-part="${probe}"]`)).toBeVisible();
+  await expect(shared.locator(`[data-part="${probe}"]`)).toHaveAttribute("data-ready", "true");
+  await expect(shared.getByRole("button", { name: "Make your own part" })).toHaveCount(0);
+  await shared.locator(`[data-part="${probe}"] [data-part-select]`).click();
+  const card = shared.locator(".selection-card");
+  await expect(card).toContainText("Your own part: its figures were entered by hand, not taken from a datasheet.");
+  await expect(card.getByRole("button", { name: "Edit part" })).toHaveCount(0);
+});

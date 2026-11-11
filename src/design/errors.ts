@@ -34,6 +34,9 @@ export type ErrorCode =
   | "limit-parts"
   | "limit-wires"
   | "limit-cables"
+  | "limit-own-parts"
+  | "part-save-failed"
+  | "part-library-full"
   | "summary-downloaded";
 
 export type ErrorParams = Record<string, string>;

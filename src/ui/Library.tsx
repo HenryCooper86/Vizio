@@ -1,9 +1,13 @@
-import { X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Pencil, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { CUSTOM_PARTS } from "../i18n/customParts";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText } from "../i18n/partText";
 import { CATALOG, searchParts } from "../parts/catalog";
+import { customPartDef, type CustomPartSpec } from "../parts/custom";
+import { customPartsVersion, libraryCustomParts, subscribeCustomParts } from "../parts/customRegistry";
 import type { Category, PartDef } from "../parts/types";
+import { useCustomPartActions } from "./customPartsContext";
 import { paletteFor } from "./palette";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";
 import { useTheme } from "./ThemeProvider";
@@ -16,11 +20,28 @@ type Props = {
   onAdd(type: string): void;
   /** Why parts can't be added right now (a shared design); disables the add buttons. */
   disabledReason?: string;
+  /** The open design's own parts: those not in this device's library are listed too. */
+  designParts?: readonly CustomPartSpec[];
 };
 
-export function Library({ open, onClose, onAdd, disabledReason }: Props) {
+/** The maker's own parts to list: the library's, then the open design's that the library lacks. */
+function ownParts(library: readonly CustomPartSpec[], design: readonly CustomPartSpec[]): { spec: CustomPartSpec; inLibrary: boolean }[] {
+  const ids = new Set(library.map((s) => s.id));
+  // The design's copy is the one its parts use, so it is the one shown and edited.
+  const byId = new Map(design.map((s) => [s.id, s]));
+  return [
+    ...library.map((s) => ({ spec: byId.get(s.id) ?? s, inLibrary: true })),
+    ...design.filter((s) => !ids.has(s.id)).map((spec) => ({ spec, inLibrary: false })),
+  ];
+}
+
+export function Library({ open, onClose, onAdd, disabledReason, designParts }: Props) {
   const { lang } = useLang();
   const ui = useUi();
+  const own = CUSTOM_PARTS[lang].library;
+  const actions = useCustomPartActions();
+  useSyncExternalStore(subscribeCustomParts, customPartsVersion);
+  const library = libraryCustomParts();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -38,6 +59,14 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
       (g) => g.parts.length,
     );
   }, [query, lang]);
+  // Searched by name and description, every word, as the catalog is.
+  const mine = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return ownParts(library, designParts ?? []).filter(({ spec }) => {
+      const hay = `${spec.name} ${spec.description ?? ""}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [query, library, designParts]);
 
   return (
     <aside
@@ -67,7 +96,7 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
         </button>
       </div>
       <div className="library-list">
-        {groups.length === 0 && <p className="empty">{ui.library.noMatch(query)}</p>}
+        {groups.length === 0 && mine.length === 0 && <p className="empty">{ui.library.noMatch(query)}</p>}
         {groups.map((g) => (
           <section key={g.category}>
             <h2>{categoryLabel(lang, g.category)}</h2>
@@ -80,13 +109,47 @@ export function Library({ open, onClose, onAdd, disabledReason }: Props) {
             </ul>
           </section>
         ))}
+        {/* After the catalog: the maker's own parts, and the way to make one (not for a shared design). */}
+        {(mine.length > 0 || actions) && (
+          <section className="library-own" data-own-parts="">
+            <h2>{own.group}</h2>
+            {mine.length === 0 && !query.trim() && <p className="library-own-hint">{own.hint}</p>}
+            {mine.length > 0 && (
+              <ul>
+                {mine.map(({ spec, inLibrary }) => (
+                  <li key={spec.id} className="library-own-row">
+                    <LibraryTile part={customPartDef(spec)} disabledReason={disabledReason} onAdd={onAdd} note={inLibrary ? undefined : own.inDesignOnly} />
+                    {actions && (
+                      <button
+                        type="button"
+                        className="icon-btn library-edit"
+                        aria-label={own.edit(spec.name)}
+                        title={own.edit(spec.name)}
+                        data-edit-part={spec.id}
+                        onClick={() => actions.edit(spec.id)}
+                      >
+                        <Pencil aria-hidden size={16} />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {actions && (
+              <button type="button" className="icon-btn library-make" data-make-part="" onClick={actions.make}>
+                <Plus aria-hidden size={16} />
+                {own.make}
+              </button>
+            )}
+          </section>
+        )}
       </div>
     </aside>
   );
 }
 
 /** One part as a tile: its icon on its kind's tint, then its name. The description is the tooltip. */
-function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledReason?: string; onAdd(type: string): void }) {
+function LibraryTile({ part, disabledReason, onAdd, note }: { part: PartDef; disabledReason?: string; onAdd(type: string): void; note?: string }) {
   const { lang } = useLang();
   const look = partLook(part.id, paletteFor(useTheme().theme));
   return (
@@ -95,7 +158,7 @@ function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledR
       className="library-item"
       data-part-type={part.id}
       disabled={!!disabledReason}
-      title={disabledReason ?? partText(lang, part.id).description}
+      title={disabledReason ?? (partText(lang, part.id).description || undefined)}
       style={{ "--tint": look.tint, "--ink": look.color } as React.CSSProperties}
       onClick={() => onAdd(part.id)}
     >
@@ -104,7 +167,10 @@ function LibraryTile({ part, disabledReason, onAdd }: { part: PartDef; disabledR
           <IconShapes icon={look.icon} />
         </svg>
       </span>
-      <span className="item-name">{part.name}</span>
+      <span className="item-name">
+        {part.name}
+        {note && <small className="item-note">{note}</small>}
+      </span>
     </button>
   );
 }

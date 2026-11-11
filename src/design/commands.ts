@@ -1,4 +1,6 @@
 import { getPart } from "../parts/catalog";
+import { CUSTOM_PARTS_PER_DESIGN, isCustomPartId, sameSpec, type CustomPartSpec } from "../parts/custom";
+import { customPartSpec } from "../parts/customRegistry";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { Currency, PinDef } from "../parts/types";
@@ -9,6 +11,7 @@ import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 export const PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_PARTS} parts.`;
 export const WIRES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_WIRES} wires.`;
 export const CABLES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_CABLES} cables.`;
+export const OWN_PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${CUSTOM_PARTS_PER_DESIGN} of your own parts.`;
 
 const touch = (d: Design, patch: Partial<Design>): Design => ({
   ...d,
@@ -24,15 +27,50 @@ function uniqueName(d: Design, type: string, base: string): string {
   return `${base} ${n}`;
 }
 
-/** Adds a part; at MAX_PARTS it returns the same design and no part id. */
+/**
+ * The design's own parts with `type`'s copy added when it is one the design
+ * doesn't carry yet (the copy getPart finds: the library's), or null when the
+ * design already carries CUSTOM_PARTS_PER_DESIGN others. Catalog types leave
+ * the list as it is.
+ */
+function carrying(d: Design, type: string): CustomPartSpec[] | undefined | null {
+  if (!isCustomPartId(type) || d.customParts?.some((s) => s.id === type)) return d.customParts;
+  const spec = customPartSpec(type);
+  if (!spec) throw new Error(`Unknown part: ${type}`);
+  if ((d.customParts?.length ?? 0) >= CUSTOM_PARTS_PER_DESIGN) return null;
+  return [...(d.customParts ?? []), spec];
+}
+
+/** The design's own parts, less any it no longer places. */
+function prune(parts: PlacedPart[], specs: CustomPartSpec[] | undefined): Partial<Design> {
+  if (!specs) return {};
+  const placed = new Set(parts.map((p) => p.type));
+  const kept = specs.filter((s) => placed.has(s.id));
+  return { customParts: kept.length ? kept : undefined };
+}
+
+/** A patch without keys set to undefined, so a design never holds `customParts: undefined`. */
+function clean(d: Design): Design {
+  if (d.customParts !== undefined) return d;
+  const { customParts: _gone, ...rest } = d;
+  return rest;
+}
+
+/**
+ * Adds a part; at MAX_PARTS it returns the same design and no part id. An own
+ * part brings its copy into the design; at CUSTOM_PARTS_PER_DESIGN different
+ * own parts a new one returns the same design with `ownLimit` set.
+ */
 export function addPart(
   d: Design,
   type: string,
   at: { x: number; y: number },
-): { design: Design; partId: string | null } {
+): { design: Design; partId: string | null; ownLimit?: true } {
   const def = getPart(type);
   if (!def) throw new Error(`Unknown part: ${type}`);
   if (d.parts.length >= MAX_PARTS) return { design: d, partId: null };
+  const customParts = carrying(d, type);
+  if (customParts === null) return { design: d, partId: null, ownLimit: true };
   const part: PlacedPart = {
     id: crypto.randomUUID(),
     type,
@@ -41,7 +79,10 @@ export function addPart(
     y: at.y,
     settings: defaultSettings(def),
   };
-  return { design: touch(d, { parts: [...d.parts, part] }), partId: part.id };
+  return {
+    design: touch(d, { parts: [...d.parts, part], ...(customParts ? { customParts } : {}) }),
+    partId: part.id,
+  };
 }
 
 export function movePart(d: Design, partId: string, to: { x: number; y: number }): Design {
@@ -84,12 +125,44 @@ export function duplicatePart(d: Design, partId: string): { design: Design; part
   return { design: touch(d, { parts: [...d.parts, copy] }), partId: copy.id };
 }
 
+/** Removes a part with its wires and cables; the last of an own part takes the design's copy with it. */
 export function deletePart(d: Design, partId: string): Design {
   if (!d.parts.some((p) => p.id === partId)) return d;
+  const parts = d.parts.filter((p) => p.id !== partId);
+  return clean(
+    touch(d, {
+      parts,
+      wires: d.wires.filter((w) => w.a.part !== partId && w.b.part !== partId),
+      cables: d.cables.filter((c) => c.a.part !== partId && c.b.part !== partId),
+      ...prune(parts, d.customParts),
+    }),
+  );
+}
+
+/**
+ * Replaces the design's copy of an own part with `spec` (the maker edited it
+ * in the library). Wires on pins the new version no longer has go, as the
+ * pins do; a part's name that was the old part name follows the new one. A
+ * design that doesn't carry the part, or carries this version already, is
+ * returned as it is.
+ */
+export function updateCustomPart(d: Design, spec: CustomPartSpec): Design {
+  const old = d.customParts?.find((s) => s.id === spec.id);
+  if (!old || sameSpec(old, spec)) return d;
+  const pins = new Set(spec.pins.map((p) => p.id));
+  const mine = new Set(d.parts.filter((p) => p.type === spec.id).map((p) => p.id));
+  const keeps = (end: PinRef) => !mine.has(end.part) || pins.has(end.pin);
+  // "Name" and "Name 2" (as addPart numbers them) follow a new part name; a name the maker gave stays.
+  const follow = (name: string): string => {
+    if (name === old.name) return spec.name;
+    const n = name.startsWith(`${old.name} `) ? name.slice(old.name.length + 1) : "";
+    return /^\d+$/.test(n) ? cleanName(`${spec.name} ${n}`) : name;
+  };
+  const renamed = old.name === spec.name ? d.parts : d.parts.map((p) => (p.type === spec.id ? { ...p, name: follow(p.name) } : p));
   return touch(d, {
-    parts: d.parts.filter((p) => p.id !== partId),
-    wires: d.wires.filter((w) => w.a.part !== partId && w.b.part !== partId),
-    cables: d.cables.filter((c) => c.a.part !== partId && c.b.part !== partId),
+    parts: renamed,
+    wires: d.wires.filter((w) => keeps(w.a) && keeps(w.b)),
+    customParts: d.customParts!.map((s) => (s.id === spec.id ? spec : s)),
   });
 }
 

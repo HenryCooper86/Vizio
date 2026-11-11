@@ -14,7 +14,11 @@ import { CATALOG } from "../parts/catalog";
 import { Diagram } from "./Diagram";
 import { glowColor, iconMotion } from "./glow";
 import { DARK, LIGHT } from "./palette";
-import { KIND_LOOK } from "./partLook";
+import { KIND_LOOK, partLook } from "./partLook";
+import { ICON_NODES } from "./partIcons";
+import { CUSTOM_CATEGORIES } from "../parts/custom";
+import { resetCustomParts } from "../parts/customRegistry";
+import { SENSOR_ID, sensor, useLibrary } from "../parts/customTesting";
 
 function draw(design = obstacleCar(), lang: "en" | "zh" = "en", selection: Parameters<typeof Diagram>[0]["selection"] = null) {
   const warnings = runChecks(design, lang);
@@ -87,6 +91,24 @@ describe("a ready part never looks wrong", () => {
         if (h === null) continue;
         expect(h > 40 && h < 340, `${p.id} glows at ${Math.round(h)}°`).toBe(true);
       }
+    // The maker's own parts glow by their kind, whichever of the five it is (R151).
+    for (const category of CUSTOM_CATEGORIES) {
+      useLibrary({ ...sensor(), category });
+      for (const palette of [LIGHT, DARK]) {
+        const h = hue(glowColor(SENSOR_ID, palette));
+        if (h === null) continue;
+        expect(h > 40 && h < 340, `an own ${category} part glows at ${Math.round(h)}°`).toBe(true);
+      }
+    }
+    resetCustomParts();
+  });
+
+  it("every own part has the one \"your part\" glyph, in its kind's colours", () => {
+    useLibrary({ ...sensor(), category: "Motors" });
+    const look = partLook(SENSOR_ID);
+    expect(look.icon).toBe(ICON_NODES["part-own"]);
+    expect(look.color).toBe(KIND_LOOK.Motors.color);
+    resetCustomParts();
   });
 });
 

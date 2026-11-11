@@ -6,6 +6,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Your own parts: a module Vizio doesn't have can be described in a short form (its name and pins, with the voltages and currents you know) from the end of the parts library, saved on this device, and placed, wired and checked like any part; its card says its figures were entered by hand. A design carries a copy of each one it uses, so a share link or JSON backup opens anywhere. Vizio Lab doesn't run a design with one yet.
 - A user guide at `/guide.html` and a parts reference at `/parts.html`: every part's pins and figures with links to the datasheets and guides they came from. Help links to both, and a part's card links to its entry.
 - Examples have their own button in the top bar, opening a gallery of the eleven projects with the parts each one uses.
 

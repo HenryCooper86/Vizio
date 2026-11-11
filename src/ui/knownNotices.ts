@@ -2,9 +2,11 @@
 // code (and params) for the ones that have Chinese, so the notice bar and the
 // diagram can show them in the maker's language. English text is unchanged.
 
-import { CABLES_LIMIT_MESSAGE, PARTS_LIMIT_MESSAGE, WIRES_LIMIT_MESSAGE } from "../design/commands";
+import { CABLES_LIMIT_MESSAGE, OWN_PARTS_LIMIT_MESSAGE, PARTS_LIMIT_MESSAGE, WIRES_LIMIT_MESSAGE } from "../design/commands";
 import type { ErrorCode, ErrorParams } from "../design/errors";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES } from "../design/types";
+import { CUSTOM_LIBRARY_MAX, CUSTOM_PARTS_PER_DESIGN } from "../parts/custom";
+import { PART_LIBRARY_FULL, PART_SAVE_FAILED } from "../storage/customParts";
 import { errorText } from "../i18n/errors";
 import type { Lang } from "../i18n/lang";
 
@@ -14,6 +16,9 @@ const KNOWN: { text: string; code: ErrorCode; params?: ErrorParams }[] = [
   { text: PARTS_LIMIT_MESSAGE, code: "limit-parts", params: { max: String(MAX_PARTS) } },
   { text: WIRES_LIMIT_MESSAGE, code: "limit-wires", params: { max: String(MAX_WIRES) } },
   { text: CABLES_LIMIT_MESSAGE, code: "limit-cables", params: { max: String(MAX_CABLES) } },
+  { text: OWN_PARTS_LIMIT_MESSAGE, code: "limit-own-parts", params: { max: String(CUSTOM_PARTS_PER_DESIGN) } },
+  { text: PART_SAVE_FAILED, code: "part-save-failed" },
+  { text: PART_LIBRARY_FULL, code: "part-library-full", params: { max: String(CUSTOM_LIBRARY_MAX) } },
   { text: SUMMARY_DOWNLOADED, code: "summary-downloaded" },
 ];
 

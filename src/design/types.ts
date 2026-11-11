@@ -1,3 +1,4 @@
+import type { CustomPartSpec } from "../parts/custom";
 import type { SettingValues } from "../parts/types";
 
 export type PinRef = { part: string; pin: string }; // placed-part id + pin id
@@ -23,6 +24,10 @@ export type Design = {
   cables: Cable[];
   prices: Record<string, number>; // by part type
   pricesCny?: Record<string, number>; // ¥ overrides by part or cable type, whole yuan
+  // The maker's own parts this design places, each the design's own copy, so
+  // it opens on any device (rulings R151). Absent when it places none; never
+  // holds a part the design doesn't place.
+  customParts?: CustomPartSpec[];
 };
 
 export const NAME_MAX = 60;

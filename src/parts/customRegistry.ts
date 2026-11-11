@@ -1,0 +1,87 @@
+// Where getPart finds the maker's own parts (rulings R151). Two layers, both
+// after the catalog, and only for ids of the own-part form, so an own part can
+// never stand in for a catalog part:
+//
+//   1. the open design's copies (`design.customParts`), set by useDesign
+//      whenever the design it holds changes, before anything renders or
+//      checks it: the design's copy is the one that design uses;
+//   2. the maker's library on this device, set at startup and after each
+//      save, delete, or change in another tab.
+//
+// Nothing here reads storage; src/storage/customParts.ts does, and the app
+// hands the result in.
+
+import { customPartDef, isCustomPartId, type CustomPartSpec } from "./custom";
+import type { PartDef } from "./types";
+
+let designSpecs: readonly CustomPartSpec[] | undefined;
+let designDefs = new Map<string, { spec: CustomPartSpec; def: PartDef }>();
+let librarySpecs: readonly CustomPartSpec[] = [];
+let libraryDefs = new Map<string, { spec: CustomPartSpec; def: PartDef }>();
+let version = 0;
+const listeners = new Set<() => void>();
+
+function index(specs: readonly CustomPartSpec[]) {
+  const out = new Map<string, { spec: CustomPartSpec; def: PartDef }>();
+  for (const spec of specs) if (isCustomPartId(spec.id) && !out.has(spec.id)) out.set(spec.id, { spec, def: customPartDef(spec) });
+  return out;
+}
+
+/**
+ * The own parts the open design carries. Called during render with the same
+ * array most of the time, so an unchanged array costs nothing. Doesn't notify:
+ * components that list them take the design as a prop.
+ */
+export function setDesignCustomParts(specs: readonly CustomPartSpec[] | undefined): void {
+  if (specs === designSpecs) return;
+  designSpecs = specs;
+  designDefs = index(specs ?? []);
+}
+
+/**
+ * The maker's library on this device. Notifies subscribers (the parts
+ * library), unless `quiet`: at startup, during the first render, nothing is
+ * subscribed yet and nothing may be told to re-render.
+ */
+export function setLibraryCustomParts(specs: readonly CustomPartSpec[], o: { quiet?: boolean } = {}): void {
+  librarySpecs = specs;
+  libraryDefs = index(specs);
+  version++;
+  if (!o.quiet) for (const l of [...listeners]) l();
+}
+
+/** An own part getPart can return: the open design's copy first, then the library's. */
+export function customPart(id: string): PartDef | undefined {
+  if (!isCustomPartId(id)) return undefined;
+  return (designDefs.get(id) ?? libraryDefs.get(id))?.def;
+}
+
+/** The spec behind `customPart(id)`: what a design that places the part carries. */
+export function customPartSpec(id: string): CustomPartSpec | undefined {
+  if (!isCustomPartId(id)) return undefined;
+  return (designDefs.get(id) ?? libraryDefs.get(id))?.spec;
+}
+
+/** The library's specs, in the order the maker made them. */
+export const libraryCustomParts = (): readonly CustomPartSpec[] => librarySpecs;
+
+/** Every own part getPart can find: the open design's, then the library's that the design lacks. */
+export function registeredCustomParts(): PartDef[] {
+  const out = [...designDefs.values()].map((x) => x.def);
+  for (const [id, x] of libraryDefs) if (!designDefs.has(id)) out.push(x.def);
+  return out;
+}
+
+export function subscribeCustomParts(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+/** Bumps with each library change, for useSyncExternalStore. */
+export const customPartsVersion = (): number => version;
+
+/** Test-only: forget both layers. */
+export function resetCustomParts(): void {
+  designSpecs = undefined;
+  designDefs = new Map();
+  setLibraryCustomParts([]);
+}

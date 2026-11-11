@@ -1,9 +1,10 @@
 import { CodedError } from "./errors";
 import { z } from "zod";
-import { getPart } from "../parts/catalog";
+import { CATALOG, getPart } from "../parts/catalog";
+import { CUSTOM_PARTS_PER_DESIGN, customPartDef, isCustomPartId, parseCustomPart, type CustomPartSpec } from "../parts/custom";
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
-import type { SettingValues } from "../parts/types";
+import type { PartDef, SettingValues } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Cable, Design } from "./types";
 
@@ -36,6 +37,8 @@ const body = {
   prices: z.record(z.string(), z.number().finite().min(0).max(PRICE_MAX)),
   // Checked entry by entry below, so one bad value drops only itself.
   pricesCny: z.record(z.string(), z.unknown()).optional(),
+  // The maker's own parts: each checked strictly by parseCustomPart below.
+  customParts: z.array(z.unknown()).max(CUSTOM_PARTS_PER_DESIGN).optional(),
 };
 
 // Version 1 designs have no cables; they open as version 2 with none.
@@ -59,11 +62,32 @@ export function newDesign(name = "Untitled robot"): Design {
   };
 }
 
+/**
+ * The own parts a design carries, checked: every one must be a valid spec
+ * with its own id, or the design is damaged (it came from a newer Vizio, or
+ * someone edited it by hand). Own parts are looked up here, never on this
+ * device, so a design opens the same everywhere and a link can't lean on
+ * parts it doesn't carry.
+ */
+function carriedParts(list: unknown[] | undefined): Map<string, { spec: CustomPartSpec; def: PartDef }> {
+  const out = new Map<string, { spec: CustomPartSpec; def: PartDef }>();
+  for (const raw of list ?? []) {
+    const spec = parseCustomPart(raw);
+    if (!spec || out.has(spec.id) || CATALOG.some((p) => p.id === spec.id)) throw new CodedError("design-damaged", DAMAGED);
+    out.set(spec.id, { spec, def: customPartDef(spec) });
+  }
+  return out;
+}
+
 /** Parse untrusted data into a Design. Throws Error with a friendly message. */
 export function parseDesign(raw: unknown): Design {
   const r = schema.safeParse(raw);
   if (!r.success) throw new CodedError("design-damaged", DAMAGED);
   const d = r.data;
+  const carried = carriedParts(d.customParts);
+  // An own part's id is looked up in what the design carries, never in this
+  // device's library or the open design; anything else as everywhere else.
+  const lookup = (type: string): PartDef | undefined => (isCustomPartId(type) ? carried.get(type)?.def : getPart(type));
 
   const partIds = new Set<string>();
   const pinsByPart = new Map<string, Set<string>>();
@@ -72,7 +96,7 @@ export function parseDesign(raw: unknown): Design {
   const parts = d.parts.map((p) => {
     if (partIds.has(p.id)) throw new CodedError("design-damaged", DAMAGED);
     partIds.add(p.id);
-    const def = getPart(p.type);
+    const def = lookup(p.type);
     if (!def) throw new CodedError("unknown-part", `This design uses a part Vizio doesn't know: ${p.type.slice(0, 40)}.`, { type: p.type.slice(0, 40) });
     // Keep only known settings of the right type and range; others take defaults.
     const settings: SettingValues = defaultSettings(def);
@@ -126,20 +150,29 @@ export function parseDesign(raw: unknown): Design {
     }
   }
 
+  // Prices for an own part count only while the design places it (its copy goes otherwise).
+  const placed = new Set(parts.map((p) => p.type));
+  const priced = (type: string) => (isCustomPartId(type) ? placed.has(type) : !!getPart(type) || !!cableTypeById(type));
   const prices: Record<string, number> = {};
   for (const [type, v] of Object.entries(d.prices)) {
-    if (getPart(type) || cableTypeById(type)) prices[type] = v;
+    if (priced(type)) prices[type] = v;
   }
 
   const pricesCny: Record<string, number> = {};
   for (const [type, v] of Object.entries(d.pricesCny ?? {})) {
     if (
-      (getPart(type) || cableTypeById(type)) &&
+      priced(type) &&
       typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= PRICE_CNY_MAX
     ) pricesCny[type] = v;
   }
 
-  const { pricesCny: _drop, ...rest } = d;
+  // Only the own parts the design places travel with it, in the order it first places them.
+  const used = [...placed].flatMap((type) => {
+    const c = carried.get(type);
+    return c ? [c.spec] : [];
+  });
+
+  const { pricesCny: _drop, customParts: _carried, ...rest } = d;
   return {
     ...rest,
     name: d.name || "Untitled robot",
@@ -147,5 +180,6 @@ export function parseDesign(raw: unknown): Design {
     wires,
     prices,
     ...(Object.keys(pricesCny).length > 0 ? { pricesCny } : {}),
+    ...(used.length > 0 ? { customParts: used } : {}),
   };
 }

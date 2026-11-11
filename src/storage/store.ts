@@ -1,6 +1,8 @@
 import type { ErrorCode } from "../design/errors";
 import type { Design } from "../design/types";
 import { parseDesign } from "../design/schema";
+import type { CustomPartSpec } from "../parts/custom";
+import { deleteCustomPart, listCustomParts, saveCustomPart, type PartSaveResult } from "./customParts";
 
 export type DesignSummary = { id: string; name: string; updatedAt: string };
 export type SaveResult = { ok: true; updatedAt?: string } | { ok: false; message: string; code?: ErrorCode };
@@ -182,6 +184,10 @@ export type Store = {
   updatedAtOf(id: string): string | null;
   lastOpenedId(): string | null;
   setLastOpened(id: string): void;
+  /** The maker's own parts on this device (src/storage/customParts.ts). */
+  listCustomParts(): CustomPartSpec[];
+  saveCustomPart(spec: CustomPartSpec): PartSaveResult;
+  deleteCustomPart(id: string): PartSaveResult;
 };
 
 /** The store kept in `storage` (this device's localStorage when none is given). */
@@ -194,5 +200,8 @@ export function storeFor(storage?: Storage): Store {
     updatedAtOf: (id) => storedUpdatedAt(id, storage),
     lastOpenedId: () => lastOpenedId(storage),
     setLastOpened: (id) => setLastOpened(id, storage),
+    listCustomParts: () => listCustomParts(storage),
+    saveCustomPart: (spec) => saveCustomPart(spec, storage),
+    deleteCustomPart: (id) => deleteCustomPart(id, storage),
   };
 }

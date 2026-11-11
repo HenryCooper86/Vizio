@@ -2,7 +2,7 @@
 // (unless read-only) the controls to change it. Every change goes through
 // onApply, so each is one undo step.
 
-import { Copy, Trash2, X } from "lucide-react";
+import { Copy, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setSetting } from "../design/commands";
@@ -12,6 +12,9 @@ import { useLang, useUi } from "../i18n/LangProvider";
 import { partText, pinLabelText, portTypeLabel, type PartText } from "../i18n/partText";
 import { UI, type UiMessages } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
+import { isCustomPartId } from "../parts/custom";
+import { CUSTOM_PARTS } from "../i18n/customParts";
+import { useCustomPartActions } from "./customPartsContext";
 import { cableShape, portName } from "./CableView";
 import { findPort } from "../design/ports";
 import { resolvePins, type Figure, type PinDef, type SettingDef } from "../parts/types";
@@ -376,6 +379,9 @@ function PartCard(props: Inner & { part: PlacedPart }) {
     if (next !== d) onApply(next); // unchanged, missing part or rejected: nothing to record
   };
   const name = useDraft((text) => applyTo((d) => renamePart(d, part.id, text)));
+  const own = isCustomPartId(part.type);
+  const ownText = CUSTOM_PARTS[lang].card;
+  const ownActions = useCustomPartActions();
 
   return (
     <Card
@@ -385,6 +391,8 @@ function PartCard(props: Inner & { part: PlacedPart }) {
       onClose={() => onSelect(null)}
     >
       {def?.description && <p className="card-line card-description">{text.description}</p>}
+      {/* Said in words, so nobody takes the maker's figures for a datasheet's (R151). */}
+      {own && <p className="card-line card-own" data-own-part-note="">{ownText.note}</p>}
       {props.ready?.has(part.id) && <p className="card-line card-ready">{ui.card.ready}</p>}
       {readOnly && !!def?.settings?.length && (
         <dl className="card-settings">
@@ -451,10 +459,17 @@ function PartCard(props: Inner & { part: PlacedPart }) {
             <Trash2 aria-hidden size={16} />
             {ui.card.delete}
           </button>
+          {own && ownActions && (
+            <button type="button" className="icon-btn" data-edit-own-part="" onClick={() => ownActions.edit(part.type)}>
+              <Pencil aria-hidden size={16} />
+              {ownText.edit}
+            </button>
+          )}
         </div>
       )}
-      {/* Last in the card, under the settings and wires: the part's pins and datasheets, on the parts reference page. */}
-      {def && (
+      {/* Last in the card, under the settings and wires: the part's pins and datasheets, on the parts reference
+          page. The maker's own parts have no entry there. */}
+      {def && !own && (
         <p className="card-line">
           <a className="card-reference" href={`parts.html#${encodeURIComponent(def.id)}`} target="_blank" rel="noopener">
             {ui.card.reference}

@@ -201,6 +201,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
           {labLive && (
             <div className="console-lab-status" role="status">
               {c.lab.status === "looking" && <p>{m.lab.looking}</p>}
+              {c.lab.status === "own-parts" && <p data-lab-own-parts="">{m.lab.ownParts}</p>}
               {c.lab.status === "unavailable" && c.lab.family && (
                 <>
                   <p>{m.lab.notRunning(m.lab.families[c.lab.family])}</p>

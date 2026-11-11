@@ -150,6 +150,10 @@ function SectionBody({ id, g, ui, onExamplesShown }: { id: SectionId; g: GuideMe
             {g.parts.refEnd}
           </p>
           <PartsReference />
+          <h3>{g.parts.ownTitle}</h3>
+          {g.parts.own.map((t) => (
+            <Para key={t} text={t} />
+          ))}
         </>
       );
     case "wire-it": {

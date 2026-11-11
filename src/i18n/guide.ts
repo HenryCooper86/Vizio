@@ -17,6 +17,7 @@ import { FIRST_WIRING } from "../tutorial/defs";
 import { PANEL } from "./assistant";
 import { article, joinList } from "./checks/shared";
 import { CONSOLE } from "./console";
+import { CUSTOM_PARTS } from "./customParts";
 import { listZh, type Lang } from "./lang";
 import { pinLabelText } from "./partText";
 import { tutorialListText } from "./tutorial";
@@ -51,7 +52,17 @@ export interface GuideMessages {
   firstWiring: { intro: string; steps: GuideStep[]; tipTitle: string; tip: string };
   areas: { intro: string; topBar: string; selectionCard: string; text: Record<"topBar" | "library" | "diagram" | "warnings" | "card" | "panel", string> };
   toolbar: { intro: string; narrow: string; tools: Record<ToolId, string> };
-  parts: { intro: string[]; all(n: number): string; count(n: number): string; refIntro: string; refLink: string; refEnd: string };
+  parts: {
+    intro: string[];
+    all(n: number): string;
+    count(n: number): string;
+    refIntro: string;
+    refLink: string;
+    refEnd: string;
+    /** The maker's own parts (rulings R151): after the catalog's list. */
+    ownTitle: string;
+    own: string[];
+  };
   wire: {
     pinsTitle: string;
     pins: string;
@@ -126,6 +137,7 @@ const pins = (lang: Lang) => ({
 
 const u = UI.en;
 const c = CONSOLE.en;
+const o = CUSTOM_PARTS.en;
 const a = PANEL.en;
 const p = pins("en");
 const firstTitle = tutorialListText("en", "first-wiring").title;
@@ -242,6 +254,12 @@ const en: GuideMessages = {
     refIntro: "A part's name opens its pins, figures and datasheet links in the",
     refLink: "Parts reference",
     refEnd: ".",
+    ownTitle: "Your own parts",
+    own: [
+      `For a module Vizio doesn't have, press ${b(o.library.make)} at the end of the parts library. Give it a name and list its pins in the order they are printed: for each, its label and what kind of pin it is (ground, power in, power out, signal in, signal out or motor terminal), with the voltages and currents you know. A figure you leave blank isn't checked; Vizio never fills one in.`,
+      `The part is saved on this device and listed under ${b(o.library.group)}. Place it and wire it like any other: the warnings, pin table, parts list and exports use your figures, and its card says they were entered by hand, not taken from a datasheet. To change it, press its pencil in the library or ${b(o.card.edit)} on its card; the open design takes the new version.`,
+      "Each design that uses your part carries its own copy, so a share link or a JSON backup opens on any device, and deleting the part from your library leaves your designs as they are. The console doesn't simulate your own parts, and Vizio Lab doesn't run a design that has one yet.",
+    ],
   },
   wire: {
     pinsTitle: "Pins and wires",
@@ -383,7 +401,7 @@ const en: GuideMessages = {
     },
     {
       q: "Can I add my own part?",
-      a: "No. Every part is built in, with its figures taken from its datasheet, so each one can be checked against its source. A part that isn't in the library can't be placed.",
+      a: `Yes: press ${b(o.library.make)} at the end of the parts library and describe its pins. Its figures are yours, not a datasheet's, and its card says so. Designs that use it carry a copy, so they open anywhere.`,
     },
     {
       q: "Why does the console say a part isn't simulated?",
@@ -395,7 +413,7 @@ const en: GuideMessages = {
     },
     {
       q: "Where do the pin figures come from?",
-      a: "From each part's datasheet: every voltage and current figure records where it was read. Where a figure is an estimate, Vizio marks it with a star.",
+      a: "From each part's datasheet: every voltage and current figure records where it was read. Where a figure is an estimate, Vizio marks it with a star. Your own parts' figures are the ones you entered.",
     },
     {
       q: "Can I lose my work?",
@@ -410,6 +428,7 @@ const en: GuideMessages = {
 
 const uz = UI.zh;
 const cz = CONSOLE.zh;
+const oz = CUSTOM_PARTS.zh;
 const az = PANEL.zh;
 const pz = pins("zh");
 const firstTitleZh = tutorialListText("zh", "first-wiring").title;
@@ -526,6 +545,12 @@ const zh: GuideMessages = {
     refIntro: "点按元件名称，可在",
     refLink: "元件资料库",
     refEnd: "中查看它的引脚、数据和资料链接。",
+    ownTitle: "自制元件",
+    own: [
+      `Vizio 里没有你的模块时，在元件库末尾按${b(oz.library.make)}。给它起个名字，按印刷的顺序列出它的引脚：每个引脚填上标签、类型（GND（地）、电源输入、电源输出、信号输入、信号输出或电机接线端），以及你知道的电压和电流。留空的数值不会被检查；Vizio 不会替你填写。`,
+      `元件保存在这台设备上，列在${b(oz.library.group)}下。像其他元件一样放置和连接它：警告、引脚表、元件清单和导出都会使用你填写的数值，它的卡片也会说明这些数值是手动填写的，不是取自数据手册。要修改它，按元件库里它旁边的铅笔，或卡片上的${b(oz.card.edit)}；当前打开的设计会用上新版本。`,
+      "每个用到你的元件的设计都带着自己的一份副本，所以分享链接和 JSON 备份在任何设备上都能打开；从元件库删除这个元件，也不会改变你的设计。控制台不模拟自制元件，Vizio Lab 也还不能运行含有自制元件的设计。",
+    ],
   },
   wire: {
     pinsTitle: "引脚和导线",
@@ -667,7 +692,7 @@ const zh: GuideMessages = {
     },
     {
       q: "我能添加自己的元件吗？",
-      a: "不能。所有元件都是内置的，它们的数值都取自数据手册，每个都能对照来源核实。元件库里没有的元件无法放置。",
+      a: `可以：在元件库末尾按${b(oz.library.make)}，描述它的引脚。它的数值是你填写的，不是取自数据手册，它的卡片也会这样说明。用到它的设计都带着一份副本，所以在哪里都能打开。`,
     },
     {
       q: "为什么控制台说某个元件没有模拟？",
@@ -679,7 +704,7 @@ const zh: GuideMessages = {
     },
     {
       q: "引脚的数值从哪里来？",
-      a: "来自每个元件的数据手册：每个电压和电流数值都记录了出处。估算的数值，Vizio 会用星号标出。",
+      a: "来自每个元件的数据手册：每个电压和电流数值都记录了出处。估算的数值，Vizio 会用星号标出。自制元件的数值就是你填写的数值。",
     },
     {
       q: "我的作品会丢失吗？",

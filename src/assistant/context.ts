@@ -7,6 +7,7 @@ import { ASSISTANT } from "../i18n/assistant";
 import type { Lang } from "../i18n/lang";
 import { partText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
+import { isCustomPartId } from "../parts/custom";
 import { defaultSettings } from "../parts/types";
 import { pinTable } from "../tables/pinTable";
 import { tablesMessages } from "../i18n/tables";
@@ -32,6 +33,7 @@ function partLines(d: Design, lang: Lang): string[] {
         s.type === "boolean" ? (v ? m.on : m.off) : s.type === "choice" ? text.option(s.id, String(v)) : `${v}${s.unit ? ` ${s.unit}` : ""}`;
       changed.push(m.setting(text.setting(s.id).label, shown));
     }
+    if (isCustomPartId(p.type)) changed.unshift(m.ownPart);
     return `- ${p.name}${catalog}${changed.length ? `; ${changed.join("; ")}` : ""}`;
   });
 }

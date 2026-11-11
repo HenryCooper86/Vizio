@@ -27,6 +27,8 @@ export interface AssistantMessages {
   why: string;
   fix: string;
   estimate: string;
+  /** After a part the maker made: its pins and figures are theirs, not a datasheet's. */
+  ownPart: string;
   power: string;
   noPower: string;
   supplyLine(title: string, canGive: string, typical: number, peak: number, over: boolean): string;
@@ -66,6 +68,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     why: "Why",
     fix: "Fix",
     estimate: "uses an estimated figure",
+    ownPart: "the maker's own part; its figures were entered by hand",
     power: "Power budget",
     noPower: "(no supplies)",
     supplyLine: (title, canGive, typical, peak, over) =>
@@ -104,6 +107,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     why: "原因",
     fix: "解决",
     estimate: "用到了估算数值",
+    ownPart: "制作者的自制元件，数值为手动填写",
     power: "供电预算",
     noPower: "（没有电源）",
     supplyLine: (title, canGive, typical, peak, over) =>
