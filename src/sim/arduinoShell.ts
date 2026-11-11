@@ -200,6 +200,8 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         if (!d.sw) return t.encoder(n, pos);
         return board.read(d.sw.boardPin, "up") === 0 ? t.encoderPressed(n, pos) : t.encoderReleased(n, pos);
       }
+      case "motorEncoder":
+        return t.motorCount(n, String(board.deviceOn(d.clk.boardPin)?.device.encoderCount?.() ?? 0));
       case "pin":
         return t.pinValue(n, String(board.read(d.pin.boardPin, d.pull)));
       default:
@@ -244,13 +246,20 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
       case "motor": {
         if (!isNumber(arg) || toInt(arg) < -255 || toInt(arg) > 255) return bad(t.hintMotor);
         const v = toInt(arg);
-        board.write(d.in1.boardPin, level(v > 0 ? 1 : 0));
-        board.write(d.in2.boardPin, level(v < 0 ? 1 : 0));
+        if (d.twoInput) {
+          // The sketch: analogWrite on the input for the direction, the other input LOW.
+          const [on, off] = v >= 0 ? [d.in1, d.in2] : [d.in2, d.in1];
+          board.write(off.boardPin, level(0));
+          board.write(on.boardPin, { kind: "pwm", freqHz: PWM_HZ, duty: Math.abs(v) / 255 });
+        } else {
+          board.write(d.in1.boardPin, level(v > 0 ? 1 : 0));
+          board.write(d.in2.boardPin, level(v < 0 ? 1 : 0));
+        }
         if (d.speed) board.write(d.speed.boardPin, { kind: "pwm", freqHz: PWM_HZ, duty: Math.abs(v) / 255 });
         const pct = String(Math.round((Math.abs(v) * 100) / 255));
         if (v === 0) return [t.motorStopped(n)];
-        if (v > 0) return [d.speed ? t.motorForward(n, pct) : t.motorForwardFull(n)];
-        return [d.speed ? t.motorReverse(n, pct) : t.motorReverseFull(n)];
+        if (v > 0) return [d.speed || d.twoInput ? t.motorForward(n, pct) : t.motorForwardFull(n)];
+        return [d.speed || d.twoInput ? t.motorReverse(n, pct) : t.motorReverseFull(n)];
       }
       case "stepper": {
         if (!isNumber(arg)) return bad(t.hintSteps(String(STEP_LIMIT)));

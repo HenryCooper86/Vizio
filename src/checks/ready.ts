@@ -24,7 +24,7 @@ const hasPower = (pins: PinDef[]) =>
  * 1. connected: a wire or cable ends on the part;
  * 2. clean: no problem and no unfinished todo names it;
  * 3. live: a part with power pins is powered; a motor's wired terminals all
- *    reach a powered driver's outputs; a contact-only part (a push button)
+ *    reach a powered driver's outputs (whatever supply pin it may also have); a contact-only part (a push button)
  *    shares a net with a powered part; anything else with no power pins is
  *    live once connected and clean.
  */
@@ -48,8 +48,10 @@ export function readyParts(d: Design, warnings: Warning[]): Set<string> {
     if (!def) continue;
     const pins = resolvePins(def, part.settings);
     const live = (() => {
-      if (hasPower(pins) || def.alwaysPowered || def.poweredBySetting) return power.poweredParts.has(part.id);
+      // A motor is judged by its terminals, even one with a supply pin for an
+      // optional extra (the N20's encoder): it runs without that pin wired.
       const terminals = pins.filter((p) => p.kind === "motor-in");
+      if (!terminals.length && (hasPower(pins) || def.alwaysPowered || def.poweredBySetting)) return power.poweredParts.has(part.id);
       if (terminals.length) {
         const wired = terminals
           .map((p) => netOfPin.get(pinKey({ part: part.id, pin: p.id })))

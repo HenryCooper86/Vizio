@@ -12,6 +12,7 @@ import { ledCount } from "./devices/ws2812b";
 import { GPS_BAUD } from "./devices/nmeaMath";
 import { quadratureTableText } from "./devices/quadratureMath";
 import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, VL53L0X_REG } from "./devices/vl53l0xMath";
+import { buildNets } from "../checks/nets";
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
@@ -44,7 +45,10 @@ export type ConsoleDevice = (
   | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
   | { kind: "servo"; name: string; pin: ConsolePin }
   | { kind: "driverServo"; name: string; channel: number } // a servo on a PCA9685's output: the board writes the chip over I²C
-  | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null }
+  // `twoInput`: the DRV8833's scheme (no speed pin: analogWrite on the input that is high, the other held LOW; `standby` is its SLP).
+  | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null; twoInput?: boolean }
+  // The encoder of a motor on a driver channel (an N20's A and B), read with the same quadrature decoder as the KY-040.
+  | { kind: "motorEncoder"; name: string; clk: ConsolePin; dt: ConsolePin }
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
   | { kind: "oled"; name: string }
@@ -124,6 +128,16 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
   };
   let channel = 0;
   const devices: ConsoleDevice[] = [];
+  const nets = buildNets(design);
+  /** The encoder motor whose M+ or M− sits on a driver's outputs, if any. */
+  const motorWithEncoder = (driver: string, out1: string, out2: string): string | null => {
+    for (const net of nets) {
+      if (!net.pins.some((p) => p.ref.part === driver && (p.ref.pin === out1 || p.ref.pin === out2))) continue;
+      const m = net.pins.find((p) => p.partType === "n20-encoder-motor" && (p.ref.pin === "m1" || p.ref.pin === "m2"));
+      if (m) return m.ref.part;
+    }
+    return null;
+  };
 
   for (const part of design.parts) {
     const id = part.id;
@@ -143,29 +157,41 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         break;
       }
       case "l298n":
-      case "tb6612fng": {
+      case "tb6612fng":
+      case "drv8833": {
+        const drv = part.type === "drv8833";
         const tb = part.type === "tb6612fng";
-        const chans: Role[] = tb
+        const chans: (Role & { out1: string; out2: string })[] = drv
           ? [
-              { in1: "ain1", in2: "ain2", speed: "pwma" },
-              { in1: "bin1", in2: "bin2", speed: "pwmb" },
+              { in1: "ain1", in2: "ain2", speed: "", out1: "aout1", out2: "aout2" },
+              { in1: "bin1", in2: "bin2", speed: "", out1: "bout1", out2: "bout2" },
             ]
-          : [
-              { in1: "in1", in2: "in2", speed: "ena" },
-              { in1: "in3", in2: "in4", speed: "enb" },
-            ];
+          : tb
+            ? [
+                { in1: "ain1", in2: "ain2", speed: "pwma", out1: "ao1", out2: "ao2" },
+                { in1: "bin1", in2: "bin2", speed: "pwmb", out1: "bo1", out2: "bo2" },
+              ]
+            : [
+                { in1: "in1", in2: "in2", speed: "ena", out1: "out1", out2: "out2" },
+                { in1: "in3", in2: "in4", speed: "enb", out1: "out3", out2: "out4" },
+              ];
         for (const c of chans) {
           if (!has(id, c.in1) || !has(id, c.in2)) continue;
           const name = `motor_${MOTOR_LETTERS[channel++] ?? channel}`;
-          const standby = tb ? take(id, "stby") : null;
+          const standby = tb ? take(id, "stby") : drv ? take(id, "slp") : null;
           devices.push({
             kind: "motor",
             name,
             in1: take(id, c.in1)!,
             in2: take(id, c.in2)!,
-            speed: take(id, c.speed),
+            speed: c.speed ? take(id, c.speed) : null,
             standby,
+            ...(drv ? { twoInput: true } : {}),
           });
+          // An N20 on this channel with its A and B wired to the board: its count can be read.
+          const motor = motorWithEncoder(id, c.out1, c.out2);
+          if (motor && has(motor, "enc_a") && has(motor, "enc_b"))
+            devices.push({ kind: "motorEncoder", name: `${name}_encoder`, clk: take(motor, "enc_a")!, dt: take(motor, "enc_b")! });
         }
         break;
       }
@@ -302,7 +328,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 
 export const isReadable = (d: ConsoleDevice): boolean =>
   d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lidar" ||
-  d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" ||
+  d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" || d.kind === "motorEncoder" ||
   (d.kind === "pin" && d.readable);
 
 /** The help text: the base list, with a line for each device that has its own command before the device names. */
@@ -757,10 +783,12 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         funcs.push(`void read_${n}() {`, `  // ${oneLine(esp ? c.analogEsp : c.analogAvr)}`, `  ${say((v) => t.potValue(n, v), "analogRead(" + d.pin.constName + ")")}`, `}`, "");
         break;
       }
-      case "encoder": {
+      case "encoder":
+      case "motorEncoder": {
+        const sw = d.kind === "encoder" ? d.sw : null;
         if (!globals.includes("const int8_t encTable[16] = {" + quadratureTableText() + "};"))
           globals.push(`// ${oneLine(c.encoder)}`, "const int8_t encTable[16] = {" + quadratureTableText() + "};");
-        if (d.sw) setup.push(`// ${oneLine(c.switchPullup)}`, `pinMode(${d.sw.constName}, INPUT_PULLUP);`);
+        if (sw) setup.push(`// ${oneLine(c.switchPullup)}`, `pinMode(${sw.constName}, INPUT_PULLUP);`);
         globals.push(`long ${n}Position = 0;`, `int ${n}Steps = 0;`, `uint8_t ${n}State = 3;`);
         funcs.push(
           `void poll_${n}() {`,
@@ -777,15 +805,15 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `}`,
           "",
           `void read_${n}() {`,
-          ...(d.sw
+          ...(sw
             ? [
-                `  if (digitalRead(${d.sw.constName}) == LOW) {`,
+                `  if (digitalRead(${sw.constName}) == LOW) {`,
                 `    ${say((v) => t.encoderPressed(n, v), `${n}Position`)}`,
                 `  } else {`,
                 `    ${say((v) => t.encoderReleased(n, v), `${n}Position`)}`,
                 `  }`,
               ]
-            : [`  ${say((v) => t.encoder(n, v), `${n}Position`)}`]),
+            : [`  ${say((v) => (d.kind === "motorEncoder" ? t.motorCount(n, v) : t.encoder(n, v)), `${n}Position`)}`]),
           `}`,
           "",
         );
@@ -995,23 +1023,38 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         if (d.standby && !modeLines.has(d.standby.constName + "!")) {
           modeLines.add(d.standby.constName + "!");
           ensureMode(d.standby, "OUTPUT");
-          setup.push(`// ${oneLine(c.standby)}`, `digitalWrite(${d.standby.constName}, HIGH);`);
+          setup.push(`// ${oneLine(d.twoInput ? c.sleep : c.standby)}`, `digitalWrite(${d.standby.constName}, HIGH);`);
         }
         const body: string[] = [
           `if (name == ${q}) {`,
           `  if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { ${say(() => t.badValue(n, t.hintMotor))} return 1; }`,
           `  int v = arg.toInt();`,
-          `  digitalWrite(${d.in1.constName}, v > 0 ? HIGH : LOW);`,
-          `  digitalWrite(${d.in2.constName}, v < 0 ? HIGH : LOW);`,
         ];
-        if (d.speed) body.push(`  analogWrite(${d.speed.constName}, abs(v));`, `  int pct = (abs(v) * 100 + 127) / 255;`);
+        if (d.twoInput) {
+          // No speed pin: the speed is a PWM on the input for the direction, the other input held LOW.
+          body.push(
+            `  // ${oneLine(c.twoInput)}`,
+            `  if (v >= 0) {`,
+            `    analogWrite(${d.in1.constName}, v);`,
+            `    digitalWrite(${d.in2.constName}, LOW);`,
+            `  } else {`,
+            `    digitalWrite(${d.in1.constName}, LOW);`,
+            `    analogWrite(${d.in2.constName}, -v);`,
+            `  }`,
+            `  int pct = (abs(v) * 100 + 127) / 255;`,
+          );
+        } else {
+          body.push(`  digitalWrite(${d.in1.constName}, v > 0 ? HIGH : LOW);`, `  digitalWrite(${d.in2.constName}, v < 0 ? HIGH : LOW);`);
+          if (d.speed) body.push(`  analogWrite(${d.speed.constName}, abs(v));`, `  int pct = (abs(v) * 100 + 127) / 255;`);
+        }
+        const percent = d.speed || d.twoInput;
         body.push(
           `  if (v == 0) {`,
           `    ${say(() => t.motorStopped(n))}`,
           `  } else if (v > 0) {`,
-          `    ${d.speed ? say((p) => t.motorForward(n, p), "pct") : say(() => t.motorForwardFull(n))}`,
+          `    ${percent ? say((p) => t.motorForward(n, p), "pct") : say(() => t.motorForwardFull(n))}`,
           `  } else {`,
-          `    ${d.speed ? say((p) => t.motorReverse(n, p), "pct") : say(() => t.motorReverseFull(n))}`,
+          `    ${percent ? say((p) => t.motorReverse(n, p), "pct") : say(() => t.motorReverseFull(n))}`,
           `  }`,
           `  return 1;`,
           `}`,

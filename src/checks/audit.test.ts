@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CodedError } from "../design/errors";
 import { parseDesign } from "../design/schema";
 import { runChecks } from "./index";
+import { readyParts } from "./ready";
 import { builder } from "./testing";
 
 describe("power-wrong-place: the buck converter fix", () => {
@@ -50,6 +51,36 @@ describe("outputs-fighting", () => {
     b.wire([uno, "d2"], [sonar, "echo"]);
     b.wire([uno, "d2"], [line, "do"]);
     expect(runChecks(b.design).map((w) => w.rule)).toContain("outputs-fighting");
+  });
+});
+
+describe("ready", () => {
+  it("an N20 motor on a powered driver is ready without its optional encoder wired, and with it", () => {
+    const build = (encoder: boolean) => {
+      const b = builder();
+      const uno = b.add("arduino-uno-r3");
+      const drv = b.add("drv8833");
+      const motor = b.add("n20-encoder-motor");
+      const pack = b.add("aa-pack-4");
+      b.wire([pack, "plus"], [drv, "vm"]);
+      b.wire([pack, "minus"], [drv, "gnd"]);
+      b.wire([pack, "minus"], [uno, "gnd1"]);
+      b.wire([uno, "d5"], [drv, "ain1"]);
+      b.wire([uno, "d6"], [drv, "ain2"]);
+      b.wire([uno, "d4"], [drv, "slp"]);
+      b.wire([drv, "aout1"], [motor, "m1"]);
+      b.wire([drv, "aout2"], [motor, "m2"]);
+      if (encoder) {
+        b.wire([motor, "enc_vcc"], [uno, "5v"]);
+        b.wire([motor, "enc_gnd"], [uno, "gnd2"]);
+        b.wire([motor, "enc_a"], [uno, "d2"]);
+        b.wire([motor, "enc_b"], [uno, "d3"]);
+      }
+      const warnings = runChecks(b.design);
+      return { warnings: warnings.filter((w) => w.severity === "problem").map((w) => w.rule), ready: readyParts(b.design, warnings).has(motor) };
+    };
+    expect(build(false)).toEqual({ warnings: [], ready: true });
+    expect(build(true)).toEqual({ warnings: [], ready: true });
   });
 });
 

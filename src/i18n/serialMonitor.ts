@@ -59,6 +59,8 @@ export interface SerialMonitorMessages {
   encoder(name: string, position: string): string;
   encoderPressed(name: string, position: string): string;
   encoderReleased(name: string, position: string): string;
+  /** A driven motor's encoder: the cycles of A and B counted since the sketch started (forward is positive). */
+  motorCount(name: string, count: string): string;
   pinValue(name: string, value: string): string;
   /** A bus servo's position, read back. */
   busServoAt(name: string, id: string, pos: string): string;
@@ -121,6 +123,10 @@ export interface SerialMonitorMessages {
     relay: string;
     lidarSlow: string;
     standby: string;
+    /** The DRV8833's SLP, pulled low on the board. */
+    sleep: string;
+    /** The DRV8833 has no speed pin: PWM goes on the input for the direction. */
+    twoInput: string;
     stepper: string;
     imuWake: string;
     climate: string;
@@ -216,6 +222,7 @@ const en: SerialMonitorMessages = {
   encoder: (name, pos) => `${name}: position ${pos}`,
   encoderPressed: (name, pos) => `${name}: position ${pos}, pressed`,
   encoderReleased: (name, pos) => `${name}: position ${pos}, released`,
+  motorCount: (name, n) => `${name}: count ${n}`,
   pinValue: (name, v) => `${name}: ${v}`,
   busServoAt: (name, id, pos) => `${name}: ID ${id} is at ${pos}`,
   btReceived: (name, text) => `${name}: received "${text}"`,
@@ -265,6 +272,8 @@ const en: SerialMonitorMessages = {
     relay: "Most relay modules are active LOW: LOW switches the relay on",
     lidarSlow: "SoftwareSerial may be too slow for this baud rate: use a hardware serial port if you can",
     standby: "STBY must be HIGH for the driver to run",
+    sleep: "SLP must be HIGH for the driver to run (the board pulls it low)",
+    twoInput: "No speed pin: PWM goes on the input for the direction, the other input stays LOW",
     stepper: "EN is active LOW; each STEP pulse is one step, DIR picks the way",
     imuWake: "wake the MPU-6050 from sleep",
     climate: "BME280: read its calibration, then take one forced measurement (humidity, temperature and pressure x1) and read the 8 data bytes. The address is 0x77, or 0x76 with SDO wired to GND",
@@ -346,6 +355,7 @@ const zh: SerialMonitorMessages = {
   encoder: (name, pos) => `${name}: 位置 ${pos}`,
   encoderPressed: (name, pos) => `${name}: 位置 ${pos}，按下`,
   encoderReleased: (name, pos) => `${name}: 位置 ${pos}，松开`,
+  motorCount: (name, n) => `${name}: 计数 ${n}`,
   pinValue: (name, v) => `${name}: ${v}`,
   busServoAt: (name, id, pos) => `${name}: ID ${id} 在 ${pos}`,
   btReceived: (name, text) => `${name}: 收到“${text}”`,
@@ -395,6 +405,8 @@ const zh: SerialMonitorMessages = {
     relay: "多数继电器模块低电平有效：LOW 时继电器吸合",
     lidarSlow: "SoftwareSerial 的速度可能跟不上这个波特率：能用硬件串口就用硬件串口",
     standby: "STBY 必须为 HIGH，驱动板才会工作",
+    sleep: "SLP 必须为 HIGH，驱动板才会工作（板上把它拉低了）",
+    twoInput: "没有调速引脚：PWM 加在对应方向的输入上，另一个输入保持 LOW",
     stepper: "EN 低电平有效；每个 STEP 脉冲走一步，DIR 决定方向",
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
     climate: "BME280：先读出校准参数，再做一次强制测量（湿度、温度、气压都是 1 倍过采样），然后读 8 个数据字节。地址是 0x77，SDO 接 GND 时是 0x76",

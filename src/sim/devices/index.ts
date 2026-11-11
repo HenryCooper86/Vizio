@@ -12,11 +12,12 @@ import { gpsNeo6m } from "./gpsNeo6m";
 import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
 import { joystick } from "./joystick";
-import { l298n, tb6612fng } from "./hBridge";
+import { drv8833, l298n, tb6612fng } from "./hBridge";
 import { ld19 } from "./ld19";
 import { led } from "./led";
 import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
+import { n20EncoderMotor } from "./n20EncoderMotor";
 import { nema17 } from "./nema17";
 import { pca9685 } from "./pca9685";
 import { pirHcSr501 } from "./pir";
@@ -41,6 +42,8 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   mg996r: servo,
   l298n,
   tb6612fng,
+  drv8833,
+  "n20-encoder-motor": n20EncoderMotor,
   "tt-gear-motor": ttMotor,
   a4988,
   "nema17-stepper": nema17,
