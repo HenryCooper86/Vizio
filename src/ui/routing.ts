@@ -270,4 +270,28 @@ export function routeWires(d: Design, opts: { simple?: boolean } = {}): Map<stri
 }
 
 const r = (n: number) => Math.round(n * 10) / 10;
-export const pathOf = (pts: Point[]) => pts.map((p, i) => `${i ? "L" : "M"}${r(p.x)} ${r(p.y)}`).join(" ");
+/** How round a wire's bends are; a short run gets a tighter bend. */
+export const BEND_RADIUS = 5;
+/**
+ * The SVG path of a route, its corners rounded: a wire bends, it doesn't
+ * fold, and two wires that cross at right angles no longer look like one
+ * that turns. Each corner is a quadratic curve through the corner point,
+ * starting and ending up to BEND_RADIUS (or half the run) away from it.
+ */
+export function pathOf(pts: Point[]): string {
+  if (pts.length < 3) return pts.map((p, i) => `${i ? "L" : "M"}${r(p.x)} ${r(p.y)}`).join(" ");
+  const toward = (from: Point, to: Point, by: number): Point => {
+    const len = Math.hypot(to.x - from.x, to.y - from.y);
+    const t = len ? Math.min(by, len / 2) / len : 0;
+    return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+  };
+  let d = `M${r(pts[0].x)} ${r(pts[0].y)}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const c = pts[i];
+    const a = toward(c, pts[i - 1], BEND_RADIUS);
+    const b = toward(c, pts[i + 1], BEND_RADIUS);
+    d += ` L${r(a.x)} ${r(a.y)} Q${r(c.x)} ${r(c.y)} ${r(b.x)} ${r(b.y)}`;
+  }
+  const end = pts[pts.length - 1];
+  return `${d} L${r(end.x)} ${r(end.y)}`;
+}

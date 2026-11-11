@@ -13,6 +13,9 @@ import { openNewDesign } from "./openNewDesign";
 import { EXAMPLES, type ExampleDef } from "../examples";
 import { exampleText } from "../i18n/examples";
 import { getPart } from "../parts/catalog";
+import { paletteFor } from "./palette";
+import { ICON_STROKE, IconShapes, partLook } from "./partLook";
+import { useTheme } from "./ThemeProvider";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, type LoadResult } from "./useDesign";
 
 type Props = {
@@ -41,6 +44,7 @@ export function DesignsDialog(p: Props) {
   const [error, setError] = useState<{ text: string; code?: ErrorCode; params?: ErrorParams } | null>(null);
   const { lang } = useLang();
   const t = useUi().designs;
+  const palette = paletteFor(useTheme().theme);
   // An open the editor refused, waiting for the maker to drop the edits or not.
   // `created`: a new or imported design, stored only once it is opened.
   const [refused, setRefused] = useState<{ d: Design; created?: "new" | "import" | "example"; reason: "unsaved" | "conflict" } | null>(null);
@@ -242,8 +246,15 @@ export function DesignsDialog(p: Props) {
         <ul className="example-list">
           {EXAMPLES.map((ex) => {
             const text = exampleText(lang, ex.id);
+            const boardLook = partLook(ex.board, palette);
             return (
               <li key={ex.id} data-example={ex.id}>
+                {/* The example's board, as in the parts library: which one this is, at a glance. */}
+                <span className="item-icon" style={{ "--tint": boardLook.tint } as React.CSSProperties}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" width={20} height={20} stroke={boardLook.color} {...ICON_STROKE}>
+                    <IconShapes icon={partLook(ex.board, palette).icon} />
+                  </svg>
+                </span>
                 <div className="example-text">
                   <span className="example-title">
                     {text.title}{" "}

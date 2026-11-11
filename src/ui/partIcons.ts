@@ -2,40 +2,43 @@
 // plain data so the diagram, its SVG/PNG export and the library draw the same
 // icon without the icon components' extra attributes. Drawn on a 24×24 grid
 // with a 2 px round stroke and no fill. Generated from lucide-react 1.54.0.
+// The boards and a few parts have glyphs of Vizio's own instead (partGlyphs.ts).
+
+import { GLYPH_NODES } from "./partGlyphs";
 
 export type IconNode = ReadonlyArray<readonly [tag: "path" | "circle" | "rect" | "line" | "polyline" | "ellipse", attrs: Readonly<Record<string, string>>]>;
 
 /** Lucide icon name for each catalog part. */
 export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
-  "arduino-uno-r3": "cpu",
-  "esp32-devkitc": "wifi",
-  "raspberry-pi-5": "monitor",
+  "arduino-uno-r3": "board-uno",
+  "esp32-devkitc": "board-esp32",
+  "raspberry-pi-5": "board-pi5",
   "tt-gear-motor": "cog",
   "sg90": "rotate-cw",
   "mg996r": "rotate-3d",
   "l298n": "circuit-board",
   "tb6612fng": "microchip",
-  "a4988": "footprints",
+  "a4988": "part-stepper-driver",
   "nema17-stepper": "disc-3",
-  "hc-sr04": "radar",
+  "hc-sr04": "part-sonar",
   "tcrt5000": "scan-line",
-  "push-button-6mm": "circle-dot",
-  "ssd1306-oled-i2c": "panel-top",
+  "push-button-6mm": "part-button",
+  "ssd1306-oled-i2c": "part-oled",
   "hc05-bluetooth": "bluetooth",
-  "relay-module-5v-1ch": "toggle-right",
-  "mpu6050-gy521": "compass",
+  "relay-module-5v-1ch": "part-relay",
+  "mpu6050-gy521": "part-imu",
   "aa-pack-4": "battery-medium",
   "aa-pack-6": "battery-full",
   "lipo-2s": "battery-charging",
   "lm2596": "zap",
   "level-shifter-bss138": "arrow-up-down",
-  "rdk-x5": "brain-circuit",
-  "rdk-x3": "brain",
-  "rdk-x3-module": "layers",
-  "rdk-s100": "server-cog",
-  "pi-pico-2": "memory-stick",
-  "esp32-s3-devkitc-1": "radio-tower",
-  "arduino-nano": "component",
+  "rdk-x5": "board-rdk-x5",
+  "rdk-x3": "board-rdk-x3",
+  "rdk-x3-module": "board-rdk-x3-module",
+  "rdk-s100": "board-rdk-s100",
+  "pi-pico-2": "board-pico",
+  "esp32-s3-devkitc-1": "board-esp32-s3",
+  "arduino-nano": "board-nano",
   "pi-camera-module-3": "focus",
   "rdk-x5-camera-rs800w": "camera",
   "rdk-x3-camera-rs400w": "webcam",
@@ -55,7 +58,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "realsense-d457": "hard-drive"
 };
 
-export const ICON_NODES: Readonly<Record<string, IconNode>> = {
+const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {
   "aperture": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m14.31 8 5.74 9.94"}],["path",{"d":"M9.69 8h11.48"}],["path",{"d":"m7.38 12 5.74-9.94"}],["path",{"d":"M9.69 16 3.95 6.06"}],["path",{"d":"M14.31 16H2.83"}],["path",{"d":"m16.62 12-5.74 9.94"}]],
   "arrow-up-down": [["path",{"d":"m21 16-4 4-4-4"}],["path",{"d":"M17 20V4"}],["path",{"d":"m3 8 4-4 4 4"}],["path",{"d":"M7 4v16"}]],
   "battery-charging": [["path",{"d":"m11 7-3 5h4l-3 5"}],["path",{"d":"M14.856 6H16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.935"}],["path",{"d":"M22 14v-4"}],["path",{"d":"M5.14 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2.936"}]],
@@ -104,3 +107,6 @@ export const ICON_NODES: Readonly<Record<string, IconNode>> = {
   "wifi": [["path",{"d":"M12 20h.01"}],["path",{"d":"M2 8.82a15 15 0 0 1 20 0"}],["path",{"d":"M5 12.859a10 10 0 0 1 14 0"}],["path",{"d":"M8.5 16.429a5 5 0 0 1 7 0"}]],
   "zap": [["path",{"d":"M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"}]],
 };
+
+/** Every icon by name: the Lucide shapes above and Vizio's own part glyphs (partGlyphs.ts). */
+export const ICON_NODES: Readonly<Record<string, IconNode>> = { ...LUCIDE_NODES, ...GLYPH_NODES };

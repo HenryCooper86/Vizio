@@ -18,8 +18,8 @@ describe("part look", () => {
 
   it("has an icon for every planned part", () => {
     const planned: Record<string, string> = {
-      "rdk-x5": "brain-circuit", "rdk-x3": "brain", "rdk-x3-module": "layers", "rdk-s100": "server-cog",
-      "pi-pico-2": "memory-stick", "esp32-s3-devkitc-1": "radio-tower", "arduino-nano": "component",
+      "rdk-x5": "board-rdk-x5", "rdk-x3": "board-rdk-x3", "rdk-x3-module": "board-rdk-x3-module", "rdk-s100": "board-rdk-s100",
+      "pi-pico-2": "board-pico", "esp32-s3-devkitc-1": "board-esp32-s3", "arduino-nano": "board-nano",
       "pi-camera-module-3": "focus", "rdk-x5-camera-rs800w": "camera", "rdk-x3-camera-rs400w": "webcam",
       "rdk-x3-camera-rs800w": "aperture", "rdk-stereo-camera": "glasses", "rdk-s100-mipi-camera": "video",
       "rdk-s100-gmsl-camera": "cctv", "ld19-lidar": "orbit", "sts3215": "refresh-cw",
