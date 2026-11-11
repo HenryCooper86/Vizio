@@ -749,6 +749,10 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 
 /* Tutorials list (Help) */
 .tutorial-list li { padding: 0; }
+.help-links { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.help-links h3 { margin: 0 0 4px; font-size: 0.82rem; font-weight: 600; color: var(--muted); }
+a.tutorial-entry { text-decoration: none; color: inherit; }
+.card-reference { color: var(--accent); font-size: 0.86rem; }
 .tutorial-entry {
   display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; width: 100%; min-height: 44px; text-align: left;
   padding: 8px; border: 0; border-radius: var(--r-control); background: transparent; color: inherit; font: inherit; cursor: pointer;

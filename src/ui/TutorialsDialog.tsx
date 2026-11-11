@@ -71,6 +71,23 @@ export function TutorialsDialog(p: Props) {
           );
         })}
       </ul>
+      {/* The two pages to read: the guide and the parts reference. They open beside the editor, not over it. */}
+      <section className="help-links" aria-labelledby="help-links-title">
+        <h3 id="help-links-title">{t.more}</h3>
+        <ul className="design-list tutorial-list">
+          {[
+            { href: "guide.html", title: t.guide, line: t.guideLine },
+            { href: "parts.html", title: t.partsRef, line: t.partsRefLine },
+          ].map((x) => (
+            <li key={x.href}>
+              <a className="tutorial-entry" href={x.href} target="_blank" rel="noopener">
+                <span className="tutorial-entry-title">{x.title}</span>
+                <span className="tutorial-entry-line">{x.line}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
     </dialog>
   );
 }

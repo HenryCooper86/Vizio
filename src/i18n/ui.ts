@@ -121,7 +121,18 @@ export interface UiMessages {
   /** The suffix of a copy's name, and how it is joined to the name. */
   copySuffix: string;
   /** The Tutorials list opened by Help. */
-  tutorials: { title: string; inProgress: string; done: string; close: string };
+  tutorials: {
+    title: string;
+    inProgress: string;
+    done: string;
+    close: string;
+    /** Under the tutorials: the two pages to read rather than do. */
+    more: string;
+    guide: string;
+    guideLine: string;
+    partsRef: string;
+    partsRefLine: string;
+  };
   /** The Examples gallery: the accessible name of an example's row of part glyphs. */
   examples: { uses: string };
   tutorial: {
@@ -150,6 +161,8 @@ export interface UiMessages {
   };
   /** The selection cards. */
   card: {
+    /** The link from a part's card to its entry in the parts reference. */
+    reference: string;
     part: string;
     pin: string;
     port: string;
@@ -402,7 +415,17 @@ const en: UiMessages = {
   banner: { viewing: "You're viewing a shared design.", makeCopy: "Make my own copy" },
   notice: { dismiss: "Dismiss", copyThisLink: "Copy this link", close: "Close" },
   copySuffix: " (copy)",
-  tutorials: { title: "Tutorials", inProgress: "In progress", done: "Done", close: "Close" },
+  tutorials: {
+    title: "Tutorials",
+    inProgress: "In progress",
+    done: "Done",
+    close: "Close",
+    more: "To read",
+    guide: "User guide",
+    guideLine: "How Vizio works, from the first wire to the Console.",
+    partsRef: "Parts reference",
+    partsRefLine: "Every part's pins and figures, with links to its datasheets.",
+  },
   examples: { uses: "Parts it uses" },
   tutorial: {
     region: "Tutorial",
@@ -429,6 +452,7 @@ const en: UiMessages = {
     noMatch: (q) => `No parts match “${q}”.`,
   },
   card: {
+    reference: "Pins and datasheets",
     part: "Part",
     pin: "Pin",
     port: "Port",
@@ -676,7 +700,17 @@ const zh: UiMessages = {
   banner: { viewing: "你正在查看分享的设计。", makeCopy: "保存为我自己的副本" },
   notice: { dismiss: "关闭", copyThisLink: "复制此链接", close: "关闭" },
   copySuffix: "（副本）",
-  tutorials: { title: "教程", inProgress: "进行中", done: "已完成", close: "关闭" },
+  tutorials: {
+    title: "教程",
+    inProgress: "进行中",
+    done: "已完成",
+    close: "关闭",
+    more: "阅读",
+    guide: "使用指南",
+    guideLine: "Vizio 怎么用：从第一条导线到控制台。",
+    partsRef: "零件参考",
+    partsRefLine: "每个零件的引脚和参数，附数据手册链接。",
+  },
   examples: { uses: "用到的零件" },
   tutorial: {
     region: "教程",
@@ -703,6 +737,7 @@ const zh: UiMessages = {
     noMatch: (q) => `没有与“${q}”匹配的元件。`,
   },
   card: {
+    reference: "引脚和数据手册",
     part: "元件",
     pin: "引脚",
     port: "接口",

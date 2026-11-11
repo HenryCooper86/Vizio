@@ -385,6 +385,13 @@ function PartCard(props: Inner & { part: PlacedPart }) {
       onClose={() => onSelect(null)}
     >
       {def?.description && <p className="card-line card-description">{text.description}</p>}
+      {def && (
+        <p className="card-line">
+          <a className="card-reference" href={`parts.html#${encodeURIComponent(def.id)}`} target="_blank" rel="noopener">
+            {ui.card.reference}
+          </a>
+        </p>
+      )}
       {props.ready?.has(part.id) && <p className="card-line card-ready">{ui.card.ready}</p>}
       {readOnly && !!def?.settings?.length && (
         <dl className="card-settings">
