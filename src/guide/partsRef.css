@@ -1,0 +1,80 @@
+/* What the parts reference (parts.html) puts in the shared page (page.css): an
+   entry per part in rows and hairlines, a compact pin table, numbered source
+   links. Only the app's tokens. */
+
+/* Pin tables are wider than the guide's prose. */
+.guide-main.parts-main { max-width: 840px; }
+
+.parts-search { margin: 24px 0 4px; }
+.parts-search-input { width: 100%; box-sizing: border-box; padding: 9px 12px; font-size: 15px; background: var(--panel-2); border-color: transparent; }
+.parts-search-input:hover { border-color: var(--line-strong); }
+.guide .parts-count { margin: 6px 2px 0; color: var(--muted); font-size: 13px; }
+.parts-empty { margin: 24px 0; padding: 14px 16px; background: var(--panel-2); border-radius: var(--r-control); }
+.parts-empty p { margin: 0 0 10px; }
+.guide-section h2 .guide-count { margin-left: 4px; }
+
+/* One part. */
+.parts-entry { scroll-margin-top: 12px; padding: 22px 0 6px; border-top: 1px solid var(--line); }
+.parts-entry:first-of-type { border-top: 0; padding-top: 6px; }
+.parts-head { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: center; }
+.guide-section .parts-head h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.guide-section .parts-meta { margin: 0; color: var(--muted); font-size: 13px; }
+.guide-section .parts-desc { margin: 10px 0 0; max-width: 68ch; }
+.guide-section .parts-camera { margin: 8px 0 0; font-size: 14px; }
+.parts-entry h4 { margin: 20px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.guide-section .parts-note { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+
+/* The pin table. */
+.parts-pins { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; }
+.parts-pins thead th { padding: 6px 12px 6px 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); border-bottom: 1px solid var(--line-strong); }
+.parts-pins tbody th, .parts-pins td { padding: 7px 12px 7px 0; vertical-align: top; text-align: left; border-bottom: 1px solid var(--line); }
+.parts-pins tbody th { width: 28%; min-width: 0; font-weight: 400; overflow-wrap: anywhere; }
+.parts-pins td { overflow-wrap: anywhere; }
+.parts-pin-label { display: block; font-weight: 600; }
+.parts-pin-kind { display: block; color: var(--muted); font-size: 12.5px; }
+.parts-figs { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; }
+.parts-figs li { min-width: 0; }
+.parts-fig-label { color: var(--muted); }
+.parts-fig-value { font-variant-numeric: tabular-nums; }
+.parts-est { margin-left: 0.3em; color: var(--muted); font-size: 12px; }
+.parts-none { color: var(--muted); }
+
+/* Numbered links into the source list: [1] [2]. */
+.guide a.parts-ref { margin-left: 3px; padding: 0 1px; font-size: 12px; font-variant-numeric: tabular-nums; text-decoration: none; }
+.guide a.parts-ref:hover { text-decoration: underline; }
+
+/* A long pin table folds. */
+.parts-fold { border: 1px solid var(--line); border-radius: var(--r-control); }
+.parts-fold > summary {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; cursor: pointer;
+  list-style: none; font-weight: 500;
+}
+.parts-fold > summary::-webkit-details-marker { display: none; }
+.parts-fold > summary::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 3px;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg);
+}
+.parts-fold[open] > summary::before { transform: rotate(45deg); }
+.parts-fold > summary:focus-visible { outline-offset: -2px; }
+.parts-fold[open] > summary { border-bottom: 1px solid var(--line); }
+.parts-fold .parts-pins { margin: 0 0 0 12px; width: calc(100% - 24px); }
+.parts-fold .parts-pins tr:last-child th, .parts-fold .parts-pins tr:last-child td { border-bottom: 0; }
+
+/* Sockets and settings: name, then what it is. */
+.parts-list { margin: 0; border-top: 1px solid var(--line); }
+.parts-list > div { display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 2px 24px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.parts-list dt { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.parts-list dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.parts-setting-value { color: var(--muted); }
+
+/* Sources: the numbers above point here. */
+.parts-sources { counter-reset: source; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.parts-sources li { counter-increment: source; display: grid; grid-template-columns: 2.6em minmax(0, 1fr); padding: 3px 0; overflow-wrap: anywhere; }
+.parts-sources li::before { content: "[" counter(source) "]"; color: var(--muted); font-variant-numeric: tabular-nums; }
+.guide a.parts-source::after { content: " \2197"; font-size: 0.85em; }
+
+@media (max-width: 640px) {
+  .parts-list > div { grid-template-columns: minmax(0, 1fr); }
+  .parts-pins tbody th { width: 34%; }
+  .parts-figs { gap: 2px 12px; }
+}

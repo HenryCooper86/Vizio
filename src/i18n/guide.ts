@@ -41,6 +41,8 @@ export interface GuideMessages {
   /** The section list's accessible name. */
   navLabel: string;
   backToTop: string;
+  /** The link to the parts reference (parts.html), in the header and the footer. */
+  partsRef: string;
   title: string;
   lede: string;
   intro: string;
@@ -49,7 +51,7 @@ export interface GuideMessages {
   firstWiring: { intro: string; steps: GuideStep[]; tipTitle: string; tip: string };
   areas: { intro: string; topBar: string; selectionCard: string; text: Record<"topBar" | "library" | "diagram" | "warnings" | "card" | "panel", string> };
   toolbar: { intro: string; narrow: string; tools: Record<ToolId, string> };
-  parts: { intro: string[]; all(n: number): string; count(n: number): string };
+  parts: { intro: string[]; all(n: number): string; count(n: number): string; refIntro: string; refLink: string; refEnd: string };
   wire: {
     pinsTitle: string;
     pins: string;
@@ -138,6 +140,7 @@ const en: GuideMessages = {
   onThisPage: "On this page",
   navLabel: "Guide sections",
   backToTop: "Back to top",
+  partsRef: "Parts reference",
   title: "How to use Vizio",
   lede: "Plan a robot's wiring before you build it. Place real boards and parts, wire their real pins, and Vizio tells you what's wrong as you go.",
   intro: "No account and nothing to install. Start with one board and one part, then add the rest.",
@@ -236,6 +239,9 @@ const en: GuideMessages = {
     ],
     all: (n) => `All ${n} parts, in the library's order.`,
     count: (n) => `${n} ${n === 1 ? "part" : "parts"}`,
+    refIntro: "A part's name opens its pins, figures and datasheet links in the",
+    refLink: "Parts reference",
+    refEnd: ".",
   },
   wire: {
     pinsTitle: "Pins and wires",
@@ -418,6 +424,7 @@ const zh: GuideMessages = {
   onThisPage: "本页内容",
   navLabel: "指南章节",
   backToTop: "回到顶部",
+  partsRef: "元件资料库",
   title: "如何使用 Vizio",
   lede: "在动手之前规划机器人的接线。放置真实的主板和元件，连接它们真实的引脚，Vizio 会随时告诉你哪里不对。",
   intro: "不需要账号，也不需要安装。先从一块主板和一个元件开始，再慢慢添加其他部分。",
@@ -516,6 +523,9 @@ const zh: GuideMessages = {
     ],
     all: (n) => `全部 ${n} 个元件，按元件库中的顺序排列。`,
     count: (n) => `${n} 个元件`,
+    refIntro: "点按元件名称，可在",
+    refLink: "元件资料库",
+    refEnd: "中查看它的引脚、数据和资料链接。",
   },
   wire: {
     pinsTitle: "引脚和导线",

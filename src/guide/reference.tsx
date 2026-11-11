@@ -37,10 +37,13 @@ import type { WireType } from "../tables/pinTable";
 import { TUTORIALS } from "../tutorial/defs";
 import { CATEGORY_ORDER } from "../ui/Library";
 import { paletteFor } from "../ui/palette";
-import { ICON_STROKE, IconShapes, partLook } from "../ui/partLook";
 import { useTheme } from "../ui/ThemeProvider";
 import { RULE_KIND, TOOL_IDS, type ToolId } from "./ids";
+import { PartGlyph } from "./PartGlyph";
 import { Rich } from "./Rich";
+
+/** The parts reference, beside the guide; a part's entry is its id as the anchor. */
+export const PARTS_HREF = "./parts.html";
 
 const g = () => GUIDE[useLang().lang];
 
@@ -122,18 +125,6 @@ export function ToolbarReference() {
 
 // ---- Parts
 
-/** A part's glyph on its kind's tint, as the parts library draws it. */
-export function PartGlyph({ type }: { type: string }) {
-  const look = partLook(type, paletteFor(useTheme().theme));
-  return (
-    <span className="item-icon" style={{ "--tint": look.tint } as React.CSSProperties} aria-hidden="true">
-      <svg data-part-icon="" viewBox="0 0 24 24" width={20} height={20} stroke={look.color} {...ICON_STROKE}>
-        <IconShapes icon={look.icon} />
-      </svg>
-    </span>
-  );
-}
-
 export function PartsReference() {
   const { lang } = useLang();
   const t = g().parts;
@@ -153,7 +144,9 @@ export function PartsReference() {
                 <li key={p.id} data-part-type={p.id}>
                   <PartGlyph type={p.id} />
                   <div className="guide-item-text">
-                    <span className="guide-item-name">{p.name}</span>
+                    <a className="guide-item-name" href={`${PARTS_HREF}#${p.id}`} data-part-link="">
+                      {p.name}
+                    </a>
                     <span className="guide-item-desc">{partText(lang, p.id).description}</span>
                   </div>
                 </li>

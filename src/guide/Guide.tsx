@@ -3,19 +3,17 @@
 // section list, and the sections. Text is in src/i18n/guide.ts; the reference
 // lists are generated from the app's data in ./reference.tsx.
 
-import { Languages } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { GUIDE, type GuideMessages } from "../i18n/guide";
-import { HTML_LANG } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
 import type { UiMessages } from "../i18n/ui";
 import { CONSOLE } from "../i18n/console";
 import { CATALOG } from "../parts/catalog";
-import { ThemeMenu } from "../ui/ThemeMenu";
-import { NARROW, useMedia } from "../ui/useMedia";
 import { SECTION_IDS, type SectionId } from "./ids";
+import { EDITOR_HREF, PageShell } from "./PageShell";
 import {
   ExportReference,
+  PARTS_HREF,
   PartsReference,
   plainRows,
   Rows,
@@ -27,144 +25,30 @@ import {
   WireLegend,
 } from "./reference";
 import { Rich } from "./Rich";
-import { useCurrentSection } from "./useCurrentSection";
+import { useAim } from "./useAim";
 
-/** Where "Open editor" goes: the app, beside this page. */
-export const EDITOR_HREF = "./";
+export { EDITOR_HREF };
 
 export function Guide() {
-  const { lang } = useLang();
-  const g = GUIDE[lang];
+  const g = GUIDE[useLang().lang];
   const ui = useUi();
-  const current = useCurrentSection(SECTION_IDS);
-
-  // The sections are drawn by script, after the browser looked for the link's
-  // #section: go there once they exist. Two things arrive a moment later and
-  // move what follows them: the examples list and the web font. So a section
-  // asked for (by the link, or from the list) is aimed at again when each
-  // arrives, unless the reader has scrolled since.
-  const aim = useRef<string | null>(null);
-  const reaim = useCallback(() => {
-    if (aim.current) document.getElementById(aim.current)?.scrollIntoView();
-  }, []);
-  useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
-    if (id) {
-      aim.current = id;
-      document.getElementById(id)?.scrollIntoView();
-    }
-    const fonts = typeof document.fonts?.addEventListener === "function" ? document.fonts : null;
-    fonts?.addEventListener("loadingdone", reaim);
-    const moved = () => {
-      aim.current = null;
-    };
-    const events = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
-    for (const e of events) window.addEventListener(e, moved, { passive: true });
-    return () => {
-      fonts?.removeEventListener("loadingdone", reaim);
-      for (const e of events) window.removeEventListener(e, moved);
-    };
-  }, [reaim]);
+  const aim = useAim();
+  const sections = SECTION_IDS.map((id) => ({ id, label: g.sections[id] }));
 
   return (
-    <div className="guide" id="guide-top">
-      <a className="guide-skip" href="#guide-content">
-        {g.skip}
-      </a>
-      <header className="guide-header">
-        <div className="guide-header-inner">
-          <a className="guide-brand" href={EDITOR_HREF}>
-            Vizio
-          </a>
-          <span className="guide-header-label">{g.userGuide}</span>
-          <div className="topbar-group guide-actions">
-            <ThemeMenu />
-            <LangButton />
-            <a className="guide-open" href={EDITOR_HREF} data-open-editor="">
-              {g.openEditor}
-            </a>
-          </div>
-        </div>
-      </header>
-      <div className="guide-layout">
-        <SectionNav g={g} current={current} onGo={(id) => (aim.current = id)} />
-        <main id="guide-content" className="guide-main" tabIndex={-1}>
-          <div className="guide-intro">
-            <h1>{g.title}</h1>
-            <p className="guide-lede">{g.lede}</p>
-            <p>{g.intro}</p>
-          </div>
-          {SECTION_IDS.map((id) => (
-            <section key={id} id={id} className="guide-section" aria-labelledby={`${id}-title`}>
-              <h2 id={`${id}-title`}>{g.sections[id]}</h2>
-              <SectionBody id={id} g={g} ui={ui} onExamplesShown={reaim} />
-            </section>
-          ))}
-          <footer className="guide-footer">
-            <a href={EDITOR_HREF}>{g.openEditor}</a>
-            <a href="#guide-top">{g.backToTop}</a>
-          </footer>
-        </main>
+    <PageShell chrome={g} label={g.userGuide} sibling={{ href: PARTS_HREF, label: g.partsRef }} sections={sections} aim={aim}>
+      <div className="guide-intro">
+        <h1>{g.title}</h1>
+        <p className="guide-lede">{g.lede}</p>
+        <p>{g.intro}</p>
       </div>
-    </div>
-  );
-}
-
-/** One press switches language. Like the app's, it is named in the language it switches to. */
-function LangButton() {
-  const { lang, setLang } = useLang();
-  const other = lang === "en" ? "zh" : "en";
-  return (
-    <button
-      type="button"
-      className="icon-btn lang-btn"
-      data-lang-btn=""
-      lang={HTML_LANG[other]}
-      title={useUi().topBar.language}
-      onClick={() => setLang(other)}
-    >
-      <Languages aria-hidden size={16} />
-      <span>{GUIDE[lang].langSwitch}</span>
-    </button>
-  );
-}
-
-/** The section list: a column that stays in view, or a fold above the guide in a narrow window. */
-function SectionNav({ g, current, onGo }: { g: GuideMessages; current: string; onGo(id: SectionId): void }) {
-  const narrow = useMedia(NARROW);
-  const fold = useRef<HTMLDetailsElement>(null);
-  const links = (
-    <ol>
       {SECTION_IDS.map((id) => (
-        <li key={id}>
-          <a
-            href={`#${id}`}
-            aria-current={current === id ? "location" : undefined}
-            onClick={() => {
-              onGo(id);
-              if (fold.current) fold.current.open = false;
-            }}
-          >
-            {g.sections[id]}
-          </a>
-        </li>
+        <section key={id} id={id} className="guide-section" aria-labelledby={`${id}-title`}>
+          <h2 id={`${id}-title`}>{g.sections[id]}</h2>
+          <SectionBody id={id} g={g} ui={ui} onExamplesShown={aim.reaim} />
+        </section>
       ))}
-    </ol>
-  );
-  return (
-    <nav className="guide-nav" aria-label={g.navLabel}>
-      {narrow ? (
-        <details ref={fold}>
-          <summary>{g.onThisPage}</summary>
-          {links}
-        </details>
-      ) : (
-        <>
-          <p className="guide-nav-title">{g.onThisPage}</p>
-          {links}
-        </>
-      )}
-    </nav>
+    </PageShell>
   );
 }
 
@@ -258,7 +142,13 @@ function SectionBody({ id, g, ui, onExamplesShown }: { id: SectionId; g: GuideMe
           {g.parts.intro.map((t) => (
             <Para key={t} text={t} />
           ))}
-          <p className="guide-note">{g.parts.all(CATALOG.length)}</p>
+          <p className="guide-note">
+            {g.parts.all(CATALOG.length)} {g.parts.refIntro}{" "}
+            <a href={PARTS_HREF} data-parts-reference="">
+              {g.parts.refLink}
+            </a>
+            {g.parts.refEnd}
+          </p>
           <PartsReference />
         </>
       );

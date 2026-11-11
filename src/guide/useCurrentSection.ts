@@ -1,10 +1,14 @@
 // Which section the reader is in, for the "On this page" list: the first
 // section with any part in the top two fifths of the window, or the last one
 // once the page is scrolled to its end. It only watches; it never scrolls.
+// Used by both reference pages (PageShell).
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-export function useCurrentSection(ids: readonly string[]): string {
+export function useCurrentSection(sectionIds: readonly string[]): string {
+  // The list may change (a search drops sections): follow its content, not the array.
+  const key = sectionIds.join("\n");
+  const ids = useMemo(() => (key ? key.split("\n") : []), [key]);
   const [current, setCurrent] = useState(ids[0]);
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
@@ -35,5 +39,5 @@ export function useCurrentSection(ids: readonly string[]): string {
       window.removeEventListener("scroll", pick);
     };
   }, [ids]);
-  return current;
+  return ids.includes(current) ? current : (ids[0] ?? "");
 }

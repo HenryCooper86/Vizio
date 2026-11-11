@@ -8,7 +8,7 @@ import { EXAMPLES } from "../examples";
 import { exampleText } from "../i18n/examples";
 import { useLang } from "../i18n/LangProvider";
 import { getPart } from "../parts/catalog";
-import { PartGlyph } from "./reference";
+import { PartGlyph } from "./PartGlyph";
 
 /** `onShown` runs once the list is on the page. */
 export default function ExamplesList({ onShown }: { onShown?(): void }) {

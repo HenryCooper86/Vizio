@@ -6,6 +6,9 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- A user guide at `/guide.html` and a parts reference at `/parts.html`: every part's pins and figures with links to the datasheets and guides they came from. Help links to both, and a part's card links to its entry.
+- Examples have their own button in the top bar, opening a gallery of the eleven projects with the parts each one uses.
+
 - Fourteen parts, all simulated in the Console: the BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR, DHT22 and NEO-6M GPS; the PCA9685 16-channel servo driver and the DRV8833 motor driver; the N20 gear motor with encoder; a WS2812B LED strip, an LED with its resistor and a passive buzzer; a joystick, a potentiometer and a rotary encoder. A servo on one of the PCA9685's outputs moves when code writes the chip.
 - Four examples: Bluetooth car, Pan-tilt camera, Weather station and Robot arm.
 

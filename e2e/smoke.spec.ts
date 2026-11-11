@@ -778,3 +778,26 @@ test("a dialog's close button stays in view while its list scrolls, and a click 
   await page.mouse.click(20, 300); // the dimmed page beside the dialog
   await expect(dlg).toHaveCount(0);
 });
+
+test("the app links to the guide and the parts reference: Help lists both, and a part's card opens that part's entry", async ({ page, context }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  // Help: under the tutorials, the two pages to read.
+  await page.locator("button[data-help-btn]").click();
+  const help = page.getByRole("dialog", { name: "Tutorials" });
+  await expect(help.getByRole("link", { name: /User guide/ })).toHaveAttribute("href", "guide.html");
+  await expect(help.getByRole("link", { name: /Parts reference/ })).toHaveAttribute("href", "parts.html");
+  await help.getByRole("button", { name: "Close" }).click();
+  // A part's card: its link opens that part's entry in a new tab.
+  await page.locator('[data-part] [data-part-select]').first().click();
+  const link = page.locator(".selection-card").getByRole("link", { name: "Pins and datasheets" });
+  const href = await link.getAttribute("href");
+  expect(href).toMatch(/^parts\.html#[a-z0-9-]+$/);
+  const [ref] = await Promise.all([context.waitForEvent("page"), link.click()]);
+  await ref.waitForLoadState();
+  const id = href!.split("#")[1];
+  await expect(ref.locator(`section[id="${id}"] h3`)).toBeVisible();
+  await expect(ref.locator(`section[id="${id}"] h3`)).toBeInViewport();
+  await ref.close();
+});

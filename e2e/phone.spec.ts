@@ -325,7 +325,7 @@ test("phone: More > Tutorial opens the list, and Move a servo shows its first ca
   await page.getByRole("button", { name: "More" }).click();
   await page.getByRole("menuitem", { name: "Tutorial" }).click();
   const list = page.getByRole("dialog", { name: "Tutorials" });
-  await expect(list.getByRole("listitem")).toHaveCount(5);
+  await expect(list.locator("li[data-id]")).toHaveCount(5); // the tutorials; under them are the two links to read
   await noSideScroll(page);
   await list.getByRole("button", { name: "Move a servo" }).tap();
   const card = page.locator('section[aria-label="Tutorial"]');

@@ -4,6 +4,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles.css";
+import "./page.css";
 import "./guide.css";
 import { GUIDE } from "../i18n/guide";
 import { LangProvider } from "../i18n/LangProvider";
