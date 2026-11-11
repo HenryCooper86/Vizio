@@ -13,6 +13,8 @@ import { unoLineFollower } from "./unoLineFollower";
 import { pi5Lidar } from "./pi5Lidar";
 import { picoTiltDisplay } from "./picoTiltDisplay";
 import { rdkX5Vision } from "./rdkX5Vision";
+import { unoBluetoothCar } from "./unoBluetoothCar";
+import { pi5PanTilt } from "./pi5PanTilt";
 
 export type ExampleId =
   | "obstacle-car"
@@ -21,7 +23,9 @@ export type ExampleId =
   | "uno-line-follower"
   | "pico-tilt-display"
   | "pi5-lidar"
-  | "rdk-x5-vision";
+  | "rdk-x5-vision"
+  | "uno-bluetooth-car"
+  | "pi5-pan-tilt";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -41,5 +45,7 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "pico-tilt-display", board: "pi-pico-2", build: picoTiltDisplay },
   { id: "pi5-lidar", board: "raspberry-pi-5", build: pi5Lidar },
   { id: "rdk-x5-vision", board: "rdk-x5", build: rdkX5Vision },
+  { id: "uno-bluetooth-car", board: "arduino-uno-r3", build: unoBluetoothCar },
+  { id: "pi5-pan-tilt", board: "raspberry-pi-5", build: pi5PanTilt },
 ];
 
