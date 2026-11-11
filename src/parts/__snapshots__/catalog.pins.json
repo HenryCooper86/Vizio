@@ -3246,6 +3246,121 @@
       ]
     ]
   },
+  "bme280": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf",
+            "value": 1
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf",
+            "value": 1
+          }
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3vo",
+          "kind": "power-out",
+          "label": "3Vo",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts",
+            "value": 100
+          },
+          "side": "bottom",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-bme280-humidity-barometric-pressure-temperature-sensor-breakout/pinouts",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sdo",
+          "kind": "input",
+          "label": "SDO",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sdi",
+          "kind": "input",
+          "label": "SDI",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "bottom",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "bottom",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "bus-servo-adapter": {
     "pins": {
       "jumper=a": [

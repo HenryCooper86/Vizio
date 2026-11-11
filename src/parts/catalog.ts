@@ -16,6 +16,7 @@ import { lipo2s } from "./defs/lipo-2s";
 import { lm2596 } from "./defs/lm2596";
 import { mg996r } from "./defs/mg996r";
 import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
+import { bme280 } from "./defs/bme280";
 import { nema17Stepper } from "./defs/nema17-stepper";
 import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
@@ -70,6 +71,7 @@ export const CATALOG: PartDef[] = [
   hcSr04,
   tcrt5000,
   mpu6050Gy521,
+  bme280,
   piCameraModule3,
   rdkX5CameraRs800w,
   rdkX3CameraRs400w,

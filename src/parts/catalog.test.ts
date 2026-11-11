@@ -206,6 +206,7 @@ describe("part catalog", () => {
         "hc-sr04",
         "tcrt5000",
         "mpu6050-gy521",
+        "bme280",
         "aa-pack-4",
         "aa-pack-6",
         "lipo-2s",
@@ -2178,6 +2179,30 @@ describe("sensor facts", () => {
     expect(part.keywords).not.toContain("d500");
   });
 
+  it("bme280 (Adafruit breakout)", () => {
+    const part = getPart("bme280")!;
+    expect(part.category).toBe("Sensors");
+    // Header order as printed on the board.
+    expect(pinsOf("bme280").map((x) => x.label)).toEqual(["VIN", "3Vo", "GND", "SCK", "SDO", "SDI", "CS"]);
+    const sck = pinOf("bme280", "sck");
+    expect(sck.kind).toBe("input");
+    expect(sck.needs).toEqual(["i2c-scl"]);
+    const sdi = pinOf("bme280", "sdi");
+    expect(sdi.needs).toEqual(["i2c-sda"]);
+    // Level-shifted to Vin's level and safe at 5 V; no pull-ups are claimed (the guide names none).
+    for (const id of ["sck", "sdi", "sdo", "cs"]) {
+      const pin = pinOf("bme280", id);
+      expect(pin.logic, id).toEqual({ followsPin: "vin" });
+      expect(pin.tolerant5V, id).toBe(true);
+      expect(pin.pullUp, id).toBeUndefined();
+    }
+    expect(pinsOf("bme280").filter((x) => x.required).map((x) => x.id)).toEqual(["vin", "gnd", "sck", "sdi"]);
+    const out = pinOf("bme280", "3vo");
+    expect(out.kind).toBe("power-out");
+    expect(out.drawsFrom).toEqual({ pins: ["vin"], converter: "linear" });
+    expect(part.sources).toHaveLength(2);
+  });
+
   it("mpu6050 gy-521", () => {
     expect(getPart("mpu6050-gy521")!.category).toBe("Sensors");
     const sda = pinOf("mpu6050-gy521", "sda");
@@ -3496,6 +3521,11 @@ describe("pinned figures", () => {
       "mpu6050-gy521 [] xcl.logic": "3.3",
       "mpu6050-gy521 [] ad0.logic": "3.3",
       "mpu6050-gy521 [] int.logic": "3.3",
+      "bme280 [] vin.minInVolts": "3",
+      "bme280 [] vin.maxInVolts": "5",
+      "bme280 [] vin.drawMa": "1e",
+      "bme280 [] 3vo.volts": "3.3",
+      "bme280 [] 3vo.maxCurrentMa": "100",
       "ld19-lidar [] tx.logic": "3.3",
       "ld19-lidar [] pwm.logic": "3.3",
       "ld19-lidar [] p5v.minInVolts": "4.5",
@@ -4062,6 +4092,7 @@ describe("power budget data", () => {
       ["hc-sr04", "vcc", {}, 15, false],
       ["tcrt5000", "vcc", {}, 20, false],
       ["mpu6050-gy521", "vcc", {}, 5, true],
+      ["bme280", "vin", {}, 1, true],
       ["ld19-lidar", "p5v", {}, 180, false],
       ["pi-camera-module-3", "cam-3v3", {}, 250, true],
       ["rdk-x5-camera-rs800w", "cam-3v3", {}, 250, true],

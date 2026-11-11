@@ -65,6 +65,7 @@ const JD_URLS: [string, string][] = [
   ["hc-sr04", "https://search.jd.com/Search?keyword=HC-SR04%20%E8%B6%85%E5%A3%B0%E6%B3%A2%E6%B5%8B%E8%B7%9D%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["tcrt5000", "https://search.jd.com/Search?keyword=TCRT5000%20%E7%BA%A2%E5%A4%96%E5%BE%AA%E8%BF%B9%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["mpu6050-gy521", "https://search.jd.com/Search?keyword=GY-521%20MPU6050%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["bme280", "https://search.jd.com/Search?keyword=BME280%20%E6%B8%A9%E6%B9%BF%E5%BA%A6%E6%B0%94%E5%8E%8B%E4%BC%A0%E6%84%9F%E5%99%A8%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["pi-camera-module-3", "https://search.jd.com/Search?keyword=%E6%A0%91%E8%8E%93%E6%B4%BE%20%E6%91%84%E5%83%8F%E5%A4%B4%20Camera%20Module%203&enc=utf-8"],
   ["rdk-x5-camera-rs800w", "https://search.jd.com/Search?keyword=RDK%20X5%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS800W&enc=utf-8"],
   ["rdk-x3-camera-rs400w", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%20RS400W&enc=utf-8"],

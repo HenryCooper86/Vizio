@@ -42,6 +42,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-relay": [rect(2, 5, 20, 14, 2), rect(5, 8, 8, 8, 0.5), p("M17.5 9.5h.01M17.5 14.5h.01")],
   // MPU-6050: the three axes it measures.
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],
+  // BME280: a thermometer, with a drop for the humidity it also reads.
+  "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
   // A4988 stepper driver: the step pulses it turns into motion.
   "part-stepper-driver": [p("M3 16h4V8h4v8h4V8h4v8h2")],
   // LD19 LiDAR: the puck from above, its turret and one beam (the glyph spins when the part is ready).

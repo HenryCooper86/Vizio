@@ -33,7 +33,7 @@ npm run smoke     # build, then run the smoke tests in Chromium (desktop and pho
 - **Boards:** Arduino Uno R3, Arduino Nano, ESP32 DevKitC, ESP32-S3-DevKitC-1, Raspberry Pi 5, Raspberry Pi Pico 2, RDK X5, RDK X3, RDK X3 Module, RDK S100
 - **Motors:** TT gear motor, SG90 micro servo, MG996R servo, STS3215 bus servo, NEMA 17 stepper motor
 - **Drivers:** L298N motor driver, TB6612FNG motor driver, A4988 stepper driver, Bus Servo Adapter (A)
-- **Sensors:** HC-SR04 ultrasonic sensor, TCRT5000 IR line sensor, MPU-6050 gyro and accelerometer, LD19 LiDAR, Raspberry Pi Camera Module 3, RDK X5 Camera RS800W, RDK X3 Camera RS400W, RDK X3 Camera RS800W, RDK Stereo Camera Module, Yahboom IMX219 Camera, Intel RealSense Depth Camera D457
+- **Sensors:** HC-SR04 ultrasonic sensor, TCRT5000 IR line sensor, MPU-6050 gyro and accelerometer, BME280 weather sensor, LD19 LiDAR, Raspberry Pi Camera Module 3, RDK X5 Camera RS800W, RDK X3 Camera RS400W, RDK X3 Camera RS800W, RDK Stereo Camera Module, Yahboom IMX219 Camera, Intel RealSense Depth Camera D457
 - **Power:** 4×AA battery pack, 6×AA battery pack, 2S LiPo battery, LM2596 buck converter, 12 V Power Supply, RDK X5 Power Adapter, RDK X5 PoE Module
 - **Helpers:** Logic level shifter (4-channel), RDK X3 Camera Adapter, RDK S100 Camera Expansion Board, Push button (6x6 mm), SSD1306 OLED display (0.96 inch), HC-05 Bluetooth module, 5 V relay module (1 channel)
 

@@ -27,6 +27,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "hc05-bluetooth": "bluetooth",
   "relay-module-5v-1ch": "part-relay",
   "mpu6050-gy521": "part-imu",
+  "bme280": "part-climate",
   "aa-pack-4": "power-aa-4",
   "aa-pack-6": "power-aa-6",
   "lipo-2s": "power-lipo",

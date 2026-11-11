@@ -247,6 +247,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "MPU-6050 6 轴陀螺仪和加速度计的 GY-521 模块，板载 3.3 V 稳压器，I²C 上拉到 3.3 V。用 5 V 给它供电；SDA 和 SCL 接到主板的 I²C 引脚。",
   },
+  bme280: {
+    description:
+      "Adafruit 的 Bosch BME280 模块，通过 I²C 测量温度、相对湿度和气压（地址 0x77；把 SDO 接到 GND 时为 0x76）。板上有 3.3 V 稳压器和电平转换，所以用主板自身的逻辑电压（3.3 V 或 5 V）给 Vin 供电。SCK 接主板的 SCL，SDI 接主板的 SDA。",
+  },
   "pi-camera-module-3": {
     description:
       "Raspberry Pi Camera Module 3 标准视场角、带红外滤光片的版本：12 MP 的 Sony IMX708 自动对焦摄像头。它用排线连接到主板的摄像头接口；Raspberry Pi 5 需要 22 针转 15 针的摄像头线缆。",
