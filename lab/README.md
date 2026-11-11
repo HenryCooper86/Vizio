@@ -85,6 +85,12 @@ Or, once the image is published:
 docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab
 ```
 
+That is the `latest` image, which Docker takes from its cache once pulled:
+`docker pull` it again for a newer one. The Console in Vizio shows the same
+line with the current version's tag (`…/vizio-lab:1.0.1`), which always
+starts the current image, and says so when the Lab it is connected to is an
+older one.
+
 (`--init`, and `init: true` in the compose file, put a small init in front of
 the companion to reap the processes a shell leaves behind.) Then open the Console in Vizio (https://vizio.bionicloud.net, or `npm run dev`)
 on a Linux board. Safari may refuse a `ws://127.0.0.1` socket from the https

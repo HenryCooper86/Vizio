@@ -26,6 +26,28 @@ export const LAB_IMAGE_BY_FAMILY: Readonly<Record<LabFamily, string>> = Object.f
   esp32: "ghcr.io/henrycooper86/vizio-lab-esp32",
   pico: "ghcr.io/henrycooper86/vizio-lab-pico",
 });
+/**
+ * The lab images' version: package.json's, which `lab/publish.sh` tags the
+ * images with (a test keeps the two in step). The panel's `docker run` line
+ * names this tag, so a maker who copies it gets these images and never a
+ * stale `latest` from Docker's cache; bump it with any change under `lab/`.
+ */
+export const LAB_VERSION = "1.0.1";
+/** A family's image at this site's version. */
+export const labImage = (family: LabFamily): string => `${LAB_IMAGE_BY_FAMILY[family]}:${LAB_VERSION}`;
+/**
+ * True when a running companion's version (its `hello`) is older than this
+ * site's. A development build ("dev") or anything that isn't x.y.z is never
+ * called old.
+ */
+export function labOutdated(running: string | null | undefined): boolean {
+  const parse = (v: string) => (/^\d+\.\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null);
+  const have = running ? parse(running) : null;
+  const want = parse(LAB_VERSION)!;
+  if (!have) return false;
+  for (let i = 0; i < 3; i++) if (have[i] !== want[i]) return have[i] < want[i];
+  return false;
+}
 /** Bumped when a message changes shape; each side refuses a peer on another version. */
 export const LAB_PROTOCOL = 2;
 /** The largest `design` message the companion accepts, in bytes of JSON. */

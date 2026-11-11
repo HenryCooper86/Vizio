@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { test, expect, dragPin, expectReadOnlyBarOneRow, fakeClaude, openShared } from "./fixtures";
 import type { Page } from "@playwright/test";
+import { LAB_VERSION } from "../src/sim/lab/protocol";
 
 const tutorial = (page: Page) => page.locator('section[aria-label="Tutorial"]');
 const badge = (page: Page) => page.locator(".warn-badge");
@@ -667,7 +668,7 @@ test("Lab: without a companion the Pi 5 console shows how to start it and the sc
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel.getByText("Vizio Lab for the Linux boards isn't running on this computer.")).toBeVisible({ timeout: 5000 });
-  await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab")).toBeVisible();
+  await expect(panel.getByText(`docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab:${LAB_VERSION}`)).toBeVisible();
   await expect(panel.getByRole("button", { name: "Copy" })).toBeVisible();
   const input = panel.getByLabel("Console input");
   await input.fill("print(6*7)");
@@ -728,7 +729,7 @@ test("Lab: the example car's Uno console, with no companion, shows the Arduino i
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel.getByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeVisible({ timeout: 5000 });
-  await expect(panel.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeVisible();
+  await expect(panel.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeVisible();
 });
 
 test("the Assistant sits beside the workspace: the console's region and the Assistant do not overlap", async ({ page }) => {

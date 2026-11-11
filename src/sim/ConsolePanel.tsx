@@ -11,7 +11,7 @@ import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import { labPort } from "./lab/client";
-import { LAB_IMAGE_BY_FAMILY, type LabErrorCode, type LabFamily } from "./lab/protocol";
+import { LAB_VERSION, labImage, labOutdated, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { PanelActionsContext } from "../ui/panelActions";
 import { useTheme } from "../ui/ThemeProvider";
 import { useMedia } from "../ui/useMedia";
@@ -22,7 +22,7 @@ import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 const LabTerminal = lazy(() => import("./lab/Terminal"));
 
 /** What the status block shows to start a family's Lab: its published image, bound to this computer only (the container listens on 7340 inside; the host port is the family's, or the page's `?lab=PORT`). */
-export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${labPort(family)}:7340 ${LAB_IMAGE_BY_FAMILY[family]}`;
+export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${labPort(family)}:7340 ${labImage(family)}`;
 
 /** Below this width the board and parts column stacks above the shell and folds. */
 const STACK = "(max-width: 639px)";
@@ -180,6 +180,13 @@ export default function ConsolePanel({ design, warnings, lang, open = true, pref
             {showUpdated && <span className="console-lab-updated"> · {m.lab.updated}</span>}
             {c.lab.error && <span className="console-lab-updated"> · {labErrorText(c.lab.error)}</span>}
           </p>
+          {labOutdated(c.lab.version) && c.lab.family && (
+            // An older image from Docker's cache: say so, with the line that starts this site's version.
+            <div className="console-lab-status" role="status" data-lab-outdated="">
+              <p>{m.lab.outdated(c.lab.version ?? "", LAB_VERSION)}</p>
+              <LabCommand family={c.lab.family} label={m.lab.command} copied={labCopied} onCopy={() => void copyLabCommand()} copy={m.lab.copy} copiedText={m.lab.copied} />
+            </div>
+          )}
           {c.lab.exited && (
             <p className="console-lab-status console-lab-line">
               {m.lab.exited} <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>

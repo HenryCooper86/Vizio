@@ -99,6 +99,8 @@ export interface ConsoleMessages {
     hint: string;
     connected(version: string): string;
     connectedAs(version: string, user: string, host: string): string;
+    /** The running companion is an older image than this site's: `running` and `current` are versions. */
+    outdated(running: string, current: string): string;
     updated: string;
     exited: string;
     terminal: string;
@@ -184,6 +186,7 @@ const en: ConsoleMessages = {
     hint: "Needs Docker Desktop or OrbStack. Chrome may ask to allow access to the local network: allow it. Safari may not allow the connection from this site; npm run dev works there. The scripted console runs meanwhile.",
     connected: (version) => `Connected to Vizio Lab ${version}`,
     connectedAs: (version, user, host) => `Connected to Vizio Lab ${version} · ${user}@${host}`,
+    outdated: (running, current) => `This Vizio Lab is version ${running}. Version ${current} is out, with fixes. Stop this one, then start the new one with the command below.`,
     updated: "Board updated from the design",
     exited: "The shell ended.",
     terminal: "Vizio Lab terminal",
@@ -277,6 +280,7 @@ const zh: ConsoleMessages = {
     hint: "需要 Docker Desktop 或 OrbStack。Chrome 可能会询问是否允许访问本地网络，请选择允许。Safari 可能不允许从本站连接，可改用 npm run dev。在此期间脚本模拟控制台照常运行。",
     connected: (version) => `已连接到 Vizio Lab ${version}`,
     connectedAs: (version, user, host) => `已连接到 Vizio Lab ${version} · ${user}@${host}`,
+    outdated: (running, current) => `正在运行的 Vizio Lab 是 ${running} 版，带有修复的 ${current} 版已经发布。请先停止它，再用下面的命令启动新版。`,
     updated: "已按设计更新主板",
     exited: "终端已结束。",
     terminal: "Vizio Lab 终端",

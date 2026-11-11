@@ -6,6 +6,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Vizio Lab images are version 1.0.1, and the Console's `docker run` line now names that version, so copying it always starts the current image instead of an older one from Docker's cache. A Console connected to an older Vizio Lab says so and shows the command for the new one.
 - The bottom panel is tabs at every width (Pin table, Parts list, Power), with a collapse button, a taller maximum (80% of the window; double-click the handle to toggle it) and your tab and collapsed choice remembered. The Console moved into it as a fourth tab, shown when a board is placed, with the board and parts in a column beside a full-height shell; Restart and Show code sit in the tab bar, and switching tabs keeps a Vizio Lab session connected. On a phone the board and parts column folds above the shell.
 - A Pico 2 driving an A4988 or TB6612 input with the part's logic supply on the Pico's VSYS now gets a "may" warning: on USB VSYS can be up to 5 V, so the input may need about 3.5 V and the Pico sends 3.3 V. The fix is the Pico's 3V3(OUT). Rule 4's too-high text for VSYS now quotes it as "up to about 5 V" instead of "about 4.7 V".
 - Level shifter, over-voltage: the fix now names a channel that is free (or, for a pin already on a shifter channel, "Move IO18 from HV1 to LV1, with LV on 3.3 V") instead of always HV1 and LV1. It no longer names a channel that is already wired or prints a pin to itself, and for pins at different levels it puts LV on the lowest one.

@@ -16,7 +16,8 @@ import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import App from "../App";
 import ConsolePanel, { labCommand } from "./ConsolePanel";
 import { FakeSocket } from "./lab/fakeSocket";
-import { LAB_PROTOCOL } from "./lab/protocol";
+import { LAB_PROTOCOL, LAB_VERSION, labOutdated } from "./lab/protocol";
+import pkg from "../../package.json";
 import { LAB_DEADLINE_MS } from "./lab/client";
 import { LAB_RETRY_MS } from "./useConsole";
 import type { Design } from "../design/types";
@@ -53,8 +54,8 @@ function withButton(): Design {
   return b.design;
 }
 
-const COMMAND = "docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab";
-const hello = { type: "hello", protocol: LAB_PROTOCOL, version: "0.1.0", arch: "arm64", family: "linux", boards: ["raspberry-pi-5"] };
+const COMMAND = `docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab:${LAB_VERSION}`;
+const hello = { type: "hello", protocol: LAB_PROTOCOL, version: LAB_VERSION, arch: "arm64", family: "linux", boards: ["raspberry-pi-5"] };
 
 beforeEach(() => {
   localStorage.clear();
@@ -118,7 +119,7 @@ describe("Vizio Lab in the console panel", () => {
     expect(designsSent(s)).toHaveLength(1);
     expect(designsSent(s)[0]).toMatchObject({ boardId: expect.any(String), lang: "en", cols: 80, rows: 24 });
     act(() => s.receive({ type: "ready", user: "pi", host: "lidar-scanner", uarts: [], setupFile: null }));
-    expect(await screen.findByText("Connected to Vizio Lab 0.1.0 · pi@lidar-scanner")).toBeInTheDocument();
+    expect(await screen.findByText(`Connected to Vizio Lab ${LAB_VERSION} · pi@lidar-scanner`)).toBeInTheDocument();
 
     // Typing and resizing travel; output arrives.
     act(() => term.onData?.("ls\r"));
@@ -187,7 +188,7 @@ describe("Vizio Lab in the console panel", () => {
     expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7341/");
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
     expect(await screen.findByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeInTheDocument();
-    expect(screen.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeInTheDocument();
+    expect(screen.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeInTheDocument();
     act(() => {
       FakeSocket.all[0].open();
       FakeSocket.all[0].receive({ ...hello, family: "avr", boards: ["arduino-uno-r3", "arduino-nano"] });
@@ -230,7 +231,7 @@ describe("Vizio Lab in the console panel", () => {
       render(<Harness design={obstacleCar()} />);
       await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
       expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7399/");
-      expect(labCommand("avr")).toBe("docker run --rm --init -p 127.0.0.1:7399:7340 ghcr.io/henrycooper86/vizio-lab-avr");
+      expect(labCommand("avr")).toBe(`docker run --rm --init -p 127.0.0.1:7399:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`);
       act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
       expect(await screen.findByText(labCommand("avr"))).toBeInTheDocument();
     } finally {
@@ -247,7 +248,7 @@ describe("Vizio Lab in the console panel", () => {
       FakeSocket.all[0].receive({ type: "error", code: "wrong-family", message: "run ghcr.io/henrycooper86/vizio-lab-pico" });
     });
     expect(await screen.findByText(/is for other boards/)).toBeInTheDocument();
-    expect(screen.getByText("docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr")).toBeInTheDocument();
+    expect(screen.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeInTheDocument();
     expect(screen.queryByText(/vizio-lab-pico/)).toBeNull();
   });
 
@@ -366,5 +367,46 @@ describe("Vizio Lab in the console panel", () => {
     expect(s.closed).toBe(false);
     expect(FakeSocket.all).toHaveLength(1);
     expect(screen.getByRole("combobox")).toHaveValue(pi);
+  });
+});
+
+describe("Vizio Lab's version", () => {
+  it("is package.json's, the tag lab/publish.sh gives the images", () => {
+    expect(LAB_VERSION).toBe(pkg.version);
+  });
+
+  it("calls only an older x.y.z old", () => {
+    const [major, minor, patch] = LAB_VERSION.split(".").map(Number);
+    expect(labOutdated(`${major}.${minor}.${patch - 1}`)).toBe(patch > 0);
+    expect(labOutdated("0.9.9")).toBe(true);
+    expect(labOutdated(LAB_VERSION)).toBe(false);
+    expect(labOutdated(`${major}.${minor}.${patch + 1}`)).toBe(false);
+    expect(labOutdated(`${major + 1}.0.0`)).toBe(false);
+    expect(labOutdated("dev")).toBe(false);
+    expect(labOutdated(null)).toBe(false);
+  });
+
+  it.each(["en", "zh"] as const)("a companion from an older image says so, with the command for the new one (%s)", async (lang) => {
+    render(<Harness design={pi5Lidar()} lang={lang} />);
+    await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
+    act(() => {
+      FakeSocket.all[0].open();
+      FakeSocket.all[0].receive({ ...hello, version: "0.9.0" });
+    });
+    const note = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>("[data-lab-outdated]");
+      expect(el).not.toBeNull();
+      return el!;
+    });
+    expect(note.textContent).toContain("0.9.0");
+    expect(note.textContent).toContain(LAB_VERSION);
+    expect(within(note).getByText(COMMAND)).toBeInTheDocument();
+    if (lang === "zh") expect(strayEnglish(note.querySelector("p")!.textContent ?? "", ["Vizio", "Lab"])).toEqual([]);
+  });
+
+  it("the current version raises no such note", async () => {
+    render(<Harness design={pi5Lidar()} />);
+    await connect();
+    expect(document.querySelector("[data-lab-outdated]")).toBeNull();
   });
 });
