@@ -1,5 +1,6 @@
-// The Designs dialog's Examples section: every example listed with its
-// title, board and blurb; Open saves a fresh copy and opens it; Chinese.
+// The Examples gallery (its own dialog, apart from Designs): every example
+// with its title, board, blurb and the parts it uses; Open saves a fresh copy
+// and opens it; Chinese.
 
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -8,9 +9,10 @@ import { EXAMPLES } from "../examples";
 import { EXAMPLE_TEXT } from "../i18n/examples";
 import { LangProvider } from "../i18n/LangProvider";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
-import { getPart } from "../parts/catalog";
+import { CATALOG, getPart } from "../parts/catalog";
 import { storeFor } from "../storage/store";
 import { DesignsDialog } from "./DesignsDialog";
+import { ExamplesDialog } from "./ExamplesDialog";
 import type { Design } from "../design/types";
 import type { LoadResult } from "./useDesign";
 
@@ -26,17 +28,17 @@ function mount(lang: "en" | "zh" = "en", onOpenDesign = vi.fn<OnOpen>(() => ({ o
   const store = storeFor();
   render(
     <LangProvider initial={lang}>
-      <DesignsDialog store={store} open currentId="none" onOpenDesign={onOpenDesign} onRenameCurrent={() => {}} onDeletedCurrent={() => {}} onNotice={() => {}} onClose={() => {}} />
+      <ExamplesDialog store={store} open onOpenDesign={onOpenDesign} onClose={() => {}} />
     </LangProvider>,
   );
   return { store, onOpenDesign };
 }
 
-describe("Designs → Examples", () => {
+describe("the Examples gallery", () => {
   it("lists every example with its title, board and blurb", () => {
     mount();
-    const section = screen.getByRole("region", { name: "Examples" });
-    const rows = within(section).getAllByRole("listitem");
+    const section = screen.getByRole("dialog", { name: "Examples" });
+    const rows = [...section.querySelectorAll<HTMLElement>(".example-gallery > li")];
     expect(rows.map((r) => r.getAttribute("data-example"))).toEqual(EXAMPLES.map((e) => e.id));
     for (const ex of EXAMPLES) {
       const row = rows.find((r) => r.getAttribute("data-example") === ex.id)!;
@@ -71,15 +73,41 @@ describe("Designs → Examples", () => {
 
   it("speaks Chinese: titles, blurbs and the hint, with no stray English beyond part names", () => {
     mount("zh");
-    const section = screen.getByRole("region", { name: "示例" });
+    const section = screen.getByRole("dialog", { name: "示例" });
     const nodes: string[] = [];
     const walk = document.createTreeWalker(section, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) nodes.push(walk.currentNode.textContent ?? "");
     const text = [...nodes, ...[...section.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label") ?? "")].join(" ");
     expect(text).toContain("避障小车");
-    const boards = EXAMPLES.map((e) => getPart(e.board)!.name);
+    // Part names stay as printed in every language: the boards', and those of the parts each example uses.
+    const boards = CATALOG.map((x) => x.name);
     // Product and chip names stay as printed in Chinese text (the spec allows brand names).
     const brands = ["Arduino", "Uno", "Nano", "Pico", "RDK", "Camera Module 3", "OLED", "UART", "LD19", "HC-SR04", "MPU-6050", "L298N", "A4988", "TB6612FNG", "TCRT5000", "STS3215", "NEMA", "Echo"];
     expect(strayEnglish(text, [...PART_TEXT_NAMES, ...boards, ...brands])).toEqual([]);
+  });
+});
+
+describe("the Examples gallery: what each project uses, and Designs without it", () => {
+  it("shows a glyph for every other part type an example uses, named for screen readers", () => {
+    mount();
+    for (const ex of EXAMPLES) {
+      const row = document.querySelector<HTMLElement>(`.example-gallery > li[data-example="${ex.id}"]`)!;
+      const want = [...new Set(ex.build("en").parts.map((x) => x.type))].filter((x) => x !== ex.board).map((x) => getPart(x)!.name);
+      const got = [...row.querySelectorAll(".example-parts > li")].map((li) => li.getAttribute("title"));
+      expect(got, ex.id).toEqual(want);
+      expect(within(row).getByRole("list", { name: "Parts it uses" })).toBeInTheDocument();
+    }
+  });
+
+  it("the Designs dialog no longer lists examples", () => {
+    const store = storeFor();
+    render(
+      <LangProvider initial="en">
+        <DesignsDialog store={store} open currentId="none" onOpenDesign={vi.fn<OnOpen>(() => ({ ok: true }))} onRenameCurrent={() => {}} onDeletedCurrent={() => {}} onNotice={() => {}} onClose={() => {}} />
+      </LangProvider>,
+    );
+    const dlg = screen.getByRole("dialog", { name: "Designs" });
+    expect(dlg.querySelector("[data-example]")).toBeNull();
+    expect(within(dlg).queryByText("Examples")).toBeNull();
   });
 });

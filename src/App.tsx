@@ -16,6 +16,7 @@ import { defaultSettings } from "./parts/types";
 import { LEGACY_LINK_MESSAGE, classifyFragment, decodeShare, encodeShare } from "./share/share";
 import { storeFor, type Store } from "./storage/store";
 import { DesignsDialog } from "./ui/DesignsDialog";
+import { ExamplesDialog } from "./ui/ExamplesDialog";
 import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { boardLanguage } from "./export/pinSetupModel";
@@ -195,6 +196,7 @@ export default function App({
     boot.fragment.kind === "legacy" ? { kind: "info", text: LEGACY_LINK_MESSAGE, code: "link-legacy" } : null,
   );
   const [designsOpen, setDesignsOpen] = useState(false);
+  const [examplesOpen, setExamplesOpen] = useState(false);
   const [tutorialsOpen, setTutorialsOpen] = useState(false);
   // The assistant panel mounts on first open and then stays for the session, hidden
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
@@ -490,6 +492,10 @@ export default function App({
           cancelPending();
           setDesignsOpen(true);
         }}
+        onOpenExamples={() => {
+          cancelPending();
+          setExamplesOpen(true);
+        }}
         onOpenExport={cancelPending}
         onShare={() => void share()}
         onTutorial={() => {
@@ -551,6 +557,12 @@ export default function App({
           </button>
         </div>
       )}
+      <ExamplesDialog
+        store={storeAll}
+        open={examplesOpen}
+        onOpenDesign={(x, discard, drop) => openDesign(x, discard || !!drop, !drop)}
+        onClose={() => setExamplesOpen(false)}
+      />
       <DesignsDialog
         store={storeAll}
         open={designsOpen}

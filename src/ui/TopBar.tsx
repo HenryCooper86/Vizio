@@ -1,4 +1,4 @@
-import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Languages, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Languages, LayoutGrid, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -40,6 +40,7 @@ type Props = {
   onOpenLibrary(): void;
   readOnly?: boolean;
   onOpenDesigns(): void;
+  onOpenExamples(): void;
   /** The Export menu is opening. */
   onOpenExport?(): void;
   onShare(): void;
@@ -171,6 +172,7 @@ export function TopBar(p: Props) {
             <MoreMenu
               readOnly={!!p.readOnly}
               onOpenDesigns={p.onOpenDesigns}
+              onOpenExamples={p.onOpenExamples}
               onShare={p.onShare}
               onTutorial={p.onTutorial}
               onAssistant={p.onAssistant}
@@ -186,6 +188,10 @@ export function TopBar(p: Props) {
             <button type="button" className="icon-btn label-step" ref={p.designsRef} aria-label={t.designs} title={t.designsTitle} onClick={p.onOpenDesigns}>
               <FolderOpen aria-hidden size={16} />
               <span>{t.designs}</span>
+            </button>
+            <button type="button" className="icon-btn examples-btn" data-examples-btn="" aria-label={t.examples} title={t.examplesTitle} onClick={p.onOpenExamples}>
+              <LayoutGrid aria-hidden size={16} />
+              <span>{t.examples}</span>
             </button>
             <button type="button" className="icon-btn label-step" aria-label={t.share} title={t.shareTitle} onClick={p.onShare}>
               <Share2 aria-hidden size={16} />

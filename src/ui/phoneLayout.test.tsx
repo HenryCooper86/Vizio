@@ -62,10 +62,10 @@ describe("narrow top bar", () => {
     expect(names()).toEqual(["Parts", "Undo", "Redo", "Fit to content", "Export", "More"]);
     expect(bar().getByRole("textbox", { name: "Design name" })).toBeInTheDocument();
     expect(bar().queryByRole("button", { name: /^Zoom/ })).toBeNull();
-    for (const n of ["Designs", "Share", "Console", "Assistant", "Tutorial"]) expect(bar().queryByRole("button", { name: n })).toBeNull();
+    for (const n of ["Designs", "Examples", "Share", "Console", "Assistant", "Tutorial"]) expect(bar().queryByRole("button", { name: n })).toBeNull();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     const menu = screen.getByRole("menu", { name: "More" });
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Designs", "Share", "Console", "Assistant", "Tutorial", "中文"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Designs", "Examples", "Share", "Console", "Assistant", "Tutorial", "中文"]);
     // The save status is an icon with its words kept for screen readers.
     expect(bar().getByRole("status")).toHaveAttribute("title", "Saved on this device");
     expect(bar().getByRole("status")).toHaveTextContent("Saved on this device");
@@ -81,7 +81,7 @@ describe("narrow top bar", () => {
 
   it("More's Tutorial is disabled read-only", () => {
     const onTutorial = vi.fn();
-    render(<MoreMenu readOnly onOpenDesigns={vi.fn()} onShare={vi.fn()} onTutorial={onTutorial} />);
+    render(<MoreMenu readOnly onOpenDesigns={vi.fn()} onOpenExamples={() => {}} onShare={vi.fn()} onTutorial={onTutorial} />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const item = screen.getByRole("menuitem", { name: "Tutorial" });
     expect(item).toHaveAttribute("aria-disabled", "true");
@@ -97,8 +97,8 @@ describe("narrow top bar", () => {
     const more = bar().getByRole("button", { name: "More" });
     fireEvent.click(more);
     fireEvent.keyDown(screen.getByRole("menuitem", { name: "Designs" }), { key: "ArrowDown" });
-    expect(screen.getByRole("menuitem", { name: "Share" })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Share" }), { key: "Escape" });
+    expect(screen.getByRole("menuitem", { name: "Examples" })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Examples" }), { key: "Escape" });
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();
     expect(more).toHaveFocus();
     fireEvent.click(more);
@@ -115,7 +115,7 @@ describe("Redo on a phone", () => {
     expect(bar().getByRole("button", { name: "Undo" })).toBeInTheDocument();
     fireEvent.click(bar().getByRole("button", { name: "More" }));
     const items = within(screen.getByRole("menu", { name: "More" })).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Redo", "Designs", "Share", "Console", "Assistant", "Tutorial", "中文"]);
+    expect(items.map((i) => i.textContent)).toEqual(["Redo", "Designs", "Examples", "Share", "Console", "Assistant", "Tutorial", "中文"]);
     expect(items[0]).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -159,6 +159,7 @@ describe("wide top bar", () => {
       "Show flow",
       "Fit to content",
       "Designs",
+      "Examples",
       "Share",
       "Console",
       "Assistant",

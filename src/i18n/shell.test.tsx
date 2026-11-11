@@ -63,7 +63,7 @@ describe("Chinese shell", () => {
     saveDesign(car);
     zh(<App initial={car} store={{ saveDesign: () => ({ ok: true }) }} {...noHash} />);
     await userEvent.click(screen.getByRole("button", { name: "设计" }));
-    const dlg = document.querySelector("dialog")!;
+    const dlg = document.querySelector<HTMLDialogElement>("dialog[open]")!; // the Examples dialog is also in the page, closed
     expect(dlg.textContent).toContain("（已打开）");
     noEnglish(words(dlg));
     await userEvent.click(within(dlg).getAllByRole("button", { name: /^删除/ })[0]);

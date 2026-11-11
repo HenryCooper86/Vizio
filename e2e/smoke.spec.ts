@@ -259,15 +259,21 @@ test("the console runs real MicroPython on a Pico 2: the REPL, a pressed button,
   await expect(lastOut()).toHaveText("42");
 });
 
-test("Designs → Examples opens a copy of the Servo radar, named and glowing", async ({ page }) => {
+test("Examples has its own button: the gallery opens a copy of the Servo radar, named and glowing", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  // Designs lists the maker's own designs only.
   await page.getByRole("button", { name: "Designs" }).click();
-  const dialog = page.getByRole("dialog", { name: "Designs" });
+  await expect(page.getByRole("dialog", { name: "Designs" }).locator("[data-example]")).toHaveCount(0);
+  await page.getByRole("dialog", { name: "Designs" }).getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  const dialog = page.getByRole("dialog", { name: "Examples" });
   await expect(dialog.getByRole("heading", { name: "Examples" })).toBeVisible();
-  const rows = dialog.locator(".example-list li");
-  expect(await rows.count()).toBeGreaterThanOrEqual(7);
+  const rows = dialog.locator(".example-gallery > li");
+  expect(await rows.count()).toBeGreaterThanOrEqual(11);
+  // Each tile shows the parts it uses.
+  await expect(rows.first().locator(".example-parts > li").first()).toBeVisible();
   await dialog.getByRole("button", { name: "Open the Servo radar example" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Servo radar");
@@ -661,8 +667,8 @@ test("Lab: without a companion the Pi 5 console shows how to start it and the sc
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
-  await page.getByRole("button", { name: "Designs" }).click();
-  await page.getByRole("dialog", { name: "Designs" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
   await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("LiDAR scanner");
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
@@ -692,8 +698,8 @@ test("Lab: a companion's shell shows in the terminal, and keys travel to it", as
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
-  await page.getByRole("button", { name: "Designs" }).click();
-  await page.getByRole("dialog", { name: "Designs" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the LiDAR scanner example" }).click();
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel.getByText("Connected to Vizio Lab 0.0.0-test · pi@lidar-scanner")).toBeVisible();

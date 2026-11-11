@@ -1,7 +1,7 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial, then the
 // language and the Theme group.
 
-import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, SquareTerminal, Waves } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, SquareTerminal, Waves, LayoutGrid } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -12,6 +12,7 @@ import { useMenuKeys } from "./useMenuKeys";
 type Props = {
   readOnly: boolean;
   onOpenDesigns(): void;
+  onOpenExamples(): void;
   onShare(): void;
   onTutorial(): void;
   /** Opens the assistant panel; the item is left out when absent. */
@@ -28,7 +29,7 @@ type Props = {
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssistant, onConsole, onOpen, redo, flow, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onTutorial, onAssistant, onConsole, onOpen, redo, flow, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -52,6 +53,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onShare, onTutorial, onAssis
       ? [{ label: t.redo, icon: <Redo2 aria-hidden size={16} />, run: redo.run, disabled: redo.disabled, reason: undefined }]
       : []),
     { label: t.designs, icon: <FolderOpen aria-hidden size={16} />, run: onOpenDesigns, disabled: false, reason: undefined },
+    { label: t.examples, icon: <LayoutGrid aria-hidden size={16} />, run: onOpenExamples, disabled: false, reason: undefined },
     { label: t.share, icon: <Share2 aria-hidden size={16} />, run: onShare, disabled: false, reason: undefined },
     ...(onConsole
       ? [{ label: t.console, icon: <SquareTerminal aria-hidden size={16} />, run: onConsole, disabled: false, reason: undefined }]

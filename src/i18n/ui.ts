@@ -34,6 +34,8 @@ export interface UiMessages {
     zoomNews(percent: number): string;
     designs: string;
     designsTitle: string;
+    examples: string;
+    examplesTitle: string;
     share: string;
     shareTitle: string;
     tutorial: string;
@@ -120,6 +122,8 @@ export interface UiMessages {
   copySuffix: string;
   /** The Tutorials list opened by Help. */
   tutorials: { title: string; inProgress: string; done: string; close: string };
+  /** The Examples gallery: the accessible name of an example's row of part glyphs. */
+  examples: { uses: string };
   tutorial: {
     region: string;
     close: string;
@@ -319,6 +323,8 @@ const en: UiMessages = {
     zoomNews: (p) => `Zoom ${p}%`,
     designs: "Designs",
     designsTitle: "Your designs",
+    examples: "Examples",
+    examplesTitle: "Ready-made projects to open and change",
     share: "Share",
     shareTitle: "Share a link",
     tutorial: "Tutorial",
@@ -397,6 +403,7 @@ const en: UiMessages = {
   notice: { dismiss: "Dismiss", copyThisLink: "Copy this link", close: "Close" },
   copySuffix: " (copy)",
   tutorials: { title: "Tutorials", inProgress: "In progress", done: "Done", close: "Close" },
+  examples: { uses: "Parts it uses" },
   tutorial: {
     region: "Tutorial",
     close: "Close",
@@ -590,6 +597,8 @@ const zh: UiMessages = {
     zoomNews: (p) => `缩放 ${p}%`,
     designs: "设计",
     designsTitle: "你的设计",
+    examples: "示例",
+    examplesTitle: "现成的项目，可以打开后修改",
     share: "分享",
     shareTitle: "分享链接",
     tutorial: "教程",
@@ -668,6 +677,7 @@ const zh: UiMessages = {
   notice: { dismiss: "关闭", copyThisLink: "复制此链接", close: "关闭" },
   copySuffix: "（副本）",
   tutorials: { title: "教程", inProgress: "进行中", done: "已完成", close: "关闭" },
+  examples: { uses: "用到的零件" },
   tutorial: {
     region: "教程",
     close: "关闭",

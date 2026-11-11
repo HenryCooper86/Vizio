@@ -107,7 +107,7 @@ function bar() {
       saveState="saved"
       saveMessage={null}
       onOpenLibrary={noop}
-      onOpenDesigns={noop}
+      onOpenDesigns={noop} onOpenExamples={() => {}}
       onShare={noop}
       onTutorial={noop}
       zoom={1}
@@ -141,7 +141,7 @@ describe("language switch", () => {
   it("the More item switches and is labelled in the other language", () => {
     render(
       <LangProvider initial="en">
-        <MoreMenu readOnly={false} onOpenDesigns={noop} onShare={noop} onTutorial={noop} />
+        <MoreMenu readOnly={false} onOpenDesigns={noop} onOpenExamples={() => {}} onShare={noop} onTutorial={noop} />
       </LangProvider>,
     );
     const open = () => fireEvent.click(screen.getByRole("button", { name: /^(More|更多)$/ }));
