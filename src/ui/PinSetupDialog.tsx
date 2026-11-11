@@ -2,6 +2,7 @@
 // Built like TutorialsDialog and DesignsDialog; works in read-only mode.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useModalDialog } from "./useModalDialog";
 import { boardLanguage } from "../export/pinSetupModel";
 import type { pinSetup } from "../export/pinSetup";
 import type { Design } from "../design/types";
@@ -25,28 +26,10 @@ export function PinSetupDialog(p: Props) {
   const board = boards.find((b) => b.id === pick) ?? boards[0];
   const result = p.open && board && p.make ? p.make(p.design, board.id, lang) : null;
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (p.open && !el.open) {
-      setStatus("");
-      setPick("");
-      if (typeof el.showModal === "function") el.showModal();
-      else el.setAttribute("open", "");
-    } else if (!p.open && el.open) {
-      if (typeof el.close === "function") el.close();
-      else el.removeAttribute("open");
-    }
-  }, [p.open]);
-
-  const close = () => {
-    const el = ref.current;
-    if (el?.open && typeof el.close === "function") el.close(); // fires the close event
-    else {
-      el?.removeAttribute("open"); // no dialog support (jsdom): no close event either
-      p.onClose();
-    }
-  };
+  const close = useModalDialog(ref, p.open, p.onClose, () => {
+    setStatus("");
+    setPick("");
+  });
 
   const copy = async () => {
     if (!result) return;

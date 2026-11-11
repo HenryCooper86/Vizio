@@ -37,4 +37,3 @@ export function useUi(): UiMessages {
 }
 
 /** The entry for a language (kept in lang.ts, so code outside React needn't import React). */
-export { pick } from "./lang";

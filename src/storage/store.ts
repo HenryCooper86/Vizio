@@ -41,7 +41,12 @@ function readIndex(s: Storage): IndexRead {
   let raw: string | null = null;
   try {
     raw = s.getItem(INDEX_KEY);
-    if (raw === null) return { entries: [], rebuilt: false, raw };
+    if (raw === null) {
+      // No index: a first visit, or the key alone was lost. Designs still stored are found
+      // again, or the next save would write an index without them.
+      const found = scanDesigns(s);
+      return { entries: found, rebuilt: found.length > 0, raw };
+    }
     const v = JSON.parse(raw);
     if (
       Array.isArray(v) &&

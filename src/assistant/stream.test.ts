@@ -14,6 +14,15 @@ function feed(kind: "anthropic" | "openai", chunks: string[], key?: string): Str
 }
 
 describe("parseSse", () => {
+  it("joins an event's data when it spans several data: lines", () => {
+    const p = parseSse("openai");
+    const events = [
+      ...p('data: {"choices":[{"delta":\r'),
+      ...p('\ndata: {"content":"hi"}}]}\r\n\r\ndata: [DONE]\n\n'),
+    ];
+    expect(events).toEqual([{ type: "text", text: "hi" }, { type: "done" }]);
+  });
+
   it("parses Anthropic text, stop and done", () => {
     const ev = feed("anthropic", [
       ant({ type: "message_start", message: {} }), td("Hel"), td("lo"),

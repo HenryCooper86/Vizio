@@ -144,19 +144,19 @@ export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
 }
 
 /** Each board's unwired io pins, in pin order, labelled in `lang`. */
-export function freePins(d: Design, lang: Lang = "en"): { part: string; pins: string[] }[] {
+export function freePins(d: Design, lang: Lang = "en"): { id: string; part: string; pins: string[] }[] {
   const wired = new Set<string>();
   for (const w of d.wires) {
     wired.add(`${w.a.part}\0${w.a.pin}`);
     wired.add(`${w.b.part}\0${w.b.pin}`);
   }
-  const out: { part: string; pins: string[] }[] = [];
+  const out: { id: string; part: string; pins: string[] }[] = [];
   for (const p of d.parts) {
     if (!isBoard(p)) continue;
     const pins = pinsOf(p)
       .filter((x) => x.kind === "io" && !x.port && !wired.has(`${p.id}\0${x.id}`))
       .map((x) => pinLabelText(lang, x.label));
-    out.push({ part: p.name, pins });
+    out.push({ id: p.id, part: p.name, pins });
   }
   return out;
 }

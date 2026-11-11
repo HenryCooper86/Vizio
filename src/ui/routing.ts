@@ -46,19 +46,68 @@ function inside(p: Point, q: Point, b: Box): number {
   return Math.max(0, Math.min(Math.max(p.y, q.y), b.y1) - Math.max(Math.min(p.y, q.y), b.y0));
 }
 
-type Seg = { h: boolean; at: number; lo: number; hi: number };
+/** A routed run; `g` is its wire's group (wires that share a pin are one group, one net). */
+type Seg = { h: boolean; at: number; lo: number; hi: number; g?: number };
+
+// Costs, in pixels of extra length a route would rather take. A run behind a
+// box is worst; a run on top of another net's wire reads as a join, so it is
+// next; wires of one net may share a run cheaply.
+const BOX_COST = 100_000;
+const OTHER_NET_COST = 1000;
+const OTHER_NET_PER_PX = 40;
+const SAME_NET_PER_PX = 3;
+/** How many lanes further out than the stub a wire may leave (first) and arrive (second), in the order tried. */
+const FURTHER_OUT: [number, number][] = [
+  [0, 1], [1, 0], [1, 1], [0, 2], [2, 0], [1, 2], [2, 1], [2, 2], [0, 3], [3, 0], [1, 3], [3, 1], [2, 3], [3, 2], [3, 3],
+];
+/**
+ * How many candidate routes one design may spend on leaving and arriving
+ * further out. A tangle with no clean routes at all would otherwise try every
+ * one for every wire; past the budget, wires take the best simpler route.
+ */
+const FURTHER_OUT_BUDGET = 150_000;
 const seg = (p: Point, q: Point): Seg =>
   p.y === q.y
     ? { h: true, at: p.y, lo: Math.min(p.x, q.x), hi: Math.max(p.x, q.x) }
     : { h: false, at: p.x, lo: Math.min(p.y, q.y), hi: Math.max(p.y, q.y) };
 
-function overlap(s: Seg, taken: Seg[]): number {
-  let n = 0;
-  for (const t of taken) {
-    if (t.h !== s.h || Math.abs(t.at - s.at) >= LANE / 2) continue;
-    n += Math.max(0, Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo));
+/**
+ * The runs already routed, found by lane: a candidate run is only ever
+ * compared with the few runs on its own line, not with every wire.
+ */
+export class Taken {
+  private readonly lanes = new Map<string, Seg[]>();
+  /** What is left of FURTHER_OUT_BUDGET for this design. */
+  budget = FURTHER_OUT_BUDGET;
+  private static key = (h: boolean, bucket: number) => `${h ? "h" : "v"}${bucket}`;
+  private static bucket = (at: number) => Math.round(at / LANE);
+  constructor(segs: Seg[] = []) {
+    for (const s of segs) this.add(s);
   }
-  return n;
+  add(s: Seg): void {
+    const k = Taken.key(s.h, Taken.bucket(s.at));
+    const lane = this.lanes.get(k);
+    if (lane) lane.push(s);
+    else this.lanes.set(k, [s]);
+  }
+  /** The runs within half a lane of `s`'s line. */
+  *near(s: Seg): Iterable<Seg> {
+    const b = Taken.bucket(s.at);
+    for (const k of [b - 1, b, b + 1]) for (const t of this.lanes.get(Taken.key(s.h, k)) ?? []) yield t;
+  }
+}
+
+/** The cost of running `s`, a run of group `g`, along wires already routed. */
+function overlapCost(s: Seg, taken: Taken, g: number): number {
+  let same = 0;
+  let other = 0;
+  for (const t of taken.near(s)) {
+    if (Math.abs(t.at - s.at) >= LANE / 2) continue;
+    const n = Math.max(0, Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo));
+    if (t.g === g) same += n;
+    else other += n;
+  }
+  return SAME_NET_PER_PX * same + (other > 0 ? OTHER_NET_COST + OTHER_NET_PER_PX * other : 0);
 }
 
 const uniq = (xs: number[]) => [...new Set(xs.map((x) => Math.round(x)))];
@@ -69,7 +118,8 @@ export function routeWire(
   a: Pick<PinPos, "x" | "y" | "side">,
   b: Pick<PinPos, "x" | "y" | "side">,
   boxes: Box[],
-  taken: Seg[] = [],
+  taken: Taken = new Taken(),
+  group = 0,
 ): Point[] {
   const da = DIR[a.side];
   const db = DIR[b.side];
@@ -106,9 +156,9 @@ export function routeWire(
       cost += Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
       for (const bx of grown) {
         const n = inside(p, q, bx);
-        if (n > 0) cost += 1000 + 4 * n;
+        if (n > 0) cost += BOX_COST + 4 * n;
       }
-      cost += 3 * overlap(seg(p, q), taken);
+      cost += overlapCost(seg(p, q), taken, group);
     }
     if (cost < bestCost) {
       bestCost = cost;
@@ -116,17 +166,31 @@ export function routeWire(
     }
   };
 
-  consider([A, { x: B.x, y: A.y }, B]);
-  consider([A, { x: A.x, y: B.y }, B]);
-  for (const x of xs) consider([A, { x, y: A.y }, { x, y: B.y }, B]);
-  for (const y of ys) consider([A, { x: A.x, y }, { x: B.x, y }, B]);
-  // Routes with four bends only when every simpler one runs behind a box.
-  if (bestCost >= 1000) {
+  /** Every candidate between P and Q, which stand `ka` and `kb` lanes further out than A and B. */
+  const between = (P: Point, Q: Point, deep: boolean) => {
+    const wrap = (mid: Point[]) => consider([A, P, ...mid, Q, B]);
+    wrap([{ x: Q.x, y: P.y }]);
+    wrap([{ x: P.x, y: Q.y }]);
+    for (const x of xs) wrap([{ x, y: P.y }, { x, y: Q.y }]);
+    for (const y of ys) wrap([{ x: P.x, y }, { x: Q.x, y }]);
+    if (!deep) return;
     for (const x of xs)
       for (const y of ys) {
-        consider([A, { x: A.x, y }, { x, y }, { x, y: B.y }, B]);
-        consider([A, { x, y: A.y }, { x, y }, { x: B.x, y }, B]);
+        wrap([{ x: P.x, y }, { x, y }, { x, y: Q.y }]);
+        wrap([{ x, y: P.y }, { x, y }, { x: Q.x, y }]);
       }
+  };
+  const out = (p: Point, dir: Point, k: number) => ({ x: p.x + dir.x * LANE * k, y: p.y + dir.y * LANE * k });
+
+  between(A, B, false);
+  // Routes with four bends only when every simpler one runs behind a box or along another net's wire.
+  if (bestCost >= OTHER_NET_COST) between(A, B, true);
+  // Still no clean route: the lane just outside a pin is shared by its
+  // neighbours' wires, so try leaving and arriving one to three lanes further out.
+  for (const [ka, kb] of FURTHER_OUT) {
+    if (bestCost < OTHER_NET_COST || taken.budget <= 0) break;
+    taken.budget -= 2 * xs.length * ys.length;
+    between(out(A, da, ka), out(B, db, kb), true);
   }
   return simplify([{ x: a.x, y: a.y }, ...best, { x: b.x, y: b.y }]);
 }
@@ -159,19 +223,47 @@ export function routeWires(d: Design, opts: { simple?: boolean } = {}): Map<stri
     const { width, height } = partBox(p);
     return { x0: p.x, y0: p.y, x1: p.x + width, y1: p.y + height };
   });
-  const taken: Seg[] = [];
+  const taken = new Taken();
   const out = new Map<string, Point[]>();
+  // Wires that share a pin are one group: they may share a run, others may not.
+  const groupOf = new Map<string, number>();
+  const find = (g: number): number => (parent[g] === g ? g : (parent[g] = find(parent[g])));
+  const parent: number[] = [];
+  const groupAt = (key: string) => {
+    if (!groupOf.has(key)) {
+      groupOf.set(key, parent.length);
+      parent.push(parent.length);
+    }
+    return find(groupOf.get(key)!);
+  };
+  if (!simple) for (const w of d.wires) parent[groupAt(`${w.a.part}\0${w.a.pin}`)] = groupAt(`${w.b.part}\0${w.b.pin}`);
+  // Every wire's way out of its pins is fixed, so those stubs are taken before
+  // anything is routed: an earlier wire then keeps off a later wire's pin.
+  const ends = new Map<string, { a: PinPos; b: PinPos }>();
   for (const w of d.wires) {
     const a = pinPoint(d, w.a);
     const b = pinPoint(d, w.b);
     if (!a || !b) continue;
+    ends.set(w.id, { a, b });
+    if (simple) continue;
+    for (const [end, key] of [[a, `${w.a.part}\0${w.a.pin}`], [b, `${w.b.part}\0${w.b.pin}`]] as const) {
+      const dir = DIR[end.side];
+      taken.add({ ...seg(end, { x: end.x + dir.x * STUB, y: end.y + dir.y * STUB }), g: groupAt(key) });
+    }
+  }
+  for (const w of d.wires) {
+    const e = ends.get(w.id);
+    if (!e) continue;
+    const { a, b } = e;
     if (simple) {
       out.set(w.id, simpleRoute(a, b));
       continue;
     }
-    const pts = routeWire(a, b, boxes, taken);
-    // Stubs are shared by every wire on a pin, so only the middle counts as taken.
-    for (let i = 2; i < pts.length - 1; i++) taken.push(seg(pts[i - 1], pts[i]));
+    const g = groupAt(`${w.a.part}\0${w.a.pin}`);
+    const pts = routeWire(a, b, boxes, taken, g);
+    // Every run counts as taken, the runs out of the pins too: once straight
+    // runs merge, they are often most of the wire.
+    for (let i = 1; i < pts.length; i++) taken.add({ ...seg(pts[i - 1], pts[i]), g });
     out.set(w.id, pts);
   }
   return out;

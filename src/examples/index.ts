@@ -43,4 +43,3 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "rdk-x5-vision", board: "rdk-x5", build: rdkX5Vision },
 ];
 
-export const exampleById = (id: string): ExampleDef | undefined => EXAMPLES.find((e) => e.id === id);

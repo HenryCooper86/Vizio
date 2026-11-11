@@ -24,8 +24,15 @@ const TAB_KEY = "vizio-maker-v1:panel";
 
 // Four fifths of the window on a desktop (a terminal wants room); three fifths on a phone, where the
 // diagram would otherwise all but vanish.
-const maxHeight = () => Math.max(MIN, Math.round(window.innerHeight * (window.innerWidth <= 640 ? 0.6 : 0.8)));
-const clamp = (n: number) => Math.min(maxHeight(), Math.max(MIN, Math.round(n)));
+// Never more than the room there is: the diagram above keeps its minimum height (styles.css),
+// so a taller height would not be drawn and the handle would have a dead stretch.
+const DIAGRAM_KEEPS = 240 + 36; // .diagram's min-height plus the margins around the two
+const maxHeight = (panel?: HTMLElement | null) => {
+  const share = Math.round(window.innerHeight * (window.innerWidth <= 640 ? 0.6 : 0.8));
+  const column = panel?.parentElement?.clientHeight ?? 0; // 0 before layout (and in tests)
+  return Math.max(MIN, column > 0 ? Math.min(share, column - DIAGRAM_KEEPS) : share);
+};
+const clamp = (n: number, panel?: HTMLElement | null) => Math.min(maxHeight(panel), Math.max(MIN, Math.round(n)));
 
 function loadHeight(): number {
   try {
@@ -85,11 +92,17 @@ export function BottomPanel(p: Props) {
   const first = useRef(loadTab()).current;
   const [chosen, setChosen] = useState<Tab>(first.tab);
   const [collapsed, setCollapsed] = useState(first.collapsed);
-  const [height, setHeight] = useState(loadHeight);
+  // The height the maker chose; what is drawn is that height clamped to the room there is now,
+  // so a window made smaller and then larger again gives the chosen height back.
+  const [wanted, setHeight] = useState(loadHeight);
+  const section = useRef<HTMLElement>(null);
+  const [, redraw] = useState(0);
+  const top = () => maxHeight(section.current);
+  const height = clamp(wanted, section.current);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const id = useId();
   const drag = useRef<{ y: number; h: number } | null>(null);
-  const remembered = useRef(height);
+  const remembered = useRef(wanted);
 
   const tabs = [...TABS, ...(p.hasConsole ? [{ id: "console" as Tab, label: () => CONSOLE[lang].title }] : [])];
   const tab: Tab = chosen === "console" && !p.hasConsole ? "pins" : chosen;
@@ -109,7 +122,7 @@ export function BottomPanel(p: Props) {
     setCollapsed(false);
     remember(t, false);
     // On a phone the console wants room: raise the panel to the phone's top height (60 %) if it is shorter.
-    if (t === "console" && window.innerWidth <= 640 && height < maxHeight()) resize(maxHeight());
+    if (t === "console" && window.innerWidth <= 640 && height < top()) resize(top());
   };
   const toggle = () => {
     setCollapsed(!collapsed);
@@ -144,15 +157,17 @@ export function BottomPanel(p: Props) {
   }, [p.hasConsole]);
 
   useEffect(() => {
-    const onResize = () => setHeight((h) => clamp(h));
+    const onResize = () => redraw((n) => n + 1);
     window.addEventListener("resize", onResize);
+    redraw((n) => n + 1); // once laid out, the real room is known
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const resize = (n: number) => {
-    const h = clamp(n);
+    const h = clamp(n, section.current);
     setHeight(h);
-    remembered.current = h;
+    // The tallest height is what a double-click toggles away from, never what it returns to.
+    if (h < top()) remembered.current = h;
     try {
       localStorage.setItem(KEY, String(h));
     } catch {
@@ -161,10 +176,10 @@ export function BottomPanel(p: Props) {
   };
   /** Double-click on the handle: the tallest the panel goes, or back to the remembered height. */
   const toggleMax = () => {
-    if (height >= maxHeight()) setHeight(clamp(remembered.current));
+    if (height >= top()) setHeight(clamp(remembered.current < top() ? remembered.current : DEFAULT, section.current));
     else {
       remembered.current = height;
-      setHeight(maxHeight());
+      setHeight(top());
     }
   };
   const onSepKey = (e: KeyboardEvent) => {
@@ -223,6 +238,7 @@ export function BottomPanel(p: Props) {
 
   return (
     <section
+      ref={section}
       className={`bottom-panel${collapsed ? " is-collapsed" : ""}`}
       aria-label={ui.panel.region}
       style={collapsed ? undefined : { height }}
@@ -234,7 +250,7 @@ export function BottomPanel(p: Props) {
           aria-orientation="horizontal"
           aria-label={ui.panel.resize}
           aria-valuemin={MIN}
-          aria-valuemax={maxHeight()}
+          aria-valuemax={top()}
           aria-valuenow={height}
           title={ui.panel.maximize}
           tabIndex={0}

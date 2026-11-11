@@ -53,15 +53,36 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
 /** Stateful: feed chunks as they arrive; lines may split anywhere. */
 export function parseSse(kind: ProviderKind, key = ""): (chunk: string) => StreamEvent[] {
   let buf = "";
+  // An event's data may span several "data:" lines, joined by newlines; a blank line ends it.
+  // Providers send one line an event, so a line that is whole on its own goes out at once.
+  let data: string[] = [];
+  const whole = (text: string) => {
+    if (text === "[DONE]") return true;
+    try {
+      JSON.parse(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
   return (chunk) => {
     buf += chunk;
-    const lines = buf.split(/\r\n|\r|\n/);
     // A trailing "\r" may be half of a CRLF: keep it for the next chunk.
-    buf = lines.pop() ?? "";
+    const held = buf.endsWith("\r") ? "\r" : "";
+    const lines = (held ? buf.slice(0, -1) : buf).split(/\r\n|\r|\n/);
+    buf = (lines.pop() ?? "") + held;
     const out: StreamEvent[] = [];
     for (const line of lines) {
+      if (line === "") {
+        data = []; // the event ended; data that never made sense is dropped
+        continue;
+      }
       if (!line.startsWith("data:")) continue;
-      out.push(...lineEvents(kind, line.slice(5).trim(), key));
+      data.push(line.slice(5).trim());
+      const text = data.join("\n");
+      if (!whole(text)) continue;
+      data = [];
+      out.push(...lineEvents(kind, text, key));
     }
     return out;
   };

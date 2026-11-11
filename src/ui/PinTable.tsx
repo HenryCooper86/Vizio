@@ -94,7 +94,7 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
         </table>
       )}
       {free.map((f) => (
-        <p key={f.part} className="free-pins">
+        <p key={f.id} className="free-pins">
           <strong>{ui.pinTable.freePins}</strong> · {ui.pinTable.freeOn(f.part, f.pins)}
         </p>
       ))}

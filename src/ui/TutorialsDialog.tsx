@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useModalDialog } from "./useModalDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { tutorialListText } from "../i18n/tutorial";
 import { TUTORIALS, type TutorialId } from "../tutorial/defs";
@@ -26,26 +27,7 @@ export function TutorialsDialog(p: Props) {
     p.onClose(was);
   };
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (p.open && !el.open) {
-      if (typeof el.showModal === "function") el.showModal();
-      else el.setAttribute("open", "");
-    } else if (!p.open && el.open) {
-      if (typeof el.close === "function") el.close();
-      else el.removeAttribute("open");
-    }
-  }, [p.open]);
-
-  const close = () => {
-    const el = ref.current;
-    if (el?.open && typeof el.close === "function") el.close();
-    else {
-      el?.removeAttribute("open"); // no dialog support (jsdom): no close event either
-      closed();
-    }
-  };
+  const close = useModalDialog(ref, p.open, closed);
 
   return (
     <dialog ref={ref} className="designs-dialog tutorials-dialog" aria-labelledby="tutorials-title" onClose={closed}>

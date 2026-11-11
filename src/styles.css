@@ -267,14 +267,25 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   flex: 1; min-height: 240px; position: relative; overflow: hidden; margin: 12px 12px 0;
   border: 1px solid var(--line); border-radius: var(--r-surface);
   background-color: var(--canvas);
-  /* Drafting paper: a fine 20 px dot grid with a stronger dot every 100 px. */
+}
+/* Drafting paper: a fine 20 px dot grid with a stronger dot every 100 px, in
+   canvas units. It pans and zooms with the drawing (Diagram sets --grid-x,
+   --grid-y and --grid-zoom), so parts snap onto the dots at every zoom; the
+   fine dots go when zoomed far out, where they would merge into a tint. */
+.diagram-view {
+  position: absolute; inset: 0;
+  --grid-x: 0px; --grid-y: 0px; --grid-zoom: 1;
   background-image:
     radial-gradient(var(--canvas-dot-strong) 1.1px, transparent 1.2px),
     radial-gradient(var(--canvas-dot) 0.8px, transparent 0.9px);
-  background-size: 100px 100px, 20px 20px;
-  background-position: 10px 10px, 10px 10px;
+  background-size:
+    calc(100px * var(--grid-zoom)) calc(100px * var(--grid-zoom)),
+    calc(20px * var(--grid-zoom)) calc(20px * var(--grid-zoom));
+  background-position:
+    calc(var(--grid-x) - 50px * var(--grid-zoom)) calc(var(--grid-y) - 50px * var(--grid-zoom)),
+    calc(var(--grid-x) - 10px * var(--grid-zoom)) calc(var(--grid-y) - 10px * var(--grid-zoom));
 }
-.diagram-view { position: absolute; inset: 0; }
+.diagram-view.is-far { background-image: radial-gradient(var(--canvas-dot-strong) 1.1px, transparent 1.2px); }
 .diagram-canvas {
   display: block; width: 100%; height: 100%; touch-action: none; user-select: none;
   cursor: grab;
@@ -654,16 +665,18 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 }
 
 /* The ready glow: brightens as it appears, then pulses like Schematica's halo
-   (a 1.5 s ease-in-out cycle from a quarter to full). Static with reduced motion. */
+   (a 1.5 s ease-in-out cycle between full and a quarter). The pulse starts at
+   full, where the fade-in ends, so the glow never snaps down. Static with reduced motion. */
 .part-glow { animation: part-glow-in 0.6s ease-out, part-glow-pulse 1.5s ease-in-out 0.6s infinite; }
 @keyframes part-glow-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes part-glow-pulse { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes part-glow-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 /* A ready part's icon runs (R120): a gear, stepper or LiDAR spins, a servo
    sways, a sensor blinks in step with the glow, a board or supply breathes. */
 .part-icon-spin { animation: part-icon-spin 4s linear infinite; }
 @keyframes part-icon-spin { to { transform: rotate(360deg); } }
 .part-icon-sway { animation: part-icon-sway 2.4s ease-in-out infinite; }
-@keyframes part-icon-sway { 0%, 100% { transform: rotate(-40deg); } 50% { transform: rotate(40deg); } }
+/* From rest and back to it, so the icon doesn't jump as the part turns ready. */
+@keyframes part-icon-sway { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(40deg); } 75% { transform: rotate(-40deg); } }
 .part-icon-blink { animation: part-icon-blink 1.5s ease-in-out 0.6s infinite; }
 @keyframes part-icon-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 .part-icon-breathe { animation: part-icon-breathe 3s ease-in-out infinite; }

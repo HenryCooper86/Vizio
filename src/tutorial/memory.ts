@@ -1,4 +1,4 @@
-import { TUTORIAL_NAME, TUTORIAL_NAMES } from "../i18n/names";
+import { TUTORIAL_NAMES } from "../i18n/names";
 import { TUTORIAL_IDS, type TutorialId } from "./defs";
 import type { Lang } from "../i18n/lang";
 
@@ -21,8 +21,6 @@ const isId = (v: unknown): v is TutorialId => typeof v === "string" && (TUTORIAL
 export function runningTutorial(m: TutorialMemory): TutorialId | undefined {
   return m.running === undefined ? undefined : (m.tutorial ?? "first-wiring");
 }
-
-export const TUTORIAL_DESIGN_NAME = TUTORIAL_NAME.en;
 
 const ANSWERS = ["started", "dismissed", "finished"];
 

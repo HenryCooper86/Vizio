@@ -122,7 +122,9 @@ export function TutorialCard(p: Props) {
   // and on resize and scroll.
   const [place, setPlace] = useState<Place>(NONE);
   const [, setTick] = useState(0);
+  const shown = p.view.kind !== "off";
   useEffect(() => {
+    if (!shown) return; // nothing to place: scrolling a table mustn't re-render the card
     const bump = () => setTick((t) => t + 1);
     window.addEventListener("resize", bump);
     window.addEventListener("scroll", bump, true);
@@ -130,7 +132,7 @@ export function TutorialCard(p: Props) {
       window.removeEventListener("resize", bump);
       window.removeEventListener("scroll", bump, true);
     };
-  }, []);
+  }, [shown]);
   // The drawer slides in: measure again once it has settled. The timeout covers reduced
   // motion, where no transition runs.
   const drawerOpen = p.drawerOpen;
@@ -503,7 +505,7 @@ export function TutorialCard(p: Props) {
         {open && copy.hint && <p className="tutorial-hint">{copy.hint}</p>}
         {error && (
           <p className="tutorial-error" role="alert">
-            {error}
+            {errorText(lang, p.view.errorCode ?? undefined, undefined, error)}
           </p>
         )}
         {open && (

@@ -1,0 +1,42 @@
+// A native <dialog> shown as a modal while `open` is true. Shared by the
+// Designs, Tutorials and Pin setup dialogs.
+
+import { useEffect, useRef, type RefObject } from "react";
+
+/**
+ * Opens and closes the dialog with `open`; `onOpen` runs just before it shows
+ * (reset the dialog's state there). Returns `close`: the dialog's own close
+ * event then calls the dialog's onClose handler, so it runs once however the
+ * dialog closes (a button, Escape, or the app). Where there is no dialog
+ * support (jsdom) no close event fires, so `onClosed` is called instead.
+ */
+export function useModalDialog(
+  ref: RefObject<HTMLDialogElement | null>,
+  open: boolean,
+  onClosed: () => void,
+  onOpen?: () => void,
+): () => void {
+  const opening = useRef(onOpen);
+  opening.current = onOpen;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (open && !el.open) {
+      opening.current?.();
+      if (typeof el.showModal === "function") el.showModal();
+      else el.setAttribute("open", "");
+    } else if (!open && el.open) {
+      if (typeof el.close === "function") el.close();
+      else el.removeAttribute("open");
+    }
+  }, [open, ref]);
+
+  return () => {
+    const el = ref.current;
+    if (el?.open && typeof el.close === "function") el.close(); // fires the close event
+    else {
+      el?.removeAttribute("open");
+      onClosed();
+    }
+  };
+}

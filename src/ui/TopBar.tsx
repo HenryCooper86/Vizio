@@ -10,7 +10,7 @@ import type { Shop } from "../parts/shops";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
 import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
-import { READ_ONLY_REASON, readOnlyReason } from "./readOnlyReason";
+import { readOnlyReason } from "./readOnlyReason";
 import { ThemeMenu } from "./ThemeMenu";
 import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
@@ -64,7 +64,6 @@ type Props = {
 /** How long the wheel must rest before its zoom level is announced. */
 export const ZOOM_NEWS_DELAY_MS = 500;
 
-export { READ_ONLY_REASON };
 
 export function TopBar(p: Props) {
   const { lang, setLang } = useLang();

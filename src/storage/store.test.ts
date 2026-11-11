@@ -125,6 +125,16 @@ describe("storage", () => {
       expect([...s.data.entries()]).toEqual(before);
     });
 
+    it("a missing index is rebuilt too: stored designs stay listed, and a save keeps them", () => {
+      const { s, a, b } = seeded();
+      s.removeItem("vizio-maker-v1:index");
+      expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id].sort());
+      const c = newDesign("C");
+      expect(saveDesign(c, s)).toMatchObject({ ok: true });
+      expect(listDesigns(s).map((x) => x.id).sort()).toEqual([a.id, b.id, c.id].sort());
+      expect(s.getItem("vizio-maker-v1:index.corrupt")).toBeNull();
+    });
+
     it("keeps every design listed after a save, and backs up the corrupt value", () => {
       const { s, a, b } = seeded();
       const c = newDesign("C");

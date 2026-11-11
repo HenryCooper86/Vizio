@@ -12,7 +12,7 @@
 // described above.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Ref } from "react";
+import type { CSSProperties, Ref } from "react";
 import type { FocusEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Warning } from "../checks";
 import {
@@ -30,7 +30,8 @@ import { localizeNote } from "./knownNotices";
 import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
-import { designBounds, pinPoint, portPoint, usedPortsByPart } from "./layout";
+import { diagramExtent } from "./extent";
+import { pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { readyParts } from "../checks/ready";
 import { glowColor } from "./glow";
@@ -51,7 +52,7 @@ import {
   type Point,
   type TapTarget,
 } from "./touchTargets";
-import { isTypingTarget, type Selection } from "./useDesign";
+import { isTypingTarget, modalOpen, type Selection } from "./useDesign";
 import { fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
 import { WireView } from "./WireView";
@@ -168,6 +169,8 @@ const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoi
 
 export function Diagram(props: DiagramProps) {
   const { lang } = useLang();
+  const langRef = useRef(lang); // for fit, which must not run again when the language changes
+  langRef.current = lang;
   const palette = paletteFor(useTheme().theme);
   const ui = useUi();
   // For the window key handler, which is set up once.
@@ -233,7 +236,8 @@ export function Diagram(props: DiagramProps) {
 
   const fit = useCallback(
     (source: ZoomSource = "control") => {
-      const b = designBounds(propsRef.current.design) ?? { x: 0, y: 0, w: 0, h: 0 };
+      // Everything drawn, not only the part boxes: a cable's sag and label count too.
+      const b = diagramExtent(propsRef.current.design, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
       setView(fitTo(b, size()), source);
     },
     [setView, size],
@@ -340,7 +344,7 @@ export function Diagram(props: DiagramProps) {
         return;
       }
       if (e.key !== "Delete" && e.key !== "Backspace") return;
-      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || gesture.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || modalOpen() || gesture.current) return;
       const { design: d, selection: sel, readOnly: ro, onApply, onSelect } = propsRef.current;
       if (ro || !sel || sel.kind === "pin" || sel.kind === "port") return;
       e.preventDefault();
@@ -820,7 +824,10 @@ export function Diagram(props: DiagramProps) {
   const waiting = pending && pendingTouch ? hintFor(design, pending, ui, lang) : null;
 
   return (
-    <div className="diagram-view">
+    <div
+      className={`diagram-view${view.zoom < 0.5 ? " is-far" : ""}`}
+      style={{ "--grid-x": `${view.x}px`, "--grid-y": `${view.y}px`, "--grid-zoom": view.zoom } as CSSProperties}
+    >
       <svg
         ref={svgRef}
         data-canvas=""

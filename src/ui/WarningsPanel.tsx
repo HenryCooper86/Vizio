@@ -6,16 +6,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
 import type { Cable } from "../design/types";
-import type { Lang } from "../i18n/lang";
 import { useUi } from "../i18n/LangProvider";
 import { UI } from "../i18n/ui";
 import type { Selection } from "./useDesign";
 
 export const WARNINGS_FOOTER = UI.en.warnings.footer;
-
-export function badgeText(problems: number, todos: number, lang: Lang = "en"): string {
-  return UI[lang].warnings.badge(problems, todos);
-}
 
 type Props = {
   warnings: Warning[];

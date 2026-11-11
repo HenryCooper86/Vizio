@@ -10,8 +10,9 @@ import type { Design } from "../design/types";
 import { exportMessages } from "../i18n/export";
 import type { Lang } from "../i18n/lang";
 import { wireType } from "../tables/pinTable";
-import { CableLabel, CableView, cableLabelBox, cablePath, cableShape } from "../ui/CableView";
-import { designBounds, usedPortsByPart } from "../ui/layout";
+import { CableLabel, CableView, cableShape } from "../ui/CableView";
+import { diagramExtent } from "../ui/extent";
+import { usedPortsByPart } from "../ui/layout";
 import { LIGHT } from "../ui/palette";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
@@ -21,29 +22,10 @@ const MARGIN = 32;
 
 /** The diagram with its words (port labels, cable names, the empty-design note) in `lang`. */
 export function diagramSvg(d: Design, lang: Lang = "en"): string {
-  const b = designBounds(d);
   const routes = routeWires(d);
-  let x0 = b?.x ?? 0, y0 = b?.y ?? 0, x1 = b ? b.x + b.w : 0, y1 = b ? b.y + b.h : 0;
-  const take = (p: { x: number; y: number }) => {
-    x0 = Math.min(x0, p.x);
-    y0 = Math.min(y0, p.y);
-    x1 = Math.max(x1, p.x);
-    y1 = Math.max(y1, p.y);
-  };
-  for (const pts of routes.values()) pts.forEach(take);
-  // Cables sag below their sockets, and their labels sit on the sag, so
-  // both count too. A design without cables gets the same box as before.
-  for (const c of d.cables) {
-    const shape = cableShape(d, c, lang, LIGHT);
-    if (!shape) continue;
-    cablePath(shape.from, shape.to).hull.forEach(take);
-    const box = cableLabelBox(shape.from, shape.to, shape.name);
-    take({ x: box.x, y: box.y });
-    take({ x: box.x + box.w, y: box.y + box.h });
-  }
-  if (!b) {
-    x0 = 0; y0 = 0; x1 = 160; y1 = 40;
-  }
+  // An empty design still gets a small page for its note.
+  const b = diagramExtent(d, lang, routes);
+  const x0 = b?.x ?? 0, y0 = b?.y ?? 0, x1 = b ? b.x + b.w : 160, y1 = b ? b.y + b.h : 40;
   const vx = Math.floor(x0 - MARGIN);
   const vy = Math.floor(y0 - MARGIN);
   const w = Math.ceil(x1 - x0 + 2 * MARGIN);

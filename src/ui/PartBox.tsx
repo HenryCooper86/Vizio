@@ -16,6 +16,8 @@ import { iconMotion } from "./glow";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
 const RADIUS = 4;
+/** Where a top or bottom label may start: just past the kind's coloured edge (RADIUS wide). */
+const EDGE_CLEAR = RADIUS + 1.5;
 /** The dash of a pin or port waiting for its other end (focus is solid). */
 const PENDING_DASH = "2 2";
 const NAME_SIZE = 13;
@@ -242,9 +244,18 @@ export function PartBox(props: Props) {
           );
         } else {
           const top = pos.side === "top";
+          // The first label would start on the kind's coloured edge, where its first
+          // letter can't be read ("+12V" looked like "12V"): start it just past the edge.
+          let x = pos.x;
+          let max = EDGE_LABEL_MAX;
+          const w = Math.min(textWidth(label, EDGE_LABEL), max);
+          if (!isBoard && pos.x - w / 2 < EDGE_CLEAR) {
+            max = Math.min(w, EDGE_LABEL_MAX - 2);
+            x = EDGE_CLEAR + max / 2;
+          }
           text = (
-            <text x={pos.x} y={top ? pos.y + 15 : pos.y - 8} fontSize={EDGE_LABEL} textAnchor="middle"
-              fill={color} {...squeeze(label, EDGE_LABEL, EDGE_LABEL_MAX)}>
+            <text x={x} y={top ? pos.y + 15 : pos.y - 8} fontSize={EDGE_LABEL} textAnchor="middle"
+              fill={color} {...squeeze(label, EDGE_LABEL, max)}>
               {label}
             </text>
           );

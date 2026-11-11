@@ -11,7 +11,7 @@ import { getPart } from "../parts/catalog";
 import type { SaveResult } from "../storage/store";
 import { pinTable } from "../tables/pinTable";
 import { MoreMenu } from "./MoreMenu";
-import { READ_ONLY_REASON } from "./TopBar";
+import { READ_ONLY_REASON } from "./readOnlyReason";
 import { NARROW, PHONE } from "./useMedia";
 
 const okStore = () => ({ saveDesign: vi.fn((): SaveResult => ({ ok: true })) });

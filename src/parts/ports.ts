@@ -440,15 +440,6 @@ export function takesPower(
   );
 }
 
-/** The line pins of one port of a part. */
-export function portPins(
-  def: PartDef,
-  settings: SettingValues,
-  portId: string,
-): PinDef[] {
-  return resolvePins(def, settings).filter((p) => p.port?.id === portId);
-}
-
 /**
  * One line of a port (its power or ground), as a pin with id
  * "<port id>-<line>". It sits on the bottom edge in group "port"; `extra`

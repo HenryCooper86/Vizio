@@ -46,6 +46,9 @@ export const refusalCode = (reason: "unsaved" | "conflict"): ErrorCode =>
 /** This device's store, for a caller that passes none (the app passes its own). */
 const defaultStore: StoreLike = storeFor();
 
+/** True while a modal dialog is open: the design behind it takes no shortcuts. */
+export const modalOpen = (): boolean => document.querySelector("dialog[open]") !== null;
+
 /** True when keys typed at `t` belong to a text field, not to shortcuts. */
 export function isTypingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
@@ -317,7 +320,7 @@ export function useDesign(initial: Design, opts: { store?: StoreLike; readOnly?:
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.altKey || isTypingTarget(e.target)) return;
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || isTypingTarget(e.target) || modalOpen()) return;
       const key = e.key.toLowerCase();
       if (key === "z") {
         e.preventDefault();

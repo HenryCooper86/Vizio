@@ -39,7 +39,9 @@ function Thumbnail({ frame, x, y }: { frame: CameraFrame; x: number; y: number }
         ? pixel(frame, Math.floor(((i + 0.5) / THUMB_W) * frame.width), Math.floor(((j + 0.5) / THUMB_H) * frame.height), false)
         : [0, 0, 0];
       // Colours are quantised to 8 levels a channel, which merges the sky's gradient into bands.
-      const colour = i < THUMB_W ? `rgb(${r & 0xe0},${g & 0xe0},${b & 0xe0})` : "";
+      // Rounded to the nearest level (0, 36, … 255), so white stays white and nothing darkens.
+      const q = (c: number) => Math.round(Math.round((c / 255) * 7) * (255 / 7));
+      const colour = i < THUMB_W ? `rgb(${q(r)},${q(g)},${q(b)})` : "";
       if (colour !== run) {
         if (run) rects.push(<rect key={`${j}-${start}`} x={x + start} y={y + j} width={i - start} height={1.02} fill={run} />);
         start = i;
@@ -181,7 +183,8 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
       return (
         <>
           <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
-          <g className="sim-turn" style={{ transform: `rotate(${v.angle}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
+          {/* The horn points up at the servo's centre (position 2048, 180°), as the SG90's does at 90°. */}
+          <g className="sim-turn" style={{ transform: `rotate(${v.angle - 180}deg)`, transformOrigin: "-14px 0px" } as CSSProperties}>
             <line x1={-14} y1={0} x2={-14} y2={-12} stroke={color} strokeWidth={2.5} strokeLinecap="round" />
           </g>
           <circle cx={-14} cy={0} r={1.6} fill={color} />
@@ -222,15 +225,22 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
   }
 }
 
-/** The badge's width: the OLED needs room for 16 characters. */
+/**
+ * The badge's width, for its longest text at 6 px a character: the OLED's 16
+ * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%".
+ */
 const widthOf = (v: SimVisual) =>
   v.kind === "oled"
     ? 104
-    : v.kind === "imu" || v.kind === "driver" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
-      ? 78
-      : v.kind === "camera"
-        ? THUMB_W + 8
-        : W;
+    : v.kind === "driver"
+      ? 94
+      : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
+        ? 78
+        : v.kind === "camera"
+          ? THUMB_W + 8
+          : v.kind === "sonar" || v.kind === "motor" || v.kind === "lidar"
+            ? 62
+            : W;
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
 const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : H);
 
@@ -246,7 +256,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         const color = glowColor(p.type, C);
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
-            <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
+            <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
             <g transform={v.kind === "oled" || v.kind === "camera" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>

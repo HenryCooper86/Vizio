@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useModalDialog } from "./useModalDialog";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import { errorText } from "../i18n/errors";
 import { DEFAULT_DESIGN_NAME } from "../i18n/names";
@@ -62,35 +63,13 @@ export function DesignsDialog(p: Props) {
     row?.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)?.focus();
   }, [focusNext, items]);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (p.open && !el.open) {
-      refresh();
-      setRenaming(null);
-      setConfirming(null);
-      setError(null);
-      setRefused(null);
-      if (typeof el.showModal === "function") el.showModal();
-      else el.setAttribute("open", "");
-    } else if (!p.open && el.open) {
-      if (typeof el.close === "function") el.close();
-      else el.removeAttribute("open");
-    }
-  }, [p.open]);
-
-  /**
-   * Close the dialog. onClose runs from the dialog's own close event only, so
-   * it runs once however the dialog closes (a button, Escape, or the app).
-   */
-  const close = () => {
-    const el = ref.current;
-    if (el?.open && typeof el.close === "function") el.close();
-    else {
-      el?.removeAttribute("open"); // no dialog support (jsdom): no close event either
-      p.onClose();
-    }
-  };
+  const close = useModalDialog(ref, p.open, p.onClose, () => {
+    refresh();
+    setRenaming(null);
+    setConfirming(null);
+    setError(null);
+    setRefused(null);
+  });
 
   const open = (d: Design, discard = false, created?: "new" | "import" | "example") => {
     const r = p.onOpenDesign(d, discard);
@@ -125,8 +104,11 @@ export function DesignsDialog(p: Props) {
   /** A refused design renamed or deleted here: its "Open anyway" would open its old copy. */
   const forgetRefused = (id: string) => setRefused((r) => (r?.d.id === id ? null : r));
 
+  // The field going away can fire its blur after Enter or Escape already settled the rename.
+  const renameSettled = useRef(false);
   const commitRename = () => {
-    if (!renaming) return;
+    if (!renaming || renameSettled.current) return;
+    renameSettled.current = true;
     const { id, draft } = renaming;
     setRenaming(null);
     forgetRefused(id);
@@ -229,6 +211,7 @@ export function DesignsDialog(p: Props) {
                     // The field's Escape: the dialog's own cancel mustn't close it too.
                     e.preventDefault();
                     e.stopPropagation();
+                    renameSettled.current = true;
                     setRenaming(null);
                   }
                 }}
@@ -243,7 +226,7 @@ export function DesignsDialog(p: Props) {
               <button type="button" className="icon-btn" data-action="open" aria-label={t.open(it.name)} onClick={() => { const d = store.loadDesign(it.id); if (d) open(d); else { p.onNotice("Couldn't open that design.", "design-unopenable"); refresh(); } }}>
                 {t.openBtn}
               </button>
-              <button type="button" className="icon-btn" aria-label={t.rename(it.name)} onClick={() => setRenaming({ id: it.id, draft: it.name })}>
+              <button type="button" className="icon-btn" aria-label={t.rename(it.name)} onClick={() => { renameSettled.current = false; setRenaming({ id: it.id, draft: it.name }); }}>
                 {t.renameBtn}
               </button>
               <button type="button" className="icon-btn" data-action="delete" aria-label={t.delete(it.name)} onClick={() => setConfirming(it)}>

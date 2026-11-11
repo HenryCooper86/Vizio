@@ -148,21 +148,17 @@ function persistOpened(s: Store, d: Design) {
   s.setLastOpened(d.id);
 }
 
-/** The card unmounts under the focused button; hand focus to the top-bar Tutorial button, or More on a phone. */
-function focusTutorialButton() {
+/** Hand focus to a top-bar button, or to More on a phone, where that button lives in the menu. */
+function focusTopBar(button: "help" | "assistant") {
   (
-    document.querySelector<HTMLElement>("button[data-help-btn]") ??
+    document.querySelector<HTMLElement>(`button[data-${button}-btn]`) ??
     document.querySelector<HTMLElement>("button[data-more-btn]")
   )?.focus();
 }
-
-/** The panel hides under the focused button; hand focus to the top-bar Assistant button, or More on a phone. */
-function focusAssistantButton() {
-  (
-    document.querySelector<HTMLElement>("button[data-assistant-btn]") ??
-    document.querySelector<HTMLElement>("button[data-more-btn]")
-  )?.focus();
-}
+/** The card unmounts under the focused button. */
+const focusTutorialButton = () => focusTopBar("help");
+/** The panel hides under the focused button. */
+const focusAssistantButton = () => focusTopBar("assistant");
 
 export default function App({
   initial,
