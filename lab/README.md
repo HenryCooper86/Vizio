@@ -87,7 +87,7 @@ docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab
 
 That is the `latest` image, which Docker takes from its cache once pulled:
 `docker pull` it again for a newer one. The Console in Vizio shows the same
-line with the current version's tag (`…/vizio-lab:1.0.1`), which always
+line with the current version's tag (`…/vizio-lab:1.0.2`), which always
 starts the current image, and says so when the Lab it is connected to is an
 older one.
 

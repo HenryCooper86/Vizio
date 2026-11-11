@@ -29,6 +29,7 @@ const ALL: SimVisual[] = [
   { kind: "camera", frame: { width: 640, height: 480, light: 80, distanceCm: 42, counter: 12 } },
   { kind: "power", volts: 7.4, amps: 0.18, charge: 60 },
   { kind: "none" },
+  { kind: "climate", celsius: 22, humidity: 45, hpa: 1013 },
 ];
 
 describe("SimLayer", () => {
@@ -119,6 +120,33 @@ describe("SimLayer", () => {
     r.unmount();
     r = draw({ kind: "power", volts: 12, amps: 1.5, charge: null }); // a supply has no battery bar
     expect(r.container.querySelector("[data-sim-charge]")).toBeNull();
+    r.unmount();
+  });
+
+  it("draws the weather badge: a thermometer and the temperature and humidity, inside the badge", () => {
+    const d = obstacleCar();
+    const draw = (celsius: number, humidity: number) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, { kind: "climate", celsius, humidity, hpa: 1013 }]])} />
+        </svg>,
+      );
+    let r = draw(22, 45);
+    expect([...r.container.querySelectorAll("text")].map((t) => t.textContent)).toEqual(["22.0° 45%"]);
+    // The mercury rises with the temperature: -40 degC is empty, 85 degC is full.
+    expect(r.container.querySelector('[data-sim-level="50"]')).not.toBeNull();
+    r.unmount();
+    r = draw(-40, 100);
+    expect(r.container.querySelector('[data-sim-level="0"]')).not.toBeNull();
+    // The widest text, 11 characters at 6 px, ends inside the badge (the group sits 26 px right of its left edge).
+    const rect = r.container.querySelector("rect")!;
+    const badgeWidth = Number(rect.getAttribute("width"));
+    const text = r.container.querySelector("text")!;
+    expect(text.textContent).toBe("-40.0° 100%");
+    expect(Number(text.getAttribute("x")) + 11 * 6 + 26).toBeLessThanOrEqual(badgeWidth);
+    r.unmount();
+    r = draw(85, 0);
+    expect(r.container.querySelector('[data-sim-level="100"]')).not.toBeNull();
     r.unmount();
   });
 

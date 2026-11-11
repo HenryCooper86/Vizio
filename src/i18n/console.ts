@@ -38,13 +38,16 @@ export interface ConsoleMessages {
     dark: string;
     pitch: string;
     roll: string;
+    temperature: string;
+    humidity: string;
+    pressure: string;
     charge: string;
     light: string;
     load: string;
     paired: string;
     message: string;
   };
-  unit: { cm: string; deg: string; "%": string };
+  unit: { cm: string; deg: string; degC: string; hPa: string; "%": string };
   showCode: string;
   hideCode: string;
   copyCode: string;
@@ -135,13 +138,16 @@ const en: ConsoleMessages = {
     dark: "Dark surface",
     pitch: "Pitch",
     roll: "Roll",
+    temperature: "Temperature",
+    humidity: "Humidity",
+    pressure: "Pressure",
     charge: "Charge",
     light: "Light",
     load: "Load on the horn",
     paired: "Phone paired",
     message: "Message from the phone",
   },
-  unit: { cm: "cm", deg: "°", "%": "%" },
+  unit: { cm: "cm", deg: "°", degC: "°C", hPa: "hPa", "%": "%" },
   showCode: "Show code",
   hideCode: "Hide code",
   copyCode: "Copy",
@@ -229,13 +235,16 @@ const zh: ConsoleMessages = {
     dark: "深色表面",
     pitch: "俯仰",
     roll: "横滚",
+    temperature: "温度",
+    humidity: "湿度",
+    pressure: "气压",
     charge: "电量",
     light: "光照",
     load: "舵机负载",
     paired: "手机已配对",
     message: "手机发来的消息",
   },
-  unit: { cm: "cm", deg: "°", "%": "%" },
+  unit: { cm: "cm", deg: "°", degC: "°C", hPa: "hPa", "%": "%" },
   showCode: "显示代码",
   hideCode: "隐藏代码",
   copyCode: "复制",

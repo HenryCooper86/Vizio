@@ -164,6 +164,18 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           {text(`${fmt(v.pitch)}° ${fmt(v.roll)}°`, -2)}
         </>
       );
+    case "climate": {
+      // A thermometer whose mercury rises with the temperature (-40..85 °C), and the figures beside it.
+      const level = Math.max(0, Math.min(1, (v.celsius + 40) / 125));
+      return (
+        <>
+          <rect x={-22} y={-9} width={5} height={13} rx={2.5} fill="none" stroke={color} strokeWidth={1.3} />
+          <circle cx={-19.5} cy={6} r={3.6} fill={color} stroke={color} strokeWidth={1} />
+          <rect className="sim-turn" x={-20.5} y={4 - 12 * level} width={2} height={2 + 12 * level} fill={color} data-sim-level={fmt(level * 100)} />
+          {text(`${fmt(v.celsius, 1)}° ${fmt(v.humidity)}%`, -11)}
+        </>
+      );
+    }
     case "driver":
       return (
         <>
@@ -227,20 +239,22 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
 
 /**
  * The badge's width, for its longest text at 6 px a character: the OLED's 16
- * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%".
+ * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%", a weather sensor's "−40.0° 100%".
  */
 const widthOf = (v: SimVisual) =>
   v.kind === "oled"
     ? 104
     : v.kind === "driver"
       ? 94
-      : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
-        ? 78
-        : v.kind === "camera"
-          ? THUMB_W + 8
-          : v.kind === "sonar" || v.kind === "motor" || v.kind === "lidar"
-            ? 62
-            : W;
+      : v.kind === "climate"
+        ? 90
+        : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
+          ? 78
+          : v.kind === "camera"
+            ? THUMB_W + 8
+            : v.kind === "sonar" || v.kind === "motor" || v.kind === "lidar"
+              ? 62
+              : W;
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
 const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : H);
 

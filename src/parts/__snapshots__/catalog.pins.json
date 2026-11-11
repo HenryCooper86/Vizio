@@ -9087,6 +9087,260 @@
     "ports": null,
     "ties": null
   },
+  "pca9685": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "control",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "control",
+          "id": "oe",
+          "kind": "input",
+          "label": "OE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 10
+          },
+          "group": "control",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf",
+            "value": 6
+          }
+        },
+        {
+          "group": "control",
+          "id": "vplus",
+          "kind": "power-in",
+          "label": "V+",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/16-channel-pwm-servo-driver/pinouts",
+            "value": 12
+          },
+          "side": "left"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm0",
+          "kind": "output",
+          "label": "PWM0",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm1",
+          "kind": "output",
+          "label": "PWM1",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm2",
+          "kind": "output",
+          "label": "PWM2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm3",
+          "kind": "output",
+          "label": "PWM3",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm4",
+          "kind": "output",
+          "label": "PWM4",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm5",
+          "kind": "output",
+          "label": "PWM5",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm6",
+          "kind": "output",
+          "label": "PWM6",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm7",
+          "kind": "output",
+          "label": "PWM7",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm8",
+          "kind": "output",
+          "label": "PWM8",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm9",
+          "kind": "output",
+          "label": "PWM9",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm10",
+          "kind": "output",
+          "label": "PWM10",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm11",
+          "kind": "output",
+          "label": "PWM11",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm12",
+          "kind": "output",
+          "label": "PWM12",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm13",
+          "kind": "output",
+          "label": "PWM13",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm14",
+          "kind": "output",
+          "label": "PWM14",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "outputs",
+          "id": "pwm15",
+          "kind": "output",
+          "label": "PWM15",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "pi-camera-module-3": {
     "pins": {
       "(no settings)": [

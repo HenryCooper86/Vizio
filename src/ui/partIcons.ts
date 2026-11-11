@@ -19,6 +19,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "l298n": "part-hbridge",
   "tb6612fng": "microchip",
   "a4988": "part-stepper-driver",
+  "pca9685": "part-servo-driver",
   "nema17-stepper": "disc-3",
   "hc-sr04": "part-sonar",
   "tcrt5000": "scan-line",

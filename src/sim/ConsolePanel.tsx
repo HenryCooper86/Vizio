@@ -381,7 +381,7 @@ function Knob({ knob, lang, onChange }: { knob: SceneKnob; lang: Lang; onChange:
       <label className="console-knob">
         <span>{label}</span>
         <input type="range" min={knob.min} max={knob.max} step={knob.step} value={knob.value} onChange={(e) => onChange(Number(e.target.value))} />
-        <output>{knob.value}{unit === "°" ? "" : " "}{unit}</output>
+        <output>{knob.value}{unit.startsWith("°") ? "" : " "}{unit}</output>
       </label>
     );
   }

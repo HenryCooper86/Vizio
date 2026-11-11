@@ -7,7 +7,7 @@
 import { pyserialModule } from "./serialPort";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
-import { HCSR04, MPU6050, MPU_ADDR, boardPinFor, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, HCSR04, MPU6050, MPU_ADDR, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
 import {
   NONE, PyError, asBool, asInt, asNum, bool, cls, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type Prop, type PyValue,
@@ -365,6 +365,36 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       "        bus.write_byte_data(0x68, 0x6B, 0)",
       "        gx, gy, gz = struct.unpack('>hhh', bytes(bus.read_i2c_block_data(0x68, 0x43, 6)))",
       "    return [round(gx / 131, 2), round(gy / 131, 2), round(gz / 131, 2)]",
+      "",
+    );
+  }
+
+  const wx = wiredOfType(board, BME280)[0];
+  const wxSda = wx && setupPinOf(wx, "sdi");
+  const wxScl = wx && setupPinOf(wx, "sck");
+  if (wx && wxSda && wxScl && wxSda.number === "2" && wxScl.number === "3") {
+    imports.add("import struct").add("from smbus2 import SMBus");
+    natives.climate = fn("climate", () => {
+      const c = climateReading((a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), board.now());
+      if (!c) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return list(c.map(float), true);
+    });
+    src.push(
+      "def climate():",
+      "    # BME280 at 0x77 on I2C bus 1 (0x76 with SDO on GND): read the trimming words, take one forced measurement, then compensate",
+      "    with SMBus(1) as bus:",
+      "        try:",
+      "            bus.read_byte_data(0x77, 0xD0)",
+      "            addr = 0x77",
+      "        except OSError:",
+      "            addr = 0x76",
+      "        lo = bytes(bus.read_i2c_block_data(addr, 0x88, 26))",
+      "        hi = bytes(bus.read_i2c_block_data(addr, 0xE1, 7))",
+      "        bus.write_byte_data(addr, 0xF2, 0x01)  # humidity x1",
+      "        bus.write_byte_data(addr, 0xF4, 0x25)  # temperature x1, pressure x1, forced mode",
+      "        time.sleep(0.015)",
+      "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
+      ...climateMaths("    "),
       "",
     );
   }

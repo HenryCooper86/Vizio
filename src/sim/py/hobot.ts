@@ -12,7 +12,7 @@ import { pyserialModule } from "./serialPort";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
-import { HCSR04, MPU6050, MPU_ADDR, OLED, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, HCSR04, MPU6050, MPU_ADDR, OLED, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
 import {
   NONE, PyError, asInt, asNum, asStr, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type PyValue,
@@ -290,6 +290,34 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
+  const wx = wiredOfType(board, BME280)[0];
+  if (wx && onHeaderI2c(setupPinOf(wx, "sdi"), "sda") && onHeaderI2c(setupPinOf(wx, "sck"), "scl")) {
+    imports.add("import struct").add("from smbus2 import SMBus");
+    natives.climate = fn("climate", () => {
+      const c = climateReading((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (!c) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return list(c.map(float), true);
+    });
+    src.push(
+      "def climate():",
+      "    # BME280 at 0x77 (0x76 with SDO on GND): read the trimming words, take one forced measurement, then compensate",
+      "    with SMBus(I2C_BUS) as bus:",
+      "        try:",
+      "            bus.read_byte_data(0x77, 0xD0)",
+      "            addr = 0x77",
+      "        except OSError:",
+      "            addr = 0x76",
+      "        lo = bytes(bus.read_i2c_block_data(addr, 0x88, 26))",
+      "        hi = bytes(bus.read_i2c_block_data(addr, 0xE1, 7))",
+      "        bus.write_byte_data(addr, 0xF2, 0x01)  # humidity x1",
+      "        bus.write_byte_data(addr, 0xF4, 0x25)  # temperature x1, pressure x1, forced mode",
+      "        time.sleep(0.015)",
+      "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
+      ...climateMaths("    "),
+      "",
+    );
+  }
+
   const oled = wiredOfType(board, OLED)[0];
   if (oled && onI2c(oled)) {
     natives.oled_text = fn("oled_text", (a, k) => {
@@ -312,7 +340,7 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text)
+  if (natives.imu_accel || natives.oled_text || natives.climate)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
   return { modules: { "Hobot.GPIO": gpio, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };

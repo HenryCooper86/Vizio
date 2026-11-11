@@ -3,6 +3,7 @@
 
 import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
+import { bme280 } from "./bme280";
 import { busServoAdapter } from "./busServoAdapter";
 import { camera } from "./camera";
 import { hc05 } from "./hc05";
@@ -35,6 +36,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "relay-module-5v-1ch": relay,
   "ssd1306-oled-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,
+  bme280,
   "ld19-lidar": ld19,
   "level-shifter-bss138": levelShifter,
   "bus-servo-adapter": busServoAdapter,

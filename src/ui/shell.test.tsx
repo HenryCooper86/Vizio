@@ -37,13 +37,13 @@ describe("library", () => {
     expect(tile.style.getPropertyValue("--tint")).toBe(KIND_LOOK.Drivers.tint);
   });
 
-  it('search filters ("servo" shows the servos and the bus servo adapter only)', async () => {
+  it('search filters ("servo" shows the servos, the bus servo adapter and the servo driver only)', async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
     const names = within(lib).getAllByRole("button", { name: /^(?!Close parts)/ }).map((b) => b.textContent ?? "");
-    expect(names).toHaveLength(4);
-    for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)"])
+    expect(names).toHaveLength(5);
+    for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
       expect(names.some((n) => n.includes(name)), name).toBe(true);
   });
 

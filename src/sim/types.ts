@@ -30,6 +30,7 @@ export type SimVisual =
   | { kind: "button"; pressed: boolean }
   | { kind: "line"; dark: boolean } // an IR line sensor over a dark (non-reflective) surface
   | { kind: "imu"; pitch: number; roll: number } // degrees
+  | { kind: "climate"; celsius: number; humidity: number; hpa: number } // °C, %RH, hPa
   | { kind: "driver"; channels: number[] } // an H-bridge's or stepper driver's per-channel drive, −1..1
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
@@ -41,7 +42,9 @@ export type SimVisual =
 export type SceneKnob =
   | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" }
   | { id: "pitch" | "roll"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
-  | { id: "charge" | "light"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
+  | { id: "charge" | "light" | "humidity"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
+  | { id: "temperature"; kind: "range"; min: number; max: number; step: number; value: number; unit: "degC" }
+  | { id: "pressure"; kind: "range"; min: number; max: number; step: number; value: number; unit: "hPa" }
   | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
   | { id: "dark" | "load" | "paired"; kind: "toggle"; value: boolean }
   | { id: "message"; kind: "text"; value: string }; // a line to send (the strip shows an input and a Send button)

@@ -10,11 +10,13 @@ import { boardLanguage } from "../export/pinSetupModel";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
 import type { NotSimulated, Shell, SimBoard } from "./types";
+import { readClimate } from "./devices/bme280Math";
 import { INSTR, packet } from "./devices/sts3215";
 import {
   BUS_ACC,
   BUS_SPEED,
   ECHO_TIMEOUT_US,
+  CLIMATE_ADDRESSES,
   IMU_ADDRESS,
   OLED_ADDRESS,
   OLED_COLUMNS,
@@ -101,6 +103,12 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
           (w(6) / 131).toFixed(1),
           (w(3) / 340 + 36.53).toFixed(1),
         );
+      }
+      case "climate": {
+        // The sketch tries 0x77, then 0x76 (SDO wired to GND), and does its sums in the same formulas.
+        const i2c = CLIMATE_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
+        const c = i2c && readClimate({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
+        return c ? t.climate(n, c.celsius.toFixed(1), c.humidity.toFixed(1), c.hpa.toFixed(1)) : t.noAnswer(n);
       }
       case "lidar": {
         const dev = board.uartInto(d.rx.boardPin);

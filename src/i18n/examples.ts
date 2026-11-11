@@ -19,6 +19,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "rdk-x5-vision": { title: "Vision robot head", blurb: "An RDK X5 with its camera and power adapter turns a bus servo through the bus servo adapter, from a 2S LiPo." },
     "uno-bluetooth-car": { title: "Bluetooth car", blurb: "An Arduino Uno takes drive commands from a phone through an HC-05 and steers two motors through a TB6612FNG; a level shifter keeps the Uno's 5 V TX off the radio's 3.3 V RXD." },
     "pi5-pan-tilt": { title: "Pan-tilt camera", blurb: "A Raspberry Pi 5 points its Camera Module 3 with two SG90 servos, one to pan and one to tilt, on their own pack of four rechargeable AA cells." },
+    "pico-weather-station": { title: "Weather station", blurb: "A Raspberry Pi Pico 2 reads temperature, humidity and air pressure from a BME280 over I²C and shows them on an OLED on the same two wires." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -30,6 +31,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "rdk-x5-vision": { title: "视觉云台", blurb: "RDK X5 接上它的摄像头和电源适配器，通过总线舵机适配板转动一个总线舵机，由 2S 锂电池供电。" },
     "uno-bluetooth-car": { title: "蓝牙小车", blurb: "Arduino Uno 通过 HC-05 接收手机发来的行驶指令，再通过 TB6612FNG 控制两个电机；电平转换器把 Uno 的 5 V TX 挡在蓝牙模块 3.3 V 的 RXD 之外。" },
     "pi5-pan-tilt": { title: "摄像头云台", blurb: "Raspberry Pi 5 用两个 SG90 舵机转动它的 Camera Module 3，一个负责水平，一个负责俯仰，舵机由单独的 4 节 AA 充电电池供电。" },
+    "pico-weather-station": { title: "气象站", blurb: "Raspberry Pi Pico 2 通过 I²C 从 BME280 读取温度、湿度和气压，并显示在接在同一对线上的 OLED 上。" },
   },
 };
 

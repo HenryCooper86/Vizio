@@ -42,6 +42,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-relay": [rect(2, 5, 20, 14, 2), rect(5, 8, 8, 8, 0.5), p("M17.5 9.5h.01M17.5 14.5h.01")],
   // MPU-6050: the three axes it measures.
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],
+  // PCA9685 servo driver: the chip above its rows of three-pin output ports.
+  "part-servo-driver": [rect(2, 4, 20, 16, 2), rect(8.5, 7, 7, 4, 0.5), p("M6 14h.01M10 14h.01M14 14h.01M18 14h.01"), p("M6 17h.01M10 17h.01M14 17h.01M18 17h.01")],
   // BME280: a thermometer, with a drop for the humidity it also reads.
   "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
   // A4988 stepper driver: the step pulses it turns into motion.

@@ -5,7 +5,7 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  HCSR04, LD19, MPU6050, MPU_ADDR, OLED, boardPinFor, int16s, roundTo, setupPinOf, wiredOfType,
+  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType,
 } from "./common";
 import { uartClass } from "./serialPort";
 import { VIZIO_UNDERSTOOD } from "./vizio";
@@ -296,6 +296,31 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "    i2c.writeto_mem(0x68, 0x6B, b'\\x00')",
       "    gx, gy, gz = struct.unpack('>hhh', i2c.readfrom_mem(0x68, 0x43, 6))",
       "    return [round(gx / 131, 2), round(gy / 131, 2), round(gz / 131, 2)]",
+      "",
+    );
+  }
+
+  const wx = wiredOfType(board, BME280)[0];
+  const wxSda = wx && setupPinOf(wx, "sdi");
+  const wxScl = wx && setupPinOf(wx, "sck");
+  if (wx && wxSda && wxScl && wxSda.bus === "i2c-sda" && wxScl.bus === "i2c-scl") {
+    imports.add("import struct");
+    natives.climate = fn("climate", () => {
+      const c = climateReading((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (!c) throw enodev();
+      return list(c.map(float), true);
+    });
+    src.push(
+      "def climate():",
+      "    # BME280 at 0x77 (0x76 with SDO on GND): read the trimming words, take one forced measurement, then compensate",
+      "    addr = 0x77 if 0x77 in i2c.scan() else 0x76",
+      "    lo = i2c.readfrom_mem(addr, 0x88, 26)",
+      "    hi = i2c.readfrom_mem(addr, 0xE1, 7)",
+      "    i2c.writeto_mem(addr, 0xF2, b'\\x01')  # humidity x1",
+      "    i2c.writeto_mem(addr, 0xF4, b'\\x25')  # temperature x1, pressure x1, forced mode",
+      "    time.sleep_ms(15)",
+      "    raw = i2c.readfrom_mem(addr, 0xF7, 8)",
+      ...climateMaths("    "),
       "",
     );
   }

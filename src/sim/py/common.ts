@@ -2,7 +2,8 @@
 // number reaches, and which simulated devices are wired.
 
 import type { SetupPin } from "../../export/pinSetupModel";
-import type { SimBoard, SimDevice } from "../types";
+import type { Device, SimBoard, SimDevice } from "../types";
+import { CLIMATE_ADDRESSES, readClimate } from "../devices/bme280Math";
 
 /** The board pin a GP / BCM number reaches, or null when nothing is wired there. */
 export function boardPinFor(board: SimBoard, n: number): string | null {
@@ -23,6 +24,57 @@ export const MPU6050 = "mpu6050-gy521";
 export const OLED = "ssd1306-oled-i2c";
 export const LD19 = "ld19-lidar";
 export const MPU_ADDR = 0x68;
+export const BME280 = "bme280";
+
+/** The BME280 reading the `climate()` helpers return: the chip is read over I²C at 0x77, else 0x76, as their Python source does. */
+export function climateReading(find: (address: number) => Device["i2c"] | null | undefined, t: number): [number, number, number] | null {
+  const i2c = CLIMATE_ADDRESSES.map(find).find((x) => x);
+  const c = i2c && readClimate({ write: (bytes) => i2c.write(bytes, t), read: (count, reg) => i2c.read(count, reg, t) });
+  return c ? [roundTo(c.celsius, 1), roundTo(c.humidity, 1), roundTo(c.hpa, 1)] : null;
+}
+
+/**
+ * The Python lines that turn the BME280's bytes into (°C, %RH, hPa): `lo` (26
+ * bytes from 0x88), `hi` (7 from 0xE1) and `raw` (8 from 0xF7) in, the
+ * datasheet's section 8.1 formulas, a `return`. `pad` indents them; the
+ * caller supplies the reads (they differ between I2C APIs).
+ */
+export function climateMaths(pad: string): string[] {
+  return [
+    "T1, T2, T3, P1, P2, P3, P4, P5, P6, P7, P8, P9 = struct.unpack('<HhhHhhhhhhhh', lo[:24])",
+    "H1 = lo[25]",
+    "H2 = struct.unpack('<h', hi[0:2])[0]",
+    "H3 = hi[2]",
+    "H4 = (struct.unpack('b', hi[3:4])[0] << 4) | (hi[4] & 0x0F)",
+    "H5 = (struct.unpack('b', hi[5:6])[0] << 4) | (hi[4] >> 4)",
+    "H6 = struct.unpack('b', hi[6:7])[0]",
+    "adc_p = (raw[0] << 12) | (raw[1] << 4) | (raw[2] >> 4)",
+    "adc_t = (raw[3] << 12) | (raw[4] << 4) | (raw[5] >> 4)",
+    "adc_h = (raw[6] << 8) | raw[7]",
+    "# the data sheet's double precision formulas (section 8.1)",
+    "v1 = (adc_t / 16384 - T1 / 1024) * T2",
+    "v2 = (adc_t / 131072 - T1 / 8192) * (adc_t / 131072 - T1 / 8192) * T3",
+    "t_fine = int(v1 + v2)",
+    "celsius = (v1 + v2) / 5120",
+    "v1 = t_fine / 2 - 64000",
+    "v2 = v1 * v1 * P6 / 32768",
+    "v2 = v2 + v1 * P5 * 2",
+    "v2 = v2 / 4 + P4 * 65536",
+    "v1 = (P3 * v1 * v1 / 524288 + P2 * v1) / 524288",
+    "v1 = (1 + v1 / 32768) * P1",
+    "pa = 0",
+    "if v1:",
+    "    pa = (1048576 - adc_p - v2 / 4096) * 6250 / v1",
+    "    v1 = P9 * pa * pa / 2147483648",
+    "    v2 = pa * P8 / 32768",
+    "    pa = pa + (v1 + v2 + P7) / 16",
+    "h = t_fine - 76800",
+    "h = (adc_h - (H4 * 64 + H5 / 16384 * h)) * (H2 / 65536 * (1 + H6 / 67108864 * h * (1 + H3 / 67108864 * h)))",
+    "h = h * (1 - H1 * h / 524288)",
+    "h = max(0.0, min(100.0, h))",
+    "return (round(celsius, 1), round(h, 1), round(pa / 100, 1))",
+  ].map((l) => pad + l);
+}
 
 /** Big-endian signed 16-bit values from raw bytes. */
 export function int16s(bytes: number[]): number[] {

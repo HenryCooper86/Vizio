@@ -237,6 +237,7 @@ describe("part catalog", () => {
         "hc05-bluetooth",
         "relay-module-5v-1ch",
         "a4988",
+        "pca9685",
         "nema17-stepper",
         "esp32-s3-devkitc-1",
         "arduino-nano",
@@ -2179,6 +2180,30 @@ describe("sensor facts", () => {
     expect(part.keywords).not.toContain("d500");
   });
 
+  it("pca9685 (Adafruit 16-channel servo driver)", () => {
+    const part = getPart("pca9685")!;
+    expect(part.category).toBe("Drivers");
+    // The control header in its printed order, then the sixteen outputs.
+    expect(pinsOf("pca9685").slice(0, 6).map((x) => x.label)).toEqual(["GND", "OE", "SCL", "SDA", "VCC", "V+"]);
+    const outs = pinsOf("pca9685").filter((x) => x.kind === "output");
+    expect(outs.map((x) => x.id)).toEqual(Array.from({ length: 16 }, (_, n) => `pwm${n}`));
+    for (const o of outs) expect(o.logic, o.id).toEqual({ followsPin: "vcc" });
+    for (const id of ["scl", "sda"]) {
+      const pin = pinOf("pca9685", id);
+      expect(pin.needs, id).toEqual([id === "scl" ? "i2c-scl" : "i2c-sda"]);
+      expect(pin.pullUp, id).toBe(true);
+      expect(pin.tolerant5V, id).toBe(true);
+      expect(pin.logic, id).toEqual({ followsPin: "vcc" });
+    }
+    expect(pinsOf("pca9685").filter((x) => x.required).map((x) => x.id)).toEqual(["gnd", "scl", "sda", "vcc"]);
+    // V+ is passed through to the servos and not used by the chip: no draw, 12 V at most.
+    const vplus = pinOf("pca9685", "vplus");
+    expect(vplus.kind).toBe("power-in");
+    expect(vplus.drawMa).toBeUndefined();
+    expect(vplus.maxInVolts?.value).toBe(12);
+    expect(pinOf("pca9685", "oe").required).toBeFalsy();
+  });
+
   it("bme280 (Adafruit breakout)", () => {
     const part = getPart("bme280")!;
     expect(part.category).toBe("Sensors");
@@ -2841,10 +2866,11 @@ describe("searchParts", () => {
     expect(ids("lidar")).toEqual(["ld19-lidar"]);
   });
 
-  it('searchParts("servo") returns the hobby servos, the STS3215 and its adapter', () => {
+  it('searchParts("servo") returns the hobby servos, the STS3215 and its adapter, and the PCA9685 servo driver', () => {
     expect(ids("servo")).toEqual([
       "bus-servo-adapter",
       "mg996r",
+      "pca9685",
       "sg90",
       "sts3215",
     ]);
@@ -3521,6 +3547,10 @@ describe("pinned figures", () => {
       "mpu6050-gy521 [] xcl.logic": "3.3",
       "mpu6050-gy521 [] ad0.logic": "3.3",
       "mpu6050-gy521 [] int.logic": "3.3",
+      "pca9685 [] vcc.minInVolts": "3",
+      "pca9685 [] vcc.maxInVolts": "5",
+      "pca9685 [] vcc.drawMa": "10",
+      "pca9685 [] vplus.maxInVolts": "12",
       "bme280 [] vin.minInVolts": "3",
       "bme280 [] vin.maxInVolts": "5",
       "bme280 [] vin.drawMa": "1e",
@@ -4093,6 +4123,7 @@ describe("power budget data", () => {
       ["tcrt5000", "vcc", {}, 20, false],
       ["mpu6050-gy521", "vcc", {}, 5, true],
       ["bme280", "vin", {}, 1, true],
+      ["pca9685", "vcc", {}, 6, false],
       ["ld19-lidar", "p5v", {}, 180, false],
       ["pi-camera-module-3", "cam-3v3", {}, 250, true],
       ["rdk-x5-camera-rs800w", "cam-3v3", {}, 250, true],

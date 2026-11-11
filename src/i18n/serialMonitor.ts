@@ -36,6 +36,7 @@ export interface SerialMonitorMessages {
   lineDark(name: string, volts: string): string;
   lineLight(name: string, volts: string): string;
   imu(name: string, ax: string, ay: string, az: string, gx: string, gy: string, gz: string, t: string): string;
+  climate(name: string, celsius: string, humidity: string, hpa: string): string;
   lidar(name: string, count: string, a0: string, a1: string, d0: string, d1: string): string;
   lidarNone(name: string): string;
   pinValue(name: string, value: string): string;
@@ -87,6 +88,8 @@ export interface SerialMonitorMessages {
     standby: string;
     stepper: string;
     imuWake: string;
+    climate: string;
+    climateCompensate: string;
     esp32Servo: string;
     oledRows: string;
     busServo: string;
@@ -129,6 +132,7 @@ const en: SerialMonitorMessages = {
   lineLight: (name, v) => `${name}: light ${v} V`,
   imu: (name, ax, ay, az, gx, gy, gz, t) =>
     `${name}: ax ${ax} g ay ${ay} g az ${az} g gx ${gx} dps gy ${gy} dps gz ${gz} dps t ${t} C`,
+  climate: (name, c, h, p) => `${name}: ${c} C, humidity ${h} %, pressure ${p} hPa`,
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} points, ${a0}-${a1} deg, ${d0}-${d1} mm`,
   lidarNone: (name) => `${name}: no data`,
   pinValue: (name, v) => `${name}: ${v}`,
@@ -169,6 +173,8 @@ const en: SerialMonitorMessages = {
     standby: "STBY must be HIGH for the driver to run",
     stepper: "EN is active LOW; each STEP pulse is one step, DIR picks the way",
     imuWake: "wake the MPU-6050 from sleep",
+    climate: "BME280: read its calibration, then take one forced measurement (humidity, temperature and pressure x1) and read the 8 data bytes. The address is 0x77, or 0x76 with SDO wired to GND",
+    climateCompensate: "the compensation formulas in double precision from the BME280 data sheet (Bosch, section 8.1)",
     esp32Servo: "ESP32Servo by Kevin Harrington: install it from the Library Manager",
     oledRows: "16 characters a row, 4 rows, 16 pixels apart",
     busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
@@ -211,6 +217,7 @@ const zh: SerialMonitorMessages = {
   lineLight: (name, v) => `${name}: 浅色 ${v} V`,
   imu: (name, ax, ay, az, gx, gy, gz, t) =>
     `${name}: ax ${ax} g ay ${ay} g az ${az} g gx ${gx} 度/秒 gy ${gy} 度/秒 gz ${gz} 度/秒 温度 ${t} °C`,
+  climate: (name, c, h, p) => `${name}: 温度 ${c} °C，湿度 ${h}%，气压 ${p} hPa`,
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} 个点，${a0}-${a1} 度，${d0}-${d1} 毫米`,
   lidarNone: (name) => `${name}: 没有数据`,
   pinValue: (name, v) => `${name}: ${v}`,
@@ -251,6 +258,8 @@ const zh: SerialMonitorMessages = {
     standby: "STBY 必须为 HIGH，驱动板才会工作",
     stepper: "EN 低电平有效；每个 STEP 脉冲走一步，DIR 决定方向",
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
+    climate: "BME280：先读出校准参数，再做一次强制测量（湿度、温度、气压都是 1 倍过采样），然后读 8 个数据字节。地址是 0x77，SDO 接 GND 时是 0x76",
+    climateCompensate: "BME280 数据手册（Bosch，8.1 节）里的双精度补偿公式",
     esp32Servo: "ESP32Servo（作者 Kevin Harrington）：请在库管理器中安装",
     oledRows: "每行 16 个字符，共 4 行，行距 16 像素",
     busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",

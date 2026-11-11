@@ -1,4 +1,5 @@
 import { a4988 } from "./defs/a4988";
+import { pca9685 } from "./defs/pca9685";
 import { aaPack4 } from "./defs/aa-pack-4";
 import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoNano } from "./defs/arduino-nano";
@@ -67,6 +68,7 @@ export const CATALOG: PartDef[] = [
   l298n,
   tb6612fng,
   a4988,
+  pca9685,
   busServoAdapter,
   hcSr04,
   tcrt5000,

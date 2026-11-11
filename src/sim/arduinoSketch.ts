@@ -7,6 +7,7 @@
 // come from src/i18n/serialMonitor.ts. Code and identifiers are ASCII; the
 // sketch's comments, and the prose in the strings it prints, follow `lang`.
 
+import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
@@ -26,6 +27,7 @@ export type ConsoleDevice = (
   | { kind: "button"; name: string; pin: ConsolePin; pressed: 0 | 1; pull: "up" | "down" }
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
   | { kind: "imu"; name: string }
+  | { kind: "climate"; name: string }
   | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
   | { kind: "servo"; name: string; pin: ConsolePin }
   | { kind: "motor"; name: string; in1: ConsolePin; in2: ConsolePin; speed: ConsolePin | null; standby: ConsolePin | null }
@@ -43,6 +45,7 @@ export const SERVO_PERIOD_US = 20000;
 export const PWM_HZ = 490;
 export const STEP_LIMIT = 10000;
 export const IMU_ADDRESS = 0x68;
+export { CLIMATE_ADDRESSES };
 export const OLED_ADDRESS = 0x3c;
 export const ECHO_TIMEOUT_US = 30000;
 /** The OLED text area the model and the badge show: 16 characters by 4 rows, 16 pixels apart. */
@@ -146,6 +149,13 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: oled ? "oled" : "imu", name: next(oled ? "oled" : "imu", true) });
         break;
       }
+      case "bme280": {
+        if (!has(id, "sdi") || !has(id, "sck")) break;
+        take(id, "sdi");
+        take(id, "sck");
+        devices.push({ kind: "climate", name: next("climate", true) });
+        break;
+      }
       case "tcrt5000": {
         if (!has(id, "do") || !has(id, "ao")) break;
         devices.push({ kind: "line", name: next("line", true), digital: take(id, "do")!, analog: take(id, "ao")! });
@@ -197,7 +207,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 }
 
 export const isReadable = (d: ConsoleDevice): boolean =>
-  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
+  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
 
 /** The help text: the base list, with a line for each device that has its own command before the device names. */
 export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): string[] {
@@ -251,7 +261,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -351,6 +361,88 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
             "String(gz / 131.0, 1)",
             "String(raw / 340.0 + 36.53, 1)",
           )}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "climate": {
+        const [a0, a1] = CLIMATE_ADDRESSES.map((a) => "0x" + a.toString(16));
+        setup.push(`Wire.begin();`);
+        if (!funcs.includes("bool bmeRead(uint8_t addr, uint8_t reg, uint8_t* buf, uint8_t count) {"))
+          funcs.push(
+            "bool bmeRead(uint8_t addr, uint8_t reg, uint8_t* buf, uint8_t count) {",
+            "  Wire.beginTransmission(addr);",
+            "  Wire.write(reg);",
+            "  Wire.endTransmission(false);",
+            "  if (Wire.requestFrom(addr, count, (uint8_t)true) != count) return false;",
+            "  for (uint8_t i = 0; i < count; i++) buf[i] = Wire.read();",
+            "  return true;",
+            "}",
+            "",
+            "uint16_t bmeU16(const uint8_t* b) { return (uint16_t)b[0] | ((uint16_t)b[1] << 8); }",
+            "int16_t bmeS16(const uint8_t* b) { return (int16_t)bmeU16(b); }",
+            "",
+          );
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.climate)}`,
+          `  uint8_t addr = ${a0};`,
+          `  Wire.beginTransmission(addr);`,
+          `  if (Wire.endTransmission() != 0) addr = ${a1};`,
+          `  uint8_t lo[26], hi[7], raw[8];`,
+          `  if (!bmeRead(addr, 0x88, lo, 26) || !bmeRead(addr, 0xE1, hi, 7)) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  Wire.beginTransmission(addr);`,
+          `  Wire.write(0xF2);`,
+          `  Wire.write(0x01);`,
+          `  Wire.endTransmission();`,
+          `  Wire.beginTransmission(addr);`,
+          `  Wire.write(0xF4);`,
+          `  Wire.write(0x25);`,
+          `  Wire.endTransmission();`,
+          `  delay(15);`,
+          `  if (!bmeRead(addr, 0xF7, raw, 8)) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  int32_t adcP = ((int32_t)raw[0] << 12) | ((int32_t)raw[1] << 4) | (raw[2] >> 4);`,
+          `  int32_t adcT = ((int32_t)raw[3] << 12) | ((int32_t)raw[4] << 4) | (raw[5] >> 4);`,
+          `  int32_t adcH = ((int32_t)raw[6] << 8) | raw[7];`,
+          `  double T1 = bmeU16(lo), T2 = bmeS16(lo + 2), T3 = bmeS16(lo + 4);`,
+          `  double P1 = bmeU16(lo + 6), P2 = bmeS16(lo + 8), P3 = bmeS16(lo + 10), P4 = bmeS16(lo + 12), P5 = bmeS16(lo + 14);`,
+          `  double P6 = bmeS16(lo + 16), P7 = bmeS16(lo + 18), P8 = bmeS16(lo + 20), P9 = bmeS16(lo + 22);`,
+          `  double H1 = lo[25], H2 = bmeS16(hi), H3 = hi[2];`,
+          `  double H4 = ((int8_t)hi[3] * 16) | (hi[4] & 0x0F);`,
+          `  double H5 = ((int8_t)hi[5] * 16) | (hi[4] >> 4);`,
+          `  double H6 = (int8_t)hi[6];`,
+          `  // ${oneLine(c.climateCompensate)}`,
+          `  double v1 = (adcT / 16384.0 - T1 / 1024.0) * T2;`,
+          `  double v2 = (adcT / 131072.0 - T1 / 8192.0) * (adcT / 131072.0 - T1 / 8192.0) * T3;`,
+          `  int32_t tFine = (int32_t)(v1 + v2);`,
+          `  double celsius = (v1 + v2) / 5120.0;`,
+          `  v1 = tFine / 2.0 - 64000.0;`,
+          `  v2 = v1 * v1 * P6 / 32768.0;`,
+          `  v2 = v2 + v1 * P5 * 2.0;`,
+          `  v2 = v2 / 4.0 + P4 * 65536.0;`,
+          `  v1 = (P3 * v1 * v1 / 524288.0 + P2 * v1) / 524288.0;`,
+          `  v1 = (1.0 + v1 / 32768.0) * P1;`,
+          `  double pa = 0;`,
+          `  if (v1 != 0.0) {`,
+          `    pa = 1048576.0 - adcP;`,
+          `    pa = (pa - v2 / 4096.0) * 6250.0 / v1;`,
+          `    v1 = P9 * pa * pa / 2147483648.0;`,
+          `    v2 = pa * P8 / 32768.0;`,
+          `    pa = pa + (v1 + v2 + P7) / 16.0;`,
+          `  }`,
+          `  double h = tFine - 76800.0;`,
+          `  h = (adcH - (H4 * 64.0 + H5 / 16384.0 * h)) * (H2 / 65536.0 * (1.0 + H6 / 67108864.0 * h * (1.0 + H3 / 67108864.0 * h)));`,
+          `  h = h * (1.0 - H1 * h / 524288.0);`,
+          `  if (h > 100.0) h = 100.0;`,
+          `  if (h < 0.0) h = 0.0;`,
+          `  ${say((a, b, cc) => t.climate(n, a, b, cc), "String(celsius, 1)", "String(h, 1)", "String(pa / 100.0, 1)")}`,
           `}`,
           "",
         );

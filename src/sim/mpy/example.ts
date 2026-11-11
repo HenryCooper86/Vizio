@@ -41,6 +41,10 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     imports.add("imu_accel");
     reads.push(`print("accel", imu_accel(i2c))`);
   }
+  if (hasI2c && wired(board, "bme280").length) {
+    imports.add("climate");
+    reads.push(`print("climate", climate(i2c))`);
+  }
   if (hasI2c && wired(board, "ssd1306-oled-i2c").length) {
     imports.add("oled_text");
     before.push(`# ${m.oled}`, `oled_text(i2c, "Hello", "from Vizio")`, "");

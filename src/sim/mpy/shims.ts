@@ -377,6 +377,49 @@ def imu_gyro(i2c):
     return _imu_read(i2c, 0x43, 131, 2)
 
 
+def climate(i2c):
+    # BME280 at 0x77 (0x76 with SDO on GND): read the trimming words, take one forced measurement, then compensate
+    addr = 0x77 if 0x77 in i2c.scan() else 0x76
+    lo = i2c.readfrom_mem(addr, 0x88, 26)
+    hi = i2c.readfrom_mem(addr, 0xE1, 7)
+    i2c.writeto_mem(addr, 0xF2, b"\\x01")  # humidity x1
+    i2c.writeto_mem(addr, 0xF4, b"\\x25")  # temperature x1, pressure x1, forced mode
+    time.sleep_ms(15)
+    raw = i2c.readfrom_mem(addr, 0xF7, 8)
+    T1, T2, T3, P1, P2, P3, P4, P5, P6, P7, P8, P9 = struct.unpack('<HhhHhhhhhhhh', lo[:24])
+    H1 = lo[25]
+    H2 = struct.unpack('<h', hi[0:2])[0]
+    H3 = hi[2]
+    H4 = (struct.unpack('b', hi[3:4])[0] << 4) | (hi[4] & 0x0F)
+    H5 = (struct.unpack('b', hi[5:6])[0] << 4) | (hi[4] >> 4)
+    H6 = struct.unpack('b', hi[6:7])[0]
+    adc_p = (raw[0] << 12) | (raw[1] << 4) | (raw[2] >> 4)
+    adc_t = (raw[3] << 12) | (raw[4] << 4) | (raw[5] >> 4)
+    adc_h = (raw[6] << 8) | raw[7]
+    # the data sheet's double precision formulas (section 8.1)
+    v1 = (adc_t / 16384 - T1 / 1024) * T2
+    v2 = (adc_t / 131072 - T1 / 8192) * (adc_t / 131072 - T1 / 8192) * T3
+    t_fine = int(v1 + v2)
+    celsius = (v1 + v2) / 5120
+    v1 = t_fine / 2 - 64000
+    v2 = v1 * v1 * P6 / 32768
+    v2 = v2 + v1 * P5 * 2
+    v2 = v2 / 4 + P4 * 65536
+    v1 = (P3 * v1 * v1 / 524288 + P2 * v1) / 524288
+    v1 = (1 + v1 / 32768) * P1
+    pa = 0
+    if v1:
+        pa = (1048576 - adc_p - v2 / 4096) * 6250 / v1
+        v1 = P9 * pa * pa / 2147483648
+        v2 = pa * P8 / 32768
+        pa = pa + (v1 + v2 + P7) / 16
+    h = t_fine - 76800
+    h = (adc_h - (H4 * 64 + H5 / 16384 * h)) * (H2 / 65536 * (1 + H6 / 67108864 * h * (1 + H3 / 67108864 * h)))
+    h = h * (1 - H1 * h / 524288)
+    h = max(0.0, min(100.0, h))
+    return (round(celsius, 1), round(h, 1), round(pa / 100, 1))
+
+
 def lidar_points(uart_rx_gp, n=12):
     # LD19: [angle in degrees, distance in mm] for the next n points it sends
     if _sim is not None:
