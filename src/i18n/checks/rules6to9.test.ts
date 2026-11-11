@@ -151,6 +151,7 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   noCap: [{ args: [P(ADAPTER, "TX"), P(ESP, "RX (GPIO3)"), "uart-tx"], absent: ["uart-tx"] }],
   notI2c: [[P("MPU-6050 gyro and accelerometer", "SDA"), P(UNO, "D2")]],
   i2cWhy: [["MPU-6050 gyro and accelerometer"]],
+  spiWhy: [["NRF24L01 radio module"]],
   pwmWhy: [["SG90 micro servo", L("Signal"), "D4"]],
   needsWhy: [{ args: [ADAPTER, "uart-tx", "TX", "RX (GPIO3)"], absent: ["uart-tx"] }],
   serialWhy: [[LD19, "Tx", L("GPIO17 (pin 11)")]],

@@ -39,6 +39,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // SSD1306 OLED: a small board that is nearly all screen, four header pins on top.
   "part-oled": [rect(3, 6, 18, 14, 2), rect(6, 10, 12, 7, 0.5), p("M8 6V3.5M10.7 6V3.5M13.3 6V3.5M16 6V3.5")],
   // Relay module: the relay's block on its board, screw terminals at one end.
+  // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.
+  "part-radio": [rect(4, 3, 16, 18, 2), p("M7 11V6h2.5v3H12V6h2.5v3H17V6"), p("M9 15h.01M12 15h.01M15 15h.01M9 18h.01M12 18h.01M15 18h.01")],
   "part-relay": [rect(2, 5, 20, 14, 2), rect(5, 8, 8, 8, 0.5), p("M17.5 9.5h.01M17.5 14.5h.01")],
   // MPU-6050: the three axes it measures.
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],

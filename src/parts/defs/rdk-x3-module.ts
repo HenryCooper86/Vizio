@@ -28,6 +28,7 @@ const PIN_DOC = `${DOCS}/03_Basic_Application/01_40pin_user_sample/40pin_define.
 const PWM_DOC = `${DOCS}/03_Basic_Application/01_40pin_user_sample/pwm.md`;
 const I2C_DOC = `${DOCS}/03_Basic_Application/01_40pin_user_sample/i2c.md`;
 const UART_DOC = `${DOCS}/03_Basic_Application/01_40pin_user_sample/uart.md`;
+const SPI_DOC = `${DOCS}/03_Basic_Application/01_40pin_user_sample/spi.md`;
 const PINCTRL_DOC = `${DOCS}/07_Advanced_development/02_linux_development/driver_development/driver_pinctrl_dev.md`;
 // The "X3 CM 40Pin Pinout Diagram" on the interface page (the 40-pin page's
 // RDK X3 Module block shows the same image under another name): pin names
@@ -200,6 +201,19 @@ function caps(n: number): Capability[] {
   // pin numbers 8 and 10" (UART page, RDK X3 series).
   if (n === 8) c.push("uart-tx");
   if (n === 10) c.push("uart-rx");
+  // "The RDK X3 exposes the SPI2 bus of the Sunrise X3M chip on physical pins
+  // 19, 21, 23, 24 of the 40-pin header" (SPI page, RDK X3 series); the "X3
+  // CM 40Pin Pinout Diagram" prints it SPI1 and names each line: pin 19
+  // "SPI1_MOSI … SPI1 MOSI Signal", pin 21 "SPI1_MISO … SPI1 MISO Signal",
+  // pin 23 "SPI1_SCLK … SPI1 CLK Signal"; pin 24 is its chip select, an
+  // ordinary output here. It is on as shipped: "The 40PIN pins will have
+  // dedicated functions such as UART, SPI, I2C, and I2S enabled by default"
+  // (40-pin page). The diagram's "Another Function" columns also list SPI2
+  // on pins 11, 13, 27 and 28; it isn't on by default, so it is left out, as
+  // I2C3 is (rulings R150).
+  if (n === 19) c.push("spi-mosi");
+  if (n === 21) c.push("spi-miso");
+  if (n === 23) c.push("spi-sck");
   return c;
 }
 
@@ -360,6 +374,7 @@ export const rdkX3Module: PartDef = {
     PWM_DOC,
     I2C_DOC,
     UART_DOC,
+    SPI_DOC,
     PINCTRL_DOC,
     PINOUT,
     CARRIER_BRIEF,

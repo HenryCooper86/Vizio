@@ -589,3 +589,57 @@ describe("chinese", () => {
     }
   });
 });
+
+// SPI (rulings R150): the radio's SPI lines are a bus, set up by the
+// board's SPI library, so they get no mode; CE and CSN are plain outputs.
+describe("SPI", () => {
+  const WIRING: Record<string, string[]> = {
+    "arduino-uno-r3": ["gnd1", "3v3", "d9", "d8", "d13", "d11", "d12"],
+    "esp32-devkitc": ["gnd1", "3v3", "gpio4", "gpio5", "gpio18", "gpio23", "gpio19"],
+    "raspberry-pi-5": ["pin6", "pin1", "pin22", "pin24", "pin23", "pin19", "pin21"],
+    "pi-pico-2": ["pin23", "pin36", "pin20", "pin22", "pin24", "pin25", "pin21"],
+    "rdk-x5": ["pin6", "pin1", "pin22", "pin24", "pin23", "pin19", "pin21"],
+  };
+  const radioCode = (board: string, lang: Lang = "en") => {
+    const b = builder();
+    const bo = b.add(board);
+    const r = b.add("nrf24l01");
+    ["gnd", "vcc", "ce", "csn", "sck", "mosi", "miso"].forEach((id, i) => b.wire([r, id], [bo, WIRING[board][i]]));
+    expect(runChecks(b.design)).toEqual([]);
+    return pinSetup(b.design, bo, lang)!.code;
+  };
+
+  it("Uno: SPI.begin's fixed pins; CE and CSN outputs, the SPI lines no mode", () => {
+    const code = radioCode("arduino-uno-r3");
+    expect(code).toContain("const int NRF24L01_MOSI = 11;");
+    expect(code).toContain("// SPI: SPI.begin() uses D11 (MOSI), D12 (MISO) and D13 (SCK); chip select can be any pin set as an output\n");
+    expect(code).toContain("pinMode(NRF24L01_CE, OUTPUT);");
+    expect(code).toContain("pinMode(NRF24L01_CSN, OUTPUT);");
+    for (const n of ["SCK", "MOSI", "MISO"]) expect(code).not.toContain(`pinMode(NRF24L01_${n}`);
+  });
+  it("ESP32: SPI.begin names the wired pins, SCK, MISO, MOSI", () => {
+    expect(radioCode("esp32-devkitc")).toContain("// SPI: SPI.begin(NRF24L01_SCK, NRF24L01_MISO, NRF24L01_MOSI);\n");
+  });
+  it("Pi 5: SPI0 must be turned on", () => {
+    expect(radioCode("raspberry-pi-5")).toContain("# SPI: SPI0 is off by default: turn on SPI in raspi-config");
+  });
+  it("Pico 2: machine.SPI with the wired pins", () => {
+    expect(radioCode("pi-pico-2")).toContain(
+      "# SPI: machine.SPI(bus, sck=Pin(NRF24L01_SCK), mosi=Pin(NRF24L01_MOSI), miso=Pin(NRF24L01_MISO)):",
+    );
+  });
+  it("RDK X5: the spidev device", () => {
+    expect(radioCode("rdk-x5")).toContain("# SPI: run `ls /dev/spidev*` to find the device");
+  });
+  it("has no stray English in the Chinese SPI comments", () => {
+    for (const board of Object.keys(WIRING)) {
+      const line = radioCode(board, "zh")
+        .split("\n")
+        .filter((l) => /^(\/\/|#) SPI/.test(l))
+        .join("\n")
+        .replace(/\b[A-Z0-9]+(?:_[A-Z0-9]+)+\b/g, " ");
+      expect(line, board).not.toBe("");
+      expect(strayEnglish(line, [...CODE_WORDS, "Pico", "spidev", "MOSI", "MISO", "SCK", "sck", "mosi", "miso"]), board).toEqual([]);
+    }
+  });
+});

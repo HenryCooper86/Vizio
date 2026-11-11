@@ -104,6 +104,20 @@ const ADC = new Set([26, 27, 28]);
 // Every GPIO can be a PWM pin: the pinout marks each one "GPIO, PIO, and PWM".
 // The pinout marks the defaults: "UART0 TX" on GP0 and "UART0 RX" on GP1 as
 // "UART (default)", "I2C0 SDA" on GP4 and "I2C0 SCL" on GP5 as "I2C (default)".
+//
+// SPI the same way (rulings R150): the pinout marks "SPI0 RX" on GP16, "SPI0
+// CSn" on GP17, "SPI0 SCK" on GP18 and "SPI0 TX" on GP19 as "SPI (default)".
+// TX is the board's MOSI and RX its MISO: "TX Serial data output … This is
+// always a data output, independent of the bus role", "RX Serial data input
+// … always a data input", and SCK "These pins are inputs in slave mode, and
+// outputs in master mode" (RP2350 datasheet §12.3); the chip's function
+// table agrees: "16 … SPI0 RX", "18 … SPI0 SCK", "19 … SPI0 TX" (RP2350
+// §1.2.3, Table 3). Both controllers can be on several other pin
+// sets (GP0–7 for SPI0, GP8–15 for SPI1 and more), but a capability is per
+// line, not per controller: marking them all would let SPI0's MOSI pass
+// beside SPI1's SCK. So, as for I²C, only the default set is marked, and a
+// part's SPI line on another SPI-capable pin is warned about even though a
+// program could use it there. CSn is an ordinary output, as on every board.
 function caps(n: number): Capability[] {
   const c: Capability[] = ["out", "pwm"];
   if (ADC.has(n)) c.push("analog");
@@ -111,6 +125,9 @@ function caps(n: number): Capability[] {
   if (n === 5) c.push("i2c-scl");
   if (n === 0) c.push("uart-tx");
   if (n === 1) c.push("uart-rx");
+  if (n === 19) c.push("spi-mosi");
+  if (n === 16) c.push("spi-miso");
+  if (n === 18) c.push("spi-sck");
   return c;
 }
 

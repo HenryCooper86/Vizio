@@ -151,6 +151,20 @@ const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
 // (GPIO43) still warns.
 const UART0 = new Set([43, 44]);
 
+// SPI is routed the same way, and decided the same way as serial (rulings
+// R150): "Signals of UART0, UART1, SPI0/1, and SPI2 interfaces can be mapped
+// to any GPIO pins through the GPIO Matrix, regardless of whether they are
+// directly routed to fixed pins via IO MUX" (datasheet v2.2, pin overview
+// note 2), and the TRM's matrix has "FSPICLK_in … FSPICLK_out_mux", "FSPIQ_in
+// … FSPIQ_out", "FSPID_in … FSPID_out" (Table 6.11-1). The fixed pins are the
+// Arduino core's defaults, "MOSI = 11; MISO = 13; SCK = 12" (pins_arduino.h),
+// which are SPI2's own IO MUX pins: "GPIO11 … FSPID", "GPIO12 … FSPICLK",
+// "GPIO13 … FSPIQ" (datasheet Table 2-4, IO MUX Functions), with "FSPID
+// Master out, slave in", "FSPIQ Master in, slave out", "FSPICLK Clock"
+// (Table 2-3). Every header GPIO can output, so all take all three; GPIO43
+// and GPIO44 (UART0) get no routable SPI either.
+const SPI_ROUTED: Capability[] = ["spi-mosi", "spi-miso", "spi-sck"];
+
 // Every GPIO can be a PWM pin: the pin layout marks each one "PWM Capable
 // Pin". I²C and UART can be routed to any GPIO too, but sketches using the
 // Arduino core's defaults ("TX = 43; RX = 44; SDA = 8; SCL = 9") need these
@@ -169,6 +183,9 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
   if (n === 9) caps.push("i2c-scl");
   if (n === 43) caps.push("uart-tx");
   if (n === 44) caps.push("uart-rx");
+  if (n === 11) caps.push("spi-mosi");
+  if (n === 13) caps.push("spi-miso");
+  if (n === 12) caps.push("spi-sck");
   return {
     id,
     label,
@@ -176,7 +193,7 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     group: "gpio",
     side,
     caps,
-    ...(UART0.has(n) ? {} : { routable: SERIAL }),
+    ...(UART0.has(n) ? {} : { routable: [...SERIAL, ...SPI_ROUTED] }),
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,

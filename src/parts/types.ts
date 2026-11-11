@@ -6,8 +6,19 @@ import type { PortType } from "./ports";
 /** A number taken from a document. `source` must be one of the part's `sources`. */
 export type Figure = { value: number; source: string; estimate?: boolean };
 
+// SPI: the board drives MOSI and SCK and reads MISO. A part's chip select is
+// an ordinary output, so it needs only "out" (rulings R150).
 export type Capability =
-  "out" | "pwm" | "analog" | "i2c-sda" | "i2c-scl" | "uart-tx" | "uart-rx";
+  | "out"
+  | "pwm"
+  | "analog"
+  | "i2c-sda"
+  | "i2c-scl"
+  | "uart-tx"
+  | "uart-rx"
+  | "spi-mosi"
+  | "spi-miso"
+  | "spi-sck";
 
 export type PinKind =
   | "ground"

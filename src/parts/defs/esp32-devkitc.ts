@@ -140,6 +140,24 @@ const LABELS: Record<number, string> = {
 // list them last (src/checks/rules/shared.ts).
 const SERIAL: Capability[] = ["uart-tx", "uart-rx"];
 const SERIAL_IN: Capability[] = ["uart-rx"];
+
+// SPI is routed the same way, and decided the same way as serial (rulings
+// R150). The datasheet's peripheral pin table gives "General Purpose SPI …
+// HSPIQ_in/_out, HSPID_in/_out, HSPICLK_in/_out … VSPIQ_in/_out, VSPID_in/_out,
+// VSPICLK_in/_out … Any GPIO Pins" (datasheet v5.3, §4.10, Table 4-6), and the
+// TRM's matrix has "VSPICLK_in … VSPICLK_out_mux", "VSPIQ_in … VSPIQ_out",
+// "VSPID_in … VSPID_out" (Table 6.9-1). The board drives MOSI (SPID) and SCK
+// (SPICLK), so those go to the output-capable GPIOs; it reads MISO (SPIQ), so
+// that goes to every header GPIO, GPIO34–39 included. The fixed pins are the
+// Arduino core's defaults, "MOSI = 23; MISO = 19; SCK = 18" (pins_arduino.h),
+// which are VSPI's own IO MUX pins: "GPIO18 … VSPICLK", "GPIO19 … VSPIQ",
+// "GPIO23 … VSPID" (TRM, IO MUX table; datasheet: "For VSPI, the pins are
+// multiplexed with GPIO5, GPIO18 ~ GPIO19, GPIO21 ~ GPIO23 via the IO MUX").
+// Through the matrix "Input signals will be delayed by two clkapb clock
+// cycles" (TRM §20.4.2), which only limits the top speed. GPIO1 and GPIO3
+// (UART0, below) get no routable SPI either.
+const SPI_ROUTED: Capability[] = ["spi-mosi", "spi-miso", "spi-sck"];
+const SPI_ROUTED_IN: Capability[] = ["spi-miso"];
 // GPIO1 and GPIO3 are UART0, wired to the board's USB-UART bridge
 // (schematic: "TXD0" → R17 "0R" → the "CP2102N-A01-GQFN28"'s "RXD", and
 // "RXD0" → R18 "0R" → its "TXD"). The bridge drives GPIO3 and listens on
@@ -164,6 +182,9 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
   if (n === 22) caps.push("i2c-scl");
   if (n === 1) caps.push("uart-tx");
   if (n === 3) caps.push("uart-rx");
+  if (n === 23) caps.push("spi-mosi");
+  if (n === 19) caps.push("spi-miso");
+  if (n === 18) caps.push("spi-sck");
   return {
     id: `gpio${n}`,
     label: LABELS[n] ?? `IO${n}`,
@@ -173,7 +194,11 @@ function gpio(n: number, side: PinDef["side"]): PinDef {
     caps,
     ...(UART0.has(n)
       ? {}
-      : { routable: INPUT_ONLY.has(n) ? SERIAL_IN : SERIAL }),
+      : {
+          routable: INPUT_ONLY.has(n)
+            ? [...SERIAL_IN, ...SPI_ROUTED_IN]
+            : [...SERIAL, ...SPI_ROUTED],
+        }),
     logic: LOGIC,
     tolerant5V: false,
     maxCurrentMa: IO_MAX,

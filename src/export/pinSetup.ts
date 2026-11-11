@@ -67,11 +67,15 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   const c = language === "arduino" ? "//" : "#";
 
   const partName = (id: string) => d.parts.find((p) => p.id === id)?.name ?? "";
-  const pinLabel = (partId: string, pinId: string): string => {
+  const pinDef = (partId: string, pinId: string) => {
     const part = d.parts.find((p) => p.id === partId);
     const def = part && getPart(part.type);
-    if (!part || !def) return pinId;
-    const pin = resolvePins(def, { ...defaultSettings(def), ...part.settings }).find((x) => x.id === pinId);
+    return part && def
+      ? resolvePins(def, { ...defaultSettings(def), ...part.settings }).find((x) => x.id === pinId)
+      : undefined;
+  };
+  const pinLabel = (partId: string, pinId: string): string => {
+    const pin = pinDef(partId, pinId);
     return pin ? pinLabelText(lang, pin.label) : pinId;
   };
   const connectsText = (r: { part: string; pin: string }) =>
@@ -192,6 +196,21 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     else busLines.push(t.i2cController(sdaLine.controller));
   }
   if (names("uart").length) busLines.push(t.uart(busKind));
+  if (names("spi").length) {
+    // The wired SPI constants by line, for the ESP32's SPI.begin and the
+    // Pico's machine.SPI; null when a line isn't wired once.
+    const line = (cap: "spi-mosi" | "spi-miso" | "spi-sck"): string | null => {
+      const on = ofBus("spi").filter((p) =>
+        p.partners.some((r) => pinDef(r.part, r.pin)?.needs?.includes(cap)),
+      );
+      return on.length === 1 ? on[0].name : null;
+    };
+    busLines.push(
+      placed.type === "raspberry-pi-5"
+        ? t.spiPi
+        : t.spi(busKind, { sck: line("spi-sck"), mosi: line("spi-mosi"), miso: line("spi-miso") }),
+    );
+  }
 
   // Assemble.
   if (language === "micropython") out.push(`from machine import ${[...new Set(["Pin", ...imports])].sort().join(", ")}`, "");

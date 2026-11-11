@@ -1,5 +1,6 @@
 // Rule 8: a part's input on a board pin that lacks what the input needs: PWM
-// for a servo, the board's fixed I²C pins, or any output at all (ESP32
+// for a servo, the board's fixed I²C pins, an SPI line (MOSI, SCK; the fix
+// names the board's pins for it, R150), or any output at all (ESP32
 // GPIO34–39 are input-only). Likewise a part's output on a board pin that
 // lacks what it needs: a serial TX (the LD19's Tx) needs the board's serial
 // RX. A pin has what's in its `caps` plus what the chip can route to it
@@ -51,6 +52,10 @@ import {
 const msgs = (ctx: RuleContext) => pick(pinCapabilityMessages, ctx.lang);
 
 const isI2c = (c: Capability) => c === "i2c-sda" || c === "i2c-scl";
+// SPI lines (MOSI, MISO, SCK): a board pin without the line gets the SPI
+// "why"; the fix names the board's pins for that line (freePins, rulings R150).
+const isSpi = (c: Capability) =>
+  c === "spi-mosi" || c === "spi-miso" || c === "spi-sck";
 
 /** What a board pin can do: its fixed capabilities and what the chip can route to it. */
 const offers = (def: PinDef): Capability[] => [
@@ -270,7 +275,9 @@ function outputNeeds(
     why:
       missing === "uart-rx"
         ? m.serialWhy(part, pinLabel(ctx, output.def.label), label)
-        : m.needsWhy(part, missing, pinLabel(ctx, output.def.label), label),
+        : isSpi(missing)
+          ? m.spiWhy(part)
+          : m.needsWhy(part, missing, pinLabel(ctx, output.def.label), label),
     fix: movePins(ctx, io.ref.part, needed, { kind: "cap", cap: missing }),
     parts: partsOf([output, io]),
     wires,
@@ -612,6 +619,9 @@ export const pinCapability: Rule = (ctx) => {
         if (isI2c(special)) {
           what = m.notI2c(inName, ioName);
           why = m.i2cWhy(part);
+        } else if (isSpi(special)) {
+          what = m.notCapPin(inName, ioName, special);
+          why = m.spiWhy(part);
         } else if (special === "pwm") {
           what = m.notCapPin(inName, ioName, "pwm");
           why = m.pwmWhy(part, pinLabel(ctx, input.def.label), label);

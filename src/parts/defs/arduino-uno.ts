@@ -134,11 +134,21 @@ export const NO_PULL_DOWN = { noInternalPullDown: true } as const;
 // Absolute Maximum Ratings), so 5.5 V at a 5 V VCC.
 export const MAX_SIGNAL_VOLTS: Figure = { value: 5.5, source: ATMEGA328P };
 
+// Hardware SPI, the ATmega328P's fixed pins: "D13 PB5 … SCK", "D12 PB4 …
+// CIPO", "~D11 PB3 … COPI", and "CIPO/COPI have previously been referred to
+// as MISO/MOSI" (official pinout, the SPI column). The datasheet's JDIGITAL
+// table agrees: "MOSI … SPI1 Main Out Secondary In", "MISO … SPI Main In
+// Secondary Out", "SCK … SPI serial clock output" (§5.2). D10 is printed "SS",
+// "SPI Chip Select", but a part's chip select is an ordinary output on any
+// pin, so D10 carries no SPI capability (rulings R150).
 function digital(n: number): PinDef {
   const caps: Capability[] = ["out"];
   if (PWM.has(n)) caps.push("pwm");
   if (n === 0) caps.push("uart-rx");
   if (n === 1) caps.push("uart-tx");
+  if (n === 11) caps.push("spi-mosi");
+  if (n === 12) caps.push("spi-miso");
+  if (n === 13) caps.push("spi-sck");
   return {
     id: `d${n}`,
     label: `D${n}`,

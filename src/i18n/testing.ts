@@ -12,7 +12,7 @@ import { pinLabelText } from "./partText";
 
 // Short standard tokens that may stand alone (anything under 3 letters is never flagged).
 const FIXED = new Set([
-  "mAh", "kHz", "MHz", "hPa",
+  "mAh", "kHz", "MHz", "GHz", "hPa",
   "USB", "CSV", "PNG", "SVG", "JSON", "GND", "Vizio", "PWM", "I2C", "SPI", "UART",
   "GPIO", "MIPI", "CSI", "GMSL", "PoE", "RDK", "LiPo", "NiMH",
 ]);
@@ -74,7 +74,7 @@ export const PART_TEXT_NAMES = [
   "ST-3215-C018", "IMX708", "IMX219", "GC4663", "SC230AI", "GS130W", "RDK X5 Camera Module",
   "Yahboom RDK MIPI HD Camera Module", "X3 Pi CSI Adapter", "BOB-12009", "BSS138", "MOSFET", "LM393",
   "LM2596S", "MAX96712", "ES1XC1Y", "Seeed Mini-Fakra 4-in-1 Cable", "STS3215", "TB6612FNG", "TCRT5000",
-  "MPU-6050", "Bosch", "BME280", "Vin", "NXP", "PCA9685", "PWM/servo", "DRV8833", "N20", "SLP", "VL53L0X", "HC-SR501", "DHT22", "AM2302", "NEO-6M", "u-blox", "GPS", "KY-023", "KY-040", "TxD", "RxD", "VRx", "VRy", "SHDN", "GPIO", "WS2812B", "NeoPixel", "RGB", "DIN", "KY-006", "LEDs", "LED", "tone()", "Python",
+  "MPU-6050", "Bosch", "BME280", "Vin", "NXP", "PCA9685", "PWM/servo", "DRV8833", "N20", "SLP", "VL53L0X", "HC-SR501", "DHT22", "AM2302", "NEO-6M", "u-blox", "GPS", "KY-023", "KY-040", "TxD", "RxD", "VRx", "VRy", "SHDN", "GPIO", "WS2812B", "NeoPixel", "RGB", "DIN", "KY-006", "LEDs", "LED", "tone()", "Python", "nRF24L01+",
   // the example projects' blurbs name boards and parts as printed
   "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
   "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",

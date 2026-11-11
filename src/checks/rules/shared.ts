@@ -422,6 +422,10 @@ const LAST: Record<string, Set<string>> = {
 };
 
 const UART: Capability[] = ["uart-tx", "uart-rx"];
+// SPI lines, routed like serial on the ESP32s (rulings R150). They are not
+// counted as a pin's extra capabilities, so a plain suggestion ("a PWM pin")
+// lists the same pins it did before boards had SPI marked.
+const SPI: Capability[] = ["spi-mosi", "spi-miso", "spi-sck"];
 
 /**
  * A board's unwired io pins that have every capability in `caps`, best first:
@@ -429,10 +433,11 @@ const UART: Capability[] = ["uart-tx", "uart-rx"];
  * capabilities (so dedicated pins stay free),
  * at most `limit`, listed in label order. `more` says whether others were left out.
  *
- * Only a pin's fixed `caps` count, except for serial: when `caps` asks for a
- * UART capability, pins the chip can route it to (`routable`, the ESP32's
- * GPIO matrix) fit too. They rank after the pins that have it fixed, and are
- * listed after them, so the board's default serial pins come first.
+ * Only a pin's fixed `caps` count, except for serial and SPI: when `caps`
+ * asks for a UART or SPI capability, pins the chip can route it to
+ * (`routable`, the ESP32's GPIO matrix) fit too. They rank after the pins
+ * that have it fixed, and are listed after them, so the board's default
+ * serial or SPI pins come first.
  */
 export function freePins(
   ctx: RuleContext,
@@ -442,7 +447,7 @@ export function freePins(
 ): { labels: string[]; more: boolean } {
   const wired = new Set<string>();
   for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
-  const serial = caps.some((c) => UART.includes(c));
+  const serial = caps.some((c) => UART.includes(c) || SPI.includes(c));
   const fixed = (pin: PinDef) => caps.every((c) => pin.caps?.includes(c));
   const has = (pin: PinDef, c: Capability) =>
     Boolean(pin.caps?.includes(c) || (serial && pin.routable?.includes(c)));
@@ -455,11 +460,12 @@ export function freePins(
   );
   const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
   const last = (pin: PinDef) => Number(LAST[type]?.has(pin.id) ?? false);
-  // 0 for every pin unless serial was asked for, so other suggestions are
-  // unchanged.
+  // 0 for every pin unless serial or SPI was asked for, so other suggestions
+  // are unchanged.
   const routed = (pin: PinDef) => Number(!fixed(pin));
   const extra = (pin: PinDef) =>
-    (pin.caps ?? []).filter((c) => !caps.includes(c)).length;
+    (pin.caps ?? []).filter((c) => !caps.includes(c) && !SPI.includes(c))
+      .length;
   const best = [...fits]
     .sort(
       (a, b) =>

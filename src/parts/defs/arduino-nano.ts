@@ -94,11 +94,18 @@ const VIN_MAX: Figure = { value: 12, source: PINOUT };
 // "~D3", "~D5", "~D6", "~D9", "~D10", "~D11" (official pinout).
 const PWM = new Set([3, 5, 6, 9, 10, 11]);
 
+// Hardware SPI on the ATmega328P's fixed pins: "D13 … PB5 … SCK", "D12 …
+// PB4 … CIPO" and "~D11 … PB3 … COPI", with the note "CIPO/COPI have
+// previously been referred to as MISO/MOSI" (official pinout). Chip select is
+// an ordinary output on any pin (rulings R150).
 function digital(n: number, side: PinDef["side"]): PinDef {
   const caps: Capability[] = ["out"];
   if (PWM.has(n)) caps.push("pwm");
   if (n === 0) caps.push("uart-rx");
   if (n === 1) caps.push("uart-tx");
+  if (n === 11) caps.push("spi-mosi");
+  if (n === 12) caps.push("spi-miso");
+  if (n === 13) caps.push("spi-sck");
   return {
     id: `d${n}`,
     label: n === 0 ? "D0/RX" : n === 1 ? "D1/TX" : `D${n}`,

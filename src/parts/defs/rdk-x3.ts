@@ -160,11 +160,20 @@ function caps(n: number): Capability[] {
   if (n === 3) c.push("i2c-sda");
   if (n === 5) c.push("i2c-scl");
   // "RDK X3 enables UART3 by default on the 40-pin connector, with physical
-  // pin numbers 8 and 10" (UART page, X3 scope). The SPI bus is on "physical
-  // pins 19, 21, 23, 24" (SPI page); SPI isn't a capability, so it shows only
-  // in the labels.
+  // pin numbers 8 and 10" (UART page, X3 scope).
   if (n === 8) c.push("uart-tx");
   if (n === 10) c.push("uart-rx");
+  // "The RDK X3 exposes the SPI2 bus of the Sunrise X3M chip on physical pins
+  // 19, 21, 23, 24 of the 40-pin header, supporting one chip select" (SPI
+  // page, X3 scope); the pinout prints it SPI1 and names each line: pin 19
+  // "SPI1_MOSI … SPI1 MOSI Signal", pin 21 "SPI1_MISO … SPI1 MISO Signal",
+  // pin 23 "SPI1_SCLK … SPI1 CLK Signal"; pin 24 is its chip select, an
+  // ordinary output here. It is on as shipped: "The 40PIN pins will have
+  // dedicated functions such as UART, SPI, I2C, and I2S enabled by default"
+  // (40-pin page) (rulings R150).
+  if (n === 19) c.push("spi-mosi");
+  if (n === 21) c.push("spi-miso");
+  if (n === 23) c.push("spi-sck");
   return c;
 }
 

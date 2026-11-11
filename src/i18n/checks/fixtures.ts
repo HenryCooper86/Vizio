@@ -1233,6 +1233,26 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a radio's MOSI on a pin that isn't SPI MOSI",
+    rule: "pin-capability",
+    says: "SPI only works on the board's SPI pins",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const radio = b.add("nrf24l01");
+      b.wire([radio, "mosi"], [uno, "d7"]);
+    }),
+  },
+  {
+    name: "a radio's MISO on a pin that isn't SPI MISO",
+    rule: "pin-capability",
+    says: "Move the wire to an SPI MISO pin: D12.",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const radio = b.add("nrf24l01");
+      b.wire([radio, "miso"], [uno, "d7"]);
+    }),
+  },
+  {
     name: "a servo on a pin without PWM",
     rule: "pin-capability",
     says: "which isn't a PWM pin",

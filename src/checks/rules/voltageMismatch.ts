@@ -56,6 +56,26 @@ function levelEstimate(
   return Boolean(net && ctx.power.netVolts.get(net.id)?.estimate);
 }
 
+/**
+ * A pin whose level follows a supply pin of its own part that is fed above
+ * that pin's maximum (an NRF24L01's VCC on 5 V): rule 3 reports the supply,
+ * and the level that pin would have is no working level, so this rule leaves
+ * it out as a source and as a victim (one mistake, one warning; R150).
+ */
+function overSupplied(
+  ctx: RuleContext,
+  netOfPin: Map<string, Net>,
+  np: NetPin,
+): boolean {
+  const logic = np.def.logic;
+  if (!logic || !("followsPin" in logic)) return false;
+  const key = pinKey({ part: np.ref.part, pin: logic.followsPin });
+  const net = netOfPin.get(key);
+  const max = net?.pins.find((p) => pinKey(p.ref) === key)?.def.maxInVolts;
+  const nv = net && ctx.power.netVolts.get(net.id);
+  return Boolean(nv && max && nv.maxVolts > max.value);
+}
+
 /** The level a signal pin drives above `above`, and whether that figure is an estimate. */
 function signalLevel(
   ctx: RuleContext,
@@ -65,6 +85,7 @@ function signalLevel(
 ): Source | undefined {
   const v = ctx.power.levels.get(pinKey(np.ref));
   if (v === undefined || v <= above || !np.def.logic) return undefined;
+  if (overSupplied(ctx, netOfPin, np)) return undefined;
   return { pin: np, volts: v, estimate: levelEstimate(ctx, netOfPin, np) };
 }
 
@@ -418,6 +439,7 @@ function lowVictims(
   for (const p of net.pins) {
     const mh = p.def.minHigh;
     if (!mh || p === src.pin) continue;
+    if (overSupplied(ctx, netOfPin, p)) continue;
     // An input whose own level isn't known stays quiet: unfinished and the
     // power rules cover its supply.
     const level = ctx.power.levels.get(pinKey(p.ref));

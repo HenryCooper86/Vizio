@@ -36,6 +36,9 @@ const CAMERA_INTRO =
   "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/accessories/camera/intro.adoc";
 const SETUP =
   "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/getting-started/setting-up.adoc";
+// The SPI page: the buses, their header pins and how to turn them on.
+const SPI_DOC =
+  "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/spi-bus-on-raspberry-pi.adoc";
 
 // "Raspberry Pi GPIO pins operate at 3.3 V and aren't 5 V tolerant" (GPIO doc).
 const LOGIC: Figure = { value: 3.3, source: GPIO_DOC };
@@ -149,6 +152,23 @@ function caps(n: number): Capability[] {
   if (n === 3) c.push("i2c-scl"); // "GP3 … Serial Clock Line (SCL)"
   if (n === 14) c.push("uart-tx"); // "GP14 … Transmit Data (TXD)"
   if (n === 15) c.push("uart-rx"); // "GP15 … Receive Data (RXD)"
+  // SPI0 (rulings R150). The GPIO doc's pin table: pin 19 "GP10 … MOSI; sends
+  // data from your Raspberry Pi to a SPI device", pin 21 "GP9 … MISO;
+  // receives data from a SPI device", pin 23 "GP11 … Serial clock (SCLK);
+  // provides a clock signal for SPI". The SPI page's SPI0 table says the same
+  // ("MOSI | 19 | GPIO10 | SPI0_MOSI", "MISO | 21 | GPIO09 | SPI0_MISO", "SCLK
+  // | 23 | GPIO11 | SPI0_SCLK"), and on the Pi 5 "SPI functionality is
+  // provided by the RP1 I/O controller" (RP1's table: "9 SPI0_SIO[1]", "10
+  // SPI0_SIO[0]", "11 SPI0_SCLK"). It must be turned on: "SPI0 is disabled by
+  // default. To enable it, use raspi-config, or ensure the line
+  // `dtparam=spi=on` is not commented out" (SPI page). Its chip selects (CE0
+  // GPIO8, CE1 GPIO7) are ordinary outputs here, as on every board. SPI1
+  // (GPIO20/19/21) needs its own overlay ("To enable SPI1 … dtoverlay=spi1-1cs")
+  // and is left out: a bus is marked per line, so marking both would let
+  // SPI0's MOSI pass beside SPI1's SCK.
+  if (n === 10) c.push("spi-mosi");
+  if (n === 9) c.push("spi-miso");
+  if (n === 11) c.push("spi-sck");
   return c;
 }
 
@@ -269,6 +289,7 @@ export const raspberryPi5: PartDef = {
     CAMERA_PINOUT,
     CAMERA_INTRO,
     SETUP,
+    SPI_DOC,
   ],
   settings: [
     {

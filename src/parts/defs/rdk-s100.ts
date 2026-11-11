@@ -27,6 +27,7 @@ const MCU_DOCS = `${DOCS}/07_Advanced_development/05_mcu_development`;
 const MCU_INFO = `${MCU_DOCS}/01_basic_information.md`;
 const MCU_UART = `${MCU_DOCS}/04_mcu_uart.md`;
 const MCU_PWM = `${MCU_DOCS}/05_mcu_pwm.md`;
+const MCU_SPI = `${MCU_DOCS}/06_mcu_spi.md`;
 // The "S100 RDK 40-Pin Function Comparison Table" on the 40-pin page: pin
 // names ("CVM Function Name"), BCM numbers and alternate functions.
 const PINOUT =
@@ -223,11 +224,19 @@ function caps(n: number): Capability[] {
   if (n === 3 || n === 27) c.push("i2c-sda");
   if (n === 5 || n === 28) c.push("i2c-scl");
   // "The RDK S100 supports UART2 on the 40-pin header … The physical pin
-  // numbers are 8 and 10" (UART page), with the switch on UART2. SPI0 is on
-  // "physical pins 19, 21, 23, 24, 26" (SPI page); SPI isn't a capability, so
-  // it shows only in the labels.
+  // numbers are 8 and 10" (UART page), with the switch on UART2.
   if (n === 8) c.push("uart-tx");
   if (n === 10) c.push("uart-rx");
+  // "The RDK S100 exposes the SPI0 bus on physical pins 19, 21, 23, 24, 26 of
+  // the 40PIN header, supporting two chip selects" (SPI page). The pin list
+  // names each line ("19 | SPI0_MOSI_3V3 | SPI interface | … SPI0_MOSI", "21
+  // | SPI0_MISO_3V3 | SPI interface | … SPI0_MISO", "23 | SPI0_CLK_3V3 | SPI
+  // interface | … SPI0_CLK"), as the pinout does ("SPI0 MOSI Signal", "SPI0
+  // MISO Signal", "SPI0 CLk Signal"); 24 and 26 are its chip selects,
+  // ordinary outputs here. SW6 doesn't switch these pins (rulings R150).
+  if (n === 19) c.push("spi-mosi");
+  if (n === 21) c.push("spi-miso");
+  if (n === 23) c.push("spi-sck");
   return c;
 }
 
@@ -287,6 +296,15 @@ function mcuCaps(n: number): Capability[] {
   // page): pin 13 UART5_TXD, pin 15 UART5_RXD.
   if (n === 13) c.push("uart-tx");
   if (n === 15) c.push("uart-rx");
+  // SPI3, for the MCU: the pin list's J22 sheet gives "8 | SPI3_MISO_3V3 | SPI
+  // interface | 3.3V | SPI3_MISO", "10 | SPI3_MOSI_3V3 | SPI interface | 3.3V |
+  // SPI3_MOSI" and "12 | SPI3_SCLK_3V3 | SPI interface | 3.3V | SPI3_SCLK";
+  // the MCU SPI page tests it there ("Take SPI3 as an example, short the MISO
+  // and MOSI pins of SPI3"). Pins 14 and 16 are its chip selects (rulings
+  // R150).
+  if (n === 10) c.push("spi-mosi");
+  if (n === 8) c.push("spi-miso");
+  if (n === 12) c.push("spi-sck");
   return c;
 }
 
@@ -439,6 +457,7 @@ export const rdkS100: PartDef = {
     MCU_INFO,
     MCU_UART,
     MCU_PWM,
+    MCU_SPI,
     PINOUT,
     PINLIST,
     PINLIST_EN,

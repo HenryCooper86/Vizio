@@ -93,6 +93,7 @@ const JD_URLS: [string, string][] = [
   ["push-button-6mm", "https://search.jd.com/Search?keyword=6x6%20%E8%BD%BB%E8%A7%A6%E5%BC%80%E5%85%B3%20%E5%9B%9B%E8%84%9A&enc=utf-8"],
   ["ssd1306-oled-i2c", "https://search.jd.com/Search?keyword=0.96%E5%AF%B8%20OLED%E6%98%BE%E7%A4%BA%E5%B1%8F%E6%A8%A1%E5%9D%97%20IIC%204%E9%92%88&enc=utf-8"],
   ["hc05-bluetooth", "https://search.jd.com/Search?keyword=HC-05%20%E8%93%9D%E7%89%99%E6%A8%A1%E5%9D%97%20%E4%B8%BB%E4%BB%8E%E4%B8%80%E4%BD%93&enc=utf-8"],
+  ["nrf24l01", "https://search.jd.com/Search?keyword=NRF24L01%20%E6%97%A0%E7%BA%BF%E6%A8%A1%E5%9D%97%202.4G&enc=utf-8"],
   ["relay-module-5v-1ch", "https://search.jd.com/Search?keyword=5V%20%E7%BB%A7%E7%94%B5%E5%99%A8%E6%A8%A1%E5%9D%97%201%E8%B7%AF%20%E5%85%89%E8%80%A6%E9%9A%94%E7%A6%BB&enc=utf-8"],
   ["ws2812b-strip", "https://search.jd.com/Search?keyword=WS2812B%20%E7%81%AF%E5%B8%A6&enc=utf-8"],
   ["led-5mm", "https://search.jd.com/Search?keyword=5mm%20LED%20%E5%8F%91%E5%85%89%E4%BA%8C%E6%9E%81%E7%AE%A1&enc=utf-8"],

@@ -63,6 +63,7 @@ const MOTION_BY_PART: Readonly<Record<string, IconMotion>> = {
   sts3215: "sway",
   "ssd1306-oled-i2c": "blink",
   "hc05-bluetooth": "blink",
+  nrf24l01: "blink",
 };
 
 // The motion a kind's icons share; the Helpers (a button, relay, shifter or

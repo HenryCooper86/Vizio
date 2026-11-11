@@ -59,6 +59,8 @@ export interface PinCapabilityMessages {
   noCap(pin: string, io: string, cap: Capability): string;
   notI2c(pin: string, io: string): string;
   i2cWhy(part: string): string;
+  /** A part's SPI line (MOSI, MISO, SCK) on a board pin without it. */
+  spiWhy(part: string): string;
   pwmWhy(part: string, pin: string, label: string): string;
   needsWhy(part: string, cap: Capability, pin: string, label: string): string;
   serialWhy(part: string, pin: string, label: string): string;
@@ -105,13 +107,19 @@ const CAP_NAME: Record<Capability, string> = {
   "i2c-scl": "I²C SCL",
   "uart-tx": "serial TX",
   "uart-rx": "serial RX",
+  "spi-mosi": "SPI MOSI",
+  "spi-miso": "SPI MISO",
+  "spi-sck": "SPI SCK",
 };
+
+/** "a PWM pin", "an SPI MOSI pin": SPI is said "ess-pee-eye". */
+const a = (cap: Capability) => (cap.startsWith("spi-") ? "an" : "a");
 
 function kindText(w: PinWant): string {
   const many = Boolean(w.many);
   switch (w.kind) {
     case "cap":
-      return many ? `${CAP_NAME[w.cap]} pins` : `a ${CAP_NAME[w.cap]} pin`;
+      return many ? `${CAP_NAME[w.cap]} pins` : `${a(w.cap)} ${CAP_NAME[w.cap]} pin`;
     case "caps":
       return `${many ? "pins that" : "a pin that"} can do ${joinList(w.caps.map((c) => CAP_NAME[c]))}`;
     case "send":
@@ -156,11 +164,13 @@ const en: PinCapabilityMessages = {
   reservedWhy: (other, board) =>
     `Wiring ${other ?? "anything"} to it may stop ${board} working properly, or damage it.`,
 
-  notCapPin: (pin, io, cap) => `${pin} is on ${io}, which isn't a ${CAP_NAME[cap]} pin.`,
+  notCapPin: (pin, io, cap) => `${pin} is on ${io}, which isn't ${a(cap)} ${CAP_NAME[cap]} pin.`,
   noCap: (pin, io, cap) => `${pin} is on ${io}, which has no ${CAP_NAME[cap]}.`,
   notI2c: (pin, io) => `${pin} is on ${io}, which isn't an I²C pin.`,
   i2cWhy: (part) =>
     `I²C only works on the board's fixed SDA and SCL pins, so ${part} won't respond.`,
+  spiWhy: (part) =>
+    `SPI only works on the board's SPI pins (MOSI, MISO and SCK), so ${part} won't respond.`,
   pwmWhy: (part, pin, label) =>
     `${part} needs a pulse signal (PWM) on ${pin}, and ${label} can't make one.`,
   needsWhy: (part, cap, pin, label) =>
@@ -210,6 +220,9 @@ const CAP_ZH: Record<Capability, string> = {
   "i2c-scl": "I²C SCL",
   "uart-tx": "串口 TX",
   "uart-rx": "串口 RX",
+  "spi-mosi": "SPI MOSI",
+  "spi-miso": "SPI MISO",
+  "spi-sck": "SPI SCK",
 };
 
 /** The kind of pin in Chinese ("PWM 引脚", "支持 PWM 和串口 TX 的引脚"); one word for one or several. */
@@ -261,6 +274,7 @@ const zh: PinCapabilityMessages = {
   noCap: (pin, io, cap) => cn`${pin}接在${io}上，而这个主板引脚没有${CAP_ZH[cap]}功能。`,
   notI2c: (pin, io) => cn`${pin}接在${io}上，而这个主板引脚不是 I²C 引脚。`,
   i2cWhy: (part) => cn`I²C 只能用主板固定的 SDA 和 SCL 引脚，所以${part}不会响应。`,
+  spiWhy: (part) => cn`SPI 只能用主板的 SPI 引脚（MOSI、MISO 和 SCK），所以${part}不会响应。`,
   pwmWhy: (part, pin, label) =>
     cn`${part}的${pin}需要脉冲信号（PWM），而${label}产生不了。`,
   needsWhy: (part, cap, pin, label) =>

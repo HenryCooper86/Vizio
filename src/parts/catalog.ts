@@ -12,6 +12,7 @@ import { esp32DevkitC } from "./defs/esp32-devkitc";
 import { esp32S3DevkitC1 } from "./defs/esp32-s3-devkitc-1";
 import { hcSr04 } from "./defs/hc-sr04";
 import { hc05Bluetooth } from "./defs/hc05-bluetooth";
+import { nrf24l01 } from "./defs/nrf24l01";
 import { l298n } from "./defs/l298n";
 import { ld19Lidar } from "./defs/ld19-lidar";
 import { levelShifterBss138 } from "./defs/level-shifter-bss138";
@@ -113,6 +114,7 @@ export const CATALOG: PartDef[] = [
   pushButton6mm,
   ssd1306OledI2c,
   hc05Bluetooth,
+  nrf24l01,
   relayModule5v1ch,
   ws2812bStrip,
   led5mm,

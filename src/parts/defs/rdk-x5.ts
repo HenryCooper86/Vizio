@@ -163,10 +163,21 @@ function caps(n: number): Capability[] {
   if (n === 3 || n === 27) c.push("i2c-sda");
   if (n === 5 || n === 28) c.push("i2c-scl");
   // "RDK X5 enables UART1 by default on the 40pin connector, using physical
-  // pins 8 and 10" (UART page). SPI1 is on "physical pins 19, 21, 23, 24, 26"
-  // (SPI page); SPI isn't a capability, so it shows only in the labels.
+  // pins 8 and 10" (UART page).
   if (n === 8) c.push("uart-tx");
   if (n === 10) c.push("uart-rx");
+  // "The RDK X5 exposes the chip SPI1 bus on the 40-pin header at physical
+  // pins 19, 21, 23, 24, 26, supporting two chip selects" (SPI page), and the
+  // pinout names each line: pin 19 "SPI1_MOSI … SPI1 MOSI Signal", pin 21
+  // "SPI1_MISO … SPI1 MISO Signal", pin 23 "SPI1_SCLK … SPI1 SCLK Signal";
+  // 24 and 26 are its chip selects (SSN1, SSN0), ordinary outputs here. It is
+  // on as shipped: "The 40PIN pins will have dedicated functions such as UART,
+  // SPI, I2C, and I2S enabled by default" (40-pin page). SPI2's alternate pins
+  // (18, 37, 29) share the PWM pins ("spi2 | pwm0", 40-pin page) and are left
+  // out (rulings R150).
+  if (n === 19) c.push("spi-mosi");
+  if (n === 21) c.push("spi-miso");
+  if (n === 23) c.push("spi-sck");
   return c;
 }
 

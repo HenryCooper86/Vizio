@@ -247,6 +247,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "HC-05 蓝牙串口模块，常见的 6 脚模块板（STATE、RXD、TXD、GND、VCC、EN）。供电 3.6–6 V（通常 5 V）。它的 RXD 和 TXD 是 3.3 V：5 V 主板的 TX 接到 RXD 前需要电平转换器，而它的 TXD 在 5 V 主板上可以直接读取。Uno 的 D0 和 D1 与 USB 共用；其他引脚可以用 SoftwareSerial。交叉连接：主板 TX 接 RXD，TXD 接主板 RX。",
   },
+  nrf24l01: {
+    description:
+      "常见的 8 脚 nRF24L01+ 2.4 GHz 无线模块，天线印在板上，没有稳压器（GND、VCC、CE、CSN、SCK、MOSI、MISO、IRQ）。VCC 接 1.9–3.6 V，也就是主板的 3.3 V 引脚：VCC 接 5 V 会损坏它。VCC 为 3.3 V 时，它的输入能承受 5 V 信号，所以 5 V 主板可以直接驱动它。SCK、MOSI 和 MISO 接主板的 SPI 引脚，CE 和 CSN 接任意两个能发送信号的引脚；IRQ 可以不接。在靠近模块的 VCC 和 GND 之间加一个 10 µF 电容，可以让它传得更远。",
+  },
   "relay-module-5v-1ch": {
     description:
       "常见的蓝色 1 路 5 V 继电器模块，使用 Songle SRD-05VDC-SL-C 继电器：一侧是 IN、VCC、GND，另一侧是 COM、NO、NC 接线端子。多数为低电平触发（IN 接 GND 时继电器吸合），“低”大约指 2 V 以下。在 3.3 V 主板上，用 5 V 供电的低电平触发模块可能无法可靠断开。继电器的转换触点额定值为 30 V 直流下 7 A。Vizio 只用于低压接线：请勿接入市电。",

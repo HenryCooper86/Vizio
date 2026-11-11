@@ -119,6 +119,10 @@ export interface PinSetupMessages {
   /** One line wired, the other (`missing`) not. */
   i2cMissing(missing: "SDA" | "SCL"): string;
   uart(kind: BusKind): string;
+  /** SPI lines wired; `pins` are the constant names of SCK, MOSI and MISO, or null when one can't be told. */
+  spi(kind: BusKind, pins: { sck: string | null; mosi: string | null; miso: string | null }): string;
+  /** Raspberry Pi 5: SPI0 is off until it is turned on. */
+  spiPi: string;
   nothingWired: string;
   yourCode: string;
 }
@@ -199,6 +203,22 @@ const pinEn: PinSetupMessages = {
         return "serial: run `ls /dev/tty*` to find the port";
     }
   },
+  spi: (kind, p) => {
+    switch (kind) {
+      case "avr":
+        return "SPI: SPI.begin() uses D11 (MOSI), D12 (MISO) and D13 (SCK); chip select can be any pin set as an output";
+      case "esp32":
+        return p.sck && p.mosi && p.miso
+          ? `SPI: SPI.begin(${p.sck}, ${p.miso}, ${p.mosi});`
+          : "SPI: SPI.begin(sck, miso, mosi) takes the pins you wired";
+      case "pico":
+        return `SPI: machine.SPI(bus, sck=Pin(${p.sck ?? "sck"}), mosi=Pin(${p.mosi ?? "mosi"}), miso=Pin(${p.miso ?? "miso"})): check which SPI bus (0 or 1) these pins belong to on the Pico pinout`;
+      case "linux":
+        return "SPI: run `ls /dev/spidev*` to find the device; open it with the spidev module";
+    }
+  },
+  spiPi:
+    "SPI: SPI0 is off by default: turn on SPI in raspi-config, then run `ls /dev/spidev*` to find the device; open it with the spidev module",
   nothingWired: "No pin on this board is wired to another part yet.",
   yourCode: "your code here",
 };
@@ -275,6 +295,21 @@ const pinZh: PinSetupMessages = {
         return "串口：运行 `ls /dev/tty*` 查找端口";
     }
   },
+  spi: (kind, p) => {
+    switch (kind) {
+      case "avr":
+        return "SPI：SPI.begin() 使用 D11（MOSI）、D12（MISO）和 D13（SCK）；片选可以用任何设为输出的引脚";
+      case "esp32":
+        return p.sck && p.mosi && p.miso
+          ? `SPI：SPI.begin(${p.sck}, ${p.miso}, ${p.mosi});`
+          : "SPI：SPI.begin(sck, miso, mosi) 使用你接线的引脚";
+      case "pico":
+        return `SPI：machine.SPI(bus, sck=Pin(${p.sck ?? "sck"}), mosi=Pin(${p.mosi ?? "mosi"}), miso=Pin(${p.miso ?? "miso"}))。请对照 Pico 引脚图，确认这些引脚属于哪条 SPI 总线（0 或 1）。`;
+      case "linux":
+        return "SPI：运行 `ls /dev/spidev*` 查找设备；用 spidev 模块打开它";
+    }
+  },
+  spiPi: "SPI：SPI0 默认关闭：请在 raspi-config 里打开 SPI，然后运行 `ls /dev/spidev*` 查找设备；用 spidev 模块打开它",
   nothingWired: "这块主板上还没有引脚连接到其他元件。",
   yourCode: "在这里写你的代码",
 };

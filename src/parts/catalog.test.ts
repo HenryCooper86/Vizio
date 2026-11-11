@@ -242,6 +242,7 @@ describe("part catalog", () => {
         "push-button-6mm",
         "ssd1306-oled-i2c",
         "hc05-bluetooth",
+        "nrf24l01",
         "relay-module-5v-1ch",
         "ws2812b-strip",
         "led-5mm",
@@ -393,18 +394,18 @@ describe("board facts", () => {
     expect(pinOf("esp32-devkitc", "gpio22").caps).toContain("i2c-scl");
     expect(pinOf("esp32-devkitc", "gpio1").caps).toContain("uart-tx");
     expect(pinOf("esp32-devkitc", "gpio3").caps).toContain("uart-rx");
-    // Serial routes to any GPIO through the GPIO matrix. GPIO34–39 are
-    // input-only, so they can receive but not transmit. GPIO1/3 are UART0,
-    // wired to the USB-UART bridge, so they keep only their fixed direction.
-    // Flash pins and EN get nothing.
+    // Serial and SPI route to any GPIO through the GPIO matrix. GPIO34–39
+    // are input-only, so they can receive (serial RX, SPI MISO) but not
+    // drive. GPIO1/3 are UART0, wired to the USB-UART bridge, so they keep
+    // only their fixed direction. Flash pins and EN get nothing (R150).
     for (const p of io) {
       const n = Number(p.id.slice(4));
       expect(p.routable, p.id).toEqual(
         n === 1 || n === 3
           ? undefined
           : n >= 34
-            ? ["uart-rx"]
-            : ["uart-tx", "uart-rx"],
+            ? ["uart-rx", "spi-miso"]
+            : ["uart-tx", "uart-rx", "spi-mosi", "spi-miso", "spi-sck"],
       );
     }
     for (const p of pins.filter((p) => p.kind !== "io")) {
@@ -1528,13 +1529,15 @@ describe("board facts", () => {
     expect(withCap("i2c-scl")).toEqual([9]);
     expect(withCap("uart-tx")).toEqual([43]);
     expect(withCap("uart-rx")).toEqual([44]);
-    // Serial routes to any GPIO through the GPIO matrix. GPIO43/44 are
-    // UART0, wired to the USB-UART bridge, so they keep only their fixed
-    // direction; the PSRAM pins and RST get nothing.
+    // Serial and SPI route to any GPIO through the GPIO matrix. GPIO43/44
+    // are UART0, wired to the USB-UART bridge, so they keep only their fixed
+    // direction; the PSRAM pins and RST get nothing (R150).
     for (const p of io) {
       const uart0 = p.id === "gpio43" || p.id === "gpio44";
       expect(p.routable, p.id).toEqual(
-        uart0 ? undefined : ["uart-tx", "uart-rx"],
+        uart0
+          ? undefined
+          : ["uart-tx", "uart-rx", "spi-mosi", "spi-miso", "spi-sck"],
       );
     }
     for (const p of pins.filter((p) => p.kind !== "io")) {
@@ -3654,6 +3657,9 @@ describe("pinned figures", () => {
       "n20-encoder-motor [] enc_vcc.maxInVolts": "5",
       "pca9685 [] vcc.minInVolts": "3",
       "pca9685 [] vcc.maxInVolts": "5",
+      "nrf24l01 [] vcc.drawMa": "13.5e",
+      "nrf24l01 [] vcc.maxInVolts": "3.6",
+      "nrf24l01 [] vcc.minInVolts": "1.9",
       "pca9685 [] vcc.drawMa": "10",
       "pca9685 [] vplus.maxInVolts": "12",
       "dht22 [] vcc.drawMa": "2.5",
@@ -4252,6 +4258,7 @@ describe("power budget data", () => {
       ["tcrt5000", "vcc", {}, 20, false],
       ["mpu6050-gy521", "vcc", {}, 5, true],
       ["bme280", "vin", {}, 1, true],
+      ["nrf24l01", "vcc", {}, 13.5, false],
       ["vl53l0x", "vin", {}, 20, true],
       ["pir-hc-sr501", "vcc", {}, 2, false],
       ["dht22", "vcc", {}, 2.5, false],
@@ -4737,7 +4744,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "tb6612fng", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 
@@ -4783,5 +4790,178 @@ describe("signal-pin maximum and VSYS top", () => {
     expect(vsys.volts?.value).toBe(4.7);
     expect(sourceVolts(vsys).top?.value).toBe(5);
     expect(sourceVolts(vsys).nominal?.value).toBe(4.7);
+  });
+});
+
+// SPI on the boards (rulings R150). Each board's fixed SPI pins, by pin id and
+// label, so a later change cannot move one silently. Chip select is an
+// ordinary output, so no pin carries it. The quotes are the board files'.
+describe("SPI pins", () => {
+  const SPI = new Set<string>(["spi-mosi", "spi-miso", "spi-sck"]);
+  /** "pin id label" → its SPI capability, for every settings combination (they must agree). */
+  function spiPins(boardId: string): Record<string, string> {
+    const part = getPart(boardId)!;
+    let first: Record<string, string> | undefined;
+    for (const s of settingsCombos(part)) {
+      const got: Record<string, string> = {};
+      for (const p of resolvePins(part, s))
+        for (const c of p.caps ?? []) if (SPI.has(c)) got[`${p.id} ${p.label}`] = c;
+      if (first) expect(got, `${boardId} ${JSON.stringify(s)}`).toEqual(first);
+      first = got;
+    }
+    return first ?? {};
+  }
+
+  const PINNED: Record<string, Record<string, string>> = {
+    "arduino-uno-r3": { "d11 D11": "spi-mosi", "d12 D12": "spi-miso", "d13 D13": "spi-sck" },
+    "arduino-nano": { "d11 D11": "spi-mosi", "d12 D12": "spi-miso", "d13 D13": "spi-sck" },
+    "esp32-devkitc": { "gpio23 IO23": "spi-mosi", "gpio19 IO19": "spi-miso", "gpio18 IO18": "spi-sck" },
+    "esp32-s3-devkitc-1": { "gpio11 GPIO11": "spi-mosi", "gpio13 GPIO13": "spi-miso", "gpio12 GPIO12": "spi-sck" },
+    "raspberry-pi-5": {
+      "pin19 GPIO10 (pin 19)": "spi-mosi",
+      "pin21 GPIO9 (pin 21)": "spi-miso",
+      "pin23 GPIO11 (pin 23)": "spi-sck",
+    },
+    "pi-pico-2": { "pin25 GP19 (pin 25)": "spi-mosi", "pin21 GP16 (pin 21)": "spi-miso", "pin24 GP18 (pin 24)": "spi-sck" },
+    "rdk-x5": {
+      "pin19 SPI1_MOSI (pin 19)": "spi-mosi",
+      "pin21 SPI1_MISO (pin 21)": "spi-miso",
+      "pin23 SPI1_SCLK (pin 23)": "spi-sck",
+    },
+    "rdk-x3": {
+      "pin19 SPI1_MOSI (pin 19)": "spi-mosi",
+      "pin21 SPI1_MISO (pin 21)": "spi-miso",
+      "pin23 SPI1_SCLK (pin 23)": "spi-sck",
+    },
+    "rdk-x3-module": {
+      "pin19 SPI1_MOSI (pin 19)": "spi-mosi",
+      "pin21 SPI1_MISO (pin 21)": "spi-miso",
+      "pin23 SPI1_SCLK (pin 23)": "spi-sck",
+    },
+    "rdk-s100": {
+      "pin19 SPI0_MOSI (pin 19)": "spi-mosi",
+      "pin21 SPI0_MISO (pin 21)": "spi-miso",
+      "pin23 SPI0_CLK (pin 23)": "spi-sck",
+      "mcu10 SPI3_MOSI (MCU 10)": "spi-mosi",
+      "mcu8 SPI3_MISO (MCU 8)": "spi-miso",
+      "mcu12 SPI3_SCLK (MCU 12)": "spi-sck",
+    },
+  };
+
+  it("pins every board's fixed SPI pins", () => {
+    const boards = CATALOG.filter((p) => p.category === "Boards").map((p) => p.id);
+    expect(Object.keys(PINNED).sort()).toEqual([...boards].sort());
+    for (const id of boards) expect(spiPins(id), id).toEqual(PINNED[id]);
+  });
+
+  it("only boards' io pins offer SPI, and only the radio asks for it", () => {
+    for (const part of CATALOG)
+      for (const s of settingsCombos(part))
+        for (const p of resolvePins(part, s)) {
+          const offered = [...(p.caps ?? []), ...(p.routable ?? [])].filter((c) => SPI.has(c));
+          if (offered.length) {
+            expect(part.category, `${part.id} ${p.id}`).toBe("Boards");
+            expect(p.kind, `${part.id} ${p.id}`).toBe("io");
+          }
+          if ((p.needs ?? []).some((c) => SPI.has(c))) expect(part.id).toBe("nrf24l01");
+        }
+  });
+
+  it("Arduino Uno and Nano: the ATmega328P's fixed pins, D10 not marked", () => {
+    // "D13 PB5 … SCK", "D12 PB4 … CIPO", "~D11 PB3 … COPI", "CIPO/COPI have
+    // previously been referred to as MISO/MOSI" (official pinouts); "SS …
+    // SPI Chip Select" on D10 is a chip select, an ordinary output.
+    for (const board of ["arduino-uno-r3", "arduino-nano"]) {
+      expect(pinOf(board, "d10").caps, board).toEqual(["out", "pwm"]);
+      expect(pinOf(board, "d11").caps, board).toEqual(["out", "pwm", "spi-mosi"]);
+      expect(pinOf(board, "d12").routable, board).toBeUndefined();
+    }
+  });
+
+  it("ESP32 and ESP32-S3: the Arduino core's defaults fixed, every GPIO routable", () => {
+    // "MOSI = 23; MISO = 19; SCK = 18" and "MOSI = 11; MISO = 13; SCK = 12"
+    // (pins_arduino.h); "General Purpose SPI … Any GPIO Pins" (ESP32
+    // datasheet Table 4-6); "SPI2 interfaces can be mapped to any GPIO pins
+    // through the GPIO Matrix" (ESP32-S3 datasheet).
+    // MISO is read by the board, so an input-only pin can take it; MOSI and
+    // SCK are driven, so it can't.
+    expect(pinOf("esp32-devkitc", "gpio34").routable).toEqual(["uart-rx", "spi-miso"]);
+    expect(pinOf("esp32-devkitc", "gpio25").routable).toContain("spi-mosi");
+    // UART0, wired to the USB bridge, gets nothing routed.
+    expect(pinOf("esp32-devkitc", "gpio1").routable).toBeUndefined();
+    expect(pinOf("esp32-s3-devkitc-1", "gpio43").routable).toBeUndefined();
+    expect(pinOf("esp32-s3-devkitc-1", "gpio4").routable).toContain("spi-sck");
+  });
+
+  it("Raspberry Pi 5: SPI0 only, by GPIO number", () => {
+    // "GP10 … MOSI", "GP9 … MISO", "GP11 … Serial clock (SCLK)" (GPIO doc);
+    // SPI1 (GPIO20/19/21) needs its own overlay and is left out.
+    const gpio = (n: number) => pinsOf("raspberry-pi-5").find((p) => p.label.startsWith(`GPIO${n} `))!;
+    expect(gpio(10).caps).toContain("spi-mosi");
+    expect(gpio(9).caps).toContain("spi-miso");
+    expect(gpio(11).caps).toContain("spi-sck");
+    for (const n of [19, 20, 21, 8, 7]) expect(gpio(n).caps?.some((c) => SPI.has(c)), `GPIO${n}`).toBe(false);
+  });
+
+  it("Pico 2: SPI0's default set only", () => {
+    // "SPI0 RX" GP16, "SPI0 SCK" GP18, "SPI0 TX" GP19 marked "SPI (default)"
+    // (pinout); TX is "always a data output", RX "always a data input"
+    // (RP2350 §12.3). Other SPI pin sets (GP4/6/7, GP8/10/11 …) are left out.
+    const gp = (n: number) => pinsOf("pi-pico-2").find((p) => p.label.startsWith(`GP${n} `))!;
+    expect([gp(19), gp(16), gp(18)].map((p) => p.caps?.filter((c) => SPI.has(c)))).toEqual([
+      ["spi-mosi"],
+      ["spi-miso"],
+      ["spi-sck"],
+    ]);
+    for (const n of [4, 6, 7, 8, 10, 11, 17]) expect(gp(n).caps?.some((c) => SPI.has(c)), `GP${n}`).toBe(false);
+  });
+
+  it("RDK boards: the header's SPI pins match their printed names", () => {
+    // RDK X5: "SPI1 bus on the 40-pin header at physical pins 19, 21, 23,
+    // 24, 26"; RDK X3: "SPI2 bus … on physical pins 19, 21, 23, 24" (SPI
+    // page), printed SPI1 on the pinouts; S100: "SPI0 bus on physical pins
+    // 19, 21, 23, 24, 26" (SPI page) and SPI3 on the MCU header (pin list,
+    // J22). Every SPI capability sits on a pin whose name says that line.
+    const word: Record<string, RegExp> = { "spi-mosi": /_MOSI /, "spi-miso": /_MISO /, "spi-sck": /_(SCLK|CLK) / };
+    for (const board of ["rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"])
+      for (const p of pinsOf(board)) {
+        const spi = (p.caps ?? []).filter((c) => SPI.has(c));
+        const named = Object.entries(word).filter(([, re]) => re.test(p.label)).map(([c]) => c);
+        expect(spi, `${board} ${p.label}`).toEqual(named);
+      }
+  });
+});
+
+describe("NRF24L01 radio module", () => {
+  it("is the 8-pin module, 3.3 V only on VCC, SPI on three pins", () => {
+    const part = getPart("nrf24l01")!;
+    expect(part.category).toBe("Helpers");
+    expect(part.name).not.toContain(",");
+    // Header order as the guide gives it.
+    expect(pinsOf("nrf24l01").map((p) => p.label)).toEqual(["GND", "VCC", "CE", "CSN", "SCK", "MOSI", "MISO", "IRQ"]);
+    const vcc = pinOf("nrf24l01", "vcc");
+    // "VDD Supply voltage 1.9 … 3.6 V" (Nordic Table 3): 5 V on VCC is over.
+    expect([vcc.kind, vcc.minInVolts?.value, vcc.maxInVolts?.value]).toEqual(["power-in", 1.9, 3.6]);
+    expect([vcc.drawMa?.value, vcc.drawMa?.estimate, vcc.typicalMa?.value]).toEqual([13.5, true, 13.5]);
+    expect(pinOf("nrf24l01", "sck").needs).toEqual(["spi-sck"]);
+    expect(pinOf("nrf24l01", "mosi").needs).toEqual(["spi-mosi"]);
+    expect([pinOf("nrf24l01", "miso").kind, pinOf("nrf24l01", "miso").needs]).toEqual(["output", ["spi-miso"]]);
+    // CE and CSN need only a pin that can send.
+    for (const id of ["ce", "csn"]) expect(pinOf("nrf24l01", id).needs, id).toBeUndefined();
+    // "5V tolerant inputs", "VIH … 0.7VDD" (Nordic).
+    for (const id of ["ce", "csn", "sck", "mosi"]) {
+      const p = pinOf("nrf24l01", id);
+      expect([p.kind, p.logic, p.tolerant5V, p.minHigh], id).toEqual([
+        "input",
+        { followsPin: "vcc" },
+        true,
+        { ofLevel: expect.objectContaining({ value: 0.7 }) },
+      ]);
+    }
+    expect(pinOf("nrf24l01", "irq").logic).toEqual({ followsPin: "vcc" });
+    expect(pinsOf("nrf24l01").filter((p) => p.required).map((p) => p.id)).toEqual([
+      "gnd", "vcc", "ce", "csn", "sck", "mosi", "miso",
+    ]);
+    expect(part.sources).toHaveLength(2);
   });
 });

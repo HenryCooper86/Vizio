@@ -649,7 +649,8 @@
       "usb=false": [
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "digital",
           "id": "d13",
@@ -972,7 +973,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "digital",
           "id": "d12",
@@ -997,7 +999,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "digital",
           "id": "d11",
@@ -1308,7 +1311,8 @@
       "usb=true": [
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "digital",
           "id": "d13",
@@ -1631,7 +1635,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "digital",
           "id": "d12",
@@ -1656,7 +1661,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "digital",
           "id": "d11",
@@ -1996,7 +2002,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "digital",
           "id": "d13",
@@ -2020,7 +2027,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "digital",
           "id": "d12",
@@ -2045,7 +2053,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "digital",
           "id": "d11",
@@ -2625,7 +2634,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "digital",
           "id": "d13",
@@ -2649,7 +2659,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "digital",
           "id": "d12",
@@ -2674,7 +2685,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "digital",
           "id": "d11",
@@ -3930,7 +3942,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -3954,7 +3967,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -3978,7 +3992,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4002,7 +4017,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4028,7 +4044,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4054,7 +4073,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4079,7 +4101,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4104,7 +4129,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4129,7 +4157,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4154,7 +4185,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4179,7 +4213,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4211,7 +4248,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4283,7 +4323,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "gpio23",
@@ -4300,7 +4341,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4326,7 +4370,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4396,7 +4443,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4411,7 +4461,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "gpio19",
@@ -4428,7 +4479,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4436,7 +4490,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "gpio18",
@@ -4453,7 +4508,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4478,7 +4536,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4503,7 +4564,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4528,7 +4592,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4553,7 +4620,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4578,7 +4648,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4603,7 +4676,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4628,7 +4704,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -4723,7 +4802,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4747,7 +4827,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4771,7 +4852,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4795,7 +4877,8 @@
           },
           "noInternalPull": true,
           "routable": [
-            "uart-rx"
+            "uart-rx",
+            "spi-miso"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4821,7 +4904,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4847,7 +4933,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4872,7 +4961,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4897,7 +4989,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4922,7 +5017,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4947,7 +5045,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -4972,7 +5073,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5004,7 +5108,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5076,7 +5183,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "gpio23",
@@ -5093,7 +5201,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5119,7 +5230,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5189,7 +5303,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5204,7 +5321,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "gpio19",
@@ -5221,7 +5339,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5229,7 +5350,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "gpio18",
@@ -5246,7 +5368,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5271,7 +5396,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5296,7 +5424,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5321,7 +5452,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5346,7 +5480,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5371,7 +5508,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5396,7 +5536,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5421,7 +5564,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -5571,7 +5717,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5597,7 +5746,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5623,7 +5775,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5649,7 +5804,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5674,7 +5832,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5699,7 +5860,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5724,7 +5888,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5749,7 +5916,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5776,7 +5946,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5802,7 +5975,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5827,7 +6003,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5854,7 +6033,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5880,7 +6062,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5888,7 +6073,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "gpio11",
@@ -5905,7 +6091,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5913,7 +6102,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "gpio12",
@@ -5930,7 +6120,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5938,7 +6131,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "gpio13",
@@ -5955,7 +6149,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -5980,7 +6177,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6100,7 +6300,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6126,7 +6329,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6151,7 +6357,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6176,7 +6385,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6201,7 +6413,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6226,7 +6441,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6251,7 +6469,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6297,7 +6518,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6322,7 +6546,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6347,7 +6574,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6372,7 +6602,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6397,7 +6630,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6422,7 +6658,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6447,7 +6686,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -6578,7 +6820,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6604,7 +6849,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6630,7 +6878,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6656,7 +6907,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6681,7 +6935,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6706,7 +6963,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6731,7 +6991,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6756,7 +7019,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6783,7 +7049,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6809,7 +7078,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6834,7 +7106,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6861,7 +7136,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6887,7 +7165,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6895,7 +7176,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "gpio11",
@@ -6912,7 +7194,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6920,7 +7205,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "gpio12",
@@ -6937,7 +7223,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6945,7 +7234,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "gpio13",
@@ -6962,7 +7252,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -6987,7 +7280,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "left",
           "tolerant5V": false
@@ -7107,7 +7403,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7133,7 +7432,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7158,7 +7460,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7183,7 +7488,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7208,7 +7516,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7233,7 +7544,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7258,7 +7572,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7304,7 +7621,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7329,7 +7649,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7354,7 +7677,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7379,7 +7705,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7404,7 +7733,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7429,7 +7761,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -7454,7 +7789,10 @@
           },
           "routable": [
             "uart-tx",
-            "uart-rx"
+            "uart-rx",
+            "spi-mosi",
+            "spi-miso",
+            "spi-sck"
           ],
           "side": "right",
           "tolerant5V": false
@@ -9561,6 +9899,149 @@
     "ports": null,
     "ties": null
   },
+  "nrf24l01": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+            "value": 13.5
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+            "value": 3.6
+          },
+          "minInVolts": {
+            "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+            "value": 1.9
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+            "value": 13.5
+          }
+        },
+        {
+          "group": "header",
+          "id": "ce",
+          "kind": "input",
+          "label": "CE",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "csn",
+          "kind": "input",
+          "label": "CSN",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+              "value": 0.7
+            }
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://www.sparkfun.com/datasheets/Components/SMD/nRF24L01Pluss_Preliminary_Product_Specification_v1_0.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "spi-miso"
+          ],
+          "required": true,
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "irq",
+          "kind": "output",
+          "label": "IRQ",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "pca9685": {
     "pins": {
       "(no settings)": [
@@ -10237,7 +10718,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -10286,7 +10768,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin24",
@@ -10307,7 +10790,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin25",
@@ -10975,7 +11459,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -11024,7 +11509,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin24",
@@ -11045,7 +11531,8 @@
         {
           "caps": [
             "out",
-            "pwm"
+            "pwm",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin25",
@@ -11878,7 +12365,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -11904,7 +12392,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -11942,7 +12431,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -12713,7 +13203,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -12739,7 +13230,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -12777,7 +13269,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -13486,7 +13979,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -13508,7 +14002,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -13538,7 +14033,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -13877,7 +14373,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -13908,7 +14405,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -13939,7 +14437,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -14415,7 +14914,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -14437,7 +14937,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -14467,7 +14968,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -14806,7 +15308,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -14837,7 +15340,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -14868,7 +15372,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -15336,7 +15841,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -15358,7 +15864,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -15388,7 +15895,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -15703,7 +16211,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -15734,7 +16243,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -15765,7 +16275,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -16233,7 +16744,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -16255,7 +16767,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -16285,7 +16798,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -16600,7 +17114,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -16631,7 +17146,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -16662,7 +17178,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -17138,7 +17655,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -17160,7 +17678,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -17190,7 +17709,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -17529,7 +18049,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -17560,7 +18081,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -17591,7 +18113,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -18067,7 +18590,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -18089,7 +18613,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -18119,7 +18644,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -18458,7 +18984,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -18489,7 +19016,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -18520,7 +19048,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -18988,7 +19517,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -19010,7 +19540,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -19040,7 +19571,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -19355,7 +19887,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -19386,7 +19919,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -19417,7 +19951,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -19885,7 +20420,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -19907,7 +20443,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -19937,7 +20474,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -20252,7 +20790,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "mcu",
           "id": "mcu8",
@@ -20283,7 +20822,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "mcu",
           "id": "mcu10",
@@ -20314,7 +20854,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "mcu",
           "id": "mcu12",
@@ -21443,7 +21984,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -21470,7 +22012,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -21510,7 +22053,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -22279,7 +22823,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -22306,7 +22851,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -22346,7 +22892,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -23308,7 +23855,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -23335,7 +23883,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -23375,7 +23924,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -24232,7 +24782,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -24259,7 +24810,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -24299,7 +24851,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -25118,7 +25671,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -25145,7 +25699,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -25185,7 +25740,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -26042,7 +26598,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -26069,7 +26626,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -26109,7 +26667,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -26928,7 +27487,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -26955,7 +27515,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -26995,7 +27556,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -27852,7 +28414,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -27879,7 +28442,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -27919,7 +28483,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -28738,7 +29303,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -28765,7 +29331,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -28805,7 +29372,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -29662,7 +30230,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -29689,7 +30258,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -29729,7 +30299,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -30618,7 +31189,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -30645,7 +31217,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -30685,7 +31258,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",
@@ -31504,7 +32078,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-mosi"
           ],
           "group": "gpio",
           "id": "pin19",
@@ -31531,7 +32106,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-miso"
           ],
           "group": "gpio",
           "id": "pin21",
@@ -31571,7 +32147,8 @@
         },
         {
           "caps": [
-            "out"
+            "out",
+            "spi-sck"
           ],
           "group": "gpio",
           "id": "pin23",

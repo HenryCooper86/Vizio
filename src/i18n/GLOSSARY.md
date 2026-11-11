@@ -45,6 +45,8 @@ The same English term always gets the same Chinese term.
 | relay contacts COM / NO / NC | 公共端 / 常开端 / 常闭端 (公共端 COM, 常开端 NO, 常闭端 NC: the printed label after the term) |
 | (a relay) switches on / is off | 吸合 / 未吸合 |
 | printable summary | 可打印摘要 |
+| SPI MOSI / SPI MISO / SPI SCK (a pin's capability) | kept as printed: SPI MOSI, SPI MISO, SPI SCK (SPI 引脚) |
+| chip select (SPI) | 片选 |
 | wire type in the pin table: power / ground / signal | 电源 / GND（地） / 信号 |
 
 Part text (`parts.zh.ts`) also keeps these:

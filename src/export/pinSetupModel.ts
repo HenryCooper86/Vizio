@@ -162,7 +162,7 @@ export type SetupPin = {
     | "switch-far-side" // a switch whose other side is unwired, mixed or unknown
     | "input-only" // an input partner on a pin that can't drive: `noteAbout`
     | "mixed-switch"; // a switch and other parts on one net
-  bus: null | "i2c-sda" | "i2c-scl" | "uart";
+  bus: null | "i2c-sda" | "i2c-scl" | "uart" | "spi";
   otherBoard?: { part: string; pin: string };
   /** The partner pin a note is about (the input an input-only pin can't drive). */
   noteAbout?: { part: string; pin: string };
@@ -195,6 +195,14 @@ function busOf(partners: NetPin[]): SetupPin["bus"] | undefined {
     if ((d.needs ?? []).includes("i2c-scl") || SCL_LABELS.has(d.label))
       return "i2c-scl";
     return null; // an I²C line of unknown side: still a bus, no mode
+  }
+  // SPI by the part's needs only: labels like "SCK" are shared with I²C
+  // parts (the BME280's SCK is its I²C clock). Its library sets these pins
+  // up, so they get no mode (rulings R150).
+  for (const p of partners) {
+    const needs = p.def.needs ?? [];
+    if (needs.some((c) => c === "spi-mosi" || c === "spi-miso" || c === "spi-sck"))
+      return "spi";
   }
   for (const p of partners) {
     const d = p.def;

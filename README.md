@@ -35,7 +35,7 @@ npm run smoke     # build, then run the smoke tests in Chromium (desktop and pho
 - **Drivers:** L298N motor driver, TB6612FNG motor driver, DRV8833 motor driver, A4988 stepper driver, PCA9685 16-channel servo driver, Bus Servo Adapter (A)
 - **Sensors:** HC-SR04 ultrasonic sensor, TCRT5000 IR line sensor, MPU-6050 gyro and accelerometer, BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR motion sensor, DHT22 temperature and humidity sensor, NEO-6M GPS module, LD19 LiDAR, Raspberry Pi Camera Module 3, RDK X5 Camera RS800W, RDK X3 Camera RS400W, RDK X3 Camera RS800W, RDK Stereo Camera Module, Yahboom IMX219 Camera, Intel RealSense Depth Camera D457
 - **Power:** 4×AA battery pack, 6×AA battery pack, 2S LiPo battery, LM2596 buck converter, 12 V Power Supply, RDK X5 Power Adapter, RDK X5 PoE Module
-- **Helpers:** Logic level shifter (4-channel), RDK X3 Camera Adapter, RDK S100 Camera Expansion Board, Push button (6x6 mm), SSD1306 OLED display (0.96 inch), HC-05 Bluetooth module, 5 V relay module (1 channel), WS2812B LED strip, LED with resistor, Passive buzzer module, Joystick module, Potentiometer (10 kΩ), Rotary encoder module
+- **Helpers:** Logic level shifter (4-channel), RDK X3 Camera Adapter, RDK S100 Camera Expansion Board, Push button (6x6 mm), SSD1306 OLED display (0.96 inch), HC-05 Bluetooth module, NRF24L01 radio module, 5 V relay module (1 channel), WS2812B LED strip, LED with resistor, Passive buzzer module, Joystick module, Potentiometer (10 kΩ), Rotary encoder module
 
 Each part is one file in `src/parts/defs/`. Pins are wired one by one; connectors such as camera, USB and power sockets are ports joined by a cable. To add a part, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
