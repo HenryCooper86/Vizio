@@ -7,8 +7,11 @@ import { bme280 } from "./bme280";
 import { busServoAdapter } from "./busServoAdapter";
 import { buzzer } from "./buzzer";
 import { camera } from "./camera";
+import { dht22 } from "./dht22";
+import { gpsNeo6m } from "./gpsNeo6m";
 import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
+import { joystick } from "./joystick";
 import { l298n, tb6612fng } from "./hBridge";
 import { ld19 } from "./ld19";
 import { led } from "./led";
@@ -16,14 +19,18 @@ import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
 import { nema17 } from "./nema17";
 import { pca9685 } from "./pca9685";
+import { pirHcSr501 } from "./pir";
+import { potentiometer } from "./potentiometer";
 import { power } from "./power";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
+import { rotaryEncoder } from "./rotaryEncoder";
 import { servo } from "./servo";
 import { sts3215 } from "./sts3215";
 import { ssd1306 } from "./ssd1306";
 import { tcrt5000 } from "./tcrt5000";
 import { ttMotor } from "./ttMotor";
+import { vl53l0x } from "./vl53l0x";
 import { ws2812b } from "./ws2812b";
 
 export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.freeze({
@@ -42,6 +49,13 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "ssd1306-oled-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,
   bme280,
+  vl53l0x,
+  "pir-hc-sr501": pirHcSr501,
+  dht22,
+  "gps-neo6m": gpsNeo6m,
+  "joystick-ky023": joystick,
+  "potentiometer-10k": potentiometer,
+  "rotary-encoder-ky040": rotaryEncoder,
   "led-5mm": led,
   "buzzer-ky006": buzzer,
   "ws2812b-strip": ws2812b,

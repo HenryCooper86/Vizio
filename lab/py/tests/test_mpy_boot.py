@@ -141,7 +141,7 @@ def test_vizio_help_for_pico(tmp_path):
 
 
 def test_the_mpy_directory_has_the_modules():
-    for name in ("machine.py", "vizio_board.py", "vizio.py", "rp2.py", "neopixel.py", "_boot.py"):
+    for name in ("machine.py", "vizio_board.py", "vizio.py", "rp2.py", "neopixel.py", "dht.py", "_boot.py"):
         assert (MPY_DIR / name).is_file(), name
 
 

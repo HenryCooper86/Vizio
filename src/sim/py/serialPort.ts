@@ -31,16 +31,20 @@ export function openPort(board: SimBoard, tx: string | null, rx: string | null, 
   };
 }
 
-export type SerialLink = { sd: SimDevice; dev: Device; tx: string; rx: string };
+export type SerialLink = { sd: SimDevice; dev: Device; tx: string | null; rx: string };
 
-/** The board pins a wired serial device sits on: the board's TX feeds `tx`, `rx` feeds the board's RX. */
+/**
+ * The board pins a wired serial device sits on: the board's TX feeds `tx`, `rx`
+ * feeds the board's RX. A device that only sends (the GPS, with no receiving pin)
+ * needs just `rx`; its `tx` is null.
+ */
 export function linkOf(sd: SimDevice): SerialLink | null {
   const dev = sd.device;
   const s = dev?.serial;
   if (!dev || !s) return null;
-  const tx = sd.pins.find((p) => p.devicePin === s.rxPin)?.boardPin.boardPin;
+  const tx = s.rxPin ? sd.pins.find((p) => p.devicePin === s.rxPin)?.boardPin.boardPin : undefined;
   const rx = sd.pins.find((p) => p.devicePin === s.txPin)?.boardPin.boardPin;
-  return tx && rx ? { sd, dev, tx, rx } : null;
+  return rx && (tx || !s.rxPin) ? { sd, dev, tx: tx ?? null, rx } : null;
 }
 
 /** The wired serial devices (simulated ones with both lines on the board), in design order. */

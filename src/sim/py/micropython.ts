@@ -5,8 +5,10 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType,
+  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
 } from "./common";
+import { dhtDecode } from "../devices/dht22Math";
+import { rangePython } from "../devices/vl53l0xMath";
 import { neopixelModule } from "./pixels";
 import { uartClass } from "./serialPort";
 import { servoDriverNative } from "./servoDriver";
@@ -26,7 +28,8 @@ const PULL_DOWN = 2;
 type PinState = { mode: number; pull: number | null; latch: Level };
 
 export const MICROPYTHON_UNDERSTOOD =
-  "Pin(n, mode, pull) .value() .on() .off() .toggle(); PWM(pin) .freq() .duty_u16() .duty_ns(); " +
+  "Pin(n, mode, pull) .value() .on() .off() .toggle(); ADC(pin) .read_u16(); PWM(pin) .freq() .duty_u16() .duty_ns(); " +
+  "dht.DHT22(pin) .measure() .temperature() .humidity(); " +
   "neopixel.NeoPixel(pin, n) [i] = (r, g, b) .fill() .write(); I2C(id, sda=, scl=) .scan() .readfrom_mem() .writeto() .writeto_mem(); UART(id, baudrate, tx=, rx=) .write() .read() .readline() .any(); machine.time_pulse_us(); " +
   "time.sleep() .sleep_ms() .sleep_us() .ticks_ms(); bytes(), len(), round(), print(), help(), dir(); " +
   "names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
@@ -224,7 +227,38 @@ export function micropythonBindings(board: SimBoard): Bindings {
     return int(us > 0 ? us : -2);
   });
   const UART = uartClass(board, (v, what) => pinOf(v, what).boardPin, (n) => boardPinFor(board, n));
-  const machine = module("machine", { Pin, PWM, I2C, UART, time_pulse_us: timePulseUs });
+  // ADC(pin): the Pico's four analog inputs, GP26 to GP29 (or channel numbers 0 to 3). read_u16() spreads 0 to 3.3 V over 0 to 65535.
+  const ADC = cls("ADC", (args, kw) => {
+    const [pv] = parseArgs("ADC", args, kw, ["pin"], 1);
+    const isPin = pv?.k === "obj";
+    const gp = isPin ? pinOf(pv, "ADC").n : asInt(pv, "pin") >= 0 && asInt(pv, "pin") <= 3 ? asInt(pv, "pin") + 26 : asInt(pv, "pin");
+    if (gp < 26 || gp > 29) throw new PyError("ValueError", "Pin doesn't have ADC capabilities");
+    const bp = boardPinFor(board, gp);
+    return instance("ADC", {
+      read_u16: () => int(Math.floor((Math.min(Math.max(bp ? board.readAnalog(bp) : 0, 0), 3.3) / 3.3) * 65535 + 0.5)),
+    });
+  });
+  const machine = module("machine", { Pin, PWM, I2C, ADC, UART, time_pulse_us: timePulseUs });
+  // MicroPython's own dht module: DHT22(pin) .measure() asks the sensor, .temperature() and .humidity() give what it said.
+  // A read sooner than the sensor's 2 s after the last one gets the last values (the device keeps that rule).
+  const dht = module("dht", {
+    DHT22: cls("DHT22", (args, kw) => {
+      const p = pinOf(parseArgs("DHT22", args, kw, ["pin"], 1)[0], "DHT22");
+      let reading = { celsius: 0, humidity: 0 };
+      return instance("DHT22", {
+        measure: () => {
+          const frame = p.boardPin ? board.deviceOn(p.boardPin)?.device.dhtFrame?.(board.now()) : undefined;
+          if (!frame) throw new PyError("OSError", "[Errno 110] ETIMEDOUT");
+          const r = dhtDecode(frame);
+          if (!r) throw new PyError("Exception", "checksum error");
+          reading = r;
+          return NONE;
+        },
+        temperature: () => float(reading.celsius),
+        humidity: () => float(reading.humidity),
+      });
+    }),
+  });
   // The real `neopixel` module: NeoPixel(pin, n) takes the pin as an output, like the module does.
   const neopixel = neopixelModule(board, (v) => pinOf(v, "NeoPixel").boardPin, (v) => void (pinOf(v, "NeoPixel").st.mode = OUT));
 
@@ -330,6 +364,24 @@ export function micropythonBindings(board: SimBoard): Bindings {
     );
   }
 
+  const tof = wiredOfType(board, VL53L0X)[0];
+  const tofSda = tof && setupPinOf(tof, "sda");
+  const tofScl = tof && setupPinOf(tof, "scl");
+  if (tof && tofSda && tofScl && tofSda.bus === "i2c-sda" && tofScl.bus === "i2c-scl") {
+    imports.add("import time");
+    natives.range_mm = fn("range_mm", () => {
+      const mm = rangeReading((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (mm === null) throw enodev();
+      return int(mm);
+    });
+    src.push(
+      "def range_mm():",
+      "    # VL53L0X at 0x29: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)",
+      ...rangePython("machine", "    "),
+      "",
+    );
+  }
+
   const pca = wiredOfType(board, PCA9685)[0];
   const pcaSda = pca && setupPinOf(pca, "sda");
   const pcaScl = pca && setupPinOf(pca, "scl");
@@ -413,5 +465,5 @@ export function micropythonBindings(board: SimBoard): Bindings {
   }
 
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
-  return { modules: { machine, time, neopixel }, natives, helperSource };
+  return { modules: { machine, time, neopixel, dht }, natives, helperSource };
 }

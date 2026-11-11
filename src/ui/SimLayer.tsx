@@ -285,6 +285,78 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
         </>
       );
     }
+    case "tof":
+      // A ranger: its eye, a dashed beam out of it, and the distance it last measured in mm.
+      return (
+        <>
+          <rect x={-23} y={-5} width={6} height={10} rx={1.5} fill="none" stroke={color} strokeWidth={1.5} />
+          <line x1={-15} y1={0} x2={-8} y2={0} stroke={color} strokeWidth={1.5} strokeDasharray="2 2" />
+          <g data-sim-mm={v.distanceMm === null ? "none" : fmt(v.distanceMm)}>{text(v.distanceMm === null ? "—" : `${fmt(v.distanceMm)} mm`, -4)}</g>
+        </>
+      );
+    case "motion":
+      // A PIR dome; arcs ripple out of it while it sees motion (the sonar's rings; still with reduced motion).
+      return (
+        <g data-sim-motion={v.detected ? "yes" : "no"}>
+          <path d="M-24 5 A8 8 0 0 1 -8 5 Z" fill={v.detected ? color : "none"} fillOpacity={0.45} stroke={color} strokeWidth={1.5} strokeLinejoin="round" />
+          {v.detected && (
+            <>
+              <path className="sim-ping" d="M-5 -2 A7 7 0 0 1 -5 8" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-8px 3px" } as CSSProperties} />
+              <path className="sim-ping sim-ping-late" d="M-5 -2 A7 7 0 0 1 -5 8" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-8px 3px" } as CSSProperties} />
+            </>
+          )}
+          {text(v.detected ? "motion" : "still", 2)}
+        </g>
+      );
+    case "gps":
+      // A map pin (dashed without a fix) and the position in degrees to two decimals, or "no fix".
+      return (
+        <g data-sim-fix={v.fix ? "yes" : "no"}>
+          <circle cx={-18} cy={-2} r={4} fill="none" stroke={color} strokeWidth={1.5} strokeDasharray={v.fix ? undefined : "2 2"} />
+          <path d="M-18 2 L-18 8" stroke={color} strokeWidth={1.5} strokeLinecap="round" />
+          {text(v.fix ? `${fmt(v.lat, 2)} ${fmt(v.lon, 2)}` : "no fix", -10)}
+        </g>
+      );
+    case "stick": {
+      // A thumb stick in its well: the cap sits where the axes say (up is positive), and fills while it is pressed down.
+      const dx = (Math.max(-100, Math.min(100, v.x)) / 100) * 5;
+      const dy = (-Math.max(-100, Math.min(100, v.y)) / 100) * 5;
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+          <g className="sim-turn" style={{ transform: `translate(${dx}px, ${dy}px)` } as CSSProperties} data-sim-stick={`${fmt(v.x)},${fmt(v.y)}`}>
+            <circle cx={-14} cy={0} r={3.4} fill={v.pressed ? color : C.partFill} stroke={color} strokeWidth={1.5} data-sim-pressed={v.pressed ? "yes" : "no"} />
+          </g>
+          {text(`${fmt(v.x)} ${fmt(v.y)}`, -2)}
+        </>
+      );
+    }
+    case "knob": {
+      // A potentiometer's dial: the pointer sweeps 270 degrees over the travel.
+      const turn = Math.max(0, Math.min(100, v.turn));
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} />
+          <g className="sim-turn" style={{ transform: `rotate(${-135 + 2.7 * turn}deg)`, transformOrigin: "-14px 0px" } as CSSProperties} data-sim-turn={fmt(turn)}>
+            <line x1={-14} y1={0} x2={-14} y2={-8} stroke={color} strokeWidth={2.2} strokeLinecap="round" />
+          </g>
+          <circle cx={-14} cy={0} r={1.6} fill={color} />
+          {text(`${fmt(turn)}%`, -2)}
+        </>
+      );
+    }
+    case "encoder":
+      // An endless knob with a notch that moves a detent at a time (15 degrees each), a centre that fills when it is pressed, and the detent count.
+      return (
+        <>
+          <circle cx={-14} cy={0} r={9} fill="none" stroke={color} strokeWidth={1.5} strokeDasharray="2 2" />
+          <g className="sim-turn" style={{ transform: `rotate(${(v.position % 24) * 15}deg)`, transformOrigin: "-14px 0px" } as CSSProperties} data-sim-position={fmt(v.position)}>
+            <line x1={-14} y1={-4} x2={-14} y2={-9} stroke={color} strokeWidth={2.2} strokeLinecap="round" />
+          </g>
+          <circle cx={-14} cy={0} r={3} fill={v.pressed ? color : "none"} stroke={color} strokeWidth={1.2} data-sim-pressed={v.pressed ? "yes" : "no"} />
+          {text(fmt(v.position), -2)}
+        </>
+      );
     case "none":
       return null;
   }
@@ -295,22 +367,41 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
  * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%", a weather sensor's "−40.0° 100%",
  * a PWM driver's sixteen bars and "1526 Hz", a buzzer's "20000 Hz", a strip's first sixteen LEDs.
  */
-const widthOf = (v: SimVisual) =>
-  v.kind === "oled"
-    ? 104
-    : v.kind === "pixels"
-      ? Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16)
-    : v.kind === "driver"
-      ? 94
-      : v.kind === "climate" || v.kind === "pwm"
-        ? 90
-        : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth" || v.kind === "buzzer"
-          ? 78
-          : v.kind === "camera"
-            ? THUMB_W + 8
-            : v.kind === "sonar" || v.kind === "motor" || v.kind === "lidar"
-              ? 62
-              : W;
+const widthOf = (v: SimVisual): number => {
+  switch (v.kind) {
+    case "oled":
+    case "gps": // "-90.00 -180.00" is 14 characters
+      return 104;
+    case "pixels":
+      return Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16);
+    case "driver":
+      return 94;
+    case "climate":
+    case "pwm":
+      return 90;
+    case "stick": // "-100 -100"
+      return 84;
+    case "imu":
+    case "busServo":
+    case "power":
+    case "bluetooth":
+    case "buzzer":
+      return 78;
+    case "tof": // "2200 mm"
+      return 70;
+    case "motion": // "motion"
+    case "encoder": // "-1000"
+      return 66;
+    case "camera":
+      return THUMB_W + 8;
+    case "sonar":
+    case "motor":
+    case "lidar":
+      return 62;
+    default:
+      return W;
+  }
+};
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
 const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : H);
 

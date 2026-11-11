@@ -3,7 +3,7 @@
 # Vizio Lab, the wired devices answer through the board bridge.
 import time
 import struct
-from machine import Pin, I2C, time_pulse_us
+from machine import Pin, I2C, UART, time_pulse_us
 import vizio_board as _b
 
 def distance_cm(trig, echo):
@@ -97,6 +97,20 @@ def servo_driver(i2c, channel, angle):
     us = 1000 + angle * 1000 / 180  # 1000 to 2000 us is 0 to 180 degrees
     off = int(us * 25 / 122 + 0.5)  # one count is 122 / 25 MHz = 4.88 us
     i2c.writeto_mem(0x40, 0x06 + 4 * channel, bytes([0, 0, off & 0xFF, off >> 8]))  # LEDn_ON = 0, LEDn_OFF = off
+
+
+def range_mm(i2c):
+    # VL53L0X at 0x29: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)
+    i2c.writeto_mem(0x29, 0x00, b'\x01')  # SYSRANGE_START: one measurement
+    for _ in range(20):
+        if i2c.readfrom_mem(0x29, 0x13, 1)[0] & 0x07:  # RESULT_INTERRUPT_STATUS: a sample is ready
+            break
+        time.sleep_ms(5)
+    else:
+        raise OSError('the VL53L0X did not finish a measurement')
+    data = i2c.readfrom_mem(0x29, 0x1E, 2)  # RESULT_RANGE_STATUS + 10: the distance in mm, big-endian
+    i2c.writeto_mem(0x29, 0x0B, b'\x01')  # SYSTEM_INTERRUPT_CLEAR
+    return (data[0] << 8) | data[1]  # 8190 or 8191 means no target
 
 
 def lidar_points(uart_rx_gp, n=12):
@@ -195,6 +209,78 @@ def bus_servo(id, uart=None):
     # The Waveshare Bus Servo Adapter (A), jumper on A, talks at 1000000 baud on UART 0 unless told otherwise.
     from machine import UART
     return _BusServo(id, uart if uart is not None else UART(0, 1000000))
+
+
+def nmea_position(line):
+    # $GPGGA / $GPRMC: the text between $ and * XORed must equal the two hex digits after the *
+    line = line.strip()
+    if not line.startswith('$') or '*' not in line:
+        return None
+    body, _, check = line[1:].partition('*')
+    x = 0
+    for ch in body:
+        x ^= ord(ch)
+    if '%02X' % x != check.strip().upper():
+        return None
+    f = body.split(',')
+    if f[0].endswith('GGA'):
+        ok, at = len(f) > 6 and f[6] not in ('', '0'), 2
+    elif f[0].endswith('RMC'):
+        ok, at = len(f) > 2 and f[2] == 'A', 3
+    else:
+        return None
+    if not ok or len(f) < at + 4 or not f[at] or not f[at + 2]:
+        return None
+    # latitude is ddmm.mmmm, longitude dddmm.mmmm; S and W are negative
+    lat = int(f[at][:2]) + float(f[at][2:]) / 60
+    lon = int(f[at + 2][:3]) + float(f[at + 2][3:]) / 60
+    return (-lat if f[at + 1] == 'S' else lat, -lon if f[at + 3] == 'W' else lon)
+
+
+class _Gps:
+    # A NEO-6M: NMEA sentences, one line each, on its TxD at 9600 baud, once a second.
+    def __init__(self):
+        self._uart = None
+        self._pending = b''
+
+    def use(self, uart):
+        self._uart = uart
+
+    def _port(self):
+        if self._uart is None:
+            self._uart = UART(0, 9600)
+        return self._uart
+
+    def sentence(self, timeout_ms=2500):
+        # the next complete line the module sent, as text; OSError when nothing arrives in time
+        u = self._port()
+        waited = 0
+        while True:
+            got = u.read()
+            if got:
+                self._pending += got
+            i = self._pending.find(b'\n')
+            if i >= 0:
+                line = self._pending[:i].decode().strip()
+                self._pending = self._pending[i + 1:]
+                if line:
+                    return line
+                continue
+            if waited >= timeout_ms:
+                raise OSError('The GPS sent nothing. Check its TxD wire.')
+            time.sleep_ms(50)
+            waited += 50
+
+    def position(self):
+        # (latitude, longitude) in degrees from the first GGA or RMC sentence, or None when it says there is no fix
+        for _ in range(6):
+            line = self.sentence()
+            if line[3:6] in ('GGA', 'RMC'):
+                return nmea_position(line)
+        return None
+
+
+gps = _Gps()
 
 
 class _Bluetooth:

@@ -6,6 +6,7 @@
 // Plain TypeScript over a `SimBoard`: no DOM, so it runs in the worker and
 // in node tests.
 
+import { dhtDecode } from "../devices/dht22Math";
 import { objectRadius } from "../scene";
 import type { SimBoard } from "../types";
 
@@ -172,6 +173,19 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
       for (let i = 0; i + step <= flat.length; i += step) colours.push(flat.slice(i, i + 3));
       strip?.setPixels?.(colours);
       activity();
+    },
+    /**
+     * dht.DHT22(pin).measure(): the reading [°C, % RH] of the DHT22 wired to this GP, null when nothing answers there,
+     * and [] for a frame whose checksum is wrong. The one-wire timing is not modelled, so the sensor hands over its
+     * five bytes (a read sooner than its 2 s after the last gets the last values).
+     */
+    dht_read(gp: number): number[] | null {
+      const bp = boardPin(gp);
+      const frame = bp ? board.deviceOn(bp)?.device.dhtFrame?.(board.now()) : undefined;
+      activity();
+      if (!frame) return null;
+      const r = dhtDecode(frame);
+      return r ? [r.celsius, r.humidity] : [];
     },
     /** Advances the board's clock by `ms` without waiting. */
     tick(ms: number) {

@@ -11,6 +11,8 @@ import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
 import type { NotSimulated, Shell, SimBoard } from "./types";
 import { readClimate } from "./devices/bme280Math";
+import { dhtDecode } from "./devices/dht22Math";
+import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, rangeMm } from "./devices/vl53l0xMath";
 import { INSTR, packet } from "./devices/sts3215";
 import { MODE1_RUN, MODE1_SETUP, PCA9685_ADDRESS, REG, SERVO_PRESCALE, SERVO_US, countsFor, ledReg } from "./devices/pca9685Math";
 import {
@@ -29,6 +31,7 @@ import {
   STEP_LIMIT,
   TONE_MAX_HZ,
   TONE_MIN_HZ,
+  analogCount,
   consoleDevices,
   consoleSketch,
   helpLines,
@@ -83,6 +86,33 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
     return sim && !sim.device ? [t.notSimulated(d.name, whyText(sim.why))] : [];
   };
 
+  /** What a GPS has sent that the sketch has not read yet, by device name (the sketch's serial buffer). */
+  const gpsBuffers = new Map<string, string>();
+  /** The sketch's read_gps(): the next whole line from the next `$`, waiting up to 1.5 s of the board's clock for one; null when none came. */
+  const takeGpsLine = (d: Extract<ConsoleDevice, { kind: "gps" }>): string | null => {
+    const pull = () => {
+      const dev = board.serialInto(d.rx.boardPin);
+      const got = dev?.serial ? dev.serial.transmit(4096, board.now()) : []; // always drained, so nothing waits for a later fix
+      // The sketch hears the module only at its baud rate; at another one the bytes are garbage.
+      return dev?.serial && dev.serial.baud === d.baud ? String.fromCharCode(...got) : "";
+    };
+    let buf = (gpsBuffers.get(d.name) ?? "") + pull();
+    for (let waited = 0; ; waited += 100) {
+      const start = buf.indexOf("$");
+      const end = start < 0 ? -1 : buf.indexOf("\n", start);
+      if (end >= 0) {
+        gpsBuffers.set(d.name, buf.slice(end + 1));
+        return buf.slice(start, end).replace(/\r$/, "");
+      }
+      if (start < 0) buf = ""; // nothing before a $ is a line
+      if (waited >= 1500) break;
+      board.tick(100);
+      buf += pull();
+    }
+    gpsBuffers.set(d.name, buf);
+    return null;
+  };
+
   const readOne = (d: ConsoleDevice): string => {
     const n = d.name;
     switch (d.kind) {
@@ -134,6 +164,41 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
           String(Math.min(...mm)),
           String(Math.max(...mm)),
         );
+      }
+      case "tof": {
+        // The sketch's plain Wire code: start a measurement, wait for the interrupt status, read 0x1E and 0x1F, clear the interrupt.
+        const i2c = board.i2cDevice(VL53L0X_ADDRESS)?.i2c;
+        const mm = i2c && rangeMm({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
+        if (mm === null || mm === undefined) return t.noAnswer(n);
+        return mm >= VL53L0X_NO_TARGET ? t.outOfRange(n) : t.rangeMm(n, String(mm));
+      }
+      case "motion":
+        return board.read(d.pin.boardPin, null) === 1 ? t.motionYes(n) : t.motionNo(n);
+      case "dht": {
+        // The sketch times the 40 bits and rebuilds the five bytes; the device hands them over (and keeps the sensor's 2 s rule).
+        const frame = board.deviceOn(d.pin.boardPin)?.device.dhtFrame?.(board.now());
+        if (!frame) return t.noAnswer(n);
+        const r = dhtDecode(frame);
+        return r ? t.dht(n, r.celsius.toFixed(1), r.humidity.toFixed(1)) : t.dhtChecksum(n);
+      }
+      case "gps": {
+        // The sketch skips to the next $, then reads a line, for up to 1.5 s of the board's clock.
+        const line = takeGpsLine(d);
+        return line === null ? t.gpsNone(n) : t.gpsLine(n, line);
+      }
+      case "joystick": {
+        const type = board.board.type;
+        const x = String(analogCount(type, board.readAnalog(d.x.boardPin)));
+        const y = String(analogCount(type, board.readAnalog(d.y.boardPin)));
+        if (!d.sw) return t.joystick(n, x, y);
+        return board.read(d.sw.boardPin, "up") === 0 ? t.joystickPressed(n, x, y) : t.joystickReleased(n, x, y);
+      }
+      case "pot":
+        return t.potValue(n, String(analogCount(board.board.type, board.readAnalog(d.pin.boardPin))));
+      case "encoder": {
+        const pos = String(board.deviceOn(d.clk.boardPin)?.device.encoderCount?.() ?? 0);
+        if (!d.sw) return t.encoder(n, pos);
+        return board.read(d.sw.boardPin, "up") === 0 ? t.encoderPressed(n, pos) : t.encoderReleased(n, pos);
       }
       case "pin":
         return t.pinValue(n, String(board.read(d.pin.boardPin, d.pull)));

@@ -15,7 +15,9 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
-import { BME280, HCSR04, MPU6050, MPU_ADDR, OLED, PCA9685, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, DHT22, HCSR04, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
+import { rangePython } from "../devices/vl53l0xMath";
 import {
   NONE, PyError, asInt, asNum, asStr, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type PyValue,
@@ -321,6 +323,61 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
+  const tof = wiredOfType(board, VL53L0X)[0];
+  if (tof && onI2c(tof)) {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.range_mm = fn("range_mm", () => {
+      const mm = rangeReading((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (mm === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return int(mm);
+    });
+    src.push(
+      "def range_mm():",
+      "    # VL53L0X at 0x29: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...rangePython("smbus", "        "),
+      "",
+    );
+  }
+
+  const dht = wiredOfType(board, DHT22)[0];
+  const dhtData = dht && setupPinOf(dht, "data");
+  if (dht && dhtData) {
+    imports.add("import time");
+    natives.dht_read = fn("dht_read", () => {
+      const frame = dht.device?.dhtFrame?.(board.now());
+      const r = frame && dhtDecode(frame);
+      if (!r) throw new PyError("OSError", frame ? "DHT22 checksum error" : "the DHT22 did not answer");
+      return list([float(r.celsius), float(r.humidity)], true);
+    });
+    src.push(
+      "def dht_read():",
+      `    # DHT22 on header pin ${dhtData.number}, timed in Python: pull the line low for 2 ms, let go, then note when it changes level (Python is slow, so a read can fail: wait 2 s and try again)`,
+      `    GPIO.setup(${dhtData.name}, GPIO.OUT)`,
+      `    GPIO.output(${dhtData.name}, GPIO.LOW)`,
+      "    time.sleep(0.002)",
+      `    GPIO.output(${dhtData.name}, GPIO.HIGH)`,
+      `    GPIO.setup(${dhtData.name}, GPIO.IN)`,
+      "    changes = []",
+      `    last = GPIO.input(${dhtData.name})`,
+      "    start = now = time.perf_counter()",
+      "    while now - start < 0.01:",
+      `        level = GPIO.input(${dhtData.name})`,
+      "        now = time.perf_counter()",
+      "        if level != last:",
+      "            changes.append((now, level))",
+      "            last = level",
+      "    # each of the 40 bits is a low of about 50 us, then a high: about 26 us is a 0, about 70 us is a 1",
+      "    highs = [changes[i + 1][0] - changes[i][0] for i in range(len(changes) - 1) if changes[i][1] == 1]",
+      "    if len(highs) < 40:",
+      "        raise OSError('the DHT22 did not answer')",
+      "    bits = [1 if h > 0.00005 else 0 for h in highs[-40:]]",
+      "    data = bytes(sum(b << (7 - j) for j, b in enumerate(bits[i:i + 8])) for i in range(0, 40, 8))",
+      ...dhtDecodePython("    "),
+      "",
+    );
+  }
+
   const oled = wiredOfType(board, OLED)[0];
   if (oled && onI2c(oled)) {
     natives.oled_text = fn("oled_text", (a, k) => {
@@ -356,7 +413,7 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.climate || natives.servo_driver)
+  if (natives.imu_accel || natives.oled_text || natives.climate || natives.servo_driver || natives.range_mm)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
   addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });

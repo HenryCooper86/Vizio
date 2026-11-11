@@ -14,7 +14,9 @@
 // what the wired devices answer to is here; anything else raises the error a
 // missing name raises.
 
+import { nmeaPython } from "../devices/nmeaMath";
 import { servoDriverPython } from "../devices/pca9685Math";
+import { rangePython } from "../devices/vl53l0xMath";
 
 /** `servo_driver(i2c, channel, angle)` in vizio.py: the scripted helpers' body (one copy, pca9685Math.ts), taking the I2C as the other I2C helpers do. */
 export const SERVO_DRIVER_PY = [
@@ -22,6 +24,95 @@ export const SERVO_DRIVER_PY = [
   "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
   ...servoDriverPython("machine", "    "),
 ].join("\n");
+
+/** `range_mm(i2c)` in vizio.py: the VL53L0X's single-shot range (one copy, vl53l0xMath.ts), taking the I2C as the other I2C helpers do. */
+export const RANGE_MM_PY = [
+  "def range_mm(i2c):",
+  "    # VL53L0X at 0x29: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)",
+  ...rangePython("machine", "    "),
+].join("\n");
+
+/** `nmea_position(line)` and the `gps` object in vizio.py (the NMEA arithmetic is nmeaMath.ts's `nmeaPython`). */
+export const GPS_PY = [
+  ...nmeaPython(""),
+  "",
+  "",
+  "class _Gps:",
+  "    # A NEO-6M: NMEA sentences, one line each, on its TxD at 9600 baud, once a second.",
+  "    def __init__(self):",
+  "        self._uart = None",
+  "        self._pending = b''",
+  "",
+  "    def use(self, uart):",
+  "        self._uart = uart",
+  "",
+  "    def _port(self):",
+  "        if self._uart is None:",
+  "            self._uart = UART(0, 9600)",
+  "        return self._uart",
+  "",
+  "    def sentence(self, timeout_ms=2500):",
+  "        # the next complete line the module sent, as text; OSError when nothing arrives in time",
+  "        u = self._port()",
+  "        waited = 0",
+  "        while True:",
+  "            got = u.read()",
+  "            if got:",
+  "                self._pending += got",
+  "            i = self._pending.find(b'\\n')",
+  "            if i >= 0:",
+  "                line = self._pending[:i].decode().strip()",
+  "                self._pending = self._pending[i + 1:]",
+  "                if line:",
+  "                    return line",
+  "                continue",
+  "            if waited >= timeout_ms:",
+  "                raise OSError('The GPS sent nothing. Check its TxD wire.')",
+  "            time.sleep_ms(50)",
+  "            waited += 50",
+  "",
+  "    def position(self):",
+  "        # (latitude, longitude) in degrees from the first GGA or RMC sentence, or None when it says there is no fix",
+  "        for _ in range(6):",
+  "            line = self.sentence()",
+  "            if line[3:6] in ('GGA', 'RMC'):",
+  "                return nmea_position(line)",
+  "        return None",
+  "",
+  "",
+  "gps = _Gps()",
+].join("\n");
+
+/** /lib/dht.py: MicroPython's dht module over the board model; measure() asks the DHT22 wired to the pin. */
+export const DHT_PY = `# dht for Vizio's simulated Pico 2: DHT22(pin) .measure() .temperature() .humidity(),
+# as MicroPython's own dht module. The sensor's microsecond timing cannot be
+# modelled, so measure() asks the DHT22 wired to the pin through the
+# vizio_board module; a read sooner than 2 s after the last gets the last values.
+import vizio_board as _b
+from machine import _gp_of
+
+
+class DHT22:
+    def __init__(self, pin):
+        self._gp = _gp_of(pin)
+        self._t = 0.0
+        self._h = 0.0
+
+    def measure(self):
+        r = _b.dht_read(self._gp)
+        if r is None:
+            raise OSError(110)  # ETIMEDOUT: nothing answered
+        if len(r) != 2:
+            raise Exception("checksum error")
+        self._t = float(r[0])
+        self._h = float(r[1])
+
+    def temperature(self):
+        return self._t
+
+    def humidity(self):
+        return self._h
+`;
 
 /** /lib/machine.py */
 export const MACHINE_PY = `# machine for Vizio's simulated Pico 2: Pin, PWM, I2C, ADC and time_pulse_us
@@ -431,6 +522,10 @@ def climate(i2c):
 
 ${SERVO_DRIVER_PY}
 
+
+${RANGE_MM_PY}
+
+
 def lidar_points(uart_rx_gp, n=12):
     # LD19: [angle in degrees, distance in mm] for the next n points it sends
     if _sim is not None:
@@ -530,6 +625,9 @@ class _BusServo:
 def bus_servo(id, uart=None):
     # The Waveshare Bus Servo Adapter (A), jumper on A, talks at 1000000 baud on UART 0 unless told otherwise.
     return _BusServo(id, uart if uart is not None else UART(0, 1000000))
+
+
+${GPS_PY}
 
 
 class _Bluetooth:
@@ -694,5 +792,6 @@ export const SHIM_FILES: Readonly<Record<string, string>> = Object.freeze({
   "/lib/machine.py": MACHINE_PY,
   "/lib/vizio.py": VIZIO_PY,
   "/lib/neopixel.py": NEOPIXEL_PY,
+  "/lib/dht.py": DHT_PY,
   "/lib/_vizio_time.py": VIZIO_TIME_PY,
 });

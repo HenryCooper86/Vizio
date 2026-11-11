@@ -4,6 +4,7 @@
 import type { SetupPin } from "../../export/pinSetupModel";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { CLIMATE_ADDRESSES, readClimate } from "../devices/bme280Math";
+import { VL53L0X_ADDRESS, rangeMm } from "../devices/vl53l0xMath";
 
 /** The board pin a GP / BCM number reaches, or null when nothing is wired there. */
 export function boardPinFor(board: SimBoard, n: number): string | null {
@@ -26,6 +27,14 @@ export const LD19 = "ld19-lidar";
 export const MPU_ADDR = 0x68;
 export const BME280 = "bme280";
 export const PCA9685 = "pca9685";
+export const VL53L0X = "vl53l0x";
+export const DHT22 = "dht22";
+
+/** The VL53L0X reading `range_mm()` returns: one single-shot range over the chip's I²C at 0x29 (8190 when no target), or null when it does not answer. */
+export function rangeReading(find: (address: number) => Device["i2c"] | null | undefined, t: number): number | null {
+  const i2c = find(VL53L0X_ADDRESS);
+  return i2c ? rangeMm({ write: (bytes) => i2c.write(bytes, t), read: (count, reg) => i2c.read(count, reg, t) }) : null;
+}
 
 /** The BME280 reading the `climate()` helpers return: the chip is read over I²C at 0x77, else 0x76, as their Python source does. */
 export function climateReading(find: (address: number) => Device["i2c"] | null | undefined, t: number): [number, number, number] | null {

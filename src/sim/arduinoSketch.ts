@@ -9,6 +9,9 @@
 
 import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
 import { ledCount } from "./devices/ws2812b";
+import { GPS_BAUD } from "./devices/nmeaMath";
+import { quadratureTableText } from "./devices/quadratureMath";
+import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, VL53L0X_REG } from "./devices/vl53l0xMath";
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
@@ -31,6 +34,13 @@ export type ConsoleDevice = (
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
   | { kind: "imu"; name: string }
   | { kind: "climate"; name: string }
+  | { kind: "tof"; name: string } // a VL53L0X on I²C: the console reads one range with plain Wire code
+  | { kind: "motion"; name: string; pin: ConsolePin }
+  | { kind: "dht"; name: string; pin: ConsolePin }
+  | { kind: "gps"; name: string; rx: ConsolePin; baud: number }
+  | { kind: "joystick"; name: string; x: ConsolePin; y: ConsolePin; sw: ConsolePin | null }
+  | { kind: "pot"; name: string; pin: ConsolePin }
+  | { kind: "encoder"; name: string; clk: ConsolePin; dt: ConsolePin; sw: ConsolePin | null }
   | { kind: "lidar"; name: string; rx: ConsolePin; baud: number }
   | { kind: "servo"; name: string; pin: ConsolePin }
   | { kind: "driverServo"; name: string; channel: number } // a servo on a PCA9685's output: the board writes the chip over I²C
@@ -69,6 +79,16 @@ export const BT_BAUD = 9600;
 /** The speed (steps/s) and acceleration the console's `servo` command passes to WritePosEx. */
 export const BUS_SPEED = 1500;
 export const BUS_ACC = 50;
+
+/**
+ * What `analogRead` gives for a voltage: an Uno or Nano has a 10-bit ADC on a 5 V
+ * reference (it truncates, so 5 V is 1023), an ESP32 a 12-bit one over 3.3 V.
+ */
+export function analogCount(boardType: string, volts: number): number {
+  const esp = boardType.startsWith("esp32");
+  const max = esp ? 4095 : 1023;
+  return Math.max(0, Math.min(max, Math.floor((volts / (esp ? 3.3 : 5)) * (max + 1))));
+}
 
 const MOTOR_LETTERS = "abcdefgh";
 
@@ -190,6 +210,46 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: "climate", name: next("climate", true) });
         break;
       }
+      case "vl53l0x": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        take(id, "shdn");
+        take(id, "gpio");
+        devices.push({ kind: "tof", name: next("distance", true) });
+        break;
+      }
+      case "pir-hc-sr501": {
+        const pin = take(id, "out");
+        if (pin) devices.push({ kind: "motion", name: next("motion", true), pin });
+        break;
+      }
+      case "dht22": {
+        const pin = take(id, "data");
+        if (pin) devices.push({ kind: "dht", name: next("dht", true), pin });
+        break;
+      }
+      case "gps-neo6m": {
+        const rx = take(id, "txd");
+        take(id, "rxd");
+        if (rx) devices.push({ kind: "gps", name: next("gps", true), rx, baud: GPS_BAUD });
+        break;
+      }
+      case "joystick-ky023": {
+        if (!has(id, "vrx") || !has(id, "vry")) break;
+        devices.push({ kind: "joystick", name: next("joystick", true), x: take(id, "vrx")!, y: take(id, "vry")!, sw: take(id, "sw") });
+        break;
+      }
+      case "potentiometer-10k": {
+        const pin = take(id, "wiper");
+        if (pin) devices.push({ kind: "pot", name: next("pot", true), pin });
+        break;
+      }
+      case "rotary-encoder-ky040": {
+        if (!has(id, "clk") || !has(id, "dt")) break;
+        devices.push({ kind: "encoder", name: next("encoder", true), clk: take(id, "clk")!, dt: take(id, "dt")!, sw: take(id, "sw") });
+        break;
+      }
       case "tcrt5000": {
         if (!has(id, "do") || !has(id, "ao")) break;
         devices.push({ kind: "line", name: next("line", true), digital: take(id, "do")!, analog: take(id, "ao")! });
@@ -241,7 +301,9 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 }
 
 export const isReadable = (d: ConsoleDevice): boolean =>
-  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lidar" || (d.kind === "pin" && d.readable);
+  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lidar" ||
+  d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" ||
+  (d.kind === "pin" && d.readable);
 
 /** The help text: the base list, with a line for each device that has its own command before the device names. */
 export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): string[] {
@@ -336,7 +398,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate" || d.kind === "tof" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -521,6 +583,213 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `}`,
           "",
         );
+        break;
+      }
+      case "tof": {
+        const addr = "0x" + VL53L0X_ADDRESS.toString(16);
+        const hex = (v: number) => "0x" + v.toString(16).toUpperCase().padStart(2, "0");
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.tof)}`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(${hex(VL53L0X_REG.sysrangeStart)});`,
+          `  Wire.write(0x01);`,
+          `  if (Wire.endTransmission() != 0) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  uint8_t status = 0;`,
+          `  unsigned long until = millis() + 100;`,
+          `  while ((status & 0x07) == 0 && millis() < until) {`,
+          `    Wire.beginTransmission(${addr});`,
+          `    Wire.write(${hex(VL53L0X_REG.interruptStatus)});`,
+          `    Wire.endTransmission(false);`,
+          `    if (Wire.requestFrom((uint8_t)${addr}, (uint8_t)1, (uint8_t)true) == 1) status = Wire.read();`,
+          `  }`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(${hex(VL53L0X_REG.rangeMm)});`,
+          `  Wire.endTransmission(false);`,
+          `  if ((status & 0x07) == 0 || Wire.requestFrom((uint8_t)${addr}, (uint8_t)2, (uint8_t)true) != 2) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  int hi = Wire.read();`,
+          `  int lo = Wire.read();`,
+          `  uint16_t mm = (hi << 8) | lo;`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(${hex(VL53L0X_REG.interruptClear)});`,
+          `  Wire.write(0x01);`,
+          `  Wire.endTransmission();`,
+          `  if (mm >= ${VL53L0X_NO_TARGET}) {`,
+          `    ${say(() => t.outOfRange(n))}`,
+          `  } else {`,
+          `    ${say((v) => t.rangeMm(n, v), "mm")}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "motion": {
+        ensureMode(d.pin, "INPUT");
+        funcs.push(
+          `void read_${n}() {`,
+          `  if (digitalRead(${d.pin.constName}) == HIGH) {`,
+          `    ${say(() => t.motionYes(n))}`,
+          `  } else {`,
+          `    ${say(() => t.motionNo(n))}`,
+          `  }`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "dht": {
+        const pin = d.pin.constName;
+        if (!funcs.includes("unsigned long dhtPulse(uint8_t pin, uint8_t level) {"))
+          funcs.push(
+            "// How long the line stays at `level`, in microseconds; 0 when it never changes (no sensor answered).",
+            "unsigned long dhtPulse(uint8_t pin, uint8_t level) {",
+            "  unsigned long start = micros();",
+            "  while (digitalRead(pin) == level) {",
+            "    if (micros() - start > 200) return 0;",
+            "  }",
+            "  return micros() - start;",
+            "}",
+            "",
+          );
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.dht)}`,
+          `  uint8_t data[5] = {0, 0, 0, 0, 0};`,
+          `  pinMode(${pin}, OUTPUT);`,
+          `  digitalWrite(${pin}, LOW);`,
+          `  delay(2);`,
+          `  digitalWrite(${pin}, HIGH);`,
+          `  pinMode(${pin}, INPUT_PULLUP);`,
+          `  bool ok;`,
+          `  noInterrupts();`,
+          `  ok = dhtPulse(${pin}, HIGH) > 0 && dhtPulse(${pin}, LOW) > 0 && dhtPulse(${pin}, HIGH) > 0;`,
+          `  for (int i = 0; ok && i < 40; i++) {`,
+          `    if (dhtPulse(${pin}, LOW) == 0) { ok = false; break; }`,
+          `    unsigned long high = dhtPulse(${pin}, HIGH);`,
+          `    if (high == 0) { ok = false; break; }`,
+          `    data[i / 8] <<= 1;`,
+          `    if (high > 50) data[i / 8] |= 1;`,
+          `  }`,
+          `  interrupts();`,
+          `  if (!ok) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  if ((uint8_t)(data[0] + data[1] + data[2] + data[3]) != data[4]) {`,
+          `    ${say(() => t.dhtChecksum(n))}`,
+          `    return;`,
+          `  }`,
+          `  float humidity = ((data[0] << 8) | data[1]) / 10.0;`,
+          `  float celsius = (((data[2] & 0x7F) << 8) | data[3]) / 10.0;`,
+          `  if (data[2] & 0x80) celsius = -celsius;`,
+          `  ${say((a, b) => t.dht(n, a, b), "String(celsius, 1)", "String(humidity, 1)")}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "gps": {
+        const ser = `${n}Serial`;
+        if (esp) {
+          globals.push(`HardwareSerial ${ser}(2);`);
+          setup.push(`${ser}.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, -1);`);
+        } else {
+          addInclude("<SoftwareSerial.h>");
+          globals.push(`SoftwareSerial ${ser}(${d.rx.constName}, 255);`);
+          setup.push(`${ser}.begin(${d.baud});`);
+        }
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.gps)}`,
+          `  unsigned long until = millis() + 1500;`,
+          `  String line = "";`,
+          `  bool started = false;`,
+          `  while (millis() < until) {`,
+          `    if (!${ser}.available()) continue;`,
+          `    char ch = ${ser}.read();`,
+          `    if (ch == '$') {`,
+          `      started = true;`,
+          `      line = "";`,
+          `    }`,
+          `    if (!started) continue;`,
+          `    if (ch == '\\n') {`,
+          `      ${say((v) => t.gpsLine(n, v), "line")}`,
+          `      return;`,
+          `    }`,
+          `    if (ch != '\\r') line += ch;`,
+          `  }`,
+          `  ${say(() => t.gpsNone(n))}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "joystick": {
+        setup.push(`// ${oneLine(esp ? c.analogEsp : c.analogAvr)}`);
+        if (d.sw) setup.push(`// ${oneLine(c.switchPullup)}`, `pinMode(${d.sw.constName}, INPUT_PULLUP);`);
+        funcs.push(
+          `void read_${n}() {`,
+          `  int x = analogRead(${d.x.constName});`,
+          `  int y = analogRead(${d.y.constName});`,
+          ...(d.sw
+            ? [
+                `  if (digitalRead(${d.sw.constName}) == LOW) {`,
+                `    ${say((a, b) => t.joystickPressed(n, a, b), "x", "y")}`,
+                `  } else {`,
+                `    ${say((a, b) => t.joystickReleased(n, a, b), "x", "y")}`,
+                `  }`,
+              ]
+            : [`  ${say((a, b) => t.joystick(n, a, b), "x", "y")}`]),
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "pot": {
+        funcs.push(`void read_${n}() {`, `  // ${oneLine(esp ? c.analogEsp : c.analogAvr)}`, `  ${say((v) => t.potValue(n, v), "analogRead(" + d.pin.constName + ")")}`, `}`, "");
+        break;
+      }
+      case "encoder": {
+        if (!globals.includes("const int8_t encTable[16] = {" + quadratureTableText() + "};"))
+          globals.push(`// ${oneLine(c.encoder)}`, "const int8_t encTable[16] = {" + quadratureTableText() + "};");
+        if (d.sw) setup.push(`// ${oneLine(c.switchPullup)}`, `pinMode(${d.sw.constName}, INPUT_PULLUP);`);
+        globals.push(`long ${n}Position = 0;`, `int ${n}Steps = 0;`, `uint8_t ${n}State = 3;`);
+        funcs.push(
+          `void poll_${n}() {`,
+          `  uint8_t now = (digitalRead(${d.clk.constName}) << 1) | digitalRead(${d.dt.constName});`,
+          `  ${n}Steps += encTable[(${n}State << 2) | now];`,
+          `  ${n}State = now;`,
+          `  if (${n}Steps >= 4) {`,
+          `    ${n}Position++;`,
+          `    ${n}Steps -= 4;`,
+          `  } else if (${n}Steps <= -4) {`,
+          `    ${n}Position--;`,
+          `    ${n}Steps += 4;`,
+          `  }`,
+          `}`,
+          "",
+          `void read_${n}() {`,
+          ...(d.sw
+            ? [
+                `  if (digitalRead(${d.sw.constName}) == LOW) {`,
+                `    ${say((v) => t.encoderPressed(n, v), `${n}Position`)}`,
+                `  } else {`,
+                `    ${say((v) => t.encoderReleased(n, v), `${n}Position`)}`,
+                `  }`,
+              ]
+            : [`  ${say((v) => t.encoder(n, v), `${n}Position`)}`]),
+          `}`,
+          "",
+        );
+        loop.push(`poll_${n}();`);
         break;
       }
       case "lidar": {

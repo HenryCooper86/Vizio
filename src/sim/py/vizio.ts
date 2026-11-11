@@ -9,11 +9,13 @@
 //
 //   vizio.bus_servo(id)       .position() 0-4095   .degrees()   .move(pos, speed=0, acc=0)   .ping()
 //   vizio.bluetooth           .send(text)   .lines()   .at("AT+NAME?")
+//   vizio.gps                 .sentence() the next NMEA line   .position() (latitude, longitude) in degrees, None without a fix
 //   vizio.camera.capture()    prints "640x480 frame 12: object 38 px wide at 100 cm, light 80 %"
 //   vizio.battery()           (volts, charge %)        vizio.rail(name=None)  volts
 
 import type { PyReplMessages } from "../../i18n/pyRepl";
 import { INSTR, STEPS, packet } from "../devices/sts3215";
+import { nmeaPosition } from "../devices/nmeaMath";
 import { objectRadius } from "../scene";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { roundTo } from "./common";
@@ -22,6 +24,7 @@ import { Rx, linkOf, openPort, type SerialLink } from "./serialPort";
 
 const BUS_TYPE = "bus-servo-adapter";
 const BLUETOOTH_TYPE = "hc05-bluetooth";
+const GPS_TYPE = "gps-neo6m";
 /** The most steps a second the STS3215 turns at (its spec sheet: 3400). */
 const MAX_SPEED = 3400;
 
@@ -30,6 +33,8 @@ export const VIZIO_NAMES = [
   "vizio.bluetooth.send()",
   "vizio.bluetooth.lines()",
   "vizio.bluetooth.at()",
+  "vizio.gps.sentence()",
+  "vizio.gps.position()",
   "vizio.camera.capture()",
   "vizio.battery()",
   "vizio.rail()",
@@ -37,7 +42,7 @@ export const VIZIO_NAMES = [
 
 /** What the shortcuts say they understand, for the refusal line and `help()`. */
 export const VIZIO_UNDERSTOOD =
-  "vizio.bus_servo(id) .position() .degrees() .move() .ping(); vizio.bluetooth .send() .lines() .at(); " +
+  "vizio.bus_servo(id) .position() .degrees() .move() .ping(); vizio.bluetooth .send() .lines() .at(); vizio.gps .sentence() .position(); " +
   "vizio.camera.capture(); vizio.battery(); vizio.rail()";
 
 const oserror = (msg: string) => new PyError("OSError", msg);
@@ -144,6 +149,43 @@ export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: st
     },
   });
 
+  // ---- the GPS: NMEA text lines from the module's TxD, once a second of the board's clock
+  let gpsRx: Rx | null = null;
+  let gpsQueue: string[] = [];
+  let gpsPartial = "";
+  const gpsPull = (link: SerialLink) => {
+    gpsRx ??= new Rx(openPort(board, link.tx, link.rx, () => link.dev.serial!.baud));
+    const got = text(gpsRx.take(4096));
+    if (!got) return;
+    const parts = (gpsPartial + got).split("\n");
+    gpsPartial = parts.pop() ?? "";
+    gpsQueue.push(...parts.map((l) => l.replace(/\r$/, "")).filter((l) => l !== ""));
+  };
+  /** The next sentence; the board's clock runs on (like the real wait for the module's next second) for up to 2.5 s. */
+  const gpsSentence = (): string => {
+    const link = linkFor(GPS_TYPE, m.noGps);
+    for (let waited = 0; ; waited += 250) {
+      gpsPull(link);
+      const line = gpsQueue.shift();
+      if (line !== undefined) return line;
+      if (waited >= 2500) throw oserror(m.gpsSilent);
+      board.tick(250);
+    }
+  };
+  const gps = instance("Gps", {
+    sentence: () => str(gpsSentence()),
+    position: () => {
+      // The first GGA or RMC decides: its position, or None when it says no fix.
+      for (let i = 0; i < 6; i++) {
+        const line = gpsSentence();
+        if (line.slice(3, 6) !== "GGA" && line.slice(3, 6) !== "RMC") continue;
+        const p = nmeaPosition(line);
+        return p ? list([float(roundTo(p.lat, 6)), float(roundTo(p.lon, 6))], true) : NONE;
+      }
+      return NONE;
+    },
+  });
+
   // ---- the camera: one line about the frame the model describes
   const camera = instance("Camera", {
     capture: () => {
@@ -166,6 +208,7 @@ export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: st
   return module("vizio", {
     bus_servo: fn("bus_servo", (a, k) => busServo(parseArgs("bus_servo", a, k, ["id"], 1)[0])),
     bluetooth,
+    gps,
     camera,
     battery: fn("battery", () => {
       const b = powers().find((p) => p.charge !== null);

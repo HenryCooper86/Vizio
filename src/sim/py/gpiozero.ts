@@ -10,14 +10,16 @@ import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
-import { BME280, HCSR04, MPU6050, MPU_ADDR, PCA9685, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BME280, DHT22, HCSR04, MPU6050, MPU_ADDR, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { dhtDecode } from "../devices/dht22Math";
+import { rangePython } from "../devices/vl53l0xMath";
 import {
   NONE, PyError, asBool, asInt, asNum, bool, cls, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type Prop, type PyValue,
 } from "./eval";
 
 export const GPIOZERO_UNDERSTOOD =
-  "Button(n).is_pressed; DigitalInputDevice(n).value; LED(n), DigitalOutputDevice(n), OutputDevice(n) .on() .off() .toggle() .value; " +
+  "Button(n).is_pressed; MotionSensor(n).motion_detected .value; RotaryEncoder(a, b).steps .value; DigitalInputDevice(n).value; LED(n), DigitalOutputDevice(n), OutputDevice(n) .on() .off() .toggle() .value; " +
   "PWMOutputDevice(n, frequency=).value .frequency; PWMLED(n).value; TonalBuzzer(n).play(Tone(hz)) .stop(); AngularServo(n).angle; Servo(n).value; DistanceSensor(echo=, trigger=).distance; " +
   "Motor(forward=, backward=, enable=) .forward() .backward() .stop(); serial.Serial(port, baudrate) .write() .read() .readline() .in_waiting; time.sleep(); " +
   "pixels(colours) with a WS2812B strip on GPIO10; print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
@@ -55,7 +57,28 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       pin: { get: () => str(`GPIO${asInt(pin, "pin")}`) },
     };
     if (name === "Button") props.is_pressed = { get: () => bool(active() === 1) };
+    if (name === "MotionSensor") props.motion_detected = { get: () => bool(active() === 1) };
     return instance(name, {}, props);
+  };
+
+  // ---- RotaryEncoder(a, b): steps count the detents turned since it was made (clockwise is positive), held to +-max_steps unless that is 0.
+  // gpiozero counts edge by edge and clamps along the way; here the net count is clamped, which is the same unless the knob went past the limit and back.
+  const makeEncoder = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [a, b, , maxS] = parseArgs("RotaryEncoder", args, kw, ["a", "b", "bounce_time", "max_steps", "threshold_steps", "wrap"], 2);
+    const pa = pinOf(a, "a");
+    pinOf(b, "b");
+    const dev = pa ? board.deviceOn(pa)?.device : undefined;
+    const base = dev?.encoderCount?.() ?? 0;
+    const max = maxS && maxS.k !== "none" ? asInt(maxS, "max_steps") : 16;
+    const steps = () => {
+      const raw = (dev?.encoderCount?.() ?? 0) - base;
+      return max > 0 ? Math.max(-max, Math.min(max, raw)) : raw;
+    };
+    return instance("RotaryEncoder", {}, {
+      steps: { get: () => int(steps()) },
+      value: { get: () => float(max > 0 ? steps() / max : 0) },
+      max_steps: { get: () => int(max) },
+    });
   };
 
   // ---- outputs
@@ -320,6 +343,8 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
   const gpiozero = module("gpiozero", {
     DigitalInputDevice: cls("DigitalInputDevice", (a, k) => inputDevice("DigitalInputDevice", a, k, false)),
     Button: cls("Button", (a, k) => inputDevice("Button", a, k, true)),
+    MotionSensor: cls("MotionSensor", (a, k) => inputDevice("MotionSensor", a, k, false)),
+    RotaryEncoder: cls("RotaryEncoder", makeEncoder),
     DigitalOutputDevice: cls("DigitalOutputDevice", (a, k) => outputDevice("DigitalOutputDevice", a, k)),
     OutputDevice: cls("OutputDevice", (a, k) => outputDevice("OutputDevice", a, k)),
     LED: cls("LED", (a, k) => outputDevice("LED", a, k)),
@@ -482,6 +507,50 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       "        time.sleep(0.015)",
       "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const tof = wiredOfType(board, VL53L0X)[0];
+  const tofSda = tof && setupPinOf(tof, "sda");
+  const tofScl = tof && setupPinOf(tof, "scl");
+  if (tof && tofSda && tofScl && tofSda.number === "2" && tofScl.number === "3") {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.range_mm = fn("range_mm", () => {
+      const mm = rangeReading((a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), board.now());
+      if (mm === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return int(mm);
+    });
+    src.push(
+      "def range_mm():",
+      "    # VL53L0X at 0x29 on I2C bus 1: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)",
+      "    with SMBus(1) as bus:",
+      ...rangePython("smbus", "        "),
+      "",
+    );
+  }
+
+  const dht = wiredOfType(board, DHT22)[0];
+  const dhtData = dht && setupPinOf(dht, "data");
+  if (dht && dhtData) {
+    natives.dht_read = fn("dht_read", () => {
+      const frame = dht.device?.dhtFrame?.(board.now());
+      const r = frame && dhtDecode(frame);
+      if (!r) throw new PyError("RuntimeError", frame ? "Checksum did not validate. Try again." : "DHT sensor not found, check wiring");
+      return list([float(r.celsius), float(r.humidity)], true);
+    });
+    const held = objectFor(dhtData.boardPin, ["output", "input", "pullup"]);
+    src.push(
+      "def dht_read():",
+      `    # DHT22 on GPIO${dhtData.number} with Adafruit's library (pip install adafruit-circuitpython-dht); it needs the pin to itself, so the setup code's object for it is closed first`,
+      "    import board",
+      "    import adafruit_dht",
+      ...(held ? [`    ${held}.close()`] : []),
+      `    sensor = adafruit_dht.DHT22(board.D${dhtData.number})`,
+      "    try:",
+      "        return (sensor.temperature, sensor.humidity)  # read no more than once every 2 seconds",
+      "    finally:",
+      "        sensor.exit()",
       "",
     );
   }

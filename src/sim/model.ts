@@ -254,7 +254,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
   const busDevices = () => {
     const out: Device[] = [];
     for (const list of onPin.values())
-      for (const { device } of list) if (device.i2c && !out.includes(device)) out.push(device);
+      for (const { device } of list) if (device.i2c && device.i2c.present?.() !== false && !out.includes(device)) out.push(device);
     return out;
   };
 

@@ -44,6 +44,21 @@ export interface SerialMonitorMessages {
   climate(name: string, celsius: string, humidity: string, hpa: string): string;
   lidar(name: string, count: string, a0: string, a1: string, d0: string, d1: string): string;
   lidarNone(name: string): string;
+  rangeMm(name: string, mm: string): string;
+  motionYes(name: string): string;
+  motionNo(name: string): string;
+  dht(name: string, celsius: string, humidity: string): string;
+  dhtChecksum(name: string): string;
+  /** `line` is one NMEA sentence, as the module sent it. */
+  gpsLine(name: string, line: string): string;
+  gpsNone(name: string): string;
+  joystick(name: string, x: string, y: string): string;
+  joystickPressed(name: string, x: string, y: string): string;
+  joystickReleased(name: string, x: string, y: string): string;
+  potValue(name: string, value: string): string;
+  encoder(name: string, position: string): string;
+  encoderPressed(name: string, position: string): string;
+  encoderReleased(name: string, position: string): string;
   pinValue(name: string, value: string): string;
   /** A bus servo's position, read back. */
   busServoAt(name: string, id: string, pos: string): string;
@@ -110,6 +125,19 @@ export interface SerialMonitorMessages {
     imuWake: string;
     climate: string;
     climateCompensate: string;
+    /** The VL53L0X's single-shot range in plain Wire code, and what a real sensor needs besides. */
+    tof: string;
+    /** The DHT22's start pulse, the 40 timed bits and the two-second rule. */
+    dht: string;
+    /** The NEO-6M's sentences: skip to the next $ and read one line. */
+    gps: string;
+    /** analogRead's range on an Uno or Nano (10 bits) and on an ESP32 (12 bits). */
+    analogAvr: string;
+    analogEsp: string;
+    /** A switch that only pulls its pin to ground needs the internal pull-up. */
+    switchPullup: string;
+    /** The encoder's polling decoder: the table of steps and four steps to a detent. */
+    encoder: string;
     esp32Servo: string;
     oledRows: string;
     busServo: string;
@@ -174,6 +202,20 @@ const en: SerialMonitorMessages = {
   climate: (name, c, h, p) => `${name}: ${c} C, humidity ${h} %, pressure ${p} hPa`,
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} points, ${a0}-${a1} deg, ${d0}-${d1} mm`,
   lidarNone: (name) => `${name}: no data`,
+  rangeMm: (name, mm) => `${name}: ${mm} mm`,
+  motionYes: (name) => `${name}: detected`,
+  motionNo: (name) => `${name}: none`,
+  dht: (name, c, h) => `${name}: ${c} C, humidity ${h} %`,
+  dhtChecksum: (name) => `${name}: checksum error`,
+  gpsLine: (name, line) => `${name}: ${line}`,
+  gpsNone: (name) => `${name}: no data`,
+  joystick: (name, x, y) => `${name}: x ${x}, y ${y}`,
+  joystickPressed: (name, x, y) => `${name}: x ${x}, y ${y}, pressed`,
+  joystickReleased: (name, x, y) => `${name}: x ${x}, y ${y}, released`,
+  potValue: (name, v) => `${name}: ${v}`,
+  encoder: (name, pos) => `${name}: position ${pos}`,
+  encoderPressed: (name, pos) => `${name}: position ${pos}, pressed`,
+  encoderReleased: (name, pos) => `${name}: position ${pos}, released`,
   pinValue: (name, v) => `${name}: ${v}`,
   busServoAt: (name, id, pos) => `${name}: ID ${id} is at ${pos}`,
   btReceived: (name, text) => `${name}: received "${text}"`,
@@ -227,6 +269,13 @@ const en: SerialMonitorMessages = {
     imuWake: "wake the MPU-6050 from sleep",
     climate: "BME280: read its calibration, then take one forced measurement (humidity, temperature and pressure x1) and read the 8 data bytes. The address is 0x77, or 0x76 with SDO wired to GND",
     climateCompensate: "the compensation formulas in double precision from the BME280 data sheet (Bosch, section 8.1)",
+    tof: "VL53L0X at 0x29: start one measurement (register 0x00), wait for the interrupt status (0x13), read the distance in mm from 0x1E and 0x1F, then clear the interrupt (0x0B). A real sensor needs the long initialisation sequence from a library (Adafruit_VL53L0X or Pololu's VL53L0X) for accurate results",
+    dht: "DHT22: pull the data line low for at least 1 ms, let go, then time the 40 bits it sends (a high longer than about 50 microseconds is a 1). The bytes are humidity x10, temperature x10 (the top bit is the sign) and a checksum. Read it no more than once every 2 seconds",
+    gps: "NEO-6M: it sends NMEA sentences at 9600 baud once a second. Skip to the next $, then read one line",
+    analogAvr: "analogRead gives 0 to 1023 on this board (10 bits, 5 V reference)",
+    analogEsp: "analogRead gives 0 to 4095 on this board (12 bits, 3.3 V range)",
+    switchPullup: "SW only pulls its line to ground when pressed, so the board's internal pull-up holds it high otherwise",
+    encoder: "Quadrature decoder: the table gives -1, 0 or +1 for each change of the two pins, and four steps are one detent (clockwise is positive)",
     esp32Servo: "ESP32Servo by Kevin Harrington: install it from the Library Manager",
     oledRows: "16 characters a row, 4 rows, 16 pixels apart",
     busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
@@ -283,6 +332,20 @@ const zh: SerialMonitorMessages = {
   climate: (name, c, h, p) => `${name}: 温度 ${c} °C，湿度 ${h}%，气压 ${p} hPa`,
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} 个点，${a0}-${a1} 度，${d0}-${d1} 毫米`,
   lidarNone: (name) => `${name}: 没有数据`,
+  rangeMm: (name, mm) => `${name}: ${mm} 毫米`,
+  motionYes: (name) => `${name}: 检测到活动`,
+  motionNo: (name) => `${name}: 没有检测到`,
+  dht: (name, c, h) => `${name}: 温度 ${c} °C，湿度 ${h}%`,
+  dhtChecksum: (name) => `${name}: 校验错误`,
+  gpsLine: (name, line) => `${name}: ${line}`,
+  gpsNone: (name) => `${name}: 没有数据`,
+  joystick: (name, x, y) => `${name}: x ${x}，y ${y}`,
+  joystickPressed: (name, x, y) => `${name}: x ${x}，y ${y}，按下`,
+  joystickReleased: (name, x, y) => `${name}: x ${x}，y ${y}，松开`,
+  potValue: (name, v) => `${name}: ${v}`,
+  encoder: (name, pos) => `${name}: 位置 ${pos}`,
+  encoderPressed: (name, pos) => `${name}: 位置 ${pos}，按下`,
+  encoderReleased: (name, pos) => `${name}: 位置 ${pos}，松开`,
   pinValue: (name, v) => `${name}: ${v}`,
   busServoAt: (name, id, pos) => `${name}: ID ${id} 在 ${pos}`,
   btReceived: (name, text) => `${name}: 收到“${text}”`,
@@ -336,6 +399,13 @@ const zh: SerialMonitorMessages = {
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
     climate: "BME280：先读出校准参数，再做一次强制测量（湿度、温度、气压都是 1 倍过采样），然后读 8 个数据字节。地址是 0x77，SDO 接 GND 时是 0x76",
     climateCompensate: "BME280 数据手册（Bosch，8.1 节）里的双精度补偿公式",
+    tof: "VL53L0X 地址 0x29：先启动一次测量（寄存器 0x00），等中断状态（0x13）置位，再从 0x1E 和 0x1F 读出以毫米为单位的距离，最后清除中断（0x0B）。真正的传感器还需要库（Adafruit_VL53L0X 或 Pololu 的 VL53L0X）里那一长串初始化步骤，读数才准确",
+    dht: "DHT22：先把数据线拉低至少 1 毫秒，再松开，然后计时它发来的 40 位数据（高电平超过约 50 微秒就是 1）。这几个字节依次是湿度 ×10、温度 ×10（最高位是符号）和校验和。两次读取之间至少隔 2 秒",
+    gps: "NEO-6M：它以 9600 波特率每秒发送一次 NMEA 语句。先跳到下一个 $，再读一行",
+    analogAvr: "在这块主板上 analogRead 的结果是 0 到 1023（10 位，5 V 参考电压）",
+    analogEsp: "在这块主板上 analogRead 的结果是 0 到 4095（12 位，3.3 V 量程）",
+    switchPullup: "SW 只在按下时把线拉到 GND，所以其余时候要靠主板的内部上拉把它拉高",
+    encoder: "正交解码：表里给出两个引脚每次变化对应的 -1、0 或 +1，四步算一格（顺时针为正）",
     esp32Servo: "ESP32Servo（作者 Kevin Harrington）：请在库管理器中安装",
     oledRows: "每行 16 个字符，共 4 行，行距 16 像素",
     busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",

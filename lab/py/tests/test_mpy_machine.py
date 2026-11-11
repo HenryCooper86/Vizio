@@ -296,6 +296,22 @@ def test_neopixel_keeps_the_buffer_and_says_once(fake_tcp):
     assert fake_tcp.requests == []
 
 
+def test_dht_says_the_lab_has_no_one_wire_timing(fake_tcp):
+    out = ok(run_mpy("""
+        import dht
+        from machine import Pin
+        d = dht.DHT22(Pin(2))
+        try:
+            d.measure()
+        except OSError as e:
+            print(e)
+        print(d.temperature(), d.humidity())
+    """, fake_tcp))
+    assert "does not drive the DHT22's one-wire timing" in out
+    assert "0.0 0.0" in out
+    assert fake_tcp.requests == []
+
+
 def test_vizio_distance_cm(fake_tcp):
     fake_tcp.on("gpio.pulse", lambda r: {"us": 1160})
     out = ok(run_mpy("""

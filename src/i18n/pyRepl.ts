@@ -25,6 +25,9 @@ export interface PyReplMessages {
   /** No bus servo adapter / HC-05 is wired to the board. */
   noAdapter: string;
   noBluetooth: string;
+  /** No NEO-6M GPS module is wired to the board / it sent nothing within the wait. */
+  noGps: string;
+  gpsSilent: string;
   /** A wired part the console isn't simulating right now; `name` is the part's name. */
   notLive(name: string): string;
   /** The adapter's jumper is on B. */
@@ -57,6 +60,8 @@ const en: PyReplMessages = {
   helpVizio: (names) => `Vizio shortcuts (simulated; real code talks to the part's UART): ${names.join(", ")}`,
   noAdapter: "No Bus Servo Adapter is wired to this board.",
   noBluetooth: "No HC-05 Bluetooth module is wired to this board.",
+  noGps: "No NEO-6M GPS module is wired to this board.",
+  gpsSilent: "The GPS sent nothing. Check its TxD wire.",
   notLive: (name) => `${name} is not live in the simulation (an unfinished warning or no power).`,
   busUsbOnly: "The Bus Servo Adapter's jumper is on B: only a computer's USB reaches the bus, not this board's pins.",
   serialNotWired: (name) => `${name}'s TX and RX are not both wired to the board.`,
@@ -84,6 +89,8 @@ const zh: PyReplMessages = {
   helpVizio: (names) => `Vizio 快捷函数（模拟；真实代码要通过部件的 UART 通信）：${names.join("、")}`,
   noAdapter: "没有总线舵机转接板接到这块板子。",
   noBluetooth: "没有 HC-05 蓝牙模块接到这块板子。",
+  noGps: "没有 NEO-6M GPS 模块接到这块板子。",
+  gpsSilent: "GPS 没有发出任何数据。请检查它的 TxD 导线。",
   notLive: (name) => `${name}在模拟中没有运行（有未处理的警告，或没有供电）。`,
   busUsbOnly: "总线舵机转接板的跳线帽在 B 档：只有电脑的 USB 能连到总线，板子的引脚连不到。",
   serialNotWired: (name) => `${name}的 TX 和 RX 没有都接到板子上。`,

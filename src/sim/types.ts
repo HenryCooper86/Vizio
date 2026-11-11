@@ -33,7 +33,13 @@ export type SimVisual =
   | { kind: "button"; pressed: boolean }
   | { kind: "line"; dark: boolean } // an IR line sensor over a dark (non-reflective) surface
   | { kind: "imu"; pitch: number; roll: number } // degrees
-  | { kind: "climate"; celsius: number; humidity: number; hpa: number } // °C, %RH, hPa
+  | { kind: "climate"; celsius: number; humidity: number; hpa: number | null } // °C, %RH, hPa (null: the sensor has no pressure, as the DHT22)
+  | { kind: "tof"; distanceMm: number | null } // a time-of-flight ranger (VL53L0X): the distance it last measured, null when nothing came back
+  | { kind: "motion"; detected: boolean } // a PIR sensor: its OUT is high while it sees motion
+  | { kind: "gps"; fix: boolean; lat: number; lon: number } // degrees, north and east positive; the position is only meaningful with a fix
+  | { kind: "stick"; x: number; y: number; pressed: boolean } // a thumb joystick: each axis −100..100 %, 0 centred
+  | { kind: "knob"; turn: number } // a potentiometer's shaft: 0..100 % of its travel
+  | { kind: "encoder"; position: number; pressed: boolean } // a rotary encoder: detents turned from where it started, and its push switch
   | { kind: "driver"; channels: number[] } // an H-bridge's or stepper driver's per-channel drive, −1..1
   | { kind: "pwm"; channels: number[]; freqHz: number | null } // a PWM driver's 16 outputs, 0..1 of each period high, and its frequency (null asleep)
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
@@ -44,13 +50,14 @@ export type SimVisual =
 
 /** A knob in the scene strip: what the world does to a sensor. Labels come from i18n by `id`. */
 export type SceneKnob =
-  | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" }
-  | { id: "pitch" | "roll"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
-  | { id: "charge" | "light" | "humidity"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
+  | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" | "mm" }
+  | { id: "pitch" | "roll" | "latitude" | "longitude"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
+  | { id: "charge" | "light" | "humidity" | "stickX" | "stickY" | "turn"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
+  | { id: "position"; kind: "range"; min: number; max: number; step: number; value: number; unit: "detents" }
   | { id: "temperature"; kind: "range"; min: number; max: number; step: number; value: number; unit: "degC" }
   | { id: "pressure"; kind: "range"; min: number; max: number; step: number; value: number; unit: "hPa" }
   | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
-  | { id: "dark" | "load" | "paired"; kind: "toggle"; value: boolean }
+  | { id: "dark" | "load" | "paired" | "motion" | "fix"; kind: "toggle"; value: boolean }
   | { id: "message"; kind: "text"; value: string }; // a line to send (the strip shows an input and a Send button)
 
 export type SceneValue = number | boolean | string;
@@ -140,6 +147,8 @@ export interface Device {
   /** I²C, when the device is a bus device. */
   i2c?: {
     address: number;
+    /** False while the device does not answer on the bus (the VL53L0X with SHDN low): it is then left out of scans and reads. Optional; a device that always answers leaves it out. */
+    present?(): boolean;
     write(bytes: number[], t: number): void;
     /** Read `count` bytes, from `register` when given (a repeated-start read). */
     read(count: number, register: number | undefined, t: number): number[];
@@ -181,6 +190,22 @@ export interface Device {
    * and clamped to 0..255.
    */
   setPixels?(colours: readonly (readonly number[])[]): void;
+  /**
+   * The one-wire sensor's (DHT22) answer, as the five bytes it sends: humidity
+   * ×10 (two bytes, big-endian), temperature ×10 (two bytes, the top bit the
+   * sign), and their sum's low byte. The sensor's microsecond timing cannot be
+   * expressed as pin `Drive`s, so, as the OLED takes `showText`, the shells
+   * call this to take a reading. A reading asked for sooner than the sensor's
+   * 2 seconds after the last one returns the previous bytes.
+   */
+  dhtFrame?(t: number): number[];
+  /**
+   * A rotary encoder's detents turned so far (clockwise positive), from where
+   * it started. A scripted shell cannot watch a jump of several detents edge
+   * by edge, so it asks for the count; the CLK and DT levels still follow the
+   * last detent's transition, so a level read is truthful.
+   */
+  encoderCount?(): number;
   /** Advance the device's own time (a sweep, a spinning motor). */
   tick(dtMs: number, t: number): void;
   visual(t: number): SimVisual;

@@ -34,6 +34,12 @@ const ALL: SimVisual[] = [
   { kind: "led", brightness: 0.4 },
   { kind: "buzzer", hz: 2000 },
   { kind: "pixels", colours: [[255, 0, 0], [0, 0, 255]] },
+  { kind: "tof", distanceMm: 300 },
+  { kind: "motion", detected: true },
+  { kind: "gps", fix: true, lat: 51.4779, lon: 0 },
+  { kind: "stick", x: 50, y: -50, pressed: false },
+  { kind: "knob", turn: 40 },
+  { kind: "encoder", position: 3, pressed: false },
 ];
 
 describe("SimLayer", () => {
@@ -286,6 +292,109 @@ describe("SimLayer", () => {
       </svg>,
     );
     expect(container.querySelector(".sim-spin")).toBeNull();
+  });
+});
+
+describe("SimLayer badges of the sensors and inputs", () => {
+  const d = obstacleCar();
+  const draw = (v: SimVisual) =>
+    render(
+      <svg>
+        <SimLayer design={d} visuals={new Map([[d.parts[0].id, v]])} />
+      </svg>,
+    );
+  const texts = (c: HTMLElement) => [...c.querySelectorAll("text")].map((t) => t.textContent);
+  /** Every text ends inside the badge: the group sits 26 px right of the badge's left edge, 6 px a character. */
+  const fits = (c: HTMLElement) => {
+    const badge = Number(c.querySelector("rect")!.getAttribute("width"));
+    for (const t of c.querySelectorAll("text")) {
+      const end = 26 + Number(t.getAttribute("x")) + (t.textContent ?? "").length * 6;
+      expect(end, t.textContent ?? "").toBeLessThanOrEqual(badge);
+    }
+  };
+
+  it("the ranger shows its distance in mm, or a dash when nothing came back", () => {
+    let r = draw({ kind: "tof", distanceMm: 2000 });
+    expect(texts(r.container)).toEqual(["2000 mm"]);
+    expect(r.container.querySelector('[data-sim-mm="2000"]')).not.toBeNull();
+    fits(r.container);
+    r.unmount();
+    r = draw({ kind: "tof", distanceMm: 0 });
+    expect(texts(r.container)).toEqual(["0 mm"]);
+    r.unmount();
+    r = draw({ kind: "tof", distanceMm: null });
+    expect(texts(r.container)).toEqual(["—"]);
+    r.unmount();
+  });
+
+  it("the motion sensor ripples only while it sees motion, and says so", () => {
+    let r = draw({ kind: "motion", detected: true });
+    expect(texts(r.container)).toEqual(["motion"]);
+    expect(r.container.querySelectorAll(".sim-ping").length).toBe(2);
+    fits(r.container);
+    r.unmount();
+    r = draw({ kind: "motion", detected: false });
+    expect(texts(r.container)).toEqual(["still"]);
+    expect(r.container.querySelector(".sim-ping")).toBeNull();
+    expect(r.container.querySelector('[data-sim-motion="no"]')).not.toBeNull();
+    r.unmount();
+  });
+
+  it("the GPS shows its position to two decimals, or no fix, inside the badge", () => {
+    let r = draw({ kind: "gps", fix: true, lat: -90, lon: -180 });
+    expect(texts(r.container)).toEqual(["-90.00 -180.00"]);
+    fits(r.container);
+    r.unmount();
+    r = draw({ kind: "gps", fix: true, lat: 51.4779, lon: 0 });
+    expect(texts(r.container)).toEqual(["51.48 0.00"]);
+    r.unmount();
+    r = draw({ kind: "gps", fix: false, lat: 10, lon: 20 });
+    expect(texts(r.container)).toEqual(["no fix"]);
+    expect(r.container.querySelector('[data-sim-fix="no"]')).not.toBeNull();
+    fits(r.container);
+    r.unmount();
+  });
+
+  it("the stick's cap moves with the axes and fills when pressed; the widest text fits", () => {
+    let r = draw({ kind: "stick", x: -100, y: -100, pressed: true });
+    expect(texts(r.container)).toEqual(["-100 -100"]);
+    expect(r.container.querySelector('[data-sim-stick="-100,-100"]')).not.toBeNull();
+    expect((r.container.querySelector("[data-sim-stick]") as SVGGElement).style.transform).toBe("translate(-5px, 5px)");
+    expect(r.container.querySelector('[data-sim-pressed="yes"]')).not.toBeNull();
+    fits(r.container);
+    r.unmount();
+    r = draw({ kind: "stick", x: 0, y: 100, pressed: false });
+    expect((r.container.querySelector("[data-sim-stick]") as SVGGElement).style.transform).toBe("translate(0px, -5px)");
+    r.unmount();
+  });
+
+  it("the potentiometer's pointer sweeps 270 degrees over 0 to 100 %", () => {
+    for (const [turn, deg] of [[0, -135], [50, 0], [100, 135]] as const) {
+      const r = draw({ kind: "knob", turn });
+      expect((r.container.querySelector("[data-sim-turn]") as SVGGElement).style.transform).toBe(`rotate(${deg}deg)`);
+      expect(texts(r.container)).toEqual([`${turn}%`]);
+      fits(r.container);
+      r.unmount();
+    }
+  });
+
+  it("the encoder shows the detent count (even a long one fits) and its pressed centre", () => {
+    let r = draw({ kind: "encoder", position: -1000, pressed: true });
+    expect(texts(r.container)).toEqual(["-1000"]);
+    expect(r.container.querySelector('[data-sim-position="-1000"]')).not.toBeNull();
+    expect(r.container.querySelector('[data-sim-pressed="yes"]')).not.toBeNull();
+    fits(r.container);
+    r.unmount();
+    r = draw({ kind: "encoder", position: 1, pressed: false });
+    expect((r.container.querySelector("[data-sim-position]") as SVGGElement).style.transform).toBe("rotate(15deg)");
+    r.unmount();
+  });
+
+  it("the weather badge takes a sensor with no pressure (the DHT22)", () => {
+    const r = draw({ kind: "climate", celsius: -40, humidity: 100, hpa: null });
+    expect(texts(r.container)).toEqual(["-40.0° 100%"]);
+    fits(r.container);
+    r.unmount();
   });
 });
 

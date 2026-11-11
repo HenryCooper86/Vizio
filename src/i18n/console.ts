@@ -46,8 +46,16 @@ export interface ConsoleMessages {
     load: string;
     paired: string;
     message: string;
+    motion: string;
+    fix: string;
+    latitude: string;
+    longitude: string;
+    stickX: string;
+    stickY: string;
+    turn: string;
+    position: string;
   };
-  unit: { cm: string; deg: string; degC: string; hPa: string; "%": string };
+  unit: { cm: string; mm: string; deg: string; degC: string; hPa: string; detents: string; "%": string };
   showCode: string;
   hideCode: string;
   copyCode: string;
@@ -146,8 +154,16 @@ const en: ConsoleMessages = {
     load: "Load on the horn",
     paired: "Phone paired",
     message: "Message from the phone",
+    motion: "Motion",
+    fix: "Satellite fix",
+    latitude: "Latitude",
+    longitude: "Longitude",
+    stickX: "Stick left-right",
+    stickY: "Stick up-down",
+    turn: "Knob turned",
+    position: "Knob position",
   },
-  unit: { cm: "cm", deg: "°", degC: "°C", hPa: "hPa", "%": "%" },
+  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "clicks", "%": "%" },
   showCode: "Show code",
   hideCode: "Hide code",
   copyCode: "Copy",
@@ -244,8 +260,16 @@ const zh: ConsoleMessages = {
     load: "舵机负载",
     paired: "手机已配对",
     message: "手机发来的消息",
+    motion: "有人活动",
+    fix: "卫星定位",
+    latitude: "纬度",
+    longitude: "经度",
+    stickX: "摇杆左右",
+    stickY: "摇杆上下",
+    turn: "旋钮转过的角度",
+    position: "旋钮位置",
   },
-  unit: { cm: "cm", deg: "°", degC: "°C", hPa: "hPa", "%": "%" },
+  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "格", "%": "%" },
   showCode: "显示代码",
   hideCode: "隐藏代码",
   copyCode: "复制",
