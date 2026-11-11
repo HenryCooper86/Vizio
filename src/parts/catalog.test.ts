@@ -248,6 +248,8 @@ describe("part catalog", () => {
         "buzzer-ky006",
         "a4988",
         "pca9685",
+        "drv8833",
+        "n20-encoder-motor",
         "nema17-stepper",
         "esp32-s3-devkitc-1",
         "arduino-nano",
@@ -2253,6 +2255,26 @@ describe("sensor facts", () => {
     expect(pinOf("buzzer-ky006", "s").label).toBe("S");
   });
 
+  it("drv8833 and the n20 gear motor with encoder", () => {
+    expect(getPart("drv8833")!.category).toBe("Drivers");
+    // No logic supply pin: the inputs claim no level, take 5 V, and SLP must be wired.
+    for (const id of ["ain1", "ain2", "bin1", "bin2", "slp"]) {
+      const pin = pinOf("drv8833", id);
+      expect([pin.kind, pin.logic, pin.tolerant5V, pin.required], id).toEqual(["input", undefined, true, true]);
+    }
+    expect(pinOf("drv8833", "flt")).toMatchObject({ kind: "output" });
+    expect(pinOf("drv8833", "flt").required).toBeFalsy();
+    for (const id of ["aout1", "aout2", "bout1", "bout2"])
+      expect(pinOf("drv8833", id), id).toMatchObject({ kind: "motor-out", drawsFrom: { pins: ["vm"], converter: "linear" } });
+    const motor = getPart("n20-encoder-motor")!;
+    expect(motor.category).toBe("Motors");
+    expect(pinsOf("n20-encoder-motor").map((x) => x.label)).toEqual(["M+", "M−", "ENC VCC", "ENC GND", "A", "B"]);
+    for (const id of ["m1", "m2"]) expect(pinOf("n20-encoder-motor", id)).toMatchObject({ kind: "motor-in", required: true });
+    // The encoder is optional: the motor runs without it.
+    for (const id of ["enc_vcc", "enc_gnd", "enc_a", "enc_b"]) expect(pinOf("n20-encoder-motor", id).required, id).toBeFalsy();
+    for (const id of ["enc_a", "enc_b"]) expect(pinOf("n20-encoder-motor", id)).toMatchObject({ kind: "output", logic: { followsPin: "enc_vcc" } });
+  });
+
   it("pca9685 (Adafruit 16-channel servo driver)", () => {
     const part = getPart("pca9685")!;
     expect(part.category).toBe("Drivers");
@@ -3623,6 +3645,13 @@ describe("pinned figures", () => {
       "ws2812b-strip [leds=8] 5v.minInVolts": "3.5",
       "ws2812b-strip [leds=8] 5v.maxInVolts": "5.3",
       "ws2812b-strip [leds=8] 5v.drawMa": "480",
+      "drv8833 [] vm.minInVolts": "2.7",
+      "drv8833 [] vm.maxInVolts": "10.8",
+      "drv8833 [] vm.drawMa": "3e",
+      "n20-encoder-motor [] m1.drawMa": "200",
+      "n20-encoder-motor [] m2.drawMa": "200",
+      "n20-encoder-motor [] enc_vcc.minInVolts": "3",
+      "n20-encoder-motor [] enc_vcc.maxInVolts": "5",
       "pca9685 [] vcc.minInVolts": "3",
       "pca9685 [] vcc.maxInVolts": "5",
       "pca9685 [] vcc.drawMa": "10",
@@ -4230,6 +4259,9 @@ describe("power budget data", () => {
       ["joystick-ky023", "vcc", {}, 1, true],
       ["potentiometer-10k", "vcc", {}, 0.5, true],
       ["pca9685", "vcc", {}, 6, false],
+      ["drv8833", "vm", {}, 3, true],
+      ["n20-encoder-motor", "m1", {}, 100, false],
+      ["n20-encoder-motor", "m2", {}, 100, false],
       ["ws2812b-strip", "5v", {}, 160, false],
       ["ws2812b-strip", "5v", { leds: 30 }, 600, false],
       ["ld19-lidar", "p5v", {}, 180, false],

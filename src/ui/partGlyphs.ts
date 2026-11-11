@@ -64,6 +64,10 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-pot": [circle(12, 9.5, 6.5), p("M12 9.5 15.5 6"), p("M8 16v5M12 16v5M16 16v5")],
   // Rotary encoder: the knob that turns without end, either way.
   "part-encoder": [circle(12, 12, 4), p("M4.5 9a8 8 0 0 1 15 0"), p("m19.5 5 0 4-4 0"), p("M19.5 15a8 8 0 0 1-15 0"), p("m4.5 19 0-4 4 0")],
+  // DRV8833: a small driver board, its chip between the two motor terminals.
+  "part-small-driver": [rect(3, 5, 18, 14, 2), rect(9, 9.5, 6, 5, 0.5), p("M6 9.5v5M18 9.5v5")],
+  // N20 gear motor with encoder: the gearbox and shaft at one end, the encoder disc at the other.
+  "part-n20": [rect(7, 8, 10, 8, 1), p("M7 10H4v4h3"), p("M4 12H1.5"), p("M17 9.5h2.5v5H17"), p("M21.5 8v8")],
   // BME280: a thermometer, with a drop for the humidity it also reads.
   "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
   // A4988 stepper driver: the step pulses it turns into motion.

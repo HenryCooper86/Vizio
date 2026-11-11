@@ -3714,6 +3714,152 @@
     "ports": null,
     "ties": null
   },
+  "drv8833": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "control",
+          "id": "ain1",
+          "kind": "input",
+          "label": "AIN1",
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "ain2",
+          "kind": "input",
+          "label": "AIN2",
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "bin1",
+          "kind": "input",
+          "label": "BIN1",
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "bin2",
+          "kind": "input",
+          "label": "BIN2",
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "slp",
+          "kind": "input",
+          "label": "SLP",
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "control",
+          "id": "flt",
+          "kind": "output",
+          "label": "FLT",
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
+            "value": 3
+          },
+          "group": "power",
+          "id": "vm",
+          "kind": "power-in",
+          "label": "VM",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
+            "value": 10.8
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
+            "value": 2.7
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
+            "value": 3
+          }
+        },
+        {
+          "group": "power",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
+          "group": "motors",
+          "id": "aout1",
+          "kind": "motor-out",
+          "label": "AOUT1",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
+          "group": "motors",
+          "id": "aout2",
+          "kind": "motor-out",
+          "label": "AOUT2",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
+          "group": "motors",
+          "id": "bout1",
+          "kind": "motor-out",
+          "label": "BOUT1",
+          "side": "right"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vm"
+            ]
+          },
+          "group": "motors",
+          "id": "bout2",
+          "kind": "motor-out",
+          "label": "BOUT2",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "esp32-devkitc": {
     "pins": {
       "usb=false": [
@@ -9247,6 +9393,88 @@
             "value": 3.3
           },
           "side": "bottom"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "n20-encoder-motor": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 200
+          },
+          "group": "motor",
+          "id": "m1",
+          "kind": "motor-in",
+          "label": "M+",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 100
+          }
+        },
+        {
+          "drawMa": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 200
+          },
+          "group": "motor",
+          "id": "m2",
+          "kind": "motor-in",
+          "label": "M−",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 100
+          }
+        },
+        {
+          "group": "encoder",
+          "id": "enc_vcc",
+          "kind": "power-in",
+          "label": "ENC VCC",
+          "maxInVolts": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://www.adafruit.com/product/4638",
+            "value": 3
+          },
+          "side": "right"
+        },
+        {
+          "group": "encoder",
+          "id": "enc_gnd",
+          "kind": "ground",
+          "label": "ENC GND",
+          "side": "right"
+        },
+        {
+          "group": "encoder",
+          "id": "enc_a",
+          "kind": "output",
+          "label": "A",
+          "logic": {
+            "followsPin": "enc_vcc"
+          },
+          "side": "right"
+        },
+        {
+          "group": "encoder",
+          "id": "enc_b",
+          "kind": "output",
+          "label": "B",
+          "logic": {
+            "followsPin": "enc_vcc"
+          },
+          "side": "right"
         }
       ]
     },

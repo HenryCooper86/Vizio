@@ -56,6 +56,7 @@ export type IconMotion = "spin" | "sway" | "blink" | "breathe";
 const MOTION_BY_PART: Readonly<Record<string, IconMotion>> = {
   "tt-gear-motor": "spin",
   "nema17-stepper": "spin",
+  "n20-encoder-motor": "spin",
   "ld19-lidar": "spin",
   sg90: "sway",
   mg996r: "sway",

@@ -1,5 +1,7 @@
 import { a4988 } from "./defs/a4988";
 import { pca9685 } from "./defs/pca9685";
+import { drv8833 } from "./defs/drv8833";
+import { n20EncoderMotor } from "./defs/n20-encoder-motor";
 import { aaPack4 } from "./defs/aa-pack-4";
 import { aaPack6 } from "./defs/aa-pack-6";
 import { arduinoNano } from "./defs/arduino-nano";
@@ -75,8 +77,10 @@ export const CATALOG: PartDef[] = [
   mg996r,
   sts3215,
   nema17Stepper,
+  n20EncoderMotor,
   l298n,
   tb6612fng,
+  drv8833,
   a4988,
   pca9685,
   busServoAdapter,
