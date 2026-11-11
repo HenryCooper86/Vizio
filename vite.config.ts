@@ -1,6 +1,7 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 export default defineConfig({
   plugins: [
     react(),
@@ -18,6 +19,15 @@ export default defineConfig({
       },
     },
   ],
+  // Two pages: the app, and the user guide beside it at /guide.html.
+  build: {
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("./index.html", import.meta.url)),
+        guide: fileURLToPath(new URL("./guide.html", import.meta.url)),
+      },
+    },
+  },
   // The console's MicroPython worker (src/sim/mpy/worker.ts) is a module
   // worker: the port's glue uses top-level await, which an iife can't hold.
   worker: { format: "es" },

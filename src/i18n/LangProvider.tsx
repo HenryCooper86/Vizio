@@ -12,17 +12,19 @@ type Value = { lang: Lang; setLang(l: Lang): void };
 const NONE: Value = { lang: "en", setLang: () => {} };
 const Ctx = createContext<Value>(NONE);
 
-export function LangProvider(p: { initial?: Lang; children: React.ReactNode }) {
+/** `title`: the page's title per language; the app's when left out (the user guide has its own). */
+export function LangProvider(p: { initial?: Lang; title?: Record<Lang, string>; children: React.ReactNode }) {
   const [lang, set] = useState<Lang>(() => p.initial ?? initialLang());
   const setLang = useCallback((l: Lang) => {
     set(l);
     storeLang(l);
   }, []);
   // The page's own language and title follow the choice.
+  const title = (p.title ?? DOC_TITLE)[lang];
   useEffect(() => {
     document.documentElement.lang = HTML_LANG[lang];
-    document.title = DOC_TITLE[lang];
-  }, [lang]);
+    document.title = title;
+  }, [lang, title]);
   const value = useMemo(() => ({ lang, setLang }), [lang, setLang]);
   return <Ctx.Provider value={value}>{p.children}</Ctx.Provider>;
 }
