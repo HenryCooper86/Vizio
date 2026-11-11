@@ -2901,12 +2901,12 @@ describe("searchParts", () => {
     expect(searchParts("ultrasonic").map((p) => p.id)).toEqual(["hc-sr04"]);
   });
 
-  it('searchParts("motor driver") returns the two drivers', () => {
+  it('searchParts("motor driver") returns the three H-bridge drivers', () => {
     expect(
       searchParts("motor driver")
         .map((p) => p.id)
         .sort(),
-    ).toEqual(["l298n", "tb6612fng"]);
+    ).toEqual(["drv8833", "l298n", "tb6612fng"]);
   });
 
   const ids = (q: string) =>
