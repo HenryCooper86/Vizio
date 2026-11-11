@@ -27,6 +27,8 @@ import {
   SERVO_MIN_US,
   SERVO_PERIOD_US,
   STEP_LIMIT,
+  TONE_MAX_HZ,
+  TONE_MIN_HZ,
   consoleDevices,
   consoleSketch,
   helpLines,
@@ -142,6 +144,8 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
 
   const readLines = (d: ConsoleDevice): string[] => [readOne(d), ...noteFor(d)];
 
+  /** Each strip's colours as the sketch's strip object holds them, by device name. */
+  const pixelBuffers = new Map<string, number[][]>();
   /** False once a command was refused, so no note follows it. */
   let acted = true;
   const setLines = (d: ConsoleDevice, arg: string): string[] => {
@@ -208,6 +212,54 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
           return [t.relayOff(n)];
         }
         return bad(t.hintRelay);
+      }
+      case "led": {
+        // The sketch: on is digitalWrite HIGH, off is LOW, a number is analogWrite((pct * 255 + 50) / 100).
+        if (arg === "on" || arg === "off") {
+          board.write(d.pin.boardPin, level(arg === "on" ? 1 : 0));
+          return [arg === "on" ? t.ledOn(n) : t.ledOff(n)];
+        }
+        if (!isNumber(arg) || toInt(arg) < 0 || toInt(arg) > 100) return bad(t.hintLed);
+        const pct = toInt(arg);
+        board.write(d.pin.boardPin, { kind: "pwm", freqHz: PWM_HZ, duty: Math.floor((pct * 255 + 50) / 100) / 255 });
+        return [t.ledDim(n, String(pct))];
+      }
+      case "buzzer": {
+        // The sketch: tone(pin, hz) is a 50 % square wave at hz, noTone(pin) leaves the pin low.
+        if (arg === "off") {
+          board.write(d.pin.boardPin, level(0));
+          return [t.buzzerOff(n)];
+        }
+        if (!isNumber(arg) || toInt(arg) < TONE_MIN_HZ || toInt(arg) > TONE_MAX_HZ) return bad(t.hintBuzzer);
+        board.write(d.pin.boardPin, { kind: "pwm", freqHz: toInt(arg), duty: 0.5 });
+        return [t.buzzerSound(n, String(toInt(arg)))];
+      }
+      case "pixels": {
+        // The sketch's strip object keeps the colours; show() sends them to the strip.
+        const strip = pixelBuffers.get(n) ?? Array.from({ length: d.count }, () => [0, 0, 0]);
+        pixelBuffers.set(n, strip);
+        const show = () => (d.partId ? board.devices.find((x) => x.part.id === d.partId) : undefined)?.device?.setPixels?.(strip);
+        if (arg === "off") {
+          strip.forEach((c) => c.fill(0));
+          show();
+          return [t.pixelsOff(n)];
+        }
+        // parseNumbers(): the words split on spaces, each a whole number, at most four.
+        const words = arg.split(" ").filter((w) => w !== "");
+        const v = words.map(toInt);
+        const words4 = words.length === 4;
+        const first = words4 ? 1 : 0;
+        const colourOk = v.slice(first, first + 3).every((x) => x >= 0 && x <= 255);
+        if (!words.every(isNumber) || (words.length !== 3 && !words4) || (words4 && (v[0] < 0 || v[0] > d.count - 1)) || !colourOk) return bad(t.hintPixels(String(d.count - 1)));
+        const colour = v.slice(first, first + 3);
+        if (!words4) {
+          strip.forEach((c, i) => (strip[i] = [...colour]));
+          show();
+          return [t.pixelsAll(n, String(v[0]), String(v[1]), String(v[2]))];
+        }
+        strip[v[0]] = [...colour];
+        show();
+        return [t.pixelsOne(n, String(v[0]), String(v[1]), String(v[2]), String(v[3]))];
       }
       case "oled": {
         if (!arg.length) return bad(t.hintText);

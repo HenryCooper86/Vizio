@@ -620,6 +620,52 @@ def rail(name=None):
     raise OSError("No power part is listed for this board." if name is None else 'No power part named "%s" is listed for this board.' % name)
 `;
 
+/** /lib/neopixel.py: the NeoPixel strip over the board model; write() hands the colours to the strip wired to the pin. */
+export const NEOPIXEL_PY = `# neopixel for Vizio's simulated Pico 2: the strip keeps its pixels in a
+# buffer, as the real module does, and write() sends them to the WS2812B
+# strip wired to the pin (through the vizio_board module, as the one-wire
+# bit stream itself cannot be modelled). The API follows
+# https://docs.micropython.org/en/latest/library/neopixel.html
+import vizio_board as _b
+
+
+class NeoPixel:
+    ORDER = (0, 1, 2, 3)
+
+    def __init__(self, pin, n, bpp=3, timing=1):
+        pin.init(pin.OUT)
+        self.pin = pin
+        self.n = n
+        self.bpp = bpp
+        self.buf = bytearray(n * bpp)
+
+    def __len__(self):
+        return self.n
+
+    def _at(self, i):
+        if i < 0:
+            i += self.n
+        if i < 0 or i >= self.n:
+            raise IndexError("index out of range")
+        return i * self.bpp
+
+    def __setitem__(self, i, v):
+        offset = self._at(i)
+        for j in range(self.bpp):
+            self.buf[offset + j] = v[j]
+
+    def __getitem__(self, i):
+        offset = self._at(i)
+        return tuple(self.buf[offset + j] for j in range(self.bpp))
+
+    def fill(self, v):
+        for i in range(self.n):
+            self[i] = v
+
+    def write(self):
+        _b.neopixel_write(self.pin._id, bytes(self.buf), self.bpp)
+`;
+
 /**
  * /lib/_vizio_time.py, imported once after load: time.sleep, sleep_ms and
  * sleep_us wait through vizio_board.sleep, which advances the board's clock
@@ -647,5 +693,6 @@ export const STARTUP_PY = "import _vizio_time\ndel _vizio_time\n";
 export const SHIM_FILES: Readonly<Record<string, string>> = Object.freeze({
   "/lib/machine.py": MACHINE_PY,
   "/lib/vizio.py": VIZIO_PY,
+  "/lib/neopixel.py": NEOPIXEL_PY,
   "/lib/_vizio_time.py": VIZIO_TIME_PY,
 });

@@ -173,7 +173,7 @@ describe("BME280 in the Serial Monitor", () => {
       "bmeRead(addr, 0xF7, raw, 8)",
       "double celsius = (v1 + v2) / 5120.0;",
       "String(celsius, 1)",
-      'Serial.println(String() + "climate: " + String(celsius, 1) + " C, humidity " + String(h, 1) + " %, pressure " + String(pa / 100.0, 1) + " hPa");',
+      'Serial.println(String() + F("climate: ") + String(celsius, 1) + F(" C, humidity ") + String(h, 1) + F(" %, pressure ") + String(pa / 100.0, 1) + F(" hPa"));',
     ])
       expect(code).toContain(needle);
     expect(code.match(/bool bmeRead\(/g)).toHaveLength(1);

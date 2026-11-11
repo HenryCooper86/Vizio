@@ -159,6 +159,20 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
       d?.showText?.(list);
       activity();
     },
+    /**
+     * neopixel's write(): the strip wired to this GP takes the colours, `bpp` bytes (3 or 4) to an LED, red
+     * green blue first. A GP with no strip wired to it takes them and shows nothing, as on a bare board.
+     */
+    neopixel_write(gp: number, bytes: unknown, bpp: number) {
+      const bp = boardPin(gp);
+      const step = asNumber(bpp) === 4 ? 4 : 3;
+      const flat = byteList(bytes);
+      const strip = bp ? board.devices.find((d) => d.device?.setPixels && d.pins.some((p) => p.boardPin.boardPin === bp))?.device : undefined;
+      const colours: number[][] = [];
+      for (let i = 0; i + step <= flat.length; i += step) colours.push(flat.slice(i, i + 3));
+      strip?.setPixels?.(colours);
+      activity();
+    },
     /** Advances the board's clock by `ms` without waiting. */
     tick(ms: number) {
       const dt = asNumber(ms);

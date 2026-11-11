@@ -129,7 +129,7 @@ describe("a servo behind a PCA9685 in the Serial Monitor", () => {
       "  Wire.write(0x06 + 4 * channel);",
       "  pcaServo(3, arg.toInt());",
       "  pcaServo(9, arg.toInt());",
-      'Serial.println(String() + "servo1: " + String(arg.toInt()) + " deg");',
+      'Serial.println(String() + F("servo1: ") + String(arg.toInt()) + F(" deg"));',
     ])
       expect(code).toContain(needle);
     expect(code.match(/void pcaServo\(/g)).toHaveLength(1);

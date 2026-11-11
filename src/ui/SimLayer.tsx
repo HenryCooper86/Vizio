@@ -19,6 +19,8 @@ const H = 26;
 const RISE = 10; // the gap between the badge and the part's top edge
 const THUMB_W = 48; // the camera's thumbnail, in cells
 const THUMB_H = 32;
+const PIXELS_SHOWN = 16; // the most LEDs of a strip the badge draws
+const PIXEL_PITCH = 6; // one LED square and its gap
 
 type Props = { design: Design; visuals: ReadonlyMap<string, SimVisual>; palette?: Palette };
 
@@ -244,6 +246,45 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
         </>
       );
     }
+    case "led": {
+      // A lamp whose fill follows the brightness the code set, and its word: on, off or the percentage.
+      const b = Math.max(0, Math.min(1, v.brightness));
+      return (
+        <>
+          <circle cx={-14} cy={0} r={7} fill="none" stroke={color} strokeWidth={1.5} />
+          <circle className="sim-turn" cx={-14} cy={0} r={5.5} fill={color} fillOpacity={b} data-sim-brightness={fmt(b * 100)} />
+          {text(b <= 0 ? "off" : b >= 1 ? "on" : `${Math.max(1, Math.min(99, Math.round(b * 100)))}%`, -2)}
+        </>
+      );
+    }
+    case "buzzer":
+      // A speaker with sound arcs while a square wave drives it (the arcs ripple as the sonar's rings do), and its frequency. No audio is played.
+      return (
+        <>
+          <path d="M-24 -3 L-20 -3 L-15 -8 L-15 8 L-20 3 L-24 3 Z" fill={v.hz === null ? "none" : color} fillOpacity={0.5} stroke={color} strokeWidth={1.3} strokeLinejoin="round" />
+          {v.hz !== null && (
+            <>
+              <path className="sim-ping" d="M-12 -4 A5 5 0 0 1 -12 4" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-15px 0px" } as CSSProperties} />
+              <path className="sim-ping sim-ping-late" d="M-12 -4 A5 5 0 0 1 -12 4" fill="none" stroke={color} strokeWidth={1.5} style={{ transformOrigin: "-15px 0px" } as CSSProperties} />
+            </>
+          )}
+          {text(v.hz === null ? "—" : `${fmt(v.hz)} Hz`, -2)}
+        </>
+      );
+    case "pixels": {
+      // One small square per LED in the colour the code set, the first 16, centred in the badge; "+N" says how many more there are.
+      const shown = v.colours.slice(0, PIXELS_SHOWN);
+      const more = v.colours.length - shown.length;
+      const left = (-shown.length * PIXEL_PITCH) / 2;
+      return (
+        <>
+          {shown.map((c, i) => (
+            <rect key={i} x={left + i * PIXEL_PITCH + 0.5} y={-9} width={PIXEL_PITCH - 1} height={9} rx={1} fill={`rgb(${c[0]},${c[1]},${c[2]})`} stroke={C.partBorder} strokeWidth={0.6} data-sim-pixel="" />
+          ))}
+          {more > 0 && <text x={0} y={10} fontSize={8} fontFamily={MONO} fill={C.text} textAnchor="middle">{`+${more}`}</text>}
+        </>
+      );
+    }
     case "none":
       return null;
   }
@@ -252,16 +293,18 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
 /**
  * The badge's width, for its longest text at 6 px a character: the OLED's 16
  * characters, a driver's "−100 −100", a sonar's "400 cm", a motor's "−100%", a weather sensor's "−40.0° 100%",
- * a PWM driver's sixteen bars and "1526 Hz".
+ * a PWM driver's sixteen bars and "1526 Hz", a buzzer's "20000 Hz", a strip's first sixteen LEDs.
  */
 const widthOf = (v: SimVisual) =>
   v.kind === "oled"
     ? 104
+    : v.kind === "pixels"
+      ? Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16)
     : v.kind === "driver"
       ? 94
       : v.kind === "climate" || v.kind === "pwm"
         ? 90
-        : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth"
+        : v.kind === "imu" || v.kind === "busServo" || v.kind === "power" || v.kind === "bluetooth" || v.kind === "buzzer"
           ? 78
           : v.kind === "camera"
             ? THUMB_W + 8
@@ -284,7 +327,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
             <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" || v.kind === "camera" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>

@@ -20,9 +20,9 @@ void setup() {
   pinMode(L298N_IN3, OUTPUT);
   pinMode(L298N_IN4, OUTPUT);
   Serial.begin(115200);
-  Serial.println("Vizio console: Obstacle-avoiding car");
-  Serial.println("Board: Arduino Uno R3. Serial at 115200.");
-  Serial.println("Type help for the commands.");
+  Serial.println(F("Vizio console: Obstacle-avoiding car"));
+  Serial.println(F("Board: Arduino Uno R3. Serial at 115200."));
+  Serial.println(F("Type help for the commands."));
 }
 
 void read_distance() {
@@ -33,9 +33,9 @@ void read_distance() {
   digitalWrite(HC_SR04_TRIG, LOW);
   unsigned long us = pulseIn(HC_SR04_ECHO, HIGH, 30000UL);
   if (us == 0) {
-    Serial.println("distance: out of range");
+    Serial.println(F("distance: out of range"));
   } else {
-    Serial.println(String() + "distance: " + String(us / 58) + " cm");
+    Serial.println(String() + F("distance: ") + String(us / 58) + F(" cm"));
   }
 }
 
@@ -67,30 +67,30 @@ void readEverything() {
 // Returns 1 once the command is handled, 0 for a name that is not an output.
 int setDevice(const String& name, const String& arg) {
   if (name == "motor_a") {
-    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_a: give a speed from -255 to 255"); return 1; }
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println(F("motor_a: give a speed from -255 to 255")); return 1; }
     int v = arg.toInt();
     digitalWrite(L298N_IN1, v > 0 ? HIGH : LOW);
     digitalWrite(L298N_IN2, v < 0 ? HIGH : LOW);
     if (v == 0) {
-      Serial.println("motor_a: stopped");
+      Serial.println(F("motor_a: stopped"));
     } else if (v > 0) {
-      Serial.println("motor_a: forward");
+      Serial.println(F("motor_a: forward"));
     } else {
-      Serial.println("motor_a: reverse");
+      Serial.println(F("motor_a: reverse"));
     }
     return 1;
   }
   if (name == "motor_b") {
-    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println("motor_b: give a speed from -255 to 255"); return 1; }
+    if (!isNumber(arg) || arg.toInt() < -255 || arg.toInt() > 255) { Serial.println(F("motor_b: give a speed from -255 to 255")); return 1; }
     int v = arg.toInt();
     digitalWrite(L298N_IN3, v > 0 ? HIGH : LOW);
     digitalWrite(L298N_IN4, v < 0 ? HIGH : LOW);
     if (v == 0) {
-      Serial.println("motor_b: stopped");
+      Serial.println(F("motor_b: stopped"));
     } else if (v > 0) {
-      Serial.println("motor_b: forward");
+      Serial.println(F("motor_b: forward"));
     } else {
-      Serial.println("motor_b: reverse");
+      Serial.println(F("motor_b: reverse"));
     }
     return 1;
   }
@@ -98,14 +98,14 @@ int setDevice(const String& name, const String& arg) {
 }
 
 void printHelp() {
-  Serial.println("Commands:");
-  Serial.println("  read              read every sensor");
-  Serial.println("  read <name>       read one device");
-  Serial.println("  <name> <value>    set an output: servo1 90, motor_a 200, stepper 200, relay on, oled hello");
-  Serial.println("  watch <name> [ms] print a reading every ms (default 500)");
-  Serial.println("  stop              stop watching");
-  Serial.println("  help              this list");
-  Serial.println("Devices: distance, motor_a, motor_b");
+  Serial.println(F("Commands:"));
+  Serial.println(F("  read              read every sensor"));
+  Serial.println(F("  read <name>       read one device"));
+  Serial.println(F("  <name> <value>    set an output: servo1 90, motor_a 200, stepper 200, relay on, oled hello"));
+  Serial.println(F("  watch <name> [ms] print a reading every ms (default 500)"));
+  Serial.println(F("  stop              stop watching"));
+  Serial.println(F("  help              this list"));
+  Serial.println(F("Devices: distance, motor_a, motor_b"));
 }
 
 String watchName = "";
@@ -125,18 +125,18 @@ void handleLine(String text) {
     if (rest.length() == 0) {
       readEverything();
     } else if (kindOf(rest) == 0) {
-      Serial.println(String() + "no device named " + String(rest) + ".");
+      Serial.println(String() + F("no device named ") + String(rest) + F("."));
     } else if (kindOf(rest) == 2) {
-      Serial.println(String(rest) + ": nothing to read, it is an output.");
+      Serial.println(String(rest) + F(": nothing to read, it is an output."));
     } else {
       readDevice(rest);
     }
   } else if (word == "stop") {
     if (watchName.length() > 0) {
       watchName = "";
-      Serial.println("stopped watching");
+      Serial.println(F("stopped watching"));
     } else {
-      Serial.println("not watching anything");
+      Serial.println(F("not watching anything"));
     }
   } else if (word == "watch") {
     int gap = rest.indexOf(' ');
@@ -144,27 +144,27 @@ void handleLine(String text) {
     String every = gap < 0 ? "500" : rest.substring(gap + 1);
     every.trim();
     if (target.length() == 0 || !isNumber(every) || every.toInt() < 50 || every.toInt() > 60000) {
-      Serial.println("watch <name> [ms], with ms from 50 to 60000");
+      Serial.println(F("watch <name> [ms], with ms from 50 to 60000"));
     } else if (kindOf(target) == 0) {
-      Serial.println(String() + "no device named " + String(target) + ".");
+      Serial.println(String() + F("no device named ") + String(target) + F("."));
     } else if (kindOf(target) == 2) {
-      Serial.println(String(target) + ": nothing to read, it is an output.");
+      Serial.println(String(target) + F(": nothing to read, it is an output."));
     } else {
       watchName = target;
       watchEvery = every.toInt();
       lastWatch = millis();
-      Serial.println(String() + "watching " + String(target) + " every " + String(watchEvery) + " ms");
+      Serial.println(String() + F("watching ") + String(target) + F(" every ") + String(watchEvery) + F(" ms"));
     }
   } else if (kindOf(word) == 1) {
     if (rest.length() == 0) {
       readDevice(word);
     } else {
-      Serial.println(String(word) + ": cannot be set, it only gives readings.");
+      Serial.println(String(word) + F(": cannot be set, it only gives readings."));
     }
   } else if (kindOf(word) == 2) {
     setDevice(word, rest);
   } else {
-    Serial.println(String() + "unknown command: " + String(text) + ". Type help.");
+    Serial.println(String() + F("unknown command: ") + String(text) + F(". Type help."));
   }
 }
 

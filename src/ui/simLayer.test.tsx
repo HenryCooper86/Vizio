@@ -31,6 +31,9 @@ const ALL: SimVisual[] = [
   { kind: "none" },
   { kind: "climate", celsius: 22, humidity: 45, hpa: 1013 },
   { kind: "pwm", channels: [0.075, 0, 1, ...Array<number>(13).fill(0)], freqHz: 50.03 },
+  { kind: "led", brightness: 0.4 },
+  { kind: "buzzer", hz: 2000 },
+  { kind: "pixels", colours: [[255, 0, 0], [0, 0, 255]] },
 ];
 
 describe("SimLayer", () => {
@@ -172,6 +175,106 @@ describe("SimLayer", () => {
     r.unmount();
     r = draw({ kind: "pwm", channels: Array<number>(16).fill(0), freqHz: null });
     expect(r.container.querySelector("text")!.textContent).toBe("—");
+    r.unmount();
+  });
+
+  it("draws the LED badge: a lamp whose fill follows the brightness, and its word", () => {
+    const d = obstacleCar();
+    const draw = (brightness: number) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, { kind: "led", brightness }]])} />
+        </svg>,
+      );
+    const word = (c: HTMLElement) => c.querySelector("text")!.textContent;
+    const fill = (c: HTMLElement) => c.querySelector("[data-sim-brightness]")!.getAttribute("fill-opacity");
+    let r = draw(0);
+    expect(word(r.container)).toBe("off");
+    expect(fill(r.container)).toBe("0");
+    r.unmount();
+    r = draw(1);
+    expect(word(r.container)).toBe("on");
+    expect(fill(r.container)).toBe("1");
+    r.unmount();
+    r = draw(0.4);
+    expect(word(r.container)).toBe("40%");
+    expect(fill(r.container)).toBe("0.4");
+    r.unmount();
+    r = draw(7); // out of range is clamped, never drawn beyond full
+    expect(word(r.container)).toBe("on");
+    expect(fill(r.container)).toBe("1");
+    r.unmount();
+    // The widest word ends inside the badge.
+    r = draw(0.5);
+    const text = r.container.querySelector("text")!;
+    const badgeWidth = Number(r.container.querySelector("rect")!.getAttribute("width"));
+    expect(Number(text.getAttribute("x")) + 3 * 6 + 26).toBeLessThanOrEqual(badgeWidth);
+    r.unmount();
+  });
+
+  it("draws the buzzer badge: a speaker, sound arcs only while it sounds, the frequency inside the badge", () => {
+    const d = obstacleCar();
+    const draw = (hz: number | null) =>
+      render(
+        <svg>
+          <SimLayer design={d} visuals={new Map([[d.parts[0].id, { kind: "buzzer", hz }]])} />
+        </svg>,
+      );
+    let r = draw(null);
+    expect(r.container.querySelector("text")!.textContent).toBe("—");
+    expect(r.container.querySelectorAll(".sim-ping")).toHaveLength(0);
+    r.unmount();
+    r = draw(2000);
+    expect(r.container.querySelector("text")!.textContent).toBe("2000 Hz");
+    // The arcs use the sonar's ripple class, which the reduced-motion rule stops.
+    expect(r.container.querySelectorAll(".sim-ping")).toHaveLength(2);
+    r.unmount();
+    r = draw(20000);
+    const text = r.container.querySelector("text")!;
+    expect(text.textContent).toBe("20000 Hz");
+    const badgeWidth = Number(r.container.querySelector("rect")!.getAttribute("width"));
+    expect(Number(text.getAttribute("x")) + 8 * 6 + 26).toBeLessThanOrEqual(badgeWidth);
+    r.unmount();
+  });
+
+  it("draws the strip badge: a square per LED in its colour, the first 16 with a +N mark, inside the badge", () => {
+    const d = obstacleCar();
+    const draw = (n: number) =>
+      render(
+        <svg>
+          <SimLayer
+            design={d}
+            visuals={new Map([[d.parts[0].id, { kind: "pixels", colours: Array.from({ length: n }, (_, i) => [i, 255 - i, 7] as [number, number, number]) }]])}
+          />
+        </svg>,
+      );
+    let r = draw(3);
+    let squares = [...r.container.querySelectorAll("[data-sim-pixel]")];
+    expect(squares.map((e) => e.getAttribute("fill"))).toEqual(["rgb(0,255,7)", "rgb(1,254,7)", "rgb(2,253,7)"]);
+    expect(r.container.querySelector("text")).toBeNull();
+    r.unmount();
+    r = draw(16);
+    expect(r.container.querySelectorAll("[data-sim-pixel]")).toHaveLength(16);
+    expect(r.container.querySelector("text")).toBeNull();
+    r.unmount();
+    r = draw(60);
+    squares = [...r.container.querySelectorAll("[data-sim-pixel]")];
+    expect(squares).toHaveLength(16);
+    expect(r.container.querySelector("text")!.textContent).toBe("+44");
+    // Every square sits inside the badge rect (both are centred on the badge's origin).
+    const badge = r.container.querySelector("rect")!;
+    const half = Number(badge.getAttribute("width")) / 2;
+    for (const e of squares) {
+      const x = Number(e.getAttribute("x"));
+      expect(x).toBeGreaterThanOrEqual(-half);
+      expect(x + Number(e.getAttribute("width"))).toBeLessThanOrEqual(half);
+    }
+    const y = Number(squares[0].getAttribute("y"));
+    expect(y).toBeGreaterThanOrEqual(Number(badge.getAttribute("y")));
+    expect(y + Number(squares[0].getAttribute("height"))).toBeLessThanOrEqual(Number(badge.getAttribute("y")) + Number(badge.getAttribute("height")));
+    r.unmount();
+    r = draw(1);
+    expect(r.container.querySelectorAll("[data-sim-pixel]")).toHaveLength(1);
     r.unmount();
   });
 

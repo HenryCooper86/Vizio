@@ -29,6 +29,10 @@ export interface SerialMonitorMessages {
   hintText: string;
   hintPin: string;
   hintBusServo: string;
+  hintLed: string;
+  hintBuzzer: string;
+  /** `max` is the strip's last LED number (its LED count minus 1). */
+  hintPixels(max: string): string;
   // Readings.
   distance(name: string, cm: string): string;
   outOfRange(name: string): string;
@@ -58,6 +62,14 @@ export interface SerialMonitorMessages {
   relayOn(name: string): string;
   relayOff(name: string): string;
   oledShown(name: string): string;
+  ledOn(name: string): string;
+  ledOff(name: string): string;
+  ledDim(name: string, pct: string): string;
+  buzzerSound(name: string, hz: string): string;
+  buzzerOff(name: string): string;
+  pixelsAll(name: string, r: string, g: string, b: string): string;
+  pixelsOne(name: string, n: string, r: string, g: string, b: string): string;
+  pixelsOff(name: string): string;
   busServoMoved(name: string, id: string, pos: string): string;
   busNoAnswer(name: string, id: string): string;
   /** SoftwareSerial (Uno, Nano) cannot reach the bus servo's baud rate. */
@@ -82,6 +94,11 @@ export interface SerialMonitorMessages {
   /** Extra help lines for the devices that need them. */
   helpBusServo: string;
   helpBluetooth: string;
+  /** Printed once at start when the sketch was built without the Adafruit NeoPixel library. */
+  pixelsMissing: string;
+  helpLed: string;
+  helpBuzzer: string;
+  helpPixels: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -102,6 +119,18 @@ export interface SerialMonitorMessages {
     servoDriver: string;
     /** How a servo's angle becomes the PCA9685 channel's counts. */
     servoDriverPulse: string;
+    /** analogWrite's 0-255 and the percentage the console takes. */
+    led: string;
+    /** What tone() makes, and that noTone() stops it. */
+    buzzer: string;
+    /** The NeoPixel library to install, and the strip's colour order and speed. */
+    pixels: string;
+    /** LED numbers start at 0 and show() sends the colours. */
+    pixelsShow: string;
+    /** How the command line becomes up to four whole numbers. */
+    parseNumbers: string;
+    /** Above the stand-in strip class used when the NeoPixel library is missing. */
+    pixelsMissing: string;
   };
 }
 
@@ -131,6 +160,9 @@ const en: SerialMonitorMessages = {
   hintText: "give some text to show",
   hintPin: "give 0 or 1",
   hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
+  hintLed: "say on, off, or a brightness from 0 to 100",
+  hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
+  hintPixels: (max) => `say off, or red green blue from 0 to 255 for every LED, or an LED number from 0 to ${max} first for one LED`,
   distance: (name, cm) => `${name}: ${cm} cm`,
   outOfRange: (name) => `${name}: out of range`,
   buttonPressed: (name) => `${name}: pressed`,
@@ -156,6 +188,14 @@ const en: SerialMonitorMessages = {
   relayOn: (name) => `${name}: on`,
   relayOff: (name) => `${name}: off`,
   oledShown: (name) => `${name}: shown`,
+  ledOn: (name) => `${name}: on`,
+  ledOff: (name) => `${name}: off`,
+  ledDim: (name, pct) => `${name}: ${pct}%`,
+  buzzerSound: (name, hz) => `${name}: ${hz} Hz`,
+  buzzerOff: (name) => `${name}: off`,
+  pixelsAll: (name, r, g, b) => `${name}: all LEDs set to ${r} ${g} ${b}`,
+  pixelsOne: (name, n, r, g, b) => `${name}: LED ${n} set to ${r} ${g} ${b}`,
+  pixelsOff: (name) => `${name}: off`,
   busServoMoved: (name, id, pos) => `${name}: ID ${id} to ${pos}`,
   busNoAnswer: (name, id) => `${name}: no servo answered at ID ${id}`,
   busServoSlow: (name) => `${name}: SoftwareSerial cannot run at 1000000 baud; use a board with a spare hardware serial port`,
@@ -173,6 +213,10 @@ const en: SerialMonitorMessages = {
   btBaud: (name, baud) => `\u2139 note: ${name} is not listening at 9600 baud (it talks at ${baud}, which is AT mode while EN is high)`,
   helpBusServo: "  servo <id> <pos>  turn a bus servo to 0-4095 (servo <id> reads where it is)",
   helpBluetooth: "  bt <text>         send a line through the Bluetooth module; lines from the phone print as they arrive",
+  pixelsMissing: "The Adafruit NeoPixel library is not installed, so the LED strip is not driven. Install it from the Library Manager.",
+  helpLed: "  led1 on|off|40    light an LED, switch it off, or dim it to a percentage",
+  helpBuzzer: "  buzzer1 2000      sound a buzzer at a frequency in Hz (buzzer1 off silences it)",
+  helpPixels: "  pixels1 255 0 0   colour every LED of a strip; pixels1 3 0 0 255 does LED 3 only; pixels1 off clears it",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -190,6 +234,12 @@ const en: SerialMonitorMessages = {
     btReceive: "lines the phone sends arrive here, one per line",
     servoDriver: "PCA9685 at 0x40: put it to sleep to set 50 Hz (PRE_SCALE 121 = round(25 MHz / (4096 x 50 Hz)) - 1, written only while asleep), then wake it with register auto-increment on",
     servoDriverPulse: "1000 to 2000 microseconds is 0 to 180 degrees; one count is 122 / 25 = 4.88 microseconds, so the pulse ends at count us * 25 / 122, rounded",
+    led: "analogWrite takes 0 to 255; the console's percentage is scaled to that and rounded",
+    buzzer: "tone() makes a 50 % square wave at the frequency (31 Hz is the lowest an Uno can make); noTone() stops it",
+    pixels: "Adafruit NeoPixel by Adafruit: install it from the Library Manager. NEO_GRB + NEO_KHZ800 is the order and speed of WS2812B strips",
+    pixelsShow: "LED numbers start at 0; nothing lights until show() sends the colours to the strip",
+    pixelsMissing: "Adafruit NeoPixel is not installed: this stand-in lets the sketch compile, and the strip is not driven. Install the library from the Library Manager",
+    parseNumbers: "split the words on spaces; -1 when one is not a whole number or there are more than max",
   },
 };
 
@@ -219,6 +269,9 @@ const zh: SerialMonitorMessages = {
   hintText: "请给出要显示的文字",
   hintPin: "请给出 0 或 1",
   hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
+  hintLed: "请输入 on、off，或 0 到 100 的亮度",
+  hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
+  hintPixels: (max) => `请输入 off；或给出 0 到 255 的红、绿、蓝三个值，让所有灯珠同色；或先给出 0 到 ${max} 的灯珠编号，只设置那一颗`,
   distance: (name, cm) => `${name}: ${cm} 厘米`,
   outOfRange: (name) => `${name}: 超出范围`,
   buttonPressed: (name) => `${name}: 按下`,
@@ -244,6 +297,14 @@ const zh: SerialMonitorMessages = {
   relayOn: (name) => `${name}: 吸合`,
   relayOff: (name) => `${name}: 未吸合`,
   oledShown: (name) => `${name}: 已显示`,
+  ledOn: (name) => `${name}: 亮`,
+  ledOff: (name) => `${name}: 灭`,
+  ledDim: (name, pct) => `${name}: 亮度 ${pct}%`,
+  buzzerSound: (name, hz) => `${name}: ${hz} Hz`,
+  buzzerOff: (name) => `${name}: 已静音`,
+  pixelsAll: (name, r, g, b) => `${name}: 所有灯珠已设为 ${r} ${g} ${b}`,
+  pixelsOne: (name, n, r, g, b) => `${name}: 第 ${n} 号灯珠已设为 ${r} ${g} ${b}`,
+  pixelsOff: (name) => `${name}: 已全部熄灭`,
   busServoMoved: (name, id, pos) => `${name}: ID ${id} 转到 ${pos}`,
   busNoAnswer: (name, id) => `${name}：ID ${id} 没有舵机应答`,
   busServoSlow: (name) => `${name}：SoftwareSerial 跑不到 1000000 波特率；请用有空闲硬件串口的主板`,
@@ -261,6 +322,10 @@ const zh: SerialMonitorMessages = {
   btBaud: (name, baud) => `\u2139 注意：${name} 没有在 9600 波特率监听（它现在是 ${baud}，EN 为高电平时就是 AT 模式）`,
   helpBusServo: "  servo <id> <pos>  把总线舵机转到 0-4095（servo <id> 读取当前位置）",
   helpBluetooth: "  bt <text>         通过蓝牙模块发送一行；手机发来的行会在到达时打印",
+  pixelsMissing: "没有安装 Adafruit NeoPixel 库，所以灯带不会被驱动。请在库管理器中安装它。",
+  helpLed: "  led1 on|off|40    点亮 LED、熄灭它，或调到某个百分比的亮度",
+  helpBuzzer: "  buzzer1 2000      让蜂鸣器按某个频率（Hz）发声（buzzer1 off 让它静音）",
+  helpPixels: "  pixels1 255 0 0   让灯带上所有灯珠同色；pixels1 3 0 0 255 只设置 3 号灯珠；pixels1 off 全部熄灭",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",
@@ -278,6 +343,12 @@ const zh: SerialMonitorMessages = {
     btReceive: "手机发来的内容会到这里，每行一条",
     servoDriver: "PCA9685 地址 0x40：先让芯片睡眠，设为 50 Hz（预分频值 121，只有睡眠时才能写入），再唤醒它，并打开寄存器地址自动递增",
     servoDriverPulse: "1000 到 2000 微秒对应 0 到 180 度；每个计数是 122 / 25 = 4.88 微秒，所以脉冲在第 us × 25 / 122 个计数处结束（四舍五入）",
+    led: "analogWrite 取 0 到 255；控制台里的百分数会换算成这个范围并四舍五入",
+    buzzer: "tone() 在这个频率上产生 50% 占空比的方波（Uno 能产生的最低频率是 31 Hz）；noTone() 让它停止",
+    pixels: "Adafruit NeoPixel（作者 Adafruit）：请在库管理器中安装。NEO_GRB + NEO_KHZ800 是 WS2812B 灯带的颜色顺序和速度",
+    pixelsShow: "灯珠编号从 0 开始；调用 show() 把颜色发给灯带之后才会亮",
+    pixelsMissing: "没有安装 Adafruit NeoPixel 库：这个替身类只让草图能编译，灯带不会被驱动。请在库管理器中安装该库",
+    parseNumbers: "按空格拆开各个词；有一个词不是整数，或者多于 max 个时返回 -1",
   },
 };
 

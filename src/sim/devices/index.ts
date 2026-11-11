@@ -5,11 +5,13 @@ import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
 import { bme280 } from "./bme280";
 import { busServoAdapter } from "./busServoAdapter";
+import { buzzer } from "./buzzer";
 import { camera } from "./camera";
 import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
 import { l298n, tb6612fng } from "./hBridge";
 import { ld19 } from "./ld19";
+import { led } from "./led";
 import { levelShifter } from "./levelShifter";
 import { mpu6050 } from "./mpu6050";
 import { nema17 } from "./nema17";
@@ -22,6 +24,7 @@ import { sts3215 } from "./sts3215";
 import { ssd1306 } from "./ssd1306";
 import { tcrt5000 } from "./tcrt5000";
 import { ttMotor } from "./ttMotor";
+import { ws2812b } from "./ws2812b";
 
 export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.freeze({
   "hc-sr04": hcSr04,
@@ -39,6 +42,9 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "ssd1306-oled-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,
   bme280,
+  "led-5mm": led,
+  "buzzer-ky006": buzzer,
+  "ws2812b-strip": ws2812b,
   "ld19-lidar": ld19,
   "level-shifter-bss138": levelShifter,
   "bus-servo-adapter": busServoAdapter,

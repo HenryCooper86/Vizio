@@ -24,6 +24,10 @@ export interface PyObject {
   getAttr(name: string): PyValue | undefined;
   setAttr?(name: string, v: PyValue): void;
   call?(args: PyValue[], kwargs: Record<string, PyValue>): PyValue;
+  /** `len(obj)`, `obj[i]` and `obj[i] = v` for a host object that is a sequence (a NeoPixel strip). */
+  length?(): number;
+  getItem?(index: number): PyValue;
+  setItem?(index: number, v: PyValue): void;
   attrs?(): string[];
   repr?(): string;
 }
@@ -86,6 +90,7 @@ export function instance(
   methods: Record<string, Impl>,
   props: Record<string, Prop> = {},
   call?: Impl,
+  seq?: { length(): number; getItem(index: number): PyValue; setItem(index: number, v: PyValue): void },
 ): PyValue {
   const cache: Record<string, PyValue> = {};
   return obj({
@@ -101,6 +106,7 @@ export function instance(
       else throw new PyError("AttributeError", `'${typeName}' object has no attribute '${n}'`);
     },
     call,
+    ...(seq ? { length: seq.length, getItem: seq.getItem, setItem: seq.setItem } : {}),
     attrs: () => [...Object.keys(methods), ...Object.keys(props)],
   });
 }
@@ -378,6 +384,7 @@ export class Interp {
     b("len", (args) => {
       const [v] = parseArgs("len", args, {}, ["obj"], 1);
       if (v!.k === "str" || v!.k === "bytes" || v!.k === "list") return int(v!.v.length);
+      if (v!.k === "obj" && v!.o.length) return int(v!.o.length());
       throw new PyError("TypeError", `object of type '${typeOf(v!)}' has no len()`);
     });
     b("bytes", (args) => {
@@ -536,6 +543,10 @@ export class Interp {
           o.v[at] = v;
           return;
         }
+        if (o.k === "obj" && o.o.setItem) {
+          o.o.setItem(asInt(i, "index"), v);
+          return;
+        }
         throw new PyError("TypeError", `'${typeOf(o)}' object does not support item assignment`);
       }
       default:
@@ -581,6 +592,7 @@ export class Interp {
       case "index": {
         const o = this.evaluate(e.obj);
         const n = asInt(this.evaluate(e.idx), "index");
+        if (o.k === "obj" && o.o.getItem) return o.o.getItem(n);
         if (o.k === "list" || o.k === "bytes" || o.k === "str") {
           const len = o.v.length;
           const at = n < 0 ? n + len : n;

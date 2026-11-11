@@ -7,6 +7,7 @@ import type { Level, SimBoard } from "../types";
 import {
   BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, boardPinFor, climateMaths, climateReading, int16s, roundTo, setupPinOf, wiredOfType,
 } from "./common";
+import { neopixelModule } from "./pixels";
 import { uartClass } from "./serialPort";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
@@ -26,7 +27,7 @@ type PinState = { mode: number; pull: number | null; latch: Level };
 
 export const MICROPYTHON_UNDERSTOOD =
   "Pin(n, mode, pull) .value() .on() .off() .toggle(); PWM(pin) .freq() .duty_u16() .duty_ns(); " +
-  "I2C(id, sda=, scl=) .scan() .readfrom_mem() .writeto() .writeto_mem(); UART(id, baudrate, tx=, rx=) .write() .read() .readline() .any(); machine.time_pulse_us(); " +
+  "neopixel.NeoPixel(pin, n) [i] = (r, g, b) .fill() .write(); I2C(id, sda=, scl=) .scan() .readfrom_mem() .writeto() .writeto_mem(); UART(id, baudrate, tx=, rx=) .write() .read() .readline() .any(); machine.time_pulse_us(); " +
   "time.sleep() .sleep_ms() .sleep_us() .ticks_ms(); bytes(), len(), round(), print(), help(), dir(); " +
   "names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
 
@@ -224,6 +225,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
   });
   const UART = uartClass(board, (v, what) => pinOf(v, what).boardPin, (n) => boardPinFor(board, n));
   const machine = module("machine", { Pin, PWM, I2C, UART, time_pulse_us: timePulseUs });
+  // The real `neopixel` module: NeoPixel(pin, n) takes the pin as an output, like the module does.
+  const neopixel = neopixelModule(board, (v) => pinOf(v, "NeoPixel").boardPin, (v) => void (pinOf(v, "NeoPixel").st.mode = OUT));
 
   const time = module("time", {
     sleep: fn("sleep", (a) => (sleepMs(asNum(a[0], "sleep") * 1000), NONE)),
@@ -410,5 +413,5 @@ export function micropythonBindings(board: SimBoard): Bindings {
   }
 
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
-  return { modules: { machine, time }, natives, helperSource };
+  return { modules: { machine, time, neopixel }, natives, helperSource };
 }

@@ -24,6 +24,9 @@ export type SimVisual =
   | { kind: "motor"; speed: number } // −1..1, sign is direction
   | { kind: "stepper"; angle: number } // rotor degrees, unbounded
   | { kind: "relay"; on: boolean }
+  | { kind: "led"; brightness: number } // an indicator LED, 0 (off) .. 1 (full)
+  | { kind: "buzzer"; hz: number | null } // a passive buzzer: the square wave's frequency while it sounds, else null
+  | { kind: "pixels"; colours: [number, number, number][] } // an addressable LED strip: one [r, g, b] (0..255 each) per LED
   | { kind: "oled"; lines: string[] } // up to 4 lines of 16 characters
   | { kind: "lidar"; sweeping: boolean; angle: number } // the sweep's current angle, degrees
   | { kind: "sonar"; pinging: boolean; distanceCm: number | null }
@@ -170,6 +173,14 @@ export interface Device {
    * rendered.
    */
   showText?(lines: string[]): void;
+  /**
+   * The shells' path to an addressable LED strip (the WS2812B). Its one-wire
+   * bit stream is not a pin `Drive`, so, as the OLED takes `showText`, the
+   * strip takes the colours the code set: one [r, g, b] per LED, LED 0 first.
+   * Missing LEDs go dark, extra entries are ignored, each channel is rounded
+   * and clamped to 0..255.
+   */
+  setPixels?(colours: readonly (readonly number[])[]): void;
   /** Advance the device's own time (a sweep, a spinning motor). */
   tick(dtMs: number, t: number): void;
   visual(t: number): SimVisual;

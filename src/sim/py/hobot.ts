@@ -8,6 +8,7 @@
 // physical 40-pin header pin, which is `SetupPin.number` for the RDK boards.
 // A number nothing is wired to still works: it reads 0 and writes nothing.
 
+import { addPixelsHelper } from "./pixels";
 import { pyserialModule } from "./serialPort";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
@@ -24,7 +25,7 @@ export const HOBOT_UNDERSTOOD =
   "GPIO.setmode(GPIO.BOARD), GPIO.setup(pin, GPIO.OUT or GPIO.IN, initial=, pull_up_down=), GPIO.output(pin, GPIO.HIGH or GPIO.LOW), GPIO.input(pin), " +
   "GPIO.PWM(pin, hz) .start(duty) .ChangeDutyCycle(duty) .ChangeFrequency(hz) .stop(), GPIO.cleanup(), GPIO.gpio_function(pin); " +
   "serial.Serial(port, baudrate) .write() .read() .readline() .in_waiting; time.sleep(); smbus2.SMBus(bus) .write_byte_data() .read_byte_data() .read_i2c_block_data() .write_i2c_block_data(); " +
-  "print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
+  "pixels(colours) with a WS2812B strip on header pin 19; print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
 
 // RPi.GPIO's constant values, which Hobot.GPIO keeps.
 const C = { OUT: 0, IN: 1, LOW: 0, HIGH: 1, BOARD: 10, BCM: 11, PUD_OFF: 20, PUD_DOWN: 21, PUD_UP: 22, UNKNOWN: -1 };
@@ -357,6 +358,9 @@ export function hobotBindings(board: SimBoard): Bindings {
 
   if (natives.imu_accel || natives.oled_text || natives.climate || natives.servo_driver)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
+  // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
+  addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });
+
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
   return { modules: { "Hobot.GPIO": gpio, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
 }

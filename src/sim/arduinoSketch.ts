@@ -8,6 +8,7 @@
 // sketch's comments, and the prose in the strings it prints, follow `lang`.
 
 import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
+import { ledCount } from "./devices/ws2812b";
 import { pinSetup } from "../export/pinSetup";
 import { boardLanguage, pinSetupModel } from "../export/pinSetupModel";
 import { readyParts } from "../checks/ready";
@@ -37,10 +38,17 @@ export type ConsoleDevice = (
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
   | { kind: "oled"; name: string }
+  | { kind: "led"; name: string; pin: ConsolePin }
+  | { kind: "buzzer"; name: string; pin: ConsolePin }
+  | { kind: "pixels"; name: string; pin: ConsolePin; count: number }
   | { kind: "busServo"; name: string; tx: ConsolePin; rx: ConsolePin; baud: number }
   | { kind: "bluetooth"; name: string; tx: ConsolePin; rx: ConsolePin; baud: number }
   | { kind: "pin"; name: string; pin: ConsolePin; readable: boolean; pull: "up" | null }
   ) & { /** The design part the device comes from; none for a bare pin. */ partId?: string };
+
+/** The lowest and highest frequency (Hz) the console's `buzzer` command takes: tone() on an Uno cannot go below 31 Hz, and 20 kHz is the top of hearing. */
+export const TONE_MIN_HZ = 31;
+export const TONE_MAX_HZ = 20000;
 
 export const SERVO_MIN_US = 1000;
 export const SERVO_MAX_US = 2000;
@@ -151,6 +159,21 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         if (pin) devices.push({ kind: "relay", name: next("relay", true), pin });
         break;
       }
+      case "led-5mm": {
+        const pin = take(id, "anode");
+        if (pin) devices.push({ kind: "led", name: next("led", false), pin });
+        break;
+      }
+      case "buzzer-ky006": {
+        const pin = take(id, "s");
+        if (pin) devices.push({ kind: "buzzer", name: next("buzzer", false), pin });
+        break;
+      }
+      case "ws2812b-strip": {
+        const pin = take(id, "din");
+        if (pin) devices.push({ kind: "pixels", name: next("pixels", false), pin, count: ledCount(part.settings) });
+        break;
+      }
       case "ssd1306-oled-i2c":
       case "mpu6050-gy521": {
         if (!has(id, "sda") || !has(id, "scl")) break;
@@ -226,6 +249,9 @@ export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): s
   const extra: string[] = [];
   if (devices.some((d) => d.kind === "busServo")) extra.push(t.helpBusServo);
   if (devices.some((d) => d.kind === "bluetooth")) extra.push(t.helpBluetooth);
+  if (devices.some((d) => d.kind === "led")) extra.push(t.helpLed);
+  if (devices.some((d) => d.kind === "buzzer")) extra.push(t.helpBuzzer);
+  if (devices.some((d) => d.kind === "pixels")) extra.push(t.helpPixels);
   return [...base.slice(0, -1), ...extra, base[base.length - 1]];
 }
 
@@ -237,6 +263,14 @@ const lit = (s: string): string =>
   `"${s.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\?\?/g, '?\\?')}"`;
 const oneLine = (s: string): string => s.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ").trim().replace(/(?:\\|\?\?\/|\s)+$/, "");
 
+/**
+ * A string literal kept in program memory: `F("…")`. An Uno has 2 KB of RAM,
+ * and every plain literal a sketch prints is copied into it at start-up; with
+ * a few parts wired the messages alone would fill it. Every core the lab
+ * compiles for has `F()`.
+ */
+const flash = (s: string): string => `F(${lit(s)})`;
+
 const wrapString = (e: string): string => (e.startsWith("String(") ? e : `String(${e})`);
 
 /**
@@ -247,10 +281,37 @@ const wrapString = (e: string): string => (e.startsWith("String(") ? e : `String
 function say(fn: (...slots: string[]) => string, ...exprs: string[]): string {
   const text = fn(...exprs.map((_, i) => String.fromCharCode(i + 1)));
   const parts = text.split(SLOT).filter((x) => x !== "");
-  const pieces = parts.map((x) => (SLOT.test(x) ? wrapString(exprs[x.charCodeAt(0) - 1]) : lit(x)));
+  const pieces = parts.map((x) => (SLOT.test(x) ? wrapString(exprs[x.charCodeAt(0) - 1]) : flash(x)));
   if (pieces.length === 1) return `Serial.println(${pieces[0]});`;
   return `Serial.println(${pieces[0].startsWith("String(") ? "" : "String() + "}${pieces.join(" + ")});`;
 }
+
+/** The NeoPixel strip's number parser: its first line, also how the sketch knows it wrote it once. */
+const PARSE_NUMBERS = "int parseNumbers(const String& arg, long* out, int max) {";
+
+/** The guard that makes the NeoPixel code compile with or without the library. */
+const NEO_HAS = "#if __has_include(<Adafruit_NeoPixel.h>)";
+const NEO_MISSING_IF = "#if !__has_include(<Adafruit_NeoPixel.h>)";
+/** Without the library the strip's calls do nothing, so every command still runs and replies the same. */
+const NEO_GUARD = (comment: string): string[] => [
+  NEO_HAS,
+  "#include <Adafruit_NeoPixel.h>",
+  "#else",
+  `// ${comment}`,
+  "#define NEO_GRB 0",
+  "#define NEO_KHZ800 0",
+  "class Adafruit_NeoPixel {",
+  " public:",
+  "  Adafruit_NeoPixel(int count, int pin, int type) {}",
+  "  void begin() {}",
+  "  void show() {}",
+  "  void clear() {}",
+  "  void fill(uint32_t colour) {}",
+  "  void setPixelColor(int n, uint32_t colour) {}",
+  "  uint32_t Color(uint8_t r, uint8_t g, uint8_t b) { return 0; }",
+  "};",
+  "#endif",
+];
 
 /** The PCA9685 helper's first line: also how the sketch knows it wrote the helpers once. */
 const PCA_WRITE = "void pcaWrite(uint8_t reg, uint8_t value) {";
@@ -735,6 +796,112 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         );
         break;
       }
+      case "led": {
+        ensureMode(d.pin, "OUTPUT");
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "on") {`,
+          `    digitalWrite(${d.pin.constName}, HIGH);`,
+          `    ${say(() => t.ledOn(n))}`,
+          `  } else if (arg == "off") {`,
+          `    digitalWrite(${d.pin.constName}, LOW);`,
+          `    ${say(() => t.ledOff(n))}`,
+          `  } else if (isNumber(arg) && arg.toInt() >= 0 && arg.toInt() <= 100) {`,
+          `    int pct = arg.toInt();`,
+          `    // ${oneLine(c.led)}`,
+          `    analogWrite(${d.pin.constName}, (pct * 255 + 50) / 100);`,
+          `    ${say((v) => t.ledDim(n, v), "pct")}`,
+          `  } else {`,
+          `    ${say(() => t.badValue(n, t.hintLed))}`,
+          `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "buzzer": {
+        ensureMode(d.pin, "OUTPUT");
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "off") {`,
+          `    noTone(${d.pin.constName});`,
+          `    ${say(() => t.buzzerOff(n))}`,
+          `  } else if (isNumber(arg) && arg.toInt() >= ${TONE_MIN_HZ} && arg.toInt() <= ${TONE_MAX_HZ}) {`,
+          `    // ${oneLine(c.buzzer)}`,
+          `    tone(${d.pin.constName}, arg.toInt());`,
+          `    ${say((v) => t.buzzerSound(n, v), "arg.toInt()")}`,
+          `  } else {`,
+          `    ${say(() => t.badValue(n, t.hintBuzzer))}`,
+          `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "pixels": {
+        addInclude("<Adafruit_NeoPixel.h>");
+        if (!setup.includes(NEO_MISSING_IF))
+          setup.push(NEO_MISSING_IF, `Serial.println(${flash(t.pixelsMissing)});`, "#endif");
+        ensureMode(d.pin, "OUTPUT");
+        globals.push(`// ${oneLine(c.pixels)}`, `Adafruit_NeoPixel ${n}(${d.count}, ${d.pin.constName}, NEO_GRB + NEO_KHZ800);`);
+        setup.push(`${n}.begin();`, `${n}.show();`);
+        if (!funcs.includes(PARSE_NUMBERS))
+          funcs.push(
+            `// ${oneLine(c.parseNumbers)}`,
+            PARSE_NUMBERS,
+            "  int count = 0;",
+            "  String rest = arg;",
+            "  rest.trim();",
+            "  while (rest.length() > 0) {",
+            "    int gap = rest.indexOf(' ');",
+            "    String word = gap < 0 ? rest : rest.substring(0, gap);",
+            "    if (!isNumber(word) || count >= max) return -1;",
+            "    out[count++] = word.toInt();",
+            "    rest = gap < 0 ? \"\" : rest.substring(gap + 1);",
+            "    rest.trim();",
+            "  }",
+            "  return count;",
+            "}",
+            "",
+          );
+        const last = d.count - 1;
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "off") {`,
+          `    ${n}.clear();`,
+          `    ${n}.show();`,
+          `    ${say(() => t.pixelsOff(n))}`,
+          `    return 1;`,
+          `  }`,
+          `  long v[4];`,
+          `  int words = parseNumbers(arg, v, 4);`,
+          `  int first = words == 4 ? 1 : 0;`,
+          `  if ((words != 3 && words != 4) || (words == 4 && (v[0] < 0 || v[0] > ${last}))) {`,
+          `    ${say(() => t.badValue(n, t.hintPixels(String(last))))}`,
+          `    return 1;`,
+          `  }`,
+          `  for (int i = first; i < first + 3; i++) {`,
+          `    if (v[i] < 0 || v[i] > 255) {`,
+          `      ${say(() => t.badValue(n, t.hintPixels(String(last))))}`,
+          `      return 1;`,
+          `    }`,
+          `  }`,
+          `  // ${oneLine(c.pixelsShow)}`,
+          `  uint32_t colour = ${n}.Color(v[first], v[first + 1], v[first + 2]);`,
+          `  if (words == 3) {`,
+          `    ${n}.fill(colour);`,
+          `    ${n}.show();`,
+          `    ${say((a, b, e) => t.pixelsAll(n, a, b, e), "v[0]", "v[1]", "v[2]")}`,
+          `  } else {`,
+          `    ${n}.setPixelColor(v[0], colour);`,
+          `    ${n}.show();`,
+          `    ${say((a, b, e, f) => t.pixelsOne(n, a, b, e, f), "v[0]", "v[1]", "v[2]", "v[3]")}`,
+          `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
       case "oled": {
         addInclude("<Adafruit_GFX.h>");
         addInclude("<Adafruit_SSD1306.h>");
@@ -794,7 +961,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
     "}",
     "",
     "void printHelp() {",
-    ...helpLines(t, devices).map((l) => `  Serial.println(${lit(l)});`),
+    ...helpLines(t, devices).map((l) => `  Serial.println(${flash(l)});`),
     "}",
     "",
     "String watchName = \"\";",
@@ -889,10 +1056,12 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   let k = 0;
   while (k < headLines.length && headLines[k].startsWith("//")) k++;
   const out: string[] = [...headLines.slice(0, k)];
+  const neo = body.includes.includes("<Adafruit_NeoPixel.h>");
   const incs = ["<Servo.h>", "<ESP32Servo.h>", "<SoftwareSerial.h>", "<SCServo.h>", "<Wire.h>", "<Adafruit_GFX.h>", "<Adafruit_SSD1306.h>"].filter((x) => body.includes.includes(x));
-  if (k > 0 && headLines[k] === "" && incs.length) {
-    out.push("", ...incs.map(include));
-  } else if (incs.length) out.push(...incs.map(include));
+  const neoLines = neo ? NEO_GUARD(oneLine(t.comments.pixelsMissing)) : [];
+  if (k > 0 && headLines[k] === "" && (incs.length || neo)) {
+    out.push("", ...incs.map(include), ...neoLines);
+  } else if (incs.length || neo) out.push(...incs.map(include), ...neoLines);
   out.push(...headLines.slice(k));
   while (out[out.length - 1] === "") out.pop();
   out.push("");
@@ -901,7 +1070,7 @@ export function consoleSketch(design: Design, boardId: string, lang: Lang): { co
   out.push("");
   out.push("void setup() {", ...setupBody);
   out.push("  Serial.begin(115200);", ...body.setup.map((l) => `  ${l}`));
-  out.push(...t.banner(design.name, placed.name).map((l) => `  Serial.println(${lit(l)});`), "}", "");
+  out.push(...t.banner(design.name, placed.name).map((l) => `  Serial.println(${flash(l)});`), "}", "");
   out.push(...body.funcs);
   out.push(
     "void loop() {",

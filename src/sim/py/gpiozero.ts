@@ -4,6 +4,7 @@
 // `board.setup.pins` maps them to board pins. A number nothing is wired to
 // still works: it reads 0 and writes nothing.
 
+import { addPixelsHelper } from "./pixels";
 import { pyserialModule } from "./serialPort";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
@@ -17,9 +18,9 @@ import {
 
 export const GPIOZERO_UNDERSTOOD =
   "Button(n).is_pressed; DigitalInputDevice(n).value; LED(n), DigitalOutputDevice(n), OutputDevice(n) .on() .off() .toggle() .value; " +
-  "PWMOutputDevice(n).value; AngularServo(n).angle; Servo(n).value; DistanceSensor(echo=, trigger=).distance; " +
+  "PWMOutputDevice(n, frequency=).value .frequency; PWMLED(n).value; TonalBuzzer(n).play(Tone(hz)) .stop(); AngularServo(n).angle; Servo(n).value; DistanceSensor(echo=, trigger=).distance; " +
   "Motor(forward=, backward=, enable=) .forward() .backward() .stop(); serial.Serial(port, baudrate) .write() .read() .readline() .in_waiting; time.sleep(); " +
-  "print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
+  "pixels(colours) with a WS2812B strip on GPIO10; print(), help(), dir(), round(), len(); names, numbers, text, True, False, None, lists, + - * / // %, comparisons" + "; " + VIZIO_UNDERSTOOD;
 
 const num = (v: PyValue | undefined, name: string) => asNum(v, name);
 
@@ -84,7 +85,7 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
   const pwmDevice = (name: string, args: PyValue[], kw: Record<string, PyValue>): PyValue => {
     const [pin, , initial, freq] = parseArgs(name, args, kw, ["pin", "active_high", "initial_value", "frequency"], 1);
     const bp = pinOf(pin, "pin");
-    const hz = freq ? num(freq, "frequency") : 100;
+    let hz = freq ? num(freq, "frequency") : 100;
     let v = initial ? num(initial, "initial_value") : 0;
     const check = (x: number) => {
       if (x < 0 || x > 1) throw new PyError("OutputDeviceBadValue", "PWM value must be between 0 and 1");
@@ -103,6 +104,87 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       {
         value: { get: () => float(v), set: (x) => void set(num(x, "value")) },
         is_active: { get: () => bool(v > 0) },
+        // The PWM frequency in Hz: a buzzer's pitch, a servo's frame rate.
+        frequency: {
+          get: () => float(hz),
+          set: (x) => {
+            const f = num(x, "frequency");
+            if (!(f > 0)) throw new PyError("ValueError", "frequency must be greater than 0");
+            hz = f;
+            value(bp, hz, v);
+          },
+        },
+      },
+    );
+  };
+
+  // ---- Tone and TonalBuzzer (gpiozero.tones): a note name, a MIDI number (int) or a frequency in Hz (float)
+  const toneHz = new WeakMap<object, number>();
+  const NOTES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const hzOf = (v: PyValue | undefined): number => {
+    if (v && v.k === "obj" && toneHz.has(v.o)) return toneHz.get(v.o)!;
+    if (v && v.k === "float") {
+      if (!(v.v > 0)) throw new PyError("ValueError", "Tone frequency must be positive");
+      return v.v;
+    }
+    if (v && v.k === "int") {
+      if (v.v < 0 || v.v > 127) throw new PyError("ValueError", "Tone MIDI note must be between 0 and 127");
+      return 440 * 2 ** ((v.v - 69) / 12);
+    }
+    if (v && v.k === "str") {
+      const m = /^([A-Ga-g])([#b\u266f\u266d]?)(-?\d+)$/.exec(v.v.trim());
+      if (!m) throw new PyError("ValueError", `Unable to parse ${JSON.stringify(v.v)} as a note`);
+      const midi = 12 * (Number(m[3]) + 1) + NOTES[m[1].toUpperCase()] + (m[2] === "#" || m[2] === "\u266f" ? 1 : m[2] ? -1 : 0);
+      return 440 * 2 ** ((midi - 69) / 12);
+    }
+    throw new PyError("TypeError", "Tone: expected a note name, a MIDI number (int) or a frequency in Hz (float)");
+  };
+  const makeTone = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [x] = parseArgs("Tone", args, kw, ["value", "frequency", "midi", "note"]);
+    const hz = hzOf(x ?? (kw.frequency ? float(num(kw.frequency, "frequency")) : kw.midi ? kw.midi : kw.note));
+    const t = instance("Tone", {}, {
+      frequency: { get: () => float(hz) },
+      midi: { get: () => int(Math.round(69 + 12 * Math.log2(hz / 440))) },
+    });
+    if (t.k === "obj") toneHz.set(t.o, hz);
+    return t;
+  };
+  const makeTonalBuzzer = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
+    const [pin, initial, mid, oct] = parseArgs("TonalBuzzer", args, kw, ["pin", "initial_value", "mid_tone", "octaves"], 1);
+    const bp = pinOf(pin, "pin");
+    const midHz = mid && mid.k !== "none" ? hzOf(mid) : 440;
+    const octaves = oct ? asInt(oct, "octaves") : 1;
+    if (octaves < 1) throw new PyError("ValueError", "octaves must be at least 1");
+    let current: number | null = null; // the frequency sounding, or null
+    const sound = (hz: number | null) => {
+      current = hz;
+      if (hz === null) level(bp, 0);
+      else drive(bp, { kind: "pwm", freqHz: hz, duty: 0.5 });
+    };
+    // value -1..1 spans `octaves` octaves down and up from the middle tone
+    const setValue = (x: number | null) => {
+      if (x === null) return sound(null);
+      if (!(x >= -1 && x <= 1)) throw new PyError("OutputDeviceBadValue", "TonalBuzzer value must be between -1 and 1, or None");
+      sound(midHz * 2 ** (x * octaves));
+    };
+    const play = (a: PyValue[], k: Record<string, PyValue>) => {
+      const [t] = parseArgs("play", a, k, ["tone"], 1);
+      const f = t!.k === "none" ? null : hzOf(t);
+      setValue(f === null ? null : Math.log2(f / midHz) / octaves);
+      return NONE;
+    };
+    if (initial && initial.k !== "none") setValue(num(initial, "initial_value"));
+    else sound(null);
+    return instance(
+      "TonalBuzzer",
+      { play, stop: () => (setValue(null), NONE) },
+      {
+        value: { get: () => (current === null ? NONE : float(Math.log2(current / midHz) / octaves)), set: (x) => void setValue(x.k === "none" ? null : num(x, "value")) },
+        is_active: { get: () => bool(current !== null) },
+        mid_tone: { get: () => makeTone([float(midHz)], {}) },
+        octaves: { get: () => int(octaves) },
+        min_tone: { get: () => makeTone([float(midHz / 2 ** octaves)], {}) },
+        max_tone: { get: () => makeTone([float(midHz * 2 ** octaves)], {}) },
       },
     );
   };
@@ -243,11 +325,14 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
     LED: cls("LED", (a, k) => outputDevice("LED", a, k)),
     PWMOutputDevice: cls("PWMOutputDevice", (a, k) => pwmDevice("PWMOutputDevice", a, k)),
     PWMLED: cls("PWMLED", (a, k) => pwmDevice("PWMLED", a, k)),
+    TonalBuzzer: cls("TonalBuzzer", makeTonalBuzzer),
     AngularServo: cls("AngularServo", (a, k) => servoPulse("AngularServo", a, k, true)),
     Servo: cls("Servo", (a, k) => servoPulse("Servo", a, k, false)),
     DistanceSensor: cls("DistanceSensor", makeDistance),
     Motor: cls("Motor", makeMotor),
   });
+
+  const tones = module("gpiozero.tones", { Tone: cls("Tone", makeTone) });
 
   const time = module("time", {
     sleep: fn("sleep", (a) => (board.tick(num(a[0], "sleep") * 1000), NONE)),
@@ -416,6 +501,9 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
     );
   }
 
+  // A WS2812B strip: the Pi 5 can only clock it out of the SPI MOSI pin, GPIO10.
+  addPixelsHelper(board, natives, src, { mosi: "10", where: "the SPI0 MOSI pin (GPIO10)", busLine: "SPI_BUS = 0  # SPI0: enable it with dtparam=spi=on in /boot/firmware/config.txt" });
+
   const helperSource = src.length ? [...imports, "", ...src].join("\n").replace(/\n+$/, "\n") : "";
-  return { modules: { gpiozero, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
+  return { modules: { gpiozero, "gpiozero.tones": tones, time, smbus2, serial: pyserialModule(board) }, natives, helperSource };
 }
