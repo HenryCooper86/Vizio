@@ -50,6 +50,20 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-led": [p("M8 14V8a4 4 0 0 1 8 0v6"), p("M6 14h12"), p("M10 14v7.5M14 14v5")],
   // A buzzer: the round can from above, the sound hole in its middle.
   "part-buzzer": [circle(12, 12, 8.5), circle(12, 12, 2), p("M12 5.5v1.5")],
+  // VL53L0X: a small board sending its beam out and back.
+  "part-tof": [rect(2, 8, 8, 8, 1.5), p("M10 10h10"), p("m17 7 3 3-3 3"), p("M10 14h7")],
+  // HC-SR501 PIR: the faceted dome on its board.
+  "part-pir": [rect(2, 15, 20, 5, 1.5), p("M5 15a7 7 0 0 1 14 0"), p("M12 8v7M8.5 10l1.5 5M15.5 10 14 15")],
+  // DHT22: the slotted case on its four legs.
+  "part-dht": [rect(5, 2, 14, 14, 1.5), p("M8.5 6h7M8.5 9h7M8.5 12h7"), p("M7.5 16v5M10.5 16v5M13.5 16v5M16.5 16v5")],
+  // NEO-6M GPS: a satellite's signal coming down onto the antenna patch.
+  "part-gps": [rect(4, 12, 16, 9, 1.5), rect(8.5, 14.5, 7, 4, 0.5), p("M12 9V8"), p("M8.5 6.5a5 5 0 0 1 7 0"), p("M6 4a8.5 8.5 0 0 1 12 0")],
+  // Joystick: the stick on its base, with the four ways it moves.
+  "part-joystick": [circle(12, 12, 4), p("M12 12h.01"), p("M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3")],
+  // Potentiometer: the knob with its pointer, three legs below.
+  "part-pot": [circle(12, 9.5, 6.5), p("M12 9.5 15.5 6"), p("M8 16v5M12 16v5M16 16v5")],
+  // Rotary encoder: the knob that turns without end, either way.
+  "part-encoder": [circle(12, 12, 4), p("M4.5 9a8 8 0 0 1 15 0"), p("m19.5 5 0 4-4 0"), p("M19.5 15a8 8 0 0 1-15 0"), p("m4.5 19 0-4 4 0")],
   // BME280: a thermometer, with a drop for the humidity it also reads.
   "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
   // A4988 stepper driver: the step pulses it turns into motion.

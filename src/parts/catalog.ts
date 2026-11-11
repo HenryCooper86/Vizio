@@ -18,6 +18,13 @@ import { lm2596 } from "./defs/lm2596";
 import { mg996r } from "./defs/mg996r";
 import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { bme280 } from "./defs/bme280";
+import { vl53l0x } from "./defs/vl53l0x";
+import { pirHcSr501 } from "./defs/pir-hc-sr501";
+import { dht22 } from "./defs/dht22";
+import { gpsNeo6m } from "./defs/gps-neo6m";
+import { joystickKy023 } from "./defs/joystick-ky023";
+import { potentiometer10k } from "./defs/potentiometer-10k";
+import { rotaryEncoderKy040 } from "./defs/rotary-encoder-ky040";
 import { nema17Stepper } from "./defs/nema17-stepper";
 import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
@@ -77,6 +84,10 @@ export const CATALOG: PartDef[] = [
   tcrt5000,
   mpu6050Gy521,
   bme280,
+  vl53l0x,
+  pirHcSr501,
+  dht22,
+  gpsNeo6m,
   piCameraModule3,
   rdkX5CameraRs800w,
   rdkX3CameraRs400w,
@@ -102,6 +113,9 @@ export const CATALOG: PartDef[] = [
   ws2812bStrip,
   led5mm,
   buzzerKy006,
+  joystickKy023,
+  potentiometer10k,
+  rotaryEncoderKy040,
 ];
 
 // Test-only: extra parts that getPart finds before the catalog. Production

@@ -952,6 +952,9 @@ describe("copy length over catalog combinations", () => {
   it("three or more tied power sources stay within 160 characters (R17)", () => {
     const cands: { type: string; pin: string; on: Record<string, boolean>; n: number }[] = [];
     for (const def of CATALOG) {
+      // Only parts that are live on their own: a breakout's regulator output (a sensor's 3Vo)
+      // gives nothing until the breakout is fed, so it is no source here.
+      if (!def.poweredBySetting && !def.alwaysPowered) continue;
       const on = def.poweredBySetting ? { [def.poweredBySetting]: true } : {};
       for (const p of resolvePins(def, { ...defaultSettings(def), ...on }))
         if (

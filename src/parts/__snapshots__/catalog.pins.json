@@ -3660,6 +3660,60 @@
     ],
     "ties": null
   },
+  "dht22": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://learn.adafruit.com/dht/overview",
+            "value": 2.5
+          },
+          "group": "legs",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/dht/overview",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/dht/overview",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://learn.adafruit.com/dht/overview",
+            "value": 2.5
+          }
+        },
+        {
+          "group": "legs",
+          "id": "data",
+          "kind": "output",
+          "label": "DATA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "out"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "legs",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "esp32-devkitc": {
     "pins": {
       "usb=false": [
@@ -7289,6 +7343,71 @@
       ]
     ]
   },
+  "gps-neo6m": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 45
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 5
+          },
+          "minInVolts": {
+            "estimate": true,
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 3.6
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 45
+          }
+        },
+        {
+          "group": "header",
+          "id": "rxd",
+          "kind": "input",
+          "label": "RxD",
+          "logic": {
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 3.3
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "txd",
+          "kind": "output",
+          "label": "TxD",
+          "logic": {
+            "source": "https://lastminuteengineers.com/neo6m-gps-arduino-tutorial/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "hc-sr04": {
     "pins": {
       "(no settings)": [
@@ -7440,6 +7559,77 @@
           },
           "side": "right",
           "tolerant5V": false
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "joystick-ky023": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://arduinomodules.info/ky-023-joystick-dual-axis-module/",
+            "value": 1
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "+5V",
+          "maxInVolts": {
+            "source": "https://arduinomodules.info/ky-023-joystick-dual-axis-module/",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://arduinomodules.info/ky-023-joystick-dual-axis-module/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://arduinomodules.info/ky-023-joystick-dual-axis-module/",
+            "value": 1
+          }
+        },
+        {
+          "analogOut": true,
+          "group": "header",
+          "id": "vrx",
+          "kind": "output",
+          "label": "VRx",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left"
+        },
+        {
+          "analogOut": true,
+          "group": "header",
+          "id": "vry",
+          "kind": "output",
+          "label": "VRy",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sw",
+          "kind": "output",
+          "label": "SW",
+          "side": "left"
         }
       ]
     },
@@ -10937,6 +11127,104 @@
         "pin38"
       ]
     ]
+  },
+  "pir-hc-sr501": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "value": 2
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "value": 12
+          },
+          "minInVolts": {
+            "source": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "value": 4.5
+          },
+          "required": true,
+          "side": "bottom",
+          "typicalMa": {
+            "source": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "value": 2
+          }
+        },
+        {
+          "group": "header",
+          "id": "out",
+          "kind": "output",
+          "label": "OUT",
+          "logic": {
+            "source": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "bottom"
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "bottom"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "potentiometer-10k": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://learn.sparkfun.com/tutorials/voltage-dividers/all",
+            "value": 0.5
+          },
+          "group": "legs",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "1",
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://learn.sparkfun.com/tutorials/voltage-dividers/all",
+            "value": 0.5
+          }
+        },
+        {
+          "analogOut": true,
+          "group": "legs",
+          "id": "wiper",
+          "kind": "output",
+          "label": "2",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "legs",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "3",
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
   },
   "push-button-6mm": {
     "pins": {
@@ -31834,6 +32122,67 @@
     ],
     "ties": null
   },
+  "rotary-encoder-ky040": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "+",
+          "maxInVolts": {
+            "source": "https://lastminuteengineers.com/rotary-encoder-arduino-tutorial/",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://lastminuteengineers.com/rotary-encoder-arduino-tutorial/",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sw",
+          "kind": "output",
+          "label": "SW",
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "dt",
+          "kind": "output",
+          "label": "DT",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "clk",
+          "kind": "output",
+          "label": "CLK",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "required": true,
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "sg90": {
     "pins": {
       "(no settings)": [
@@ -32523,6 +32872,121 @@
             "source": "https://www.adafruit.com/product/3777",
             "value": 160
           }
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "vl53l0x": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 20
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "VIN",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 20
+          }
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "2v8",
+          "kind": "power-out",
+          "label": "2v8",
+          "maxCurrentMa": {
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 100
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 2.8
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "gpio",
+          "kind": "output",
+          "label": "GPIO",
+          "logic": {
+            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "value": 2.8
+          },
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "shdn",
+          "kind": "input",
+          "label": "SHDN",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
         }
       ]
     },

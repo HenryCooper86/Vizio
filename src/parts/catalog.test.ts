@@ -207,6 +207,13 @@ describe("part catalog", () => {
         "tcrt5000",
         "mpu6050-gy521",
         "bme280",
+        "vl53l0x",
+        "pir-hc-sr501",
+        "dht22",
+        "gps-neo6m",
+        "joystick-ky023",
+        "potentiometer-10k",
+        "rotary-encoder-ky040",
         "aa-pack-4",
         "aa-pack-6",
         "lipo-2s",
@@ -2183,6 +2190,40 @@ describe("sensor facts", () => {
     expect(part.keywords).not.toContain("d500");
   });
 
+  it("the 2026-11-11 sensors and inputs: pin order as printed, and what each signal is", () => {
+    const labels = (id: string) => pinsOf(id).map((x) => x.label);
+    expect(labels("vl53l0x")).toEqual(["VIN", "2v8", "GND", "GPIO", "SHDN", "SCL", "SDA"]);
+    expect(labels("pir-hc-sr501")).toEqual(["VCC", "OUT", "GND"]);
+    expect(labels("dht22")).toEqual(["VCC", "DATA", "GND"]);
+    expect(labels("gps-neo6m")).toEqual(["VCC", "RxD", "TxD", "GND"]);
+    expect(labels("joystick-ky023")).toEqual(["GND", "+5V", "VRx", "VRy", "SW"]);
+    expect(labels("potentiometer-10k")).toEqual(["1", "2", "3"]);
+    expect(labels("rotary-encoder-ky040")).toEqual(["GND", "+", "SW", "DT", "CLK"]);
+    // I2C on the time-of-flight sensor, at Vin's level.
+    expect(pinOf("vl53l0x", "scl").needs).toEqual(["i2c-scl"]);
+    expect(pinOf("vl53l0x", "sda").needs).toEqual(["i2c-sda"]);
+    expect(pinOf("vl53l0x", "sda").logic).toEqual({ followsPin: "vin" });
+    // The PIR's output is 3.3 V whatever its supply; it needs at least 4.5 V.
+    expect(pinOf("pir-hc-sr501", "out").logic).toMatchObject({ value: 3.3 });
+    expect(pinOf("pir-hc-sr501", "vcc").minInVolts?.value).toBe(4.5);
+    // The DHT22's one wire: the sensor answers on it, and the board must be able to drive it.
+    expect(pinOf("dht22", "data")).toMatchObject({ kind: "output", needs: ["out"], logic: { followsPin: "vcc" }, required: true });
+    // The GPS sends on TxD; RxD is optional and 5 V safe.
+    expect(pinOf("gps-neo6m", "txd")).toMatchObject({ kind: "output", required: true });
+    expect(pinOf("gps-neo6m", "rxd").tolerant5V).toBe(true);
+    expect(pinOf("gps-neo6m", "rxd").required).toBeFalsy();
+    // Analog outputs follow their supply.
+    for (const [id, pin] of [["joystick-ky023", "vrx"], ["joystick-ky023", "vry"], ["potentiometer-10k", "wiper"]] as const)
+      expect(pinOf(id, pin), `${id} ${pin}`).toMatchObject({ kind: "output", analogOut: true, logic: { followsPin: "vcc" } });
+    // The two push switches only pull SW to ground: an output with no level of its own, and optional.
+    for (const id of ["joystick-ky023", "rotary-encoder-ky040"]) {
+      const sw = pinOf(id, "sw");
+      expect([sw.kind, sw.logic, sw.required], id).toEqual(["output", undefined, undefined]);
+      expect(getPart(id)!.switches, id).toBeUndefined();
+    }
+    for (const id of ["dt", "clk"]) expect(pinOf("rotary-encoder-ky040", id)).toMatchObject({ kind: "output", required: true });
+  });
+
   it("ws2812b strip: its draw follows the number of LEDs, and DIN needs 0.7 of its supply", () => {
     expect(getPart("ws2812b-strip")!.category).toBe("Helpers");
     expect(pinOf("ws2812b-strip", "5v").drawMa?.value).toBe(480); // 8 LEDs at 60 mA
@@ -3586,6 +3627,30 @@ describe("pinned figures", () => {
       "pca9685 [] vcc.maxInVolts": "5",
       "pca9685 [] vcc.drawMa": "10",
       "pca9685 [] vplus.maxInVolts": "12",
+      "dht22 [] vcc.drawMa": "2.5",
+      "dht22 [] vcc.maxInVolts": "5",
+      "dht22 [] vcc.minInVolts": "3",
+      "gps-neo6m [] rxd.logic": "3.3",
+      "gps-neo6m [] txd.logic": "3.3",
+      "gps-neo6m [] vcc.drawMa": "45",
+      "gps-neo6m [] vcc.maxInVolts": "5",
+      "gps-neo6m [] vcc.minInVolts": "3.6e",
+      "joystick-ky023 [] vcc.drawMa": "1e",
+      "joystick-ky023 [] vcc.maxInVolts": "5",
+      "joystick-ky023 [] vcc.minInVolts": "3.3",
+      "pir-hc-sr501 [] out.logic": "3.3",
+      "pir-hc-sr501 [] vcc.drawMa": "2",
+      "pir-hc-sr501 [] vcc.maxInVolts": "12",
+      "pir-hc-sr501 [] vcc.minInVolts": "4.5",
+      "potentiometer-10k [] vcc.drawMa": "0.5e",
+      "rotary-encoder-ky040 [] vcc.maxInVolts": "5",
+      "rotary-encoder-ky040 [] vcc.minInVolts": "3.3",
+      "vl53l0x [] 2v8.maxCurrentMa": "100",
+      "vl53l0x [] 2v8.volts": "2.8",
+      "vl53l0x [] gpio.logic": "2.8",
+      "vl53l0x [] vin.drawMa": "20e",
+      "vl53l0x [] vin.maxInVolts": "5",
+      "vl53l0x [] vin.minInVolts": "3",
       "bme280 [] vin.minInVolts": "3",
       "bme280 [] vin.maxInVolts": "5",
       "bme280 [] vin.drawMa": "1e",
@@ -4158,6 +4223,12 @@ describe("power budget data", () => {
       ["tcrt5000", "vcc", {}, 20, false],
       ["mpu6050-gy521", "vcc", {}, 5, true],
       ["bme280", "vin", {}, 1, true],
+      ["vl53l0x", "vin", {}, 20, true],
+      ["pir-hc-sr501", "vcc", {}, 2, false],
+      ["dht22", "vcc", {}, 2.5, false],
+      ["gps-neo6m", "vcc", {}, 45, false],
+      ["joystick-ky023", "vcc", {}, 1, true],
+      ["potentiometer-10k", "vcc", {}, 0.5, true],
       ["pca9685", "vcc", {}, 6, false],
       ["ws2812b-strip", "5v", {}, 160, false],
       ["ws2812b-strip", "5v", { leds: 30 }, 600, false],
