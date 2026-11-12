@@ -1041,7 +1041,7 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
   --line: var(--chrome-line); --line-strong: var(--chrome-line-strong); --accent: var(--chrome-accent); --accent-soft: var(--chrome-accent-soft);
   --ok-ink: var(--chrome-ok); --warning-ink: var(--chrome-warn); --danger: var(--chrome-danger); --danger-soft: var(--chrome-danger-soft); --on-accent: var(--chrome);
   --shadow-ink: 0 0 0;
-  color: var(--text); color-scheme: dark; position: relative; padding: 9px 12px;
+  color: var(--text); color-scheme: dark; position: relative; padding: 9px 10px;
   background: var(--chrome); border-bottom-color: transparent;
 }
 /* The bar's lower edge is the accent running into cyan: the app's one line of colour. */
