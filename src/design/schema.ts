@@ -5,7 +5,9 @@ import { CUSTOM_PARTS_PER_DESIGN, customPartDef, isCustomPartId, parseCustomPart
 import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PartDef, SettingValues } from "../parts/types";
-import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
+import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, NOTE_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
+import { isPartAccent } from "../parts/accents";
+import { cleanNote } from "./note";
 import type { Cable, Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
@@ -30,6 +32,9 @@ const body = {
         x: coord,
         y: coord,
         settings: z.record(z.string(), z.unknown()),
+        // The maker's note and colour: checked below, so a bad one drops only itself.
+        note: z.unknown().optional(),
+        color: z.unknown().optional(),
       }),
     )
     .max(MAX_PARTS),
@@ -110,7 +115,9 @@ export function parseDesign(raw: unknown): Design {
     pinsByPart.set(p.id, new Set(resolved.map((x) => x.id)));
     portPinsByPart.set(p.id, new Set(resolved.filter((x) => x.port).map((x) => x.id)));
     portsByPart.set(p.id, new Set((def.ports ?? []).map((x) => x.id)));
-    return { ...p, name: p.name || def.name, settings };
+    const { note: rawNote, color: rawColor, ...kept } = p;
+    const note = cleanNote(rawNote);
+    return { ...kept, name: p.name || def.name, settings, ...(note ? { note } : {}), ...(isPartAccent(rawColor) ? { color: rawColor } : {}) };
   });
 
   const wireIds = new Set<string>();

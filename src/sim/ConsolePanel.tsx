@@ -32,15 +32,17 @@ type Props = {
   warnings: Warning[];
   lang: Lang;
   open?: boolean;
+  /** The simulation runs (and sends visuals) while this is true: the Console tab or the 3D tab shows. Defaults to `open`. */
+  live?: boolean;
   /** The selected part's id, so a selected board is the console's default. */
   preferredBoard: string | null;
   /** The simulated devices' visuals for the diagram, or null when the panel is closed. */
   onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, preferredBoard, onVisuals }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals }: Props) {
   const m = CONSOLE[lang];
-  const c = useConsole(design, warnings, lang, open, preferredBoard, onVisuals);
+  const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals);
   const [draft, setDraft] = useState("");
   const [steps, setSteps] = useState(0); // history recall position
   const [showCode, setShowCode] = useState(false);

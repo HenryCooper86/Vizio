@@ -4,6 +4,7 @@
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
 import { ASSISTANT } from "../i18n/assistant";
+import { ASSISTANT_EDIT } from "../i18n/assistantEdit";
 import type { Lang } from "../i18n/lang";
 import { partText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
@@ -15,7 +16,7 @@ import { powerBudget } from "../tables/powerBudget";
 import type { ChatMessage } from "./providers";
 
 export const CONTEXT_MAX = 40_000;
-export const HISTORY_MAX_MESSAGES = 10;
+export const HISTORY_MAX_MESSAGES = 20;
 export const HISTORY_MAX_CHARS = 4_000;
 
 function partLines(d: Design, lang: Lang): string[] {
@@ -34,11 +35,12 @@ function partLines(d: Design, lang: Lang): string[] {
       changed.push(m.setting(text.setting(s.id).label, shown));
     }
     if (isCustomPartId(p.type)) changed.unshift(m.ownPart);
+    if (p.note) changed.push(m.note(p.note.replace(/\s+/g, " ")));
     return `- ${p.name}${catalog}${changed.length ? `; ${changed.join("; ")}` : ""}`;
   });
 }
 
-function warningLines(d: Design, lang: Lang): string[] {
+export function warningLines(d: Design, lang: Lang): string[] {
   const m = ASSISTANT[lang];
   const colon = lang === "zh" ? "：" : ": ";
   return runChecks(d, lang).map(
@@ -103,9 +105,16 @@ export function assistantContext(d: Design, lang: Lang): string {
   return text.length > CONTEXT_MAX ? text.slice(0, CONTEXT_MAX) : text;
 }
 
-export function systemPrompt(d: Design, lang: Lang): string {
+/**
+ * The instructions, then the design. With `edit` the model has tools and its
+ * instructions say how to use them (and, for a read-only design, that it
+ * can't change it); without, it is told it can only read and answer.
+ */
+export function systemPrompt(d: Design, lang: Lang, mode: { edit: boolean; readOnly?: boolean } = { edit: false }): string {
   const m = ASSISTANT[lang];
-  const head = m.answerIn ? [m.instructions, m.answerIn] : [m.instructions];
+  const e = ASSISTANT_EDIT[lang];
+  const rules = mode.edit ? (mode.readOnly ? [e.instructions, e.readOnlyRule] : [e.instructions]) : [m.instructions];
+  const head = m.answerIn ? [...rules, m.answerIn] : rules;
   return [...head, "", assistantContext(d, lang)].join("\n");
 }
 

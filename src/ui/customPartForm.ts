@@ -8,6 +8,7 @@
 // kept in the draft (switching back restores it) but never reaches the spec.
 
 import type { CustomPartMessages } from "../i18n/customParts";
+import type { PartAccent } from "../parts/accents";
 import {
   CUSTOM_DESCRIPTION_MAX,
   CUSTOM_LABEL_MAX,
@@ -22,6 +23,7 @@ import {
   type CustomPartSpec,
   type CustomPin,
   type CustomPinKind,
+  type CustomPinSide,
   type InputNeed,
   type OutputNeed,
 } from "../parts/custom";
@@ -33,6 +35,8 @@ export type DraftPin = {
   label: string;
   kind: CustomPinKind;
   required: boolean;
+  /** The edge it is drawn on, or "auto": Vizio lays it out. */
+  side: CustomPinSide | "auto";
   // power in, and a motor terminal's peak and typical
   minV: string;
   maxV: string;
@@ -57,6 +61,10 @@ export type Draft = {
   category: CustomCategory;
   description: string;
   makesPower: boolean;
+  /** "" is the kind's colour. */
+  accent: PartAccent | "";
+  /** "" is the "your part" glyph. */
+  icon: string;
   pins: DraftPin[];
 };
 
@@ -85,6 +93,7 @@ export function blankPin(id: string, kind: CustomPinKind = "signal-in", label = 
     label,
     kind,
     required: true,
+    side: "auto",
     minV: "",
     maxV: "",
     peakMa: "",
@@ -115,6 +124,8 @@ export function newDraft(): Draft {
     category: "Sensors",
     description: "",
     makesPower: false,
+    accent: "",
+    icon: "",
     pins: [blankPin("p1", "power-in", "VCC"), blankPin("p2", "ground", "GND")],
   };
 }
@@ -129,9 +140,12 @@ export function draftFrom(spec: CustomPartSpec): Draft {
     category: spec.category,
     description: spec.description ?? "",
     makesPower: !!spec.makesPower,
+    accent: spec.accent ?? "",
+    icon: spec.icon ?? "",
     pins: spec.pins.map((p) => {
       const d = blankPin(p.id, p.kind, p.label);
       d.required = !!p.required;
+      d.side = p.side ?? "auto";
       switch (p.kind) {
         case "power-in":
           return { ...d, minV: str(p.minV), maxV: str(p.maxV), peakMa: str(p.peakMa), typicalMa: str(p.typicalMa) };
@@ -211,7 +225,7 @@ export function checkDraft(draft: Draft, m: CustomPartMessages["errors"]): { err
     };
     const V = (f: PinField, raw: string, above0 = false) => num(f, raw, CUSTOM_VOLTS_MAX, "V", above0);
     const mA = (f: PinField, raw: string) => num(f, raw, CUSTOM_MA_MAX, "mA");
-    const base = { id: p.id, label: label ?? "", ...(p.required ? { required: true } : {}) };
+    const base = { id: p.id, label: label ?? "", ...(p.required ? { required: true } : {}), ...(p.side !== "auto" ? { side: p.side } : {}) };
 
     const level = (): { level?: number; follows?: string } => {
       if (p.levelMode === "follows") {
@@ -264,6 +278,8 @@ export function checkDraft(draft: Draft, m: CustomPartMessages["errors"]): { err
     category: draft.category,
     description,
     makesPower: draft.makesPower,
+    accent: draft.accent || undefined,
+    icon: draft.icon || undefined,
     pins,
   });
   return { errors: [], spec };

@@ -17,7 +17,7 @@ import type { SaveResult } from "../storage/store";
 import { CableLabel } from "./CableView";
 import { Diagram } from "./Diagram";
 import { PinTable } from "./PinTable";
-import { DARK, LIGHT } from "./palette";
+import { DARK, LIGHT, STUDIO } from "./palette";
 import type { Theme } from "./theme";
 
 const theme = vi.hoisted(() => ({ current: "light" as Theme }));
@@ -86,10 +86,12 @@ describe("the diagram on screen", () => {
     }
   });
 
-  it("keeps today's light colours in light", () => {
+  it("draws the studio palette in light: LIGHT's wires and part body, its own kind colours", () => {
     const c = diagram(obstacleCar());
     expect(c.querySelector('[data-type="ground"]')!.getAttribute("stroke")).toBe(LIGHT.wire.ground.color);
     expect(c.querySelector("[data-body]")!.getAttribute("fill")).toBe(LIGHT.partFill);
+    expect(STUDIO.wire).toEqual(LIGHT.wire);
+    expect(c.innerHTML).toContain(STUDIO.kind.Drivers.color);
   });
 
   it("draws dark part bodies with light text and the dark kind colours", () => {
@@ -105,7 +107,7 @@ describe("the diagram on screen", () => {
   });
 
   it("draws reserved pin labels in reservedText, their dots still muted", () => {
-    for (const [name, palette] of [["dark", DARK], ["light", LIGHT]] as const) {
+    for (const [name, palette] of [["dark", DARK], ["light", STUDIO]] as const) {
       theme.current = name;
       const c = diagram(addPart(newDesign("R"), "arduino-uno-r3", { x: 0, y: 0 }).design);
       const reserved = [...c.querySelectorAll('[data-reserved="true"]')];

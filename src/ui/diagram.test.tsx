@@ -15,7 +15,7 @@ import { wireType } from "../tables/pinTable";
 import { createRef } from "react";
 import { Diagram, type DiagramControls } from "./Diagram";
 import { ICON_NODES } from "./partIcons";
-import { KIND_LOOK } from "./partLook";
+import { STUDIO } from "./palette";
 import { pathOf, routeWires } from "./routing";
 import type { Selection } from "./useDesign";
 
@@ -150,10 +150,10 @@ describe("rendering", () => {
     const driver = partEl(container, partOf(design, "l298n").id);
     const icon = driver.querySelector("[data-part-icon]")!;
     expect(icon).not.toBeNull();
-    expect(icon.getAttribute("stroke")).toBe(KIND_LOOK.Drivers.color);
+    expect(icon.getAttribute("stroke")).toBe(STUDIO.kind.Drivers.color);
     expect(icon.querySelectorAll("path, rect, circle").length).toBe(ICON_NODES["part-hbridge"].length);
-    expect(driver.querySelector("[data-icon-tile]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.tint);
-    expect(driver.querySelector("[data-kind-edge]")?.getAttribute("fill")).toBe(KIND_LOOK.Drivers.color);
+    expect(driver.querySelector("[data-icon-tile]")?.getAttribute("fill")).toBe(STUDIO.kind.Drivers.tint);
+    expect(driver.querySelector("[data-kind-edge]")?.getAttribute("fill")).toBe(STUDIO.kind.Drivers.color);
   });
 
   it("keeps a board's dark header, with a white icon and no side edge", () => {

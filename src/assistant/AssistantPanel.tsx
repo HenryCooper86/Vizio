@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Design } from "../design/types";
 import { ASSISTANT, PANEL } from "../i18n/assistant";
+import { ASSISTANT_EDIT, type AssistantEditMessages } from "../i18n/assistantEdit";
+import { CHANGES_SHOWN, type Proposal } from "./changes";
 import type { Lang } from "../i18n/lang";
 import Answer from "./Answer";
 import { PRESETS, checkBaseUrl, type PresetId } from "./providers";
-import { hostOf, presetSettings, setupReady, useAssistant, type Failure } from "./useAssistant";
+import { hostOf, presetSettings, setupReady, useAssistant, type Failure, type Msg } from "./useAssistant";
 
 const MODELS: Partial<Record<PresetId, string[]>> = {
   claude: ["claude-sonnet-5-5", "claude-opus-5-5", "claude-haiku-5-5", "claude-fable-5-1"],
@@ -43,14 +45,24 @@ export default function AssistantPanel({
   lang,
   open = true,
   onClose,
+  readOnly = false,
+  onApply,
+  ask,
 }: {
   design: Design;
   lang: Lang;
   open?: boolean;
   onClose: () => void;
+  /** The open design is a shared copy: the assistant can read it and answer, never change it. */
+  readOnly?: boolean;
+  /** Puts an applied proposal into the open design, as one undo step. */
+  onApply?: (next: Design) => void;
+  /** A question raised elsewhere in the app (a warning's "Ask the assistant"); `n` changes with each one. */
+  ask?: { text: string; n: number } | null;
 }) {
   const m = PANEL[lang];
-  const a = useAssistant(design, lang);
+  const e = ASSISTANT_EDIT[lang];
+  const a = useAssistant(design, lang, { readOnly, onApply });
   const [draft, setDraft] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
   const keyField = useRef<HTMLInputElement>(null);
@@ -90,6 +102,16 @@ export default function AssistantPanel({
     setDraft("");
     void a.send(text);
   };
+  // A question from a warning: sent at once when the chat is ready, else left in the box for after setup.
+  const asked = useRef(0);
+  const { view, streaming, send } = a;
+  useEffect(() => {
+    if (!ask || ask.n === asked.current) return;
+    asked.current = ask.n;
+    if (view === "chat" && !streaming) void send(ask.text);
+    else setDraft(ask.text);
+  }, [ask, view, streaming, send]);
+  const noteText = (n: NonNullable<Msg["note"]>) => (n === "toolless" ? e.toolless : n === "refusal" ? e.refusal : e.rounds(n.rounds));
   const failText = (f: Failure) =>
     f.kind === "unreachable" ? m.unreachable(provider)
     : f.kind === "key" ? m.keyRejected(provider)
@@ -171,6 +193,21 @@ export default function AssistantPanel({
                 {privacy}
                 <div className="assistant-starters">
                   {m.starters.map((s) => <button key={s} type="button" className="icon-btn" onClick={() => submit(s)}>{s}</button>)}
+                  {a.canEdit && !readOnly && e.actions.map((x) => (
+                    <button
+                      key={x.label}
+                      type="button"
+                      className="icon-btn assistant-action"
+                      data-assistant-action=""
+                      onClick={() => {
+                        if (x.send) return submit(x.prompt);
+                        setDraft(x.prompt);
+                        composer.current?.focus();
+                      }}
+                    >
+                      {x.label}
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -179,6 +216,12 @@ export default function AssistantPanel({
               return (
                 <div key={i} className={`assistant-msg ${msg.role}`}>
                   <span className="assistant-who">{msg.role === "user" ? m.you : m.assistant}</span>
+                  {!!msg.steps?.length && (
+                    <details className="assistant-steps" data-assistant-steps="" open={a.streaming && last}>
+                      <summary>{e.steps} ({msg.steps.length})</summary>
+                      <ol>{msg.steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
+                    </details>
+                  )}
                   {msg.role === "user" ? (
                     <p className="assistant-user">{msg.content}</p>
                   ) : msg.content ? (
@@ -186,6 +229,17 @@ export default function AssistantPanel({
                   ) : a.streaming && last ? (
                     <p className="assistant-thinking">{m.thinking}</p>
                   ) : null}
+                  {msg.note && <p className="assistant-note" data-assistant-note="">{noteText(msg.note)}</p>}
+                  {msg.proposal && (
+                    <ProposalCard
+                      proposal={msg.proposal}
+                      text={e.proposal}
+                      lang={lang}
+                      stale={msg.proposal.base !== design || readOnly}
+                      onApply={() => a.settle(i, "apply")}
+                      onDiscard={() => a.settle(i, "discard")}
+                    />
+                  )}
                   {msg.cutOff && <p className="assistant-note">{ASSISTANT[lang].cutShort}</p>}
                   {msg.stopped && <p className="assistant-note">{ASSISTANT[lang].stoppedOnClose}</p>}
                 </div>
@@ -193,6 +247,12 @@ export default function AssistantPanel({
             })}
             {a.failure && <p className="dialog-error" role="alert">{failText(a.failure)}</p>}
           </div>
+          {!readOnly && (
+            <label className="assistant-check assistant-edit-toggle" title={e.canEditHint}>
+              <input type="checkbox" checked={a.canEdit} disabled={a.streaming} onChange={(ev) => a.setCanEdit(ev.target.checked)} />
+              <span>{e.canEdit}</span>
+            </label>
+          )}
           <form className="assistant-composer" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
             <textarea
               ref={composer}
@@ -216,6 +276,67 @@ export default function AssistantPanel({
         </>
       )}
       <div className="sr-only" aria-live="polite">{a.announce}</div>
+    </section>
+  );
+}
+
+/**
+ * What the assistant proposes: the changes in words, the checks before and
+ * after, the diagram with the changes on request, and the two buttons. The
+ * design is untouched until Apply, and Apply is refused once the design has
+ * moved on from the one the proposal was made from.
+ */
+function ProposalCard({
+  proposal: p,
+  text: t,
+  lang,
+  stale,
+  onApply,
+  onDiscard,
+}: {
+  proposal: Proposal;
+  text: AssistantEditMessages["proposal"];
+  lang: Lang;
+  stale: boolean;
+  onApply(): void;
+  onDiscard(): void;
+}) {
+  const [picture, setPicture] = useState<string | null>(null);
+  const shown = p.changes.slice(0, CHANGES_SHOWN);
+  const worse = p.after.problems > p.before.problems;
+  const pending = p.status === "pending";
+  const showPicture = () => {
+    // The export's drawing of the draft, shown as an image: an image runs no script, whatever a part is named.
+    void import("../export/diagramSvg").then(({ diagramSvg }) => setPicture(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(diagramSvg(p.draft, lang))}`));
+  };
+  return (
+    <section className={`assistant-proposal is-${p.status}`} data-proposal={p.status} aria-label={t.title}>
+      <h3>{t.title}</h3>
+      <ul>
+        {shown.map((c, i) => <li key={i}>{c}</li>)}
+        {p.changes.length > shown.length && <li className="assistant-more">{t.more(p.changes.length - shown.length)}</li>}
+      </ul>
+      <p className={`assistant-checks${worse ? " is-worse" : ""}`} data-proposal-checks="">
+        {t.checks(p.before.problems, p.before.todos, p.after.problems, p.after.todos)}
+      </p>
+      {picture ? (
+        <img className="assistant-preview" src={picture} alt={t.previewAlt} />
+      ) : (
+        <button type="button" className="icon-btn assistant-preview-btn" data-proposal-preview="" onClick={showPicture}>{t.preview}</button>
+      )}
+      {pending && !stale && (
+        <>
+          <div className="assistant-actions">
+            <button type="button" className="icon-btn primary" data-proposal-apply="" onClick={onApply}>{t.apply}</button>
+            <button type="button" className="icon-btn" data-proposal-discard="" onClick={onDiscard}>{t.discard}</button>
+          </div>
+          <p className="assistant-hint">{t.pendingHint}</p>
+        </>
+      )}
+      {pending && stale && <p className="assistant-note" role="status">{t.stale}</p>}
+      {p.status === "applied" && <p className="assistant-note is-ok">{t.applied}</p>}
+      {p.status === "discarded" && <p className="assistant-note">{t.discarded}</p>}
+      {p.status === "stale" && <p className="assistant-note">{t.stale}</p>}
     </section>
   );
 }

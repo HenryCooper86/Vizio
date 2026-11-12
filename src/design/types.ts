@@ -1,3 +1,4 @@
+import type { PartAccent } from "../parts/accents";
 import type { CustomPartSpec } from "../parts/custom";
 import type { SettingValues } from "../parts/types";
 
@@ -12,6 +13,10 @@ export type PlacedPart = {
   x: number;
   y: number;
   settings: SettingValues;
+  /** The maker's own note on this part (what it is for, where it sits). Absent when blank. */
+  note?: string;
+  /** The maker's colour for this part, in place of its kind's. Absent: the kind's (or an own part's) colour. */
+  color?: PartAccent;
 };
 export type Design = {
   schema: 2;
@@ -31,6 +36,7 @@ export type Design = {
 };
 
 export const NAME_MAX = 60;
+export const NOTE_MAX = 500;
 export const PRICE_MAX = 10_000;
 export const PRICE_CNY_MAX = 100_000;
 // Well above any hobby robot, and small enough that checks and drawing stay

@@ -6,6 +6,14 @@ import type { ProviderKind } from "./providers";
 export type StreamEvent =
   | { type: "text"; text: string }
   | { type: "cut-off" }
+  // Claude: a content block that isn't plain text began (a tool call, thinking). `block` is the block as sent.
+  | { type: "block"; index: number; block: Record<string, unknown> }
+  // Claude: more of that block: a tool call's input JSON, thinking text, or a thinking signature.
+  | { type: "block-delta"; index: number; kind: "json" | "thinking" | "signature"; text: string }
+  // OpenAI-compatible: a piece of tool call number `index` (its id and name come once, its arguments in pieces).
+  | { type: "tool-delta"; index: number | null; id?: string; name?: string; args?: string }
+  // The model stopped to have its tool calls run, or declined to answer.
+  | { type: "stop"; reason: "tool_use" | "refusal" }
   | { type: "error"; message: string }
   | { type: "done" };
 
@@ -38,7 +46,17 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   if (kind === "anthropic") {
     if (j?.type === "content_block_delta" && j.delta?.type === "text_delta" && typeof j.delta.text === "string") {
       if (j.delta.text) out.push({ type: "text", text: j.delta.text });
+    } else if (j?.type === "content_block_start" && j.content_block && typeof j.content_block === "object" && j.content_block.type !== "text") {
+      out.push({ type: "block", index: Number(j.index) || 0, block: j.content_block });
+    } else if (j?.type === "content_block_delta" && typeof j.delta?.partial_json === "string" && j.delta.type === "input_json_delta") {
+      out.push({ type: "block-delta", index: Number(j.index) || 0, kind: "json", text: j.delta.partial_json });
+    } else if (j?.type === "content_block_delta" && j.delta?.type === "thinking_delta" && typeof j.delta.thinking === "string") {
+      out.push({ type: "block-delta", index: Number(j.index) || 0, kind: "thinking", text: j.delta.thinking });
+    } else if (j?.type === "content_block_delta" && j.delta?.type === "signature_delta" && typeof j.delta.signature === "string") {
+      out.push({ type: "block-delta", index: Number(j.index) || 0, kind: "signature", text: j.delta.signature });
     } else if (j?.type === "message_delta" && j.delta?.stop_reason === "max_tokens") out.push({ type: "cut-off" });
+    else if (j?.type === "message_delta" && (j.delta?.stop_reason === "tool_use" || j.delta?.stop_reason === "refusal"))
+      out.push({ type: "stop", reason: j.delta.stop_reason });
     else if (j?.type === "message_stop") out.push({ type: "done" });
     else if (j?.type === "error") out.push({ type: "error", message: errorText(j.error?.message, key) });
     return out;
@@ -46,7 +64,24 @@ function lineEvents(kind: ProviderKind, data: string, key: string): StreamEvent[
   if (j?.error) return [{ type: "error", message: errorText(typeof j.error === "string" ? j.error : j.error?.message, key) }];
   const c = j?.choices?.[0];
   if (typeof c?.delta?.content === "string" && c.delta.content) out.push({ type: "text", text: c.delta.content });
+  if (Array.isArray(c?.delta?.tool_calls)) {
+    for (const t of c.delta.tool_calls) {
+      if (!t || typeof t !== "object") continue;
+      const raw = t.function?.arguments;
+      // Some servers send the arguments whole, as an object.
+      const args = typeof raw === "string" ? raw : raw && typeof raw === "object" ? JSON.stringify(raw) : undefined;
+      out.push({
+        type: "tool-delta",
+        index: typeof t.index === "number" ? t.index : null,
+        ...(typeof t.id === "string" && t.id ? { id: t.id } : {}),
+        ...(typeof t.function?.name === "string" && t.function.name ? { name: t.function.name } : {}),
+        ...(args !== undefined ? { args } : {}),
+      });
+    }
+  }
   if (c?.finish_reason === "length") out.push({ type: "cut-off" });
+  else if (c?.finish_reason === "tool_calls") out.push({ type: "stop", reason: "tool_use" });
+  else if (c?.finish_reason === "content_filter") out.push({ type: "stop", reason: "refusal" });
   return out;
 }
 

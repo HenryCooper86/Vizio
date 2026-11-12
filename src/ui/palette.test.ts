@@ -39,6 +39,7 @@ describe("light palette", () => {
         Power: { color: "#1E7F4A", tint: "#E3F4EA" },
         Helpers: { color: "#64538A", tint: "#EEEBF3" },
       },
+      partAccent: LIGHT.partAccent, // new with the maker's colours; no export drew them before
       // The ready glow (added after dark mode; screen only, so exports are unchanged).
       glow: {
         teal: "#0D9488",
@@ -103,7 +104,7 @@ describe("dark palette", () => {
   });
 
   it("has a board band its text reads on (4.5:1, the faded type line too) and the Boards colour stands out from (3:1)", () => {
-    expect(DARK.boardHeader).toBe("#3D5266");
+    expect(DARK.boardHeader).toBe("#2E3A7A");
     expect(contrast(DARK.onBoard, DARK.boardHeader), "name").toBeGreaterThanOrEqual(4.5);
     // The type line under a board's name is onBoard at 0.8 opacity over the band.
     const mix = (a: string, b: string, t: number) =>

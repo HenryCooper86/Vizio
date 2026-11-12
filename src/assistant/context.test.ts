@@ -70,18 +70,18 @@ describe("systemPrompt", () => {
 });
 
 describe("trimHistory", () => {
-  it("keeps the last 10 and cuts each to 4,000 chars", () => {
-    const h = Array.from({ length: 14 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: `${i}`.padEnd(5000, "x") }));
+  it("keeps the last 20 and cuts each to 4,000 chars", () => {
+    const h = Array.from({ length: 24 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: `${i}`.padEnd(5000, "x") }));
     const t = trimHistory(h);
-    expect(t).toHaveLength(10);
+    expect(t).toHaveLength(20);
     expect(t[0].content.startsWith("4")).toBe(true);
     expect(t.every((m) => m.content.length === 4000)).toBe(true);
     expect(t[0].role).toBe("user");
     expect(trimHistory([])).toEqual([]);
   });
   it("starts with a user message and never splits a surrogate pair", () => {
-    const h = Array.from({ length: 11 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: "a" }));
-    const t = trimHistory(h); // last 10 start with an assistant message
+    const h = Array.from({ length: 21 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: "a" }));
+    const t = trimHistory(h); // last 20 start with an assistant message
     expect(t[0].role).toBe("user");
     const emoji = trimHistory([{ role: "user", content: "😀".repeat(4001) }]);
     expect(Array.from(emoji[0].content)).toHaveLength(4000);

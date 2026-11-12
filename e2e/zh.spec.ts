@@ -186,7 +186,7 @@ test("the bottom panel's tabs and buttons are in Chinese", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "底部面板" });
-  await expect(tabs.getByRole("tab")).toHaveText(["引脚表", "元件清单", "电源预算", "控制台"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["引脚表", "元件清单", "电源预算", "控制台", "3D"]);
   await tabs.getByRole("tab", { name: "控制台" }).click();
   await expect(page.getByRole("region", { name: "控制台" })).toBeVisible();
   await expect(page.getByRole("button", { name: "重新开始" })).toBeVisible();

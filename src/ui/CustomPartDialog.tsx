@@ -7,6 +7,9 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CUSTOM_PARTS } from "../i18n/customParts";
+import { PART_CARD } from "../i18n/partCard";
+import { PART_ACCENTS } from "../parts/accents";
+import { PREVIEW_PART_ID, setPreviewCustomPart } from "../parts/customRegistry";
 import { errorText } from "../i18n/errors";
 import { useLang } from "../i18n/LangProvider";
 import { categoryLabel } from "../i18n/partText";
@@ -17,6 +20,7 @@ import {
   CUSTOM_MA_MAX,
   CUSTOM_NAME_MAX,
   CUSTOM_PIN_KINDS,
+  CUSTOM_PIN_SIDES,
   CUSTOM_PINS_MAX,
   CUSTOM_VOLTS_MAX,
   INPUT_NEEDS,
@@ -24,6 +28,7 @@ import {
   type CustomCategory,
   type CustomPartSpec,
   type CustomPinKind,
+  type CustomPinSide,
   type InputNeed,
   type OutputNeed,
 } from "../parts/custom";
@@ -41,12 +46,26 @@ import {
   type PinField,
 } from "./customPartForm";
 import { DialogHead } from "./DialogHead";
+import { partBox } from "./layout";
+import { paletteFor } from "./palette";
+import { PartBox } from "./PartBox";
+import { ICON_STROKE, IconShapes, OWN_ICON_CHOICES, partLook } from "./partLook";
+import { ICON_NODES } from "./partIcons";
+import { useTheme } from "./ThemeProvider";
 import { useModalDialog } from "./useModalDialog";
 
 type Props = {
   open: boolean;
   /** The part to edit, or null to make a new one. */
   spec: CustomPartSpec | null;
+  /**
+   * A new part that starts filled in (a copy of a catalog part, or just a
+   * name typed in the library's search): `spec` is then null, and nothing
+   * is saved until Save.
+   */
+  template?: CustomPartSpec | null;
+  /** The catalog part `template` copies, named in a line above the form. */
+  templateOf?: string;
   /** The part is in this device's library (Delete is offered). */
   inLibrary: boolean;
   /** The open design places the part (saving updates its copy too). */
@@ -60,6 +79,8 @@ export function CustomPartDialog(p: Props) {
   const { lang } = useLang();
   const t = CUSTOM_PARTS[lang];
   const f = t.form;
+  const x = PART_CARD[lang];
+  const palette = paletteFor(useTheme().theme);
   const ref = useRef<HTMLDialogElement>(null);
   const uid = useId();
   const [draft, setDraft] = useState<Draft>(() => newDraft());
@@ -76,7 +97,8 @@ export function CustomPartDialog(p: Props) {
   } | null>(null);
 
   const close = useModalDialog(ref, p.open, p.onClose, () => {
-    setDraft(p.spec ? draftFrom(p.spec) : newDraft());
+    setDraft(p.spec ? draftFrom(p.spec) : p.template ? draftFrom(p.template) : newDraft());
+    lastGood.current = null;
     setShowErrors(false);
     setFailed(null);
     setConfirming(false);
@@ -97,6 +119,12 @@ export function CustomPartDialog(p: Props) {
   }, [focus]);
 
   const checked = checkDraft(draft, t.errors);
+  // The preview draws the last version of the form that was a valid part.
+  const lastGood = useRef<CustomPartSpec | null>(null);
+  if (p.open && checked.spec) lastGood.current = checked.spec;
+  const shown = p.open ? lastGood.current : null;
+  setPreviewCustomPart(shown); // during render, as useDesign registers a design's parts: the preview below reads it
+  useEffect(() => () => setPreviewCustomPart(null), []);
   const errors = showErrors ? checked.errors : [];
   const errorOf = (key: FieldKey) => errors.find((e) => e.key === key)?.message;
   const focusOn = (key: FieldKey | "add" | "keep") =>
@@ -491,6 +519,11 @@ export function CustomPartDialog(p: Props) {
           }}
         >
           <p className="cp-intro">{f.intro}</p>
+          {!p.spec && p.template && p.templateOf && (
+            <p className="cp-intro" data-copy-note="">
+              {x.form.copyNote(p.templateOf)}
+            </p>
+          )}
           {p.spec && p.usedInDesign && <p className="cp-intro">{f.editNote}</p>}
           {errors.length > 0 && (
             <p role="alert" className="dialog-error" data-form-errors="">
@@ -557,6 +590,62 @@ export function CustomPartDialog(p: Props) {
               {helpText({ k: "makesPower", text: f.makesPowerHelp })}
               {errText({ k: "makesPower" })}
             </div>
+          </div>
+
+          <div className="cp-look">
+            <div className="cp-look-fields">
+              <fieldset className="cp-swatches" data-part-accent="">
+                <legend>{x.form.colour}</legend>
+                <div className="tone-row">
+                  {(["", ...PART_ACCENTS] as const).map((a) => (
+                    <label key={a || "auto"} className="tone" title={a ? x.accents[a] : x.form.colourAuto}>
+                      <input
+                        type="radio"
+                        name={`${uid}-accent`}
+                        value={a}
+                        checked={draft.accent === a}
+                        onChange={() => setDraft((d) => ({ ...d, accent: a }))}
+                      />
+                      <span
+                        className={`tone-dot${a ? "" : " tone-auto"}`}
+                        style={a ? { background: palette.partAccent[a].color } : undefined}
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">{a ? x.accents[a] : x.form.colourAuto}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <fieldset className="cp-icons" data-part-icon-choice="">
+                <legend>{x.form.icon}</legend>
+                <div className="icon-row">
+                  {OWN_ICON_CHOICES.map((name, i) => {
+                    const value = name === "part-own" ? "" : name;
+                    const label = value ? x.form.iconChoice(i) : x.form.iconDefault;
+                    return (
+                      <label key={name} className="icon-choice" title={label}>
+                        <input
+                          type="radio"
+                          name={`${uid}-icon`}
+                          value={value}
+                          checked={draft.icon === value}
+                          onChange={() => setDraft((d) => ({ ...d, icon: value }))}
+                        />
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width={18} height={18} stroke="currentColor" {...ICON_STROKE}>
+                          <IconShapes icon={ICON_NODES[name]!} />
+                        </svg>
+                        <span className="sr-only">{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            </div>
+            <figure className="cp-preview" data-part-preview="">
+              <figcaption>{x.form.preview}</figcaption>
+              {shown ? <Preview name={shown.name} lang={lang} palette={palette} /> : <div className="cp-preview-empty" />}
+              <p className="cp-help">{x.form.previewHelp}</p>
+            </figure>
           </div>
 
           <fieldset className="cp-pins">
@@ -638,6 +727,22 @@ export function CustomPartDialog(p: Props) {
                           </select>
                         </div>
                         {pinFields(pin)}
+                        <div className="cp-field">
+                          <label htmlFor={`${uid}-${pin.id}-side`}>{x.form.side}</label>
+                          <select
+                            id={`${uid}-${pin.id}-side`}
+                            data-pin-side=""
+                            value={pin.side}
+                            onChange={(e) => setPin(pin.id, { side: e.target.value as CustomPinSide | "auto" })}
+                          >
+                            <option value="auto">{x.form.sides.auto}</option>
+                            {CUSTOM_PIN_SIDES.map((sd) => (
+                              <option key={sd} value={sd}>
+                                {x.form.sides[sd]}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                       {checkField({
                         id: `${uid}-${pin.id}-required`,
@@ -716,5 +821,26 @@ export function CustomPartDialog(p: Props) {
         </form>
       )}
     </dialog>
+  );
+}
+
+/** The part as the diagram would draw it, from the registry's preview slot. Still: no glow, no pins to press. */
+function Preview({ name, lang, palette }: { name: string; lang: "en" | "zh"; palette: ReturnType<typeof paletteFor> }) {
+  const part = { id: "preview", type: PREVIEW_PART_ID, name, x: 0, y: 0, settings: {} };
+  const box = partBox(part);
+  const pad = 14;
+  // partLook is asked so a changed colour or icon redraws even when the box's size is the same.
+  const look = partLook(PREVIEW_PART_ID, palette);
+  return (
+    <svg
+      className="cp-preview-svg"
+      role="img"
+      aria-label={name}
+      data-preview-ink={look.color}
+      viewBox={`${-pad} ${-pad} ${box.width + 2 * pad} ${box.height + 2 * pad}`}
+      style={{ background: palette.canvas, maxWidth: box.width + 2 * pad }}
+    >
+      <PartBox part={part} lang={lang} palette={palette} />
+    </svg>
   );
 }

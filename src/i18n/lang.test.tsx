@@ -179,17 +179,19 @@ describe("listZh", () => {
 });
 
 describe("fonts for both languages", () => {
-  it("Google Fonts loads without blocking the page, with a no-script fallback", async () => {
+  it("the typefaces are served from this site: no page asks another host for a font", async () => {
     const { readFileSync } = await import("node:fs");
-    const html = readFileSync("index.html", "utf8");
-    // fonts.googleapis.com is often out of reach from mainland China: a
-    // render-blocking stylesheet there would hold the whole page back.
-    const links = html.match(/<link rel="stylesheet"[^>]*>/g) ?? [];
-    expect(links).toHaveLength(2);
-    expect(links[0]).toMatch(/fonts\.googleapis\.com[^>]*media="print" onload="this\.media='all'"/);
-    expect(html).toMatch(/<noscript>\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com[^"]*" \/>\s*<\/noscript>/);
-    expect(html).toContain('<link rel="preconnect" href="https://fonts.googleapis.com" />');
-    expect(html).toContain('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />');
+    // Google Fonts is often out of reach from mainland China, and a font fetched
+    // from anywhere else tells that host who opened Vizio (rulings R155).
+    for (const page of ["index.html", "guide.html", "parts.html"]) {
+      const html = readFileSync(page, "utf8");
+      expect(html, page).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
+      expect(html.match(/<link rel="stylesheet"[^>]*>/g) ?? [], page).toEqual([]);
+    }
+    const css = readFileSync("src/styles.css", "utf8");
+    expect(css).toContain('@import "@fontsource/ibm-plex-sans/latin-400.css";');
+    expect(css).toContain('@import "@fontsource/chakra-petch/latin-600.css";');
+    expect(css).not.toMatch(/url\(\s*["']?https?:/);
   });
 
   it("English falls back to the system fonts first; the CJK fonts come before the generic family", async () => {

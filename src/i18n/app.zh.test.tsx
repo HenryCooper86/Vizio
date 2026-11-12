@@ -81,7 +81,7 @@ describe("the whole app in Chinese", () => {
     app({ initial: obstacleCar("zh") });
     noEnglish("car");
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(4); // the car has a board: Console too
+    expect(tabs).toHaveLength(5); // the car has a board: Console and 3D too
     for (const tab of tabs) {
       await userEvent.click(tab);
       noEnglish(`car, tab ${tab.textContent}`);
@@ -143,8 +143,10 @@ describe("the whole app in Chinese", () => {
       await userEvent.click(document.querySelector(".warn-badge") as HTMLElement);
       const list = screen.getByRole("region", { name: "警告" });
       noEnglish("list open", extra);
-      const items = within(list).getAllByRole("button");
+      // Each row is a warning's button, with its Learn more link and its Ask the assistant button beside it.
+      const items = within(list).getAllByRole("button").filter((b) => b.classList.contains("warn-item"));
       expect(items).toHaveLength(count);
+      expect(list.querySelectorAll("[data-ask-assistant]")).toHaveLength(count);
       for (const item of items) {
         await userEvent.click(item);
         noEnglish("a warning selected", extra);

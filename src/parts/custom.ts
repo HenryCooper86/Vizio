@@ -12,7 +12,9 @@
 
 import { z } from "zod";
 import { NAME_MAX } from "../design/types";
-import type { Capability, Category, Figure, PartDef, PinDef } from "./types";
+import { PART_ACCENTS, type PartAccent } from "./accents";
+import type { Capability, Category, Figure, PartDef, PinDef, SettingValues } from "./types";
+import { resolvePins } from "./types";
 
 /** The one source of every figure on a maker's own part: not a URL, never shown as a link. */
 export const CUSTOM_SOURCE = "your-own-part";
@@ -45,7 +47,13 @@ export type OutputNeed = (typeof OUTPUT_NEEDS)[number];
 export const CUSTOM_PIN_KINDS = ["ground", "power-in", "power-out", "signal-in", "signal-out", "motor"] as const;
 export type CustomPinKind = (typeof CUSTOM_PIN_KINDS)[number];
 
-type Base = { id: string; label: string; required?: boolean };
+/** The edge of the part's box a pin is drawn on. Absent on every pin: Vizio lays them out (`customPinSide`). */
+export const CUSTOM_PIN_SIDES = ["left", "right", "top", "bottom"] as const;
+export type CustomPinSide = (typeof CUSTOM_PIN_SIDES)[number];
+/** An icon is named, never drawn by the spec: a name the app has shapes for, else the "your part" glyph. */
+export const CUSTOM_ICON_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+type Base = { id: string; label: string; required?: boolean; side?: CustomPinSide };
 export type CustomPin =
   | (Base & { kind: "ground" })
   | (Base & { kind: "power-in"; minV?: number; maxV?: number; peakMa?: number; typicalMa?: number })
@@ -61,6 +69,10 @@ export type CustomPartSpec = {
   description?: string;
   /** It makes its own power (a battery, a wall supply): its power-out pins are live without being fed. */
   makesPower?: boolean;
+  /** The part's colour in the library and on the diagram; absent, its kind's colour. */
+  accent?: PartAccent;
+  /** The name of one of the app's part icons; absent or unknown, the "your part" glyph. */
+  icon?: string;
   pins: CustomPin[];
 };
 
@@ -88,6 +100,7 @@ const base = {
   id: pinId,
   label: text(CUSTOM_LABEL_MAX).refine((s) => s.length > 0),
   required: z.boolean().optional(),
+  side: z.enum(CUSTOM_PIN_SIDES).optional(),
 };
 
 const pinSchema = z.discriminatedUnion("kind", [
@@ -112,6 +125,8 @@ export const customPartSchema = z
     category: z.enum(CUSTOM_CATEGORIES),
     description: text(CUSTOM_DESCRIPTION_MAX).optional(),
     makesPower: z.boolean().optional(),
+    accent: z.enum(PART_ACCENTS).optional(),
+    icon: z.string().regex(CUSTOM_ICON_RE).optional(),
     pins: z.array(pinSchema).min(1).max(CUSTOM_PINS_MAX),
   })
   .refine((s) => specProblems(s as CustomPartSpec).length === 0 && !(s.pins as CustomPin[]).some(levelBoth));
@@ -173,20 +188,20 @@ export function canonicalSpec(spec: CustomPartSpec): CustomPartSpec {
   const pins = spec.pins.map((p): CustomPin => {
     switch (p.kind) {
       case "ground":
-        return pick(p, ["id", "label", "kind", "required"]);
+        return pick(p, ["id", "label", "kind", "required", "side"]);
       case "power-in":
-        return pick(p, ["id", "label", "kind", "required", "minV", "maxV", "peakMa", "typicalMa"]);
+        return pick(p, ["id", "label", "kind", "required", "minV", "maxV", "peakMa", "typicalMa", "side"]);
       case "power-out":
-        return pick(p, ["id", "label", "kind", "required", "volts", "maxMa", "from"]);
+        return pick(p, ["id", "label", "kind", "required", "volts", "maxMa", "from", "side"]);
       case "signal-in":
-        return pick(p, ["id", "label", "kind", "required", "level", "follows", "tolerant5V", "needs"]);
+        return pick(p, ["id", "label", "kind", "required", "level", "follows", "tolerant5V", "needs", "side"]);
       case "signal-out":
-        return pick(p, ["id", "label", "kind", "required", "level", "follows", "needs"]);
+        return pick(p, ["id", "label", "kind", "required", "level", "follows", "needs", "side"]);
       case "motor":
-        return pick(p, ["id", "label", "kind", "required", "peakMa", "typicalMa"]);
+        return pick(p, ["id", "label", "kind", "required", "peakMa", "typicalMa", "side"]);
     }
   });
-  const head = pick(spec, ["id", "name", "category", "description", "makesPower"]);
+  const head = pick(spec, ["id", "name", "category", "description", "makesPower", "accent", "icon"]);
   if (head.description === "") delete head.description;
   return { ...head, pins };
 }
@@ -221,7 +236,7 @@ function pinDef(p: CustomPin, index: number, count: number): PinDef {
     id: p.id,
     label: p.label,
     group: "header",
-    side: customPinSide(index, count),
+    side: p.side ?? customPinSide(index, count),
     ...(p.required ? { required: true } : {}),
   };
   switch (p.kind) {
@@ -292,4 +307,105 @@ export function customPartDef(spec: CustomPartSpec): PartDef {
 /** True when two specs describe the same part in the same words and figures. */
 export function sameSpec(a: CustomPartSpec, b: CustomPartSpec): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+// ---- an own part from a catalog part
+
+const NEED_OF_INPUT = new Map<Capability, InputNeed>(
+  (Object.entries(INPUT_CAPS) as [InputNeed, Capability][]).map(([need, cap]) => [cap, need]),
+);
+const NEED_OF_OUTPUT = new Map<Capability, OutputNeed>([
+  ["uart-rx", "serial"],
+  ["spi-miso", "spi-miso"],
+]);
+const isCustomCategory = (c: Category): c is CustomCategory => (CUSTOM_CATEGORIES as readonly Category[]).includes(c);
+
+// The PinDef keys an own part can say again, per kind. A catalog pin with
+// any other key says something the form has no field for, so the part is
+// not offered for copying: a copy that quietly lost a limit would be wrong
+// pin data, the worst bug this app can have.
+const COMMON_KEYS = ["id", "label", "kind", "group", "side", "required"];
+const KEYS: Partial<Record<PinDef["kind"], string[]>> = {
+  ground: [],
+  "power-in": ["minInVolts", "maxInVolts", "drawMa", "typicalMa"],
+  "power-out": ["volts", "maxCurrentMa", "drawsFrom"],
+  input: ["logic", "tolerant5V", "needs"],
+  output: ["logic", "needs", "analogOut"],
+  "motor-in": ["drawMa", "typicalMa"],
+};
+
+/**
+ * A catalog part as an own part the maker can edit: the same labels, kinds,
+ * sides and figures, under a new id and name. Null when the part has
+ * anything an own part cannot say (a board, settings, sockets, pins joined
+ * inside, a switch, or a pin fact the form has no field for), so a copy is
+ * exact or not offered. The copy's figures are the maker's from then on.
+ */
+export function specFromCatalog(def: PartDef, settings: SettingValues, id: string, name: string): CustomPartSpec | null {
+  if (!isCustomCategory(def.category)) return null;
+  if (def.settings?.length || def.ports?.length || def.ties?.length || def.switches?.length || def.camera || def.poweredBySetting) return null;
+  const src = resolvePins(def, settings);
+  if (src.length === 0 || src.length > CUSTOM_PINS_MAX) return null;
+  const idOf = new Map(src.map((p, i) => [p.id, `p${i + 1}`]));
+  const powerIn = (pinId: string | undefined) => {
+    const p = src.find((x) => x.id === pinId);
+    return p?.kind === "power-in" ? idOf.get(p.id) : undefined;
+  };
+  const pins: CustomPin[] = [];
+  for (const p of src) {
+    const allowed = KEYS[p.kind];
+    if (!allowed || Object.keys(p).some((k) => !COMMON_KEYS.includes(k) && !allowed.includes(k))) return null;
+    if (p.label.length > CUSTOM_LABEL_MAX || p.label.trim() !== p.label || hasBadChars(p.label)) return null;
+    const base = { id: idOf.get(p.id)!, label: p.label, ...(p.required ? { required: true } : {}), side: p.side };
+    let level: { level?: number; follows?: string } = {};
+    if (p.logic) {
+      if ("followsPin" in p.logic) {
+        const follows = powerIn(p.logic.followsPin);
+        if (!follows) return null;
+        level = { follows };
+      } else level = { level: p.logic.value };
+    }
+    if ((p.needs?.length ?? 0) > 1) return null;
+    const need = p.needs?.[0];
+    switch (p.kind) {
+      case "ground":
+        pins.push({ ...base, kind: "ground" });
+        break;
+      case "power-in":
+        pins.push({ ...base, kind: "power-in", minV: p.minInVolts?.value, maxV: p.maxInVolts?.value, peakMa: p.drawMa?.value, typicalMa: p.typicalMa?.value });
+        break;
+      case "power-out": {
+        let from: string | undefined;
+        if (p.drawsFrom) {
+          if (p.drawsFrom.converter !== "linear" || p.drawsFrom.efficiency || p.drawsFrom.pins.length !== 1) return null;
+          from = powerIn(p.drawsFrom.pins[0]);
+          if (!from) return null;
+        }
+        pins.push({ ...base, kind: "power-out", volts: p.volts?.value, maxMa: p.maxCurrentMa?.value, from });
+        break;
+      }
+      case "input": {
+        const needs = need ? NEED_OF_INPUT.get(need) : undefined;
+        if (need && !needs) return null;
+        pins.push({ ...base, kind: "signal-in", ...level, tolerant5V: p.tolerant5V, needs });
+        break;
+      }
+      case "output": {
+        const needs: OutputNeed | undefined = p.analogOut ? "analog" : need ? NEED_OF_OUTPUT.get(need) : undefined;
+        if ((need && !NEED_OF_OUTPUT.has(need)) || (p.analogOut && need)) return null;
+        pins.push({ ...base, kind: "signal-out", ...level, needs });
+        break;
+      }
+      case "motor-in":
+        pins.push({ ...base, kind: "motor", peakMa: p.drawMa?.value, typicalMa: p.typicalMa?.value });
+        break;
+      default:
+        return null;
+    }
+  }
+  const description = def.description.length <= CUSTOM_DESCRIPTION_MAX && !hasBadChars(def.description) ? def.description : undefined;
+  // parseCustomPart: a copy that isn't a valid spec (a duplicate label, a figure out of the form's range) is no copy.
+  return parseCustomPart({
+    ...canonicalSpec({ id, name, category: def.category, description, makesPower: def.alwaysPowered, pins }),
+  });
 }

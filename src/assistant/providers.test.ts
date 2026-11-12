@@ -17,8 +17,18 @@ describe("buildRequest", () => {
       "content-type": "application/json",
     });
     expect(JSON.parse(r.init.body as string)).toEqual({
-      model: "claude-sonnet-5-5", max_tokens: 2048, stream: true, system: "SYS", messages: hist,
+      model: "claude-sonnet-5-5", max_tokens: 16000, stream: true, cache_control: { type: "ephemeral" }, system: "SYS", messages: hist,
     });
+  });
+  it("sends tools in each provider's own shape, and none when there are none", () => {
+    const tool = { name: "get_design", description: "d", input_schema: { type: "object", properties: {} } };
+    expect(JSON.parse(buildRequest(claude, KEY, "S", hist, [tool]).init.body as string).tools).toEqual([tool]);
+    const oa: ProviderSettings = { preset: "deepseek", kind: "openai", baseUrl: PRESETS.deepseek.baseUrl, model: "m" };
+    expect(JSON.parse(buildRequest(oa, KEY, "S", hist, [tool]).init.body as string).tools).toEqual([
+      { type: "function", function: { name: "get_design", description: "d", parameters: tool.input_schema } },
+    ]);
+    expect(JSON.parse(buildRequest(claude, KEY, "S", hist, []).init.body as string)).not.toHaveProperty("tools");
+    expect(JSON.parse(buildRequest(oa, KEY, "S", hist).init.body as string)).not.toHaveProperty("tools");
   });
   it("joins OpenAI-compatible URLs with and without a trailing slash", () => {
     const s: ProviderSettings = { preset: "custom", kind: "openai", baseUrl: "https://x.test/v1", model: "m" };

@@ -7,7 +7,11 @@ export type PresetId =
 export type ProviderSettings = { preset: PresetId; kind: ProviderKind; baseUrl: string; model: string };
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-export const MAX_TOKENS = 2048;
+// A cap, not a target: a reply with tool calls and the model's own reasoning
+// needs room, and a reply cut mid-call is a wasted request.
+export const MAX_TOKENS = 16_000;
+/** A tool as both kinds of provider take it (the Claude shape; OpenAI's is built from it). */
+export type RequestTool = { name: string; description: string; input_schema: Record<string, unknown> };
 export const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 
 const oa = (label: string, baseUrl: string, model = "") => ({ kind: "openai" as const, baseUrl, model, label });
@@ -46,7 +50,9 @@ export function buildRequest(
   s: ProviderSettings,
   key: string,
   system: string,
-  history: ChatMessage[],
+  // Plain chat messages, or (in a tool loop) the provider's own message objects appended after them.
+  history: readonly (ChatMessage | Record<string, unknown>)[],
+  tools?: readonly RequestTool[],
 ): { url: string; init: RequestInit } {
   // Trimmed once here, so the header holds exactly what the stream scrubs.
   key = key.trim();
@@ -61,7 +67,16 @@ export function buildRequest(
           "anthropic-dangerous-direct-browser-access": "true",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ model: s.model, max_tokens: MAX_TOKENS, stream: true, system, messages: history }),
+        body: JSON.stringify({
+          model: s.model,
+          max_tokens: MAX_TOKENS,
+          stream: true,
+          // The tools, the instructions and the turns so far are the same on each round of a tool loop: cache them.
+          cache_control: { type: "ephemeral" },
+          system,
+          messages: history,
+          ...(tools?.length ? { tools } : {}),
+        }),
       },
     };
   }
@@ -70,7 +85,14 @@ export function buildRequest(
     init: {
       method: "POST",
       headers: key ? { authorization: `Bearer ${key}`, "content-type": "application/json" } : { "content-type": "application/json" },
-      body: JSON.stringify({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...history] }),
+      body: JSON.stringify({
+        model: s.model,
+        stream: true,
+        messages: [{ role: "system", content: system }, ...history],
+        ...(tools?.length
+          ? { tools: tools.map((t) => ({ type: "function", function: { name: t.name, description: t.description, parameters: t.input_schema } })) }
+          : {}),
+      }),
     },
   };
 }

@@ -46,7 +46,7 @@ test("the theme button sets dark, and the page wears the dark tokens", async ({ 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await page.evaluate(() => localStorage.getItem("vizio-maker-v1:theme"))).toBe("dark");
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  expect(bg).toBe("rgb(27, 34, 41)"); // --panel in the dark theme
+  expect(bg).toBe("rgb(19, 26, 58)"); // --panel in the dark theme
   // A reload keeps it from the first paint.
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

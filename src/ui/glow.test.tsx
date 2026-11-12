@@ -13,7 +13,7 @@ import { LangProvider } from "../i18n/LangProvider";
 import { CATALOG } from "../parts/catalog";
 import { Diagram } from "./Diagram";
 import { glowColor, iconMotion } from "./glow";
-import { DARK, LIGHT } from "./palette";
+import { DARK, LIGHT, STUDIO } from "./palette";
 import { KIND_LOOK, partLook } from "./partLook";
 import { ICON_NODES } from "./partIcons";
 import { CUSTOM_CATEGORIES } from "../parts/custom";
@@ -143,7 +143,7 @@ describe("the glow on screen", () => {
       const glow = el.querySelector(".part-glow");
       if (ready.has(p.id)) {
         expect(glow).not.toBeNull();
-        expect(glow!.querySelector("rect")!.getAttribute("stroke")).toBe(glowColor(p.type, LIGHT));
+        expect(glow!.querySelector("rect")!.getAttribute("stroke")).toBe(glowColor(p.type, STUDIO));
         expect(glow!.getAttribute("pointer-events")).toBe("none");
       } else expect(glow).toBeNull();
     }

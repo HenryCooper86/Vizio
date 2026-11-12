@@ -485,7 +485,7 @@ test("phone: Theme in More switches to Dark and is remembered", async ({ page })
   await group.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.getByRole("menu", { name: "More" })).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await expect.poll(() => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(18, 23, 28)");
+  await expect.poll(() => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgb(10, 14, 34)");
   await page.reload();
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -500,7 +500,7 @@ test("phone: the bottom panel's tabs include Console, and it collapses", async (
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await dismissOffer(page);
   const tabs = page.getByRole("tablist", { name: "Bottom panel" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console", "3D"]);
   await tabs.getByRole("tab", { name: "Console" }).tap();
   const panel = page.getByRole("region", { name: "Console" });
   await expect(panel).toBeVisible();

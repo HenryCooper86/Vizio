@@ -35,7 +35,15 @@ export default defineConfig({
   worker: { format: "es" },
   // Pre-bundled at dev start: found only when the worker first loads, it
   // would otherwise make the dev server reload the page that opened it.
-  optimizeDeps: { include: ["@micropython/micropython-webassembly-pyscript/micropython.mjs"] },
+  // The same for the 3D tab's three.js and MuJoCo (src/sim3d).
+  optimizeDeps: {
+    include: [
+      "@micropython/micropython-webassembly-pyscript/micropython.mjs",
+      "three",
+      "three/examples/jsm/controls/OrbitControls.js",
+      "@mujoco/mujoco",
+    ],
+  },
   server: {
     port: 5173,
     strictPort: true,

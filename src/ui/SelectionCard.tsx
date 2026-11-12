@@ -2,18 +2,22 @@
 // (unless read-only) the controls to change it. Every change goes through
 // onApply, so each is one undo step.
 
-import { Copy, Pencil, Trash2, X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { Cable as CableIcon, Copy, CopyPlus, Pencil, Trash2, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setSetting } from "../design/commands";
-import { NAME_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
+import { addWire, deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setPartColor, setPartNote, setSetting, WIRES_LIMIT_MESSAGE } from "../design/commands";
+import { NAME_MAX, NOTE_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { partText, pinLabelText, portTypeLabel, type PartText } from "../i18n/partText";
 import { UI, type UiMessages } from "../i18n/ui";
 import { getPart } from "../parts/catalog";
-import { isCustomPartId } from "../parts/custom";
+import { PART_ACCENTS } from "../parts/accents";
+import { isCustomPartId, newCustomPartId, specFromCatalog } from "../parts/custom";
 import { CUSTOM_PARTS } from "../i18n/customParts";
+import { PART_CARD, type PartCardMessages } from "../i18n/partCard";
+import { paletteFor } from "./palette";
+import { useTheme } from "./ThemeProvider";
 import { useCustomPartActions } from "./customPartsContext";
 import { cableShape, portName } from "./CableView";
 import { findPort } from "../design/ports";
@@ -382,6 +386,15 @@ function PartCard(props: Inner & { part: PlacedPart }) {
   const own = isCustomPartId(part.type);
   const ownText = CUSTOM_PARTS[lang].card;
   const ownActions = useCustomPartActions();
+  const x = PART_CARD[lang];
+  const palette = paletteFor(useTheme().theme);
+  const noteId = useId();
+  const note = useDraft((text) => applyTo((d) => setPartNote(d, part.id, text)));
+  const [connecting, setConnecting] = useState<string | null>(null); // the pin the connect form starts on ("" = none chosen)
+  const [said, setSaid] = useState("");
+  const pins = def ? resolvePins(def, part.settings).filter((pin) => !pin.port) : [];
+  // An exact copy, or none: specFromCatalog refuses a part an own part can't fully say.
+  const copy = !own && def && ownActions ? specFromCatalog(def, part.settings, newCustomPartId(), x.card.copyName(def.name).slice(0, NAME_MAX)) : null;
 
   return (
     <Card
@@ -429,9 +442,111 @@ function PartCard(props: Inner & { part: PlacedPart }) {
           ))}
         </>
       )}
+      {readOnly && part.note && (
+        <p className="card-line card-note" data-part-note="">
+          {part.note}
+        </p>
+      )}
+      {!readOnly && (
+        <>
+          <div className="card-field">
+            <label htmlFor={noteId}>{x.card.note}</label>
+            <textarea
+              id={noteId}
+              data-part-note=""
+              rows={2}
+              maxLength={NOTE_MAX}
+              placeholder={x.card.notePlaceholder}
+              value={note.draft ?? part.note ?? ""}
+              onChange={(e) => note.set(e.target.value)}
+              onBlur={note.commit}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && note.draft !== null) {
+                  e.stopPropagation();
+                  note.revert();
+                }
+              }}
+            />
+          </div>
+          <fieldset className="card-swatches" data-part-colour="">
+            <legend>{x.card.colour}</legend>
+            <div className="tone-row">
+              {([null, ...PART_ACCENTS] as const).map((a) => (
+                <label key={a ?? "auto"} className="tone" title={a ? x.accents[a] : x.card.colourAuto}>
+                  <input
+                    type="radio"
+                    name={`${noteId}-colour`}
+                    checked={(part.color ?? null) === a}
+                    onChange={() => applyTo((d) => setPartColor(d, part.id, a))}
+                  />
+                  <span className={`tone-dot${a ? "" : " tone-auto"}`} style={a ? { background: palette.partAccent[a].color } : undefined} aria-hidden="true" />
+                  <span className="sr-only">{a ? x.accents[a] : x.card.colourAuto}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </>
+      )}
       <WireList {...props} items={partWires(design, part, ui, lang)} />
+      {pins.length > 0 && (
+        <details className="card-pins" data-part-pins="">
+          <summary>{x.card.pins(pins.length)}</summary>
+          <ul>
+            {pins.map((pin) => {
+              const ref = { part: part.id, pin: pin.id };
+              const ends = design.wires.filter((w) => sameRef(w.a, ref) || sameRef(w.b, ref)).map((w) => (sameRef(w.a, ref) ? w.b : w.a));
+              const state =
+                ends.length === 0 ? x.card.pinFree : ends.length === 1 ? x.card.pinTo(endLabel(design, ends[0]!, lang)) : x.card.pinWires(ends.length);
+              const label = pinLabelText(lang, pin.label);
+              return (
+                <li key={pin.id} className={ends.length ? "is-wired" : undefined}>
+                  <button
+                    type="button"
+                    className="card-pin"
+                    aria-label={x.card.selectPin(label)}
+                    onClick={() => {
+                      onSelect({ kind: "pin", ref });
+                      props.focusCard();
+                    }}
+                  >
+                    <span className="card-pin-what">{describePin(pin, pins, lang)}</span>
+                    <span className="card-pin-state">{state}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
+      {!readOnly && connecting !== null && (
+        <ConnectForm
+          design={design}
+          part={part}
+          pins={pins}
+          start={connecting}
+          text={x.card}
+          onCancel={() => setConnecting(null)}
+          onAdd={(from, to) => {
+            const r = addWire(getDesign(), from, to);
+            if (!r.wireId) return r.atLimit ? WIRES_LIMIT_MESSAGE : x.card.connectSame;
+            onApply(r.design);
+            setSaid(x.card.connectDone(pinName(r.design, from, lang), pinName(r.design, to, lang)));
+            setConnecting(null);
+            return null;
+          }}
+        />
+      )}
+      <p className="sr-only" role="status">
+        {said}
+      </p>
       {!readOnly && (
         <div className="card-actions">
+          {connecting === null && pins.some((pin) => pin.kind !== "reserved") && (
+            <button type="button" className="icon-btn" data-connect-pin="" onClick={() => setConnecting("")}>
+              <CableIcon aria-hidden size={16} />
+              {x.card.connect}
+            </button>
+          )}
           <button
             type="button"
             className="icon-btn"
@@ -463,6 +578,12 @@ function PartCard(props: Inner & { part: PlacedPart }) {
             <button type="button" className="icon-btn" data-edit-own-part="" onClick={() => ownActions.edit(part.type)}>
               <Pencil aria-hidden size={16} />
               {ownText.edit}
+            </button>
+          )}
+          {copy && ownActions && (
+            <button type="button" className="icon-btn" data-copy-as-own="" title={x.card.copyAsOwnHelp} onClick={() => ownActions.makeFrom(copy, def!.name)}>
+              <CopyPlus aria-hidden size={16} />
+              {x.card.copyAsOwn}
             </button>
           )}
         </div>
@@ -566,4 +687,120 @@ function SettingControl(p: {
 /** A label that already ends with its unit in brackets, "Capacity (mAh)", is shown as it is. */
 function endsWithUnit(label: string, unit: string): boolean {
   return label.endsWith(`(${unit})`) || label.endsWith(`（${unit}）`);
+}
+
+/**
+ * Wires one of this part's pins to a pin of another part by choosing both
+ * from lists: a way to wire without drawing, for a keyboard, a small screen
+ * or a crowded diagram. It adds the wire through `addWire`, exactly as a
+ * drawn wire is added, and the checks judge it the same way.
+ */
+function ConnectForm(p: {
+  design: Design;
+  part: PlacedPart;
+  pins: PinDef[];
+  start: string;
+  text: PartCardMessages["card"];
+  onCancel(): void;
+  /** Adds the wire; returns why not, or null when it was added. */
+  onAdd(from: PinRef, to: PinRef): string | null;
+}) {
+  const { lang } = useLang();
+  const id = useId();
+  const t = p.text;
+  const wireable = (pins: PinDef[]) => pins.filter((pin) => !pin.port && pin.kind !== "reserved");
+  const mine = wireable(p.pins);
+  const others = p.design.parts
+    .filter((o) => o.id !== p.part.id)
+    .map((o) => {
+      const def = getPart(o.type);
+      return { part: o, pins: def ? wireable(resolvePins(def, o.settings)) : [] };
+    })
+    .filter((o) => o.pins.length);
+  const [from, setFrom] = useState(p.start);
+  const [toPart, setToPart] = useState("");
+  const [toPin, setToPin] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const first = useRef<HTMLSelectElement>(null);
+  useEffect(() => first.current?.focus(), []);
+  const target = others.find((o) => o.part.id === toPart);
+  const ready = !!from && !!target && target.pins.some((x) => x.id === toPin);
+
+  if (!others.length)
+    return (
+      <div className="card-connect" data-connect-form="">
+        <p className="card-line card-sub">{t.connectNoParts}</p>
+        <div className="card-actions">
+          <button type="button" className="icon-btn" onClick={p.onCancel}>
+            {t.connectCancel}
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <form
+      className="card-connect"
+      data-connect-form=""
+      aria-label={t.connectTitle}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!ready) return;
+        setError(p.onAdd({ part: p.part.id, pin: from }, { part: toPart, pin: toPin }));
+      }}
+    >
+      <div className="card-field">
+        <label htmlFor={`${id}-from`}>{t.connectFrom}</label>
+        <select ref={first} id={`${id}-from`} value={from} onChange={(e) => setFrom(e.target.value)}>
+          <option value="">{t.connectPick}</option>
+          {mine.map((pin) => (
+            <option key={pin.id} value={pin.id}>
+              {describePin(pin, p.pins, lang)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="card-field">
+        <label htmlFor={`${id}-part`}>{t.connectToPart}</label>
+        <select
+          id={`${id}-part`}
+          value={toPart}
+          onChange={(e) => {
+            setToPart(e.target.value);
+            setToPin("");
+          }}
+        >
+          <option value="">{t.connectPick}</option>
+          {others.map((o) => (
+            <option key={o.part.id} value={o.part.id}>
+              {o.part.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="card-field">
+        <label htmlFor={`${id}-pin`}>{t.connectToPin}</label>
+        <select id={`${id}-pin`} value={toPin} disabled={!target} onChange={(e) => setToPin(e.target.value)}>
+          <option value="">{t.connectPick}</option>
+          {target?.pins.map((pin) => (
+            <option key={pin.id} value={pin.id}>
+              {describePin(pin, target.pins, lang)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && (
+        <p className="card-line card-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="card-actions">
+        <button type="submit" className="icon-btn primary" data-connect-add="" disabled={!ready}>
+          {t.connectAdd}
+        </button>
+        <button type="button" className="icon-btn" onClick={p.onCancel}>
+          {t.connectCancel}
+        </button>
+      </div>
+    </form>
+  );
 }

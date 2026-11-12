@@ -1,5 +1,5 @@
-// The pin table, parts list, power budget and (with a board placed) the console, as tabs at every
-// width. The height is resizable by drag or keyboard, the tab and collapsed state are remembered.
+// The pin table, parts list, power budget and (with a board placed) the console and the 3D view, as
+// tabs at every width. The height is resizable by drag or keyboard, the tab and collapsed state are remembered.
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -44,8 +44,8 @@ function loadHeight(): number {
   return clamp(DEFAULT);
 }
 
-type Tab = "pins" | "parts" | "power" | "console";
-const TAB_IDS: Tab[] = ["pins", "parts", "power", "console"];
+type Tab = "pins" | "parts" | "power" | "console" | "sim3d";
+const TAB_IDS: Tab[] = ["pins", "parts", "power", "console", "sim3d"];
 
 function loadTab(): { tab: Tab; collapsed: boolean } {
   try {
@@ -75,6 +75,12 @@ type Props = {
   consoleRequest?: number;
   /** Told whenever the Console tab is selected and the panel expanded. */
   onConsoleActive?(active: boolean): void;
+  /** True when a board is placed: the 3D tab is listed, after Console. */
+  hasSim3d?: boolean;
+  /** The 3D view, rendered inside its tab panel and kept mounted (hidden) while another tab shows. */
+  sim3d?: ReactNode;
+  /** Told whenever the 3D tab is selected and the panel expanded. */
+  onSim3dActive?(active: boolean): void;
 };
 
 const TABS: { id: Tab; label: (ui: UiMessages) => string }[] = [
@@ -104,9 +110,14 @@ export function BottomPanel(p: Props) {
   const drag = useRef<{ y: number; h: number } | null>(null);
   const remembered = useRef(wanted);
 
-  const tabs = [...TABS, ...(p.hasConsole ? [{ id: "console" as Tab, label: () => CONSOLE[lang].title }] : [])];
-  const tab: Tab = chosen === "console" && !p.hasConsole ? "pins" : chosen;
+  const tabs = [
+    ...TABS,
+    ...(p.hasConsole ? [{ id: "console" as Tab, label: () => CONSOLE[lang].title }] : []),
+    ...(p.hasSim3d ? [{ id: "sim3d" as Tab, label: (u: UiMessages) => u.panel.sim3d }] : []),
+  ];
+  const tab: Tab = (chosen === "console" && !p.hasConsole) || (chosen === "sim3d" && !p.hasSim3d) ? "pins" : chosen;
   const consoleActive = tab === "console" && !collapsed;
+  const sim3dActive = tab === "sim3d" && !collapsed;
 
   const remember = (t: Tab, c: boolean) => {
     try {
@@ -121,8 +132,8 @@ export function BottomPanel(p: Props) {
     setChosen(t);
     setCollapsed(false);
     remember(t, false);
-    // On a phone the console wants room: raise the panel to the phone's top height (60 %) if it is shorter.
-    if (t === "console" && window.innerWidth <= 640 && height < top()) resize(top());
+    // On a phone the console (and the 3D view) wants room: raise the panel to the phone's top height (60 %) if it is shorter.
+    if ((t === "console" || t === "sim3d") && window.innerWidth <= 640 && height < top()) resize(top());
   };
   const toggle = () => {
     setCollapsed(!collapsed);
@@ -134,6 +145,11 @@ export function BottomPanel(p: Props) {
   useEffect(() => {
     onActive.current?.(consoleActive);
   }, [consoleActive]);
+  const on3dActive = useRef(p.onSim3dActive);
+  on3dActive.current = p.onSim3dActive;
+  useEffect(() => {
+    on3dActive.current?.(sim3dActive);
+  }, [sim3dActive]);
   const lastRequest = useRef(p.consoleRequest ?? 0);
   useEffect(() => {
     const n = p.consoleRequest ?? 0;
@@ -155,6 +171,14 @@ export function BottomPanel(p: Props) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.hasConsole]);
+  // The same for the 3D tab, which would otherwise load the physics with no click.
+  useEffect(() => {
+    if (!p.hasSim3d && chosen === "sim3d") {
+      setChosen("pins");
+      remember("pins", collapsed);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.hasSim3d]);
 
   useEffect(() => {
     const onResize = () => redraw((n) => n + 1);
@@ -272,7 +296,7 @@ export function BottomPanel(p: Props) {
               role="tab"
               data-tour={TOUR_TABS[t.id]}
               aria-selected={tab === t.id}
-              aria-controls={tab === t.id || t.id === "console" ? `${id}-panel-${t.id}` : undefined}
+              aria-controls={tab === t.id || t.id === "console" || t.id === "sim3d" ? `${id}-panel-${t.id}` : undefined}
               tabIndex={(focusTab ?? tab) === t.id ? 0 : -1}
               onFocus={() => setFocusTab(t.id)}
               onBlur={() => setFocusTab(null)}
@@ -283,6 +307,12 @@ export function BottomPanel(p: Props) {
           ))}
         </div>
         <div className="panel-actions" ref={setActions} />
+        {sim3dActive && (
+          // The 3D view wants room: the same toggle as a double-click on the handle.
+          <button type="button" className="icon-btn" aria-pressed={height >= top()} onClick={toggleMax}>
+            {ui.panel.larger}
+          </button>
+        )}
         <button
           type="button"
           className="icon-btn panel-collapse"
@@ -315,6 +345,17 @@ export function BottomPanel(p: Props) {
           hidden={!consoleActive}
         >
           <PanelActionsContext.Provider value={actions}>{p.console}</PanelActionsContext.Provider>
+        </div>
+      )}
+      {p.hasSim3d && (
+        <div
+          role="tabpanel"
+          id={`${id}-panel-sim3d`}
+          aria-labelledby={`${id}-tab-sim3d`}
+          className="panel-body is-sim3d"
+          hidden={!sim3dActive}
+        >
+          {p.sim3d}
         </div>
       )}
     </section>

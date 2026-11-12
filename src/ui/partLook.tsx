@@ -7,7 +7,9 @@
 
 import { createElement } from "react";
 import { getPart } from "../parts/catalog";
+import type { PartAccent } from "../parts/accents";
 import { isCustomPartId } from "../parts/custom";
+import { customPartSpec } from "../parts/customRegistry";
 import type { PortType } from "../parts/ports";
 import type { Category } from "../parts/types";
 import { LIGHT, type Palette } from "./palette";
@@ -37,14 +39,22 @@ export const portColor = (type: PortType, palette: Palette = LIGHT): string => p
 
 /**
  * A part type's colours and icon; an unknown type gets the Helpers colours and
- * a plain box. Every maker's own part has the one "your part" glyph, in its
- * kind's colours.
+ * a plain box. A maker's own part has the icon and colour its maker chose,
+ * else the one "your part" glyph in its kind's colours. `color` is a placed
+ * part's own colour, which wins over both.
  */
-export function partLook(type: string, palette: Palette = LIGHT): KindLook & { icon: IconNode } {
-  const kind = palette.kind[getPart(type)?.category ?? "Helpers"];
-  const name = isCustomPartId(type) ? "part-own" : (PART_ICON_NAMES[type] ?? "box");
+export function partLook(type: string, palette: Palette = LIGHT, color?: PartAccent): KindLook & { icon: IconNode } {
+  const spec = isCustomPartId(type) ? customPartSpec(type) : undefined;
+  const accent = color ?? spec?.accent;
+  const kind = accent ? palette.partAccent[accent] : palette.kind[getPart(type)?.category ?? "Helpers"];
+  const name = isCustomPartId(type) ? ownIcon(spec?.icon) : (PART_ICON_NAMES[type] ?? "box");
   return { ...kind, icon: ICON_NODES[name] ?? ICON_NODES.box };
 }
+
+/** The icons an own part may take: every catalog part's, once each, in catalog order, after the "your part" glyph. */
+export const OWN_ICON_CHOICES: readonly string[] = ["part-own", ...new Set(Object.values(PART_ICON_NAMES))].filter((n) => ICON_NODES[n]);
+
+const ownIcon = (name: string | undefined): string => (name && OWN_ICON_CHOICES.includes(name) ? name : "part-own");
 
 /** An icon's shapes, to sit inside an element that sets the stroke (24×24 grid). */
 export function IconShapes({ icon }: { icon: IconNode }) {

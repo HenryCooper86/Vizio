@@ -1,6 +1,7 @@
-import { Pencil, Plus, X } from "lucide-react";
+import { Download, Pencil, Plus, Upload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CUSTOM_PARTS } from "../i18n/customParts";
+import { PART_CARD } from "../i18n/partCard";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText } from "../i18n/partText";
 import { CATALOG, searchParts } from "../parts/catalog";
@@ -39,7 +40,10 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
   const { lang } = useLang();
   const ui = useUi();
   const own = CUSTOM_PARTS[lang].library;
+  const file = PART_CARD[lang].file;
+  const palette = paletteFor(useTheme().theme);
   const actions = useCustomPartActions();
+  const picker = useRef<HTMLInputElement>(null);
   useSyncExternalStore(subscribeCustomParts, customPartsVersion);
   const library = libraryCustomParts();
   const [query, setQuery] = useState("");
@@ -96,9 +100,20 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
         </button>
       </div>
       <div className="library-list">
-        {groups.length === 0 && mine.length === 0 && <p className="empty">{ui.library.noMatch(query)}</p>}
+        {groups.length === 0 && mine.length === 0 && (
+          <div className="library-nomatch">
+            <p className="empty">{ui.library.noMatch(query)}</p>
+            {/* Nothing matches: the module may be one Vizio doesn't have, so offer to describe it. */}
+            {actions && query.trim() && (
+              <button type="button" className="icon-btn library-make" data-make-named="" onClick={() => actions.make(query)}>
+                <Plus aria-hidden size={16} />
+                {file.makeNamed(query.trim())}
+              </button>
+            )}
+          </div>
+        )}
         {groups.map((g) => (
-          <section key={g.category}>
+          <section key={g.category} data-category={g.category} style={{ "--cat": palette.kind[g.category].color } as React.CSSProperties}>
             <h2>{categoryLabel(lang, g.category)}</h2>
             <ul>
               {g.parts.map((p) => (
@@ -136,10 +151,34 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
               </ul>
             )}
             {actions && (
-              <button type="button" className="icon-btn library-make" data-make-part="" onClick={actions.make}>
-                <Plus aria-hidden size={16} />
-                {own.make}
-              </button>
+              <div className="library-own-actions">
+                <button type="button" className="icon-btn library-make" data-make-part="" onClick={() => actions.make()}>
+                  <Plus aria-hidden size={16} />
+                  {own.make}
+                </button>
+                <button type="button" className="icon-btn" data-import-parts="" onClick={() => picker.current?.click()}>
+                  <Upload aria-hidden size={16} />
+                  {file.import}
+                </button>
+                {library.length > 0 && (
+                  <button type="button" className="icon-btn" data-export-parts="" onClick={actions.exportParts}>
+                    <Download aria-hidden size={16} />
+                    {file.export}
+                  </button>
+                )}
+                <input
+                  ref={picker}
+                  type="file"
+                  accept=".json,application/json"
+                  hidden
+                  data-parts-file=""
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    e.target.value = ""; // the same file can be picked again
+                    if (f) actions.importParts(f);
+                  }}
+                />
+              </div>
             )}
           </section>
         )}

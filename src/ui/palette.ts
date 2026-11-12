@@ -9,6 +9,7 @@
 // DARK lightens the same hues; ground turns from near-black to a light grey.
 // Where a value matches a CSS token, it is that token's value (palette.test).
 
+import type { PartAccent } from "../parts/accents";
 import type { Category } from "../parts/types";
 import type { WireType } from "../tables/pinTable";
 
@@ -34,6 +35,8 @@ export type Palette = {
   labelText: string;
   wire: Record<WireType, { color: string; dash?: string }>;
   kind: Record<KindKey, { color: string; tint: string }>;
+  /** The colours a maker may give a part (src/parts/accents.ts), each a readable ink and its tint, as `kind`. */
+  partAccent: Record<PartAccent, { color: string; tint: string }>;
   /** The ready glow's hues (src/ui/glow.ts picks one per part): deep on the light canvas, bright on the dark one. */
   glow: Record<GlowHue, string>;
 };
@@ -79,6 +82,20 @@ export const LIGHT = deepFreeze<Palette>({
     Power: { color: "#1E7F4A", tint: "#E3F4EA" },
     Helpers: { color: "#64538A", tint: "#EEEBF3" },
   },
+  // The maker's colours: each ink reads as small text on the part body (≥ 4.5:1 on white).
+  partAccent: {
+    blue: { color: "#1F68B4", tint: "#E3EEFA" },
+    cyan: { color: "#0E7490", tint: "#E0F4F8" },
+    teal: { color: "#0F766E", tint: "#DFF3F0" },
+    green: { color: "#1E7F4A", tint: "#E3F4EA" },
+    lime: { color: "#4D7C0F", tint: "#EDF5DC" },
+    amber: { color: "#8A5A00", tint: "#FBF0D9" },
+    orange: { color: "#B5501A", tint: "#FCEADF" },
+    red: { color: "#B8334A", tint: "#FBE6E9" },
+    pink: { color: "#BE2A78", tint: "#FBE5F1" },
+    violet: { color: "#6B46C1", tint: "#EEE9FA" },
+    slate: { color: "#475569", tint: "#E8ECF1" },
+  },
   // Each ≥ 3:1 against the light canvas (#E8EBEE), so a band reads as a colour, not a tint.
   glow: {
     teal: "#0D9488",
@@ -93,24 +110,53 @@ export const LIGHT = deepFreeze<Palette>({
   },
 });
 
+/**
+ * The light theme's diagram on screen (rulings R155): LIGHT with the studio
+ * look's canvas, ink and accent, and each kind's colour turned up. LIGHT
+ * itself stays as it was, because every export draws with it.
+ */
+export const STUDIO = deepFreeze<Palette>({
+  ...LIGHT,
+  canvas: "#eef1f8", // --canvas
+  partBorder: "#b4bcd6", // --line-strong
+  boardHeader: "#1A2250",
+  text: "#0f1736", // --text
+  sub: "#56608a", // --muted
+  pin: "#4A5480",
+  accent: "#5b3df5", // --accent
+  labelText: "#0f1736",
+  // The wires keep LIGHT's colours: what a wire's colour means never changes.
+  // Each kind colour ≥ 4.5:1 as small text on the white part body.
+  kind: {
+    Boards: { color: "#33407A", tint: "#E7EAF7" },
+    Motors: { color: "#1668D6", tint: "#E2EEFD" },
+    Drivers: { color: "#D0305A", tint: "#FDE6EC" },
+    Sensors: { color: "#0B7F8B", tint: "#DDF5F6" },
+    Power: { color: "#12803F", tint: "#E0F6E9" },
+    Helpers: { color: "#7A4BC9", tint: "#F0E9FB" },
+  },
+  partAccent: { ...LIGHT.partAccent },
+  glow: { ...LIGHT.glow },
+});
+
 export const DARK = deepFreeze<Palette>({
-  canvas: "#12171c",
-  partFill: "#1b2229", // --panel: parts are dark panels with lighter borders
-  partBorder: "#687886", // --line-strong
-  boardHeader: "#3D5266", // clear of the part body, with onBoard and the Boards colour readable on it
-  onBoard: "#E6EBEF",
-  onWarning: "#12171c",
-  text: "#e6ebef",
-  sub: "#9fadb9", // --muted
+  canvas: "#0a0e22",
+  partFill: "#131a3a", // --panel: parts are dark panels with lighter borders
+  partBorder: "#6570a6", // --line-strong
+  boardHeader: "#2E3A7A", // clear of the part body, with onBoard and the Boards colour readable on it
+  onBoard: "#EEF0FF",
+  onWarning: "#0a0e22",
+  text: "#e9ecff",
+  sub: "#a3acd3", // --muted
   pin: "#8D9CA9",
   muted: "#66737F",
   reservedText: "#7E8B97", // 4.5:1 on the part body
-  reserved: "#2F3A44", // --line
-  accent: "#a39bf2",
+  reserved: "#283163", // --line
+  accent: "#a99bff",
   warning: "#f0923f",
-  halo: "#1b2229",
-  labelPill: "#1b2229",
-  labelText: "#e6ebef",
+  halo: "#131a3a",
+  labelPill: "#131a3a",
+  labelText: "#e9ecff",
   wire: {
     power: { color: "#EF5350" },
     ground: { color: "#CFD8DC", dash: "10 4" },
@@ -119,12 +165,26 @@ export const DARK = deepFreeze<Palette>({
   // The same hues, lightened; each reads as small text on the part body
   // and stays ≥ 3:1 on its dark tint.
   kind: {
-    Boards: { color: "#B4C2CE", tint: "#27313A" },
-    Motors: { color: "#6FA8EA", tint: "#17283B" },
-    Drivers: { color: "#F0808F", tint: "#3A1D24" },
-    Sensors: { color: "#4FC3CC", tint: "#122E30" },
-    Power: { color: "#5FCF8A", tint: "#15301F" },
-    Helpers: { color: "#B9A6D9", tint: "#2A2438" },
+    Boards: { color: "#B9C3F0", tint: "#232B5C" },
+    Motors: { color: "#6FAEFF", tint: "#14284D" },
+    Drivers: { color: "#FF8AA5", tint: "#40192A" },
+    Sensors: { color: "#4FD3DC", tint: "#0E3038" },
+    Power: { color: "#5FDB93", tint: "#113322" },
+    Helpers: { color: "#C3A6F5", tint: "#2C2152" },
+  },
+  // The maker's colours, lightened as the kinds are.
+  partAccent: {
+    blue: { color: "#6FA8EA", tint: "#17283B" },
+    cyan: { color: "#56C7E0", tint: "#102D36" },
+    teal: { color: "#4FD1C0", tint: "#11302C" },
+    green: { color: "#5FCF8A", tint: "#15301F" },
+    lime: { color: "#A6D85B", tint: "#243212" },
+    amber: { color: "#E9B949", tint: "#372B10" },
+    orange: { color: "#F29B63", tint: "#3A2414" },
+    red: { color: "#F0808F", tint: "#3A1D24" },
+    pink: { color: "#F27DB7", tint: "#3A1B2C" },
+    violet: { color: "#B9A1F5", tint: "#2A2244" },
+    slate: { color: "#A9B6C4", tint: "#27313A" },
   },
   // The same hues, bright: each ≥ 4.5:1 against the dark canvas (#12171c).
   glow: {
@@ -141,4 +201,5 @@ export const DARK = deepFreeze<Palette>({
 });
 
 /** The palette for a theme. */
-export const paletteFor = (theme: "light" | "dark"): Palette => (theme === "dark" ? DARK : LIGHT);
+/** The palette the screen draws with. Exports never ask: they pass LIGHT. */
+export const paletteFor = (theme: "light" | "dark"): Palette => (theme === "dark" ? DARK : STUDIO);

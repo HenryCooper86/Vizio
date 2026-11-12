@@ -241,6 +241,10 @@ export interface UiMessages {
     fix: string;
     /** A warning's link to its check in the user guide. */
     learnMore: string;
+    /** On a warning's row: opens the assistant on that warning. */
+    ask: string;
+    /** The question that button sends. */
+    askPrompt(what: string): string;
     footer: string;
   };
   panel: {
@@ -253,6 +257,9 @@ export interface UiMessages {
     collapse: string;
     expand: string;
     maximize: string;
+    /** The 3D view's tab, and its button that makes the panel its tallest (pressed while it is). */
+    sim3d: string;
+    larger: string;
   };
   pinTable: {
     none: string;
@@ -544,6 +551,8 @@ const en: UiMessages = {
     toFinish: "To finish",
     fix: "Fix: ",
     learnMore: "Learn more",
+    ask: "Ask the assistant",
+    askPrompt: (what) => `Explain this warning and propose a fix for it, changing nothing else: “${what}”`,
     footer: "These checks catch common mistakes. They don't guarantee a design is safe.",
   },
   panel: {
@@ -556,6 +565,8 @@ const en: UiMessages = {
     collapse: "Collapse panel",
     expand: "Expand panel",
     maximize: "Resize to the tallest or back",
+    sim3d: "3D",
+    larger: "Larger view",
   },
   pinTable: {
     none: "No wires yet.",
@@ -846,6 +857,8 @@ const zh: UiMessages = {
     toFinish: "待完成",
     fix: "解决方法：",
     learnMore: "了解更多",
+    ask: "询问助手",
+    askPrompt: (what) => `解释这条警告并提出修复方案，不要改动其他地方：“${what}”`,
     footer: "这些检查能发现常见错误，但不能保证设计一定安全。",
   },
   panel: {
@@ -858,6 +871,8 @@ const zh: UiMessages = {
     collapse: "收起面板",
     expand: "展开面板",
     maximize: "调到最高或还原",
+    sim3d: "3D",
+    larger: "放大视图",
   },
   pinTable: {
     none: "还没有导线。",

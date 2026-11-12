@@ -50,15 +50,29 @@ export function setLibraryCustomParts(specs: readonly CustomPartSpec[], o: { qui
   if (!o.quiet) for (const l of [...listeners]) l();
 }
 
+/**
+ * The id the form's preview draws under: never a stored part's, so the
+ * preview can't stand in for a part on the diagram behind the form.
+ */
+export const PREVIEW_PART_ID = "custom-ffffffff-ffff-4fff-8fff-ffffffffffff";
+let preview: { spec: CustomPartSpec; def: PartDef } | undefined;
+
+/** The part the own-part form is showing (under PREVIEW_PART_ID), or null when the form closes. */
+export function setPreviewCustomPart(spec: CustomPartSpec | null): void {
+  preview = spec ? { spec: { ...spec, id: PREVIEW_PART_ID }, def: customPartDef({ ...spec, id: PREVIEW_PART_ID }) } : undefined;
+}
+
 /** An own part getPart can return: the open design's copy first, then the library's. */
 export function customPart(id: string): PartDef | undefined {
   if (!isCustomPartId(id)) return undefined;
+  if (id === PREVIEW_PART_ID) return preview?.def;
   return (designDefs.get(id) ?? libraryDefs.get(id))?.def;
 }
 
 /** The spec behind `customPart(id)`: what a design that places the part carries. */
 export function customPartSpec(id: string): CustomPartSpec | undefined {
   if (!isCustomPartId(id)) return undefined;
+  if (id === PREVIEW_PART_ID) return preview?.spec;
   return (designDefs.get(id) ?? libraryDefs.get(id))?.spec;
 }
 
@@ -83,5 +97,6 @@ export const customPartsVersion = (): number => version;
 export function resetCustomParts(): void {
   designSpecs = undefined;
   designDefs = new Map();
+  preview = undefined;
   setLibraryCustomParts([]);
 }

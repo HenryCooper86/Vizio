@@ -1,0 +1,261 @@
+// The 3D view's physics: MuJoCo stepping the arm model in real time. This is
+// the whole logic of the worker (./worker.ts wires it to `self`), written over
+// the small part of MuJoCo's JavaScript API it uses, so tests can drive it
+// with the real engine in node or with a stand-in.
+//
+// Real time: each tick steps as many fixed timesteps as wall time has passed,
+// at most MAX_CATCH_UP_S worth (a tab that slept doesn't replay its sleep),
+// then posts the bodies' poses. Reset deletes the MjData and makes a fresh
+// one. Every embind object made here is deleted when it is done with.
+
+import { ARM_JOINTS } from "./arm";
+import { GEOM_KINDS, HIDDEN_GROUP, type FromPhysics, type GeomShape, type MeshShape, type SceneShape, type ToPhysics } from "./protocol";
+
+/** Numeric arrays of the model and data: typed-array views into the wasm heap. */
+type Nums = ArrayLike<number> & { [i: number]: number };
+type Handle = { delete(): void };
+
+export interface MjModelLike extends Handle {
+  readonly nbody: number;
+  readonly ngeom: number;
+  readonly nu: number;
+  readonly opt: Handle & { timestep: number };
+  readonly geom_type: Nums;
+  readonly geom_group: Nums;
+  readonly geom_bodyid: Nums;
+  readonly geom_dataid: Nums;
+  readonly geom_matid: Nums;
+  readonly geom_size: Nums;
+  readonly geom_pos: Nums;
+  readonly geom_quat: Nums;
+  readonly geom_rgba: Nums;
+  readonly mat_rgba: Nums;
+  readonly mesh_vert: Nums;
+  readonly mesh_vertadr: Nums;
+  readonly mesh_vertnum: Nums;
+  readonly mesh_face: Nums;
+  readonly mesh_faceadr: Nums;
+  readonly mesh_facenum: Nums;
+  readonly actuator_trnid: Nums;
+  readonly jnt_qposadr: Nums;
+  actuator(i: number): Handle & { name: string };
+}
+
+export interface MjDataLike extends Handle {
+  readonly time: number;
+  readonly ctrl: Nums;
+  readonly qpos: Nums;
+  readonly xpos: Nums;
+  readonly xquat: Nums;
+}
+
+export interface MujocoLike {
+  FS: { mkdir(path: string): void; writeFile(path: string, data: string | Uint8Array): void };
+  MjModel: { from_xml_path(path: string): MjModelLike };
+  MjData: new (model: MjModelLike) => MjDataLike;
+  mj_step(m: MjModelLike, d: MjDataLike): void;
+  mj_forward(m: MjModelLike, d: MjDataLike): void;
+}
+
+export type PhysicsDeps = {
+  /** Loads the engine (the wasm module). */
+  load(): Promise<MujocoLike>;
+  /** The model's files by path relative to the model directory ("so_arm100.xml", "assets/Base.stl"), and which one to load. */
+  files(): Promise<{ files: Record<string, string | Uint8Array>; main: string }>;
+  /** Wall clock in ms. */
+  clock(): number;
+  /** Calls `tick` at display rate; returns a stop function. Tests pass their own. */
+  every(ms: number, tick: () => void): () => void;
+};
+
+/** About display rate: the view draws each posted frame. */
+export const FRAME_MS = 16;
+/** The most simulated time one tick may catch up on, in seconds. */
+export const MAX_CATCH_UP_S = 0.1;
+const ROOT = "/vizio-model";
+
+export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps) {
+  let mj: MujocoLike | null = null;
+  let model: MjModelLike | null = null;
+  let data: MjDataLike | null = null;
+  let dt = 0.002;
+  /** The actuator for each of ARM_JOINTS, and that joint's qpos address. */
+  let actuators: number[] = [];
+  let qposAdr: number[] = [];
+  let targets: number[] | null = null;
+  let running = false;
+  let last = 0;
+  let debt = 0;
+  let stopClock: (() => void) | null = null;
+  let starting: Promise<void> | null = null;
+  let dead = false;
+
+  const fail = (e: unknown) => {
+    post({ type: "failed", message: e instanceof Error ? e.message : String(e) });
+  };
+
+  function freshData() {
+    if (!mj || !model) return;
+    data?.delete();
+    data = new mj.MjData(model);
+    applyTargets();
+    mj.mj_forward(model, data);
+  }
+
+  function applyTargets() {
+    if (!data || !targets) return;
+    const ctrl = data.ctrl;
+    actuators.forEach((a, i) => {
+      if (a >= 0 && Number.isFinite(targets![i])) ctrl[a] = targets![i];
+    });
+  }
+
+  function frame() {
+    if (!model || !data) return;
+    const xpos = Float32Array.from(data.xpos);
+    const xquat = Float32Array.from(data.xquat);
+    const q = data.qpos;
+    const qpos = Float32Array.from(qposAdr, (a) => (a >= 0 ? q[a] : 0));
+    post({ type: "frame", time: data.time, xpos, xquat, qpos });
+  }
+
+  /** Steps the physics for the wall time since the last tick (capped), then posts a frame. */
+  function tick() {
+    if (!mj || !model || !data) return;
+    const now = deps.clock();
+    const elapsed = Math.max(0, (now - last) / 1000);
+    last = now;
+    if (!running) return;
+    debt = Math.min(debt + elapsed, MAX_CATCH_UP_S);
+    const steps = Math.floor(debt / dt);
+    if (!steps) return;
+    debt -= steps * dt;
+    applyTargets();
+    for (let i = 0; i < steps; i++) mj.mj_step(model, data);
+    frame();
+  }
+
+  async function start() {
+    const engine = await deps.load();
+    const { files, main } = await deps.files();
+    if (dead) return;
+    mj = engine;
+    const made = new Set<string>();
+    const mkdirs = (path: string) => {
+      const parts = path.split("/").slice(0, -1);
+      for (let i = 1; i <= parts.length; i++) {
+        const dir = parts.slice(0, i).join("/");
+        if (!dir || made.has(dir)) continue;
+        made.add(dir);
+        try {
+          engine.FS.mkdir(dir);
+        } catch {
+          /* already there (a retry in the same worker) */
+        }
+      }
+    };
+    for (const [name, content] of Object.entries(files)) {
+      const path = `${ROOT}/${name}`;
+      mkdirs(path);
+      engine.FS.writeFile(path, content);
+    }
+    model = engine.MjModel.from_xml_path(`${ROOT}/${main}`);
+    const opt = model.opt;
+    dt = opt.timestep > 0 ? opt.timestep : dt;
+    opt.delete();
+    const scene = describe(model);
+    actuators = ARM_JOINTS.map((j) => scene.joints.indexOf(j.name));
+    const missing = ARM_JOINTS.filter((_, i) => actuators[i] < 0).map((j) => j.name);
+    if (missing.length) throw new Error(`the model has no actuator ${missing.join(", ")}`);
+    qposAdr = actuators.map((a) => model!.jnt_qposadr[model!.actuator_trnid[a * 2]]);
+    freshData();
+    last = deps.clock();
+    debt = 0;
+    stopClock = deps.every(FRAME_MS, tick);
+    post({ type: "ready", scene });
+    frame();
+  }
+
+  function handle(msg: ToPhysics) {
+    switch (msg.type) {
+      case "start":
+        if (starting) return;
+        starting = start().catch((e) => {
+          dispose();
+          fail(e);
+        });
+        return;
+      case "targets":
+        targets = msg.ctrl.slice(0, ARM_JOINTS.length);
+        applyTargets();
+        return;
+      case "run":
+        running = msg.on;
+        last = deps.clock();
+        debt = 0;
+        return;
+      case "reset":
+        freshData();
+        frame();
+        return;
+    }
+  }
+
+  function dispose() {
+    dead = true;
+    stopClock?.();
+    stopClock = null;
+    data?.delete();
+    data = null;
+    model?.delete();
+    model = null;
+  }
+
+  return { handle, tick, dispose, ready: () => starting };
+}
+
+/** What the view draws: every geom outside the hidden collision group, and the meshes they use. */
+export function describe(model: MjModelLike): SceneShape {
+  const geoms: GeomShape[] = [];
+  const meshes: MeshShape[] = [];
+  const meshIndex = new Map<number, number>();
+  const triple = (a: Nums, i: number): [number, number, number] => [a[i * 3], a[i * 3 + 1], a[i * 3 + 2]];
+  for (let g = 0; g < model.ngeom; g++) {
+    const kind = GEOM_KINDS[model.geom_type[g]];
+    if (!kind || model.geom_group[g] === HIDDEN_GROUP) continue;
+    let mesh: number | null = null;
+    if (kind === "mesh") {
+      const id = model.geom_dataid[g];
+      if (id < 0) continue;
+      if (!meshIndex.has(id)) {
+        const v0 = model.mesh_vertadr[id] * 3;
+        const f0 = model.mesh_faceadr[id] * 3;
+        meshIndex.set(id, meshes.length);
+        meshes.push({
+          vertices: Float32Array.from({ length: model.mesh_vertnum[id] * 3 }, (_, i) => model.mesh_vert[v0 + i]),
+          faces: Uint32Array.from({ length: model.mesh_facenum[id] * 3 }, (_, i) => model.mesh_face[f0 + i]),
+        });
+      }
+      mesh = meshIndex.get(id)!;
+    }
+    const mat = model.geom_matid[g];
+    const rgbaFrom = mat >= 0 ? model.mat_rgba : model.geom_rgba;
+    const at = (mat >= 0 ? mat : g) * 4;
+    geoms.push({
+      body: model.geom_bodyid[g],
+      kind,
+      size: triple(model.geom_size, g),
+      pos: triple(model.geom_pos, g),
+      quat: [model.geom_quat[g * 4], model.geom_quat[g * 4 + 1], model.geom_quat[g * 4 + 2], model.geom_quat[g * 4 + 3]],
+      rgba: [rgbaFrom[at], rgbaFrom[at + 1], rgbaFrom[at + 2], rgbaFrom[at + 3]],
+      mesh,
+    });
+  }
+  const joints: string[] = [];
+  for (let a = 0; a < model.nu; a++) {
+    const acc = model.actuator(a);
+    joints.push(acc.name);
+    acc.delete();
+  }
+  return { bodies: model.nbody, geoms, meshes, joints };
+}

@@ -1,0 +1,130 @@
+// The 3D tab's panel in jsdom, which has neither WebGL nor a worker: the
+// words it shows for a design without an arm, and for an arm, its physics
+// state from a stand-in worker (the data attributes the browser test reads),
+// its failure and retry, and the drawing's fallback.
+
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { obstacleCar } from "../examples/obstacleCar";
+import { rdkX5Vision } from "../examples/rdkX5Vision";
+import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
+import { SIM3D } from "../i18n/sim3d";
+import type { SimVisual } from "../sim/types";
+import type { FromPhysics, ToPhysics } from "./protocol";
+import Sim3DPanel from "./Sim3DPanel";
+
+// jsdom draws nothing: no WebGL context (as a browser without it), and no warning that canvas isn't implemented.
+beforeEach(() => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** A worker that answers "start" with an empty scene, and each "targets" with a frame whose joints are the targets. */
+class FakeWorker {
+  static made: FakeWorker[] = [];
+  static fail = false;
+  onmessage: ((e: MessageEvent<FromPhysics>) => void) | null = null;
+  onerror: ((e: ErrorEvent) => void) | null = null;
+  sent: ToPhysics[] = [];
+  terminated = false;
+  constructor() {
+    FakeWorker.made.push(this);
+  }
+  postMessage(m: ToPhysics) {
+    this.sent.push(m);
+    const reply = (r: FromPhysics) => setTimeout(() => this.onmessage?.({ data: r } as MessageEvent<FromPhysics>), 0);
+    if (m.type === "start") reply(FakeWorker.fail ? { type: "failed", message: "boom" } : { type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [] } });
+    if (m.type === "targets")
+      reply({ type: "frame", time: 0, xpos: new Float32Array(3), xquat: new Float32Array([1, 0, 0, 0]), qpos: Float32Array.from(m.ctrl) });
+  }
+  terminate() {
+    this.terminated = true;
+  }
+}
+
+const panel = (design = rdkX5Vision(), visuals: ReadonlyMap<string, SimVisual> | null = null, lang: "en" | "zh" = "en") => (
+  <Sim3DPanel design={design} visuals={visuals} lang={lang} active live />
+);
+
+describe("the 3D tab", () => {
+  it("without an arm says what it needs, and on an Uno that its Serial Monitor can't move one; nothing heavy loads", () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    FakeWorker.made = [];
+    render(panel(obstacleCar()));
+    expect(screen.getByRole("region", { name: "3D view" })).toHaveTextContent(SIM3D.en.needs);
+    expect(screen.getByText(SIM3D.en.avrOnly)).toBeInTheDocument();
+    expect(document.querySelector("[data-sim3d]")).toBeNull();
+    expect(FakeWorker.made).toHaveLength(0);
+  });
+
+  it("an arm: the missing IDs, the commands, and the physics state on the root for tests", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    const d = rdkX5Vision();
+    const servo = d.parts.find((p) => p.type === "sts3215")!;
+    const r = render(panel(d));
+    expect(await screen.findByText(SIM3D.en.missing([2, 3, 4, 5, 6]))).toBeInTheDocument();
+    expect(screen.getByText(/vizio\.bus_servo\(1\)\.move\(3000\)/)).toBeInTheDocument();
+    const root = document.querySelector("[data-sim3d]")!;
+    await waitFor(() => expect(root.getAttribute("data-sim3d")).toBe("ready"));
+    // jsdom has no WebGL: the drawing says so, and the readout still follows the physics.
+    expect(root.getAttribute("data-webgl")).toBe("no");
+    expect(screen.getByText(SIM3D.en.noWebgl)).toBeInTheDocument();
+    await waitFor(() => expect(root.getAttribute("data-joints")?.split(",")[0]).toBe("0.0000"));
+    const worker = FakeWorker.made[0];
+    expect(worker.sent.some((m) => m.type === "run" && m.on)).toBe(true);
+
+    // The console turns ID 1 to 3000 steps (263.7°): the target, and so the joints, follow.
+    await new Promise((res) => setTimeout(res, 120));
+    r.rerender(panel(d, new Map<string, SimVisual>([[servo.id, { kind: "busServo", angle: (3000 * 360) / 4096, id: 1 }]])));
+    await waitFor(() => expect(Number(root.getAttribute("data-joints")!.split(",")[0])).toBeCloseTo(1.4604, 3));
+    expect(screen.getByRole("row", { name: /Shoulder pan/ })).toHaveTextContent("84°");
+
+    await userEvent.click(screen.getByRole("button", { name: SIM3D.en.reset }));
+    expect(worker.sent.at(-1)).toEqual({ type: "reset" });
+    r.unmount();
+    expect(worker.terminated).toBe(true);
+  });
+
+  it("a physics that fails offers a retry, which starts a fresh worker", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = true;
+    FakeWorker.made = [];
+    render(panel());
+    expect(await screen.findByText(SIM3D.en.failed)).toBeInTheDocument();
+    FakeWorker.fail = false;
+    await userEvent.click(screen.getByRole("button", { name: SIM3D.en.retry }));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")!.getAttribute("data-sim3d")).toBe("ready"));
+    expect(FakeWorker.made).toHaveLength(2);
+    expect(FakeWorker.made[0].terminated).toBe(true);
+  });
+
+  it("with no worker at all it fails plainly rather than staying blank", async () => {
+    vi.stubGlobal("Worker", undefined);
+    render(panel());
+    expect(await screen.findByText(SIM3D.en.failed)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: SIM3D.en.retry })).toBeInTheDocument();
+  });
+
+  it("speaks Chinese throughout", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    render(panel(rdkX5Vision("zh"), null, "zh"));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+    await act(async () => {});
+    const extra = [...PART_TEXT_NAMES, "Vizio"];
+    expect(strayEnglish(document.body.textContent ?? "", extra)).toEqual([]);
+    cleanup();
+    render(panel(obstacleCar("zh"), null, "zh"));
+    expect(strayEnglish(document.body.textContent ?? "", extra)).toEqual([]);
+  });
+});

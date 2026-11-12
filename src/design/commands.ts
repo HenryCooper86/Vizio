@@ -1,3 +1,4 @@
+import { isPartAccent, type PartAccent } from "../parts/accents";
 import { getPart } from "../parts/catalog";
 import { CUSTOM_PARTS_PER_DESIGN, isCustomPartId, sameSpec, type CustomPartSpec } from "../parts/custom";
 import { customPartSpec } from "../parts/customRegistry";
@@ -5,6 +6,7 @@ import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { Currency, PinDef } from "../parts/types";
 import type { ErrorCode } from "./errors";
+import { cleanNote } from "./note";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
 
@@ -101,6 +103,33 @@ export function renamePart(d: Design, partId: string, name: string): Design {
   const p = d.parts.find((x) => x.id === partId);
   if (!n || !p || p.name === n) return d;
   return touch(d, { parts: d.parts.map((x) => (x.id === partId ? { ...x, name: n } : x)) });
+}
+
+/** Sets or clears (blank) the maker's note on a part. */
+export function setPartNote(d: Design, partId: string, text: string): Design {
+  const note = cleanNote(text);
+  const p = d.parts.find((x) => x.id === partId);
+  if (!p || (p.note ?? "") === note) return d;
+  return touch(d, {
+    parts: d.parts.map((x) => {
+      if (x.id !== partId) return x;
+      const { note: _old, ...rest } = x;
+      return note ? { ...rest, note } : rest;
+    }),
+  });
+}
+
+/** Gives a part the maker's colour, or (null) its kind's colour back. */
+export function setPartColor(d: Design, partId: string, color: PartAccent | null): Design {
+  const p = d.parts.find((x) => x.id === partId);
+  if (!p || (p.color ?? null) === color || (color !== null && !isPartAccent(color))) return d;
+  return touch(d, {
+    parts: d.parts.map((x) => {
+      if (x.id !== partId) return x;
+      const { color: _old, ...rest } = x;
+      return color ? { ...rest, color } : rest;
+    }),
+  });
 }
 
 export function renameDesign(d: Design, name: string): Design {

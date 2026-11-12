@@ -15,6 +15,8 @@ export interface AssistantMessages {
   parts: string;
   noParts: string;
   setting(label: string, value: string): string;
+  /** The maker's own note on a part, in the parts list. */
+  note(text: string): string;
   on: string;
   off: string;
   wires: string;
@@ -56,6 +58,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     parts: "Parts",
     noParts: "(no parts yet)",
     setting: (label, value) => `${label}: ${value}`,
+    note: (text) => `maker's note: ${text}`,
     on: "on",
     off: "off",
     wires: "Wiring (pin table)",
@@ -95,6 +98,7 @@ export const ASSISTANT: Record<Lang, AssistantMessages> = {
     parts: "零件",
     noParts: "（还没有零件）",
     setting: (label, value) => `${label}：${value}`,
+    note: (text) => `创客的备注：${text}`,
     on: "开",
     off: "关",
     wires: "接线（引脚表）",

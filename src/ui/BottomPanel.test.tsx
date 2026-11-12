@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("the bottom panel", () => {
-  it("lists three tabs without a board and four with one", () => {
+  it("lists three tabs without a board and four with one (five with the 3D view)", () => {
     const r = render(panel());
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Pin table",
@@ -187,6 +187,48 @@ describe("the bottom panel", () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? "{}").tab).toBe("pins");
     rerender(withConsole());
     expect(selected()).toBe("Pin table");
+  });
+
+  it("lists the 3D tab after Console, keeps its view mounted while hidden, and reports when it shows", async () => {
+    const seen: boolean[] = [];
+    render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p>, onSim3dActive: (a) => seen.push(a) }));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Pin table", "Parts list", "Power", "Console", "3D"]);
+    expect(screen.getByText("arm view")).not.toBeVisible();
+    await userEvent.click(tab("3D"));
+    expect(screen.getByText("arm view")).toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "3D" })).toBeInTheDocument();
+    expect(screen.getByText("console body")).not.toBeVisible();
+    expect(seen.at(-1)).toBe(true);
+    await userEvent.click(tab("Console"));
+    expect(screen.getByText("arm view")).not.toBeVisible();
+    expect(seen.at(-1)).toBe(false);
+    await userEvent.click(tab("3D"));
+    await userEvent.click(screen.getByRole("button", { name: "Collapse panel" }));
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it("the 3D tab's Larger view makes the panel its tallest and back, pressed while it is", async () => {
+    localStorage.setItem(HEIGHT, "300");
+    render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p> }));
+    expect(screen.queryByRole("button", { name: "Larger view" })).toBeNull();
+    await userEvent.click(tab("3D"));
+    const larger = screen.getByRole("button", { name: "Larger view" });
+    const section = screen.getByRole("region", { name: /Pin table/ });
+    expect(larger).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(larger);
+    expect(section).toHaveStyle({ height: "800px" });
+    expect(larger).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(larger);
+    expect(section).toHaveStyle({ height: "300px" });
+  });
+
+  it("forgets a remembered 3D tab when the board goes", () => {
+    localStorage.setItem(KEY, JSON.stringify({ tab: "sim3d", collapsed: false }));
+    const { rerender } = render(withConsole({ hasSim3d: true }));
+    expect(selected()).toBe("3D");
+    rerender(panel({ hasConsole: false, hasSim3d: false }));
+    expect(selected()).toBe("Pin table");
+    expect(JSON.parse(localStorage.getItem(KEY) ?? "{}").tab).toBe("pins");
   });
 
   it("points aria-controls only at a panel that exists", () => {

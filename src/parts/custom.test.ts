@@ -30,7 +30,7 @@ describe("a spec", () => {
 
   const bad: [string, (s: CustomPartSpec) => unknown][] = [
     ["an extra key on the part", (s) => ({ ...s, sources: ["https://evil.example"] })],
-    ["an extra key on a pin", (s) => ({ ...s, pins: [{ ...s.pins[0], side: "top" }, ...s.pins.slice(1)] })],
+    ["an extra key on a pin", (s) => ({ ...s, pins: [{ ...s.pins[0], colour: "red" }, ...s.pins.slice(1)] })],
     ["a __proto__ key from JSON", (s) => JSON.parse(JSON.stringify(s).replace('"name":', '"__proto__":{"polluted":1},"name":'))],
     ["a constructor key", (s) => ({ ...s, constructor: { prototype: {} } })],
     ["a catalog id", (s) => ({ ...s, id: "arduino-uno-r3" })],

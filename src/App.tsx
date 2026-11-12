@@ -12,7 +12,10 @@ import { DEFAULT_DESIGN_NAME } from "./i18n/names";
 import { UI } from "./i18n/ui";
 import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
-import type { CustomPartSpec } from "./parts/custom";
+import { CUSTOM_LIBRARY_MAX, newCustomPartId, parseCustomPart, type CustomPartSpec } from "./parts/custom";
+import { PARTS_FILE_MAX_CHARS, PARTS_FILE_NAME, partsFileText, readPartsFile } from "./parts/partsFile";
+import { PART_CARD } from "./i18n/partCard";
+import { downloadBlob } from "./ui/ExportMenu";
 import { customPartSpec, libraryCustomParts, setLibraryCustomParts } from "./parts/customRegistry";
 import { CUSTOM_PARTS_KEY } from "./storage/customParts";
 import { defaultSettings } from "./parts/types";
@@ -48,6 +51,8 @@ import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, t
 // The assistant's code is its own chunk, fetched when the panel is first opened.
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 const ConsolePanel = lazy(() => import("./sim/ConsolePanel"));
+// The 3D tab: its chunk, and three.js, MuJoCo and the arm model behind it, load on its first open.
+const Sim3DPanel = lazy(() => import("./sim3d/Sim3DPanel"));
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -88,6 +93,12 @@ function dropPoint(d: Design, type: string, center: { x: number; y: number }) {
   }
   return start;
 }
+
+/** The two pins a new own part's form starts with (customPartForm's newDraft). */
+const BLANK_PINS = [
+  { id: "p1", label: "VCC", kind: "power-in", required: true },
+  { id: "p2", label: "GND", kind: "ground", required: true },
+];
 
 /** A notice, with an optional button for the one thing it offers (besides Dismiss). */
 type Notice = {
@@ -211,6 +222,8 @@ export default function App({
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantLoaded, setAssistantLoaded] = useState(false);
+  // A question a warning's row raised: the panel sends it (or holds it in its box until it is set up).
+  const [assistantAsk, setAssistantAsk] = useState<{ text: string; n: number } | null>(null);
   // The console lives in the bottom panel's Console tab: mounted on first open and kept while another
   // tab shows. It is "open" while that tab is selected and the panel expanded; its simulated devices'
   // visuals reach the diagram then.
@@ -218,6 +231,9 @@ export default function App({
   const [consoleRequest, setConsoleRequest] = useState(0);
   const [consoleLoaded, setConsoleLoaded] = useState(false);
   const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
+  // The 3D tab follows the console's visuals, so the console runs while either tab shows.
+  const [sim3dActive, setSim3dActive] = useState(false);
+  const [sim3dLoaded, setSim3dLoaded] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -465,7 +481,10 @@ export default function App({
     tour.view.kind === "running" ? tour.view.state.targets.flatMap((t) => (t.kind === "pin" ? [t.ref] : [])) : undefined;
 
   // The form for the maker's own parts: open on a new part (spec null) or on one to edit.
-  const [partForm, setPartForm] = useState<{ open: boolean; spec: CustomPartSpec | null }>({ open: false, spec: null });
+  const [partForm, setPartForm] = useState<{ open: boolean; spec: CustomPartSpec | null; template?: CustomPartSpec | null; templateOf?: string }>({
+    open: false,
+    spec: null,
+  });
   // Where focus goes back to when the form closes: the button that opened it, if it is still there.
   const partFormOpener = useRef<HTMLElement | null>(null);
   const partActions = useMemo<CustomPartActions | null>(
@@ -473,10 +492,51 @@ export default function App({
       d.readOnly
         ? null
         : {
-            make: () => {
+            make: (name) => {
               cancelPending();
               partFormOpener.current = document.activeElement as HTMLElement | null;
-              setPartForm({ open: true, spec: null });
+              const typed = name?.trim().slice(0, NAME_MAX).trim();
+              // A typed name fills the form's name; the rest is the blank form's two pins.
+              const template = typed ? parseCustomPart({ id: newCustomPartId(), name: typed, category: "Sensors", pins: BLANK_PINS }) : null;
+              setPartForm({ open: true, spec: null, template });
+            },
+            makeFrom: (template, of) => {
+              cancelPending();
+              partFormOpener.current = document.activeElement as HTMLElement | null;
+              setPartForm({ open: true, spec: null, template, templateOf: of });
+            },
+            exportParts: () => {
+              const parts = libraryCustomParts();
+              const t = PART_CARD[langRef.current].file;
+              if (!parts.length) return setNotice({ kind: "info", text: t.nothing });
+              downloadBlob(new Blob([partsFileText(parts)], { type: "application/json;charset=utf-8" }), PARTS_FILE_NAME);
+              setNotice({ kind: "info", text: t.exported(parts.length) });
+            },
+            importParts: (file) => {
+              const t = PART_CARD[langRef.current].file;
+              if (file.size > PARTS_FILE_MAX_CHARS * 4) return setNotice({ kind: "error", text: t.tooBig });
+              void file.text().then(
+                (text) => {
+                  const r = readPartsFile(text);
+                  if (!r.ok) return setNotice({ kind: "error", text: r.why === "too-big" ? t.tooBig : t.notParts });
+                  const store = storeRef.current;
+                  const have = new Set(store.listCustomParts().map((x) => x.id));
+                  let added = 0;
+                  let replaced = 0;
+                  let full = false;
+                  for (const spec of r.parts) {
+                    const res = store.saveCustomPart(spec);
+                    if (res.ok) have.has(spec.id) ? replaced++ : added++;
+                    else if (res.code === "part-library-full") full = true;
+                    else return setNotice({ kind: "error", text: res.message, code: res.code, params: res.params });
+                  }
+                  setLibraryCustomParts(store.listCustomParts());
+                  if (full && !added && !replaced) return setNotice({ kind: "error", text: t.full(CUSTOM_LIBRARY_MAX) });
+                  const skipped = r.skipped + (r.parts.length - added - replaced);
+                  setNotice({ kind: full ? "error" : "info", text: `${t.imported(added, replaced, skipped)}${full ? ` ${t.full(CUSTOM_LIBRARY_MAX)}` : ""}` });
+                },
+                () => setNotice({ kind: "error", text: t.notParts }),
+              );
             },
             edit: (id) => {
               const spec = customPartSpec(id);
@@ -716,6 +776,11 @@ export default function App({
               cables={d.design.cables}
               onHighlight={setHighlight}
               onSelect={d.select}
+              onAsk={(w) => {
+                setAssistantLoaded(true);
+                setAssistantOpen(true);
+                setAssistantAsk((x) => ({ text: UI[langRef.current].warnings.askPrompt(w.what), n: (x?.n ?? 0) + 1 }));
+              }}
             />
           </section>
           <BottomPanel
@@ -734,6 +799,21 @@ export default function App({
               setConsoleOpen(active);
               if (active) setConsoleLoaded(true);
             }}
+            hasSim3d={hasBoard}
+            onSim3dActive={(active) => {
+              setSim3dActive(active);
+              if (active) {
+                setSim3dLoaded(true);
+                setConsoleLoaded(true);
+              }
+            }}
+            sim3d={
+              sim3dLoaded && (
+                <Suspense fallback={null}>
+                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} />
+                </Suspense>
+              )
+            }
             console={
               consoleLoaded && (
                 <Suspense fallback={null}>
@@ -742,6 +822,7 @@ export default function App({
                     warnings={warnings}
                     lang={lang}
                     open={consoleOpen}
+                    live={consoleOpen || sim3dActive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
                   />
@@ -757,6 +838,12 @@ export default function App({
             design={d.design}
             lang={lang}
             open={assistantOpen}
+            readOnly={d.readOnly}
+            ask={assistantAsk}
+            onApply={(next) => {
+              cancelPending();
+              d.apply(next);
+            }}
             onClose={() => {
               setAssistantOpen(false);
               focusAssistantButton();
@@ -788,6 +875,8 @@ export default function App({
       <CustomPartDialog
         open={partForm.open}
         spec={partForm.spec}
+        template={partForm.template}
+        templateOf={partForm.templateOf}
         inLibrary={!!partForm.spec && libraryCustomParts().some((x) => x.id === partForm.spec!.id)}
         usedInDesign={!!partForm.spec && d.design.parts.some((p) => p.type === partForm.spec!.id)}
         onSave={saveOwnPart}

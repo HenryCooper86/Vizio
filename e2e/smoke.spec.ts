@@ -553,8 +553,8 @@ test("the assistant panel sits below the top bar, and keeps its chat when closed
 
 // ---- theme ----
 
-const DARK_CANVAS = "rgb(18, 23, 28)"; // #12171c
-const LIGHT_CANVAS = "rgb(232, 235, 238)"; // #e8ebee
+const DARK_CANVAS = "rgb(10, 14, 34)"; // #12171c
+const LIGHT_CANVAS = "rgb(238, 241, 248)"; // #e8ebee
 const canvasBg = (page: Page) => page.locator(".diagram").evaluate((e) => getComputedStyle(e).backgroundColor);
 const htmlTheme = (page: Page) => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 
@@ -713,7 +713,7 @@ test("the bottom panel is tabs: switch, collapse, and remember both after a relo
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   const tabs = page.getByRole("tablist", { name: "Bottom panel" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["Pin table", "Parts list", "Power", "Console", "3D"]);
   await expect(page.getByRole("tabpanel", { name: "Pin table" })).toBeVisible();
   await tabs.getByRole("tab", { name: "Power" }).click();
   await expect(page.getByRole("tabpanel", { name: "Power" })).toBeVisible();
@@ -886,4 +886,47 @@ test("your own part: made in the form, wired to the example's board, and carried
   const card = shared.locator(".selection-card");
   await expect(card).toContainText("Your own part: its figures were entered by hand, not taken from a datasheet.");
   await expect(card.getByRole("button", { name: "Edit part" })).toHaveCount(0);
+});
+
+// The 3D tab (rulings R156): MuJoCo in a worker follows the console's simulated
+// STS3215. The physics state is on the view's root, so this holds whether or
+// not the headless browser has WebGL.
+test("3D: the Vision robot head's servo turns the arm in MuJoCo; nothing of it loads before the tab opens", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Vision robot head example" }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Vision robot head");
+  const heavy = () => requests.filter((u) => /mujoco|ArmView|Sim3DPanel|\.stl$/i.test(u));
+  expect(heavy()).toEqual([]);
+
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  await expect(view).toContainText("No servo in this design has IDs 2, 3, 4, 5 and 6");
+  await expect(view).toContainText("vizio.bus_servo(1).move(3000)");
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  expect(heavy().some((u) => /mujoco[^/]*\.wasm$/.test(u))).toBe(true);
+  const pan = async () => Number((await arm.getAttribute("data-joints"))?.split(",")[0] ?? NaN);
+  await expect.poll(pan).toBeCloseTo(0, 1);
+
+  // Move servo ID 1 from the console; the physics keeps running behind the Console tab.
+  await page.getByRole("tab", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  const input = panel.getByLabel("Console input");
+  await input.fill("vizio.bus_servo(1).move(3000)");
+  await input.press("Enter");
+  await page.getByRole("tab", { name: "3D" }).click();
+  // 3000 steps is (3000 − 2048) × 2π / 4096 = 1.46 rad of shoulder pan.
+  await expect.poll(pan, { timeout: 15_000 }).toBeGreaterThan(1.3);
+  await expect(view.getByRole("row", { name: /Shoulder pan/ })).toContainText(/8\d°/);
+  // The drawing where this browser has WebGL; the readout either way.
+  if ((await arm.getAttribute("data-webgl")) === "yes") await expect(view.locator("canvas")).toBeVisible();
+  else await expect(view).toContainText("This browser can't draw 3D here.");
+  // Reset starts the physics over; the arm goes back to where the servo holds it.
+  await view.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect.poll(pan, { timeout: 15_000 }).toBeGreaterThan(1.3);
 });

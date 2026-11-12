@@ -18,9 +18,11 @@ type Props = {
   cables: readonly Cable[]; // to tell a warning's cable ids from its wire ids
   onHighlight(h: { parts: string[]; wires: string[] } | null): void;
   onSelect(s: Selection): void;
+  /** Opens the assistant on one warning; left out, the rows offer no such button. */
+  onAsk?(w: Warning): void;
 };
 
-export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props) {
+export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk }: Props) {
   const ui = useUi();
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -97,6 +99,11 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect }: Props
                   >
                     {ui.warnings.learnMore}
                   </a>
+                  {onAsk && (
+                    <button type="button" className="warn-more warn-ask" data-ask-assistant="" onClick={() => onAsk(w)}>
+                      {ui.warnings.ask}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

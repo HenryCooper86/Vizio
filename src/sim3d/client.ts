@@ -1,0 +1,74 @@
+// The view's handle on the physics worker (./worker.ts). Creating the worker
+// is what first fetches MuJoCo's wasm and the model: nothing of either loads
+// before the 3D view asks for it.
+
+import type { FromPhysics, SceneShape, ToPhysics } from "./protocol";
+
+export type PhysicsHooks = {
+  onReady(scene: SceneShape): void;
+  onFrame(frame: Extract<FromPhysics, { type: "frame" }>): void;
+  onFailed(message: string): void;
+};
+
+export interface PhysicsHandle {
+  setTargets(ctrl: number[]): void;
+  setRunning(on: boolean): void;
+  reset(): void;
+  dispose(): void;
+}
+
+/** How long loading may take before the view gives up and offers a retry. */
+export const LOAD_TIMEOUT_MS = 60_000;
+
+/** Whether this browser can run the physics: a module worker and WebAssembly. */
+export function physicsSupported(): boolean {
+  return typeof Worker === "function" && typeof WebAssembly === "object";
+}
+
+export function startPhysics(hooks: PhysicsHooks, make: () => Worker = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })): PhysicsHandle {
+  let worker: Worker | null = null;
+  let done = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const send = (m: ToPhysics) => worker?.postMessage(m);
+  const fail = (message: string) => {
+    if (done) return;
+    done = true;
+    clearTimeout(timer);
+    worker?.terminate();
+    worker = null;
+    hooks.onFailed(message);
+  };
+  try {
+    if (!physicsSupported()) throw new Error("no module worker or WebAssembly in this browser");
+    worker = make();
+  } catch (e) {
+    queueMicrotask(() => fail(e instanceof Error ? e.message : String(e)));
+    return { setTargets() {}, setRunning() {}, reset() {}, dispose() { done = true; } };
+  }
+  worker.onmessage = (e: MessageEvent<FromPhysics>) => {
+    const m = e.data;
+    if (done) return;
+    if (m.type === "ready") {
+      clearTimeout(timer);
+      hooks.onReady(m.scene);
+    } else if (m.type === "frame") hooks.onFrame(m);
+    else fail(m.message);
+  };
+  worker.onerror = (e) => {
+    e.preventDefault?.();
+    fail(e.message || "the physics worker stopped");
+  };
+  timer = setTimeout(() => fail("loading took too long"), LOAD_TIMEOUT_MS);
+  send({ type: "start" });
+  return {
+    setTargets: (ctrl) => send({ type: "targets", ctrl }),
+    setRunning: (on) => send({ type: "run", on }),
+    reset: () => send({ type: "reset" }),
+    dispose() {
+      done = true;
+      clearTimeout(timer);
+      worker?.terminate();
+      worker = null;
+    },
+  };
+}

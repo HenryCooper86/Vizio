@@ -112,7 +112,7 @@ export function PartBox(props: Props) {
   const hasRight = pins.some((p) => p.side === "right");
   const sideMax = sideLabelMax(width, hasLeft && hasRight);
 
-  const look = partLook(part.type, C);
+  const look = partLook(part.type, C, part.color);
   // A ready part's icon moves by its kind (R120): screen only, like the glow.
   const motion = glow ? iconMotion(part.type) : null;
   const tileSize = isBoard ? TILE.boardSize : TILE.size;

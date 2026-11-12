@@ -7,7 +7,7 @@ import { obstacleCar as obstacleCarDesign } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
 import { getPart } from "../parts/catalog";
 import { partBox } from "./layout";
-import { KIND_LOOK } from "./partLook";
+import { STUDIO } from "./palette";
 import { readOnlyReason } from "./readOnlyReason";
 import { LangProvider } from "../i18n/LangProvider";
 import { encodeShare } from "../share/share";
@@ -33,8 +33,8 @@ describe("library", () => {
     expect(tile).toHaveAttribute("title", getPart("l298n")!.description);
     const icon = tile.querySelector("svg[data-part-icon]")!;
     expect(icon).toHaveAttribute("aria-hidden", "true");
-    expect(icon).toHaveAttribute("stroke", KIND_LOOK.Drivers.color);
-    expect(tile.style.getPropertyValue("--tint")).toBe(KIND_LOOK.Drivers.tint);
+    expect(icon).toHaveAttribute("stroke", STUDIO.kind.Drivers.color);
+    expect(tile.style.getPropertyValue("--tint")).toBe(STUDIO.kind.Drivers.tint);
   });
 
   it('search filters ("servo" shows the servos, the bus servo adapter and the servo driver only)', async () => {
@@ -42,7 +42,7 @@ describe("library", () => {
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
     // "Make your own part" stays at the end, whatever the search finds.
-    const names = within(lib).getAllByRole("button", { name: /^(?!Close parts|Make your own part)/ }).map((b) => b.textContent ?? "");
+    const names = within(lib).getAllByRole("button", { name: /^(?!Close parts|Make your own part|Import parts)/ }).map((b) => b.textContent ?? "");
     expect(names).toHaveLength(5);
     for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
       expect(names.some((n) => n.includes(name)), name).toBe(true);
