@@ -2,6 +2,7 @@
 // is what first fetches MuJoCo's wasm and the model: nothing of either loads
 // before the 3D view asks for it.
 
+import { DEFAULT_ROBOT, type RobotId } from "./arm";
 import type { FromPhysics, SceneShape, ToPhysics } from "./protocol";
 
 export type PhysicsHooks = {
@@ -25,7 +26,11 @@ export function physicsSupported(): boolean {
   return typeof Worker === "function" && typeof WebAssembly === "object";
 }
 
-export function startPhysics(hooks: PhysicsHooks, make: () => Worker = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" })): PhysicsHandle {
+export function startPhysics(
+  hooks: PhysicsHooks,
+  make: () => Worker = () => new Worker(new URL("./worker.ts", import.meta.url), { type: "module" }),
+  robot: RobotId = DEFAULT_ROBOT,
+): PhysicsHandle {
   let worker: Worker | null = null;
   let done = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,7 +64,7 @@ export function startPhysics(hooks: PhysicsHooks, make: () => Worker = () => new
     fail(e.message || "the physics worker stopped");
   };
   timer = setTimeout(() => fail("loading took too long"), LOAD_TIMEOUT_MS);
-  send({ type: "start" });
+  send({ type: "start", robot });
   return {
     setTargets: (ctrl) => send({ type: "targets", ctrl }),
     setRunning: (on) => send({ type: "run", on }),

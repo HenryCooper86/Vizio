@@ -3,10 +3,11 @@
 // state from a stand-in worker (the data attributes the browser test reads),
 // its failure and retry, and the drawing's fallback.
 
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { obstacleCar } from "../examples/obstacleCar";
+import { esp32BusArm } from "../examples/esp32BusArm";
 import { rdkX5Vision } from "../examples/rdkX5Vision";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { SIM3D } from "../i18n/sim3d";
@@ -114,6 +115,47 @@ describe("the 3D tab", () => {
     expect(screen.getByRole("button", { name: SIM3D.en.retry })).toBeInTheDocument();
   });
 
+  it("picks the Comau: the old worker ends, a new one loads its model, the readout names axes, and the choice is remembered", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    localStorage.clear();
+    const first = render(panel(esp32BusArm()));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+    expect(FakeWorker.made[0].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
+    expect(screen.getByRole("row", { name: /Shoulder pan/ })).toBeInTheDocument();
+    expect(document.querySelector("[data-comau-note]")).toBeNull();
+
+    fireEvent.change(screen.getByLabelText("Robot"), { target: { value: "comau-n220" } });
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(2));
+    expect(FakeWorker.made[0].terminated).toBe(true);
+    expect(FakeWorker.made[1].sent[0]).toEqual({ type: "start", robot: "comau-n220" });
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+    expect(document.querySelector("[data-sim3d]")).toHaveAttribute("data-robot", "comau-n220");
+    for (let n = 1; n <= 6; n++) expect(screen.getByRole("row", { name: new RegExp(`Axis ${n}`) })).toBeInTheDocument();
+    expect(screen.queryByRole("row", { name: /Shoulder pan/ })).toBeNull();
+    expect(screen.getByText(SIM3D.en.comauNote)).toBeInTheDocument();
+    expect(screen.getByText(SIM3D.en.comauCredit)).toBeInTheDocument();
+    expect(SIM3D.en.comauCredit).toMatch(/Comau.*CC BY 4\.0.*simplified/);
+    // With every servo at its middle, every axis is told to go to its zero.
+    const targets = FakeWorker.made[1].sent.filter((m) => m.type === "targets").at(-1);
+    expect(targets).toEqual({ type: "targets", ctrl: [0, 0, 0, 0, 0, 0] });
+
+    // The choice is this device's, and the next visit starts with it.
+    expect(localStorage.getItem("vizio-maker-v1:sim3d-robot")).toBe("comau-n220");
+    first.unmount();
+    render(panel(esp32BusArm()));
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(3));
+    expect(FakeWorker.made[2].sent[0]).toEqual({ type: "start", robot: "comau-n220" });
+    localStorage.setItem("vizio-maker-v1:sim3d-robot", "constructor");
+    cleanup();
+    render(panel(esp32BusArm()));
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(4));
+    expect(FakeWorker.made[3].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
+    localStorage.clear();
+  });
+
   it("speaks Chinese throughout", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});
@@ -122,9 +164,21 @@ describe("the 3D tab", () => {
     await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
     await act(async () => {});
     const extra = [...PART_TEXT_NAMES, "Vizio"];
-    expect(strayEnglish(document.body.textContent ?? "", extra)).toEqual([]);
+    // Every text node a space apart: the robot picker's two options are two names, not one word.
+    const words = () => {
+      const out: string[] = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) out.push(walk.currentNode.textContent ?? "");
+      return out.join(" ");
+    };
+    expect(strayEnglish(words(), extra)).toEqual([]);
+    // The Comau's note and credit too.
+    fireEvent.change(document.querySelector("[data-sim3d-robot]")!, { target: { value: "comau-n220" } });
+    await waitFor(() => expect(document.querySelector("[data-comau-note]")).not.toBeNull());
+    expect(strayEnglish(words(), extra)).toEqual([]);
     cleanup();
+    localStorage.clear();
     render(panel(obstacleCar("zh"), null, "zh"));
-    expect(strayEnglish(document.body.textContent ?? "", extra)).toEqual([]);
+    expect(strayEnglish(words(), extra)).toEqual([]);
   });
 });

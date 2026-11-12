@@ -1,0 +1,13 @@
+<!--
+  Vizio's scene for the Comau N-220-27 (comau_n220.xml, made from Comau's
+  SimReady USD package, CC BY 4.0, see LICENSE): the arm on a floor. Written
+  for Vizio; the floor is not part of Comau's package.
+-->
+<mujoco model="vizio comau n-220-27 scene">
+  <include file="comau_n220.xml"/>
+
+  <worldbody>
+    <light pos="0 0 6" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujoco>

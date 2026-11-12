@@ -30,10 +30,12 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { GeomShape, SceneShape } from "./protocol";
 
-/** Where the camera starts: in front of the arm and to its right, looking at its middle. */
-const HOME = new Vector3(0.62, 0.42, 0.5);
-const HOME_TARGET = new Vector3(0, 0.12, 0.1);
-const FLOOR_SIZE = 1.2;
+/** Where the camera starts and how big the floor's grid is: each robot has its own, since one is 0.3 m tall and one 2.5 m. */
+export type ViewSetup = { home: [number, number, number]; target: [number, number, number]; floor: number; far: number };
+/** The SO-ARM100's: in front of the arm and to its right, looking at its middle. */
+export const SMALL_VIEW: ViewSetup = { home: [0.62, 0.42, 0.5], target: [0, 0.12, 0.1], floor: 1.2, far: 20 };
+/** The Comau's: far enough back to see a 2.5 m arm that reaches 1.85 m forward, looking at its shoulder. */
+export const LARGE_VIEW: ViewSetup = { home: [4.4, 2.7, 4.4], target: [0.6, 1.15, 0], floor: 8, far: 120 };
 
 /** Whether this browser gives a WebGL context, asked without three.js (which logs an error when it can't). */
 export function webglAvailable(): boolean {
@@ -60,7 +62,7 @@ export class Stage {
   private frame = 0;
   private running = false;
 
-  constructor(private holder: HTMLElement) {
+  constructor(private holder: HTMLElement, private view: ViewSetup = SMALL_VIEW) {
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     holder.appendChild(this.renderer.domElement);
@@ -69,8 +71,9 @@ export class Stage {
     // Nothing turns on its own: no auto-rotate, and no inertia after a drag.
     this.controls.autoRotate = false;
     this.controls.enableDamping = false;
-    this.controls.minDistance = 0.15;
-    this.controls.maxDistance = 3;
+    // In proportion to the robot: 0.15 m to 3 m for the small arm's 1.2 m floor.
+    this.controls.minDistance = this.view.floor / 8;
+    this.controls.maxDistance = this.view.floor * 2.5;
     this.root.rotation.x = -Math.PI / 2;
     this.scene.add(this.root);
     this.scene.add(new HemisphereLight(0xffffff, 0x8899aa, 1.6));
@@ -105,7 +108,7 @@ export class Stage {
       this.grid.geometry.dispose();
       (this.grid.material as Material).dispose();
     }
-    this.grid = new GridHelper(FLOOR_SIZE, 24, new Color(color), new Color(color));
+    this.grid = new GridHelper(this.view.floor, 24, new Color(color), new Color(color));
     // GridHelper lies in three's xz plane; the root is MuJoCo's frame (z up), so stand it in xy.
     this.grid.rotation.x = Math.PI / 2;
     this.grid.position.z = 0.0005;
@@ -164,8 +167,8 @@ export class Stage {
         turn = true;
         break;
       case "plane": {
-        // A size of 0 is an infinite plane in MuJoCo; drawn as a floor of FLOOR_SIZE, in the theme's colour.
-        geometry = new PlaneGeometry(s0 > 0 ? 2 * s0 : FLOOR_SIZE, s1 > 0 ? 2 * s1 : FLOOR_SIZE);
+        // A size of 0 is an infinite plane in MuJoCo; drawn as a floor the size of the view's grid, in the theme's colour.
+        geometry = new PlaneGeometry(s0 > 0 ? 2 * s0 : this.view.floor, s1 > 0 ? 2 * s1 : this.view.floor);
         material.roughness = 1;
         this.floors.push(material);
         break;
@@ -187,8 +190,10 @@ export class Stage {
   }
 
   resetView() {
-    this.camera.position.copy(HOME);
-    this.controls.target.copy(HOME_TARGET);
+    this.camera.position.set(...this.view.home);
+    this.controls.target.set(...this.view.target);
+    this.camera.far = this.view.far;
+    this.camera.updateProjectionMatrix();
     this.controls.update();
   }
 

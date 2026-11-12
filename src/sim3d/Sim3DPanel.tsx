@@ -5,17 +5,28 @@
 // needs. three.js, MuJoCo and the model load only with ArmView, so a design
 // without an arm fetches none of them.
 
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useId, useMemo, useState } from "react";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
 import { SIM3D } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
-import { armIn, jointTargets } from "./arm";
+import { DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
 import "./sim3d.css";
 
 const ArmView = lazy(() => import("./ArmView"));
+
+/** Which robot the maker last chose to watch; a convenience kept on this device, never part of a design. */
+export const ROBOT_KEY = "vizio-maker-v1:sim3d-robot";
+function storedRobot(): RobotId {
+  try {
+    const v = localStorage.getItem(ROBOT_KEY);
+    return isRobotId(v) ? v : DEFAULT_ROBOT;
+  } catch {
+    return DEFAULT_ROBOT;
+  }
+}
 
 type Props = {
   design: Design;
@@ -31,7 +42,18 @@ type Props = {
 export default function Sim3DPanel({ design, visuals, lang, active, live }: Props) {
   const m = SIM3D[lang];
   const arm = useMemo(() => armIn(design), [design]);
-  const targets = useMemo(() => jointTargets(design, visuals), [design, visuals]);
+  const [robot, setRobot] = useState<RobotId>(storedRobot);
+  const pickId = useId();
+  const pick = (id: RobotId) => {
+    setRobot(id);
+    try {
+      localStorage.setItem(ROBOT_KEY, id);
+    } catch {
+      /* storage is off: the choice lasts for this visit */
+    }
+  };
+  const comau = robot === "comau-n220";
+  const targets = useMemo(() => jointTargets(design, visuals, ROBOTS[robot]), [design, visuals, robot]);
   const help = useMemo(() => moveHelp(design), [design]);
 
   const howToMove = help.length > 0 && (
@@ -58,12 +80,23 @@ export default function Sim3DPanel({ design, visuals, lang, active, live }: Prop
         </div>
       ) : (
         <Suspense fallback={<p className="sim3d-status" role="status">{m.loading}</p>}>
-          <ArmView targets={targets} live={live} active={active} lang={lang}>
+          <ArmView robot={robot} targets={targets} live={live} active={active} lang={lang}>
+            <div className="sim3d-pick">
+              <label htmlFor={pickId}>{m.robot}</label>
+              <select id={pickId} data-sim3d-robot="" value={robot} onChange={(e) => isRobotId(e.target.value) && pick(e.target.value)}>
+                {ROBOT_IDS.map((id) => (
+                  <option key={id} value={id}>
+                    {m.robots[id]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {comau && <p className="sim3d-note" data-comau-note="">{m.comauNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{m.missing(arm.missing)}</p>}
             {arm.shared.length > 0 && <p className="sim3d-note">{m.shared(arm.shared)}</p>}
             {howToMove}
             <p className="sim3d-fine">{m.note}</p>
-            <p className="sim3d-fine">{m.credit}</p>
+            <p className="sim3d-fine">{comau ? m.comauCredit : m.credit}</p>
           </ArmView>
         </Suspense>
       )}

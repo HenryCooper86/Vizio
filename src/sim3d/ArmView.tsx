@@ -8,13 +8,15 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { SIM3D } from "../i18n/sim3d";
 import type { Lang } from "../i18n/lang";
 import { useTheme } from "../ui/ThemeProvider";
-import { ARM_JOINTS, toDegrees } from "./arm";
+import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { startPhysics, type PhysicsHandle } from "./client";
 import type { SceneShape } from "./protocol";
-import { Stage, webglAvailable, type Colors } from "./stage";
+import { LARGE_VIEW, SMALL_VIEW, Stage, webglAvailable, type Colors } from "./stage";
 
 type Props = {
-  /** Actuator targets, radians, in ARM_JOINTS order. */
+  /** Which robot to load and draw. Changing it starts the physics over with that robot's model. */
+  robot: RobotId;
+  /** Actuator targets, radians, in the robot's joint order. */
   targets: number[];
   /** Step the physics (the console is running). */
   live: boolean;
@@ -31,7 +33,7 @@ const STEP = Math.PI / 18; // 10° a key press
 
 const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
-export default function ArmView({ targets, live, active, lang, children }: Props) {
+export default function ArmView({ robot, targets, live, active, lang, children }: Props) {
   const m = SIM3D[lang];
   const { theme } = useTheme();
   const root = useRef<HTMLDivElement>(null);
@@ -51,12 +53,11 @@ export default function ArmView({ targets, live, active, lang, children }: Props
     if (!webgl || !holder.current) return;
     let s: Stage;
     try {
-      s = new Stage(holder.current);
+      s = new Stage(holder.current, robot === "comau-n220" ? LARGE_VIEW : SMALL_VIEW);
     } catch {
       return;
     }
     stage.current = s;
-    if (shape.current) s.build(shape.current);
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => s.resize()) : null;
     ro?.observe(holder.current);
     return () => {
@@ -64,7 +65,8 @@ export default function ArmView({ targets, live, active, lang, children }: Props
       s.dispose();
       stage.current = null;
     };
-  }, [webgl]);
+    // A new stage for a new robot: the physics effect below builds the scene into it when the worker is ready.
+  }, [webgl, robot]);
 
   // The theme's colours, read from the page's own tokens.
   useEffect(() => {
@@ -76,15 +78,18 @@ export default function ArmView({ targets, live, active, lang, children }: Props
       grid: token(el, "--line", "#d3d9de"),
     };
     stage.current.setColors(colors);
-  }, [theme, webgl]);
+  }, [theme, webgl, robot]);
 
   useEffect(() => {
     stage.current?.setRunning(active && phase === "ready");
   }, [active, phase]);
 
-  // The physics worker: started on mount and on Retry, ended on unmount.
+  // The physics worker: started on mount, on Retry and for another robot; ended on unmount.
   useEffect(() => {
     setPhase("loading");
+    setAngles(null);
+    shape.current = null;
+    root.current?.removeAttribute("data-joints");
     let lastReadout = 0;
     const h = startPhysics({
       onReady(scene) {
@@ -104,7 +109,7 @@ export default function ArmView({ targets, live, active, lang, children }: Props
       onFailed() {
         setPhase("failed");
       },
-    });
+    }, undefined, robot);
     physics.current = h;
     h.setTargets(latest.current.targets);
     h.setRunning(latest.current.live);
@@ -112,7 +117,7 @@ export default function ArmView({ targets, live, active, lang, children }: Props
       h.dispose();
       physics.current = null;
     };
-  }, [attempt]);
+  }, [attempt, robot]);
 
   useEffect(() => {
     physics.current?.setTargets(targets);
@@ -135,7 +140,7 @@ export default function ArmView({ targets, live, active, lang, children }: Props
   };
 
   return (
-    <div className="sim3d-arm" ref={root} data-sim3d={phase} data-webgl={webgl ? "yes" : "no"}>
+    <div className="sim3d-arm" ref={root} data-sim3d={phase} data-robot={robot} data-webgl={webgl ? "yes" : "no"}>
       <div className="sim3d-stage">
         {webgl ? (
           <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.view} tabIndex={0} onKeyDown={onKey} />
@@ -143,7 +148,7 @@ export default function ArmView({ targets, live, active, lang, children }: Props
           <p className="sim3d-message">{m.noWebgl}</p>
         )}
         <div className="sim3d-tools">
-          <button type="button" className="icon-btn" title={m.resetTitle} disabled={phase !== "ready"} onClick={() => physics.current?.reset()}>
+          <button type="button" className="icon-btn" title={robot === "comau-n220" ? m.resetTitleComau : m.resetTitle} disabled={phase !== "ready"} onClick={() => physics.current?.reset()}>
             {m.reset}
           </button>
           {webgl && (
@@ -165,10 +170,10 @@ export default function ArmView({ targets, live, active, lang, children }: Props
       <div className="sim3d-side">
         <table className="sim3d-readout" aria-label={m.readout}>
           <tbody>
-            {ARM_JOINTS.map((j, i) => (
+            {ROBOTS[robot].joints.map((j, i) => (
               <tr key={j.id}>
                 <th scope="row">
-                  <span className="sim3d-id">{j.id}</span> {m.joints[i]}
+                  <span className="sim3d-id">{j.id}</span> {robot === "comau-n220" ? m.axis(j.id) : m.joints[i]}
                 </th>
                 <td>{angles ? m.degrees(toDegrees(angles[i])) : "–"}</td>
               </tr>

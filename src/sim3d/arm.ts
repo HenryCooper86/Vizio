@@ -63,19 +63,55 @@ export const ARM_JOINTS: readonly ArmJoint[] = [
 ];
 export const JOINT_IDS: readonly JointId[] = ARM_JOINTS.map((j) => j.id);
 
+/**
+ * A robot the view can draw: its model, its six joints by bus ID, and which
+ * joint angle a servo's middle (2048) stands for. The SO-ARM100 is the arm
+ * the servos are really part of. The Comau N-220-27 (rulings R158) is a
+ * second body for the same six positions: an industrial arm no hobby servo
+ * drives, shown so the same code can be watched on a six-axis robot. Its
+ * joints are joint_1 to joint_6 of Comau's own model, bus ID n driving axis
+ * n, and a servo's middle is the axis's zero: the pose Comau's package is
+ * drawn in, with each axis's limits (the model's) on either side of it.
+ */
+export type RobotId = "so-arm100" | "comau-n220";
+export type Robot = {
+  id: RobotId;
+  joints: readonly ArmJoint[];
+  /** The joint angle at the servo's middle: the middle of the joint's range, or the model's zero. */
+  middle: "range" | "zero";
+};
+
+/** The MJCF's own limits (model-comau/comau_n220.xml, read from Comau's USD); arm.test.ts holds these to the file. */
+export const COMAU_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "joint_1", range: [-3.1415, 3.1415] },
+  { id: 2, name: "joint_2", range: [-1.3439, 1.3264] },
+  { id: 3, name: "joint_3", range: [-2.9147, 1.2915] },
+  { id: 4, name: "joint_4", range: [-3.4906, 3.4906] },
+  { id: 5, name: "joint_5", range: [-2.1816, 2.1816] },
+  { id: 6, name: "joint_6", range: [-3.4906, 3.4906] },
+];
+
+export const ROBOTS: Readonly<Record<RobotId, Robot>> = {
+  "so-arm100": { id: "so-arm100", joints: ARM_JOINTS, middle: "range" },
+  "comau-n220": { id: "comau-n220", joints: COMAU_JOINTS, middle: "zero" },
+};
+export const ROBOT_IDS = Object.keys(ROBOTS) as RobotId[];
+export const DEFAULT_ROBOT: RobotId = "so-arm100";
+export const isRobotId = (v: unknown): v is RobotId => typeof v === "string" && Object.prototype.hasOwnProperty.call(ROBOTS, v);
+
 const isJointId = (n: number): n is JointId => Number.isInteger(n) && n >= 1 && n <= 6;
 
 /** The joint angle the servo's middle (2048) stands for: the middle of the MJCF range. */
 export const jointMiddle = (j: ArmJoint): number => (j.range[0] + j.range[1]) / 2;
 
 /** A servo position in steps (0..4095) as the joint's angle in radians, clamped to its range. */
-export function stepsToJoint(steps: number, j: ArmJoint): number {
-  const rad = jointMiddle(j) + ((steps - MID_STEPS) * 2 * Math.PI) / STEPS;
+export function stepsToJoint(steps: number, j: ArmJoint, middle: Robot["middle"] = "range"): number {
+  const rad = (middle === "zero" ? 0 : jointMiddle(j)) + ((steps - MID_STEPS) * 2 * Math.PI) / STEPS;
   return Math.min(j.range[1], Math.max(j.range[0], rad));
 }
 
 /** The console's horn angle (degrees, 0–360: steps × 360 / 4096) as the joint's angle in radians. */
-export const degreesToJoint = (deg: number, j: ArmJoint): number => stepsToJoint((deg * STEPS) / 360, j);
+export const degreesToJoint = (deg: number, j: ArmJoint, middle: Robot["middle"] = "range"): number => stepsToJoint((deg * STEPS) / 360, j, middle);
 
 export type Arm =
   /** No STS3215 with a bus ID from 1 to 6: nothing to show. */
@@ -117,14 +153,14 @@ export function armIn(design: Design): Arm {
 }
 
 /**
- * The six actuator targets, radians, in ARM_JOINTS order. A joint follows the
+ * The six actuator targets, radians, in the robot's joint order (bus IDs 1 to 6). A joint follows the
  * horn of the design's STS3215 whose live bus ID (the visual's, which code can
  * change) is the joint's; the first such servo in the design's order wins. A
  * joint with no servo, or whose servo isn't simulated (no visual: not ready,
  * no console running), holds the servo's middle, where every simulated
  * STS3215 starts.
  */
-export function jointTargets(design: Design, visuals: ReadonlyMap<string, SimVisual> | null): number[] {
+export function jointTargets(design: Design, visuals: ReadonlyMap<string, SimVisual> | null, robot: Robot = ROBOTS[DEFAULT_ROBOT]): number[] {
   const horn = new Map<number, number>();
   if (visuals)
     for (const p of design.parts) {
@@ -133,9 +169,9 @@ export function jointTargets(design: Design, visuals: ReadonlyMap<string, SimVis
       if (v?.kind !== "busServo" || horn.has(v.id)) continue;
       horn.set(v.id, v.angle);
     }
-  return ARM_JOINTS.map((j) => {
+  return robot.joints.map((j) => {
     const deg = horn.get(j.id);
-    return deg === undefined ? stepsToJoint(MID_STEPS, j) : degreesToJoint(deg, j);
+    return deg === undefined ? stepsToJoint(MID_STEPS, j, robot.middle) : degreesToJoint(deg, j, robot.middle);
   });
 }
 

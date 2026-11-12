@@ -49,3 +49,8 @@
   .sim3d-stage { min-height: 180px; }
   .sim3d-side { width: auto; max-height: 40%; }
 }
+
+/* The robot picker, above the notes beside the drawing. */
+.sim3d-pick { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; }
+.sim3d-pick label { font-weight: 500; font-size: 0.86rem; }
+.sim3d-pick select { flex: 1; min-width: 0; }

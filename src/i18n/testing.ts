@@ -77,6 +77,8 @@ export const PART_TEXT_NAMES = [
   "MPU-6050", "Bosch", "BME280", "Vin", "NXP", "PCA9685", "PWM/servo", "DRV8833", "N20", "SLP", "VL53L0X", "HC-SR501", "DHT22", "AM2302", "NEO-6M", "u-blox", "GPS", "KY-023", "KY-040", "TxD", "RxD", "VRx", "VRy", "SHDN", "GPIO", "WS2812B", "NeoPixel", "RGB", "DIN", "KY-006", "LEDs", "LED", "tone()", "Python", "nRF24L01+",
   // the 3D view's arm model and physics engine
   "SO-ARM100", "The Robot Studio", "MuJoCo Menagerie", "MuJoCo",
+  // The second 3D robot and its licence (R158): product and licence names.
+  "Comau N-220-27", "N-220-27", "Comau", "SimReady", "CC BY 4.0",
   // the example projects' blurbs name boards and parts as printed
   "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
   "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",

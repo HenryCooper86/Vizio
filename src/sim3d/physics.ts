@@ -8,7 +8,7 @@
 // then posts the bodies' poses. Reset deletes the MjData and makes a fresh
 // one. Every embind object made here is deleted when it is done with.
 
-import { ARM_JOINTS } from "./arm";
+import { DEFAULT_ROBOT, ROBOTS, type ArmJoint, type RobotId } from "./arm";
 import { GEOM_KINDS, HIDDEN_GROUP, type FromPhysics, type GeomShape, type MeshShape, type SceneShape, type ToPhysics } from "./protocol";
 
 /** Numeric arrays of the model and data: typed-array views into the wasm heap. */
@@ -61,7 +61,7 @@ export type PhysicsDeps = {
   /** Loads the engine (the wasm module). */
   load(): Promise<MujocoLike>;
   /** The model's files by path relative to the model directory ("so_arm100.xml", "assets/Base.stl"), and which one to load. */
-  files(): Promise<{ files: Record<string, string | Uint8Array>; main: string }>;
+  files(robot: RobotId): Promise<{ files: Record<string, string | Uint8Array>; main: string }>;
   /** Wall clock in ms. */
   clock(): number;
   /** Calls `tick` at display rate; returns a stop function. Tests pass their own. */
@@ -79,7 +79,8 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
   let model: MjModelLike | null = null;
   let data: MjDataLike | null = null;
   let dt = 0.002;
-  /** The actuator for each of ARM_JOINTS, and that joint's qpos address. */
+  /** The robot's joints, then the actuator for each and that joint's qpos address. */
+  let joints: readonly ArmJoint[] = ROBOTS[DEFAULT_ROBOT].joints;
   let actuators: number[] = [];
   let qposAdr: number[] = [];
   let targets: number[] | null = null;
@@ -135,9 +136,10 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     frame();
   }
 
-  async function start() {
+  async function start(robot: RobotId) {
+    joints = ROBOTS[robot].joints;
     const engine = await deps.load();
-    const { files, main } = await deps.files();
+    const { files, main } = await deps.files(robot);
     if (dead) return;
     mj = engine;
     const made = new Set<string>();
@@ -164,8 +166,8 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     dt = opt.timestep > 0 ? opt.timestep : dt;
     opt.delete();
     const scene = describe(model);
-    actuators = ARM_JOINTS.map((j) => scene.joints.indexOf(j.name));
-    const missing = ARM_JOINTS.filter((_, i) => actuators[i] < 0).map((j) => j.name);
+    actuators = joints.map((j) => scene.joints.indexOf(j.name));
+    const missing = joints.filter((_, i) => actuators[i] < 0).map((j) => j.name);
     if (missing.length) throw new Error(`the model has no actuator ${missing.join(", ")}`);
     qposAdr = actuators.map((a) => model!.jnt_qposadr[model!.actuator_trnid[a * 2]]);
     freshData();
@@ -180,13 +182,13 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     switch (msg.type) {
       case "start":
         if (starting) return;
-        starting = start().catch((e) => {
+        starting = start(msg.robot ?? DEFAULT_ROBOT).catch((e) => {
           dispose();
           fail(e);
         });
         return;
       case "targets":
-        targets = msg.ctrl.slice(0, ARM_JOINTS.length);
+        targets = msg.ctrl.slice(0, joints.length);
         applyTargets();
         return;
       case "run":

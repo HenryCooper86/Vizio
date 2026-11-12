@@ -2,6 +2,8 @@
 // shapes of the scene the worker describes. Plain data only: the view draws
 // from these, so it needs neither MuJoCo nor the model's files.
 
+import type { RobotId } from "./arm";
+
 export type GeomKind = "plane" | "sphere" | "capsule" | "ellipsoid" | "cylinder" | "box" | "mesh";
 
 /** MuJoCo's geom type numbers (mjtGeom), the ones the view draws. A height field (1) is not drawn. */
@@ -47,8 +49,8 @@ export type SceneShape = {
 };
 
 export type ToPhysics =
-  /** Load MuJoCo and the model; answered with "ready" or "failed". */
-  | { type: "start" }
+  /** Load MuJoCo and a robot's model (the SO-ARM100 when none is named); answered with "ready" or "failed". */
+  | { type: "start"; robot?: RobotId }
   /** The six actuator targets, radians, in ARM_JOINTS order. */
   | { type: "targets"; ctrl: number[] }
   /** Step in real time (true) or hold still (false, the default after start). */

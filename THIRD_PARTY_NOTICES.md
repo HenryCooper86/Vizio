@@ -176,6 +176,23 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
+## Comau N-220-27 robot model (the 3D view's second robot)
+
+N-220-27 by Comau, from its SimReady USD package at
+https://huggingface.co/datasets/Comau/N220-27 (revision
+23af882268334b945e36955107603f904b83d554), licensed under the Creative
+Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/). The licence's full text ships
+beside the model as `src/sim3d/model-comau/LICENSE`.
+
+Changes made for Vizio: the package was converted from USD to a MuJoCo model
+(`src/sim3d/tools/convert_comau.py`); the link meshes were simplified from
+about 597,000 triangles to about 56,000 and saved as STL; its three finishes
+are drawn as plain colours; position actuators, joint armature and gravity
+compensation were added and contacts between links turned off. The bodies,
+joints, axes, limits, masses and inertias are Comau's, unchanged. Comau does
+not endorse Vizio or this use.
+
 ## IBM Plex Sans and Chakra Petch (@fontsource/ibm-plex-sans 5.3.0, @fontsource/chakra-petch 5.3.0)
 
 The interface's two typefaces, served from this site as font files.

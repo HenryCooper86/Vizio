@@ -40,6 +40,17 @@ export interface Sim3dMessages {
   note: string;
   /** Where the model comes from. */
   credit: string;
+  /** The robot picker's label, and the two robots' names (product names, the same in both languages). */
+  robot: string;
+  robots: { "so-arm100": string; "comau-n220": string };
+  /** A Comau joint in the readout: "Axis 3". */
+  axis(n: number): string;
+  /** Reset's tooltip with the Comau, which has no cube. */
+  resetTitleComau: string;
+  /** Said beside the Comau: what it is here and what is and isn't Comau's. */
+  comauNote: string;
+  /** The Comau model's attribution (CC BY 4.0 asks for it wherever the model is shown). */
+  comauCredit: string;
 }
 
 const idsEn = (ids: number[]) =>
@@ -69,6 +80,13 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     degrees: (n) => `${n}°`,
     note: "An illustration of what your code does, like the console's readings: MuJoCo physics with the model's own figures, not a measurement of your arm.",
     credit: "Arm model: SO-ARM100 by The Robot Studio, from MuJoCo Menagerie.",
+    robot: "Robot",
+    robots: { "so-arm100": "SO-ARM100", "comau-n220": "Comau N-220-27" },
+    axis: (n) => `Axis ${n}`,
+    resetTitleComau: "Start the physics over: the arm goes back to where it began",
+    comauNote:
+      "The Comau N-220-27 is an industrial arm that lifts 220 kg; no hobby servo drives one. Here it is a second body for the same six servo positions: bus ID 1 turns axis 1, and so on up to 6, with a servo's middle at each axis's zero. Its shape, joints and limits are Comau's. How fast and how strongly it moves here is not.",
+    comauCredit: "Robot model: N-220-27 by Comau, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
   },
   zh: {
     region: "3D 视图",
@@ -92,5 +110,12 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     degrees: (n) => `${n}°`,
     note: "这只是演示代码会做什么，和控制台的读数一样：物理由 MuJoCo 按模型自带的参数计算，并不是对你的机械臂的测量。",
     credit: "机械臂模型：The Robot Studio 的 SO-ARM100，来自 MuJoCo Menagerie。",
+    robot: "机器人",
+    robots: { "so-arm100": "SO-ARM100", "comau-n220": "Comau N-220-27" },
+    axis: (n) => `轴 ${n}`,
+    resetTitleComau: "重新开始物理模拟：机械臂回到起始位置",
+    comauNote:
+      "Comau N-220-27 是一台能搬运 220 kg 的工业机械臂，业余舵机驱动不了它。在这里，它只是同样六个舵机位置的另一个形体：总线 ID 1 转动轴 1，依此类推到 6，舵机的中间位置对应每个轴的零位。它的外形、关节和限位来自 Comau；它在这里运动的快慢和力量并不是。",
+    comauCredit: "机器人模型：Comau 的 N-220-27，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
   },
 };

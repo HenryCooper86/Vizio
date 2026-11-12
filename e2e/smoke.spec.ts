@@ -963,3 +963,48 @@ test("3D: the six-servo bus arm example has every joint, and the Serial Monitor 
   await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(1.3);
   await expect.poll(async () => (await joints())[4], { timeout: 20_000 }).toBeLessThan(-0.7);
 });
+
+// The second 3D robot (rulings R158): Comau's N-220-27, loaded only when it is
+// picked, its six axes following the same six servos.
+test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and the choice survives a reload", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect(arm).toHaveAttribute("data-robot", "so-arm100");
+  const comauMeshes = () => requests.filter((u) => /link_\d_(red|black|gray)-[^/]*\.stl$|base_link_(red|gray)-[^/]*\.stl$/.test(u));
+  expect(comauMeshes()).toEqual([]); // nothing of the Comau before it is picked
+
+  await view.locator("[data-sim3d-robot]").selectOption("comau-n220");
+  await expect(arm).toHaveAttribute("data-robot", "comau-n220");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  expect(comauMeshes()).toHaveLength(12);
+  await expect(view).toContainText("no hobby servo drives one");
+  await expect(view).toContainText("N-220-27 by Comau");
+  await expect(view).toContainText("CC BY 4.0");
+  await expect(view.getByRole("row", { name: /Axis 6/ })).toBeVisible();
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  // Every servo at its middle: every axis at Comau's zero.
+  await expect.poll(async () => (await joints()).every((q) => Math.abs(q) < 0.02), { timeout: 15_000 }).toBe(true);
+
+  await page.getByRole("tab", { name: "Console" }).click();
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  await input.fill("servo 2 2400");
+  await input.press("Enter");
+  await page.getByRole("tab", { name: "3D" }).click();
+  // (2400 − 2048) × 2π / 4096 = 0.54 rad on axis 2.
+  await expect.poll(async () => (await joints())[1], { timeout: 20_000 }).toBeGreaterThan(0.45);
+  expect((await joints())[1]).toBeLessThan(0.6);
+  if ((await arm.getAttribute("data-webgl")) === "yes") await expect(view.locator("canvas")).toBeVisible();
+
+  await page.reload();
+  await page.getByRole("tab", { name: "3D" }).click();
+  await expect(page.getByRole("region", { name: "3D view" }).locator("[data-sim3d]")).toHaveAttribute("data-robot", "comau-n220", { timeout: 60_000 });
+});

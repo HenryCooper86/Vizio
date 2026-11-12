@@ -11,18 +11,37 @@ import { transferables, type FromPhysics, type ToPhysics } from "./protocol";
 import armXml from "./model/so_arm100.xml?raw";
 import sceneXml from "./model/vizio_scene.xml?raw";
 
-const MESHES = import.meta.glob<string>("./model/assets/*.stl", { query: "?url", import: "default", eager: true });
+import comauXml from "./model-comau/comau_n220.xml?raw";
+import comauSceneXml from "./model-comau/comau_scene.xml?raw";
+import type { RobotId } from "./arm";
 
-async function modelFiles() {
-  const files: Record<string, string | Uint8Array> = { "so_arm100.xml": armXml, "vizio_scene.xml": sceneXml };
+// Each robot's files by their path inside its model folder. Only the chosen robot's meshes are fetched.
+const MODELS: Record<RobotId, { main: string; text: Record<string, string>; meshes: Record<string, string>; dir: string }> = {
+  "so-arm100": {
+    main: "vizio_scene.xml",
+    text: { "so_arm100.xml": armXml, "vizio_scene.xml": sceneXml },
+    meshes: import.meta.glob<string>("./model/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model/",
+  },
+  "comau-n220": {
+    main: "comau_scene.xml",
+    text: { "comau_n220.xml": comauXml, "comau_scene.xml": comauSceneXml },
+    meshes: import.meta.glob<string>("./model-comau/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-comau/",
+  },
+};
+
+async function modelFiles(robot: RobotId) {
+  const model = MODELS[robot];
+  const files: Record<string, string | Uint8Array> = { ...model.text };
   await Promise.all(
-    Object.entries(MESHES).map(async ([path, url]) => {
+    Object.entries(model.meshes).map(async ([path, url]) => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-      files[path.replace("./model/", "")] = new Uint8Array(await res.arrayBuffer());
+      files[path.replace(model.dir, "")] = new Uint8Array(await res.arrayBuffer());
     }),
   );
-  return { files, main: "vizio_scene.xml" };
+  return { files, main: model.main };
 }
 
 const scope = self as unknown as { postMessage(m: unknown, t: Transferable[]): void; onmessage: ((e: MessageEvent<ToPhysics>) => void) | null };
