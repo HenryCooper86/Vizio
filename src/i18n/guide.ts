@@ -216,7 +216,7 @@ const en: GuideMessages = {
       diagram: "Your parts and wires. Drag a part to move it, drag empty space to pan, and scroll or pinch to zoom.",
       warnings: "The badge at the top left of the diagram counts problems and things to finish. Press it for the list.",
       card: `Select a part, pin, wire or cable to see its card at the top right of the diagram, or along the bottom on a phone. A part's card has its name, settings and wires, with ${b(u.card.duplicate)} and ${b(u.card.delete)}.`,
-      panel: `Tabs for the ${b(u.panel.pinTable)}, ${b(u.panel.partsList)} and ${b(u.panel.power)}, and ${b(c.title)} once a board is placed. Drag the handle at its top to resize it; the arrow at the right of the tabs folds it away.`,
+      panel: `Tabs for the ${b(u.panel.pinTable)}, ${b(u.panel.partsList)} and ${b(u.panel.power)}, and ${b(c.title)} and ${b(u.panel.sim3d)} once a board is placed. Drag the handle at its top to resize it; the arrow at the right of the tabs folds it away.`,
     },
   },
   toolbar: {
@@ -327,6 +327,10 @@ const en: GuideMessages = {
       },
       { term: "Raspberry Pi 5 and RDK boards", text: "A Python prompt, with gpiozero on the Pi 5 and Hobot.GPIO on the RDK boards." },
       { term: c.showCode, text: "In the scripted console: shows the program the simulated board runs." },
+      {
+        term: u.panel.sim3d,
+        text: `The tab beside the console. Give STS3215 bus servos the bus IDs 1 to 6 and it shows them as a robot arm, the SO-ARM100, moving as the console turns them, with MuJoCo physics and a cube to push. It is an illustration of what your code does, not a measurement of your arm. ${b(u.panel.larger)} gives it the panel's full height.`,
+      },
     ],
     labTitle: "Vizio Lab",
     lab: `Vizio Lab runs the board in Docker on your own computer, with a real terminal: Linux for the Pi 5 and RDK boards, Arduino's tools for the Arduino and ESP32 boards, and MicroPython for the Pico 2. Switch the console to ${b(c.lab.lab)} and it shows the command that starts it.`,
@@ -507,7 +511,7 @@ const zh: GuideMessages = {
       diagram: "你的元件和导线。拖动元件可以移动它，拖动空白处可以平移，滚动鼠标滚轮或双指缩放可以缩放。",
       warnings: "接线图左上角的标记统计问题和待完成的事项。按下它可以查看列表。",
       card: `选中元件、引脚、导线或线缆，它的卡片会出现在接线图右上角，在手机上则出现在底部。元件的卡片上有它的名称、设置和导线，以及${b(uz.card.duplicate)}和${b(uz.card.delete)}。`,
-      panel: `包含${b(uz.panel.pinTable)}、${b(uz.panel.partsList)}和${b(uz.panel.power)}标签页，放置主板后还有${b(cz.title)}。拖动顶部的把手可以调整高度；标签页右侧的箭头可以把它收起来。`,
+      panel: `包含${b(uz.panel.pinTable)}、${b(uz.panel.partsList)}和${b(uz.panel.power)}标签页，放置主板后还有${b(cz.title)}和${b(uz.panel.sim3d)}。拖动顶部的把手可以调整高度；标签页右侧的箭头可以把它收起来。`,
     },
   },
   toolbar: {
@@ -618,6 +622,10 @@ const zh: GuideMessages = {
       },
       { term: "Raspberry Pi 5 和 RDK 主板", text: "Python 命令行：Raspberry Pi 5 上用 gpiozero，RDK 主板上用 Hobot.GPIO。" },
       { term: cz.showCode, text: "在脚本模拟控制台中：显示模拟主板运行的程序。" },
+      {
+        term: uz.panel.sim3d,
+        text: `控制台旁边的标签页。给 STS3215 总线舵机设置总线 ID 1 到 6，它就会把它们显示成一条机械臂 SO-ARM100，随控制台转动舵机而运动，物理由 MuJoCo 计算，旁边还有一个可以推动的方块。这只是演示你的代码会做什么，并不是对你的机械臂的测量。${b(uz.panel.larger)}可以把面板调到最高。`,
+      },
     ],
     labTitle: "Vizio Lab",
     lab: `Vizio Lab 用 Docker 在你自己的电脑上运行这块主板，并提供真实的终端：Raspberry Pi 5 和 RDK 主板是 Linux，Arduino 和 ESP32 主板是 Arduino 的工具，Raspberry Pi Pico 2 是 MicroPython。把控制台切换到${b(cz.lab.lab)}，它就会显示启动它的命令。`,

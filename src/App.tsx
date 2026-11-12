@@ -48,6 +48,8 @@ import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, t
 // The assistant's code is its own chunk, fetched when the panel is first opened.
 const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 const ConsolePanel = lazy(() => import("./sim/ConsolePanel"));
+// The 3D tab: its chunk, and three.js, MuJoCo and the arm model behind it, load on its first open.
+const Sim3DPanel = lazy(() => import("./sim3d/Sim3DPanel"));
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -218,6 +220,9 @@ export default function App({
   const [consoleRequest, setConsoleRequest] = useState(0);
   const [consoleLoaded, setConsoleLoaded] = useState(false);
   const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
+  // The 3D tab follows the console's visuals, so the console runs while either tab shows.
+  const [sim3dActive, setSim3dActive] = useState(false);
+  const [sim3dLoaded, setSim3dLoaded] = useState(false);
   const [shareLink, setShareLink] = useState<string | null>(null);
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
@@ -734,6 +739,21 @@ export default function App({
               setConsoleOpen(active);
               if (active) setConsoleLoaded(true);
             }}
+            hasSim3d={hasBoard}
+            onSim3dActive={(active) => {
+              setSim3dActive(active);
+              if (active) {
+                setSim3dLoaded(true);
+                setConsoleLoaded(true);
+              }
+            }}
+            sim3d={
+              sim3dLoaded && (
+                <Suspense fallback={null}>
+                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} />
+                </Suspense>
+              )
+            }
             console={
               consoleLoaded && (
                 <Suspense fallback={null}>
@@ -742,6 +762,7 @@ export default function App({
                     warnings={warnings}
                     lang={lang}
                     open={consoleOpen}
+                    live={consoleOpen || sim3dActive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
                   />

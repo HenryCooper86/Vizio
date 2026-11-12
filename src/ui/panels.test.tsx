@@ -196,19 +196,21 @@ describe("power tab", () => {
     expect(within(pack).getByText(/Runs about/)).toBeInTheDocument();
   }));
 
-  it("arrow keys move across the tabs, the Console one last", withWidth(800, async () => {
+  it("arrow keys move across the tabs, Console and 3D last", withWidth(800, async () => {
     setup();
     screen.getByRole("tab", { name: "Pin table" }).focus();
     await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Power" })).toHaveFocus();
     expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Home}{End}");
+    expect(screen.getByRole("tab", { name: "3D" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowLeft}");
     expect(screen.getByRole("tab", { name: "Console" })).toHaveFocus();
-    await userEvent.keyboard("{ArrowRight}");
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
     expect(screen.getByRole("tab", { name: "Pin table" })).toHaveFocus();
     await userEvent.keyboard(" ");
     expect(screen.getByRole("tab", { name: "Pin table" })).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowLeft}{Enter}");
+    await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{Enter}");
     expect(screen.getByRole("tab", { name: "Console" })).toHaveAttribute("aria-selected", "true");
   }));
 
@@ -226,7 +228,7 @@ describe("power tab", () => {
 
   it("wide screens use tabs too", withWidth(1280, async () => {
     setup();
-    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    expect(screen.getAllByRole("tab")).toHaveLength(5);
     await userEvent.click(screen.getByRole("tab", { name: "Power" }));
     const panel = screen.getByRole("tabpanel", { name: "Power" });
     expect(within(panel).getByRole("region", { name: /pack/i })).toBeInTheDocument();

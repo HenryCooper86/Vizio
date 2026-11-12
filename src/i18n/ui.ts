@@ -253,6 +253,9 @@ export interface UiMessages {
     collapse: string;
     expand: string;
     maximize: string;
+    /** The 3D view's tab, and its button that makes the panel its tallest (pressed while it is). */
+    sim3d: string;
+    larger: string;
   };
   pinTable: {
     none: string;
@@ -556,6 +559,8 @@ const en: UiMessages = {
     collapse: "Collapse panel",
     expand: "Expand panel",
     maximize: "Resize to the tallest or back",
+    sim3d: "3D",
+    larger: "Larger view",
   },
   pinTable: {
     none: "No wires yet.",
@@ -858,6 +863,8 @@ const zh: UiMessages = {
     collapse: "收起面板",
     expand: "展开面板",
     maximize: "调到最高或还原",
+    sim3d: "3D",
+    larger: "放大视图",
   },
   pinTable: {
     none: "还没有导线。",
