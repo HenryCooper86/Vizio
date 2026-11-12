@@ -189,7 +189,8 @@ Changes made for Vizio: the package was converted from USD to a MuJoCo model
 (`src/sim3d/tools/convert_comau.py`); the link meshes were simplified from
 about 597,000 triangles to about 56,000 and saved as STL; its three finishes
 are drawn as plain colours; position actuators, joint armature and gravity
-compensation were added and contacts between links turned off. The bodies,
+compensation were added, and the links collide with a scene's objects (as the
+convex hull of each mesh) but not with one another. The bodies,
 joints, axes, limits, masses and inertias are Comau's, unchanged. Comau does
 not endorse Vizio or this use.
 

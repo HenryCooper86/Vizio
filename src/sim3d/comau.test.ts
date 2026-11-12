@@ -15,6 +15,8 @@ import { newDesign } from "../design/schema";
 import type { SimVisual } from "../sim/types";
 
 const MODEL = join(__dirname, "model-comau");
+/** Axis 1's angle that sweeps the forearm through where the crate stands (35° round), and past it. */
+const PUSH = 0.9;
 const xml = readFileSync(join(MODEL, "comau_n220.xml"), "utf8");
 
 function modelFiles() {
@@ -118,7 +120,7 @@ describe("the shipped Comau model", () => {
   it("says whose it is and what was changed, and stays small enough to ship", () => {
     expect(xml).toContain("https://huggingface.co/datasets/Comau/N220-27");
     expect(xml).toContain("CC BY 4.0");
-    expect(xml).toContain("they are not Comau's drive data");
+    expect(xml).toMatch(/they are not Comau's drive\s+data/);
     expect(readFileSync(join(MODEL, "LICENSE"), "utf8")).toContain("Attribution 4.0 International");
     const assets = readdirSync(join(MODEL, "assets"));
     const bytes = assets.reduce((n, f) => n + statSync(join(MODEL, "assets", f)).size, 0);
@@ -127,13 +129,14 @@ describe("the shipped Comau model", () => {
     for (const f of assets) expect(readFileSync(join(MODEL, "assets", f)).subarray(0, 47).toString()).toBe("Comau N-220-27, CC BY 4.0, simplified for Vizio");
   });
 
-  it("loads in MuJoCo: eight bodies, six actuators in axis order, the meshes, and it asks for the Comau's files", async () => {
+  it("loads in MuJoCo: the world, seven links and the crate, six actuators in axis order, the meshes, and it asks for the Comau's files", async () => {
     const h = await started();
     const ready = h.out.find((m) => m.type === "ready");
     if (ready?.type !== "ready") throw new Error(JSON.stringify(h.out[0]));
     expect(h.asked).toEqual(["comau-n220"]);
     expect(ready.scene.joints).toEqual(COMAU_JOINTS.map((j) => j.name));
-    expect(ready.scene.bodies).toBe(8); // world and the seven links
+    expect(ready.scene.bodies).toBe(9); // world, the seven links, the crate
+    expect(ready.scene.geoms.filter((g) => g.kind === "box")).toHaveLength(2); // the stand and the crate
     expect(ready.scene.meshes).toHaveLength(12);
     expect(ready.scene.geoms.filter((g) => g.kind === "mesh")).toHaveLength(12);
     // The flange stands about 2.1 m up and 1.85 m out, as in Comau's stage.
@@ -171,5 +174,57 @@ describe("the shipped Comau model", () => {
     h.advance(6000);
     expect(h.q()[1]).toBeLessThan(COMAU_JOINTS[1].range[1] + 0.02);
     expect(h.q()[1]).toBeGreaterThan(COMAU_JOINTS[1].range[1] - 0.1);
+  });
+});
+
+describe("the crate", () => {
+  /** The crate's position (body 8) in the latest frame. */
+  const crate = (h: Awaited<ReturnType<typeof started>>) => Array.from(h.frames().at(-1)!.xpos.slice(8 * 3, 8 * 3 + 3));
+
+  it("sits still on its stand while the arm holds its zero pose: nothing touches it", async () => {
+    const h = await started();
+    h.physics.handle({ type: "targets", ctrl: [0, 0, 0, 0, 0, 0] });
+    h.physics.handle({ type: "run", on: true });
+    h.advance(3000);
+    const [x, y, z] = crate(h);
+    expect(x).toBeCloseTo(1.23, 2);
+    expect(y).toBeCloseTo(-0.86, 2);
+    expect(z).toBeCloseTo(1.95, 2);
+  });
+
+  it("is pushed off its stand when axis 1 turns the forearm into it, and lands on the floor", async () => {
+    const h = await started();
+    h.physics.handle({ type: "targets", ctrl: [PUSH, 0, 0, 0, 0, 0] });
+    h.physics.handle({ type: "run", on: true });
+    h.advance(8000);
+    const [x, y, z] = crate(h);
+    expect(Math.hypot(x - 1.23, y + 0.86)).toBeGreaterThan(0.3); // moved off the stand's top
+    expect(z).toBeLessThan(0.5); // down on the floor
+    expect(z).toBeGreaterThan(0.15); // on it, not through it
+    // The arm got where it was sent: a 20 kg crate does not stop it.
+    expect(h.q()[0]).toBeCloseTo(PUSH, 1);
+    for (const f of h.frames()) for (const v of f.xpos) expect(Number.isFinite(v) && Math.abs(v) < 20).toBe(true);
+  });
+
+  it("turning the other way leaves it alone, and Reset puts it back", async () => {
+    const h = await started();
+    h.physics.handle({ type: "targets", ctrl: [-PUSH, 0, 0, 0, 0, 0] });
+    h.physics.handle({ type: "run", on: true });
+    h.advance(5000);
+    expect(crate(h)[2]).toBeCloseTo(1.95, 2);
+    h.physics.handle({ type: "targets", ctrl: [PUSH, 0, 0, 0, 0, 0] });
+    h.advance(8000);
+    expect(crate(h)[2]).toBeLessThan(0.5);
+    h.physics.handle({ type: "reset" });
+    expect(crate(h)[2]).toBeCloseTo(1.95, 2);
+  });
+
+  it("the links still do not collide with one another: folding the arm on itself runs away from nothing", async () => {
+    const h = await started();
+    h.physics.handle({ type: "targets", ctrl: [0, -1.3, -2.9, 0, 2.1, 0] });
+    h.physics.handle({ type: "run", on: true });
+    h.advance(6000);
+    expect(h.q()[1]).toBeCloseTo(-1.3, 1);
+    expect(h.q()[2]).toBeCloseTo(-2.9, 1);
   });
 });

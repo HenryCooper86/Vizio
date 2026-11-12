@@ -11,7 +11,7 @@ limits, masses, centres of mass and inertias are read from the USD stage. The
 meshes are simplified (the package has about 600,000 triangles; a web page
 cannot ship that) and nothing else about them is changed. What is this
 project's own is listed in the XML's header comment: the actuator gains, the
-armature, and gravity compensation.
+armature, gravity compensation, and which things the links collide with.
 
 Run (needs usd-core, numpy and pyfqmr; none of them is a dependency of the site):
 
@@ -243,15 +243,17 @@ xml = f"""<!--
   package has {total}), and its three finishes are drawn as plain colours.
   This project's own: the position actuators and their gains, the joints'
   armature, gravity compensation on every body (an industrial arm's drives
-  hold it up), and no contacts between the links. They make the arm follow a
-  target; they are not Comau's drive data, and nothing here says how fast or
-  how strong the real robot is.
+  hold it up), and the contact rule: the links do not collide with one
+  another or with the floor, and they do collide with what a scene puts in
+  reach (anything whose contype has bit 2), each link as the convex hull of
+  its meshes. They make the arm follow a target; they are not Comau's drive
+  data, and nothing here says how fast or how strong the real robot is.
 -->
 <mujoco model="comau_n220_27">
   <compiler angle="radian" meshdir="assets" autolimits="true"/>
   <option integrator="implicitfast"/>
   <default>
-    <geom contype="0" conaffinity="0" group="2"/>
+    <geom contype="0" conaffinity="2" group="2"/>
     <joint limited="true"/>
   </default>
   <asset>

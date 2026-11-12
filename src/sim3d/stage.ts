@@ -34,8 +34,8 @@ import type { GeomShape, SceneShape } from "./protocol";
 export type ViewSetup = { home: [number, number, number]; target: [number, number, number]; floor: number; far: number };
 /** The SO-ARM100's: in front of the arm and to its right, looking at its middle. */
 export const SMALL_VIEW: ViewSetup = { home: [0.62, 0.42, 0.5], target: [0, 0.12, 0.1], floor: 1.2, far: 20 };
-/** The Comau's: far enough back to see a 2.5 m arm that reaches 1.85 m forward, looking at its shoulder. */
-export const LARGE_VIEW: ViewSetup = { home: [4.4, 2.7, 4.4], target: [0.6, 1.15, 0], floor: 8, far: 120 };
+/** The Comau's: far enough back to see a 2.5 m arm that reaches 1.85 m forward, from the side away from its crate's stand, so the stand is behind the arm and the crate's fall is in view. */
+export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120 };
 
 /** Whether this browser gives a WebGL context, asked without three.js (which logs an error when it can't). */
 export function webglAvailable(): boolean {

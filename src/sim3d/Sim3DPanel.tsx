@@ -92,6 +92,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live }: Prop
               </select>
             </div>
             {comau && <p className="sim3d-note" data-comau-note="">{m.comauNote}</p>}
+            {comau && <p className="sim3d-note" data-comau-crate="">{m.comauCrate}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{m.missing(arm.missing)}</p>}
             {arm.shared.length > 0 && <p className="sim3d-note">{m.shared(arm.shared)}</p>}
             {howToMove}

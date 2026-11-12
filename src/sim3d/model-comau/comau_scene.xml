@@ -1,13 +1,26 @@
 <!--
   Vizio's scene for the Comau N-220-27 (comau_n220.xml, made from Comau's
-  SimReady USD package, CC BY 4.0, see LICENSE): the arm on a floor. Written
-  for Vizio; the floor is not part of Comau's package.
+  SimReady USD package, CC BY 4.0, see LICENSE): the arm on a floor, and a
+  crate on a stand beside it, at the height of the arm's forearm, so that
+  turning axis 1 sweeps the forearm into the crate and pushes it off.
+  Written for Vizio; the floor, the stand and the crate are not part of
+  Comau's package.
+
+  Contacts: the arm's links take contacts only from geoms whose contype has
+  bit 2 (the crate). The crate also lands on the floor and the stand (bit 1).
+  The arm passes through the floor and the stand; they are scenery to it.
 -->
 <mujoco model="vizio comau n-220-27 scene">
   <include file="comau_n220.xml"/>
 
   <worldbody>
     <light pos="0 0 6" dir="0 0 -1" directional="true"/>
-    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1" contype="0" conaffinity="0"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1" contype="1" conaffinity="1"/>
+    <!-- 35° round from the arm's zero on the side axis 1 turns to when its angle grows, 1.5 m out: clear of the arm until axis 1 turns. -->
+    <geom name="stand" type="box" pos="1.23 -0.86 0.875" size="0.3 0.3 0.875" rgba="0.36 0.39 0.44 1" contype="1" conaffinity="1" group="2"/>
+    <body name="crate" pos="1.23 -0.86 1.95">
+      <freejoint name="crate"/>
+      <geom name="crate" type="box" size="0.2 0.2 0.2" mass="20" rgba="0.76 0.55 0.28 1" contype="3" conaffinity="1" friction="0.6 0.005 0.0001" group="2"/>
+    </body>
   </worldbody>
 </mujoco>

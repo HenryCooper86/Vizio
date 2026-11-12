@@ -10,15 +10,17 @@
   package has 597189), and its three finishes are drawn as plain colours.
   This project's own: the position actuators and their gains, the joints'
   armature, gravity compensation on every body (an industrial arm's drives
-  hold it up), and no contacts between the links. They make the arm follow a
-  target; they are not Comau's drive data, and nothing here says how fast or
-  how strong the real robot is.
+  hold it up), and the contact rule: the links do not collide with one
+  another or with the floor, and they do collide with what a scene puts in
+  reach (anything whose contype has bit 2), each link as the convex hull of
+  its meshes. They make the arm follow a target; they are not Comau's drive
+  data, and nothing here says how fast or how strong the real robot is.
 -->
 <mujoco model="comau_n220_27">
   <compiler angle="radian" meshdir="assets" autolimits="true"/>
   <option integrator="implicitfast"/>
   <default>
-    <geom contype="0" conaffinity="0" group="2"/>
+    <geom contype="0" conaffinity="2" group="2"/>
     <joint limited="true"/>
   </default>
   <asset>

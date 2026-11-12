@@ -1002,6 +1002,13 @@ test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and 
   // (2400 − 2048) × 2π / 4096 = 0.54 rad on axis 2.
   await expect.poll(async () => (await joints())[1], { timeout: 20_000 }).toBeGreaterThan(0.45);
   expect((await joints())[1]).toBeLessThan(0.6);
+  // The crate's own command, as the view gives it: axis 1 to (2700 − 2048) × 2π / 4096 = 1.0 rad, through the crate.
+  await expect(view).toContainText("position 2700");
+  await page.getByRole("tab", { name: "Console" }).click();
+  await input.fill("servo 1 2700");
+  await input.press("Enter");
+  await page.getByRole("tab", { name: "3D" }).click();
+  await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(0.9);
   if ((await arm.getAttribute("data-webgl")) === "yes") await expect(view.locator("canvas")).toBeVisible();
 
   await page.reload();
