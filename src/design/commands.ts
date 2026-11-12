@@ -6,6 +6,7 @@ import { cableTypeById } from "../parts/ports";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { Currency, PinDef } from "../parts/types";
 import type { ErrorCode } from "./errors";
+import { isJointId, takesJoint, type JointId } from "./joint";
 import { cleanNote } from "./note";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Design, PinRef, PlacedPart, PortRef } from "./types";
@@ -132,6 +133,19 @@ export function setPartColor(d: Design, partId: string, color: PartAccent | null
   });
 }
 
+/** Says which joint of the 3D arm a hobby servo stands for, or (null) none. */
+export function setPartJoint(d: Design, partId: string, joint: JointId | null): Design {
+  const p = d.parts.find((x) => x.id === partId);
+  if (!p || !takesJoint(p.type) || (p.joint ?? null) === joint || (joint !== null && !isJointId(joint))) return d;
+  return touch(d, {
+    parts: d.parts.map((x) => {
+      if (x.id !== partId) return x;
+      const { joint: _old, ...rest } = x;
+      return joint ? { ...rest, joint } : rest;
+    }),
+  });
+}
+
 export function renameDesign(d: Design, name: string): Design {
   const n = cleanName(name);
   if (!n || d.name === n) return d;
@@ -143,8 +157,10 @@ export function duplicatePart(d: Design, partId: string): { design: Design; part
   const p = d.parts.find((x) => x.id === partId);
   if (!p || d.parts.length >= MAX_PARTS) return { design: d, partId: null };
   const def = getPart(p.type);
+  // A copy is another servo, not the same joint again.
+  const { joint: _joint, ...rest } = p;
   const copy: PlacedPart = {
-    ...p,
+    ...rest,
     id: crypto.randomUUID(),
     name: uniqueName(d, p.type, def?.name ?? p.name),
     x: p.x + 24,

@@ -82,6 +82,7 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
       {arm.kind === "none" ? (
         <div className="sim3d-empty">
           <p>{m.needs}</p>
+          <p>{m.needsHobby}</p>
           {onOpenArm && (
             <p>
               <button type="button" className="icon-btn primary" data-sim3d-open-arm="" onClick={onOpenArm}>
@@ -106,8 +107,9 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             </div>
             {comau && <p className="sim3d-note" data-comau-note="">{m.comauNote}</p>}
             {comau && <p className="sim3d-note" data-comau-crate="">{m.comauCrate}</p>}
-            {arm.missing.length > 0 && <p className="sim3d-note">{m.missing(arm.missing)}</p>}
-            {arm.shared.length > 0 && <p className="sim3d-note">{m.shared(arm.shared)}</p>}
+            {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
+            {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}
+            {arm.shared.length > 0 && <p className="sim3d-note">{arm.hobby ? m.sharedJoints(arm.shared) : m.shared(arm.shared)}</p>}
             {howToMove}
             <p className="sim3d-fine">{m.note}</p>
             <p className="sim3d-fine">{comau ? m.comauCredit : m.credit}</p>

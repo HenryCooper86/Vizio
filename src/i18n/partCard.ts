@@ -16,6 +16,11 @@ export interface PartCardMessages {
     colour: string;
     /** The choice that gives the part its kind's colour back. */
     colourAuto: string;
+    /** A hobby servo's joint of the 3D arm (R161): the field, the choice for none, a joint's choice ("2 Shoulder lift") and the line under it. */
+    joint: string;
+    jointNone: string;
+    jointOption(n: number, name: string): string;
+    jointHelp: string;
     /** The summary of the pins list: "Pins (12)". */
     pins(n: number): string;
     pinFree: string;
@@ -88,6 +93,10 @@ const EN: PartCardMessages = {
     notePlaceholder: "What it's for, where it sits on the robot…",
     colour: "Colour",
     colourAuto: "Its kind's colour",
+    joint: "3D joint",
+    jointNone: "Not part of the 3D arm",
+    jointOption: (n, name) => `${n} ${name}`,
+    jointHelp: "The 3D tab's arm moves this joint as the servo turns: 90° is the joint's middle.",
     pins: (n) => `Pins (${n})`,
     pinFree: "free",
     pinTo: (other) => `wired to ${other}`,
@@ -154,6 +163,10 @@ const ZH: PartCardMessages = {
     notePlaceholder: "它的用途、装在机器人的哪里……",
     colour: "颜色",
     colourAuto: "按类别的颜色",
+    joint: "3D 关节",
+    jointNone: "不属于 3D 机械臂",
+    jointOption: (n, name) => `${n} ${name}`,
+    jointHelp: "舵机转动时，3D 标签页里的机械臂会跟着转动这个关节：90° 对应关节的中间位置。",
     pins: (n) => `引脚（${n}）`,
     pinFree: "空闲",
     pinTo: (other) => `已连到 ${other}`,

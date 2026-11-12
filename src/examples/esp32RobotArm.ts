@@ -1,6 +1,7 @@
 // An ESP32 moves a four-servo arm through a PCA9685 servo driver over I²C; the servos run from two packs of rechargeable AAs.
 
-import { addPart, addWire, renamePart, setSetting } from "../design/commands";
+import { addPart, addWire, renamePart, setPartJoint, setSetting } from "../design/commands";
+import type { JointId } from "../design/joint";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { EXAMPLE_TEXT } from "../i18n/examples";
@@ -10,6 +11,8 @@ const NAMES: Record<Lang, { joints: [string, string, string, string]; packs: [st
   en: { joints: ["Base servo", "Shoulder servo", "Elbow servo", "Gripper servo"], packs: ["Base and shoulder pack", "Elbow and gripper pack"] },
   zh: { joints: ["底座舵机", "肩部舵机", "肘部舵机", "夹爪舵机"], packs: ["底座和肩部电池盒", "肘部和夹爪电池盒"] },
 };
+
+const JOINTS: JointId[] = [1, 2, 3, 6];
 
 export function esp32RobotArm(lang: Lang = "en"): Design {
   let d = newDesign(EXAMPLE_TEXT[lang]["esp32-robot-arm"].title);
@@ -28,6 +31,8 @@ export function esp32RobotArm(lang: Lang = "en"): Design {
   const servos = [0, 1, 2, 3].map((n) => add("sg90", 820, n * 170));
   const packs = [add("aa-pack-4", 380, 520), add("aa-pack-4", 380, 700)];
   servos.forEach((id, n) => (d = renamePart(d, id, NAMES[lang].joints[n])));
+  // Which joint of the 3D tab's arm each one stands for (R161): base is the pan, then shoulder, elbow, gripper.
+  servos.forEach((id, n) => (d = setPartJoint(d, id, JOINTS[n])));
   packs.forEach((id, n) => {
     d = renamePart(d, id, NAMES[lang].packs[n]);
     // Rechargeable NiMH cells: 4.8 V is the SG90's rated voltage, and they give the current two servos can ask for.

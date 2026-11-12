@@ -999,6 +999,42 @@ test("3D: the empty view opens the arm example, and the console beside it moves 
   await expect(view).toBeVisible();
 });
 
+// Ruling R161: hobby servos given a joint in their card are an arm too.
+test("3D: the Robot arm example's hobby servos move the arm, and a servo's card says which joint it is", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Robot arm example" }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Robot arm");
+  await expect(badge(page)).toHaveText("No problems");
+
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect(view).toContainText("Each hobby servo turns the joint chosen in its card");
+  await expect(view).toContainText("No servo in this design is joints 4 and 5");
+  await expect(view).toContainText("servo1 150");
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  await expect.poll(async () => (await joints())[0], { timeout: 15_000 }).toBeCloseTo(0, 1);
+
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  await input.fill("servo1 150");
+  await input.press("Enter");
+  // 150° of horn is 60° past the middle: 1.05 rad of shoulder pan.
+  await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(0.9);
+
+  // The card of the base servo names its joint; taking it away leaves the pan at its middle.
+  const base = page.locator("[data-part]", { hasText: "Base servo" });
+  await base.locator("[data-part-select]").click();
+  const joint = page.locator(".selection-card [data-part-joint]");
+  await expect(joint).toHaveValue("1");
+  await joint.selectOption("");
+  await expect(view).toContainText("No servo in this design is joints 1, 4 and 5");
+  await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeLessThan(0.2);
+});
+
 // The second 3D robot (rulings R158): Comau's N-220-27, loaded only when it is
 // picked, its six axes following the same six servos.
 test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and the choice survives a reload", async ({ page }) => {

@@ -8,6 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { obstacleCar } from "../examples/obstacleCar";
 import { esp32BusArm } from "../examples/esp32BusArm";
+import { esp32RobotArm } from "../examples/esp32RobotArm";
 import { rdkX5Vision } from "../examples/rdkX5Vision";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { SIM3D } from "../i18n/sim3d";
@@ -167,6 +168,29 @@ describe("the 3D tab", () => {
     await waitFor(() => expect(FakeWorker.made).toHaveLength(4));
     expect(FakeWorker.made[3].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
     localStorage.clear();
+  });
+
+  it("an arm of hobby servos (R161): its note, the joints no servo is, the Serial Monitor's line, in both languages", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    localStorage.clear();
+    const d = esp32RobotArm();
+    const base = d.parts.find((p) => p.type === "sg90")!;
+    render(panel(d, new Map<string, SimVisual>([[base.id, { kind: "servo", angle: 150 }]])));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+    expect(screen.getByText(SIM3D.en.hobbyNote)).toBeInTheDocument();
+    expect(screen.getByText("No servo in this design is joints 4 and 5, so those joints stay at the middle.")).toBeInTheDocument();
+    expect(screen.getByText("servo1 150")).toBeInTheDocument();
+    // 150° of horn is 60° past the pan's middle, which is its zero.
+    await waitFor(() => expect(Number(document.querySelector("[data-sim3d]")!.getAttribute("data-joints")!.split(",")[0])).toBeCloseTo(Math.PI / 3, 3));
+    cleanup();
+    render(panel(esp32RobotArm("zh"), null, "zh"));
+    await waitFor(() => expect(document.querySelector("[data-hobby-note]")).not.toBeNull());
+    const texts: string[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) texts.push(walk.currentNode.textContent ?? "");
+    expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio", "servo1"])).toEqual([]);
   });
 
   it("speaks Chinese throughout", async () => {

@@ -12,6 +12,13 @@ export interface Sim3dMessages {
   needs: string;
   /** The button under `needs` that opens the example with a whole arm; `title` is the example's name. */
   openArm(title: string): string;
+  /** Under `needs`: a hobby servo can be a joint too (R161). */
+  needsHobby: string;
+  /** For an arm of hobby servos: joints no servo is set to, and joints two servos share ("joint 4", "joints 4 and 5"). */
+  missingJoints(joints: number[]): string;
+  sharedJoints(joints: number[]): string;
+  /** Beside an arm of hobby servos: how a horn angle becomes a joint angle. */
+  hobbyNote: string;
   /** The six joints, by bus ID 1–6 (LeRobot's names for the SO-100's joints). */
   joints: [string, string, string, string, string, string];
   /** "ID 3", "IDs 3, 4 and 6". */
@@ -59,6 +66,7 @@ export interface Sim3dMessages {
 
 const idsEn = (ids: number[]) =>
   ids.length === 1 ? `ID ${ids[0]}` : `IDs ${ids.slice(0, -1).join(", ")} and ${ids[ids.length - 1]}`;
+const jointsEn = (n: number[]) => (n.length === 1 ? `joint ${n[0]}` : `joints ${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`);
 const idsZh = (ids: number[]) => `ID ${listZh(ids.map(String))}`;
 
 export const SIM3D: Record<Lang, Sim3dMessages> = {
@@ -67,6 +75,10 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     needs:
       "The 3D view shows a robot arm made of STS3215 bus servos, the SO-ARM100. Give each servo its joint's bus ID: 1 shoulder pan, 2 shoulder lift, 3 elbow, 4 wrist flex, 5 wrist roll, 6 gripper. Put them on a bus servo adapter wired to a board's serial pins.",
     openArm: (title) => `Open the ${title} example`,
+    needsHobby: "A hobby servo (SG90 or MG996R) can be a joint too: select it and choose its 3D joint in its card.",
+    missingJoints: (n) => `No servo in this design is ${jointsEn(n)}, so ${n.length === 1 ? "that joint stays" : "those joints stay"} at the middle.`,
+    sharedJoints: (n) => `More than one servo is ${jointsEn(n)}; the arm follows the first.`,
+    hobbyNote: "Each hobby servo turns the joint chosen in its card: 90° is the joint's middle, and a degree of horn is a degree of joint. The arm drawn is the SO-ARM100, not your arm's own shape.",
     joints: ["Shoulder pan", "Shoulder lift", "Elbow", "Wrist flex", "Wrist roll", "Gripper"],
     ids: idsEn,
     missing: (ids) => `No servo in this design has ${idsEn(ids)}, so ${ids.length === 1 ? "that joint stays" : "those joints stay"} at the servo's middle position.`,
@@ -99,6 +111,10 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     needs:
       "3D 视图显示一条由 STS3215 总线舵机组成的机械臂 SO-ARM100。按关节给每个舵机设置总线 ID：1 肩部水平转动，2 肩部抬起，3 肘部，4 腕部俯仰，5 腕部旋转，6 夹爪。把它们接在总线舵机驱动板上，驱动板再接到主板的串口引脚。",
     openArm: (title) => `打开“${title}”示例`,
+    needsHobby: "业余舵机（SG90 或 MG996R）也可以当作关节：选中它，在它的卡片里选择它的 3D 关节。",
+    missingJoints: (n) => `这个设计里没有舵机设为关节 ${listZh(n.map(String))}，所以对应的关节停在中间位置。`,
+    sharedJoints: (n) => `有不止一个舵机设为关节 ${listZh(n.map(String))}；机械臂跟随第一个。`,
+    hobbyNote: "每个业余舵机转动它卡片里选定的关节：90° 对应关节的中间位置，舵盘转一度，关节也转一度。这里画的是 SO-ARM100，并不是你的机械臂本身的外形。",
     joints: ["肩部水平转动", "肩部抬起", "肘部", "腕部俯仰", "腕部旋转", "夹爪"],
     ids: idsZh,
     missing: (ids) => `这个设计里没有 ${idsZh(ids)} 的舵机，所以对应的关节停在舵机的中间位置。`,

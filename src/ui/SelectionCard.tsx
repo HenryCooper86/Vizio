@@ -2,10 +2,12 @@
 // (unless read-only) the controls to change it. Every change goes through
 // onApply, so each is one undo step.
 
+import { isJointId, JOINT_IDS, takesJoint } from "../design/joint";
+import { SIM3D } from "../i18n/sim3d";
 import { Cable as CableIcon, Copy, CopyPlus, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { addWire, deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setPartColor, setPartNote, setSetting, WIRES_LIMIT_MESSAGE } from "../design/commands";
+import { addWire, deleteCable, deletePart, deleteWire, duplicatePart, PARTS_LIMIT_MESSAGE, renamePart, setPartColor, setPartJoint, setPartNote, setSetting, WIRES_LIMIT_MESSAGE } from "../design/commands";
 import { NAME_MAX, NOTE_MAX, type Design, type PinRef, type PortRef, type PlacedPart } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -446,6 +448,31 @@ function PartCard(props: Inner & { part: PlacedPart }) {
         <p className="card-line card-note" data-part-note="">
           {part.note}
         </p>
+      )}
+      {!readOnly && takesJoint(part.type) && (
+        <div className="card-field">
+          <label htmlFor={`${noteId}-joint`}>{x.card.joint}</label>
+          <select
+            id={`${noteId}-joint`}
+            data-part-joint=""
+            value={part.joint ?? ""}
+            aria-describedby={`${noteId}-joint-help`}
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              applyTo((d) => setPartJoint(d, part.id, isJointId(n) ? n : null));
+            }}
+          >
+            <option value="">{x.card.jointNone}</option>
+            {JOINT_IDS.map((n) => (
+              <option key={n} value={n}>
+                {x.card.jointOption(n, SIM3D[lang].joints[n - 1])}
+              </option>
+            ))}
+          </select>
+          <p id={`${noteId}-joint-help`} className="card-help">
+            {x.card.jointHelp}
+          </p>
+        </div>
       )}
       {!readOnly && (
         <>

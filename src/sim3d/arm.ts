@@ -35,6 +35,7 @@
 // the actuators' `ctrlrange` through `inheritrange="1"`); arm.test.ts reads
 // the shipped XML and holds these to it.
 
+import { isJointId, JOINT_IDS, takesJoint, type JointId } from "../design/joint";
 import type { Design } from "../design/types";
 import type { SimVisual } from "../sim/types";
 
@@ -43,7 +44,7 @@ export const SERVO_TYPE = "sts3215";
 export const STEPS = 4096;
 export const MID_STEPS = 2048;
 
-export type JointId = 1 | 2 | 3 | 4 | 5 | 6;
+export type { JointId };
 export type ArmJoint = {
   /** The bus ID that drives this joint. */
   id: JointId;
@@ -61,7 +62,7 @@ export const ARM_JOINTS: readonly ArmJoint[] = [
   { id: 5, name: "Wrist_Roll", range: [-2.79, 2.79] }, // wrist roll
   { id: 6, name: "Jaw", range: [-0.174, 1.75] }, // gripper
 ];
-export const JOINT_IDS: readonly JointId[] = ARM_JOINTS.map((j) => j.id);
+export { JOINT_IDS };
 
 /**
  * A robot the view can draw: its model, its six joints by bus ID, and which
@@ -99,7 +100,6 @@ export const ROBOT_IDS = Object.keys(ROBOTS) as RobotId[];
 export const DEFAULT_ROBOT: RobotId = "so-arm100";
 export const isRobotId = (v: unknown): v is RobotId => typeof v === "string" && Object.prototype.hasOwnProperty.call(ROBOTS, v);
 
-const isJointId = (n: number): n is JointId => Number.isInteger(n) && n >= 1 && n <= 6;
 
 /** The joint angle the servo's middle (2048) stands for: the middle of the MJCF range. */
 export const jointMiddle = (j: ArmJoint): number => (j.range[0] + j.range[1]) / 2;
@@ -110,11 +110,18 @@ export function stepsToJoint(steps: number, j: ArmJoint, middle: Robot["middle"]
   return Math.min(j.range[1], Math.max(j.range[0], rad));
 }
 
+/**
+ * A hobby servo's horn (degrees, 0–180) as the joint's angle (R161): its
+ * middle, 90°, is where a bus servo's middle is, and a degree of horn is a
+ * degree of joint, clamped to the joint's range like any other target.
+ */
+export const hobbyToJoint = (deg: number, j: ArmJoint, middle: Robot["middle"] = "range"): number => degreesToJoint(deg + 90, j, middle);
+
 /** The console's horn angle (degrees, 0–360: steps × 360 / 4096) as the joint's angle in radians. */
 export const degreesToJoint = (deg: number, j: ArmJoint, middle: Robot["middle"] = "range"): number => stepsToJoint((deg * STEPS) / 360, j, middle);
 
 export type Arm =
-  /** No STS3215 with a bus ID from 1 to 6: nothing to show. */
+  /** No STS3215 with a bus ID from 1 to 6 and no hobby servo given a joint: nothing to show. */
   | { kind: "none"; servos: number }
   | {
       kind: "arm";
@@ -124,6 +131,8 @@ export type Arm =
       missing: JointId[];
       /** IDs two or more servos share. */
       shared: JointId[];
+      /** Every joint here is a hobby servo's (told by the part, not by a bus ID): the view words its notes for that. */
+      hobby: boolean;
     };
 
 /** The bus ID a placed STS3215 is set to (its `id` setting, 1 when unset), as the device model reads it. */
@@ -137,9 +146,11 @@ export function armIn(design: Design): Arm {
   const servos = design.parts.filter((p) => p.type === SERVO_TYPE);
   const parts: Partial<Record<JointId, string>> = {};
   const shared = new Set<JointId>();
-  for (const p of servos) {
-    const id = busId(p.settings);
+  let bus = false;
+  for (const p of design.parts) {
+    const id = p.type === SERVO_TYPE ? busId(p.settings) : takesJoint(p.type) ? p.joint : undefined;
     if (!isJointId(id)) continue;
+    if (p.type === SERVO_TYPE) bus = true;
     if (parts[id]) shared.add(id);
     else parts[id] = p.id;
   }
@@ -149,6 +160,7 @@ export function armIn(design: Design): Arm {
     parts,
     missing: JOINT_IDS.filter((id) => !parts[id]),
     shared: JOINT_IDS.filter((id) => shared.has(id)),
+    hobby: !bus,
   };
 }
 
@@ -164,8 +176,10 @@ export function jointTargets(design: Design, visuals: ReadonlyMap<string, SimVis
   const horn = new Map<number, number>();
   if (visuals)
     for (const p of design.parts) {
-      if (p.type !== SERVO_TYPE) continue;
       const v = visuals.get(p.id);
+      // A hobby servo given a joint (R161): its 0–180° horn, 90° at the joint's middle.
+      if (takesJoint(p.type) && p.joint && v?.kind === "servo" && !horn.has(p.joint)) horn.set(p.joint, v.angle + 90);
+      if (p.type !== SERVO_TYPE) continue;
       if (v?.kind !== "busServo" || horn.has(v.id)) continue;
       horn.set(v.id, v.angle);
     }

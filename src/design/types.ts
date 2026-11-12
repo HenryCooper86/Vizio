@@ -1,3 +1,4 @@
+import type { JointId } from "./joint";
 import type { PartAccent } from "../parts/accents";
 import type { CustomPartSpec } from "../parts/custom";
 import type { SettingValues } from "../parts/types";
@@ -17,6 +18,8 @@ export type PlacedPart = {
   note?: string;
   /** The maker's colour for this part, in place of its kind's. Absent: the kind's (or an own part's) colour. */
   color?: PartAccent;
+  /** The joint of the 3D arm this hobby servo stands for (R161). Absent: none. Only on the types `takesJoint` names. */
+  joint?: JointId;
 };
 export type Design = {
   schema: 2;
