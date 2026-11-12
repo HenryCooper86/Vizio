@@ -66,6 +66,7 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "bus-servo-adapter": "adapter-bus-servo",
   "rdk-x5-power-adapter": "power-usb-adapter",
   "dc-power-supply-12v": "power-brick",
+  "power-supply-12v-5a": "power-brick-leads",
   "rdk-x5-poe-module": "power-poe",
   "rdk-x3-camera-adapter": "split",
   "rdk-s100-camera-board": "adapter-s100-camera",

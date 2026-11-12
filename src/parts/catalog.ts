@@ -8,6 +8,7 @@ import { arduinoNano } from "./defs/arduino-nano";
 import { arduinoUno } from "./defs/arduino-uno";
 import { busServoAdapter } from "./defs/bus-servo-adapter";
 import { dcPowerSupply12v } from "./defs/dc-power-supply-12v";
+import { powerSupply12v5a } from "./defs/power-supply-12v-5a";
 import { esp32DevkitC } from "./defs/esp32-devkitc";
 import { esp32S3DevkitC1 } from "./defs/esp32-s3-devkitc-1";
 import { hcSr04 } from "./defs/hc-sr04";
@@ -109,6 +110,7 @@ export const CATALOG: PartDef[] = [
   rdkX5PowerAdapter,
   rdkX5PoeModule,
   dcPowerSupply12v,
+  powerSupply12v5a,
   levelShifterBss138,
   rdkX3CameraAdapter,
   rdkS100CameraBoard,

@@ -11941,6 +11941,36 @@
     "ports": null,
     "ties": null
   },
+  "power-supply-12v-5a": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "plug",
+          "id": "plus",
+          "kind": "power-out",
+          "label": "+",
+          "maxCurrentMa": {
+            "source": "https://www.adafruit.com/product/352",
+            "value": 5000
+          },
+          "side": "right",
+          "volts": {
+            "source": "https://www.adafruit.com/product/352",
+            "value": 12
+          }
+        },
+        {
+          "group": "plug",
+          "id": "minus",
+          "kind": "ground",
+          "label": "−",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "push-button-6mm": {
     "pins": {
       "(no settings)": [

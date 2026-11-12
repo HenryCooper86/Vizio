@@ -930,3 +930,36 @@ test("3D: the Vision robot head's servo turns the arm in MuJoCo; nothing of it l
   await view.getByRole("button", { name: "Reset", exact: true }).click();
   await expect.poll(pan, { timeout: 15_000 }).toBeGreaterThan(1.3);
 });
+
+// The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
+// supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
+test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Six-servo bus arm");
+  await expect(badge(page)).toHaveText("No problems");
+  await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(9);
+
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  await expect(view).toContainText("servo 1 3000");
+  await expect(view).not.toContainText("No servo in this design has");
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  expect(await joints()).toHaveLength(6);
+
+  await page.getByRole("tab", { name: "Console" }).click();
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  for (const line of ["servo 1 3000", "servo 5 1500"]) {
+    await input.fill(line);
+    await input.press("Enter");
+  }
+  await page.getByRole("tab", { name: "3D" }).click();
+  // Shoulder pan to (3000 − 2048) × 2π / 4096 = 1.46 rad; wrist roll to (1500 − 2048) × 2π / 4096 = −0.84 rad.
+  await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(1.3);
+  await expect.poll(async () => (await joints())[4], { timeout: 20_000 }).toBeLessThan(-0.7);
+});

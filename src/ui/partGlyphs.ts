@@ -112,6 +112,8 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "power-usb-adapter": [rect(3, 4, 10, 11, 2), p("M6 4V1.5M10 4V1.5"), p("M8 15v2a3 3 0 0 0 3 3h5"), rect(16, 18, 5.5, 4, 1)],
   // 12 V supply: the brick and its barrel plug.
   "power-brick": [rect(2, 7, 13, 10, 2), p("M5 10.5h.01"), p("M15 12h3"), rect(18, 10, 4, 4, 1)],
+  // 12 V 5 A supply: the brick with the two contacts of its barrel plug, wired as + and −.
+  "power-brick-leads": [rect(2, 7, 13, 10, 2), p("M5 10.5h.01"), p("M15 10h6"), p("M15 14h6"), p("M21 9v2"), p("M21 13v2")],
   // RDK X5 PoE module: a small board, its header and transformer.
   "power-poe": [rect(3, 5, 18, 14, 1.5), p("M7 8.5h.01M10.3 8.5h.01M13.7 8.5h.01M17 8.5h.01"), rect(7.5, 12, 9, 4, 0.5)],
 

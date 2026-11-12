@@ -20,6 +20,16 @@ const PRICE = "https://www.waveshare.com/st3215-servo.htm?sku=22414";
 const PACK =
   "https://www.waveshare.com/img/devkit/accessories/ST3215-Servo/ST3215-Servo-details-pack.jpg";
 
+// The SO-ARM100 arm, whose makers (The Robot Studio, with Hugging Face's
+// LeRobot) list six STS3215s, one Waveshare "Motor Control Board" and one
+// "Power Supply" for a follower arm, and say of this 12 V servo: "if you would
+// like more powerful motors you can buy the 12V version … Note if you do this,
+// you will also have to buy a 12V 5A+ power supply instead of a 5V one."
+// Six of these servos on one 12 V supply of 5 A or more is therefore the
+// arm's makers' own figure for the set (rulings R157).
+const SO_ARM = "https://github.com/TheRobotStudio/SO-ARM100";
+const KIT = { count: 6, volts: { value: 12, source: SO_ARM }, minMa: { value: 5000, source: SO_ARM } };
+
 // "Rated Input Voltage 4V-14V" (spec 5-7; "Operating Voltage 12V", 5-1).
 // Outside it the servo protects itself: "大于14V或者小于4V进入保护" (above 14 V
 // or below 4 V it enters protection, spec 7-11).
@@ -88,7 +98,8 @@ export const sts3215: PartDef = {
   priceUsd: 22, // Waveshare, $21.99 (see PRICE)
   priceCny: estimatedCny(22, "STS3215 总线舵机 飞特"),
   buy: searchBuy("STS3215 总线舵机 飞特"),
-  sources: [PAGE, SPEC, WIKI, PRICE, PACK],
+  sources: [PAGE, SPEC, WIKI, PRICE, PACK, SO_ARM],
+  kitSupply: KIT,
   // The servo's ID on the bus (memory address 5, "ID", default 1): a bus
   // servo answers only packets addressed to its ID. 254 (0xFE) is the
   // broadcast address, so 1-253 are the usable IDs. It changes no pin.

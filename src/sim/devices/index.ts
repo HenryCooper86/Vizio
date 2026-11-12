@@ -82,6 +82,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "aa-pack-6": power,
   lm2596: power,
   "dc-power-supply-12v": power,
+  "power-supply-12v-5a": power,
   "rdk-x5-poe-module": power,
   "rdk-x5-power-adapter": power,
   "rdk-x3-camera-adapter": power,

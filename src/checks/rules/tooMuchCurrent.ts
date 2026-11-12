@@ -316,6 +316,21 @@ function socketLimits(ctx: RuleContext): Overload[] {
   return out;
 }
 
+/**
+ * A kit's own supply (rulings R157): every load on the supply is the same
+ * kind of motor, its kit's maker documents running `count` of them from one
+ * supply of these volts giving at least this much, there are no more than
+ * that many, and this supply is at least that one. Their stall currents are
+ * then not added up: the maker's figure for the set stands in for the sum.
+ * One load of any other kind, one motor more, or a smaller or different
+ * supply, and the sum counts as it always did.
+ */
+function kitRun(src: NetPin, budget: Figure, loads: NetPin[]): boolean {
+  const kit = getPart(loads[0]?.partType ?? "")?.kitSupply;
+  if (!kit || !loads.every((p) => p.partType === loads[0]!.partType)) return false;
+  return loads.length <= kit.count && src.def.volts?.value === kit.volts.value && budget.value >= kit.minMa.value;
+}
+
 /** A rule 4 warning and the part whose supply it is about. */
 export type Overload = { warning: Warning; supply: string };
 
@@ -339,6 +354,7 @@ export function overloads(ctx: RuleContext): Overload[] {
     const loads = [...supply.loads, ...fed.flatMap((f) => f.loads)];
     const total = drawOf(loads);
     if (total <= budget.value) continue;
+    if (kitRun(src, budget, loads)) continue;
 
     const drawEst = loads.some((p) => p.def.drawMa!.estimate);
     const budgetEst = Boolean(budget.estimate);

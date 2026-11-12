@@ -132,7 +132,7 @@ export function batteryNames(
 ): string[] {
   const out: string[] = [];
   for (const def of CATALOG) {
-    if (!def.alwaysPowered || def.id === exceptType) continue;
+    if (!def.alwaysPowered || def.mains || def.id === exceptType) continue;
     if (def.ports?.some((p) => p.required)) continue;
     const pins = resolvePins(def, defaultSettings(def));
     const plus = pins.find((p) => p.kind === "power-out");

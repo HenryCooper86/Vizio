@@ -87,6 +87,8 @@ const JD_URLS: [string, string][] = [
   ["lm2596", "https://search.jd.com/Search?keyword=LM2596%20%E9%99%8D%E5%8E%8B%E6%A8%A1%E5%9D%97%20DC-DC%20%E5%8F%AF%E8%B0%83&enc=utf-8"],
   ["rdk-x5-power-adapter", "https://search.jd.com/Search?keyword=RDK%20X5%20%E7%94%B5%E6%BA%90%E9%80%82%E9%85%8D%E5%99%A8%205V5A%2027W&enc=utf-8"],
   ["rdk-x5-poe-module", "https://search.jd.com/Search?keyword=RDK%20X5%20PoE%20%E4%BE%9B%E7%94%B5%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  // Added with the part (R157), after the refactor this list pins.
+  ["power-supply-12v-5a", "https://search.jd.com/Search?keyword=12V%205A%20%E7%94%B5%E6%BA%90%E9%80%82%E9%85%8D%E5%99%A8%20DC%205.5*2.1&enc=utf-8"],
   ["level-shifter-bss138", "https://search.jd.com/Search?keyword=4%E8%B7%AF%20%E5%8F%8C%E5%90%91%E7%94%B5%E5%B9%B3%E8%BD%AC%E6%8D%A2%E6%A8%A1%E5%9D%97%205V%203.3V&enc=utf-8"],
   ["rdk-x3-camera-adapter", "https://search.jd.com/Search?keyword=RDK%20X3%20%E6%91%84%E5%83%8F%E5%A4%B4%E8%BD%AC%E6%8E%A5%E6%9D%BF&enc=utf-8"],
   ["rdk-s100-camera-board", "https://search.jd.com/Search?keyword=RDK%20S100%20%E6%91%84%E5%83%8F%E5%A4%B4%E6%89%A9%E5%B1%95%E6%9D%BF&enc=utf-8"],

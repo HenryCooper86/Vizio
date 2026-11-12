@@ -1280,6 +1280,62 @@ describe("STS3215 bus servos on the Bus Servo Adapter (A)", () => {
     return { b, esp, adapter, bat, servos, cables };
   }
 
+  // The arm's makers' own supply for the set (rulings R157).
+  describe("a kit's own supply: six STS3215s on one 12 V 5 A supply", () => {
+    const KIT = "power-supply-12v-5a";
+    const current = (b: { design: Parameters<typeof runChecks>[0] }) => runChecks(b.design).filter((x) => x.rule === "too-much-current");
+
+    it("the servo carries the makers' figure, from their page", () => {
+      const kit = getPart(SERVO)!.kitSupply!;
+      expect(kit).toEqual({
+        count: 6,
+        volts: { value: 12, source: "https://github.com/TheRobotStudio/SO-ARM100" },
+        minMa: { value: 5000, source: "https://github.com/TheRobotStudio/SO-ARM100" },
+      });
+      expect(getPart(SERVO)!.sources).toContain(kit.volts.source);
+      // Their stall currents alone would be over three times the supply.
+      expect(6 * 2700).toBeGreaterThan(3 * 5000);
+    });
+
+    it("one to six servos on it raise nothing, and every part is clean", () => {
+      for (const n of [1, 2, 6]) {
+        const { b } = chain(n, KIT);
+        expect(runChecks(b.design), `${n} servos`).toEqual([]);
+      }
+    });
+
+    it("a seventh servo is over: the sum counts again", () => {
+      const { b } = chain(7, KIT);
+      const [w] = current(b);
+      expect(w).toMatchObject({ severity: "problem" });
+      expect(`${w.what} ${w.why} ${w.fix}`).toMatch(/18[.,]9 A|18,?900 mA/);
+    });
+
+    it("six servos on a supply that isn't the makers' are over, as before", () => {
+      // A 2S LiPo gives 5 A too, but at 7.4 V: not the supply the makers name.
+      expect(current(chain(6, "lipo-2s").b)).toHaveLength(1);
+    });
+
+    it("a bigger 12 V supply is the makers' \"5A+\" too", () => {
+      // The bench supply: 12 V, 10 A, still under the six stall currents (16.2 A).
+      expect(current(chain(6, TEST_BENCH_SUPPLY.id).b)).toEqual([]);
+      expect(current(chain(7, TEST_BENCH_SUPPLY.id).b)).toHaveLength(1);
+    });
+
+    it("anything else sharing the supply and the sum counts again", () => {
+      const { b, bat } = chain(6, KIT);
+      const driver = b.add("l298n");
+      b.wire([bat, "plus"], [driver, "vs"]);
+      b.wire([bat, "minus"], [driver, "gnd"]);
+      expect(current(b)).toHaveLength(1);
+    });
+
+    it("the plug-in supply is never offered where a fix names a battery", () => {
+      expect(batteryNames(undefined, undefined, 0)).not.toContain("12 V 5 A Power Supply");
+      expect(getPart(KIT)).toMatchObject({ alwaysPowered: true, mains: true });
+    });
+  });
+
   // On an Uno: the ESP32 can route serial to any GPIO, so it has no such pin
   // (signal.test.ts covers that).
   it("the adapter's RX on a pin that isn't a serial RX warns", () => {

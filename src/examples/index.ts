@@ -17,6 +17,7 @@ import { unoBluetoothCar } from "./unoBluetoothCar";
 import { pi5PanTilt } from "./pi5PanTilt";
 import { picoWeatherStation } from "./picoWeatherStation";
 import { esp32RobotArm } from "./esp32RobotArm";
+import { esp32BusArm } from "./esp32BusArm";
 
 export type ExampleId =
   | "obstacle-car"
@@ -29,7 +30,8 @@ export type ExampleId =
   | "uno-bluetooth-car"
   | "pi5-pan-tilt"
   | "pico-weather-station"
-  | "esp32-robot-arm";
+  | "esp32-robot-arm"
+  | "esp32-bus-arm";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -53,5 +55,6 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "pi5-pan-tilt", board: "raspberry-pi-5", build: pi5PanTilt },
   { id: "pico-weather-station", board: "pi-pico-2", build: picoWeatherStation },
   { id: "esp32-robot-arm", board: "esp32-devkitc", build: esp32RobotArm },
+  { id: "esp32-bus-arm", board: "esp32-devkitc", build: esp32BusArm },
 ];
 

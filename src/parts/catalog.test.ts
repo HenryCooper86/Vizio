@@ -232,6 +232,7 @@ describe("part catalog", () => {
         "rdk-x5-power-adapter",
         "rdk-x5-poe-module",
         "dc-power-supply-12v",
+        "power-supply-12v-5a",
         "rdk-s100-camera-board",
         "yahboom-imx219-camera",
         "realsense-d457",
@@ -2743,6 +2744,7 @@ describe("12 V power supply", () => {
     expect(getPart("rdk-s100")!.priceUsd).toBe(600);
     expect(searchParts("12v power supply").map((p) => p.id)).toEqual([
       "dc-power-supply-12v",
+      "power-supply-12v-5a", // the 5.5 × 2.1 mm one, for the bus servo adapter (R157)
     ]);
     expect(searchParts("s100 power").map((p) => p.id)).toEqual([
       "dc-power-supply-12v",
@@ -3731,6 +3733,8 @@ describe("pinned figures", () => {
       "rdk-x5-power-adapter [] usb-vbus.maxCurrentMa": "5000",
       "dc-power-supply-12v [] dc-vplus.volts": "12",
       "dc-power-supply-12v [] dc-vplus.maxCurrentMa": "5500",
+      "power-supply-12v-5a [] plus.volts": "12",
+      "power-supply-12v-5a [] plus.maxCurrentMa": "5000",
       "rdk-x5-poe-module [] 5v.volts": "5",
       "rdk-x5-poe-module [] 5v.maxCurrentMa": "4500",
       "rdk-s100-camera-board [] cam0-3v3.volts": "3.3",

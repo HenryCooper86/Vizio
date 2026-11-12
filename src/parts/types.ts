@@ -207,6 +207,14 @@ export type PartDef = {
   ports?: PortDef[]; // static, not setting-dependent
   camera?: CameraSpec; // a camera: the frames the console simulates
   alwaysPowered?: boolean; // batteries
+  // A plug-in supply, not a battery: where a fix names "a battery such as …"
+  // to wire up, it is never one of them (rulings R157).
+  mains?: boolean;
+  // A motor its kit's maker runs several of from one supply: `count` of them
+  // on a supply of `volts` that gives at least `minMa` are not counted by
+  // their stall currents (rule 4), because the maker documents that supply
+  // for that many. Each figure carries the maker's page as its source.
+  kitSupply?: { count: number; volts: Figure; minMa: Figure };
   poweredBySetting?: string; // boolean setting id that powers the part (USB)
 };
 

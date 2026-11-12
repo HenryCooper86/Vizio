@@ -385,6 +385,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
       "D-Robotics RDK S100 用的 12 V DC 电源适配器：12 V、最大 5.5 A（70 W），是 D-Robotics 推荐的常规使用电源，自带电源线和 6.0 × 2.5 mm 圆形插头。RDK S100 套件里附带一个，所以这里价格为零；第二个（例如给摄像头扩展板用）需要另购。",
     ports: { dc: "DC 插头" },
   },
+  "power-supply-12v-5a": {
+    description:
+      "12 V DC 插电电源，最大 5 A（60 W），电源线末端是 5.5 × 2.1 mm 圆形插头，例如 Adafruit 的 12 V 5 A 电源（352 号产品）。它的插头可以插进 Bus Servo Adapter (A) 的 DC 插座；在 Vizio 里，把 + 和 − 连到驱动板的 DC+ 和 DC−，它们是同一个输入。",
+  },
   "level-shifter-bss138": {
     description:
       "4 通道双向逻辑电平转换器，使用 BSS138 MOSFET 和 10 kΩ 上拉电阻（Adafruit 757 / SparkFun BOB-12009 款式）。可以安全地把 5 V 元件连接到 3.3 V 主板：HV 接 5 V 一侧，LV 接 3.3 V 一侧。",

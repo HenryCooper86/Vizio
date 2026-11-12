@@ -21,6 +21,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi5-pan-tilt": { title: "Pan-tilt camera", blurb: "A Raspberry Pi 5 points its Camera Module 3 with two SG90 servos, one to pan and one to tilt, on their own pack of four rechargeable AA cells." },
     "pico-weather-station": { title: "Weather station", blurb: "A Raspberry Pi Pico 2 reads temperature, humidity and air pressure from a BME280 over I²C and shows them on an OLED on the same two wires." },
     "esp32-robot-arm": { title: "Robot arm", blurb: "An ESP32 sets four SG90 servos through a PCA9685 servo driver over I²C: base, shoulder, elbow and gripper. Two packs of rechargeable AA cells power the servos, two each." },
+    "esp32-bus-arm": { title: "Six-servo bus arm", blurb: "An ESP32 moves the six STS3215 bus servos of an SO-ARM100 arm, chained on one bus servo adapter and fed by one 12 V 5 A supply. Open the 3D tab to watch the arm follow your code." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -34,6 +35,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi5-pan-tilt": { title: "摄像头云台", blurb: "Raspberry Pi 5 用两个 SG90 舵机转动它的 Camera Module 3，一个负责水平，一个负责俯仰，舵机由单独的 4 节 AA 充电电池供电。" },
     "pico-weather-station": { title: "气象站", blurb: "Raspberry Pi Pico 2 通过 I²C 从 BME280 读取温度、湿度和气压，并显示在接在同一对线上的 OLED 上。" },
     "esp32-robot-arm": { title: "机械臂", blurb: "ESP32 通过 I²C 控制 PCA9685 舵机驱动板，带动四个 SG90 舵机：底座、肩部、肘部和夹爪。两盒 AA 充电电池给舵机供电，每盒带两个。" },
+    "esp32-bus-arm": { title: "六舵机总线机械臂", blurb: "ESP32 驱动 SO-ARM100 机械臂的六个 STS3215 总线舵机，它们串接在一块总线舵机适配板上，由一个 12 V 5 A 电源供电。打开 3D 标签页，可以看到机械臂跟着你的代码运动。" },
   },
 };
 
