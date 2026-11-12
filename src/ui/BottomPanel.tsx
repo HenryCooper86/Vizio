@@ -21,6 +21,19 @@ const MIN = 120;
 const STEP = 24;
 const DEFAULT = 220;
 const TAB_KEY = "vizio-maker-v1:panel";
+/** The least height the 3D tab opens at; a shorter panel is raised to it. */
+const SIM3D_MIN = 380;
+/** "0" once the maker turns the console beside the 3D view off; a convenience kept on this device. */
+const BESIDE_KEY = "vizio-maker-v1:panel-beside";
+/** From this window width the console fits beside the 3D view; below it the two stay separate tabs. */
+export const BESIDE_MIN = 900;
+function loadBeside(): boolean {
+  try {
+    return localStorage.getItem(BESIDE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
 
 // Four fifths of the window on a desktop (a terminal wants room); three fifths on a phone, where the
 // diagram would otherwise all but vanish.
@@ -73,8 +86,8 @@ type Props = {
   console?: ReactNode;
   /** Bumped by App to select the Console tab and expand the panel. */
   consoleRequest?: number;
-  /** Told whenever the Console tab is selected and the panel expanded. */
-  onConsoleActive?(active: boolean): void;
+  /** Told whenever the console shows: its tab is selected and the panel expanded, or it is `beside` the 3D view. */
+  onConsoleActive?(active: boolean, beside: boolean): void;
   /** True when a board is placed: the 3D tab is listed, after Console. */
   hasSim3d?: boolean;
   /** The 3D view, rendered inside its tab panel and kept mounted (hidden) while another tab shows. */
@@ -116,8 +129,20 @@ export function BottomPanel(p: Props) {
     ...(p.hasSim3d ? [{ id: "sim3d" as Tab, label: (u: UiMessages) => u.panel.sim3d }] : []),
   ];
   const tab: Tab = (chosen === "console" && !p.hasConsole) || (chosen === "sim3d" && !p.hasSim3d) ? "pins" : chosen;
-  const consoleActive = tab === "console" && !collapsed;
   const sim3dActive = tab === "sim3d" && !collapsed;
+  // The console beside the 3D view (R160): a command and what it does to the arm, in one look.
+  const [beside, setBeside] = useState(loadBeside);
+  const canBeside = sim3dActive && !!p.hasConsole && window.innerWidth >= BESIDE_MIN;
+  const split = canBeside && beside;
+  const consoleActive = (tab === "console" && !collapsed) || split;
+  const toggleBeside = () => {
+    setBeside(!beside);
+    try {
+      localStorage.setItem(BESIDE_KEY, beside ? "0" : "1");
+    } catch {
+      /* a convenience only */
+    }
+  };
 
   const remember = (t: Tab, c: boolean) => {
     try {
@@ -143,12 +168,17 @@ export function BottomPanel(p: Props) {
   const onActive = useRef(p.onConsoleActive);
   onActive.current = p.onConsoleActive;
   useEffect(() => {
-    onActive.current?.(consoleActive);
-  }, [consoleActive]);
+    onActive.current?.(consoleActive, split);
+  }, [consoleActive, split]);
   const on3dActive = useRef(p.onSim3dActive);
   on3dActive.current = p.onSim3dActive;
   useEffect(() => {
     on3dActive.current?.(sim3dActive);
+  }, [sim3dActive]);
+  // The 3D view needs enough height to show an arm (R160), however its tab came to show.
+  useEffect(() => {
+    if (sim3dActive && clamp(wanted, section.current) < SIM3D_MIN) resize(SIM3D_MIN);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sim3dActive]);
   const lastRequest = useRef(p.consoleRequest ?? 0);
   useEffect(() => {
@@ -263,7 +293,7 @@ export function BottomPanel(p: Props) {
   return (
     <section
       ref={section}
-      className={`bottom-panel${collapsed ? " is-collapsed" : ""}`}
+      className={`bottom-panel${collapsed ? " is-collapsed" : ""}${split ? " is-split" : ""}`}
       aria-label={ui.panel.region}
       style={collapsed ? undefined : { height }}
     >
@@ -307,6 +337,11 @@ export function BottomPanel(p: Props) {
           ))}
         </div>
         <div className="panel-actions" ref={setActions} />
+        {canBeside && (
+          <button type="button" className="icon-btn" aria-pressed={beside} onClick={toggleBeside}>
+            {ui.panel.beside}
+          </button>
+        )}
         {sim3dActive && (
           // The 3D view wants room: the same toggle as a double-click on the handle.
           <button type="button" className="icon-btn" aria-pressed={height >= top()} onClick={toggleMax}>

@@ -10,6 +10,8 @@ export interface Sim3dMessages {
   region: string;
   /** No STS3215 with a bus ID from 1 to 6 in the design. */
   needs: string;
+  /** The button under `needs` that opens the example with a whole arm; `title` is the example's name. */
+  openArm(title: string): string;
   /** The six joints, by bus ID 1–6 (LeRobot's names for the SO-100's joints). */
   joints: [string, string, string, string, string, string];
   /** "ID 3", "IDs 3, 4 and 6". */
@@ -64,6 +66,7 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     region: "3D view",
     needs:
       "The 3D view shows a robot arm made of STS3215 bus servos, the SO-ARM100. Give each servo its joint's bus ID: 1 shoulder pan, 2 shoulder lift, 3 elbow, 4 wrist flex, 5 wrist roll, 6 gripper. Put them on a bus servo adapter wired to a board's serial pins.",
+    openArm: (title) => `Open the ${title} example`,
     joints: ["Shoulder pan", "Shoulder lift", "Elbow", "Wrist flex", "Wrist roll", "Gripper"],
     ids: idsEn,
     missing: (ids) => `No servo in this design has ${idsEn(ids)}, so ${ids.length === 1 ? "that joint stays" : "those joints stay"} at the servo's middle position.`,
@@ -95,6 +98,7 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     region: "3D 视图",
     needs:
       "3D 视图显示一条由 STS3215 总线舵机组成的机械臂 SO-ARM100。按关节给每个舵机设置总线 ID：1 肩部水平转动，2 肩部抬起，3 肘部，4 腕部俯仰，5 腕部旋转，6 夹爪。把它们接在总线舵机驱动板上，驱动板再接到主板的串口引脚。",
+    openArm: (title) => `打开“${title}”示例`,
     joints: ["肩部水平转动", "肩部抬起", "肘部", "腕部俯仰", "腕部旋转", "夹爪"],
     ids: idsZh,
     missing: (ids) => `这个设计里没有 ${idsZh(ids)} 的舵机，所以对应的关节停在舵机的中间位置。`,

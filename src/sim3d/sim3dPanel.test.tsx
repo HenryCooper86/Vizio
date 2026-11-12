@@ -63,6 +63,19 @@ describe("the 3D tab", () => {
     expect(FakeWorker.made).toHaveLength(0);
   });
 
+  it("without an arm offers the example that has one, where a design can be opened (R160)", async () => {
+    const open = vi.fn();
+    const r = render(<Sim3DPanel design={obstacleCar()} visuals={null} lang="en" active live onOpenArm={open} />);
+    await userEvent.click(screen.getByRole("button", { name: "Open the Six-servo bus arm example" }));
+    expect(open).toHaveBeenCalledTimes(1);
+    r.unmount();
+    render(<Sim3DPanel design={obstacleCar("zh")} visuals={null} lang="zh" active live onOpenArm={open} />);
+    expect(screen.getByRole("button", { name: "打开“六舵机总线机械臂”示例" })).toBeInTheDocument();
+    cleanup();
+    render(panel(obstacleCar()));
+    expect(document.querySelector("[data-sim3d-open-arm]")).toBeNull();
+  });
+
   it("an arm: the missing IDs, the commands, and the physics state on the root for tests", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});

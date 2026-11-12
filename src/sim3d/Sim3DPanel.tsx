@@ -8,12 +8,16 @@
 import { lazy, Suspense, useId, useMemo, useState } from "react";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
+import { exampleText } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
 import { SIM3D } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
 import { DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
 import "./sim3d.css";
+
+/** The example whose design has every joint of the arm. */
+export const ARM_EXAMPLE = "esp32-bus-arm";
 
 const ArmView = lazy(() => import("./ArmView"));
 
@@ -37,9 +41,11 @@ type Props = {
   active: boolean;
   /** The console is running (its tab or this one is showing): the physics steps. */
   live: boolean;
+  /** Opens the example that has a whole arm (R160); left out where a design can't be opened. */
+  onOpenArm?(): void;
 };
 
-export default function Sim3DPanel({ design, visuals, lang, active, live }: Props) {
+export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm }: Props) {
   const m = SIM3D[lang];
   const arm = useMemo(() => armIn(design), [design]);
   const [robot, setRobot] = useState<RobotId>(storedRobot);
@@ -76,6 +82,13 @@ export default function Sim3DPanel({ design, visuals, lang, active, live }: Prop
       {arm.kind === "none" ? (
         <div className="sim3d-empty">
           <p>{m.needs}</p>
+          {onOpenArm && (
+            <p>
+              <button type="button" className="icon-btn primary" data-sim3d-open-arm="" onClick={onOpenArm}>
+                {m.openArm(exampleText(lang, ARM_EXAMPLE).title)}
+              </button>
+            </p>
+          )}
           {howToMove}
         </div>
       ) : (

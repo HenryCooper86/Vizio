@@ -260,6 +260,8 @@ export interface UiMessages {
     /** The 3D view's tab, and its button that makes the panel its tallest (pressed while it is). */
     sim3d: string;
     larger: string;
+    /** The 3D tab's button that shows the console beside the view (pressed while it does). */
+    beside: string;
   };
   pinTable: {
     none: string;
@@ -567,6 +569,7 @@ const en: UiMessages = {
     maximize: "Resize to the tallest or back",
     sim3d: "3D",
     larger: "Larger view",
+    beside: "Console beside",
   },
   pinTable: {
     none: "No wires yet.",
@@ -873,6 +876,7 @@ const zh: UiMessages = {
     maximize: "调到最高或还原",
     sim3d: "3D",
     larger: "放大视图",
+    beside: "并排显示控制台",
   },
   pinTable: {
     none: "还没有导线。",

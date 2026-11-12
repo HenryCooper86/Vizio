@@ -197,7 +197,7 @@ describe("the bottom panel", () => {
     await userEvent.click(tab("3D"));
     expect(screen.getByText("arm view")).toBeVisible();
     expect(screen.getByRole("tabpanel", { name: "3D" })).toBeInTheDocument();
-    expect(screen.getByText("console body")).not.toBeVisible();
+    expect(screen.getByText("console body")).toBeVisible(); // beside the view (R160)
     expect(seen.at(-1)).toBe(true);
     await userEvent.click(tab("Console"));
     expect(screen.getByText("arm view")).not.toBeVisible();
@@ -215,11 +215,53 @@ describe("the bottom panel", () => {
     const larger = screen.getByRole("button", { name: "Larger view" });
     const section = screen.getByRole("region", { name: /Pin table/ });
     expect(larger).toHaveAttribute("aria-pressed", "false");
+    // A panel too short to show an arm opens the tab at 380 px (R160).
+    expect(section).toHaveStyle({ height: "380px" });
     await userEvent.click(larger);
     expect(section).toHaveStyle({ height: "800px" });
     expect(larger).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(larger);
-    expect(section).toHaveStyle({ height: "300px" });
+    expect(section).toHaveStyle({ height: "380px" });
+  });
+
+  it("shows the console beside the 3D view, until its button is pressed off, and remembers that (R160)", async () => {
+    const seen: [boolean, boolean][] = [];
+    render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p>, onConsoleActive: (a, b) => seen.push([a, b]) }));
+    expect(screen.queryByRole("button", { name: "Console beside" })).toBeNull();
+    await userEvent.click(tab("3D"));
+    expect(selected()).toBe("3D");
+    expect(screen.getByText("console body")).toBeVisible();
+    expect(screen.getByText("arm view")).toBeVisible();
+    expect(document.querySelector(".bottom-panel")).toHaveClass("is-split");
+    expect(seen.at(-1)).toEqual([true, true]);
+    const beside = screen.getByRole("button", { name: "Console beside" });
+    expect(beside).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(beside);
+    expect(beside).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("console body")).not.toBeVisible();
+    expect(document.querySelector(".bottom-panel")).not.toHaveClass("is-split");
+    expect(seen.at(-1)).toEqual([false, false]);
+    expect(localStorage.getItem("vizio-maker-v1:panel-beside")).toBe("0");
+    // The Console tab is the console alone, never "beside".
+    await userEvent.click(tab("Console"));
+    expect(seen.at(-1)).toEqual([true, false]);
+    cleanup();
+    render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p> }));
+    await userEvent.click(tab("3D"));
+    expect(screen.getByRole("button", { name: "Console beside" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("a narrow window keeps the console and the 3D view as separate tabs", async () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { value: 800, configurable: true, writable: true });
+    try {
+      render(withConsole({ hasSim3d: true, sim3d: <p>arm view</p> }));
+      await userEvent.click(tab("3D"));
+      expect(screen.queryByRole("button", { name: "Console beside" })).toBeNull();
+      expect(screen.getByText("console body")).not.toBeVisible();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: width, configurable: true, writable: true });
+    }
   });
 
   it("forgets a remembered 3D tab when the board goes", () => {

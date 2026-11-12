@@ -964,6 +964,41 @@ test("3D: the six-servo bus arm example has every joint, and the Serial Monitor 
   await expect.poll(async () => (await joints())[4], { timeout: 20_000 }).toBeLessThan(-0.7);
 });
 
+// Ruling R160: a design without the arm reaches it in one press, and the
+// console shows beside the 3D view, so a command and the arm are seen together.
+test("3D: the empty view opens the arm example, and the console beside it moves the arm with no tab change", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  await view.getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Six-servo bus arm");
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+
+  // Both at once: the 3D tab is still the selected one.
+  await expect(page.getByRole("tab", { name: "3D" })).toHaveAttribute("aria-selected", "true");
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  await expect(input).toBeVisible();
+  await expect(view).toBeVisible();
+  const consoleBox = (await page.getByRole("region", { name: "Console" }).boundingBox())!;
+  const viewBox = (await view.boundingBox())!;
+  expect(consoleBox.x + consoleBox.width).toBeLessThanOrEqual(viewBox.x + 1);
+  expect(consoleBox.width).toBeGreaterThan(300);
+  // The caret is already in the console, and the panel is tall enough to show the arm.
+  await expect(input).toBeFocused();
+  expect(viewBox.height).toBeGreaterThan(250);
+  await page.keyboard.type("servo 1 3000");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => Number((await arm.getAttribute("data-joints"))?.split(",")[0]), { timeout: 20_000 }).toBeGreaterThan(1.3);
+
+  // The button turns it off, and the view has the panel to itself again.
+  await page.getByRole("button", { name: "Console beside" }).click();
+  await expect(input).toBeHidden();
+  await expect(view).toBeVisible();
+});
+
 // The second 3D robot (rulings R158): Comau's N-220-27, loaded only when it is
 // picked, its six axes following the same six servos.
 test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and the choice survives a reload", async ({ page }) => {

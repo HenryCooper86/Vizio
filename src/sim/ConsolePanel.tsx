@@ -38,9 +38,13 @@ type Props = {
   preferredBoard: string | null;
   /** The simulated devices' visuals for the diagram, or null when the panel is closed. */
   onVisuals: (v: ReadonlyMap<string, SimVisual> | null) => void;
+  /** The console has half the panel (it shows beside the 3D view): the board and parts fold, as on a phone. */
+  compact?: boolean;
+  /** Bumped to put the caret in the input once there is a shell (the 3D tab opened the arm example). */
+  focusRequest?: number;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0 }: Props) {
   const m = CONSOLE[lang];
   const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals);
   const [draft, setDraft] = useState("");
@@ -55,7 +59,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   const [labCopied, setLabCopied] = useState(false);
   const [showUpdated, setShowUpdated] = useState(false);
   const actionsEl = useContext(PanelActionsContext);
-  const stacked = useMedia(STACK);
+  const stacked = useMedia(STACK) || compact;
 
   // Focus the input when the panel opens (and when a shell first appears), not
   // on every design edit, which rebuilds the shell: an arrow-key nudge of a
@@ -66,6 +70,12 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
     wasOpen.current = open;
     if (opened && c.shell) input.current?.focus();
   }, [open, c.shell]);
+  const focused = useRef(focusRequest);
+  useEffect(() => {
+    if (focused.current === focusRequest || !open || !c.shell) return;
+    focused.current = focusRequest;
+    input.current?.focus();
+  }, [focusRequest, open, c.shell]);
   useEffect(() => {
     log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [c.lines]);
@@ -307,7 +317,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   );
 
   return (
-    <div className="console-dock" role="region" aria-label={m.title} hidden={!open}>
+    <div className={`console-dock${compact ? " is-compact" : ""}`} role="region" aria-label={m.title} hidden={!open}>
       {/* The tab bar's actions slot while the tab shows; a plain row where there is no panel around. */}
       {actionsEl ? (open && actions ? createPortal(actions, actionsEl) : null) : actions && <div className="console-actions">{actions}</div>}
       {stacked ? (

@@ -10,6 +10,7 @@ import type { Lang } from "./i18n/lang";
 import { useLang, useUi } from "./i18n/LangProvider";
 import { DEFAULT_DESIGN_NAME } from "./i18n/names";
 import { UI } from "./i18n/ui";
+import { EXAMPLES } from "./examples";
 import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
 import { CUSTOM_LIBRARY_MAX, newCustomPartId, parseCustomPart, type CustomPartSpec } from "./parts/custom";
@@ -230,6 +231,8 @@ export default function App({
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [consoleRequest, setConsoleRequest] = useState(0);
   const [consoleLoaded, setConsoleLoaded] = useState(false);
+  const [consoleBeside, setConsoleBeside] = useState(false);
+  const [consoleFocus, setConsoleFocus] = useState(0);
   const [simVisuals, setSimVisuals] = useState<ReadonlyMap<string, SimVisual> | null>(null);
   // The 3D tab follows the console's visuals, so the console runs while either tab shows.
   const [sim3dActive, setSim3dActive] = useState(false);
@@ -373,6 +376,16 @@ export default function App({
     setShareLink(null); // the link bar was for the design being left
     storeAll.setLastOpened(design.id);
     return r;
+  };
+
+  /** The 3D tab's shortcut to the example with a whole arm; anything in the way goes to the gallery, which says why. */
+  const openArmExample = () => {
+    const made = EXAMPLES.find((x) => x.id === "esp32-bus-arm")!.build(langRef.current);
+    if (!storeAll.saveDesign(made).ok) return setExamplesOpen(true);
+    // The button that was pressed is gone with the old design: the caret goes to the console beside the arm.
+    if (openDesign(made).ok) return setConsoleFocus((n) => n + 1);
+    storeAll.deleteDesign(made.id);
+    setExamplesOpen(true);
   };
 
   const makeCopy = () => {
@@ -795,8 +808,9 @@ export default function App({
             onApply={d.apply}
             hasConsole={hasBoard}
             consoleRequest={consoleRequest}
-            onConsoleActive={(active) => {
+            onConsoleActive={(active, beside) => {
               setConsoleOpen(active);
+              setConsoleBeside(beside);
               if (active) setConsoleLoaded(true);
             }}
             hasSim3d={hasBoard}
@@ -810,7 +824,7 @@ export default function App({
             sim3d={
               sim3dLoaded && (
                 <Suspense fallback={null}>
-                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} />
+                  <Sim3DPanel design={d.design} visuals={simVisuals} lang={lang} active={sim3dActive} live={consoleOpen || sim3dActive} onOpenArm={openArmExample} />
                 </Suspense>
               )
             }
@@ -822,6 +836,8 @@ export default function App({
                     warnings={warnings}
                     lang={lang}
                     open={consoleOpen}
+                    compact={consoleBeside}
+                    focusRequest={consoleFocus}
                     live={consoleOpen || sim3dActive}
                     preferredBoard={d.selection?.kind === "part" ? d.selection.id : null}
                     onVisuals={setSimVisuals}
