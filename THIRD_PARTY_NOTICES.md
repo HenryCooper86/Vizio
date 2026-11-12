@@ -194,6 +194,67 @@ convex hull of each mesh) but not with one another. The bodies,
 joints, axes, limits, masses and inertias are Comau's, unchanged. Comau does
 not endorse Vizio or this use.
 
+## MuJoCo Menagerie: four more robots for the 3D view (SO-101, Low-Cost Robot Arm, Robotis OP3, Unitree Go2)
+
+Four more robot models from MuJoCo Menagerie
+(https://github.com/google-deepmind/mujoco_menagerie at commit
+370c43965323c0944b433b202aac5058b5f907a9), each loaded only when picked in the
+3D view. Each model's own `LICENSE` is kept beside it in `src/sim3d/`.
+
+- **SO-101** (`robotstudio_so101`, in `model-so101/`): derived from The Robot
+  Studio's SO-101 description (https://github.com/TheRobotStudio/SO-ARM100).
+  Apache License, Version 2.0.
+- **Low-Cost Robot Arm** (`low_cost_robot_arm`, in `model-lowcost/`): developed
+  originally by Alexander Koch
+  (https://github.com/AlexanderKoch-Koch/low_cost_robot). Apache License,
+  Version 2.0.
+- **Robotis OP3** (`robotis_op3`, in `model-op3/`): derived from ROBOTIS's
+  description (https://github.com/ROBOTIS-GIT/ROBOTIS-OP3-Common). Apache
+  License, Version 2.0.
+- **Unitree Go2** (`unitree_go2`, in `model-go2/`): derived from Unitree
+  Robotics' description (https://github.com/unitreerobotics/unitree_ros).
+  BSD 3-Clause License, reproduced below.
+
+Changes made for Vizio (`src/sim3d/tools/convert_menagerie.py`): every visual
+mesh was simplified (to about 50,000 to 64,000 triangles a robot) and saved as
+STL. The OP3 and the Go2 had their free joint removed and were lifted, so the
+body is held in place, and the links hinged on that body were excluded from
+colliding with it. The Go2's torque motors were replaced by position
+actuators. Bodies, joints, joint ranges, masses and inertias are the models'
+own. Each robot's scene file (`*_scene.xml`: a floor, and a stand for the OP3
+and the Go2) is Vizio's. The Apache License's text is under the SO-ARM100 entry
+below. None of these makers endorses Vizio or this use.
+
+The Go2 model's licence:
+
+Copyright (c) 2016-2022 HangZhou YuShu TECHNOLOGY CO.,LTD. ("Unitree Robotics")
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the name of the copyright holder nor the names of its
+  contributors may be used to endorse or promote products derived from
+  this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
 ## IBM Plex Sans and Chakra Petch (@fontsource/ibm-plex-sans 5.3.0, @fontsource/chakra-petch 5.3.0)
 
 The interface's two typefaces, served from this site as font files.

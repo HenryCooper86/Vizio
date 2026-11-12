@@ -46,8 +46,8 @@ export const MID_STEPS = 2048;
 
 export type { JointId };
 export type ArmJoint = {
-  /** The bus ID that drives this joint. */
-  id: JointId;
+  /** The bus ID that drives this joint: 1–6 on the arms, up to 20 on the OP3. */
+  id: number;
   /** The joint's and its actuator's name in the MJCF. */
   name: string;
   /** The joint's range in the MJCF, radians. */
@@ -74,7 +74,7 @@ export { JOINT_IDS };
  * n, and a servo's middle is the axis's zero: the pose Comau's package is
  * drawn in, with each axis's limits (the model's) on either side of it.
  */
-export type RobotId = "so-arm100" | "comau-n220";
+export type RobotId = "so-arm100" | "so-101" | "low-cost-arm" | "robotis-op3" | "unitree-go2" | "comau-n220";
 export type Robot = {
   id: RobotId;
   joints: readonly ArmJoint[];
@@ -92,12 +92,76 @@ export const COMAU_JOINTS: readonly ArmJoint[] = [
   { id: 6, name: "joint_6", range: [-3.4906, 3.4906] },
 ];
 
+/**
+ * Four more bodies from MuJoCo Menagerie (rulings R162), each made by
+ * tools/convert_menagerie.py; `robots.test.ts` holds every name and range
+ * below to the shipped MJCF, loaded by the real engine.
+ *
+ * The SO-101 (The Robot Studio's successor to the SO-ARM100, the same six
+ * STS3215s and the same IDs) and the Low-Cost Robot Arm (Alexander Koch's,
+ * six Dynamixels in the same six roles): a servo's middle is the middle of
+ * the joint's range, as on the SO-ARM100.
+ */
+export const SO101_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "shoulder_pan", range: [-1.91986, 1.91986] },
+  { id: 2, name: "shoulder_lift", range: [-1.74533, 1.74533] },
+  { id: 3, name: "elbow_flex", range: [-1.69, 1.69] },
+  { id: 4, name: "wrist_flex", range: [-1.65806, 1.65806] },
+  { id: 5, name: "wrist_roll", range: [-2.74385, 2.84121] },
+  { id: 6, name: "gripper", range: [-0.17453, 1.74533] },
+];
+export const LOW_COST_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "base_rotation", range: [-2.2, 2.2] },
+  { id: 2, name: "pitch", range: [-1.57, 0.6] },
+  { id: 3, name: "elbow", range: [-1.57, 1.45] },
+  { id: 4, name: "wrist_pitch", range: [-2.0, 2.0] },
+  { id: 5, name: "wrist_roll", range: [-3.14, 3.14] },
+  { id: 6, name: "gripper", range: [-1.6, 0.032] },
+];
+/**
+ * The Robotis OP3, a 51 cm humanoid of twenty Dynamixel bus servos. Bus ID n
+ * is the joint ROBOTIS gives ID n (ROBOTIS-GIT/ROBOTIS-OP3 at 3bc2bd5,
+ * op3_manager/config/OP3.robot: 1 r_sho_pitch, 2 l_sho_pitch … 19 head_pan,
+ * 20 head_tilt), so IDs 1–6 are its two arms. The MJCF gives every actuator
+ * ±π and draws the robot standing at zero, so a servo's middle is zero.
+ */
+const OP3_ORDER = [
+  "r_sho_pitch", "l_sho_pitch", "r_sho_roll", "l_sho_roll", "r_el", "l_el",
+  "r_hip_yaw", "l_hip_yaw", "r_hip_roll", "l_hip_roll", "r_hip_pitch", "l_hip_pitch",
+  "r_knee", "l_knee", "r_ank_pitch", "l_ank_pitch", "r_ank_roll", "l_ank_roll",
+  "head_pan", "head_tilt",
+] as const;
+export const OP3_JOINTS: readonly ArmJoint[] = OP3_ORDER.map((n, i) => ({ id: i + 1, name: `${n}_act`, range: [-3.141592, 3.141592] as const }));
+/**
+ * The Unitree Go2, a quadruped: twelve joints, three a leg (hip abduction,
+ * thigh, calf), in the MJCF's actuator order (front left, front right, rear
+ * left, rear right). No hobby servo drives one; like the Comau it is a body
+ * for servo positions, bus ID n driving the nth joint. The calf's range does
+ * not include zero, so a servo's middle is the middle of each range, which
+ * is close to the pose the model's makers call home.
+ */
+const GO2_LEGS = ["FL", "FR", "RL", "RR"] as const;
+const GO2_LEG: readonly (readonly [string, (front: boolean) => readonly [number, number]])[] = [
+  ["hip", () => [-1.0472, 1.0472]],
+  ["thigh", (front) => (front ? [-1.5708, 3.4907] : [-0.5236, 4.5379])],
+  ["calf", () => [-2.7227, -0.83776]],
+];
+export const GO2_JOINTS: readonly ArmJoint[] = GO2_LEGS.flatMap((leg, l) =>
+  GO2_LEG.map(([part, range], k) => ({ id: l * 3 + k + 1, name: `${leg}_${part}`, range: range(leg[0] === "F") })),
+);
+
 export const ROBOTS: Readonly<Record<RobotId, Robot>> = {
   "so-arm100": { id: "so-arm100", joints: ARM_JOINTS, middle: "range" },
+  "so-101": { id: "so-101", joints: SO101_JOINTS, middle: "range" },
+  "low-cost-arm": { id: "low-cost-arm", joints: LOW_COST_JOINTS, middle: "range" },
+  "robotis-op3": { id: "robotis-op3", joints: OP3_JOINTS, middle: "zero" },
+  "unitree-go2": { id: "unitree-go2", joints: GO2_JOINTS, middle: "range" },
   "comau-n220": { id: "comau-n220", joints: COMAU_JOINTS, middle: "zero" },
 };
 export const ROBOT_IDS = Object.keys(ROBOTS) as RobotId[];
 export const DEFAULT_ROBOT: RobotId = "so-arm100";
+/** The highest bus ID any robot has a joint for: a servo with an ID up to this is part of something the view can show. */
+export const MAX_JOINT_ID = Math.max(...Object.values(ROBOTS).flatMap((r) => r.joints.map((j) => j.id)));
 export const isRobotId = (v: unknown): v is RobotId => typeof v === "string" && Object.prototype.hasOwnProperty.call(ROBOTS, v);
 
 
@@ -121,16 +185,16 @@ export const hobbyToJoint = (deg: number, j: ArmJoint, middle: Robot["middle"] =
 export const degreesToJoint = (deg: number, j: ArmJoint, middle: Robot["middle"] = "range"): number => stepsToJoint((deg * STEPS) / 360, j, middle);
 
 export type Arm =
-  /** No STS3215 with a bus ID from 1 to 6 and no hobby servo given a joint: nothing to show. */
+  /** No STS3215 with a bus ID any robot has a joint for and no hobby servo given a joint: nothing to show. */
   | { kind: "none"; servos: number }
   | {
       kind: "arm";
       /** The part each present joint's ID belongs to (the first, when two share an ID). */
-      parts: Partial<Record<JointId, string>>;
-      /** IDs 1–6 no servo in the design has: those joints stay at their middle. */
-      missing: JointId[];
-      /** IDs two or more servos share. */
-      shared: JointId[];
+      parts: Partial<Record<number, string>>;
+      /** The robot's IDs no servo in the design has: those joints stay at their middle. */
+      missing: number[];
+      /** IDs of the robot's that two or more servos share. */
+      shared: number[];
       /** Every joint here is a hobby servo's (told by the part, not by a bus ID): the view words its notes for that. */
       hobby: boolean;
     };
@@ -141,25 +205,32 @@ function busId(settings: Record<string, unknown>): number {
   return Number.isFinite(raw) ? Math.min(253, Math.max(1, Math.round(raw))) : 1;
 }
 
-/** Whether the design is an arm the view can show, and which joints it has. */
-export function armIn(design: Design): Arm {
+/**
+ * Whether the design has servos the view can show, and which of `robot`'s joints they are.
+ * There is something to show when any servo's ID is one some robot has a joint for (so the
+ * picker stays in reach); the parts, missing and shared IDs are told for the robot chosen.
+ */
+export function armIn(design: Design, robot: Robot = ROBOTS[DEFAULT_ROBOT]): Arm {
   const servos = design.parts.filter((p) => p.type === SERVO_TYPE);
-  const parts: Partial<Record<JointId, string>> = {};
-  const shared = new Set<JointId>();
+  const first = new Map<number, string>();
+  const shared = new Set<number>();
   let bus = false;
   for (const p of design.parts) {
     const id = p.type === SERVO_TYPE ? busId(p.settings) : takesJoint(p.type) ? p.joint : undefined;
-    if (!isJointId(id)) continue;
+    if (id === undefined || !Number.isInteger(id) || id < 1 || id > MAX_JOINT_ID) continue;
     if (p.type === SERVO_TYPE) bus = true;
-    if (parts[id]) shared.add(id);
-    else parts[id] = p.id;
+    if (first.has(id)) shared.add(id);
+    else first.set(id, p.id);
   }
-  if (!Object.keys(parts).length) return { kind: "none", servos: servos.length };
+  if (!first.size) return { kind: "none", servos: servos.length };
+  const ids = robot.joints.map((j) => j.id);
+  const parts: Partial<Record<number, string>> = {};
+  for (const id of ids) if (first.has(id)) parts[id] = first.get(id);
   return {
     kind: "arm",
     parts,
-    missing: JOINT_IDS.filter((id) => !parts[id]),
-    shared: JOINT_IDS.filter((id) => shared.has(id)),
+    missing: ids.filter((id) => !first.has(id)),
+    shared: ids.filter((id) => shared.has(id)),
     hobby: !bus,
   };
 }

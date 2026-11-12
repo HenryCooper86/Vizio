@@ -11,7 +11,8 @@ import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { startPhysics, type PhysicsHandle } from "./client";
 import type { SceneShape } from "./protocol";
-import { LARGE_VIEW, SMALL_VIEW, Stage, webglAvailable, type Colors } from "./stage";
+import { GO2_VIEW, LARGE_VIEW, OP3_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
+import type { Sim3dMessages } from "../i18n/sim3d";
 
 type Props = {
   /** Which robot to load and draw. Changing it starts the physics over with that robot's model. */
@@ -33,6 +34,24 @@ const STEP = Math.PI / 18; // 10° a key press
 
 const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
+/** Where the camera starts for each robot. */
+const VIEWS: Record<RobotId, ViewSetup> = {
+  "so-arm100": SMALL_VIEW,
+  "so-101": SO101_VIEW,
+  "low-cost-arm": SMALL_VIEW,
+  "robotis-op3": OP3_VIEW,
+  "unitree-go2": GO2_VIEW,
+  "comau-n220": LARGE_VIEW,
+};
+
+/** A joint's name in the readout: the arms share the six SO-ARM100 roles, the Comau has numbered axes. */
+function jointLabel(robot: RobotId, i: number, m: Sim3dMessages): string {
+  if (robot === "comau-n220") return m.axis(i + 1);
+  if (robot === "robotis-op3") return m.op3Joints[i];
+  if (robot === "unitree-go2") return m.go2Joints[i];
+  return m.joints[i];
+}
+
 export default function ArmView({ robot, targets, live, active, lang, children }: Props) {
   const m = SIM3D[lang];
   const { theme } = useTheme();
@@ -53,7 +72,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
     if (!webgl || !holder.current) return;
     let s: Stage;
     try {
-      s = new Stage(holder.current, robot === "comau-n220" ? LARGE_VIEW : SMALL_VIEW);
+      s = new Stage(holder.current, VIEWS[robot]);
     } catch {
       return;
     }
@@ -148,7 +167,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
           <p className="sim3d-message">{m.noWebgl}</p>
         )}
         <div className="sim3d-tools">
-          <button type="button" className="icon-btn" title={robot === "comau-n220" ? m.resetTitleComau : m.resetTitle} disabled={phase !== "ready"} onClick={() => physics.current?.reset()}>
+          <button type="button" className="icon-btn" title={robot === "comau-n220" ? m.resetTitleComau : robot === "so-arm100" ? m.resetTitle : m.resetTitlePlain} disabled={phase !== "ready"} onClick={() => physics.current?.reset()}>
             {m.reset}
           </button>
           {webgl && (
@@ -173,7 +192,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
             {ROBOTS[robot].joints.map((j, i) => (
               <tr key={j.id}>
                 <th scope="row">
-                  <span className="sim3d-id">{j.id}</span> {robot === "comau-n220" ? m.axis(j.id) : m.joints[i]}
+                  <span className="sim3d-id">{j.id}</span> {jointLabel(robot, i, m)}
                 </th>
                 <td>{angles ? m.degrees(toDegrees(angles[i])) : "–"}</td>
               </tr>

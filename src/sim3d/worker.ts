@@ -13,6 +13,14 @@ import sceneXml from "./model/vizio_scene.xml?raw";
 
 import comauXml from "./model-comau/comau_n220.xml?raw";
 import comauSceneXml from "./model-comau/comau_scene.xml?raw";
+import op3Xml from "./model-op3/op3.xml?raw";
+import op3SceneXml from "./model-op3/op3_scene.xml?raw";
+import go2Xml from "./model-go2/go2.xml?raw";
+import go2SceneXml from "./model-go2/go2_scene.xml?raw";
+import so101Xml from "./model-so101/so101.xml?raw";
+import so101SceneXml from "./model-so101/so101_scene.xml?raw";
+import lowcostXml from "./model-lowcost/low_cost_robot_arm.xml?raw";
+import lowcostSceneXml from "./model-lowcost/lowcost_scene.xml?raw";
 import type { RobotId } from "./arm";
 
 // Each robot's files by their path inside its model folder. Only the chosen robot's meshes are fetched.
@@ -28,6 +36,31 @@ const MODELS: Record<RobotId, { main: string; text: Record<string, string>; mesh
     text: { "comau_n220.xml": comauXml, "comau_scene.xml": comauSceneXml },
     meshes: import.meta.glob<string>("./model-comau/assets/*.stl", { query: "?url", import: "default", eager: true }),
     dir: "./model-comau/",
+  },
+  // MuJoCo Menagerie's (R162); the OP3's collision meshes are in a folder of their own.
+  "robotis-op3": {
+    main: "op3_scene.xml",
+    text: { "op3.xml": op3Xml, "op3_scene.xml": op3SceneXml },
+    meshes: import.meta.glob<string>("./model-op3/assets/**/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-op3/",
+  },
+  "unitree-go2": {
+    main: "go2_scene.xml",
+    text: { "go2.xml": go2Xml, "go2_scene.xml": go2SceneXml },
+    meshes: import.meta.glob<string>("./model-go2/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-go2/",
+  },
+  "so-101": {
+    main: "so101_scene.xml",
+    text: { "so101.xml": so101Xml, "so101_scene.xml": so101SceneXml },
+    meshes: import.meta.glob<string>("./model-so101/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-so101/",
+  },
+  "low-cost-arm": {
+    main: "lowcost_scene.xml",
+    text: { "low_cost_robot_arm.xml": lowcostXml, "lowcost_scene.xml": lowcostSceneXml },
+    meshes: import.meta.glob<string>("./model-lowcost/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-lowcost/",
   },
 };
 

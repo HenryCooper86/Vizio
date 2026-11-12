@@ -79,6 +79,7 @@ export const PART_TEXT_NAMES = [
   "SO-ARM100", "The Robot Studio", "MuJoCo Menagerie", "MuJoCo",
   // The second 3D robot and its licence (R158): product and licence names.
   "Comau N-220-27", "N-220-27", "Comau", "SimReady", "CC BY 4.0",
+  "SO-101", "Low-Cost Robot Arm", "Alexander Koch", "Robotis OP3", "ROBOTIS", "OP3", "Unitree Go2", "Unitree Robotics", "Unitree", "Go2", "Apache-2.0", "BSD-3-Clause",
   // the example projects' blurbs name boards and parts as printed
   "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
   "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",

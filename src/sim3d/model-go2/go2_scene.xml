@@ -1,0 +1,17 @@
+<!--
+  Vizio's scene for the Unitree Go2 in the 3D view: the Menagerie model
+  (go2.xml, BSD-3-Clause, see LICENSE; changed by tools/convert_menagerie.py:
+  no free joint, lifted, position actuators, meshes simplified) held in the air
+  on a stand under its body, over a floor. The stand is drawn only: nothing
+  collides with it. Written for Vizio.
+-->
+<mujoco model="vizio go2 scene">
+  <include file="go2.xml"/>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1"/>
+    <geom name="stand_post" type="box" pos="0 0 0.215" size="0.03 0.03 0.215" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+    <geom name="stand_foot" type="box" pos="0 0 0.005" size="0.12 0.09 0.005" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+  </worldbody>
+</mujoco>

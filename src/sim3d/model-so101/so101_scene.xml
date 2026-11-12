@@ -1,0 +1,13 @@
+<!--
+  Vizio's scene for the SO-101 in the 3D view: the Menagerie model (so101.xml,
+  Apache-2.0, see LICENSE; its meshes simplified by tools/convert_menagerie.py)
+  on a floor. Written for Vizio.
+-->
+<mujoco model="vizio so101 scene">
+  <include file="so101.xml"/>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1"/>
+  </worldbody>
+</mujoco>

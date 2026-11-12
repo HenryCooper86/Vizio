@@ -1035,6 +1035,51 @@ test("3D: the Robot arm example's hobby servos move the arm, and a servo's card 
   await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeLessThan(0.2);
 });
 
+// Ruling R162: the humanoid. Its model loads only when picked, bus IDs 1-6 are its arms, and it hangs on its stand.
+test("3D: the Robotis OP3 loads when picked and the six-servo example moves its right shoulder and elbow", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  const stl = () => requests.filter((u) => /\.stl$/.test(u)).length;
+  const before = stl();
+
+  await view.locator("[data-sim3d-robot]").selectOption("robotis-op3");
+  await expect(arm).toHaveAttribute("data-robot", "robotis-op3");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  expect(stl()).toBeGreaterThan(before);
+  await expect(view.getByRole("row")).toHaveCount(20);
+  await expect(view).toContainText("held in the air on a stand");
+  await expect(view).toContainText("OP3 by ROBOTIS, from MuJoCo Menagerie, licensed Apache-2.0");
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  expect(await joints()).toHaveLength(20);
+
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  for (const line of ["servo 1 2600", "servo 5 2700"]) {
+    await input.fill(line);
+    await input.press("Enter");
+  }
+  // (2600 − 2048) × 2π / 4096 = 0.85 rad of right shoulder pitch; (2700 − 2048) × 2π / 4096 = 1.0 rad of right elbow.
+  await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(0.75);
+  await expect.poll(async () => (await joints())[4], { timeout: 20_000 }).toBeGreaterThan(0.9);
+  await expect(view.getByRole("row", { name: /Right shoulder pitch/ })).toContainText(/4\d°/);
+  // The legs, which no servo here drives, hang still.
+  expect(Math.abs((await joints())[12])).toBeLessThan(0.05);
+
+  // The quadruped too.
+  await view.locator("[data-sim3d-robot]").selectOption("unitree-go2");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect(view.getByRole("row")).toHaveCount(12);
+  await expect.poll(async () => (await joints()).length).toBe(12);
+});
+
 // The second 3D robot (rulings R158): Comau's N-220-27, loaded only when it is
 // picked, its six axes following the same six servos.
 test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and the choice survives a reload", async ({ page }) => {

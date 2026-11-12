@@ -9,7 +9,7 @@ import type { JointId } from "../design/joint";
 import { parseDesign } from "../design/schema";
 import { esp32RobotArm } from "../examples/esp32RobotArm";
 import { boardsIn, buildBoard, createShell } from "../sim/console";
-import { ARM_JOINTS, COMAU_JOINTS, MID_STEPS, armIn, degreesToJoint, hobbyToJoint, jointMiddle, jointTargets, stepsToJoint, toDegrees } from "./arm";
+import { ARM_JOINTS, COMAU_JOINTS, MID_STEPS, ROBOTS, armIn, degreesToJoint, hobbyToJoint, jointMiddle, jointTargets, stepsToJoint, toDegrees } from "./arm";
 import { HOBBY_DEGREES, moveHelp } from "./commands";
 
 import xml from "./model/so_arm100.xml?raw";
@@ -63,9 +63,17 @@ describe("servo position to joint angle", () => {
 });
 
 describe("armIn", () => {
-  it("no STS3215 with an ID from 1 to 6 is no arm", () => {
+  it("no STS3215 with an ID any robot has a joint for (1 to 20) is nothing to show", () => {
     expect(armIn(obstacleCar())).toEqual({ kind: "none", servos: 0 });
-    expect(armIn(servos(7, 12).design)).toEqual({ kind: "none", servos: 2 });
+    expect(armIn(servos(21, 30).design)).toEqual({ kind: "none", servos: 2 });
+  });
+
+  it("IDs past 6 are joints of the OP3 and the Go2 only: the picker stays in reach, the SO-ARM100 has none of them (R162)", () => {
+    const { design, parts } = servos(7, 12);
+    expect(armIn(design)).toEqual({ kind: "arm", parts: {}, missing: [1, 2, 3, 4, 5, 6], shared: [], hobby: false });
+    const op3 = armIn(design, ROBOTS["robotis-op3"]);
+    expect(op3.kind === "arm" && op3.parts).toEqual({ 7: parts[0], 12: parts[1] });
+    expect(op3.kind === "arm" && op3.missing).toHaveLength(18);
   });
 
   it("a whole arm: six servos, one per ID", () => {

@@ -10,7 +10,7 @@ import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import { exampleText } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
-import { SIM3D } from "../i18n/sim3d";
+import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
 import { DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
@@ -18,6 +18,16 @@ import "./sim3d.css";
 
 /** The example whose design has every joint of the arm. */
 export const ARM_EXAMPLE = "esp32-bus-arm";
+
+/** Each robot's attribution line. */
+const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
+  "so-arm100": (m) => m.credit,
+  "so-101": (m) => m.so101Credit,
+  "low-cost-arm": (m) => m.lowCostCredit,
+  "robotis-op3": (m) => m.op3Credit,
+  "unitree-go2": (m) => m.go2Credit,
+  "comau-n220": (m) => m.comauCredit,
+};
 
 const ArmView = lazy(() => import("./ArmView"));
 
@@ -47,8 +57,8 @@ type Props = {
 
 export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm }: Props) {
   const m = SIM3D[lang];
-  const arm = useMemo(() => armIn(design), [design]);
   const [robot, setRobot] = useState<RobotId>(storedRobot);
+  const arm = useMemo(() => armIn(design, ROBOTS[robot]), [design, robot]);
   const pickId = useId();
   const pick = (id: RobotId) => {
     setRobot(id);
@@ -106,13 +116,17 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
               </select>
             </div>
             {comau && <p className="sim3d-note" data-comau-note="">{m.comauNote}</p>}
+            {robot === "so-101" && <p className="sim3d-note" data-robot-note="">{m.so101Note}</p>}
+            {robot === "low-cost-arm" && <p className="sim3d-note" data-robot-note="">{m.lowCostNote}</p>}
+            {robot === "robotis-op3" && <p className="sim3d-note" data-robot-note="">{m.op3Note}</p>}
+            {robot === "unitree-go2" && <p className="sim3d-note" data-robot-note="">{m.go2Note}</p>}
             {comau && <p className="sim3d-note" data-comau-crate="">{m.comauCrate}</p>}
             {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}
             {arm.shared.length > 0 && <p className="sim3d-note">{arm.hobby ? m.sharedJoints(arm.shared) : m.shared(arm.shared)}</p>}
             {howToMove}
             <p className="sim3d-fine">{m.note}</p>
-            <p className="sim3d-fine">{comau ? m.comauCredit : m.credit}</p>
+            <p className="sim3d-fine">{CREDIT[robot](m)}</p>
           </ArmView>
         </Suspense>
       )}

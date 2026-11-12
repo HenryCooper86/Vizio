@@ -193,6 +193,50 @@ describe("the 3D tab", () => {
     expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio", "servo1"])).toEqual([]);
   });
 
+  it("each of the six robots (R162): its own worker, readout, note and credit, in both languages", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    for (const lang of ["en", "zh"] as const) {
+      FakeWorker.made = [];
+      localStorage.clear();
+      render(panel(esp32BusArm(lang), null, lang));
+      await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
+      const m = SIM3D[lang];
+      const picker = document.querySelector<HTMLSelectElement>("[data-sim3d-robot]")!;
+      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "robotis-op3", "unitree-go2", "comau-n220"]);
+      const cases = [
+        ["so-101", 6, m.so101Note, m.so101Credit],
+        ["low-cost-arm", 6, m.lowCostNote, m.lowCostCredit],
+        ["robotis-op3", 20, m.op3Note, m.op3Credit],
+        ["unitree-go2", 12, m.go2Note, m.go2Credit],
+      ] as const;
+      for (const [id, rows, note, credit] of cases) {
+        fireEvent.change(picker, { target: { value: id } });
+        await waitFor(() => expect(FakeWorker.made.at(-1)!.sent[0]).toEqual({ type: "start", robot: id }));
+        await waitFor(() => expect(document.querySelector("[data-sim3d]")).toHaveAttribute("data-robot", id));
+        expect(screen.getAllByRole("row")).toHaveLength(rows);
+        expect(screen.getByText(note)).toBeInTheDocument();
+        expect(screen.getByText(credit)).toBeInTheDocument();
+        expect(credit).toMatch(/MuJoCo Menagerie/);
+        // The design's six servos at their middle: a target for every joint of the robot.
+        await waitFor(() => expect(FakeWorker.made.at(-1)!.sent.filter((x) => x.type === "targets").at(-1)).toMatchObject({ ctrl: { length: rows } }));
+        if (lang === "zh") {
+          const texts: string[] = [];
+          const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (walk.nextNode()) texts.push(walk.currentNode.textContent ?? "");
+          expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio"]), id).toEqual([]);
+        }
+      }
+      // The OP3's missing joints are named by ID.
+      fireEvent.change(picker, { target: { value: "robotis-op3" } });
+      await waitFor(() => expect(screen.getByText(m.missing([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]))).toBeInTheDocument());
+      expect(screen.getByRole("row", { name: new RegExp(m.op3Joints[19]) })).toBeInTheDocument();
+      cleanup();
+    }
+    localStorage.clear();
+  });
+
   it("speaks Chinese throughout", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});
