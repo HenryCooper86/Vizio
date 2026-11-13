@@ -6,6 +6,9 @@
 // wrong baud are garbage and are dropped, not held for later). The one-way LD19 is not a
 // serial device here: its records stay with `lidar_points()`.
 
+import { pinNumber, uartPort } from "../../export/pinSetupModel";
+import { getPart } from "../../parts/catalog";
+import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { NONE, PyError, asByteList, asInt, bool, bytes, cls, instance, int, module, parseArgs, type PyValue } from "./eval";
 
@@ -139,17 +142,32 @@ export function uartClass(
   });
 }
 
+/** The device name of the serial port a board pin belongs to, where the board has several (`uartPort`). */
+function portDevice(board: SimBoard, boardPin: string): string | null {
+  const type = board.board.type;
+  const def = getPart(type);
+  const pin = def ? resolvePins(def, { ...defaultSettings(def), ...board.board.settings }).find((p) => p.id === boardPin) : undefined;
+  const number = pin ? pinNumber(type, pin) : null;
+  return number ? (uartPort(type, number)?.device ?? null) : null;
+}
+
 /**
  * pyserial's `serial` module for the Linux boards: `serial.Serial(port, baudrate)`.
- * The header has one UART, so the port is the wired serial device listening
+ * Where the header has one UART, the port is the wired serial device listening
  * at that baud (or, when none does, the first one: a port that hears nothing).
  * It never waits: `read` returns what is there.
  */
 export function pyserialModule(board: SimBoard): PyValue {
   const Serial = cls("Serial", (args, kw) => {
-    const [, baudv] = parseArgs("Serial", args, kw, ["port", "baudrate", "bytesize", "parity", "stopbits", "timeout"]);
+    const [portv, baudv] = parseArgs("Serial", args, kw, ["port", "baudrate", "bytesize", "parity", "stopbits", "timeout"]);
     const baud = baudv && baudv.k !== "none" ? asInt(baudv, "baudrate") : 9600;
-    const links = serialLinks(board);
+    const all = serialLinks(board);
+    // A board with several serial ports (the Pi 5, R163): a port named by its
+    // device (/dev/ttyAMA2) is the devices wired to that port's pins. Any
+    // other name, or a board with one port, is every wired serial device.
+    const name = portv && portv.k === "str" ? portv.v : "";
+    const named = all.filter((l) => portDevice(board, l.rx) === name || (l.tx !== null && portDevice(board, l.tx) === name));
+    const links = named.length ? named : all;
     const pick = links.find((l) => l.dev.serial!.baud === baud) ?? links[0];
     const port = openPort(board, pick?.tx ?? null, pick?.rx ?? null, () => baud);
     const rxb = new Rx(port);

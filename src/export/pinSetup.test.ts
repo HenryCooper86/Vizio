@@ -643,3 +643,32 @@ describe("SPI", () => {
     }
   });
 });
+
+describe("the Pi 5's serial ports (R163)", () => {
+  /** An adapter with its TX on `tx` and its RX on `rx` of a Pi 5. */
+  const piBus = (tx: string, rx: string, lang: Lang = "en") => {
+    const b = builder();
+    const board = b.add("raspberry-pi-5");
+    const bus = b.add("bus-servo-adapter");
+    b.wire([board, tx], [bus, "tx"]);
+    b.wire([board, rx], [bus, "rx"]);
+    b.wire([board, "pin6"], [bus, "gnd"]);
+    return pinSetup(b.design, board, lang)!.code;
+  };
+
+  it("names the port's device and the overlay that turns it on", () => {
+    const code = piBus("pin7", "pin29");
+    expect(code).toContain("are on the port /dev/ttyAMA2");
+    expect(code).toContain("dtoverlay=uart2-pi5 to /boot/firmware/config.txt");
+    expect(code).not.toContain("ls /dev/tty*");
+    expect(piBus("pin8", "pin10")).toContain("dtoverlay=uart0-pi5");
+    expect(piBus("pin7", "pin29", "zh")).toContain("在端口 /dev/ttyAMA2 上");
+  });
+
+  it("says when a part's TX and RX are on two different ports", () => {
+    const code = piBus("pin7", "pin21");
+    expect(code).toContain("has serial pins on UART2 and UART3: its TX and RX must be on the same port.");
+    expect(piBus("pin7", "pin21", "zh")).toContain("它的 TX 和 RX 必须在同一个端口上");
+    expect(piBus("pin7", "pin29")).not.toContain("same port");
+  });
+});

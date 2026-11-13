@@ -1080,6 +1080,38 @@ test("3D: the Robotis OP3 loads when picked and the six-servo example moves its 
   await expect.poll(async () => (await joints()).length).toBe(12);
 });
 
+// Ruling R163: the twenty-servo example, opened from the humanoid's own view, has a servo for every joint, and the Pi's Python console moves a leg.
+test("3D: the humanoid's view opens the twenty-servo example, and the Pi's console bends a knee", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await view.locator("[data-sim3d-robot]").selectOption("robotis-op3");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+
+  // Six servos leave fourteen joints without one: the view offers the example that has them all.
+  await view.getByRole("button", { name: "Open the Twenty-servo humanoid example" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(29);
+  await expect(arm).toHaveAttribute("data-robot", "robotis-op3");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect(view.getByRole("button", { name: "Open the Twenty-servo humanoid example" })).toHaveCount(0);
+
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  for (const line of ["import vizio", "vizio.bus_servo(13).move(2600)", "vizio.bus_servo(19).move(2500)"]) {
+    await input.fill(line);
+    await input.press("Enter");
+  }
+  // ID 13 is the right knee, on the third adapter; ID 19 the head, on the fourth. (2600 − 2048) × 2π / 4096 = 0.85 rad.
+  await expect.poll(async () => (await joints())[12], { timeout: 20_000 }).toBeGreaterThan(0.75);
+  await expect.poll(async () => (await joints())[18], { timeout: 20_000 }).toBeGreaterThan(0.6);
+});
+
 // The second 3D robot (rulings R158): Comau's N-220-27, loaded only when it is
 // picked, its six axes following the same six servos.
 test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and the choice survives a reload", async ({ page }) => {

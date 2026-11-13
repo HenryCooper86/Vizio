@@ -69,6 +69,10 @@ describe("the 3D tab", () => {
     const r = render(<Sim3DPanel design={obstacleCar()} visuals={null} lang="en" active live onOpenArm={open} />);
     await userEvent.click(screen.getByRole("button", { name: "Open the Six-servo bus arm example" }));
     expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenLastCalledWith("esp32-bus-arm");
+    // And the one with a servo for every joint of the humanoid (R163).
+    await userEvent.click(screen.getByRole("button", { name: "Open the Twenty-servo humanoid example" }));
+    expect(open).toHaveBeenLastCalledWith("pi5-humanoid");
     r.unmount();
     render(<Sim3DPanel design={obstacleCar("zh")} visuals={null} lang="zh" active live onOpenArm={open} />);
     expect(screen.getByRole("button", { name: "打开“六舵机总线机械臂”示例" })).toBeInTheDocument();

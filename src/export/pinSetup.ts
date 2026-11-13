@@ -11,7 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { boardLanguage, i2cBus, pinSetupModel, pullDownMaxKohm } from "./pinSetupModel";
+import { boardLanguage, i2cBus, pinSetupModel, pullDownMaxKohm, uartPort } from "./pinSetupModel";
 import type { CodeLanguage, I2cLine, SetupPin } from "./pinSetupModel";
 import { slugOf } from "./slug";
 
@@ -195,7 +195,25 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     } else if (language === "gpiozero" && sdaLine.bus !== undefined) busLines.push(t.i2cPi(sdaLine.bus));
     else busLines.push(t.i2cController(sdaLine.controller));
   }
-  if (names("uart").length) busLines.push(t.uart(busKind));
+  if (names("uart").length) {
+    // A board with several serial ports (the Pi 5, R163): one line per port
+    // in use, and one for a part whose serial pins sit on two ports.
+    const ported = ofBus("uart").flatMap((p) => {
+      const line = uartPort(placed.type, p.number);
+      return line ? [{ p, line }] : [];
+    });
+    if (!ported.length) busLines.push(t.uart(busKind));
+    else {
+      const ports = [...new Map(ported.map((x) => [x.line.port, x.line])).values()].sort((a, b) => a.port - b.port);
+      for (const line of ports)
+        busLines.push(t.uartPort(ported.filter((x) => x.line.port === line.port).map((x) => x.p.name), line.overlay, line.device));
+      const byPart = new Map<string, Set<number>>();
+      for (const { p, line } of ported)
+        for (const r of p.partners) byPart.set(r.part, (byPart.get(r.part) ?? new Set()).add(line.port));
+      for (const [part, on] of byPart)
+        if (on.size > 1) busLines.push(t.uartSplit(d.parts.find((x) => x.id === part)?.name ?? part, [...on].sort((a, b) => a - b).map((n) => `UART${n}`)));
+    }
+  }
   if (names("spi").length) {
     // The wired SPI constants by line, for the ESP32's SPI.begin and the
     // Pico's machine.SPI; null when a line isn't wired once.

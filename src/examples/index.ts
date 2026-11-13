@@ -18,6 +18,7 @@ import { pi5PanTilt } from "./pi5PanTilt";
 import { picoWeatherStation } from "./picoWeatherStation";
 import { esp32RobotArm } from "./esp32RobotArm";
 import { esp32BusArm } from "./esp32BusArm";
+import { pi5Humanoid } from "./pi5Humanoid";
 
 export type ExampleId =
   | "obstacle-car"
@@ -31,7 +32,8 @@ export type ExampleId =
   | "pi5-pan-tilt"
   | "pico-weather-station"
   | "esp32-robot-arm"
-  | "esp32-bus-arm";
+  | "esp32-bus-arm"
+  | "pi5-humanoid";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -56,5 +58,6 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "pico-weather-station", board: "pi-pico-2", build: picoWeatherStation },
   { id: "esp32-robot-arm", board: "esp32-devkitc", build: esp32RobotArm },
   { id: "esp32-bus-arm", board: "esp32-devkitc", build: esp32BusArm },
+  { id: "pi5-humanoid", board: "raspberry-pi-5", build: pi5Humanoid },
 ];
 

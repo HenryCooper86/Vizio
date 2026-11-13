@@ -70,8 +70,23 @@ export function vizioModule(board: SimBoard, m: PyReplMessages, print: (line: st
   const busServo = (idv: PyValue | undefined): PyValue => {
     const id = asInt(idv, "id");
     if (id < 0 || id > 253) throw new PyError("ValueError", "servo id out of range");
+    // Several adapters (one per serial port, R163): the packet goes out on
+    // each port in turn until the servo with this ID answers, as a program
+    // that tries each port would find it.
+    const adapters = (): SerialLink[] =>
+      board.devices.flatMap((sd) => {
+        const l = sd.part.type === BUS_TYPE && sd.device && !sd.why ? linkOf(sd) : null;
+        return l ? [l] : [];
+      });
     const ask = (instr: number, params: number[]): number[] => {
-      const r = exchange(linkFor(BUS_TYPE, m.noAdapter), packet(id, instr, params));
+      const links = adapters();
+      let r: number[] = [];
+      if (links.length > 1) {
+        for (const link of links) {
+          r = exchange(link, packet(id, instr, params));
+          if (r.length >= 6 && r[2] === id) break;
+        }
+      } else r = exchange(linkFor(BUS_TYPE, m.noAdapter), packet(id, instr, params));
       // FF FF id len error params... checksum
       if (r.length < 6 || r[0] !== 0xff || r[1] !== 0xff || r[2] !== id) throw oserror(m.busNoAnswer(String(id)));
       return r;

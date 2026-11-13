@@ -116,6 +116,10 @@ export interface PinSetupMessages {
   i2cController(controller: string): string;
   /** SDA and SCL on two different controllers. */
   i2cSplit(sda: string, scl: string): string;
+  /** One of a board's several serial ports: the constants on it, the overlay that turns it on, its device. */
+  uartPort(names: string[], overlay: string, device: string): string;
+  /** A part whose serial pins sit on different ports (`ports`: "UART2", "UART3"). */
+  uartSplit(part: string, ports: string[]): string;
   /** One line wired, the other (`missing`) not. */
   i2cMissing(missing: "SDA" | "SCL"): string;
   uart(kind: BusKind): string;
@@ -189,6 +193,10 @@ const pinEn: PinSetupMessages = {
   i2cController: (controller) =>
     `I2C: SDA and SCL are on the board's ${controller} controller; run \`ls /dev/i2c*\` to find its bus number`,
   i2cSplit: (sda, scl) => `SDA is on ${sda} and SCL is on ${scl}: both lines must be on the same bus.`,
+  uartPort: (names, overlay, device) =>
+    `serial: ${names.join(" and ")} ${names.length === 1 ? "is" : "are"} on the port ${device}. Turn it on by adding the line dtoverlay=${overlay} to /boot/firmware/config.txt, then restart`,
+  uartSplit: (part, ports) =>
+    `${part} has serial pins on ${ports.join(" and ")}: its TX and RX must be on the same port.`,
   i2cMissing: (missing) =>
     `I2C: ${missing} is not wired yet: an I2C bus needs both SDA and SCL`,
   uart: (kind) => {
@@ -282,6 +290,9 @@ const pinZh: PinSetupMessages = {
   i2cController: (controller) =>
     `I2C：SDA 和 SCL 在主板的 ${controller} 控制器上；运行 \`ls /dev/i2c*\` 查找它的总线编号`,
   i2cSplit: (sda, scl) => `SDA 在 ${sda} 上，SCL 在 ${scl} 上：两条信号线必须在同一条总线上。`,
+  uartPort: (names, overlay, device) =>
+    `串口：${names.join(" 和 ")} 在端口 ${device} 上。在 /boot/firmware/config.txt 里加上一行 dtoverlay=${overlay}，然后重启，就能打开它`,
+  uartSplit: (part, ports) => `${part} 的串口引脚分别在 ${ports.join(" 和 ")} 上：它的 TX 和 RX 必须在同一个端口上。`,
   i2cMissing: (missing) => `I2C：${missing} 还没有连接：I2C 总线需要 SDA 和 SCL 两条信号线`,
   uart: (kind) => {
     switch (kind) {

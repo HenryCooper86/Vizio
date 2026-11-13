@@ -30,6 +30,7 @@ import { ShareBanner } from "./ui/ShareBanner";
 import { BottomPanel } from "./ui/BottomPanel";
 import { boardLanguage } from "./export/pinSetupModel";
 import type { SimVisual } from "./sim/types";
+import type { RobotExample } from "./sim3d/Sim3DPanel";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
@@ -379,8 +380,8 @@ export default function App({
   };
 
   /** The 3D tab's shortcut to the example with a whole arm; anything in the way goes to the gallery, which says why. */
-  const openArmExample = () => {
-    const made = EXAMPLES.find((x) => x.id === "esp32-bus-arm")!.build(langRef.current);
+  const openArmExample = (example: RobotExample) => {
+    const made = EXAMPLES.find((x) => x.id === example)!.build(langRef.current);
     if (!storeAll.saveDesign(made).ok) return setExamplesOpen(true);
     // The button that was pressed is gone with the old design: the caret goes to the console beside the arm.
     if (openDesign(made).ok) return setConsoleFocus((n) => n + 1);

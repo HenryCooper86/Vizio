@@ -11,6 +11,8 @@ const POWER_DOC =
   "https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/computers/raspberry-pi/power-supplies.adoc";
 // The Pi 5's I/O chip, with its pin function table.
 const RP1 = "https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf";
+const UART_OVERLAYS =
+  "https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm/boot/dts/overlays/README";
 const BRIEF =
   "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-product-brief.pdf";
 // Price history: the 4GB board launched at $60, then rose with memory costs
@@ -172,6 +174,24 @@ function caps(n: number): Capability[] {
   return c;
 }
 
+// Three more serial ports (rulings R163). RP1's pin table gives GPIO4
+// "UART2_TX", GPIO5 "UART2_RX", GPIO8 "UART3_TX", GPIO9 "UART3_RX", GPIO12
+// "UART4_TX" and GPIO13 "UART4_RX". Each must be turned on with its overlay:
+// "uart2-pi5 … Enable uart 2 on GPIOs 4-5. Pi 5 only", "uart3-pi5 … GPIOs
+// 8-9", "uart4-pi5 … GPIOs 12-13" (UART_OVERLAYS). They are `routable`, not
+// `caps`: a serial part on them raises no warning, but they stay ordinary
+// pins for every suggestion (GPIO12 and 13 are still offered for PWM), and a
+// fix for a serial part names GPIO14/15, the port that needs no overlay,
+// first. UART1 is on GPIO0/1, the reserved ID EEPROM pins, so it is left out.
+// Which port a pin belongs to is in the pin setup export's table (UART_MAP in
+// pinSetupModel.ts), which also says when a part's TX and RX sit on two
+// different ports.
+function routable(n: number): Capability[] | undefined {
+  if (n === 4 || n === 8 || n === 12) return ["uart-tx"];
+  if (n === 5 || n === 9 || n === 13) return ["uart-rx"];
+  return undefined;
+}
+
 // Odd pins are the inner row (left), even pins the outer row (right), with
 // pin 1 at the top, like the docs' pinout diagram turned upright.
 // The budgets are the same whether or not the Pi is on USB, so the pins don't
@@ -207,9 +227,11 @@ const HEADER_PINS = headerPins({
     // "GPIO pins 0 and 1 … are reserved for special-purpose use" (the HAT ID
     // EEPROM, GPIO doc).
     if (gpio === 0 || gpio === 1) return { kind: "reserved" };
+    const more = routable(gpio);
     return {
       kind: "io",
       caps: caps(gpio),
+      ...(more ? { routable: more } : {}),
       logic: LOGIC,
       tolerant5V: false,
       maxCurrentMa: IO_MAX,
@@ -281,6 +303,7 @@ export const raspberryPi5: PartDef = {
   sources: [
     GPIO_DOC,
     POWER_DOC,
+    UART_OVERLAYS,
     RP1,
     BRIEF,
     PRICES,

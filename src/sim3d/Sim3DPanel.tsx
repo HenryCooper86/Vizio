@@ -12,12 +12,15 @@ import { exampleText } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
 import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
-import { DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
+import { ARM_JOINTS, DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
 import "./sim3d.css";
 
 /** The example whose design has every joint of the arm. */
 export const ARM_EXAMPLE = "esp32-bus-arm";
+/** The example with a servo for every joint of the robots that have more than six (R163). */
+export const HUMANOID_EXAMPLE = "pi5-humanoid";
+export type RobotExample = typeof ARM_EXAMPLE | typeof HUMANOID_EXAMPLE;
 
 /** Each robot's attribution line. */
 const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
@@ -52,7 +55,7 @@ type Props = {
   /** The console is running (its tab or this one is showing): the physics steps. */
   live: boolean;
   /** Opens the example that has a whole arm (R160); left out where a design can't be opened. */
-  onOpenArm?(): void;
+  onOpenArm?(example: RobotExample): void;
 };
 
 export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm }: Props) {
@@ -95,8 +98,11 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
           <p>{m.needsHobby}</p>
           {onOpenArm && (
             <p>
-              <button type="button" className="icon-btn primary" data-sim3d-open-arm="" onClick={onOpenArm}>
+              <button type="button" className="icon-btn primary" data-sim3d-open-arm="" onClick={() => onOpenArm(ARM_EXAMPLE)}>
                 {m.openArm(exampleText(lang, ARM_EXAMPLE).title)}
+              </button>{" "}
+              <button type="button" className="icon-btn" data-sim3d-open-humanoid="" onClick={() => onOpenArm(HUMANOID_EXAMPLE)}>
+                {m.openArm(exampleText(lang, HUMANOID_EXAMPLE).title)}
               </button>
             </p>
           )}
@@ -124,6 +130,13 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}
             {arm.shared.length > 0 && <p className="sim3d-note">{arm.hobby ? m.sharedJoints(arm.shared) : m.shared(arm.shared)}</p>}
+            {onOpenArm && arm.missing.length > 0 && ROBOTS[robot].joints.length > ARM_JOINTS.length && (
+              <p className="sim3d-note">
+                <button type="button" className="icon-btn" data-sim3d-open-humanoid="" onClick={() => onOpenArm(HUMANOID_EXAMPLE)}>
+                  {m.openArm(exampleText(lang, HUMANOID_EXAMPLE).title)}
+                </button>
+              </p>
+            )}
             {howToMove}
             <p className="sim3d-fine">{m.note}</p>
             <p className="sim3d-fine">{CREDIT[robot](m)}</p>

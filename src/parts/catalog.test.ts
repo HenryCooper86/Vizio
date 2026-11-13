@@ -447,6 +447,16 @@ describe("board facts", () => {
     for (const p of pins) {
       expect(p.label, p.id).toMatch(new RegExp(`\\(pin ${p.id.slice(3)}\\)$`));
     }
+    // Four serial ports on the header (R163): UART0 on GPIO14/15 is the
+    // fixed one; RP1's pin table gives UART2 on GPIO4/5, UART3 on GPIO8/9 and
+    // UART4 on GPIO12/13 (TX on the first of each pair), which an overlay
+    // turns on, so they are routable and stay ordinary pins for suggestions.
+    const serial = (key: "caps" | "routable", cap: "uart-tx" | "uart-rx") => pins.filter((p) => p[key]?.includes(cap)).map((p) => p.label);
+    expect(serial("caps", "uart-tx")).toEqual(["GPIO14 (pin 8)"]);
+    expect(serial("caps", "uart-rx")).toEqual(["GPIO15 (pin 10)"]);
+    expect(serial("routable", "uart-tx")).toEqual(["GPIO4 (pin 7)", "GPIO8 (pin 24)", "GPIO12 (pin 32)"]);
+    expect(serial("routable", "uart-rx")).toEqual(["GPIO9 (pin 21)", "GPIO5 (pin 29)", "GPIO13 (pin 33)"]);
+    expect(pins.filter((p) => p.routable).length).toBe(6);
     expect(pinOf("raspberry-pi-5", "pin12").label).toBe("GPIO18 (pin 12)");
     expect(pinOf("raspberry-pi-5", "pin2").label).toBe("5V (pin 2)");
     expect(pinOf("raspberry-pi-5", "pin6").label).toBe("GND (pin 6)");
