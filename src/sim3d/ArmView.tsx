@@ -376,11 +376,11 @@ export default function ArmView({ robot, targets, live, active, lang, children }
                     max={Math.floor((j.range[1] * 180) / Math.PI)}
                     step={1}
                     disabled={phase !== "ready"}
-                    value={typeof held[i] === "number" ? toDegrees(held[i]!) : angles ? toDegrees(angles[i]) : 0}
+                    value={typeof held[i] === "number" ? toDegrees(held[i]!) : angles && Number.isFinite(angles[i]) ? toDegrees(angles[i]) : 0}
                     onChange={(e) => setJoint(i, Number(e.target.value))}
                   />
                 </td>
-                <td>{angles ? m.degrees(toDegrees(angles[i])) : "–"}</td>
+                <td>{angles && Number.isFinite(angles[i]) ? m.degrees(toDegrees(angles[i])) : "–"}</td>
               </tr>
             ))}
           </tbody>
