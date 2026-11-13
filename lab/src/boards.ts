@@ -9,6 +9,7 @@ import type { Design, PlacedPart } from "../../src/design/types";
 import { boardLanguage, i2cBus, pinNumber } from "../../src/export/pinSetupModel";
 import { slugOf } from "../../src/export/slug";
 import { getPart } from "../../src/parts/catalog";
+import { serialPortOf, serialPortPins } from "../../src/parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../src/parts/types";
 import { labFamilyOf, type LabFamily } from "../../src/sim/lab/protocol";
 import type { Numbering } from "./pins";
@@ -164,6 +165,25 @@ function powerOf(design: Design, boardId: string): { powerFeeds: string[]; power
   return { powerFeeds: [...feeds], powerChain: [...chain] };
 }
 
+/**
+ * A board's other serial ports (the Pi 5's UART2–4, serialPorts.ts), each
+ * only while the design has a wire on one of its pins: on the real board a
+ * port's device appears once its overlay is turned on, which a maker does
+ * for the ports they wired.
+ */
+function moreUarts(design: Design, board: PlacedPart, first: string | null): LabUart[] {
+  const wired = (pin: string) => design.wires.some((w) => [w.a, w.b].some((e) => e.part === board.id && e.pin === pin));
+  const byDevice = new Map<string, LabUart>();
+  for (const id of serialPortPins(board.type)) {
+    const at = serialPortOf(board.type, id)!;
+    if (at.device === first) continue;
+    const u = byDevice.get(at.device) ?? { device: at.device, rx: null, tx: null };
+    u[at.line] = id;
+    byDevice.set(at.device, u);
+  }
+  return [...byDevice.values()].filter((u) => [u.rx, u.tx].some((p) => p && wired(p))).sort((a, b) => a.device.localeCompare(b.device));
+}
+
 /** A hostname from the design's name: its slug, cut to 63 characters (a DNS label). */
 export function hostFor(design: Design): string {
   const slug = slugOf(design.name).slice(0, 63).replace(/-+$/, "");
@@ -244,7 +264,7 @@ export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
     i2cControllers: family === "pico" || family === "esp32" ? 2 : 0,
     ...powerOf(design, board.id),
     pins: pins.sort((a, b) => (a.physical ?? a.gpio ?? 99) - (b.physical ?? b.gpio ?? 99)),
-    uarts: facts.uartDevice && (rx || tx) ? [{ device: facts.uartDevice, rx, tx }] : [],
+    uarts: [...(facts.uartDevice && (rx || tx) ? [{ device: facts.uartDevice, rx, tx }] : []), ...moreUarts(design, board, facts.uartDevice)],
     i2c,
   };
 }

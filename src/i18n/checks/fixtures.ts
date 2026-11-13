@@ -1253,6 +1253,18 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "an adapter's TX and RX on two serial ports of the Pi 5",
+    rule: "pin-capability",
+    says: "has its serial pins on two different serial ports",
+    build: make((b) => {
+      const pi = b.add("raspberry-pi-5");
+      const bus = b.add("bus-servo-adapter");
+      b.wire([pi, "pin7"], [bus, "tx"]);
+      b.wire([pi, "pin21"], [bus, "rx"]);
+      b.wire([pi, "pin6"], [bus, "gnd"]);
+    }),
+  },
+  {
     name: "a servo on a pin without PWM",
     rule: "pin-capability",
     says: "which isn't a PWM pin",

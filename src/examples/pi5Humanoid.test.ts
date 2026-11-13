@@ -8,8 +8,8 @@ import { runChecks } from "../checks";
 import { buildNets } from "../checks/nets";
 import type { Design } from "../design/types";
 import { pinSetup } from "../export/pinSetup";
-import { uartPort } from "../export/pinSetupModel";
 import { getPart } from "../parts/catalog";
+import { serialPortOf } from "../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../parts/types";
 import { boardsIn, buildBoard, createShell } from "../sim/console";
 import { armIn, jointTargets, ROBOTS, stepsToJoint } from "../sim3d/arm";
@@ -66,9 +66,9 @@ describe("the twenty-servo humanoid", () => {
       const rx = boardPin("rx");
       expect([...(tx.caps ?? []), ...(tx.routable ?? [])]).toContain("uart-tx");
       expect([...(rx.caps ?? []), ...(rx.routable ?? [])]).toContain("uart-rx");
-      const gpio = (label: string) => /GPIO(\d+)/.exec(label)![1];
-      const a = uartPort(pi.type, gpio(tx.label))!;
-      const b = uartPort(pi.type, gpio(rx.label))!;
+      const a = serialPortOf(pi.type, tx.id)!;
+      const b = serialPortOf(pi.type, rx.id)!;
+      expect([a.line, b.line]).toEqual(["tx", "rx"]);
       expect(a.port).toBe(b.port);
       ports.push(a.port);
     }

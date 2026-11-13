@@ -25,6 +25,8 @@ export type PinWant =
   | { kind: "free"; many?: boolean }
   | { kind: "digital"; many?: boolean };
 
+export type SerialSide = { pin: string; io: string; port: string };
+
 export interface PinCapabilityMessages {
   /** "Move the wire to a PWM pin: D3, D5 or D6." `more`: others were left out. */
   move(want: PinWant, labels: string[], more: boolean): string;
@@ -64,6 +66,15 @@ export interface PinCapabilityMessages {
   pwmWhy(part: string, pin: string, label: string): string;
   needsWhy(part: string, cap: Capability, pin: string, label: string): string;
   serialWhy(part: string, pin: string, label: string): string;
+
+  // A part's serial pins on two different serial ports of one board (R163).
+  /** `a`, `b`: the part's pin, the board pin it is on, and that pin's port ("UART2"). */
+  serialSplitWhat(part: string, board: string, a: SerialSide, b: SerialSide): string;
+  serialSplitWhy(part: string, board: string): string;
+  /** Move one wire to the other pin of the port the other wire is on. */
+  serialSplitFix(from: string, to: string, port: string): string;
+  /** Neither port has its other pin free: name one port's pair. */
+  serialSplitFixBoth(port: string, tx: string, rx: string): string;
 
   // An input-only pin, and an analog-only pin.
   inputOnlyWhat(io: string, inputs: string[]): string;
@@ -177,6 +188,12 @@ const en: PinCapabilityMessages = {
     `${part} needs ${CAP_NAME[cap]} on ${pin}, and ${label} can't provide it.`,
   serialWhy: (part, pin, label) =>
     `${part} sends serial data on ${pin}, and ${label} can't receive it.`,
+  serialSplitWhat: (part, board, a, b) =>
+    `${part} has its serial pins on two different serial ports of ${board}: ${a.pin} is on ${a.io} (${a.port}) and ${b.pin} is on ${b.io} (${b.port}).`,
+  serialSplitWhy: (part, board) =>
+    `A serial port sends and receives on its own pair of pins. A program on ${board} that opens one port reaches only one of these wires, so it could send to ${part} or hear it, never both.`,
+  serialSplitFix: (from, to, port) => `Move the wire on ${from} to ${to}, the other pin of ${port}.`,
+  serialSplitFixBoth: (port, tx, rx) => `Put both wires on one port's pair of pins, for example ${port}: ${tx} and ${rx}.`,
 
   inputOnlyWhat: (io, inputs) =>
     `${io} is input-only, so it can't drive ${joinList(inputs)}.`,
@@ -281,6 +298,12 @@ const zh: PinCapabilityMessages = {
     cn`${part}的${pin}需要${CAP_ZH[cap]}，而${label}提供不了。`,
   serialWhy: (part, pin, label) =>
     cn`${part}通过${pin}发送串口数据，而${label}接收不了。`,
+  serialSplitWhat: (part, board, a, b) =>
+    cn`${part}的串口引脚接在了${board}的两个不同串口上：${a.pin}接在${a.io}（${a.port}），${b.pin}接在${b.io}（${b.port}）。`,
+  serialSplitWhy: (part, board) =>
+    cn`一个串口用它自己的一对引脚收发数据。${board}上的程序打开一个串口，只能用到这两根线中的一根，所以它要么只能向${part}发送，要么只能接收，无法两者兼顾。`,
+  serialSplitFix: (from, to, port) => cn`把${from}上的线移到${to}，也就是${port}的另一个引脚。`,
+  serialSplitFixBoth: (port, tx, rx) => cn`把两根线接到同一个串口的一对引脚上，例如${port}：${tx}和${rx}。`,
 
   inputOnlyWhat: (io, inputs) => cn`${io}只能输入，所以驱动不了${zhs.list(inputs)}。`,
   inputOnlyWhy: (label, parts) =>

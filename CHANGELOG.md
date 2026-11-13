@@ -12,11 +12,13 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 - Fourteen parts, all simulated in the Console: the BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR, DHT22 and NEO-6M GPS; the PCA9685 16-channel servo driver and the DRV8833 motor driver; the N20 gear motor with encoder; a WS2812B LED strip, an LED with its resistor and a passive buzzer; a joystick, a potentiometer and a rotary encoder. A servo on one of the PCA9685's outputs moves when code writes the chip.
 - Four examples: Bluetooth car, Pan-tilt camera, Weather station and Robot arm.
+- A Twenty-servo humanoid example: a Raspberry Pi 5 with four bus servo adapters, each on its own serial port and its own 12 V 5 A supply. The Pi 5 gained its serial ports 2 to 4 (GPIO4/5, 8/9, 12/13), a warning when a part's TX and RX are wired to two different ports, and pin setup code that names each port's device and the line that turns it on.
 - SPI on every board (MOSI, MISO and SCK, from each maker's pin tables), with a warning when a part's SPI line is on a pin without it, and the NRF24L01 radio module (checks only; the Console does not simulate it yet).
 
 ### Changed
 
 - The Arduino sketch the Console shows keeps its messages in program memory, so it leaves an Uno most of its RAM (the example car's sketch went from 56% to 13%).
+- Vizio Lab images are version 1.0.3: a Raspberry Pi 5 with parts wired to its serial ports 2 to 4 gets `/dev/ttyAMA2` to `/dev/ttyAMA4` beside `/dev/ttyAMA0`.
 - Vizio Lab images are version 1.0.2: the Pico helper file gained `climate` and `servo_driver`.
 - Vizio Lab images are version 1.0.1, and the Console's `docker run` line now names that version, so copying it always starts the current image instead of an older one from Docker's cache. A Console connected to an older Vizio Lab says so and shows the command for the new one.
 - The bottom panel is tabs at every width (Pin table, Parts list, Power), with a collapse button, a taller maximum (80% of the window; double-click the handle to toggle it) and your tab and collapsed choice remembered. The Console moved into it as a fourth tab, shown when a board is placed, with the board and parts in a column beside a full-height shell; Restart and Show code sit in the tab bar, and switching tabs keeps a Vizio Lab session connected. On a phone the board and parts column folds above the shell.

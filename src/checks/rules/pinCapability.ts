@@ -20,7 +20,9 @@
 // A button to a supply on a pin with a pull-up but no pull-down
 // (`noInternalPullDown`: the Uno, Nano and Pico 2) floats the same way: a
 // to-finish note, with the same guards (rulings R93). Pull advice is worded
-// for the board's language (src/checks/pullPhrase.ts, rulings R94).
+// for the board's language (src/checks/pullPhrase.ts, rulings R94). A part's
+// TX and RX on two different serial ports of one board is one problem for
+// the part (the Pi 5, rulings R163).
 
 import { pick } from "../../i18n/lang";
 import {
@@ -28,6 +30,7 @@ import {
   type PinWant,
 } from "../../i18n/checks/pinCapability";
 import { getPart } from "../../parts/catalog";
+import { serialPortOf, serialPortPin } from "../../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
@@ -546,8 +549,69 @@ function noPullDown(
   };
 }
 
+/**
+ * A part's serial pins on two different serial ports of one board (the Pi
+ * 5's UART0 and UART2–4, R163): one warning for the part. Only pins on a
+ * board pin that can carry their line count: one that can't has its own
+ * warning above (one mistake, one warning). The fix moves one wire to the
+ * free other pin of the port the other wire is on.
+ */
+function serialSplit(ctx: RuleContext): Warning[] {
+  type Side = { pin: NetPin; io: NetPin; port: number; line: "tx" | "rx" };
+  const byPart = new Map<string, Side[]>();
+  for (const net of ctx.nets)
+    for (const pin of net.pins) {
+      const line = pin.def.needs?.includes("uart-tx") ? "tx" : pin.def.needs?.includes("uart-rx") ? "rx" : null;
+      if (!line || (pin.def.kind !== "input" && pin.def.kind !== "output")) continue;
+      for (const io of net.pins) {
+        if (io.def.kind !== "io") continue;
+        const at = serialPortOf(io.partType, io.ref.pin);
+        if (!at || at.line !== line) continue;
+        byPart.set(pin.ref.part, [...(byPart.get(pin.ref.part) ?? []), { pin, io, port: at.port, line }]);
+      }
+    }
+  const m = msgs(ctx);
+  const out: Warning[] = [];
+  const taken = (board: string, pinId: string) =>
+    ctx.design.wires.some((w) => [w.a, w.b].some((e) => e.part === board && e.pin === pinId));
+  for (const sides of byPart.values()) {
+    const a = sides[0];
+    const b = sides.find((x) => x.io.ref.part === a.io.ref.part && x.port !== a.port);
+    if (!b) continue;
+    const board = a.io.ref.part;
+    const name = (n: number) => `UART${n}`;
+    const side = (x: Side) => ({ pin: pinLabel(ctx, x.pin.def.label), io: pinLabel(ctx, x.io.def.label), port: name(x.port) });
+    const label = (id: string | null) => {
+      const def = id ? pinsOfPart(ctx, board).find((p) => p.id === id) : undefined;
+      return def ? pinLabel(ctx, def.label) : null;
+    };
+    // Move `from` beside `stay`: the pin of `stay`'s port that carries `from`'s line.
+    const move = (from: Side, stay: Side): string | null => {
+      const to = serialPortPin(a.io.partType, stay.port, from.line);
+      const toLabel = to && !taken(board, to) ? label(to) : null;
+      return toLabel ? m.serialSplitFix(pinLabel(ctx, from.io.def.label), toLabel, name(stay.port)) : null;
+    };
+    const pair = (line: "tx" | "rx") => label(serialPortPin(a.io.partType, a.port, line)) ?? "";
+    const wires = ctx.design.wires
+      .filter((w) => [a, b].some((x) => [w.a, w.b].some((e) => e.part === x.pin.ref.part && e.pin === x.pin.ref.pin)))
+      .map((w) => w.id);
+    out.push({
+      id: warningId("pin-capability", [pinKey(a.pin.ref), pinKey(b.pin.ref), "serial-split"]),
+      rule: "pin-capability",
+      severity: "problem",
+      what: m.serialSplitWhat(partName(ctx, a.pin.ref.part), partName(ctx, board), side(a), side(b)),
+      why: m.serialSplitWhy(partName(ctx, a.pin.ref.part), partName(ctx, board)),
+      fix: move(b, a) ?? move(a, b) ?? m.serialSplitFixBoth(name(a.port), pair("tx"), pair("rx")),
+      parts: partsOf([a.pin, a.io]),
+      wires,
+      estimate: false,
+    });
+  }
+  return out;
+}
+
 export const pinCapability: Rule = (ctx) => {
-  const out: Warning[] = reservedPins(ctx);
+  const out: Warning[] = [...reservedPins(ctx), ...serialSplit(ctx)];
   for (const net of ctx.nets) {
     for (const io of net.pins) {
       if (io.def.kind !== "io") continue;

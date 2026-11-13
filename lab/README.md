@@ -20,7 +20,9 @@ What a session gives you:
   board's bus. `i2cdetect -y <bus>` scans it; `/dev/i2c-<bus>` is a placeholder.
 - **UART**: the header UART exists (`/dev/ttyAMA0` on the Pi 5, `/dev/ttyS1`
   on the X5, `/dev/ttyS3` on the X3 and X3 Module, `/dev/ttyS2` on the S100
-  with its 40PIN lever on UART2). An LD19 LiDAR wired to its RX streams real
+  with its 40PIN lever on UART2). On the Pi 5, each of UART2, 3 and 4 with a
+  wire on one of its pins (GPIO4/5, 8/9, 12/13) is there too, as
+  `/dev/ttyAMA2`, `3` and `4`. An LD19 LiDAR wired to its RX streams real
   47-byte LD19 packets at 230400 baud's pace, 300 a second.
 - A design edit rebuilds the board and keeps your shell; Restart in the panel
   is a reboot.
@@ -87,7 +89,7 @@ docker run --rm --init -p 127.0.0.1:7340:7340 ghcr.io/henrycooper86/vizio-lab
 
 That is the `latest` image, which Docker takes from its cache once pulled:
 `docker pull` it again for a newer one. The Console in Vizio shows the same
-line with the current version's tag (`…/vizio-lab:1.0.2`), which always
+line with the current version's tag (`…/vizio-lab:1.0.3`), which always
 starts the current image, and says so when the Lab it is connected to is an
 older one.
 

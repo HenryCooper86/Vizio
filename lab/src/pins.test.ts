@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { pi5Humanoid } from "../../src/examples/pi5Humanoid";
 import { describe, expect, it } from "vitest";
 import { builder } from "../../src/checks/testing";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
@@ -24,6 +25,16 @@ describe("labBoard", () => {
     expect(l.i2c).toEqual([{ bus: 1, controller: "I2C1", sda: "pin3", scl: "pin5" }]);
     // 40 pins less 8 grounds, two 5V, two 3V3 and the two reserved ID pins (GPIO0/1).
     expect(l.pins).toHaveLength(26);
+  });
+
+  it("Pi 5: each of UART2–4 with a wire on it is a port of its own, in device order; unwired ones are not there (R163)", () => {
+    const d = pi5Humanoid();
+    expect(labBoard(d, boardOf(d, "raspberry-pi-5"))!.uarts).toEqual([
+      { device: "/dev/ttyAMA0", rx: "pin10", tx: "pin8" },
+      { device: "/dev/ttyAMA2", rx: "pin29", tx: "pin7" },
+      { device: "/dev/ttyAMA3", rx: "pin21", tx: "pin24" },
+      { device: "/dev/ttyAMA4", rx: "pin33", tx: "pin32" },
+    ]);
   });
 
   it("RDK X5: sunrise@ubuntu, UART1 on pins 8/10 as /dev/ttyS1, I2C0 and I2C5", () => {

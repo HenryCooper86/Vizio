@@ -1,3 +1,4 @@
+import { serialPortOf, serialPortPin, serialPortPins } from "./serialPorts";
 import { sourceVolts } from "../checks/rules/shared";
 import { CATALOG, getPart, searchParts } from "./catalog";
 import { CELL_SETTING, packBudget, packVolts } from "./defs/aa-cells";
@@ -457,6 +458,20 @@ describe("board facts", () => {
     expect(serial("routable", "uart-tx")).toEqual(["GPIO4 (pin 7)", "GPIO8 (pin 24)", "GPIO12 (pin 32)"]);
     expect(serial("routable", "uart-rx")).toEqual(["GPIO9 (pin 21)", "GPIO5 (pin 29)", "GPIO13 (pin 33)"]);
     expect(pins.filter((p) => p.routable).length).toBe(6);
+    // serialPorts.ts names the same pins: each id's label carries the GPIO
+    // RP1 gives that port and line, and the pin can carry that line.
+    const GPIO: Record<string, number> = { "0tx": 14, "0rx": 15, "2tx": 4, "2rx": 5, "3tx": 8, "3rx": 9, "4tx": 12, "4rx": 13 };
+    expect(serialPortPins("raspberry-pi-5")).toHaveLength(8);
+    for (const id of serialPortPins("raspberry-pi-5")) {
+      const at = serialPortOf("raspberry-pi-5", id)!;
+      const pin = pinOf("raspberry-pi-5", id);
+      expect(pin.label, id).toMatch(new RegExp(`^GPIO${GPIO[`${at.port}${at.line}`]} `));
+      expect([...(pin.caps ?? []), ...(pin.routable ?? [])], id).toContain(`uart-${at.line}`);
+      expect(serialPortPin("raspberry-pi-5", at.port, at.line)).toBe(id);
+      expect(at.device).toBe(`/dev/ttyAMA${at.port}`);
+    }
+    expect(serialPortOf("raspberry-pi-5", "pin12")).toBeNull();
+    expect(serialPortOf("arduino-uno-r3", "d0")).toBeNull();
     expect(pinOf("raspberry-pi-5", "pin12").label).toBe("GPIO18 (pin 12)");
     expect(pinOf("raspberry-pi-5", "pin2").label).toBe("5V (pin 2)");
     expect(pinOf("raspberry-pi-5", "pin6").label).toBe("GND (pin 6)");

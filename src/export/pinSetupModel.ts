@@ -143,41 +143,6 @@ export function i2cBus(partType: string, pinNumber: string): I2cLine | null {
   return board && Object.hasOwn(board, pinNumber) ? { ...board[pinNumber] } : null;
 }
 
-/** One board pin's serial port: the port's number and device, and the overlay that turns it on. */
-export type UartLine = { port: number; device: string; overlay: string };
-
-const pi5Uart = (port: number): UartLine => ({ port, device: `/dev/ttyAMA${port}`, overlay: `uart${port}-pi5` });
-
-// Only boards with more than one serial port on their header, keyed by
-// `pinNumber` (rulings R163).
-// RP1 peripherals, the GPIO function table (https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf):
-// GPIO14 "UART0_TX", GPIO15 "UART0_RX", GPIO4 "UART2_TX", GPIO5 "UART2_RX",
-// GPIO8 "UART3_TX", GPIO9 "UART3_RX", GPIO12 "UART4_TX", GPIO13 "UART4_RX".
-// Overlay README (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm/boot/dts/overlays/README):
-// "uart0-pi5 … Enable uart 0 on GPIOs 14-15. Pi 5 only", and the same for
-// uart2-pi5 (GPIOs 4-5), uart3-pi5 (8-9) and uart4-pi5 (12-13).
-// The Pi 5 device tree (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts):
-// aliases "serial0 = &uart0;", "serial2 = &uart2;", "serial3 = &uart3;",
-// "serial4 = &uart4;", which the kernel names /dev/ttyAMA0, 2, 3 and 4.
-const UART_MAP: Record<string, Record<string, UartLine>> = {
-  "raspberry-pi-5": {
-    "14": pi5Uart(0),
-    "15": pi5Uart(0),
-    "4": pi5Uart(2),
-    "5": pi5Uart(2),
-    "8": pi5Uart(3),
-    "9": pi5Uart(3),
-    "12": pi5Uart(4),
-    "13": pi5Uart(4),
-  },
-};
-
-/** The serial port a board pin (by `pinNumber`) belongs to, or null outside the map. */
-export function uartPort(partType: string, pinNumber: string): UartLine | null {
-  const board = Object.hasOwn(UART_MAP, partType) ? UART_MAP[partType] : null;
-  return board && Object.hasOwn(board, pinNumber) ? { ...board[pinNumber] } : null;
-}
-
 export type SetupPin = {
   boardPin: string; // pin id on the board
   number: string;

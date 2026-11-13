@@ -183,9 +183,8 @@ function caps(n: number): Capability[] {
 // pins for every suggestion (GPIO12 and 13 are still offered for PWM), and a
 // fix for a serial part names GPIO14/15, the port that needs no overlay,
 // first. UART1 is on GPIO0/1, the reserved ID EEPROM pins, so it is left out.
-// Which port a pin belongs to is in the pin setup export's table (UART_MAP in
-// pinSetupModel.ts), which also says when a part's TX and RX sit on two
-// different ports.
+// Which port a pin belongs to is in serialPorts.ts, from which rule 8 says
+// when a part's TX and RX sit on two different ports.
 function routable(n: number): Capability[] | undefined {
   if (n === 4 || n === 8 || n === 12) return ["uart-tx"];
   if (n === 5 || n === 9 || n === 13) return ["uart-rx"];

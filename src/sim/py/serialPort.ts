@@ -6,9 +6,7 @@
 // wrong baud are garbage and are dropped, not held for later). The one-way LD19 is not a
 // serial device here: its records stay with `lidar_points()`.
 
-import { pinNumber, uartPort } from "../../export/pinSetupModel";
-import { getPart } from "../../parts/catalog";
-import { defaultSettings, resolvePins } from "../../parts/types";
+import { serialPortOf } from "../../parts/serialPorts";
 import type { Device, SimBoard, SimDevice } from "../types";
 import { NONE, PyError, asByteList, asInt, bool, bytes, cls, instance, int, module, parseArgs, type PyValue } from "./eval";
 
@@ -142,14 +140,8 @@ export function uartClass(
   });
 }
 
-/** The device name of the serial port a board pin belongs to, where the board has several (`uartPort`). */
-function portDevice(board: SimBoard, boardPin: string): string | null {
-  const type = board.board.type;
-  const def = getPart(type);
-  const pin = def ? resolvePins(def, { ...defaultSettings(def), ...board.board.settings }).find((p) => p.id === boardPin) : undefined;
-  const number = pin ? pinNumber(type, pin) : null;
-  return number ? (uartPort(type, number)?.device ?? null) : null;
-}
+/** The device name of the serial port a board pin belongs to, where the board has several (`serialPortOf`). */
+const portDevice = (board: SimBoard, boardPin: string): string | null => serialPortOf(board.board.type, boardPin)?.device ?? null;
 
 /**
  * pyserial's `serial` module for the Linux boards: `serial.Serial(port, baudrate)`.

@@ -1,0 +1,50 @@
+// The serial port each pin belongs to, for boards whose header has more than
+// one (rulings R163). A part's TX and RX must sit on one port's pair: rule 8
+// says so when they don't, the pin setup export names each port's device and
+// the line that turns it on, and the scripted console opens a port by its
+// device name. Keyed by the board's own pin ids.
+
+/** One board pin's serial port: its number, which line the pin is, its device, and the overlay that turns it on. */
+export type SerialPortPin = { port: number; line: "tx" | "rx"; device: string; overlay: string };
+
+const pi5 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, device: `/dev/ttyAMA${port}`, overlay: `uart${port}-pi5` });
+
+// RP1 peripherals, the GPIO function table (https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf):
+// GPIO14 "UART0_TX", GPIO15 "UART0_RX", GPIO4 "UART2_TX", GPIO5 "UART2_RX",
+// GPIO8 "UART3_TX", GPIO9 "UART3_RX", GPIO12 "UART4_TX", GPIO13 "UART4_RX".
+// Header pins from the GPIO doc's pin table (GPIO14 is pin 8, GPIO15 pin 10,
+// GPIO4 pin 7, GPIO5 pin 29, GPIO8 pin 24, GPIO9 pin 21, GPIO12 pin 32,
+// GPIO13 pin 33); catalog.test.ts holds these ids to the pins' own labels.
+// Overlay README (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm/boot/dts/overlays/README):
+// "uart0-pi5 … Enable uart 0 on GPIOs 14-15. Pi 5 only", and the same for
+// uart2-pi5 (GPIOs 4-5), uart3-pi5 (8-9) and uart4-pi5 (12-13).
+// The Pi 5 device tree (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts):
+// aliases "serial0 = &uart0;", "serial2 = &uart2;", "serial3 = &uart3;",
+// "serial4 = &uart4;", which the kernel names /dev/ttyAMA0, 2, 3 and 4.
+const SERIAL_PORTS: Record<string, Record<string, SerialPortPin>> = {
+  "raspberry-pi-5": {
+    pin8: pi5(0, "tx"),
+    pin10: pi5(0, "rx"),
+    pin7: pi5(2, "tx"),
+    pin29: pi5(2, "rx"),
+    pin24: pi5(3, "tx"),
+    pin21: pi5(3, "rx"),
+    pin32: pi5(4, "tx"),
+    pin33: pi5(4, "rx"),
+  },
+};
+
+/** The serial port a board pin (by its pin id) belongs to, or null where the board has one port or the pin none. */
+export function serialPortOf(partType: string, pinId: string): SerialPortPin | null {
+  const board = Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : null;
+  return board && Object.hasOwn(board, pinId) ? { ...board[pinId] } : null;
+}
+
+/** The pin id of a port's TX or RX line on a board, or null. */
+export function serialPortPin(partType: string, port: number, line: "tx" | "rx"): string | null {
+  const board = Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {};
+  return Object.keys(board).find((id) => board[id].port === port && board[id].line === line) ?? null;
+}
+
+/** Every board pin id with a serial port, for tests. */
+export const serialPortPins = (partType: string): string[] => Object.keys(Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {});

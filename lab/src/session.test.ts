@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { pi5Humanoid } from "../../src/examples/pi5Humanoid";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
 import { rdkX5Vision } from "../../src/examples/rdkX5Vision";
 import type { LabFamily, LabIn, LabOut } from "../../src/sim/lab/protocol";
@@ -719,6 +720,24 @@ describe("session families", () => {
     await h.send({ type: "scene", partId: hcId, id: "message", value: "x".repeat(2000) });
     h.clock.advance(40);
     expect(port.out).toHaveLength(6);
+  });
+
+  it("Linux: a Pi 5 with four adapters has four ports, and a packet on one port reaches that port's servos only (R163)", async () => {
+    const h = harness();
+    const d = pi5Humanoid();
+    await h.send(design(d, "raspberry-pi-5"));
+    expect(h.sys.ports.map((p) => p.device)).toEqual(["/dev/ttyAMA0", "/dev/ttyAMA2", "/dev/ttyAMA3", "/dev/ttyAMA4"]);
+    const port = h.sys.ports[2];
+    // PING: FF FF id 02 01 checksum. ID 13 is on the third adapter; ID 1 is on the first.
+    const ping = (id: number) => new Uint8Array([255, 255, id, 2, 1, ~(id + 3) & 0xff]);
+    port.listener!(ping(13));
+    h.clock.advance(40);
+    expect(port.out.slice(0, 3)).toEqual([255, 255, 13]);
+    const answered = port.out.length;
+    port.listener!(ping(1));
+    h.clock.advance(40);
+    expect(port.out).toHaveLength(answered);
+    expect(h.sys.ports[0].out).toHaveLength(0);
   });
 
   it("Linux: the battery behind the regulator gets its power-supply files, refreshed by the charge knob", async () => {
