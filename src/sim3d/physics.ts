@@ -9,7 +9,7 @@
 // one. Every embind object made here is deleted when it is done with.
 
 import { DEFAULT_ROBOT, ROBOTS, type ArmJoint, type RobotId } from "./arm";
-import { GEOM_KINDS, HIDDEN_GROUP, type FromPhysics, type GeomShape, type MeshShape, type SceneShape, type ToPhysics } from "./protocol";
+import { GEOM_KINDS, HIDDEN_GROUP, MAX_CONTACTS, SPEEDS, type FromPhysics, type GeomShape, type JointAxis, type MeshShape, type SceneShape, type ToPhysics } from "./protocol";
 
 /** Numeric arrays of the model and data: typed-array views into the wasm heap. */
 type Nums = ArrayLike<number> & { [i: number]: number };
@@ -38,6 +38,13 @@ export interface MjModelLike extends Handle {
   readonly mesh_facenum: Nums;
   readonly actuator_trnid: Nums;
   readonly jnt_qposadr: Nums;
+  readonly njnt: number;
+  readonly jnt_type: Nums;
+  readonly jnt_bodyid: Nums;
+  readonly jnt_pos: Nums;
+  readonly jnt_axis: Nums;
+  readonly body_parentid: Nums;
+  readonly body_subtreemass: Nums;
   actuator(i: number): Handle & { name: string };
 }
 
@@ -47,6 +54,12 @@ export interface MjDataLike extends Handle {
   readonly qpos: Nums;
   readonly xpos: Nums;
   readonly xquat: Nums;
+  /** Each body's centre of mass, world frame. */
+  readonly xipos: Nums;
+  /** A force and a torque on each body (6 a body), world frame, applied at its centre of mass. */
+  readonly xfrc_applied: Nums;
+  readonly ncon: number;
+  readonly contact: { get(i: number): (Handle & { readonly pos: Nums }) | undefined };
 }
 
 export interface MujocoLike {
@@ -72,6 +85,17 @@ export type PhysicsDeps = {
 export const FRAME_MS = 16;
 /** The most simulated time one tick may catch up on, in seconds. */
 export const MAX_CATCH_UP_S = 0.1;
+/**
+ * The pull of a grabbed body (R164), in proportion to the mass M of the robot
+ * or object it belongs to, so the small arm and the 800 kg one both give a
+ * little and neither is flung: a spring of M·ω² with ω = 2π × PULL_HZ,
+ * damped at its critical value, and never more than PULL_MAX_G × M × g.
+ */
+export const PULL_HZ = 2;
+export const PULL_MAX_G = 4;
+const GRAVITY = 9.81;
+/** MuJoCo's joint types (mjtJoint) that have one axis: slide and hinge. */
+const AXIS_JOINTS = new Set([2, 3]);
 const ROOT = "/vizio-model";
 
 export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps) {
@@ -84,6 +108,12 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
   let actuators: number[] = [];
   let qposAdr: number[] = [];
   let targets: number[] | null = null;
+  /** Joints set by hand: a number overrides that joint's target. */
+  let held: (number | null)[] = [];
+  let speed = 1;
+  let showContacts = false;
+  /** The body being pulled, the grabbed point in its frame, where it is pulled to, the mass the pull is scaled by, and the point's last place (for damping). */
+  let pull: { body: number; local: number[]; target: number[]; mass: number; last: number[] | null } | null = null;
   let running = false;
   let last = 0;
   let debt = 0;
@@ -104,11 +134,77 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
   }
 
   function applyTargets() {
-    if (!data || !targets) return;
+    if (!data) return;
     const ctrl = data.ctrl;
     actuators.forEach((a, i) => {
-      if (a >= 0 && Number.isFinite(targets![i])) ctrl[a] = targets![i];
+      const want = held[i] ?? targets?.[i];
+      if (a >= 0 && typeof want === "number" && Number.isFinite(want)) ctrl[a] = want;
     });
+  }
+
+  /** The pulled point in the world frame: the body's position plus its rotation of the local point. */
+  function pulledPoint(b: number, local: number[]): number[] {
+    const p = data!.xpos;
+    const q = data!.xquat;
+    const [w, x, y, z] = [q[b * 4], q[b * 4 + 1], q[b * 4 + 2], q[b * 4 + 3]];
+    const [lx, ly, lz] = local;
+    // v + 2w(u × v) + 2u × (u × v), u the quaternion's vector part.
+    const cx = y * lz - z * ly, cy = z * lx - x * lz, cz = x * ly - y * lx;
+    return [
+      p[b * 3] + lx + 2 * (w * cx + y * cz - z * cy),
+      p[b * 3 + 1] + ly + 2 * (w * cy + z * cx - x * cz),
+      p[b * 3 + 2] + lz + 2 * (w * cz + x * cy - y * cx),
+    ];
+  }
+
+  /** Sets the spring's force on the pulled body for the coming step. */
+  function applyPull() {
+    if (!data || !pull) return;
+    const { body: b, mass } = pull;
+    const at = pulledPoint(b, pull.local);
+    const w = 2 * Math.PI * PULL_HZ;
+    const v = pull.last ? at.map((x, i) => (x - pull!.last![i]) / dt) : [0, 0, 0];
+    pull.last = at;
+    let f = at.map((x, i) => mass * w * w * (pull!.target[i] - x) - 2 * mass * w * v[i]);
+    const size = Math.hypot(f[0], f[1], f[2]);
+    const most = PULL_MAX_G * mass * GRAVITY;
+    if (size > most) f = f.map((x) => (x * most) / size);
+    const com = data.xipos;
+    const r = [at[0] - com[b * 3], at[1] - com[b * 3 + 1], at[2] - com[b * 3 + 2]];
+    const out = data.xfrc_applied;
+    out[b * 6] = f[0];
+    out[b * 6 + 1] = f[1];
+    out[b * 6 + 2] = f[2];
+    out[b * 6 + 3] = r[1] * f[2] - r[2] * f[1];
+    out[b * 6 + 4] = r[2] * f[0] - r[0] * f[2];
+    out[b * 6 + 5] = r[0] * f[1] - r[1] * f[0];
+  }
+
+  function clearPull() {
+    if (data && pull) for (let i = 0; i < 6; i++) data.xfrc_applied[pull.body * 6 + i] = 0;
+    pull = null;
+  }
+
+  function steps(n: number) {
+    if (!mj || !model || !data) return;
+    applyTargets();
+    for (let i = 0; i < n; i++) {
+      applyPull();
+      mj.mj_step(model, data);
+    }
+  }
+
+  function contacts(): Float32Array {
+    const n = Math.min(data!.ncon, MAX_CONTACTS);
+    const out = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const c = data!.contact.get(i);
+      if (!c) continue;
+      const p = c.pos;
+      out.set([p[0], p[1], p[2]], i * 3);
+      c.delete();
+    }
+    return out;
   }
 
   function frame() {
@@ -117,7 +213,7 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     const xquat = Float32Array.from(data.xquat);
     const q = data.qpos;
     const qpos = Float32Array.from(qposAdr, (a) => (a >= 0 ? q[a] : 0));
-    post({ type: "frame", time: data.time, xpos, xquat, qpos });
+    post({ type: "frame", time: data.time, xpos, xquat, qpos, ...(showContacts ? { contacts: contacts() } : {}) });
   }
 
   /** Steps the physics for the wall time since the last tick (capped), then posts a frame. */
@@ -127,12 +223,12 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     const elapsed = Math.max(0, (now - last) / 1000);
     last = now;
     if (!running) return;
-    debt = Math.min(debt + elapsed, MAX_CATCH_UP_S);
-    const steps = Math.floor(debt / dt);
-    if (!steps) return;
-    debt -= steps * dt;
-    applyTargets();
-    for (let i = 0; i < steps; i++) mj.mj_step(model, data);
+    // At twice the speed a tick may catch up on twice the time; slow motion keeps the plain cap.
+    debt = Math.min(debt + elapsed * speed, MAX_CATCH_UP_S * Math.max(1, speed));
+    const n = Math.floor(debt / dt);
+    if (!n) return;
+    debt -= n * dt;
+    steps(n);
     frame();
   }
 
@@ -170,6 +266,7 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
     const missing = joints.filter((_, i) => actuators[i] < 0).map((j) => j.name);
     if (missing.length) throw new Error(`the model has no actuator ${missing.join(", ")}`);
     qposAdr = actuators.map((a) => model!.jnt_qposadr[model!.actuator_trnid[a * 2]]);
+    scene.jointBodies = actuators.map((a) => model!.jnt_bodyid[model!.actuator_trnid[a * 2]]);
     freshData();
     last = deps.clock();
     debt = 0;
@@ -197,8 +294,46 @@ export function createPhysics(post: (m: FromPhysics) => void, deps: PhysicsDeps)
         debt = 0;
         return;
       case "reset":
+        // A fresh MjData has no applied force: the pull, if any, starts again from rest.
+        if (pull) pull.last = null;
         freshData();
         frame();
+        return;
+      case "speed":
+        speed = Number.isFinite(msg.factor) ? Math.min(SPEEDS[SPEEDS.length - 1], Math.max(SPEEDS[0], msg.factor)) : 1;
+        return;
+      case "step":
+        if (!data) return;
+        steps(Math.max(1, Math.round(FRAME_MS / 1000 / dt)));
+        frame();
+        return;
+      case "hold":
+        held = msg.ctrl.slice(0, joints.length).map((x) => (typeof x === "number" && Number.isFinite(x) ? x : null));
+        applyTargets();
+        return;
+      case "pull": {
+        if (!model || !data) return;
+        const b = msg.body;
+        const ok = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x));
+        // The world (body 0) can't be pulled.
+        if (!Number.isInteger(b) || b < 1 || b >= model.nbody || !ok(msg.local) || !ok(msg.target)) return;
+        if (pull && pull.body === b) {
+          pull.target = [...msg.target];
+          return;
+        }
+        clearPull();
+        // The mass of the whole robot or object the body belongs to: its ancestor that sits on the world.
+        let top = b;
+        while (model.body_parentid[top] > 0) top = model.body_parentid[top];
+        pull = { body: b, local: [...msg.local], target: [...msg.target], mass: Math.max(model.body_subtreemass[top], 1e-3), last: null };
+        return;
+      }
+      case "release":
+        clearPull();
+        return;
+      case "show":
+        showContacts = msg.contacts === true;
+        if (data) frame();
         return;
     }
   }
@@ -259,5 +394,8 @@ export function describe(model: MjModelLike): SceneShape {
     joints.push(acc.name);
     acc.delete();
   }
-  return { bodies: model.nbody, geoms, meshes, joints };
+  const axes: JointAxis[] = [];
+  for (let j = 0; j < model.njnt; j++)
+    if (AXIS_JOINTS.has(model.jnt_type[j])) axes.push({ body: model.jnt_bodyid[j], pos: triple(model.jnt_pos, j), axis: triple(model.jnt_axis, j) });
+  return { bodies: model.nbody, geoms, meshes, joints, axes, jointBodies: [] };
 }

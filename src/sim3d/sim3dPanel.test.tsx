@@ -13,6 +13,7 @@ import { rdkX5Vision } from "../examples/rdkX5Vision";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { SIM3D } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
+import { ARM_JOINTS } from "./arm";
 import type { FromPhysics, ToPhysics } from "./protocol";
 import Sim3DPanel from "./Sim3DPanel";
 
@@ -40,7 +41,7 @@ class FakeWorker {
   postMessage(m: ToPhysics) {
     this.sent.push(m);
     const reply = (r: FromPhysics) => setTimeout(() => this.onmessage?.({ data: r } as MessageEvent<FromPhysics>), 0);
-    if (m.type === "start") reply(FakeWorker.fail ? { type: "failed", message: "boom" } : { type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [] } });
+    if (m.type === "start") reply(FakeWorker.fail ? { type: "failed", message: "boom" } : { type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [], axes: [], jointBodies: [] } });
     if (m.type === "targets")
       reply({ type: "frame", time: 0, xpos: new Float32Array(3), xquat: new Float32Array([1, 0, 0, 0]), qpos: Float32Array.from(m.ctrl) });
   }
@@ -110,6 +111,77 @@ describe("the 3D tab", () => {
     expect(worker.sent.at(-1)).toEqual({ type: "reset" });
     r.unmount();
     expect(worker.terminated).toBe(true);
+  });
+
+  it("the time controls and the joint sliders (R164): what each sends the physics, and the held note", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    render(panel(rdkX5Vision()));
+    const root = await waitFor(() => {
+      const el = document.querySelector("[data-sim3d]")!;
+      expect(el.getAttribute("data-sim3d")).toBe("ready");
+      return el;
+    });
+    const worker = FakeWorker.made[0];
+    const last = (type: ToPhysics["type"]) => worker.sent.filter((m) => m.type === type).at(-1);
+    // On start: real time, nothing held, no contacts asked for.
+    expect(last("speed")).toEqual({ type: "speed", factor: 1 });
+    expect(last("hold")).toEqual({ type: "hold", ctrl: [] });
+    expect(last("show")).toEqual({ type: "show", contacts: false });
+
+    // Step waits for a pause; Pause holds the physics, Step moves it on a frame, Play runs it again.
+    const step = screen.getByRole("button", { name: "Step" });
+    expect(step).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(last("run")).toEqual({ type: "run", on: false });
+    expect(root.getAttribute("data-paused")).toBe("yes");
+    await userEvent.click(step);
+    expect(last("step")).toEqual({ type: "step" });
+    const play = screen.getByRole("button", { name: "Play" });
+    expect(play).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(play);
+    expect(last("run")).toEqual({ type: "run", on: true });
+
+    await userEvent.selectOptions(screen.getByLabelText("Speed"), "0.25");
+    expect(last("speed")).toEqual({ type: "speed", factor: 0.25 });
+    expect(screen.getByRole("option", { name: "1× (real time)" })).toBeInTheDocument();
+
+    // A slider a joint, within the joint's own range in whole degrees.
+    const elbow = screen.getByRole("slider", { name: "Set Elbow by hand" });
+    expect(Number(elbow.getAttribute("min"))).toBeGreaterThanOrEqual((ARM_JOINTS[2].range[0] * 180) / Math.PI);
+    expect(Number(elbow.getAttribute("max"))).toBeLessThanOrEqual((ARM_JOINTS[2].range[1] * 180) / Math.PI);
+    fireEvent.change(elbow, { target: { value: "45" } });
+    await waitFor(() => expect(last("hold")).toEqual({ type: "hold", ctrl: [null, null, Math.PI / 4, null, null, null] }));
+    expect(root.getAttribute("data-held")).toBe("1");
+    expect(screen.getByText(/1 joint is set by hand here/)).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider", { name: "Set Shoulder pan by hand" }), { target: { value: "-30" } });
+    await waitFor(() => expect(root.getAttribute("data-held")).toBe("2"));
+    expect(screen.getByText(/2 joints are set by hand here/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Follow the servos again" }));
+    await waitFor(() => expect(last("hold")).toEqual({ type: "hold", ctrl: [] }));
+    expect(root.getAttribute("data-held")).toBe("0");
+    expect(screen.queryByText(/set by hand here/)).toBeNull();
+    // Without WebGL there is nothing to grab or restyle.
+    expect(screen.queryByRole("button", { name: "Grab" })).toBeNull();
+    expect(screen.queryByText("View options")).toBeNull();
+  });
+
+  it("the controls speak Chinese (R164)", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    render(panel(rdkX5Vision("zh"), null, "zh"));
+    await waitFor(() => expect(document.querySelector("[data-sim3d]")!.getAttribute("data-sim3d")).toBe("ready"));
+    await userEvent.click(screen.getByRole("button", { name: "暂停" }));
+    expect(screen.getByRole("button", { name: "继续" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "单步" })).toBeEnabled();
+    fireEvent.change(screen.getAllByRole("slider")[0], { target: { value: "10" } });
+    expect(await screen.findByText(/这里有 1 个关节是手动设置的/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重新跟随舵机" })).toBeInTheDocument();
   });
 
   it("a physics that fails offers a retry, which starts a fresh worker", async () => {

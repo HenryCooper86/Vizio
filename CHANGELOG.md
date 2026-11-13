@@ -12,6 +12,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 - Fourteen parts, all simulated in the Console: the BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR, DHT22 and NEO-6M GPS; the PCA9685 16-channel servo driver and the DRV8833 motor driver; the N20 gear motor with encoder; a WS2812B LED strip, an LED with its resistor and a passive buzzer; a joystick, a potentiometer and a rotary encoder. A servo on one of the PCA9685's outputs moves when code writes the chip.
 - Four examples: Bluetooth car, Pan-tilt camera, Weather station and Robot arm.
+- The 3D view has controls of its own: pause, step and speed; a slider on every joint to pose the robot by hand; a Grab mode to pull a link and feel the servos pull back; and view options for wireframe, joint axes, contact points and a camera that follows a link.
 - A Twenty-servo humanoid example: a Raspberry Pi 5 with four bus servo adapters, each on its own serial port and its own 12 V 5 A supply. The Pi 5 gained its serial ports 2 to 4 (GPIO4/5, 8/9, 12/13), a warning when a part's TX and RX are wired to two different ports, and pin setup code that names each port's device and the line that turns it on.
 - SPI on every board (MOSI, MISO and SCK, from each maker's pin tables), with a warning when a part's SPI line is on a pin without it, and the NRF24L01 radio module (checks only; the Console does not simulate it yet).
 

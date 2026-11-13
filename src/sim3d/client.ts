@@ -15,6 +15,15 @@ export interface PhysicsHandle {
   setTargets(ctrl: number[]): void;
   setRunning(on: boolean): void;
   reset(): void;
+  /** Simulated seconds per real second. */
+  setSpeed(factor: number): void;
+  /** One display frame of simulated time. */
+  step(): void;
+  /** Joints set by hand (a number) or left to their targets (null), in the robot's joint order. */
+  hold(ctrl: (number | null)[]): void;
+  pull(body: number, local: [number, number, number], target: [number, number, number]): void;
+  release(): void;
+  showContacts(on: boolean): void;
   dispose(): void;
 }
 
@@ -48,7 +57,7 @@ export function startPhysics(
     worker = make();
   } catch (e) {
     queueMicrotask(() => fail(e instanceof Error ? e.message : String(e)));
-    return { setTargets() {}, setRunning() {}, reset() {}, dispose() { done = true; } };
+    return { setTargets() {}, setRunning() {}, reset() {}, setSpeed() {}, step() {}, hold() {}, pull() {}, release() {}, showContacts() {}, dispose() { done = true; } };
   }
   worker.onmessage = (e: MessageEvent<FromPhysics>) => {
     const m = e.data;
@@ -69,6 +78,12 @@ export function startPhysics(
     setTargets: (ctrl) => send({ type: "targets", ctrl }),
     setRunning: (on) => send({ type: "run", on }),
     reset: () => send({ type: "reset" }),
+    setSpeed: (factor) => send({ type: "speed", factor }),
+    step: () => send({ type: "step" }),
+    hold: (ctrl) => send({ type: "hold", ctrl }),
+    pull: (body, local, target) => send({ type: "pull", body, local, target }),
+    release: () => send({ type: "release" }),
+    showContacts: (on) => send({ type: "show", contacts: on }),
     dispose() {
       done = true;
       clearTimeout(timer);

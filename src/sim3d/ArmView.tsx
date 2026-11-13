@@ -4,13 +4,13 @@
 // ready, failed) and `data-joints` (the arm's six joint angles in radians,
 // MuJoCo's, in bus-ID order), so the physics can be checked without WebGL.
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { SIM3D } from "../i18n/sim3d";
 import type { Lang } from "../i18n/lang";
 import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { startPhysics, type PhysicsHandle } from "./client";
-import type { SceneShape } from "./protocol";
+import { SPEEDS, type SceneShape } from "./protocol";
 import { GO2_VIEW, LARGE_VIEW, OP3_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
 import type { Sim3dMessages } from "../i18n/sim3d";
 
@@ -31,6 +31,25 @@ type Props = {
 /** How often the readout (and the data-joints attribute) follows the physics. */
 const READOUT_MS = 100;
 const STEP = Math.PI / 18; // 10° a key press
+
+/** The view options, remembered on this device (R164). */
+export const VIEW_KEY = "vizio-maker-v1:sim3d-view";
+type Options = { wireframe: boolean; axes: boolean; contacts: boolean; follow: boolean };
+const NO_OPTIONS: Options = { wireframe: false, axes: false, contacts: false, follow: false };
+const OPTION_KEYS = ["wireframe", "axes", "contacts", "follow"] as const;
+
+function storedOptions(): Options {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "null");
+    if (!raw || typeof raw !== "object") return NO_OPTIONS;
+    const o = raw as Record<string, unknown>;
+    return { wireframe: o.wireframe === true, axes: o.axes === true, contacts: o.contacts === true, follow: o.follow === true };
+  } catch {
+    return NO_OPTIONS;
+  }
+}
+
+const toRadians = (deg: number) => (deg * Math.PI) / 180;
 
 const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 
@@ -64,8 +83,21 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   const [attempt, setAttempt] = useState(0);
   const [webgl] = useState(webglAvailable);
   const [angles, setAngles] = useState<number[] | null>(null);
-  const latest = useRef({ targets, live });
-  latest.current = { targets, live };
+  const [paused, setPaused] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [grab, setGrab] = useState(false);
+  const [options, setOptions] = useState<Options>(storedOptions);
+  /** Joints set by hand, radians, in the robot's joint order; null follows the servo. Kept per robot. */
+  const [hold, setHold] = useState<{ robot: RobotId; ctrl: (number | null)[] }>({ robot, ctrl: [] });
+  const held = hold.robot === robot ? hold.ctrl : [];
+  const [time, setTime] = useState(0);
+  /** The body last grabbed, which Follow keeps in view; the pull under way. */
+  const [grabbed, setGrabbed] = useState<{ robot: RobotId; body: number } | null>(null);
+  const pulling = useRef<{ body: number; local: [number, number, number]; pointer: number } | null>(null);
+  const speedId = useId();
+  const running = live && !paused;
+  const latest = useRef({ targets, running, speed, held, contacts: options.contacts });
+  latest.current = { targets, running, speed, held, contacts: options.contacts };
 
   // The stage: made once, when WebGL is there, and freed on unmount.
   useEffect(() => {
@@ -95,6 +127,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
       background: token(el, "--panel-2", "#f4f6f8"),
       floor: token(el, "--panel", "#ffffff"),
       grid: token(el, "--line", "#d3d9de"),
+      mark: token(el, "--accent", ""),
     };
     stage.current.setColors(colors);
   }, [theme, webgl, robot]);
@@ -110,6 +143,19 @@ export default function ArmView({ robot, targets, live, active, lang, children }
     shape.current = null;
     root.current?.removeAttribute("data-joints");
     let lastReadout = 0;
+    let pending: { q: number[]; time: number } | null = null;
+    let flush: ReturnType<typeof setTimeout> | undefined;
+    const readout = () => {
+      clearTimeout(flush);
+      flush = undefined;
+      if (!pending) return;
+      lastReadout = performance.now();
+      root.current?.setAttribute("data-joints", pending.q.map((x) => x.toFixed(4)).join(","));
+      root.current?.setAttribute("data-time", pending.time.toFixed(3));
+      setAngles(pending.q);
+      setTime(pending.time);
+      pending = null;
+    };
     const h = startPhysics({
       onReady(scene) {
         shape.current = scene;
@@ -118,12 +164,12 @@ export default function ArmView({ robot, targets, live, active, lang, children }
       },
       onFrame(f) {
         stage.current?.pose(f.xpos, f.xquat);
-        const now = performance.now();
-        if (now - lastReadout < READOUT_MS) return;
-        lastReadout = now;
-        const q = Array.from(f.qpos);
-        root.current?.setAttribute("data-joints", q.map((x) => x.toFixed(4)).join(","));
-        setAngles(q);
+        if (f.contacts) stage.current?.setContacts(f.contacts);
+        // The readout follows at most every READOUT_MS, and always ends on the latest frame (the one a pause or a step leaves).
+        pending = { q: Array.from(f.qpos), time: f.time };
+        const wait = READOUT_MS - (performance.now() - lastReadout);
+        if (wait <= 0) readout();
+        else flush ??= setTimeout(readout, wait);
       },
       onFailed() {
         setPhase("failed");
@@ -131,8 +177,13 @@ export default function ArmView({ robot, targets, live, active, lang, children }
     }, undefined, robot);
     physics.current = h;
     h.setTargets(latest.current.targets);
-    h.setRunning(latest.current.live);
+    h.setSpeed(latest.current.speed);
+    h.hold(latest.current.held);
+    h.showContacts(latest.current.contacts);
+    h.setRunning(latest.current.running);
+    pulling.current = null;
     return () => {
+      clearTimeout(flush);
       h.dispose();
       physics.current = null;
     };
@@ -142,8 +193,84 @@ export default function ArmView({ robot, targets, live, active, lang, children }
     physics.current?.setTargets(targets);
   }, [targets]);
   useEffect(() => {
-    physics.current?.setRunning(live);
-  }, [live]);
+    physics.current?.setRunning(running);
+  }, [running]);
+  useEffect(() => {
+    physics.current?.setSpeed(speed);
+  }, [speed]);
+  const heldKey = held.map((x) => (x === null || x === undefined ? "" : x.toFixed(4))).join(",");
+  useEffect(() => {
+    physics.current?.hold(latest.current.held);
+  }, [heldKey]);
+
+  // The view options: what the stage draws, whether frames carry contacts, and the body the camera follows.
+  const tip = phase === "ready" ? (shape.current?.jointBodies.at(-1) ?? null) : null;
+  const followed = options.follow ? (grabbed?.robot === robot ? grabbed.body : tip) : null;
+  useEffect(() => {
+    if (phase !== "ready") return;
+    stage.current?.setOptions(options);
+    stage.current?.setFollow(followed);
+    physics.current?.showContacts(options.contacts);
+  }, [options, followed, phase]);
+  useEffect(() => {
+    stage.current?.setOrbit(!grab);
+  }, [grab, phase, robot]);
+
+  const setOption = (key: keyof Options, on: boolean) => {
+    const next = { ...options, [key]: on };
+    setOptions(next);
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+    } catch {
+      /* storage is off: the choice lasts for this visit */
+    }
+  };
+
+  const setJoint = (i: number, degrees: number) => {
+    const ctrl = Array.from({ length: ROBOTS[robot].joints.length }, (_, k) => held[k] ?? null);
+    const [lo, hi] = ROBOTS[robot].joints[i].range;
+    ctrl[i] = Math.min(hi, Math.max(lo, toRadians(degrees)));
+    setHold({ robot, ctrl });
+  };
+  const heldCount = held.filter((x) => typeof x === "number").length;
+
+  // Grab: a press on a link starts a pull, the drag moves its target, and letting go ends it.
+  const endPull = () => {
+    if (!pulling.current) return;
+    pulling.current = null;
+    physics.current?.release();
+    stage.current?.setPull(null);
+  };
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!grab || phase !== "ready" || !stage.current) return;
+    const hit = stage.current.pick(e.clientX, e.clientY);
+    if (!hit) return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* a pointer that is already gone */
+    }
+    pulling.current = { body: hit.body, local: hit.local, pointer: e.pointerId };
+    setGrabbed({ robot, body: hit.body });
+    physics.current?.pull(hit.body, hit.local, hit.world);
+    stage.current.setPull({ body: hit.body, local: hit.local, target: hit.world });
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const p = pulling.current;
+    if (!p || p.pointer !== e.pointerId || !stage.current) return;
+    const target = stage.current.dragTo(e.clientX, e.clientY);
+    if (!target) return;
+    physics.current?.pull(p.body, p.local, target);
+    stage.current.setPull({ body: p.body, local: p.local, target });
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (pulling.current?.pointer === e.pointerId) endPull();
+  };
+  useEffect(() => {
+    if (!grab) endPull();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grab]);
 
   const onKey = (e: KeyboardEvent) => {
     const s = stage.current;
@@ -159,14 +286,41 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   };
 
   return (
-    <div className="sim3d-arm" ref={root} data-sim3d={phase} data-robot={robot} data-webgl={webgl ? "yes" : "no"}>
+    <div className="sim3d-arm" ref={root} data-sim3d={phase} data-robot={robot} data-webgl={webgl ? "yes" : "no"} data-paused={paused ? "yes" : "no"} data-held={heldCount}>
       <div className="sim3d-stage">
         {webgl ? (
-          <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.view} tabIndex={0} onKeyDown={onKey} />
+          <div
+            className={grab ? "sim3d-canvas is-grab" : "sim3d-canvas"}
+            ref={holder}
+            role="application"
+            aria-label={m.view}
+            tabIndex={0}
+            onKeyDown={onKey}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={onPointerUp}
+          />
         ) : (
           <p className="sim3d-message">{m.noWebgl}</p>
         )}
         <div className="sim3d-tools">
+          <button type="button" className="icon-btn" aria-pressed={paused} disabled={phase !== "ready"} onClick={() => setPaused((p) => !p)}>
+            {paused ? m.play : m.pause}
+          </button>
+          <button type="button" className="icon-btn" title={m.stepTitle} disabled={phase !== "ready" || !paused} onClick={() => physics.current?.step()}>
+            {m.step}
+          </button>
+          <span className="sim3d-speed">
+            <label htmlFor={speedId}>{m.speed}</label>
+            <select id={speedId} data-sim3d-speed="" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+              {SPEEDS.map((f) => (
+                <option key={f} value={f}>
+                  {m.speedOption(f)}
+                </option>
+              ))}
+            </select>
+          </span>
           <button type="button" className="icon-btn" title={robot === "comau-n220" ? m.resetTitleComau : robot === "so-arm100" ? m.resetTitle : m.resetTitlePlain} disabled={phase !== "ready"} onClick={() => physics.current?.reset()}>
             {m.reset}
           </button>
@@ -175,7 +329,26 @@ export default function ArmView({ robot, targets, live, active, lang, children }
               {m.resetView}
             </button>
           )}
+          {webgl && (
+            <button type="button" className="icon-btn" aria-pressed={grab} title={m.grabTitle} disabled={phase !== "ready"} onClick={() => setGrab((g) => !g)}>
+              {m.grab}
+            </button>
+          )}
+          {webgl && (
+            <details className="sim3d-options">
+              <summary className="icon-btn">{m.viewOptions}</summary>
+              <div>
+                {OPTION_KEYS.map((key) => (
+                  <label key={key} title={key === "follow" ? m.followTitle : undefined}>
+                    <input type="checkbox" data-sim3d-option={key} checked={options[key]} onChange={(e) => setOption(key, e.target.checked)} /> {m[key]}
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
         </div>
+        {phase === "ready" && <p className="sim3d-time" data-sim3d-time="">{m.time(time.toFixed(1))}</p>}
+        {grab && phase === "ready" && <p className="sim3d-hint">{m.grabHint}</p>}
         {phase === "loading" && <p className="sim3d-status" role="status">{m.loading}</p>}
         {phase === "failed" && (
           <div className="sim3d-status" role="alert">
@@ -194,11 +367,32 @@ export default function ArmView({ robot, targets, live, active, lang, children }
                 <th scope="row">
                   <span className="sim3d-id">{j.id}</span> {jointLabel(robot, i, m)}
                 </th>
+                <td>
+                  <input
+                    type="range"
+                    className={typeof held[i] === "number" ? "sim3d-slider is-held" : "sim3d-slider"}
+                    aria-label={m.setJoint(jointLabel(robot, i, m))}
+                    min={Math.ceil((j.range[0] * 180) / Math.PI)}
+                    max={Math.floor((j.range[1] * 180) / Math.PI)}
+                    step={1}
+                    disabled={phase !== "ready"}
+                    value={typeof held[i] === "number" ? toDegrees(held[i]!) : angles ? toDegrees(angles[i]) : 0}
+                    onChange={(e) => setJoint(i, Number(e.target.value))}
+                  />
+                </td>
                 <td>{angles ? m.degrees(toDegrees(angles[i])) : "–"}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {heldCount > 0 && (
+          <p className="sim3d-note" data-sim3d-held="">
+            {m.heldNote(heldCount)}{" "}
+            <button type="button" className="icon-btn" onClick={() => setHold({ robot, ctrl: [] })}>
+              {m.release}
+            </button>
+          </p>
+        )}
         {children}
       </div>
     </div>

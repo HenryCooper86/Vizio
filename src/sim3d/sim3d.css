@@ -54,3 +54,28 @@
 .sim3d-pick { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; }
 .sim3d-pick label { font-weight: 500; font-size: 0.86rem; }
 .sim3d-pick select { flex: 1; min-width: 0; }
+
+/* The view's controls (R164): time, grab, options, a slider a joint. */
+.sim3d-tools { right: 6px; flex-wrap: wrap; align-items: center; }
+.sim3d-tools .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.sim3d-speed { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); font-size: 0.86rem; }
+.sim3d-speed select { border: 0; background: transparent; color: var(--text); padding: 3px 0; }
+.sim3d-options { position: relative; }
+.sim3d-options summary { list-style: none; cursor: pointer; display: inline-flex; }
+.sim3d-options summary::-webkit-details-marker { display: none; }
+.sim3d-options > div {
+  position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; display: grid; gap: 4px; padding: 8px 10px; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); font-size: 0.9rem;
+}
+.sim3d-canvas.is-grab { cursor: crosshair; }
+.sim3d-time, .sim3d-hint {
+  position: absolute; bottom: 6px; margin: 0; padding: 2px 8px; font-size: 0.82rem; color: var(--muted);
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control);
+}
+.sim3d-time { right: 6px; font-variant-numeric: tabular-nums; }
+.sim3d-hint { left: 6px; max-width: calc(100% - 96px); color: var(--text); }
+.sim3d-slider { width: 84px; vertical-align: middle; accent-color: var(--muted); }
+.sim3d-slider.is-held { accent-color: var(--accent); }
+@media (min-width: 640px) {
+  .sim3d-side { width: 340px; }
+}

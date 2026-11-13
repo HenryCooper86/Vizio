@@ -46,6 +46,31 @@ export interface Sim3dMessages {
   readout: string;
   /** "12°" */
   degrees(n: number): string;
+  // The view's controls (R164).
+  pause: string;
+  play: string;
+  step: string;
+  stepTitle: string;
+  speed: string;
+  /** "0.5×", and "1× (real time)". */
+  speedOption(factor: number): string;
+  /** The simulated time: "12.3 s". */
+  time(seconds: string): string;
+  grab: string;
+  grabTitle: string;
+  /** Said under the drawing while Grab is on. */
+  grabHint: string;
+  viewOptions: string;
+  wireframe: string;
+  axes: string;
+  contacts: string;
+  follow: string;
+  followTitle: string;
+  /** A joint's slider: "Set Elbow by hand". */
+  setJoint(name: string): string;
+  /** How many joints are set by hand, and that the servos don't move them. */
+  heldNote(n: number): string;
+  release: string;
   /** The honesty line. */
   note: string;
   /** Where the model comes from. */
@@ -111,6 +136,28 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     view: "The arm in 3D. Drag to turn it, scroll to zoom, or use the arrow keys and + and −.",
     readout: "Joint angles",
     degrees: (n) => `${n}°`,
+    pause: "Pause",
+    play: "Play",
+    step: "Step",
+    stepTitle: "Move the physics on by one frame (while paused)",
+    speed: "Speed",
+    speedOption: (f) => (f === 1 ? "1× (real time)" : `${f}×`),
+    time: (s) => `${s} s`,
+    grab: "Grab",
+    grabTitle: "Drag a part of the robot to pull it. While this is on, dragging doesn't turn the view.",
+    grabHint: "Grab is on: drag a part of the robot to pull it, and its servos pull back. The arrow keys still turn the view.",
+    viewOptions: "View options",
+    wireframe: "Wireframe",
+    axes: "Joint axes",
+    contacts: "Contact points",
+    follow: "Follow",
+    followTitle: "Keep the camera on the part you last grabbed (the robot's tip until you grab one)",
+    setJoint: (name) => `Set ${name} by hand`,
+    heldNote: (n) =>
+      n === 1
+        ? "1 joint is set by hand here. Its servo in the design is where it was: only this view holds the joint."
+        : `${n} joints are set by hand here. Their servos in the design are where they were: only this view holds the joints.`,
+    release: "Follow the servos again",
     note: "An illustration of what your code does, like the console's readings: MuJoCo physics with the model's own figures, not a measurement of your arm.",
     credit: "Arm model: SO-ARM100 by The Robot Studio, from MuJoCo Menagerie.",
     robot: "Robot",
@@ -160,6 +207,25 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     view: "机械臂的 3D 视图。拖动可以旋转，滚动可以缩放，也可以用方向键和 + 、− 键。",
     readout: "关节角度",
     degrees: (n) => `${n}°`,
+    pause: "暂停",
+    play: "继续",
+    step: "单步",
+    stepTitle: "让物理仿真前进一帧（暂停时可用）",
+    speed: "速度",
+    speedOption: (f) => (f === 1 ? "1×（实时）" : `${f}×`),
+    time: (s) => `${s} 秒`,
+    grab: "抓取",
+    grabTitle: "拖动机器人的某个部件来拉它。开启时，拖动不会转动视角。",
+    grabHint: "抓取已开启：拖动机器人的某个部件来拉它，舵机会把它拉回去。方向键仍然可以转动视角。",
+    viewOptions: "视图选项",
+    wireframe: "线框",
+    axes: "关节轴",
+    contacts: "接触点",
+    follow: "跟随",
+    followTitle: "让镜头跟着你最后抓取的部件（抓取之前跟着机器人的末端）",
+    setJoint: (name) => `手动设置${name}`,
+    heldNote: (n) => `这里有 ${n} 个关节是手动设置的。它们在设计中的舵机仍在原来的位置：只有这个视图固定了这些关节。`,
+    release: "重新跟随舵机",
     note: "这只是演示代码会做什么，和控制台的读数一样：物理由 MuJoCo 按模型自带的参数计算，并不是对你的机械臂的测量。",
     credit: "机械臂模型：The Robot Studio 的 SO-ARM100，来自 MuJoCo Menagerie。",
     robot: "机器人",

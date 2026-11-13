@@ -5,6 +5,13 @@
 
 import {
   AmbientLight,
+  ArrowHelper,
+  Line,
+  LineBasicMaterial,
+  MeshBasicMaterial,
+  Plane,
+  Raycaster,
+  Vector2,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -53,7 +60,13 @@ export function webglAvailable(): boolean {
   }
 }
 
-export type Colors = { background: string; floor: string; grid: string };
+export type Colors = { background: string; floor: string; grid: string; /** Joint axes, contact points and the pull line. */ mark?: string };
+
+/** What the view's options show (R164). `follow` is a body index, or null. */
+export type ViewOptions = { wireframe: boolean; axes: boolean; contacts: boolean };
+/** A link picked under the pointer: its body, the point in the body's frame, and in the world's (MuJoCo's frames, metres). */
+export type Pick = { body: number; local: [number, number, number]; world: [number, number, number] };
+const MARK = "#7c5cff";
 
 export class Stage {
   private renderer: WebGLRenderer;
@@ -67,6 +80,18 @@ export class Stage {
   private colors: Colors | null = null;
   private frame = 0;
   private running = false;
+  private solids: MeshStandardMaterial[] = [];
+  private arrows: ArrowHelper[] = [];
+  private dots: Mesh[] = [];
+  private dotGeometry: SphereGeometry | null = null;
+  private markMaterial = new MeshBasicMaterial({ color: new Color(MARK), depthTest: false });
+  private lineMaterial = new LineBasicMaterial({ color: new Color(MARK), depthTest: false });
+  private pullLine: Line | null = null;
+  private pulled: { body: number; local: Vector3; target: Vector3 } | null = null;
+  private dragPlane = new Plane();
+  private follow: number | null = null;
+  private followAt = new Vector3();
+  private caster = new Raycaster();
 
   constructor(private holder: HTMLElement, private view: ViewSetup = SMALL_VIEW) {
     this.renderer = new WebGLRenderer({ antialias: true });
@@ -106,6 +131,108 @@ export class Stage {
     this.renderer.setClearColor(new Color(c.background));
     for (const m of this.floors) m.color.set(c.floor);
     if (this.grid) this.setGrid(c.grid);
+    const mark = new Color(c.mark || MARK);
+    this.markMaterial.color.copy(mark);
+    this.lineMaterial.color.copy(mark);
+    for (const a of this.arrows) a.setColor(mark);
+  }
+
+  /** Orbiting with the pointer, or not (while a link is being grabbed). */
+  setOrbit(on: boolean) {
+    this.controls.enabled = on;
+  }
+
+  setOptions(o: ViewOptions) {
+    for (const m of this.solids) m.wireframe = o.wireframe;
+    for (const a of this.arrows) a.visible = o.axes;
+    if (!o.contacts) this.setContacts(null);
+  }
+
+  /** The contact points of a frame (world frame, 3 floats each), or none. */
+  setContacts(points: Float32Array | null) {
+    const n = points ? points.length / 3 : 0;
+    this.dotGeometry ??= new SphereGeometry(this.view.floor / 240, 10, 8);
+    while (this.dots.length < n) {
+      const dot = new Mesh(this.dotGeometry, this.markMaterial);
+      dot.renderOrder = 2;
+      this.root.add(dot);
+      this.dots.push(dot);
+    }
+    this.dots.forEach((dot, i) => {
+      dot.visible = i < n;
+      if (i < n) dot.position.set(points![i * 3], points![i * 3 + 1], points![i * 3 + 2]);
+    });
+  }
+
+  /** The body the camera's target follows, or null to leave the camera alone. */
+  setFollow(body: number | null) {
+    this.follow = body !== null && this.bodies[body] ? body : null;
+    if (this.follow !== null) this.bodies[this.follow].getWorldPosition(this.followAt);
+  }
+
+  private ray(clientX: number, clientY: number) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const at = new Vector2(((clientX - r.left) / Math.max(1, r.width)) * 2 - 1, -((clientY - r.top) / Math.max(1, r.height)) * 2 + 1);
+    this.caster.setFromCamera(at, this.camera);
+    return this.caster.ray;
+  }
+
+  /** The link under the pointer, or null over the floor, the world's own shapes or nothing. */
+  pick(clientX: number, clientY: number): Pick | null {
+    this.ray(clientX, clientY);
+    this.scene.updateMatrixWorld();
+    const hit = this.caster.intersectObjects(this.bodies.slice(1), true)[0];
+    if (!hit) return null;
+    let o: Object3D | null = hit.object;
+    while (o && !this.bodies.includes(o as Group)) o = o.parent;
+    const body = o ? this.bodies.indexOf(o as Group) : -1;
+    if (body < 1) return null;
+    const local = this.bodies[body].worldToLocal(hit.point.clone());
+    const world = this.root.worldToLocal(hit.point.clone());
+    // The drag moves the point in the plane through it that faces the camera.
+    this.dragPlane.setFromNormalAndCoplanarPoint(this.camera.getWorldDirection(new Vector3()), hit.point);
+    return { body, local: [local.x, local.y, local.z], world: [world.x, world.y, world.z] };
+  }
+
+  /** Where the pointer is on the plane of the last pick, in MuJoCo's world frame. */
+  dragTo(clientX: number, clientY: number): [number, number, number] | null {
+    const p = this.ray(clientX, clientY).intersectPlane(this.dragPlane, new Vector3());
+    if (!p) return null;
+    this.root.worldToLocal(p);
+    return [p.x, p.y, p.z];
+  }
+
+  /** The pull to draw: a line from the grabbed point on its body to the target, or none. */
+  setPull(pull: { body: number; local: [number, number, number]; target: [number, number, number] } | null) {
+    this.pulled = pull && this.bodies[pull.body] ? { body: pull.body, local: new Vector3(...pull.local), target: new Vector3(...pull.target) } : null;
+    if (!this.pullLine) {
+      this.pullLine = new Line(new BufferGeometry().setFromPoints([new Vector3(), new Vector3()]), this.lineMaterial);
+      this.pullLine.renderOrder = 2;
+      this.pullLine.frustumCulled = false;
+      this.root.add(this.pullLine);
+    }
+    this.pullLine.visible = !!this.pulled;
+  }
+
+  /** Before each drawing: the pull line's ends and the followed body. */
+  private update() {
+    if (this.pulled && this.pullLine) {
+      const from = this.root.worldToLocal(this.bodies[this.pulled.body].localToWorld(this.pulled.local.clone()));
+      const pos = this.pullLine.geometry.getAttribute("position");
+      pos.setXYZ(0, from.x, from.y, from.z);
+      pos.setXYZ(1, this.pulled.target.x, this.pulled.target.y, this.pulled.target.z);
+      pos.needsUpdate = true;
+    }
+    if (this.follow !== null && this.bodies[this.follow]) {
+      const now = this.bodies[this.follow].getWorldPosition(new Vector3());
+      const moved = now.clone().sub(this.followAt);
+      if (moved.lengthSq() > 0) {
+        this.camera.position.add(moved);
+        this.controls.target.add(moved);
+        this.followAt.copy(now);
+        this.controls.update();
+      }
+    }
   }
 
   private setGrid(color: string) {
@@ -138,6 +265,20 @@ export class Stage {
     for (const geom of shape.geoms) {
       const made = this.mesh(geom, geometries);
       if (made) this.bodies[geom.body]?.add(made);
+    }
+    // Each joint's axis as an arrow on its body, as long as a twentieth of the floor.
+    const length = this.view.floor / 20;
+    for (const a of shape.axes) {
+      const dir = new Vector3(...a.axis);
+      if (!this.bodies[a.body] || dir.lengthSq() === 0) continue;
+      const arrow = new ArrowHelper(dir.normalize(), new Vector3(...a.pos), length, this.markMaterial.color, length / 5, length / 12);
+      for (const part of [arrow.line, arrow.cone]) {
+        (part.material as Material).depthTest = false;
+        part.renderOrder = 2;
+      }
+      arrow.visible = false;
+      this.bodies[a.body].add(arrow);
+      this.arrows.push(arrow);
     }
     if (this.colors) this.setColors(this.colors);
     if (!this.grid && this.colors) this.setGrid(this.colors.grid);
@@ -180,6 +321,7 @@ export class Stage {
         break;
       }
     }
+    if (g.kind !== "plane") this.solids.push(material);
     if (turn) geometry.rotateX(Math.PI / 2);
     const mesh = new Mesh(geometry, material);
     mesh.position.set(g.pos[0], g.pos[1], g.pos[2]);
@@ -224,6 +366,7 @@ export class Stage {
     }
     const loop = () => {
       if (!this.running) return;
+      this.update();
       this.renderer.render(this.scene, this.camera);
       this.frame = requestAnimationFrame(loop);
     };

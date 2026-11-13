@@ -1080,6 +1080,96 @@ test("3D: the Robotis OP3 loads when picked and the six-servo example moves its 
   await expect.poll(async () => (await joints()).length).toBe(12);
 });
 
+// Ruling R164: the view's own controls, with the real engine: time, a joint set by hand, a pull on a link, and the view options.
+test("3D: pause, step and speed; a slider sets a joint; Grab pulls the arm; the view options are remembered", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  const time = async () => Number(await arm.getAttribute("data-time"));
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  await expect.poll(time).toBeGreaterThan(0.3);
+
+  // Pause holds the clock; Step moves it on by one frame; Play runs it again.
+  await expect(view.getByRole("button", { name: "Step" })).toBeDisabled();
+  await view.getByRole("button", { name: "Pause" }).click();
+  await page.waitForTimeout(300);
+  const held = await time();
+  await page.waitForTimeout(400);
+  expect(await time()).toBe(held);
+  await view.getByRole("button", { name: "Step" }).click();
+  await expect.poll(time).toBeGreaterThan(held);
+  expect((await time()) - held).toBeLessThan(0.05);
+  await view.getByRole("button", { name: "Play" }).click();
+  await expect.poll(time).toBeGreaterThan(held + 0.3);
+
+  // Quarter speed: about a quarter of a second of physics in a second.
+  await view.getByLabel("Speed").selectOption("0.25");
+  await page.waitForTimeout(300);
+  const t0 = await time();
+  await page.waitForTimeout(2000);
+  const slow = (await time()) - t0;
+  expect(slow).toBeGreaterThan(0.25);
+  expect(slow).toBeLessThan(0.9);
+  await view.getByLabel("Speed").selectOption("1");
+
+  // A slider sets the elbow to 60° whatever its servo says, and the note's button gives it back.
+  const before = (await joints())[2];
+  const elbow = view.getByRole("slider", { name: "Set Elbow by hand" });
+  await elbow.fill("60");
+  await expect(arm).toHaveAttribute("data-held", "1");
+  await expect(view).toContainText("1 joint is set by hand here");
+  await expect.poll(async () => (await joints())[2], { timeout: 20_000 }).toBeCloseTo(Math.PI / 3, 1);
+  await view.getByRole("button", { name: "Follow the servos again" }).click();
+  await expect(arm).toHaveAttribute("data-held", "0");
+  await expect.poll(async () => (await joints())[2], { timeout: 20_000 }).toBeCloseTo(before, 1);
+
+  // The drawing's own controls need WebGL.
+  await expect(arm).toHaveAttribute("data-webgl", "yes");
+  await view.getByText("View options").click();
+  for (const key of ["wireframe", "axes", "contacts", "follow"]) await view.locator(`[data-sim3d-option="${key}"]`).check();
+  await view.getByText("View options").click();
+
+  // Grab: a drag on the arm pulls it off its pose, and it comes back when let go.
+  await view.getByRole("button", { name: "Grab" }).click();
+  await expect(view).toContainText("Grab is on");
+  const rest = await joints();
+  const canvas = view.locator(".sim3d-canvas");
+  const box = (await canvas.boundingBox())!;
+  // Find the arm: the first point down the middle of the drawing where a press starts a pull.
+  const off = async () => Math.max(...(await joints()).map((q, i) => Math.abs(q - rest[i])));
+  let pulled = 0;
+  for (const fy of [0.45, 0.55, 0.35, 0.65, 0.5, 0.6, 0.4]) {
+    for (const fx of [0.5, 0.45, 0.55, 0.4, 0.6]) {
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * fx + 120, box.y + box.height * fy - 60, { steps: 6 });
+      await page.waitForTimeout(500);
+      pulled = await off();
+      await page.mouse.up();
+      if (pulled > 0.03) break;
+    }
+    if (pulled > 0.03) break;
+  }
+  expect(pulled).toBeGreaterThan(0.03);
+  await expect.poll(off, { timeout: 20_000 }).toBeLessThan(0.03);
+  await view.getByRole("button", { name: "Grab" }).click();
+  await expect(view).not.toContainText("Grab is on");
+
+  // The options are remembered on this device; nothing went wrong drawing them.
+  await page.reload();
+  await page.getByRole("tab", { name: "3D" }).click();
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await view.getByText("View options").click();
+  for (const key of ["wireframe", "axes", "contacts", "follow"]) await expect(view.locator(`[data-sim3d-option="${key}"]`)).toBeChecked();
+});
+
 // Ruling R163: the twenty-servo example, opened from the humanoid's own view, has a servo for every joint, and the Pi's Python console moves a leg.
 test("3D: the humanoid's view opens the twenty-servo example, and the Pi's console bends a knee", async ({ page }) => {
   await page.goto("/");
