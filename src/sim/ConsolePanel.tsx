@@ -4,6 +4,7 @@
 // Lazy-loaded from App on first open and kept mounted while another tab shows,
 // so a lab session stays connected. Nothing here edits the design.
 
+import { pinRows, type PinRow } from "./pinReadout";
 import { lazy, Suspense, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Warning } from "../checks/types";
@@ -187,6 +188,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
       {c.boardId && c.mode === "lab" && (
         <>
           {c.board && <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />}
+          <Pins rows={pinRows(design, c.boardId, c.visuals, lang)} lang={lang} />
           <p className="console-lab-status console-lab-line" role="status">
             {c.lab.user && c.lab.host ? m.lab.connectedAs(c.lab.version ?? "", c.lab.user, c.lab.host) : m.lab.connected(c.lab.version ?? "")}
             {showUpdated && <span className="console-lab-updated"> · {m.lab.updated}</span>}
@@ -209,6 +211,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
       {c.boardId && c.mode !== "lab" && c.board && c.shell && (
         <>
           <Devices devices={c.board.devices} lang={lang} onScene={c.setScene} tick={c.tickCount} />
+          <Pins rows={pinRows(design, c.boardId, c.visuals, lang)} lang={lang} />
           {c.busy && c.board.devices.some((d) => d.device?.scene.length) && <p className="assistant-hint console-knobs-wait">{m.knobsWait}</p>}
           {labLive && (
             <div className="console-lab-status" role="status">
@@ -336,6 +339,25 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
         </>
       )}
     </div>
+  );
+}
+
+/** The board's pins as the code left them (R165); nothing while no state has come in (the Vizio Lab images send none yet). */
+function Pins({ rows, lang }: { rows: PinRow[]; lang: Lang }) {
+  if (!rows.length) return null;
+  const m = CONSOLE[lang].pins;
+  return (
+    <table className="console-pins" aria-label={m.title} data-console-pins="">
+      <caption>{m.title}</caption>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.pin} data-pin={r.pin} data-state={r.kind} className={r.on ? "is-on" : undefined}>
+            <th scope="row">{r.label}</th>
+            <td>{r.state}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

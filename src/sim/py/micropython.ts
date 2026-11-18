@@ -5,7 +5,7 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
+  BME280, HCSR04, LD19, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
 } from "./common";
 import { dhtDecode } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
@@ -75,7 +75,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
 
   const makePin = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
     const [idv, mode, pull, value] = parseArgs("Pin", args, kw, ["id", "mode", "pull", "value"], 1);
-    const n = asInt(idv, "Pin id");
+    // Pin("LED") is the Pico 2's on-board LED, as on the real port.
+    const n = idv?.k === "str" && idv.v.toUpperCase() === "LED" ? PICO_LED_GP : asInt(idv, "Pin id");
     const st = stateOf(n);
     const p = new PinObj(n, st, boardPinFor(board, n));
     if (pull !== undefined) st.pull = pull.k === "none" ? null : asInt(pull, "pull");

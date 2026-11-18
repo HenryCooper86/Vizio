@@ -6,6 +6,7 @@
 // Plain TypeScript over a `SimBoard`: no DOM, so it runs in the worker and
 // in node tests.
 
+import { onboardPin } from "../py/common";
 import { dhtDecode } from "../devices/dht22Math";
 import { objectRadius } from "../scene";
 import type { SimBoard } from "../types";
@@ -42,7 +43,7 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
     const n = asNumber(gp);
     return Number.isInteger(n) ? (board.setup.pins.find((p) => p.number === String(n)) ?? null) : null;
   };
-  const boardPin = (gp: unknown) => setupPin(gp)?.boardPin ?? null;
+  const boardPin = (gp: unknown) => setupPin(gp)?.boardPin ?? onboardPin(board.board.type, asNumber(gp));
   const onBus = (sda: unknown, scl: unknown) => setupPin(sda)?.bus === "i2c-sda" && setupPin(scl)?.bus === "i2c-scl";
   const byteList = (v: unknown): number[] => {
     const js = toJs(v);

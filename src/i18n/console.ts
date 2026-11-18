@@ -20,6 +20,16 @@ export interface ConsoleMessages {
   notYet(board: string): string;
   devices: string;
   noDevices: string;
+  /** The live pin readout (R165): its heading, and each pin's state. */
+  pins: {
+    title: string;
+    high: string;
+    low: string;
+    pwm(percent: string, hz: string): string;
+    input(level: "high" | "low" | null): string;
+    analog(volts: string): string;
+    bus: Record<"i2c-sda" | "i2c-scl" | "uart" | "spi", string>;
+  };
   status: {
     simulated: string;
     notReady(what: string): string;
@@ -133,6 +143,15 @@ const en: ConsoleMessages = {
   notYet: (board) => `The console doesn't simulate ${board} yet.`,
   devices: "Devices",
   noDevices: "Nothing is wired to this board's pins yet.",
+  pins: {
+    title: "Pins",
+    high: "high",
+    low: "low",
+    pwm: (percent, hz) => `PWM ${percent} %, ${hz} Hz`,
+    input: (level) => (level === null ? "input, nothing holds it" : `input, reads ${level}`),
+    analog: (volts) => `analog input, ${volts} V`,
+    bus: { "i2c-sda": "I²C SDA", "i2c-scl": "I²C SCL", uart: "serial", spi: "SPI" },
+  },
   status: {
     simulated: "Simulated",
     notReady: (what) => `Not simulated: ${what}`,
@@ -240,6 +259,15 @@ const zh: ConsoleMessages = {
   notYet: (board) => `控制台暂时不能模拟${zhGap("拟", board[0] ?? "")}${board}。`,
   devices: "设备",
   noDevices: "这块主板的引脚上还没有接任何元件。",
+  pins: {
+    title: "引脚",
+    high: "高电平",
+    low: "低电平",
+    pwm: (percent, hz) => `PWM ${percent}%，${hz} Hz`,
+    input: (level) => (level === null ? "输入，没有接到固定电平" : `输入，读到${level === "high" ? "高电平" : "低电平"}`),
+    analog: (volts) => `模拟输入，${volts} V`,
+    bus: { "i2c-sda": "I²C SDA", "i2c-scl": "I²C SCL", uart: "串口", spi: "SPI" },
+  },
   status: {
     simulated: "模拟中",
     notReady: (what) => `未模拟：${what}`,

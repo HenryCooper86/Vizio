@@ -7,6 +7,7 @@ import { rdkX5Vision } from "../examples/rdkX5Vision";
 import { CATALOG } from "../parts/catalog";
 import { DEVICE_FACTORIES } from "./devices";
 import { boardsIn, simModel } from "./model";
+import type { SimVisual } from "./types";
 
 const model = (d: Design, boardId: string) => simModel(d, runChecks(d), boardId);
 const byType = (m: ReturnType<typeof simModel>, type: string) => m.devices.filter((x) => x.part.type === type);
@@ -199,7 +200,34 @@ describe("simModel: why a part isn't simulated", () => {
     m.write("d11", { kind: "level", level: 1 });
     m.write("d11", { kind: "level", level: 0 });
     expect(m.pulseIn("d11")).toBe(0);
-    expect(m.visuals().size).toBe(0);
+    // No device's visual: only the board's own pins (R165), D11 last driven low.
+    expect([...m.visuals().keys()]).toEqual([uno]);
+    expect(m.visuals().get(uno)).toEqual({ kind: "board", pins: { d11: { kind: "out", level: 0 } } });
+  });
+
+  it("gives the board's pin states: driven, PWM, a device's level, analog volts, a bus line and a floating input (R165)", () => {
+    const b = builder();
+    const uno = b.add("arduino-uno-r3", { usb: true });
+    const led = b.add("led-5mm");
+    b.wire([led, "anode"], [uno, "d9"]);
+    b.wire([led, "cathode"], [uno, "gnd1"]);
+    const btn = b.add("push-button-6mm");
+    b.wire([btn, "p1"], [uno, "d2"]);
+    b.wire([btn, "p3"], [uno, "gnd2"]);
+    const pot = b.add("potentiometer-10k");
+    b.wire([pot, "vcc"], [uno, "5v"]);
+    b.wire([pot, "gnd"], [uno, "gnd3"]);
+    b.wire([pot, "wiper"], [uno, "a0"]);
+    const m = simModel(b.design, runChecks(b.design), uno);
+    m.write("d9", { kind: "pwm", freqHz: 490, duty: 0.25 });
+    m.write("d13", { kind: "level", level: 1 });
+    const pins = (m.visuals().get(uno) as Extract<SimVisual, { kind: "board" }>).pins;
+    expect(pins.d9).toEqual({ kind: "pwm", duty: 0.25, hz: 490 });
+    expect(pins.d13).toEqual({ kind: "out", level: 1 }); // not wired: listed because the code drove it (the Uno's L LED)
+    expect(pins.a0.kind).toBe("analog");
+    expect(pins.d2.kind).toBe("in");
+    m.write("d9", { kind: "float" });
+    expect((m.visuals().get(uno) as Extract<SimVisual, { kind: "board" }>).pins.d9).toEqual({ kind: "in", level: null });
   });
 
   it("a motor on an unpowered driver is unpowered", () => {

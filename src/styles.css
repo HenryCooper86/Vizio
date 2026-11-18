@@ -982,6 +982,11 @@ a.tutorial-entry { text-decoration: none; color: inherit; }
 .console-devices { list-style: none; margin: 0; padding: 6px 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); font-size: 0.82rem; }
 .console-devices li { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--r-control); }
 .console-devices li.is-off { color: var(--muted); }
+.console-pins { margin: 0; padding: 6px 10px; width: 100%; border-collapse: collapse; border-bottom: 1px solid var(--line); font-size: 0.8rem; }
+.console-pins caption { text-align: left; font-weight: 600; padding: 2px 0 4px; }
+.console-pins th, .console-pins td { padding: 2px 6px 2px 0; text-align: left; vertical-align: top; font-weight: normal; }
+.console-pins th { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: nowrap; color: var(--muted); }
+.console-pins tr.is-on th { color: var(--ok-ink); }
 .console-device-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .console-device-name { font-weight: 600; overflow-wrap: anywhere; }
 .console-device-status { color: var(--muted); text-align: right; overflow-wrap: anywhere; }

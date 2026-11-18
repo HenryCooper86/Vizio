@@ -410,7 +410,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
     <g data-layer="sim" pointerEvents="none" aria-hidden="true">
       {design.parts.map((p) => {
         const v = visuals.get(p.id);
-        if (!v || v.kind === "none") return null;
+        if (!v || v.kind === "none" || v.kind === "board") return null;
         const { width } = partBox(p);
         const bw = widthOf(v);
         const bh = heightOf(v);

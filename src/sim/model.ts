@@ -16,7 +16,7 @@ import { loadOn, powerBudget, type SupplyBlock } from "../tables/powerBudget";
 import { deviceFactory } from "./devices";
 import { POWER_TYPES } from "./devices/power";
 import { noiseFor } from "./noise";
-import type { Device, DeviceContext, Drive, Level, NotSimulated, SimBoard, SimDevice, SimVisual } from "./types";
+import type { BoardPinState, Device, DeviceContext, Drive, Level, NotSimulated, SimBoard, SimDevice, SimVisual } from "./types";
 
 /** The design's boards: parts whose type has a code language, in design order. */
 export function boardsIn(design: Design): PlacedPart[] {
@@ -258,6 +258,24 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     return out;
   };
 
+  // What the code last put on each board pin (an input's float too): the pin readout and the bench's LEDs (R165).
+  const drives = new Map<string, Drive>();
+  const pinState = (boardPin: string, bus: SetupPin["bus"] | null): BoardPinState => {
+    const d = drives.get(boardPin);
+    if (d?.kind === "level") return { kind: "out", level: d.level };
+    if (d?.kind === "pwm") return { kind: "pwm", duty: d.duty, hz: d.freqHz };
+    if (bus) return { kind: "bus", bus };
+    for (const { device, pin } of at(boardPin)) {
+      const v = device.readAnalog?.(pin, t) ?? null;
+      if (v !== null) return { kind: "analog", volts: v };
+    }
+    for (const { device, pin } of at(boardPin)) {
+      const v = device.read(pin, t);
+      if (v !== null) return { kind: "in", level: v };
+    }
+    return { kind: "in", level: null };
+  };
+
   let t = 0;
   return {
     board,
@@ -273,6 +291,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
       for (const d of simulated) d.tick(dtMs, t);
     },
     write(boardPin: string, drive: Drive) {
+      drives.set(boardPin, drive);
       for (const { device, pin } of at(boardPin)) device.write(pin, drive, t);
     },
     read(boardPin, pull) {
@@ -309,6 +328,10 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     visuals() {
       const out = new Map<string, SimVisual>();
       for (const sd of listed) if (sd.device) out.set(sd.part.id, sd.device.visual(t));
+      const pins: Record<string, BoardPinState> = {};
+      for (const sp of setup.pins) pins[sp.boardPin] = pinState(sp.boardPin, sp.bus);
+      for (const id of drives.keys()) if (!(id in pins)) pins[id] = pinState(id, null);
+      out.set(board.id, { kind: "board", pins });
       return out;
     },
   };

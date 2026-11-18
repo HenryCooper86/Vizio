@@ -8,7 +8,18 @@ import { VL53L0X_ADDRESS, rangeMm } from "../devices/vl53l0xMath";
 
 /** The board pin a GP / BCM number reaches, or null when nothing is wired there. */
 export function boardPinFor(board: SimBoard, n: number): string | null {
-  return board.setup.pins.find((p) => p.number === String(n))?.boardPin ?? null;
+  return board.setup.pins.find((p) => p.number === String(n))?.boardPin ?? onboardPin(board.board.type, n);
+}
+
+/** The Pico 2's on-board LED is on GP25, which no header pin carries ("GPIO25 … LED", its datasheet). */
+export const PICO_LED_GP = 25;
+
+/**
+ * A pin the code can drive that only lights an on-board LED: the board pin id
+ * the board's own state keeps it under (R165), or null.
+ */
+export function onboardPin(boardType: string, n: number): string | null {
+  return boardType === "pi-pico-2" && n === PICO_LED_GP ? "gp25" : null;
 }
 
 /** Every wired part of `type` (simulated or not) with the board pins it reaches. */

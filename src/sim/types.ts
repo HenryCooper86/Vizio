@@ -46,7 +46,21 @@ export type SimVisual =
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)
   | { kind: "camera"; frame: CameraFrame } // the scene the camera sees right now
   | { kind: "power"; volts: number; amps: number; charge: number | null } // a rail: its volts, the budget's load, a battery's charge 0–100
+  | { kind: "board"; pins: Record<string, BoardPinState> } // the simulated board itself: its wired and driven pins, by board pin id (R165)
   | { kind: "none" };
+
+/**
+ * What one board pin is doing, for the console's pin readout and the bench's
+ * on-board LEDs: driven to a level, a PWM wave, an input (with the level a
+ * simulated device holds it at, or null when nothing does), an analog input's
+ * volts, or a bus line. A pin the code drove last decides over a device.
+ */
+export type BoardPinState =
+  | { kind: "out"; level: Level }
+  | { kind: "pwm"; duty: number; hz: number }
+  | { kind: "in"; level: Level | null }
+  | { kind: "analog"; volts: number }
+  | { kind: "bus"; bus: "i2c-sda" | "i2c-scl" | "uart" | "spi" };
 
 /** A knob in the scene strip: what the world does to a sensor. Labels come from i18n by `id`. */
 export type SceneKnob =

@@ -117,6 +117,8 @@ export type ConsoleState = {
   setScene(partId: string, id: SceneKnob["id"], value: SceneValue): void;
   /** Bumps whenever a scene knob or the clock changed what devices show. */
   tickCount: number;
+  /** The visuals last sent (the board's own pin states among them), from whichever mode runs; null while nothing runs. */
+  visuals: ReadonlyMap<string, SimVisual> | null;
   /** The prompt the input shows. */
   prompt: string;
 
@@ -191,6 +193,8 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
   const [historyLength, setHistoryLength] = useState(0);
   const [tickCount, setTickCount] = useState(0);
   const lastVisuals = useRef<string>("");
+  // The latest visuals sent, from whichever mode runs: the pin readout reads the board's own entry (R165).
+  const latestVisuals = useRef<ReadonlyMap<string, SimVisual> | null>(null);
 
   const append = useCallback((more: ConsoleLine[]) => {
     if (!more.length) return;
@@ -205,6 +209,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
       const key = v ? JSON.stringify([...v.entries()]) : "";
       if (key === lastVisuals.current) return;
       lastVisuals.current = key;
+      latestVisuals.current = v;
       onVisuals(v);
     },
     [onVisuals],
@@ -553,6 +558,7 @@ export function useConsole(design: Design, warnings: Warning[], lang: Lang, open
     historyLength,
     setScene,
     tickCount,
+    visuals: latestVisuals.current,
     prompt: mode === "real" ? realPrompt : (shell?.prompt ?? ""),
     realCapable,
     mode,
