@@ -931,6 +931,42 @@ test("3D: the Vision robot head's servo turns the arm in MuJoCo; nothing of it l
   await expect.poll(pan, { timeout: 15_000 }).toBeGreaterThan(1.3);
 });
 
+// The bench and its case (rulings R165): the first-visit car's Uno on a desk,
+// its power LED lit while the console runs, the console's pin list, and a
+// printable case made by manifold-3d's wasm (loaded only then) and saved as STL.
+test("3D: the bench lights the Uno, the console lists its pins, and the case downloads as STL", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const bench = view.locator("[data-bench]");
+  await expect(bench).toBeVisible({ timeout: 30_000 });
+  await expect(view.getByRole("button", { name: "Bench" })).toHaveAttribute("aria-pressed", "true");
+  // The 3D tab runs the console: the board is simulated, so its ON LED is lit.
+  await expect(bench).toHaveAttribute("data-lit", /:on\b/, { timeout: 15_000 });
+  if ((await bench.getAttribute("data-bench")) === "ready") await expect(view.locator("canvas")).toBeVisible();
+  expect(requests.some((u) => /manifold/i.test(u))).toBe(false);
+
+  await view.getByLabel("Show the case").check();
+  await expect(bench).toHaveAttribute("data-case", "ready", { timeout: 30_000 });
+  expect(requests.some((u) => /manifold[^/]*\.wasm$/.test(u))).toBe(true);
+  await expect(view.locator("[data-bench-size]")).toContainText(/^Outside: [\d.]+ × [\d.]+ × [\d.]+ mm/);
+  const [d] = await Promise.all([page.waitForEvent("download"), view.getByRole("button", { name: "Base (STL)" }).click()]);
+  expect(d.suggestedFilename()).toMatch(/-arduino-uno-r3-case-base\.stl$/);
+  const stl = await readFile((await d.path())!);
+  const triangles = stl.readUInt32LE(80);
+  expect(triangles).toBeGreaterThan(100);
+  expect(stl.length).toBe(84 + triangles * 50);
+
+  await page.getByRole("tab", { name: "Console" }).click();
+  const pins = page.getByRole("region", { name: "Console" }).locator("[data-console-pins]");
+  await expect(pins).toBeVisible();
+  await expect(pins.locator("th").first()).not.toBeEmpty();
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {
@@ -972,6 +1008,8 @@ test("3D: the empty view opens the arm example, and the console beside it moves 
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
   await page.getByRole("tab", { name: "3D" }).click();
   const view = page.getByRole("region", { name: "3D view" });
+  // A design with no arm opens on the bench (R165): the robot, and its offer, are a press away.
+  await view.getByRole("button", { name: "Robot" }).click();
   await view.getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
   await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Six-servo bus arm");
   const arm = view.locator("[data-sim3d]");

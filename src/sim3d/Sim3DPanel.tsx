@@ -10,6 +10,7 @@ import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import { exampleText } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
+import { BENCH } from "../i18n/bench";
 import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
 import { ARM_JOINTS, DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
@@ -33,6 +34,19 @@ const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
 };
 
 const ArmView = lazy(() => import("./ArmView"));
+const BenchView = lazy(() => import("../bench/BenchView"));
+
+/** What the tab shows (R165): the bench, or a robot. Unset: a robot when the design has an arm, else the bench. */
+export type Scene3d = "bench" | "robot";
+export const SCENE_KEY = "vizio-maker-v1:sim3d-scene";
+function storedScene(): Scene3d | null {
+  try {
+    const v = localStorage.getItem(SCENE_KEY);
+    return v === "bench" || v === "robot" ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 /** Which robot the maker last chose to watch; a convenience kept on this device, never part of a design. */
 export const ROBOT_KEY = "vizio-maker-v1:sim3d-robot";
@@ -74,6 +88,17 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
   const comau = robot === "comau-n220";
   const targets = useMemo(() => jointTargets(design, visuals, ROBOTS[robot]), [design, visuals, robot]);
   const help = useMemo(() => moveHelp(design), [design]);
+  const b = BENCH[lang];
+  const [scene, setScene] = useState<Scene3d | null>(storedScene);
+  const shown: Scene3d = scene ?? (arm.kind === "none" ? "bench" : "robot");
+  const pickScene = (next: Scene3d) => {
+    setScene(next);
+    try {
+      localStorage.setItem(SCENE_KEY, next);
+    } catch {
+      /* storage is off: the choice lasts for this visit */
+    }
+  };
 
   const howToMove = help.length > 0 && (
     <div className="sim3d-help">
@@ -91,8 +116,19 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
   );
 
   return (
-    <div className="sim3d" role="region" aria-label={m.region}>
-      {arm.kind === "none" ? (
+    <div className="sim3d" role="region" aria-label={m.region} data-scene={shown}>
+      <div className="sim3d-scene" role="group" aria-label={b.show}>
+        {(["bench", "robot"] as const).map((id) => (
+          <button key={id} type="button" aria-pressed={shown === id} data-sim3d-scene={id} onClick={() => pickScene(id)}>
+            {b.scenes[id]}
+          </button>
+        ))}
+      </div>
+      {shown === "bench" ? (
+        <Suspense fallback={<p className="sim3d-status" role="status">{b.loading}</p>}>
+          <BenchView design={design} visuals={visuals} active={active} lang={lang} />
+        </Suspense>
+      ) : arm.kind === "none" ? (
         <div className="sim3d-empty">
           <p>{m.needs}</p>
           <p>{m.needsHobby}</p>

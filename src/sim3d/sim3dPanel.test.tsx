@@ -15,7 +15,8 @@ import { SIM3D } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
 import { ARM_JOINTS } from "./arm";
 import type { FromPhysics, ToPhysics } from "./protocol";
-import Sim3DPanel from "./Sim3DPanel";
+import Sim3DPanel, { SCENE_KEY } from "./Sim3DPanel";
+import { BENCH } from "../i18n/bench";
 
 // jsdom draws nothing: no WebGL context (as a browser without it), and no warning that canvas isn't implemented.
 beforeEach(() => {
@@ -23,6 +24,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -59,6 +61,9 @@ describe("the 3D tab", () => {
     vi.stubGlobal("Worker", FakeWorker);
     FakeWorker.made = [];
     render(panel(obstacleCar()));
+    // A design with no arm opens on the bench (R165); the robot is a press away.
+    expect(document.querySelector("[data-scene]")!.getAttribute("data-scene")).toBe("bench");
+    fireEvent.click(screen.getByRole("button", { name: "Robot" }));
     expect(screen.getByRole("region", { name: "3D view" })).toHaveTextContent(SIM3D.en.needs);
     expect(screen.getByText(SIM3D.en.avrOnly)).toBeInTheDocument();
     expect(document.querySelector("[data-sim3d]")).toBeNull();
@@ -67,6 +72,7 @@ describe("the 3D tab", () => {
 
   it("without an arm offers the example that has one, where a design can be opened (R160)", async () => {
     const open = vi.fn();
+    localStorage.setItem(SCENE_KEY, "robot");
     const r = render(<Sim3DPanel design={obstacleCar()} visuals={null} lang="en" active live onOpenArm={open} />);
     await userEvent.click(screen.getByRole("button", { name: "Open the Six-servo bus arm example" }));
     expect(open).toHaveBeenCalledTimes(1);
@@ -336,6 +342,51 @@ describe("the 3D tab", () => {
     cleanup();
     localStorage.clear();
     render(panel(obstacleCar("zh"), null, "zh"));
+    // The bench first (R165), then the robot's empty state.
+    await waitFor(() => expect(document.querySelector("[data-bench]")).not.toBeNull());
+    expect(strayEnglish(words(), [...extra, "STL"])).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "机器人" }));
     expect(strayEnglish(words(), extra)).toEqual([]);
+  });
+
+  it("the bench (R165): a design with no arm opens on it; it says what is lit, and the choice of scene is remembered", async () => {
+    const car = obstacleCar();
+    const uno = car.parts.find((p) => p.type === "arduino-uno-r3")!.id;
+    const visuals = new Map<string, SimVisual>([[uno, { kind: "board", pins: { d13: { kind: "out", level: 1 } } }]]);
+    const r = render(panel(car, visuals));
+    const bench = await waitFor(() => {
+      const el = document.querySelector("[data-bench]");
+      if (!el) throw new Error("no bench yet");
+      return el;
+    });
+    expect(bench.getAttribute("data-bench")).toBe("no-webgl");
+    // L follows D13 and ON the power while the board runs; nothing is lit while the console isn't running.
+    expect(bench.getAttribute("data-lit")).toBe(`${uno}:l ${uno}:on`);
+    expect(screen.getByText(BENCH.en.live)).toBeInTheDocument();
+    r.rerender(panel(car, null));
+    expect(document.querySelector("[data-bench]")!.getAttribute("data-lit")).toBe("");
+    expect(screen.getByText(BENCH.en.idle)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Robot" }));
+    expect(localStorage.getItem(SCENE_KEY)).toBe("robot");
+    expect(document.querySelector("[data-bench]")).toBeNull();
+  });
+
+  it("the case (R165): the Uno's outside size, what the lid leaves out and why, and the downloads", async () => {
+    render(panel(obstacleCar()));
+    await waitFor(() => expect(document.querySelector("[data-bench-size]")).not.toBeNull());
+    expect(screen.getByRole("heading", { name: BENCH.en.caseTitle })).toBeInTheDocument();
+    expect(document.querySelector("[data-bench-size]")!.textContent).toMatch(/^Outside: [\d.]+ × [\d.]+ × [\d.]+ mm, lid included\.$/);
+    expect(screen.getByText("No light pipe over RX: it would crowd the one beside it.")).toBeInTheDocument();
+    for (const which of ["base", "lid", "pipes"]) expect(document.querySelector(`[data-bench-download="${which}"]`)).not.toBeNull();
+    // More room for wires makes a taller case.
+    const before = document.querySelector("[data-bench-size]")!.textContent!;
+    fireEvent.change(screen.getByLabelText(BENCH.en.wireRoom), { target: { value: "30" } });
+    expect(document.querySelector("[data-bench-size]")!.textContent).not.toBe(before);
+  });
+
+  it("the case for a design whose boards have no body names the boards that do", async () => {
+    render(panel(rdkX5Vision()));
+    fireEvent.click(screen.getByRole("button", { name: "Bench" }));
+    await waitFor(() => expect(screen.getByText(/^A case can be made for these boards only: Arduino Uno R3/)).toBeInTheDocument());
   });
 });

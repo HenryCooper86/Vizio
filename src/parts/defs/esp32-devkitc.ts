@@ -5,6 +5,8 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
+// The board's mechanical drawing, read for its body (R165).
+import { DEVKITC_DXF } from "../bodyData";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Espressif documents for the ESP32-DevKitC V4 (documented today as the
@@ -315,7 +317,7 @@ export const esp32DevkitC: PartDef = {
   priceUsd: 10,
   priceCny: estimatedCny(10, "ESP32-DevKitC 开发板 乐鑫"),
   buy: searchBuy("ESP32-DevKitC 开发板 乐鑫"),
-  sources: [GUIDE, SCHEMATIC, ESP32, WROOM, ARDUINO_PINS, AMS1117, TRM],
+  sources: [GUIDE, SCHEMATIC, ESP32, WROOM, ARDUINO_PINS, AMS1117, TRM, DEVKITC_DXF],
   settings: [
     {
       id: "usb",

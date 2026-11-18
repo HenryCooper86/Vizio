@@ -5,6 +5,8 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
+// The board's mechanical drawing, read for its body (R165).
+import { UNO_CAD } from "../bodyData";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Official Arduino documents for the Uno R3 (SKU A000066).
@@ -279,7 +281,7 @@ export const arduinoUno: PartDef = {
   priceUsd: 27,
   priceCny: estimatedCny(27, "Arduino UNO R3 开发板 原装"),
   buy: searchBuy("Arduino UNO R3 开发板 原装"),
-  sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, NCP1117],
+  sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, NCP1117, UNO_CAD],
   settings: [
     {
       id: "usb",

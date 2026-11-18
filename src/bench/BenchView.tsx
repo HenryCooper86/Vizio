@@ -1,0 +1,294 @@
+// The bench in 3D (R165), lazy-loaded by the 3D tab's Bench choice: the
+// design's parts on a desk, lit and moved by the console, and a printable case
+// for one of its boards. three.js loads with this chunk; manifold-3d's wasm
+// only when a case is first made. The root carries the state for tests:
+// `data-bench` (ready, no-webgl), `data-lit` (what is lit) and `data-case`
+// (off, making, ready, failed).
+
+import wasmUrl from "manifold-3d/manifold.wasm?url";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import type { Design } from "../design/types";
+import { exportFilename } from "./files";
+import { BENCH } from "../i18n/bench";
+import type { Lang } from "../i18n/lang";
+import { BODIES, bodyOf } from "../parts/bodies";
+import { getPart } from "../parts/catalog";
+import type { SimVisual } from "../sim/types";
+import { webglAvailable } from "../sim3d/stage";
+import { downloadBlob } from "../ui/ExportMenu";
+import { glowColor } from "../ui/glow";
+import { paletteFor } from "../ui/palette";
+import { useTheme } from "../ui/ThemeProvider";
+import { BenchStage, type BenchColors } from "./benchStage";
+import { caseSolids, loadManifold, type CaseSolids } from "./caseMesh";
+import { DEFAULT_CASE, WIRE_ROOM_MAX, PRINT, planCase, type CaseOptions } from "./enclosure";
+import { benchLayout, enclosable, ledCount } from "./layout";
+import { litNow } from "./lit";
+import { binaryStl } from "./stl";
+
+type Props = {
+  design: Design;
+  /** The console's visuals (the boards' pins among them); null while it isn't running. */
+  visuals: ReadonlyMap<string, SimVisual> | null;
+  /** The 3D tab is showing: draw. */
+  active: boolean;
+  lang: Lang;
+};
+
+const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
+const mm = (n: number) => (Math.round(n * 10) / 10).toString();
+
+export default function BenchView({ design, visuals, active, lang }: Props) {
+  const m = BENCH[lang];
+  const { theme } = useTheme();
+  const root = useRef<HTMLDivElement>(null);
+  const holder = useRef<HTMLDivElement>(null);
+  const stage = useRef<BenchStage | null>(null);
+  const [webgl] = useState(webglAvailable);
+  const [stageReady, setStageReady] = useState(false);
+  const items = useMemo(() => benchLayout(design), [design]);
+  const lit = useMemo(() => litNow(items, visuals), [items, visuals]);
+
+  // The case: which board, the options, and the solids made from them.
+  const boards = useMemo(() => enclosable(design), [design]);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const boardPart = boards.find((b) => b.id === chosen) ?? boards[0] ?? null;
+  const body = boardPart ? bodyOf(boardPart.type) : null;
+  const leds = ledCount(design);
+  const [options, setOptions] = useState<CaseOptions>(DEFAULT_CASE);
+  const [useLeds, setUseLeds] = useState(true);
+  const [showCase, setShowCase] = useState(false);
+  const [lift, setLift] = useState(true);
+  const plan = useMemo(() => (body ? planCase(body, { ...options, ledHoles: useLeds ? leds : 0 }) : null), [body, options, useLeds, leds]);
+  const [solids, setSolids] = useState<{ plan: typeof plan; solids: CaseSolids } | null>(null);
+  const [caseState, setCaseState] = useState<"off" | "making" | "ready" | "failed">("off");
+  const [attempt, setAttempt] = useState(0);
+  const [wanted, setWanted] = useState(false);
+  const current = solids && solids.plan === plan ? solids.solids : null;
+  const ids = { board: useId(), room: useId() };
+
+  // The stage: made once, freed on unmount.
+  useEffect(() => {
+    if (!webgl || !holder.current) return;
+    let s: BenchStage;
+    try {
+      s = new BenchStage(holder.current);
+    } catch {
+      return;
+    }
+    stage.current = s;
+    setStageReady(true);
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => s.resize()) : null;
+    ro?.observe(holder.current);
+    return () => {
+      ro?.disconnect();
+      s.dispose();
+      stage.current = null;
+      setStageReady(false);
+    };
+  }, [webgl]);
+
+  useEffect(() => {
+    const el = root.current;
+    if (!el || !stage.current) return;
+    const colors: BenchColors = {
+      background: token(el, "--panel-2", "#f4f6f8"),
+      desk: token(el, "--panel", "#ffffff"),
+      grid: token(el, "--line", "#d3d9de"),
+      ink: token(el, "--text", "#1b2430"),
+    };
+    stage.current.setColors(colors);
+  }, [theme, stageReady]);
+
+  // The parts: rebuilt when the design changes while the tab shows (a drag in the diagram changes it
+  // every frame), and when it shows again; the view is fitted the first time only.
+  const fitted = useRef(false);
+  // Bumped by each build: the case and the live state are put back on the new parts.
+  const [built, setBuilt] = useState(0);
+  useEffect(() => {
+    const s = stage.current;
+    if (!s || !active) return;
+    const palette = paletteFor(theme);
+    s.build(items, (item) => ({ color: glowColor(item.part.type, palette), label: item.part.name }));
+    setBuilt((n) => n + 1);
+    if (!fitted.current) {
+      s.resetView();
+      fitted.current = true;
+    }
+  }, [items, theme, stageReady, active]);
+
+  useEffect(() => {
+    stage.current?.update(visuals);
+  }, [visuals, built, current]);
+
+  useEffect(() => {
+    stage.current?.setRunning(active);
+  }, [active, stageReady]);
+
+  // Make the solids when the case is shown or a file is asked for.
+  useEffect(() => {
+    if (!plan || !(showCase || wanted)) return;
+    if (current) {
+      setCaseState("ready");
+      return;
+    }
+    let gone = false;
+    setCaseState("making");
+    loadManifold(wasmUrl)
+      .then((wasm) => {
+        if (gone) return;
+        setSolids({ plan, solids: caseSolids(wasm, plan) });
+        setCaseState("ready");
+      })
+      .catch(() => !gone && setCaseState("failed"));
+    return () => {
+      gone = true;
+    };
+  }, [plan, showCase, wanted, current, attempt]);
+
+  useEffect(() => {
+    const s = stage.current;
+    if (!s) return;
+    if (showCase && current && plan && boardPart) s.setCase(current.display, { partId: boardPart.id, board: plan.board, floor: PRINT.floor }, lift);
+    else s.setCase(null, null, false);
+    s.update(visuals);
+    // `lift` alone moves the lid (below), without rebuilding the case.
+  }, [showCase, current, plan, boardPart, built]);
+
+  useEffect(() => {
+    stage.current?.setLift(lift);
+  }, [lift]);
+
+  // A file asked for before the solids were made is saved once they are.
+  const pending = useRef<"base" | "lid" | "pipes" | null>(null);
+  const write = (which: "base" | "lid" | "pipes", made: CaseSolids) => {
+    const mesh = made.print[which];
+    if (mesh && boardPart) downloadBlob(new Blob([binaryStl(mesh, `Vizio case ${which}`)], { type: "model/stl" }), exportFilename(design.name, boardPart.type, which));
+  };
+  const save = (which: "base" | "lid" | "pipes") => {
+    if (current) return write(which, current);
+    pending.current = which;
+    setWanted(true);
+  };
+  useEffect(() => {
+    if (current && pending.current) {
+      write(pending.current, current);
+      pending.current = null;
+    }
+  });
+
+  const set = <K extends keyof CaseOptions>(k: K, v: CaseOptions[K]) => setOptions((o) => ({ ...o, [k]: v }));
+  const labelOf = (kind: "led" | "button" | "hole", id: string) =>
+    kind === "led" ? body?.leds.find((l) => l.id === id)?.label ?? id : kind === "button" ? body?.buttons.find((b) => b.id === id)?.label ?? id : `${id.replace(",", ", ")} mm`;
+
+  return (
+    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState}>
+      <div className="sim3d-stage bench-stage">
+        {webgl ? <div className="sim3d-canvas" ref={holder} /> : <p className="sim3d-message">{m.noWebgl}</p>}
+        {webgl && (
+          <div className="sim3d-tools">
+            <button type="button" className="icon-btn" onClick={() => stage.current?.resetView()}>
+              {m.resetView}
+            </button>
+          </div>
+        )}
+        {webgl && <p className="sim3d-hint">{m.hint}</p>}
+      </div>
+      <div className="sim3d-side bench-side">
+        <p className="sim3d-note">{visuals ? m.live : m.idle}</p>
+        <p className="sim3d-fine">{m.standIns}</p>
+        <section className="bench-case" aria-labelledby={`${ids.board}-title`}>
+          <h3 id={`${ids.board}-title`}>{m.caseTitle}</h3>
+          {!boardPart || !plan ? (
+            <p className="sim3d-note">{m.noBody(Object.keys(BODIES).map((id) => getPart(id)?.name ?? id).join(", "))}</p>
+          ) : (
+            <>
+              {boards.length > 1 && (
+                <p className="bench-row">
+                  <label htmlFor={ids.board}>{m.board}</label>
+                  <select id={ids.board} value={boardPart.id} onChange={(e) => setChosen(e.target.value)}>
+                    {boards.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </p>
+              )}
+              <label className="bench-check">
+                <input type="checkbox" checked={showCase} onChange={(e) => setShowCase(e.target.checked)} data-bench-show-case="" /> {m.showCase}
+              </label>
+              {showCase && (
+                <label className="bench-check">
+                  <input type="checkbox" checked={lift} onChange={(e) => setLift(e.target.checked)} /> {m.liftLid}
+                </label>
+              )}
+              <p className="bench-row">
+                <label htmlFor={ids.room}>{m.wireRoom}</label>
+                <input id={ids.room} type="range" min={0} max={WIRE_ROOM_MAX} step={1} value={options.wireRoom} onChange={(e) => set("wireRoom", Number(e.target.value))} />
+                <span className="bench-value">{options.wireRoom} mm</span>
+              </p>
+              {body!.leds.length > 0 && (
+                <label className="bench-check">
+                  <input type="checkbox" checked={options.lightPipes} onChange={(e) => set("lightPipes", e.target.checked)} /> {m.lightPipes}
+                </label>
+              )}
+              {body!.buttons.length > 0 && (
+                <label className="bench-check">
+                  <input type="checkbox" checked={options.buttonHoles} onChange={(e) => set("buttonHoles", e.target.checked)} /> {m.buttonHoles}
+                </label>
+              )}
+              <label className="bench-check">
+                <input type="checkbox" checked={options.cableSlot} onChange={(e) => set("cableSlot", e.target.checked)} /> {m.cableSlot}
+              </label>
+              {leds > 0 && (
+                <label className="bench-check">
+                  <input type="checkbox" checked={useLeds} onChange={(e) => setUseLeds(e.target.checked)} /> {m.ledHoles(leds)}
+                </label>
+              )}
+              <p className="sim3d-note" data-bench-size="">
+                {m.outside(mm(plan.outer.length), mm(plan.outer.width), mm(plan.outer.height + PRINT.lid))}
+              </p>
+              <p className="bench-downloads">
+                <button type="button" className="icon-btn" onClick={() => save("base")} data-bench-download="base">
+                  {m.download.base}
+                </button>
+                <button type="button" className="icon-btn" onClick={() => save("lid")} data-bench-download="lid">
+                  {m.download.lid}
+                </button>
+                {plan.pipes.length > 0 && (
+                  <button type="button" className="icon-btn" onClick={() => save("pipes")} data-bench-download="pipes">
+                    {m.download.pipes}
+                  </button>
+                )}
+              </p>
+              {caseState === "making" && (
+                <p className="sim3d-status" role="status">
+                  {m.making}
+                </p>
+              )}
+              {caseState === "failed" && (
+                <p className="sim3d-status" role="alert">
+                  {m.failed}{" "}
+                  <button type="button" className="icon-btn" onClick={() => setAttempt((n) => n + 1)}>
+                    {m.retry}
+                  </button>
+                </p>
+              )}
+              {plan.leftOut.length > 0 && (
+                <ul className="bench-left-out">
+                  {plan.leftOut.map((l) => (
+                    <li key={`${l.kind}-${l.id}`}>{m.leftOut({ kind: l.kind, label: labelOf(l.kind, l.id), why: l.why })}</li>
+                  ))}
+                </ul>
+              )}
+              {plan.ledsLeftOut > 0 && <p className="sim3d-note">{m.ledsLeftOut(plan.ledsLeftOut)}</p>}
+              <p className="sim3d-fine">{m.estimates}</p>
+              <p className="sim3d-fine">{m.printNote}</p>
+            </>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

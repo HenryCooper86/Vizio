@@ -72,6 +72,11 @@ Part text (`parts.zh.ts`) also keeps these:
 | stalled (motor) | 堵转 |
 | camera | 摄像头 |
 | N-megapixel | N MP (the figure as in the English) |
+| bench (the 3D tab's desk of parts) | 工作台 |
+| printable case / base / lid | 可打印外壳 / 底壳 / 上盖 |
+| light pipe | 导光柱 |
+| standoff | 支柱 |
+| high / low (a pin's level) | 高电平 / 低电平 |
 
 ## Wording rules
 

@@ -5,6 +5,8 @@ import type {
   PinDef,
   SettingValues,
 } from "../types";
+// The board's mechanical drawing, read for its body (R165).
+import { S3_DXF } from "../bodyData";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Espressif documents for the ESP32-S3-DevKitC-1 v1.1.
@@ -288,6 +290,7 @@ export const esp32S3DevkitC1: PartDef = {
     SGM2212,
     TRM,
     PRICE,
+    S3_DXF,
   ],
   settings: [
     {
