@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1b2229" media="(prefers-color-scheme: dark)" />
+    <!-- The same icons as the app (index.html). -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <!-- First paint: a remembered Light or Dark is set before the stylesheet loads,
+         the same script as index.html (keep the two in step; ops/README.md on a CSP). -->
+    <script>
+      try {
+        var t = localStorage.getItem("vizio-maker-v1:theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <meta
+      name="description"
+      content="Vizio is a wiring planner for hobby robot makers: pick real boards and parts, connect their real pins, and get plain-language warnings before anything is powered."
+    />
+    <title>Vizio: wire the robot on screen first</title>
+  </head>
+  <body class="guide-page">
+    <div id="root"></div>
+    <script type="module" src="/src/welcome/main.tsx"></script>
+  </body>
+</html>

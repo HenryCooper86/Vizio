@@ -19,14 +19,15 @@ export default defineConfig({
       },
     },
   ],
-  // Three pages: the app, and the user guide and the parts reference beside it
-  // at /guide.html and /parts.html.
+  // Four pages: the app, and beside it the user guide, the parts reference and
+  // the overview at /guide.html, /parts.html and /welcome.html.
   build: {
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL("./index.html", import.meta.url)),
         guide: fileURLToPath(new URL("./guide.html", import.meta.url)),
         parts: fileURLToPath(new URL("./parts.html", import.meta.url)),
+        welcome: fileURLToPath(new URL("./welcome.html", import.meta.url)),
       },
     },
   },

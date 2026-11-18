@@ -1,0 +1,97 @@
+/* The overview page (welcome.html), on the app's tokens and the reference
+   pages' header (page.css). One accent, as everywhere else. */
+.welcome-main { max-width: 1160px; margin: 0 auto; padding: 0 24px 72px; font-size: 16px; }
+.welcome-main:focus { outline: none; }
+.welcome-main h1, .welcome-main h2, .welcome-main h3, .welcome-main p { margin: 0; }
+.welcome-main h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+.welcome-main h2 { font-size: clamp(25px, 3vw, 32px); line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.welcome-main h3 { font-size: 17px; line-height: 1.35; font-weight: 600; }
+
+.welcome-hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; padding: 64px 0 72px; }
+.welcome-main .welcome-lede { margin-top: 22px; max-width: 34em; font-size: 19px; line-height: 1.55; }
+.welcome-main .welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.welcome-main .welcome-fine { margin-top: 18px; color: var(--muted); font-size: 14px; }
+.welcome .welcome-btn {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  color: var(--text); font-weight: 600; text-decoration: none;
+  transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.welcome .welcome-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+.welcome .welcome-btn.solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.welcome-shot { margin: 0; min-width: 0; perspective: 1200px; }
+.welcome-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface); }
+.welcome-shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
+
+.welcome-band { padding: 60px 0; border-top: 1px solid var(--line); }
+.welcome-band > h2::after {
+  content: ""; display: block; width: 52px; height: 3px; margin-top: 12px; border-radius: 2px;
+  background: var(--accent); transform-origin: 0 50%;
+}
+.welcome-main .welcome-band-lede { margin-top: 16px; max-width: 40em; color: var(--muted); }
+.welcome-cards { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.welcome-cards li { padding: 20px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-surface); }
+.welcome-cards li:hover { border-color: var(--accent); }
+.welcome-cards h3 {
+  display: inline-block; padding-bottom: 3px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat; transition: background-size 0.45s ease;
+}
+.welcome-cards li:hover h3 { background-size: 100% 2px; }
+.welcome-main .welcome-cards p, .welcome-main .welcome-route p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+
+.welcome-route { list-style: none; counter-reset: stop; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.welcome-route li { counter-increment: stop; position: relative; padding-top: 50px; }
+.welcome-route li::before {
+  content: counter(stop); position: absolute; top: 0; left: 0; width: 34px; height: 34px; display: grid; place-items: center;
+  border: 1.5px solid var(--accent); border-radius: 50%; background: var(--panel); color: var(--accent); font-weight: 700;
+  transition: background-color 0.3s, color 0.3s;
+}
+.welcome-route li::after { content: ""; position: absolute; top: 17px; left: 44px; right: -18px; height: 1px; background: var(--line-strong); }
+.welcome-route li:last-child::after { display: none; }
+
+.welcome-limits ul { list-style: none; margin: 24px 0 0; padding: 0; max-width: 44em; }
+.welcome-limits li { padding: 14px 0 14px 16px; border-top: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
+.welcome-close { text-align: center; }
+.welcome-close > h2::after { margin-inline: auto; }
+.welcome-close .welcome-actions { justify-content: center; }
+
+@media (max-width: 900px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 40px 0 48px; }
+  .welcome-cards, .welcome-route { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-route li:nth-child(2n)::after { display: none; }
+  .welcome-band { padding: 44px 0; }
+}
+@media (max-width: 759px) {
+  .welcome-main { padding: 0 16px 56px; }
+}
+@media (max-width: 520px) {
+  .welcome-cards, .welcome-route { grid-template-columns: minmax(0, 1fr); }
+  .welcome-route { gap: 22px; }
+  .welcome-route li::after { display: none; }
+  .welcome .welcome-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* The page in motion. Decoration only: useReveal sets data-reveal-ready only
+   when it will reveal what these rules hide, and never with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal-ready] .welcome [data-reveal] {
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: calc(var(--i, 0) * 80ms);
+  }
+  [data-reveal-ready] .welcome [data-reveal=""] { opacity: 0; transform: translateY(22px); }
+  /* A heading's rule draws out as it arrives. */
+  [data-reveal-ready] .welcome-band > h2::after { transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s; }
+  [data-reveal-ready] .welcome-band > h2[data-reveal=""]::after { transform: scaleX(0); }
+  /* The limits slide in from the left; a step's number fills as it arrives. */
+  [data-reveal-ready] .welcome-limits li[data-reveal=""] { transform: translateX(-24px); }
+  [data-reveal-ready] .welcome-route li[data-reveal="in"]::before { background: var(--accent); color: var(--on-accent); transition-delay: calc(var(--i, 0) * 80ms); }
+  /* The screenshot swings in from an angle, settles flat, then floats. */
+  [data-reveal-ready] .welcome .welcome-shot[data-reveal] { opacity: 1; transform: none; }
+  [data-reveal-ready] .welcome-shot img { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  [data-reveal-ready] .welcome-shot[data-reveal=""] img { transform: rotateY(-14deg) rotateX(5deg) scale(0.93); }
+  [data-reveal-ready] .welcome .welcome-shot[data-reveal="in"] { animation: welcome-float 7s ease-in-out 1s infinite; }
+  /* The way in glows slowly until it is pointed at. */
+  .welcome .welcome-btn.solid:not(:hover) { animation: welcome-beckon 2.6s ease-in-out infinite; }
+}
+@keyframes welcome-float { 50% { transform: translateY(-8px); } }
+@keyframes welcome-beckon { 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); } }
