@@ -411,7 +411,7 @@ describe("Chinese workspace messages", () => {
   const enm = new Map(samples(UI.en));
   // Brand-only or label-only messages, the same in both languages.
   const SAME = new Set([
-    "pin.caps.pwm", "pin.caps.i2c-sda", "pin.caps.i2c-scl", "pin.caps.spi-mosi", "pin.caps.spi-miso", "pin.caps.spi-sck", "card.fromToText", "partsList.cny", "panel.sim3d",
+    "pin.caps.pwm", "pin.caps.i2c-sda", "pin.caps.i2c-scl", "pin.caps.spi-mosi", "pin.caps.spi-miso", "pin.caps.spi-sck", "card.fromToText", "partsList.cny", "panel.sim3d", "diagram.live.pwm",
   ]);
 
   it.each(zhm)("%s: Chinese, non-empty and not the English", (name, text) => {

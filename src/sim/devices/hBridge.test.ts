@@ -35,7 +35,9 @@ describe("L298N (L298 Table 5)", () => {
     expect(outs(d, "out1", "out2")).toEqual([0, 0]);
     set(d, { in3: 0, in4: 1 });
     expect(outs(d, "out3", "out4")).toEqual([0, 1]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0, -1] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [0, -1] });
+    // Each OUT terminal too, for the diagram's live wires (R166).
+    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0, -1], outputs: { out1: 0, out2: 0, out3: 0, out4: 1 } });
   });
 
   it("with the jumpers off: EN low is free running, a pwm scales the speed", () => {
@@ -48,7 +50,7 @@ describe("L298N (L298 Table 5)", () => {
     expect(outs(d, "out1", "out2")).toEqual([0, 0]);
     d.write("ena", { kind: "pwm", freqHz: 1000, duty: 0.5 }, 0);
     expect(outs(d, "out1", "out2")).toEqual([0.5, 0]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0.5, 0] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [0.5, 0] });
   });
 
   it("an input wired straight to a supply reads high", () => {
@@ -91,6 +93,6 @@ describe("TB6612FNG (H-SW Control Function)", () => {
     set(d, { bin1: 0, bin2: 1 });
     d.write("pwmb", { kind: "pwm", freqHz: 1000, duty: 0.25 }, 0);
     expect(outs(d, "bo1", "bo2")).toEqual([0, 0.25]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0, -0.25] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [0, -0.25] });
   });
 });

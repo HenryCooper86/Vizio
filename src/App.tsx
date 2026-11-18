@@ -764,7 +764,7 @@ export default function App({
               onUserMove={userMove}
               tourPins={tourPins}
               showFlow={showFlow}
-              sim={consoleOpen ? (simVisuals ?? undefined) : undefined}
+              sim={simVisuals ?? undefined}
             />
             {d.design.parts.length === 0 && !d.readOnly && tour.view.kind === "off" && (
               <StartPanel

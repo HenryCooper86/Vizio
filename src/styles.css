@@ -840,9 +840,27 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 @keyframes wire-flow-forward { to { stroke-dashoffset: -16; } }
 @keyframes wire-flow-backward { to { stroke-dashoffset: 16; } }
 .wire-flow-arrow { display: none; pointer-events: none; }
+/* The live wires' key, in the diagram's lower left while the console runs. */
+.live-legend {
+  position: absolute; left: 12px; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  max-width: calc(100% - 24px); padding: 5px 10px; font-size: 0.78rem; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); color: var(--text);
+}
+.live-legend-title { font-weight: 600; }
+.live-legend ul { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 0; list-style: none; }
+.live-legend li { display: flex; align-items: center; gap: 4px; color: var(--muted); }
+/* Live wires (R166): a PWM wave's dashes march the way the wire runs (one 12-unit period a step); a bus line's dots pulse in place. */
+.wire-live-march { animation-duration: 0.6s; animation-timing-function: linear; animation-iteration-count: infinite; }
+.wire-live-forward { animation-name: wire-live-forward; }
+.wire-live-backward { animation-name: wire-live-backward; }
+@keyframes wire-live-forward { to { stroke-dashoffset: -24; } }
+@keyframes wire-live-backward { to { stroke-dashoffset: 24; } }
+.wire-live-pulse { animation: wire-live-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes wire-live-pulse { from { stroke-opacity: 0.45; } to { stroke-opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .wire-flow { animation: none !important; display: none; }
   .wire-flow-arrow { display: inline; }
+  .wire-live-march, .wire-live-pulse { animation: none !important; }
 }
 
 /* The console's device badges: a horn or rotor turns to its angle, a wheel spins at its speed,

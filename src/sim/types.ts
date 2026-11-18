@@ -40,7 +40,7 @@ export type SimVisual =
   | { kind: "stick"; x: number; y: number; pressed: boolean } // a thumb joystick: each axis −100..100 %, 0 centred
   | { kind: "knob"; turn: number } // a potentiometer's shaft: 0..100 % of its travel
   | { kind: "encoder"; position: number; pressed: boolean } // a rotary encoder: detents turned from where it started, and its push switch
-  | { kind: "driver"; channels: number[] } // an H-bridge's or stepper driver's per-channel drive, −1..1
+  | { kind: "driver"; channels: number[]; outputs?: Record<string, number> } // an H-bridge's or stepper driver's per-channel drive, −1..1; an H-bridge's OUT pins, 0..1 of its motor supply (R166)
   | { kind: "pwm"; channels: number[]; freqHz: number | null } // a PWM driver's 16 outputs, 0..1 of each period high, and its frequency (null asleep)
   | { kind: "busServo"; angle: number; id: number } // an STS3215's horn, degrees 0–360, and its bus ID
   | { kind: "bluetooth"; paired: boolean; toPhone: string; fromPhone: string } // the last line each way ("" = none yet)

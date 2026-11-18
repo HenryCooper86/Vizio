@@ -967,6 +967,32 @@ test("3D: the bench lights the Uno, the console lists its pins, and the case dow
   await expect(pins.locator("th").first()).not.toBeEmpty();
 });
 
+// Live wires (rulings R166): while the console runs, the diagram's wires show what
+// the simulated board puts on them, with a key; a command changes them.
+test("live wires: the car's supply and ground glow while the console runs, and a motor command drives its wires high", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await expect(page.locator("[data-live]")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Console" }).click();
+  const legend = page.locator("[data-live-legend]");
+  await expect(legend).toBeVisible();
+  await expect(legend).toContainText("Supply");
+  await expect(page.locator('[data-wire][data-live="power"]').first()).toBeAttached();
+  await expect(page.locator('[data-wire][data-live="ground"]').first()).toBeAttached();
+  await expect(page.locator('[data-wire][data-live="high"]')).toHaveCount(0);
+  const input = page.getByLabel("Console input");
+  await input.fill("motor_a 160");
+  await input.press("Enter");
+  // IN1 from the Uno, and OUT1 on to the left motor.
+  await expect.poll(() => page.locator('[data-wire][data-live="high"]').count()).toBeGreaterThanOrEqual(2);
+  await expect(legend).toContainText("High");
+  // Another tab stops the console: the wires are as drawn again.
+  await page.getByRole("tab", { name: "Pin table" }).click();
+  await expect(page.locator("[data-live]")).toHaveCount(0);
+  await expect(legend).toHaveCount(0);
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {

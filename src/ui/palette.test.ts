@@ -8,7 +8,7 @@ const WIRES = ["power", "ground", "signal"] as const;
 
 describe("light palette", () => {
   it("is exactly the diagram's colours before dark mode, so light and every export stay the same", () => {
-    const expected: Palette = {
+    const expected: Omit<Palette, "live"> = {
       canvas: "#E8EBEE", // the --canvas token
       partFill: "#FFFFFF",
       partBorder: "#B7C0C8",
@@ -53,7 +53,8 @@ describe("light palette", () => {
         green: "#15803D",
       },
     };
-    expect(LIGHT).toEqual(expected);
+    // Live wires (R166): screen only, so exports are unchanged.
+    expect(LIGHT).toEqual({ ...expected, live: LIGHT.live });
   });
 });
 

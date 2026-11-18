@@ -41,7 +41,7 @@ describe("DRV8833 (IN/IN control, device logic table)", () => {
     set(d, { bin1: 0, bin2: 1 });
     expect(outs(d, "bout1", "bout2")).toEqual([0, 1]);
     expect(outs(d, "aout1", "aout2")).toEqual([0, 0]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0, -1] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [0, -1] });
   });
 
   it("a pwm on one input with the other held low is that direction at the duty", () => {
@@ -52,7 +52,7 @@ describe("DRV8833 (IN/IN control, device logic table)", () => {
     d.write("ain1", lo, 0);
     d.write("ain2", pwm(0.25), 0);
     expect(outs(d, "aout1", "aout2")).toEqual([0, 0.25]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [-0.25, 0] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [-0.25, 0] });
   });
 
   it("a pwm on one input with the other held high is the other direction at one less the duty", () => {
@@ -79,7 +79,7 @@ describe("DRV8833 (IN/IN control, device logic table)", () => {
     expect(outs(d, "aout1", "aout2")).toEqual([1, 0]);
     set(d, { slp: 0 });
     expect(outs(d, "aout1", "aout2")).toEqual([0, 0]);
-    expect(d.visual(0)).toEqual({ kind: "driver", channels: [0, 0] });
+    expect(d.visual(0)).toMatchObject({ kind: "driver", channels: [0, 0] });
   });
 
   it("SLP wired straight to a supply wakes it; an input tied to a supply reads high", () => {

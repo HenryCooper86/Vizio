@@ -54,7 +54,8 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   const byName = new Map(devices.map((d) => [d.name, d]));
   const level = (v: 0 | 1) => ({ kind: "level", level: v }) as const;
 
-  // setup(): what the sketch does before its loop.
+  // setup(): what the sketch does before its loop. First its pinMode(…, OUTPUT) lines: an AVR's and an ESP32's outputs start LOW (R166).
+  for (const sp of board.setup.pins) if (sp.mode === "output" && !sp.bus) board.write(sp.boardPin, level(0));
   const wake = board.i2cDevice(IMU_ADDRESS);
   if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
   // The PCA9685's wake-up, as the sketch's setup() writes it: asleep to set 50 Hz, then awake with auto-increment.

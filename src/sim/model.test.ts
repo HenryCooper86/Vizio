@@ -82,7 +82,7 @@ describe("simModel on the example car", () => {
     const v = m.visuals();
     expect(v.get(left)).toEqual({ kind: "motor", speed: 1 });
     expect(v.get(right)).toEqual({ kind: "motor", speed: -1 });
-    expect(v.get(driver)).toEqual({ kind: "driver", channels: [1, -1] });
+    expect(v.get(driver)).toMatchObject({ kind: "driver", channels: [1, -1] });
     expect(m.visuals().get(left)).not.toBe(v.get(left));
   });
 
@@ -225,7 +225,8 @@ describe("simModel: why a part isn't simulated", () => {
     expect(pins.d9).toEqual({ kind: "pwm", duty: 0.25, hz: 490 });
     expect(pins.d13).toEqual({ kind: "out", level: 1 }); // not wired: listed because the code drove it (the Uno's L LED)
     expect(pins.a0.kind).toBe("analog");
-    expect(pins.d2.kind).toBe("in");
+    // A button to GND: the setup gives D2 its pull-up, so it reads high while the button is up (R166).
+    expect(pins.d2).toEqual({ kind: "in", level: 1 });
     m.write("d9", { kind: "float" });
     expect((m.visuals().get(uno) as Extract<SimVisual, { kind: "board" }>).pins.d9).toEqual({ kind: "in", level: null });
   });

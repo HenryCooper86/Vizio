@@ -112,6 +112,16 @@ function hBridge(ctx: DeviceContext, channels: Channel[], kind: "l298n" | "tb661
         const [a, b] = outputs(c);
         return a - b;
       }),
+      // Each OUT terminal's level, for the diagram's live wires (R166).
+      outputs: Object.fromEntries(
+        channels.flatMap((c) => {
+          const [a, b] = outputs(c);
+          return [
+            [c.out1, a],
+            [c.out2, b],
+          ];
+        }),
+      ),
     }),
   };
 }

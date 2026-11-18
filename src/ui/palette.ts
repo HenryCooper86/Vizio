@@ -39,6 +39,11 @@ export type Palette = {
   partAccent: Record<PartAccent, { color: string; tint: string }>;
   /** The ready glow's hues (src/ui/glow.ts picks one per part): deep on the light canvas, bright on the dark one. */
   glow: Record<GlowHue, string>;
+  /**
+   * Live wires while the console runs (R166; screen only, exports never draw them): a level driven high,
+   * low, a bus line, and the glow round a live ground. A live supply glows in its own wire colour.
+   */
+  live: { high: string; low: string; bus: string; ground: string };
 };
 
 export type GlowHue = "teal" | "sky" | "violet" | "amber" | "pink" | "ice" | "bluetooth" | "lime" | "green";
@@ -108,6 +113,8 @@ export const LIGHT = deepFreeze<Palette>({
     lime: "#4D7C0F",
     green: "#15803D",
   },
+  // Live wires (R166): amber for high, as a lit LED; a dim slate for low; violet for a bus; blue round ground.
+  live: { high: "#D97706", low: "#7C8794", bus: "#7C3AED", ground: "#2563EB" },
 });
 
 /**
@@ -198,6 +205,8 @@ export const DARK = deepFreeze<Palette>({
     lime: "#A3E635",
     green: "#22C55E",
   },
+  // Bright on the dark canvas.
+  live: { high: "#FCD34D", low: "#5B6578", bus: "#A78BFA", ground: "#60A5FA" },
 });
 
 /** The palette for a theme. */

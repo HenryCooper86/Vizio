@@ -260,7 +260,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
 
   // What the code last put on each board pin (an input's float too): the pin readout and the bench's LEDs (R165).
   const drives = new Map<string, Drive>();
-  const pinState = (boardPin: string, bus: SetupPin["bus"] | null): BoardPinState => {
+  const pinState = (boardPin: string, bus: SetupPin["bus"] | null, mode: SetupPin["mode"] = null): BoardPinState => {
     const d = drives.get(boardPin);
     if (d?.kind === "level") return { kind: "out", level: d.level };
     if (d?.kind === "pwm") return { kind: "pwm", duty: d.duty, hz: d.freqHz };
@@ -273,7 +273,8 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
       const v = device.read(pin, t);
       if (v !== null) return { kind: "in", level: v };
     }
-    return { kind: "in", level: null };
+    // The setup the code mirrors gives the pin its pull-up (INPUT_PULLUP): high while nothing pulls it down (R166).
+    return { kind: "in", level: mode === "pullup" ? 1 : null };
   };
 
   let t = 0;
@@ -329,7 +330,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
       const out = new Map<string, SimVisual>();
       for (const sd of listed) if (sd.device) out.set(sd.part.id, sd.device.visual(t));
       const pins: Record<string, BoardPinState> = {};
-      for (const sp of setup.pins) pins[sp.boardPin] = pinState(sp.boardPin, sp.bus);
+      for (const sp of setup.pins) pins[sp.boardPin] = pinState(sp.boardPin, sp.bus, sp.mode);
       for (const id of drives.keys()) if (!(id in pins)) pins[id] = pinState(id, null);
       out.set(board.id, { kind: "board", pins });
       return out;

@@ -38,6 +38,8 @@ import { glowColor } from "./glow";
 import { SimLayer } from "./SimLayer";
 import type { SimVisual } from "../sim/types";
 import { wireFlow } from "../checks/flow";
+import { liveWires } from "../sim/liveWires";
+import { LiveLegend } from "./LiveLegend";
 import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { contenders, pickNearest } from "./touchPick";
@@ -817,6 +819,8 @@ export function Diagram(props: DiagramProps) {
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
   // Skipped while a part is dragged: the routes are the simple ones then.
   const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);
+  // While the console runs, what each wire carries now (R166); not while a part is dragged.
+  const live = useMemo(() => (sim && !dragging ? liveWires(design, sim) : null), [sim, dragging, design]);
   const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
@@ -857,6 +861,7 @@ export function Diagram(props: DiagramProps) {
                   highlighted={hiWires.has(w.id)}
                   warning={warnWires.has(w.id)}
                   flow={flows?.get(w.id)}
+                  live={live?.get(w.id)}
                   palette={palette}
                 />
               );
@@ -957,6 +962,7 @@ export function Diagram(props: DiagramProps) {
           )}
         </g>
       </svg>
+      {live && live.size > 0 && <LiveLegend live={live} palette={palette} />}
       <p className="sr-only" aria-live="polite" aria-atomic="true" data-announce="">
         {announcement}
       </p>
