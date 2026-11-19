@@ -76,6 +76,19 @@ test("the links to the guide and to the app work", async ({ page }) => {
   await expect(page.locator(".topbar")).toBeVisible();
 });
 
+test("every catalog thumbnail decodes in the parts reference", async ({ page }) => {
+  await page.goto("/parts.html");
+  const previews = page.locator("img.part-thumbnail");
+  await expect(previews.first()).toBeVisible();
+  await previews.evaluateAll(async (images) => {
+    await Promise.all(images.map(async (element) => {
+      const image = element as HTMLImageElement;
+      image.loading = "eager";
+      await image.decode();
+    }));
+  });
+});
+
 test("the guide links to the parts reference, and each part to its entry", async ({ page }) => {
   await page.goto("/guide.html");
   await page.locator("[data-sibling]").click();

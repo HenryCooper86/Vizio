@@ -1,4 +1,4 @@
-import { Bot, Check, CircleQuestionMark, CloudAlert, FolderOpen, Languages, LayoutGrid, Lock, Maximize, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Waves, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Bot, Cable, Check, CircleQuestionMark, CloudAlert, FolderOpen, Languages, LayoutGrid, Lock, PanelLeft, Redo2, RefreshCw, Share2, SquareTerminal, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { errorText } from "../i18n/errors";
@@ -8,7 +8,6 @@ import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import type { Shop } from "../parts/shops";
 import { ExportMenu, type ExportNotice } from "./ExportMenu";
-import type { ZoomSource } from "./Diagram";
 import { MoreMenu } from "./MoreMenu";
 import { readOnlyReason } from "./readOnlyReason";
 import { ThemeMenu } from "./ThemeMenu";
@@ -53,18 +52,8 @@ type Props = {
   consoleOpen?: boolean;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
-  /** The diagram's zoom level (1 = 100%), what changed it, and the controls that change it. */
-  zoom: number;
-  zoomSource?: ZoomSource;
-  onZoomIn(): void;
-  onZoomOut(): void;
-  onZoomReset(): void;
-  onFit(): void;
+  compactViewControls?: React.ReactNode;
 };
-
-/** How long the wheel must rest before its zoom level is announced. */
-export const ZOOM_NEWS_DELAY_MS = 500;
-
 
 export function TopBar(p: Props) {
   const { lang, setLang } = useLang();
@@ -82,26 +71,6 @@ export function TopBar(p: Props) {
     setShownName(p.name);
     setDraft(p.name);
   }
-  const percent = Math.round(p.zoom * 100);
-  // Say a new zoom level politely. The fit a design opens with is just where
-  // the view starts, and wheel steps are said once they settle.
-  const [zoomNews, setZoomNews] = useState("");
-  const source = p.zoomSource ?? "control";
-  const said = useRef(percent);
-  useEffect(() => {
-    if (source === "load") {
-      said.current = percent;
-      return;
-    }
-    if (percent === said.current) return;
-    const say = () => {
-      said.current = percent;
-      setZoomNews(t.zoomNews(percent));
-    };
-    if (source !== "wheel") return say();
-    const timer = setTimeout(say, ZOOM_NEWS_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [percent, source, t]);
   const commitName = () => {
     if (draft.trim() && draft !== p.name) p.onRename(draft);
     else setDraft(p.name);
@@ -113,7 +82,7 @@ export function TopBar(p: Props) {
         <PanelLeft aria-hidden size={16} />
         <span>{t.parts}</span>
       </button>
-      <h1 className="brand">Vizio</h1>
+      <h1 className="brand"><span className="brand-mark"><Cable aria-hidden size={19} /></span>Vizio</h1>
       <input
         className="design-name"
         aria-label={t.designName}
@@ -137,33 +106,7 @@ export function TopBar(p: Props) {
           </button>
         )}
       </div>
-      <div className="topbar-group" role="group" aria-label={t.zoom}>
-        {!narrow && (
-          <>
-            <button type="button" className="icon-btn" aria-label={t.zoomOut} title={t.zoomOut} onClick={p.onZoomOut}>
-              <ZoomOut aria-hidden size={16} />
-            </button>
-            <button type="button" className="icon-btn zoom-level" aria-label={t.zoomLevel(percent)} title={t.resetZoomTitle} onClick={p.onZoomReset}>
-              {percent}%
-            </button>
-            <button type="button" className="icon-btn" aria-label={t.zoomIn} title={t.zoomIn} onClick={p.onZoomIn}>
-              <ZoomIn aria-hidden size={16} />
-            </button>
-          </>
-        )}
-        {!narrow && (
-          <button type="button" className="icon-btn flow-btn" aria-label={t.showFlow} title={t.showFlowTitle} aria-pressed={!!p.showFlow} onClick={() => p.onShowFlow?.(!p.showFlow)}>
-            <Waves aria-hidden size={16} />
-            <span>{t.showFlow}</span>
-          </button>
-        )}
-        <button type="button" className="icon-btn" aria-label={t.fit} title={t.fitTitle} onClick={p.onFit}>
-          <Maximize aria-hidden size={16} />
-        </button>
-      </div>
-      <span className="sr-only" aria-live="polite" data-zoom-announce="">
-        {zoomNews}
-      </span>
+      {narrow && p.compactViewControls}
       <SaveStatus compact={narrow} readOnly={p.readOnly} saveState={p.saveState} saveMessage={p.saveMessage} saveCode={p.saveCode} />
       <div className="topbar-group topbar-actions">
         {narrow ? (
@@ -198,34 +141,36 @@ export function TopBar(p: Props) {
               <span>{t.share}</span>
             </button>
             <span className="topbar-sep" aria-hidden="true" />
-            {p.onConsole && (
-              <button
-                type="button"
-                className="icon-btn console-btn"
-                data-console-btn=""
-                aria-label={t.console}
-                aria-pressed={!!p.consoleOpen}
-                title={t.consoleTitle}
-                onClick={p.onConsole}
-              >
-                <SquareTerminal aria-hidden size={16} />
-                <span>{t.console}</span>
-              </button>
-            )}
-            {p.onAssistant && (
-              <button
-                type="button"
-                className="icon-btn assistant-btn"
-                data-assistant-btn=""
-                aria-label={t.assistant}
-                aria-pressed={!!p.assistantOpen}
-                title={t.assistantTitle}
-                onClick={p.onAssistant}
-              >
-                <Bot aria-hidden size={16} />
-                <span>{t.assistant}</span>
-              </button>
-            )}
+            <div className="workspace-tools">
+              {p.onConsole && (
+                <button
+                  type="button"
+                  className="icon-btn console-btn"
+                  data-console-btn=""
+                  aria-label={t.console}
+                  aria-pressed={!!p.consoleOpen}
+                  title={t.consoleTitle}
+                  onClick={p.onConsole}
+                >
+                  <SquareTerminal aria-hidden size={16} />
+                  <span>{t.console}</span>
+                </button>
+              )}
+              {p.onAssistant && (
+                <button
+                  type="button"
+                  className="icon-btn assistant-btn"
+                  data-assistant-btn=""
+                  aria-label={t.assistant}
+                  aria-pressed={!!p.assistantOpen}
+                  title={t.assistantTitle}
+                  onClick={p.onAssistant}
+                >
+                  <Bot aria-hidden size={16} />
+                  <span>{t.assistant}</span>
+                </button>
+              )}
+            </div>
             <span className="topbar-sep" aria-hidden="true" />
             <button
               type="button"

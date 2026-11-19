@@ -13,9 +13,7 @@ import { useLang, useUi } from "../i18n/LangProvider";
 import { getPart } from "../parts/catalog";
 import { storeFor, type Store } from "../storage/store";
 import { DialogHead } from "./DialogHead";
-import { paletteFor, type Palette } from "./palette";
-import { ICON_STROKE, IconShapes, partLook } from "./partLook";
-import { useTheme } from "./ThemeProvider";
+import { PartThumbnail } from "./PartThumbnail";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, type LoadResult } from "./useDesign";
 import { useModalDialog } from "./useModalDialog";
 
@@ -31,23 +29,10 @@ type Props = {
   onClose(): void;
 };
 
-/** A part type's glyph on its kind's tint, as the parts library draws it. */
-function Glyph({ type, palette, size = 20 }: { type: string; palette: Palette; size?: number }) {
-  const look = partLook(type, palette);
-  return (
-    <span className="item-icon" style={{ "--tint": look.tint } as React.CSSProperties}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} stroke={look.color} {...ICON_STROKE}>
-        <IconShapes icon={look.icon} />
-      </svg>
-    </span>
-  );
-}
-
 export function ExamplesDialog(p: Props) {
   const { lang } = useLang();
   const ui = useUi();
   const t = ui.designs;
-  const palette = paletteFor(useTheme().theme);
   const store = useMemo(() => p.store ?? storeFor(), [p.store]);
   const ref = useRef<HTMLDialogElement>(null);
   const [error, setError] = useState<{ text: string; code?: ErrorCode; params?: ErrorParams } | null>(null);
@@ -126,7 +111,7 @@ export function ExamplesDialog(p: Props) {
           return (
             <li key={ex.id} data-example={ex.id}>
               <div className="example-head">
-                <Glyph type={ex.board} palette={palette} size={22} />
+                <PartThumbnail type={ex.board} />
                 <div className="example-text">
                   <span className="example-title">{text.title}</span>
                   <small className="example-board">{getPart(ex.board)?.name ?? ex.board}</small>
@@ -138,7 +123,7 @@ export function ExamplesDialog(p: Props) {
                 <ul className="example-parts" aria-label={ui.examples.uses}>
                   {parts.map((type) => (
                     <li key={type} title={getPart(type)?.name ?? type}>
-                      <Glyph type={type} palette={palette} size={16} />
+                      <PartThumbnail type={type} />
                       <span className="sr-only">{getPart(type)?.name ?? type}</span>
                     </li>
                   ))}

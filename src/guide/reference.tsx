@@ -39,7 +39,7 @@ import { CATEGORY_ORDER } from "../ui/Library";
 import { paletteFor } from "../ui/palette";
 import { useTheme } from "../ui/ThemeProvider";
 import { RULE_KIND, TOOL_IDS, checkAnchor, type ToolId } from "./ids";
-import { PartGlyph } from "./PartGlyph";
+import { PartThumbnail } from "../ui/PartThumbnail";
 import { Rich } from "./Rich";
 
 /** The parts reference, beside the guide; a part's entry is its id as the anchor. */
@@ -142,7 +142,7 @@ export function PartsReference() {
             <ul className="guide-items" aria-labelledby={id}>
               {parts.map((p) => (
                 <li key={p.id} data-part-type={p.id}>
-                  <PartGlyph type={p.id} />
+                  <PartThumbnail type={p.id} />
                   <div className="guide-item-text">
                     <a className="guide-item-name" href={`${PARTS_HREF}#${p.id}`} data-part-link="">
                       {p.name}

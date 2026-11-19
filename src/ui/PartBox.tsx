@@ -12,6 +12,7 @@ import { resolvePins, type PinDef } from "../parts/types";
 import { partBox, PIN_SPACING, PORT_PILL_H, BOARD_HEADER_HEIGHT, HEADER_HEIGHT, EDGE_LABEL, EDGE_LABEL_MAX, SIDE_LABEL, pillLabelMax, sideLabelMax, textWidth } from "./layout";
 import { LIGHT, type Palette } from "./palette";
 import { ICON_STROKE, IconShapes, partLook, portColor } from "./partLook";
+import { partPreview } from "./partPreview";
 import { iconMotion } from "./glow";
 
 export const FONT = "system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -120,6 +121,11 @@ export function PartBox(props: Props) {
   const iconAt = (tileSize - ICON) / 2;
   const nameX = textX(isBoard);
 
+  const preview = interaction && partPreview(part.type);
+  const artwork = preview
+    ? <image href={preview} x={-8} y={-8} width={40} height={40} />
+    : <IconShapes icon={look.icon} />;
+
   const typeName = def?.name ?? part.type;
   const showType = typeName !== part.name;
   const nameMax = width - nameX - (warning ? 30 : 8);
@@ -198,10 +204,10 @@ export function PartBox(props: Props) {
           {motion ? (
             // The icon turns or fades about its own centre (the 24-unit grid's middle).
             <g className={`part-icon-${motion}`} data-icon-motion={motion} style={{ transformOrigin: "12px 12px" }}>
-              <IconShapes icon={look.icon} />
+              {artwork}
             </g>
           ) : (
-            <IconShapes icon={look.icon} />
+            artwork
           )}
         </g>
         {nameLines.map((line, i) => (

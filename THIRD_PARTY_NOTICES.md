@@ -218,7 +218,9 @@ Commons Attribution-ShareAlike licence of each work, as each entry names:
 Changes made: only the top side's traces, pads, vias and silkscreen are kept
 (no copper pours, no bottom side), arcs are made short straight segments, and
 each board's origin is moved to its outline's lower-left corner. The bench
-draws them as a picture on the board and credits each maker beside it. None
+draws them as a picture on the board and credits each maker beside it. The matching catalog thumbnails in
+`src/ui/partPreviews/` render the same artwork in perspective. Those six
+thumbnails carry their respective artwork licences above. None
 of these makers endorses Vizio or this use. Arduino, Adafruit and SparkFun
 are trademarks of their owners.
 

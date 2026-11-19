@@ -15,6 +15,7 @@ test("its buttons open the editor and the guide", async ({ page }) => {
   await page.goto("/welcome.html");
   await page.getByRole("main").getByRole("link", { name: "Read the guide" }).first().click();
   await expect(page).toHaveURL(/\/guide\.html$/);
+  await expect(page.getByRole("main")).toBeVisible();
   await page.goto("/welcome.html");
   await page.getByRole("main").getByRole("link", { name: "Open the editor" }).first().click();
   await expect(page).toHaveURL(/\/app$/);

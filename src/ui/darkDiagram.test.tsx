@@ -149,7 +149,9 @@ describe("around the diagram", () => {
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     const tile = within(lib).getByRole("button", { name: "L298N motor driver" });
     expect(tile.style.getPropertyValue("--tint")).toBe(DARK.kind.Drivers.tint);
-    expect(tile.querySelector("svg[data-part-icon]")).toHaveAttribute("stroke", DARK.kind.Drivers.color);
+    expect(tile.style.getPropertyValue("--ink")).toBe(DARK.kind.Drivers.color);
+    const board = within(lib).getByRole("button", { name: "RDK X3" });
+    expect(board.querySelector("img")).toHaveAttribute("src", expect.stringContaining("rdk-x3.webp"));
   });
 
   it("draws the pin table's wire samples in the dark wire colours", () => {

@@ -110,11 +110,6 @@ function bar() {
       onOpenDesigns={noop} onOpenExamples={() => {}}
       onShare={noop}
       onTutorial={noop}
-      zoom={1}
-      onZoomIn={noop}
-      onZoomOut={noop}
-      onZoomReset={noop}
-      onFit={noop}
     />
   );
 }

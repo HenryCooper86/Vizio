@@ -153,11 +153,6 @@ describe("wide top bar", () => {
       "Parts",
       "Undo",
       "Redo",
-      "Zoom out",
-      "Zoom 100%, reset to 100%",
-      "Zoom in",
-      "Show flow",
-      "Fit to content",
       "Designs",
       "Examples",
       "Share",
@@ -180,7 +175,7 @@ describe("crossing 759 px", () => {
     expect(screen.getByRole("menu", { name: "More" })).toBeInTheDocument();
     m.flip(NARROW, false);
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();
-    expect(bar().getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Zoom" })).getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
     expect(bar().getByRole("button", { name: "Designs" })).toBeInTheDocument();
     // And back, with a wire waiting.
     tap(container, container.querySelector(`[data-pin="${sensor}:vcc"]`)!);

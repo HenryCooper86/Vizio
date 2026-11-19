@@ -34,6 +34,9 @@ import type { RobotExample } from "./sim3d/Sim3DPanel";
 import { Diagram, type DiagramControls, type ZoomSource } from "./ui/Diagram";
 import { partBox } from "./ui/layout";
 import { Library } from "./ui/Library";
+import { CircuitBoard } from "lucide-react";
+import { ViewControls } from "./ui/ViewControls";
+import { NARROW, useMedia } from "./ui/useMedia";
 import { TopBar } from "./ui/TopBar";
 import { readOnlyReason } from "./ui/readOnlyReason";
 import { useLastPointerType } from "./ui/inputMode";
@@ -456,6 +459,7 @@ export default function App({
   const center = useRef({ x: 400, y: 300 });
   // The zoom level and what changed it: the top bar says it, but not the fit
   // a design opens with, and wheel steps once they settle (A65).
+  const narrow = useMedia(NARROW);
   const [zoom, setZoom] = useState<{ value: number; source: ZoomSource }>({ value: 1, source: "load" });
   // Counts the maker's own pans and zooms: the tutorial card stops framing a step's pins after one.
   const [userMoves, setUserMoves] = useState(0);
@@ -591,6 +595,32 @@ export default function App({
     return r;
   };
 
+  const viewControls = (
+    <ViewControls
+      compact={narrow}
+      showFlow={showFlow}
+      onShowFlow={setShowFlow}
+      zoom={zoom.value}
+      zoomSource={zoom.source}
+      onZoomIn={() => {
+        userMove();
+        diagram.current?.zoomIn();
+      }}
+      onZoomOut={() => {
+        userMove();
+        diagram.current?.zoomOut();
+      }}
+      onZoomReset={() => {
+        userMove();
+        diagram.current?.resetZoom();
+      }}
+      onFit={() => {
+        userMove();
+        diagram.current?.fit();
+      }}
+    />
+  );
+
   return (
     <CustomPartsContext.Provider value={partActions}>
     <div className={`app${assistantOpen ? " with-assistant" : ""}`}>
@@ -653,24 +683,7 @@ export default function App({
         }}
         consoleOpen={consoleOpen}
         designsRef={designsBtn}
-        zoom={zoom.value}
-        zoomSource={zoom.source}
-        onZoomIn={() => {
-          userMove();
-          diagram.current?.zoomIn();
-        }}
-        onZoomOut={() => {
-          userMove();
-          diagram.current?.zoomOut();
-        }}
-        onZoomReset={() => {
-          userMove();
-          diagram.current?.resetZoom();
-        }}
-        onFit={() => {
-          userMove();
-          diagram.current?.fit();
-        }}
+        compactViewControls={viewControls}
       />
       {shared && <ShareBanner onCopy={makeCopy} />}
       {/* Always mounted, so an info notice put in it later is announced. Errors are alerts of their own. */}
@@ -746,6 +759,12 @@ export default function App({
         />
         {drawer && <div className="scrim" onClick={closeDrawer} aria-hidden />}
         <main className="main">
+          {!narrow && (
+            <div className="drawing-bar">
+              <h2><CircuitBoard aria-hidden size={20} />{ui.diagram.region}</h2>
+              {viewControls}
+            </div>
+          )}
           <section className="diagram" aria-label={ui.diagram.region}>
             <Diagram
               design={d.design}

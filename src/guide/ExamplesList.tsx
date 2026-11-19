@@ -8,7 +8,7 @@ import { EXAMPLES } from "../examples";
 import { exampleText } from "../i18n/examples";
 import { useLang } from "../i18n/LangProvider";
 import { getPart } from "../parts/catalog";
-import { PartGlyph } from "./PartGlyph";
+import { PartThumbnail } from "../ui/PartThumbnail";
 
 /** `onShown` runs once the list is on the page. */
 export default function ExamplesList({ onShown }: { onShown?(): void }) {
@@ -20,7 +20,7 @@ export default function ExamplesList({ onShown }: { onShown?(): void }) {
         const text = exampleText(lang, ex.id);
         return (
           <li key={ex.id} data-example={ex.id}>
-            <PartGlyph type={ex.board} />
+            <PartThumbnail type={ex.board} />
             <div className="guide-item-text">
               <span className="guide-item-name">
                 {text.title} <span className="guide-item-board">{getPart(ex.board)?.name}</span>

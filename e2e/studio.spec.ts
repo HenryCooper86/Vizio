@@ -117,7 +117,7 @@ test("a catalog part opens as an editable copy with a live preview, and saves as
   await expect(page.getByRole("complementary", { name: "Parts library" }).getByRole("button", { name: "My sonar", exact: true })).toBeVisible();
 });
 
-test("the look: both typefaces come from this site, and the top bar is the ink band in light and dark", async ({ page }) => {
+test("the look: both typefaces come from this site, and the menu bar follows the workspace theme", async ({ page }) => {
   const fonts: string[] = [];
   page.on("request", (r) => {
     if (r.resourceType() === "font") fonts.push(r.url());
@@ -131,7 +131,7 @@ test("the look: both typefaces come from this site, and the top bar is the ink b
   expect(loaded).toContain("IBM Plex Sans");
   expect(loaded).toContain("Chakra Petch");
   const bar = () => page.locator(".topbar").evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await bar()).toBe("rgb(13, 19, 48)");
+  expect(await bar()).toBe("rgb(255, 255, 255)");
   await page.emulateMedia({ colorScheme: "dark" });
-  expect(await bar()).toBe("rgb(13, 19, 48)");
+  expect(await bar()).toBe("rgb(19, 26, 58)");
 });

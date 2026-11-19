@@ -14,7 +14,6 @@ import type { SaveResult } from "../storage/store";
 import { wireType } from "../tables/pinTable";
 import { createRef } from "react";
 import { Diagram, type DiagramControls } from "./Diagram";
-import { ICON_NODES } from "./partIcons";
 import { STUDIO } from "./palette";
 import { pathOf, routeWires } from "./routing";
 import type { Selection } from "./useDesign";
@@ -151,15 +150,15 @@ describe("rendering", () => {
     const icon = driver.querySelector("[data-part-icon]")!;
     expect(icon).not.toBeNull();
     expect(icon.getAttribute("stroke")).toBe(STUDIO.kind.Drivers.color);
-    expect(icon.querySelectorAll("path, rect, circle").length).toBe(ICON_NODES["part-hbridge"].length);
+    expect(icon.querySelector("image")).toHaveAttribute("href", expect.stringContaining("l298n.webp"));
     expect(driver.querySelector("[data-icon-tile]")?.getAttribute("fill")).toBe(STUDIO.kind.Drivers.tint);
     expect(driver.querySelector("[data-kind-edge]")?.getAttribute("fill")).toBe(STUDIO.kind.Drivers.color);
   });
 
-  it("keeps a board's dark header, with a white icon and no side edge", () => {
+  it("shows the board preview on its dark header, with no side edge", () => {
     const { container, design } = setup();
     const uno = partEl(container, partOf(design, "arduino-uno-r3").id);
-    expect(uno.querySelector("[data-part-icon]")?.getAttribute("stroke")).toBe("#FFFFFF");
+    expect(uno.querySelector("[data-part-icon] image")).toHaveAttribute("href", expect.stringContaining("arduino-uno-r3.webp"));
     expect(uno.querySelector("[data-kind-edge]")).toBeNull();
   });
 

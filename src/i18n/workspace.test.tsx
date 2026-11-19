@@ -104,8 +104,9 @@ describe("Chinese library", () => {
     zh(<Library open onClose={vi.fn()} onAdd={vi.fn()} />);
     const lib = screen.getByRole("complementary", { name: "元件库" });
     noEnglish(words(lib));
-    const headings = within(lib).getAllByRole("heading", { level: 2 }).slice(1).map((h) => h.textContent);
-    expect(headings).toEqual(CATEGORY_ORDER.map((c) => categoryLabel("zh", c)));
+    const headings = within(lib).getAllByRole("heading", { level: 2 }).slice(1);
+    expect(headings).toHaveLength(CATEGORY_ORDER.length);
+    CATEGORY_ORDER.forEach((c, i) => expect(headings[i]).toHaveAccessibleName(categoryLabel("zh", c)));
     expect(within(lib).getAllByRole("button").filter((b) => b.title)).toHaveLength(CATALOG.length);
   });
 

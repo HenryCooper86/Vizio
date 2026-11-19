@@ -5,7 +5,7 @@ import App from "../App";
 import { newDesign } from "../design/schema";
 import { obstacleCar as obstacleCarDesign } from "../examples/obstacleCar";
 import type { Design } from "../design/types";
-import { getPart } from "../parts/catalog";
+import { CATALOG, getPart } from "../parts/catalog";
 import { partBox } from "./layout";
 import { STUDIO } from "./palette";
 import { readOnlyReason } from "./readOnlyReason";
@@ -20,20 +20,28 @@ describe("library", () => {
   it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers, then the maker's own parts", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
-    // A56: the category headings sit under the page's h1, so they are h2s,
-    // after the drawer's own (hidden) heading (backlog ruling R15).
-    const headings = within(lib).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual(["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers", "Your parts"]);
+    const headings = within(lib).getAllByRole("heading", { level: 2 });
+    const names = ["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers", "Your parts"];
+    expect(headings).toHaveLength(names.length);
+    names.forEach((name, i) => expect(headings[i]).toHaveAccessibleName(name));
   });
 
-  it("shows each part as a tile with its icon in its kind's colour, and its description as a tooltip", () => {
+  it("gives every built-in part its own thumbnail", () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const library = screen.getByRole("complementary", { name: "Parts library" });
+    for (const part of CATALOG) {
+      expect(library.querySelector(`[data-part-type="${part.id}"] img`), part.name)
+        .toHaveAttribute("src", expect.stringContaining(`/${part.id}.webp`));
+    }
+  });
+
+  it("shows the motor driver with its bench preview, and its description as a tooltip", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     const tile = within(lib).getByRole("button", { name: "L298N motor driver" }); // the icon adds nothing to the name
     expect(tile).toHaveAttribute("title", getPart("l298n")!.description);
-    const icon = tile.querySelector("svg[data-part-icon]")!;
-    expect(icon).toHaveAttribute("aria-hidden", "true");
-    expect(icon).toHaveAttribute("stroke", STUDIO.kind.Drivers.color);
+    expect(tile.querySelector("img")).toHaveAttribute("alt", "");
+    expect(tile.querySelector("img")?.src).toContain("l298n.webp");
     expect(tile.style.getPropertyValue("--tint")).toBe(STUDIO.kind.Drivers.tint);
   });
 
@@ -42,10 +50,22 @@ describe("library", () => {
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
     // "Make your own part" stays at the end, whatever the search finds.
-    const names = within(lib).getAllByRole("button", { name: /^(?!Close parts|Make your own part|Import parts)/ }).map((b) => b.textContent ?? "");
+    const names = within(lib).getAllByRole("button").filter((b) => b.hasAttribute("data-part-type")).map((b) => b.textContent ?? "");
     expect(names).toHaveLength(5);
     for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
       expect(names.some((n) => n.includes(name)), name).toBe(true);
+  });
+
+  it("search reveals parts in a folded category and clearing it restores the fold", async () => {
+    render(<App initial={newDesign("T")} store={okStore()} />);
+    const lib = within(screen.getByRole("complementary", { name: "Parts library" }));
+    await userEvent.click(lib.getByRole("button", { name: "Boards" }));
+    expect(lib.queryByRole("button", { name: "Arduino Uno R3" })).toBeNull();
+    const search = lib.getByRole("searchbox");
+    await userEvent.type(search, "Uno");
+    expect(lib.getByRole("button", { name: "Arduino Uno R3" })).toBeInTheDocument();
+    await userEvent.clear(search);
+    expect(lib.getByRole("button", { name: "Boards" })).toHaveAttribute("aria-expanded", "false");
   });
 
   it("clicking a part adds it, and Undo removes it", async () => {
@@ -160,10 +180,10 @@ describe("keyboard", () => {
   });
 });
 
-describe("top bar", () => {
+describe("workspace controls", () => {
   it("holds the zoom controls: zoom in and out, reset to 100% and fit", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
-    const bar = screen.getByRole("banner");
+    const bar = screen.getByRole("group", { name: "Zoom" });
     const level = () => within(bar).getByRole("button", { name: /reset to 100%/ }).textContent;
     expect(level()).toBe("100%");
     await userEvent.click(within(bar).getByRole("button", { name: "Zoom in" }));
@@ -179,7 +199,7 @@ describe("top bar", () => {
   // A65: the zoom level is in the button's name, and changes are announced.
   it("names the zoom level and announces changes politely", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
-    const bar = screen.getByRole("banner");
+    const bar = screen.getByRole("group", { name: "Zoom" });
     expect(within(bar).getByRole("button", { name: "Zoom 100%, reset to 100%" })).toBeInTheDocument();
     const live = bar.querySelector("[data-zoom-announce]")!;
     expect(live).toHaveAttribute("aria-live", "polite");
@@ -204,7 +224,7 @@ describe("top bar", () => {
     it("doesn't announce the zoom a design opens at", () => {
       sized();
       render(<App initial={obstacleCarDesign()} store={okStore()} />);
-      const bar = screen.getByRole("banner");
+      const bar = screen.getByRole("group", { name: "Zoom" });
       expect(within(bar).getByRole("button", { name: /^Zoom \d+%, reset to 100%$/ })).not.toHaveAccessibleName(
         "Zoom 100%, reset to 100%",
       );
@@ -215,7 +235,7 @@ describe("top bar", () => {
       vi.useFakeTimers();
       sized();
       const { container } = render(<App initial={newDesign("T")} store={okStore()} />);
-      const live = screen.getByRole("banner").querySelector("[data-zoom-announce]")!;
+      const live = screen.getByRole("group", { name: "Zoom" }).querySelector("[data-zoom-announce]")!;
       const svg = container.querySelector("svg[data-canvas]")!;
       for (let i = 0; i < 3; i++) fireEvent.wheel(svg, { deltaY: -100, clientX: 200, clientY: 150 });
       expect(live).toHaveTextContent("");

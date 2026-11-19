@@ -1,5 +1,5 @@
-import { Download, Pencil, Plus, Upload, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ChevronDown, Download, Layers, Search, Pencil, Plus, Upload, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CUSTOM_PARTS } from "../i18n/customParts";
 import { PART_CARD } from "../i18n/partCard";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -11,6 +11,7 @@ import type { Category, PartDef } from "../parts/types";
 import { useCustomPartActions } from "./customPartsContext";
 import { paletteFor } from "./palette";
 import { ICON_STROKE, IconShapes, partLook } from "./partLook";
+import { partPreview } from "./partPreview";
 import { useTheme } from "./ThemeProvider";
 
 export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"];
@@ -43,10 +44,13 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
   const file = PART_CARD[lang].file;
   const palette = paletteFor(useTheme().theme);
   const actions = useCustomPartActions();
+  const listId = useId();
   const picker = useRef<HTMLInputElement>(null);
   useSyncExternalStore(subscribeCustomParts, customPartsVersion);
   const library = libraryCustomParts();
+  const [folded, setFolded] = useState<Partial<Record<Category, boolean>>>({});
   const [query, setQuery] = useState("");
+  const searching = !!query.trim();
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // Opening the drawer puts the maker in its search box, with a mouse. On a
@@ -82,10 +86,15 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
         onClose();
       }}
     >
-      <h2 ref={heading} className="sr-only" tabIndex={-1}>
-        {ui.library.region}
-      </h2>
+      <div className="library-title">
+        <Layers aria-hidden size={19} />
+        <h2 ref={heading} tabIndex={-1}>{ui.library.region}</h2>
+        <button type="button" className="icon-btn library-close" aria-label={ui.library.close} onClick={onClose}>
+          <X aria-hidden size={18} />
+        </button>
+      </div>
       <div className="library-head">
+        <Search className="library-search-icon" aria-hidden size={16} />
         <input
           ref={search}
           type="search"
@@ -95,9 +104,6 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <button type="button" className="icon-btn library-close" aria-label={ui.library.close} onClick={onClose}>
-          <X aria-hidden size={18} />
-        </button>
       </div>
       <div className="library-list">
         {groups.length === 0 && mine.length === 0 && (
@@ -114,8 +120,21 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
         )}
         {groups.map((g) => (
           <section key={g.category} data-category={g.category} style={{ "--cat": palette.kind[g.category].color } as React.CSSProperties}>
-            <h2>{categoryLabel(lang, g.category)}</h2>
-            <ul>
+            <h2>
+              <button
+                type="button"
+                className="category-toggle"
+                aria-controls={`${listId}-${g.category}`}
+                aria-expanded={searching || !folded[g.category]}
+                disabled={searching}
+                onClick={() => setFolded((prev) => ({ ...prev, [g.category]: !prev[g.category] }))}
+              >
+                {categoryLabel(lang, g.category)}
+                <span className="category-count" aria-hidden>{g.parts.length}</span>
+                <ChevronDown size={14} aria-hidden />
+              </button>
+            </h2>
+            <ul id={`${listId}-${g.category}`} hidden={!searching && folded[g.category]}>
               {g.parts.map((p) => (
                 <li key={p.id}>
                   <LibraryTile part={p} disabledReason={disabledReason} onAdd={onAdd} />
@@ -187,10 +206,11 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
   );
 }
 
-/** One part as a tile: its icon on its kind's tint, then its name. The description is the tooltip. */
+/** Built-in parts have catalog illustrations. Custom parts use their maker’s chosen glyph. */
 function LibraryTile({ part, disabledReason, onAdd, note }: { part: PartDef; disabledReason?: string; onAdd(type: string): void; note?: string }) {
   const { lang } = useLang();
   const look = partLook(part.id, paletteFor(useTheme().theme));
+  const preview = partPreview(part.id);
   return (
     <button
       type="button"
@@ -201,11 +221,15 @@ function LibraryTile({ part, disabledReason, onAdd, note }: { part: PartDef; dis
       style={{ "--tint": look.tint, "--ink": look.color } as React.CSSProperties}
       onClick={() => onAdd(part.id)}
     >
-      <span className="item-icon">
-        <svg data-part-icon="" aria-hidden="true" viewBox="0 0 24 24" width={20} height={20} stroke={look.color} {...ICON_STROKE}>
-          <IconShapes icon={look.icon} />
-        </svg>
-      </span>
+      {preview ? (
+        <img className="library-preview" src={preview} loading="lazy" alt="" draggable={false} />
+      ) : (
+        <span className="item-icon">
+          <svg data-part-icon="" aria-hidden="true" viewBox="0 0 24 24" width={20} height={20} stroke={look.color} {...ICON_STROKE}>
+            <IconShapes icon={look.icon} />
+          </svg>
+        </span>
+      )}
       <span className="item-name">
         {part.name}
         {note && <small className="item-note">{note}</small>}

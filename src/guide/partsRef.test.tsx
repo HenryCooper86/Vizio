@@ -237,7 +237,7 @@ describe.each(["en", "zh"] as const)("the parts reference in %s", (lang) => {
 
   it("hosts and embeds no datasheet", () => {
     page(lang);
-    expect(document.querySelectorAll("iframe, embed, object, img, video, audio, source")).toHaveLength(0);
+    expect(document.querySelectorAll("iframe, embed, object, img:not(.part-thumbnail), video, audio, source")).toHaveLength(0);
     for (const a of document.querySelectorAll<HTMLAnchorElement>("a[href]")) {
       expect(a.hasAttribute("download"), a.href).toBe(false);
     }

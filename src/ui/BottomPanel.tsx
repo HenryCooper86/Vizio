@@ -39,11 +39,12 @@ function loadBeside(): boolean {
 // diagram would otherwise all but vanish.
 // Never more than the room there is: the diagram above keeps its minimum height (styles.css),
 // so a taller height would not be drawn and the handle would have a dead stretch.
-const DIAGRAM_KEEPS = 240 + 36; // .diagram's min-height plus the margins around the two
+const DIAGRAM_MIN_HEIGHT = 240;
 const maxHeight = (panel?: HTMLElement | null) => {
   const share = Math.round(window.innerHeight * (window.innerWidth <= 640 ? 0.6 : 0.8));
   const column = panel?.parentElement?.clientHeight ?? 0; // 0 before layout (and in tests)
-  return Math.max(MIN, column > 0 ? Math.min(share, column - DIAGRAM_KEEPS) : share);
+  const toolsHeight = panel?.parentElement?.querySelector<HTMLElement>(".drawing-bar")?.offsetHeight ?? 0;
+  return Math.max(MIN, column > 0 ? Math.min(share, column - DIAGRAM_MIN_HEIGHT - toolsHeight) : share);
 };
 const clamp = (n: number, panel?: HTMLElement | null) => Math.min(maxHeight(panel), Math.max(MIN, Math.round(n)));
 

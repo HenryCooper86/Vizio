@@ -1,6 +1,6 @@
 // The Export menu: downloads and the printable summary. Works in read-only mode.
 
-import { Download } from "lucide-react";
+import { Braces, CodeXml, Download, FileImage, FileText, List, Spline, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
@@ -75,8 +75,9 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
     }
   };
 
-  const items: { label: string; run(): void | Promise<void> }[] = [
+  const items: { icon: LucideIcon; label: string; run(): void | Promise<void> }[] = [
     {
+      icon: List,
       label: t.partsList,
       run: guarded(async () => {
         const { partsListCsv } = await load(import("../export/csv"));
@@ -84,6 +85,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       }),
     },
     {
+      icon: Table2,
       label: t.pinTable,
       run: guarded(async () => {
         const { pinTableCsv } = await load(import("../export/csv"));
@@ -91,6 +93,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       }),
     },
     {
+      icon: FileImage,
       label: t.diagramPng,
       run: guarded(async () => {
         const { diagramPng } = await load(import("../export/png"));
@@ -98,6 +101,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       }),
     },
     {
+      icon: Spline,
       label: t.diagramSvg,
       run: guarded(async () => {
         const { diagramSvg } = await load(import("../export/diagramSvg"));
@@ -105,6 +109,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       }),
     },
     {
+      icon: FileText,
       label: t.summary,
       run: async () => {
         // Open the window now, inside the click, so popup blockers allow it.
@@ -128,6 +133,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       },
     },
     {
+      icon: Braces,
       label: t.backup,
       run: guarded(async () => {
         const { designJson } = await load(import("../export/json"));
@@ -135,6 +141,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       }),
     },
     {
+      icon: CodeXml,
       label: t.pinSetup,
       run: guarded(async () => {
         const { pinSetup } = await load(import("../export/pinSetup"));
@@ -186,6 +193,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
                 void it.run();
               }}
             >
+              <it.icon aria-hidden size={16} />
               {it.label}
             </button>
           ))}

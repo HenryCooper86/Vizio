@@ -14,7 +14,7 @@ import { isShopUrl, SEARCH_SHOP, SEARCH_SHOP_TAOBAO } from "../parts/shops";
 import { defaultSettings, resolvePins, type Figure, type PartDef, type SettingDef } from "../parts/types";
 import { CATEGORY_ORDER } from "../ui/Library";
 import { PageShell } from "./PageShell";
-import { PartGlyph } from "./PartGlyph";
+import { PartThumbnail } from "../ui/PartThumbnail";
 import { type FigureItem, pinFigures, pinKindWords, sourceLabel } from "./partsData";
 import { useAim } from "./useAim";
 
@@ -184,7 +184,7 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
   return (
     <section id={def.id} className="parts-entry" aria-labelledby={titleId} data-part={def.id}>
       <div className="parts-head">
-        <PartGlyph type={def.id} />
+        <PartThumbnail type={def.id} />
         <div className="parts-head-text">
           <h3 id={titleId}>{def.name}</h3>
           <p className="parts-meta">
