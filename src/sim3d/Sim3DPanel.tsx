@@ -13,7 +13,7 @@ import type { Lang } from "../i18n/lang";
 import { BENCH } from "../i18n/bench";
 import { SIM3D, type Sim3dMessages } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
-import { ARM_JOINTS, DEFAULT_ROBOT, ROBOT_IDS, ROBOTS, armIn, isRobotId, jointTargets, type RobotId } from "./arm";
+import { ARM_JOINTS, ROBOT_IDS, ROBOTS, armIn, defaultRobotFor, isRobotId, jointTargets, type RobotId } from "./arm";
 import { moveHelp } from "./commands";
 import "./sim3d.css";
 
@@ -48,14 +48,38 @@ function storedScene(): Scene3d | null {
   }
 }
 
-/** Which robot the maker last chose to watch; a convenience kept on this device, never part of a design. */
+/**
+ * The robot the maker chose for each design (R167), by design id: a convenience kept on this device,
+ * never part of a design. One choice for every design made an arm open on the humanoid; now a design
+ * without a choice opens on its own default (`defaultRobotFor`).
+ */
+export const ROBOTS_KEY = "vizio-maker-v1:sim3d-robots";
+/** The old single choice for every design (R162), read no more and removed. */
 export const ROBOT_KEY = "vizio-maker-v1:sim3d-robot";
-function storedRobot(): RobotId {
+/** How many designs' choices are kept; the oldest go first. */
+export const ROBOT_CHOICES_MAX = 100;
+
+function storedChoices(): Record<string, RobotId> {
   try {
-    const v = localStorage.getItem(ROBOT_KEY);
-    return isRobotId(v) ? v : DEFAULT_ROBOT;
+    localStorage.removeItem(ROBOT_KEY);
+    const raw: unknown = JSON.parse(localStorage.getItem(ROBOTS_KEY) ?? "null");
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw as Record<string, unknown>).filter((e): e is [string, RobotId] => isRobotId(e[1])));
   } catch {
-    return DEFAULT_ROBOT;
+    return {};
+  }
+}
+
+function storeChoice(designId: string, robot: RobotId) {
+  try {
+    const all = storedChoices();
+    delete all[designId];
+    all[designId] = robot;
+    const ids = Object.keys(all);
+    for (const id of ids.slice(0, Math.max(0, ids.length - ROBOT_CHOICES_MAX))) delete all[id];
+    localStorage.setItem(ROBOTS_KEY, JSON.stringify(all));
+  } catch {
+    /* storage is off: the choice lasts for this visit */
   }
 }
 
@@ -74,16 +98,14 @@ type Props = {
 
 export default function Sim3DPanel({ design, visuals, lang, active, live, onOpenArm }: Props) {
   const m = SIM3D[lang];
-  const [robot, setRobot] = useState<RobotId>(storedRobot);
+  // This design's choice, else its default; a choice made this visit is kept here too, for when storage is off.
+  const [picked, setPicked] = useState<Record<string, RobotId>>(storedChoices);
+  const robot: RobotId = picked[design.id] ?? defaultRobotFor(design);
   const arm = useMemo(() => armIn(design, ROBOTS[robot]), [design, robot]);
   const pickId = useId();
   const pick = (id: RobotId) => {
-    setRobot(id);
-    try {
-      localStorage.setItem(ROBOT_KEY, id);
-    } catch {
-      /* storage is off: the choice lasts for this visit */
-    }
+    setPicked((all) => ({ ...all, [design.id]: id }));
+    storeChoice(design.id, id);
   };
   const comau = robot === "comau-n220";
   const targets = useMemo(() => jointTargets(design, visuals, ROBOTS[robot]), [design, visuals, robot]);

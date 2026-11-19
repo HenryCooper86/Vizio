@@ -50,6 +50,8 @@ export type SceneShape = {
   axes: JointAxis[];
   /** The body each of the robot's joints (in the robot's joint order) turns; the last is its tip. */
   jointBodies: number[];
+  /** Whether a pull can move each body (R167): false for one welded to the world (an arm's base, a held humanoid's torso, a stand). */
+  movable: boolean[];
 };
 
 export type JointAxis = { body: number; pos: [number, number, number]; axis: [number, number, number] };

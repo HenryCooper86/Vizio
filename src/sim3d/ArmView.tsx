@@ -6,6 +6,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { SIM3D } from "../i18n/sim3d";
+import { UI } from "../i18n/ui";
 import type { Lang } from "../i18n/lang";
 import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
@@ -27,6 +28,11 @@ type Props = {
   /** Notes shown beside the drawing, under the joint readout. */
   children?: ReactNode;
 };
+
+/** Below this height (px) the drawing is too small to grab a link easily, and Grab says so (R167). */
+const SMALL_VIEW_PX = 300;
+/** How long the "fixed in place" note stays after a press on a fixed part. */
+const FIXED_NOTE_MS = 3500;
 
 /** How often the readout (and the data-joints attribute) follows the physics. */
 const READOUT_MS = 100;
@@ -94,6 +100,13 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   /** The body last grabbed, which Follow keeps in view; the pull under way. */
   const [grabbed, setGrabbed] = useState<{ robot: RobotId; body: number } | null>(null);
   const pulling = useRef<{ body: number; local: [number, number, number]; pointer: number } | null>(null);
+  /** What the pointer is over in Grab mode (R167): a part a pull moves, one fixed in place, or neither; "pulling" during a pull. */
+  const [over, setOver] = useState<"movable" | "fixed" | "pulling" | null>(null);
+  const [fixedNote, setFixedNote] = useState(false);
+  const fixedTimer = useRef(0);
+  const hoverFrame = useRef(0);
+  /** The drawing is short enough that the robot's parts are hard to hit. */
+  const [small, setSmall] = useState(false);
   const speedId = useId();
   const running = live && !paused;
   const latest = useRef({ targets, running, speed, held, contacts: options.contacts });
@@ -109,8 +122,15 @@ export default function ArmView({ robot, targets, live, active, lang, children }
       return;
     }
     stage.current = s;
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => s.resize()) : null;
-    ro?.observe(holder.current);
+    const el = holder.current;
+    const ro =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            s.resize();
+            setSmall(el.clientHeight > 0 && el.clientHeight < SMALL_VIEW_PX);
+          })
+        : null;
+    ro?.observe(el);
     return () => {
       ro?.disconnect();
       s.dispose();
@@ -238,6 +258,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   const endPull = () => {
     if (!pulling.current) return;
     pulling.current = null;
+    setOver(null);
     physics.current?.release();
     stage.current?.setPull(null);
   };
@@ -245,6 +266,16 @@ export default function ArmView({ robot, targets, live, active, lang, children }
     if (!grab || phase !== "ready" || !stage.current) return;
     const hit = stage.current.pick(e.clientX, e.clientY);
     if (!hit) return;
+    // A part welded to the world (an arm's base, the held humanoid's body) can't be pulled: say so, and pull nothing.
+    if (shape.current?.movable && !shape.current.movable[hit.body]) {
+      setOver("fixed");
+      setFixedNote(true);
+      window.clearTimeout(fixedTimer.current);
+      fixedTimer.current = window.setTimeout(() => setFixedNote(false), FIXED_NOTE_MS);
+      return;
+    }
+    setFixedNote(false);
+    setOver("pulling");
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -258,6 +289,15 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     const p = pulling.current;
+    // Not pulling: what is under the pointer sets the cursor, once a frame at most.
+    if (!p && grab && phase === "ready" && stage.current && e.pointerType !== "touch" && !hoverFrame.current) {
+      const { clientX, clientY } = e;
+      hoverFrame.current = requestAnimationFrame(() => {
+        hoverFrame.current = 0;
+        const hit = stage.current?.pick(clientX, clientY);
+        setOver(!hit ? null : shape.current?.movable && !shape.current.movable[hit.body] ? "fixed" : "movable");
+      });
+    }
     if (!p || p.pointer !== e.pointerId || !stage.current) return;
     const target = stage.current.dragTo(e.clientX, e.clientY);
     if (!target) return;
@@ -267,7 +307,18 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (pulling.current?.pointer === e.pointerId) endPull();
   };
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(hoverFrame.current);
+      window.clearTimeout(fixedTimer.current);
+    },
+    [],
+  );
   useEffect(() => {
+    if (!grab) {
+      setOver(null);
+      setFixedNote(false);
+    }
     if (!grab) endPull();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grab]);
@@ -290,7 +341,8 @@ export default function ArmView({ robot, targets, live, active, lang, children }
       <div className="sim3d-stage">
         {webgl ? (
           <div
-            className={grab ? "sim3d-canvas is-grab" : "sim3d-canvas"}
+            className={grab ? `sim3d-canvas is-grab${over ? ` is-${over}` : ""}` : "sim3d-canvas"}
+            data-grab-over={grab ? (over ?? "") : undefined}
             ref={holder}
             role="application"
             aria-label={m.view}
@@ -300,6 +352,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
+            onPointerLeave={() => !pulling.current && setOver(null)}
           />
         ) : (
           <p className="sim3d-message">{m.noWebgl}</p>
@@ -348,7 +401,11 @@ export default function ArmView({ robot, targets, live, active, lang, children }
           )}
         </div>
         {phase === "ready" && <p className="sim3d-time" data-sim3d-time="">{m.time(time.toFixed(1))}</p>}
-        {grab && phase === "ready" && <p className="sim3d-hint">{m.grabHint}</p>}
+        {grab && phase === "ready" && (
+          <p className="sim3d-hint" data-grab-hint="">
+            {fixedNote ? m.grabFixed : small ? `${m.grabHint} ${m.grabSmall(UI[lang].panel.larger)}` : m.grabHint}
+          </p>
+        )}
         {phase === "loading" && <p className="sim3d-status" role="status">{m.loading}</p>}
         {phase === "failed" && (
           <div className="sim3d-status" role="alert">

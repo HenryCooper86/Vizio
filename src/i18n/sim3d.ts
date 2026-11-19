@@ -60,6 +60,10 @@ export interface Sim3dMessages {
   grabTitle: string;
   /** Said under the drawing while Grab is on. */
   grabHint: string;
+  /** A press on a part that can't move (R167). */
+  grabFixed: string;
+  /** Grab is on and the view is small (R167). */
+  grabSmall(larger: string): string;
   viewOptions: string;
   wireframe: string;
   axes: string;
@@ -146,6 +150,8 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     grab: "Grab",
     grabTitle: "Drag a part of the robot to pull it. While this is on, dragging doesn't turn the view.",
     grabHint: "Grab is on: drag a part of the robot to pull it, and its servos pull back. The arrow keys still turn the view.",
+    grabFixed: "That part is fixed in place and can't be pulled. Grab a part a joint turns: an arm, a leg, the gripper.",
+    grabSmall: (larger) => `It is small here: ${larger}, at the top right of this panel, makes its parts easier to grab.`,
     viewOptions: "View options",
     wireframe: "Wireframe",
     axes: "Joint axes",
@@ -217,6 +223,8 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     grab: "抓取",
     grabTitle: "拖动机器人的某个部件来拉它。开启时，拖动不会转动视角。",
     grabHint: "抓取已开启：拖动机器人的某个部件来拉它，舵机会把它拉回去。方向键仍然可以转动视角。",
+    grabFixed: "这个部件是固定的，拉不动。请抓一个关节能转动的部件：手臂、腿或夹爪。",
+    grabSmall: (larger) => `这里显得很小：点本面板右上角的“${larger}”，部件会更容易抓住。`,
     viewOptions: "视图选项",
     wireframe: "线框",
     axes: "关节轴",

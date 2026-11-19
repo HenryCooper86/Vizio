@@ -181,7 +181,13 @@ export class Stage {
   pick(clientX: number, clientY: number): Pick | null {
     this.ray(clientX, clientY);
     this.scene.updateMatrixWorld();
-    const hit = this.caster.intersectObjects(this.bodies.slice(1), true)[0];
+    // Only a solid that shows: the ray test would also take the hidden joint-axis arrows, whose lines count
+    // as hit within a whole unit of them, so a press anywhere near the robot grabbed some link (R167).
+    const shown = (o: Object3D | null): boolean => {
+      for (let x = o; x; x = x.parent) if (!x.visible) return false;
+      return true;
+    };
+    const hit = this.caster.intersectObjects(this.bodies.slice(1), true).find((h) => h.object instanceof Mesh && !this.dots.includes(h.object) && !this.arrows.includes(h.object.parent as ArrowHelper) && shown(h.object));
     if (!hit) return null;
     let o: Object3D | null = hit.object;
     while (o && !this.bodies.includes(o as Group)) o = o.parent;

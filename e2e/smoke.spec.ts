@@ -993,6 +993,67 @@ test("live wires: the car's supply and ground glow while the console runs, and a
   await expect(legend).toHaveCount(0);
 });
 
+// Each design its own robot, and Grab's feedback (rulings R167): the humanoid
+// example opens on the OP3 and an arm on the arm; in Grab mode the cursor says
+// what is under it, and a press on a part fixed in place says it can't move.
+test("3D: each example opens on its own robot, and Grab tells a part it can pull from one fixed in place", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  const open = async (name: string) => {
+    await page.getByRole("button", { name: "Examples" }).click();
+    await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: `Open the ${name} example` }).click();
+  };
+  await open("Robot arm");
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-robot", "so-arm100", { timeout: 60_000 });
+  await open("Twenty-servo humanoid");
+  await expect(arm).toHaveAttribute("data-robot", "robotis-op3", { timeout: 60_000 });
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  // The humanoid is held on its stand: its body is fixed, its arms and legs move.
+  test.skip((await arm.getAttribute("data-webgl")) !== "yes", "no WebGL: nothing to point at");
+
+  const beside = page.getByRole("button", { name: "Console beside" });
+  if ((await beside.getAttribute("aria-pressed")) === "true") await beside.click();
+  await page.getByRole("button", { name: "Larger view" }).click();
+  await view.getByRole("button", { name: "Grab" }).click();
+  const canvas = view.locator(".sim3d-canvas");
+  await page.waitForTimeout(500);
+  const box = (await canvas.boundingBox())!;
+  // Find a part to pull and one fixed in place by hovering over the drawing. Empty space is neither:
+  // a hidden joint-axis arrow once made every point a hit.
+  const found: Record<string, { x: number; y: number }> = {};
+  await page.mouse.move(box.x + 8, box.y + box.height - 8);
+  await page.waitForTimeout(80);
+  await expect(canvas).toHaveAttribute("data-grab-over", "");
+  for (let fy = 0.1; fy <= 0.9 && !(found.movable && found.fixed); fy += 0.06)
+    for (let fx = 0.3; fx <= 0.7 && !(found.movable && found.fixed); fx += 0.04) {
+      const x = box.x + box.width * fx;
+      const y = box.y + box.height * fy;
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(60);
+      const over = await canvas.getAttribute("data-grab-over");
+      if ((over === "movable" || over === "fixed") && !found[over]) found[over] = { x, y };
+    }
+  expect(found.movable).toBeDefined();
+  expect(found.fixed).toBeDefined();
+  await expect(canvas).toHaveClass(/is-(movable|fixed)/);
+  // A press on the fixed part pulls nothing and says why.
+  const rest = await arm.getAttribute("data-joints");
+  await page.mouse.move(found.fixed.x, found.fixed.y);
+  await page.mouse.down();
+  await page.mouse.move(found.fixed.x + 80, found.fixed.y - 40, { steps: 4 });
+  await expect(view.locator("[data-grab-hint]")).toContainText("fixed in place");
+  await page.waitForTimeout(400);
+  await page.mouse.up();
+  const moved = Math.max(...(await arm.getAttribute("data-joints"))!.split(",").map((q, i) => Math.abs(Number(q) - Number(rest!.split(",")[i]))));
+  expect(moved).toBeLessThan(0.03);
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {
@@ -1146,7 +1207,8 @@ test("3D: the Robotis OP3 loads when picked and the six-servo example moves its 
 
 // Ruling R164: the view's own controls, with the real engine: time, a joint set by hand, a pull on a link, and the view options.
 test("3D: pause, step and speed; a slider sets a joint; Grab pulls the arm; the view options are remembered", async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
@@ -1201,24 +1263,34 @@ test("3D: pause, step and speed; a slider sets a joint; Grab pulls the arm; the 
   await view.getByText("View options").click();
 
   // Grab: a drag on the arm pulls it off its pose, and it comes back when let go.
+  const beside = page.getByRole("button", { name: "Console beside" });
+  if ((await beside.getAttribute("aria-pressed")) === "true") await beside.click();
+  await page.getByRole("button", { name: "Larger view" }).click();
+  await page.waitForTimeout(500);
   await view.getByRole("button", { name: "Grab" }).click();
   await expect(view).toContainText("Grab is on");
   const rest = await joints();
   const canvas = view.locator(".sim3d-canvas");
   const box = (await canvas.boundingBox())!;
-  // Find the arm: the first point down the middle of the drawing where a press starts a pull.
+  // Find the arm: hover until the pointer is over a part a pull moves (R167), then pull it.
   const off = async () => Math.max(...(await joints()).map((q, i) => Math.abs(q - rest[i])));
-  let pulled = 0;
-  for (const fy of [0.45, 0.55, 0.35, 0.65, 0.5, 0.6, 0.4]) {
-    for (const fx of [0.5, 0.45, 0.55, 0.4, 0.6]) {
+  const spots: { x: number; y: number }[] = [];
+  for (let fy = 0.15; fy <= 0.9 && spots.length < 4; fy += 0.05)
+    for (let fx = 0.25; fx <= 0.75 && spots.length < 4; fx += 0.04) {
       await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * fx + 120, box.y + box.height * fy - 60, { steps: 6 });
-      await page.waitForTimeout(500);
-      pulled = await off();
-      await page.mouse.up();
-      if (pulled > 0.03) break;
+      await page.waitForTimeout(40);
+      if ((await canvas.getAttribute("data-grab-over")) === "movable") spots.push({ x: box.x + box.width * fx, y: box.y + box.height * fy });
     }
+  expect(spots.length).toBeGreaterThan(0);
+  let pulled = 0;
+  for (const { x, y } of spots) {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await expect(canvas).toHaveAttribute("data-grab-over", "pulling");
+    await page.mouse.move(x + 120, y - 60, { steps: 6 });
+    await page.waitForTimeout(500);
+    pulled = await off();
+    await page.mouse.up();
     if (pulled > 0.03) break;
   }
   expect(pulled).toBeGreaterThan(0.03);

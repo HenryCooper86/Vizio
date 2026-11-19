@@ -45,6 +45,8 @@ export interface MjModelLike extends Handle {
   readonly jnt_axis: Nums;
   readonly body_parentid: Nums;
   readonly body_subtreemass: Nums;
+  /** The body each body is welded to: 0 for one fixed to the world. */
+  readonly body_weldid: Nums;
   actuator(i: number): Handle & { name: string };
 }
 
@@ -397,5 +399,6 @@ export function describe(model: MjModelLike): SceneShape {
   const axes: JointAxis[] = [];
   for (let j = 0; j < model.njnt; j++)
     if (AXIS_JOINTS.has(model.jnt_type[j])) axes.push({ body: model.jnt_bodyid[j], pos: triple(model.jnt_pos, j), axis: triple(model.jnt_axis, j) });
-  return { bodies: model.nbody, geoms, meshes, joints, axes, jointBodies: [] };
+  const movable = Array.from({ length: model.nbody }, (_, b) => b > 0 && model.body_weldid[b] !== 0);
+  return { bodies: model.nbody, geoms, meshes, joints, axes, jointBodies: [], movable };
 }

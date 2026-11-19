@@ -68,6 +68,10 @@
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control); font-size: 0.9rem;
 }
 .sim3d-canvas.is-grab { cursor: crosshair; }
+/* What the pointer is over in Grab mode (R167): a part to pull, one that is fixed, a pull under way. */
+.sim3d-canvas.is-grab.is-movable { cursor: grab; }
+.sim3d-canvas.is-grab.is-pulling { cursor: grabbing; }
+.sim3d-canvas.is-grab.is-fixed { cursor: not-allowed; }
 .sim3d-time, .sim3d-hint {
   position: absolute; bottom: 6px; margin: 0; padding: 2px 8px; font-size: 0.82rem; color: var(--muted);
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-control);

@@ -15,7 +15,8 @@ import { SIM3D } from "../i18n/sim3d";
 import type { SimVisual } from "../sim/types";
 import { ARM_JOINTS } from "./arm";
 import type { FromPhysics, ToPhysics } from "./protocol";
-import Sim3DPanel, { SCENE_KEY } from "./Sim3DPanel";
+import Sim3DPanel, { ROBOT_KEY, ROBOTS_KEY, SCENE_KEY } from "./Sim3DPanel";
+import { pi5Humanoid } from "../examples/pi5Humanoid";
 import { BENCH } from "../i18n/bench";
 
 // jsdom draws nothing: no WebGL context (as a browser without it), and no warning that canvas isn't implemented.
@@ -43,7 +44,7 @@ class FakeWorker {
   postMessage(m: ToPhysics) {
     this.sent.push(m);
     const reply = (r: FromPhysics) => setTimeout(() => this.onmessage?.({ data: r } as MessageEvent<FromPhysics>), 0);
-    if (m.type === "start") reply(FakeWorker.fail ? { type: "failed", message: "boom" } : { type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [], axes: [], jointBodies: [] } });
+    if (m.type === "start") reply(FakeWorker.fail ? { type: "failed", message: "boom" } : { type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [], axes: [], jointBodies: [], movable: [false] } });
     if (m.type === "targets")
       reply({ type: "frame", time: 0, xpos: new Float32Array(3), xquat: new Float32Array([1, 0, 0, 0]), qpos: Float32Array.from(m.ctrl) });
   }
@@ -211,13 +212,31 @@ describe("the 3D tab", () => {
     expect(screen.getByRole("button", { name: SIM3D.en.retry })).toBeInTheDocument();
   });
 
+  it("opens each design on its own robot (R167): an arm on the arm, the twenty-servo humanoid on the OP3, and the old one-for-all choice is dropped", async () => {
+    vi.stubGlobal("Worker", FakeWorker);
+    vi.stubGlobal("WebAssembly", {});
+    FakeWorker.fail = false;
+    FakeWorker.made = [];
+    // A browser that had picked the humanoid for every design, as R162 kept it.
+    localStorage.setItem(ROBOT_KEY, "robotis-op3");
+    render(panel(esp32RobotArm()));
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(1));
+    expect(FakeWorker.made[0].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
+    expect(localStorage.getItem(ROBOT_KEY)).toBeNull();
+    cleanup();
+    render(panel(pi5Humanoid()));
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(2));
+    expect(FakeWorker.made[1].sent[0]).toEqual({ type: "start", robot: "robotis-op3" });
+  });
+
   it("picks the Comau: the old worker ends, a new one loads its model, the readout names axes, and the choice is remembered", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});
     FakeWorker.fail = false;
     FakeWorker.made = [];
     localStorage.clear();
-    const first = render(panel(esp32BusArm()));
+    const design = esp32BusArm();
+    const first = render(panel(design));
     await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
     expect(FakeWorker.made[0].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
     expect(screen.getByRole("row", { name: /Shoulder pan/ })).toBeInTheDocument();
@@ -238,17 +257,23 @@ describe("the 3D tab", () => {
     const targets = FakeWorker.made[1].sent.filter((m) => m.type === "targets").at(-1);
     expect(targets).toEqual({ type: "targets", ctrl: [0, 0, 0, 0, 0, 0] });
 
-    // The choice is this device's, and the next visit starts with it.
-    expect(localStorage.getItem("vizio-maker-v1:sim3d-robot")).toBe("comau-n220");
+    // The choice is this device's and this design's (R167): the next visit to it starts with it.
+    expect(JSON.parse(localStorage.getItem(ROBOTS_KEY)!)).toEqual({ [design.id]: "comau-n220" });
     first.unmount();
-    render(panel(esp32BusArm()));
+    render(panel(design));
     await waitFor(() => expect(FakeWorker.made).toHaveLength(3));
     expect(FakeWorker.made[2].sent[0]).toEqual({ type: "start", robot: "comau-n220" });
-    localStorage.setItem("vizio-maker-v1:sim3d-robot", "constructor");
+    // Another design keeps its own default: an arm opens on the arm.
     cleanup();
     render(panel(esp32BusArm()));
     await waitFor(() => expect(FakeWorker.made).toHaveLength(4));
     expect(FakeWorker.made[3].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
+    // A value that isn't a robot is ignored.
+    cleanup();
+    localStorage.setItem(ROBOTS_KEY, JSON.stringify({ [design.id]: "constructor" }));
+    render(panel(design));
+    await waitFor(() => expect(FakeWorker.made).toHaveLength(5));
+    expect(FakeWorker.made[4].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
     localStorage.clear();
   });
 

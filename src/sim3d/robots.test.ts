@@ -101,6 +101,11 @@ describe("the Menagerie robots", () => {
         // Every range arm.ts gives is written in the shipped MJCF.
         const xml = readFileSync(join(__dirname, MODELS[robot]!.dir, MODELS[robot]!.xml), "utf8");
         for (const j of ROBOTS[robot].joints) for (const n of j.range) expect(xml, `${j.name} ${n}`).toContain(String(Math.abs(n)));
+        // Grab (R167): every body a joint turns can be pulled; the world can't, nor what is welded to it.
+        expect(ready.scene.movable).toHaveLength(ready.scene.bodies);
+        expect(ready.scene.movable[0]).toBe(false);
+        for (const b of ready.scene.jointBodies) expect(ready.scene.movable[b], `body ${b}`).toBe(true);
+        expect(ready.scene.movable.some((m) => !m)).toBe(true);
       }, 30_000);
 
       it("holds the pose of servos at their middle, then follows servo ID 1, with nothing blowing up", async () => {

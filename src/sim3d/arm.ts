@@ -210,6 +210,25 @@ function busId(settings: Record<string, unknown>): number {
  * There is something to show when any servo's ID is one some robot has a joint for (so the
  * picker stays in reach); the parts, missing and shared IDs are told for the robot chosen.
  */
+/** The highest joint a design's servos stand for (an STS3215's bus ID, a hobby servo's joint), or 0. */
+export function topJointId(design: Design): number {
+  let top = 0;
+  for (const p of design.parts) {
+    const id = p.type === SERVO_TYPE ? busId(p.settings) : takesJoint(p.type) ? p.joint : undefined;
+    if (id !== undefined && Number.isInteger(id) && id >= 1 && id <= MAX_JOINT_ID) top = Math.max(top, id);
+  }
+  return top;
+}
+
+/**
+ * The robot a design opens on until the maker picks one for it (R167): the
+ * humanoid when its servos reach past an arm's six joints (the twenty-servo
+ * example), else the arm.
+ */
+export function defaultRobotFor(design: Design): RobotId {
+  return topJointId(design) > 6 ? "robotis-op3" : DEFAULT_ROBOT;
+}
+
 export function armIn(design: Design, robot: Robot = ROBOTS[DEFAULT_ROBOT]): Arm {
   const servos = design.parts.filter((p) => p.type === SERVO_TYPE);
   const first = new Map<number, string>();
