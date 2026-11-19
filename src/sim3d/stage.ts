@@ -55,6 +55,12 @@ export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0
 /** The Asimov 1's: a 1.2 m humanoid held with its feet just off the floor, seen from its front right. */
 export const ASIMOV_VIEW: ViewSetup = { home: [1.9, 1.1, 1.6], target: [0, 0.65, 0], floor: 3.5, far: 50 };
 
+/** The dogs' (R172): held on a stand, seen from the front right; and the Duo's and the G2's, two-armed and taller. */
+export const LITE3_VIEW: ViewSetup = { home: [1.1, 0.75, 1.0], target: [0, 0.38, 0], floor: 2.4, far: 40 };
+export const X30_VIEW: ViewSetup = { home: [1.7, 1.1, 1.5], target: [0, 0.55, 0], floor: 3.5, far: 50 };
+export const DUO_VIEW: ViewSetup = { home: [2.4, 1.9, 2.0], target: [0.2, 1.15, 0], floor: 4, far: 60 };
+export const G2_VIEW: ViewSetup = { home: [2.6, 1.6, 2.3], target: [0, 0.9, 0], floor: 5, far: 70 };
+
 /** Whether this browser gives a WebGL context, asked without three.js (which logs an error when it can't). */
 export function webglAvailable(): boolean {
   try {

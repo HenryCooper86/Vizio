@@ -116,6 +116,16 @@ export interface Sim3dMessages {
   crxCredit: string;
   s18Credit: string;
   asimovCredit: string;
+  /** The robots of R172. A quadruped's joint ("Front left knee"), a two-armed robot's ("Left joint 3"), the G2's. */
+  dogJoint(leg: "FL" | "FR" | "HL" | "HR", part: "hipx" | "hipy" | "knee" | "wheel"): string;
+  sideJoint(side: "left" | "right", n: number): string;
+  g2Joint(group: "body" | "head" | "arm_l" | "arm_r" | "gripper_l" | "gripper_r", n: number): string;
+  dogNote(name: string, joints: number, wheels: boolean): string;
+  g2Note: string;
+  deepCredit(model: string): string;
+  duoCredit: string;
+  crxOtherCredit(model: string): string;
+  g2Credit: string;
 }
 
 const idsEn = (ids: number[]) =>
@@ -186,6 +196,13 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "fanuc-crx10ia": "FANUC CRX-10iA",
       "comau-s18": "Comau S18 1.7",
       "asimov-1": "Menlo Asimov 1",
+      "deep-lite3": "DEEP Robotics Lite3",
+      "deep-x30": "DEEP Robotics X30",
+      "deep-m20": "DEEP Robotics M20",
+      "franka-fr3-duo": "Franka FR3 Duo",
+      "fanuc-crx5ia": "FANUC CRX-5iA",
+      "fanuc-crx20ial": "FANUC CRX-20iA/L",
+      "agibot-g2": "AgiBot G2",
     },
     go2Joints: ["Front left hip", "Front left thigh", "Front left calf", "Front right hip", "Front right thigh", "Front right calf", "Rear left hip", "Rear left thigh", "Rear left calf", "Rear right hip", "Rear right thigh", "Rear right calf"],
     resetTitlePlain: "Start the physics over: the robot goes back to where it began",
@@ -217,6 +234,17 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     crxCredit: "Arm model: CRX-10iA by FANUC, from its SimReady package, licensed Apache-2.0. Its meshes were simplified and its physics turned on for this page. FANUC and CRX are trademarks of FANUC Corporation.",
     s18Credit: "Arm model: S18 1.7 by Comau, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
     asimovCredit: "Robot model: Asimov 1 by Menlo Research, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified and its body held on a stand for this page.",
+    dogJoint: (leg, part) => `${{ FL: "Front left", FR: "Front right", HL: "Rear left", HR: "Rear right" }[leg]} ${{ hipx: "hip roll", hipy: "hip pitch", knee: "knee", wheel: "wheel" }[part]}`,
+    sideJoint: (side, n) => `${side === "left" ? "Left" : "Right"} joint ${n}`,
+    g2Joint: (group, n) => ({ body: `Body joint ${n}`, head: `Head joint ${n}`, arm_l: `Left arm joint ${n}`, arm_r: `Right arm joint ${n}`, gripper_l: "Left gripper", gripper_r: "Right gripper" })[group],
+    dogNote: (name, joints, wheels) =>
+      `The ${name} is a robot dog; no hobby servo drives one. Here it is a body for ${joints} servo positions: bus ID n turns the joint its maker's package lists nth, with a servo's middle at the middle of the joint's range.${wheels ? " It has a wheel on each leg; a wheel follows its servo within one turn." : ""} It is held on a stand: it has no balance controller, so it can't walk here. Its shape, joints, limits, masses and drive gains are its maker's.`,
+    g2Note:
+      "The AgiBot G2 is a two-armed robot on a wheeled base, about 1.75 m tall. Bus ID n turns the joint its maker's package lists nth: 1–5 the body, 6–8 the head, then the two arms and their grippers, 24 in all, each servo's middle at the joint's zero. Its wheeled base doesn't drive here, and each gripper's linkage is fixed, so only its driven finger joint moves. Its shape, joints, limits, masses and drive gains are AgiBot's.",
+    deepCredit: (model) => `Robot model: ${model} by DEEP Robotics, from its SimReady package, licensed CC BY 4.0 (source: BSD 3-Clause, © 2024 DeepRoboticsLab). Its meshes were simplified and its body held on a stand for this page.`,
+    duoCredit: "Arm model: FR3 Duo by Franka Robotics GmbH (© 2026 Franka Robotics GmbH), from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
+    crxOtherCredit: (model) => `Arm model: ${model} by FANUC, from its SimReady package, licensed Apache-2.0. Its meshes were simplified and its physics turned on for this page. FANUC and CRX are trademarks of FANUC Corporation.`,
+    g2Credit: "Robot model: G2 (omnipicker) by AgiBot, from its SimReady package, licensed Apache-2.0. Its meshes were simplified, and its base and gripper linkages fixed, for this page.",
   },
   zh: {
     region: "3D 视图",
@@ -277,6 +305,13 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "fanuc-crx10ia": "FANUC CRX-10iA",
       "comau-s18": "Comau S18 1.7",
       "asimov-1": "Menlo Asimov 1",
+      "deep-lite3": "DEEP Robotics Lite3",
+      "deep-x30": "DEEP Robotics X30",
+      "deep-m20": "DEEP Robotics M20",
+      "franka-fr3-duo": "Franka FR3 Duo",
+      "fanuc-crx5ia": "FANUC CRX-5iA",
+      "fanuc-crx20ial": "FANUC CRX-20iA/L",
+      "agibot-g2": "AgiBot G2",
     },
     go2Joints: ["左前髋", "左前大腿", "左前小腿", "右前髋", "右前大腿", "右前小腿", "左后髋", "左后大腿", "左后小腿", "右后髋", "右后大腿", "右后小腿"],
     resetTitlePlain: "重新开始物理模拟：机器人回到起始位置",
@@ -308,5 +343,16 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     crxCredit: "机械臂模型：FANUC 的 CRX-10iA，来自它的 SimReady 资源包，采用 Apache-2.0 许可。本页面简化了它的网格，并打开了它的物理设置。FANUC 和 CRX 是 FANUC Corporation 的商标。",
     s18Credit: "机械臂模型：Comau 的 S18 1.7，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
     asimovCredit: "机器人模型：Menlo Research 的 Asimov 1，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。本页面简化了它的网格，并把它的躯干固定在支架上。",
+    dogJoint: (leg, part) => `${{ FL: "左前", FR: "右前", HL: "左后", HR: "右后" }[leg]}${{ hipx: "髋侧摆", hipy: "髋俯仰", knee: "膝", wheel: "轮" }[part]}`,
+    sideJoint: (side, n) => `${side === "left" ? "左" : "右"}臂关节 ${n}`,
+    g2Joint: (group, n) => ({ body: `躯干关节 ${n}`, head: `头部关节 ${n}`, arm_l: `左臂关节 ${n}`, arm_r: `右臂关节 ${n}`, gripper_l: "左夹爪", gripper_r: "右夹爪" })[group],
+    dogNote: (name, joints, wheels) =>
+      `${name} 是一台机器狗，业余舵机驱动不了它。在这里，它是 ${joints} 个舵机位置的一个形体：总线 ID n 转动厂家资源包里排在第 n 位的关节，舵机的中间位置对应关节行程的中点。${wheels ? "它每条腿上有一个轮子；轮子在一圈之内跟随它的舵机。" : ""}它被固定在支架上：它没有平衡控制器，所以在这里不能行走。它的外形、关节、限位、质量和驱动增益来自厂家。`,
+    g2Note:
+      "AgiBot G2 是一台装在轮式底盘上的双臂机器人，高约 1.75 m。总线 ID n 转动厂家资源包里排在第 n 位的关节：1–5 躯干，6–8 头部，然后是两条手臂和它们的夹爪，共 24 个，舵机的中间位置对应关节的零位。它的轮式底盘在这里不会行驶，夹爪的连杆是固定的，所以只有被驱动的那个指关节会动。它的外形、关节、限位、质量和驱动增益来自 AgiBot。",
+    deepCredit: (model) => `机器人模型：DEEP Robotics 的 ${model}，来自它的 SimReady 资源包，采用 CC BY 4.0 许可（来源：BSD 3-Clause，© 2024 DeepRoboticsLab）。本页面简化了它的网格，并把它的躯干固定在支架上。`,
+    duoCredit: "机械臂模型：Franka Robotics GmbH 的 FR3 Duo（© 2026 Franka Robotics GmbH），来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
+    crxOtherCredit: (model) => `机械臂模型：FANUC 的 ${model}，来自它的 SimReady 资源包，采用 Apache-2.0 许可。本页面简化了它的网格，并打开了它的物理设置。FANUC 和 CRX 是 FANUC Corporation 的商标。`,
+    g2Credit: "机器人模型：AgiBot 的 G2（omnipicker），来自它的 SimReady 资源包，采用 Apache-2.0 许可。本页面简化了它的网格，并固定了它的底盘和夹爪连杆。",
   },
 };

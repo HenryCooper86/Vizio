@@ -1113,6 +1113,39 @@ test("3D: the bench's CAD look lists each part's size and source, picks a part, 
   if ((await bench.getAttribute("data-bench")) === "ready") await expect(view.locator("canvas")).toBeVisible();
 });
 
+// The robot dog example (rulings R172): twelve servos, and the 3D tab opens on DEEP Robotics' Lite3,
+// which the Pi's console moves; the other dogs load when picked.
+test("3D: the robot dog example opens on the Lite3, the Pi's console moves a leg, and the other dogs load", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Robot dog example" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(17);
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-robot", "deep-lite3", { timeout: 60_000 });
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect(view.getByRole("row")).toHaveCount(12);
+  await expect(view).toContainText("Lite3 by DEEP Robotics, from its SimReady package, licensed CC BY 4.0");
+  const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
+  const before = (await joints())[1];
+  const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
+  for (const line of ["import vizio", "vizio.bus_servo(2).move(2500)"]) {
+    await input.fill(line);
+    await input.press("Enter");
+  }
+  // ID 2 is the front left hip pitch: (2500 − 2048) × 2π / 4096 = 0.69 rad past its middle.
+  await expect.poll(async () => (await joints())[1] - before, { timeout: 20_000 }).toBeGreaterThan(0.5);
+  for (const id of ["deep-x30", "deep-m20"]) {
+    await view.locator("[data-sim3d-robot]").selectOption(id);
+    await expect(arm).toHaveAttribute("data-robot", id);
+    await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  }
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {

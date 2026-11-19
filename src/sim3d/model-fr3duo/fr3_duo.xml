@@ -1,0 +1,296 @@
+<!--
+  FR3 Duo by Franka Robotics GmbH, from its SimReady USD package
+  (https://huggingface.co/datasets/frankarobotics/simready-assets, revision 3d74c38),
+  licensed CC BY 4.0. Made by src/sim3d/tools/convert_simready.py; do not edit by hand.
+
+  Read from the USD stage: the 17 bodies, their frames at every joint's zero,
+  masses, centres of mass and inertias; the 14 revolute joints with their
+  axes and limits, in the robot schema's order (bus ID n drives the nth); each
+  joint's home angle (its drive's target) in the keyframe; each drive's torque
+  limit, armature and friction; every visual mesh and its material's colour.
+  Position gains: the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π).
+  
+  
+  Changed: the meshes are simplified to 151802 triangles in all (the package
+  has 748800), one file per link and colour. Its mounting point is raised 1.00 m, onto a stand the scene draws.
+  This project's own: gravity compensation on every body (a robot's own
+  controller holds it up), and the contact rule: the links do not collide with
+  one another or with the floor, only with what a scene puts in reach
+  (anything whose contype has bit 2).
+-->
+<mujoco model="fr3_duo">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option integrator="implicitfast"/>
+  <default>
+    <geom contype="0" conaffinity="2" group="2"/>
+    <joint limited="true"/>
+  </default>
+  <asset>
+    <mesh name="left_fr3v2_1_link7_1" file="left_fr3v2_1_link7_1.stl"/>
+    <mesh name="left_fr3v2_1_link7_2" file="left_fr3v2_1_link7_2.stl"/>
+    <mesh name="left_fr3v2_1_link7_3" file="left_fr3v2_1_link7_3.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link7_4" file="left_fr3v2_1_link7_4.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link7_5" file="left_fr3v2_1_link7_5.stl"/>
+    <mesh name="left_fr3v2_1_link6_1" file="left_fr3v2_1_link6_1.stl"/>
+    <mesh name="left_fr3v2_1_link6_2" file="left_fr3v2_1_link6_2.stl"/>
+    <mesh name="left_fr3v2_1_link6_3" file="left_fr3v2_1_link6_3.stl"/>
+    <mesh name="left_fr3v2_1_link6_4" file="left_fr3v2_1_link6_4.stl"/>
+    <mesh name="left_fr3v2_1_link6_5" file="left_fr3v2_1_link6_5.stl"/>
+    <mesh name="left_fr3v2_1_link6_6" file="left_fr3v2_1_link6_6.stl"/>
+    <mesh name="left_fr3v2_1_link6_7" file="left_fr3v2_1_link6_7.stl"/>
+    <mesh name="left_fr3v2_1_link6_8" file="left_fr3v2_1_link6_8.stl"/>
+    <mesh name="left_fr3v2_1_link6_9" file="left_fr3v2_1_link6_9.stl"/>
+    <mesh name="left_fr3v2_1_link5_1" file="left_fr3v2_1_link5_1.stl"/>
+    <mesh name="left_fr3v2_1_link5_2" file="left_fr3v2_1_link5_2.stl"/>
+    <mesh name="left_fr3v2_1_link5_3" file="left_fr3v2_1_link5_3.stl"/>
+    <mesh name="left_fr3v2_1_link5_4" file="left_fr3v2_1_link5_4.stl"/>
+    <mesh name="left_fr3v2_1_link5_5" file="left_fr3v2_1_link5_5.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link4_1" file="left_fr3v2_1_link4_1.stl"/>
+    <mesh name="left_fr3v2_1_link4_2" file="left_fr3v2_1_link4_2.stl"/>
+    <mesh name="left_fr3v2_1_link4_3" file="left_fr3v2_1_link4_3.stl"/>
+    <mesh name="left_fr3v2_1_link4_4" file="left_fr3v2_1_link4_4.stl"/>
+    <mesh name="left_fr3v2_1_link3_1" file="left_fr3v2_1_link3_1.stl"/>
+    <mesh name="left_fr3v2_1_link3_2" file="left_fr3v2_1_link3_2.stl"/>
+    <mesh name="left_fr3v2_1_link3_3" file="left_fr3v2_1_link3_3.stl"/>
+    <mesh name="left_fr3v2_1_link3_4" file="left_fr3v2_1_link3_4.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link2_1" file="left_fr3v2_1_link2_1.stl"/>
+    <mesh name="left_fr3v2_1_link2_2" file="left_fr3v2_1_link2_2.stl"/>
+    <mesh name="left_fr3v2_1_link2_3" file="left_fr3v2_1_link2_3.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link2_4" file="left_fr3v2_1_link2_4.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link1_1" file="left_fr3v2_1_link1_1.stl"/>
+    <mesh name="left_fr3v2_1_link1_2" file="left_fr3v2_1_link1_2.stl"/>
+    <mesh name="left_fr3v2_1_link1_3" file="left_fr3v2_1_link1_3.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link1_4" file="left_fr3v2_1_link1_4.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link0_1" file="left_fr3v2_1_link0_1.stl"/>
+    <mesh name="left_fr3v2_1_link0_2" file="left_fr3v2_1_link0_2.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link0_3" file="left_fr3v2_1_link0_3.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link0_4" file="left_fr3v2_1_link0_4.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link0_5" file="left_fr3v2_1_link0_5.stl" inertia="shell"/>
+    <mesh name="left_fr3v2_1_link0_6" file="left_fr3v2_1_link0_6.stl"/>
+    <mesh name="left_fr3v2_1_link0_7" file="left_fr3v2_1_link0_7.stl"/>
+    <mesh name="left_fr3v2_1_link0_8" file="left_fr3v2_1_link0_8.stl"/>
+    <mesh name="left_fr3v2_1_link0_9" file="left_fr3v2_1_link0_9.stl"/>
+    <mesh name="right_fr3v2_1_link7_1" file="right_fr3v2_1_link7_1.stl"/>
+    <mesh name="right_fr3v2_1_link7_2" file="right_fr3v2_1_link7_2.stl"/>
+    <mesh name="right_fr3v2_1_link7_3" file="right_fr3v2_1_link7_3.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link7_4" file="right_fr3v2_1_link7_4.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link7_5" file="right_fr3v2_1_link7_5.stl"/>
+    <mesh name="right_fr3v2_1_link6_1" file="right_fr3v2_1_link6_1.stl"/>
+    <mesh name="right_fr3v2_1_link6_2" file="right_fr3v2_1_link6_2.stl"/>
+    <mesh name="right_fr3v2_1_link6_3" file="right_fr3v2_1_link6_3.stl"/>
+    <mesh name="right_fr3v2_1_link6_4" file="right_fr3v2_1_link6_4.stl"/>
+    <mesh name="right_fr3v2_1_link6_5" file="right_fr3v2_1_link6_5.stl"/>
+    <mesh name="right_fr3v2_1_link6_6" file="right_fr3v2_1_link6_6.stl"/>
+    <mesh name="right_fr3v2_1_link6_7" file="right_fr3v2_1_link6_7.stl"/>
+    <mesh name="right_fr3v2_1_link6_8" file="right_fr3v2_1_link6_8.stl"/>
+    <mesh name="right_fr3v2_1_link6_9" file="right_fr3v2_1_link6_9.stl"/>
+    <mesh name="right_fr3v2_1_link5_1" file="right_fr3v2_1_link5_1.stl"/>
+    <mesh name="right_fr3v2_1_link5_2" file="right_fr3v2_1_link5_2.stl"/>
+    <mesh name="right_fr3v2_1_link5_3" file="right_fr3v2_1_link5_3.stl"/>
+    <mesh name="right_fr3v2_1_link5_4" file="right_fr3v2_1_link5_4.stl"/>
+    <mesh name="right_fr3v2_1_link5_5" file="right_fr3v2_1_link5_5.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link4_1" file="right_fr3v2_1_link4_1.stl"/>
+    <mesh name="right_fr3v2_1_link4_2" file="right_fr3v2_1_link4_2.stl"/>
+    <mesh name="right_fr3v2_1_link4_3" file="right_fr3v2_1_link4_3.stl"/>
+    <mesh name="right_fr3v2_1_link4_4" file="right_fr3v2_1_link4_4.stl"/>
+    <mesh name="right_fr3v2_1_link3_1" file="right_fr3v2_1_link3_1.stl"/>
+    <mesh name="right_fr3v2_1_link3_2" file="right_fr3v2_1_link3_2.stl"/>
+    <mesh name="right_fr3v2_1_link3_3" file="right_fr3v2_1_link3_3.stl"/>
+    <mesh name="right_fr3v2_1_link3_4" file="right_fr3v2_1_link3_4.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link2_1" file="right_fr3v2_1_link2_1.stl"/>
+    <mesh name="right_fr3v2_1_link2_2" file="right_fr3v2_1_link2_2.stl"/>
+    <mesh name="right_fr3v2_1_link2_3" file="right_fr3v2_1_link2_3.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link2_4" file="right_fr3v2_1_link2_4.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link1_1" file="right_fr3v2_1_link1_1.stl"/>
+    <mesh name="right_fr3v2_1_link1_2" file="right_fr3v2_1_link1_2.stl"/>
+    <mesh name="right_fr3v2_1_link1_3" file="right_fr3v2_1_link1_3.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link1_4" file="right_fr3v2_1_link1_4.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link0_1" file="right_fr3v2_1_link0_1.stl"/>
+    <mesh name="right_fr3v2_1_link0_2" file="right_fr3v2_1_link0_2.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link0_3" file="right_fr3v2_1_link0_3.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link0_4" file="right_fr3v2_1_link0_4.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link0_5" file="right_fr3v2_1_link0_5.stl" inertia="shell"/>
+    <mesh name="right_fr3v2_1_link0_6" file="right_fr3v2_1_link0_6.stl"/>
+    <mesh name="right_fr3v2_1_link0_7" file="right_fr3v2_1_link0_7.stl"/>
+    <mesh name="right_fr3v2_1_link0_8" file="right_fr3v2_1_link0_8.stl"/>
+    <mesh name="right_fr3v2_1_link0_9" file="right_fr3v2_1_link0_9.stl"/>
+    <mesh name="fr3_duo_mount_mounting_point_1" file="fr3_duo_mount_mounting_point_1.stl"/>
+    <mesh name="fr3_duo_mount_mounting_point_2" file="fr3_duo_mount_mounting_point_2.stl"/>
+  </asset>
+  <worldbody>
+    <body name="fr3_duo_mount_mounting_point" pos="0 0 1" quat="1 0 0 0" gravcomp="1">
+      <inertial pos="-0.011817 -5e-05 0.044431" quat="-0.305429 0.637673 0.637716 0.305622" mass="4.09385" diaginertia="0.0164193 0.0204768 0.0236957"/>
+      <geom type="mesh" mesh="fr3_duo_mount_mounting_point_1" rgba="0.16 0.16 0.16 1"/>
+      <geom type="mesh" mesh="fr3_duo_mount_mounting_point_2" rgba="1 1 1 1"/>
+      <body name="left_fr3v2_1_link0" pos="0.037 0.05018 0.05" quat="0.865807 -0.436878 0.0222879 -0.242939" gravcomp="1">
+        <inertial pos="-0.0172 0.0004 0.0745" quat="0.290774 0.290774 0.644555 0.644555" mass="2.3966" diaginertia="0.00673444 0.0107656 0.0115"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_1" rgba="0.74 0.83 0.86 1"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_2" rgba="0.9 0.98 0.85 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_3" rgba="1 0.89 0.89 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_4" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_5" rgba="0.36 0.36 0.36 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_6" rgba="0.38 0.38 0.38 1"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_7" rgba="1 1 1 1"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_8" rgba="0 0 0 1"/>
+        <geom type="mesh" mesh="left_fr3v2_1_link0_9" rgba="1 0.01 0 1"/>
+        <body name="left_fr3v2_1_link1" pos="0 0 0.333" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.00458 0.027016 -0.0618" quat="0.706917 -0.141196 0.692887 0.0154828" mass="2.4377" diaginertia="0.00463865 0.0222611 0.0233003"/>
+          <joint name="left_fr3v2_1_joint1" pos="0 0 0" axis="0 0 1" range="-2.90074 2.90074" armature="0.195" frictionloss="0.2"/>
+          <geom type="mesh" mesh="left_fr3v2_1_link1_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="left_fr3v2_1_link1_2" rgba="0.92 0.98 0.92 1"/>
+          <geom type="mesh" mesh="left_fr3v2_1_link1_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="left_fr3v2_1_link1_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+          <body name="left_fr3v2_1_link2" pos="0 0 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+            <inertial pos="-0.01063 -0.184739 -0.010479" quat="-0.478453 0.473248 0.432766 0.599861" mass="2.2375" diaginertia="0.0052593 0.0173406 0.0192001"/>
+            <joint name="left_fr3v2_1_joint2" pos="0 0 0" axis="0 0 1" range="-1.83609 1.83609" armature="0.195" frictionloss="0.2"/>
+            <geom type="mesh" mesh="left_fr3v2_1_link2_1" rgba="1 1 1 1"/>
+            <geom type="mesh" mesh="left_fr3v2_1_link2_2" rgba="0.93 0.98 0.93 1"/>
+            <geom type="mesh" mesh="left_fr3v2_1_link2_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+            <geom type="mesh" mesh="left_fr3v2_1_link2_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+            <body name="left_fr3v2_1_link3" pos="0 -0.316 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+              <inertial pos="0.091995 0.023003 0.047348" quat="0.261951 0.432416 0.301633 0.808341" mass="2.19638" diaginertia="0.00447362 0.0104212 0.0146052"/>
+              <joint name="left_fr3v2_1_joint3" pos="0 0 0" axis="0 0 1" range="-2.90074 2.90074" armature="0.195" frictionloss="0.2"/>
+              <geom type="mesh" mesh="left_fr3v2_1_link3_1" rgba="1 1 1 1"/>
+              <geom type="mesh" mesh="left_fr3v2_1_link3_2" rgba="0.93 0.98 0.93 1"/>
+              <geom type="mesh" mesh="left_fr3v2_1_link3_3" rgba="0.4 0.42 0.42 1"/>
+              <geom type="mesh" mesh="left_fr3v2_1_link3_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+              <body name="left_fr3v2_1_link4" pos="0.0825 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                <inertial pos="-0.084334 0.096836 0.006248" quat="0.781103 -0.465018 -0.244228 -0.337621" mass="2.18642" diaginertia="0.00442618 0.00973606 0.0126388"/>
+                <joint name="left_fr3v2_1_joint4" pos="0 0 0" axis="0 0 1" range="-3.07702 -0.116937" armature="0.195" frictionloss="0.2"/>
+                <geom type="mesh" mesh="left_fr3v2_1_link4_1" rgba="1 1 1 1"/>
+                <geom type="mesh" mesh="left_fr3v2_1_link4_2" rgba="0.93 0.98 0.93 1"/>
+                <geom type="mesh" mesh="left_fr3v2_1_link4_3" rgba="0.4 0.42 0.42 1"/>
+                <geom type="mesh" mesh="left_fr3v2_1_link4_4" rgba="0.94 1 1 1"/>
+                <body name="left_fr3v2_1_link5" pos="-0.0825 0.384 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+                  <inertial pos="3.9e-05 0.011821 -0.054936" quat="0.709866 0.0176961 0.695504 -0.109776" mass="2.19078" diaginertia="0.0038801 0.0305191 0.0318998"/>
+                  <joint name="left_fr3v2_1_joint5" pos="0 0 0" axis="0 0 1" range="-2.8763 2.8763" armature="0.195" frictionloss="0.2"/>
+                  <geom type="mesh" mesh="left_fr3v2_1_link5_1" rgba="0 0 0 1"/>
+                  <geom type="mesh" mesh="left_fr3v2_1_link5_2" rgba="1 1 1 1"/>
+                  <geom type="mesh" mesh="left_fr3v2_1_link5_3" rgba="0.93 0.98 0.93 1"/>
+                  <geom type="mesh" mesh="left_fr3v2_1_link5_4" rgba="0.4 0.42 0.42 1"/>
+                  <geom type="mesh" mesh="left_fr3v2_1_link5_5" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+                  <body name="left_fr3v2_1_link6" pos="0 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                    <inertial pos="0.069627 -0.016716 -0.037235" quat="0.968773 -0.00759072 0.155974 -0.192594" mass="1.58358" diaginertia="0.0024043 0.0041461 0.0047496"/>
+                    <joint name="left_fr3v2_1_joint6" pos="0 0 0" axis="0 0 1" range="0.439823 4.62163" armature="0.195" frictionloss="0.2"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_1" rgba="0 0 0 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_2" rgba="0 0.14 0.52 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_3" rgba="1 1 1 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_4" rgba="0.74 0.83 0.86 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_5" rgba="0.45 0 0.01 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_6" rgba="0.02 0.27 0 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_7" rgba="0.93 0.98 0.93 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_8" rgba="0.4 0.42 0.42 1"/>
+                    <geom type="mesh" mesh="left_fr3v2_1_link6_9" rgba="0.94 1 1 1"/>
+                    <body name="left_fr3v2_1_link7" pos="0.088 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                      <inertial pos="-0.014555 0.00923 0.065858" quat="0.500659 0.53092 0.495745 0.470852" mass="0.698686" diaginertia="0.000699938 0.000899844 0.00110022"/>
+                      <joint name="left_fr3v2_1_joint7" pos="0 0 0" axis="0 0 1" range="-3.05083 3.05083" armature="0.195" frictionloss="0.2"/>
+                      <geom type="mesh" mesh="left_fr3v2_1_link7_1" rgba="1 1 1 1"/>
+                      <geom type="mesh" mesh="left_fr3v2_1_link7_2" rgba="0.93 0.98 0.93 1"/>
+                      <geom type="mesh" mesh="left_fr3v2_1_link7_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+                      <geom type="mesh" mesh="left_fr3v2_1_link7_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+                      <geom type="mesh" mesh="left_fr3v2_1_link7_5" rgba="0 0 0 1"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="right_fr3v2_1_link0" pos="0.037 -0.05018 0.05" quat="0.865807 0.436878 0.0222879 0.242939" gravcomp="1">
+        <inertial pos="-0.0172 0.0004 0.0745" quat="0.290774 0.290774 0.644555 0.644555" mass="2.3966" diaginertia="0.00673444 0.0107656 0.0115"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_1" rgba="0.74 0.83 0.86 1"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_2" rgba="0.9 0.98 0.85 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_3" rgba="1 0.89 0.89 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_4" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_5" rgba="0.36 0.36 0.36 1" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_6" rgba="0.38 0.38 0.38 1"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_7" rgba="1 1 1 1"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_8" rgba="0 0 0 1"/>
+        <geom type="mesh" mesh="right_fr3v2_1_link0_9" rgba="1 0.01 0 1"/>
+        <body name="right_fr3v2_1_link1" pos="0 0 0.333" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.00458 0.027016 -0.0618" quat="0.706917 -0.141196 0.692887 0.0154828" mass="2.4377" diaginertia="0.00463865 0.0222611 0.0233003"/>
+          <joint name="right_fr3v2_1_joint1" pos="0 0 0" axis="0 0 1" range="-2.90074 2.90074" armature="0.195" frictionloss="0.2"/>
+          <geom type="mesh" mesh="right_fr3v2_1_link1_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="right_fr3v2_1_link1_2" rgba="0.92 0.98 0.92 1"/>
+          <geom type="mesh" mesh="right_fr3v2_1_link1_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="right_fr3v2_1_link1_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+          <body name="right_fr3v2_1_link2" pos="0 0 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+            <inertial pos="-0.01063 -0.184739 -0.010479" quat="-0.478453 0.473248 0.432766 0.599861" mass="2.2375" diaginertia="0.0052593 0.0173406 0.0192001"/>
+            <joint name="right_fr3v2_1_joint2" pos="0 0 0" axis="0 0 1" range="-1.83609 1.83609" armature="0.195" frictionloss="0.2"/>
+            <geom type="mesh" mesh="right_fr3v2_1_link2_1" rgba="1 1 1 1"/>
+            <geom type="mesh" mesh="right_fr3v2_1_link2_2" rgba="0.93 0.98 0.93 1"/>
+            <geom type="mesh" mesh="right_fr3v2_1_link2_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+            <geom type="mesh" mesh="right_fr3v2_1_link2_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+            <body name="right_fr3v2_1_link3" pos="0 -0.316 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+              <inertial pos="0.091995 0.023003 0.047348" quat="0.261951 0.432416 0.301633 0.808341" mass="2.19638" diaginertia="0.00447362 0.0104212 0.0146052"/>
+              <joint name="right_fr3v2_1_joint3" pos="0 0 0" axis="0 0 1" range="-2.90074 2.90074" armature="0.195" frictionloss="0.2"/>
+              <geom type="mesh" mesh="right_fr3v2_1_link3_1" rgba="1 1 1 1"/>
+              <geom type="mesh" mesh="right_fr3v2_1_link3_2" rgba="0.93 0.98 0.93 1"/>
+              <geom type="mesh" mesh="right_fr3v2_1_link3_3" rgba="0.4 0.42 0.42 1"/>
+              <geom type="mesh" mesh="right_fr3v2_1_link3_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+              <body name="right_fr3v2_1_link4" pos="0.0825 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                <inertial pos="-0.084334 0.096836 0.006248" quat="0.781103 -0.465018 -0.244228 -0.337621" mass="2.18642" diaginertia="0.00442618 0.00973606 0.0126388"/>
+                <joint name="right_fr3v2_1_joint4" pos="0 0 0" axis="0 0 1" range="-3.07702 -0.116937" armature="0.195" frictionloss="0.2"/>
+                <geom type="mesh" mesh="right_fr3v2_1_link4_1" rgba="1 1 1 1"/>
+                <geom type="mesh" mesh="right_fr3v2_1_link4_2" rgba="0.93 0.98 0.93 1"/>
+                <geom type="mesh" mesh="right_fr3v2_1_link4_3" rgba="0.4 0.42 0.42 1"/>
+                <geom type="mesh" mesh="right_fr3v2_1_link4_4" rgba="0.94 1 1 1"/>
+                <body name="right_fr3v2_1_link5" pos="-0.0825 0.384 0" quat="0.707107 -0.707107 0 0" gravcomp="1">
+                  <inertial pos="3.9e-05 0.011821 -0.054936" quat="0.709866 0.0176961 0.695504 -0.109776" mass="2.19078" diaginertia="0.0038801 0.0305191 0.0318998"/>
+                  <joint name="right_fr3v2_1_joint5" pos="0 0 0" axis="0 0 1" range="-2.8763 2.8763" armature="0.195" frictionloss="0.2"/>
+                  <geom type="mesh" mesh="right_fr3v2_1_link5_1" rgba="0 0 0 1"/>
+                  <geom type="mesh" mesh="right_fr3v2_1_link5_2" rgba="1 1 1 1"/>
+                  <geom type="mesh" mesh="right_fr3v2_1_link5_3" rgba="0.93 0.98 0.93 1"/>
+                  <geom type="mesh" mesh="right_fr3v2_1_link5_4" rgba="0.4 0.42 0.42 1"/>
+                  <geom type="mesh" mesh="right_fr3v2_1_link5_5" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+                  <body name="right_fr3v2_1_link6" pos="0 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                    <inertial pos="0.069627 -0.016716 -0.037235" quat="0.968773 -0.00759072 0.155974 -0.192594" mass="1.58358" diaginertia="0.0024043 0.0041461 0.0047496"/>
+                    <joint name="right_fr3v2_1_joint6" pos="0 0 0" axis="0 0 1" range="0.439823 4.62163" armature="0.195" frictionloss="0.2"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_1" rgba="0 0 0 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_2" rgba="0 0.14 0.52 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_3" rgba="1 1 1 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_4" rgba="0.74 0.83 0.86 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_5" rgba="0.45 0 0.01 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_6" rgba="0.02 0.27 0 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_7" rgba="0.93 0.98 0.93 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_8" rgba="0.4 0.42 0.42 1"/>
+                    <geom type="mesh" mesh="right_fr3v2_1_link6_9" rgba="0.94 1 1 1"/>
+                    <body name="right_fr3v2_1_link7" pos="0.088 0 0" quat="0.707107 0.707107 0 0" gravcomp="1">
+                      <inertial pos="-0.014555 0.00923 0.065858" quat="0.500659 0.53092 0.495745 0.470852" mass="0.698686" diaginertia="0.000699938 0.000899844 0.00110022"/>
+                      <joint name="right_fr3v2_1_joint7" pos="0 0 0" axis="0 0 1" range="-3.05083 3.05083" armature="0.195" frictionloss="0.2"/>
+                      <geom type="mesh" mesh="right_fr3v2_1_link7_1" rgba="1 1 1 1"/>
+                      <geom type="mesh" mesh="right_fr3v2_1_link7_2" rgba="0.93 0.98 0.93 1"/>
+                      <geom type="mesh" mesh="right_fr3v2_1_link7_3" rgba="0.4 0.42 0.42 1" contype="0" conaffinity="0"/>
+                      <geom type="mesh" mesh="right_fr3v2_1_link7_4" rgba="0.94 1 1 1" contype="0" conaffinity="0"/>
+                      <geom type="mesh" mesh="right_fr3v2_1_link7_5" rgba="0 0 0 1"/>
+                    </body>
+                  </body>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="left_fr3v2_1_joint1" joint="left_fr3v2_1_joint1" kp="4500" kv="450" forcerange="-87 87" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint2" joint="left_fr3v2_1_joint2" kp="4500" kv="450" forcerange="-87 87" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint3" joint="left_fr3v2_1_joint3" kp="3500" kv="350" forcerange="-87 87" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint4" joint="left_fr3v2_1_joint4" kp="3500" kv="350" forcerange="-87 87" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint5" joint="left_fr3v2_1_joint5" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint6" joint="left_fr3v2_1_joint6" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+    <position name="left_fr3v2_1_joint7" joint="left_fr3v2_1_joint7" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint1" joint="right_fr3v2_1_joint1" kp="4500" kv="450" forcerange="-87 87" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint2" joint="right_fr3v2_1_joint2" kp="4500" kv="450" forcerange="-87 87" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint3" joint="right_fr3v2_1_joint3" kp="3500" kv="350" forcerange="-87 87" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint4" joint="right_fr3v2_1_joint4" kp="3500" kv="350" forcerange="-87 87" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint5" joint="right_fr3v2_1_joint5" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint6" joint="right_fr3v2_1_joint6" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+    <position name="right_fr3v2_1_joint7" joint="right_fr3v2_1_joint7" kp="2000" kv="200" forcerange="-12 12" inheritrange="1"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 -0.785398 0 -2.35619 0 1.5708 0.785398 0 -0.785398 0 -2.35619 0 1.5708 0.785398" ctrl="0 -0.785398 0 -2.35619 0 1.5708 0.785398 0 -0.785398 0 -2.35619 0 1.5708 0.785398"/>
+  </keyframe>
+</mujoco>

@@ -36,10 +36,19 @@ const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
   "fanuc-crx10ia": (m) => m.crxCredit,
   "comau-s18": (m) => m.s18Credit,
   "asimov-1": (m) => m.asimovCredit,
+  "deep-lite3": (m) => m.deepCredit("Lite3"),
+  "deep-x30": (m) => m.deepCredit("X30"),
+  "deep-m20": (m) => m.deepCredit("M20"),
+  "franka-fr3-duo": (m) => m.duoCredit,
+  "fanuc-crx5ia": (m) => m.crxOtherCredit("CRX-5iA"),
+  "fanuc-crx20ial": (m) => m.crxOtherCredit("CRX-20iA/L"),
+  "agibot-g2": (m) => m.g2Credit,
 };
 
 /** The arms from their makers' SimReady packages (R168): each gets the same note, with its name and joint count. */
-const SIMREADY_ARMS: RobotId[] = ["franka-fr3", "fanuc-crx10ia", "comau-s18"];
+const SIMREADY_ARMS: RobotId[] = ["franka-fr3", "fanuc-crx10ia", "comau-s18", "franka-fr3-duo", "fanuc-crx5ia", "fanuc-crx20ial"];
+/** DEEP Robotics' quadrupeds (R172). */
+const DOGS: RobotId[] = ["deep-lite3", "deep-x30", "deep-m20"];
 
 const ArmView = lazy(() => import("./ArmView"));
 const BenchView = lazy(() => import("../bench/BenchView"));
@@ -197,6 +206,12 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
               </p>
             )}
             {robot === "asimov-1" && <p className="sim3d-note" data-robot-note="">{m.asimovNote}</p>}
+            {DOGS.includes(robot) && (
+              <p className="sim3d-note" data-robot-note="">
+                {m.dogNote(m.robots[robot], ROBOTS[robot].joints.length, robot === "deep-m20")}
+              </p>
+            )}
+            {robot === "agibot-g2" && <p className="sim3d-note" data-robot-note="">{m.g2Note}</p>}
             {comau && <p className="sim3d-note" data-comau-crate="">{m.comauCrate}</p>}
             {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}

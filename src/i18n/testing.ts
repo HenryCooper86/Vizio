@@ -83,6 +83,9 @@ export const PART_TEXT_NAMES = [
   // The SimReady robots (R168): product and company names, as their makers write them.
   "Franka FR3", "FR3 v2.1", "Franka Robotics GmbH", "Franka", "FR3", "FANUC CRX-10iA", "CRX-10iA", "FANUC Corporation", "FANUC", "CRX",
   "Comau S18 1.7", "S18 1.7", "Menlo Asimov 1", "Menlo Research", "Asimov 1", "Menlo",
+  // R172: DEEP Robotics' quadrupeds, the FR3 Duo, more CRX sizes and AgiBot's G2.
+  "DEEP Robotics Lite3", "DEEP Robotics X30", "DEEP Robotics M20", "DEEP Robotics", "DeepRoboticsLab", "Lite3", "X30", "M20", "BSD 3-Clause",
+  "Franka FR3 Duo", "FR3 Duo", "FANUC CRX-5iA", "FANUC CRX-20iA/L", "CRX-5iA", "CRX-20iA/L", "AgiBot G2", "AgiBot", "omnipicker", "G2",
   // The makers' board artwork (R170): each work's name, its maker and its licence, as published.
   "Arduino UNO R3", "Arduino Nano", "Arduino", "Adafruit 16-Channel PWM/Servo Driver PCB", "Adafruit BME280 Breakout PCB", "Adafruit Industries",
   "Logic Level Converter", "SparkFun Motor Driver TB6612FNG", "SparkFun Electronics", "CC BY-SA 4.0", "CC BY-SA 3.0",

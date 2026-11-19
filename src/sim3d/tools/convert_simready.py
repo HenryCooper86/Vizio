@@ -62,6 +62,47 @@ ROBOTS = {
         title="CRX-10iA by FANUC", usd="crx10ia/simready_usd/crx10ia.usd", variants={"PhysX": "Enabled"},
         dir="model-crx10ia", name="crx10ia", epsilon=1e-6, gains="drive", held=False,
     ),
+    # DEEP Robotics' quadrupeds (R172), all from one dataset. A CC BY 4.0 submission; each package keeps its
+    # source's BSD 3-Clause notice (SOURCE_LICENSE.txt, Copyright (c) 2024, DeepRoboticsLab), which ships beside the model.
+    "deep-lite3": dict(
+        repo="deeproboticslab/simready-assets", revision="f2eb1409e132797a927726a9ab614eff9b9a9830", licence="CC BY 4.0",
+        title="Lite3 by DEEP Robotics", usd="Lite3/simready_usd/Lite3.usd", variants={"Physics": "PhysX"},
+        dir="model-lite3", name="lite3", epsilon=6e-5, drop=0.008, gains="drive", held=True,
+    ),
+    "deep-x30": dict(
+        repo="deeproboticslab/simready-assets", revision="f2eb1409e132797a927726a9ab614eff9b9a9830", licence="CC BY 4.0",
+        title="X30 by DEEP Robotics", usd="X30/simready_usd/X30.usd", variants={"Physics": "physx"},
+        dir="model-x30", name="x30", epsilon=6e-5, drop=0.012, gains="drive", held=True,
+    ),
+    "deep-m20": dict(
+        repo="deeproboticslab/simready-assets", revision="f2eb1409e132797a927726a9ab614eff9b9a9830", licence="CC BY 4.0",
+        title="M20 by DEEP Robotics", usd="M20/simready_usd/M20.usd", variants={"Physics": "physx"},
+        dir="model-m20", name="m20", epsilon=1e-6, gains="drive", held=True,
+    ),
+    # More arms (R172).
+    "franka-fr3-duo": dict(
+        repo="frankarobotics/simready-assets", revision="3d74c388b5d3dd5581ed4f4ff6f77fd8a4558bcf", licence="CC BY 4.0",
+        title="FR3 Duo by Franka Robotics GmbH", usd="fr3_duo/simready_usd/fr3_duo.usda", variants={"ControlMode": "position", "PhysX": "Enabled"},
+        dir="model-fr3duo", name="fr3_duo", epsilon=4e-6, gains="drive", held=False, raised=1.0,
+    ),
+    "fanuc-crx5ia": dict(
+        repo="FANUC-CORPORATION/SimReady-Assets", revision="cedea1f1a598d1da8745635ee9d5ac291b89df64", licence="Apache-2.0",
+        title="CRX-5iA by FANUC", usd="crx5ia/simready_usd/crx5ia.usd", variants={"PhysX": "Enabled"},
+        dir="model-crx5ia", name="crx5ia", epsilon=1e-6, gains="drive", held=False,
+    ),
+    "fanuc-crx20ial": dict(
+        repo="FANUC-CORPORATION/SimReady-Assets", revision="cedea1f1a598d1da8745635ee9d5ac291b89df64", licence="Apache-2.0",
+        title="CRX-20iA/L by FANUC", usd="crx20ia_l/simready_usd/crx20ia_l.usd", variants={"PhysX": "Enabled"},
+        dir="model-crx20ial", name="crx20ia_l", epsilon=1e-6, gains="drive", held=False,
+    ),
+    # AgiBot's G2 with the omnipicker gripper: a two-armed upper body on a wheeled base. Its body, head, arm and
+    # gripper drives are joints here (24); the base's steering and wheel joints and the grippers' passive
+    # linkage joints (no position drive of their own) are welded at their zero (`weld`, `weld_passive`).
+    "agibot-g2": dict(
+        repo="agibot-assets/simready-assets", revision="b0628c2800bb1d64559489d6b2b8643b0d502fcc", licence="Apache-2.0",
+        title="G2 (omnipicker) by AgiBot", usd="g2_omnipicker/simready_usd/g2_omnipicker.usda", variants={"Physics": "physx"},
+        dir="model-g2", name="g2_omnipicker", epsilon=2e-6, gains="drive", held=False, weld="chassis", weld_passive=True, balance=True,
+    ),
     "comau-s18": dict(
         repo="Comau/S18-17", revision="248209fbe5d1bb891026f5afa55241fb472ac3e1", licence="CC BY 4.0",
         title="S18 1.7 by Comau", usd="S18-17/simready_usd/S18-17.usda", variants={"Physics": "physics"},
@@ -116,13 +157,33 @@ paths = {b.GetPath() for b in bodies}
 pose = {b.GetPath(): rigid(world(b)) for b in bodies}
 
 # ---- joints: the revolute ones, with what their drives author
+WELDED = []  # the names of revolute joints fixed at their zero
 joints = {}  # child body path -> joint
+fixed = {}  # child body path -> (parent, the child's frame in the parent's): a body welded to another (a quadruped's foot)
 for p in ALL(root):
+    if p.IsA(UsdPhysics.FixedJoint):
+        j = UsdPhysics.Joint(p)
+        t0s, t1s = j.GetBody0Rel().GetTargets(), j.GetBody1Rel().GetTargets()
+        # A fixed joint with one body pins the base to the world: the base is held anyway.
+        if len(t0s) == 1 and len(t1s) == 1 and t0s[0] in paths and t1s[0] in paths:
+            f0 = frame(j.GetLocalPos0Attr().Get(), j.GetLocalRot0Attr().Get())
+            f1 = frame(j.GetLocalPos1Attr().Get(), j.GetLocalRot1Attr().Get())
+            fixed[t1s[0]] = (t0s[0], np.linalg.inv(f1) @ f0)
+        continue
     if not p.IsA(UsdPhysics.RevoluteJoint):
         continue
     j, r = UsdPhysics.Joint(p), UsdPhysics.RevoluteJoint(p)
     parent, child = j.GetBody0Rel().GetTargets()[0], j.GetBody1Rel().GetTargets()[0]
     assert parent in paths and child in paths, p.GetPath()
+    # A joint this robot's entry welds (a mobile base's wheels), or one with no position drive of its
+    # own where the entry says so (a gripper's passive linkage): fixed at its zero.
+    passive = not (p.GetAttribute("drive:angular:physics:stiffness").Get() or 0) > 0
+    if (R.get("weld") and R["weld"] in p.GetName()) or (R.get("weld_passive") and passive):
+        f0 = frame(j.GetLocalPos0Attr().Get(), j.GetLocalRot0Attr().Get())
+        f1 = frame(j.GetLocalPos1Attr().Get(), j.GetLocalRot1Attr().Get())
+        fixed[child] = (parent, np.linalg.inv(f1) @ f0)
+        WELDED.append(p.GetName())
+        continue
     unit = {"X": (1, 0, 0), "Y": (0, 1, 0), "Z": (0, 0, 1)}[r.GetAxisAttr().Get()]
     t0 = frame(j.GetLocalPos0Attr().Get(), j.GetLocalRot0Attr().Get())  # the joint frame in the parent's
     t1 = frame(j.GetLocalPos1Attr().Get(), j.GetLocalRot1Attr().Get())  # and in the child's
@@ -136,8 +197,11 @@ for p in ALL(root):
         pos=np.array(j.GetLocalPos1Attr().Get()),
         pos0=np.array(j.GetLocalPos0Attr().Get()),
         axis=np.array(unit, dtype=float) @ t1[:3, :3],
-        lower=math.radians(r.GetLowerLimitAttr().Get()),
-        upper=math.radians(r.GetUpperLimitAttr().Get()),
+        # A wheel's joint has no limits (±inf): it turns freely, and its target is kept within one turn.
+        free=not math.isfinite(r.GetLowerLimitAttr().Get()) or not math.isfinite(r.GetUpperLimitAttr().Get()),
+        lower=math.radians(r.GetLowerLimitAttr().Get()) if math.isfinite(r.GetLowerLimitAttr().Get()) else -math.pi,
+        upper=math.radians(r.GetUpperLimitAttr().Get()) if math.isfinite(r.GetUpperLimitAttr().Get()) else math.pi,
+        child=child,
         home=math.radians(get("drive:angular:physics:targetPosition") or 0.0),
         stiffness=get("drive:angular:physics:stiffness") or 0.0,
         damping=get("drive:angular:physics:damping") or 0.0,
@@ -182,13 +246,20 @@ for child, j in joints.items():
 # ---- gains
 
 def gains(j):
-    if R["gains"] == "drive":
-        assert j["stiffness"] > 0, (j["name"], "no authored stiffness")
+    if R["gains"] == "drive" and j["stiffness"] > 0:
         return j["stiffness"] * PER_RAD, j["damping"] * PER_RAD
+    # No authored position gain (a torque-only drive, or a wheel's velocity drive): this project's own,
+    # critically damped at FOLLOW_HZ on the joint's authored equivalent inertia, or, where the package
+    # gives none, on the turned body's largest authored moment of inertia.
     inertia = j["inertia"]
-    assert inertia and inertia > 0, (j["name"], "no authored equivalent inertia")
+    if not inertia or inertia <= 0:
+        inertia = max(UsdPhysics.MassAPI(stage.GetPrimAtPath(j["child"])).GetDiagonalInertiaAttr().Get())
+    assert inertia and inertia > 0, (j["name"], "no authored inertia")
     w = 2 * math.pi * FOLLOW_HZ
     return inertia * w * w, 2 * inertia * w
+
+
+OWN_GAINS = [j["name"] for j in joints.values() if not (R["gains"] == "drive" and j["stiffness"] > 0)]
 
 
 # ---- meshes: each link's visual meshes in the link's frame, grouped by colour
@@ -212,7 +283,10 @@ def colour_of(prim):
             v = inp.Get()
         if v is not None:
             return tuple(float(x) for x in v)
-    return None
+    # No preview shader in reach: the material's own interface colour (the X30's materials give only that).
+    own = UsdShade.Material(mat.GetPrim()).GetInput("diffuseColor")
+    v = own.Get() if own else None
+    return tuple(float(x) for x in v) if v is not None else None
 
 
 def triangles(mesh):
@@ -296,11 +370,36 @@ def weld(vertices, faces, tol=1e-6):
     return vertices[first], f
 
 
+def drop_small(vertices, faces, least):
+    """Leave out loose pieces (connected components) smaller than `least` metres across: screws and
+    clips a 1,000,000-triangle CAD model is full of, which no error bound can thin."""
+    label = np.arange(len(vertices))
+    while True:
+        low = label[faces].min(axis=1)
+        new = label.copy()
+        for k in range(3):
+            np.minimum.at(new, faces[:, k], low)
+        new = new[new]  # jump to the label's own label
+        if np.array_equal(new, label):
+            break
+        label = new
+    used = np.unique(faces)
+    lo = np.full((len(vertices), 3), np.inf)
+    hi = np.full((len(vertices), 3), -np.inf)
+    np.minimum.at(lo, label[used], vertices[used])
+    np.maximum.at(hi, label[used], vertices[used])
+    size = np.linalg.norm(hi - lo, axis=1)
+    keep = size[label[faces[:, 0]]] >= least
+    return faces[keep] if keep.any() else faces
+
+
 def simplify(vertices, faces, epsilon):
     """Error-bounded edge collapse, the vertices welded first: a vertex goes only while the surface moves
     less than about sqrt(epsilon) metres, so a smooth shell keeps its shape and fine detail goes first.
     Neither a triangle target nor vertex clustering: both crushed a CAD link's thin shell into shards (R168)."""
     vertices, faces = weld(np.asarray(vertices, dtype=np.float64), np.asarray(faces))
+    if R.get("drop"):
+        faces = drop_small(vertices, faces, R["drop"])
     s = pyfqmr.Simplify()
     s.setMesh(vertices, faces)
     s.simplify_mesh_lossless(verbose=False, epsilon=epsilon, max_iterations=100)
@@ -340,7 +439,9 @@ for (body, col), pieces in parts.items():
 children = {}
 for child, j in joints.items():
     children.setdefault(j["parent"], []).append(child)
-bases = [b.GetPath() for b in bodies if b.GetPath() not in joints]
+for child, (parent, _) in fixed.items():
+    children.setdefault(parent, []).append(child)
+bases = [b.GetPath() for b in bodies if b.GetPath() not in joints and b.GetPath() not in fixed]
 assert len(bases) == 1, bases
 base = bases[0]
 
@@ -348,7 +449,11 @@ base = bases[0]
 def inertial(prim):
     api = UsdPhysics.MassAPI(prim)
     mass, com, diag, axes = api.GetMassAttr().Get(), api.GetCenterOfMassAttr().Get(), api.GetDiagonalInertiaAttr().Get(), api.GetPrincipalAxesAttr().Get()
-    assert mass and mass > 0 and com is not None and diag is not None and all(x > 0 for x in diag), (prim.GetPath(), mass, com, diag)
+    ok = com is not None and diag is not None and all(math.isfinite(x) for x in com) and all(x > 0 for x in diag)
+    if not ok and prim.GetPath() in fixed and mass and mass > 0:
+        # A welded body whose package gives a mass but no centre or inertia (the Lite3's 20 g feet): a point mass at its origin.
+        return f'<inertial pos="0 0 0" mass="{mass:.6g}" diaginertia="1e-8 1e-8 1e-8"/>'
+    assert mass and mass > 0 and ok, (prim.GetPath(), mass, com, diag)
     q = (axes.GetReal(), *axes.GetImaginary()) if axes is not None else (1, 0, 0, 0)
     return f'<inertial pos="{fmt(com)}" quat="{fmt(q)}" mass="{mass:.6g}" diaginertia="{fmt(diag)}"/>'
 
@@ -362,6 +467,10 @@ if R["held"]:
             zs.append((np.c_[v, np.ones(len(v))] @ pose[body])[:, 2].min())
     lift = 0.05 - min(zs)
 
+if R.get("raised"):
+    # A unit made to be mounted on something (the FR3 Duo's mounting point is its origin): raised on a drawn stand.
+    lift = R["raised"]
+
 lines = []
 
 
@@ -371,6 +480,8 @@ def emit(path, depth):
     j = joints.get(path)
     if j:
         rel = j["rel"]
+    elif path in fixed:
+        rel = fixed[path][1]
     else:
         rel = pose[path].copy()
         rel[3, 2] += lift
@@ -378,7 +489,8 @@ def emit(path, depth):
     lines.append(f"{pad}  {inertial(prim)}")
     if j:
         extra = (f' armature="{j["armature"]:.6g}"' if j["armature"] else "") + (f' frictionloss="{j["friction"]:.6g}"' if j["friction"] else "")
-        lines.append(f'{pad}  <joint name="{j["name"]}" pos="{fmt(j["pos"])}" axis="{fmt(j["axis"])}" range="{j["lower"]:.6g} {j["upper"]:.6g}"{extra}/>')
+        limits = 'limited="false"' if j["free"] else f'range="{j["lower"]:.6g} {j["upper"]:.6g}"'
+        lines.append(f'{pad}  <joint name="{j["name"]}" pos="{fmt(j["pos"])}" axis="{fmt(j["axis"])}" {limits}{extra}/>')
     for name, rgba, flat in files.get(path, []):
         drawn = ' contype="0" conaffinity="0"' if flat else ""
         lines.append(f'{pad}  <geom type="mesh" mesh="{name}" rgba="{rgba}"{drawn}/>')
@@ -396,10 +508,12 @@ for name in order:
     j = by_name[name]
     kp, kv = gains(j)
     force = f' forcerange="{-j["max_force"]:.6g} {j["max_force"]:.6g}"' if j["max_force"] else ""
-    acts.append(f'    <position name="{name}" joint="{name}" kp="{kp:.6g}" kv="{kv:.6g}"{force} inheritrange="1"/>')
+    span = f'ctrlrange="{j["lower"]:.6g} {j["upper"]:.6g}"' if j["free"] else 'inheritrange="1"'
+    acts.append(f'    <position name="{name}" joint="{name}" kp="{kp:.6g}" kv="{kv:.6g}"{force} {span}/>')
 homes = " ".join(f"{by_name[n]['home']:.6g}" for n in order)
 gain_note = (
     "the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π)"
+    + (f"; {', '.join(OWN_GAINS)} have no authored position gain (velocity drives), so theirs are this project's, critically damped at {FOLLOW_HZ:g} Hz on the turned body's authored inertia" if OWN_GAINS else "")
     if R["gains"] == "drive"
     else f"none: the package's drives are torque-only (stiffness and damping 0), so each joint's position gains are this project's: critically damped at {FOLLOW_HZ:g} Hz on the joint's authored equivalent inertia"
 )
@@ -414,15 +528,17 @@ xml = f"""<!--
   joint's home angle (its drive's target) in the keyframe; each drive's torque
   limit{', armature and friction' if any(j['armature'] or j['friction'] for j in joints.values()) else ''}; every visual mesh and its material's colour.
   Position gains: {gain_note}.
+  {('Welded at their zero (not joints here): ' + ', '.join(WELDED) + '.') if WELDED else ''}
+  {"One body's authored inertia breaks the triangle inequality (A + B >= C), which MuJoCo refuses: its compiler's balanceinertia corrects it." if R.get("balance") else ''}
   Changed: the meshes are simplified to {shipped} triangles in all (the package
-  has {total}), one file per link and colour.{' The robot is held on a stand: its base has no free joint and is lifted ' + f'{lift:.3f}' + ' m.' if R['held'] else ''}
+  has {total}), one file per link and colour.{' The robot is held on a stand: its base has no free joint and is lifted ' + f'{lift:.3f}' + ' m.' if R['held'] else ''}{' Its mounting point is raised ' + f'{lift:.2f}' + ' m, onto a stand the scene draws.' if R.get('raised') else ''}
   This project's own: gravity compensation on every body (a robot's own
   controller holds it up), and the contact rule: the links do not collide with
   one another or with the floor, only with what a scene puts in reach
   (anything whose contype has bit 2).
 -->
 <mujoco model="{R['name']}">
-  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <compiler angle="radian" meshdir="assets" autolimits="true"{' balanceinertia="true"' if R.get("balance") else ''}/>
   <option integrator="implicitfast"/>
   <default>
     <geom contype="0" conaffinity="2" group="2"/>

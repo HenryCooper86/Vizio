@@ -1,0 +1,208 @@
+<!--
+  M20 by DEEP Robotics, from its SimReady USD package
+  (https://huggingface.co/datasets/deeproboticslab/simready-assets, revision f2eb140),
+  licensed CC BY 4.0. Made by src/sim3d/tools/convert_simready.py; do not edit by hand.
+
+  Read from the USD stage: the 17 bodies, their frames at every joint's zero,
+  masses, centres of mass and inertias; the 16 revolute joints with their
+  axes and limits, in the robot schema's order (bus ID n drives the nth); each
+  joint's home angle (its drive's target) in the keyframe; each drive's torque
+  limit; every visual mesh and its material's colour.
+  Position gains: the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π); fl_wheel_joint, fr_wheel_joint, hl_wheel_joint, hr_wheel_joint have no authored position gain (velocity drives), so theirs are this project's, critically damped at 4 Hz on the turned body's authored inertia.
+  Changed: the meshes are simplified to 70104 triangles in all (the package
+  has 307153), one file per link and colour. The robot is held on a stand: its base has no free joint and is lifted 0.640 m.
+  This project's own: gravity compensation on every body (a robot's own
+  controller holds it up), and the contact rule: the links do not collide with
+  one another or with the floor, only with what a scene puts in reach
+  (anything whose contype has bit 2).
+-->
+<mujoco model="m20">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option integrator="implicitfast"/>
+  <default>
+    <geom contype="0" conaffinity="2" group="2"/>
+    <joint limited="true"/>
+  </default>
+  <asset>
+    <mesh name="base_link_1" file="base_link_1.stl"/>
+    <mesh name="base_link_2" file="base_link_2.stl"/>
+    <mesh name="base_link_3" file="base_link_3.stl"/>
+    <mesh name="base_link_4" file="base_link_4.stl"/>
+    <mesh name="base_link_5" file="base_link_5.stl"/>
+    <mesh name="base_link_6" file="base_link_6.stl"/>
+    <mesh name="fl_wheel_1" file="fl_wheel_1.stl"/>
+    <mesh name="fl_wheel_2" file="fl_wheel_2.stl"/>
+    <mesh name="fl_wheel_3" file="fl_wheel_3.stl"/>
+    <mesh name="fr_wheel_1" file="fr_wheel_1.stl"/>
+    <mesh name="fr_wheel_2" file="fr_wheel_2.stl"/>
+    <mesh name="fr_wheel_3" file="fr_wheel_3.stl"/>
+    <mesh name="hl_wheel_1" file="hl_wheel_1.stl"/>
+    <mesh name="hl_wheel_2" file="hl_wheel_2.stl"/>
+    <mesh name="hl_wheel_3" file="hl_wheel_3.stl"/>
+    <mesh name="hr_wheel_1" file="hr_wheel_1.stl"/>
+    <mesh name="hr_wheel_2" file="hr_wheel_2.stl"/>
+    <mesh name="hr_wheel_3" file="hr_wheel_3.stl"/>
+    <mesh name="fl_knee_1" file="fl_knee_1.stl"/>
+    <mesh name="fl_knee_2" file="fl_knee_2.stl"/>
+    <mesh name="fr_knee_1" file="fr_knee_1.stl"/>
+    <mesh name="fr_knee_2" file="fr_knee_2.stl"/>
+    <mesh name="hl_knee_1" file="hl_knee_1.stl"/>
+    <mesh name="hl_knee_2" file="hl_knee_2.stl"/>
+    <mesh name="hr_knee_1" file="hr_knee_1.stl"/>
+    <mesh name="hr_knee_2" file="hr_knee_2.stl"/>
+    <mesh name="fl_hipy_1" file="fl_hipy_1.stl"/>
+    <mesh name="fl_hipy_2" file="fl_hipy_2.stl"/>
+    <mesh name="fl_hipy_3" file="fl_hipy_3.stl"/>
+    <mesh name="fl_hipy_4" file="fl_hipy_4.stl"/>
+    <mesh name="fl_hipy_5" file="fl_hipy_5.stl" inertia="shell"/>
+    <mesh name="fr_hipy_1" file="fr_hipy_1.stl"/>
+    <mesh name="fr_hipy_2" file="fr_hipy_2.stl"/>
+    <mesh name="fr_hipy_3" file="fr_hipy_3.stl"/>
+    <mesh name="fr_hipy_4" file="fr_hipy_4.stl"/>
+    <mesh name="hl_hipy_1" file="hl_hipy_1.stl"/>
+    <mesh name="hl_hipy_2" file="hl_hipy_2.stl"/>
+    <mesh name="hl_hipy_3" file="hl_hipy_3.stl"/>
+    <mesh name="hr_hipy_1" file="hr_hipy_1.stl"/>
+    <mesh name="hr_hipy_2" file="hr_hipy_2.stl"/>
+    <mesh name="hr_hipy_3" file="hr_hipy_3.stl"/>
+    <mesh name="fl_hipx_1" file="fl_hipx_1.stl"/>
+    <mesh name="fr_hipx_1" file="fr_hipx_1.stl"/>
+    <mesh name="hl_hipx_1" file="hl_hipx_1.stl"/>
+    <mesh name="hr_hipx_1" file="hr_hipx_1.stl"/>
+  </asset>
+  <worldbody>
+    <body name="base_link" pos="0 0 0.639816" quat="1 0 0 0" gravcomp="1">
+      <inertial pos="0.00355106 0.00165076 -0.00346462" quat="0.999961 -0.00866191 0.000128553 -0.00156521" mass="15.882" diaginertia="0.0879146 0.533517 0.563501"/>
+      <geom type="mesh" mesh="base_link_1" rgba="0 0 0 1"/>
+      <geom type="mesh" mesh="base_link_2" rgba="0.08 0.11 0.15 1"/>
+      <geom type="mesh" mesh="base_link_3" rgba="0.05 0.07 0.09 1"/>
+      <geom type="mesh" mesh="base_link_4" rgba="0.7 0.69 0.75 1"/>
+      <geom type="mesh" mesh="base_link_5" rgba="1 0 0 1"/>
+      <geom type="mesh" mesh="base_link_6" rgba="1 1 1 1"/>
+      <body name="fl_hipx" pos="0.3141 0.0685 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="-0.0111893 0.00891693 0.000405666" quat="0.740507 0.666868 -0.0820393 -0.0143678" mass="0.259964" diaginertia="0.000179309 0.000286289 0.000374402"/>
+        <joint name="fl_hipx_joint" pos="0 0 0" axis="-1 0 0" range="-0.436 0.611"/>
+        <geom type="mesh" mesh="fl_hipx_1" rgba="0.05 0.07 0.09 1"/>
+        <body name="fl_hipy" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.00199375 0.098439 -0.130664" quat="-0.478041 0.521573 0.558069 0.433587" mass="2.618" diaginertia="0.00297328 0.0408067 0.0410181"/>
+          <joint name="fl_hipy_joint" pos="0 0 0" axis="0 -1 0" range="-2.286 2.583"/>
+          <geom type="mesh" mesh="fl_hipy_1" rgba="0.08 0.11 0.15 1"/>
+          <geom type="mesh" mesh="fl_hipy_2" rgba="0.7 0.69 0.75 1"/>
+          <geom type="mesh" mesh="fl_hipy_3" rgba="0.05 0.07 0.09 1"/>
+          <geom type="mesh" mesh="fl_hipy_4" rgba="0 0 0 1"/>
+          <geom type="mesh" mesh="fl_hipy_5" rgba="0.96 0.96 0.96 1" contype="0" conaffinity="0"/>
+          <body name="fl_knee" pos="0 0.0984 -0.25" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.00341917 0.00269124 -0.181266" quat="-0.508993 0.481535 0.580913 0.414234" mass="1.145" diaginertia="0.000948105 0.0117245 0.0121304"/>
+            <joint name="fl_knee_joint" pos="0 0 0" axis="0 -1 0" range="-2.809 2.792"/>
+            <geom type="mesh" mesh="fl_knee_1" rgba="0.05 0.07 0.09 1"/>
+            <geom type="mesh" mesh="fl_knee_2" rgba="0.08 0.11 0.15 1"/>
+            <body name="fl_wheel" pos="0 0.059676 -0.25" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0 0.000279002 5.70329e-07" quat="-0.707107 0.707107 0 0" mass="0.638" diaginertia="0.001535 0.001535 0.002853"/>
+              <joint name="fl_wheel_joint" pos="0 0 0" axis="0 -1 0" limited="false"/>
+              <geom type="mesh" mesh="fl_wheel_1" rgba="0.08 0.11 0.15 1"/>
+              <geom type="mesh" mesh="fl_wheel_2" rgba="0.7 0.69 0.75 1"/>
+              <geom type="mesh" mesh="fl_wheel_3" rgba="0 0 0 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="fr_hipx" pos="0.3141 -0.0685 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="-0.0110901 -0.00875035 0.000521421" quat="0.666868 0.740507 0.0143678 0.0820393" mass="0.259964" diaginertia="0.000179309 0.000286289 0.000374402"/>
+        <joint name="fr_hipx_joint" pos="0 0 0" axis="-1 0 0" range="-0.611 0.436"/>
+        <geom type="mesh" mesh="fr_hipx_1" rgba="0.05 0.07 0.09 1"/>
+        <body name="fr_hipy" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.00229992 -0.0989709 -0.130925" quat="0.545533 -0.45086 -0.462563 -0.533999" mass="2.618" diaginertia="0.00301281 0.040538 0.0407542"/>
+          <joint name="fr_hipy_joint" pos="0 0 0" axis="0 -1 0" range="-2.286 2.583"/>
+          <geom type="mesh" mesh="fr_hipy_1" rgba="0.08 0.11 0.15 1"/>
+          <geom type="mesh" mesh="fr_hipy_2" rgba="0.7 0.69 0.75 1"/>
+          <geom type="mesh" mesh="fr_hipy_3" rgba="0.05 0.07 0.09 1"/>
+          <geom type="mesh" mesh="fr_hipy_4" rgba="0 0 0 1"/>
+          <body name="fr_knee" pos="0 -0.0984 -0.25" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.00354945 -0.00247884 -0.180089" quat="-0.482642 0.508214 0.415752 0.579591" mass="1.145" diaginertia="0.000951718 0.0118448 0.0122564"/>
+            <joint name="fr_knee_joint" pos="0 0 0" axis="0 -1 0" range="-2.809 2.792"/>
+            <geom type="mesh" mesh="fr_knee_1" rgba="0.05 0.07 0.09 1"/>
+            <geom type="mesh" mesh="fr_knee_2" rgba="0.08 0.11 0.15 1"/>
+            <body name="fr_wheel" pos="0 -0.059676 -0.25" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="-6.47327e-07 -0.000279012 0" quat="-0.707107 0.707107 0 0" mass="0.638" diaginertia="0.001535 0.001535 0.002853"/>
+              <joint name="fr_wheel_joint" pos="0 0 0" axis="0 -1 0" limited="false"/>
+              <geom type="mesh" mesh="fr_wheel_1" rgba="0.08 0.11 0.15 1"/>
+              <geom type="mesh" mesh="fr_wheel_2" rgba="0 0 0 1"/>
+              <geom type="mesh" mesh="fr_wheel_3" rgba="0.7 0.69 0.75 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="hl_hipx" pos="-0.3141 0.0685 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="0.0110901 0.00875014 0.000524884" quat="0.740507 0.666868 0.0820393 0.0143678" mass="0.259964" diaginertia="0.000179309 0.000286289 0.000374402"/>
+        <joint name="hl_hipx_joint" pos="0 0 0" axis="-1 0 0" range="-0.436 0.611"/>
+        <geom type="mesh" mesh="hl_hipx_1" rgba="0.05 0.07 0.09 1"/>
+        <body name="hl_hipy" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="0.00204343 0.0990227 -0.130697" quat="-0.419246 0.569228 0.508141 0.49194" mass="2.618" diaginertia="0.00299727 0.0406211 0.0408376"/>
+          <joint name="hl_hipy_joint" pos="0 0 0" axis="0 -1 0" range="-2.583 2.286"/>
+          <geom type="mesh" mesh="hl_hipy_1" rgba="0.08 0.11 0.15 1"/>
+          <geom type="mesh" mesh="hl_hipy_2" rgba="0.05 0.07 0.09 1"/>
+          <geom type="mesh" mesh="hl_hipy_3" rgba="0 0 0 1"/>
+          <body name="hl_knee" pos="0 0.0984 -0.25" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="-0.00354945 0.00247885 -0.180089" quat="-0.415752 0.579591 0.482642 0.508214" mass="1.145" diaginertia="0.000951718 0.0118448 0.0122564"/>
+            <joint name="hl_knee_joint" pos="0 0 0" axis="0 -1 0" range="-2.792 2.809"/>
+            <geom type="mesh" mesh="hl_knee_1" rgba="0.05 0.07 0.09 1"/>
+            <geom type="mesh" mesh="hl_knee_2" rgba="0.08 0.11 0.15 1"/>
+            <body name="hl_wheel" pos="0 0.059676 -0.25" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="-6.07889e-07 0.000279009 0" quat="-0.707107 0.707107 0 0" mass="0.638" diaginertia="0.001535 0.001535 0.002853"/>
+              <joint name="hl_wheel_joint" pos="0 0 0" axis="0 -1 0" limited="false"/>
+              <geom type="mesh" mesh="hl_wheel_1" rgba="0.08 0.11 0.15 1"/>
+              <geom type="mesh" mesh="hl_wheel_2" rgba="0 0 0 1"/>
+              <geom type="mesh" mesh="hl_wheel_3" rgba="0.7 0.69 0.75 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="hr_hipx" pos="-0.3141 -0.0685 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="0.0110902 -0.00875012 0.000524937" quat="0.666868 0.740507 -0.0143678 -0.0820393" mass="0.259964" diaginertia="0.000179309 0.000286289 0.000374402"/>
+        <joint name="hr_hipx_joint" pos="0 0 0" axis="-1 0 0" range="-0.611 0.436"/>
+        <geom type="mesh" mesh="hr_hipx_1" rgba="0.05 0.07 0.09 1"/>
+        <body name="hr_hipy" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="0.001992 -0.0983704 -0.130561" quat="0.557339 -0.434527 -0.477066 -0.522463" mass="2.618" diaginertia="0.00297526 0.0408028 0.0410109"/>
+          <joint name="hr_hipy_joint" pos="0 0 0" axis="0 -1 0" range="-2.583 2.286"/>
+          <geom type="mesh" mesh="hr_hipy_1" rgba="0.08 0.11 0.15 1"/>
+          <geom type="mesh" mesh="hr_hipy_2" rgba="0.05 0.07 0.09 1"/>
+          <geom type="mesh" mesh="hr_hipy_3" rgba="0 0 0 1"/>
+          <body name="hr_knee" pos="0 -0.0984 -0.25" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="-0.00341053 -0.00270202 -0.181287" quat="0.580344 -0.415036 -0.508308 -0.482254" mass="1.145" diaginertia="0.000948904 0.0117289 0.0121352"/>
+            <joint name="hr_knee_joint" pos="0 0 0" axis="0 -1 0" range="-2.792 2.809"/>
+            <geom type="mesh" mesh="hr_knee_1" rgba="0.05 0.07 0.09 1"/>
+            <geom type="mesh" mesh="hr_knee_2" rgba="0.08 0.11 0.15 1"/>
+            <body name="hr_wheel" pos="0 -0.059676 -0.25" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="6.09746e-07 -0.000279009 0" quat="-0.707107 0.707107 0 0" mass="0.638" diaginertia="0.001535 0.001535 0.002853"/>
+              <joint name="hr_wheel_joint" pos="0 0 0" axis="0 -1 0" limited="false"/>
+              <geom type="mesh" mesh="hr_wheel_1" rgba="0.08 0.11 0.15 1"/>
+              <geom type="mesh" mesh="hr_wheel_2" rgba="0 0 0 1"/>
+              <geom type="mesh" mesh="hr_wheel_3" rgba="0.7 0.69 0.75 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="fl_hipx_joint" joint="fl_hipx_joint" kp="34987.7" kv="13.9951" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fr_hipx_joint" joint="fr_hipx_joint" kp="35002.1" kv="14.0008" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hl_hipx_joint" joint="hl_hipx_joint" kp="35339.7" kv="14.1359" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hr_hipx_joint" joint="hr_hipx_joint" kp="35382.4" kv="14.153" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fl_hipy_joint" joint="fl_hipy_joint" kp="21073.2" kv="8.42926" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fl_knee_joint" joint="fl_knee_joint" kp="18685.8" kv="7.4743" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fl_wheel_joint" joint="fl_wheel_joint" kp="1.80211" kv="0.143407" forcerange="-21.6 21.6" ctrlrange="-3.14159 3.14159"/>
+    <position name="fr_hipy_joint" joint="fr_hipy_joint" kp="21056.4" kv="8.42255" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fr_knee_joint" joint="fr_knee_joint" kp="18651.5" kv="7.4606" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="fr_wheel_joint" joint="fr_wheel_joint" kp="1.80211" kv="0.143407" forcerange="-21.6 21.6" ctrlrange="-3.14159 3.14159"/>
+    <position name="hl_hipy_joint" joint="hl_hipy_joint" kp="21173" kv="8.46919" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hl_knee_joint" joint="hl_knee_joint" kp="18683" kv="7.47319" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hl_wheel_joint" joint="hl_wheel_joint" kp="1.80211" kv="0.143407" forcerange="-21.6 21.6" ctrlrange="-3.14159 3.14159"/>
+    <position name="hr_hipy_joint" joint="hr_hipy_joint" kp="21214.1" kv="8.48565" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hr_knee_joint" joint="hr_knee_joint" kp="18737.3" kv="7.49491" forcerange="-76.4 76.4" inheritrange="1"/>
+    <position name="hr_wheel_joint" joint="hr_wheel_joint" kp="1.80211" kv="0.143407" forcerange="-21.6 21.6" ctrlrange="-3.14159 3.14159"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0" ctrl="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"/>
+  </keyframe>
+</mujoco>

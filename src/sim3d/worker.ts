@@ -27,6 +27,20 @@ import s18Xml from "./model-s18/comau_s18.xml?raw";
 import s18SceneXml from "./model-s18/comau_s18_scene.xml?raw";
 import asimovXml from "./model-asimov/asimov_1.xml?raw";
 import asimovSceneXml from "./model-asimov/asimov_1_scene.xml?raw";
+import lite3Xml from "./model-lite3/lite3.xml?raw";
+import lite3SceneXml from "./model-lite3/lite3_scene.xml?raw";
+import x30Xml from "./model-x30/x30.xml?raw";
+import x30SceneXml from "./model-x30/x30_scene.xml?raw";
+import m20Xml from "./model-m20/m20.xml?raw";
+import m20SceneXml from "./model-m20/m20_scene.xml?raw";
+import fr3duoXml from "./model-fr3duo/fr3_duo.xml?raw";
+import fr3duoSceneXml from "./model-fr3duo/fr3_duo_scene.xml?raw";
+import crx5Xml from "./model-crx5ia/crx5ia.xml?raw";
+import crx5SceneXml from "./model-crx5ia/crx5ia_scene.xml?raw";
+import crx20Xml from "./model-crx20ial/crx20ia_l.xml?raw";
+import crx20SceneXml from "./model-crx20ial/crx20ia_l_scene.xml?raw";
+import g2Xml from "./model-g2/g2_omnipicker.xml?raw";
+import g2SceneXml from "./model-g2/g2_omnipicker_scene.xml?raw";
 import type { RobotId } from "./arm";
 
 // Each robot's files by their path inside its model folder. Only the chosen robot's meshes are fetched.
@@ -86,6 +100,49 @@ const MODELS: Record<RobotId, { main: string; text: Record<string, string>; mesh
     text: { "asimov_1.xml": asimovXml, "asimov_1_scene.xml": asimovSceneXml },
     meshes: import.meta.glob<string>("./model-asimov/assets/*.stl", { query: "?url", import: "default", eager: true }),
     dir: "./model-asimov/",
+  },
+  // More SimReady robots (R172).
+  "deep-lite3": {
+    main: "lite3_scene.xml",
+    text: { "lite3.xml": lite3Xml, "lite3_scene.xml": lite3SceneXml },
+    meshes: import.meta.glob<string>("./model-lite3/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-lite3/",
+  },
+  "deep-x30": {
+    main: "x30_scene.xml",
+    text: { "x30.xml": x30Xml, "x30_scene.xml": x30SceneXml },
+    meshes: import.meta.glob<string>("./model-x30/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-x30/",
+  },
+  "deep-m20": {
+    main: "m20_scene.xml",
+    text: { "m20.xml": m20Xml, "m20_scene.xml": m20SceneXml },
+    meshes: import.meta.glob<string>("./model-m20/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-m20/",
+  },
+  "franka-fr3-duo": {
+    main: "fr3_duo_scene.xml",
+    text: { "fr3_duo.xml": fr3duoXml, "fr3_duo_scene.xml": fr3duoSceneXml },
+    meshes: import.meta.glob<string>("./model-fr3duo/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-fr3duo/",
+  },
+  "fanuc-crx5ia": {
+    main: "crx5ia_scene.xml",
+    text: { "crx5ia.xml": crx5Xml, "crx5ia_scene.xml": crx5SceneXml },
+    meshes: import.meta.glob<string>("./model-crx5ia/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-crx5ia/",
+  },
+  "fanuc-crx20ial": {
+    main: "crx20ia_l_scene.xml",
+    text: { "crx20ia_l.xml": crx20Xml, "crx20ia_l_scene.xml": crx20SceneXml },
+    meshes: import.meta.glob<string>("./model-crx20ial/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-crx20ial/",
+  },
+  "agibot-g2": {
+    main: "g2_omnipicker_scene.xml",
+    text: { "g2_omnipicker.xml": g2Xml, "g2_omnipicker_scene.xml": g2SceneXml },
+    meshes: import.meta.glob<string>("./model-g2/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-g2/",
   },
 };
 

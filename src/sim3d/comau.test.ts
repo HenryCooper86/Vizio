@@ -69,8 +69,8 @@ async function started() {
 }
 
 describe("the robots", () => {
-  it("are nine, the SO-ARM100 first and the default, then Menagerie's, the Comau, and the SimReady four (R168)", () => {
-    expect(ROBOT_IDS).toEqual(["so-arm100", "so-101", "low-cost-arm", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"]);
+  it("are sixteen, the SO-ARM100 first and the default, then Menagerie's, the Comau, the SimReady four (R168) and seven more (R172)", () => {
+    expect(ROBOT_IDS).toEqual(["so-arm100", "so-101", "low-cost-arm", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1", "deep-lite3", "deep-x30", "deep-m20", "franka-fr3-duo", "fanuc-crx5ia", "fanuc-crx20ial", "agibot-g2"]);
     expect(DEFAULT_ROBOT).toBe("so-arm100");
     expect(ROBOTS["so-arm100"].joints).toBe(ARM_JOINTS);
     expect(isRobotId("comau-n220")).toBe(true);

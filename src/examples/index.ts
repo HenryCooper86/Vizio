@@ -19,6 +19,7 @@ import { picoWeatherStation } from "./picoWeatherStation";
 import { esp32RobotArm } from "./esp32RobotArm";
 import { esp32BusArm } from "./esp32BusArm";
 import { pi5Humanoid } from "./pi5Humanoid";
+import { pi5DualArm, pi5G2, pi5RobotDog, pi5WheeledDog } from "./pi5Robots";
 
 export type ExampleId =
   | "obstacle-car"
@@ -33,7 +34,11 @@ export type ExampleId =
   | "pico-weather-station"
   | "esp32-robot-arm"
   | "esp32-bus-arm"
-  | "pi5-humanoid";
+  | "pi5-humanoid"
+  | "pi5-robot-dog"
+  | "pi5-wheeled-dog"
+  | "pi5-dual-arm"
+  | "pi5-g2";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -59,5 +64,10 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "esp32-robot-arm", board: "esp32-devkitc", build: esp32RobotArm },
   { id: "esp32-bus-arm", board: "esp32-devkitc", build: esp32BusArm },
   { id: "pi5-humanoid", board: "raspberry-pi-5", build: pi5Humanoid },
+  // A servo for every joint of four more of the 3D tab's robots (R172).
+  { id: "pi5-robot-dog", board: "raspberry-pi-5", build: pi5RobotDog },
+  { id: "pi5-wheeled-dog", board: "raspberry-pi-5", build: pi5WheeledDog },
+  { id: "pi5-dual-arm", board: "raspberry-pi-5", build: pi5DualArm },
+  { id: "pi5-g2", board: "raspberry-pi-5", build: pi5G2 },
 ];
 

@@ -1,0 +1,16 @@
+<!--
+  Vizio's scene for the DEEP Robotics M20 in the 3D view: the model (m20.xml, made from DEEP
+  Robotics' SimReady USD package, CC BY 4.0, see LICENSE and SOURCE_LICENSE.txt;
+  no free joint, lifted) held in the air on a stand under its body, over a
+  floor. The stand is drawn only: nothing collides with it. Written for Vizio.
+-->
+<mujoco model="vizio m20 scene">
+  <include file="m20.xml"/>
+
+  <worldbody>
+    <light pos="0 0 2" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1"/>
+    <geom name="stand_post" type="box" pos="0 0 0.290" size="0.03 0.03 0.290" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+    <geom name="stand_foot" type="box" pos="0 0 0.005" size="0.14 0.1 0.005" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+  </worldbody>
+</mujoco>

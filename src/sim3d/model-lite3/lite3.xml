@@ -1,0 +1,146 @@
+<!--
+  Lite3 by DEEP Robotics, from its SimReady USD package
+  (https://huggingface.co/datasets/deeproboticslab/simready-assets, revision f2eb140),
+  licensed CC BY 4.0. Made by src/sim3d/tools/convert_simready.py; do not edit by hand.
+
+  Read from the USD stage: the 17 bodies, their frames at every joint's zero,
+  masses, centres of mass and inertias; the 12 revolute joints with their
+  axes and limits, in the robot schema's order (bus ID n drives the nth); each
+  joint's home angle (its drive's target) in the keyframe; each drive's torque
+  limit; every visual mesh and its material's colour.
+  Position gains: the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π).
+  Changed: the meshes are simplified to 121800 triangles in all (the package
+  has 1179225), one file per link and colour. The robot is held on a stand: its base has no free joint and is lifted 0.483 m.
+  This project's own: gravity compensation on every body (a robot's own
+  controller holds it up), and the contact rule: the links do not collide with
+  one another or with the floor, only with what a scene puts in reach
+  (anything whose contype has bit 2).
+-->
+<mujoco model="lite3">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option integrator="implicitfast"/>
+  <default>
+    <geom contype="0" conaffinity="2" group="2"/>
+    <joint limited="true"/>
+  </default>
+  <asset>
+    <mesh name="TORSO_1" file="TORSO_1.stl"/>
+    <mesh name="TORSO_2" file="TORSO_2.stl"/>
+    <mesh name="FL_HIP_1" file="FL_HIP_1.stl"/>
+    <mesh name="FL_THIGH_1" file="FL_THIGH_1.stl"/>
+    <mesh name="FL_THIGH_2" file="FL_THIGH_2.stl"/>
+    <mesh name="FL_SHANK_1" file="FL_SHANK_1.stl"/>
+    <mesh name="FR_HIP_1" file="FR_HIP_1.stl"/>
+    <mesh name="FR_THIGH_1" file="FR_THIGH_1.stl"/>
+    <mesh name="FR_THIGH_2" file="FR_THIGH_2.stl"/>
+    <mesh name="FR_SHANK_1" file="FR_SHANK_1.stl"/>
+    <mesh name="HL_HIP_1" file="HL_HIP_1.stl"/>
+    <mesh name="HL_THIGH_1" file="HL_THIGH_1.stl"/>
+    <mesh name="HL_THIGH_2" file="HL_THIGH_2.stl"/>
+    <mesh name="HL_SHANK_1" file="HL_SHANK_1.stl"/>
+    <mesh name="HR_HIP_1" file="HR_HIP_1.stl"/>
+    <mesh name="HR_THIGH_1" file="HR_THIGH_1.stl"/>
+    <mesh name="HR_THIGH_2" file="HR_THIGH_2.stl"/>
+    <mesh name="HR_SHANK_1" file="HR_SHANK_1.stl"/>
+  </asset>
+  <worldbody>
+    <body name="TORSO" pos="0 0 0.482624" quat="1 0 0 0" gravcomp="1">
+      <inertial pos="0 0 0" quat="1 0 0 0" mass="5.6056" diaginertia="0.02456 0.05518 0.07016"/>
+      <geom type="mesh" mesh="TORSO_1" rgba="0.79 0.79 0.79 1"/>
+      <geom type="mesh" mesh="TORSO_2" rgba="0.13 0.16 0.2 1"/>
+      <body name="FL_HIP" pos="0.1745 0.062 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="-0.00601 -0.0066532 0.00034295" quat="1 0 0 0" mass="0.55" diaginertia="0.0003949 0.0004028 0.0004472"/>
+        <joint name="FL_HipX_joint" pos="0 0 0" axis="-1 0 0" range="-0.523 0.523"/>
+        <geom type="mesh" mesh="FL_HIP_1" rgba="1 1 1 1"/>
+        <body name="FL_THIGH" pos="0 0.09735 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.0052817 -0.014632 -0.042672" quat="1 0 0 0" mass="0.86" diaginertia="0.005736 0.00496 0.001436"/>
+          <joint name="FL_HipY_joint" pos="0 0 0" axis="0 -1 0" range="-2.67 0.314"/>
+          <geom type="mesh" mesh="FL_THIGH_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="FL_THIGH_2" rgba="0.14 0.16 0.19 1"/>
+          <body name="FL_SHANK" pos="0 0 -0.2" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.0064794 -1.4535e-06 -0.12157" quat="1 0 0 0" mass="0.153" diaginertia="0.00089039 0.00090672 3.1266e-05"/>
+            <joint name="FL_Knee_joint" pos="0 0 0" axis="0 -1 0" range="0.524 2.792"/>
+            <geom type="mesh" mesh="FL_SHANK_1" rgba="0.14 0.16 0.19 1"/>
+            <body name="FL_FOOT" pos="0 0 -0.21012" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0 0 0" mass="0.02" diaginertia="1e-8 1e-8 1e-8"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="FR_HIP" pos="0.1745 -0.062 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="-0.010579 0.011358 0.00048546" quat="1 0 0 0" mass="0.55" diaginertia="0.0004472 0.0004028 0.0003949"/>
+        <joint name="FR_HipX_joint" pos="0 0 0" axis="-1 0 0" range="-0.523 0.523"/>
+        <geom type="mesh" mesh="FR_HIP_1" rgba="1 1 1 1"/>
+        <body name="FR_THIGH" pos="0 -0.09735 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.0039245 0.025256 -0.025146" quat="1 0 0 0" mass="0.86" diaginertia="0.005736 0.00496 0.001436"/>
+          <joint name="FR_HipY_joint" pos="0 0 0" axis="0 -1 0" range="-2.67 0.314"/>
+          <geom type="mesh" mesh="FR_THIGH_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="FR_THIGH_2" rgba="0.14 0.16 0.19 1"/>
+          <body name="FR_SHANK" pos="0 0 -0.2" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.0064794 -1.4552e-06 -0.12157" quat="1 0 0 0" mass="0.153" diaginertia="0.00089039 0.00090672 3.1266e-05"/>
+            <joint name="FR_Knee_joint" pos="0 0 0" axis="0 -1 0" range="0.524 2.792"/>
+            <geom type="mesh" mesh="FR_SHANK_1" rgba="0.14 0.16 0.19 1"/>
+            <body name="FR_FOOT" pos="0 0 -0.21012" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0 0 0" mass="0.02" diaginertia="1e-8 1e-8 1e-8"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="HL_HIP" pos="-0.1745 0.062 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="0.010905 -0.012636 0.001051" quat="1 0 0 0" mass="0.55" diaginertia="0.0003949 0.0004028 0.0004472"/>
+        <joint name="HL_HipX_joint" pos="0 0 0" axis="-1 0 0" range="-0.523 0.523"/>
+        <geom type="mesh" mesh="HL_HIP_1" rgba="1 1 1 1"/>
+        <body name="HL_THIGH" pos="0 0.09735 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.0057137 -0.014631 -0.042453" quat="1 0 0 0" mass="0.86" diaginertia="0.005736 0.00496 0.001436"/>
+          <joint name="HL_HipY_joint" pos="0 0 0" axis="0 -1 0" range="-2.67 0.314"/>
+          <geom type="mesh" mesh="HL_THIGH_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="HL_THIGH_2" rgba="0.14 0.16 0.19 1"/>
+          <body name="HL_SHANK" pos="0 0 -0.2" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.0064794 -1.4558e-06 -0.12157" quat="1 0 0 0" mass="0.153" diaginertia="0.00089039 0.00090672 3.1266e-05"/>
+            <joint name="HL_Knee_joint" pos="0 0 0" axis="0 -1 0" range="0.524 2.792"/>
+            <geom type="mesh" mesh="HL_SHANK_1" rgba="0.14 0.16 0.19 1"/>
+            <body name="HL_FOOT" pos="0 0 -0.21012" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0 0 0" mass="0.02" diaginertia="1e-8 1e-8 1e-8"/>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="HR_HIP" pos="-0.1745 -0.062 0" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="0.010354 0.011423 0.00049498" quat="1 0 0 0" mass="0.55" diaginertia="0.0004472 0.0004028 0.0003949"/>
+        <joint name="HR_HipX_joint" pos="0 0 0" axis="-1 0 0" range="-0.523 0.523"/>
+        <geom type="mesh" mesh="HR_HIP_1" rgba="1 1 1 1"/>
+        <body name="HR_THIGH" pos="0 -0.09735 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="-0.0031903 0.02526 -0.025617" quat="1 0 0 0" mass="0.86" diaginertia="0.005736 0.00496 0.001436"/>
+          <joint name="HR_HipY_joint" pos="0 0 0" axis="0 -1 0" range="-2.67 0.314"/>
+          <geom type="mesh" mesh="HR_THIGH_1" rgba="1 1 1 1"/>
+          <geom type="mesh" mesh="HR_THIGH_2" rgba="0.14 0.16 0.19 1"/>
+          <body name="HR_SHANK" pos="0 0 -0.2" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.0064794 -1.4529e-06 -0.12157" quat="1 0 0 0" mass="0.153" diaginertia="0.00089039 0.00090672 3.1266e-05"/>
+            <joint name="HR_Knee_joint" pos="0 0 0" axis="0 -1 0" range="0.524 2.792"/>
+            <geom type="mesh" mesh="HR_SHANK_1" rgba="0.14 0.16 0.19 1"/>
+            <body name="HR_FOOT" pos="0 0 -0.21012" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0 0 0" mass="0.02" diaginertia="1e-8 1e-8 1e-8"/>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="FL_HipX_joint" joint="FL_HipX_joint" kp="3356.49" kv="1.34259" forcerange="-24 24" inheritrange="1"/>
+    <position name="FL_HipY_joint" joint="FL_HipY_joint" kp="1529.85" kv="0.61194" forcerange="-24 24" inheritrange="1"/>
+    <position name="FL_Knee_joint" joint="FL_Knee_joint" kp="986.105" kv="0.394442" forcerange="-36 36" inheritrange="1"/>
+    <position name="FR_HipX_joint" joint="FR_HipX_joint" kp="3230.26" kv="1.2921" forcerange="-24 24" inheritrange="1"/>
+    <position name="FR_HipY_joint" joint="FR_HipY_joint" kp="1432.12" kv="0.572846" forcerange="-24 24" inheritrange="1"/>
+    <position name="FR_Knee_joint" joint="FR_Knee_joint" kp="986.357" kv="0.394543" forcerange="-36 36" inheritrange="1"/>
+    <position name="HL_HipX_joint" joint="HL_HipX_joint" kp="3389.72" kv="1.35589" forcerange="-24 24" inheritrange="1"/>
+    <position name="HL_HipY_joint" joint="HL_HipY_joint" kp="1529.37" kv="0.611747" forcerange="-24 24" inheritrange="1"/>
+    <position name="HL_Knee_joint" joint="HL_Knee_joint" kp="986.135" kv="0.394454" forcerange="-36 36" inheritrange="1"/>
+    <position name="HR_HipX_joint" joint="HR_HipX_joint" kp="3268.35" kv="1.30734" forcerange="-24 24" inheritrange="1"/>
+    <position name="HR_HipY_joint" joint="HR_HipY_joint" kp="1433.13" kv="0.573253" forcerange="-24 24" inheritrange="1"/>
+    <position name="HR_Knee_joint" joint="HR_Knee_joint" kp="986.335" kv="0.394534" forcerange="-36 36" inheritrange="1"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0.524 0 0 0.524 0 0 0.524 0 0 0.524" ctrl="0 0 0.524 0 0 0.524 0 0 0.524 0 0 0.524"/>
+  </keyframe>
+</mujoco>

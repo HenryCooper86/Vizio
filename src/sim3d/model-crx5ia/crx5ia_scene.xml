@@ -1,0 +1,13 @@
+<!--
+  Vizio's scene for the FANUC CRX-5iA in the 3D view: the model (crx5ia.xml, made from its maker's
+  SimReady USD package, Apache-2.0, see LICENSE) on a floor. Written for Vizio; the
+  floor is not part of the package, and the robot passes through it.
+-->
+<mujoco model="vizio fanuc crx-5ia scene">
+  <include file="crx5ia.xml"/>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1" contype="1" conaffinity="1"/>
+  </worldbody>
+</mujoco>

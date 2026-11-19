@@ -267,6 +267,44 @@ because the package's drives are torque-only, the position gains are this
 project's, made from each joint's authored equivalent inertia; the torque
 limits are the package's.
 
+## Seven more robots from SimReady USD packages (DEEP Robotics' Lite3, X30 and M20, the Franka FR3 Duo, FANUC's CRX-5iA and CRX-20iA/L, AgiBot's G2)
+
+Converted by `src/sim3d/tools/convert_simready.py` exactly as the four above,
+with the same changes (meshes simplified within an error bound and saved as
+STL, position actuators, gravity compensation, links that collide only with a
+scene's objects). None of these makers endorses Vizio or this use.
+
+Lite3, X30 and M20 by DEEP Robotics, from https://huggingface.co/datasets/deeproboticslab/simready-assets
+(revision f2eb1409e132797a927726a9ab614eff9b9a9830), submitted under the
+Creative Commons Attribution 4.0 International License (its text ships as
+`LICENSE` beside each model in `src/sim3d/model-lite3/`, `model-x30/` and
+`model-m20/`). Each package keeps its source's notice, which ships beside the
+model as `SOURCE_LICENSE.txt`: BSD 3-Clause License, Copyright (c) 2024,
+DeepRoboticsLab. Further changes: each robot is held on a stand (no free
+joint, lifted); a foot the package gives a mass but no inertia is a point
+mass; loose pieces under about a centimetre were left out of the Lite3 and the
+X30; the M20's wheel joints, which the package drives by velocity, were given
+position gains of this project's own.
+
+FR3 Duo by Franka Robotics GmbH, from https://huggingface.co/datasets/frankarobotics/simready-assets
+(folder `fr3_duo`, revision 3d74c388b5d3dd5581ed4f4ff6f77fd8a4558bcf).
+Copyright (c) 2026 Franka Robotics GmbH. CC BY 4.0; its text ships as
+`src/sim3d/model-fr3duo/LICENSE`. Further change: its mounting point is raised
+1 m onto a drawn stand.
+
+CRX-5iA and CRX-20iA/L by FANUC, from https://huggingface.co/datasets/FANUC-CORPORATION/SimReady-Assets
+(folders `crx5ia` and `crx20ia_l`, revision cedea1f1a598d1da8745635ee9d5ac291b89df64),
+Apache License, Version 2.0 (`LICENSE` beside each model). FANUC and CRX are
+trademarks of FANUC Corporation.
+
+G2 (omnipicker) by AgiBot, from https://huggingface.co/datasets/agibot-assets/simready-assets
+(folder `g2_omnipicker`, revision b0628c2800bb1d64559489d6b2b8643b0d502fcc),
+Apache License, Version 2.0 (`src/sim3d/model-g2/LICENSE`). Further changes:
+its wheeled base's steering and wheel joints and its grippers' passive linkage
+joints are fixed at their zero, leaving 24 driven joints; one body's authored
+inertia, which breaks the triangle inequality, is corrected by MuJoCo's
+compiler (`balanceinertia`).
+
 ## MuJoCo Menagerie: three more robots for the 3D view (SO-101, Low-Cost Robot Arm, Unitree Go2)
 
 Three more robot models from MuJoCo Menagerie

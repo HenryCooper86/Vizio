@@ -23,6 +23,10 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "esp32-robot-arm": { title: "Robot arm", blurb: "An ESP32 sets four SG90 servos through a PCA9685 servo driver over I²C: base, shoulder, elbow and gripper. Two packs of rechargeable AA cells power the servos, two each." },
     "esp32-bus-arm": { title: "Six-servo bus arm", blurb: "An ESP32 moves the six STS3215 bus servos of an SO-ARM100 arm, chained on one bus servo adapter and fed by one 12 V 5 A supply. Open the 3D tab to watch the arm follow your code." },
     "pi5-humanoid": { title: "Twenty-servo humanoid", blurb: "A Raspberry Pi 5 moves twenty STS3215 bus servos laid out as the first twenty joints of the Menlo Asimov 1 humanoid (its legs, waist, left arm and neck), in four groups: each group has its own bus servo adapter on one of the Pi's serial ports and its own 12 V 5 A supply. Open the 3D tab to watch the Asimov 1 follow your code." },
+    "pi5-robot-dog": { title: "Robot dog", blurb: "A Raspberry Pi 5 moves twelve STS3215 bus servos, one for each leg joint of a robot dog, in two groups of six, each with its own bus servo adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the DEEP Robotics Lite3 follow your code." },
+    "pi5-wheeled-dog": { title: "Wheel-legged robot dog", blurb: "A Raspberry Pi 5 moves sixteen STS3215 bus servos, one for each leg joint and wheel of a wheel-legged robot dog, in three groups, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the DEEP Robotics M20 follow your code." },
+    "pi5-dual-arm": { title: "Two-armed robot", blurb: "A Raspberry Pi 5 moves fourteen STS3215 bus servos, seven for each of two arms, in three groups, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the Franka FR3 Duo follow your code." },
+    "pi5-g2": { title: "Two-armed mobile robot", blurb: "A Raspberry Pi 5 moves twenty-four STS3215 bus servos, laid out as the AgiBot G2's body, head, two arms and grippers, in four groups of six, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the AgiBot G2 follow your code." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -38,6 +42,10 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "esp32-robot-arm": { title: "机械臂", blurb: "ESP32 通过 I²C 控制 PCA9685 舵机驱动板，带动四个 SG90 舵机：底座、肩部、肘部和夹爪。两盒 AA 充电电池给舵机供电，每盒带两个。" },
     "esp32-bus-arm": { title: "六舵机总线机械臂", blurb: "ESP32 驱动 SO-ARM100 机械臂的六个 STS3215 总线舵机，它们串接在一块总线舵机适配板上，由一个 12 V 5 A 电源供电。打开 3D 标签页，可以看到机械臂跟着你的代码运动。" },
     "pi5-humanoid": { title: "二十舵机人形机器人", blurb: "Raspberry Pi 5 驱动二十个 STS3215 总线舵机，按 Menlo Asimov 1 人形机器人前二十个关节（双腿、腰部、左臂和颈部）排布，分成四组：每组有自己的总线舵机适配板，接在树莓派的一个串口上，并有自己的 12 V 5 A 电源。打开 3D 标签页，可以看到 Asimov 1 跟着你的代码运动。" },
+    "pi5-robot-dog": { title: "机器狗", blurb: "Raspberry Pi 5 驱动十二个 STS3215 总线舵机，机器狗的每个腿部关节一个，分成两组，每组六个，各有自己的总线舵机适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 DEEP Robotics Lite3 跟着你的代码运动。" },
+    "pi5-wheeled-dog": { title: "轮腿机器狗", blurb: "Raspberry Pi 5 驱动十六个 STS3215 总线舵机，轮腿机器狗的每个腿部关节和轮子各一个，分成三组，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 DEEP Robotics M20 跟着你的代码运动。" },
+    "pi5-dual-arm": { title: "双臂机器人", blurb: "Raspberry Pi 5 驱动十四个 STS3215 总线舵机，两条手臂各七个，分成三组，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 Franka FR3 Duo 跟着你的代码运动。" },
+    "pi5-g2": { title: "双臂移动机器人", blurb: "Raspberry Pi 5 驱动二十四个 STS3215 总线舵机，按 AgiBot G2 的躯干、头部、双臂和夹爪排布，分成四组，每组六个，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 AgiBot G2 跟着你的代码运动。" },
   },
 };
 

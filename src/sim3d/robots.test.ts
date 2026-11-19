@@ -23,7 +23,17 @@ const MODELS: Partial<Record<RobotId, { dir: string; xml: string; scene: string 
   "fanuc-crx10ia": { dir: "model-crx10ia", xml: "crx10ia.xml", scene: "crx10ia_scene.xml" },
   "comau-s18": { dir: "model-s18", xml: "comau_s18.xml", scene: "comau_s18_scene.xml" },
   "asimov-1": { dir: "model-asimov", xml: "asimov_1.xml", scene: "asimov_1_scene.xml" },
+  // R172: DEEP Robotics' quadrupeds, the FR3 Duo, two more CRX sizes, AgiBot's G2.
+  "deep-lite3": { dir: "model-lite3", xml: "lite3.xml", scene: "lite3_scene.xml" },
+  "deep-x30": { dir: "model-x30", xml: "x30.xml", scene: "x30_scene.xml" },
+  "deep-m20": { dir: "model-m20", xml: "m20.xml", scene: "m20_scene.xml" },
+  "franka-fr3-duo": { dir: "model-fr3duo", xml: "fr3_duo.xml", scene: "fr3_duo_scene.xml" },
+  "fanuc-crx5ia": { dir: "model-crx5ia", xml: "crx5ia.xml", scene: "crx5ia_scene.xml" },
+  "fanuc-crx20ial": { dir: "model-crx20ial", xml: "crx20ia_l.xml", scene: "crx20ia_l_scene.xml" },
+  "agibot-g2": { dir: "model-g2", xml: "g2_omnipicker.xml", scene: "g2_omnipicker_scene.xml" },
 };
+/** The dense models allowed more than 4 MB of meshes (R172): each is fetched only when picked. */
+const BIG: Partial<Record<RobotId, number>> = { "deep-lite3": 8e6, "deep-x30": 8e6, "franka-fr3-duo": 8e6, "agibot-g2": 8e6 };
 const NEW = Object.keys(MODELS) as RobotId[];
 
 function walk(dir: string, prefix = ""): string[] {
@@ -88,7 +98,7 @@ describe("the Menagerie robots", () => {
   });
 
   it("gives the SimReady robots their packages' home angles, written in each MJCF's keyframe (R168)", () => {
-    for (const id of ["franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"] as const) {
+    for (const id of ["franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1", "franka-fr3-duo", "fanuc-crx5ia", "fanuc-crx20ial", "agibot-g2"] as const) {
       const m = MODELS[id]!;
       const xml = readFileSync(join(__dirname, m.dir, m.xml), "utf8");
       const homes = /<key name="home" qpos="([^"]+)"/.exec(xml)![1].split(" ").map(Number);
@@ -149,11 +159,11 @@ describe("the Menagerie robots", () => {
         expect(q[0], joints[0].name).toBeCloseTo(moved[0], 1);
       }, 60_000);
 
-      it("ships its licence, and its meshes stay under 4 MB", () => {
+      it("ships its licence, and its meshes stay under 4 MB (8 MB for the dense ones)", () => {
         const root = join(__dirname, MODELS[robot]!.dir);
         expect(readFileSync(join(root, "LICENSE"), "utf8").length).toBeGreaterThan(500);
         const size = walk(join(root, "assets")).reduce((n, f) => n + statSync(join(root, "assets", f)).size, 0);
-        expect(size).toBeLessThan(4_000_000);
+        expect(size).toBeLessThan(BIG[robot] ?? 4_000_000);
       });
     });
   }

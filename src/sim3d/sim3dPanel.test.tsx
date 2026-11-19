@@ -311,7 +311,7 @@ describe("the 3D tab", () => {
       await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
       const m = SIM3D[lang];
       const picker = document.querySelector<HTMLSelectElement>("[data-sim3d-robot]")!;
-      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"]);
+      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1", "deep-lite3", "deep-x30", "deep-m20", "franka-fr3-duo", "fanuc-crx5ia", "fanuc-crx20ial", "agibot-g2"]);
       const cases = [
         ["so-101", 6, m.so101Note, m.so101Credit, /MuJoCo Menagerie/],
         ["low-cost-arm", 6, m.lowCostNote, m.lowCostCredit, /MuJoCo Menagerie/],
@@ -320,6 +320,14 @@ describe("the 3D tab", () => {
         ["fanuc-crx10ia", 6, m.simreadyArmNote(m.robots["fanuc-crx10ia"], 6), m.crxCredit, /SimReady.*Apache-2\.0/],
         ["comau-s18", 6, m.simreadyArmNote(m.robots["comau-s18"], 6), m.s18Credit, /SimReady.*CC BY 4\.0/],
         ["asimov-1", 25, m.asimovNote, m.asimovCredit, /SimReady.*CC BY 4\.0/],
+        // R172: the dogs, the Duo, two more CRX sizes and the G2.
+        ["deep-lite3", 12, m.dogNote(m.robots["deep-lite3"], 12, false), m.deepCredit("Lite3"), /SimReady.*CC BY 4\.0/],
+        ["deep-x30", 12, m.dogNote(m.robots["deep-x30"], 12, false), m.deepCredit("X30"), /SimReady.*CC BY 4\.0/],
+        ["deep-m20", 16, m.dogNote(m.robots["deep-m20"], 16, true), m.deepCredit("M20"), /SimReady.*CC BY 4\.0/],
+        ["franka-fr3-duo", 14, m.simreadyArmNote(m.robots["franka-fr3-duo"], 14), m.duoCredit, /SimReady.*CC BY 4\.0/],
+        ["fanuc-crx5ia", 6, m.simreadyArmNote(m.robots["fanuc-crx5ia"], 6), m.crxOtherCredit("CRX-5iA"), /SimReady.*Apache-2\.0/],
+        ["fanuc-crx20ial", 6, m.simreadyArmNote(m.robots["fanuc-crx20ial"], 6), m.crxOtherCredit("CRX-20iA/L"), /SimReady.*Apache-2\.0/],
+        ["agibot-g2", 24, m.g2Note, m.g2Credit, /SimReady.*Apache-2\.0/],
       ] as const;
       for (const [id, rows, note, credit, source] of cases) {
         fireEvent.change(picker, { target: { value: id } });

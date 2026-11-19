@@ -1,0 +1,101 @@
+<!--
+  CRX-5iA by FANUC, from its SimReady USD package
+  (https://huggingface.co/datasets/FANUC-CORPORATION/SimReady-Assets, revision cedea1f),
+  licensed Apache-2.0. Made by src/sim3d/tools/convert_simready.py; do not edit by hand.
+
+  Read from the USD stage: the 7 bodies, their frames at every joint's zero,
+  masses, centres of mass and inertias; the 6 revolute joints with their
+  axes and limits, in the robot schema's order (bus ID n drives the nth); each
+  joint's home angle (its drive's target) in the keyframe; each drive's torque
+  limit; every visual mesh and its material's colour.
+  Position gains: the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π).
+  
+  Changed: the meshes are simplified to 45520 triangles in all (the package
+  has 91448), one file per link and colour.
+  This project's own: gravity compensation on every body (a robot's own
+  controller holds it up), and the contact rule: the links do not collide with
+  one another or with the floor, only with what a scene puts in reach
+  (anything whose contype has bit 2).
+-->
+<mujoco model="crx5ia">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option integrator="implicitfast"/>
+  <default>
+    <geom contype="0" conaffinity="2" group="2"/>
+    <joint limited="true"/>
+  </default>
+  <asset>
+    <mesh name="base_link_1" file="base_link_1.stl"/>
+    <mesh name="base_link_2" file="base_link_2.stl"/>
+    <mesh name="base_link_3" file="base_link_3.stl"/>
+    <mesh name="base_link_4" file="base_link_4.stl"/>
+    <mesh name="J1_link_1" file="J1_link_1.stl"/>
+    <mesh name="J1_link_2" file="J1_link_2.stl"/>
+    <mesh name="J2_link_1" file="J2_link_1.stl"/>
+    <mesh name="J3_link_1" file="J3_link_1.stl"/>
+    <mesh name="J3_link_2" file="J3_link_2.stl"/>
+    <mesh name="J4_link_1" file="J4_link_1.stl"/>
+    <mesh name="J4_link_2" file="J4_link_2.stl"/>
+    <mesh name="J4_link_3" file="J4_link_3.stl"/>
+    <mesh name="J5_link_1" file="J5_link_1.stl"/>
+    <mesh name="J5_link_2" file="J5_link_2.stl"/>
+    <mesh name="J6_link_1" file="J6_link_1.stl"/>
+    <mesh name="J6_link_2" file="J6_link_2.stl"/>
+  </asset>
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+      <inertial pos="-0.02329 -0.00113 0.04668" quat="0.994996 -0.0391035 0.0886371 -0.0244291" mass="2.695" diaginertia="0.00387875 0.00872988 0.0100092"/>
+      <geom type="mesh" mesh="base_link_1" rgba="0.5 0.5 0.5 1"/>
+      <geom type="mesh" mesh="base_link_2" rgba="0.7 0.7 0.7 1"/>
+      <geom type="mesh" mesh="base_link_3" rgba="0.8 0.8 0.8 1"/>
+      <geom type="mesh" mesh="base_link_4" rgba="0 0 0 1"/>
+      <body name="J1_link" pos="0 0 0.185" quat="1 0 0 0" gravcomp="1">
+        <inertial pos="-0.00223 -0.04084 -0.03" quat="0.952212 0.30536 0.00308101 -0.00615374" mass="5.173" diaginertia="0.027101 0.0117026 0.0236098"/>
+        <joint name="J1" pos="0 0 0" axis="0 0 1" range="-3.49066 3.49066"/>
+        <geom type="mesh" mesh="J1_link_1" rgba="1 1 1 1"/>
+        <geom type="mesh" mesh="J1_link_2" rgba="0 1 0 1"/>
+        <body name="J2_link" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+          <inertial pos="0.00013 -0.14378 0.18566" quat="0.999163 0.0407935 -0.000442902 -0.0031189" mass="5.014" diaginertia="0.183168 0.179784 0.0122821"/>
+          <joint name="J2" pos="0 0 0" axis="0 1 0" range="-3.13985 3.13985"/>
+          <geom type="mesh" mesh="J2_link_1" rgba="1 1 1 1"/>
+          <body name="J3_link" pos="0 0 0.41" quat="1 0 0 0" gravcomp="1">
+            <inertial pos="0.0303 -0.01286 -0.0002" quat="0.976252 0.10381 -0.0187995 -0.189215" mass="3.133" diaginertia="0.00522878 0.00911124 0.00908195"/>
+            <joint name="J3" pos="0 0 0" axis="0 -1 0" range="-1.18682 4.32842"/>
+            <geom type="mesh" mesh="J3_link_1" rgba="1 1 1 1"/>
+            <geom type="mesh" mesh="J3_link_2" rgba="0 1 0 1"/>
+            <body name="J4_link" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+              <inertial pos="0.28287 0.00109 0.00019" quat="0.987384 0.157504 0.00243206 0.0161044" mass="3.508" diaginertia="0.00322269 0.0537804 0.0537928"/>
+              <joint name="J4" pos="0 0 0" axis="-1 0 0" range="-3.31613 3.31613"/>
+              <geom type="mesh" mesh="J4_link_1" rgba="1 0 0 1"/>
+              <geom type="mesh" mesh="J4_link_2" rgba="1 1 1 1"/>
+              <geom type="mesh" mesh="J4_link_3" rgba="0 0 0 1"/>
+              <body name="J5_link" pos="0.43 0 0" quat="1 0 0 0" gravcomp="1">
+                <inertial pos="0.01442 -0.09491 0.00164" quat="0.974099 0.0514479 0.0757023 -0.206769" mass="2.434" diaginertia="0.00673403 0.00332064 0.00732803"/>
+                <joint name="J5" pos="0 0 0" axis="0 -1 0" range="-3.13985 3.13985"/>
+                <geom type="mesh" mesh="J5_link_1" rgba="1 1 1 1"/>
+                <geom type="mesh" mesh="J5_link_2" rgba="0 1 0 1"/>
+                <body name="J6_link" pos="0 -0.13 0" quat="1 0 0 0" gravcomp="1">
+                  <inertial pos="0.10028 0.00052 2e-05" quat="0.998128 0.00259073 0.0014931 0.0610859" mass="1.272" diaginertia="0.0014412 0.00135335 0.00139978"/>
+                  <joint name="J6" pos="0 0 0" axis="-1 0 0" range="-3.92699 3.92699"/>
+                  <geom type="mesh" mesh="J6_link_1" rgba="0.7 0.7 0.7 1"/>
+                  <geom type="mesh" mesh="J6_link_2" rgba="0 0 0 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="J1" joint="J1" kp="143239" kv="5729.58" forcerange="-160 160" inheritrange="1"/>
+    <position name="J2" joint="J2" kp="143239" kv="5729.58" forcerange="-160 160" inheritrange="1"/>
+    <position name="J3" joint="J3" kp="143239" kv="5729.58" forcerange="-160 160" inheritrange="1"/>
+    <position name="J4" joint="J4" kp="143239" kv="5729.58" forcerange="-40 40" inheritrange="1"/>
+    <position name="J5" joint="J5" kp="143239" kv="5729.58" forcerange="-40 40" inheritrange="1"/>
+    <position name="J6" joint="J6" kp="143239" kv="5729.58" forcerange="-40 40" inheritrange="1"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0 0 0 0" ctrl="0 0 0 0 0 0"/>
+  </keyframe>
+</mujoco>
