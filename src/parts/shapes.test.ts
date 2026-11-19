@@ -2,10 +2,44 @@ import { describe, expect, it } from "vitest";
 import { BODIES } from "./bodies";
 import { getPart } from "./catalog";
 import { SHAPES } from "./shapeData";
+import { PCB_ART } from "./shapeData/pcbArt";
 import { shapeBounds, type Feature } from "./shapes";
 import { defaultSettings, resolvePins } from "./types";
 
 const entries = Object.entries(SHAPES);
+
+describe("board artwork (R170)", () => {
+  it("is for parts whose shape has a board of the same size, each with its maker's credit and a Creative Commons ShareAlike licence", () => {
+    expect(Object.keys(PCB_ART).sort()).toEqual(["arduino-nano", "arduino-uno-r3", "bme280", "level-shifter-bss138", "pca9685", "tb6612fng"]);
+    for (const [id, art] of Object.entries(PCB_ART)) {
+      const pcb = SHAPES[id]?.features.find((f): f is Extract<Feature, { kind: "pcb" }> => f.kind === "pcb");
+      expect(pcb, id).toBeTruthy();
+      expect(Math.abs(pcb!.w - art.size[0]), `${id} length`).toBeLessThan(0.3);
+      expect(Math.abs(pcb!.d - art.size[1]), `${id} width`).toBeLessThan(0.3);
+      expect(art.licence, id).toMatch(/^CC BY-SA [34]\.0$/);
+      expect(art.work && art.by, id).toBeTruthy();
+      expect(art.source, id).toMatch(/^https:\/\//);
+      expect(art.traces.length % 5 === 0 && art.pads.length % 5 === 0 && art.rings.length % 4 === 0 && art.silk.length % 5 === 0, id).toBe(true);
+      expect(art.traces.length, id).toBeGreaterThan(100);
+      // Everything drawn lies on the board (a silkscreen outline may run a little past its edge).
+      for (let i = 0; i < art.traces.length; i += 5) {
+        expect(art.traces[i] >= -0.5 && art.traces[i] <= art.size[0] + 0.5, `${id} trace x`).toBe(true);
+        expect(art.traces[i + 1] >= -0.5 && art.traces[i + 1] <= art.size[1] + 0.5, `${id} trace y`).toBe(true);
+      }
+    }
+  });
+
+  it("puts the Uno's drilled pads where its shape puts its header pins", () => {
+    const art = PCB_ART["arduino-uno-r3"];
+    const headers = SHAPES["arduino-uno-r3"].features.filter((f): f is Extract<Feature, { kind: "header" }> => f.kind === "header");
+    expect(headers.length).toBeGreaterThan(3);
+    for (const h of headers) {
+      let near = false;
+      for (let i = 0; i < art.rings.length; i += 4) if (Math.hypot(art.rings[i] - h.x, art.rings[i + 1] - h.y) < 0.2) near = true;
+      expect(near, `header at ${h.x},${h.y}`).toBe(true);
+    }
+  });
+});
 
 describe("part shapes (R169)", () => {
   it("are for catalogue parts, and take every feature from the part's sources or the shape's own", () => {

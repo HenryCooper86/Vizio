@@ -194,6 +194,34 @@ convex hull of each mesh) but not with one another. The bodies,
 joints, axes, limits, masses and inertias are Comau's, unchanged. Comau does
 not endorse Vizio or this use.
 
+## Board artwork from the makers' layout files (the 3D bench's traces, pads and silkscreen)
+
+`src/parts/shapeData/pcbArt.ts` is not under this project's MIT licence. It
+holds the top-side copper traces, pads, vias and silkscreen of six boards,
+taken from their makers' published Eagle board files by
+`src/parts/tools/extract_pcb_art.py`, and is licensed under the Creative
+Commons Attribution-ShareAlike licence of each work, as each entry names:
+
+- Arduino UNO R3 and Arduino Nano by Arduino (their CAD files at
+  https://docs.arduino.cc/hardware/uno-rev3/ and https://docs.arduino.cc/hardware/nano/),
+  CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+- Adafruit 16-Channel PWM/Servo Driver PCB
+  (https://github.com/adafruit/Adafruit-16-Channel-PWM-Servo-Driver-PCB) and
+  Adafruit BME280 Breakout PCB (https://github.com/adafruit/Adafruit-BME280-Breakout-PCB)
+  by Adafruit Industries, CC BY-SA 3.0 Unported
+  (https://creativecommons.org/licenses/by-sa/3.0/).
+- Logic Level Converter (https://github.com/sparkfun/Logic_Level_Converter),
+  CC BY-SA 3.0, and SparkFun Motor Driver TB6612FNG
+  (https://www.sparkfun.com/products/14451), CC BY-SA 4.0, by SparkFun
+  Electronics.
+
+Changes made: only the top side's traces, pads, vias and silkscreen are kept
+(no copper pours, no bottom side), arcs are made short straight segments, and
+each board's origin is moved to its outline's lower-left corner. The bench
+draws them as a picture on the board and credits each maker beside it. None
+of these makers endorses Vizio or this use. Arduino, Adafruit and SparkFun
+are trademarks of their owners.
+
 ## Four robots from their makers' SimReady USD packages (the 3D view's Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Menlo Asimov 1)
 
 Each was converted from its maker's NVIDIA SimReady USD package to a MuJoCo

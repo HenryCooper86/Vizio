@@ -106,3 +106,24 @@ export function shapeBounds(shape: PartShape): [number, number, number, number, 
   if (!Number.isFinite(x0)) return [0, 0, shape.size.w, shape.size.d, shape.size.h, 0];
   return [x0, y0, x1, y1, Math.max(z1, shape.size.h), z0];
 }
+
+/**
+ * A board's top-side artwork from its maker's layout file (R170), in the
+ * shape's frame, millimetres: traces as x1, y1, x2, y2, width; SMD pads as
+ * centre x, y, length, width, turn in degrees; drilled pads and vias as
+ * x, y, outer diameter, drill; silkscreen lines as traces; silkscreen texts
+ * as [x, y, height, turn, text]. `work`, `by`, `licence` and `source` are
+ * its attribution, shown wherever the artwork is.
+ */
+export type PcbArt = {
+  work: string;
+  by: string;
+  licence: string;
+  source: string;
+  size: [number, number];
+  traces: number[];
+  pads: number[];
+  rings: number[];
+  silk: number[];
+  texts: [number, number, number, number, string][];
+};

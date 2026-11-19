@@ -12,6 +12,7 @@ import { exportFilename } from "./files";
 import { BENCH } from "../i18n/bench";
 import type { Lang } from "../i18n/lang";
 import { BODIES, bodyOf } from "../parts/bodies";
+import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { getPart } from "../parts/catalog";
 import type { SimVisual } from "../sim/types";
 import { webglAvailable } from "../sim3d/stage";
@@ -200,6 +201,8 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   });
 
   const pickedItem = items.find((i) => i.part.id === picked) ?? null;
+  // The makers whose board artwork is on the desk, once each.
+  const artWorks = [...new Set(items.map((i) => i.part.type))].flatMap((t) => (PCB_ART[t] ? [PCB_ART[t]] : []));
 
   const set = <K extends keyof CaseOptions>(k: K, v: CaseOptions[K]) => setOptions((o) => ({ ...o, [k]: v }));
   const labelOf = (kind: "led" | "button" | "hole", id: string) =>
@@ -235,6 +238,11 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
       <div className="sim3d-side bench-side">
         <p className="sim3d-note">{visuals ? m.live : m.idle}</p>
         <p className="sim3d-fine">{m.standIns}</p>
+        {artWorks.length > 0 && (
+          <p className="sim3d-fine" data-bench-art-credit="">
+            {m.artCredit(artWorks)}
+          </p>
+        )}
         <p className="sim3d-note" data-bench-picked={pickedItem?.part.id ?? ""}>
           {pickedItem ? m.picked(pickedItem.part.name, mm(pickedItem.size[0]), mm(pickedItem.size[1]), mm(pickedItem.size[2]), estimatedShape(pickedItem)) : m.pickHint}
         </p>

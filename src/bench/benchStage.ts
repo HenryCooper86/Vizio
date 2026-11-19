@@ -19,8 +19,12 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  NeutralToneMapping,
   LineBasicMaterial,
   LineSegments,
+  PCFSoftShadowMap,
+  PMREMGenerator,
+  Texture,
   Mesh,
   MeshStandardMaterial,
   OrthographicCamera,
@@ -47,6 +51,8 @@ import { boardLedLevel } from "./lit";
 import type { CaseMeshes } from "./caseMesh";
 import type { BenchItem } from "./layout";
 import type { PartShape } from "../parts/shapes";
+import { PCB_ART } from "../parts/shapeData/pcbArt";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { addEdges, buildShape, ShapeMaterials, type ShapeLook } from "./shapeMesh";
 import type { TriMesh } from "./stl";
 
@@ -138,6 +144,10 @@ export class BenchStage {
   private running = false;
   private last = 0;
   /** The look (R169): the parts as they are, or the CAD view's light solids with their edges. */
+  private room: Texture | null = null;
+  private sun!: DirectionalLight;
+  private hemi!: HemisphereLight;
+  private ambient!: AmbientLight;
   private look: ShapeLook = "real";
   private mats = new ShapeMaterials("real");
   /** The views: the free 3D one, or a drafting view square to the desk. */
@@ -172,13 +182,32 @@ export class BenchStage {
       if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) this.pickAt(e.clientX, e.clientY);
     });
     this.scene.add(this.root);
-    this.scene.add(new HemisphereLight(0xffffff, 0x8899aa, 1.5));
-    this.scene.add(new AmbientLight(0xffffff, 0.35));
-    const sun = new DirectionalLight(0xffffff, 1.6);
+    // The realistic look (R170): a soft room to reflect in metal and gloss, a sun that casts shadows on
+    // the desk, and filmic tone mapping. The CAD look turns the shadows and the room off.
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.room = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    pmrem.dispose();
+    this.scene.environment = this.room;
+    this.scene.environmentIntensity = 0.55;
+    this.hemi = new HemisphereLight(0xffffff, 0x8899aa, 0.35);
+    this.scene.add(this.hemi);
+    this.ambient = new AmbientLight(0xffffff, 0.15);
+    this.scene.add(this.ambient);
+    const sun = new DirectionalLight(0xffffff, 2.4);
     sun.position.set(200, 400, 260);
-    this.scene.add(sun);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.25;
+    this.sun = sun;
+    this.scene.add(sun, sun.target);
     this.desk = new Mesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: this.colors.desk, roughness: 0.95 }));
     this.desk.position.z = -0.05;
+    this.desk.receiveShadow = true;
     this.root.add(this.desk);
     this.resize();
   }
@@ -254,10 +283,39 @@ export class BenchStage {
     }
     if (this.selected && !items.some((i) => i.part.id === this.selected)) this.selected = null;
     this.drawDims();
+    // Light for the look: shadows and the room's reflections when realistic, flat and even for CAD.
+    const real = this.look === "real";
+    this.parts.traverse((o) => {
+      if (o instanceof Mesh) {
+        o.castShadow = real;
+        o.receiveShadow = real;
+      }
+    });
+    this.sun.castShadow = real;
+    this.sun.intensity = real ? 2.4 : 1.2;
+    this.hemi.intensity = real ? 0.35 : 1.4;
+    this.ambient.intensity = real ? 0.15 : 0.5;
+    this.scene.environmentIntensity = real ? 0.55 : 0;
+    this.renderer.toneMapping = real ? NeutralToneMapping : 0;
+    (this.desk.material as Material).needsUpdate = true;
     const box = new Box3().setFromObject(this.parts);
     const span = box.isEmpty() ? 200 : Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 120;
     this.desk.scale.set(span, span, 1);
     this.makeGrid();
+    // The sun's shadow covers the parts, wherever they lie (three.js's frame: the root turns z-up to y-up).
+    this.root.updateMatrixWorld(true);
+    const lit = new Box3().setFromObject(this.parts);
+    const mid = lit.isEmpty() ? new Vector3() : lit.getCenter(new Vector3());
+    const reach = lit.isEmpty() ? 150 : lit.getSize(new Vector3()).length() * 0.6 + 20;
+    this.sun.target.position.copy(mid);
+    // From the upper left, in front: shadows fall to the right of each part, where the opening view sees them.
+    this.sun.position.set(mid.x - reach * 1.0, mid.y + reach * 1.5, mid.z + reach * 0.55);
+    const cam = this.sun.shadow.camera;
+    cam.left = cam.bottom = -reach;
+    cam.right = cam.top = reach;
+    cam.near = 1;
+    cam.far = reach * 5;
+    cam.updateProjectionMatrix();
   }
 
   private mat(color: string, extra: Partial<{ roughness: number; metalness: number; emissive: string }> = {}) {
@@ -281,7 +339,7 @@ export class BenchStage {
   /** A part with a shape (R169): its features at their real sizes, and what the console moves or lights on it. */
   private addShaped(g: Group, item: BenchItem, shape: PartShape) {
     const id = item.part.id;
-    const group = buildShape(shape, this.mats);
+    const group = buildShape(shape, this.mats, PCB_ART[item.part.type] ?? null);
     group.position.set(item.origin[0], item.origin[1], item.lift);
     g.add(group);
     if (item.body) this.boardGroups.set(id, { group, below: item.lift });
@@ -748,6 +806,7 @@ export class BenchStage {
     (this.desk.material as Material).dispose();
     this.grid?.geometry.dispose();
     (this.grid?.material as Material | undefined)?.dispose();
+    this.room?.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

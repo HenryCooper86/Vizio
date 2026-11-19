@@ -83,6 +83,9 @@ export const PART_TEXT_NAMES = [
   // The SimReady robots (R168): product and company names, as their makers write them.
   "Franka FR3", "FR3 v2.1", "Franka Robotics GmbH", "Franka", "FR3", "FANUC CRX-10iA", "CRX-10iA", "FANUC Corporation", "FANUC", "CRX",
   "Comau S18 1.7", "S18 1.7", "Menlo Asimov 1", "Menlo Research", "Asimov 1", "Menlo",
+  // The makers' board artwork (R170): each work's name, its maker and its licence, as published.
+  "Arduino UNO R3", "Arduino Nano", "Arduino", "Adafruit 16-Channel PWM/Servo Driver PCB", "Adafruit BME280 Breakout PCB", "Adafruit Industries",
+  "Logic Level Converter", "SparkFun Motor Driver TB6612FNG", "SparkFun Electronics", "CC BY-SA 4.0", "CC BY-SA 3.0",
   // the example projects' blurbs name boards and parts as printed
   "Arduino Uno R3", "Arduino Uno", "Arduino Nano", "ESP32 DevKitC", "Raspberry Pi Pico 2", "Raspberry Pi 5", "RDK X5",
   "RDK X3", "Camera Module 3", "LD19", "HC-SR04", "L298N", "NEMA 17", "OLED", "UART", "Echo",

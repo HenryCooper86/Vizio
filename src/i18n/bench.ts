@@ -51,6 +51,8 @@ export interface BenchMessages {
   dimsTitle: string;
   dimsHead: { part: string; size: string; from: string };
   from: { documents: string; someEstimated: string; standIn: string };
+  /** The credit for boards drawn with their makers' own artwork (R170; CC BY-SA asks for it). */
+  artCredit(works: { work: string; by: string; licence: string }[]): string;
 }
 
 const en: BenchMessages = {
@@ -97,6 +99,7 @@ const en: BenchMessages = {
   dimsTitle: "Dimensions",
   dimsHead: { part: "Part", size: "Size (mm)", from: "From" },
   from: { documents: "Maker's documents", someEstimated: "Maker's documents, some estimated", standIn: "Stand-in, not to scale" },
+  artCredit: (works) => `Board artwork (traces, pads and silkscreen) from the makers' own layout files: ${works.map((w) => `${w.work} by ${w.by}, ${w.licence}`).join("; ")}. Only the top side is drawn.`,
 };
 
 const zh: BenchMessages = {
@@ -146,6 +149,7 @@ const zh: BenchMessages = {
   dimsTitle: "尺寸",
   dimsHead: { part: "元件", size: "尺寸 (mm)", from: "来源" },
   from: { documents: "厂家文档", someEstimated: "厂家文档，部分为估计值", standIn: "示意方块，不按比例" },
+  artCredit: (works) => `电路板图样（走线、焊盘和丝印）来自厂家自己的布局文件：${works.map((w) => `${w.by} 的 ${w.work}（${w.licence}）`).join("；")}。只绘制了正面。`,
 };
 
 export const BENCH: Record<Lang, BenchMessages> = { en, zh };
