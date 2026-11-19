@@ -264,6 +264,19 @@ export interface UiMessages {
     beside: string;
   };
   pinTable: {
+    build: string;
+    resume: string;
+    closeBuild: string;
+    wired: string;
+    unwired: string;
+    mark: string;
+    unmark: string;
+    previous: string;
+    next: string;
+    review: string;
+    finished: string;
+    copyToMark: string;
+    progress(done: number, total: number): string;
     none: string;
     from: string;
     to: string;
@@ -574,6 +587,19 @@ const en: UiMessages = {
     beside: "Console beside",
   },
   pinTable: {
+    build: "Build",
+    resume: "Resume build",
+    closeBuild: "Close checklist",
+    wired: "Wired",
+    unwired: "Unwired",
+    mark: "Mark wired",
+    unmark: "Mark unwired",
+    previous: "Previous connection",
+    next: "Next connection",
+    review: "Review connections",
+    finished: "All connections marked wired.",
+    copyToMark: "Make your own copy to record your progress.",
+    progress: (done, total) => `${done} of ${total} wired`,
     none: "No wires yet.",
     from: "From",
     to: "To",
@@ -882,6 +908,19 @@ const zh: UiMessages = {
     beside: "并排显示控制台",
   },
   pinTable: {
+    build: "开始接线",
+    resume: "继续接线",
+    closeBuild: "关闭清单",
+    wired: "已接线",
+    unwired: "未接线",
+    mark: "标为已接线",
+    unmark: "标为未接线",
+    previous: "上一个连接",
+    next: "下一个连接",
+    review: "查看连接",
+    finished: "所有连接均已标为已接线。",
+    copyToMark: "创建自己的副本即可记录接线进度。",
+    progress: (done, total) => `已接线 ${done} / ${total}`,
     none: "还没有导线。",
     from: "起点",
     to: "终点",

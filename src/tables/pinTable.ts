@@ -1,6 +1,7 @@
 // The maker's build checklist: every wire, pin to pin. Derived from the design.
 
 import { analyzePower, buildNets, pinKey } from "../checks/nets";
+import { isInstalled } from "../design/installation";
 import { getPart } from "../parts/catalog";
 import { resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
@@ -10,7 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 
 export type WireType = "power" | "ground" | "signal";
-export type PinRow =
+export type PinRow = { installed?: boolean } & (
   | { wireId: string; kind: "wire"; from: string; to: string; type: WireType }
   | {
       wireId: string; // the cable's id
@@ -19,7 +20,7 @@ export type PinRow =
       to: string;
       type: "cable";
       name: string; // the cable type's name, or "Cable" ("线缆") when none joins its ports
-    };
+    });
 
 function pinsOf(p: PlacedPart): PinDef[] {
   const def = getPart(p.type);
@@ -115,6 +116,7 @@ export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
         : -1;
     return {
       row: {
+        ...(isInstalled(w) && { installed: true }),
         wireId: w.id,
         kind: "wire",
         from: label(d, from, lang),
@@ -133,6 +135,7 @@ export function pinTable(d: Design, lang: Lang = "en"): PinRow[] {
     .filter((i) => i.board < 0)
     .sort((x, y) => cmp(x.key.from, y.key.from) || cmp(x.key.to, y.key.to));
   const cables = d.cables.map((c): PinRow => ({
+    ...(isInstalled(c) && { installed: true }),
     wireId: c.id,
     kind: "cable",
     from: portLabel(d, c.a, lang),

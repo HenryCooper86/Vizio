@@ -5,8 +5,8 @@ import type { SettingValues } from "../parts/types";
 
 export type PinRef = { part: string; pin: string }; // placed-part id + pin id
 export type PortRef = { part: string; port: string }; // placed-part id + port id
-export type Cable = { id: string; a: PortRef; b: PortRef };
-export type Wire = { id: string; a: PinRef; b: PinRef };
+export type Cable = { id: string; a: PortRef; b: PortRef; installedFor?: string };
+export type Wire = { id: string; a: PinRef; b: PinRef; installedFor?: string };
 export type PlacedPart = {
   id: string;
   type: string;

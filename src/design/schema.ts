@@ -8,8 +8,9 @@ import type { PartDef, SettingValues } from "../parts/types";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, NOTE_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import { isPartAccent } from "../parts/accents";
 import { isJointId, takesJoint } from "./joint";
+import { isInstalled } from "./installation";
 import { cleanNote } from "./note";
-import type { Cable, Design } from "./types";
+import type { Cable, Wire, Design } from "./types";
 
 const DAMAGED = "This design file is damaged or from a newer version of Vizio.";
 
@@ -19,6 +20,12 @@ const coord = z.number().finite();
 const pinRef = z.object({ part: id, pin: id });
 const portRef = z.object({ part: id, port: id });
 
+// A stale or damaged checklist mark drops only itself on load.
+const mark = z.string().optional().catch(undefined);
+function validateMark<T extends Cable | Wire>(c: T): T {
+  if (c.installedFor !== undefined && !isInstalled(c)) delete c.installedFor;
+  return c;
+}
 const body = {
   id,
   name,
@@ -40,7 +47,7 @@ const body = {
       }),
     )
     .max(MAX_PARTS),
-  wires: z.array(z.object({ id, a: pinRef, b: pinRef })).max(MAX_WIRES),
+  wires: z.array(z.object({ id, a: pinRef, b: pinRef, installedFor: mark }).transform(validateMark)).max(MAX_WIRES),
   prices: z.record(z.string(), z.number().finite().min(0).max(PRICE_MAX)),
   // Checked entry by entry below, so one bad value drops only itself.
   pricesCny: z.record(z.string(), z.unknown()).optional(),
@@ -50,7 +57,7 @@ const body = {
 
 // Version 1 designs have no cables; they open as version 2 with none.
 const schema = z.union([
-  z.object({ schema: z.literal(2), ...body, cables: z.array(z.object({ id, a: portRef, b: portRef })).max(MAX_CABLES) }),
+  z.object({ schema: z.literal(2), ...body, cables: z.array(z.object({ id, a: portRef, b: portRef, installedFor: mark }).transform(validateMark)).max(MAX_CABLES) }),
   z.object({ schema: z.literal(1), ...body }).transform((v) => ({ ...v, schema: 2 as const, cables: [] as Cable[] })),
 ]);
 

@@ -113,6 +113,9 @@ test("share link opens read-only", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Build", exact: true }).click();
+  await page.getByRole("button", { name: "Mark wired" }).click();
   const count = await page.locator("[data-part]").count();
 
   await page.getByRole("button", { name: "Share" }).click();
@@ -125,6 +128,15 @@ test("share link opens read-only", async ({ page, context }) => {
   await expect(shared.locator("[data-part]")).toHaveCount(count);
   await expect(shared.locator('section[aria-label="Tutorial"]')).toHaveCount(0);
   await expect(shared.getByRole("button", { name: "Tutorial" })).toBeDisabled();
+  await shared.getByRole("button", { name: "Resume build" }).click();
+  await expect(shared.getByText("1 of 16 wired")).toBeVisible();
+  await expect(shared.getByRole("button", { name: "Mark wired" })).toHaveCount(0);
+  await shared.getByRole("button", { name: "Previous connection" }).click();
+  await expect(shared.locator(".build-kind")).toContainText("Wired");
+  await shared.getByRole("button", { name: "Make my own copy" }).click();
+  await shared.getByRole("button", { name: "Resume build" }).click();
+  await shared.getByRole("button", { name: "Mark wired" }).click();
+  await expect(shared.getByText("2 of 16 wired")).toBeVisible();
 });
 
 test("the push button can be added and appears in the parts list", async ({ page }) => {

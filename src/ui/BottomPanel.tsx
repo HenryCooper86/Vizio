@@ -74,6 +74,7 @@ function loadTab(): { tab: Tab; collapsed: boolean } {
 type Props = {
   design: Design;
   selection: Selection;
+  onBuildFocus?(id: string | null): void;
   readOnly: boolean;
   currency: Currency;
   onCurrency(c: Currency): void;
@@ -275,7 +276,13 @@ export function BottomPanel(p: Props) {
 
   const content =
     tab === "pins" ? (
-      <PinTable design={p.design} selection={p.selection} onSelect={p.onSelect} />
+      <PinTable key={p.design.id} design={p.design} selection={p.selection} onSelect={p.onSelect}
+        onApply={p.readOnly ? undefined : p.onApply}
+        onBuildFocus={collapsed ? undefined : p.onBuildFocus}
+        onBuildOpen={() => {
+          const minimum = window.innerWidth <= 640 ? 340 : 250;
+          if (height < minimum) setHeight(clamp(minimum, section.current));
+        }} />
     ) : tab === "parts" ? (
       <PartsList
         design={p.design}

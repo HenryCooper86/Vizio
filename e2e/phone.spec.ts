@@ -557,3 +557,35 @@ test("phone: the form for your own part fits with no sideways scroll", async ({ 
   await expect(form.getByLabel("Name", { exact: true })).toBeFocused();
   await noSideScroll(page);
 });
+
+test("phone: a maker can pause, resume, finish and reopen the wiring checklist", async ({ page }) => {
+  await page.goto("/");
+  await dismissOffer(page);
+  const pinTable = page.getByRole("tab", { name: "Pin table" });
+  await pinTable.tap();
+  await page.getByRole("button", { name: "Build", exact: true }).tap();
+  const mark = page.getByRole("button", { name: "Mark wired", exact: true });
+  const progress = page.locator(".build-bar [role=status]");
+  const rings = page.locator('[data-layer="build-endpoints"] circle');
+  await expect(rings).toHaveCount(2);
+  await expect(mark).toBeInViewport({ ratio: 1 });
+  await noSideScroll(page);
+  for (let i = 0; i < 8; i++) await mark.tap();
+  await expect(progress).toHaveText("8 of 16 wired");
+  const nextEnds = await page.locator(".build-endpoints").innerText();
+
+  await page.reload();
+  await pinTable.tap();
+  await page.getByRole("button", { name: "Resume build" }).tap();
+  await expect(progress).toHaveText("8 of 16 wired");
+  expect(await page.locator(".build-endpoints").innerText()).toBe(nextEnds);
+  for (let i = 8; i < 16; i++) await mark.tap();
+  await expect(page.getByText("All connections marked wired.")).toBeVisible();
+  await expect(rings).toHaveCount(0);
+  await page.getByRole("button", { name: "Review connections" }).tap();
+  await page.getByRole("button", { name: "Mark unwired" }).tap();
+  await expect(progress).toHaveText("15 of 16 wired");
+  await expect(mark).toBeVisible();
+  await page.getByRole("button", { name: "Close checklist" }).tap();
+  await expect(rings).toHaveCount(0);
+});

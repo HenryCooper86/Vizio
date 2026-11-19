@@ -7,9 +7,10 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import type { Currency, PinDef } from "../parts/types";
 import type { ErrorCode } from "./errors";
 import { isJointId, takesJoint, type JointId } from "./joint";
+import { installationStamp, isInstalled } from "./installation";
 import { cleanNote } from "./note";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
-import type { Design, PinRef, PlacedPart, PortRef } from "./types";
+import type { Cable, Wire, Design, PinRef, PlacedPart, PortRef } from "./types";
 
 export const PARTS_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_PARTS} parts.`;
 export const WIRES_LIMIT_MESSAGE = `This design has reached the limit of ${MAX_WIRES} wires.`;
@@ -21,6 +22,21 @@ const touch = (d: Design, patch: Partial<Design>): Design => ({
   ...patch,
   updatedAt: new Date().toISOString(),
 });
+
+/** Mark or reopen a physical connection as a normal, undoable design edit. */
+export function setInstalled(d: Design, id: string, installed: boolean): Design {
+  const update = <T extends Wire | Cable>(items: T[]): T[] => {
+    const item = items.find((c) => c.id === id);
+    if (!item || isInstalled(item) === installed) return items;
+    const next = { ...item };
+    if (installed) next.installedFor = installationStamp(item);
+    else delete next.installedFor;
+    return items.map((c) => c === item ? next : c);
+  };
+  const wires = update(d.wires);
+  const cables = update(d.cables);
+  return wires === d.wires && cables === d.cables ? d : touch(d, { wires, cables });
+}
 
 function uniqueName(d: Design, type: string, base: string): string {
   const taken = new Set(d.parts.filter((p) => p.type === type).map((p) => p.name));

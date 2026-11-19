@@ -1337,3 +1337,32 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 .library-preview { width: 100%; height: 48px; object-fit: contain; }
 .library [data-category] .item-icon { width: 100%; height: 48px; background: transparent; }
 .library [data-category] .item-icon svg { width: 28px; height: 28px; }
+
+.build-bar, .build-controls, .build-navigation, .build-complete p {
+  display: flex; align-items: center; gap: 8px;
+}
+.build-bar { padding-block: 4px 8px; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.build-bar [role="status"], .build-note, .build-navigation span { color: var(--muted); font-size: 0.86rem; }
+.build-step { padding: 10px 0; }
+.build-kind { font-size: 0.86rem; color: var(--muted); margin-bottom: 6px; }
+.build-endpoints { display: flex; align-items: center; gap: 16px; }
+.build-endpoints div { min-width: 0; }
+.build-endpoints small { display: block; color: var(--muted); }
+.build-endpoints strong { overflow-wrap: anywhere; }
+.build-endpoints svg { flex: none; transform: rotate(-90deg); color: var(--accent); }
+.build-controls { flex-wrap: wrap; margin-top: 10px; }
+.build-navigation { margin-left: auto; }
+.build-complete p svg { color: var(--ok-ink); }
+@media (max-width: 480px) {
+  .build-endpoints { display: grid; grid-template-columns: 1fr; gap: 3px; }
+  .build-endpoints svg { transform: none; }
+  .build-step .icon-btn, .build-bar .icon-btn, .build-complete .icon-btn { min-height: 44px; }
+  .build-navigation button { min-width: 44px; }
+}
+
+@media (max-width: 759px) {
+  /* Keep the active connection and its controls on screen together. */
+  .main:has(.panel-body:not([hidden]) .build-bar [aria-expanded="true"]) .diagram {
+    height: clamp(240px, calc(100svh - 430px), min(60svh, 560px));
+  }
+}

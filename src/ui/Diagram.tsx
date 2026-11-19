@@ -83,6 +83,7 @@ export type DiagramProps = {
   onUserMove?(): void;
   /** Pins the tutorial points at; each gets a ring that follows pan and zoom. */
   tourPins?: PinRef[];
+  buildConnection?: string | null;
   /** Show which way power and one-way signals run (on screen only). */
   showFlow?: boolean;
   /** The console's device visuals by part id; the layer is drawn only while the console is open. */
@@ -824,6 +825,14 @@ export function Diagram(props: DiagramProps) {
   const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
+  const buildEnds = [];
+  if (props.buildConnection) {
+    hiWires.add(props.buildConnection);
+    const wire = design.wires.find((w) => w.id === props.buildConnection);
+    const cable = design.cables.find((c) => c.id === props.buildConnection);
+    if (wire) buildEnds.push(pinPoint(design, wire.a), pinPoint(design, wire.b));
+    if (cable) buildEnds.push(portPoint(design, cable.a), portPoint(design, cable.b));
+  }
   // The waiting pin stays named while a message about the last tap shows under it.
   const waiting = pending && pendingTouch ? hintFor(design, pending, ui, lang) : null;
 
@@ -926,6 +935,12 @@ export function Diagram(props: DiagramProps) {
                   />
                 );
               })}
+            </g>
+          )}
+          {buildEnds.length > 0 && (
+            <g data-layer="build-endpoints" pointerEvents="none" aria-hidden="true">
+              {buildEnds.map((end, i) => end && <circle key={i} cx={end.x} cy={end.y} r={10}
+                fill="none" stroke={palette.accent} strokeWidth={2.5} vectorEffect="non-scaling-stroke" />)}
             </g>
           )}
           {tourPins && tourPins.length > 0 && (

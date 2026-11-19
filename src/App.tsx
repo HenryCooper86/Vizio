@@ -455,6 +455,7 @@ export default function App({
   // The Console tab (and the top-bar button) exist while a board is placed.
   const hasBoard = useMemo(() => d.design.parts.some((p) => boardLanguage(p.type) !== null), [d.design]);
   // `wires` holds wire and cable ids alike, as warnings do.
+  const [buildConnection, setBuildConnection] = useState<string | null>(null);
   const [highlight, setHighlight] = useState<{ parts: string[]; wires: string[] } | null>(null);
   const center = useRef({ x: 400, y: 300 });
   // The zoom level and what changed it: the top bar says it, but not the fit
@@ -770,6 +771,7 @@ export default function App({
               design={d.design}
               warnings={warnings}
               selection={d.selection}
+              buildConnection={buildConnection}
               highlight={highlight}
               readOnly={d.readOnly}
               onSelect={d.select}
@@ -817,6 +819,7 @@ export default function App({
             />
           </section>
           <BottomPanel
+            onBuildFocus={setBuildConnection}
             design={d.design}
             selection={d.selection}
             readOnly={d.readOnly}

@@ -1,6 +1,9 @@
 // The build checklist: every wire, pin to pin, then the board pins still free.
 
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
+import { ListChecks } from "lucide-react";
+import { BuildChecklist } from "./BuildChecklist";
+import { setInstalled } from "../design/commands";
 import type { Design } from "../design/types";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { freePins, pinTable, type PinRow, type WireType } from "../tables/pinTable";
@@ -19,12 +22,24 @@ export function Swatch({ type }: { type: WireType }) {
   );
 }
 
-export function PinTable({ design, selection, onSelect }: { design: Design; selection: Selection; onSelect(s: Selection): void }) {
+type Props = {
+  design: Design;
+  selection: Selection;
+  onSelect(s: Selection): void;
+  onApply?(d: Design): void;
+  onBuildFocus?(id: string | null): void;
+  onBuildOpen?(): void;
+};
+
+export function PinTable({ design, selection, onSelect, onApply, onBuildFocus, onBuildOpen }: Props) {
+  const [building, setBuilding] = useState(false);
   const ui = useUi();
   const phone = useMedia(PHONE);
   const { lang } = useLang();
   const rows = pinTable(design, lang);
-  const free = freePins(design, lang);
+  const done = rows.filter((r) => r.installed).length;
+  const buttonLabel = done === rows.length ? ui.pinTable.review : done > 0 ? ui.pinTable.resume : ui.pinTable.build;
+  const free = building ? [] : freePins(design, lang);
   const pick = (r: PinRow): Selection => ({ kind: r.kind, id: r.wireId });
   const key = (r: PinRow) => (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -34,8 +49,27 @@ export function PinTable({ design, selection, onSelect }: { design: Design; sele
   };
   return (
     <div className="pin-table">
+      {rows.length > 0 && (
+        <div className="build-bar">
+          <button type="button" className="icon-btn" aria-expanded={building}
+            onClick={() => {
+              if (!building) {
+                onSelect(null);
+                onBuildOpen?.();
+              }
+              setBuilding(!building);
+            }}>
+            <ListChecks aria-hidden size={16} />
+            {building ? ui.pinTable.closeBuild : buttonLabel}
+          </button>
+          {(building || done > 0) && <span role="status">{ui.pinTable.progress(done, rows.length)}</span>}
+        </div>
+      )}
       {rows.length === 0 ? (
         <p className="panel-empty">{ui.pinTable.none}</p>
+      ) : building ? (
+        <BuildChecklist rows={rows} onFocus={onBuildFocus}
+          onMark={onApply && ((id, installed) => onApply(setInstalled(design, id, installed)))} />
       ) : phone ? (
         // On a phone each wire is one entry: both ends, then its type.
         <ul className="pin-list">
