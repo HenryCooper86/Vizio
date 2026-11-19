@@ -63,9 +63,10 @@ describe("servo position to joint angle", () => {
 });
 
 describe("armIn", () => {
-  it("no STS3215 with an ID any robot has a joint for (1 to 20) is nothing to show", () => {
+  it("no STS3215 with an ID any robot has a joint for (1 to 25, the Asimov 1's, R168) is nothing to show", () => {
     expect(armIn(obstacleCar())).toEqual({ kind: "none", servos: 0 });
-    expect(armIn(servos(21, 30).design)).toEqual({ kind: "none", servos: 2 });
+    expect(armIn(servos(26, 30).design)).toEqual({ kind: "none", servos: 2 });
+    expect(armIn(servos(21, 25).design).kind).toBe("arm");
   });
 
   it("IDs past 6 are joints of the OP3 and the Go2 only: the picker stays in reach, the SO-ARM100 has none of them (R162)", () => {

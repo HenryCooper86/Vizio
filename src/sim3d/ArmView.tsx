@@ -12,7 +12,7 @@ import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { startPhysics, type PhysicsHandle } from "./client";
 import { SPEEDS, type SceneShape } from "./protocol";
-import { GO2_VIEW, LARGE_VIEW, OP3_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
+import { ASIMOV_VIEW, CRX_VIEW, FR3_VIEW, GO2_VIEW, LARGE_VIEW, OP3_VIEW, S18_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
 import type { Sim3dMessages } from "../i18n/sim3d";
 
 type Props = {
@@ -67,11 +67,18 @@ const VIEWS: Record<RobotId, ViewSetup> = {
   "robotis-op3": OP3_VIEW,
   "unitree-go2": GO2_VIEW,
   "comau-n220": LARGE_VIEW,
+  "franka-fr3": FR3_VIEW,
+  "fanuc-crx10ia": CRX_VIEW,
+  "comau-s18": S18_VIEW,
+  "asimov-1": ASIMOV_VIEW,
 };
 
 /** A joint's name in the readout: the arms share the six SO-ARM100 roles, the Comau has numbered axes. */
 function jointLabel(robot: RobotId, i: number, m: Sim3dMessages): string {
-  if (robot === "comau-n220") return m.axis(i + 1);
+  if (robot === "comau-n220" || robot === "comau-s18") return m.axis(i + 1);
+  if (robot === "franka-fr3") return m.jointN(i + 1);
+  if (robot === "fanuc-crx10ia") return `J${i + 1}`; // FANUC's own names for its axes, the same in both languages
+  if (robot === "asimov-1") return m.asimovJoints[i];
   if (robot === "robotis-op3") return m.op3Joints[i];
   if (robot === "unitree-go2") return m.go2Joints[i];
   return m.joints[i];

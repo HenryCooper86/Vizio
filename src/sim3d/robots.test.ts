@@ -19,6 +19,11 @@ const MODELS: Partial<Record<RobotId, { dir: string; xml: string; scene: string 
   "low-cost-arm": { dir: "model-lowcost", xml: "low_cost_robot_arm.xml", scene: "lowcost_scene.xml" },
   "robotis-op3": { dir: "model-op3", xml: "op3.xml", scene: "op3_scene.xml" },
   "unitree-go2": { dir: "model-go2", xml: "go2.xml", scene: "go2_scene.xml" },
+  // From their makers' SimReady USD packages (R168).
+  "franka-fr3": { dir: "model-fr3", xml: "fr3v2_1.xml", scene: "fr3v2_1_scene.xml" },
+  "fanuc-crx10ia": { dir: "model-crx10ia", xml: "crx10ia.xml", scene: "crx10ia_scene.xml" },
+  "comau-s18": { dir: "model-s18", xml: "comau_s18.xml", scene: "comau_s18_scene.xml" },
+  "asimov-1": { dir: "model-asimov", xml: "asimov_1.xml", scene: "asimov_1_scene.xml" },
 };
 const NEW = Object.keys(MODELS) as RobotId[];
 
@@ -71,14 +76,31 @@ async function started(robot: RobotId) {
 }
 
 describe("the Menagerie robots", () => {
-  it("the OP3 has twenty joints by ROBOTIS's IDs, the Go2 twelve, the arms six; the highest ID is 20", () => {
+  it("the OP3 has twenty joints by ROBOTIS's IDs, the Go2 twelve, the arms six; the highest ID is the Asimov 1's 25", () => {
     expect(ROBOTS["robotis-op3"].joints.map((j) => j.name.replace(/_act$/, "")).slice(0, 6)).toEqual(["r_sho_pitch", "l_sho_pitch", "r_sho_roll", "l_sho_roll", "r_el", "l_el"]);
     expect(ROBOTS["robotis-op3"].joints.map((j) => j.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(ROBOTS["robotis-op3"].joints.at(-1)!.name).toBe("head_tilt_act");
     expect(ROBOTS["unitree-go2"].joints.map((j) => j.name)).toEqual(["FL", "FR", "RL", "RR"].flatMap((l) => ["hip", "thigh", "calf"].map((p) => `${l}_${p}`)));
     expect(ROBOTS["so-101"].joints).toHaveLength(6);
     expect(ROBOTS["low-cost-arm"].joints).toHaveLength(6);
-    expect(MAX_JOINT_ID).toBe(20);
+    // The Asimov 1's 25 (R168): its robot schema's order, legs, waist, left arm, neck, right arm.
+    expect(MAX_JOINT_ID).toBe(25);
+    expect(ROBOTS["asimov-1"].joints.map((j) => j.id)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    expect(ROBOTS["franka-fr3"].joints).toHaveLength(7);
+    for (const id of ["fanuc-crx10ia", "comau-s18"] as const) expect(ROBOTS[id].joints).toHaveLength(6);
+  });
+
+  it("gives the SimReady robots their packages' home angles, written in each MJCF's keyframe (R168)", () => {
+    for (const id of ["franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"] as const) {
+      const m = MODELS[id]!;
+      const xml = readFileSync(join(__dirname, m.dir, m.xml), "utf8");
+      const homes = /<key name="home" qpos="([^"]+)"/.exec(xml)![1].split(" ").map(Number);
+      expect(homes, id).toHaveLength(ROBOTS[id].joints.length);
+      ROBOTS[id].joints.forEach((j, i) => expect(j.home ?? 0, `${id} ${j.name}`).toBeCloseTo(homes[i], 5));
+      expect(ROBOTS[id].middle).toBe("home");
+    }
+    // The FR3's is its ready pose, not zero.
+    expect(ROBOTS["franka-fr3"].joints.map((j) => j.home ?? 0)).toEqual([0, -0.785398, 0, -2.35619, 0, 1.5708, 0.785398]);
   });
 
   it("the six-servo arm example drives six joints of each, and the rest of the OP3 and the Go2 are named as missing", () => {

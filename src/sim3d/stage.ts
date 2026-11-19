@@ -50,6 +50,13 @@ export const OP3_VIEW: ViewSetup = { home: [0.85, 0.5, 0.75], target: [0, 0.3, 0
 /** The Go2's: a 70 cm long quadruped on a stand, seen from its front right. */
 export const GO2_VIEW: ViewSetup = { home: [1.25, 0.75, 1.05], target: [0, 0.32, 0], floor: 2.4, far: 40 };
 
+/** The SimReady robots' (R168): each from its front right, looking at the middle of its height at home. */
+export const FR3_VIEW: ViewSetup = { home: [1.55, 1.05, 1.35], target: [0.25, 0.45, 0], floor: 3, far: 40 };
+export const CRX_VIEW: ViewSetup = { home: [2.1, 1.35, 1.8], target: [0.15, 0.6, 0], floor: 4, far: 50 };
+export const S18_VIEW: ViewSetup = { home: [3.2, 2.1, 2.7], target: [0.2, 0.9, 0], floor: 6, far: 80 };
+/** The Asimov 1's: a 1.2 m humanoid held with its feet just off the floor, seen from its front right. */
+export const ASIMOV_VIEW: ViewSetup = { home: [1.9, 1.1, 1.6], target: [0, 0.65, 0], floor: 3.5, far: 50 };
+
 /** Whether this browser gives a WebGL context, asked without three.js (which logs an error when it can't). */
 export function webglAvailable(): boolean {
   try {

@@ -300,7 +300,7 @@ describe("the 3D tab", () => {
     expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio", "servo1"])).toEqual([]);
   });
 
-  it("each of the six robots (R162): its own worker, readout, note and credit, in both languages", async () => {
+  it("each of the robots (R162, R168): its own worker, readout, note and credit, in both languages", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});
     FakeWorker.fail = false;
@@ -311,21 +311,25 @@ describe("the 3D tab", () => {
       await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
       const m = SIM3D[lang];
       const picker = document.querySelector<HTMLSelectElement>("[data-sim3d-robot]")!;
-      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "robotis-op3", "unitree-go2", "comau-n220"]);
+      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "robotis-op3", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"]);
       const cases = [
-        ["so-101", 6, m.so101Note, m.so101Credit],
-        ["low-cost-arm", 6, m.lowCostNote, m.lowCostCredit],
-        ["robotis-op3", 20, m.op3Note, m.op3Credit],
-        ["unitree-go2", 12, m.go2Note, m.go2Credit],
+        ["so-101", 6, m.so101Note, m.so101Credit, /MuJoCo Menagerie/],
+        ["low-cost-arm", 6, m.lowCostNote, m.lowCostCredit, /MuJoCo Menagerie/],
+        ["robotis-op3", 20, m.op3Note, m.op3Credit, /MuJoCo Menagerie/],
+        ["unitree-go2", 12, m.go2Note, m.go2Credit, /MuJoCo Menagerie/],
+        ["franka-fr3", 7, m.simreadyArmNote(m.robots["franka-fr3"], 7), m.fr3Credit, /SimReady.*CC BY 4\.0/],
+        ["fanuc-crx10ia", 6, m.simreadyArmNote(m.robots["fanuc-crx10ia"], 6), m.crxCredit, /SimReady.*Apache-2\.0/],
+        ["comau-s18", 6, m.simreadyArmNote(m.robots["comau-s18"], 6), m.s18Credit, /SimReady.*CC BY 4\.0/],
+        ["asimov-1", 25, m.asimovNote, m.asimovCredit, /SimReady.*CC BY 4\.0/],
       ] as const;
-      for (const [id, rows, note, credit] of cases) {
+      for (const [id, rows, note, credit, source] of cases) {
         fireEvent.change(picker, { target: { value: id } });
         await waitFor(() => expect(FakeWorker.made.at(-1)!.sent[0]).toEqual({ type: "start", robot: id }));
         await waitFor(() => expect(document.querySelector("[data-sim3d]")).toHaveAttribute("data-robot", id));
         expect(screen.getAllByRole("row")).toHaveLength(rows);
         expect(screen.getByText(note)).toBeInTheDocument();
         expect(screen.getByText(credit)).toBeInTheDocument();
-        expect(credit).toMatch(/MuJoCo Menagerie/);
+        expect(credit).toMatch(source);
         // The design's six servos at their middle: a target for every joint of the robot.
         await waitFor(() => expect(FakeWorker.made.at(-1)!.sent.filter((x) => x.type === "targets").at(-1)).toMatchObject({ ctrl: { length: rows } }));
         if (lang === "zh") {

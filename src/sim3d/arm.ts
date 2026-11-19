@@ -52,6 +52,8 @@ export type ArmJoint = {
   name: string;
   /** The joint's range in the MJCF, radians. */
   range: readonly [number, number];
+  /** The joint's home angle, radians, where its robot's middle is "home": its drive's authored target in the maker's package (R168). Absent: 0. */
+  home?: number;
 };
 
 export const ARM_JOINTS: readonly ArmJoint[] = [
@@ -74,12 +76,22 @@ export { JOINT_IDS };
  * n, and a servo's middle is the axis's zero: the pose Comau's package is
  * drawn in, with each axis's limits (the model's) on either side of it.
  */
-export type RobotId = "so-arm100" | "so-101" | "low-cost-arm" | "robotis-op3" | "unitree-go2" | "comau-n220";
+export type RobotId =
+  | "so-arm100"
+  | "so-101"
+  | "low-cost-arm"
+  | "robotis-op3"
+  | "unitree-go2"
+  | "comau-n220"
+  | "franka-fr3"
+  | "fanuc-crx10ia"
+  | "comau-s18"
+  | "asimov-1";
 export type Robot = {
   id: RobotId;
   joints: readonly ArmJoint[];
-  /** The joint angle at the servo's middle: the middle of the joint's range, or the model's zero. */
-  middle: "range" | "zero";
+  /** The joint angle at the servo's middle: the middle of the joint's range, the model's zero, or the joint's authored home (R168). */
+  middle: "range" | "zero" | "home";
 };
 
 /** The MJCF's own limits (model-comau/comau_n220.xml, read from Comau's USD); arm.test.ts holds these to the file. */
@@ -150,6 +162,68 @@ export const GO2_JOINTS: readonly ArmJoint[] = GO2_LEGS.flatMap((leg, l) =>
   GO2_LEG.map(([part, range], k) => ({ id: l * 3 + k + 1, name: `${leg}_${part}`, range: range(leg[0] === "F") })),
 );
 
+/**
+ * Four robots from their makers' SimReady USD packages (rulings R168), each
+ * made by tools/convert_simready.py, which reads every joint, limit and home
+ * angle from the USD stage; `robots.test.ts` holds every name, range and home
+ * below to the shipped MJCF. Bus ID n drives the nth joint of the package's
+ * robot schema, and a servo's middle is the joint's home: its drive's
+ * authored target (the FR3's is its ready pose; the others' are zero).
+ */
+export const FR3_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "fr3v2_1_joint1", range: [-2.90074, 2.90074] },
+  { id: 2, name: "fr3v2_1_joint2", range: [-1.83609, 1.83609], home: -0.785398 },
+  { id: 3, name: "fr3v2_1_joint3", range: [-2.90074, 2.90074] },
+  { id: 4, name: "fr3v2_1_joint4", range: [-3.07702, -0.116937], home: -2.35619 },
+  { id: 5, name: "fr3v2_1_joint5", range: [-2.8763, 2.8763] },
+  { id: 6, name: "fr3v2_1_joint6", range: [0.439823, 4.62163], home: 1.5708 },
+  { id: 7, name: "fr3v2_1_joint7", range: [-3.05083, 3.05083], home: 0.785398 },
+];
+export const CRX_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "J1", range: [-3.31613, 3.31613] },
+  { id: 2, name: "J2", range: [-3.13985, 3.13985] },
+  { id: 3, name: "J3", range: [-1.23918, 4.38078] },
+  { id: 4, name: "J4", range: [-3.31613, 3.31613] },
+  { id: 5, name: "J5", range: [-3.13985, 3.13985] },
+  { id: 6, name: "J6", range: [-3.92699, 3.92699] },
+];
+export const S18_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "joint_1", range: [-3.1416, 3.1416] },
+  { id: 2, name: "joint_2", range: [-1.5708, 2.7925] },
+  { id: 3, name: "joint_3", range: [-2.094, 2.967] },
+  { id: 4, name: "joint_4", range: [-3.4906, 3.4906] },
+  { id: 5, name: "joint_5", range: [-2.1816, 2.1816] },
+  { id: 6, name: "joint_6", range: [-3.14159, 3.14159] },
+];
+/** The Asimov 1's 25 joints in its robot schema's order: legs (left, right), waist, left arm, neck, right arm. */
+export const ASIMOV_JOINTS: readonly ArmJoint[] = [
+  { id: 1, name: "left_hip_pitch_joint", range: [-1.57, 1.57] },
+  { id: 2, name: "left_hip_roll_joint", range: [-0.785398, 0.785398] },
+  { id: 3, name: "left_hip_yaw_joint", range: [-0.785398, 0.785398] },
+  { id: 4, name: "left_knee_joint", range: [0, 1.5] },
+  { id: 5, name: "left_ankle_pitch_joint", range: [-0.35, 0.35] },
+  { id: 6, name: "left_ankle_roll_joint", range: [-0.1, 0.1] },
+  { id: 7, name: "right_hip_pitch_joint", range: [-1.57, 1.57] },
+  { id: 8, name: "right_hip_roll_joint", range: [-0.785398, 0.785398] },
+  { id: 9, name: "right_hip_yaw_joint", range: [-0.785398, 0.785398] },
+  { id: 10, name: "right_knee_joint", range: [-1.5, 0] },
+  { id: 11, name: "right_ankle_pitch_joint", range: [-0.35, 0.35] },
+  { id: 12, name: "right_ankle_roll_joint", range: [-0.1, 0.1] },
+  { id: 13, name: "waist_yaw_joint", range: [-1.5708, 1.5708] },
+  { id: 14, name: "left_shoulder_pitch_joint", range: [-3.14159, 0.872665] },
+  { id: 15, name: "left_shoulder_roll_joint", range: [-1.5708, 0] },
+  { id: 16, name: "left_shoulder_yaw_joint", range: [-1.5708, 1.5708] },
+  { id: 17, name: "left_elbow_joint", range: [0, 2.0944] },
+  { id: 18, name: "left_wrist_yaw_joint", range: [-3.14159, 3.14159] },
+  { id: 19, name: "neck_yaw_joint", range: [-1.57, 1.57] },
+  { id: 20, name: "neck_pitch_joint", range: [-0.314159, 0.4] },
+  { id: 21, name: "right_shoulder_pitch_joint", range: [-0.872665, 3.14159] },
+  { id: 22, name: "right_shoulder_roll_joint", range: [0, 1.5708] },
+  { id: 23, name: "right_shoulder_yaw_joint", range: [-1.5708, 1.5708] },
+  { id: 24, name: "right_elbow_joint", range: [-2.0944, 0] },
+  { id: 25, name: "right_wrist_yaw_joint", range: [-3.14159, 3.14159] },
+];
+
 export const ROBOTS: Readonly<Record<RobotId, Robot>> = {
   "so-arm100": { id: "so-arm100", joints: ARM_JOINTS, middle: "range" },
   "so-101": { id: "so-101", joints: SO101_JOINTS, middle: "range" },
@@ -157,6 +231,10 @@ export const ROBOTS: Readonly<Record<RobotId, Robot>> = {
   "robotis-op3": { id: "robotis-op3", joints: OP3_JOINTS, middle: "zero" },
   "unitree-go2": { id: "unitree-go2", joints: GO2_JOINTS, middle: "range" },
   "comau-n220": { id: "comau-n220", joints: COMAU_JOINTS, middle: "zero" },
+  "franka-fr3": { id: "franka-fr3", joints: FR3_JOINTS, middle: "home" },
+  "fanuc-crx10ia": { id: "fanuc-crx10ia", joints: CRX_JOINTS, middle: "home" },
+  "comau-s18": { id: "comau-s18", joints: S18_JOINTS, middle: "home" },
+  "asimov-1": { id: "asimov-1", joints: ASIMOV_JOINTS, middle: "home" },
 };
 export const ROBOT_IDS = Object.keys(ROBOTS) as RobotId[];
 export const DEFAULT_ROBOT: RobotId = "so-arm100";
@@ -170,7 +248,7 @@ export const jointMiddle = (j: ArmJoint): number => (j.range[0] + j.range[1]) / 
 
 /** A servo position in steps (0..4095) as the joint's angle in radians, clamped to its range. */
 export function stepsToJoint(steps: number, j: ArmJoint, middle: Robot["middle"] = "range"): number {
-  const rad = (middle === "zero" ? 0 : jointMiddle(j)) + ((steps - MID_STEPS) * 2 * Math.PI) / STEPS;
+  const rad = (middle === "zero" ? 0 : middle === "home" ? (j.home ?? 0) : jointMiddle(j)) + ((steps - MID_STEPS) * 2 * Math.PI) / STEPS;
   return Math.min(j.range[1], Math.max(j.range[0], rad));
 }
 

@@ -1054,6 +1054,40 @@ test("3D: each example opens on its own robot, and Grab tells a part it can pull
   expect(moved).toBeLessThan(0.03);
 });
 
+// The robots from their makers' SimReady USD packages (rulings R168): each loads in
+// MuJoCo when picked, with its joints, its credit, and nothing of it fetched before.
+test("3D: the Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Asimov 1 load when picked, each with its own joints and credit", async ({ page }) => {
+  test.setTimeout(180_000);
+  const requests: string[] = [];
+  page.on("request", (r) => requests.push(r.url()));
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Six-servo bus arm example" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const arm = view.locator("[data-sim3d]");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  expect(requests.some((u) => /asimov|fr3v2|crx10ia|comau_s18/i.test(u))).toBe(false);
+  for (const [id, joints, credit] of [
+    ["franka-fr3", 7, "FR3 v2.1 by Franka Robotics GmbH"],
+    ["fanuc-crx10ia", 6, "CRX-10iA by FANUC"],
+    ["comau-s18", 6, "S18 1.7 by Comau"],
+    ["asimov-1", 25, "Asimov 1 by Menlo Research"],
+  ] as const) {
+    await view.locator("[data-sim3d-robot]").selectOption(id);
+    await expect(arm).toHaveAttribute("data-robot", id);
+    await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+    await expect.poll(async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").length).toBe(joints);
+    await expect(view).toContainText(credit);
+  }
+  // The FR3 holds its ready pose at the servos' middle: joint 4 at −135°.
+  await view.locator("[data-sim3d-robot]").selectOption("franka-fr3");
+  await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  await expect.poll(async () => Number(((await arm.getAttribute("data-joints")) ?? "").split(",")[3]), { timeout: 15_000 }).toBeCloseTo(-2.356, 1);
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {

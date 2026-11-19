@@ -1,0 +1,17 @@
+<!--
+  Vizio's scene for the Asimov 1 in the 3D view: the model (asimov_1.xml, made
+  from Menlo Research's SimReady USD package, CC BY 4.0, see LICENSE; no free
+  joint, lifted 5 cm) held in the air on a stand behind its pelvis, over a
+  floor. The stand is drawn only: nothing collides with it. Written for Vizio.
+-->
+<mujoco model="vizio asimov 1 scene">
+  <include file="asimov_1.xml"/>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1"/>
+    <geom name="stand_post" type="box" pos="-0.2 0 0.34" size="0.02 0.02 0.34" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+    <geom name="stand_arm" type="box" pos="-0.11 0 0.68" size="0.09 0.02 0.02" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+    <geom name="stand_foot" type="box" pos="-0.2 0 0.006" size="0.12 0.16 0.006" rgba="0.36 0.39 0.44 1" contype="0" conaffinity="0" group="2"/>
+  </worldbody>
+</mujoco>

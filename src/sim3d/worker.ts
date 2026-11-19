@@ -21,6 +21,14 @@ import so101Xml from "./model-so101/so101.xml?raw";
 import so101SceneXml from "./model-so101/so101_scene.xml?raw";
 import lowcostXml from "./model-lowcost/low_cost_robot_arm.xml?raw";
 import lowcostSceneXml from "./model-lowcost/lowcost_scene.xml?raw";
+import fr3Xml from "./model-fr3/fr3v2_1.xml?raw";
+import fr3SceneXml from "./model-fr3/fr3v2_1_scene.xml?raw";
+import crxXml from "./model-crx10ia/crx10ia.xml?raw";
+import crxSceneXml from "./model-crx10ia/crx10ia_scene.xml?raw";
+import s18Xml from "./model-s18/comau_s18.xml?raw";
+import s18SceneXml from "./model-s18/comau_s18_scene.xml?raw";
+import asimovXml from "./model-asimov/asimov_1.xml?raw";
+import asimovSceneXml from "./model-asimov/asimov_1_scene.xml?raw";
 import type { RobotId } from "./arm";
 
 // Each robot's files by their path inside its model folder. Only the chosen robot's meshes are fetched.
@@ -61,6 +69,31 @@ const MODELS: Record<RobotId, { main: string; text: Record<string, string>; mesh
     text: { "low_cost_robot_arm.xml": lowcostXml, "lowcost_scene.xml": lowcostSceneXml },
     meshes: import.meta.glob<string>("./model-lowcost/assets/*.stl", { query: "?url", import: "default", eager: true }),
     dir: "./model-lowcost/",
+  },
+  // From their makers' SimReady USD packages (R168), by tools/convert_simready.py.
+  "franka-fr3": {
+    main: "fr3v2_1_scene.xml",
+    text: { "fr3v2_1.xml": fr3Xml, "fr3v2_1_scene.xml": fr3SceneXml },
+    meshes: import.meta.glob<string>("./model-fr3/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-fr3/",
+  },
+  "fanuc-crx10ia": {
+    main: "crx10ia_scene.xml",
+    text: { "crx10ia.xml": crxXml, "crx10ia_scene.xml": crxSceneXml },
+    meshes: import.meta.glob<string>("./model-crx10ia/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-crx10ia/",
+  },
+  "comau-s18": {
+    main: "comau_s18_scene.xml",
+    text: { "comau_s18.xml": s18Xml, "comau_s18_scene.xml": s18SceneXml },
+    meshes: import.meta.glob<string>("./model-s18/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-s18/",
+  },
+  "asimov-1": {
+    main: "asimov_1_scene.xml",
+    text: { "asimov_1.xml": asimovXml, "asimov_1_scene.xml": asimovSceneXml },
+    meshes: import.meta.glob<string>("./model-asimov/assets/*.stl", { query: "?url", import: "default", eager: true }),
+    dir: "./model-asimov/",
   },
 };
 

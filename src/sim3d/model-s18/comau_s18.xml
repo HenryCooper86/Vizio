@@ -1,0 +1,92 @@
+<!--
+  S18 1.7 by Comau, from its SimReady USD package
+  (https://huggingface.co/datasets/Comau/S18-17, revision 248209f),
+  licensed CC BY 4.0. Made by src/sim3d/tools/convert_simready.py; do not edit by hand.
+
+  Read from the USD stage: the 7 bodies, their frames at every joint's zero,
+  masses, centres of mass and inertias; the 6 revolute joints with their
+  axes and limits, in the robot schema's order (bus ID n drives the nth); each
+  joint's home angle (its drive's target) in the keyframe; each drive's torque
+  limit; every visual mesh and its material's colour.
+  Position gains: the drives' authored stiffness and damping, per degree in USD, made per radian (× 180/π).
+  Changed: the meshes are simplified to 42434 triangles in all (the package
+  has 88310), one file per link and colour.
+  This project's own: gravity compensation on every body (a robot's own
+  controller holds it up), and the contact rule: the links do not collide with
+  one another or with the floor, only with what a scene puts in reach
+  (anything whose contype has bit 2).
+-->
+<mujoco model="comau_s18">
+  <compiler angle="radian" meshdir="assets" autolimits="true"/>
+  <option integrator="implicitfast"/>
+  <default>
+    <geom contype="0" conaffinity="2" group="2"/>
+    <joint limited="true"/>
+  </default>
+  <asset>
+    <mesh name="link_6_1" file="link_6_1.stl"/>
+    <mesh name="link_5_1" file="link_5_1.stl"/>
+    <mesh name="link_4_1" file="link_4_1.stl"/>
+    <mesh name="link_4_2" file="link_4_2.stl"/>
+    <mesh name="link_3_1" file="link_3_1.stl"/>
+    <mesh name="link_3_2" file="link_3_2.stl"/>
+    <mesh name="link_2_1" file="link_2_1.stl"/>
+    <mesh name="link_1_1" file="link_1_1.stl"/>
+    <mesh name="link_1_2" file="link_1_2.stl"/>
+    <mesh name="link_1_3" file="link_1_3.stl"/>
+    <mesh name="base_link_1" file="base_link_1.stl"/>
+    <mesh name="base_link_2" file="base_link_2.stl"/>
+  </asset>
+  <worldbody>
+    <body name="base_link" pos="0 0 0" quat="1 0 0 0" gravcomp="1">
+      <inertial pos="-0.030099 0.001451 0.097665" quat="0.998958 -0.00453532 0.0371498 -0.0261327" mass="34.561" diaginertia="0.563416 0.722321 1.06428"/>
+      <geom type="mesh" mesh="base_link_1" rgba="0.25 0.25 0.25 1"/>
+      <geom type="mesh" mesh="base_link_2" rgba="0.73 0.12 0.06 1"/>
+      <body name="link_1" pos="0 0 0.175" quat="-0.707105 0.707108 0 0" gravcomp="1">
+        <inertial pos="0.043088 -0.15982 0.012175" quat="0.375271 0.247826 0.496874 0.742206" mass="122.36" diaginertia="1.96578 2.63343 3.11839"/>
+        <joint name="joint_1" pos="0 0 0" axis="0 1 0" range="-3.1416 3.1416"/>
+        <geom type="mesh" mesh="link_1_1" rgba="0.25 0.25 0.25 1"/>
+        <geom type="mesh" mesh="link_1_2" rgba="0.73 0.12 0.08 1"/>
+        <geom type="mesh" mesh="link_1_3" rgba="0.73 0.12 0.06 1"/>
+        <body name="link_2" pos="0.15 -0.289 -0.1429" quat="-0.707105 0 0 0.707108" gravcomp="1">
+          <inertial pos="0.3632 -0.01269 -0.02941" quat="0.999921 0.00821893 -0.00861837 -0.00395543" mass="36.42" diaginertia="0.144194 2.78126 2.83941"/>
+          <joint name="joint_2" pos="0 0 0" axis="0 0 1" range="-1.5708 2.7925"/>
+          <geom type="mesh" mesh="link_2_1" rgba="0.73 0.12 0.06 1"/>
+          <body name="link_3" pos="0.77 0 0" quat="0.499998 -0.5 0.500002 -0.5" gravcomp="1">
+            <inertial pos="0.1024 -0.16738 0.085805" quat="0.939018 -0.0383343 -0.281143 -0.194255" mass="113.18" diaginertia="0.708429 1.63216 1.87821"/>
+            <joint name="joint_3" pos="0 0 0" axis="0 -1 0" range="-2.094 2.967"/>
+            <geom type="mesh" mesh="link_3_1" rgba="0.25 0.25 0.25 1"/>
+            <geom type="mesh" mesh="link_3_2" rgba="0.73 0.12 0.06 1"/>
+            <body name="link_4" pos="0.2 -0.1429 0" quat="0.707105 0.707108 0 0" gravcomp="1">
+              <inertial pos="0.032287 0.488164 -0.010666" quat="0.491112 0.47825 0.541593 0.486583" mass="14.9791" diaginertia="0.0820018 0.585477 0.611807"/>
+              <joint name="joint_4" pos="0 0 0" axis="0 -1 0" range="-3.4906 3.4906"/>
+              <geom type="mesh" mesh="link_4_1" rgba="0 0 0 1"/>
+              <geom type="mesh" mesh="link_4_2" rgba="0.73 0.12 0.06 1"/>
+              <body name="link_5" pos="0 0.78 0" quat="-0.707105 0.707108 0 0" gravcomp="1">
+                <inertial pos="-3.5e-05 -0.013248 0.05301" quat="0.695458 -0.126066 -0.695047 0.131742" mass="7.90392" diaginertia="0.0123139 0.028632 0.0304011"/>
+                <joint name="joint_5" pos="0 0 0" axis="0 -1 0" range="-2.1816 2.1816"/>
+                <geom type="mesh" mesh="link_5_1" rgba="0.73 0.12 0.06 1"/>
+                <body name="link_6" pos="0 0 0.142" quat="-3.6732e-06 0 0 1" gravcomp="1">
+                  <inertial pos="0 0 0" quat="1 0 0 0" mass="0.1" diaginertia="1e-05 1e-05 1e-05"/>
+                  <joint name="joint_6" pos="0 0 0" axis="0 0 1" range="-3.14159 3.14159"/>
+                  <geom type="mesh" mesh="link_6_1" rgba="0.25 0.25 0.25 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="joint_1" joint="joint_1" kp="572958" kv="5729.58" forcerange="-10000 10000" inheritrange="1"/>
+    <position name="joint_2" joint="joint_2" kp="572958" kv="5729.58" forcerange="-10000 10000" inheritrange="1"/>
+    <position name="joint_3" joint="joint_3" kp="572958" kv="5729.58" forcerange="-10000 10000" inheritrange="1"/>
+    <position name="joint_4" joint="joint_4" kp="572958" kv="5729.58" forcerange="-3000 3000" inheritrange="1"/>
+    <position name="joint_5" joint="joint_5" kp="572958" kv="5729.58" forcerange="-3000 3000" inheritrange="1"/>
+    <position name="joint_6" joint="joint_6" kp="572958" kv="5729.58" forcerange="-3000 3000" inheritrange="1"/>
+  </actuator>
+  <keyframe>
+    <key name="home" qpos="0 0 0 0 0 0" ctrl="0 0 0 0 0 0"/>
+  </keyframe>
+</mujoco>

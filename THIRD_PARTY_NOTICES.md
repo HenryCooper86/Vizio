@@ -194,6 +194,51 @@ convex hull of each mesh) but not with one another. The bodies,
 joints, axes, limits, masses and inertias are Comau's, unchanged. Comau does
 not endorse Vizio or this use.
 
+## Four robots from their makers' SimReady USD packages (the 3D view's Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Menlo Asimov 1)
+
+Each was converted from its maker's NVIDIA SimReady USD package to a MuJoCo
+model by `src/sim3d/tools/convert_simready.py`, which reads the bodies, the
+joints' frames, axes and limits, the masses and inertias, each joint's home
+angle (its drive's target), the drives' torque limits and gains and the
+materials' colours from the USD stage. Changes made for Vizio, the same for
+all four: the visual meshes were simplified within an error bound and saved as
+STL, one file per link and colour; parts drawn flat (printed labels) are drawn
+but never collide; position actuators and gravity compensation were added; the
+links collide with a scene's objects but not with one another or the floor.
+None of these makers endorses Vizio or this use.
+
+FR3 v2.1 by Franka Robotics GmbH, from https://huggingface.co/datasets/frankarobotics/simready-assets
+(folder `fr3v2_1`, revision 62be7165d9c893130d35acc023ab8e7297622051).
+Copyright (c) 2026 Franka Robotics GmbH. Licensed under the Creative Commons
+Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/);
+its full text ships beside the model as `src/sim3d/model-fr3/LICENSE`. The
+position gains, armature and friction are the package's own drive values.
+
+CRX-10iA by FANUC, from https://huggingface.co/datasets/FANUC-CORPORATION/SimReady-Assets
+(folder `crx10ia`, revision cedea1f1a598d1da8745635ee9d5ac291b89df64), licensed
+under the Apache License, Version 2.0, whose text ships beside the model as
+`src/sim3d/model-crx10ia/LICENSE`. The package's PhysX physics variant (off by
+default) was the one read; its position gains are that variant's drive values.
+FANUC and CRX are trademarks of FANUC Corporation; the licence grants no right
+to use them beyond naming the model.
+
+S18 1.7 by Comau, from https://huggingface.co/datasets/Comau/S18-17 (revision
+248209fbe5d1bb891026f5afa55241fb472ac3e1), licensed under the Creative Commons
+Attribution 4.0 International License; its full text ships beside the model as
+`src/sim3d/model-s18/LICENSE`. The position gains are the package's drive values.
+
+Asimov 1 by Menlo Research, from https://huggingface.co/datasets/Menlo/asimov-1-simready-usd
+(revision 091c4726c8b8bf8899683e31cc241c296754aa26), licensed under the
+Creative Commons Attribution 4.0 International License; its full text ships
+beside the model as `src/sim3d/model-asimov/LICENSE`. The package notes that
+the hardware, software and other sources in the upstream Asimov repository
+(https://github.com/menloresearch/asimov-1) carry their own licences; Vizio
+uses only the package, under the package's licence. Further changes: the
+robot is held on a stand (its base has no free joint and is lifted 5 cm), and
+because the package's drives are torque-only, the position gains are this
+project's, made from each joint's authored equivalent inertia; the torque
+limits are the package's.
+
 ## MuJoCo Menagerie: four more robots for the 3D view (SO-101, Low-Cost Robot Arm, Robotis OP3, Unitree Go2)
 
 Four more robot models from MuJoCo Menagerie

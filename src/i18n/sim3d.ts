@@ -107,6 +107,18 @@ export interface Sim3dMessages {
   comauNote: string;
   /** The Comau model's attribution (CC BY 4.0 asks for it wherever the model is shown). */
   comauCredit: string;
+  /** The robots from their makers' SimReady packages (R168). A Franka joint in the readout: "Joint 3". */
+  jointN(n: number): string;
+  /** The Asimov 1's 25 joints by bus ID 1–25 (its package's robot schema order). */
+  asimovJoints: string[];
+  /** Said beside an arm from a SimReady package: what it is here, and what is and isn't its maker's. */
+  simreadyArmNote(name: string, joints: number): string;
+  asimovNote: string;
+  /** Their models' attributions (CC BY 4.0 and Apache-2.0 ask for them wherever the model is shown). */
+  fr3Credit: string;
+  crxCredit: string;
+  s18Credit: string;
+  asimovCredit: string;
 }
 
 const idsEn = (ids: number[]) =>
@@ -167,7 +179,18 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     note: "An illustration of what your code does, like the console's readings: MuJoCo physics with the model's own figures, not a measurement of your arm.",
     credit: "Arm model: SO-ARM100 by The Robot Studio, from MuJoCo Menagerie.",
     robot: "Robot",
-    robots: { "so-arm100": "SO-ARM100", "so-101": "SO-101", "low-cost-arm": "Low-Cost Robot Arm", "robotis-op3": "Robotis OP3", "unitree-go2": "Unitree Go2", "comau-n220": "Comau N-220-27" },
+    robots: {
+      "so-arm100": "SO-ARM100",
+      "so-101": "SO-101",
+      "low-cost-arm": "Low-Cost Robot Arm",
+      "robotis-op3": "Robotis OP3",
+      "unitree-go2": "Unitree Go2",
+      "comau-n220": "Comau N-220-27",
+      "franka-fr3": "Franka FR3",
+      "fanuc-crx10ia": "FANUC CRX-10iA",
+      "comau-s18": "Comau S18 1.7",
+      "asimov-1": "Menlo Asimov 1",
+    },
     op3Joints: ["Right shoulder pitch", "Left shoulder pitch", "Right shoulder roll", "Left shoulder roll", "Right elbow", "Left elbow", "Right hip yaw", "Left hip yaw", "Right hip roll", "Left hip roll", "Right hip pitch", "Left hip pitch", "Right knee", "Left knee", "Right ankle pitch", "Left ankle pitch", "Right ankle roll", "Left ankle roll", "Head pan", "Head tilt"],
     go2Joints: ["Front left hip", "Front left thigh", "Front left calf", "Front right hip", "Front right thigh", "Front right calf", "Rear left hip", "Rear left thigh", "Rear left calf", "Rear right hip", "Rear right thigh", "Rear right calf"],
     resetTitlePlain: "Start the physics over: the robot goes back to where it began",
@@ -187,6 +210,21 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     comauNote:
       "The Comau N-220-27 is an industrial arm that lifts 220 kg; no hobby servo drives one. Here it is a second body for the same six servo positions: bus ID 1 turns axis 1, and so on up to 6, with a servo's middle at each axis's zero. Its shape, joints and limits are Comau's. How fast and how strongly it moves here is not.",
     comauCredit: "Robot model: N-220-27 by Comau, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
+    jointN: (n) => `Joint ${n}`,
+    asimovJoints: [
+      "Left hip pitch", "Left hip roll", "Left hip yaw", "Left knee", "Left ankle pitch", "Left ankle roll",
+      "Right hip pitch", "Right hip roll", "Right hip yaw", "Right knee", "Right ankle pitch", "Right ankle roll",
+      "Waist yaw", "Left shoulder pitch", "Left shoulder roll", "Left shoulder yaw", "Left elbow", "Left wrist yaw",
+      "Neck yaw", "Neck pitch", "Right shoulder pitch", "Right shoulder roll", "Right shoulder yaw", "Right elbow", "Right wrist yaw",
+    ],
+    simreadyArmNote: (name, joints) =>
+      `The ${name} is an industrial robot arm; no hobby servo drives one. Here it is a body for ${joints} servo positions: bus ID 1 turns its joint 1, and so on up to ${joints}, with a servo's middle at the joint's home angle in its maker's package. Its shape, joints, limits, masses and drive gains are its maker's, read from that package. How it moves here is an illustration, not the real robot's speed or strength.`,
+    asimovNote:
+      "The Asimov 1 is a 1.2 m humanoid with 25 joints. Bus ID n turns the joint its maker's package lists nth: 1–6 the left leg, 7–12 the right leg, 13 the waist, 14–18 the left arm, 19–20 the neck, 21–25 the right arm, each servo's middle at the joint's zero. It is held on a stand: it has no balance controller, so it can't walk here. Its shape, joints, limits, masses and torque limits are Menlo Research's; its package's drives set no position gains, so the ones here are this page's own.",
+    fr3Credit: "Arm model: FR3 v2.1 by Franka Robotics GmbH (© 2026 Franka Robotics GmbH), from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
+    crxCredit: "Arm model: CRX-10iA by FANUC, from its SimReady package, licensed Apache-2.0. Its meshes were simplified and its physics turned on for this page. FANUC and CRX are trademarks of FANUC Corporation.",
+    s18Credit: "Arm model: S18 1.7 by Comau, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified for this page.",
+    asimovCredit: "Robot model: Asimov 1 by Menlo Research, from its SimReady package, licensed CC BY 4.0. Its meshes were simplified and its body held on a stand for this page.",
   },
   zh: {
     region: "3D 视图",
@@ -237,7 +275,18 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     note: "这只是演示代码会做什么，和控制台的读数一样：物理由 MuJoCo 按模型自带的参数计算，并不是对你的机械臂的测量。",
     credit: "机械臂模型：The Robot Studio 的 SO-ARM100，来自 MuJoCo Menagerie。",
     robot: "机器人",
-    robots: { "so-arm100": "SO-ARM100", "so-101": "SO-101", "low-cost-arm": "Low-Cost Robot Arm", "robotis-op3": "Robotis OP3", "unitree-go2": "Unitree Go2", "comau-n220": "Comau N-220-27" },
+    robots: {
+      "so-arm100": "SO-ARM100",
+      "so-101": "SO-101",
+      "low-cost-arm": "Low-Cost Robot Arm",
+      "robotis-op3": "Robotis OP3",
+      "unitree-go2": "Unitree Go2",
+      "comau-n220": "Comau N-220-27",
+      "franka-fr3": "Franka FR3",
+      "fanuc-crx10ia": "FANUC CRX-10iA",
+      "comau-s18": "Comau S18 1.7",
+      "asimov-1": "Menlo Asimov 1",
+    },
     op3Joints: ["右肩俯仰", "左肩俯仰", "右肩侧摆", "左肩侧摆", "右肘", "左肘", "右髋偏航", "左髋偏航", "右髋侧摆", "左髋侧摆", "右髋俯仰", "左髋俯仰", "右膝", "左膝", "右踝俯仰", "左踝俯仰", "右踝侧摆", "左踝侧摆", "头部水平转动", "头部俯仰"],
     go2Joints: ["左前髋", "左前大腿", "左前小腿", "右前髋", "右前大腿", "右前小腿", "左后髋", "左后大腿", "左后小腿", "右后髋", "右后大腿", "右后小腿"],
     resetTitlePlain: "重新开始物理模拟：机器人回到起始位置",
@@ -257,5 +306,20 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     comauNote:
       "Comau N-220-27 是一台能搬运 220 kg 的工业机械臂，业余舵机驱动不了它。在这里，它只是同样六个舵机位置的另一个形体：总线 ID 1 转动轴 1，依此类推到 6，舵机的中间位置对应每个轴的零位。它的外形、关节和限位来自 Comau；它在这里运动的快慢和力量并不是。",
     comauCredit: "机器人模型：Comau 的 N-220-27，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
+    jointN: (n) => `关节 ${n}`,
+    asimovJoints: [
+      "左髋俯仰", "左髋侧摆", "左髋偏航", "左膝", "左踝俯仰", "左踝侧摆",
+      "右髋俯仰", "右髋侧摆", "右髋偏航", "右膝", "右踝俯仰", "右踝侧摆",
+      "腰部偏航", "左肩俯仰", "左肩侧摆", "左肩偏航", "左肘", "左腕偏航",
+      "颈部偏航", "颈部俯仰", "右肩俯仰", "右肩侧摆", "右肩偏航", "右肘", "右腕偏航",
+    ],
+    simreadyArmNote: (name, joints) =>
+      `${name} 是一台工业机械臂，业余舵机驱动不了它。在这里，它是 ${joints} 个舵机位置的一个形体：总线 ID 1 转动它的关节 1，依此类推到 ${joints}，舵机的中间位置对应厂家资源包里该关节的初始角度。它的外形、关节、限位、质量和驱动增益来自厂家，都读自那个资源包；它在这里的运动只是示意，不代表真实机器人的速度或力量。`,
+    asimovNote:
+      "Asimov 1 是一台 1.2 m 高、有 25 个关节的人形机器人。总线 ID n 转动厂家资源包里排在第 n 位的关节：1–6 左腿，7–12 右腿，13 腰部，14–18 左臂，19–20 颈部，21–25 右臂，舵机的中间位置对应关节的零位。它被固定在支架上：它没有平衡控制器，所以在这里不能行走。它的外形、关节、限位、质量和力矩上限来自 Menlo Research；资源包里的驱动没有设置位置增益，所以这里的增益是本页面自己设定的。",
+    fr3Credit: "机械臂模型：Franka Robotics GmbH 的 FR3 v2.1（© 2026 Franka Robotics GmbH），来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
+    crxCredit: "机械臂模型：FANUC 的 CRX-10iA，来自它的 SimReady 资源包，采用 Apache-2.0 许可。本页面简化了它的网格，并打开了它的物理设置。FANUC 和 CRX 是 FANUC Corporation 的商标。",
+    s18Credit: "机械臂模型：Comau 的 S18 1.7，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。网格已为本页面做了简化。",
+    asimovCredit: "机器人模型：Menlo Research 的 Asimov 1，来自它的 SimReady 资源包，采用 CC BY 4.0 许可。本页面简化了它的网格，并把它的躯干固定在支架上。",
   },
 };

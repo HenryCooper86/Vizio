@@ -31,7 +31,14 @@ const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
   "robotis-op3": (m) => m.op3Credit,
   "unitree-go2": (m) => m.go2Credit,
   "comau-n220": (m) => m.comauCredit,
+  "franka-fr3": (m) => m.fr3Credit,
+  "fanuc-crx10ia": (m) => m.crxCredit,
+  "comau-s18": (m) => m.s18Credit,
+  "asimov-1": (m) => m.asimovCredit,
 };
+
+/** The arms from their makers' SimReady packages (R168): each gets the same note, with its name and joint count. */
+const SIMREADY_ARMS: RobotId[] = ["franka-fr3", "fanuc-crx10ia", "comau-s18"];
 
 const ArmView = lazy(() => import("./ArmView"));
 const BenchView = lazy(() => import("../bench/BenchView"));
@@ -184,6 +191,12 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             {robot === "low-cost-arm" && <p className="sim3d-note" data-robot-note="">{m.lowCostNote}</p>}
             {robot === "robotis-op3" && <p className="sim3d-note" data-robot-note="">{m.op3Note}</p>}
             {robot === "unitree-go2" && <p className="sim3d-note" data-robot-note="">{m.go2Note}</p>}
+            {SIMREADY_ARMS.includes(robot) && (
+              <p className="sim3d-note" data-robot-note="">
+                {m.simreadyArmNote(m.robots[robot], ROBOTS[robot].joints.length)}
+              </p>
+            )}
+            {robot === "asimov-1" && <p className="sim3d-note" data-robot-note="">{m.asimovNote}</p>}
             {comau && <p className="sim3d-note" data-comau-crate="">{m.comauCrate}</p>}
             {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}

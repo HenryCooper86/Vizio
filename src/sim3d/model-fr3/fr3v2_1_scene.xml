@@ -1,0 +1,13 @@
+<!--
+  Vizio's scene for the Franka FR3 v2.1 in the 3D view: the model (fr3v2_1.xml, made from its maker's
+  SimReady USD package, CC BY 4.0, see LICENSE) on a floor. Written for Vizio; the
+  floor is not part of the package, and the arm passes through it.
+-->
+<mujoco model="vizio franka fr3 scene">
+  <include file="fr3v2_1.xml"/>
+
+  <worldbody>
+    <light pos="0 0 3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" rgba="0.5 0.5 0.5 1" contype="1" conaffinity="1"/>
+  </worldbody>
+</mujoco>
