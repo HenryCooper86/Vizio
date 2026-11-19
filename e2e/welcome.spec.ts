@@ -43,3 +43,30 @@ test("it fits a phone without scrolling sideways", async ({ page }) => {
   await page.goto("/welcome.html");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("a recording plays when scrolled to and stops when scrolled away", async ({ page }) => {
+  await page.goto("/welcome.html");
+  const video = page.locator('[data-case="warnings"] video');
+  await video.scrollIntoViewIfNeeded();
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0)).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+});
+
+test("a case's button opens its example in the editor", async ({ page }) => {
+  await page.goto("/welcome.html");
+  await page.locator('[data-case="robot"] a[data-example]').click();
+  await expect(page).toHaveURL(/\/app#d=/);
+  await expect(page.locator(".topbar")).toBeVisible();
+  // The robot arm example: a board, a servo driver, four servos and their supply.
+  await expect(page.locator("[data-part]").filter({ hasText: "servo" }).first()).toBeVisible();
+});
+
+test("the numbers strip and the cases fit a phone, in Chinese too", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/welcome.html");
+  await expect(page.locator("[data-stat]")).toHaveCount(4);
+  await page.locator("[data-lang-btn]").click();
+  await page.locator('[data-case="bench"]').scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

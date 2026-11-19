@@ -95,3 +95,51 @@
 }
 @keyframes welcome-float { 50% { transform: translateY(-8px); } }
 @keyframes welcome-beckon { 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); } }
+
+/* The numbers under the hero. */
+.welcome-stats { padding: 0 0 52px; }
+.welcome-stats dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: var(--r-surface); background: var(--panel-2); overflow: hidden; }
+.welcome-stats dl > div { padding: 20px 22px; border-left: 1px solid var(--line); }
+.welcome-stats dl > div:first-child { border-left: 0; }
+.welcome-stats dt { font-size: clamp(30px, 3.6vw, 42px); font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.welcome-stats dd { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+/* Recorded cases: text beside a clip, the side alternating. */
+.welcome-case { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: center; padding-top: 52px; }
+.welcome-case.flip .welcome-case-text { order: 2; }
+.welcome-main .welcome-case h3 { font-size: 23px; line-height: 1.25; letter-spacing: -0.015em; }
+.welcome-main .welcome-case-text > p { margin-top: 12px; line-height: 1.6; }
+.welcome-case-text ul { list-style: none; margin: 16px 0 20px; padding: 0; }
+.welcome-case-text li { position: relative; padding: 8px 0 8px 22px; color: var(--muted); font-size: 15px; line-height: 1.5; border-top: 1px solid var(--line); }
+.welcome-case-text li::before { content: ""; position: absolute; left: 2px; top: 16px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); box-sizing: border-box; }
+.welcome-clip { margin: 0; min-width: 0; perspective: 1200px; }
+.welcome-clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #0d1330; border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface); }
+.welcome-main .welcome-more li { padding: 18px; }
+.welcome-main .welcome-more h3 { font-size: 16px; }
+.welcome-main .welcome-more p { font-size: 14px; }
+.welcome-main { overflow-x: clip; }
+
+@media (max-width: 900px) {
+  .welcome-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-stats dl > div:nth-child(3) { border-left: 0; }
+  .welcome-stats dl > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .welcome-case { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 40px; }
+  .welcome-case.flip .welcome-case-text { order: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A case's words slide in from their side and its clip swings flat. */
+  [data-reveal-ready] .welcome .welcome-case-text[data-reveal=""] { transform: translateX(-24px); }
+  [data-reveal-ready] .welcome .welcome-case.flip .welcome-case-text[data-reveal=""] { transform: translateX(24px); }
+  [data-reveal-ready] .welcome .welcome-clip[data-reveal] { opacity: 1; transform: none; }
+  [data-reveal-ready] .welcome-clip video { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  [data-reveal-ready] .welcome-clip[data-reveal=""] video { transform: rotateY(-10deg) rotateX(4deg) scale(0.95); }
+  [data-reveal-ready] .welcome-case.flip .welcome-clip[data-reveal=""] video { transform: rotateY(10deg) rotateX(4deg) scale(0.95); }
+  [data-reveal-ready] .welcome .welcome-stats dl > div[data-reveal=""] { transform: translateY(14px); }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 900px) {
+  /* On a narrow screen a sideways arrival would push past the edge: rise instead. */
+  [data-reveal-ready] .welcome .welcome-case-text[data-reveal=""],
+  [data-reveal-ready] .welcome .welcome-case.flip .welcome-case-text[data-reveal=""],
+  [data-reveal-ready] .welcome-limits li[data-reveal=""] { transform: translateY(22px); }
+}

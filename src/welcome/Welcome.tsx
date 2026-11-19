@@ -3,13 +3,49 @@
 // with the reference pages' header and the app's theme and language.
 
 import { Languages } from "lucide-react";
-import { HTML_LANG } from "../i18n/lang";
+import { HTML_LANG, type Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
-import { WELCOME } from "../i18n/welcome";
+import { RULE_ORDER } from "../checks/types";
+import { EXAMPLES } from "../examples";
+import { WELCOME, type WelcomeCase } from "../i18n/welcome";
 import { CATALOG } from "../parts/catalog";
+import { encodeShare } from "../share/share";
+import { TUTORIALS } from "../tutorial/defs";
 import { ThemeMenu } from "../ui/ThemeMenu";
 import car from "./car.jpg";
+import benchPoster from "./clips/bench.jpg";
+import benchClip from "./clips/bench.mp4";
+import robotPoster from "./clips/robot.jpg";
+import robotClip from "./clips/robot.mp4";
+import simulatePoster from "./clips/simulate.jpg";
+import simulateClip from "./clips/simulate.mp4";
+import warningsPoster from "./clips/warnings.jpg";
+import warningsClip from "./clips/warnings.mp4";
+import { useClips } from "./useClips";
 import { useReveal } from "./useReveal";
+
+/** The recordings, by the name a case gives. */
+const CLIPS: Record<WelcomeCase["clip"], { src: string; poster: string }> = {
+  warnings: { src: warningsClip, poster: warningsPoster },
+  simulate: { src: simulateClip, poster: simulatePoster },
+  robot: { src: robotClip, poster: robotPoster },
+  bench: { src: benchClip, poster: benchPoster },
+};
+
+/** The counts under the hero, read from the app so they cannot go stale. */
+export const STATS = {
+  examples: EXAMPLES.length,
+  parts: CATALOG.length,
+  checks: RULE_ORDER.length,
+  tutorials: TUTORIALS.length,
+} as const;
+
+/** A link that opens an example in the editor: a share link to it, which the
+ *  editor shows read-only with a button to make a copy. */
+export async function exampleLink(id: string, base: string, lang: Lang): Promise<string | null> {
+  const example = EXAMPLES.find((e) => e.id === id);
+  return example ? encodeShare(example.build(lang), base) : null;
+}
 
 /** Where the buttons go: the app, the guide and the parts reference, beside this page. */
 export const EDITOR_HREF = "app";
@@ -22,6 +58,18 @@ export function Welcome() {
   const languageTitle = useUi().topBar.language;
   const other = lang === "en" ? "zh" : "en";
   useReveal();
+  useClips();
+  const openExample = async (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
+    event.preventDefault();
+    const fallback = event.currentTarget.href;
+    try {
+      const link = await exampleLink(id, new URL(EDITOR_HREF, window.location.href).href, lang);
+      window.location.href = link ?? fallback;
+    } catch {
+      window.location.href = fallback;
+    }
+  };
   const actions = (
     <p className="welcome-actions">
       <a className="welcome-btn solid" href={EDITOR_HREF}>
@@ -79,6 +127,56 @@ export function Welcome() {
           </figure>
         </section>
 
+        <section className="welcome-stats" aria-label={t.stats.label}>
+          <dl data-stats="">
+            {(["examples", "parts", "checks", "tutorials"] as const).map((key, i) => (
+              <div key={key} data-reveal="" data-stat={key} style={{ "--i": i } as React.CSSProperties}>
+                <dt>{STATS[key]}</dt>
+                <dd>{t.stats[key]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="welcome-band" aria-labelledby="welcome-cases">
+          <h2 id="welcome-cases" data-reveal="">
+            {t.cases.title}
+          </h2>
+          <p className="welcome-band-lede">{t.cases.lede}</p>
+          {t.cases.items.map((item, i) => (
+            <article key={item.clip} className={`welcome-case${i % 2 ? " flip" : ""}`} data-case={item.clip}>
+              <div className="welcome-case-text" data-reveal="">
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+                <ul>
+                  {item.points.map((point) => (
+                    <li key={point}>{point}</li>
+                  ))}
+                </ul>
+                <p>
+                  <a className="welcome-btn" href={EDITOR_HREF} data-example={item.example} onClick={(e) => void openExample(e, item.example)}>
+                    {t.cases.open}
+                  </a>
+                </p>
+              </div>
+              <figure className="welcome-clip" data-reveal="">
+                <video
+                  src={CLIPS[item.clip].src}
+                  poster={CLIPS[item.clip].poster}
+                  width={1280}
+                  height={800}
+                  muted
+                  loop
+                  playsInline
+                  controls
+                  preload="none"
+                  aria-label={item.clipLabel}
+                />
+              </figure>
+            </article>
+          ))}
+        </section>
+
         <section className="welcome-band" aria-labelledby="welcome-checks">
           <h2 id="welcome-checks" data-reveal="">
             {t.checks.title}
@@ -106,6 +204,20 @@ export function Welcome() {
               </li>
             ))}
           </ol>
+        </section>
+
+        <section className="welcome-band" aria-labelledby="welcome-more">
+          <h2 id="welcome-more" data-reveal="">
+            {t.more.title}
+          </h2>
+          <ul className="welcome-cards welcome-more" data-more="">
+            {t.more.cards.map((card, i) => (
+              <li key={card.title} data-reveal="" style={{ "--i": i % 4 } as React.CSSProperties}>
+                <h3>{card.title}</h3>
+                <p>{card.text}</p>
+              </li>
+            ))}
+          </ul>
         </section>
 
         <section className="welcome-band welcome-limits" aria-labelledby="welcome-limits">
