@@ -13,8 +13,9 @@ import { NARROW, useMedia } from "../ui/useMedia";
 import type { Aim } from "./useAim";
 import { useCurrentSection } from "./useCurrentSection";
 
-/** Where "Open editor" goes: the app, beside this page. */
-export const EDITOR_HREF = "./";
+/** Where "Open editor" goes: the app, at /app beside this page. The site's
+ *  root is the overview (ops/deploy-lightsail.sh puts it there on release). */
+export const EDITOR_HREF = "app";
 
 /** The words the shell needs from a page's messages. */
 export type PageChrome = {

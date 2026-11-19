@@ -133,7 +133,7 @@ describe.each(["en", "zh"] as const)("the guide in %s", (lang) => {
     const links = screen.getAllByRole("link", { name: g.openEditor });
     expect(links.length).toBeGreaterThan(0);
     for (const a of links) expect(a.getAttribute("href")).toBe(EDITOR_HREF);
-    expect(EDITOR_HREF).toBe("./");
+    expect(EDITOR_HREF).toBe("app");
   });
 });
 

@@ -76,6 +76,6 @@ test("at phone width the guide has no sideways scroll and the section list folds
 test('"Open editor" reaches the app', async ({ page }) => {
   await page.goto("/guide.html");
   await page.getByRole("link", { name: "Open editor" }).first().click();
-  await expect(page).toHaveURL(/127\.0\.0\.1:4173\/$/);
+  await expect(page).toHaveURL(/127\.0\.0\.1:4173\/app$/);
   await expect(page.locator(".topbar")).toBeVisible();
 });

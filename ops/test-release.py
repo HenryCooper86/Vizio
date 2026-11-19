@@ -80,6 +80,21 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual((self.root / "current/index.html").read_text(), "second")
         self.assertFalse((self.root / "service-events").exists())
 
+    def test_the_overview_takes_the_front_and_the_editor_moves_to_app(self):
+        build = self.root / "build" / "fronted"
+        (build / "assets").mkdir(parents=True)
+        (build / "index.html").write_text("editor")
+        (build / "welcome.html").write_text("overview")
+        target = self.root / "releases" / "fronted"
+        target.mkdir(parents=True)
+        subprocess.run(["tar", "-czf", str(target / "build.tar.gz"), "-C", str(build), "."], check=True)
+        result = self.deploy("fronted")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        current = self.root / "current"
+        self.assertEqual((current / "index.html").read_text(), "overview")
+        self.assertEqual((current / "app.html").read_text(), "editor")
+        self.assertEqual((current / "welcome.html").read_text(), "overview")
+
     def test_assets_are_copied_without_the_nonportable_cp_n(self):
         script = (Path(__file__).with_name("deploy-lightsail.sh")).read_text()
         self.assertNotRegex(script, r"\bcp\s+-\w*n\b")

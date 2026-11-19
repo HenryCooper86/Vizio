@@ -12,7 +12,7 @@ import car from "./car.jpg";
 import { useReveal } from "./useReveal";
 
 /** Where the buttons go: the app, the guide and the parts reference, beside this page. */
-export const EDITOR_HREF = "./";
+export const EDITOR_HREF = "app";
 export const GUIDE_HREF = "guide.html";
 export const PARTS_HREF = "parts.html";
 

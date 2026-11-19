@@ -17,7 +17,8 @@ test("its buttons open the editor and the guide", async ({ page }) => {
   await expect(page).toHaveURL(/\/guide\.html$/);
   await page.goto("/welcome.html");
   await page.getByRole("main").getByRole("link", { name: "Open the editor" }).first().click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.locator(".topbar")).toBeVisible();
 });
 
 test("a section arrives when scrolled to, and again after scrolling away and back", async ({ page }) => {

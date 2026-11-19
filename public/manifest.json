@@ -2,7 +2,7 @@
   "name": "Vizio",
   "short_name": "Vizio",
   "description": "Plan a robot's parts and wiring with real pins, catch mistakes, and share the design by link.",
-  "start_url": "/",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

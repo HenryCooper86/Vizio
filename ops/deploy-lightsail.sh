@@ -24,6 +24,14 @@ release="$1"
 cd "/var/www/vizio/releases/$release"
 tar -xzf build.tar.gz
 rm build.tar.gz
+# The site opens on the overview and the editor is at /app (nginx tries
+# $uri.html). The build keeps the editor as index.html, as the dev server and
+# the tests use it, so the release swaps the two here; /welcome still opens the
+# overview. The health check below then compares / with the overview.
+if [[ -f welcome.html ]]; then
+  cat index.html > app.html
+  cat welcome.html > index.html
+fi
 # Keep fingerprinted chunks reachable for tabs opened on any retained release.
 mkdir -p /var/www/vizio/shared/assets
 for assets in /var/www/vizio/releases/*/assets; do

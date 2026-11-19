@@ -11,6 +11,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.json" />
+    <!-- The site's address used to open the editor, and a share link carries the
+         design after the #. Such a link still opens it: this page sends it on. -->
+    <script>
+      if (/^#[cd]=/.test(location.hash)) location.replace("app" + location.hash);
+    </script>
     <!-- First paint: a remembered Light or Dark is set before the stylesheet loads,
          the same script as index.html (keep the two in step; ops/README.md on a CSP). -->
     <script>
