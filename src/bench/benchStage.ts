@@ -30,7 +30,9 @@ import {
   OrthographicCamera,
   Path,
   PerspectiveCamera,
+  Plane,
   Raycaster,
+  Spherical,
   Sprite,
   SpriteMaterial,
   Float32BufferAttribute,
@@ -58,6 +60,10 @@ import type { TriMesh } from "./stl";
 
 /** `ink` draws the labels, with a halo of `desk` so they read on any part's colour. */
 export type BenchViewName = "3d" | "front" | "top" | "side";
+/** A part moved by hand (R173): its offset from where the layout put it, mm, and its quarter turns (0–3). */
+export type BenchPlace = { x: number; y: number; turn: number };
+/** The desk's top, in three.js's frame (y up). */
+const DESK_PLANE = new Plane(new Vector3(0, 1, 0), 0);
 /** The dimension lines' colour (the app's accent; a look). */
 const DIM = "#5b3df5";
 
@@ -159,6 +165,16 @@ export class BenchStage {
   private selected: string | null = null;
   private caster = new Raycaster();
   private down: { x: number; y: number } | null = null;
+  /** Each part's outer group: where it stands on the desk (its footprint's centre) and how it is turned. */
+  private outers = new Map<string, Group>();
+  private inners = new Map<string, Group>();
+  /** Where the maker put each part: an offset from its laid-out place, mm, and quarter turns. */
+  private places = new Map<string, BenchPlace>();
+  private grab: { id: string; pointer: number; dx: number; dy: number; moved: boolean } | null = null;
+  private hoverFrame = 0;
+  private casePlace: Group | null = null;
+  /** Told when a part was moved or turned by hand: its new place. */
+  onPlace: ((partId: string, place: BenchPlace) => void) | null = null;
   /** Told when a part is picked (a click on it) or let go (a click on nothing). */
   onSelect: ((partId: string | null) => void) | null = null;
 
@@ -172,14 +188,71 @@ export class BenchStage {
     this.controls.minDistance = 30;
     this.controls.maxDistance = 1500;
     this.root.rotation.x = -Math.PI / 2;
-    this.root.add(this.parts, this.caseGroup, this.dims);
-    // A click (a press and release that barely moved) picks the part under it; a drag turns the view.
+    this.root.add(this.parts, this.caseGroup);
+    // Hands on the parts (R173): a press on a part and a drag moves it on the desk; a click picks it; a
+    // double click zooms in on it. A drag that starts on the desk turns the view, as before.
     const el = this.renderer.domElement;
-    el.addEventListener("pointerdown", (e) => (this.down = { x: e.clientX, y: e.clientY }));
-    el.addEventListener("pointerup", (e) => {
+    // In the capture phase, so the orbit controls (which listen on the same element) can be told to sit this one out.
+    el.addEventListener(
+      "pointerdown",
+      (e) => {
+        this.down = { x: e.clientX, y: e.clientY };
+        const id = this.partAt(e.clientX, e.clientY);
+        const outer = id ? this.outers.get(id) : null;
+        const at = outer ? this.onDesk(e.clientX, e.clientY) : null;
+        if (!id || !outer || !at) return;
+        this.controls.enabled = false;
+        this.grab = { id, pointer: e.pointerId, dx: outer.position.x - at.x, dy: outer.position.y - at.y, moved: false };
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch {
+          /* a pointer that is already gone */
+        }
+      },
+      { capture: true },
+    );
+    el.addEventListener("pointermove", (e) => {
+      const g = this.grab;
+      if (!g) {
+        // Not holding anything: the cursor says whether a part is under it (once a frame at most).
+        if (e.pointerType !== "touch" && !this.hoverFrame) {
+          const { clientX, clientY } = e;
+          this.hoverFrame = requestAnimationFrame(() => {
+            this.hoverFrame = 0;
+            el.style.cursor = this.partAt(clientX, clientY) ? "grab" : "";
+          });
+        }
+        return;
+      }
+      if (g.pointer !== e.pointerId) return;
+      if (!g.moved && this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) < 5) return;
+      const at = this.onDesk(e.clientX, e.clientY);
+      const outer = this.outers.get(g.id);
+      if (!at || !outer) return;
+      g.moved = true;
+      el.style.cursor = "grabbing";
+      outer.position.x = at.x + g.dx;
+      outer.position.y = at.y + g.dy;
+    });
+    const release = (e: PointerEvent) => {
       const d = this.down;
+      const g = this.grab;
       this.down = null;
-      if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) this.pickAt(e.clientX, e.clientY);
+      this.grab = null;
+      this.controls.enabled = true;
+      el.style.cursor = "";
+      if (g?.moved) {
+        this.place(g.id);
+        if (this.selected !== g.id) this.select(g.id);
+        return;
+      }
+      if (e.type === "pointerup" && d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) this.select(g?.id ?? this.partAt(e.clientX, e.clientY));
+    };
+    el.addEventListener("pointerup", release);
+    el.addEventListener("pointercancel", release);
+    el.addEventListener("dblclick", (e) => {
+      const id = this.partAt(e.clientX, e.clientY);
+      if (id) this.focus(id);
     });
     this.scene.add(this.root);
     // The realistic look (R170): a soft room to reflect in metal and gloss, a sun that casts shadows on
@@ -258,6 +331,11 @@ export class BenchStage {
 
   /** The parts, built anew (the design changed). */
   build(items: BenchItem[], style: (item: BenchItem) => ItemStyle) {
+    this.dims.removeFromParent();
+    this.clear(this.dims);
+    this.casePlace = null;
+    this.outers.clear();
+    this.inners.clear();
     this.clear(this.parts);
     this.live = freshLive();
     this.boardGroups.clear();
@@ -265,14 +343,26 @@ export class BenchStage {
     this.mats.dispose();
     this.mats = new ShapeMaterials(this.look, { fill: this.colors.desk, line: this.colors.ink });
     for (const item of items) {
-      const g = new Group();
+      // The part is drawn in the desk's frame inside `inner`; `outer` stands at its footprint's centre,
+      // so a hand's offset and quarter turns move and turn it about that centre.
+      const inner = new Group();
       const s = style(item);
-      if (item.shape) this.addShaped(g, item, item.shape);
-      else if (item.body) this.addBoard(g, item, item.body, s);
-      else this.addStandIn(g, item, s);
-      if (this.look === "cad" && !item.shape) this.cadify(g);
-      g.userData.partId = item.part.id;
-      this.parts.add(g);
+      if (item.shape) this.addShaped(inner, item, item.shape);
+      else if (item.body) this.addBoard(inner, item, item.body, s);
+      else this.addStandIn(inner, item, s);
+      if (this.look === "cad" && !item.shape) this.cadify(inner);
+      const cx = item.x + item.size[0] / 2;
+      const cy = item.y + item.size[1] / 2;
+      inner.position.set(-cx, -cy, 0);
+      const outer = new Group();
+      outer.add(inner);
+      const at = this.places.get(item.part.id);
+      outer.position.set(cx + (at?.x ?? 0), cy + (at?.y ?? 0), 0);
+      outer.rotation.z = ((at?.turn ?? 0) * Math.PI) / 2;
+      outer.userData.partId = item.part.id;
+      this.outers.set(item.part.id, outer);
+      this.inners.set(item.part.id, inner);
+      this.parts.add(outer);
     }
     if (this.look === "cad") {
       // A drafting view lights nothing: what moves still moves.
@@ -298,10 +388,20 @@ export class BenchStage {
     this.scene.environmentIntensity = real ? 0.55 : 0;
     this.renderer.toneMapping = real ? NeutralToneMapping : 0;
     (this.desk.material as Material).needsUpdate = true;
+    this.fitDesk();
+  }
+
+  /** The desk, its grid and the sun's shadow sized and placed for where the parts are now. */
+  private fitDesk() {
+    this.root.updateMatrixWorld(true);
     const box = new Box3().setFromObject(this.parts);
-    const span = box.isEmpty() ? 200 : Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 120;
+    const span = box.isEmpty() ? 200 : Math.max(box.max.x - box.min.x, box.max.z - box.min.z) + 120;
+    // Under the parts, wherever they were moved to (the root's y is the world's −z).
+    const mid0 = box.isEmpty() ? new Vector3() : box.getCenter(new Vector3());
     this.desk.scale.set(span, span, 1);
+    this.desk.position.set(mid0.x, -mid0.z, -0.05);
     this.makeGrid();
+    this.grid?.position.set(mid0.x, -mid0.z, 0);
     // The sun's shadow covers the parts, wherever they lie (three.js's frame: the root turns z-up to y-up).
     this.root.updateMatrixWorld(true);
     const lit = new Box3().setFromObject(this.parts);
@@ -616,7 +716,11 @@ export class BenchStage {
 
   /** The case around one board, or none. `lift` raises the lid off the base. */
   setCase(meshes: CaseMeshes | null, at: CasePlacement | null, lift: boolean) {
-    this.clear(this.caseGroup);
+    if (this.casePlace) {
+      this.clearObject(this.casePlace);
+      this.casePlace.removeFromParent();
+      this.casePlace = null;
+    }
     this.pipeMats.clear();
     this.lidGroup = null;
     this.caseFor = meshes && at ? at.partId : null;
@@ -630,10 +734,12 @@ export class BenchStage {
     const shell = new MeshStandardMaterial({ color: "#e8873a", roughness: 0.7, transparent: true, opacity: 0.55, side: DoubleSide, depthWrite: false });
     const base = new Mesh(triGeometry(meshes.base), shell);
     base.renderOrder = 2;
+    base.userData.caseShell = true;
     place.add(base);
     const lidG = new Group();
     const lid = new Mesh(triGeometry(meshes.lid), shell.clone());
     lid.renderOrder = 2;
+    lid.userData.caseShell = true;
     lidG.add(lid);
     if (meshes.pipes) {
       const pm = new MeshStandardMaterial({ color: "#f6fbff", roughness: 0.15, transparent: true, opacity: 0.8, emissive: "#ffffff", emissiveIntensity: 0 });
@@ -644,7 +750,9 @@ export class BenchStage {
     lidG.position.z = lift ? LIFT : 0;
     place.add(lidG);
     this.lidGroup = lidG;
-    this.caseGroup.add(place);
+    // In the board's own frame, so the case moves and turns with it.
+    holder.group.parent?.add(place);
+    this.casePlace = place;
   }
 
   setLift(lift: boolean) {
@@ -700,15 +808,115 @@ export class BenchStage {
     this.resetView();
   }
 
-  /** The part under a click, or none. */
-  private pickAt(clientX: number, clientY: number) {
+  private aim(clientX: number, clientY: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
-    this.caster.setFromCamera(ndc, this.active);
-    const hit = this.caster.intersectObjects(this.parts.children, true).find((h) => h.object instanceof Mesh && h.object.visible);
+    this.caster.setFromCamera(new Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), this.active);
+  }
+
+  /** The part under the pointer, or none. */
+  private partAt(clientX: number, clientY: number): string | null {
+    this.aim(clientX, clientY);
+    const hit = this.caster.intersectObjects(this.parts.children, true).find((h) => h.object instanceof Mesh && h.object.visible && !h.object.userData.caseShell);
     let o: Object3D | null = hit?.object ?? null;
     while (o && o.userData.partId === undefined) o = o.parent;
-    this.select((o?.userData.partId as string | undefined) ?? null);
+    return (o?.userData.partId as string | undefined) ?? null;
+  }
+
+  /** Where the pointer is on the desk's plane, in the desk's frame (mm). */
+  private onDesk(clientX: number, clientY: number): { x: number; y: number } | null {
+    this.aim(clientX, clientY);
+    const p = this.caster.ray.intersectPlane(DESK_PLANE, new Vector3());
+    if (!p) return null;
+    this.root.worldToLocal(p);
+    return { x: p.x, y: p.y };
+  }
+
+  /** Where every part was put by hand; the caller builds the parts again. */
+  setPlaces(places: ReadonlyMap<string, BenchPlace>) {
+    this.places = new Map(places);
+  }
+
+  /** Note a part's place after a move or a turn, refit the desk, and tell the page. */
+  private place(id: string) {
+    const outer = this.outers.get(id);
+    const item = this.items.find((i) => i.part.id === id);
+    if (!outer || !item) return;
+    const at: BenchPlace = {
+      x: Math.round((outer.position.x - (item.x + item.size[0] / 2)) * 10) / 10,
+      y: Math.round((outer.position.y - (item.y + item.size[1] / 2)) * 10) / 10,
+      turn: ((Math.round(outer.rotation.z / (Math.PI / 2)) % 4) + 4) % 4,
+    };
+    this.places.set(id, at);
+    this.fitDesk();
+    this.onPlace?.(id, at);
+  }
+
+  /** Move the picked part by hand's keys: millimetres along the desk. */
+  nudge(dx: number, dy: number) {
+    const outer = this.selected ? this.outers.get(this.selected) : null;
+    if (!outer || !this.selected) return;
+    outer.position.x += dx;
+    outer.position.y += dy;
+    this.place(this.selected);
+  }
+
+  /** Turn the picked part a quarter turn. */
+  turn() {
+    const outer = this.selected ? this.outers.get(this.selected) : null;
+    if (!outer || !this.selected) return;
+    outer.rotation.z += Math.PI / 2;
+    this.place(this.selected);
+  }
+
+  /** Bring a part up close: the view looks at it and comes in until it fills about half the picture. */
+  focus(id: string) {
+    const outer = this.outers.get(id);
+    if (!outer) return;
+    this.root.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(outer);
+    const c = box.getCenter(new Vector3());
+    const size = Math.max(25, box.getSize(new Vector3()).length());
+    const dir = this.active.position.clone().sub(this.controls.target).normalize();
+    this.controls.target.copy(c);
+    if (this.view === "3d") this.camera.position.copy(c).addScaledVector(dir, size * 1.6);
+    else {
+      this.ortho.position.copy(c).addScaledVector(dir, 4000);
+      this.orthoHalf = size * 0.75;
+      this.ortho.zoom = 1;
+      this.fitOrtho();
+    }
+    this.controls.update();
+    if (this.selected !== id) this.select(id);
+  }
+
+  /** Come closer (a factor under 1) or back off. */
+  zoom(factor: number) {
+    if (this.view === "3d") {
+      const t = this.controls.target;
+      const away = this.camera.position.clone().sub(t);
+      const d = Math.max(this.controls.minDistance, Math.min(this.controls.maxDistance, away.length() * factor));
+      this.camera.position.copy(t).addScaledVector(away.normalize(), d);
+    } else {
+      this.ortho.zoom = Math.max(0.2, Math.min(20, this.ortho.zoom / factor));
+      this.ortho.updateProjectionMatrix();
+    }
+    this.controls.update();
+  }
+
+  /** Turn the 3D view about what it looks at, radians. */
+  orbit(dAzimuth: number, dPolar: number) {
+    if (this.view !== "3d") return;
+    const t = this.controls.target;
+    const s = new Spherical().setFromVector3(this.camera.position.clone().sub(t));
+    s.theta += dAzimuth;
+    s.phi = Math.max(0.1, Math.min(Math.PI / 2 - 0.02, s.phi + dPolar));
+    this.camera.position.copy(t).add(new Vector3().setFromSpherical(s));
+    this.controls.update();
+  }
+
+  /** The picked part, for the page's buttons. */
+  get picked() {
+    return this.selected;
   }
 
   select(partId: string | null) {
@@ -719,9 +927,13 @@ export class BenchStage {
 
   /** Dimension lines round the picked part: its length, width and height, in millimetres. */
   private drawDims() {
+    this.dims.removeFromParent();
     this.clear(this.dims);
     const item = this.items.find((i) => i.part.id === this.selected);
-    if (!item) return;
+    const frame = item ? this.inners.get(item.part.id) : null;
+    if (!item || !frame) return;
+    // In the part's own frame, so the lines move and turn with it.
+    frame.add(this.dims);
     const [w, d, h] = item.size;
     const x0 = item.x, y0 = item.y, x1 = item.x + w, y1 = item.y + d;
     const off = Math.max(6, Math.max(w, d) * 0.12);
@@ -779,6 +991,11 @@ export class BenchStage {
   }
 
   private clear(g: Group) {
+    this.clearObject(g);
+    g.clear();
+  }
+
+  private clearObject(g: Object3D) {
     g.traverse((o) => {
       if (o instanceof LineSegments || o instanceof Sprite) {
         o.geometry.dispose();
@@ -797,6 +1014,7 @@ export class BenchStage {
 
   dispose() {
     this.setRunning(false);
+    cancelAnimationFrame(this.hoverFrame);
     this.controls.dispose();
     this.clear(this.parts);
     this.clear(this.caseGroup);

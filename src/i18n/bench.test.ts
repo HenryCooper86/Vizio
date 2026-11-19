@@ -27,7 +27,7 @@ function texts(m: Record<string, unknown>): string[] {
 describe("the bench's text (R165)", () => {
   it("has every English message in Chinese, and no English left in it", () => {
     expect(Object.keys(BENCH.zh).sort()).toEqual(Object.keys(BENCH.en).sort());
-    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "BOOTSEL", "Arduino", "Uno", "CAD", "UNO", "CC", "BY-SA"]), t).toEqual([]);
+    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "BOOTSEL", "Arduino", "Uno", "CAD", "UNO", "CC", "BY-SA", "Shift", "Escape"]), t).toEqual([]);
   });
 
   it("the console's pin states too", () => {

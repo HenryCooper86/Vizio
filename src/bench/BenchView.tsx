@@ -6,7 +6,7 @@
 // (off, making, ready, failed).
 
 import wasmUrl from "manifold-3d/manifold.wasm?url";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { Design } from "../design/types";
 import { exportFilename } from "./files";
 import { BENCH } from "../i18n/bench";
@@ -20,7 +20,8 @@ import { downloadBlob } from "../ui/ExportMenu";
 import { glowColor } from "../ui/glow";
 import { paletteFor } from "../ui/palette";
 import { useTheme } from "../ui/ThemeProvider";
-import { BenchStage, type BenchColors, type BenchViewName } from "./benchStage";
+import { BenchStage, type BenchColors, type BenchPlace, type BenchViewName } from "./benchStage";
+import { loadPlaces, savePlaces } from "./places";
 import type { ShapeLook } from "./shapeMesh";
 import type { BenchItem } from "./layout";
 import { caseSolids, loadManifold, type CaseSolids } from "./caseMesh";
@@ -114,27 +115,73 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   const [look, setLook] = useState<ShapeLook>("real");
   const [view, setView] = useState<BenchViewName>("3d");
   const [picked, setPicked] = useState<string | null>(null);
+  // Where the maker put the parts by hand (R173), kept per design on this device.
+  const partIds = useMemo(() => design.parts.map((p) => p.id), [design.parts]);
+  const [places, setPlaces] = useState<Map<string, BenchPlace>>(() => loadPlaces(design.id, partIds));
+  const placesFor = useRef(design.id);
+  if (placesFor.current !== design.id) {
+    // Another design: its own arrangement.
+    placesFor.current = design.id;
+    setPlaces(loadPlaces(design.id, partIds));
+  }
+  const placesRef = useRef(places);
+  placesRef.current = places;
+  /** Bumped to build the parts again from the places (Tidy up, another design). */
+  const [arranged, setArranged] = useState(0);
+  const tidy = () => {
+    setPlaces(new Map());
+    savePlaces(design.id, new Map());
+    setArranged((n) => n + 1);
+  };
+  useEffect(() => setArranged((n) => n + 1), [design.id]);
   useEffect(() => {
     const s = stage.current;
     if (!s || !active) return;
     const palette = paletteFor(theme);
     s.setLook(look);
+    s.setPlaces(placesRef.current);
     s.build(items, (item) => ({ color: glowColor(item.part.type, palette), label: item.part.name }));
     setBuilt((n) => n + 1);
     if (!fitted.current) {
       s.resetView();
       fitted.current = true;
     }
-  }, [items, theme, stageReady, active, look]);
+  }, [items, theme, stageReady, active, look, arranged]);
 
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
     s.onSelect = setPicked;
+    s.onPlace = (id, at) => {
+      // A move by hand: kept, without building the parts again (the stage already shows it).
+      const next = new Map(placesRef.current);
+      if (at.x === 0 && at.y === 0 && at.turn === 0) next.delete(id);
+      else next.set(id, at);
+      placesRef.current = next;
+      setPlaces(next);
+      savePlaces(design.id, next);
+    };
     return () => {
       s.onSelect = null;
+      s.onPlace = null;
     };
-  }, [stageReady]);
+  }, [stageReady, design.id]);
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const s = stage.current;
+    if (!s) return;
+    const step = Math.PI / 18;
+    const arrow = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+    if (arrow && e.shiftKey && s.picked) s.nudge(arrow[0] * 5, arrow[1] * 5);
+    else if (arrow) s.orbit(-arrow[0] * step, -arrow[1] * step);
+    else if (e.key === "+" || e.key === "=") s.zoom(0.8);
+    else if (e.key === "-" || e.key === "_") s.zoom(1.25);
+    else if ((e.key === "r" || e.key === "R") && s.picked) s.turn();
+    else if ((e.key === "f" || e.key === "F") && s.picked) s.focus(s.picked);
+    else if (e.key === "Escape" && s.picked) s.select(null);
+    else return;
+    e.preventDefault();
+  };
 
   useEffect(() => {
     if (fitted.current) stage.current?.setView(view);
@@ -209,14 +256,35 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     kind === "led" ? body?.leds.find((l) => l.id === id)?.label ?? id : kind === "button" ? body?.buttons.find((b) => b.id === id)?.label ?? id : `${id.replace(",", ", ")} mm`;
 
   return (
-    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState} data-look={look} data-view={view}>
+    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState} data-look={look} data-view={view} data-moved={places.size}>
       <div className="sim3d-stage bench-stage">
-        {webgl ? <div className="sim3d-canvas" ref={holder} /> : <p className="sim3d-message">{m.noWebgl}</p>}
+        {webgl ? <div className="sim3d-canvas" ref={holder} role="application" aria-label={m.canvas} tabIndex={0} onKeyDown={onKey} /> : <p className="sim3d-message">{m.noWebgl}</p>}
         {webgl && (
           <div className="sim3d-tools">
             <button type="button" className="icon-btn" onClick={() => stage.current?.resetView()}>
               {m.resetView}
             </button>
+            <button type="button" className="icon-btn" aria-label={m.zoomOut} title={m.zoomOut} data-bench-zoom="out" onClick={() => stage.current?.zoom(1.25)}>
+              −
+            </button>
+            <button type="button" className="icon-btn" aria-label={m.zoomIn} title={m.zoomIn} data-bench-zoom="in" onClick={() => stage.current?.zoom(0.8)}>
+              +
+            </button>
+            {picked && (
+              <>
+                <button type="button" className="icon-btn" data-bench-focus="" onClick={() => stage.current?.focus(picked)}>
+                  {m.focus}
+                </button>
+                <button type="button" className="icon-btn" data-bench-turn="" onClick={() => stage.current?.turn()}>
+                  {m.turn}
+                </button>
+              </>
+            )}
+            {places.size > 0 && (
+              <button type="button" className="icon-btn" data-bench-tidy="" onClick={tidy}>
+                {m.tidy}
+              </button>
+            )}
             <span className="bench-switch" role="group" aria-label={m.look}>
               {(["real", "cad"] as const).map((l) => (
                 <button key={l} type="button" aria-pressed={look === l} data-bench-look={l} onClick={() => setLook(l)}>
@@ -243,6 +311,7 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
             {m.artCredit(artWorks)}
           </p>
         )}
+        {places.size > 0 && <p className="sim3d-fine">{m.moved(places.size)}</p>}
         <p className="sim3d-note" data-bench-picked={pickedItem?.part.id ?? ""}>
           {pickedItem ? m.picked(pickedItem.part.name, mm(pickedItem.size[0]), mm(pickedItem.size[1]), mm(pickedItem.size[2]), estimatedShape(pickedItem)) : m.pickHint}
         </p>

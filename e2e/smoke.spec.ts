@@ -1146,6 +1146,58 @@ test("3D: the robot dog example opens on the Lite3, the Pi's console moves a leg
   }
 });
 
+// Hands on the bench (rulings R173): a part is dragged across the desk, turned, zoomed to and
+// nudged from the keyboard; the arrangement is kept for the design and Tidy up undoes it.
+test("3D: a bench part is dragged, turned, zoomed to and nudged; the arrangement survives a reload and Tidy up clears it", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 1000 });
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const bench = view.locator("[data-bench]");
+  await expect(bench).toBeVisible({ timeout: 30_000 });
+  test.skip((await bench.getAttribute("data-bench")) !== "ready", "no WebGL: nothing to grab");
+  await expect(bench).toHaveAttribute("data-moved", "0");
+  const beside = page.getByRole("button", { name: "Console beside" });
+  if ((await beside.getAttribute("aria-pressed")) === "true") await beside.click();
+  await page.getByRole("button", { name: "Larger view" }).click();
+  await page.waitForTimeout(700);
+  const canvas = view.locator(".bench-stage canvas");
+  const box = (await canvas.boundingBox())!;
+  // The cursor is a hand over a part: find one.
+  let at: { x: number; y: number } | null = null;
+  for (let fy = 0.3; fy < 0.85 && !at; fy += 0.05)
+    for (let fx = 0.3; fx < 0.85 && !at; fx += 0.04) {
+      await page.mouse.move(box.x + box.width * fx, box.y + box.height * fy);
+      await page.waitForTimeout(50);
+      if ((await canvas.evaluate((c) => (c as HTMLElement).style.cursor)) === "grab") at = { x: box.x + box.width * fx, y: box.y + box.height * fy };
+    }
+  expect(at).not.toBeNull();
+  await page.mouse.move(at!.x, at!.y);
+  await page.mouse.down();
+  await page.mouse.move(at!.x - 90, at!.y - 60, { steps: 6 });
+  await page.mouse.up();
+  await expect(bench).toHaveAttribute("data-moved", "1");
+  // The dragged part is the picked one: its buttons are there.
+  await expect(view.locator("[data-bench-picked]")).not.toHaveAttribute("data-bench-picked", "");
+  const stored = () => page.evaluate(() => JSON.stringify(Object.values(JSON.parse(localStorage.getItem("vizio-maker-v1:bench-places") ?? "{}"))[0] ?? {}));
+  const first = await stored();
+  await view.getByRole("button", { name: "Turn 90°" }).click();
+  await expect.poll(stored).toMatch(/,1\]/);
+  await view.getByRole("button", { name: "Zoom to part" }).click();
+  // Shift and an arrow key moves the picked part 5 mm.
+  await view.getByRole("application").focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(stored).not.toBe(first);
+  await page.reload();
+  await page.getByRole("tab", { name: "3D" }).click();
+  await expect(bench).toHaveAttribute("data-moved", "1", { timeout: 30_000 });
+  await view.getByRole("button", { name: "Tidy up" }).click();
+  await expect(bench).toHaveAttribute("data-moved", "0");
+  await expect(view.getByRole("button", { name: "Tidy up" })).toHaveCount(0);
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {

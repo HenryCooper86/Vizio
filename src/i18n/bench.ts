@@ -53,6 +53,15 @@ export interface BenchMessages {
   from: { documents: string; someEstimated: string; standIn: string };
   /** The credit for boards drawn with their makers' own artwork (R170; CC BY-SA asks for it). */
   artCredit(works: { work: string; by: string; licence: string }[]): string;
+  /** Hands on the parts (R173). */
+  zoomIn: string;
+  zoomOut: string;
+  focus: string;
+  turn: string;
+  tidy: string;
+  /** The canvas's name for a screen reader, with its keys. */
+  canvas: string;
+  moved(n: number): string;
 }
 
 const en: BenchMessages = {
@@ -62,7 +71,7 @@ const en: BenchMessages = {
   loading: "Loading the bench…",
   noWebgl: "This browser can't draw 3D here. The case can still be made and downloaded below.",
   resetView: "Reset view",
-  hint: "Drag to turn, scroll to zoom.",
+  hint: "Drag a part to move it; double-click it to zoom in. Drag the desk to turn the view; scroll to zoom.",
   standIns: "Parts with a maker's drawing are drawn to its sizes and details; any other part is a stand-in block. Parts are placed in the diagram's order.",
   idle: "Open the Console to run the code: the LEDs, servos and motors here follow it.",
   live: "The LEDs, servos and motors follow the simulated code.",
@@ -99,6 +108,13 @@ const en: BenchMessages = {
   dimsTitle: "Dimensions",
   dimsHead: { part: "Part", size: "Size (mm)", from: "From" },
   from: { documents: "Maker's documents", someEstimated: "Maker's documents, some estimated", standIn: "Stand-in, not to scale" },
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  focus: "Zoom to part",
+  turn: "Turn 90°",
+  tidy: "Tidy up",
+  canvas: "The bench. Arrow keys turn the view, plus and minus zoom. With a part picked: Shift and an arrow key moves it, R turns it, F zooms to it, Escape lets it go.",
+  moved: (n) => (n === 1 ? "You moved 1 part. Tidy up puts it back." : `You moved ${n} parts. Tidy up puts them back.`),
   artCredit: (works) => `Board artwork (traces, pads and silkscreen) from the makers' own layout files: ${works.map((w) => `${w.work} by ${w.by}, ${w.licence}`).join("; ")}. Only the top side is drawn.`,
 };
 
@@ -109,7 +125,7 @@ const zh: BenchMessages = {
   loading: "正在加载工作台…",
   noWebgl: "这个浏览器无法在这里绘制 3D。仍然可以在下方生成并下载外壳。",
   resetView: "复位视角",
-  hint: "拖动旋转，滚轮缩放。",
+  hint: "拖动元件可以移动它；双击元件可以放大查看。拖动桌面旋转视角，滚轮缩放。",
   standIns: "有厂家图纸的元件按图纸的尺寸和细节绘制；其他元件只是示意方块。元件按图中的顺序摆放。",
   idle: "打开控制台运行代码后，这里的 LED、舵机和电机会跟着动。",
   live: "LED、舵机和电机跟随模拟的代码。",
@@ -149,6 +165,13 @@ const zh: BenchMessages = {
   dimsTitle: "尺寸",
   dimsHead: { part: "元件", size: "尺寸 (mm)", from: "来源" },
   from: { documents: "厂家文档", someEstimated: "厂家文档，部分为估计值", standIn: "示意方块，不按比例" },
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  focus: "放大到元件",
+  turn: "旋转 90°",
+  tidy: "整理",
+  canvas: "工作台。方向键旋转视角，加号和减号缩放。选中元件后：按住 Shift 加方向键移动它，按 R 旋转它，按 F 放大到它，按 Escape 取消选中。",
+  moved: (n) => `你移动了 ${n} 个元件。点“整理”可以放回原位。`,
   artCredit: (works) => `电路板图样（走线、焊盘和丝印）来自厂家自己的布局文件：${works.map((w) => `${w.by} 的 ${w.work}（${w.licence}）`).join("；")}。只绘制了正面。`,
 };
 
