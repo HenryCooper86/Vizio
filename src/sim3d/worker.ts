@@ -13,8 +13,6 @@ import sceneXml from "./model/vizio_scene.xml?raw";
 
 import comauXml from "./model-comau/comau_n220.xml?raw";
 import comauSceneXml from "./model-comau/comau_scene.xml?raw";
-import op3Xml from "./model-op3/op3.xml?raw";
-import op3SceneXml from "./model-op3/op3_scene.xml?raw";
 import go2Xml from "./model-go2/go2.xml?raw";
 import go2SceneXml from "./model-go2/go2_scene.xml?raw";
 import so101Xml from "./model-so101/so101.xml?raw";
@@ -45,13 +43,7 @@ const MODELS: Record<RobotId, { main: string; text: Record<string, string>; mesh
     meshes: import.meta.glob<string>("./model-comau/assets/*.stl", { query: "?url", import: "default", eager: true }),
     dir: "./model-comau/",
   },
-  // MuJoCo Menagerie's (R162); the OP3's collision meshes are in a folder of their own.
-  "robotis-op3": {
-    main: "op3_scene.xml",
-    text: { "op3.xml": op3Xml, "op3_scene.xml": op3SceneXml },
-    meshes: import.meta.glob<string>("./model-op3/assets/**/*.stl", { query: "?url", import: "default", eager: true }),
-    dir: "./model-op3/",
-  },
+  // MuJoCo Menagerie's (R162).
   "unitree-go2": {
     main: "go2_scene.xml",
     text: { "go2.xml": go2Xml, "go2_scene.xml": go2SceneXml },

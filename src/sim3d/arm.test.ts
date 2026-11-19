@@ -69,12 +69,12 @@ describe("armIn", () => {
     expect(armIn(servos(21, 25).design).kind).toBe("arm");
   });
 
-  it("IDs past 6 are joints of the OP3 and the Go2 only: the picker stays in reach, the SO-ARM100 has none of them (R162)", () => {
+  it("IDs past 6 are joints of the Asimov 1 and the Go2 only: the picker stays in reach, the SO-ARM100 has none of them (R162, R171)", () => {
     const { design, parts } = servos(7, 12);
     expect(armIn(design)).toEqual({ kind: "arm", parts: {}, missing: [1, 2, 3, 4, 5, 6], shared: [], hobby: false });
-    const op3 = armIn(design, ROBOTS["robotis-op3"]);
-    expect(op3.kind === "arm" && op3.parts).toEqual({ 7: parts[0], 12: parts[1] });
-    expect(op3.kind === "arm" && op3.missing).toHaveLength(18);
+    const humanoid = armIn(design, ROBOTS["asimov-1"]);
+    expect(humanoid.kind === "arm" && humanoid.parts).toEqual({ 7: parts[0], 12: parts[1] });
+    expect(humanoid.kind === "arm" && humanoid.missing).toHaveLength(23);
   });
 
   it("a whole arm: six servos, one per ID", () => {

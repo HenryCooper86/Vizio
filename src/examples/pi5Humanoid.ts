@@ -1,4 +1,5 @@
-// A Raspberry Pi 5 drives twenty bus servos, the Robotis OP3's joint layout,
+// A Raspberry Pi 5 drives twenty bus servos, the first twenty of the Menlo
+// Asimov 1's twenty-five joints (rulings R171; its right arm has none),
 // in four groups: each group has its own bus servo adapter on one of the Pi's
 // serial ports and its own 12 V 5 A supply (rulings R163).
 
@@ -7,26 +8,15 @@ import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { EXAMPLE_TEXT } from "../i18n/examples";
 import type { Lang } from "../i18n/lang";
+import { SIM3D } from "../i18n/sim3d";
 
-// The joints by bus ID, 1 to 20, in the order ROBOTIS numbers the OP3's servos.
-const JOINTS: Record<Lang, string[]> = {
-  en: [
-    "Right shoulder pitch", "Left shoulder pitch", "Right shoulder roll", "Left shoulder roll", "Right elbow", "Left elbow",
-    "Right hip yaw", "Left hip yaw", "Right hip roll", "Left hip roll", "Right hip pitch", "Left hip pitch",
-    "Right knee", "Left knee", "Right ankle pitch", "Left ankle pitch", "Right ankle roll", "Left ankle roll",
-    "Head pan", "Head tilt",
-  ],
-  zh: [
-    "右肩俯仰", "左肩俯仰", "右肩侧摆", "左肩侧摆", "右肘", "左肘",
-    "右髋旋转", "左髋旋转", "右髋侧摆", "左髋侧摆", "右髋俯仰", "左髋俯仰",
-    "右膝", "左膝", "右踝俯仰", "左踝俯仰", "右踝侧摆", "左踝侧摆",
-    "头部旋转", "头部俯仰",
-  ],
-};
+// The joints by bus ID, 1 to 20, in the order the Asimov 1's package lists them (the 3D view's own names):
+// 1–6 the left leg, 7–12 the right leg, 13 the waist, 14–18 the left arm, 19–20 the neck.
+const JOINTS: Record<Lang, string[]> = { en: SIM3D.en.asimovJoints.slice(0, 20), zh: SIM3D.zh.asimovJoints.slice(0, 20) };
 
 const GROUPS: Record<Lang, string[]> = {
-  en: ["Arms", "Hips", "Legs", "Head"],
-  zh: ["手臂", "髋部", "腿部", "头部"],
+  en: ["Left leg", "Right leg", "Waist and left arm", "Neck"],
+  zh: ["左腿", "右腿", "腰部和左臂", "颈部"],
 };
 
 const NAMES: Record<Lang, { adapter: (group: string) => string; supply: (group: string) => string; servo: (joint: string) => string }> = {

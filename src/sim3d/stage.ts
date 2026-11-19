@@ -45,8 +45,6 @@ export const SMALL_VIEW: ViewSetup = { home: [0.62, 0.42, 0.5], target: [0, 0.12
 export const LARGE_VIEW: ViewSetup = { home: [5.2, 3.3, -3.4], target: [0.7, 1.1, 0.3], floor: 8, far: 120 };
 /** The SO-101's: it reaches along +x from its base, so the camera looks at the middle of its reach. */
 export const SO101_VIEW: ViewSetup = { home: [0.6, 0.42, 0.7], target: [0.16, 0.1, 0], floor: 1.2, far: 20 };
-/** The OP3's: a 51 cm humanoid held with its feet just off the floor, seen from its front right. */
-export const OP3_VIEW: ViewSetup = { home: [0.85, 0.5, 0.75], target: [0, 0.3, 0], floor: 1.6, far: 30 };
 /** The Go2's: a 70 cm long quadruped on a stand, seen from its front right. */
 export const GO2_VIEW: ViewSetup = { home: [1.25, 0.75, 1.05], target: [0, 0.32, 0], floor: 2.4, far: 40 };
 

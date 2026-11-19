@@ -46,7 +46,7 @@ export const MID_STEPS = 2048;
 
 export type { JointId };
 export type ArmJoint = {
-  /** The bus ID that drives this joint: 1–6 on the arms, up to 20 on the OP3. */
+  /** The bus ID that drives this joint: 1–6 on the arms, up to 25 on the Asimov 1. */
   id: number;
   /** The joint's and its actuator's name in the MJCF. */
   name: string;
@@ -80,7 +80,6 @@ export type RobotId =
   | "so-arm100"
   | "so-101"
   | "low-cost-arm"
-  | "robotis-op3"
   | "unitree-go2"
   | "comau-n220"
   | "franka-fr3"
@@ -130,20 +129,6 @@ export const LOW_COST_JOINTS: readonly ArmJoint[] = [
   { id: 5, name: "wrist_roll", range: [-3.14, 3.14] },
   { id: 6, name: "gripper", range: [-1.6, 0.032] },
 ];
-/**
- * The Robotis OP3, a 51 cm humanoid of twenty Dynamixel bus servos. Bus ID n
- * is the joint ROBOTIS gives ID n (ROBOTIS-GIT/ROBOTIS-OP3 at 3bc2bd5,
- * op3_manager/config/OP3.robot: 1 r_sho_pitch, 2 l_sho_pitch … 19 head_pan,
- * 20 head_tilt), so IDs 1–6 are its two arms. The MJCF gives every actuator
- * ±π and draws the robot standing at zero, so a servo's middle is zero.
- */
-const OP3_ORDER = [
-  "r_sho_pitch", "l_sho_pitch", "r_sho_roll", "l_sho_roll", "r_el", "l_el",
-  "r_hip_yaw", "l_hip_yaw", "r_hip_roll", "l_hip_roll", "r_hip_pitch", "l_hip_pitch",
-  "r_knee", "l_knee", "r_ank_pitch", "l_ank_pitch", "r_ank_roll", "l_ank_roll",
-  "head_pan", "head_tilt",
-] as const;
-export const OP3_JOINTS: readonly ArmJoint[] = OP3_ORDER.map((n, i) => ({ id: i + 1, name: `${n}_act`, range: [-3.141592, 3.141592] as const }));
 /**
  * The Unitree Go2, a quadruped: twelve joints, three a leg (hip abduction,
  * thigh, calf), in the MJCF's actuator order (front left, front right, rear
@@ -228,7 +213,6 @@ export const ROBOTS: Readonly<Record<RobotId, Robot>> = {
   "so-arm100": { id: "so-arm100", joints: ARM_JOINTS, middle: "range" },
   "so-101": { id: "so-101", joints: SO101_JOINTS, middle: "range" },
   "low-cost-arm": { id: "low-cost-arm", joints: LOW_COST_JOINTS, middle: "range" },
-  "robotis-op3": { id: "robotis-op3", joints: OP3_JOINTS, middle: "zero" },
   "unitree-go2": { id: "unitree-go2", joints: GO2_JOINTS, middle: "range" },
   "comau-n220": { id: "comau-n220", joints: COMAU_JOINTS, middle: "zero" },
   "franka-fr3": { id: "franka-fr3", joints: FR3_JOINTS, middle: "home" },
@@ -300,11 +284,11 @@ export function topJointId(design: Design): number {
 
 /**
  * The robot a design opens on until the maker picks one for it (R167): the
- * humanoid when its servos reach past an arm's six joints (the twenty-servo
+ * humanoid (the Asimov 1, R171) when its servos reach past an arm's six joints (the twenty-servo
  * example), else the arm.
  */
 export function defaultRobotFor(design: Design): RobotId {
-  return topJointId(design) > 6 ? "robotis-op3" : DEFAULT_ROBOT;
+  return topJointId(design) > 6 ? "asimov-1" : DEFAULT_ROBOT;
 }
 
 export function armIn(design: Design, robot: Robot = ROBOTS[DEFAULT_ROBOT]): Arm {

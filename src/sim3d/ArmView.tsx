@@ -12,7 +12,7 @@ import { useTheme } from "../ui/ThemeProvider";
 import { ROBOTS, toDegrees, type RobotId } from "./arm";
 import { startPhysics, type PhysicsHandle } from "./client";
 import { SPEEDS, type SceneShape } from "./protocol";
-import { ASIMOV_VIEW, CRX_VIEW, FR3_VIEW, GO2_VIEW, LARGE_VIEW, OP3_VIEW, S18_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
+import { ASIMOV_VIEW, CRX_VIEW, FR3_VIEW, GO2_VIEW, LARGE_VIEW, S18_VIEW, SMALL_VIEW, SO101_VIEW, Stage, webglAvailable, type Colors, type ViewSetup } from "./stage";
 import type { Sim3dMessages } from "../i18n/sim3d";
 
 type Props = {
@@ -64,7 +64,6 @@ const VIEWS: Record<RobotId, ViewSetup> = {
   "so-arm100": SMALL_VIEW,
   "so-101": SO101_VIEW,
   "low-cost-arm": SMALL_VIEW,
-  "robotis-op3": OP3_VIEW,
   "unitree-go2": GO2_VIEW,
   "comau-n220": LARGE_VIEW,
   "franka-fr3": FR3_VIEW,
@@ -79,7 +78,6 @@ function jointLabel(robot: RobotId, i: number, m: Sim3dMessages): string {
   if (robot === "franka-fr3") return m.jointN(i + 1);
   if (robot === "fanuc-crx10ia") return `J${i + 1}`; // FANUC's own names for its axes, the same in both languages
   if (robot === "asimov-1") return m.asimovJoints[i];
-  if (robot === "robotis-op3") return m.op3Joints[i];
   if (robot === "unitree-go2") return m.go2Joints[i];
   return m.joints[i];
 }

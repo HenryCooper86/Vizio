@@ -1,6 +1,6 @@
 // @vitest-environment node
-// The Menagerie robots added in R162 (SO-101, Low-Cost Robot Arm, Robotis
-// OP3, Unitree Go2): each shipped model loads in the real MuJoCo, has the
+// The Menagerie robots added in R162 (SO-101, Low-Cost Robot Arm, Unitree Go2)
+// and the SimReady ones of R168: each shipped model loads in the real MuJoCo, has the
 // actuators arm.ts names with the ranges arm.ts gives, holds the pose a
 // design's servos ask for, follows a servo, and stays small enough to serve.
 
@@ -17,7 +17,6 @@ import type { FromPhysics } from "./protocol";
 const MODELS: Partial<Record<RobotId, { dir: string; xml: string; scene: string }>> = {
   "so-101": { dir: "model-so101", xml: "so101.xml", scene: "so101_scene.xml" },
   "low-cost-arm": { dir: "model-lowcost", xml: "low_cost_robot_arm.xml", scene: "lowcost_scene.xml" },
-  "robotis-op3": { dir: "model-op3", xml: "op3.xml", scene: "op3_scene.xml" },
   "unitree-go2": { dir: "model-go2", xml: "go2.xml", scene: "go2_scene.xml" },
   // From their makers' SimReady USD packages (R168).
   "franka-fr3": { dir: "model-fr3", xml: "fr3v2_1.xml", scene: "fr3v2_1_scene.xml" },
@@ -76,10 +75,8 @@ async function started(robot: RobotId) {
 }
 
 describe("the Menagerie robots", () => {
-  it("the OP3 has twenty joints by ROBOTIS's IDs, the Go2 twelve, the arms six; the highest ID is the Asimov 1's 25", () => {
-    expect(ROBOTS["robotis-op3"].joints.map((j) => j.name.replace(/_act$/, "")).slice(0, 6)).toEqual(["r_sho_pitch", "l_sho_pitch", "r_sho_roll", "l_sho_roll", "r_el", "l_el"]);
-    expect(ROBOTS["robotis-op3"].joints.map((j) => j.id)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
-    expect(ROBOTS["robotis-op3"].joints.at(-1)!.name).toBe("head_tilt_act");
+  it("the Go2 has twelve joints, the arms six; the highest ID is the Asimov 1's 25; the Robotis OP3 is gone (R171)", () => {
+    expect(Object.keys(ROBOTS)).not.toContain("robotis-op3");
     expect(ROBOTS["unitree-go2"].joints.map((j) => j.name)).toEqual(["FL", "FR", "RL", "RR"].flatMap((l) => ["hip", "thigh", "calf"].map((p) => `${l}_${p}`)));
     expect(ROBOTS["so-101"].joints).toHaveLength(6);
     expect(ROBOTS["low-cost-arm"].joints).toHaveLength(6);
@@ -103,10 +100,10 @@ describe("the Menagerie robots", () => {
     expect(ROBOTS["franka-fr3"].joints.map((j) => j.home ?? 0)).toEqual([0, -0.785398, 0, -2.35619, 0, 1.5708, 0.785398]);
   });
 
-  it("the six-servo arm example drives six joints of each, and the rest of the OP3 and the Go2 are named as missing", () => {
+  it("the six-servo arm example drives six joints of each, and the rest of the Asimov 1 and the Go2 are named as missing", () => {
     const d = esp32BusArm();
     for (const id of ["so-101", "low-cost-arm"] as const) expect(armIn(d, ROBOTS[id])).toMatchObject({ kind: "arm", missing: [], shared: [], hobby: false });
-    expect(armIn(d, ROBOTS["robotis-op3"])).toMatchObject({ kind: "arm", missing: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] });
+    expect(armIn(d, ROBOTS["asimov-1"])).toMatchObject({ kind: "arm", missing: Array.from({ length: 19 }, (_, i) => i + 7) });
     expect(armIn(d, ROBOTS["unitree-go2"])).toMatchObject({ kind: "arm", missing: [7, 8, 9, 10, 11, 12] });
   });
 

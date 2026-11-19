@@ -212,13 +212,13 @@ describe("the 3D tab", () => {
     expect(screen.getByRole("button", { name: SIM3D.en.retry })).toBeInTheDocument();
   });
 
-  it("opens each design on its own robot (R167): an arm on the arm, the twenty-servo humanoid on the OP3, and the old one-for-all choice is dropped", async () => {
+  it("opens each design on its own robot (R167): an arm on the arm, the twenty-servo humanoid on the Asimov 1 (R171), and the old one-for-all choice is dropped", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});
     FakeWorker.fail = false;
     FakeWorker.made = [];
     // A browser that had picked the humanoid for every design, as R162 kept it.
-    localStorage.setItem(ROBOT_KEY, "robotis-op3");
+    localStorage.setItem(ROBOT_KEY, "asimov-1");
     render(panel(esp32RobotArm()));
     await waitFor(() => expect(FakeWorker.made).toHaveLength(1));
     expect(FakeWorker.made[0].sent[0]).toEqual({ type: "start", robot: "so-arm100" });
@@ -226,7 +226,7 @@ describe("the 3D tab", () => {
     cleanup();
     render(panel(pi5Humanoid()));
     await waitFor(() => expect(FakeWorker.made).toHaveLength(2));
-    expect(FakeWorker.made[1].sent[0]).toEqual({ type: "start", robot: "robotis-op3" });
+    expect(FakeWorker.made[1].sent[0]).toEqual({ type: "start", robot: "asimov-1" });
   });
 
   it("picks the Comau: the old worker ends, a new one loads its model, the readout names axes, and the choice is remembered", async () => {
@@ -311,11 +311,10 @@ describe("the 3D tab", () => {
       await waitFor(() => expect(document.querySelector("[data-sim3d]")?.getAttribute("data-sim3d")).toBe("ready"));
       const m = SIM3D[lang];
       const picker = document.querySelector<HTMLSelectElement>("[data-sim3d-robot]")!;
-      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "robotis-op3", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"]);
+      expect([...picker.options].map((o) => o.value)).toEqual(["so-arm100", "so-101", "low-cost-arm", "unitree-go2", "comau-n220", "franka-fr3", "fanuc-crx10ia", "comau-s18", "asimov-1"]);
       const cases = [
         ["so-101", 6, m.so101Note, m.so101Credit, /MuJoCo Menagerie/],
         ["low-cost-arm", 6, m.lowCostNote, m.lowCostCredit, /MuJoCo Menagerie/],
-        ["robotis-op3", 20, m.op3Note, m.op3Credit, /MuJoCo Menagerie/],
         ["unitree-go2", 12, m.go2Note, m.go2Credit, /MuJoCo Menagerie/],
         ["franka-fr3", 7, m.simreadyArmNote(m.robots["franka-fr3"], 7), m.fr3Credit, /SimReady.*CC BY 4\.0/],
         ["fanuc-crx10ia", 6, m.simreadyArmNote(m.robots["fanuc-crx10ia"], 6), m.crxCredit, /SimReady.*Apache-2\.0/],
@@ -339,10 +338,10 @@ describe("the 3D tab", () => {
           expect(strayEnglish(texts.join(" "), [...PART_TEXT_NAMES, "Vizio"]), id).toEqual([]);
         }
       }
-      // The OP3's missing joints are named by ID.
-      fireEvent.change(picker, { target: { value: "robotis-op3" } });
-      await waitFor(() => expect(screen.getByText(m.missing([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]))).toBeInTheDocument());
-      expect(screen.getByRole("row", { name: new RegExp(m.op3Joints[19]) })).toBeInTheDocument();
+      // The Asimov 1's missing joints are named by ID.
+      fireEvent.change(picker, { target: { value: "asimov-1" } });
+      await waitFor(() => expect(screen.getByText(m.missing([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]))).toBeInTheDocument());
+      expect(screen.getByRole("row", { name: new RegExp(m.asimovJoints[24]) })).toBeInTheDocument();
       cleanup();
     }
     localStorage.clear();

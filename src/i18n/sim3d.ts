@@ -82,20 +82,17 @@ export interface Sim3dMessages {
   /** The robot picker's label, and the two robots' names (product names, the same in both languages). */
   robot: string;
   robots: Record<RobotId, string>;
-  /** The OP3's twenty joints by bus ID 1–20 (ROBOTIS's own order), and the Go2's twelve by ID 1–12. */
-  op3Joints: string[];
+  /** The Go2's twelve joints by bus ID 1–12. */
   go2Joints: string[];
   /** Reset's tooltip for a robot whose scene has nothing but the robot. */
   resetTitlePlain: string;
   /** Said beside the robots added in R162: what each is here. */
   so101Note: string;
   lowCostNote: string;
-  op3Note: string;
   go2Note: string;
   /** Their models' attributions. */
   so101Credit: string;
   lowCostCredit: string;
-  op3Credit: string;
   go2Credit: string;
   /** A Comau joint in the readout: "Axis 3". */
   axis(n: number): string;
@@ -183,7 +180,6 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "so-arm100": "SO-ARM100",
       "so-101": "SO-101",
       "low-cost-arm": "Low-Cost Robot Arm",
-      "robotis-op3": "Robotis OP3",
       "unitree-go2": "Unitree Go2",
       "comau-n220": "Comau N-220-27",
       "franka-fr3": "Franka FR3",
@@ -191,18 +187,14 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "comau-s18": "Comau S18 1.7",
       "asimov-1": "Menlo Asimov 1",
     },
-    op3Joints: ["Right shoulder pitch", "Left shoulder pitch", "Right shoulder roll", "Left shoulder roll", "Right elbow", "Left elbow", "Right hip yaw", "Left hip yaw", "Right hip roll", "Left hip roll", "Right hip pitch", "Left hip pitch", "Right knee", "Left knee", "Right ankle pitch", "Left ankle pitch", "Right ankle roll", "Left ankle roll", "Head pan", "Head tilt"],
     go2Joints: ["Front left hip", "Front left thigh", "Front left calf", "Front right hip", "Front right thigh", "Front right calf", "Rear left hip", "Rear left thigh", "Rear left calf", "Rear right hip", "Rear right thigh", "Rear right calf"],
     resetTitlePlain: "Start the physics over: the robot goes back to where it began",
     so101Note: "The SO-101 is the newer version of the SO-ARM100: the same six STS3215 servos with the same bus IDs, 1 shoulder pan to 6 gripper.",
     lowCostNote: "The Low-Cost Robot Arm is a small arm of six bus servos in the same six roles: bus ID 1 turns the base, and so on up to the gripper at 6, with a servo's middle at the middle of each joint's travel.",
-    op3Note:
-      "The Robotis OP3 is a 51 cm humanoid built from 20 bus servos. Here bus ID n turns the joint its makers give ID n: 1 to 6 are the two arms, 7 to 18 the legs, 19 and 20 the head, with a servo's middle at the pose it is drawn in, standing with its arms out. It is held in the air on a stand: this view follows servo positions and has no balance, so it can't walk here.",
     go2Note:
       "The Unitree Go2 is a four-legged robot; no hobby servo drives one. Here it is another body for servo positions: bus IDs 1 to 12 turn its legs, three joints a leg, with a servo's middle at the middle of each joint's travel. It is held in the air on a stand: this view has no balance, so it can't walk here. Its shape, joints and limits are Unitree's. How fast and how strongly it moves here is not.",
     so101Credit: "Arm model: SO-101 by The Robot Studio, from MuJoCo Menagerie, licensed Apache-2.0. Its meshes were simplified for this page.",
     lowCostCredit: "Arm model: Low-Cost Robot Arm by Alexander Koch, from MuJoCo Menagerie, licensed Apache-2.0. Its meshes were simplified for this page.",
-    op3Credit: "Robot model: OP3 by ROBOTIS, from MuJoCo Menagerie, licensed Apache-2.0. Its meshes were simplified and its body fixed in place for this page.",
     go2Credit: "Robot model: Go2 by Unitree Robotics, from MuJoCo Menagerie, licensed BSD-3-Clause. Its meshes were simplified, its body fixed in place and its motors given position control for this page.",
     axis: (n) => `Axis ${n}`,
     resetTitleComau: "Start the physics over: the arm and the crate go back to where they began",
@@ -279,7 +271,6 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "so-arm100": "SO-ARM100",
       "so-101": "SO-101",
       "low-cost-arm": "Low-Cost Robot Arm",
-      "robotis-op3": "Robotis OP3",
       "unitree-go2": "Unitree Go2",
       "comau-n220": "Comau N-220-27",
       "franka-fr3": "Franka FR3",
@@ -287,18 +278,14 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
       "comau-s18": "Comau S18 1.7",
       "asimov-1": "Menlo Asimov 1",
     },
-    op3Joints: ["右肩俯仰", "左肩俯仰", "右肩侧摆", "左肩侧摆", "右肘", "左肘", "右髋偏航", "左髋偏航", "右髋侧摆", "左髋侧摆", "右髋俯仰", "左髋俯仰", "右膝", "左膝", "右踝俯仰", "左踝俯仰", "右踝侧摆", "左踝侧摆", "头部水平转动", "头部俯仰"],
     go2Joints: ["左前髋", "左前大腿", "左前小腿", "右前髋", "右前大腿", "右前小腿", "左后髋", "左后大腿", "左后小腿", "右后髋", "右后大腿", "右后小腿"],
     resetTitlePlain: "重新开始物理模拟：机器人回到起始位置",
     so101Note: "SO-101 是 SO-ARM100 的新版本：同样的六个 STS3215 舵机，同样的总线 ID，从 1 肩部水平转动到 6 夹爪。",
     lowCostNote: "Low-Cost Robot Arm 是一条由六个总线舵机组成的小型机械臂，六个关节的作用相同：总线 ID 1 转动底座，依此类推到 ID 6 的夹爪，舵机的中间位置对应每个关节行程的中间。",
-    op3Note:
-      "Robotis OP3 是一台高 51 cm、由 20 个总线舵机组成的人形机器人。在这里，总线 ID n 转动厂商编号为 n 的关节：1 到 6 是两条手臂，7 到 18 是双腿，19 和 20 是头部，舵机的中间位置对应它在这里的初始姿态：站立，双臂平举。它被支架固定在空中：这个视图只跟随舵机位置，没有平衡控制，所以它在这里不能行走。",
     go2Note:
       "Unitree Go2 是一台四足机器人，业余舵机驱动不了它。在这里，它只是舵机位置的另一个形体：总线 ID 1 到 12 转动它的四条腿，每条腿三个关节，舵机的中间位置对应每个关节行程的中间。它被支架固定在空中：这个视图没有平衡控制，所以它在这里不能行走。它的外形、关节和限位来自 Unitree；它在这里运动的快慢和力量并不是。",
     so101Credit: "机械臂模型：The Robot Studio 的 SO-101，来自 MuJoCo Menagerie，采用 Apache-2.0 许可。网格已为本页面做了简化。",
     lowCostCredit: "机械臂模型：Alexander Koch 的 Low-Cost Robot Arm，来自 MuJoCo Menagerie，采用 Apache-2.0 许可。网格已为本页面做了简化。",
-    op3Credit: "机器人模型：ROBOTIS 的 OP3，来自 MuJoCo Menagerie，采用 Apache-2.0 许可。本页面简化了它的网格，并把它的躯干固定在原地。",
     go2Credit: "机器人模型：Unitree Robotics 的 Go2，来自 MuJoCo Menagerie，采用 BSD-3-Clause 许可。本页面简化了它的网格，把它的躯干固定在原地，并把它的电机改为位置控制。",
     axis: (n) => `轴 ${n}`,
     resetTitleComau: "重新开始物理模拟：机械臂和箱子回到起始位置",

@@ -267,9 +267,9 @@ because the package's drives are torque-only, the position gains are this
 project's, made from each joint's authored equivalent inertia; the torque
 limits are the package's.
 
-## MuJoCo Menagerie: four more robots for the 3D view (SO-101, Low-Cost Robot Arm, Robotis OP3, Unitree Go2)
+## MuJoCo Menagerie: three more robots for the 3D view (SO-101, Low-Cost Robot Arm, Unitree Go2)
 
-Four more robot models from MuJoCo Menagerie
+Three more robot models from MuJoCo Menagerie
 (https://github.com/google-deepmind/mujoco_menagerie at commit
 370c43965323c0944b433b202aac5058b5f907a9), each loaded only when picked in the
 3D view. Each model's own `LICENSE` is kept beside it in `src/sim3d/`.
@@ -281,21 +281,18 @@ Four more robot models from MuJoCo Menagerie
   originally by Alexander Koch
   (https://github.com/AlexanderKoch-Koch/low_cost_robot). Apache License,
   Version 2.0.
-- **Robotis OP3** (`robotis_op3`, in `model-op3/`): derived from ROBOTIS's
-  description (https://github.com/ROBOTIS-GIT/ROBOTIS-OP3-Common). Apache
-  License, Version 2.0.
 - **Unitree Go2** (`unitree_go2`, in `model-go2/`): derived from Unitree
   Robotics' description (https://github.com/unitreerobotics/unitree_ros).
   BSD 3-Clause License, reproduced below.
 
 Changes made for Vizio (`src/sim3d/tools/convert_menagerie.py`): every visual
 mesh was simplified (to about 50,000 to 64,000 triangles a robot) and saved as
-STL. The OP3 and the Go2 had their free joint removed and were lifted, so the
-body is held in place, and the links hinged on that body were excluded from
-colliding with it. The Go2's torque motors were replaced by position
+STL. The Go2 had its free joint removed and was lifted, so its body is held
+in place, and the links hinged on that body were excluded from colliding
+with it. The Go2's torque motors were replaced by position
 actuators. Bodies, joints, joint ranges, masses and inertias are the models'
-own. Each robot's scene file (`*_scene.xml`: a floor, and a stand for the OP3
-and the Go2) is Vizio's. The Apache License's text is under the SO-ARM100 entry
+own. Each robot's scene file (`*_scene.xml`: a floor, and a stand for the
+Go2) is Vizio's. The Apache License's text is under the SO-ARM100 entry
 below. None of these makers endorses Vizio or this use.
 
 The Go2 model's licence:

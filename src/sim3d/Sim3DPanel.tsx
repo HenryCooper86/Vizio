@@ -21,6 +21,8 @@ import "./sim3d.css";
 export const ARM_EXAMPLE = "esp32-bus-arm";
 /** The example with a servo for every joint of the robots that have more than six (R163). */
 export const HUMANOID_EXAMPLE = "pi5-humanoid";
+/** How many servos that example has: bus IDs 1 to 20. */
+const HUMANOID_SERVOS = 20;
 export type RobotExample = typeof ARM_EXAMPLE | typeof HUMANOID_EXAMPLE;
 
 /** Each robot's attribution line. */
@@ -28,7 +30,6 @@ const CREDIT: Record<RobotId, (m: Sim3dMessages) => string> = {
   "so-arm100": (m) => m.credit,
   "so-101": (m) => m.so101Credit,
   "low-cost-arm": (m) => m.lowCostCredit,
-  "robotis-op3": (m) => m.op3Credit,
   "unitree-go2": (m) => m.go2Credit,
   "comau-n220": (m) => m.comauCredit,
   "franka-fr3": (m) => m.fr3Credit,
@@ -189,7 +190,6 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             {comau && <p className="sim3d-note" data-comau-note="">{m.comauNote}</p>}
             {robot === "so-101" && <p className="sim3d-note" data-robot-note="">{m.so101Note}</p>}
             {robot === "low-cost-arm" && <p className="sim3d-note" data-robot-note="">{m.lowCostNote}</p>}
-            {robot === "robotis-op3" && <p className="sim3d-note" data-robot-note="">{m.op3Note}</p>}
             {robot === "unitree-go2" && <p className="sim3d-note" data-robot-note="">{m.go2Note}</p>}
             {SIMREADY_ARMS.includes(robot) && (
               <p className="sim3d-note" data-robot-note="">
@@ -201,7 +201,8 @@ export default function Sim3DPanel({ design, visuals, lang, active, live, onOpen
             {arm.hobby && <p className="sim3d-note" data-hobby-note="">{m.hobbyNote}</p>}
             {arm.missing.length > 0 && <p className="sim3d-note">{arm.hobby ? m.missingJoints(arm.missing) : m.missing(arm.missing)}</p>}
             {arm.shared.length > 0 && <p className="sim3d-note">{arm.hobby ? m.sharedJoints(arm.shared) : m.shared(arm.shared)}</p>}
-            {onOpenArm && arm.missing.length > 0 && ROBOTS[robot].joints.length > ARM_JOINTS.length && (
+            {/* Offered while a joint the humanoid example has a servo for (1 to 20) has none here. */}
+            {onOpenArm && arm.missing.some((id) => id <= HUMANOID_SERVOS) && ROBOTS[robot].joints.length > ARM_JOINTS.length && (
               <p className="sim3d-note">
                 <button type="button" className="icon-btn" data-sim3d-open-humanoid="" onClick={() => onOpenArm(HUMANOID_EXAMPLE)}>
                   {m.openArm(exampleText(lang, HUMANOID_EXAMPLE).title)}

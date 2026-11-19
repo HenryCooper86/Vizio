@@ -12,7 +12,7 @@ Needs numpy, trimesh and pyfqmr. What it changes, and nothing else:
   * every visual mesh is simplified (quadric edge collapse) to its share of
     the robot's triangle budget and written as binary STL; collision meshes
     are copied as they are;
-  * the OP3 and the Go2 lose their free joint and are lifted, so the body is
+  * the Go2 loses its free joint and is lifted, so the body is
     held in the air as on a test stand (the 3D tab follows servo positions
     and has no balance controller); the links hinged on that body are
     excluded from colliding with it, as MuJoCo did by itself while it was free;
@@ -35,7 +35,6 @@ COMMIT = "370c43965323c0944b433b202aac5058b5f907a9"  # mujoco_menagerie, the che
 
 # name -> (menagerie folder, MJCF file, output folder, triangle budget for the visual meshes)
 ROBOTS = {
-    "op3": ("robotis_op3", "op3.xml", "model-op3", 60_000),
     "go2": ("unitree_go2", "go2.xml", "model-go2", 60_000),
     "so101": ("robotstudio_so101", "so101.xml", "model-so101", 60_000),
     "lowcost": ("low_cost_robot_arm", "low_cost_robot_arm.xml", "model-lowcost", 50_000),
@@ -60,12 +59,6 @@ def held(xml, base):
     return once(xml, "  <actuator>\n", f"  <contact>\n{lines}  </contact>\n\n  <actuator>\n")
 
 
-def edit_op3(xml):
-    xml = once(xml, '<body name="body_link" pos="0 0 0.3">', '<body name="body_link" pos="0 0 0.36">')
-    xml = once(xml, "      <freejoint/>\n", "")
-    return held(xml, "body_link")
-
-
 def edit_go2(xml):
     xml = once(xml, '<body name="base" pos="0 0 0.445" childclass="go2">', '<body name="base" pos="0 0 0.5" childclass="go2">')
     xml = once(xml, "      <freejoint/>\n", "")
@@ -85,7 +78,7 @@ def edit_go2(xml):
     return held(xml, "base")
 
 
-EDITS = {"op3": edit_op3, "go2": edit_go2}
+EDITS = {"go2": edit_go2}
 
 
 def read_obj(path):

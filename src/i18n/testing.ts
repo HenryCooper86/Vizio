@@ -79,7 +79,7 @@ export const PART_TEXT_NAMES = [
   "SO-ARM100", "The Robot Studio", "MuJoCo Menagerie", "MuJoCo",
   // The second 3D robot and its licence (R158): product and licence names.
   "Comau N-220-27", "N-220-27", "Comau", "SimReady", "CC BY 4.0",
-  "SO-101", "Low-Cost Robot Arm", "Alexander Koch", "Robotis OP3", "ROBOTIS", "OP3", "Unitree Go2", "Unitree Robotics", "Unitree", "Go2", "Apache-2.0", "BSD-3-Clause",
+  "SO-101", "Low-Cost Robot Arm", "Alexander Koch", "Unitree Go2", "Unitree Robotics", "Unitree", "Go2", "Apache-2.0", "BSD-3-Clause",
   // The SimReady robots (R168): product and company names, as their makers write them.
   "Franka FR3", "FR3 v2.1", "Franka Robotics GmbH", "Franka", "FR3", "FANUC CRX-10iA", "CRX-10iA", "FANUC Corporation", "FANUC", "CRX",
   "Comau S18 1.7", "S18 1.7", "Menlo Asimov 1", "Menlo Research", "Asimov 1", "Menlo",

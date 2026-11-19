@@ -994,7 +994,7 @@ test("live wires: the car's supply and ground glow while the console runs, and a
 });
 
 // Each design its own robot, and Grab's feedback (rulings R167): the humanoid
-// example opens on the OP3 and an arm on the arm; in Grab mode the cursor says
+// example opens on the Asimov 1 and an arm on the arm; in Grab mode the cursor says
 // what is under it, and a press on a part fixed in place says it can't move.
 test("3D: each example opens on its own robot, and Grab tells a part it can pull from one fixed in place", async ({ page }) => {
   test.setTimeout(180_000);
@@ -1012,7 +1012,7 @@ test("3D: each example opens on its own robot, and Grab tells a part it can pull
   const arm = view.locator("[data-sim3d]");
   await expect(arm).toHaveAttribute("data-robot", "so-arm100", { timeout: 60_000 });
   await open("Twenty-servo humanoid");
-  await expect(arm).toHaveAttribute("data-robot", "robotis-op3", { timeout: 60_000 });
+  await expect(arm).toHaveAttribute("data-robot", "asimov-1", { timeout: 60_000 });
   await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
   // The humanoid is held on its stand: its body is fixed, its arms and legs move.
   test.skip((await arm.getAttribute("data-webgl")) !== "yes", "no WebGL: nothing to point at");
@@ -1219,8 +1219,8 @@ test("3D: the Robot arm example's hobby servos move the arm, and a servo's card 
   await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeLessThan(0.2);
 });
 
-// Ruling R162: the humanoid. Its model loads only when picked, bus IDs 1-6 are its arms, and it hangs on its stand.
-test("3D: the Robotis OP3 loads when picked and the six-servo example moves its right shoulder and elbow", async ({ page }) => {
+// Rulings R162, R171: the humanoid, the Menlo Asimov 1. Its model loads only when picked, bus IDs 1-6 are its left leg, and it hangs on its stand.
+test("3D: the Asimov 1 humanoid loads when picked and the six-servo example moves its left hip and knee", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/");
@@ -1235,26 +1235,26 @@ test("3D: the Robotis OP3 loads when picked and the six-servo example moves its 
   const stl = () => requests.filter((u) => /\.stl$/.test(u)).length;
   const before = stl();
 
-  await view.locator("[data-sim3d-robot]").selectOption("robotis-op3");
-  await expect(arm).toHaveAttribute("data-robot", "robotis-op3");
+  await view.locator("[data-sim3d-robot]").selectOption("asimov-1");
+  await expect(arm).toHaveAttribute("data-robot", "asimov-1");
   await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
   expect(stl()).toBeGreaterThan(before);
-  await expect(view.getByRole("row")).toHaveCount(20);
-  await expect(view).toContainText("held in the air on a stand");
-  await expect(view).toContainText("OP3 by ROBOTIS, from MuJoCo Menagerie, licensed Apache-2.0");
+  await expect(view.getByRole("row")).toHaveCount(25);
+  await expect(view).toContainText("It is held on a stand");
+  await expect(view).toContainText("Asimov 1 by Menlo Research, from its SimReady package, licensed CC BY 4.0");
   const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
-  expect(await joints()).toHaveLength(20);
+  expect(await joints()).toHaveLength(25);
 
   const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
-  for (const line of ["servo 1 2600", "servo 5 2700"]) {
+  for (const line of ["servo 1 2600", "servo 4 2700"]) {
     await input.fill(line);
     await input.press("Enter");
   }
-  // (2600 − 2048) × 2π / 4096 = 0.85 rad of right shoulder pitch; (2700 − 2048) × 2π / 4096 = 1.0 rad of right elbow.
+  // (2600 − 2048) × 2π / 4096 = 0.85 rad of left hip pitch; (2700 − 2048) × 2π / 4096 = 1.0 rad of left knee.
   await expect.poll(async () => (await joints())[0], { timeout: 20_000 }).toBeGreaterThan(0.75);
-  await expect.poll(async () => (await joints())[4], { timeout: 20_000 }).toBeGreaterThan(0.9);
-  await expect(view.getByRole("row", { name: /Right shoulder pitch/ })).toContainText(/4\d°/);
-  // The legs, which no servo here drives, hang still.
+  await expect.poll(async () => (await joints())[3], { timeout: 20_000 }).toBeGreaterThan(0.9);
+  await expect(view.getByRole("row", { name: /Left hip pitch/ })).toContainText(/4\d°/);
+  // The waist, which no servo here drives, stays still.
   expect(Math.abs((await joints())[12])).toBeLessThan(0.05);
 
   // The quadruped too.
@@ -1365,8 +1365,8 @@ test("3D: pause, step and speed; a slider sets a joint; Grab pulls the arm; the 
   for (const key of ["wireframe", "axes", "contacts", "follow"]) await expect(view.locator(`[data-sim3d-option="${key}"]`)).toBeChecked();
 });
 
-// Ruling R163: the twenty-servo example, opened from the humanoid's own view, has a servo for every joint, and the Pi's Python console moves a leg.
-test("3D: the humanoid's view opens the twenty-servo example, and the Pi's console bends a knee", async ({ page }) => {
+// Rulings R163, R171: the twenty-servo example, opened from the humanoid's own view, drives the Asimov 1's first twenty joints, and the Pi's Python console turns its waist and neck.
+test("3D: the humanoid's view opens the twenty-servo example, and the Pi's console turns its waist", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
@@ -1376,15 +1376,17 @@ test("3D: the humanoid's view opens the twenty-servo example, and the Pi's conso
   const view = page.getByRole("region", { name: "3D view" });
   const arm = view.locator("[data-sim3d]");
   await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
-  await view.locator("[data-sim3d-robot]").selectOption("robotis-op3");
+  await view.locator("[data-sim3d-robot]").selectOption("asimov-1");
   await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
 
-  // Six servos leave fourteen joints without one: the view offers the example that has them all.
+  // Six servos leave nineteen joints without one: the view offers the example that has them all.
   await view.getByRole("button", { name: "Open the Twenty-servo humanoid example" }).click();
   await expect(page.locator("[data-part]")).toHaveCount(29);
-  await expect(arm).toHaveAttribute("data-robot", "robotis-op3");
+  await expect(arm).toHaveAttribute("data-robot", "asimov-1");
   await expect(arm).toHaveAttribute("data-sim3d", "ready", { timeout: 60_000 });
+  // The example has no servo for the right arm (21 to 25), and the view no longer offers what is already open.
   await expect(view.getByRole("button", { name: "Open the Twenty-servo humanoid example" })).toHaveCount(0);
+  await expect(view).toContainText("IDs 21, 22, 23, 24 and 25");
 
   const joints = async () => ((await arm.getAttribute("data-joints")) ?? "").split(",").map(Number);
   const input = page.getByRole("region", { name: "Console" }).getByLabel("Console input");
@@ -1392,7 +1394,7 @@ test("3D: the humanoid's view opens the twenty-servo example, and the Pi's conso
     await input.fill(line);
     await input.press("Enter");
   }
-  // ID 13 is the right knee, on the third adapter; ID 19 the head, on the fourth. (2600 − 2048) × 2π / 4096 = 0.85 rad.
+  // ID 13 is the waist, on the third adapter; ID 19 the neck, on the fourth. (2600 − 2048) × 2π / 4096 = 0.85 rad.
   await expect.poll(async () => (await joints())[12], { timeout: 20_000 }).toBeGreaterThan(0.75);
   await expect.poll(async () => (await joints())[18], { timeout: 20_000 }).toBeGreaterThan(0.6);
 });

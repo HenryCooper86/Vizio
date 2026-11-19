@@ -22,7 +22,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pico-weather-station": { title: "Weather station", blurb: "A Raspberry Pi Pico 2 reads temperature, humidity and air pressure from a BME280 over I²C and shows them on an OLED on the same two wires." },
     "esp32-robot-arm": { title: "Robot arm", blurb: "An ESP32 sets four SG90 servos through a PCA9685 servo driver over I²C: base, shoulder, elbow and gripper. Two packs of rechargeable AA cells power the servos, two each." },
     "esp32-bus-arm": { title: "Six-servo bus arm", blurb: "An ESP32 moves the six STS3215 bus servos of an SO-ARM100 arm, chained on one bus servo adapter and fed by one 12 V 5 A supply. Open the 3D tab to watch the arm follow your code." },
-    "pi5-humanoid": { title: "Twenty-servo humanoid", blurb: "A Raspberry Pi 5 moves twenty STS3215 bus servos laid out as the Robotis OP3's joints, in four groups: each group has its own bus servo adapter on one of the Pi's serial ports and its own 12 V 5 A supply. Open the 3D tab and pick the Robotis OP3 to watch it follow your code." },
+    "pi5-humanoid": { title: "Twenty-servo humanoid", blurb: "A Raspberry Pi 5 moves twenty STS3215 bus servos laid out as the first twenty joints of the Menlo Asimov 1 humanoid (its legs, waist, left arm and neck), in four groups: each group has its own bus servo adapter on one of the Pi's serial ports and its own 12 V 5 A supply. Open the 3D tab to watch the Asimov 1 follow your code." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -37,7 +37,7 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pico-weather-station": { title: "气象站", blurb: "Raspberry Pi Pico 2 通过 I²C 从 BME280 读取温度、湿度和气压，并显示在接在同一对线上的 OLED 上。" },
     "esp32-robot-arm": { title: "机械臂", blurb: "ESP32 通过 I²C 控制 PCA9685 舵机驱动板，带动四个 SG90 舵机：底座、肩部、肘部和夹爪。两盒 AA 充电电池给舵机供电，每盒带两个。" },
     "esp32-bus-arm": { title: "六舵机总线机械臂", blurb: "ESP32 驱动 SO-ARM100 机械臂的六个 STS3215 总线舵机，它们串接在一块总线舵机适配板上，由一个 12 V 5 A 电源供电。打开 3D 标签页，可以看到机械臂跟着你的代码运动。" },
-    "pi5-humanoid": { title: "二十舵机人形机器人", blurb: "Raspberry Pi 5 驱动二十个 STS3215 总线舵机，按 Robotis OP3 的关节排布分成四组：每组有自己的总线舵机适配板，接在树莓派的一个串口上，并有自己的 12 V 5 A 电源。打开 3D 标签页并选择 Robotis OP3，可以看到它跟着你的代码运动。" },
+    "pi5-humanoid": { title: "二十舵机人形机器人", blurb: "Raspberry Pi 5 驱动二十个 STS3215 总线舵机，按 Menlo Asimov 1 人形机器人前二十个关节（双腿、腰部、左臂和颈部）排布，分成四组：每组有自己的总线舵机适配板，接在树莓派的一个串口上，并有自己的 12 V 5 A 电源。打开 3D 标签页，可以看到 Asimov 1 跟着你的代码运动。" },
   },
 };
 

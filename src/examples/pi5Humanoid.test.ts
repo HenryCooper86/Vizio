@@ -12,7 +12,7 @@ import { getPart } from "../parts/catalog";
 import { serialPortOf } from "../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../parts/types";
 import { boardsIn, buildBoard, createShell } from "../sim/console";
-import { armIn, jointTargets, ROBOTS, stepsToJoint } from "../sim3d/arm";
+import { armIn, jointTargets, ROBOTS, stepsToJoint, defaultRobotFor } from "../sim3d/arm";
 import { moveHelp, PYTHON_MOVE } from "../sim3d/commands";
 import { pi5Humanoid } from "./pi5Humanoid";
 
@@ -27,7 +27,8 @@ function consoleOf(d: Design) {
   return { board, run };
 }
 
-const OP3 = ROBOTS["robotis-op3"];
+// The humanoid the example is laid out as (R171): the Asimov 1, whose first twenty joints it drives.
+const HUMANOID = ROBOTS["asimov-1"];
 
 describe("the twenty-servo humanoid", () => {
   it("has twenty servos with bus IDs 1 to 20, four adapters and four supplies", () => {
@@ -93,9 +94,9 @@ describe("the twenty-servo humanoid", () => {
     expect(out.join("\n")).not.toMatch(/Error/);
     // Once the servos have travelled, the one on the third port reports where it is.
     expect(run(["vizio.bus_servo(14).position()"])).toEqual(["1500"]);
-    const targets = jointTargets(d, board.visuals(), OP3);
-    const at = (id: number) => targets[OP3.joints.findIndex((j) => j.id === id)];
-    const want = (id: number, steps: number) => stepsToJoint(steps, OP3.joints.find((j) => j.id === id)!);
+    const targets = jointTargets(d, board.visuals(), HUMANOID);
+    const at = (id: number) => targets[HUMANOID.joints.findIndex((j) => j.id === id)];
+    const want = (id: number, steps: number) => stepsToJoint(steps, HUMANOID.joints.find((j) => j.id === id)!, HUMANOID.middle);
     expect(at(1)).toBeCloseTo(want(1, 3000), 3);
     expect(at(8)).toBeCloseTo(want(8, 2500), 3);
     expect(at(14)).toBeCloseTo(want(14, 1500), 3);
@@ -126,15 +127,16 @@ describe("the twenty-servo humanoid", () => {
     expect(board.devices.length).toBeGreaterThan(20);
   });
 
-  it("is a whole humanoid for the 3D view: every joint has its servo", () => {
-    const arm = armIn(pi5Humanoid(), OP3);
+  it("drives the Asimov 1's legs, waist, left arm and neck in the 3D view; its right arm (21 to 25) has no servo (R171)", () => {
+    const arm = armIn(pi5Humanoid(), HUMANOID);
     expect(arm.kind).toBe("arm");
-    if (arm.kind === "arm") expect([arm.missing, arm.shared]).toEqual([[], []]);
+    if (arm.kind === "arm") expect([arm.missing, arm.shared]).toEqual([[21, 22, 23, 24, 25], []]);
+    expect(defaultRobotFor(pi5Humanoid())).toBe("asimov-1");
   });
 
   it("is named in Chinese too", () => {
     const d = pi5Humanoid("zh");
-    expect(d.parts.find((p) => p.type === "sts3215")!.name).toBe("右肩俯仰舵机");
-    expect(d.parts.find((p) => p.type === "bus-servo-adapter")!.name).toBe("手臂适配板");
+    expect(d.parts.find((p) => p.type === "sts3215")!.name).toBe("左髋俯仰舵机");
+    expect(d.parts.find((p) => p.type === "bus-servo-adapter")!.name).toBe("左腿适配板");
   });
 });
