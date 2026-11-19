@@ -9,6 +9,8 @@ import type {
 // source, Microchip's datasheet) are reused as they are.
 // Its port pins have a pull-up and no pull-down (NO_PULL_DOWN: the quotes
 // from the ATmega328P datasheet are beside it in the Uno's file).
+// The board's layout or 3D model, read for its body and bench shape (R169).
+import { NANO_CAD } from "../bodyData";
 import {
   ATMEGA328P,
   MAX_SIGNAL_VOLTS,
@@ -234,7 +236,7 @@ export const arduinoNano: PartDef = {
   priceUsd: 26, // $25.70 (Arduino US store, see STORE)
   priceCny: estimatedCny(26, "Arduino Nano ATmega328P 开发板 原装"),
   buy: searchBuy("Arduino Nano ATmega328P 开发板 原装"),
-  sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, LM1117],
+  sources: [PINOUT, DATASHEET, SCHEMATIC, STORE, ATMEGA328P, LM1117, NANO_CAD],
   settings: [
     {
       id: "usb",

@@ -48,8 +48,18 @@ describe("planCase (R165)", () => {
     expect(p.lidHoles.filter((h) => h.why === "button")).toHaveLength(1);
   });
 
-  it("cuts the lid only where the documents place a thing: the Pico 2's LED and BOOTSEL are read off a drawing", () => {
+  it("cuts the lid over the Pico 2's LED and BOOTSEL, which Raspberry Pi's 3D model places (R169)", () => {
     const p = planCase(BODIES["pi-pico-2"]);
+    expect(p.pipes.map((x) => x.led)).toEqual(["led"]);
+    expect(p.lidHoles.filter((h) => h.why === "button")).toHaveLength(1);
+    // Standoffs on the two placed holes at the USB end; a post under the far end (that pair is scaled off a drawing).
+    expect(p.supports.map((s) => s.kind)).toEqual(["standoff", "standoff", "post"]);
+  });
+
+  it("cuts the lid only where the documents place a thing: an LED or button read off a drawing's scale gets nothing", () => {
+    const pico = BODIES["pi-pico-2"];
+    const guessed = { ...pico, leds: pico.leds.map((l) => ({ ...l, estimate: true })), buttons: pico.buttons.map((b) => ({ ...b, estimate: true })) };
+    const p = planCase(guessed);
     expect(p.pipes).toEqual([]);
     expect(p.lidHoles).toEqual([]);
     expect(p.leftOut).toEqual(
@@ -58,8 +68,6 @@ describe("planCase (R165)", () => {
         { kind: "button", id: "bootsel", why: "place" },
       ]),
     );
-    // Standoffs on the two placed holes at the USB end; a post under the far end.
-    expect(p.supports.map((s) => s.kind)).toEqual(["standoff", "standoff", "post"]);
   });
 
   it("gives a board with no holes a post under each end, and makes room for the DevKitC's antenna", () => {

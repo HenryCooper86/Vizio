@@ -1088,6 +1088,31 @@ test("3D: the Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Asimov 1 load when p
   await expect.poll(async () => Number(((await arm.getAttribute("data-joints")) ?? "").split(",")[3]), { timeout: 15_000 }).toBeCloseTo(-2.356, 1);
 });
 
+// The bench's detailed parts, CAD look and views (rulings R169): every part's size and its
+// source in the dimensions table, a part picked from it, and the drafting views.
+test("3D: the bench's CAD look lists each part's size and source, picks a part, and turns to the front and top views", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("tab", { name: "3D" }).click();
+  const view = page.getByRole("region", { name: "3D view" });
+  const bench = view.locator("[data-bench]");
+  await expect(bench).toBeVisible({ timeout: 30_000 });
+  await expect(bench).toHaveAttribute("data-look", "real");
+  await view.getByRole("group", { name: "Look" }).getByRole("button", { name: "CAD" }).click();
+  await expect(bench).toHaveAttribute("data-look", "cad");
+  const dims = view.locator("[data-bench-dims]");
+  await expect(dims.getByRole("row", { name: /HC-SR04/ })).toContainText("45 × 20 × 15");
+  await expect(dims.getByRole("row", { name: /Arduino Uno R3/ })).toContainText("Maker's documents");
+  await dims.getByRole("button", { name: "Arduino Uno R3" }).click();
+  await expect(view.locator("[data-bench-picked]")).toContainText(/^Arduino Uno R3: [\d.]+ × 53.3 × [\d.]+ mm/);
+  await view.getByRole("group", { name: "View" }).getByRole("button", { name: "Front" }).click();
+  await expect(bench).toHaveAttribute("data-view", "front");
+  await view.getByRole("group", { name: "View" }).getByRole("button", { name: "Top" }).click();
+  await expect(bench).toHaveAttribute("data-view", "top");
+  if ((await bench.getAttribute("data-bench")) === "ready") await expect(view.locator("canvas")).toBeVisible();
+});
+
 // The full arm (rulings R157): six STS3215s on one adapter and one 12 V 5 A
 // supply, every joint of the 3D arm driven from the ESP32's Serial Monitor.
 test("3D: the six-servo bus arm example has every joint, and the Serial Monitor moves two of them", async ({ page }) => {

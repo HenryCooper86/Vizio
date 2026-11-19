@@ -19,10 +19,17 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshStandardMaterial,
+  OrthographicCamera,
   Path,
   PerspectiveCamera,
+  Raycaster,
+  Sprite,
+  SpriteMaterial,
+  Float32BufferAttribute,
   PlaneGeometry,
   Scene,
   Shape,
@@ -39,9 +46,15 @@ import type { SimVisual } from "../sim/types";
 import { boardLedLevel } from "./lit";
 import type { CaseMeshes } from "./caseMesh";
 import type { BenchItem } from "./layout";
+import type { PartShape } from "../parts/shapes";
+import { addEdges, buildShape, ShapeMaterials, type ShapeLook } from "./shapeMesh";
 import type { TriMesh } from "./stl";
 
 /** `ink` draws the labels, with a halo of `desk` so they read on any part's colour. */
+export type BenchViewName = "3d" | "front" | "top" | "side";
+/** The dimension lines' colour (the app's accent; a look). */
+const DIM = "#5b3df5";
+
 export type BenchColors = { background: string; desk: string; grid: string; ink: string };
 /** A part's colour on the bench (its glow colour), and the label drawn on it. */
 export type ItemStyle = { color: string; label: string };
@@ -57,8 +70,8 @@ type Live = {
   leds: { mat: MeshStandardMaterial; pin: string; partId: string; id: string }[];
   partLeds: Map<string, MeshStandardMaterial>;
   horns: Map<string, Object3D>;
-  wheels: Map<string, { obj: Object3D; speed: number; angle: number | null }>;
-  caps: Map<string, Object3D>;
+  wheels: Map<string, { obj: Object3D; speed: number; angle: number | null; axis: "x" | "y" | "z" }>;
+  caps: Map<string, { obj: Object3D; z0: number }>;
   pixels: Map<string, MeshStandardMaterial[]>;
   screens: Map<string, { tex: CanvasTexture; canvas: HTMLCanvasElement; last: string }>;
 };
@@ -67,7 +80,7 @@ function freshLive(): Live {
   return { leds: [], partLeds: new Map(), horns: new Map(), wheels: new Map(), caps: new Map(), pixels: new Map(), screens: new Map() };
 }
 
-function labelTexture(text: string, ink: string, halo: string, w = 256, h = 64): CanvasTexture {
+function labelTexture(text: string, ink: string, halo: string, boxed = false, w = 256, h = 64): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
@@ -77,6 +90,13 @@ function labelTexture(text: string, ink: string, halo: string, w = 256, h = 64):
     g.font = `600 ${Math.round(h * 0.42)}px system-ui, sans-serif`;
     g.textAlign = "center";
     g.textBaseline = "middle";
+    if (boxed) {
+      // A dimension's label: on a plate of the desk's colour, so lines and parts behind it don't show through.
+      g.fillStyle = halo;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = ink;
+      g.font = `700 ${Math.round(h * 0.6)}px system-ui, sans-serif`;
+    }
     let s = text;
     while (s.length > 3 && g.measureText(s).width > w - 12) s = s.slice(0, -2);
     const shown = s === text ? s : `${s}…`;
@@ -117,6 +137,20 @@ export class BenchStage {
   private frame = 0;
   private running = false;
   private last = 0;
+  /** The look (R169): the parts as they are, or the CAD view's light solids with their edges. */
+  private look: ShapeLook = "real";
+  private mats = new ShapeMaterials("real");
+  /** The views: the free 3D one, or a drafting view square to the desk. */
+  private view: BenchViewName = "3d";
+  private ortho = new OrthographicCamera(-100, 100, 100, -100, -20000, 20000);
+  private orthoHalf = 100;
+  private items: BenchItem[] = [];
+  private dims = new Group();
+  private selected: string | null = null;
+  private caster = new Raycaster();
+  private down: { x: number; y: number } | null = null;
+  /** Told when a part is picked (a click on it) or let go (a click on nothing). */
+  onSelect: ((partId: string | null) => void) | null = null;
 
   constructor(private holder: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true });
@@ -128,7 +162,15 @@ export class BenchStage {
     this.controls.minDistance = 30;
     this.controls.maxDistance = 1500;
     this.root.rotation.x = -Math.PI / 2;
-    this.root.add(this.parts, this.caseGroup);
+    this.root.add(this.parts, this.caseGroup, this.dims);
+    // A click (a press and release that barely moved) picks the part under it; a drag turns the view.
+    const el = this.renderer.domElement;
+    el.addEventListener("pointerdown", (e) => (this.down = { x: e.clientX, y: e.clientY }));
+    el.addEventListener("pointerup", (e) => {
+      const d = this.down;
+      this.down = null;
+      if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) this.pickAt(e.clientX, e.clientY);
+    });
     this.scene.add(this.root);
     this.scene.add(new HemisphereLight(0xffffff, 0x8899aa, 1.5));
     this.scene.add(new AmbientLight(0xffffff, 0.35));
@@ -149,6 +191,21 @@ export class BenchStage {
     this.renderer.domElement.style.height = "100%";
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.fitOrtho();
+  }
+
+  private fitOrtho() {
+    const aspect = Math.max(1, this.holder.clientWidth) / Math.max(1, this.holder.clientHeight);
+    const h = this.orthoHalf;
+    this.ortho.left = -h * aspect;
+    this.ortho.right = h * aspect;
+    this.ortho.top = h;
+    this.ortho.bottom = -h;
+    this.ortho.updateProjectionMatrix();
+  }
+
+  private get active() {
+    return this.view === "3d" ? this.camera : this.ortho;
   }
 
   setColors(c: BenchColors) {
@@ -175,13 +232,28 @@ export class BenchStage {
     this.clear(this.parts);
     this.live = freshLive();
     this.boardGroups.clear();
+    this.items = items;
+    this.mats.dispose();
+    this.mats = new ShapeMaterials(this.look, { fill: this.colors.desk, line: this.colors.ink });
     for (const item of items) {
       const g = new Group();
       const s = style(item);
-      if (item.body) this.addBoard(g, item, item.body, s);
+      if (item.shape) this.addShaped(g, item, item.shape);
+      else if (item.body) this.addBoard(g, item, item.body, s);
       else this.addStandIn(g, item, s);
+      if (this.look === "cad" && !item.shape) this.cadify(g);
+      g.userData.partId = item.part.id;
       this.parts.add(g);
     }
+    if (this.look === "cad") {
+      // A drafting view lights nothing: what moves still moves.
+      this.live.leds = [];
+      this.live.partLeds.clear();
+      this.live.pixels.clear();
+      this.live.screens.clear();
+    }
+    if (this.selected && !items.some((i) => i.part.id === this.selected)) this.selected = null;
+    this.drawDims();
     const box = new Box3().setFromObject(this.parts);
     const span = box.isEmpty() ? 200 : Math.max(box.max.x - box.min.x, box.max.y - box.min.y) + 120;
     this.desk.scale.set(span, span, 1);
@@ -204,6 +276,85 @@ export class BenchStage {
     const plane = new Mesh(new PlaneGeometry(w, w / 4), new MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false }));
     plane.position.set(x + w / 2, y + d / 2, z + 0.05);
     parent.add(plane);
+  }
+
+  /** A part with a shape (R169): its features at their real sizes, and what the console moves or lights on it. */
+  private addShaped(g: Group, item: BenchItem, shape: PartShape) {
+    const id = item.part.id;
+    const group = buildShape(shape, this.mats);
+    group.position.set(item.origin[0], item.origin[1], item.lift);
+    g.add(group);
+    if (item.body) this.boardGroups.set(id, { group, below: item.lift });
+    const cylinders: Mesh[] = [];
+    group.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      const led = o.userData.led as { pin: string; x: number; y: number } | undefined;
+      if (led) {
+        // A board's LED is the body's at the same place, so the case's light pipe knows it.
+        const known = item.body?.leds.find((l) => Math.hypot(l.x - led.x, l.y - led.y) < 1.5);
+        this.live.leds.push({ mat: o.material as MeshStandardMaterial, pin: known?.pin ?? led.pin, partId: id, id: known?.id ?? `${led.x},${led.y}` });
+      }
+      if (o.userData.screen && this.look === "real") {
+        const canvas = document.createElement("canvas");
+        canvas.width = 256;
+        canvas.height = 128;
+        const tex = new CanvasTexture(canvas);
+        const m = o.material as MeshStandardMaterial;
+        m.map = tex;
+        m.emissiveMap = tex;
+        m.emissive.set("#ffffff");
+        m.emissiveIntensity = 0.9;
+        this.live.screens.set(id, { tex, canvas, last: "\u0000" });
+        this.drawScreen(id, []);
+      }
+      if (o.userData.cylinder) cylinders.push(o);
+    });
+    const top = (m: Mesh) => m.position.z + (m.userData.cylinder.axis === "z" ? (m.geometry as CylinderGeometry).parameters.height / 2 : 0);
+    const upright = cylinders.filter((c) => c.userData.cylinder.axis === "z");
+    if (item.look === "servo" && upright.length) {
+      // The output shaft is the highest standing cylinder: the horn turns on it (its size a look).
+      const shaft = upright.reduce((a, b) => (top(b) > top(a) ? b : a));
+      const horn = new Group();
+      horn.position.set(shaft.position.x, shaft.position.y, top(shaft));
+      this.box(horn, Math.max(12, item.size[0] * 0.55), 4, 1.5, -4, -2, 0, this.look === "cad" ? this.mats.finish("white") : this.mat("#f4f4f4"));
+      if (this.look === "cad") addEdges(horn, this.mats.edges);
+      group.add(horn);
+      this.live.horns.set(id, horn);
+    } else if (item.look === "motor") {
+      // The shaft is the thinnest lying cylinder: a flat on it shows it turn.
+      const lying = cylinders.filter((c) => c.userData.cylinder.axis !== "z");
+      if (lying.length) {
+        const shaft = lying.reduce((a, b) => (b.userData.cylinder.diameter < a.userData.cylinder.diameter ? b : a));
+        const axis = shaft.userData.cylinder.axis as "x" | "y";
+        const turn = new Group();
+        // At the shaft's far end, where it shows out of the gearbox.
+        turn.position.copy(shaft.position);
+        const half = (shaft.geometry as CylinderGeometry).parameters.height / 2 + 0.6;
+        if (axis === "x") turn.position.x += half;
+        else turn.position.y += half;
+        const r = shaft.userData.cylinder.diameter / 2;
+        const flagMat = this.look === "cad" ? this.mats.finish("white") : this.mat("#d33");
+        const flag = axis === "x" ? this.box(turn, 1, r * 3, 1.2, -0.5, -r * 1.5, -0.6, flagMat) : this.box(turn, r * 3, 1, 1.2, -r * 1.5, -0.5, -0.6, flagMat);
+        flag.userData.flag = true;
+        if (this.look === "cad") addEdges(turn, this.mats.edges);
+        group.add(turn);
+        this.live.wheels.set(id, { obj: turn, speed: 0, angle: null, axis });
+      }
+    } else if (item.look === "button" && upright.length) {
+      const plunger = upright.reduce((a, b) => (top(b) > top(a) ? b : a));
+      this.live.caps.set(id, { obj: plunger, z0: plunger.position.z });
+    }
+  }
+
+  /** A stand-in in the CAD look: light solids and their edges, no labels. */
+  private cadify(g: Group) {
+    const fill = this.mats.finish("white");
+    g.traverse((o) => {
+      if (!(o instanceof Mesh)) return;
+      if (o.geometry instanceof PlaneGeometry) o.visible = false;
+      else o.material = fill;
+    });
+    addEdges(g, this.mats.edges);
   }
 
   private addBoard(g: Group, item: BenchItem, b: BoardBody, s: ItemStyle) {
@@ -277,7 +428,7 @@ export class BenchStage {
         cap.rotation.x = Math.PI / 2;
         cap.position.set(x + w / 2, y + d / 2, h - 1);
         g.add(cap);
-        this.live.caps.set(id, cap);
+        this.live.caps.set(id, { obj: cap, z0: cap.position.z });
         return;
       }
       case "servo": {
@@ -297,7 +448,7 @@ export class BenchStage {
         wheel.add(tyre);
         this.box(wheel, h * 0.8, 1, 1, -h * 0.4, -3.1, -0.5, this.mat("#f4f4f4"));
         g.add(wheel);
-        this.live.wheels.set(id, { obj: wheel, speed: 0, angle: null });
+        this.live.wheels.set(id, { obj: wheel, speed: 0, angle: null, axis: "y" });
         this.label(g, s.label, w * 0.9, d, h * 0.6, x + w * 0.05, y);
         return;
       }
@@ -351,7 +502,9 @@ export class BenchStage {
   update(visuals: ReadonlyMap<string, SimVisual> | null) {
     let pipeLevel = 0;
     for (const led of this.live.leds) {
-      const level = boardLedLevel(visuals?.get(led.partId), led.pin);
+      const v = visuals?.get(led.partId);
+      // A module's power LED is lit while the module is simulated; a board's LEDs follow its pins.
+      const level = v && v.kind !== "board" ? (led.pin === "power" ? 1 : 0) : boardLedLevel(v, led.pin);
       led.mat.emissiveIntensity = level * 2.2;
       if (this.caseFor === led.partId && this.pipeMats.has(led.id)) pipeLevel = Math.max(pipeLevel, level);
     }
@@ -379,7 +532,7 @@ export class BenchStage {
     }
     for (const [id, cap] of this.live.caps) {
       const v = visuals?.get(id);
-      cap.position.z = (v?.kind === "button" && v.pressed ? -1 : 0) + 5;
+      cap.obj.position.z = cap.z0 - (v?.kind === "button" && v.pressed ? 0.8 : 0);
     }
     for (const [id, mats] of this.live.pixels) {
       const v = visuals?.get(id);
@@ -410,7 +563,7 @@ export class BenchStage {
     this.lidGroup = null;
     this.caseFor = meshes && at ? at.partId : null;
     // Every board sits on the desk unless it is in the case.
-    for (const [id, b] of this.boardGroups) b.group.position.z = id === this.caseFor && at ? at.floor + at.board.z : 0;
+    for (const [id, b] of this.boardGroups) b.group.position.z = id === this.caseFor && at ? at.floor + at.board.z : b.below;
     if (!meshes || !at) return;
     const holder = this.boardGroups.get(at.partId);
     if (!holder) return;
@@ -441,15 +594,108 @@ export class BenchStage {
   }
 
   resetView() {
+    this.root.updateMatrixWorld(true);
     const box = new Box3().setFromObject(this.parts);
     const c = box.isEmpty() ? new Vector3() : box.getCenter(new Vector3());
-    const size = box.isEmpty() ? 150 : Math.max(60, box.getSize(new Vector3()).length());
-    // The parts' centre in three.js's frame (the root turns z-up to y-up).
-    const target = new Vector3(c.x, c.z, -c.y);
+    const extent = box.isEmpty() ? new Vector3(150, 150, 150) : box.getSize(new Vector3());
+    const size = Math.max(60, extent.length());
+    // The box is in three.js's frame already (the root turns z-up to y-up).
+    const target = c.clone();
     this.controls.target.copy(target);
-    this.camera.position.set(target.x + size * 0.35, target.y + size * 0.75, target.z + size * 0.8);
-    this.camera.updateProjectionMatrix();
+    if (this.view === "3d") {
+      this.controls.object = this.camera;
+      this.controls.enableRotate = true;
+      this.camera.position.set(target.x + size * 0.35, target.y + size * 0.75, target.z + size * 0.8);
+      this.camera.updateProjectionMatrix();
+    } else {
+      // Square to the desk: the front from in front (the bench's −y), the top from above, the side from the right.
+      this.controls.object = this.ortho;
+      this.controls.enableRotate = false;
+      const far = size * 4;
+      const [w, h] = this.view === "front" ? [extent.x, extent.y] : this.view === "top" ? [extent.x, extent.z] : [extent.z, extent.y];
+      const aspect = Math.max(1, this.holder.clientWidth) / Math.max(1, this.holder.clientHeight);
+      this.orthoHalf = Math.max(h / 2, w / 2 / aspect) * 1.25 + 8;
+      this.ortho.zoom = 1;
+      if (this.view === "front") {
+        this.ortho.up.set(0, 1, 0);
+        this.ortho.position.set(target.x, target.y, target.z + far);
+      } else if (this.view === "top") {
+        this.ortho.up.set(0, 0, -1);
+        this.ortho.position.set(target.x, target.y + far, target.z);
+      } else {
+        this.ortho.up.set(0, 1, 0);
+        this.ortho.position.set(target.x + far, target.y, target.z);
+      }
+      this.ortho.lookAt(target);
+      this.fitOrtho();
+    }
     this.controls.update();
+  }
+
+  /** The look: the parts as they are, or the CAD view's. The caller builds the parts again. */
+  setLook(look: ShapeLook) {
+    this.look = look;
+  }
+
+  setView(view: BenchViewName) {
+    this.view = view;
+    this.resetView();
+  }
+
+  /** The part under a click, or none. */
+  private pickAt(clientX: number, clientY: number) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.caster.setFromCamera(ndc, this.active);
+    const hit = this.caster.intersectObjects(this.parts.children, true).find((h) => h.object instanceof Mesh && h.object.visible);
+    let o: Object3D | null = hit?.object ?? null;
+    while (o && o.userData.partId === undefined) o = o.parent;
+    this.select((o?.userData.partId as string | undefined) ?? null);
+  }
+
+  select(partId: string | null) {
+    this.selected = partId;
+    this.drawDims();
+    this.onSelect?.(partId);
+  }
+
+  /** Dimension lines round the picked part: its length, width and height, in millimetres. */
+  private drawDims() {
+    this.clear(this.dims);
+    const item = this.items.find((i) => i.part.id === this.selected);
+    if (!item) return;
+    const [w, d, h] = item.size;
+    const x0 = item.x, y0 = item.y, x1 = item.x + w, y1 = item.y + d;
+    const off = Math.max(6, Math.max(w, d) * 0.12);
+    // Labels a readable size against the whole desk: at least 6 mm tall, more for a big part.
+    const text = Math.max(6, Math.max(w, d, h) * 0.12);
+    const line = new LineBasicMaterial({ color: new Color(DIM), depthTest: false });
+    const segs: number[] = [];
+    const seg = (a: number[], b: number[]) => segs.push(...a, ...b);
+    // Width, along the front edge; depth, along the right edge; height, up the front right corner.
+    seg([x0, y0 - off, 0], [x1, y0 - off, 0]);
+    seg([x0, y0, 0], [x0, y0 - off - 2, 0]);
+    seg([x1, y0, 0], [x1, y0 - off - 2, 0]);
+    seg([x1 + off, y0, 0], [x1 + off, y1, 0]);
+    seg([x1, y0, 0], [x1 + off + 2, y0, 0]);
+    seg([x1, y1, 0], [x1 + off + 2, y1, 0]);
+    seg([x1 + off, y0 - off, 0], [x1 + off, y0 - off, h]);
+    seg([x1, y0, h], [x1 + off + 2, y0 - off - 2, h]);
+    const geo = new BufferGeometry();
+    geo.setAttribute("position", new Float32BufferAttribute(segs, 3));
+    const lines = new LineSegments(geo, line);
+    lines.renderOrder = 5;
+    this.dims.add(lines);
+    const tag = (value: number, at: [number, number, number]) => {
+      const sprite = new Sprite(new SpriteMaterial({ map: labelTexture(`${value.toFixed(1)} mm`, DIM, this.colors.desk, true), depthTest: false, transparent: true }));
+      sprite.scale.set(text * 4, text, 1);
+      sprite.position.set(...at);
+      sprite.renderOrder = 6;
+      this.dims.add(sprite);
+    };
+    tag(w, [(x0 + x1) / 2, y0 - off - text, 0]);
+    tag(d, [x1 + off + text * 2.4, (y0 + y1) / 2, 0]);
+    tag(h, [x1 + off + text * 2.4, y0 - off, h / 2]);
   }
 
   setRunning(on: boolean) {
@@ -465,10 +711,10 @@ export class BenchStage {
       this.last = now;
       // A motor at full speed turns its wheel about two turns a second: a look, not its rpm.
       for (const w of this.live.wheels.values()) {
-        if (w.angle !== null) w.obj.rotation.y = w.angle;
-        else w.obj.rotation.y += w.speed * dt * Math.PI * 4;
+        if (w.angle !== null) w.obj.rotation[w.axis] = w.angle;
+        else w.obj.rotation[w.axis] += w.speed * dt * Math.PI * 4;
       }
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(this.scene, this.active);
       this.frame = requestAnimationFrame(loop);
     };
     this.frame = requestAnimationFrame(loop);
@@ -476,6 +722,10 @@ export class BenchStage {
 
   private clear(g: Group) {
     g.traverse((o) => {
+      if (o instanceof LineSegments || o instanceof Sprite) {
+        o.geometry.dispose();
+        (o.material as Material).dispose();
+      }
       if (o instanceof Mesh) {
         o.geometry.dispose();
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -492,6 +742,8 @@ export class BenchStage {
     this.controls.dispose();
     this.clear(this.parts);
     this.clear(this.caseGroup);
+    this.clear(this.dims);
+    this.mats.dispose();
     this.desk.geometry.dispose();
     (this.desk.material as Material).dispose();
     this.grid?.geometry.dispose();

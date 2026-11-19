@@ -6,7 +6,10 @@
 
 import type { Design, PlacedPart } from "../design/types";
 import { bodyOf, type BoardBody } from "../parts/bodies";
+import type { PartShape } from "../parts/shapes";
 import { getPart } from "../parts/catalog";
+import { shapeOf } from "../parts/shapeData";
+import { shapeBounds } from "../parts/shapes";
 import type { Category } from "../parts/types";
 
 /** How a part is drawn: its body, or a stand-in shape. */
@@ -16,6 +19,8 @@ export type BenchItem = {
   part: PlacedPart;
   look: Look;
   body: BoardBody | null;
+  /** Its detailed shape, drawn at its real size (R169), or null: a stand-in. */
+  shape: PartShape | null;
   /** The footprint (x, y) and height, mm. A board's is its outline's; a stand-in's is a look. */
   size: [number, number, number];
   /** The footprint's lower-left corner on the desk (a board's overhanging connectors included). */
@@ -23,6 +28,8 @@ export type BenchItem = {
   y: number;
   /** Where the part's own frame starts: a board's outline corner, inside its footprint by any overhang; else the footprint's corner. */
   origin: [number, number];
+  /** How far its frame is raised so its lowest point rests on the desk (a board on pins soldered from below). */
+  lift: number;
 };
 
 /** Stand-in sizes by look, then by category: a look, not a part's size. */
@@ -85,17 +92,22 @@ export function benchLayout(design: Design): BenchItem[] {
   for (const part of parts) {
     const body = bodyOf(part.type);
     const look = lookOf(part.type);
-    const size = sizeOf(part, look, body);
+    const shape = shapeOf(part.type);
+    // A part with a shape (R169) is laid out by what its features reach, at its real size.
+    const bounds = shape ? shapeBounds(shape) : null;
+    // Its height counts what reaches below its board (pins soldered from below), which it stands on.
+    const size: [number, number, number] = bounds ? [bounds[2] - bounds[0], bounds[3] - bounds[1], bounds[4] - bounds[5]] : sizeOf(part, look, body);
     if (x > 0 && x + size[0] > ROW_MAX) {
       rowTop -= rowDepth + GAP;
       x = 0;
       rowDepth = 0;
     }
-    // A board's overhanging connectors reach left of its outline: its outline starts that far in.
-    const left = body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "left").map((c) => c.overhang)) : 0;
-    const bottom = body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "bottom").map((c) => c.overhang)) : 0;
+    // Where the part's own frame starts inside its footprint: by what reaches left of and below it
+    // (a shape's features, or a board's overhanging connectors).
+    const left = bounds ? -bounds[0] : body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "left").map((c) => c.overhang)) : 0;
+    const bottom = bounds ? -bounds[1] : body ? Math.max(0, ...body.connectors.filter((c) => c.edge === "bottom").map((c) => c.overhang)) : 0;
     const y = rowTop - size[1];
-    items.push({ part, look, body, size, x, y, origin: [x + left, y + bottom] });
+    items.push({ part, look, body, shape, size, x, y, origin: [x + left, y + bottom], lift: bounds ? -bounds[5] : 0 });
     x += size[0] + GAP;
     rowDepth = Math.max(rowDepth, size[1]);
   }

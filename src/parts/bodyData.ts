@@ -15,6 +15,12 @@ const NANO_DATASHEET = "https://docs.arduino.cc/resources/datasheets/A000005-dat
 // The Pico 2 datasheet, section 3, Figure 3 (p. 7): USB on the top edge;
 // turned a quarter here (x = 51 − v, y = u, u and v from its lower left).
 const PICO2 = "https://datasheets.raspberrypi.com/pico/pico-2-datasheet.pdf";
+// Raspberry Pi's 3D model of the Pico 2 (the H, with headers: the plain board's isn't linked), read
+// per component for the bench (R169): it places the LED and BOOTSEL exactly.
+export const PICO2_STEP =
+  "https://pip-assets.raspberrypi.com/categories/1264-raspberry-pi-pico-2-with-headers/documents/RP-009062-CA-2-Pico%202%20H%20-%203D%20STEP.zip";
+// Arduino's CAD files for the Nano (NanoV3.3.brd, Eagle): its LEDs and RESET switch placed (R169).
+export const NANO_CAD = "https://docs.arduino.cc/static/e3c4fe1f9bee7ec63df398422b3257f4/A000005-cad-files.zip";
 // Espressif's dimension drawing of the ESP32-DevKitC V4 (DXF, mm, origin at
 // the PCB's lower left, USB on the bottom edge); turned a quarter here
 // (x = y, y = 27.94 − x).
@@ -84,10 +90,15 @@ export const BODY_DATA: Record<string, BoardBody> = {
     ],
     // The drawing's mini-B socket (its text says Micro-B; the drawing and the board are mini-B), centred on the width; size and overhang scaled off the drawing.
     connectors: [{ id: "usb", kind: "usb-mini", edge: "left", at: 9, width: 7.5, height: 3.8, overhang: 1.9, source: NANO_DATASHEET, estimate: true }],
-    // Scaled off the drawing.
-    buttons: [{ id: "reset", label: "RESET", x: 24.2, y: 8.5, size: 3.5, source: NANO_DATASHEET, estimate: true }],
-    // The schematic gives L (D13), PWR, TX and RX, but no document places them: none are drawn.
-    leds: [],
+    // NanoV3.3.brd: SW1's pad centre and its 2.54 × 3.99 outline (R169; the datasheet's scale had given 24.2, 8.5).
+    buttons: [{ id: "reset", label: "RESET", x: 24.51, y: 8.92, size: 4, source: NANO_CAD }],
+    // NanoV3.3.brd places the four 0805 LEDs (R169): L follows D13 (the schematic), PWR is lit while powered, RX and TX are the USB chip's.
+    leds: [
+      { id: "l", label: "L", x: 28.956, y: 4.318, colour: "yellow", pin: "d13", source: NANO_CAD },
+      { id: "pwr", label: "PWR", x: 28.956, y: 7.366, colour: "green", pin: "power", source: NANO_CAD },
+      { id: "rx", label: "RX", x: 28.956, y: 10.414, colour: "red", pin: "", source: NANO_CAD },
+      { id: "tx", label: "TX", x: 28.956, y: 13.462, colour: "green", pin: "", source: NANO_CAD },
+    ],
     beyond: [],
     // The ICSP pins, which reach as far above as the header pins reach below.
     above: { mm: 8.5, source: NANO_DATASHEET, estimate: true },
@@ -107,10 +118,10 @@ export const BODY_DATA: Record<string, BoardBody> = {
     ],
     // Micro-USB "overhanging the top edge", centred; its size and overhang scaled, its height a typical micro-B socket's.
     connectors: [{ id: "usb", kind: "usb-micro", edge: "left", at: 10.5, width: 7.5, height: 2.7, overhang: 1.3, source: PICO2, estimate: true, placeSourced: true }],
-    // Scaled off the drawing.
-    buttons: [{ id: "bootsel", label: "BOOTSEL", x: 12, y: 7, size: 3.4, source: PICO2, estimate: true }],
-    // GP25 lights it ("GPIO25 … LED"); the drawing doesn't label it, so its place is a reading of a small mark.
-    leds: [{ id: "led", label: "LED", x: 4.8, y: 4.6, colour: "green", pin: "gp25", source: PICO2, estimate: true }],
+    // Raspberry Pi's 3D model (R169): the switch's 4.2 × 3.4 body centred at (12, 7), as the datasheet's drawing scaled.
+    buttons: [{ id: "bootsel", label: "BOOTSEL", x: 12, y: 7, size: 4.2, source: PICO2_STEP }],
+    // GP25 lights it ("GPIO25 … LED"); Raspberry Pi's 3D model places it (R169).
+    leds: [{ id: "led", label: "LED", x: 4.8, y: 4.8, colour: "green", pin: "gp25", source: PICO2_STEP }],
     beyond: [],
     above: { mm: 2.7, source: PICO2, estimate: true },
     // It ships bare; most are given headers to take jumper wires, so the case leaves the Nano's room for them.
@@ -155,7 +166,8 @@ export const BODY_DATA: Record<string, BoardBody> = {
       { id: "rgb", label: "RGB", x: 29.08, y: 17.91, colour: "rgb", pin: "", source: S3_DXF },
       { id: "power", label: "ON", x: 34.8, y: 6.1, colour: "red", pin: "power", source: S3_DXF, estimate: true },
     ],
-    beyond: [],
+    // The WROOM-1's antenna end: the DXF's TOP layer draws it 6.3 mm past the PCB's far end (to 69.14), 18 wide (R169).
+    beyond: [{ edge: "right", mm: 6.28, from: 3.65, to: 21.65, source: S3_DXF }],
     above: { mm: 3.2, source: S3_DXF, estimate: true },
     below: { mm: HEADERS_BELOW, source: S3_DXF, estimate: true },
     pcb: "#1b1b1f",

@@ -1,4 +1,6 @@
 import type { Capability, Figure, PartDef, PinDef } from "../types";
+// The board's layout or 3D model, read for its body and bench shape (R169).
+import { PICO2_STEP } from "../bodyData";
 import { estimatedCny, searchBuy } from "../shops";
 
 // Raspberry Pi's own documents for the Pico 2 (SC1631). The datasheet
@@ -263,7 +265,7 @@ export const piPico2: PartDef = {
   priceUsd: 5, // "Raspberry Pi Pico 2 SC1631 … RRP US$5.00" (datasheet, Table 3)
   priceCny: estimatedCny(5, "树莓派 Pico 2 RP2350 开发板"),
   buy: searchBuy("树莓派 Pico 2 RP2350 开发板"),
-  sources: [DATASHEET, PINOUT, RP2350],
+  sources: [DATASHEET, PINOUT, RP2350, PICO2_STEP],
   settings: [
     {
       id: "usb",

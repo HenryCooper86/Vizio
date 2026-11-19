@@ -107,3 +107,16 @@
   .bench { flex-direction: column; }
   .bench-side { width: auto; max-height: 45%; }
 }
+
+/* The bench's look and views (R169), as the tab's own switch; and the dimensions table. */
+.bench-switch { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-control); overflow: hidden; background: var(--panel); }
+.bench-switch button { padding: 3px 9px; font: inherit; font-size: 0.8rem; border: 0; background: var(--panel); color: var(--text); cursor: pointer; }
+.bench-switch button + button { border-left: 1px solid var(--line-strong); }
+.bench-switch button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.bench-switch button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bench-dims { width: 100%; border-collapse: collapse; margin: 0 0 10px; font-size: 0.82rem; }
+.bench-dims caption { text-align: left; font-weight: 600; padding: 0 0 4px; }
+.bench-dims th, .bench-dims td { padding: 2px 4px; border-bottom: 1px solid var(--line); text-align: left; font-weight: normal; vertical-align: top; }
+.bench-dims td:nth-child(2) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bench-dims tr.is-picked th, .bench-dims tr.is-picked td { background: var(--accent-soft); }
+.bench-dims-pick { padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; }

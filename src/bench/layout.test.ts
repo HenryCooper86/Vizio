@@ -22,6 +22,19 @@ describe("benchLayout (R165)", () => {
     expect(lookOf("hc-sr04")).toBe("block");
   });
 
+  it("draws a part with a shape at its documented size (R169): the HC-SR04 is 45 × 20 × 15 mm, the Nano stands on its 8.5 mm pins", () => {
+    const b = builder();
+    const sonar = b.add("hc-sr04");
+    const nano = b.add("arduino-nano");
+    const items = benchLayout(b.design);
+    const s = items.find((i) => i.part.id === sonar)!;
+    expect(s.shape).not.toBeNull();
+    expect(s.size.map((v) => Math.round(v))).toEqual([45, 20, 15]);
+    const n = items.find((i) => i.part.id === nano)!;
+    expect(n.lift).toBe(8.5);
+    expect(n.size[2]).toBeCloseTo(18.6, 1); // the datasheet's 18.6 over all
+  });
+
   it("never overlaps two parts, in any example", () => {
     for (const ex of EXAMPLES) {
       const items = benchLayout(ex.build("en"));

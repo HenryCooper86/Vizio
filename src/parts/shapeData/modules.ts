@@ -1,0 +1,350 @@
+import type { PartShape } from "../shapes";
+
+// Module shapes for the 3D bench (R169). Frame as in ../shapes.ts: mm from the
+// footprint's lower-left corner, z up from the PCB's bottom face.
+// Conventions used below (check against the renderer):
+//  - box / chip / fins / screen: x,y is the lower-left CORNER of the footprint
+//    as it lies on the board (w along x, d along y, no rotation applied; a chip's
+//    legs are on its two long sides).
+//  - cylinder / led: x,y is the CENTRE.  header: x,y is the first pin's centre.
+//  - Every `pcb` carries estimate:true ONLY because its thickness (1.6 mm, the
+//    usual board) is in none of the documents; its outline and holes are as noted.
+//  - Header `style` (male-up / male-down) and heights (plastic 2.5 + pin to
+//    about 8.5 above the board top) are estimates unless a comment says otherwise;
+//    the headers' places and pitch are as noted.
+//  - "scaled" = measured off a dimensioned photo/drawing in the cited document
+//    at its printed scale (error about 0.5 mm), so flagged estimate:true.
+
+const T = 1.6; // estimated PCB thickness
+
+// ---- documents (same URLs as the parts' own `sources` where they have them)
+const HCSR04_DS = "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf";
+const TCT40 = "https://docs.sparkfun.com/SparkFun_Ultrasonic_Distance_Sensor-Qwiic/assets/component_documentation/TCT40-16-T-R.pdf";
+const BRACKET = "https://protosupplies.com/product/hcsr04-ultrasonic-range-finder-module-bracket/";
+const L298 = "https://www.st.com/resource/en/datasheet/l298.pdf";
+const L298_MODULE = "https://www.handsontec.com/dataspecs/L298N%20Motor%20Driver.pdf";
+const L78M = "https://www.st.com/resource/en/datasheet/l78m.pdf";
+const TB_DS = "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf";
+const TB_BRD = "https://cdn.sparkfun.com/assets/4/0/c/e/4/SparkFun_Motor_Driver-TB6612FNG_v11c.zip";
+const A4988_DS = "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf";
+const POLOLU_DIM = "https://a.pololu-files.com/picture/0J10061.1200.jpg?28dcebcb0b7b778f9af83cdb52c0ef8a";
+const PCA_NXP = "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf";
+const PCA_BRD = "https://github.com/adafruit/Adafruit-16-Channel-PWM-Servo-Driver-PCB";
+const MPU_DS = "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-MPU-6000A.pdf";
+const GY521_SHOP = "https://fluxworkshop.com/collections/abd-sensors/products/bdaa100044-gy-521-mpu-6050";
+const BOSCH = "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf";
+const BME_BRD = "https://github.com/adafruit/Adafruit-BME280-Breakout-PCB";
+const OLED_DRAW = "https://www.lcdwiki.com/res/MC096GX/MC096GX-size-EN.jpg";
+const HC05_DIM = "https://components101.com/sites/default/files/inline-images/HC-05-Dimensions.png";
+const HC05_PROTO = "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/";
+const HC05_MOD = "https://asset.conrad.com/media10/add/160267/c1/-/en/002268248DS00/tehnicni-podatki-2268248-tru-components-tc-9072992-bluetooth-prenosni-modul-1-kos.pdf";
+const TCRT_MANUAL = "https://shillehtek.com/blogs/shillehtek-product-manuals/tcrt5000-ir-reflective-line-follower-sensor-for-arduino-robot-manual";
+const TCRT_VISHAY = "https://www.vishay.com/docs/83760/tcrt5000.pdf";
+const LLS_BRD = "https://github.com/sparkfun/Logic_Level_Converter";
+const WAVESHARE_WIKI = "https://www.waveshare.com/wiki/Bus_Servo_Adapter_(A)";
+const WAVESHARE_SCH = "https://files.waveshare.com/wiki/Bus-Servo-Adapter-(A)/Bus%20Servo%20Adapter%20(A)-Sch.pdf";
+const DTS61 = "https://raw.github.com/watterott/StarterKit-Arduino/master/datasheets/DTS61.pdf";
+
+export const MODULE_SHAPES: Record<string, PartShape> = {
+  // ------------------------------------------------------------------ HC-SR04
+  "hc-sr04": {
+    // "Dimension 45*20*15mm" (HC-SR04 datasheet, Electric Parameter table).
+    size: { source: HCSR04_DS, w: 45, d: 20, h: 15 },
+    extraSources: [TCT40, BRACKET],
+    features: [
+      // Outline 45 x 20: datasheet table. Thickness 1.6: estimate. Colour: look.
+      { kind: "pcb", source: HCSR04_DS, estimate: true, x: 0, y: 0, w: 45, d: 20, t: T, finish: "pcb-blue" },
+      // Transducer can: 16 mm diameter, 12 mm tall (TCT40-16T/R drawing, page 1, the
+      // part these modules use). Centre spacing 26 mm: only the bracket maker's
+      // "sensor hole offset 26 mm" (not a module drawing) so estimate; the can's
+      // z (3.0) is chosen so its top meets the datasheet's 15 mm overall height.
+      { kind: "cylinder", source: TCT40, estimate: true, x: 9.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", finish: "metal" },
+      { kind: "cylinder", source: TCT40, estimate: true, x: 35.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", finish: "metal" },
+      // Crystal can lying between the transducers: HC-49S-like 11.05 x 4.65 x 3.5. No
+      // document gives this module's crystal or its place.
+      { kind: "box", source: HCSR04_DS, estimate: true, x: 20.2, y: 6, z: T, w: 4.65, d: 11.05, h: 3.5, finish: "metal", label: "crystal" },
+      // 4-pin 2.54 mm header, order VCC, Trig, Echo, GND = the def's pins (datasheet
+      // pin list and the "Vcc Trig Echo GND" figure). Place on the board: estimate.
+      { kind: "header", source: HCSR04_DS, estimate: true, x: 18.7, y: 1.5, z: T, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // -------------------------------------------------------------------- L298N
+  "l298n": {
+    // Board 43 x 43 mm: handsontec "Board Dimension" figure (page 3, both arrows 43 mm).
+    // Height 27 mm: the same sheet's "Size: 3.4cm x 4.3cm x 2.7cm" (its 3.4 cm
+    // contradicts its own 43 x 43 figure, so only the 2.7 cm is taken).
+    size: { source: L298_MODULE, w: 43, d: 43, h: 27 },
+    extraSources: [],
+    features: [
+      // Outline 43 x 43: figure, page 3. Holes: scaled off that photo (4 corners,
+      // about 3.2 mm); thickness estimated.
+      { kind: "pcb", source: L298_MODULE, estimate: true, x: 0, y: 0, w: 43, d: 43, t: T, finish: "pcb-red",
+        holes: [[2.9, 3.3, 3.2], [40.0, 3.3, 3.2], [2.9, 40.4, 3.2], [40.0, 40.4, 3.2]] },
+      // Screw terminals (blue): footprints scaled from the page 3 photo (output A top,
+      // +5V/GND/+12V left, output B bottom); 5.08 mm pitch; height 10 is an estimate.
+      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 35.3, z: T, w: 10.8, d: 7.5, h: 10, finish: "blue", label: "OUT1/OUT2" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 0.2, y: 21.9, z: T, w: 7.4, d: 15.4, h: 10, finish: "blue", label: "+12V GND +5V" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 0.5, z: T, w: 10.8, d: 7.7, h: 10, finish: "blue", label: "OUT3/OUT4" },
+      // L298N Multiwatt15 vertical: body thickness A = 5 mm, length H1/H2 = 19.6-20.2
+      // (ST L298 datasheet, Table 6, Multiwatt15L V; 19.9 taken); leads 1.27 mm pitch,
+      // 17.78 mm across (G1). Place scaled from the module photo; its height above
+      // the board (3.8 + 20) is inferred from "L" 22.2 mm: estimate.
+      { kind: "box", source: L298, estimate: true, x: 27.7, y: 11.65, z: 3.8, w: 5, d: 19.9, h: 20, finish: "black", label: "L298N" },
+      // Heatsink fins: 7 plates, 24.5 mm long along y and 9.8 deep along x, scaled
+      // off the photo; height set so its top meets the 27 mm overall figure.
+      { kind: "fins", source: L298_MODULE, estimate: true, x: 33.2, y: 9.9, z: 3.8, w: 9.8, d: 24.5, h: 23.2, fins: 7, finish: "black" },
+      // 78M05 regulator (TO-252): place scaled from the photo; body size assumed
+      // from the regulator's package (L78M datasheet is the part's own source, its
+      // DPAK drawing was not read).
+      { kind: "box", source: L78M, estimate: true, x: 14.5, y: 11.1, z: T, w: 6.8, d: 10.2, h: 2.3, finish: "black", label: "78M05" },
+      // Two electrolytic capacitors "220 35V" (printed on them in the photo); diameter 8 and height 12 are estimates, places scaled.
+      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 17.1, y: 29.2, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
+      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 9.5, y: 14.4, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
+      // Eight output diodes (4 above, 4 below the chip), SMA 4.3 x 2.6 body assumed.
+      ...[20.6, 24.7, 29.0, 33.1].flatMap((x) => [
+        { kind: "box" as const, source: L298_MODULE, estimate: true, x, y: 36.55, z: T, w: 2.6, d: 4.3, h: 2.3, finish: "black" as const },
+        { kind: "box" as const, source: L298_MODULE, estimate: true, x, y: 2.45, z: T, w: 2.6, d: 4.3, h: 2.3, finish: "black" as const },
+      ]),
+      // 6-pin control header ENA, IN1..IN4, ENB (the photo's "A Enable / Logic Input /
+      // B Enable" group): 2.54 pitch, 12.7 span read off the photo (5 pitches = 112 px = 12.8 mm).
+      { kind: "header", source: L298_MODULE, estimate: true, x: 1.9, y: 7.3, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Jumper caps: ENA, ENB (on the header's ends) and the 5V-EN jumper beside the capacitor.
+      { kind: "box", source: L298_MODULE, estimate: true, x: 0.6, y: 18.8, z: T, w: 5.2, d: 2.6, h: 6, finish: "black", label: "ENA jumper" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 0.6, y: 6.0, z: T, w: 5.2, d: 2.6, h: 6, finish: "black", label: "ENB jumper" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 9.8, y: 28.8, z: T, w: 2.6, d: 5.2, h: 6, finish: "black", label: "5V-EN jumper" },
+      // Power LED (the photo shows one beside the 5V jumper): place scaled.
+      { kind: "led", source: L298_MODULE, estimate: true, x: 11.1, y: 24.2, z: T, size: 2, colour: "red", pin: "power" },
+    ],
+  },
+
+  // ----------------------------------------------------------------- TB6612FNG
+  "tb6612fng": {
+    // SparkFun ROB-14451 board file: outline 20.32 x 20.32 mm (0.8 x 0.8 in, also on the product page).
+    // Height: board + 1.2 chip + header (estimated).
+    size: { source: TB_BRD, estimate: true, w: 20.32, d: 20.32, h: 10.1 },
+    extraSources: [TB_BRD, "https://www.sparkfun.com/products/14451"],
+    features: [
+      // Outline: Eagle .brd (SparkFun_Motor_Driver-TB6612FNG_v11c, <plain> layer 20). Thickness estimated.
+      { kind: "pcb", source: TB_BRD, estimate: true, x: 0, y: 0, w: 20.32, d: 20.32, t: T, finish: "pcb-red" },
+      // SSOP24-P-300-0.65A: body 7.8 x 5.6 mm, height 1.2 (1.6 max), 24 leads at 0.65 pitch
+      // (Toshiba datasheet page 8). Centre (10.16, 8.89), long axis along y: .brd U1, rotated 270.
+      { kind: "chip", source: TB_DS, x: 7.36, y: 4.99, z: T, w: 5.6, d: 7.8, h: 1.2, package: "soic", pins: 24, label: "TB6612FNG" },
+      // Two 8-pin rows, 2.54 pitch, first pin y = 1.27, rows at x = 2.54 and 17.78 (.brd JP1, JP2). Fitting
+      // (SparkFun ships it with plain holes) and style are not documented: estimate.
+      { kind: "header", source: TB_BRD, estimate: true, x: 2.54, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      { kind: "header", source: TB_BRD, estimate: true, x: 17.78, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+
+  // --------------------------------------------------------------------- A4988
+  "a4988": {
+    // Pololu A4988 carrier: "0.6 in x 0.8 in" (product-page dimension picture) = 15.24 x 20.32 mm.
+    size: { source: POLOLU_DIM, estimate: true, w: 15.24, d: 20.32, h: 10.1 },
+    extraSources: [POLOLU_DIM],
+    features: [
+      { kind: "pcb", source: POLOLU_DIM, estimate: true, x: 0, y: 0, w: 15.24, d: 20.32, t: T, finish: "pcb-green" },
+      // Two 8-pin rows. Read off the dimension picture (bottom view, 0.1 in grid): 0.1 in
+      // pitch, rows 0.55 in apart (1.27 in from each edge), first pin 1.27 mm from the end.
+      // The chip rows read left to right in the picture's mirror; the layout is symmetrical.
+      // "male-down" is the user's brief; the picture shows plain holes.
+      { kind: "header", source: POLOLU_DIM, estimate: true, x: 1.27, y: 1.27, z: 0, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-down" },
+      { kind: "header", source: POLOLU_DIM, estimate: true, x: 13.97, y: 1.27, z: 0, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-down" },
+      // A4988 QFN-28 "ET": 5.00 x 5.00 mm, 0.90 +/-0.10 thick (Allegro datasheet, package ET).
+      // Its place and the trimmer's are NOT in any document (the only dimensioned picture is the
+      // bottom view): estimate.
+      { kind: "chip", source: A4988_DS, estimate: true, x: 5.1, y: 6.8, z: T, w: 5, d: 5, h: 0.9, package: "qfn", pins: 28, label: "A4988" },
+      // Current-limit trimmer, about 4 x 4 x 2: size and place estimated (the VREF test via is under it, 9.1 mm from the left, 7.1 from the bottom of the bottom-view picture).
+      { kind: "box", source: POLOLU_DIM, estimate: true, x: 7.1, y: 12.2, z: T, w: 4, d: 4, h: 2.2, finish: "blue", label: "VREF pot" },
+    ],
+  },
+
+  // ------------------------------------------------------------------- PCA9685
+  "pca9685": {
+    // Adafruit PCA9685 rev C board file: outline 62.23 x 25.4 mm (2.45 x 1.0 in). Height: tallest part is
+    // the 8 mm electrolytic (z 1.6 + 12, height estimated).
+    size: { source: PCA_BRD, estimate: true, w: 62.23, d: 25.4, h: 13.6 },
+    extraSources: [PCA_BRD],
+    features: [
+      // Outline and the four 2.5 mm holes: "Adafruit PCA9685 rev C.brd" (origin moved to the outline's lower-left;
+      // 2.5 mm also on the Adafruit pinouts page). Thickness estimated.
+      { kind: "pcb", source: PCA_BRD, estimate: true, x: 0, y: 0, w: 62.23, d: 25.4, t: T, finish: "pcb-blue",
+        holes: [[3.175, 3.175, 2.5], [3.175, 22.225, 2.5], [59.055, 3.175, 2.5], [59.055, 22.225, 2.5]] },
+      // TSSOP28 (SOT361-1): body D 9.6-9.8 x E 4.3-4.5, A max 1.1 (NXP datasheet, Fig 36); place .brd U1, long axis along y.
+      { kind: "chip", source: PCA_NXP, x: 28.915, y: 8.1, z: T, w: 4.4, d: 9.7, h: 1.1, package: "soic", pins: 28, label: "PCA9685" },
+      // Sixteen 3-pin servo headers as four 4x3 blocks, rows along y (GND, V+, signal), 2.54 pitch:
+      // .brd JP2, JP1, JP6, JP5. Style/height estimated.
+      { kind: "header", source: PCA_BRD, estimate: true, x: 6.985, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 19.685, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 34.925, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 47.625, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
+      // Two 6-pin side headers along the short edges (.brd JP3, JP4): x 1.905 and 60.325, first pin y 6.477.
+      { kind: "header", source: PCA_BRD, estimate: true, x: 1.905, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 60.325, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Power terminal block, the .brd's TERMBLOCK 1x2 3.5 mm: footprint about 7 x 7 from its package; height estimated.
+      { kind: "box", source: PCA_BRD, estimate: true, x: 27.615, y: 18.09, z: T, w: 7, d: 7, h: 8.5, finish: "green", label: "V+ GND" },
+      // Bulk capacitor (package E3,5-8: 8 mm diameter, 3.5 pitch) at .brd C2; height estimated.
+      { kind: "cylinder", source: PCA_BRD, estimate: true, x: 11.81, y: 21.2, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
+      // Reverse-protection FET AOD417, TO-252 at .brd Q1: body 6.6 x 6.1 x 2.3 assumed.
+      { kind: "box", source: PCA_BRD, estimate: true, x: 17.2, y: 18.6, z: T, w: 6.6, d: 6.1, h: 2.3, finish: "black", label: "AOD417" },
+      // Green power LED at .brd LED1 (0805).
+      { kind: "led", source: PCA_BRD, estimate: true, x: 37.34, y: 22.99, z: T, size: 2, colour: "green", pin: "power" },
+    ],
+  },
+
+  // ------------------------------------------------------------ MPU-6050 GY-521
+  "mpu6050-gy521": {
+    // No dimensioned drawing found: shops give "about 21 x 16 mm" (Flux Workshop); 20.5 x 15.5 elsewhere.
+    size: { source: GY521_SHOP, estimate: true, w: 21, d: 16, h: 10.1 },
+    extraSources: [GY521_SHOP],
+    features: [
+      { kind: "pcb", source: GY521_SHOP, estimate: true, x: 0, y: 0, w: 21, d: 16, t: T, finish: "pcb-blue",
+        holes: [[2.0, 14.0, 3.2], [19.0, 14.0, 3.2]] },
+      // MPU-6050 QFN-24, 4 x 4 x 0.9 mm (InvenSense datasheet "Package": "4x4x0.9mm (QFN)"); place estimated.
+      { kind: "chip", source: MPU_DS, estimate: true, x: 9.0, y: 7.0, z: T, w: 4, d: 4, h: 0.9, package: "qfn", pins: 24, label: "MPU-6050" },
+      // 3.3 V regulator (SOT-23-5, 2.9 x 1.6 x 1.1 assumed), place estimated.
+      { kind: "chip", source: GY521_SHOP, estimate: true, x: 3.5, y: 7.5, z: T, w: 2.9, d: 1.6, h: 1.1, package: "sot", pins: 5, label: "3.3V" },
+      // 8-pin 2.54 mm header (shops: "2.54 mm pin spacing"), along the long edge; order VCC GND SCL SDA XDA XCL AD0 INT.
+      { kind: "header", source: GY521_SHOP, estimate: true, x: 1.6, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // -------------------------------------------------------------------- BME280
+  bme280: {
+    // Adafruit BME280 breakout board file: 17.78 x 19.05 mm (0.7 x 0.75 in).
+    size: { source: BME_BRD, estimate: true, w: 17.78, d: 19.05, h: 10.1 },
+    extraSources: [BME_BRD],
+    features: [
+      // Outline and two 2.0 mm plated holes: "Adafruit BME280.brd" (<plain> layer 20, MOUNTINGHOLE_2.0). Thickness estimated.
+      { kind: "pcb", source: BME_BRD, estimate: true, x: 0, y: 0, w: 17.78, d: 19.05, t: T, finish: "pcb-purple",
+        holes: [[2.54, 16.51, 2.0], [15.24, 16.51, 2.0]] },
+      // BME280: 2.5 x 2.5 x 0.93 mm metal-lid LGA (Bosch datasheet page 1), at .brd U1.
+      { kind: "chip", source: BOSCH, x: 7.64, y: 11.196, z: T, w: 2.5, d: 2.5, h: 0.93, package: "module", pins: 8, label: "BME280" },
+      // Regulator MIC5225-3.3 SOT-23-5 (U2) and two BSS138 level shifters (Q3, Q4): places from the .brd, body 2.9 x 1.6 x 1.1 assumed.
+      { kind: "chip", source: BME_BRD, estimate: true, x: 0.96, y: 8.2, z: T, w: 1.6, d: 2.9, h: 1.1, package: "sot", pins: 5, label: "3.3V" },
+      { kind: "chip", source: BME_BRD, estimate: true, x: 6.8, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
+      { kind: "chip", source: BME_BRD, estimate: true, x: 12.8, y: 6.1, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
+      // 7-pin 2.54 header along the bottom edge (.brd JP2): VIN, 3Vo, GND, SCK, SDO, SDI, CS; first pin (1.27, 2.54). Style estimated.
+      { kind: "header", source: BME_BRD, estimate: true, x: 1.27, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
+    ],
+  },
+
+  // ------------------------------------------------------------ SSD1306 0.96 OLED
+  "ssd1306-oled-i2c": {
+    // lcdwiki's MC096GX size drawing: PCB 27.30 x 27.80, panel 26.70 x 19.27, active area 21.74 x 10.86; side view 1.2 + 1.5 mm.
+    size: { source: OLED_DRAW, estimate: true, w: 27.3, d: 27.8, h: 2.7 + 8.5 },
+    extraSources: [OLED_DRAW],
+    features: [
+      // Outline and four holes (inside 2 mm, outside 3.5 mm): drawing; hole centres 2.0 from the edges as read (the top pair's offsets
+      // are labelled 1.50 / 2.10, not clear which edge): estimate. Thickness read as 1.2 from the side view: estimate.
+      { kind: "pcb", source: OLED_DRAW, estimate: true, x: 0, y: 0, w: 27.3, d: 27.8, t: 1.2, finish: "pcb-blue",
+        holes: [[2.0, 2.0, 2], [25.3, 2.0, 2], [2.0, 25.7, 2], [25.3, 25.7, 2]] },
+      // Glass panel 26.70 x 19.27, 4.27 mm below the top edge of the PCB, centred in x (drawing); thickness 1.5 (side view, which of
+      // 1.2 / 1.5 is the glass is read from the figure, and 1.2 + 1.5 = 2.7 matches a 2.65 mm module depth in a shop listing).
+      { kind: "box", source: OLED_DRAW, estimate: true, x: 0.3, y: 4.26, z: 1.2, w: 26.7, d: 19.27, h: 1.5, finish: "black", label: "OLED" },
+      // Active area 21.74 x 10.86, 2.10 below the panel's top edge, centred (drawing).
+      { kind: "screen", source: OLED_DRAW, x: 2.78, y: 10.57, z: 2.7, w: 21.74, d: 10.86 },
+      // 4-pin header at 9.84, 12.38, 14.92, 17.46 from the left (drawing: 9.84 to the first pin, 2.54 pitch); the drawing's
+      // order VCC GND SCL SDA differs from the def's GND VCC SCL SDA (the def says wire by the printed labels). Pin row 3.0 mm
+      // below the top edge: scaled.
+      { kind: "header", source: OLED_DRAW, estimate: true, x: 9.84, y: 24.8, z: 1.2, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // ---------------------------------------------------------------------- HC-05
+  "hc05-bluetooth": {
+    // Carrier 37.5 x 16 mm (Components101 "HC-05 Dimensions" 37.50 mm; Protosupplies "37 mm x 16 mm"). Module 27 x 13 x 2 (TRU Components).
+    size: { source: HC05_DIM, estimate: true, w: 37.5, d: 16, h: 1.6 + 8.5 },
+    extraSources: [HC05_DIM, HC05_PROTO, HC05_MOD],
+    features: [
+      { kind: "pcb", source: HC05_DIM, estimate: true, x: 0, y: 0, w: 37.5, d: 16, t: T, finish: "pcb-blue" },
+      // The HC-05 module (27 x 13 x 2 mm, TRU Components datasheet) on the carrier's left end; its offset on the carrier is read from the
+      // Components101 picture: estimate.
+      { kind: "chip", source: HC05_MOD, estimate: true, x: 1.0, y: 1.5, z: T, w: 27, d: 13, h: 2, package: "module", pins: 34, label: "HC-05" },
+      // 6-pin header STATE RXD TXD GND VCC EN at the right end, along y, pitch 2.51 (picture) = 2.54; pin length 6.7 (picture); first
+      // pin place: estimate.
+      { kind: "header", source: HC05_DIM, estimate: true, x: 35.2, y: 1.65, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Carrier's button (the key / reset button next to the header in the picture): size and place estimated.
+      { kind: "box", source: HC05_DIM, estimate: true, x: 30.0, y: 11.5, z: T, w: 3.5, d: 3.5, h: 1.8, finish: "black", label: "button" },
+    ],
+  },
+
+  // -------------------------------------------------------------------- TCRT5000
+  tcrt5000: {
+    // ShillehTek manual: "Board size: ~32 x 14 mm". Sensor 10.2 x 5.8 x 7 (Vishay datasheet, features list).
+    size: { source: TCRT_MANUAL, estimate: true, w: 32, d: 14, h: 1.6 + 7 },
+    extraSources: [TCRT_VISHAY],
+    features: [
+      // Hole size and spacing are not in the manual, so no holes are drawn.
+      { kind: "pcb", source: TCRT_MANUAL, estimate: true, x: 0, y: 0, w: 32, d: 14, t: T, finish: "pcb-blue" },
+      // TCRT5000: "Dimensions (L x W x H in mm): 10.2 x 5.8 x 7" (Vishay datasheet p1); long side across the board, place estimated.
+      { kind: "box", source: TCRT_VISHAY, estimate: true, x: 1.0, y: 1.9, z: T, w: 5.8, d: 10.2, h: 7, finish: "black", label: "TCRT5000" },
+      // LM393 comparator, SOIC-8 4.9 x 3.9 x 1.75 assumed (not read from a datasheet), place estimated.
+      { kind: "chip", source: TCRT_MANUAL, estimate: true, x: 11.0, y: 5.0, z: T, w: 4.9, d: 3.9, h: 1.75, package: "soic", pins: 8, label: "LM393" },
+      // Sensitivity trimmer, about 9.5 x 4.8 x 10 assumed, place estimated.
+      { kind: "box", source: TCRT_MANUAL, estimate: true, x: 17.0, y: 7.5, z: T, w: 4.8, d: 6.0, h: 5, finish: "blue", label: "pot" },
+      // Power LED and DO LED (the manual lists both): places estimated.
+      { kind: "led", source: TCRT_MANUAL, estimate: true, x: 25.0, y: 11.5, z: T, size: 2, colour: "red", pin: "power" },
+      { kind: "led", source: TCRT_MANUAL, estimate: true, x: 25.0, y: 2.5, z: T, size: 2, colour: "green", pin: "do" },
+      // 4-pin header VCC GND DO AO (manual) at the right end: place estimated.
+      { kind: "header", source: TCRT_MANUAL, estimate: true, x: 30.0, y: 3.19, z: T, pins: 4, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+
+  // ------------------------------------------------------------ level shifter
+  "level-shifter-bss138": {
+    // SparkFun BOB-12009 board file: 15.24 x 12.7 mm (0.6 x 0.5 in).
+    size: { source: LLS_BRD, estimate: true, w: 15.24, d: 12.7, h: 10.1 },
+    extraSources: [LLS_BRD],
+    features: [
+      { kind: "pcb", source: LLS_BRD, estimate: true, x: 0, y: 0, w: 15.24, d: 12.7, t: T, finish: "pcb-red" },
+      // Two BSS138 SOT-23 at (2.54, 6.35) and (12.7, 6.35) (Logic_Level_Converter.brd Q1, Q2); the board
+      // has four channels, two per transistor pair is not drawn; body 2.9 x 1.3 x 1.1 assumed.
+      { kind: "chip", source: LLS_BRD, estimate: true, x: 1.09, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
+      { kind: "chip", source: LLS_BRD, estimate: true, x: 11.25, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
+      // Two 6-pin rows (JP1 at y 1.27, JP2 at y 11.43), pins at x = 1.27 ... 13.97, 2.54 pitch. Style estimated.
+      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 1.27, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 11.43, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // --------------------------------------------------------------- bus servo adapter
+  "bus-servo-adapter": {
+    // Waveshare wiki: "42 mm x 33 mm", mounting hole 2.5 mm, DC jack 5.5 x 2.1. No dimensioned drawing.
+    size: { source: WAVESHARE_WIKI, estimate: true, w: 42, d: 33, h: 1.6 + 11 },
+    extraSources: [WAVESHARE_WIKI, WAVESHARE_SCH],
+    features: [
+      // Outline (wiki, 42 x 33) and hole diameter 2.5 (wiki); the four hole positions are not given: estimate.
+      { kind: "pcb", source: WAVESHARE_WIKI, estimate: true, x: 0, y: 0, w: 42, d: 33, t: T, finish: "pcb-black",
+        holes: [[2.5, 2.5, 2.5], [39.5, 2.5, 2.5], [2.5, 30.5, 2.5], [39.5, 30.5, 2.5]] },
+      // 5.5 x 2.1 mm barrel jack: size/place estimated.
+      { kind: "box", source: WAVESHARE_WIKI, estimate: true, x: 0, y: 4, z: T, w: 14, d: 9, h: 11, finish: "black", label: "DC jack" },
+      // KF350-2P green screw terminal, 3.5 mm pitch (schematic H1): size/place estimated.
+      { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 0, y: 15, z: T, w: 8, d: 7.5, h: 8.5, finish: "green", label: "DC+ DC-" },
+      // Two 5264-3P servo sockets (schematic H3, H5), 2.5 mm pitch: size/place estimated.
+      { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 17, y: 25.5, z: T, w: 8, d: 5.8, h: 7, finish: "white", label: "servo 1" },
+      { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 28, y: 25.5, z: T, w: 8, d: 5.8, h: 7, finish: "white", label: "servo 2" },
+      // 3-pin TX/RX/GND header H2 (schematic) and the A/B jumper H4 with its cap: place estimated.
+      { kind: "header", source: WAVESHARE_SCH, estimate: true, x: 22.0, y: 2.5, z: T, pins: 3, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      { kind: "header", source: WAVESHARE_SCH, estimate: true, x: 30.0, y: 8.0, z: T, pins: 3, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // ------------------------------------------------------------------ push button
+  "push-button-6mm": {
+    // Diptronics DTS-61 (6x6, H = 4.3): body 6.2 square, 3.5 body height, plunger dia 3.5 up to H = 4.3 above the PCB,
+    // legs 7.9 across, 3.5 +/-0.5 below the body, 0.7 thick (datasheet page 1). z = 0 is the leg tips, so the body starts at 3.5.
+    size: { source: DTS61, w: 7.9, d: 6.2, h: 3.5 + 4.3 },
+    extraSources: [DTS61],
+    features: [
+      { kind: "box", source: DTS61, x: 0.85, y: 0, z: 3.5, w: 6.2, d: 6.2, h: 3.5, finish: "black", label: "switch body" },
+      // Plunger: 3.5 mm diameter, top at H = 4.3 above the PCB (body 3.5 + 0.8).
+      { kind: "cylinder", source: DTS61, x: 3.95, y: 3.1, z: 7.0, diameter: 3.5, h: 0.8, axis: "z", finish: "grey" },
+      // Four legs on the "P.C.B. LAYOUT": 6.5 +/-0.1 across x, 4.5 +/-0.1 across y, holes 1.0; leg 0.7 thick (width 1.0 estimated).
+      { kind: "box", source: DTS61, estimate: true, x: 0.2, y: 0.5, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
+      { kind: "box", source: DTS61, estimate: true, x: 0.2, y: 5.0, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
+      { kind: "box", source: DTS61, estimate: true, x: 6.7, y: 0.5, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
+      { kind: "box", source: DTS61, estimate: true, x: 6.7, y: 5.0, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
+    ],
+  },
+};

@@ -16,6 +16,7 @@ function texts(m: Record<string, unknown>): string[] {
     else if (k === "leftOut") for (const l of left) out.push((v as (x: BenchLeftOut) => string)(l));
     else if (k === "outside") out.push((v as (...a: string[]) => string)("71.6", "58.3", "32.1"));
     else if (k === "noBody") out.push((v as (s: string) => string)("Arduino Uno R3"));
+    else if (k === "picked") for (const est of [true, false]) out.push((v as (...a: unknown[]) => string)("Arduino Uno R3", "68.6", "53.3", "15", est));
     else if (typeof v === "function") out.push((v as (n: number) => string)(3), (v as (n: number) => string)(1));
     else if (v && typeof v === "object") out.push(...texts(v as Record<string, unknown>));
   }
@@ -25,7 +26,7 @@ function texts(m: Record<string, unknown>): string[] {
 describe("the bench's text (R165)", () => {
   it("has every English message in Chinese, and no English left in it", () => {
     expect(Object.keys(BENCH.zh).sort()).toEqual(Object.keys(BENCH.en).sort());
-    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "BOOTSEL", "Arduino", "Uno"]), t).toEqual([]);
+    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "BOOTSEL", "Arduino", "Uno", "CAD"]), t).toEqual([]);
   });
 
   it("the console's pin states too", () => {

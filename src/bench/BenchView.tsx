@@ -19,7 +19,9 @@ import { downloadBlob } from "../ui/ExportMenu";
 import { glowColor } from "../ui/glow";
 import { paletteFor } from "../ui/palette";
 import { useTheme } from "../ui/ThemeProvider";
-import { BenchStage, type BenchColors } from "./benchStage";
+import { BenchStage, type BenchColors, type BenchViewName } from "./benchStage";
+import type { ShapeLook } from "./shapeMesh";
+import type { BenchItem } from "./layout";
 import { caseSolids, loadManifold, type CaseSolids } from "./caseMesh";
 import { DEFAULT_CASE, WIRE_ROOM_MAX, PRINT, planCase, type CaseOptions } from "./enclosure";
 import { benchLayout, enclosable, ledCount } from "./layout";
@@ -37,6 +39,8 @@ type Props = {
 
 const token = (el: Element, name: string, fallback: string) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
 const mm = (n: number) => (Math.round(n * 10) / 10).toString();
+/** Whether any of a part's drawn sizes is an estimate (or it has no shape: a stand-in). */
+const estimatedShape = (i: BenchItem) => !i.shape || i.shape.size.estimate === true || i.shape.features.some((f) => f.estimate === true);
 
 export default function BenchView({ design, visuals, active, lang }: Props) {
   const m = BENCH[lang];
@@ -105,17 +109,35 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
   const fitted = useRef(false);
   // Bumped by each build: the case and the live state are put back on the new parts.
   const [built, setBuilt] = useState(0);
+  // The look and the view (R169), and the part picked by a click.
+  const [look, setLook] = useState<ShapeLook>("real");
+  const [view, setView] = useState<BenchViewName>("3d");
+  const [picked, setPicked] = useState<string | null>(null);
   useEffect(() => {
     const s = stage.current;
     if (!s || !active) return;
     const palette = paletteFor(theme);
+    s.setLook(look);
     s.build(items, (item) => ({ color: glowColor(item.part.type, palette), label: item.part.name }));
     setBuilt((n) => n + 1);
     if (!fitted.current) {
       s.resetView();
       fitted.current = true;
     }
-  }, [items, theme, stageReady, active]);
+  }, [items, theme, stageReady, active, look]);
+
+  useEffect(() => {
+    const s = stage.current;
+    if (!s) return;
+    s.onSelect = setPicked;
+    return () => {
+      s.onSelect = null;
+    };
+  }, [stageReady]);
+
+  useEffect(() => {
+    if (fitted.current) stage.current?.setView(view);
+  }, [view, stageReady]);
 
   useEffect(() => {
     stage.current?.update(visuals);
@@ -177,12 +199,14 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
     }
   });
 
+  const pickedItem = items.find((i) => i.part.id === picked) ?? null;
+
   const set = <K extends keyof CaseOptions>(k: K, v: CaseOptions[K]) => setOptions((o) => ({ ...o, [k]: v }));
   const labelOf = (kind: "led" | "button" | "hole", id: string) =>
     kind === "led" ? body?.leds.find((l) => l.id === id)?.label ?? id : kind === "button" ? body?.buttons.find((b) => b.id === id)?.label ?? id : `${id.replace(",", ", ")} mm`;
 
   return (
-    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState}>
+    <div className="bench" ref={root} role="region" aria-label={m.region} data-bench={webgl ? "ready" : "no-webgl"} data-lit={lit.join(" ")} data-case={caseState} data-look={look} data-view={view}>
       <div className="sim3d-stage bench-stage">
         {webgl ? <div className="sim3d-canvas" ref={holder} /> : <p className="sim3d-message">{m.noWebgl}</p>}
         {webgl && (
@@ -190,6 +214,20 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
             <button type="button" className="icon-btn" onClick={() => stage.current?.resetView()}>
               {m.resetView}
             </button>
+            <span className="bench-switch" role="group" aria-label={m.look}>
+              {(["real", "cad"] as const).map((l) => (
+                <button key={l} type="button" aria-pressed={look === l} data-bench-look={l} onClick={() => setLook(l)}>
+                  {m.looks[l]}
+                </button>
+              ))}
+            </span>
+            <span className="bench-switch" role="group" aria-label={m.view}>
+              {(["3d", "front", "top", "side"] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={view === v} data-bench-view={v} onClick={() => setView(v)}>
+                  {m.views[v]}
+                </button>
+              ))}
+            </span>
           </div>
         )}
         {webgl && <p className="sim3d-hint">{m.hint}</p>}
@@ -197,6 +235,34 @@ export default function BenchView({ design, visuals, active, lang }: Props) {
       <div className="sim3d-side bench-side">
         <p className="sim3d-note">{visuals ? m.live : m.idle}</p>
         <p className="sim3d-fine">{m.standIns}</p>
+        <p className="sim3d-note" data-bench-picked={pickedItem?.part.id ?? ""}>
+          {pickedItem ? m.picked(pickedItem.part.name, mm(pickedItem.size[0]), mm(pickedItem.size[1]), mm(pickedItem.size[2]), estimatedShape(pickedItem)) : m.pickHint}
+        </p>
+        {look === "cad" && (
+          <table className="bench-dims" data-bench-dims="">
+            <caption>{m.dimsTitle}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{m.dimsHead.part}</th>
+                <th scope="col">{m.dimsHead.size}</th>
+                <th scope="col">{m.dimsHead.from}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i) => (
+                <tr key={i.part.id} className={i.part.id === picked ? "is-picked" : undefined}>
+                  <th scope="row">
+                    <button type="button" className="bench-dims-pick" onClick={() => stage.current?.select(i.part.id)}>
+                      {i.part.name}
+                    </button>
+                  </th>
+                  <td>{`${mm(i.size[0])} × ${mm(i.size[1])} × ${mm(i.size[2])}`}</td>
+                  <td>{!i.shape ? m.from.standIn : estimatedShape(i) ? m.from.someEstimated : m.from.documents}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
         <section className="bench-case" aria-labelledby={`${ids.board}-title`}>
           <h3 id={`${ids.board}-title`}>{m.caseTitle}</h3>
           {!boardPart || !plan ? (

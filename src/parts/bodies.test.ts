@@ -69,6 +69,7 @@ describe("board bodies (R165)", () => {
       for (const c of b.connectors) expect(c.estimate).toBe(true);
     }
     expect(BODIES["arduino-uno-r3"].thickness.estimate).toBe(true);
-    expect(BODIES["pi-pico-2"].leds[0].estimate).toBe(true);
+    // The far pair of the Pico 2's holes is scaled off its drawing.
+    expect(BODIES["pi-pico-2"].holes.filter((h) => h.estimate)).toHaveLength(2);
   });
 });

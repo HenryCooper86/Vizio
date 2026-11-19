@@ -40,6 +40,17 @@ export interface BenchMessages {
   leftOut(item: BenchLeftOut): string;
   ledsLeftOut(n: number): string;
   printNote: string;
+  /** The look and views (R169). */
+  look: string;
+  looks: { real: string; cad: string };
+  view: string;
+  views: { "3d": string; front: string; top: string; side: string };
+  pickHint: string;
+  /** A picked part's size; `estimated` when its maker's documents don't give all of it. */
+  picked(name: string, w: string, d: string, h: string, estimated: boolean): string;
+  dimsTitle: string;
+  dimsHead: { part: string; size: string; from: string };
+  from: { documents: string; someEstimated: string; standIn: string };
 }
 
 const en: BenchMessages = {
@@ -50,7 +61,7 @@ const en: BenchMessages = {
   noWebgl: "This browser can't draw 3D here. The case can still be made and downloaded below.",
   resetView: "Reset view",
   hint: "Drag to turn, scroll to zoom.",
-  standIns: "Only the boards are drawn to their makers' sizes. Other parts are stand-ins placed in the diagram's order.",
+  standIns: "Parts with a maker's drawing are drawn to its sizes and details; any other part is a stand-in block. Parts are placed in the diagram's order.",
   idle: "Open the Console to run the code: the LEDs, servos and motors here follow it.",
   live: "The LEDs, servos and motors follow the simulated code.",
   caseTitle: "Printable case",
@@ -77,6 +88,15 @@ const en: BenchMessages = {
   ledsLeftOut: (n) => (n === 1 ? "One LED hole didn't fit on the lid." : `${n} LED holes didn't fit on the lid.`),
   printNote:
     "Print the base on its floor and the lid upside down, as the files lie. Print the light pipes in clear filament and push them in from above. Screws as thin as the board's holes go into the standoffs.",
+  look: "Look",
+  looks: { real: "Realistic", cad: "CAD" },
+  view: "View",
+  views: { "3d": "3D", front: "Front", top: "Top", side: "Side" },
+  pickHint: "Click a part to see its dimensions.",
+  picked: (name, w, d, h, estimated) => `${name}: ${w} × ${d} × ${h} mm${estimated ? " (some of it estimated: its documents don't give every size)" : ""}`,
+  dimsTitle: "Dimensions",
+  dimsHead: { part: "Part", size: "Size (mm)", from: "From" },
+  from: { documents: "Maker's documents", someEstimated: "Maker's documents, some estimated", standIn: "Stand-in, not to scale" },
 };
 
 const zh: BenchMessages = {
@@ -87,7 +107,7 @@ const zh: BenchMessages = {
   noWebgl: "这个浏览器无法在这里绘制 3D。仍然可以在下方生成并下载外壳。",
   resetView: "复位视角",
   hint: "拖动旋转，滚轮缩放。",
-  standIns: "只有主板按厂家给出的尺寸绘制。其他元件只是示意，按图中的顺序摆放。",
+  standIns: "有厂家图纸的元件按图纸的尺寸和细节绘制；其他元件只是示意方块。元件按图中的顺序摆放。",
   idle: "打开控制台运行代码后，这里的 LED、舵机和电机会跟着动。",
   live: "LED、舵机和电机跟随模拟的代码。",
   caseTitle: "可打印外壳",
@@ -117,6 +137,15 @@ const zh: BenchMessages = {
   },
   ledsLeftOut: (n) => `有 ${n} 个 LED 孔在上盖上放不下。`,
   printNote: "按文件里的摆放打印：底壳底面朝下，上盖倒扣。导光柱用透明耗材打印，从上方插入。用和主板孔一样细的螺丝拧进支柱。",
+  look: "外观",
+  looks: { real: "写实", cad: "CAD" },
+  view: "视角",
+  views: { "3d": "3D", front: "正视", top: "俯视", side: "侧视" },
+  pickHint: "点击一个元件查看它的尺寸。",
+  picked: (name, w, d, h, estimated) => `${name}：${w} × ${d} × ${h} mm${estimated ? "（部分为估计值：它的文档没有给出全部尺寸）" : ""}`,
+  dimsTitle: "尺寸",
+  dimsHead: { part: "元件", size: "尺寸 (mm)", from: "来源" },
+  from: { documents: "厂家文档", someEstimated: "厂家文档，部分为估计值", standIn: "示意方块，不按比例" },
 };
 
 export const BENCH: Record<Lang, BenchMessages> = { en, zh };
