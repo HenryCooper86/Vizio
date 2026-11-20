@@ -1,4 +1,4 @@
-import type { PartShape } from "../shapes";
+import { printedTrace, type PartShape } from "../shapes";
 import { UNO_CAD, DEVKITC_DXF, S3_DXF } from "../bodyData";
 
 // Board shapes for the 3D bench (R169), read 2026-11-19. Conventions used below:
@@ -23,6 +23,13 @@ const PI5_STEP =
 const RDK_STEP = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_pcb.stp";
 const RDK_DXF = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_top_dxf.dxf";
 
+// WROOM's printed antenna in the exposed end of the module. Its centreline is
+// approximated from the module dimensions figure; the outline sets its scale.
+function wroomAntenna(source: string, x: number, y: number) {
+  const path: [number, number][] = [[0.8, 1.5], [5.2, 1.5], [5.2, 3.5], [2.9, 3.5], [2.9, 5.9], [5.2, 5.9], [5.2, 8.1], [2.9, 8.1], [2.9, 10.4], [5.2, 10.4], [5.2, 14.9], [0.7, 14.9]];
+  return printedTrace(source, 2.4, 0.46, path.map(([dx, dy]) => [x + dx, y + dy]));
+}
+
 export const BOARD_SHAPES: Record<string, PartShape> = {
   // Arduino Uno R3. Frame: the board file's own (origin at the outline's lower-left corner, USB-B and DC jack on the left edge, y up), the frame bodyData.ts uses.
   // Read 2026-11-19 from UNO-TH_Rev3e.brd (Eagle XML, mm): <element> x/y/rot with <package> outlines on tPlace/tDocu and pads, rotations turned CCW as Eagle does.
@@ -35,9 +42,9 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // Outline and holes: <plain> Dimension layer wires and the four <hole>s of UNO-TH_Rev3e.brd, as in bodyData.ts (identical numbers). Thickness: no document gives it; 1.6 mm is the usual two-layer board (same estimate as bodyData.ts).
       { kind: "pcb", x: 0, y: 0, w: 68.58, d: 53.34, t: 1.6, finish: "pcb-teal", outline: [[0, 1], [0.293, 0.293], [1, 0], [65.04, 0], [65.747, 0.293], [66.04, 1], [66.04, 2.54], [68.58, 5.08], [68.58, 37.846], [66.04, 40.386], [66.04, 51.816], [64.516, 53.34], [1, 53.34], [0.293, 53.047], [0, 52.34]], holes: [[13.97, 2.54, 3.2], [15.24, 50.8, 3.2], [66.04, 7.62, 3.2], [66.04, 35.56, 3.2]], source: UNO_CAD, estimate: true },
       // X2 PN61729 (USB-B_TH), R270 at (3.81, 38.1): tPlace outline x -6.34..9.41, y 32.2..44.0 (overhangs 6.34 mm). Height: no document, 11 mm a typical USB-B socket (as bodyData.ts).
-      { kind: "box", x: -6.34, y: 32.2, z: 1.6, w: 15.75, d: 11.8, h: 11, finish: "metal", label: "USB-B", source: UNO_CAD, estimate: true },
+      { kind: "box", x: -6.34, y: 32.2, z: 1.6, w: 15.75, d: 11.8, h: 11, socket: "single", finish: "metal", label: "USB-B", source: UNO_CAD, estimate: true },
       // X1 POWERSUPPLY_DC-21MM, R90 at (5.334, 8.382): tPlace outline x -1.8..11.68, y 3.3..12.29. Height: no document, 11 mm typical barrel jack (as bodyData.ts).
-      { kind: "box", x: -1.8, y: 3.3, z: 1.6, w: 13.48, d: 8.99, h: 11, finish: "black", label: "DC jack", source: UNO_CAD, estimate: true },
+      { kind: "box", x: -1.8, y: 3.3, z: 1.6, w: 13.48, d: 8.99, h: 11, socket: "barrel", finish: "black", label: "DC jack", source: UNO_CAD, estimate: true },
       // ZU4 DIL28-3 socket for the ATmega328P: the footprint is 28 pads (14 per row, 2.54 pitch, rows 7.62 apart, centred (46.355, 16.383)). The socket body size is not in the file: 36 x 9 x 3 is a typical 28-pin 0.3" DIP socket.
       { kind: "box", x: 28.355, y: 11.883, z: 1.6, w: 36, d: 9, h: 3, finish: "black", source: UNO_CAD, estimate: true },
       // ZU4 ATMEGA328P-PU, DIP-28 in that socket. Body from the ATmega328P datasheet, package 28P3 (p. 644, Microchip drawing C04-070B): D 1.365 in = 34.67 mm, E1 .285 in = 7.24 mm, molded thickness A2 .135 in = 3.43 mm (all nominal). Pin 1 is at the +x, +y end (pad 1 at local (-16.51,-3.81) under R180); rot 180 on the assumption that rot 0 puts pin 1 at the lower left. z = socket top (the socket height is an estimate).
@@ -61,9 +68,9 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // D1 SMB M7 at (21.59, 2.794), R180: tDocu outline 5.58 x 3.81 (x 18.8..24.38, y 0.89..4.7). Height: SMB ~2.3 mm typical (estimate).
       { kind: "box", x: 18.8, y: 0.89, z: 1.6, w: 5.58, d: 3.81, h: 2.3, finish: "black", source: UNO_CAD, estimate: true },
       // PC1 PANASONIC_D 47u at (25.527, 9.144), R90: tPlace footprint 6.5 mm wide (a 6.3 mm SMD can plus margin). Height: not in the file; 7 mm is a plausible 6.3 mm can (estimate).
-      { kind: "cylinder", x: 25.527, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", finish: "grey", source: UNO_CAD, estimate: true },
+      { kind: "cylinder", x: 25.527, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: UNO_CAD, estimate: true },
       // PC2 PANASONIC_D 47u at (18.415, 9.144), R90: tPlace footprint 6.5 mm wide (a 6.3 mm SMD can plus margin). Height: not in the file; 7 mm is a plausible 6.3 mm can (estimate).
-      { kind: "cylinder", x: 18.415, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", finish: "grey", source: UNO_CAD, estimate: true },
+      { kind: "cylinder", x: 18.415, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: UNO_CAD, estimate: true },
       // D2 MINIMELF CD1206-S01575 at (59.436, 27.94), R270: tDocu 3.7 x 1.72, lying along y. Diameter is the outline width; cylinder lies on the board (estimate of the glass body).
       { kind: "cylinder", x: 59.436, y: 27.94, z: 2.46, diameter: 1.72, h: 3.7, axis: "y", finish: "orange", source: UNO_CAD, estimate: true },
       // D3 MINIMELF CD1206-S01575 at (13.081, 46.228), R90: as D2.
@@ -108,7 +115,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // Y1 RESONATOR 16MHz at (20.853, 13.206), R315: tDocu 2.8 x 1.6. Height: no document (estimate).
       { kind: "chip", x: 19.453, y: 12.406, z: 1.6, w: 2.8, d: 1.6, h: 0.9, package: "sot", pins: 3, rot: 315, label: "16 MHz", source: NANO_CAD, estimate: true },
       // J3 USB-MINI-B_2 at (7.061, 7.29), R90: tDocu outline x -1.83..8.59 (overhangs 1.83) over y 3.23..14.53; the shell is narrower than that outline (it includes mounting legs): 7.7 mm wide and 4.0 mm high are typical mini-B figures (estimate), centred on y 8.89 as the pads are.
-      { kind: "box", x: -1.83, y: 5.04, z: 1.6, w: 10.41, d: 7.7, h: 4, finish: "metal", label: "mini-B", source: NANO_CAD, estimate: true },
+      { kind: "box", x: -1.83, y: 5.04, z: 1.6, w: 10.41, d: 7.7, h: 4, socket: "single", finish: "metal", label: "mini-B", source: NANO_CAD, estimate: true },
       // SW1 SMD_157SW RESET at (24.511, 10.922), R270: tDocu 2.54 x 3.99 (x 23.24..25.78, y 6.93..10.92). bodyData.ts has (24.2, 8.5) scaled off the datasheet; the file gives pad centre (24.51, 8.92). Height: no document (estimate).
       { kind: "box", x: 23.24, y: 6.93, z: 1.6, w: 2.54, d: 3.99, h: 1.6, finish: "grey", label: "RESET", source: NANO_CAD, estimate: true },
       // J1 HEAD15-NOSS (XXXX_STRIPNANO), R180 at (39.37, 16.51): 15 pads 3.81..39.37 at y 16.51, 2.54 pitch. Male pins through the board (datasheet side view: 8.5 mm below). Pin 1 end is not given here; first listed pin is the lowest x.
@@ -136,7 +143,10 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
     size: { w: 51, d: 21, h: 3.73, source: PICO2_STEP },
     features: [
       // Outline and holes: datasheet section 3 Figure 3 as in bodyData.ts (51 x 21, PCB 1 mm, 4 x 2.1 mm holes; the far pair at 49 is scaled there). The STEP PCB solid is 21 x 51 (X -10.5..10.5, Y -25.5..25.5), agreeing.
-      { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICO2 },
+      // Figure 3 gives 1 mm drills on a 2.54 mm pitch, rows 17.78 mm apart.
+      // The annular land diameter is a visual estimate from that figure.
+      { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, estimate: true,
+        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICO2 },
       // rpi_rp2350a/Package: 7 x 7 QFN-60 body, z 3.63..4.47 in the file (0.84 thick).
       { kind: "chip", x: 22.5, y: 7, z: 1.05, w: 7, d: 7, h: 0.84, package: "qfn", pins: 60, label: "RP2350", source: PICO2_STEP },
       // winbond_w25q32rvxhjq/Package: 2 x 3 mm flash (WSON-8), 0.33 thick. Leg count from the part name, not the model.
@@ -154,7 +164,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // avago_qsme-c194: green LED, 1.6 x 0.8 body 0.3 plus 0.3 lens, centre at (4.8, 4.8). bodyData.ts has (4.8, 4.6) read off a small mark: the model puts it 0.2 mm higher (y).
       { kind: "led", x: 4.8, y: 4.8, z: 1.04, size: 1.6, colour: "green", pin: "gp25", source: PICO2_STEP },
       // edac_690-005-298-486/Chassis: micro-USB shell X -4.0..4.0, Y 20.72..26.8, z 2.82..6.31 (starts below the board top where the legs pass through the PCB). Overhang 1.3 and centre y 10.5 agree with bodyData.ts.
-      { kind: "box", x: -1.3, y: 6.5, z: 0.24, w: 6.08, d: 8, h: 3.49, finish: "metal", label: "micro-USB", source: PICO2_STEP },
+      { kind: "box", x: -1.3, y: 6.5, z: 0.24, w: 6.08, d: 8, h: 3.49, socket: "single", finish: "metal", label: "micro-USB", source: PICO2_STEP },
       // mtconn_wtb10-03-01-2/5PIN-185220: debug (SWD) connector, 5.0 x 5.2, 2.95 high, at the far end.
       { kind: "box", x: 44.99, y: 8, z: 1.04, w: 5.21, d: 5, h: 2.95, finish: "white", source: PICO2_STEP },
     ],
@@ -173,8 +183,9 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       { kind: "chip", x: 28.8, y: 4.94, z: 1.6, w: 19.5, d: 18, h: 3.1, package: "module", pins: 38, label: "ESP32-WROOM-32", source: WROOM },
       // The same module past the can: the PCB antenna, Y 448.3..454.3 (6.0 long, the dimension drawing labels 6.04 beyond the PCB), 0.8 thick (the datasheet side view shows 0.80 beside 3.10: read as the antenna board).
       { kind: "box", x: 48.3, y: 4.94, z: 1.6, w: 6, d: 18, h: 0.8, finish: "beige", source: WROOM },
+      ...wroomAntenna(WROOM, 48.3, 4.94),
       // J? micro-USB footprint outline X 509.89..517.99, Y 399.05..405.72 (8.1 wide, overhang 0.95; same as bodyData.ts). Height: no document (2.8 typical micro-B, estimate).
-      { kind: "box", x: -0.95, y: 9.95, z: 1.6, w: 6.67, d: 8.1, h: 2.8, finish: "metal", label: "micro-USB", source: DEVKITC_DXF, estimate: true },
+      { kind: "box", x: -0.95, y: 9.95, z: 1.6, w: 6.67, d: 8.1, h: 2.8, socket: "single", finish: "metal", label: "micro-USB", source: DEVKITC_DXF, estimate: true },
       // EN button: footprint outline X 504.5..507.5, Y 401.86..405.86 (3.0 x 4.0), the bodyData.ts position. Height: no document (estimate).
       { kind: "box", x: 1.86, y: 20.44, z: 1.6, w: 4, d: 3, h: 1.8, finish: "grey", label: "EN", source: DEVKITC_DXF, estimate: true },
       // BOOT button: footprint outline X 520.5..523.5, same Y.
@@ -204,10 +215,11 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       { kind: "chip", x: 43.64, y: 3.65, z: 1.6, w: 19.2, d: 18, h: 3.1, package: "module", pins: 41, label: "ESP32-S3-WROOM-1", source: WROOM1 },
       // The PCB antenna end: Y 62.84..69.14 (6.3, overhanging the 62.865 PCB end), 0.8 thick (datasheet side view).
       { kind: "box", x: 62.84, y: 3.65, z: 1.6, w: 6.3, d: 18, h: 0.8, finish: "beige", source: WROOM1 },
+      ...wroomAntenna(WROOM1, 62.84, 3.65),
       // J2 (UART) micro-USB footprint outline X 1.95..10.05, Y -0.87..5.8 (8.1 wide, overhang 0.87; bodyData.ts). Height: no document (estimate).
-      { kind: "box", x: -0.87, y: 15.35, z: 1.6, w: 6.67, d: 8.1, h: 2.8, finish: "metal", label: "UART", source: S3_DXF, estimate: true },
+      { kind: "box", x: -0.87, y: 15.35, z: 1.6, w: 6.67, d: 8.1, h: 2.8, socket: "single", finish: "metal", label: "UART", source: S3_DXF, estimate: true },
       // J4 (USB) micro-USB footprint outline X 15.35..23.45, same Y.
-      { kind: "box", x: -0.87, y: 1.95, z: 1.6, w: 6.67, d: 8.1, h: 2.8, finish: "metal", label: "USB", source: S3_DXF, estimate: true },
+      { kind: "box", x: -0.87, y: 1.95, z: 1.6, w: 6.67, d: 8.1, h: 2.8, socket: "single", finish: "metal", label: "USB", source: S3_DXF, estimate: true },
       // SW1 BOOT: outline X 6.03..9.03, Y 12.86..15.06 (3.0 x 2.2; bodyData.ts (13.96, 17.87)). Height: no document (estimate).
       { kind: "box", x: 12.86, y: 16.37, z: 1.6, w: 2.2, d: 3, h: 1.8, finish: "grey", label: "BOOT", source: S3_DXF, estimate: true },
       // SW2 RESET: outline X 16.41..19.41, same Y.
@@ -240,17 +252,17 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // GPIO header: STEP solid x 7.1..57.9, y 49.96..55.04 (50.8 x 5.08), plastic 1.34..3.88, pins to 9.88. Pin 1 at its lower-left (inner row, SD end) per the Raspberry Pi GPIO documentation; odd pins on the inner row (y 51.23), even on the outer (53.77). Drawing: 3.5 to the first ... 58 across.
       { kind: "header", x: 8.37, y: 51.23, z: 1.28, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI5_STEP },
       // Ethernet (RJ45): STEP OBJ4357 x 66.45..88.05, y 2.28..18.22, z up to 14.64 (overhangs the 85 mm edge by 3.05, the drawing's "3").
-      { kind: "box", x: 66.45, y: 2.28, z: 1.28, w: 21.6, d: 15.94, h: 13.36, finish: "metal", label: "Ethernet", source: PI5_STEP },
+      { kind: "box", x: 66.45, y: 2.28, z: 1.28, w: 21.6, d: 15.94, h: 13.36, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI5_STEP },
       // USB stack, lower (nearer the Ethernet): OBJ3725 x 70.47..88.0, y 21.75..36.25, z up to 17.53. Which stack is USB 3 is not read from the files.
-      { kind: "box", x: 70.47, y: 21.75, z: 1.28, w: 17.53, d: 14.5, h: 16.25, finish: "metal", source: PI5_STEP },
+      { kind: "box", x: 70.47, y: 21.75, z: 1.28, w: 17.53, d: 14.5, h: 16.25, socket: "stacked", finish: "metal", source: PI5_STEP },
       // USB stack, upper: OBJ3733 x 70.33..87.78, y 39.75..54.25, z up to 17.36.
-      { kind: "box", x: 70.33, y: 39.75, z: 1.28, w: 17.45, d: 14.5, h: 16.08, finish: "metal", source: PI5_STEP },
+      { kind: "box", x: 70.33, y: 39.75, z: 1.28, w: 17.45, d: 14.5, h: 16.08, socket: "stacked", finish: "metal", source: PI5_STEP },
       // USB-C power: OBJ5143 x 6.73..15.67 (centre 11.2 = the drawing's 11.2), y -1.2..6.12, z up to 4.6.
-      { kind: "box", x: 6.73, y: -1.2, z: 1.28, w: 8.94, d: 7.32, h: 3.32, finish: "metal", label: "USB-C", source: PI5_STEP },
+      { kind: "box", x: 6.73, y: -1.2, z: 1.28, w: 8.94, d: 7.32, h: 3.32, socket: "single", finish: "metal", label: "USB-C", source: PI5_STEP },
       // Micro-HDMI 0: OBJ5085 x 22.2..29.4 (centre 25.8, drawing 25.8), y -1.63..6.87, z up to 4.68.
-      { kind: "box", x: 22.2, y: -1.63, z: 1.28, w: 7.2, d: 8.5, h: 3.4, finish: "metal", label: "HDMI 0", source: PI5_STEP },
+      { kind: "box", x: 22.2, y: -1.63, z: 1.28, w: 7.2, d: 8.5, h: 3.4, socket: "single", finish: "metal", label: "HDMI 0", source: PI5_STEP },
       // Micro-HDMI 1: OBJ5053 x 35.6..42.8 (centre 39.2, drawing 39.2).
-      { kind: "box", x: 35.6, y: -1.63, z: 1.28, w: 7.2, d: 8.5, h: 3.4, finish: "metal", label: "HDMI 1", source: PI5_STEP },
+      { kind: "box", x: 35.6, y: -1.63, z: 1.28, w: 7.2, d: 8.5, h: 3.4, socket: "single", finish: "metal", label: "HDMI 1", source: PI5_STEP },
       // Camera/display FPC connector A: OBJ3639 x 47.1..50.1, y 0.15..16.85, z up to 5.29 (the tall pair beside the HDMIs in the drawing).
       { kind: "box", x: 47.1, y: 0.15, z: 1.28, w: 3, d: 16.7, h: 4.01, finish: "white", label: "CSI/DSI", source: PI5_STEP },
       // Camera/display FPC connector B: OBJ3531 x 53.3..56.3.
@@ -291,21 +303,21 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // 40-pin header (STEP part with the Chinese name for "pin header"-20): x 7.1..57.9, y 49.94..55.02, pins to 10.6; pin holes at x 8.37 + 2.54 k, rows y 51.21 and 53.75. Pin 1 taken as the inner row, left end (the RPi 40-pin convention the board follows; row order is an assumption).
       { kind: "header", x: 8.37, y: 51.21, z: 1.5, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: RDK_STEP, estimate: true },
       // USB-A stack (484090003) lower: x 70.44..87.94, y 21.96..36.46, top at 16.18 (overhangs 2.94).
-      { kind: "box", x: 70.44, y: 21.96, z: 1.5, w: 17.5, d: 14.5, h: 16.18, finish: "metal", label: "USB", source: RDK_STEP },
+      { kind: "box", x: 70.44, y: 21.96, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "stacked", finish: "metal", label: "USB", source: RDK_STEP },
       // USB-A stack (484090003) upper: x 70.44..87.94, y 39.92..54.42.
-      { kind: "box", x: 70.44, y: 39.92, z: 1.5, w: 17.5, d: 14.5, h: 16.18, finish: "metal", label: "USB", source: RDK_STEP },
+      { kind: "box", x: 70.44, y: 39.92, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "stacked", finish: "metal", label: "USB", source: RDK_STEP },
       // RJ45: x 66.62..88.22, y 2.24..18.14, top at 13.5.
-      { kind: "box", x: 66.62, y: 2.24, z: 1.5, w: 21.6, d: 15.9, h: 13.5, finish: "metal", label: "Ethernet", source: RDK_STEP },
+      { kind: "box", x: 66.62, y: 2.24, z: 1.5, w: 21.6, d: 15.9, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: RDK_STEP },
       // HDMI (part "HDMI-"): x -2.27..9.88, y 34.0..49.0, top at 6.09 (left edge).
-      { kind: "box", x: -2.27, y: 34, z: 1.5, w: 12.15, d: 15, h: 6.09, finish: "metal", label: "HDMI", source: RDK_STEP },
+      { kind: "box", x: -2.27, y: 34, z: 1.5, w: 12.15, d: 15, h: 6.09, socket: "single", finish: "metal", label: "HDMI", source: RDK_STEP },
       // 3.5 mm audio jack (PJ-327A0-SMT): x -2.12..11.88, y 24.54..30.84, top at 4.75.
       { kind: "box", x: -2.12, y: 24.54, z: 1.5, w: 14, d: 6.3, h: 4.75, finish: "black", label: "audio", source: RDK_STEP },
       // USB-C (1054500101) #1: x 6.71..15.65, y -1.19..6.71, top at 3.16.
-      { kind: "box", x: 6.71, y: -1.19, z: 1.5, w: 8.94, d: 7.9, h: 3.16, finish: "metal", label: "USB-C", source: RDK_STEP },
+      { kind: "box", x: 6.71, y: -1.19, z: 1.5, w: 8.94, d: 7.9, h: 3.16, socket: "single", finish: "metal", label: "USB-C", source: RDK_STEP },
       // USB-C (1054500101) #2: x 21.31..30.25.
-      { kind: "box", x: 21.31, y: -1.19, z: 1.5, w: 8.94, d: 7.9, h: 3.16, finish: "metal", label: "USB-C", source: RDK_STEP },
+      { kind: "box", x: 21.31, y: -1.19, z: 1.5, w: 8.94, d: 7.9, h: 3.16, socket: "single", finish: "metal", label: "USB-C", source: RDK_STEP },
       // Micro-USB (1050170001-v0.4): x 34.71..42.21, y -1.22..3.78, top at 2.7.
-      { kind: "box", x: 34.71, y: -1.22, z: 1.5, w: 7.5, d: 5, h: 2.7, finish: "metal", label: "micro-USB", source: RDK_STEP },
+      { kind: "box", x: 34.71, y: -1.22, z: 1.5, w: 7.5, d: 5, h: 2.7, socket: "single", finish: "metal", label: "micro-USB", source: RDK_STEP },
       // PoE 4-pin header: x 58.99..63.99, y 6.93..12.01, pins to 8.54; pin holes (60.22, 8.2), (62.76, 8.2), (60.22, 10.74), (62.76, 10.74).
       { kind: "header", x: 60.22, y: 8.2, z: 1.5, pins: 2, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: RDK_STEP },
       // 2-pin header (fan): pin holes (66.17, 49.15) and (68.71, 49.15); part x 64.94..69.94, y 47.88..50.42, pins to 8.54.

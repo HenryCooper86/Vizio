@@ -215,7 +215,12 @@ Commons Attribution-ShareAlike licence of each work, as each entry names:
   (https://www.sparkfun.com/products/14451), CC BY-SA 4.0, by SparkFun
   Electronics.
 
-Changes made: only the top side's traces, pads, vias and silkscreen are kept
+The bench also uses top-side capacitor and resistor placements from five of
+these board files. The placement data in `src/parts/shapeData/passives.ts`
+carries each board's respective licence above. Package heights and finishes
+are visual estimates.
+
+In the board textures, only the top side's traces, pads, vias and silkscreen are kept
 (no copper pours, no bottom side), arcs are made short straight segments, and
 each board's origin is moved to its outline's lower-left corner. The bench
 draws them as a picture on the board and credits each maker beside it. The matching catalog thumbnails in
@@ -223,6 +228,13 @@ draws them as a picture on the board and credits each maker beside it. The match
 thumbnails carry their respective artwork licences above. None
 of these makers endorses Vizio or this use. Arduino, Adafruit and SparkFun
 are trademarks of their owners.
+
+The DRV8833 and VL53L0X bench models in `src/parts/shapeData/controls.ts`
+and their catalog previews use component placements from Adafruit Industries'
+[DRV8833 Motor Driver Breakout PCB](https://github.com/adafruit/Adafruit-DRV8833-Motor-Driver-Breakout-PCB)
+and [VL53L0X Time of Flight Distance Sensor PCB](https://github.com/adafruit/Adafruit-VL53L0X-ToF-Distance-Sensor-PCB).
+The adapted layouts and their renders carry the boards' [CC BY-SA 3.0 Unported licence](https://creativecommons.org/licenses/by-sa/3.0/).
+Vizio uses selected top-side placements to draw three-dimensional components with estimated heights and finishes.
 
 ## Four robots from their makers' SimReady USD packages (the 3D view's Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Menlo Asimov 1)
 

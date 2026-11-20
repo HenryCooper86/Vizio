@@ -1,4 +1,4 @@
-import type { PartShape } from "../shapes";
+import { printedTrace, type PartShape } from "../shapes";
 
 // Module shapes for the 3D bench (R169). Frame as in ../shapes.ts: mm from the
 // footprint's lower-left corner, z up from the PCB's bottom face.
@@ -58,8 +58,8 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // part these modules use). Centre spacing 26 mm: only the bracket maker's
       // "sensor hole offset 26 mm" (not a module drawing) so estimate; the can's
       // z (3.0) is chosen so its top meets the datasheet's 15 mm overall height.
-      { kind: "cylinder", source: TCT40, estimate: true, x: 9.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", finish: "metal" },
-      { kind: "cylinder", source: TCT40, estimate: true, x: 35.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", finish: "metal" },
+      { kind: "cylinder", source: TCT40, estimate: true, x: 9.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", cap: "grille", finish: "metal" },
+      { kind: "cylinder", source: TCT40, estimate: true, x: 35.5, y: 10, z: 3.0, diameter: 16, h: 12, axis: "z", cap: "grille", finish: "metal" },
       // Crystal can lying between the transducers: HC-49S-like 11.05 x 4.65 x 3.5. No
       // document gives this module's crystal or its place.
       { kind: "box", source: HCSR04_DS, estimate: true, x: 20.2, y: 6, z: T, w: 4.65, d: 11.05, h: 3.5, finish: "metal", label: "crystal" },
@@ -83,9 +83,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
         holes: [[2.9, 3.3, 3.2], [40.0, 3.3, 3.2], [2.9, 40.4, 3.2], [40.0, 40.4, 3.2]] },
       // Screw terminals (blue): footprints scaled from the page 3 photo (output A top,
       // +5V/GND/+12V left, output B bottom); 5.08 mm pitch; height 10 is an estimate.
-      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 35.3, z: T, w: 10.8, d: 7.5, h: 10, finish: "blue", label: "OUT1/OUT2" },
-      { kind: "box", source: L298_MODULE, estimate: true, x: 0.2, y: 21.9, z: T, w: 7.4, d: 15.4, h: 10, finish: "blue", label: "+12V GND +5V" },
-      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 0.5, z: T, w: 10.8, d: 7.7, h: 10, finish: "blue", label: "OUT3/OUT4" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 35.3, z: T, w: 10.8, d: 7.5, h: 10, terminals: 2, finish: "blue", label: "OUT1/OUT2" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 0.2, y: 21.9, z: T, w: 7.4, d: 15.4, h: 10, terminals: 3, finish: "blue", label: "+12V GND +5V" },
+      { kind: "box", source: L298_MODULE, estimate: true, x: 8.0, y: 0.5, z: T, w: 10.8, d: 7.7, h: 10, terminals: 2, finish: "blue", label: "OUT3/OUT4" },
       // L298N Multiwatt15 vertical: body thickness A = 5 mm, length H1/H2 = 19.6-20.2
       // (ST L298 datasheet, Table 6, Multiwatt15L V; 19.9 taken); leads 1.27 mm pitch,
       // 17.78 mm across (G1). Place scaled from the module photo; its height above
@@ -99,8 +99,8 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // DPAK drawing was not read).
       { kind: "box", source: L78M, estimate: true, x: 14.5, y: 11.1, z: T, w: 6.8, d: 10.2, h: 2.3, finish: "black", label: "78M05" },
       // Two electrolytic capacitors "220 35V" (printed on them in the photo); diameter 8 and height 12 are estimates, places scaled.
-      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 17.1, y: 29.2, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
-      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 9.5, y: 14.4, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
+      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 17.1, y: 29.2, z: T, diameter: 8, h: 12, axis: "z", cap: "vent", finish: "black" },
+      { kind: "cylinder", source: L298_MODULE, estimate: true, x: 9.5, y: 14.4, z: T, diameter: 8, h: 12, axis: "z", cap: "vent", finish: "black" },
       // Eight output diodes (4 above, 4 below the chip), SMA 4.3 x 2.6 body assumed.
       ...[20.6, 24.7, 29.0, 33.1].flatMap((x) => [
         { kind: "box" as const, source: L298_MODULE, estimate: true, x, y: 36.55, z: T, w: 2.6, d: 4.3, h: 2.3, finish: "black" as const },
@@ -182,9 +182,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "header", source: PCA_BRD, estimate: true, x: 1.905, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
       { kind: "header", source: PCA_BRD, estimate: true, x: 60.325, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
       // Power terminal block, the .brd's TERMBLOCK 1x2 3.5 mm: footprint about 7 x 7 from its package; height estimated.
-      { kind: "box", source: PCA_BRD, estimate: true, x: 27.615, y: 18.09, z: T, w: 7, d: 7, h: 8.5, finish: "green", label: "V+ GND" },
+      { kind: "box", source: PCA_BRD, estimate: true, x: 27.615, y: 18.09, z: T, w: 7, d: 7, h: 8.5, terminals: 2, finish: "green", label: "V+ GND" },
       // Bulk capacitor (package E3,5-8: 8 mm diameter, 3.5 pitch) at .brd C2; height estimated.
-      { kind: "cylinder", source: PCA_BRD, estimate: true, x: 11.81, y: 21.2, z: T, diameter: 8, h: 12, axis: "z", finish: "black" },
+      { kind: "cylinder", source: PCA_BRD, estimate: true, x: 11.81, y: 21.2, z: T, diameter: 8, h: 12, axis: "z", cap: "vent", finish: "black" },
       // Reverse-protection FET AOD417, TO-252 at .brd Q1: body 6.6 x 6.1 x 2.3 assumed.
       { kind: "box", source: PCA_BRD, estimate: true, x: 17.2, y: 18.6, z: T, w: 6.6, d: 6.1, h: 2.3, finish: "black", label: "AOD417" },
       // Green power LED at .brd LED1 (0805).
@@ -254,16 +254,21 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
   // ---------------------------------------------------------------------- HC-05
   "hc05-bluetooth": {
     // Carrier 37.5 x 16 mm (Components101 "HC-05 Dimensions" 37.50 mm; Protosupplies "37 mm x 16 mm"). Module 27 x 13 x 2 (TRU Components).
-    size: { source: HC05_DIM, estimate: true, w: 37.5, d: 16, h: 1.6 + 8.5 },
+    size: { source: HC05_DIM, estimate: true, w: 42.5, d: 16, h: 4.1 },
     extraSources: [HC05_DIM, HC05_PROTO, HC05_MOD],
     features: [
       { kind: "pcb", source: HC05_DIM, estimate: true, x: 0, y: 0, w: 37.5, d: 16, t: T, finish: "pcb-blue" },
       // The HC-05 module (27 x 13 x 2 mm, TRU Components datasheet) on the carrier's left end; its offset on the carrier is read from the
       // Components101 picture: estimate.
-      { kind: "chip", source: HC05_MOD, estimate: true, x: 1.0, y: 1.5, z: T, w: 27, d: 13, h: 2, package: "module", pins: 34, label: "HC-05" },
+      { kind: "box", source: HC05_MOD, estimate: true, x: 1, y: 1.5, z: T, w: 27, d: 13, h: 0.9, finish: "pcb-green" },
+      // Top view in the dimension drawing: antenna at the free end, two ICs and a crystal can.
+      { kind: "box", source: HC05_DIM, estimate: true, x: 11.5, y: 6.1, z: T + 0.9, w: 8.1, d: 8, h: 1, finish: "black" },
+      { kind: "box", source: HC05_DIM, estimate: true, x: 21, y: 6.1, z: T + 0.9, w: 6.4, d: 7.8, h: 1, finish: "black" },
+      { kind: "box", source: HC05_DIM, estimate: true, x: 12, y: 2.9, z: T + 0.9, w: 2.8, d: 2, h: 0.8, finish: "metal" },
+      ...printedTrace(HC05_DIM, T + 0.9, 0.52, [[1.5, 1.9], [1.5, 3.2], [4, 3.2], [4, 4.8], [1.5, 4.8], [1.5, 6.5], [4, 6.5], [4, 8.2], [1.5, 8.2], [1.5, 9.9], [4, 9.9], [4, 11.6], [1.5, 11.6], [1.5, 13.9]]),
       // 6-pin header STATE RXD TXD GND VCC EN at the right end, along y, pitch 2.51 (picture) = 2.54; pin length 6.7 (picture); first
       // pin place: estimate.
-      { kind: "header", source: HC05_DIM, estimate: true, x: 35.2, y: 1.65, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      { kind: "header", source: HC05_DIM, estimate: true, x: 35.2, y: 1.65, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-right" },
       // Carrier's button (the key / reset button next to the header in the picture): size and place estimated.
       { kind: "box", source: HC05_DIM, estimate: true, x: 30.0, y: 11.5, z: T, w: 3.5, d: 3.5, h: 1.8, finish: "black", label: "button" },
     ],
@@ -278,7 +283,10 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // Hole size and spacing are not in the manual, so no holes are drawn.
       { kind: "pcb", source: TCRT_MANUAL, estimate: true, x: 0, y: 0, w: 32, d: 14, t: T, finish: "pcb-blue" },
       // TCRT5000: "Dimensions (L x W x H in mm): 10.2 x 5.8 x 7" (Vishay datasheet p1); long side across the board, place estimated.
-      { kind: "box", source: TCRT_VISHAY, estimate: true, x: 1.0, y: 1.9, z: T, w: 5.8, d: 10.2, h: 7, finish: "black", label: "TCRT5000" },
+      // Emitter and receiver share the 7 mm package height; the split between base and domes is approximate.
+      { kind: "box", source: TCRT_VISHAY, estimate: true, x: 1.0, y: 1.9, z: T, w: 5.8, d: 10.2, h: 4.8, finish: "black" },
+      { kind: "dome", source: TCRT_VISHAY, estimate: true, x: 3.9, y: 4.65, z: T + 4.8, diameter: 4.5, h: 2.2, finish: "blue" },
+      { kind: "dome", source: TCRT_VISHAY, estimate: true, x: 3.9, y: 9.35, z: T + 4.8, diameter: 4.5, h: 2.2, finish: "black" },
       // LM393 comparator, SOIC-8 4.9 x 3.9 x 1.75 assumed (not read from a datasheet), place estimated.
       { kind: "chip", source: TCRT_MANUAL, estimate: true, x: 11.0, y: 5.0, z: T, w: 4.9, d: 3.9, h: 1.75, package: "soic", pins: 8, label: "LM393" },
       // Sensitivity trimmer, about 9.5 x 4.8 x 10 assumed, place estimated.
@@ -318,9 +326,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "pcb", source: WAVESHARE_WIKI, estimate: true, x: 0, y: 0, w: 42, d: 33, t: T, finish: "pcb-black",
         holes: [[2.5, 2.5, 2.5], [39.5, 2.5, 2.5], [2.5, 30.5, 2.5], [39.5, 30.5, 2.5]] },
       // 5.5 x 2.1 mm barrel jack: size/place estimated.
-      { kind: "box", source: WAVESHARE_WIKI, estimate: true, x: 0, y: 4, z: T, w: 14, d: 9, h: 11, finish: "black", label: "DC jack" },
+      { kind: "box", source: WAVESHARE_WIKI, estimate: true, x: 0, y: 4, z: T, w: 14, d: 9, h: 11, socket: "barrel", finish: "black", label: "DC jack" },
       // KF350-2P green screw terminal, 3.5 mm pitch (schematic H1): size/place estimated.
-      { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 0, y: 15, z: T, w: 8, d: 7.5, h: 8.5, finish: "green", label: "DC+ DC-" },
+      { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 0, y: 15, z: T, w: 8, d: 7.5, h: 8.5, terminals: 2, finish: "green", label: "DC+ DC-" },
       // Two 5264-3P servo sockets (schematic H3, H5), 2.5 mm pitch: size/place estimated.
       { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 17, y: 25.5, z: T, w: 8, d: 5.8, h: 7, finish: "white", label: "servo 1" },
       { kind: "box", source: WAVESHARE_SCH, estimate: true, x: 28, y: 25.5, z: T, w: 8, d: 5.8, h: 7, finish: "white", label: "servo 2" },

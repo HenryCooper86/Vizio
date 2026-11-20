@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BODIES } from "./bodies";
-import { getPart } from "./catalog";
+import { CATALOG, getPart } from "./catalog";
 import { SHAPES } from "./shapeData";
 import { PCB_ART } from "./shapeData/pcbArt";
 import { shapeBounds, type Feature } from "./shapes";
@@ -43,7 +43,7 @@ describe("board artwork (R170)", () => {
 
 describe("part shapes (R169)", () => {
   it("are for catalogue parts, and take every feature from the part's sources or the shape's own", () => {
-    expect(entries.length).toBeGreaterThan(0);
+    expect(Object.keys(SHAPES).sort()).toEqual(CATALOG.map((part) => part.id).sort());
     for (const [id, shape] of entries) {
       const part = getPart(id);
       expect(part, id).toBeTruthy();

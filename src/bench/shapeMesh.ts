@@ -35,6 +35,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { PASSIVES_BY_SOURCE, type PcbPassive } from "../parts/shapeData/passives";
 import type { Feature, Finish, PartShape, PcbArt } from "../parts/shapes";
 
 export type ShapeLook = "real" | "cad";
@@ -189,11 +190,59 @@ function chipLegs(f: Chip, m: MeshStandardMaterial): Object3D | null {
   if (pkg === "sot") {
     const wide = w >= d;
     const leg = gullWing(Math.min(0.45, (wide ? w : d) * 0.18), h * 0.45, 0.7);
-    if (wide) at.push([w * 0.2, 0, f.z, 180], [w * 0.8, 0, f.z, 180], [w * 0.5, d, f.z, 0]);
-    else at.push([0, d * 0.2, f.z, 90], [0, d * 0.8, f.z, 90], [w, d * 0.5, f.z, -90]);
+    // SOT-23 variants use three, five or six leads. A five-lead package omits
+    // the centre lead on one side; keep its two outer leads on the same pitch.
+    for (const side of [0, 1]) {
+      const count = pins === 4 ? (side ? 1 : 3) : (side ? Math.floor(pins / 2) : Math.ceil(pins / 2));
+      for (let i = 0; i < count; i++) {
+        const pos = (wide ? w : d) * (count === 1 ? 0.5 : 0.2 + 0.6 * i / (count - 1));
+        at.push(wide ? [pos, side * d, f.z, side ? 0 : 180] : [side * w, pos, f.z, side ? -90 : 90]);
+      }
+    }
     return instanced(leg, m, at);
   }
-  return null; // qfn and modules: pads underneath
+  if (pkg === "qfn" && w === d && pins % 4 === 0) {
+    const row = along(pins / 4, w, 0.65);
+    for (let i = 0; i < pins / 4; i++) {
+      const p = row.at(i);
+      at.push([p, 0, f.z + 0.07, 0], [p, d, f.z + 0.07, 0], [0, p, f.z + 0.07, 90], [w, p, f.z + 0.07, 90]);
+    }
+    return instanced(new BoxGeometry(row.pitch * 0.48, 0.32, 0.14), m, at);
+  }
+  return null;
+}
+
+/** Populate the pads located in the maker's layout. Each finish is one draw call per board. */
+function surfaceMountParts(parts: readonly PcbPassive[], pcb: Pcb, mats: ShapeMaterials): Group {
+  const batches = new Map<Material, Matrix4[]>();
+  function piece(p: PcbPassive, mat: Material, dx: number, dy: number, w: number, d: number, h: number) {
+    const matrix = new Matrix4().makeTranslation(pcb.x + p.x, pcb.y + p.y, pcb.t + h / 2);
+    matrix.multiply(new Matrix4().makeRotationZ(p.angle * Math.PI / 180));
+    matrix.multiply(new Matrix4().makeTranslation(dx, dy, 0));
+    matrix.scale(new Vector3(w, d, h));
+    const batch = batches.get(mat) ?? [];
+    batch.push(matrix);
+    batches.set(mat, batch);
+  }
+  const tin = mats.finish("metal");
+  for (const p of parts) {
+    const body = p.kind === "capacitor" ? mats.finish("beige") : mats.finish("black");
+    piece(p, body, 0, 0, p.w, p.d, p.h);
+    if (p.kind === "array") {
+      for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+        piece(p, tin, (i - 1.5) * p.w / 4, side * p.d * 0.45, p.w / 8, p.d * 0.16, p.h + 0.02);
+      }
+    } else {
+      for (const side of [-1, 1]) piece(p, tin, side * p.w * 0.41, 0, p.w * 0.18, p.d + 0.02, p.h + 0.02);
+    }
+  }
+  const group = new Group();
+  for (const [material, batch] of batches) {
+    const mesh = new InstancedMesh(new BoxGeometry(), material, batch.length);
+    batch.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+    group.add(mesh);
+  }
+  return group;
 }
 
 // ---- the board's artwork, as a texture on its top face
@@ -207,7 +256,7 @@ const tex = (canvas: HTMLCanvasElement) => {
 
 /** What a shape's own features imply on its board when its maker publishes no layout: pads under header pins, an outline round each part. */
 function impliedArt(shape: PartShape, pcb: Pcb): Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> {
-  const rings: number[] = [];
+  const rings: number[] = (pcb.plated ?? []).flatMap(([x, y, drill, pad]) => [x, y, pad, drill]);
   const silk: number[] = [];
   const rect = (x: number, y: number, w: number, d: number) => {
     const g = 0.25;
@@ -322,14 +371,30 @@ function pcbTexture(pcb: Pcb, art: Pick<PcbArt, "traces" | "pads" | "rings" | "s
 
 // ---- small pictures for a cylinder's top
 
-function capTexture(kind: "mesh" | "vent", base: string): CanvasTexture {
+function capTexture(kind: "grille" | "vent" | "glass"): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
   const g = canvas.getContext("2d");
   if (g) {
-    g.fillStyle = base;
+    const rim = g.createRadialGradient(64, 64, 47, 64, 64, 64);
+    rim.addColorStop(0, "#88939d");
+    rim.addColorStop(0.55, "#e1e5e6");
+    rim.addColorStop(0.82, "#929da6");
+    rim.addColorStop(1, "#56616e");
+    g.fillStyle = rim;
     g.fillRect(0, 0, 128, 128);
-    if (kind === "mesh") {
+    if (kind === "glass") {
+      const coating = g.createRadialGradient(44, 37, 1, 65, 65, 58);
+      coating.addColorStop(0, "#b3e3ec");
+      coating.addColorStop(0.12, "#34596e");
+      coating.addColorStop(0.47, "#0a1729");
+      coating.addColorStop(0.82, "#24334c");
+      coating.addColorStop(1, "#0a0c10");
+      g.fillStyle = coating;
+      g.beginPath();
+      g.arc(64, 64, 61, 0, Math.PI * 2);
+      g.fill();
+    } else if (kind === "grille") {
       // An ultrasonic transducer's grille: a dark weave inside a metal rim.
       g.fillStyle = "#3a3d42";
       g.beginPath();
@@ -354,44 +419,74 @@ function capTexture(kind: "mesh" | "vent", base: string): CanvasTexture {
   return tex(canvas);
 }
 
-/** An AA cell's wrap, round its side (v runs along the cell): a dark body, a copper band at the + end. */
-function cellTexture(): CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 8;
-  canvas.height = 256;
-  const g = canvas.getContext("2d");
-  if (g) {
-    g.fillStyle = "#23262b";
-    g.fillRect(0, 0, 8, 256);
-    g.fillStyle = "#b86f2c";
-    g.fillRect(0, 0, 8, 62);
-    g.fillStyle = "#d9dde1";
-    g.fillRect(0, 62, 8, 4);
-    g.fillRect(0, 0, 8, 5);
-    g.fillRect(0, 251, 8, 5);
-  }
-  return tex(canvas);
-}
-
 // ---- features
 
 type Ctx = { mats: ShapeMaterials; real: boolean; pcb: Pcb | null; art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> | null };
 
-/** Which edge of the board a socket faces: the one it reaches past or sits closest to; null when it is in the middle. */
-function facing(f: { x: number; y: number; w: number; d: number }, pcb: Pcb): "left" | "right" | "bottom" | "top" | null {
-  const gaps: ["left" | "right" | "bottom" | "top", number][] = [
-    ["left", f.x - pcb.x],
-    ["right", pcb.x + pcb.w - (f.x + f.w)],
-    ["bottom", f.y - pcb.y],
-    ["top", pcb.y + pcb.d - (f.y + f.d)],
+type Block = Extract<Feature, { kind: "box" }>;
+
+/** Local x spans the connector mouth, local -y points out of the board, z is up. */
+function socketFront(f: Block, pcb: Pcb, mats: ShapeMaterials): Group {
+  const sides = [
+    { gap: f.y - pcb.y, angle: 0, x: f.x + f.w / 2, y: f.y, width: f.w },
+    { gap: pcb.x + pcb.w - f.x - f.w, angle: Math.PI / 2, x: f.x + f.w, y: f.y + f.d / 2, width: f.d },
+    { gap: pcb.y + pcb.d - f.y - f.d, angle: Math.PI, x: f.x + f.w / 2, y: f.y + f.d, width: f.w },
+    { gap: f.x - pcb.x, angle: -Math.PI / 2, x: f.x, y: f.y + f.d / 2, width: f.d },
   ];
-  const [edge, gap] = gaps.reduce((a, b) => (b[1] < a[1] ? b : a));
-  return gap < 1.5 ? edge : null;
+  const side = sides.reduce((a, b) => a.gap < b.gap ? a : b);
+  const face = new Group();
+  face.rotation.z = side.angle;
+  face.position.set(side.x, side.y, f.z);
+  const dark = mats.plain("#11161b", 0.85);
+  if (f.socket === "barrel") {
+    const r = Math.min(side.width, f.h) * 0.36;
+    const bore = new Mesh(new CylinderGeometry(r, r, 0.13, 32), dark);
+    const contact = new Mesh(new CylinderGeometry(r * 0.23, r * 0.23, 0.19, 16), mats.finish("metal"));
+    face.add(place(bore, 0, -0.015, f.h / 2), place(contact, 0, -0.04, f.h / 2));
+    return face;
+  }
+  const rows = f.socket === "stacked" ? 2 : 1;
+  const width = side.width * 0.86;
+  const step = f.h / rows;
+  const h = step * 0.72;
+  for (let i = 0; i < rows; i++) {
+    const z = (i + 0.5) * step - h / 2;
+    face.add(box(width, 0.14, h, dark, -width / 2, -0.07, z));
+    if (f.socket === "ethernet") {
+      const contacts: [number, number, number][] = Array.from({ length: 8 }, (_, j) => [(j - 3.5) * width / 10, -0.1, z + h * 0.72]);
+      face.add(instanced(new BoxGeometry(width * 0.032, 0.08, h * 0.3), mats.finish("gold"), contacts));
+    } else {
+      face.add(box(width * 0.78, 0.14, h * 0.18, mats.plain("#56626a"), -width * 0.39, -0.11, z + h * 0.46));
+    }
+  }
+  return face;
+}
+
+/** Slotted screw heads seated in the top of a terminal block, one per conductor. */
+function terminalHeads(f: Block, count: number, mats: ShapeMaterials): Group {
+  const wide = f.w >= f.d;
+  const pitch = (wide ? f.w : f.d) / count;
+  const r = Math.min(pitch, wide ? f.d : f.w) * 0.31;
+  const at: [number, number, number][] = Array.from({ length: count }, (_, i) => [
+    f.x + (wide ? (i + 0.5) * pitch : f.w / 2),
+    f.y + (wide ? f.d / 2 : (i + 0.5) * pitch), f.z + f.h,
+  ]);
+  const disk = (radius: number, z: number) => new CylinderGeometry(radius, radius, 0.08, 20).rotateX(Math.PI / 2).translate(0, 0, z);
+  const g = new Group();
+  g.add(instanced(disk(r, 0.01), mats.plain("#22272c"), at));
+  g.add(instanced(disk(r * 0.78, 0.06), mats.finish("metal"), at));
+  g.add(instanced(new BoxGeometry(r * 1.24, r * 0.22, 0.05).rotateZ(0.55).translate(0, 0, 0.1), mats.plain("#41474a"), at));
+  return g;
 }
 
 function feature(f: Feature, c: Ctx): Object3D | null {
   const { mats, real } = c;
   switch (f.kind) {
+    case "plate": {
+      const profile = new Shape(f.outline.map(([x, y]) => new Vector2(x, y)));
+      const geometry = new ExtrudeGeometry(profile, { depth: f.h, bevelEnabled: false });
+      return place(new Mesh(geometry, mats.finish(f.finish)), 0, 0, f.z);
+    }
     case "pcb": {
       const pts = f.outline ?? [
         [0, 0],
@@ -400,7 +495,7 @@ function feature(f: Feature, c: Ctx): Object3D | null {
         [0, f.d],
       ];
       const shape = new Shape(pts.map(([x, y]) => new Vector2(x, y)));
-      for (const [x, y, dia] of f.holes ?? []) {
+      for (const [x, y, dia] of [...(f.holes ?? []), ...(f.plated ?? [])]) {
         const p = new Path();
         p.absarc(x, y, dia / 2, 0, Math.PI * 2, true);
         shape.holes.push(p);
@@ -413,47 +508,32 @@ function feature(f: Feature, c: Ctx): Object3D | null {
         ? new MeshStandardMaterial({ map: pcbTexture(f, art, mats), roughness: real ? 0.42 : 1, metalness: real ? 0.08 : 0, polygonOffset: !real, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
         : mats.finish(f.finish);
       const edge = real ? mats.plain(mix(base.color, "#3b3320", 0.45), 0.8) : mats.finish(f.finish);
-      return place(new Mesh(geo, [face, edge]), f.x, f.y, 0);
+      const [lids, walls] = geo.groups;
+      geo.clearGroups();
+      geo.addGroup(lids.start, lids.count / 2, 0);
+      geo.addGroup(lids.start + lids.count / 2, lids.count / 2, 1);
+      geo.addGroup(walls.start, walls.count, 2);
+      return place(new Mesh(geo, [mats.finish(f.finish), face, edge]), f.x, f.y, 0);
     }
     case "box": {
       const g = new Group();
       g.add(box(f.w, f.d, f.h, mats.finish(f.finish), f.x, f.y, f.z, real ? 0.35 : 0));
-      // A metal socket on the board's edge is open towards it: a dark mouth with its tongue.
-      const edge = real && f.finish === "metal" && c.pcb && f.h >= 2 ? facing(f, c.pcb) : null;
-      if (edge) {
-        const along = edge === "left" || edge === "right" ? f.d : f.w;
-        const [mw, mh] = [along * 0.78, f.h * 0.62];
-        const mouth = mats.plain("#0c0d10", 0.9);
-        const tongue = mats.plain("#e9e9e4", 0.5);
-        const z = f.z + f.h * 0.19;
-        if (edge === "left") g.add(box(0.4, mw, mh, mouth, f.x - 0.03, f.y + (f.d - mw) / 2, z), box(0.5, mw * 0.72, mh * 0.2, tongue, f.x - 0.04, f.y + (f.d - mw * 0.72) / 2, z + mh * 0.4));
-        else if (edge === "right") g.add(box(0.4, mw, mh, mouth, f.x + f.w - 0.37, f.y + (f.d - mw) / 2, z), box(0.5, mw * 0.72, mh * 0.2, tongue, f.x + f.w - 0.46, f.y + (f.d - mw * 0.72) / 2, z + mh * 0.4));
-        else if (edge === "bottom") g.add(box(mw, 0.4, mh, mouth, f.x + (f.w - mw) / 2, f.y - 0.03, z), box(mw * 0.72, 0.5, mh * 0.2, tongue, f.x + (f.w - mw * 0.72) / 2, f.y - 0.04, z + mh * 0.4));
-        else g.add(box(mw, 0.4, mh, mouth, f.x + (f.w - mw) / 2, f.y + f.d - 0.37, z), box(mw * 0.72, 0.5, mh * 0.2, tongue, f.x + (f.w - mw * 0.72) / 2, f.y + f.d - 0.46, z + mh * 0.4));
-      }
-      if (f.label && real && !edge) g.add(label(f.label, f.x, f.y, f.z + f.h, f.w, f.d, f.finish === "white" || f.finish === "yellow" || f.finish === "beige" || f.finish === "metal" ? "#30343a" : "#e6e6e6"));
+      if (real && f.socket && c.pcb) g.add(socketFront(f, c.pcb, mats));
+      if (real && f.terminals) g.add(terminalHeads(f, f.terminals, mats));
+      if (f.servoHorn) g.userData.servoHorn = true;
+      if (f.label && real && !f.socket && !f.terminals) g.add(label(f.label, f.x, f.y, f.z + f.h, f.w, f.d, f.finish === "white" || f.finish === "yellow" || f.finish === "beige" || f.finish === "metal" ? "#30343a" : "#e6e6e6"));
       return g;
     }
     case "cylinder": {
       const r = f.diameter / 2;
       const side = mats.finish(f.finish);
       let material: Material | Material[] = side;
-      // A can standing on a board: a capacitor's scored top, or a transducer's grille.
-      if (real && f.axis === "z" && f.diameter >= 4 && c.pcb && Math.abs(f.z - c.pcb.t) < 0.5 && f.finish !== "white") {
-        const grille = f.diameter >= 12;
-        const top = new MeshStandardMaterial({ map: capTexture(grille ? "mesh" : "vent", grille ? "#b9bec4" : "#c4c8cd"), metalness: 0.6, roughness: 0.4 });
-        // three's cylinder: sides, then the +y cap, then the −y one; turned to stand on z, +y is the top.
+      if (real && f.cap) {
+        const glass = f.cap === "glass";
+        const top = new MeshStandardMaterial({ map: capTexture(f.cap), metalness: glass ? 0.18 : 0.55, roughness: glass ? 0.12 : 0.4 });
         material = [side, top, side];
       }
-      // An AA cell (IEC LR6: about 14.5 × 50.5 mm) lying in its holder: its wrap, bare ends and the + cap's nub (a look).
-      const cell = real && f.axis !== "z" && f.diameter >= 13.5 && f.diameter <= 15 && f.h >= 48 && f.h <= 52;
-      if (cell) material = [new MeshStandardMaterial({ map: cellTexture(), roughness: 0.35, metalness: 0.3 }), mats.finish("metal"), mats.finish("metal")];
       const mesh = new Mesh(new CylinderGeometry(r, r, f.h, 40), material);
-      if (cell) {
-        const nub = new Mesh(new CylinderGeometry(2.7, 2.7, 1.2, 20), mats.finish("metal"));
-        nub.position.y = f.h / 2 + 0.6;
-        mesh.add(nub);
-      }
       // three's cylinder stands on y: turn it to stand on z, or lie along x or y.
       if (f.axis === "z") {
         mesh.rotation.x = Math.PI / 2;
@@ -464,6 +544,17 @@ function feature(f: Feature, c: Ctx): Object3D | null {
       } else place(mesh, f.x, f.y + f.h / 2, f.z + r);
       mesh.userData.cylinder = { axis: f.axis, diameter: f.diameter };
       return mesh;
+    }
+    case "dome": {
+      const geometry = new SphereGeometry(1, f.faceted ? 16 : 32, f.faceted ? 6 : 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      geometry.rotateX(Math.PI / 2).scale(f.diameter / 2, f.diameter / 2, f.h);
+      const material = mats.finish(f.finish);
+      if (f.faceted && real) {
+        const facets = material.clone();
+        facets.flatShading = true;
+        return place(new Mesh(geometry, facets), f.x, f.y, f.z);
+      }
+      return place(new Mesh(geometry, material), f.x, f.y, f.z);
     }
     case "chip": {
       const g = new Group();
@@ -500,7 +591,7 @@ function feature(f: Feature, c: Ctx): Object3D | null {
       for (let r = 0; r < f.rows; r++) for (let i = 0; i < f.pins; i++) at.push(f.along === "x" ? [f.x + i * step, f.y + r * step] : [f.x + r * step, f.y + i * step]);
       // The plastic is one block per pin, a hair apart, as a real strip is scored to snap.
       const block = (h: number, z: number) => instanced(new BoxGeometry(step - 0.1, step - 0.1, h), housing, at.map(([x, y]) => [x, y, z + h / 2]));
-      const pins = (len: number, z: number, lie = false) => instanced(lie ? new BoxGeometry(0.64, len, 0.64) : new BoxGeometry(0.64, 0.64, len), pin, at.map(([x, y]) => (lie ? [x, y - len / 2 - step / 2, z] : [x, y, z + len / 2])));
+      const pins = (len: number, z: number) => instanced(new BoxGeometry(0.64, 0.64, len), pin, at.map(([x, y]) => [x, y, z + len / 2]));
       if (f.style === "female") {
         g.add(block(8.5, f.z));
         // Each socket's mouth, and the contact glinting inside it.
@@ -512,9 +603,18 @@ function feature(f: Feature, c: Ctx): Object3D | null {
         // Soldered from below: the plastic under the board, the pins below it, 8.5 mm in all past the PCB's
         // bottom (the Nano's drawing), and their short ends just above the board's top.
         g.add(block(2.5, -2.5), pins(8.5 + f.z + 1, -8.5));
+        if (real) {
+          const fillet = new CylinderGeometry(0.47, step * 0.34, 0.48, 12).rotateX(Math.PI / 2);
+          g.add(instanced(fillet, mats.finish("metal"), at.map(([x, y]) => [x, y, f.z + 0.24])));
+        }
       } else {
-        // Right angle: the pins point out past the board's edge along y.
-        g.add(block(2.5, f.z), pins(6, f.z + 1.25, true));
+        // Row along y exits at +x; a row along x exits at -y.
+        const alongY = f.along === "y";
+        const geo = new BoxGeometry(alongY ? 6 : 0.64, alongY ? 0.64 : 6, 0.64);
+        const offset = 3 + step / 2;
+        g.add(block(2.5, f.z), instanced(geo, pin, at.map(([x, y]) =>
+          [x + (alongY ? offset : 0), y - (alongY ? 0 : offset), f.z + 1.25])));
+
       }
       return g;
     }
@@ -547,6 +647,13 @@ function feature(f: Feature, c: Ctx): Object3D | null {
         lit.rotation.x = Math.PI / 2;
         g.add(lit, place(new Mesh(new SphereGeometry(s / 2, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), lens), f.x, f.y, f.z + s * 0.7));
         g.children[1].rotation.x = Math.PI / 2;
+      } else if (f.colour === "rgb" && s >= 4) {
+        // The 5050 package has a square ceramic surround and a round optical window.
+        const h = Math.min(0.7, s / 2);
+        g.add(box(s, s, h * 0.8, mats.finish("white"), f.x - s / 2, f.y - s / 2, f.z, real ? 0.16 : 0));
+        lit = new Mesh(new CylinderGeometry(s * 0.37, s * 0.37, h * 0.22, 24), lens);
+        lit.rotation.x = Math.PI / 2;
+        g.add(place(lit, f.x, f.y, f.z + h * 0.89));
       } else {
         // A chip LED: a pale body with end caps, the lens on top.
         const h = Math.min(0.7, s / 2);
@@ -587,6 +694,8 @@ export function buildShape(shape: PartShape, mats: ShapeMaterials, art: PcbArt |
     const o = feature(f, ctx);
     if (o) g.add(o);
   }
+  const passives = art && PASSIVES_BY_SOURCE[art.source];
+  if (pcb && passives) g.add(surfaceMountParts(passives, pcb, mats));
   if (!real) addEdges(g, mats.edges);
   return g;
 }

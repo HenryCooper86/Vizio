@@ -8,7 +8,7 @@ const overlap = (a: { x: number; y: number; size: number[] }, b: { x: number; y:
   a.x < b.x + b.size[0] && b.x < a.x + a.size[0] && a.y < b.y + b.size[1] && b.y < a.y + a.size[1];
 
 describe("benchLayout (R165)", () => {
-  it("draws a board with a body at its outline's size, and others as stand-ins", () => {
+  it("lays out the Uno including its USB overhang and identifies the LED", () => {
     const b = builder();
     const uno = b.add("arduino-uno-r3", { usb: true });
     const led = b.add("led-5mm");
@@ -33,6 +33,15 @@ describe("benchLayout (R165)", () => {
     const n = items.find((i) => i.part.id === nano)!;
     expect(n.lift).toBe(8.5);
     expect(n.size[2]).toBeCloseTo(18.6, 1); // the datasheet's 18.6 over all
+  });
+
+  it("raises underside components off the desk and includes them in the height", () => {
+    const b = builder();
+    const poe = b.add("rdk-x5-poe-module");
+    const pir = b.add("pir-hc-sr501");
+    const items = benchLayout(b.design);
+    expect(items.find((i) => i.part.id === poe)!.lift).toBeCloseTo(7.4);
+    expect(items.find((i) => i.part.id === pir)!.size[2]).toBeCloseTo(23);
   });
 
   it("never overlaps two parts, in any example", () => {

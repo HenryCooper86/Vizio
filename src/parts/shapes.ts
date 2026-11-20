@@ -27,12 +27,16 @@ export type Finish =
 
 export type Feature = Sourced &
   (
-    /** A printed circuit board: the part's base. `outline` when not a rectangle; holes are [x, y, diameter]. */
-    | { kind: "pcb"; x: number; y: number; w: number; d: number; t: number; finish: Finish; outline?: [number, number][]; holes?: [number, number, number][] }
+    /** A printed circuit board: the part's base. `outline` when not a rectangle; holes are [x, y, diameter], plated holes are [x, y, drill, pad diameter]. */
+    | { kind: "pcb"; x: number; y: number; w: number; d: number; t: number; finish: Finish; outline?: [number, number][]; holes?: [number, number, number][]; plated?: [number, number, number, number][] }
+    /** A shaped solid slice, e.g. a swept fan blade. Outline points in the part frame. */
+    | { kind: "plate"; outline: [number, number][]; z: number; h: number; finish: Finish }
     /** A solid block: a connector shell, a module's case, a relay, a crystal can, a motor's gearbox. */
-    | { kind: "box"; x: number; y: number; z: number; w: number; d: number; h: number; finish: Finish; label?: string }
+    | { kind: "box"; x: number; y: number; z: number; w: number; d: number; h: number; finish: Finish; label?: string; terminals?: number; servoHorn?: boolean; socket?: "single" | "stacked" | "ethernet" | "barrel" }
     /** A cylinder standing on z, or lying along x or y: a capacitor, an ultrasonic transducer, a motor can, a shaft. */
-    | { kind: "cylinder"; x: number; y: number; z: number; diameter: number; h: number; axis: "x" | "y" | "z"; finish: Finish }
+    | { kind: "cylinder"; x: number; y: number; z: number; diameter: number; h: number; axis: "x" | "y" | "z"; finish: Finish; cap?: "vent" | "grille" | "glass" }
+    /** Optical diffuser or rounded control, centred at its base. */
+    | { kind: "dome"; x: number; y: number; z: number; diameter: number; h: number; finish: Finish; faceted?: boolean }
     /** An integrated circuit: its body and, by package, its legs. `rot` turns it on the board (degrees). */
     | { kind: "chip"; x: number; y: number; z: number; w: number; d: number; h: number; package: "qfp" | "qfn" | "soic" | "sot" | "dip" | "module"; pins: number; rot?: number; label?: string }
     /** A row (or rows) of 2.54 mm pin headers, from its first pin's centre, along x or y. */
@@ -47,8 +51,20 @@ export type Feature = Sourced &
     | { kind: "text"; x: number; y: number; z: number; w: number; text: string; finish: Finish }
   );
 
+/** Thin, orthogonal copper segments traced by eye from a module drawing, in millimetres. */
+export function printedTrace(source: string, z: number, width: number, points: [number, number][]): Feature[] {
+  return points.slice(1).map(([x, y], i) => {
+    const [px, py] = points[i];
+    return {
+      kind: "box", finish: "gold", source, estimate: true,
+      x: Math.min(px, x) - width / 2, y: Math.min(py, y) - width / 2, z,
+      w: Math.abs(px - x) + width, d: Math.abs(py - y) + width, h: 0.035,
+    };
+  });
+}
+
 export type PartShape = {
-  /** The part's overall size (x, y, z), mm: what the bench lays out and the CAD view dimensions. */
+  /** Nominal footprint and height above the part's reference plane, mm: what the bench lays out and the CAD view dimensions. */
   size: Sourced & { w: number; d: number; h: number };
   features: Feature[];
   /** Documents read for this shape beyond the part's own `sources`. */
@@ -66,7 +82,11 @@ export function shapeBounds(shape: PartShape): [number, number, number, number, 
     z1 = Math.max(z1, top);
   };
   for (const f of shape.features) {
+    if ("z" in f && f.kind !== "text") z0 = Math.min(z0, f.z);
     switch (f.kind) {
+      case "plate":
+        for (const [x, y] of f.outline) grow(x, y, x, y, f.z + f.h);
+        break;
       case "pcb":
         if (f.outline) for (const [x, y] of f.outline) grow(f.x + x, f.y + y, f.x + x, f.y + y, f.t);
         else grow(f.x, f.y, f.x + f.w, f.y + f.d, f.t);
@@ -86,18 +106,23 @@ export function shapeBounds(shape: PartShape): [number, number, number, number, 
         else grow(f.x - r, f.y, f.x + r, f.y + f.h, f.z + f.diameter);
         break;
       }
+      case "dome":
+        grow(f.x - f.diameter / 2, f.y - f.diameter / 2, f.x + f.diameter / 2, f.y + f.diameter / 2, f.z + f.h);
+        break;
       case "header": {
         const len = (f.pins - 1) * f.pitch;
         const across = (f.rows - 1) * f.pitch;
         const [dx, dy] = f.along === "x" ? [len, across] : [across, len];
         const top = f.style === "female" ? 8.5 : f.style === "male-up" ? 8.5 : f.style === "male-down" ? 1 : 2.5;
-        grow(f.x - f.pitch / 2, f.y - f.pitch / 2, f.x + dx + f.pitch / 2, f.y + dy + f.pitch / 2, f.z + top);
+        const forward = f.style === "male-right" && f.along === "y" ? 6 : 0;
+        const towardViewer = f.style === "male-right" && f.along === "x" ? 6 : 0;
+        grow(f.x - f.pitch / 2, f.y - f.pitch / 2 - towardViewer, f.x + dx + f.pitch / 2 + forward, f.y + dy + f.pitch / 2, f.z + top);
         // A header soldered from below reaches 8.5 mm past the PCB's bottom (the renderer draws it so).
         if (f.style === "male-down") z0 = Math.min(z0, -8.5);
         break;
       }
       case "led":
-        grow(f.x - f.size / 2, f.y - f.size / 2, f.x + f.size / 2, f.y + f.size / 2, f.z + f.size);
+        grow(f.x - f.size / 2, f.y - f.size / 2, f.x + f.size / 2, f.y + f.size / 2, f.z + (f.round ? f.size * 1.2 : Math.min(0.7, f.size / 2)));
         break;
       case "text":
         break;

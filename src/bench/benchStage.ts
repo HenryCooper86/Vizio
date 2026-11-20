@@ -19,6 +19,7 @@ import {
   GridHelper,
   Group,
   HemisphereLight,
+  InstancedMesh,
   NeutralToneMapping,
   LineBasicMaterial,
   LineSegments,
@@ -444,10 +445,15 @@ export class BenchStage {
     g.add(group);
     if (item.body) this.boardGroups.set(id, { group, below: item.lift });
     const cylinders: Mesh[] = [];
+    const hornPieces: Object3D[] = [];
+    const pixels: MeshStandardMaterial[] = [];
     group.traverse((o) => {
+      if (o.userData.servoHorn) hornPieces.push(o);
       if (!(o instanceof Mesh)) return;
       const led = o.userData.led as { pin: string; x: number; y: number } | undefined;
-      if (led) {
+      if (led && item.look === "led") this.live.partLeds.set(id, o.material as MeshStandardMaterial);
+      else if (led && item.look === "strip") pixels.push(o.material as MeshStandardMaterial);
+      else if (led) {
         // A board's LED is the body's at the same place, so the case's light pipe knows it.
         const known = item.body?.leds.find((l) => Math.hypot(l.x - led.x, l.y - led.y) < 1.5);
         this.live.leds.push({ mat: o.material as MeshStandardMaterial, pin: known?.pin ?? led.pin, partId: id, id: known?.id ?? `${led.x},${led.y}` });
@@ -467,6 +473,7 @@ export class BenchStage {
       }
       if (o.userData.cylinder) cylinders.push(o);
     });
+    if (pixels.length) this.live.pixels.set(id, pixels);
     const top = (m: Mesh) => m.position.z + (m.userData.cylinder.axis === "z" ? (m.geometry as CylinderGeometry).parameters.height / 2 : 0);
     const upright = cylinders.filter((c) => c.userData.cylinder.axis === "z");
     if (item.look === "servo" && upright.length) {
@@ -474,9 +481,13 @@ export class BenchStage {
       const shaft = upright.reduce((a, b) => (top(b) > top(a) ? b : a));
       const horn = new Group();
       horn.position.set(shaft.position.x, shaft.position.y, top(shaft));
-      this.box(horn, Math.max(12, item.size[0] * 0.55), 4, 1.5, -4, -2, 0, this.look === "cad" ? this.mats.finish("white") : this.mat("#f4f4f4"));
-      if (this.look === "cad") addEdges(horn, this.mats.edges);
       group.add(horn);
+      if (hornPieces.length) {
+        for (const piece of hornPieces) horn.attach(piece);
+      } else {
+        this.box(horn, Math.max(12, item.size[0] * 0.55), 4, 1.5, -4, -2, 0, this.look === "cad" ? this.mats.finish("white") : this.mat("#f4f4f4"));
+        if (this.look === "cad") addEdges(horn, this.mats.edges);
+      }
       this.live.horns.set(id, horn);
     } else if (item.look === "motor") {
       // The shaft is the thinnest lying cylinder: a flat on it shows it turn.
@@ -488,8 +499,9 @@ export class BenchStage {
         // At the shaft's far end, where it shows out of the gearbox.
         turn.position.copy(shaft.position);
         const half = (shaft.geometry as CylinderGeometry).parameters.height / 2 + 0.6;
-        if (axis === "x") turn.position.x += half;
-        else turn.position.y += half;
+        const outerEdge = axis === "x" ? item.x - group.position.x : item.y - group.position.y;
+        const footprint = axis === "x" ? item.size[0] : item.size[1];
+        turn.position[axis] += (shaft.position[axis] < outerEdge + footprint / 2 ? -1 : 1) * half;
         const r = shaft.userData.cylinder.diameter / 2;
         const flagMat = this.look === "cad" ? this.mats.finish("white") : this.mat("#d33");
         const flag = axis === "x" ? this.box(turn, 1, r * 3, 1.2, -0.5, -r * 1.5, -0.6, flagMat) : this.box(turn, r * 3, 1, 1.2, -r * 1.5, -0.5, -0.6, flagMat);
@@ -1002,6 +1014,7 @@ export class BenchStage {
         (o.material as Material).dispose();
       }
       if (o instanceof Mesh) {
+        if (o instanceof InstancedMesh) o.dispose();
         o.geometry.dispose();
         for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
           (m as MeshStandardMaterial).map?.dispose();
