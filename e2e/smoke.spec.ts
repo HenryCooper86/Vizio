@@ -283,9 +283,12 @@ test("Examples has its own button: the gallery opens a copy of the Servo radar, 
   const dialog = page.getByRole("dialog", { name: "Examples" });
   await expect(dialog.getByRole("heading", { name: "Examples" })).toBeVisible();
   const rows = dialog.locator(".example-gallery > li");
-  expect(await rows.count()).toBeGreaterThanOrEqual(11);
+  const allExamples = await rows.count();
+  expect(allExamples).toBeGreaterThanOrEqual(11);
   // Each tile shows the parts it uses.
   await expect(rows.first().locator(".example-parts > li").first()).toBeVisible();
+  await dialog.getByRole("searchbox").fill("ESP32 SSD1306");
+  await expect(rows).toHaveCount(1);
   await dialog.getByRole("button", { name: "Open the Servo radar example" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue("Servo radar");
@@ -293,6 +296,9 @@ test("Examples has its own button: the gallery opens a copy of the Servo radar, 
   expect(parts).toBeGreaterThanOrEqual(4);
   await expect(page.locator('[data-part][data-ready="true"]')).toHaveCount(parts);
   await expect(page.locator("[data-tour=warnings]")).toContainText("No problems");
+  await page.getByRole("button", { name: "Examples" }).click();
+  await expect(dialog.getByRole("searchbox")).toHaveValue("");
+  await expect(rows).toHaveCount(allExamples);
 });
 
 // The four tutorials chosen from Help's list. Each part is placed from the

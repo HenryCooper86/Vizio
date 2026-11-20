@@ -64,11 +64,28 @@ describe("the Examples gallery", () => {
     expect(again.onOpenDesign.mock.calls[0][0].id).not.toBe(opened.id);
   });
 
+  it("finds a localized project using words from its title, board, and parts", async () => {
+    mount("zh");
+    const search = screen.getByRole("searchbox", { name: "按项目、开发板或元件搜索" });
+    await userEvent.type(search, "  雷达  ｅｓｐ３２  ssd1306 ");
+    expect(screen.getByRole("status")).toHaveTextContent(`显示 1 个示例，共 ${EXAMPLES.length} 个`);
+    expect(screen.getByText("舵机雷达")).toBeVisible();
+    await userEvent.type(search, "unknown");
+    expect(screen.getByRole("status")).toHaveTextContent("没有匹配的示例");
+    expect(screen.queryByText("舵机雷达")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue("");
+    expect(screen.getByRole("status")).toHaveTextContent(`共 ${EXAMPLES.length} 个示例`);
+  });
+
   it("a refused open leaves no copy behind", async () => {
     const { store } = mount("en", vi.fn<OnOpen>(() => ({ ok: false, reason: "unsaved" })));
     await userEvent.click(screen.getByRole("button", { name: "Open the Obstacle-avoiding car example" }));
     expect(store.listDesigns()).toEqual([]);
     expect(screen.getByRole("alert")).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("searchbox"), "radar");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("speaks Chinese: titles, blurbs and the hint, with no stray English beyond part names", () => {

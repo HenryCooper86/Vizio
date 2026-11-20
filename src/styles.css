@@ -646,7 +646,13 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
 .example-hint { margin: 0 0 8px; font-size: 0.82rem; color: var(--muted); }
 /* The Examples gallery: two projects to a row, each a quiet tile of its board,
    what it does and the parts it uses. */
-.examples-dialog { width: min(880px, calc(100vw - 32px)); }
+.examples-dialog { width: min(880px, calc(100vw - 32px)); height: 80vh; }
+.example-search { position: relative; display: flex; align-items: center; }
+.example-search > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.example-search input[type="search"] { width: 100%; min-width: 0; height: 44px; padding-inline: 36px 44px; }
+.example-search input::-webkit-search-cancel-button { appearance: none; }
+.example-search .icon-btn { position: absolute; right: 0; width: 44px; height: 44px; justify-content: center; background: transparent; border-color: transparent; }
+.example-count { margin: 6px 0 12px; color: var(--muted); font-size: 0.82rem; }
 .example-gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 10px; }
 .example-gallery > li {
   display: flex; flex-direction: column; gap: 8px; padding: 12px;

@@ -134,7 +134,7 @@ export interface UiMessages {
     partsRefLine: string;
   };
   /** The Examples gallery: the accessible name of an example's row of part glyphs. */
-  examples: { uses: string };
+  examples: { uses: string; search: string; clear: string; noMatches: string; count(shown: number, total: number): string };
   tutorial: {
     region: string;
     close: string;
@@ -461,7 +461,13 @@ const en: UiMessages = {
     partsRef: "Parts reference",
     partsRefLine: "Every part's pins and figures, with links to its datasheets.",
   },
-  examples: { uses: "Parts it uses" },
+  examples: {
+    uses: "Parts it uses",
+    search: "Search by project, board, or part",
+    clear: "Clear search",
+    noMatches: "No matching examples. Try another board, part, or project name.",
+    count: (shown, total) => shown === total ? `${total} examples` : `${shown} of ${total} examples`,
+  },
   tutorial: {
     region: "Tutorial",
     close: "Close",
@@ -777,7 +783,13 @@ const zh: UiMessages = {
     partsRef: "零件参考",
     partsRefLine: "每个零件的引脚和参数，附数据手册链接。",
   },
-  examples: { uses: "用到的零件" },
+  examples: {
+    uses: "用到的零件",
+    search: "按项目、开发板或元件搜索",
+    clear: "清除搜索",
+    noMatches: "没有匹配的示例。试试其他开发板、元件或项目名称。",
+    count: (shown, total) => shown === total ? `共 ${total} 个示例` : `显示 ${shown} 个示例，共 ${total} 个`,
+  },
   tutorial: {
     region: "教程",
     close: "关闭",

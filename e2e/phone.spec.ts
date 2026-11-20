@@ -95,6 +95,15 @@ test("phone: the example fits with no sideways scroll", async ({ page }) => {
   await page.getByRole("button", { name: "More" }).click();
   await expect(page.getByRole("menuitem", { name: "Share" })).toBeVisible();
   await noSideScroll(page);
+
+  await page.getByRole("menuitem", { name: "Examples" }).tap();
+  const gallery = page.getByRole("dialog", { name: "Examples" });
+  const search = gallery.getByRole("searchbox");
+  await search.fill("weather");
+  await expect(gallery.getByRole("button", { name: "Open the Weather station example" })).toBeVisible();
+  await gallery.getByRole("button", { name: "Clear search" }).tap();
+  await expect(search).toBeFocused();
+  expect(await gallery.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });
 
 test("phone: tap one pin then another makes a wire", async ({ page }) => {

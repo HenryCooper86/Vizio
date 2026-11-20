@@ -3,6 +3,7 @@
 // it, so the example itself is never changed. It has its own top-bar button
 // (and its own row in More on a phone), apart from the maker's own designs.
 
+import { Search, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import type { ErrorCode, ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
@@ -35,25 +36,38 @@ export function ExamplesDialog(p: Props) {
   const t = ui.designs;
   const store = useMemo(() => p.store ?? storeFor(), [p.store]);
   const ref = useRef<HTMLDialogElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
   const [error, setError] = useState<{ text: string; code?: ErrorCode; params?: ErrorParams } | null>(null);
   // An open the editor refused, waiting for the maker to drop the edits or not.
   const [refused, setRefused] = useState<{ d: Design; reason: "unsaved" | "conflict" } | null>(null);
 
   const close = useModalDialog(ref, p.open, p.onClose, () => {
+    setQuery("");
     setError(null);
     setRefused(null);
   });
 
-  // What each example is made of, besides its board: one glyph per part type, in the design's order.
-  const others = useMemo(() => {
-    const out = new Map<string, string[]>();
-    if (!p.open) return out;
-    for (const ex of EXAMPLES) {
-      const types = [...new Set(ex.build(lang).parts.map((x) => x.type))].filter((x) => x !== ex.board);
-      out.set(ex.id, types);
-    }
-    return out;
+  // Build the part lists once per opening or language change, independent of typing.
+  const gallery = useMemo(() => {
+    if (!p.open) return [];
+    return EXAMPLES.map((ex) => {
+      const text = exampleText(lang, ex.id);
+      const board = getPart(ex.board)?.name ?? ex.board;
+      const types = [...new Set(ex.build(lang).parts.map((part) => part.type))];
+      const parts = types.filter((type) => type !== ex.board).map((type) => ({ type, name: getPart(type)?.name ?? type }));
+      const searchable = [text.title, text.blurb, board, ...parts.map((part) => part.name)].join(" ").normalize("NFKC").toLowerCase();
+      return { ex, text, board, parts, searchable };
+    });
   }, [p.open, lang]);
+  const words = query.normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = gallery.filter(({ searchable }) => words.every((word) => searchable.includes(word)));
+
+  const changeSearch = (value: string) => {
+    setQuery(value);
+    setError(null);
+    setRefused(null);
+  };
 
   const openExample = (ex: ExampleDef) => {
     const d = ex.build(lang);
@@ -91,6 +105,34 @@ export function ExamplesDialog(p: Props) {
     <dialog ref={ref} className="designs-dialog examples-dialog" aria-labelledby="examples-title" onClose={p.onClose}>
       <DialogHead id="examples-title" title={t.examples} closeLabel={t.close} onClose={close} />
       <p className="example-hint">{t.examplesHint}</p>
+      <div className="example-search">
+        <Search aria-hidden size={16} />
+        <input
+          type="search"
+          ref={search}
+          aria-label={ui.examples.search}
+          placeholder={ui.examples.search}
+          value={query}
+          onChange={(e) => changeSearch(e.target.value)}
+        />
+        {query && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={ui.examples.clear}
+            title={ui.examples.clear}
+            onClick={() => {
+              changeSearch("");
+              search.current?.focus();
+            }}
+          >
+            <X aria-hidden size={16} />
+          </button>
+        )}
+      </div>
+      <p className="example-count" role="status">
+        {matches.length ? ui.examples.count(matches.length, EXAMPLES.length) : ui.examples.noMatches}
+      </p>
       {error && (
         <p role="alert" className="dialog-error">
           {errorText(lang, error.code, error.params, error.text)}
@@ -105,36 +147,32 @@ export function ExamplesDialog(p: Props) {
         </div>
       )}
       <ul className="example-gallery">
-        {EXAMPLES.map((ex) => {
-          const text = exampleText(lang, ex.id);
-          const parts = others.get(ex.id) ?? [];
-          return (
-            <li key={ex.id} data-example={ex.id}>
-              <div className="example-head">
-                <PartThumbnail type={ex.board} />
-                <div className="example-text">
-                  <span className="example-title">{text.title}</span>
-                  <small className="example-board">{getPart(ex.board)?.name ?? ex.board}</small>
-                </div>
+        {matches.map(({ ex, text, board, parts }) => (
+          <li key={ex.id} data-example={ex.id}>
+            <div className="example-head">
+              <PartThumbnail type={ex.board} />
+              <div className="example-text">
+                <span className="example-title">{text.title}</span>
+                <small className="example-board">{board}</small>
               </div>
-              <p className="example-blurb">{text.blurb}</p>
-              <div className="example-foot">
-                {/* The parts it uses, by their glyphs; each one's name is its tooltip and its accessible name. */}
-                <ul className="example-parts" aria-label={ui.examples.uses}>
-                  {parts.map((type) => (
-                    <li key={type} title={getPart(type)?.name ?? type}>
-                      <PartThumbnail type={type} />
-                      <span className="sr-only">{getPart(type)?.name ?? type}</span>
-                    </li>
-                  ))}
-                </ul>
-                <button type="button" className="icon-btn" data-action="open-example" aria-label={t.openExample(text.title)} onClick={() => openExample(ex)}>
-                  {t.openBtn}
-                </button>
-              </div>
-            </li>
-          );
-        })}
+            </div>
+            <p className="example-blurb">{text.blurb}</p>
+            <div className="example-foot">
+              {/* The parts it uses, by their glyphs; each one's name is its tooltip and its accessible name. */}
+              <ul className="example-parts" aria-label={ui.examples.uses}>
+                {parts.map(({ type, name }) => (
+                  <li key={type} title={name}>
+                    <PartThumbnail type={type} />
+                    <span className="sr-only">{name}</span>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="icon-btn" data-action="open-example" aria-label={t.openExample(text.title)} onClick={() => openExample(ex)}>
+                {t.openBtn}
+              </button>
+            </div>
+          </li>
+        ))}
       </ul>
     </dialog>
   );
