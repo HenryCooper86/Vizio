@@ -1,3 +1,4 @@
+import type { PcbPassive } from "../shapes";
 import { PCB_ART } from "./pcbArt";
 
 // Top-side component placements from the same maker Eagle files and in the
@@ -76,16 +77,6 @@ const PLACEMENTS: Record<string, Placement[]> = {
 };
 
 // Nano V3.3 puts its chip capacitors and resistors on the bottom side.
-export type PcbPassive = {
-  x: number;
-  y: number;
-  angle: number;
-  w: number;
-  d: number;
-  h: number;
-  kind: "resistor" | "capacitor" | "array";
-};
-
 export const PASSIVES_BY_SOURCE: Record<string, readonly PcbPassive[]> = Object.fromEntries(
   Object.entries(PLACEMENTS).map(([id, placements]) => [
     PCB_ART[id].source,

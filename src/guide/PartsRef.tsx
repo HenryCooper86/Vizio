@@ -10,6 +10,7 @@ import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText, pinLabelText, portTypeLabel } from "../i18n/partText";
 import { UI } from "../i18n/ui";
 import { CATALOG, getPart, searchParts } from "../parts/catalog";
+import { rdkBoardPage } from "../parts/rdkBoardPages";
 import { isShopUrl, SEARCH_SHOP, SEARCH_SHOP_TAOBAO } from "../parts/shops";
 import { defaultSettings, resolvePins, type Figure, type PartDef, type SettingDef } from "../parts/types";
 import { CATEGORY_ORDER } from "../ui/Library";
@@ -148,6 +149,7 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
   const ui = UI[lang];
   const text = partText(lang, def.id);
   const pins = resolvePins(def, defaultSettings(def));
+  const boardPage = rdkBoardPage(def.id);
   const titleId = `${def.id}-title`;
   const price = t.price(def.priceUsd, def.priceCny && { value: def.priceCny.value, estimate: Boolean(def.priceCny.estimate) });
   const buy = def.buy && isShopUrl(def.buy.url) ? def.buy : undefined;
@@ -183,7 +185,7 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
 
   return (
     <section id={def.id} className="parts-entry" aria-labelledby={titleId} data-part={def.id}>
-      <div className="parts-head">
+      <div className={boardPage ? "parts-head parts-board-head" : "parts-head"}>
         <PartThumbnail type={def.id} />
         <div className="parts-head-text">
           <h3 id={titleId}>{def.name}</h3>
@@ -205,6 +207,7 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
               </>
             )}
           </p>
+          {boardPage && <a className="parts-source" href={boardPage} target="_blank" rel="noopener noreferrer">{t.boardPhotos}</a>}
         </div>
       </div>
       <p className="parts-desc">{text.description}</p>

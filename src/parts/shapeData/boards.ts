@@ -1,4 +1,6 @@
+import { boardPages } from "../rdkBoardPages";
 import { printedTrace, type PartShape } from "../shapes";
+import { X5_DXF, X5_LEGENDS, X5_PASSIVES } from "./rdkPassives";
 import { UNO_CAD, DEVKITC_DXF, S3_DXF } from "../bodyData";
 
 // Board shapes for the 3D bench (R169), read 2026-11-19. Conventions used below:
@@ -21,7 +23,7 @@ const PI5_DRAWING =
 const PI5_STEP =
   "https://pip-assets.raspberrypi.com/categories/892-raspberry-pi-5/documents/RP-010083-CA-1-rpi-5%203D%20STEP%20-%20No%20Graphics%20small%20file.zip";
 const RDK_STEP = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_pcb.stp";
-const RDK_DXF = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_top_dxf.dxf";
+const X5_PHOTO = boardPages["rdk-x5"];
 
 // WROOM's printed antenna in the exposed end of the module. Its centreline is
 // approximated from the module dimensions figure; the outline sets its scale.
@@ -293,21 +295,23 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
 
   // D-Robotics RDK X5. Frame: the DXF's and STEP's own (origin at the board's lower-left, x along the 85 mm side, USB-A stacks and Ethernet on the RIGHT edge, the 40-pin header on the top edge, USB-C/micro-USB on the bottom edge, HDMI and the audio jack on the LEFT edge). No bodyData.ts entry exists for this board.
   // Read 2026-11-19: RDK_X5_LPDDR4_4266MHz_V1P0_top_dxf.dxf (BOARD_GEOMETRY_OUTLINE: 85 x 56, R3 corners; PIN_TOP circles) and RDK_X5_LPDDR4_4266MHz_V1P0_pcb.stp (CATIA, named parts; board top at z = 0, 1.5 thick; hole circles r 1.25 and pin-hole centres) parsed for each part's placement and bounding box. Board size 85 x 56 x 20 mm is in the manual (RDX X5.pdf).
-  // Heights are above the board top; the model is z = 0 at the top surface. Bottom-side parts (z < 0: microSD socket, FPC_H sockets, audio codec, HDMI bridge, regulators) are not drawn. Left out: 0201-0805 passives and small regulators.
+  // Heights are above the board top; the model is z = 0 at the top surface. Bottom-side parts (z < 0: microSD socket, FPC_H sockets, audio codec, HDMI bridge, regulators) are not drawn. Surface-mount passives are placed separately from the top DXF.
   "rdk-x5": {
     // Over all: the 85 × 56 board and its sockets past three edges (2.27 left, 3.22 right, 1.22 bottom: the STEP's solids; R169).
+    legends: { source: X5_DXF, texts: X5_LEGENDS },
+    surfaceMount: { source: X5_DXF, estimate: true, parts: X5_PASSIVES },
     size: { w: 90.49, d: 57.22, h: 17.68, source: RDK_STEP },
     features: [
       // PCB: DXF BOARD_GEOMETRY_OUTLINE 85 x 56 with R3 corners (bulge -0.414 arcs); STEP BOARD_OUTLINE z -1.5..0.01; mounting holes: STEP circles r 1.25 (ø2.5) at (3.51, 3.5), (3.51, 52.49), (61.51, 3.5), (61.51, 52.49) (the DXF pads are ø4.7).
-      { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.5, finish: "pcb-black", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.51, 3.5, 2.5], [3.51, 52.49, 2.5], [61.51, 3.5, 2.5], [61.51, 52.49, 2.5]], source: RDK_STEP },
+      { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.5, finish: "pcb-black", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], plated: [[3.51, 3.5, 2.5, 4.7], [3.51, 52.49, 2.5, 4.7], [61.51, 3.5, 2.5, 4.7], [61.51, 52.49, 2.5, 4.7]], source: RDK_STEP },
       // 40-pin header (STEP part with the Chinese name for "pin header"-20): x 7.1..57.9, y 49.94..55.02, pins to 10.6; pin holes at x 8.37 + 2.54 k, rows y 51.21 and 53.75. Pin 1 taken as the inner row, left end (the RPi 40-pin convention the board follows; row order is an assumption).
-      { kind: "header", x: 8.37, y: 51.21, z: 1.5, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: RDK_STEP, estimate: true },
+      { kind: "header", x: 8.37, y: 51.21, z: 1.5, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", housing: "red", source: RDK_STEP, estimate: true },
       // USB-A stack (484090003) lower: x 70.44..87.94, y 21.96..36.46, top at 16.18 (overhangs 2.94).
-      { kind: "box", x: 70.44, y: 21.96, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "stacked", finish: "metal", label: "USB", source: RDK_STEP },
+      { kind: "box", x: 70.44, y: 21.96, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "usb3-stack", finish: "metal", label: "USB", source: RDK_STEP },
       // USB-A stack (484090003) upper: x 70.44..87.94, y 39.92..54.42.
-      { kind: "box", x: 70.44, y: 39.92, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "stacked", finish: "metal", label: "USB", source: RDK_STEP },
+      { kind: "box", x: 70.44, y: 39.92, z: 1.5, w: 17.5, d: 14.5, h: 16.18, socket: "usb3-stack", finish: "metal", label: "USB", source: RDK_STEP },
       // RJ45: x 66.62..88.22, y 2.24..18.14, top at 13.5.
-      { kind: "box", x: 66.62, y: 2.24, z: 1.5, w: 21.6, d: 15.9, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: RDK_STEP },
+      { kind: "box", x: 66.62, y: 2.24, z: 1.5, w: 21.6, d: 15.9, h: 13.5, socket: "rj45-led", finish: "metal", label: "Ethernet", source: RDK_STEP },
       // HDMI (part "HDMI-"): x -2.27..9.88, y 34.0..49.0, top at 6.09 (left edge).
       { kind: "box", x: -2.27, y: 34, z: 1.5, w: 12.15, d: 15, h: 6.09, socket: "single", finish: "metal", label: "HDMI", source: RDK_STEP },
       // 3.5 mm audio jack (PJ-327A0-SMT): x -2.12..11.88, y 24.54..30.84, top at 4.75.
@@ -331,9 +335,15 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // (second FPC-22 socket)
       { kind: "box", x: 53.37, y: 0.06, z: 1.5, w: 3.5, d: 16.65, h: 4.5, finish: "white", label: "CSI/DSI", source: RDK_STEP },
       // SoC (BGA565-16X16_THERMAL2): x 33.27..49.27, y 18.54..34.54, top at 1.21. Drawn as a flat block (no BGA package kind).
-      { kind: "chip", x: 33.27, y: 18.54, z: 1.5, w: 16, d: 16, h: 1.21, package: "module", pins: 0, label: "Sunrise 5", source: RDK_STEP },
+      { kind: "box", x: 33.27, y: 18.54, z: 1.5, w: 16, d: 16, h: 1.21, finish: "black", source: RDK_STEP },
+      // Exposed die, cream socket insulators, black FPC latches and the power magnetics
+      // are visible in the product photo. Their small dimensions are scaled estimates.
+      { kind: "box", x: 37.6, y: 22.6, z: 2.71, w: 7.3, d: 7.6, h: 0.16, finish: "grey", source: X5_PHOTO, estimate: true },
+      ...[47.02, 53.37].map((x) => ({ kind: "box" as const, x, y: 0.25, z: 6, w: 1.9, d: 16.2, h: 0.28, finish: "black" as const, source: X5_PHOTO, estimate: true })),
+      ...[[24.8, 39.5], [24.8, 44.3], [29.1, 42.1], [29.1, 46.3]].map(([x, y]) => ({ kind: "box" as const, x, y, z: 1.5, w: 3.2, d: 3.2, h: 1.1, finish: "grey" as const, source: X5_PHOTO, estimate: true })),
+      { kind: "text", x: 41, y: 36.4, z: 1.5, w: 13, text: "RDK X5", finish: "white", source: X5_PHOTO, estimate: true },
       // LPDDR4 (BGA200_0P65X0P8_10P1X14P6): x 34.33..48.83, y 38.36..48.36, top at 1.1.
-      { kind: "chip", x: 34.33, y: 38.36, z: 1.5, w: 14.5, d: 10, h: 1.1, package: "module", pins: 0, label: "LPDDR4", source: RDK_STEP },
+      { kind: "box", x: 34.33, y: 38.36, z: 1.5, w: 14.5, d: 10, h: 1.1, finish: "black", label: "LPDDR4", source: RDK_STEP },
       // Wi-Fi/Bluetooth module (FCS960K): x 13.68..25.69, y 17.11..29.11, top at 2.2.
       { kind: "chip", x: 13.68, y: 17.11, z: 1.5, w: 12, d: 12, h: 2.2, package: "module", pins: 0, label: "Wi-Fi/BT", source: RDK_STEP },
       // USB 3 hub (GL3510, QFN64): x 58.61..66.61, y 36.13..44.13, top at 0.8.
@@ -345,12 +355,12 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // SOP-8 (flash, unlabelled): x 36.34..42.64, y 6.96..12.26, top at 1.78.
       { kind: "chip", x: 36.34, y: 6.96, z: 1.5, w: 6.3, d: 5.3, h: 1.78, package: "soic", pins: 8, source: RDK_STEP },
       // Antenna (YXU00A0AA): x 0.48..6.85, y 9.39..17.39, top at 1.5; IPEX socket x 8.03..12.03, y 16.36..19.71, top at 2.5.
-      { kind: "box", x: 0.48, y: 9.39, z: 1.5, w: 6.37, d: 8, h: 1.5, finish: "beige", label: "antenna", source: RDK_STEP },
+      { kind: "box", x: 0.48, y: 9.39, z: 1.5, w: 6.37, d: 8, h: 1.5, finish: "black", label: "ANT", source: RDK_STEP },
       // (IPEX socket)
       { kind: "box", x: 8.03, y: 16.36, z: 1.5, w: 4, d: 3.35, h: 2.5, finish: "metal", source: RDK_STEP },
       // Push button (name "light-touch switch" in Chinese): x 2.1..6.9, y 18.92..21.82, top at 2.0.
       { kind: "box", x: 2.1, y: 18.92, z: 1.5, w: 4.8, d: 2.9, h: 2, finish: "grey", source: RDK_STEP },
     ],
-    extraSources: [RDK_STEP, RDK_DXF],
+    extraSources: [RDK_STEP, X5_DXF, X5_PHOTO],
   },
 };

@@ -35,20 +35,22 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { PASSIVES_BY_SOURCE, type PcbPassive } from "../parts/shapeData/passives";
-import type { Feature, Finish, PartShape, PcbArt } from "../parts/shapes";
+import { PASSIVES_BY_SOURCE } from "../parts/shapeData/passives";
+import type { Feature, Finish, PartShape, PcbArt, PcbPassive } from "../parts/shapes";
 
 export type ShapeLook = "real" | "cad";
 type Pcb = Extract<Feature, { kind: "pcb" }>;
 
 /** Each finish's colour on the bench (a look, not a figure). */
 const FINISH: Record<Finish, { color: string; metalness?: number; roughness?: number; opacity?: number }> = {
+  "pcb-navy": { color: "#111e33", roughness: 0.5 },
   "pcb-teal": { color: "#0f6b7c", roughness: 0.5 },
   "pcb-blue": { color: "#17438a", roughness: 0.5 },
   "pcb-green": { color: "#1f6b2c", roughness: 0.5 },
   "pcb-black": { color: "#17181c", roughness: 0.5 },
   "pcb-red": { color: "#a3211b", roughness: 0.5 },
   "pcb-purple": { color: "#4c2378", roughness: 0.5 },
+  graphite: { color: "#353b44", roughness: 0.46 },
   black: { color: "#1c1d21", roughness: 0.5 },
   white: { color: "#f0f0ec", roughness: 0.45 },
   grey: { color: "#868b93", roughness: 0.55 },
@@ -277,7 +279,16 @@ function impliedArt(shape: PartShape, pcb: Pcb): Pick<PcbArt, "traces" | "pads" 
       }
     }
   }
-  return { traces: [], pads: [], rings, silk, texts: [] };
+  // The solder fillets extend slightly beyond either end of the passive body.
+  const pads: number[] = [];
+  for (const p of shape.surfaceMount?.parts ?? []) {
+    const a = p.angle * Math.PI / 180;
+    for (const side of [-1, 1]) {
+      const offset = side * p.w * 0.44;
+      pads.push(p.x + offset * Math.cos(a), p.y + offset * Math.sin(a), p.w * 0.43, p.d * 1.2, p.angle);
+    }
+  }
+  return { traces: [], pads, rings, silk, texts: shape.legends?.texts ?? [] };
 }
 
 /** The board's top as a picture: solder mask, traces under it, tinned pads, drilled holes, white silkscreen; or, in the CAD look, a drafting of the same. */
@@ -421,7 +432,7 @@ function capTexture(kind: "grille" | "vent" | "glass"): CanvasTexture {
 
 // ---- features
 
-type Ctx = { mats: ShapeMaterials; real: boolean; pcb: Pcb | null; art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> | null };
+type Ctx = { publishedSilk: boolean; mats: ShapeMaterials; real: boolean; pcb: Pcb | null; art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts"> | null };
 
 type Block = Extract<Feature, { kind: "box" }>;
 
@@ -445,16 +456,44 @@ function socketFront(f: Block, pcb: Pcb, mats: ShapeMaterials): Group {
     face.add(place(bore, 0, -0.015, f.h / 2), place(contact, 0, -0.04, f.h / 2));
     return face;
   }
-  const rows = f.socket === "stacked" ? 2 : 1;
+  const usb3 = f.socket === "usb3" || f.socket === "usb3-stack";
+  const stampedShell = usb3 || f.socket === "usb2-stack";
+  if (stampedShell) {
+    // Stamped spring fingers and the folded front lip of a USB-A shield.
+    const shellDepth = side.width === f.w ? f.d : f.w;
+    const slot = side.width * 0.12;
+    for (const x of [-side.width * 0.24, side.width * 0.24]) {
+      face.add(box(slot, shellDepth * 0.34, 0.06, dark, x - slot / 2, 1.4, f.h));
+      face.add(box(slot * 0.65, shellDepth * 0.25, 0.09, mats.finish("metal"), x - slot * 0.325, 1.5, f.h + 0.02));
+    }
+    face.add(box(side.width * 0.96, 0.55, 0.13, mats.finish("metal"), -side.width * 0.48, 0.14, f.h));
+  }
+  if (f.socket === "rj45-led") {
+    const depth = side.width === f.w ? f.d : f.w;
+    const steel = mats.plain("#9da4a8", 0.38, 0.7);
+    face.add(box(side.width * 0.98, 0.48, 0.12, steel, -side.width * 0.49, 0.35, f.h));
+    for (const sign of [-1, 1]) {
+      face.add(box(0.14, depth * 0.30, 0.28, steel, sign * side.width / 2 - 0.07, depth * 0.27, f.h * 0.58));
+    }
+    face.add(box(side.width * 0.26, 0.18, f.h * 0.1, dark, -side.width * 0.13, -0.11, f.h * 0.045));
+  }
+  const rows = f.socket === "stacked" || f.socket === "usb3-stack" || f.socket === "usb2-stack" ? 2 : 1;
   const width = side.width * 0.86;
   const step = f.h / rows;
   const h = step * 0.72;
   for (let i = 0; i < rows; i++) {
     const z = (i + 0.5) * step - h / 2;
     face.add(box(width, 0.14, h, dark, -width / 2, -0.07, z));
-    if (f.socket === "ethernet") {
+    if (f.socket === "ethernet" || f.socket === "rj45-led") {
       const contacts: [number, number, number][] = Array.from({ length: 8 }, (_, j) => [(j - 3.5) * width / 10, -0.1, z + h * 0.72]);
       face.add(instanced(new BoxGeometry(width * 0.032, 0.08, h * 0.3), mats.finish("gold"), contacts));
+      if (f.socket === "rj45-led") {
+        for (const [x, finish] of [[-0.38, "green"], [0.38, "yellow"]] as const) {
+          face.add(box(width * 0.15, 0.23, h * 0.13, mats.finish(finish), width * (x - 0.075), -0.15, f.h * 0.87));
+        }
+      }
+    } else if (stampedShell) {
+      face.add(box(width * 0.9, 0.17, h * 0.32, usb3 ? mats.plain("#2276c3") : mats.plain("#3b3d42"), -width * 0.45, -0.14, z + h * 0.18));
     } else {
       face.add(box(width * 0.78, 0.14, h * 0.18, mats.plain("#56626a"), -width * 0.39, -0.11, z + h * 0.46));
     }
@@ -484,6 +523,11 @@ function feature(f: Feature, c: Ctx): Object3D | null {
   switch (f.kind) {
     case "plate": {
       const profile = new Shape(f.outline.map(([x, y]) => new Vector2(x, y)));
+      for (const [x, y, diameter] of f.holes ?? []) {
+        const hole = new Path();
+        hole.absarc(x, y, diameter / 2, 0, 2 * Math.PI, true);
+        profile.holes.push(hole);
+      }
       const geometry = new ExtrudeGeometry(profile, { depth: f.h, bevelEnabled: false });
       return place(new Mesh(geometry, mats.finish(f.finish)), 0, 0, f.z);
     }
@@ -585,7 +629,7 @@ function feature(f: Feature, c: Ctx): Object3D | null {
     case "header": {
       const g = new Group();
       const step = f.pitch;
-      const housing = mats.plain("#1b1c20", 0.45);
+      const housing = f.housing ? mats.finish(f.housing) : mats.plain("#1b1c20", 0.45);
       const pin = mats.finish("gold");
       const at: [number, number][] = [];
       for (let r = 0; r < f.rows; r++) for (let i = 0; i < f.pins; i++) at.push(f.along === "x" ? [f.x + i * step, f.y + r * step] : [f.x + r * step, f.y + i * step]);
@@ -666,7 +710,7 @@ function feature(f: Feature, c: Ctx): Object3D | null {
       return g;
     }
     case "text": {
-      if (!real || c.art?.texts.length) return null; // the maker's own silkscreen says it
+      if (!real || c.publishedSilk) return null; // the maker's own silkscreen says it
       return label(f.text, f.x - f.w / 2, f.y - f.w / 12, f.z, f.w, f.w / 6, FINISH[f.finish].color);
     }
   }
@@ -689,12 +733,12 @@ export function buildShape(shape: PartShape, mats: ShapeMaterials, art: PcbArt |
   const g = new Group();
   const real = mats.look === "real";
   const pcb = shape.features.find((f): f is Pcb => f.kind === "pcb") ?? null;
-  const ctx: Ctx = { mats, real, pcb, art: pcb ? (art ?? impliedArt(shape, pcb)) : null };
+  const ctx: Ctx = { publishedSilk: Boolean(art?.texts.length), mats, real, pcb, art: pcb ? (art ?? impliedArt(shape, pcb)) : null };
   for (const f of shape.features) {
     const o = feature(f, ctx);
     if (o) g.add(o);
   }
-  const passives = art && PASSIVES_BY_SOURCE[art.source];
+  const passives = shape.surfaceMount?.parts ?? (art && PASSIVES_BY_SOURCE[art.source]);
   if (pcb && passives) g.add(surfaceMountParts(passives, pcb, mats));
   if (!real) addEdges(g, mats.edges);
   return g;

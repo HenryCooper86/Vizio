@@ -7,6 +7,7 @@ import {
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildShape, ShapeMaterials } from "../../bench/shapeMesh";
 import { SHAPES } from "../shapeData";
+import { rdkBoardPage } from "../rdkBoardPages";
 import { PCB_ART } from "../shapeData/pcbArt";
 
 export const partIds = Object.keys(SHAPES).sort();
@@ -33,7 +34,7 @@ const camera = new OrthographicCamera();
 camera.up.set(0, 0, 1);
 
 // Tight optical framing lets a thin board or long strip use the width of the tile.
-function packFrame(): string {
+function packFrame(scaleFactor: number): string {
   const frame = document.createElement("canvas");
   frame.width = frame.height = renderer.domElement.width;
   const ctx = frame.getContext("2d")!;
@@ -51,10 +52,10 @@ function packFrame(): string {
   }
   if (right <= left || bottom <= top) throw new Error("Empty part render");
   const tile = document.createElement("canvas");
-  tile.width = 420;
-  tile.height = 240;
+  tile.width = 420 * scaleFactor;
+  tile.height = 240 * scaleFactor;
   const w = right - left + 1, h = bottom - top + 1;
-  const scale = Math.min((tile.width - 14) / w, (tile.height - 14) / h);
+  const scale = Math.min((tile.width - 14 * scaleFactor) / w, (tile.height - 14 * scaleFactor) / h);
   const dest = tile.getContext("2d")!;
   dest.imageSmoothingQuality = "high";
   dest.drawImage(frame, left, top, w, h, (tile.width - w * scale) / 2, (tile.height - h * scale) / 2, w * scale, h * scale);
@@ -72,10 +73,15 @@ export function renderPart(id: string): string {
   const mid = bounds.getCenter(new Vector3());
   const radius = bounds.getSize(new Vector3()).length() * 0.55;
   // Show the connector bank on the right-hand edge of the large SBCs.
-  const rightBank = ["raspberry-pi-5", "rdk-x5", "rdk-x3", "rdk-s100"].includes(id);
+  const rdkBoard = Boolean(rdkBoardPage(id));
+  const rightBank = id === "raspberry-pi-5" || (rdkBoard && id !== "rdk-x3-module");
   const view = id === "realsense-d457"
     ? new Vector3(0.36, 1.4, 0.58)
     : new Vector3(rightBank ? 0.58 : -0.56, -1.2, 1.35);
+  if (rdkBoard) {
+    // Expose the USB mouths and keep the compute module and fan visible above them.
+    view.set(rightBank ? 0.83 : -0.44, -1.45, id === "rdk-s100" ? 1.9 : 1.72);
+  }
   view.normalize();
   camera.position.copy(mid).addScaledVector(view, radius * 3);
   camera.lookAt(mid);
@@ -95,7 +101,7 @@ export function renderPart(id: string): string {
   shadow.updateProjectionMatrix();
   key.shadow.normalBias = radius * 0.001;
   renderer.render(scene, camera);
-  const tile = packFrame();
+  const tile = packFrame(rdkBoard ? 2 : 1);
   group.removeFromParent();
   group.traverse((o) => {
     if (!(o instanceof Mesh)) return;

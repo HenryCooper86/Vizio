@@ -49,6 +49,7 @@ export interface PartsRefMessages extends PageChrome {
   /** A rough price line: dollars, and yuan where the catalog has them. */
   price(usd: number, cny: { value: number; estimate: boolean } | undefined): string;
   priceNote: string;
+  boardPhotos: string;
   pins: {
     heading: string;
     caption(part: string): string;
@@ -89,6 +90,7 @@ export interface PartsRefMessages extends PageChrome {
 }
 
 const en: PartsRefMessages = {
+  boardPhotos: "D-Robotics board photos",
   docTitle: "Parts reference",
   pageLabel: "Parts reference",
   guideLink: "User guide",
@@ -168,6 +170,7 @@ const en: PartsRefMessages = {
 };
 
 const zh: PartsRefMessages = {
+  boardPhotos: "地瓜机器人开发板实物图",
   docTitle: "元件资料库",
   pageLabel: "元件资料",
   guideLink: "使用指南",

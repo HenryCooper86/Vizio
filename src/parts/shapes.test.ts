@@ -50,8 +50,26 @@ describe("part shapes (R169)", () => {
       const allowed = new Set([...part!.sources, ...(shape.extraSources ?? [])]);
       for (const url of shape.extraSources ?? []) expect(url, id).toMatch(/^https?:\/\//);
       expect(allowed.has(shape.size.source), `${id} size`).toBe(true);
+      if (shape.legends) expect(allowed.has(shape.legends.source), id).toBe(true);
+      if (shape.surfaceMount) {
+        expect(allowed.has(shape.surfaceMount.source), id).toBe(true);
+        for (const component of shape.surfaceMount.parts) {
+          expect(component.x >= 0 && component.x <= shape.size.w, id).toBe(true);
+          expect(component.y >= 0 && component.y <= shape.size.d, id).toBe(true);
+        }
+      }
       for (const f of shape.features) expect(allowed.has(f.source), `${id} ${f.kind} ${f.source}`).toBe(true);
     }
+  });
+
+  it("matches the four RDK boards' distinct USB-A banks", () => {
+    const banks = (id: string) => SHAPES[id].features
+      .filter((f): f is Extract<Feature, { kind: "box" }> => f.kind === "box" && f.socket?.startsWith("usb") === true)
+      .map((f) => f.socket);
+    expect(banks("rdk-x3")).toEqual(["usb3", "usb2-stack"]);
+    expect(banks("rdk-x3-module")).toEqual(["usb3", "usb3"]);
+    expect(banks("rdk-s100")).toEqual(["usb3-stack", "usb3-stack"]);
+    expect(banks("rdk-x5")).toEqual(["usb3-stack", "usb3-stack"]);
   });
 
   it("have positive sizes, and features inside the size they claim (give or take a millimetre)", () => {

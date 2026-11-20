@@ -17,6 +17,13 @@
 .parts-entry { scroll-margin-top: 12px; padding: 22px 0 6px; border-top: 1px solid var(--line); }
 .parts-entry:first-of-type { border-top: 0; padding-top: 6px; }
 .parts-head { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; align-items: center; }
+.parts-board-head { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 22px; }
+.parts-board-head .part-thumbnail { width: 100%; height: auto; aspect-ratio: 7 / 4; }
+.parts-board-head .parts-source { display: inline-block; margin-top: 6px; font-size: 13px; }
+@media (max-width: 520px) {
+  .parts-board-head { grid-template-columns: 1fr; gap: 4px; }
+  .parts-board-head .part-thumbnail { max-width: 300px; }
+}
 .guide-section .parts-head h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .guide-section .parts-meta { margin: 0; color: var(--muted); font-size: 13px; }
 .guide-section .parts-desc { margin: 10px 0 0; max-width: 68ch; }

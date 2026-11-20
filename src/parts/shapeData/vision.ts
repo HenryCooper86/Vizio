@@ -1,5 +1,9 @@
+import { boardPages } from "../rdkBoardPages";
+import { X3_PASSIVES, X3_STEP } from "./rdkPassives";
 import type { Feature, Finish, PartShape } from "../shapes";
 
+const X3_PHOTO = boardPages["rdk-x3"];
+const S100_PHOTO = boardPages["rdk-s100"];
 const S100 = "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100/d_robotics_rdk_s100_board_en_v1_2.pdf";
 const S100_CAMERA = "https://archive.d-robotics.cc/downloads/hardware/rdk_s100/rdk_s100_camera_expansion_board/d_robotics_rdk_s100_camera_expansion_board_en_v1_1.pdf";
 const STEREO = "https://archive.d-robotics.cc/downloads/en/hardware/rdk_x5/RDK%20Stereo%20Camera%20Module.pdf";
@@ -20,7 +24,7 @@ type Outline = NonNullable<Extract<Feature, { kind: "pcb" }>["outline"]>;
 // Manufacturer top views establish the component layout. Unless explicitly dimensioned,
 // PCB thickness, housing/pad dimensions, and component positions and heights are estimates
 // scaled from the drawings and photos. The nominal envelope is in mm.
-function pcb(source: string, w: number, d: number, t: number, finish: Finish, holes?: Holes, outline?: Outline): Feature {
+function pcb(source: string, w: number, d: number, t: number, finish: Finish, holes?: Holes, outline?: Outline): Extract<Feature, { kind: "pcb" }> {
   return { kind: "pcb", x: 0, y: 0, w, d, t, finish, holes, outline, source, estimate: true };
 }
 
@@ -77,53 +81,91 @@ function lens(source: string, x: number, y: number, z: number, base: number, bar
   ];
 }
 
-// Seven swept blades inside the PoE HAT's open fan aperture. Blade contour
-// and thickness are illustrative, scaled from the top-down photo.
-function poeRotor(): Feature[] {
-  return Array.from({ length: 7 }, (_, index) => {
-    const angle = (index * 2 * Math.PI) / 7;
+// Swept profiles measured approximately from the two fan photographs. The hub
+// covers their roots, leaving daylight between the outer ends of the blades.
+function rotor(source: string, cx: number, cy: number, z: number, radius: number, count: number, finish: Finish): Feature[] {
+  return Array.from({ length: count }, (_, index) => {
+    const a = index * 2 * Math.PI / count;
     const outline: Outline = [[6.4, -1.3], [8.8, -2.1], [12.3, -3], [12.1, 0.7], [9.1, 2.4], [6.8, 2]].map(([x, y]) => [
-      39 + x * Math.cos(angle) - y * Math.sin(angle),
-      30 + x * Math.sin(angle) + y * Math.cos(angle),
+      cx + radius / 12.8 * (x * Math.cos(a) - y * Math.sin(a)),
+      cy + radius / 12.8 * (x * Math.sin(a) + y * Math.cos(a)),
     ]);
-    return { kind: "plate", source: POE, estimate: true, outline, z: 0, h: 1, finish: "grey" };
+    return { kind: "plate", source, estimate: true, outline, z, h: 1, finish };
   });
+}
+
+// X3 packages have a substrate, metal spreader and raised centre, visible on
+// the X3 and the fitted compute module. The smallest steps are photo estimates.
+function x3Processor(source: string, cx: number, cy: number, z: number): Feature[] {
+  return [
+    box(source, cx - 7.7, cy - 7.7, z, 15.4, 15.4, 0.55, "pcb-green"),
+    box(source, cx - 7.4, cy - 7.4, z + 0.55, 14.8, 14.8, 0.35, "copper"),
+    box(source, cx - 7.2, cy - 7.2, z + 0.9, 14.4, 14.4, 0.75, "metal"),
+    box(source, cx - 4.5, cy - 4.5, z + 1.65, 9, 9, 0.35, "grey", "D-Robotics"),
+    can(source, cx - 5.5, cy + 5.5, z + 1.65, 0.95, 0.05, "black"),
+  ];
 }
 
 export const VISION_SHAPES: Record<string, PartShape> = {
   // S100 datasheet pp. 3–4: the 120 × 120 mainboard, with the cooler seen on
   // the cover. The 52.4 mm figure includes the kit's external acrylic.
   "rdk-s100": {
+    extraSources: [S100_PHOTO],
+    legends: { source: S100, estimate: true, texts: [
+      [5.8, 8, 1.35, 90, "J1"], [20, 15.3, 1.2, 90, "J16"], [32, 23, 1.2, 0, "J21"],
+      [43, 19.6, 1.3, 0, "J19"], [63, 19.6, 1.3, 0, "J20"], [78, 23, 1.2, 0, "U43"],
+      [98, 23, 1.2, 0, "U45"], [100, 36, 1.2, 0, "J17"], [110, 89, 1.3, 90, "J23"],
+      [6.7, 95, 1.1, 90, "J8"], [8, 112, 1.3, 0, "J24"], [66, 112, 1.3, 0, "J22"],
+    ] },
     size: { w: 120, d: 120, h: 35, source: S100, estimate: true },
     features: [
-      pcb(S100, 120, 120, 1.8, "pcb-black", [[3.8, 3.8, 3.4], [116.2, 3.8, 3.4], [3.8, 116.2, 3.4], [116.2, 116.2, 3.4], [61.8, 116.2, 3.4], [89.7, 116.2, 3.4], [89.7, 38.5, 3.4], [21.7, 33, 3.4], [21.7, 107.5, 3.3], [3.8, 71, 3.4]]),
+      pcb(S100, 120, 120, 1.8, "pcb-navy", [[3.8, 3.8, 3.4], [116.2, 3.8, 3.4], [3.8, 116.2, 3.4], [116.2, 116.2, 3.4], [61.8, 116.2, 3.4], [89.7, 116.2, 3.4], [89.7, 38.5, 3.4], [21.7, 33, 3.4], [21.7, 107.5, 3.3], [3.8, 71, 3.4]]),
       box(S100, 27.5, 43, 2.9, 65, 65, 1.6, "pcb-green"),
       box(S100, 25, 41, 4.5, 70, 69, 2.8, "black"),
       fins(S100, 25, 41, 7.3, 18, 69, 25, 24),
       fins(S100, 77, 41, 7.3, 18, 69, 25, 24),
       fins(S100, 43, 41, 7.3, 34, 17, 25, 6),
       fins(S100, 43, 92, 7.3, 34, 18, 25, 6),
-      box(S100, 43, 58, 21, 34, 34, 6, "black"),
-      can(S100, 60, 75, 27, 31, 1.5, "grey"),
-      can(S100, 60, 75, 28.5, 26, 1.3, "black"),
-      can(S100, 60, 75, 29.8, 15, 3.1, "grey"),
-      ...[[45, 60], [75, 60], [45, 90], [75, 90]].map(([x, y]) => can(S100, x, y, 27, 3.4, 1.2, "metal")),
+      // The installed cooler has a recessed axial fan between two banks of
+      // fins. Only the square rim spans the opening above the rotor.
+      { kind: "plate", outline: [[43, 58], [77, 58], [77, 92], [43, 92]], holes: [[60, 75, 31.5]], z: 29.2, h: 2.3, finish: "black", source: S100_PHOTO, estimate: true },
+      ...rotor(S100_PHOTO, 60, 75, 28.9, 15.2, 7, "graphite"),
+      can(S100, 60, 75, 28.8, 15.4, 2.3, "graphite"),
+      can(S100, 60, 75, 31.1, 1.8, 0.12, "grey"),
+      ...[[45, 60], [75, 60], [45, 90], [75, 90]].flatMap(([x, y]) => [
+        can(S100, x, y, 31.5, 3.3, 0.35, "grey"),
+        box(S100, x - 0.9, y - 0.22, 31.85, 1.8, 0.44, 0.06, "black"),
+      ]),
+      box(S100, 25, 40.4, 4.5, 70, 1.2, 26.8, "black"),
       box(S100, 8.5, 0, 1.8, 10.5, 12, 10, "metal", "DC", "barrel"),
       box(S100, 21.5, 0, 1.8, 4.4, 12, 9, "metal", "USB-C", "single"),
       box(S100, 31, 0, 1.8, 6.5, 21, 15, "metal", "HDMI", "single"),
-      box(S100, 42.2, 0, 1.8, 14.2, 17, 15.5, "metal", "USB 3", "stacked"),
-      box(S100, 61.7, 0, 1.8, 14.2, 17, 15.5, "metal", "USB 3", "stacked"),
-      box(S100, 77.8, 0, 1.8, 15.9, 21, 13.8, "metal", "GbE", "ethernet"),
-      box(S100, 96.4, 0, 1.8, 15.9, 21, 13.8, "metal", "GbE", "ethernet"),
-      header(S100, 8, 115, 1.8, 20, 2),
+      box(S100, 42.2, 0, 1.8, 14.2, 17, 15.5, "metal", "USB 3", "usb3-stack"),
+      box(S100, 61.7, 0, 1.8, 14.2, 17, 15.5, "metal", "USB 3", "usb3-stack"),
+      box(S100, 77.8, 0, 1.8, 15.9, 21, 13.8, "metal", "GbE", "rj45-led"),
+      box(S100, 96.4, 0, 1.8, 15.9, 21, 13.8, "metal", "GbE", "rj45-led"),
+      { kind: "header", x: 8, y: 115, z: 1.8, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", housing: "red", source: S100, estimate: true },
       header(S100, 66.5, 115, 1.8, 8, 2),
       box(S100, 113.2, 79.5, 1.8, 5.1, 27.5, 2.7, "black", "MCU expansion"),
       box(S100, 95.5, 38, 1.8, 22, 6.4, 4.3, "black", "M.2 Key E"),
       ...[[28, 28], [45, 28], [63, 28], [97, 77], [97, 94], [17, 47], [17, 57], [17, 67], [17, 78], [17, 88]].map(([x, y]) => chip(S100, x, y, 1.8, 7, 7.8, "")),
       ...[19, 31, 41, 49].map((y) => box(S100, 0.5, y, 1.8, 4.1, 5.2, 2.8, "black")),
       box(S100, 1, 96, 1.8, 4.5, 10, 3.1, "white", "FAN"),
+      box(S100, 0.7, 85.6, 1.8, 4.1, 3.3, 2.6, "white", "RTC"),
+      // Toggle caps, inductor banks, and the keyed expansion slots flank the cooler.
+      ...[20, 32, 42, 50].map((y) => box(S100, 1.2, y, 4.6, 2.2, 1.6, 0.7, "metal")),
+      ...[50, 59, 68, 77, 86].map((y) => box(S100, 12, y, 1.8, 5.5, 5.5, 2.7, "grey")),
+      ...[46, 56, 66, 76, 86].flatMap((y) => [
+        box(S100, 7, y, 1.8, 2.5, 1.5, 0.9, "beige"),
+        box(S100, 7, y + 2.4, 1.8, 2.5, 1.5, 0.9, "beige"),
+      ]),
+      box(S100, 96.5, 39.4, 6.1, 19.5, 0.7, 0.15, "gold"),
+      box(S100, 115.3, 81.2, 4.5, 0.65, 24, 0.15, "gold"),
+      // The manufacturer's reverse view places J25 centrally and J18 near the edge.
+      box(S100, 45.5, 68, -3.1, 5, 44, 3.1, "black", "J25"),
+      box(S100, 97, 20.5, -3.2, 21, 5, 3.2, "black", "J18"),
       led(S100, 4, 91, 1.8, "green", "power"),
-      silk(S100, 29, 19, 1.8, 24, "RDK S100"),
+      silk(S100, 55, 24, 1.8, 26, "D-Robotics  RDK S100"),
     ],
   },
 
@@ -171,26 +213,32 @@ export const VISION_SHAPES: Record<string, PartShape> = {
 
   // X3 v2 in the datasheet drawing's frame, with I/O on its east and south edges.
   "rdk-x3": {
+    extraSources: [X3_STEP, X3_PHOTO],
+    surfaceMount: { source: X3_STEP, estimate: true, parts: X3_PASSIVES },
     size: { w: 85, d: 56, h: 20, source: X3 },
     features: [
-      pcb(X3, 85, 56, 1.6, "pcb-black", [[3.5, 3.5, 2.7], [61.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 52.5, 2.7]], [[0, 3], [3, 0], [82, 0], [85, 3], [85, 53], [82, 56], [3, 56], [0, 53]]),
+      { ...pcb(X3, 85, 56, 1.6, "pcb-black", [], [[0, 3], [3, 0], [82, 0], [85, 3], [85, 53], [82, 56], [3, 56], [0, 53]]), plated: [[3.5, 3.5, 2.7, 4.7], [61.5, 3.5, 2.7, 4.7], [3.5, 52.5, 2.7, 4.7], [61.5, 52.5, 2.7, 4.7]] },
       header(X3, 8.8, 51.2, 1.6, 20, 2),
       box(X3, 0, 34.1, 1.6, 10.5, 15, 6.2, "metal", "HDMI", "single"),
       box(X3, 7.1, 0, 1.6, 9, 6.5, 3.2, "metal", "USB-C", "single"),
       ...fpc(X3, 28.2, 0.1, 1.6, 18.9, 5.1, "MIPI CSI"),
       box(X3, 49.4, 0, 1.6, 7.8, 5.3, 2.8, "metal", "DEBUG", "single"),
-      box(X3, 66.7, 38.1, 1.6, 18.8, 16.3, 13.9, "metal", "GbE", "ethernet"),
-      box(X3, 71.4, 20.9, 1.6, 14.2, 13.5, 15.8, "metal", "USB 3", "stacked"),
-      box(X3, 71.4, 2.7, 1.6, 14.2, 14.5, 13.8, "metal", "USB 2", "stacked"),
-      box(X3, 32.5, 15.5, 1.6, 15, 15, 2.3, "metal", "Sunrise 3"),
-      chip(X3, 56, 15.7, 1.6, 11, 14, "LPDDR4"),
-      chip(X3, 13.8, 34.5, 1.6, 10.5, 9.2, ""),
-      chip(X3, 51, 36.5, 1.6, 8, 8, ""),
-      box(X3, 12.5, 11, 1.6, 11.5, 10, 1.7, "metal", "Wi-Fi"),
-      header(X3, 51, 8.5, 1.6, 4, 1),
-      led(X3, 69, 18.4, 1.6, "green", "power"),
-      silk(X3, 35, 9, 1.6, 17, "RDK X3"),
-      ...[[20, 24], [26, 20], [47, 12], [48, 46], [62, 32], [62, 35], [62, 38], [27, 37], [33, 36]].map(([x, y]) => box(X3, x, y, 1.6, 2.7, 1.7, 0.75, "beige")),
+      box(X3, 66.7, 38.1, 1.6, 18.8, 16.3, 13.9, "metal", "GbE", "rj45-led"),
+      box(X3, 71.4, 20.9, 1.6, 14.2, 13.5, 7.4, "metal", "USB 3", "usb3"),
+      box(X3, 71.4, 2.7, 1.6, 14.2, 14.5, 13.8, "metal", "USB 2", "usb2-stack"),
+      ...x3Processor(X3_PHOTO, 40.01, 22.66, 1.6),
+      chip(X3, 54.27, 17.94, 1.6, 15, 10, "LPDDR4"),
+      { kind: "chip", x: 16.17, y: 35.85, z: 1.6, w: 8, d: 8, h: 0.85, package: "qfn", pins: 64, label: "LT8618", source: X3_STEP, estimate: true },
+      { kind: "chip", x: 56.22, y: 43.24, z: 1.6, w: 5, d: 5, h: 0.85, package: "qfn", pins: 40, source: X3_STEP, estimate: true },
+      { kind: "chip", x: 42.4, y: 39.2, z: 1.6, w: 6.4, d: 6.5, h: 0.95, package: "soic", pins: 20, source: X3_STEP, estimate: true },
+      box(X3, 5.5, 14.5, 1.6, 12.2, 12.2, 0.65, "pcb-green"),
+      box(X3, 5.9, 14.9, 2.25, 11.4, 11.4, 1.2, "metal", "Wi-Fi"),
+      can(X3, 15.04, 10.16, 1.6, 2.65, 1.1, "gold"),
+      can(X3, 15.04, 10.16, 2.7, 1.4, 0.1, "black"),
+      header(X3, 51, 8.5, 1.6, 3, 1),
+      led(X3, 1.9, 29.7, 1.6, "green", "power"),
+      silk(X3, 40, 9.5, 1.6, 22, "D-Robotics"),
+      ...[[28.5, 34.3], [32.2, 35.5], [35.6, 37.3], [26.8, 41.6]].map(([x, y]) => box(X3, x, y, 1.6, 3.2, 3.1, 1.4, "grey")),
     ],
   },
 
@@ -239,13 +287,19 @@ export const VISION_SHAPES: Record<string, PartShape> = {
   "rdk-x3-module": {
     size: { w: 99, d: 80, h: 19, source: CARRIER_SIZE, estimate: true },
     extraSources: [X3_MD, CARRIER_SIZE],
+    legends: { source: X3_MD, estimate: true, texts: [
+      [1, 72, 1.5, 0, "CAM2"], [1, 47, 1.5, 0, "CAM0"], [8, 73.4, 1.2, 0, "DEBUG"],
+      [47, 71.6, 1.3, 0, "CAM1"], [69, 71.6, 1.3, 0, "DISP"], [1, 15.1, 1.3, 0, "12V 2A"],
+      [15.5, 13.4, 1.3, 0, "HDMI"], [86, 6.3, 1.3, 0, "DEVICE"], [45, 25.9, 1.2, 0, "BAT"],
+      [11, 68.4, 1.1, 0, "1.8V"], [11, 75.2, 1.1, 0, "3.3V"],
+    ] },
     features: [
       pcb(CARRIER_SIZE, 99, 80, 1.65, "pcb-black", [[4, 17.4, 3], [4, 76, 3], [89.3, 17.4, 3], [95.1, 17.4, 3], [89.3, 76, 3], [95.1, 76, 3]]),
       box(X3_MD, 1, 0, 1.65, 9.8, 14, 11, "black", "12 V", "barrel"),
       box(X3_MD, 15.5, 0, 1.65, 14.5, 11.8, 6.4, "metal", "HDMI", "single"),
-      box(X3_MD, 34.5, 0, 1.65, 14.4, 16.4, 15.5, "metal", "USB 3", "stacked"),
-      box(X3_MD, 51, 0, 1.65, 14.4, 16.4, 15.5, "metal", "USB 3", "stacked"),
-      box(X3_MD, 68, 0, 1.65, 16.4, 20, 13.8, "metal", "GbE", "ethernet"),
+      box(X3_MD, 34.5, 0, 1.65, 14.4, 16.4, 7.6, "metal", "USB 3", "usb3"),
+      box(X3_MD, 51, 0, 1.65, 14.4, 16.4, 7.6, "metal", "USB 3", "usb3"),
+      box(X3_MD, 68, 0, 1.65, 16.4, 20, 13.8, "metal", "GbE", "rj45-led"),
       box(X3_MD, 87.2, 0, 1.65, 8.3, 4.8, 3.5, "metal", "USB DEVICE", "single"),
       box(X3_MD, 7.5, 75.5, 1.65, 8.3, 4.8, 3.5, "metal", "DEBUG", "single"),
       header(X3_MD, 93.5, 22, 1.65, 20, 2, "y"),
@@ -254,13 +308,31 @@ export const VISION_SHAPES: Record<string, PartShape> = {
       ...fpc(X3_MD, 1.1, 50.2, 1.65, 5, 20, "CAM2"),
       ...fpc(X3_MD, 45.3, 74.4, 1.65, 17, 5.2, "CAM1"),
       ...fpc(X3_MD, 65.5, 74.4, 1.65, 19.5, 5.2, "DISP"),
-      box(X3_MD, 22, 30.8, 4.3, 55, 40, 1.45, "pcb-black"),
-      ...[[25.5, 34.3], [73.5, 34.3], [25.5, 67.3], [73.5, 67.3]].map(([x, y]) => can(X3_MD, x, y, 5.75, 3.7, 0.45, "gold")),
-      box(X3_MD, 42, 47, 5.75, 14, 14, 2.1, "metal", "Sunrise 3"),
+      { kind: "plate", source: X3_MD, estimate: true, finish: "pcb-black", z: 4.3, h: 1.45,
+        outline: [[22, 32.3], [23.5, 30.8], [75.5, 30.8], [77, 32.3], [77, 69.3], [75.5, 70.8], [23.5, 70.8], [22, 69.3]],
+        holes: [[25.5, 34.3, 2.7], [73.5, 34.3, 2.7], [25.5, 67.3, 2.7], [73.5, 67.3, 2.7]],
+      },
+      ...[32, 67.5].map((y) => box(X3_MD, 38, y, 1.65, 23, 2.2, 2.65, "black")),
+      ...[[25.5, 34.3], [73.5, 34.3], [25.5, 67.3], [73.5, 67.3]].map(([x, y]): Feature => ({
+        kind: "plate", source: X3_MD, estimate: true, finish: "gold", z: 5.75, h: 0.12,
+        outline: Array.from({ length: 24 }, (_, i) => [x + 2.2 * Math.cos(i * Math.PI / 12), y + 2.2 * Math.sin(i * Math.PI / 12)]),
+        holes: [[x, y, 2.7]],
+      })),
+      ...x3Processor(X3_MD, 49, 54, 5.75),
       chip(X3_MD, 29.7, 47.8, 5.75, 10, 12, "LPDDR4"),
       chip(X3_MD, 56.5, 33.8, 5.75, 9.4, 8, "eMMC"),
       box(X3_MD, 61.6, 47.8, 5.75, 11.4, 11.8, 1.7, "metal", "Wi-Fi"),
       ...[[28, 38], [32, 39], [36, 40], [39, 40], [45, 35], [47.5, 40], [49, 42], [55, 43], [66, 42], [70, 43], [63, 64], [66, 64]].map(([x, y]) => box(X3_MD, x, y, 5.75, 1.65, 1.1, 0.6, "beige")),
+      // The raised module leaves the RTC plug and fan header visible in
+      // front of it. The voltage selector stands by the debug connector.
+      box(X3_MD, 44.3, 21.4, 1.65, 7.5, 4.1, 3.5, "white", "RTC"),
+      header(X3_MD, 55.3, 23.3, 1.65, 4, 1),
+      header(X3_MD, 17.4, 70.7, 1.65, 3, 1, "y"),
+      box(X3_MD, 8.5, 23, 1.65, 2.8, 7.4, 2.1, "grey"),
+      box(X3_MD, 28.8, 18.5, 1.65, 2.9, 3.5, 1.8, "yellow"),
+      ...[[35, 36.8], [42.6, 37.4], [50.5, 37.5], [66.9, 39.1]].map(([x, y]) => chip(X3_MD, x, y, 5.75, 4.2, 4.6, "")),
+      ...[37, 40.1, 43.2].map((y) => box(X3_MD, 68.4, y, 5.75, 2.4, 2.1, 1.3, "grey")),
+      silk(X3_MD, 59, 27.3, 1.65, 14, "FAN"),
       led(X3_MD, 96.4, 10.2, 1.65, "green", "power"),
       led(X3_MD, 96.4, 12.6, 1.65, "blue"),
       silk(X3_MD, 8, 22, 1.65, 20, "RDK X3 MD"),
@@ -274,7 +346,7 @@ export const VISION_SHAPES: Record<string, PartShape> = {
     features: [
       pcb(POE, 70, 56.5, 1.6, "pcb-black", [[8.5, 3.5, 2.8], [66.5, 3.5, 2.8], [8.5, 53, 2.8], [66.5, 53, 2.8], [39, 30, 26], [27, 18, 2.2], [51, 18, 2.2], [27, 42, 2.2], [51, 42, 2.2]], [[0, 1], [1, 0], [69, 0], [70, 1], [70, 15.2], [65, 16.5], [65, 35], [70, 36.5], [70, 55.5], [69, 56.5], [24.5, 56.5], [23, 55], [23, 39], [21.5, 37.5], [14.5, 37.5], [13, 39], [13, 55.5], [12, 56.5], [5, 56.5], [4, 55.5], [4, 38], [0, 37.5]]),
       box(POE, 25.5, 16.5, -6.5, 27, 27, 4.5, "black"),
-      ...poeRotor(),
+      ...rotor(POE, 39, 30, 0, 12.8, 7, "grey"),
       can(POE, 39, 30, -2, 16.9, 3.95, "black"),
       can(POE, 39, 30, 1.95, 3, 0.3, "grey"),
       box(POE, 4, 17, -7.4, 13, 15, 7.4, "black"),

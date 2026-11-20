@@ -22,17 +22,17 @@
 export type Sourced = { source: string; estimate?: boolean };
 /** A colour by name, so the bench's palette and the CAD view can map it. */
 export type Finish =
-  | "pcb-teal" | "pcb-blue" | "pcb-green" | "pcb-black" | "pcb-red" | "pcb-purple"
-  | "black" | "white" | "grey" | "metal" | "gold" | "copper" | "yellow" | "orange" | "red" | "blue" | "green" | "beige" | "clear";
+  | "pcb-teal" | "pcb-blue" | "pcb-green" | "pcb-black" | "pcb-red" | "pcb-purple" | "pcb-navy"
+  | "black" | "graphite" | "white" | "grey" | "metal" | "gold" | "copper" | "yellow" | "orange" | "red" | "blue" | "green" | "beige" | "clear";
 
 export type Feature = Sourced &
   (
     /** A printed circuit board: the part's base. `outline` when not a rectangle; holes are [x, y, diameter], plated holes are [x, y, drill, pad diameter]. */
     | { kind: "pcb"; x: number; y: number; w: number; d: number; t: number; finish: Finish; outline?: [number, number][]; holes?: [number, number, number][]; plated?: [number, number, number, number][] }
     /** A shaped solid slice, e.g. a swept fan blade. Outline points in the part frame. */
-    | { kind: "plate"; outline: [number, number][]; z: number; h: number; finish: Finish }
+    | { kind: "plate"; outline: [number, number][]; holes?: [number, number, number][]; z: number; h: number; finish: Finish }
     /** A solid block: a connector shell, a module's case, a relay, a crystal can, a motor's gearbox. */
-    | { kind: "box"; x: number; y: number; z: number; w: number; d: number; h: number; finish: Finish; label?: string; terminals?: number; servoHorn?: boolean; socket?: "single" | "stacked" | "ethernet" | "barrel" }
+    | { kind: "box"; x: number; y: number; z: number; w: number; d: number; h: number; finish: Finish; label?: string; terminals?: number; servoHorn?: boolean; socket?: "single" | "stacked" | "ethernet" | "barrel" | "usb3" | "usb3-stack" | "usb2-stack" | "rj45-led" }
     /** A cylinder standing on z, or lying along x or y: a capacitor, an ultrasonic transducer, a motor can, a shaft. */
     | { kind: "cylinder"; x: number; y: number; z: number; diameter: number; h: number; axis: "x" | "y" | "z"; finish: Finish; cap?: "vent" | "grille" | "glass" }
     /** Optical diffuser or rounded control, centred at its base. */
@@ -40,7 +40,7 @@ export type Feature = Sourced &
     /** An integrated circuit: its body and, by package, its legs. `rot` turns it on the board (degrees). */
     | { kind: "chip"; x: number; y: number; z: number; w: number; d: number; h: number; package: "qfp" | "qfn" | "soic" | "sot" | "dip" | "module"; pins: number; rot?: number; label?: string }
     /** A row (or rows) of 2.54 mm pin headers, from its first pin's centre, along x or y. */
-    | { kind: "header"; x: number; y: number; z: number; pins: number; rows: number; pitch: number; along: "x" | "y"; style: "male-up" | "male-down" | "female" | "male-right" }
+    | { kind: "header"; x: number; y: number; z: number; pins: number; rows: number; pitch: number; along: "x" | "y"; style: "male-up" | "male-down" | "female" | "male-right"; housing?: Finish }
     /** Cooling fins: a heatsink's body of `fins` plates along x. */
     | { kind: "fins"; x: number; y: number; z: number; w: number; d: number; h: number; fins: number; finish: Finish }
     /** A display's lit area, drawn as a screen on top of its block. */
@@ -63,7 +63,21 @@ export function printedTrace(source: string, z: number, width: number, points: [
   });
 }
 
+export type PcbPassive = {
+  x: number;
+  y: number;
+  angle: number;
+  w: number;
+  d: number;
+  h: number;
+  kind: "resistor" | "capacitor" | "array";
+};
+
 export type PartShape = {
+  /** Printed legends in the board frame, with the same units and angle convention as PcbArt. */
+  legends?: Sourced & { texts: PcbArt["texts"] };
+  /** Top-side components located in a mechanical drawing, with their nominal package envelopes. */
+  surfaceMount?: Sourced & { parts: readonly PcbPassive[] };
   /** Nominal footprint and height above the part's reference plane, mm: what the bench lays out and the CAD view dimensions. */
   size: Sourced & { w: number; d: number; h: number };
   features: Feature[];
