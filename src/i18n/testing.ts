@@ -13,7 +13,7 @@ import { pinLabelText } from "./partText";
 // Short standard tokens that may stand alone (anything under 3 letters is never flagged).
 const FIXED = new Set([
   "mAh", "kHz", "MHz", "GHz", "hPa",
-  "USB", "CSV", "PNG", "SVG", "JSON", "GND", "Vizio", "PWM", "I2C", "SPI", "UART",
+  "USB", "CSV", "PNG", "SVG", "JSON", "HTML", "GND", "Vizio", "PWM", "I2C", "SPI", "UART",
   "GPIO", "MIPI", "CSI", "GMSL", "PoE", "RDK", "LiPo", "NiMH",
 ]);
 

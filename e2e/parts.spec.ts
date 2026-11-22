@@ -70,10 +70,12 @@ test("the links to the guide and to the app work", async ({ page }) => {
   await page.locator("[data-sibling]").click();
   await expect(page).toHaveURL(/\/guide\.html$/);
   await expect(page.getByRole("heading", { level: 1, name: "How to use Vizio" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.goto("/parts.html");
   await page.getByRole("link", { name: "Open editor" }).first().click();
   await expect(page).toHaveURL(/127\.0\.0\.1:4173\/app$/);
   await expect(page.locator(".topbar")).toBeVisible();
+  await page.waitForLoadState("networkidle");
 });
 
 test("every catalog thumbnail decodes in the parts reference", async ({ page }) => {
@@ -93,6 +95,9 @@ test("the guide links to the parts reference, and each part to its entry", async
   await page.goto("/guide.html");
   await page.locator("[data-sibling]").click();
   await expect(page).toHaveURL(/\/parts\.html$/);
+  // Let the page arrive before leaving it: a script cut off mid-load is a failed request.
+  await expect(page.getByRole("heading", { level: 1, name: "Parts reference" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.goto("/guide.html#parts");
   await page.locator('#parts a[data-part-link][href$="#bme280"]').click();
   await expect(page).toHaveURL(/\/parts\.html#bme280$/);

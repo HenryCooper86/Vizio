@@ -77,6 +77,8 @@ export interface UiMessages {
     diagramSvg: string;
     summary: string;
     backup: string;
+    /** Copies an iframe of the design's embed view (embed.html). */
+    embed: string;
     pinSetup: string;
   };
   pinSetupDialog: {
@@ -410,6 +412,7 @@ const en: UiMessages = {
     diagramSvg: "Diagram (SVG)",
     summary: "Printable summary",
     backup: "Design backup (JSON)",
+    embed: "Embed code (HTML)",
     pinSetup: "Pin setup code…",
   },
   pinSetupDialog: {
@@ -732,6 +735,7 @@ const zh: UiMessages = {
     diagramSvg: "接线图（SVG）",
     summary: "可打印摘要",
     backup: "设计备份（JSON）",
+    embed: "嵌入代码（HTML）",
     pinSetup: "引脚设置代码…",
   },
   pinSetupDialog: {

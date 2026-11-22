@@ -1,145 +1,181 @@
 /* The overview page (welcome.html), on the app's tokens and the reference
-   pages' header (page.css). One accent, as everywhere else. */
-.welcome-main { max-width: 1160px; margin: 0 auto; padding: 0 24px 72px; font-size: 16px; }
+   pages' header (page.css). The page shows the editor working instead of
+   describing it: under the headline the editor's own drawing and checks run on
+   an example, on the editor's dotted canvas. Sections are ruled like a
+   datasheet's tables, not boxed into cards. Nothing moves unless the visitor
+   does something: no arrivals on scroll, so the whole page is there to read,
+   print or capture. */
+.welcome-main { max-width: 1160px; margin: 0 auto; padding: 0 24px 72px; font-size: 16px; overflow-x: clip; }
 .welcome-main:focus { outline: none; }
 .welcome-main h1, .welcome-main h2, .welcome-main h3, .welcome-main p { margin: 0; }
-.welcome-main h1 { font-size: clamp(34px, 5vw, 54px); line-height: 1.08; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
-.welcome-main h2 { font-size: clamp(25px, 3vw, 32px); line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.welcome-main h1 { font-size: clamp(34px, 5.2vw, 60px); line-height: 1.04; font-weight: 600; letter-spacing: -0.03em; text-wrap: balance; }
+.welcome-main h2 { font-size: clamp(25px, 3vw, 34px); line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
 .welcome-main h3 { font-size: 17px; line-height: 1.35; font-weight: 600; }
 
-.welcome-hero { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; padding: 64px 0 72px; }
-.welcome-main .welcome-lede { margin-top: 22px; max-width: 34em; font-size: 19px; line-height: 1.55; }
-.welcome-main .welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.welcome-main .welcome-fine { margin-top: 18px; color: var(--muted); font-size: 14px; }
+/* The headline on the left; what it is and the way in on the right, on the headline's last line. */
+.welcome-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: end; padding: 60px 0 36px; }
+.welcome-main .welcome-lede { max-width: 34em; font-size: 18px; line-height: 1.55; }
+.welcome-main .welcome-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.welcome-main .welcome-fine { margin-top: 14px; color: var(--muted); font-size: 14px; }
 .welcome .welcome-btn {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px;
-  border: 1px solid var(--line-strong); border-radius: var(--r-control);
-  color: var(--text); font-weight: 600; text-decoration: none;
-  transition: transform 0.15s, border-color 0.15s, background-color 0.15s;
+  border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel);
+  color: var(--text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
 }
-.welcome .welcome-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
-.welcome .welcome-btn.solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.welcome-shot { margin: 0; min-width: 0; perspective: 1200px; }
-.welcome-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface); }
-.welcome-shot figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
+.welcome .welcome-btn:hover { border-color: var(--accent); }
+.welcome .welcome-btn.solid {
+  border-color: transparent; color: var(--on-primary);
+  background: linear-gradient(100deg, var(--primary-a), var(--primary-b));
+  box-shadow: 0 1px 0 var(--sheen) inset, 0 2px 8px var(--primary-glow);
+}
+.welcome .welcome-btn.solid:hover { background: linear-gradient(100deg, var(--primary-a-hover), var(--primary-b-hover)); }
 
-.welcome-band { padding: 60px 0; border-top: 1px solid var(--line); }
-.welcome-band > h2::after {
-  content: ""; display: block; width: 52px; height: 3px; margin-top: 12px; border-radius: 2px;
-  background: var(--accent); transform-origin: 0 50%;
+/* The live demonstration: a rail of mistakes to make, and the editor's canvas. */
+.welcome-stage {
+  display: grid; grid-template-columns: 320px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+  border: 1px solid var(--line-strong); border-radius: var(--r-surface); overflow: hidden;
+  background: var(--panel); box-shadow: var(--shadow-surface);
 }
-.welcome-main .welcome-band-lede { margin-top: 16px; max-width: 40em; color: var(--muted); }
-.welcome-cards { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.welcome-cards li { padding: 20px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-surface); }
-.welcome-cards li:hover { border-color: var(--accent); }
-.welcome-cards h3 {
-  display: inline-block; padding-bottom: 3px;
-  background: linear-gradient(var(--accent), var(--accent)) 0 100% / 0 2px no-repeat; transition: background-size 0.45s ease;
+.welcome-stage.is-loading { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; color: var(--muted); }
+.welcome-stage-rail { grid-row: 1 / -1; display: flex; flex-direction: column; gap: 14px; padding: 22px; border-right: 1px solid var(--line); min-width: 0; }
+.welcome-main .welcome-stage-rail h2 { font-size: 21px; letter-spacing: -0.01em; }
+.welcome-main .welcome-stage-intro { color: var(--muted); font-size: 15px; line-height: 1.5; }
+.welcome-mistakes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.welcome-mistakes button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left;
+  border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel);
+  color: var(--text); font: inherit; font-size: 15px; font-weight: 500; line-height: 1.3; cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
 }
-.welcome-cards li:hover h3 { background-size: 100% 2px; }
-.welcome-main .welcome-cards p, .welcome-main .welcome-route p { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+/* A switch's two states, shown by shape as well as colour: an open ring, then a filled one. */
+.welcome-mistakes button::before {
+  content: ""; flex: none; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid var(--line-strong);
+}
+.welcome-mistakes button:hover { border-color: var(--warning); }
+.welcome-mistakes button[aria-pressed="true"] { border-color: var(--warning); background: var(--warning-soft); color: var(--warning-ink); }
+.welcome-mistakes button[aria-pressed="true"]::before { border-color: var(--warning); background: var(--warning); box-shadow: inset 0 0 0 2px var(--warning-soft); }
+/* What the checks say, under the diagram: room for the longest warning, so the stage keeps its height. */
+.welcome-readout { min-height: 124px; border-top: 1px solid var(--line); font-size: 14.5px; line-height: 1.5; }
+.welcome-main .welcome-readout-calm { height: 100%; padding: 14px 18px; border-left: 3px solid var(--ok-line); background: var(--ok-soft); color: var(--ok-ink); }
+.welcome-warning { display: grid; gap: 3px; height: 100%; align-content: start; padding: 14px 18px; border-left: 3px solid var(--warning); background: var(--warning-soft); }
+.welcome-warning.is-todo { border-left-color: var(--accent); background: var(--accent-soft); }
+.welcome-warning strong { font-weight: 600; }
+.welcome-warning a { justify-self: start; font-size: 13px; }
+.welcome .welcome-reset { align-self: start; min-height: 40px; margin-top: auto; }
+.welcome-stage-canvas {
+  position: relative; display: grid; place-items: center; min-width: 0; padding: 56px 20px 20px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot-strong) 1.1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+/* The editor's badge, here a reading and not a button. */
+.welcome .welcome-stage-badge { position: absolute; top: 14px; left: 14px; display: inline-flex; align-items: center; min-height: 32px; min-width: 0; cursor: default; }
+.diagram-still { display: block; width: 100%; height: auto; max-height: 400px; }
+.welcome-main .welcome-demo-caption { margin-top: 12px; color: var(--muted); font-size: 14px; }
 
-.welcome-route { list-style: none; counter-reset: stop; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
-.welcome-route li { counter-increment: stop; position: relative; padding-top: 50px; }
-.welcome-route li::before {
-  content: counter(stop); position: absolute; top: 0; left: 0; width: 34px; height: 34px; display: grid; place-items: center;
-  border: 1.5px solid var(--accent); border-radius: 50%; background: var(--panel); color: var(--accent); font-weight: 700;
-  transition: background-color 0.3s, color 0.3s;
-}
-.welcome-route li::after { content: ""; position: absolute; top: 17px; left: 44px; right: -18px; height: 1px; background: var(--line-strong); }
-.welcome-route li:last-child::after { display: none; }
+/* The app's counts, set as a datasheet's row of figures. */
+.welcome-stats { padding: 44px 0 8px; }
+.welcome-stats dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border-top: 2px solid var(--text); border-bottom: 1px solid var(--line); }
+.welcome-stats dl > div { display: flex; align-items: baseline; gap: 12px; padding: 16px 20px 16px 0; }
+.welcome-stats dl > div + div { padding-left: 20px; border-left: 1px solid var(--line); }
+.welcome-stats dt { font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; }
+.welcome-stats dd { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
 
-.welcome-limits ul { list-style: none; margin: 24px 0 0; padding: 0; max-width: 44em; }
-.welcome-limits li { padding: 14px 0 14px 16px; border-top: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
-.welcome-close { text-align: center; }
-.welcome-close > h2::after { margin-inline: auto; }
+.welcome-band { padding: 64px 0 0; }
+.welcome-main .welcome-band-lede { margin-top: 14px; max-width: 42em; color: var(--muted); }
+.welcome-main .welcome-band-more { margin-top: 20px; font-size: 15px; font-weight: 500; }
+
+/* Recorded cases: the words on the left, the recording on the right, each the same size. */
+.welcome-case { display: grid; grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr); gap: 44px; align-items: start; margin-top: 36px; padding-top: 28px; border-top: 1px solid var(--line); }
+.welcome-main .welcome-case h3 { font-size: 22px; line-height: 1.25; letter-spacing: -0.015em; }
+.welcome-main .welcome-case-text > p { margin-top: 10px; line-height: 1.6; }
+.welcome-case-text ul { list-style: none; margin: 14px 0 20px; padding: 0; }
+.welcome-case-text li { padding: 8px 0; color: var(--muted); font-size: 15px; line-height: 1.5; border-top: 1px solid var(--line); }
+.welcome-clip { margin: 0; min-width: 0; }
+.welcome-clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: var(--chrome); border: 1px solid var(--line-strong); border-radius: var(--r-surface); }
+
+/* The twelve checks: a ruled index in two columns, each name a link to its row in the guide. */
+.welcome-checks { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 48px; border-top: 2px solid var(--text); }
+.welcome-checks li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.welcome-main .welcome-checks h3 { font-size: 16px; }
+.welcome .welcome-checks h3 a { color: var(--text); text-decoration: none; }
+.welcome .welcome-checks h3 a:hover { color: var(--accent); text-decoration: underline; }
+.welcome-kind { font-size: 13px; font-weight: 500; color: var(--warning-ink); white-space: nowrap; }
+.welcome-kind.is-todo { color: var(--accent); }
+.welcome-main .welcome-checks p { grid-column: 1 / -1; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+
+/* The catalog, drawn: one shelf per category, its name and count in the margin. */
+.welcome-shelves { margin-top: 28px; border-top: 2px solid var(--text); }
+.welcome-shelf { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+.welcome-main .welcome-shelf h3 { font-size: 16px; padding-top: 6px; }
+.welcome-shelf h3 span { margin-left: 4px; color: var(--muted); font-family: inherit; font-size: 13px; font-weight: 500; }
+.welcome-shelf ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; }
+.welcome .welcome-shelf a {
+  display: grid; justify-items: center; gap: 2px; height: 100%; padding: 8px 6px; border-radius: var(--r-control);
+  color: var(--text); font-size: 12.5px; line-height: 1.3; text-align: center; text-decoration: none;
+}
+.welcome .welcome-shelf a:hover { background: var(--panel-2); color: var(--accent); }
+.welcome-shelf img { width: 72px; height: 72px; object-fit: contain; }
+
+/* The route is a real sequence, so its steps are numbered. */
+.welcome-route { list-style: none; counter-reset: stop; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--text); }
+.welcome-route li { counter-increment: stop; padding: 16px 20px 0 0; }
+.welcome-route li + li { padding-left: 20px; border-left: 1px solid var(--line); }
+.welcome-route li::before { content: counter(stop); display: block; margin-bottom: 10px; color: var(--accent); font-family: var(--font-display); font-size: 30px; font-weight: 600; line-height: 1; }
+.welcome-main .welcome-route p, .welcome-main .welcome-cards p { margin-top: 6px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+
+/* More in the box: a ruled list, three across. */
+.welcome-cards { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 40px; border-top: 2px solid var(--text); }
+.welcome-cards li { padding: 16px 0 18px; border-bottom: 1px solid var(--line); }
+.welcome-main .welcome-cards h3 { font-size: 16px; }
+.welcome-main .welcome-cards p { font-size: 14.5px; }
+
+.welcome-limits ul { list-style: none; margin: 24px 0 0; padding: 0; max-width: 44em; border-top: 2px solid var(--text); }
+.welcome-limits li { padding: 14px 0; border-bottom: 1px solid var(--line); }
+
+/* The way in, once more, on the canvas the editor opens on. */
+.welcome-close {
+  margin-top: 64px; padding: 48px 32px; text-align: center;
+  border: 1px solid var(--line-strong); border-radius: var(--r-surface);
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot-strong) 1.1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
 .welcome-close .welcome-actions { justify-content: center; }
 
-@media (max-width: 900px) {
-  .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding: 40px 0 48px; }
-  .welcome-cards, .welcome-route { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .welcome-route li:nth-child(2n)::after { display: none; }
-  .welcome-band { padding: 44px 0; }
+.welcome-footer { border-top: 1px solid var(--line); background: var(--panel-2); font-size: 14px; }
+.welcome-footer-inner { max-width: 1160px; margin: 0 auto; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.welcome-footer p { margin: 0; color: var(--muted); }
+.welcome-footer nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-left: auto; }
+
+@media (max-width: 980px) {
+  .welcome-hero { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 40px 0 28px; }
+  .welcome-stage { grid-template-columns: minmax(0, 1fr); }
+  .welcome-stage-rail { border-right: 0; border-bottom: 1px solid var(--line); }
+  .welcome-stage-rail { grid-row: auto; }
+  .welcome-case { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .welcome-clip { order: -1; }
+  .welcome-stats dl, .welcome-route, .welcome-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-stats dl > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .welcome-stats dl > div:nth-child(n + 3), .welcome-route li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+  .welcome-route li:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .welcome-route li { padding-bottom: 16px; }
+  .welcome-checks { grid-template-columns: minmax(0, 1fr); }
+  .welcome-band { padding-top: 48px; }
 }
 @media (max-width: 759px) {
   .welcome-main { padding: 0 16px 56px; }
+  .welcome-shelf { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .welcome-footer-inner { padding: 20px 16px; }
+  .welcome-footer nav { margin-left: 0; }
 }
 @media (max-width: 520px) {
-  .welcome-cards, .welcome-route { grid-template-columns: minmax(0, 1fr); }
-  .welcome-route { gap: 22px; }
-  .welcome-route li::after { display: none; }
-  .welcome .welcome-btn { flex: 1 1 auto; justify-content: center; }
-}
-
-/* The page in motion. Decoration only: useReveal sets data-reveal-ready only
-   when it will reveal what these rules hide, and never with reduced motion. */
-@media (prefers-reduced-motion: no-preference) {
-  [data-reveal-ready] .welcome [data-reveal] {
-    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
-    transition-delay: calc(var(--i, 0) * 80ms);
-  }
-  [data-reveal-ready] .welcome [data-reveal=""] { opacity: 0; transform: translateY(22px); }
-  /* A heading's rule draws out as it arrives. */
-  [data-reveal-ready] .welcome-band > h2::after { transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s; }
-  [data-reveal-ready] .welcome-band > h2[data-reveal=""]::after { transform: scaleX(0); }
-  /* The limits slide in from the left; a step's number fills as it arrives. */
-  [data-reveal-ready] .welcome-limits li[data-reveal=""] { transform: translateX(-24px); }
-  [data-reveal-ready] .welcome-route li[data-reveal="in"]::before { background: var(--accent); color: var(--on-accent); transition-delay: calc(var(--i, 0) * 80ms); }
-  /* The screenshot swings in from an angle, settles flat, then floats. */
-  [data-reveal-ready] .welcome .welcome-shot[data-reveal] { opacity: 1; transform: none; }
-  [data-reveal-ready] .welcome-shot img { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  [data-reveal-ready] .welcome-shot[data-reveal=""] img { transform: rotateY(-14deg) rotateX(5deg) scale(0.93); }
-  [data-reveal-ready] .welcome .welcome-shot[data-reveal="in"] { animation: welcome-float 7s ease-in-out 1s infinite; }
-  /* The way in glows slowly until it is pointed at. */
-  .welcome .welcome-btn.solid:not(:hover) { animation: welcome-beckon 2.6s ease-in-out infinite; }
-}
-@keyframes welcome-float { 50% { transform: translateY(-8px); } }
-@keyframes welcome-beckon { 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 55%, transparent); } }
-
-/* The numbers under the hero. */
-.welcome-stats { padding: 0 0 52px; }
-.welcome-stats dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; border: 1px solid var(--line); border-radius: var(--r-surface); background: var(--panel-2); overflow: hidden; }
-.welcome-stats dl > div { padding: 20px 22px; border-left: 1px solid var(--line); }
-.welcome-stats dl > div:first-child { border-left: 0; }
-.welcome-stats dt { font-size: clamp(30px, 3.6vw, 42px); font-weight: 600; letter-spacing: -0.03em; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-.welcome-stats dd { margin: 10px 0 0; color: var(--muted); font-size: 14px; line-height: 1.45; }
-
-/* Recorded cases: text beside a clip, the side alternating. */
-.welcome-case { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 48px; align-items: center; padding-top: 52px; }
-.welcome-case.flip .welcome-case-text { order: 2; }
-.welcome-main .welcome-case h3 { font-size: 23px; line-height: 1.25; letter-spacing: -0.015em; }
-.welcome-main .welcome-case-text > p { margin-top: 12px; line-height: 1.6; }
-.welcome-case-text ul { list-style: none; margin: 16px 0 20px; padding: 0; }
-.welcome-case-text li { position: relative; padding: 8px 0 8px 22px; color: var(--muted); font-size: 15px; line-height: 1.5; border-top: 1px solid var(--line); }
-.welcome-case-text li::before { content: ""; position: absolute; left: 2px; top: 16px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--accent); box-sizing: border-box; }
-.welcome-clip { margin: 0; min-width: 0; perspective: 1200px; }
-.welcome-clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #0d1330; border: 1px solid var(--line-strong); border-radius: var(--r-surface); box-shadow: var(--shadow-surface); }
-.welcome-main .welcome-more li { padding: 18px; }
-.welcome-main .welcome-more h3 { font-size: 16px; }
-.welcome-main .welcome-more p { font-size: 14px; }
-.welcome-main { overflow-x: clip; }
-
-@media (max-width: 900px) {
-  .welcome-stats dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .welcome-stats dl > div:nth-child(3) { border-left: 0; }
-  .welcome-stats dl > div:nth-child(n + 3) { border-top: 1px solid var(--line); }
-  .welcome-case { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 40px; }
-  .welcome-case.flip .welcome-case-text { order: 0; }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  /* A case's words slide in from their side and its clip swings flat. */
-  [data-reveal-ready] .welcome .welcome-case-text[data-reveal=""] { transform: translateX(-24px); }
-  [data-reveal-ready] .welcome .welcome-case.flip .welcome-case-text[data-reveal=""] { transform: translateX(24px); }
-  [data-reveal-ready] .welcome .welcome-clip[data-reveal] { opacity: 1; transform: none; }
-  [data-reveal-ready] .welcome-clip video { transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
-  [data-reveal-ready] .welcome-clip[data-reveal=""] video { transform: rotateY(-10deg) rotateX(4deg) scale(0.95); }
-  [data-reveal-ready] .welcome-case.flip .welcome-clip[data-reveal=""] video { transform: rotateY(10deg) rotateX(4deg) scale(0.95); }
-  [data-reveal-ready] .welcome .welcome-stats dl > div[data-reveal=""] { transform: translateY(14px); }
-}
-@media (prefers-reduced-motion: no-preference) and (max-width: 900px) {
-  /* On a narrow screen a sideways arrival would push past the edge: rise instead. */
-  [data-reveal-ready] .welcome .welcome-case-text[data-reveal=""],
-  [data-reveal-ready] .welcome .welcome-case.flip .welcome-case-text[data-reveal=""],
-  [data-reveal-ready] .welcome-limits li[data-reveal=""] { transform: translateY(22px); }
+  .welcome-stats dl, .welcome-route, .welcome-cards { grid-template-columns: minmax(0, 1fr); }
+  .welcome-stats dl > div + div, .welcome-route li + li { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .welcome .welcome-actions .welcome-btn { flex: 1 1 auto; justify-content: center; }
+  .welcome-shelf ul { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+  .welcome-close { padding: 36px 18px; }
+  .welcome-stage-canvas { padding: 52px 8px 12px; }
 }

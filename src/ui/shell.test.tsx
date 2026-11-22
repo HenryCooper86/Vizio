@@ -315,13 +315,13 @@ describe("top bar", () => {
     expect(screen.getByRole("region", { name: "Pin table, parts list and power" })).toBeInTheDocument();
   });
 
-  it("opens the Export menu, lists seven items and closes on Escape", async () => {
+  it("opens the Export menu, lists eight items and closes on Escape", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const exp = screen.getByRole("button", { name: "Export" });
     await userEvent.click(exp);
     expect(exp).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Printable summary", "Design backup (JSON)", "Pin setup code…",
+      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Printable summary", "Design backup (JSON)", "Embed code (HTML)", "Pin setup code…",
     ]);
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Pin table (CSV)" })).toHaveFocus();
@@ -338,5 +338,17 @@ describe("top bar", () => {
     expect(input).toHaveValue("My robot");
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(input).toHaveValue("T");
+  });
+});
+
+describe("Export → Embed code", () => {
+  it("copies an iframe of the design's embed view and says so", async () => {
+    const user = userEvent.setup();
+    render(<App initial={newDesign("My <car>")} store={okStore()} />);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await user.click(screen.getByRole("menuitem", { name: "Embed code (HTML)" }));
+    expect(await screen.findByText("Embed code copied. Paste it into your page's HTML.")).toBeInTheDocument();
+    const code = await navigator.clipboard.readText();
+    expect(code).toMatch(/^<iframe src="http:\/\/localhost[^"]*\/embed\.html#d=[^"]+" title="My &lt;car&gt;" /);
   });
 });

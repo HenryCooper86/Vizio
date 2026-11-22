@@ -15,6 +15,7 @@ import { obstacleCar } from "./examples/obstacleCar";
 import { getPart } from "./parts/catalog";
 import { CUSTOM_LIBRARY_MAX, newCustomPartId, parseCustomPart, type CustomPartSpec } from "./parts/custom";
 import { PARTS_FILE_MAX_CHARS, PARTS_FILE_NAME, partsFileText, readPartsFile } from "./parts/partsFile";
+import { COMMUNITY } from "./i18n/community";
 import { PART_CARD } from "./i18n/partCard";
 import { downloadBlob } from "./ui/ExportMenu";
 import { customPartSpec, libraryCustomParts, setLibraryCustomParts } from "./parts/customRegistry";
@@ -556,6 +557,13 @@ export default function App({
                 },
                 () => setNotice({ kind: "error", text: t.notParts }),
               );
+            },
+            addShared: (spec) => {
+              const store = storeRef.current;
+              const res = store.saveCustomPart(spec);
+              if (!res.ok) return setNotice({ kind: "error", text: res.message, code: res.code, params: res.params });
+              setLibraryCustomParts(store.listCustomParts());
+              setNotice({ kind: "info", text: COMMUNITY[langRef.current].added(spec.name) });
             },
             edit: (id) => {
               const spec = customPartSpec(id);

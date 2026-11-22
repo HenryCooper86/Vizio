@@ -6,6 +6,12 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- The overview opens on a live demonstration: the obstacle-avoiding car drawn by the editor's own code, with three wiring mistakes to make on it and the warning each one raises, in the checks' own words. It also lists all twelve checks and every part in the catalog, each linked to the guide or the parts reference.
+- The site works with no connection after one visit: a service worker keeps the editor, the overview, the guide and the parts reference.
+- Export has "Embed code (HTML)": a frame for your own page that shows a read-only picture of the design with its warning count and a link that opens it in Vizio.
+- Community parts: parts other makers have described and shared, kept in the repository (`community/parts/`) with a credit and the documents their figures came from, and listed from the parts library. Adding one puts a copy in your own parts. CONTRIBUTING says how to share one.
+- A real board over USB: the Console tab's "Real board" button opens a serial monitor on your own board (Chrome and Edge on a computer), to read what it prints and send it lines. The diagram stays on the simulation.
+- Links to Vizio show a preview picture and description where they are shared.
 - Your own parts: a module Vizio doesn't have can be described in a short form (its name and pins, with the voltages and currents you know) from the end of the parts library, saved on this device, and placed, wired and checked like any part; its card says its figures were entered by hand. A design carries a copy of each one it uses, so a share link or JSON backup opens anywhere. Vizio Lab doesn't run a design with one yet.
 - The overview shows the editor at work: four recordings made on the built-in examples (a missing wire caught, the Console simulating the car, the robot arm posed in 3D, and the tables and exports), each with a button that opens the same example; the app's own counts of examples, parts, checks and tutorials; and a grid of the remaining features. The recordings play only while on screen, and wait for their own control with reduced motion.
 - An overview page at `/welcome.html` (also `/welcome`) for someone who has not opened Vizio yet: what it is, four of the checks, the steps from parts to a plan, and what it does not do, in English and Chinese. The site now opens on it: the editor moved to `/app`, the buttons on the overview, the guide and the parts reference go there, and a share link made when the editor was at the root still opens its design. Its sections arrive as they are scrolled to and again when scrolled back to, and the guide and the parts reference gained the same motion; all of it is off with reduced motion.
@@ -20,6 +26,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- The overview page was rebuilt: every section is on the page from the start (nothing waits to be scrolled to, and its entrance motion is gone), and the overview, the guide and the parts reference share the editor's brand mark; the pulsing dot beside the guide's name is gone.
+- On a phone the diagram fits with a smaller margin, so a design is drawn larger.
 - The Arduino sketch the Console shows keeps its messages in program memory, so it leaves an Uno most of its RAM (the example car's sketch went from 56% to 13%).
 - Vizio Lab images are version 1.0.3: a Raspberry Pi 5 with parts wired to its serial ports 2 to 4 gets `/dev/ttyAMA2` to `/dev/ttyAMA4` beside `/dev/ttyAMA0`.
 - Vizio Lab images are version 1.0.2: the Pico helper file gained `climate` and `servo_driver`.

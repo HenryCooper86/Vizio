@@ -10,11 +10,14 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:4173",
     viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
+    // The site's service worker keeps pages for offline use; only e2e/offline.spec.ts lets it run,
+    // so no other test is answered from a cache.
+    serviceWorkers: "block",
   },
   projects: [
     {
       name: "chromium",
-      testMatch: /(smoke|guide|parts|studio|welcome)\.spec\.ts/,
+      testMatch: /(smoke|guide|parts|studio|welcome|offline|embed)\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
     {

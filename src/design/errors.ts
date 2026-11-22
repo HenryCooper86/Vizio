@@ -37,7 +37,9 @@ export type ErrorCode =
   | "limit-own-parts"
   | "part-save-failed"
   | "part-library-full"
-  | "summary-downloaded";
+  | "summary-downloaded"
+  | "embed-copied"
+  | "embed-downloaded";
 
 export type ErrorParams = Record<string, string>;
 

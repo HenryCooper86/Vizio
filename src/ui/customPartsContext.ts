@@ -14,6 +14,8 @@ export type CustomPartActions = {
   exportParts(): void;
   /** Adds the valid parts of a parts file to the library. */
   importParts(file: File): void;
+  /** Copies a shared part (a community part) into the library, and says so. */
+  addShared(spec: CustomPartSpec): void;
   /** Opens the form on the part with this id (the open design's copy, else the library's). */
   edit(id: string): void;
 };

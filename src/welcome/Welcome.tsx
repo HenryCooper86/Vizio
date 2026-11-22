@@ -2,17 +2,23 @@
 // opened it yet. The editor stays at the site root; this page sits beside it,
 // with the reference pages' header and the app's theme and language.
 
-import { Languages } from "lucide-react";
+import { Cable, Languages } from "lucide-react";
+import { Suspense, lazy } from "react";
 import { HTML_LANG, type Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { RULE_ORDER } from "../checks/types";
 import { EXAMPLES } from "../examples";
+import { RULE_KIND, checkAnchor } from "../guide/ids";
+import { GUIDE } from "../i18n/guide";
+import { categoryLabel } from "../i18n/partText";
 import { WELCOME, type WelcomeCase } from "../i18n/welcome";
 import { CATALOG } from "../parts/catalog";
+import type { Category } from "../parts/types";
 import { encodeShare } from "../share/share";
 import { TUTORIALS } from "../tutorial/defs";
+import { partPreview } from "../ui/partPreview";
 import { ThemeMenu } from "../ui/ThemeMenu";
-import car from "./car.jpg";
+import { DEMO_EXAMPLE } from "./demo";
 import benchPoster from "./clips/bench.jpg";
 import benchClip from "./clips/bench.mp4";
 import robotPoster from "./clips/robot.jpg";
@@ -22,7 +28,15 @@ import simulateClip from "./clips/simulate.mp4";
 import warningsPoster from "./clips/warnings.jpg";
 import warningsClip from "./clips/warnings.mp4";
 import { useClips } from "./useClips";
-import { useReveal } from "./useReveal";
+
+/** The live demonstration: the editor's drawing and checks, fetched once the page's words are up. */
+const HeroDemo = lazy(() => import("./HeroDemo"));
+
+/** The catalog by category, in the library's order. */
+const SHELVES: { category: Category; parts: typeof CATALOG }[] = [...new Set(CATALOG.map((p) => p.category))].map((category) => ({
+  category,
+  parts: CATALOG.filter((p) => p.category === category),
+}));
 
 /** The recordings, by the name a case gives. */
 const CLIPS: Record<WelcomeCase["clip"], { src: string; poster: string }> = {
@@ -57,7 +71,7 @@ export function Welcome() {
   const t = WELCOME[lang];
   const languageTitle = useUi().topBar.language;
   const other = lang === "en" ? "zh" : "en";
-  useReveal();
+  const guide = GUIDE[lang].warnings;
   useClips();
   const openExample = async (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
@@ -88,10 +102,16 @@ export function Welcome() {
       <header className="guide-header">
         <div className="guide-header-inner">
           <a className="guide-brand" href={EDITOR_HREF}>
+            <span className="brand-mark">
+              <Cable aria-hidden size={16} />
+            </span>
             Vizio
           </a>
           <span className="guide-header-label">{t.pageLabel}</span>
           <div className="topbar-group guide-actions">
+            <a className="guide-header-link" href={GUIDE_HREF}>
+              {t.guideLink}
+            </a>
             <a className="guide-header-link" href={PARTS_HREF}>
               {t.partsLink}
             </a>
@@ -115,22 +135,36 @@ export function Welcome() {
       </header>
       <main id="welcome-content" className="welcome-main" tabIndex={-1}>
         <section className="welcome-hero">
-          <div>
-            <h1>{t.title}</h1>
+          <h1>{t.title}</h1>
+          <div className="welcome-hero-side">
             <p className="welcome-lede">{t.lede}</p>
             {actions}
             <p className="welcome-fine">{t.fine}</p>
           </div>
-          <figure className="welcome-shot" data-reveal="">
-            <img src={car} width={1800} height={1125} alt={t.shotAlt} />
-            <figcaption>{t.shotCaption}</figcaption>
-          </figure>
+        </section>
+
+        <section className="welcome-demo" aria-labelledby="welcome-demo">
+          <Suspense
+            fallback={
+              <div className="welcome-stage is-loading">
+                <p>{t.demo.loading}</p>
+              </div>
+            }
+          >
+            <HeroDemo guideHref={GUIDE_HREF} />
+          </Suspense>
+          <p className="welcome-demo-caption">
+            {t.demo.caption}{" "}
+            <a href={EDITOR_HREF} data-example={DEMO_EXAMPLE} onClick={(e) => void openExample(e, DEMO_EXAMPLE)}>
+              {t.demo.open}
+            </a>
+          </p>
         </section>
 
         <section className="welcome-stats" aria-label={t.stats.label}>
           <dl data-stats="">
-            {(["examples", "parts", "checks", "tutorials"] as const).map((key, i) => (
-              <div key={key} data-reveal="" data-stat={key} style={{ "--i": i } as React.CSSProperties}>
+            {(["examples", "parts", "checks", "tutorials"] as const).map((key) => (
+              <div key={key} data-stat={key}>
                 <dt>{STATS[key]}</dt>
                 <dd>{t.stats[key]}</dd>
               </div>
@@ -139,13 +173,13 @@ export function Welcome() {
         </section>
 
         <section className="welcome-band" aria-labelledby="welcome-cases">
-          <h2 id="welcome-cases" data-reveal="">
+          <h2 id="welcome-cases">
             {t.cases.title}
           </h2>
           <p className="welcome-band-lede">{t.cases.lede}</p>
-          {t.cases.items.map((item, i) => (
-            <article key={item.clip} className={`welcome-case${i % 2 ? " flip" : ""}`} data-case={item.clip}>
-              <div className="welcome-case-text" data-reveal="">
+          {t.cases.items.map((item) => (
+            <article key={item.clip} className="welcome-case" data-case={item.clip}>
+              <div className="welcome-case-text">
                 <h3>{item.title}</h3>
                 <p>{item.text}</p>
                 <ul>
@@ -159,7 +193,7 @@ export function Welcome() {
                   </a>
                 </p>
               </div>
-              <figure className="welcome-clip" data-reveal="">
+              <figure className="welcome-clip">
                 <video
                   src={CLIPS[item.clip].src}
                   poster={CLIPS[item.clip].poster}
@@ -178,27 +212,60 @@ export function Welcome() {
         </section>
 
         <section className="welcome-band" aria-labelledby="welcome-checks">
-          <h2 id="welcome-checks" data-reveal="">
+          <h2 id="welcome-checks">
             {t.checks.title}
           </h2>
           <p className="welcome-band-lede">{t.checks.lede}</p>
-          <ul className="welcome-cards" data-checks="">
-            {t.checks.cards.map((card, i) => (
-              <li key={card.title} data-reveal="" style={{ "--i": i } as React.CSSProperties}>
-                <h3>{card.title}</h3>
-                <p>{card.text}</p>
+          <ul className="welcome-checks" data-checks="">
+            {RULE_ORDER.map((rule) => (
+              <li key={rule} data-check={rule}>
+                <h3>
+                  <a href={`${GUIDE_HREF}#${checkAnchor(rule)}`}>{guide.rules[rule].name}</a>
+                </h3>
+                <span className={`welcome-kind is-${RULE_KIND[rule]}`}>{guide.kind[RULE_KIND[rule]]}</span>
+                <p>{guide.rules[rule].what}</p>
               </li>
             ))}
           </ul>
+          <p className="welcome-band-more">
+            <a href={`${GUIDE_HREF}#${checkAnchor(RULE_ORDER[0])}`}>{t.checks.more}</a>
+          </p>
+        </section>
+
+        <section className="welcome-band" aria-labelledby="welcome-parts">
+          <h2 id="welcome-parts">{t.parts.title(CATALOG.length)}</h2>
+          <p className="welcome-band-lede">{t.parts.lede}</p>
+          <div className="welcome-shelves" data-shelves="">
+            {SHELVES.map(({ category, parts }) => (
+              <section key={category} className="welcome-shelf" aria-labelledby={`welcome-shelf-${category}`}>
+                <h3 id={`welcome-shelf-${category}`}>
+                  {categoryLabel(lang, category)} <span>{parts.length}</span>
+                </h3>
+                <ul>
+                  {parts.map((part) => (
+                    <li key={part.id}>
+                      <a href={`${PARTS_HREF}#${part.id}`} data-part-link={part.id}>
+                        <img src={partPreview(part.id)} width={96} height={96} loading="lazy" decoding="async" alt="" />
+                        <span>{part.name}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+          <p className="welcome-band-more">
+            <a href={PARTS_HREF}>{t.parts.link}</a>
+          </p>
         </section>
 
         <section className="welcome-band" aria-labelledby="welcome-route">
-          <h2 id="welcome-route" data-reveal="">
+          <h2 id="welcome-route">
             {t.route.title}
           </h2>
           <ol className="welcome-route" data-route="">
-            {t.route.steps(CATALOG.length).map((step, i) => (
-              <li key={step.title} data-reveal="" style={{ "--i": i } as React.CSSProperties}>
+            {t.route.steps(CATALOG.length).map((step) => (
+              <li key={step.title}>
                 <h3>{step.title}</h3>
                 <p>{step.text}</p>
               </li>
@@ -207,12 +274,12 @@ export function Welcome() {
         </section>
 
         <section className="welcome-band" aria-labelledby="welcome-more">
-          <h2 id="welcome-more" data-reveal="">
+          <h2 id="welcome-more">
             {t.more.title}
           </h2>
           <ul className="welcome-cards welcome-more" data-more="">
-            {t.more.cards.map((card, i) => (
-              <li key={card.title} data-reveal="" style={{ "--i": i % 4 } as React.CSSProperties}>
+            {t.more.cards.map((card) => (
+              <li key={card.title}>
                 <h3>{card.title}</h3>
                 <p>{card.text}</p>
               </li>
@@ -221,12 +288,12 @@ export function Welcome() {
         </section>
 
         <section className="welcome-band welcome-limits" aria-labelledby="welcome-limits">
-          <h2 id="welcome-limits" data-reveal="">
+          <h2 id="welcome-limits">
             {t.limits.title}
           </h2>
           <ul data-limits="">
-            {t.limits.items.map((item, i) => (
-              <li key={item} data-reveal="" style={{ "--i": i } as React.CSSProperties}>
+            {t.limits.items.map((item) => (
+              <li key={item}>
                 {item}
               </li>
             ))}
@@ -234,12 +301,28 @@ export function Welcome() {
         </section>
 
         <section className="welcome-band welcome-close" aria-labelledby="welcome-close">
-          <h2 id="welcome-close" data-reveal="">
+          <h2 id="welcome-close">
             {t.close}
           </h2>
           {actions}
         </section>
       </main>
+      <footer className="welcome-footer">
+        <div className="welcome-footer-inner">
+          <span className="guide-brand">
+            <span className="brand-mark">
+              <Cable aria-hidden size={16} />
+            </span>
+            Vizio
+          </span>
+          <p>{t.fine}</p>
+          <nav aria-label={t.pageLabel}>
+            <a href={EDITOR_HREF}>{t.openEditor}</a>
+            <a href={GUIDE_HREF}>{t.guideLink}</a>
+            <a href={PARTS_HREF}>{t.partsLink}</a>
+          </nav>
+        </div>
+      </footer>
     </div>
   );
 }

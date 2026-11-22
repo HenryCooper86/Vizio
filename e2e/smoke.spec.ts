@@ -60,7 +60,7 @@ test("first visit shows the example and the offer", async ({ page }) => {
   await expect(page.locator("[data-wire]").first()).toBeVisible();
   await expect(tutorial(page).getByRole("button", { name: "Start" })).toBeVisible();
   await page.getByRole("button", { name: "Export" }).click();
-  await expect(page.locator('[role="menu"][aria-label="Export"] [role="menuitem"]')).toHaveCount(7);
+  await expect(page.locator('[role="menu"][aria-label="Export"] [role="menuitem"]')).toHaveCount(8);
 });
 
 test("pin setup code opens from Export on the example car", async ({ page }) => {

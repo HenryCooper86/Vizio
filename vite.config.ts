@@ -2,6 +2,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { workerSource } from "./src/offline/precache";
 export default defineConfig({
   plugins: [
     react(),
@@ -18,9 +19,22 @@ export default defineConfig({
         });
       },
     },
+    {
+      // The service worker that keeps the editor for use with no connection:
+      // src/offline/sw.template.js with this build's list of files, as /sw.js.
+      name: "offline-worker",
+      generateBundle(_options, bundle) {
+        this.emitFile({
+          type: "asset",
+          fileName: "sw.js",
+          source: workerSource(readFileSync(new URL("./src/offline/sw.template.js", import.meta.url), "utf8"), Object.keys(bundle)),
+        });
+      },
+    },
   ],
-  // Four pages: the app, and beside it the user guide, the parts reference and
-  // the overview at /guide.html, /parts.html and /welcome.html.
+  // Five pages: the app, and beside it the user guide, the parts reference, the
+  // overview and the embed view at /guide.html, /parts.html, /welcome.html and
+  // /embed.html.
   build: {
     rollupOptions: {
       input: {
@@ -28,6 +42,7 @@ export default defineConfig({
         guide: fileURLToPath(new URL("./guide.html", import.meta.url)),
         parts: fileURLToPath(new URL("./parts.html", import.meta.url)),
         welcome: fileURLToPath(new URL("./welcome.html", import.meta.url)),
+        embed: fileURLToPath(new URL("./embed.html", import.meta.url)),
       },
     },
   },

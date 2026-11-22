@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canvasToScreen, fitTo, MAX_ZOOM, MIN_ZOOM, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
+import { canvasToScreen, fitMargin, fitTo, MAX_ZOOM, MIN_ZOOM, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 
 const close = (a: { x: number; y: number }, b: { x: number; y: number }) => {
   expect(a.x).toBeCloseTo(b.x, 6);
@@ -100,5 +100,17 @@ describe("fitTo", () => {
     const v = fitTo({ x: 0, y: 0, w: 0, h: 0 }, { w: 800, h: 600 });
     expect(v.zoom).toBe(1);
     close(canvasToScreen(v, { x: 0, y: 0 }), { x: 400, y: 300 });
+  });
+});
+
+describe("fitMargin", () => {
+  it("leaves 40 px around the drawing in a wide window and 16 px on a phone, so a phone's fit is larger", () => {
+    expect(fitMargin({ w: 1176, h: 560 })).toBe(40);
+    expect(fitMargin({ w: 390, h: 500 })).toBe(16);
+    // Only the width counts: a wide window with a tall bottom panel keeps its 40 px.
+    expect(fitMargin({ w: 1176, h: 300 })).toBe(40);
+    const car = { x: 0, y: 0, w: 1060, h: 420 };
+    const phone = { w: 390, h: 500 };
+    expect(fitTo(car, phone, fitMargin(phone)).zoom).toBeGreaterThan(fitTo(car, phone).zoom * 1.1);
   });
 });

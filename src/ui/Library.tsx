@@ -1,7 +1,10 @@
-import { ChevronDown, Download, Layers, Search, Pencil, Plus, Upload, X } from "lucide-react";
+import { ChevronDown, Download, Layers, Search, Pencil, Plus, Upload, Users, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CUSTOM_PARTS } from "../i18n/customParts";
 import { PART_CARD } from "../i18n/partCard";
+import { COMMUNITY } from "../i18n/community";
+import { COMMUNITY_PARTS } from "../parts/community";
+import { CommunityPartsDialog } from "./CommunityPartsDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { categoryLabel, partText } from "../i18n/partText";
 import { CATALOG, searchParts } from "../parts/catalog";
@@ -46,6 +49,9 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
   const actions = useCustomPartActions();
   const listId = useId();
   const picker = useRef<HTMLInputElement>(null);
+  // The community parts dialog, and the button focus returns to when it closes.
+  const [community, setCommunity] = useState(false);
+  const communityBtn = useRef<HTMLButtonElement>(null);
   useSyncExternalStore(subscribeCustomParts, customPartsVersion);
   const library = libraryCustomParts();
   const [folded, setFolded] = useState<Partial<Record<Category, boolean>>>({});
@@ -179,6 +185,10 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
                   <Upload aria-hidden size={16} />
                   {file.import}
                 </button>
+                <button type="button" className="icon-btn" data-community-parts="" ref={communityBtn} onClick={() => setCommunity(true)}>
+                  <Users aria-hidden size={16} />
+                  {COMMUNITY[lang].title}
+                </button>
                 {library.length > 0 && (
                   <button type="button" className="icon-btn" data-export-parts="" onClick={actions.exportParts}>
                     <Download aria-hidden size={16} />
@@ -202,6 +212,18 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
           </section>
         )}
       </div>
+      {actions && (
+        <CommunityPartsDialog
+          open={community}
+          parts={COMMUNITY_PARTS}
+          have={new Set(library.map((spec) => spec.id))}
+          onAdd={actions.addShared}
+          onClose={() => {
+            setCommunity(false);
+            communityBtn.current?.focus();
+          }}
+        />
+      )}
     </aside>
   );
 }

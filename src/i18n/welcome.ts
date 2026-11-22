@@ -3,6 +3,7 @@
 // catalog, and the number of checks is held to the rule list by a test.
 
 import type { Lang } from "./lang";
+import type { MistakeId } from "../welcome/demo";
 
 export type WelcomeCard = { title: string; text: string };
 /** A recorded case: which clip, which example its button opens, and its words. */
@@ -23,16 +24,34 @@ export interface WelcomeMessages {
   openEditor: string;
   readGuide: string;
   partsLink: string;
+  /** The header's link to the user guide. */
+  guideLink: string;
   langSwitch: string;
   title: string;
   lede: string;
   fine: string;
-  shotAlt: string;
-  shotCaption: string;
+  /** The live demonstration under the hero: the car, three mistakes to make on it, and what the checks say. */
+  demo: {
+    title: string;
+    intro: string;
+    mistakes: Record<MistakeId, string>;
+    reset: string;
+    /** Said while no mistake is made. */
+    calm: string;
+    /** What the drawing shows, for someone who cannot see it. */
+    diagramLabel: string;
+    /** Shown in the diagram's place until it has loaded. */
+    loading: string;
+    caption: string;
+    open: string;
+  };
   /** The numbers under the hero: each a count read from the app, and what it counts. */
   stats: { label: string; examples: string; parts: string; checks: string; tutorials: string };
   cases: { title: string; lede: string; open: string; items: WelcomeCase[] };
-  checks: { title: string; lede: string; cards: WelcomeCard[] };
+  /** The twelve checks: their names and words come from the guide's own table. */
+  checks: { title: string; lede: string; more: string };
+  /** The catalog, drawn: `count` is the catalog's own number of parts. */
+  parts: { title(count: number): string; lede: string; link: string };
   more: { title: string; cards: WelcomeCard[] };
   route: { title: string; steps(parts: number): WelcomeCard[] };
   limits: { title: string; items: string[] };
@@ -46,13 +65,27 @@ const en: WelcomeMessages = {
   openEditor: "Open the editor",
   readGuide: "Read the guide",
   partsLink: "Parts reference",
+  guideLink: "User guide",
   langSwitch: "中文",
   title: "Wire the robot on screen before you wire it on the bench.",
   lede: "Vizio is a wiring planner for hobby robot makers. Pick real boards and parts, connect their real pins and cables, and get plain-language warnings when something would go wrong.",
   fine: "Free, with no account. It runs entirely in your browser, on a phone too.",
-  shotAlt:
-    "Vizio showing the obstacle-avoiding car example: an Arduino Uno wired to an ultrasonic sensor, an L298N motor driver, two gear motors and a battery pack, with its pin table below",
-  shotCaption: "The obstacle-avoiding car example. The badge reads “No problems” because every check passes.",
+  demo: {
+    title: "Make a mistake on purpose",
+    intro: "This is the obstacle-avoiding car example. Pick a mistake and read what Vizio says about it.",
+    mistakes: {
+      motor: "Wire a motor straight to a board pin",
+      volts: "Put the 9 V battery on the 5V pin",
+      ground: "Leave out the ground between board and driver",
+    },
+    reset: "Put it right",
+    calm: "Every check passes on this wiring, so the badge reads “No problems”.",
+    diagramLabel:
+      "Wiring diagram of the obstacle-avoiding car: an Arduino Uno wired to an ultrasonic sensor, an L298N motor driver, two gear motors and a battery pack",
+    loading: "Drawing the diagram…",
+    caption: "Drawn and checked by the editor's own code, running in this page. Nothing here is a recording.",
+    open: "Open this example in the editor",
+  },
   stats: {
     label: "Vizio in numbers",
     examples: "example robots to open and change",
@@ -122,12 +155,12 @@ const en: WelcomeMessages = {
   checks: {
     title: "Twelve live checks",
     lede: "Each warning says what is wrong, why it matters and how to fix it. Warnings never block you from wiring or saving.",
-    cards: [
-      { title: "Voltage mismatch", text: "A 5 V signal into a pin that only takes 3.3 V." },
-      { title: "Missing common ground", text: "Parts that exchange signals but share no ground." },
-      { title: "Too much current", text: "More current than a board pin can give." },
-      { title: "Motor on a board pin", text: "A motor wired straight to a pin, with no driver between them." },
-    ],
+    more: "How each check works, in the guide",
+  },
+  parts: {
+    title: (count) => `${count} boards and parts, each with its real pins`,
+    lede: "Every pin and every figure comes from the maker's own document, and the parts reference links to each one. A part that isn't here can be described by its pins and used like the rest.",
+    link: "Open the parts reference",
   },
   more: {
     title: "More in the box",
@@ -140,6 +173,7 @@ const en: WelcomeMessages = {
       { title: "An optional assistant", text: "Ask about your design and its warnings with your own key. Vizio has no server and no key of its own." },
       { title: "Works on a phone", text: "The diagram, the warnings and the tables fit a phone, for checking a wire at the bench." },
       { title: "English and Chinese", text: "Every screen, every warning and both guides, in either language." },
+      { title: "Works with no connection", text: "Once the editor has been opened, it opens again offline. At a bench with no Wi-Fi, the diagram, the checks and the tables still work." },
     ],
   },
   route: {
@@ -169,12 +203,26 @@ const zh: WelcomeMessages = {
   openEditor: "打开编辑器",
   readGuide: "阅读使用指南",
   partsLink: "零件参考",
+  guideLink: "使用指南",
   langSwitch: "English",
   title: "先在屏幕上接好线，再到工作台上动手。",
   lede: "Vizio 是给机器人爱好者用的接线规划工具。选择真实的开发板和零件，连接它们真实的引脚和线缆，哪里会出问题，它会用大白话提醒你。",
   fine: "免费，无需账号。完全在浏览器里运行，手机上也能用。",
-  shotAlt: "Vizio 中的避障小车示例：Arduino Uno 连接超声波传感器、L298N 电机驱动板、两个减速电机和电池盒，下方是引脚表",
-  shotCaption: "避障小车示例。徽标显示“没有问题”，因为所有检查都通过了。",
+  demo: {
+    title: "故意接错一次",
+    intro: "这是避障小车示例。选一个错误，看看 Vizio 怎么说。",
+    mistakes: {
+      motor: "把电机直接接到主板引脚上",
+      volts: "把 9 V 电池接到 5V 引脚",
+      ground: "漏接主板和驱动板之间的地线",
+    },
+    reset: "改回来",
+    calm: "这套接线通过了所有检查，所以徽标显示“没有问题”。",
+    diagramLabel: "避障小车的接线图：Arduino Uno 连接超声波传感器、L298N 电机驱动板、两个减速电机和电池盒",
+    loading: "正在绘制接线图…",
+    caption: "由编辑器自己的代码在这个页面里绘制和检查。这里没有录屏。",
+    open: "在编辑器中打开这个示例",
+  },
   stats: {
     label: "Vizio 的几个数字",
     examples: "个可以打开并修改的机器人示例",
@@ -224,12 +272,12 @@ const zh: WelcomeMessages = {
   checks: {
     title: "十二项实时检查",
     lede: "每条警告都会说明哪里不对、为什么要紧、怎么改。警告不会阻止你接线或保存。",
-    cards: [
-      { title: "电压不匹配", text: "5 V 信号接到了只能承受 3.3 V 的引脚。" },
-      { title: "没有共地", text: "零件之间有信号往来，却没有接到同一个地。" },
-      { title: "电流过大", text: "取用的电流超过了开发板引脚的供给能力。" },
-      { title: "电机直接接引脚", text: "电机直接接在引脚上，中间没有驱动板。" },
-    ],
+    more: "每项检查的原理，见使用指南",
+  },
+  parts: {
+    title: (count) => `${count} 种主板和零件，引脚都是真实的`,
+    lede: "每个引脚、每个参数都来自厂商自己的文档，零件参考里附有每份文档的链接。这里没有的零件，可以按引脚描述出来，和其他零件一样使用。",
+    link: "打开零件参考",
   },
   more: {
     title: "还有这些功能",
@@ -242,6 +290,7 @@ const zh: WelcomeMessages = {
       { title: "可选的助手", text: "用你自己的密钥询问设计和警告。Vizio 没有服务器，也没有自己的密钥。" },
       { title: "手机上也能用", text: "接线图、警告和表格都适配手机，方便在工作台边核对一根线。" },
       { title: "中文和英文", text: "每个界面、每条警告和两份指南，都有两种语言。" },
+      { title: "没有网络也能用", text: "编辑器打开过一次之后，离线也能再次打开。工作台边没有 Wi-Fi，接线图、检查和表格照样可用。" },
     ],
   },
   route: {

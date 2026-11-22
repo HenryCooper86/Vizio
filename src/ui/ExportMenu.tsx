@@ -1,12 +1,12 @@
 // The Export menu: downloads and the printable summary. Works in read-only mode.
 
-import { Braces, CodeXml, Download, FileImage, FileText, List, Spline, Table2, type LucideIcon } from "lucide-react";
+import { Braces, CodeXml, Download, FileImage, FileText, Frame, List, Spline, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Currency } from "../parts/types";
 import type { Shop } from "../parts/shops";
-import { SUMMARY_DOWNLOADED } from "./knownNotices";
+import { EMBED_COPIED, EMBED_DOWNLOADED, SUMMARY_DOWNLOADED } from "./knownNotices";
 import { LOAD_FAIL, load } from "../export/loadFail";
 import { slugOf } from "../export/slug";
 import type { pinSetup as PinSetupFn } from "../export/pinSetup";
@@ -138,6 +138,23 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       run: guarded(async () => {
         const { designJson } = await load(import("../export/json"));
         downloadBlob(text(designJson(design), "application/json"), `${slug}.vizio.json`);
+      }),
+    },
+    {
+      // An iframe of the design's read-only embed view, for a blog post or a lesson page.
+      icon: Frame,
+      label: t.embed,
+      run: guarded(async () => {
+        const [{ encodeShare }, { embedCode }] = await load(Promise.all([import("../share/share"), import("../share/embed")]));
+        const code = embedCode(await encodeShare(design, window.location.origin + window.location.pathname), design.name);
+        try {
+          if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+          await navigator.clipboard.writeText(code);
+          onNotice({ kind: "info", text: EMBED_COPIED, code: "embed-copied" });
+        } catch {
+          downloadBlob(text(code, "text/html"), `${slug}-embed.html`);
+          onNotice({ kind: "info", text: EMBED_DOWNLOADED, code: "embed-downloaded" });
+        }
       }),
     },
     {

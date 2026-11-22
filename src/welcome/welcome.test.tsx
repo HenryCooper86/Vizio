@@ -3,6 +3,10 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { GUIDE } from "../i18n/guide";
+import { UI } from "../i18n/ui";
+import { checkAnchor } from "../guide/ids";
+import { MISTAKES, applyMistake, demoCar } from "./demo";
 import { beforeEach, describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { RULE_ORDER } from "../checks/types";
@@ -29,14 +33,17 @@ function show() {
 }
 
 describe("the overview page", () => {
-  it("has one main heading, the screenshot with its description, and a heading for every section", () => {
+  it("has one main heading, the live diagram with its description, and a heading for every section", async () => {
     show();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(WELCOME.en.title);
-    expect(screen.getByRole("img", { name: WELCOME.en.shotAlt })).toBeInTheDocument();
+    // The demonstration is fetched after the page's words: until then its place says so.
+    expect(await screen.findByRole("img", { name: WELCOME.en.demo.diagramLabel })).toBeInTheDocument();
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(h2).toEqual([
+      WELCOME.en.demo.title,
       WELCOME.en.cases.title,
       WELCOME.en.checks.title,
+      WELCOME.en.parts.title(CATALOG.length),
       WELCOME.en.route.title,
       WELCOME.en.more.title,
       WELCOME.en.limits.title,
@@ -69,8 +76,8 @@ describe("the overview page", () => {
     expect(localStorage.getItem(LANG_KEY)).toBe("zh");
   });
 
-  it("says the same things in both languages: the same number of checks, steps and limits", () => {
-    expect(WELCOME.zh.checks.cards).toHaveLength(WELCOME.en.checks.cards.length);
+  it("says the same things in both languages: the same mistakes, steps and limits", () => {
+    expect(Object.keys(WELCOME.zh.demo.mistakes)).toEqual(Object.keys(WELCOME.en.demo.mistakes));
     expect(WELCOME.zh.route.steps(1)).toHaveLength(WELCOME.en.route.steps(1).length);
     expect(WELCOME.zh.limits.items).toHaveLength(WELCOME.en.limits.items.length);
   });
@@ -146,15 +153,95 @@ describe("the overview page", () => {
     expect(arm.parts.filter((part) => part.type === "sg90"), "the robot arm example drives four servos").toHaveLength(4);
   });
 
-  it("says the same four cases and eight more features in Chinese", () => {
+  it("says the same four cases and nine more features in Chinese", () => {
     expect(WELCOME.zh.cases.items.map((c) => [c.clip, c.example])).toEqual(WELCOME.en.cases.items.map((c) => [c.clip, c.example]));
     for (const item of WELCOME.zh.cases.items) expect(item.points).toHaveLength(3);
     expect(WELCOME.zh.more.cards).toHaveLength(WELCOME.en.more.cards.length);
-    expect(WELCOME.en.more.cards).toHaveLength(8);
+    expect(WELCOME.en.more.cards).toHaveLength(9);
   });
 
-  it("shows everything without a script to reveal it: nothing is marked ready in a browser with no observer", () => {
-    show();
+  it("hides nothing until it is scrolled to: no part of the page waits for a script to reveal it", () => {
+    const { container } = show();
     expect(document.documentElement.dataset.revealReady).toBeUndefined();
+    expect(container.querySelector("[data-reveal]")).toBeNull();
+    expect(readFileSync("src/welcome/welcome.css", "utf8")).not.toMatch(/opacity:\s*0|@keyframes|animation/);
+  });
+
+  it("lists all twelve checks by the guide's own names, each a link to its row in the guide", () => {
+    const { container } = show();
+    const rows = [...container.querySelectorAll("[data-check]")];
+    expect(rows.map((row) => row.getAttribute("data-check"))).toEqual([...RULE_ORDER]);
+    for (const rule of RULE_ORDER) {
+      const row = container.querySelector(`[data-check="${rule}"]`) as HTMLElement;
+      const link = within(row).getByRole("link", { name: GUIDE.en.warnings.rules[rule].name });
+      expect(link).toHaveAttribute("href", `${GUIDE_HREF}#${checkAnchor(rule)}`);
+      expect(row).toHaveTextContent(GUIDE.en.warnings.rules[rule].what);
+    }
+  });
+
+  it("draws every part of the catalog on its shelf, each with its picture and a link to its entry in the parts reference", () => {
+    const { container } = show();
+    const links = [...container.querySelectorAll("[data-part-link]")];
+    expect(links.map((a) => a.getAttribute("data-part-link"))).toEqual(CATALOG.map((part) => part.id));
+    for (const part of CATALOG) {
+      const link = container.querySelector(`[data-part-link="${part.id}"]`) as HTMLAnchorElement;
+      expect(link).toHaveAttribute("href", `${PARTS_HREF}#${part.id}`);
+      expect(link).toHaveTextContent(part.name);
+      expect(link.querySelector("img")?.getAttribute("src"), part.id).toBeTruthy();
+    }
+  });
+});
+
+describe("the live demonstration", () => {
+  const expected = { motor: "motor-on-pin", volts: "power-wrong-place", ground: "missing-ground" } as const;
+
+  it("starts from a car with no warnings, and each mistake raises exactly the one problem it names, in both languages", () => {
+    for (const lang of ["en", "zh"] as const) {
+      const car = demoCar(lang);
+      expect(runChecks(car, lang)).toEqual([]);
+      for (const id of MISTAKES) {
+        const found = runChecks(applyMistake(car, id), lang);
+        expect(found.map((w) => [w.rule, w.severity]), `${id} (${lang})`).toEqual([[expected[id], "problem"]]);
+        expect(found[0].wires.length, `${id} names its wires`).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it("changes one wire at a time: a mistake takes one wire out and puts at most one in", () => {
+    const car = demoCar("en");
+    for (const id of MISTAKES) {
+      const changed = applyMistake(car, id);
+      const kept = changed.wires.filter((w) => car.wires.some((c) => c.id === w.id));
+      expect(car.wires.length - kept.length, id).toBe(1);
+      expect(changed.wires.length - kept.length, id).toBeLessThanOrEqual(1);
+      expect(changed.parts).toEqual(car.parts);
+    }
+  });
+
+  it("says what the checks say: the badge and the warning's own words appear on a press, and go on Put it right", async () => {
+    const { container } = show();
+    await screen.findByRole("img", { name: WELCOME.en.demo.diagramLabel });
+    const badge = container.querySelector("[data-badge]")!;
+    expect(badge).toHaveTextContent(UI.en.warnings.badge(0, 0));
+    expect(container.querySelector("[data-readout]")).toHaveTextContent(WELCOME.en.demo.calm);
+    for (const id of MISTAKES) {
+      const button = screen.getByRole("button", { name: WELCOME.en.demo.mistakes[id] });
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-pressed", "true");
+      expect(badge).toHaveTextContent(UI.en.warnings.badge(1, 0));
+      const row = container.querySelector("[data-readout] [data-rule]") as HTMLElement;
+      expect(row.getAttribute("data-rule")).toBe(expected[id]);
+      expect(within(row).getByRole("link", { name: UI.en.warnings.learnMore })).toHaveAttribute("href", `${GUIDE_HREF}#${checkAnchor(expected[id])}`);
+      expect(container.querySelectorAll('[data-warning="true"]').length, `${id} marks its parts on the diagram`).toBeGreaterThan(0);
+    }
+    fireEvent.click(screen.getByRole("button", { name: WELCOME.en.demo.reset }));
+    expect(badge).toHaveTextContent(UI.en.warnings.badge(0, 0));
+    expect(container.querySelector('[data-warning="true"]')).toBeNull();
+    expect(screen.queryByRole("button", { name: WELCOME.en.demo.reset })).toBeNull();
+  });
+
+  it("opens the same example in the editor from under the diagram", () => {
+    show();
+    expect(screen.getByRole("link", { name: WELCOME.en.demo.open })).toHaveAttribute("data-example", "obstacle-car");
   });
 });

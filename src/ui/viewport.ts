@@ -40,6 +40,10 @@ export function panBy(v: Viewport, dx: number, dy: number): Viewport {
   return { ...v, x: v.x + dx, y: v.y + dy };
 }
 
+/** The margin a fit leaves around the drawing: 40 px, less in a narrow window, where 40 px a side
+ *  is a fifth of a phone's width and the drawing is already small. */
+export const fitMargin = (size: { w: number; h: number }): number => (size.w < 520 ? 16 : 40);
+
 /** The viewport that shows `bounds` centered in `size`, leaving `margin` pixels around it. */
 export function fitTo(
   bounds: { x: number; y: number; w: number; h: number },

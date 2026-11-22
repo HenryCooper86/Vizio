@@ -55,7 +55,7 @@ describe("Chinese shell", () => {
     await userEvent.click(screen.getByRole("button", { name: "导出" }));
     const menu = screen.getByRole("menu", { name: "导出" });
     noEnglish(words(menu));
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(7);
+    expect(within(menu).getAllByRole("menuitem")).toHaveLength(8);
   });
 
   it("the Designs dialog has no English, with a row and a delete confirm", async () => {

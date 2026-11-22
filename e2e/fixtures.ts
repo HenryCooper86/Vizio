@@ -1,34 +1,44 @@
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Page, type Request } from "@playwright/test";
 
 // Every test fails on an uncaught page error, any console.error, or a failed
-// request to the app's own origin. A page navigation can cancel its outstanding thumbnails.
+// request to the app's own origin. Leaving a page cancels what it was still
+// loading (thumbnails, recordings, lazy chunks): a request cut off that way is
+// forgiven, and only that way. One aborted on a page the test is still on, or
+// failing for any other reason, is a problem.
 export const test = base.extend({
   page: async ({ page, baseURL }, use) => {
     const problems: string[] = [];
     const origin = new URL(baseURL ?? "http://127.0.0.1:4173").origin;
-    const abortedImages = new Set<{ page: Page; url: string; document: string }>();
+    const documentOf = (url: string) => url.split("#")[0];
+    // How many documents each page has left, and the count when each request began.
+    const left = new Map<Page, number>();
+    const begun = new WeakMap<Request, number>();
+    const aborted = new Set<{ page: Page; url: string; at: number }>();
     const watch = (p: Page) => {
-      // Chromium aborts image transfers when leaving a document. Keep failures
-      // on the current page. HTTP errors are recorded separately below.
+      let current = documentOf(p.url());
+      left.set(p, 0);
       p.on("framenavigated", (frame) => {
         if (frame !== p.mainFrame()) return;
-        for (const image of abortedImages) {
-          if (image.page === p && frame.url().split("#")[0] !== image.document) {
-            abortedImages.delete(image);
-          }
-        }
+        const next = documentOf(frame.url());
+        if (next === current) return;
+        current = next;
+        const now = (left.get(p) ?? 0) + 1;
+        left.set(p, now);
+        // The page these were aborted on is gone.
+        for (const request of aborted) if (request.page === p && request.at < now) aborted.delete(request);
       });
+      p.on("request", (r) => begun.set(r, left.get(p) ?? 0));
       p.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
       p.on("console", (m) => {
         if (m.type() === "error") problems.push(`console.error: ${m.text()}`);
       });
       p.on("requestfailed", (r) => {
         if (!r.url().startsWith(origin)) return;
-        const referrer = r.headers().referer;
-        if (referrer && r.resourceType() === "image" && r.failure()?.errorText === "net::ERR_ABORTED") {
-          if (p.url().split("#")[0] === referrer) {
-            abortedImages.add({ page: p, url: r.url(), document: referrer });
-          }
+        if (r.failure()?.errorText === "net::ERR_ABORTED") {
+          const now = left.get(p) ?? 0;
+          const at = begun.get(r) ?? now;
+          // Asked for by a document the page has since left, or held until the page leaves this one.
+          if (at === now) aborted.add({ page: p, url: r.url(), at });
           return;
         }
         problems.push(`request failed: ${r.url()}`);
@@ -44,7 +54,7 @@ export const test = base.extend({
     // route afterwards, and the later route wins.
     await page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:734\d\//, (ws) => void ws.close());
     await use(page);
-    for (const image of abortedImages) problems.push(`aborted image on current page: ${image.url}`);
+    for (const request of aborted) problems.push(`request aborted on the current page: ${request.url}`);
     expect(problems, "page errors, console errors or failed requests").toEqual([]);
   },
 });

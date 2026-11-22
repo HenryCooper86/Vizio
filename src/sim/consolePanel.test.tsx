@@ -399,3 +399,28 @@ describe("the console's real MicroPython (a Pico 2)", () => {
     expect(strayEnglish(chrome.replaceAll(labCommand("pico"), ""), [...PART_TEXT_NAMES, ...d.parts.map((x) => x.name), "MicroPython", "Python", "Enter", "Vizio", "Lab", "Docker", "Desktop", "OrbStack", "Safari", "Chrome", "npm", "run", "dev"])).toEqual([]);
   });
 });
+
+describe("the real board's serial monitor in the Console tab", () => {
+  it("takes the shell's place from the tab's Real board button, and gives it back", async () => {
+    const { SERIAL } = await import("../i18n/serial");
+    const { p } = await openCar();
+    await waitFor(() => expect(logText(p)).toContain("Type help for the commands."));
+    await userEvent.click(await screen.findByRole("button", { name: SERIAL.en.open }));
+    // jsdom has no Web Serial, as Firefox and Safari have none: the monitor says so and offers the way back.
+    expect(await within(p).findByText(SERIAL.en.unsupported)).toBeInTheDocument();
+    expect(within(p).queryByLabelText("Console input")).toBeNull();
+    // The simulation is still what the side column shows.
+    expect(within(p).getByRole("list", { name: "Devices" })).toBeInTheDocument();
+    await userEvent.click(within(p).getByRole("button", { name: SERIAL.en.back }));
+    expect(within(p).getByLabelText("Console input")).toBeInTheDocument();
+    // The shell was kept: its greeting is not printed a second time.
+    expect(logText(p).split("Type help for the commands.").length).toBe(2);
+  });
+
+  it("is named in Chinese", async () => {
+    const { SERIAL } = await import("../i18n/serial");
+    const { p } = await openCar("zh");
+    await userEvent.click(await screen.findByRole("button", { name: SERIAL.zh.open }));
+    expect(await within(p).findByText(SERIAL.zh.unsupported)).toBeInTheDocument();
+  });
+});

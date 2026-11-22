@@ -55,7 +55,7 @@ import {
   type TapTarget,
 } from "./touchTargets";
 import { isTypingTarget, modalOpen, type Selection } from "./useDesign";
-import { fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
+import { fitMargin, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
 import { WireView } from "./WireView";
 import { paletteFor } from "./palette";
@@ -241,7 +241,8 @@ export function Diagram(props: DiagramProps) {
     (source: ZoomSource = "control") => {
       // Everything drawn, not only the part boxes: a cable's sag and label count too.
       const b = diagramExtent(propsRef.current.design, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
-      setView(fitTo(b, size()), source);
+      const room = size();
+      setView(fitTo(b, room, fitMargin(room)), source);
     },
     [setView, size],
   );

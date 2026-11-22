@@ -4,7 +4,7 @@
 // these pages always agree), the "On this page" list that marks where the
 // reader is, and the reading column. What goes in the column is the page's.
 
-import { Languages } from "lucide-react";
+import { Cable, Languages } from "lucide-react";
 import { useRef } from "react";
 import { HTML_LANG } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -55,6 +55,9 @@ export function PageShell({ chrome, label, sibling, sections, aim, mainClass, ch
       <header className="guide-header">
         <div className="guide-header-inner">
           <a className="guide-brand" href={EDITOR_HREF}>
+            <span className="brand-mark">
+              <Cable aria-hidden size={16} />
+            </span>
             Vizio
           </a>
           <span className="guide-header-label">{label}</span>

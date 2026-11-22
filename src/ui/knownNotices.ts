@@ -33,3 +33,7 @@ export function localizeNote(lang: Lang, text: string): string {
   const k = knownNotice(text);
   return errorText(lang, k.code, k.params, text);
 }
+
+/** After Export → Embed code: the iframe is on the clipboard, or (no clipboard) in a downloaded file. */
+export const EMBED_COPIED = "Embed code copied. Paste it into your page's HTML.";
+export const EMBED_DOWNLOADED = "This browser couldn't copy the embed code, so it was downloaded as a file.";

@@ -1,0 +1,27 @@
+/* The embed view (embed.html), on the app's tokens: a thin head with the
+   design's name, the checks' badge and the way to the editor; the diagram on
+   the editor's dotted canvas, sized to the frame; and the warnings in a fold. */
+.embed { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; background: var(--panel); color: var(--text); }
+.embed-head { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.embed-head .brand-mark { flex: none; width: 24px; height: 24px; border-radius: 7px; }
+.embed-head h1 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: 15px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.embed .embed-badge { flex: none; display: inline-flex; align-items: center; min-height: 26px; min-width: 0; padding: 0 10px; font-size: 12.5px; cursor: default; }
+.embed-open {
+  flex: none; display: inline-flex; align-items: center; min-height: 32px; margin-left: auto; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.embed-open:hover { border-color: var(--accent); color: var(--accent); }
+.embed-canvas {
+  display: grid; place-items: center; min-height: 0; padding: 12px;
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--canvas-dot-strong) 1.1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+.embed-canvas .diagram-still { display: block; width: 100%; height: 100%; }
+.embed-note { max-width: 34em; margin: 0; padding: 16px; color: var(--muted); font-size: 14px; line-height: 1.5; text-align: center; }
+.embed-warnings { max-height: 45vh; overflow-y: auto; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.45; }
+.embed-warnings summary { display: flex; align-items: center; min-height: 36px; padding: 0 12px; font-weight: 600; cursor: pointer; }
+.embed-warnings ul { list-style: none; margin: 0; padding: 0 12px 10px; display: grid; gap: 6px; }
+.embed-warnings li { display: grid; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--warning); background: var(--warning-soft); }
+.embed-warnings li.is-todo { border-left-color: var(--accent); background: var(--accent-soft); }

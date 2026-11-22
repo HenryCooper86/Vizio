@@ -11,6 +11,7 @@ import type { Warning } from "../checks/types";
 import type { Design } from "../design/types";
 import { CONSOLE } from "../i18n/console";
 import type { Lang } from "../i18n/lang";
+import { SERIAL } from "../i18n/serial";
 import { labPort } from "./lab/client";
 import { LAB_VERSION, labImage, labOutdated, type LabErrorCode, type LabFamily } from "./lab/protocol";
 import { PanelActionsContext } from "../ui/panelActions";
@@ -21,6 +22,8 @@ import type { SceneValue, SceneKnob, SimDevice, SimVisual } from "./types";
 
 // xterm.js and its stylesheet: fetched only once a companion has answered.
 const LabTerminal = lazy(() => import("./lab/Terminal"));
+// The real board's serial monitor: fetched only when the maker opens it.
+const SerialMonitor = lazy(() => import("../serial/SerialMonitor"));
 
 /** What the status block shows to start a family's Lab: its published image, bound to this computer only (the container listens on 7340 inside; the host port is the family's, or the page's `?lab=PORT`). */
 export const labCommand = (family: LabFamily): string => `docker run --rm --init -p 127.0.0.1:${labPort(family)}:7340 ${labImage(family)}`;
@@ -52,6 +55,8 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
   const [steps, setSteps] = useState(0); // history recall position
   const [showCode, setShowCode] = useState(false);
   const [showProgram, setShowProgram] = useState(false);
+  // The real board's serial monitor takes the shell's place while this is true; the simulation carries on under it.
+  const [usb, setUsb] = useState(false);
   const [copied, setCopied] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -148,8 +153,9 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
 
   const boardPart = c.boards.find((b) => b.id === c.boardId) ?? null;
 
-  const actions = c.shell ? (
+  const actions = usb ? null : c.shell ? (
     <>
+      <button type="button" className="icon-btn" data-real-board="" onClick={() => setUsb(true)}>{SERIAL[lang].open}</button>
       <button type="button" className="icon-btn" onClick={c.restart}>{m.restart}</button>
       {c.mode === "lab" ? null : c.mode === "real" ? (
         <button type="button" className="icon-btn" aria-expanded={showProgram} onClick={() => setShowProgram((s) => !s)}>{m.program}</button>
@@ -319,6 +325,14 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
     </>
   );
 
+  const shown: ReactNode = usb ? (
+    <Suspense fallback={<div className="serial-monitor" />}>
+      <SerialMonitor lang={lang} onClose={() => setUsb(false)} />
+    </Suspense>
+  ) : (
+    main
+  );
+
   return (
     <div className={`console-dock${compact ? " is-compact" : ""}`} role="region" aria-label={m.title} hidden={!open}>
       {/* The tab bar's actions slot while the tab shows; a plain row where there is no panel around. */}
@@ -326,7 +340,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
       {stacked ? (
         <>
           {/* On a phone the shell comes first and the board and parts fold below it, closed. */}
-          <div className="console-main">{main}</div>
+          <div className="console-main">{shown}</div>
           <details className="console-side">
             <summary>{m.sideSummary}</summary>
             {side}
@@ -335,7 +349,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
       ) : (
         <>
           <div className="console-side">{side}</div>
-          <div className="console-main">{main}</div>
+          <div className="console-main">{shown}</div>
         </>
       )}
     </div>
