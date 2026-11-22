@@ -27,6 +27,10 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     const p = d.pins[0]?.boardPin;
     if (p) reads.push(`print("button${i ? i + 1 : ""}", ${readOf(p)})`);
   });
+  wired(board, "limit-switch").forEach((d, i) => {
+    const p = d.pins[0]?.boardPin;
+    if (p) reads.push(`print("switch${i ? i + 1 : ""}", ${readOf(p)})`);
+  });
   wired(board, "tcrt5000").forEach((d, i) => {
     const p = pinOf(d, "do");
     if (p) reads.push(`print("line${i ? i + 1 : ""}", ${readOf(p)})`);
@@ -77,6 +81,22 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     extra.add("from machine import ADC");
     reads.push(`print("pot${i ? i + 1 : ""}", ADC(${p.name}).read_u16())`);
   });
+  wired(board, "photoresistor-ky018").forEach((d, i) => {
+    const p = pinOf(d, "s");
+    if (!p) return;
+    extra.add("from machine import ADC");
+    reads.push(`print("light${i ? i + 1 : ""}", ADC(${p.name}).read_u16())`);
+  });
+  wired(board, "soil-moisture-capacitive").forEach((d, i) => {
+    const p = pinOf(d, "aout");
+    if (!p) return;
+    extra.add("from machine import ADC");
+    reads.push(`print("soil${i ? i + 1 : ""}", ADC(${p.name}).read_u16())`);
+  });
+  wired(board, "ir-obstacle-ky032").forEach((d, i) => {
+    const p = pinOf(d, "s");
+    if (p) reads.push(`print("obstacle${i ? i + 1 : ""}", ${readOf(p)})`);
+  });
   wired(board, "rotary-encoder-ky040").forEach((d, i) => {
     const clk = pinOf(d, "clk");
     const dt = pinOf(d, "dt");
@@ -97,6 +117,10 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
   if (hasI2c && wired(board, "ssd1306-oled-i2c").length) {
     imports.add("oled_text");
     before.push(`# ${m.oled}`, `oled_text(i2c, "Hello", "from Vizio")`, "");
+  }
+  if (hasI2c && wired(board, "lcd-1602-i2c").length) {
+    imports.add("lcd_text");
+    before.push(`# ${m.oled}`, `lcd_text(i2c, "Hello", "from Vizio")`, "");
   }
   if (hasI2c && wired(board, "pca9685").length) {
     const channels = [...new Set(board.devices.flatMap((d) => d.driven ?? []).map((x) => Number(x.output.slice(3))))].sort((a, b) => a - b);

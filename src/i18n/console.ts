@@ -63,6 +63,8 @@ export interface ConsoleMessages {
     stickX: string;
     stickY: string;
     turn: string;
+    moisture: string;
+    obstacle: string;
     position: string;
   };
   unit: { cm: string; mm: string; deg: string; degC: string; hPa: string; detents: string; "%": string };
@@ -182,6 +184,8 @@ const en: ConsoleMessages = {
     stickX: "Stick left-right",
     stickY: "Stick up-down",
     turn: "Knob turned",
+    moisture: "Soil moisture",
+    obstacle: "Obstacle in range",
     position: "Knob position",
   },
   unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "clicks", "%": "%" },
@@ -298,6 +302,8 @@ const zh: ConsoleMessages = {
     stickX: "摇杆左右",
     stickY: "摇杆上下",
     turn: "旋钮转过的角度",
+    moisture: "土壤湿度",
+    obstacle: "范围内有障碍物",
     position: "旋钮位置",
   },
   unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "格", "%": "%" },

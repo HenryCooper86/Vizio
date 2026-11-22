@@ -45,14 +45,18 @@ const pin = (type: string, id: string): PinDef => {
 };
 
 describe("boardLanguage", () => {
-  it("names a language for exactly the ten boards", () => {
+  it("names a language for exactly the fourteen boards", () => {
     expect(BOARDS.map((b) => b.id).sort()).toEqual(
       [
+        "arduino-mega-2560-r3",
         "arduino-nano",
         "arduino-uno-r3",
+        "esp32-c3-devkitm-1",
         "esp32-devkitc",
         "esp32-s3-devkitc-1",
         "pi-pico-2",
+        "pi-pico-w",
+        "raspberry-pi-4",
         "raspberry-pi-5",
         "rdk-s100",
         "rdk-x3",
@@ -71,6 +75,10 @@ describe("boardLanguage", () => {
     expect(boardLanguage("esp32-s3-devkitc-1")).toBe("arduino");
     expect(boardLanguage("pi-pico-2")).toBe("micropython");
     expect(boardLanguage("raspberry-pi-5")).toBe("gpiozero");
+    expect(boardLanguage("arduino-mega-2560-r3")).toBe("arduino");
+    expect(boardLanguage("esp32-c3-devkitm-1")).toBe("arduino");
+    expect(boardLanguage("pi-pico-w")).toBe("micropython");
+    expect(boardLanguage("raspberry-pi-4")).toBe("gpiozero");
     for (const id of ["rdk-x3", "rdk-x3-module", "rdk-x5", "rdk-s100"])
       expect(boardLanguage(id)).toBe("hobot");
   });
@@ -93,18 +101,22 @@ describe("pinNumber over every io pin of every board", () => {
           switch (board.id) {
             case "arduino-uno-r3":
             case "arduino-nano":
+            case "arduino-mega-2560-r3":
               // Exact: D1 must not pass on D10's label ("D1/TX" is the Nano's D1).
               expect(p.label).toMatch(new RegExp(`^${n!.startsWith("A") ? n! : `D${n}`}(?![0-9])`));
               break;
             case "esp32-devkitc":
             case "esp32-s3-devkitc-1":
+            case "esp32-c3-devkitm-1":
               expect(p.id).toBe(`gpio${n}`);
               expect(p.label).toMatch(new RegExp(`(IO|GPIO)${n}\\b`));
               break;
             case "pi-pico-2":
+            case "pi-pico-w":
               expect(p.label.startsWith(`GP${n} (pin `)).toBe(true);
               break;
             case "raspberry-pi-5":
+            case "raspberry-pi-4":
               expect(p.label.startsWith(`GPIO${n} (pin `)).toBe(true);
               break;
             default:

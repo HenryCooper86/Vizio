@@ -6,7 +6,7 @@ Vizio is a wiring planner for hobby robot makers. You pick real boards and parts
 
 **[Open Vizio](https://vizio.bionicloud.net/)**
 
-Export → Pin setup code… writes the pins you have wired on one board as code you can copy or download: pin constants and pin modes for Arduino (C++) on the Uno, Nano and ESP32s, MicroPython on the Pico 2, gpiozero on the Pi 5 and Hobot.GPIO on the RDK boards, with a comment on each pin saying what it connects to. It is a starting point, not a finished program: check each pin against your board before you power it.
+Export → Pin setup code… writes the pins you have wired on one board as code you can copy or download: pin constants and pin modes for Arduino (C++) on the Uno, Nano, Mega and ESP32s, MicroPython on the Pico 2 and Pico W, gpiozero on the Pi 5 and Pi 4 and Hobot.GPIO on the RDK boards, with a comment on each pin saying what it connects to. It is a starting point, not a finished program: check each pin against your board before you power it.
 
 Turn on Show flow (in the More menu on a phone) to see power and one-way signals move along the wires in the direction they run; it is off by default and never appears in exports.
 
@@ -28,16 +28,17 @@ npm run build     # type-check and build into dist/
 npm run preview   # serve the built site locally
 npx playwright install chromium   # once, for the browser smoke test
 npm run smoke     # build, then run the smoke tests in Chromium (desktop and phone)
+npm run verify    # everything CI runs, in its order (verify:quick: tests and type check only)
 ```
 
 ## The parts it knows
 
-- **Boards:** Arduino Uno R3, Arduino Nano, ESP32 DevKitC, ESP32-S3-DevKitC-1, Raspberry Pi 5, Raspberry Pi Pico 2, RDK X5, RDK X3, RDK X3 Module, RDK S100
-- **Motors:** TT gear motor, SG90 micro servo, MG996R servo, STS3215 bus servo, NEMA 17 stepper motor, N20 gear motor with encoder
-- **Drivers:** L298N motor driver, TB6612FNG motor driver, DRV8833 motor driver, A4988 stepper driver, PCA9685 16-channel servo driver, Bus Servo Adapter (A)
-- **Sensors:** HC-SR04 ultrasonic sensor, TCRT5000 IR line sensor, MPU-6050 gyro and accelerometer, BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR motion sensor, DHT22 temperature and humidity sensor, NEO-6M GPS module, LD19 LiDAR, Raspberry Pi Camera Module 3, RDK X5 Camera RS800W, RDK X3 Camera RS400W, RDK X3 Camera RS800W, RDK Stereo Camera Module, Yahboom IMX219 Camera, Intel RealSense Depth Camera D457
-- **Power:** 4×AA battery pack, 6×AA battery pack, 2S LiPo battery, LM2596 buck converter, 12 V Power Supply, 12 V 5 A Power Supply, RDK X5 Power Adapter, RDK X5 PoE Module
-- **Helpers:** Logic level shifter (4-channel), RDK X3 Camera Adapter, RDK S100 Camera Expansion Board, Push button (6x6 mm), SSD1306 OLED display (0.96 inch), HC-05 Bluetooth module, NRF24L01 radio module, 5 V relay module (1 channel), WS2812B LED strip, LED with resistor, Passive buzzer module, Joystick module, Potentiometer (10 kΩ), Rotary encoder module
+- **Boards:** Arduino Uno R3, Arduino Nano, Arduino Mega 2560 Rev3, ESP32 DevKitC, ESP32-S3-DevKitC-1, ESP32-C3-DevKitM-1, Raspberry Pi 5, Raspberry Pi 4 Model B, Raspberry Pi Pico 2, Raspberry Pi Pico W, RDK X5, RDK X3, RDK X3 Module, RDK S100
+- **Motors:** TT gear motor, SG90 micro servo, MG90S micro servo, MG996R servo, STS3215 bus servo, NEMA 17 stepper motor, N20 gear motor with encoder
+- **Drivers:** L298N motor driver, TB6612FNG motor driver, DRV8833 motor driver, A4988 stepper driver, DRV8825 stepper driver, PCA9685 16-channel servo driver, Bus Servo Adapter (A)
+- **Sensors:** HC-SR04 ultrasonic sensor, TCRT5000 IR line sensor, MPU-6050 gyro and accelerometer, BME280 weather sensor, VL53L0X distance sensor, HC-SR501 PIR motion sensor, DHT22 temperature and humidity sensor, NEO-6M GPS module, IR obstacle sensor, Photoresistor module, Capacitive soil moisture sensor, LD19 LiDAR, Raspberry Pi Camera Module 3, RDK X5 Camera RS800W, RDK X3 Camera RS400W, RDK X3 Camera RS800W, RDK Stereo Camera Module, Yahboom IMX219 Camera, Intel RealSense Depth Camera D457
+- **Power:** 4×AA battery pack, 6×AA battery pack, 9 V battery, 2S LiPo battery, 3S LiPo battery, LM2596 buck converter, 12 V Power Supply, 12 V 5 A Power Supply, RDK X5 Power Adapter, RDK X5 PoE Module
+- **Helpers:** Logic level shifter (4-channel), RDK X3 Camera Adapter, RDK S100 Camera Expansion Board, Push button (6x6 mm), Limit switch (micro switch), SSD1306 OLED display (0.96 inch), LCD 1602 display (I²C), MAX7219 LED matrix (8x8), HC-05 Bluetooth module, NRF24L01 radio module, 5 V relay module (1 channel), WS2812B LED strip, LED with resistor, Passive buzzer module, Joystick module, Potentiometer (10 kΩ), Rotary encoder module
 
 Each part is one file in `src/parts/defs/`. Pins are wired one by one; connectors such as camera, USB and power sockets are ports joined by a cable. To add a part, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -90,7 +91,7 @@ The top bar has an optional Assistant that answers questions about your design, 
 
 ## The console and Vizio Lab
 
-The Console (a tab in the bottom panel beside Pin table, Parts list and Power; the top-bar Console button, or More on a phone, opens it) simulates the design's board and every part wired to it: a Serial Monitor for the Arduino boards, a Python REPL for the Pico 2 and the Linux boards, and real MicroPython for the Pico 2. Every board can go further with **Vizio Lab**, a companion that runs in a Docker container on your own computer (OrbStack or Docker Desktop provides the `docker` command), one image per board family: the Raspberry Pi 5 and the RDK boards get a real bash shell as the board's user with Python libraries (gpiozero, RPi.GPIO, Hobot.GPIO, smbus2, pyserial, picamera2, pyrealsense2) that see the diagram's parts through Vizio's device models; the Arduino Uno and Nano get `arduino-cli` and the real compiled sketch running on an AVR emulator; the ESP32 boards get `arduino-cli` with a native core whose pin, ADC, PWM, I²C and serial calls reach the same models (no Wi-Fi or Bluetooth); the Pico 2 gets real MicroPython with its `machine` module. Start the family's image with `docker compose -f lab/compose.yaml [--profile avr|esp32|pico] up --build`, or the `docker run` line the panel shows (see [lab/README.md](lab/README.md)); the panel finds it on 127.0.0.1 and only accepts connections from Vizio's own pages. Readings, frames and voltages are simulated, never measurements.
+The Console (a tab in the bottom panel beside Pin table, Parts list and Power; the top-bar Console button, or More on a phone, opens it) simulates the design's board and every part wired to it: a Serial Monitor for the Arduino and ESP32 boards, a Python REPL for the Pico 2, the Pico W and the Linux boards, and real MicroPython for the Pico 2 and the Pico W. Ten of the boards (not the Mega 2560, the Pi 4, the Pico W or the ESP32-C3, which run in this console only) can go further with **Vizio Lab**, a companion that runs in a Docker container on your own computer (OrbStack or Docker Desktop provides the `docker` command), one image per board family: the Raspberry Pi 5 and the RDK boards get a real bash shell as the board's user with Python libraries (gpiozero, RPi.GPIO, Hobot.GPIO, smbus2, pyserial, picamera2, pyrealsense2) that see the diagram's parts through Vizio's device models; the Arduino Uno and Nano get `arduino-cli` and the real compiled sketch running on an AVR emulator; the ESP32 boards get `arduino-cli` with a native core whose pin, ADC, PWM, I²C and serial calls reach the same models (no Wi-Fi or Bluetooth); the Pico 2 gets real MicroPython with its `machine` module. Start the family's image with `docker compose -f lab/compose.yaml [--profile avr|esp32|pico] up --build`, or the `docker run` line the panel shows (see [lab/README.md](lab/README.md)); the panel finds it on 127.0.0.1 and only accepts connections from Vizio's own pages. Readings, frames and voltages are simulated, never measurements.
 
 ## More
 

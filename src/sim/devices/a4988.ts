@@ -38,18 +38,25 @@ function microsteps(ms1: boolean, ms2: boolean, ms3: boolean): number {
 }
 
 
-export const a4988: DeviceFactory = (ctx): Device => {
+/**
+ * A STEP/DIR stepper driver carrier: a step on each rising edge of `step`,
+ * signed by `dir`, divided by the microstep pins, while it is enabled (`en`
+ * low, `slp` and `rst` high). `defaults` is what each pin reads with nothing
+ * wired to it.
+ */
+export function stepDirDriver(type: string, defaults: Readonly<Record<string, number>>, micro: (high: (pin: string) => boolean) => number): DeviceFactory {
+  return (ctx): Device => {
   const written = new Map<string, number>();
-  const high = (pin: string) => (written.get(pin) ?? ctx.fixedLevel(pin) ?? DEFAULTS[pin] ?? 0) >= 0.5;
+  const high = (pin: string) => (written.get(pin) ?? ctx.fixedLevel(pin) ?? defaults[pin] ?? 0) >= 0.5;
   let stepLevel = false;
   let stepHz = 0; // a pwm on STEP: a pulse train at this rate
   let fullSteps = 0;
 
   const enabled = () => !high("en") && high("slp") && high("rst");
-  const perStep = () => (high("dir") ? 1 : -1) / microsteps(high("ms1"), high("ms2"), high("ms3"));
+  const perStep = () => (high("dir") ? 1 : -1) / micro(high);
 
   return {
-    type: "a4988",
+    type,
     partId: ctx.partId,
     get scene(): SceneKnob[] {
       return [];
@@ -74,4 +81,7 @@ export const a4988: DeviceFactory = (ctx): Device => {
     },
     visual: () => ({ kind: "driver", channels: [enabled() ? (high("dir") ? 1 : -1) : 0] }),
   };
-};
+  };
+}
+
+export const a4988: DeviceFactory = stepDirDriver("a4988", DEFAULTS, (high) => microsteps(high("ms1"), high("ms2"), high("ms3")));

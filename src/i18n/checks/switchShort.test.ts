@@ -12,6 +12,7 @@ import { switchShortMessages } from "./switchShort";
 
 const BTN = "Push button (6x6 mm)";
 const RELAY = "5 V relay module (1 channel)";
+const LIMIT = "Limit switch (micro switch)";
 const FIVE = "Arduino Uno R3 的 5V";
 const THREE = "Arduino Uno R3 的 3.3V";
 const L = (label: string) => pinLabelText("zh", label);
@@ -26,6 +27,7 @@ const casesZh: Cases<typeof switchShortMessages.zh> = {
   pressed: [[BTN, FIVE], [BTN, FIVE, THREE]],
   on: [[RELAY, "COM", "NO", FIVE], [RELAY, "COM", "NO", FIVE, THREE]],
   off: [[RELAY, "COM", "NC", FIVE], [RELAY, "COM", "NC", FIVE, THREE]],
+  released: [[LIMIT, "COM", "NC", FIVE], [LIMIT, "COM", "NC", FIVE, THREE]],
   shortWhy: "text",
   tiedWhy: "text",
   pullupFix: [
@@ -37,8 +39,9 @@ const casesZh: Cases<typeof switchShortMessages.zh> = {
   ],
   buttonFix: [["5V"], ["5V", "3.3V"]],
   relayFix: [["COM", "NO", "NO"], ["COM", "NC"]],
+  switchFix: [["5V"], ["5V", "3.3V"]],
 };
-checkModule("switch-short", switchShortMessages.en, switchShortMessages.zh, casesZh, [BTN, RELAY, "Arduino Uno R3"]);
+checkModule("switch-short", switchShortMessages.en, switchShortMessages.zh, casesZh, [BTN, RELAY, LIMIT, "Arduino Uno R3"]);
 
 describe("switch-short in Chinese", () => {
   afterEach(() => setTestParts(null));
@@ -53,7 +56,7 @@ describe("switch-short in Chinese", () => {
 
   const fixtures = RULE_FIXTURES.filter((x) => x.rule === "switch-short");
   it("has a fixture for each branch", () => {
-    expect(fixtures.length).toBe(5);
+    expect(fixtures.length).toBe(7);
   });
   for (const f of fixtures)
     it(`${f.name}: the same warning in Chinese, end to end`, () => {

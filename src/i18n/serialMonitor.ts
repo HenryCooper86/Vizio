@@ -29,6 +29,7 @@ export interface SerialMonitorMessages {
   hintText: string;
   hintPin: string;
   hintBusServo: string;
+  hintMatrix: string;
   hintLed: string;
   hintBuzzer: string;
   /** `max` is the strip's last LED number (its LED count minus 1). */
@@ -146,6 +147,13 @@ export interface SerialMonitorMessages {
     encoder: string;
     esp32Servo: string;
     oledRows: string;
+    lcdPort: string;
+    lcdNibble: string;
+    lcdBegin: string;
+    lcdRows: string;
+    matrixSend: string;
+    matrixBegin: string;
+    matrixRows: string;
     busServo: string;
     busServoSlow: string;
     btReceive: string;
@@ -194,6 +202,7 @@ const en: SerialMonitorMessages = {
   hintText: "give some text to show",
   hintPin: "give 0 or 1",
   hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
+  hintMatrix: "say on or off, or give 16 hex digits: two for each row, top row first",
   hintLed: "say on, off, or a brightness from 0 to 100",
   hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
   hintPixels: (max) => `say off, or red green blue from 0 to 255 for every LED, or an LED number from 0 to ${max} first for one LED`,
@@ -287,6 +296,13 @@ const en: SerialMonitorMessages = {
     encoder: "Quadrature decoder: the table gives -1, 0 or +1 for each change of the two pins, and four steps are one detent (clockwise is positive)",
     esp32Servo: "ESP32Servo by Kevin Harrington: install it from the Library Manager",
     oledRows: "16 characters a row, 4 rows, 16 pixels apart",
+    lcdPort: "The I2C backpack is a port expander: bit 0 is RS, bit 2 is E, bit 3 the backlight, bits 4 to 7 the display's D4 to D7",
+    lcdNibble: "The display takes four bits on each falling edge of E",
+    lcdBegin: "HD44780 start-up: three times 8-bit mode, then 4-bit mode, 2 lines, display on, count up, clear",
+    lcdRows: "16 characters a row, 2 rows: the first row starts at address 0x00, the second at 0x40",
+    matrixSend: "MAX7219: 16 bits, the register first and then its value, taken when CS goes high",
+    matrixBegin: "MAX7219 start-up: display test off, no decoding, all 8 rows, low brightness, clear, then leave shutdown",
+    matrixRows: "Registers 1 to 8 are the rows, top first; two hex digits a row",
     busServo: "SCServo by Feetech: install it from the Library Manager. WritePosEx(id, position, speed, acceleration); 4096 steps are one turn",
     busServoSlow: "SoftwareSerial cannot reach 1000000 baud: use a board with a spare hardware serial port",
     btReceive: "lines the phone sends arrive here, one per line",
@@ -327,6 +343,7 @@ const zh: SerialMonitorMessages = {
   hintText: "请给出要显示的文字",
   hintPin: "请给出 0 或 1",
   hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
+  hintMatrix: "请输入 on 或 off；或给出 16 个十六进制数字：每行两个，从最上面一行开始",
   hintLed: "请输入 on、off，或 0 到 100 的亮度",
   hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
   hintPixels: (max) => `请输入 off；或给出 0 到 255 的红、绿、蓝三个值，让所有灯珠同色；或先给出 0 到 ${max} 的灯珠编号，只设置那一颗`,
@@ -420,6 +437,13 @@ const zh: SerialMonitorMessages = {
     encoder: "正交解码：表里给出两个引脚每次变化对应的 -1、0 或 +1，四步算一格（顺时针为正）",
     esp32Servo: "ESP32Servo（作者 Kevin Harrington）：请在库管理器中安装",
     oledRows: "每行 16 个字符，共 4 行，行距 16 像素",
+    lcdPort: "I2C 转接板是一个端口扩展芯片：第 0 位是 RS，第 2 位是 E，第 3 位是背光，第 4 到 7 位是显示屏的 D4 到 D7",
+    lcdNibble: "显示屏在 E 的每个下降沿读取四位数据",
+    lcdBegin: "HD44780 的上电初始化：先发三次 8 位模式，再切到 4 位模式，两行显示，打开显示，地址递增，清屏",
+    lcdRows: "每行 16 个字符，共 2 行：第一行从地址 0x00 开始，第二行从 0x40 开始",
+    matrixSend: "MAX7219：共 16 位，先发寄存器地址再发数值，在 CS 变高时生效",
+    matrixBegin: "MAX7219 的上电初始化：关闭显示测试，不译码，扫描全部 8 行，低亮度，清屏，然后退出关断模式",
+    matrixRows: "寄存器 1 到 8 对应各行，从最上面一行开始；每行两个十六进制数字",
     busServo: "SCServo（作者 Feetech）：请在库管理器中安装。WritePosEx(id, position, speed, acceleration)；4096 步为一圈",
     busServoSlow: "SoftwareSerial 跑不到 1000000 波特率：请用有空闲硬件串口的主板",
     btReceive: "手机发来的内容会到这里，每行一条",

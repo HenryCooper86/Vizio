@@ -2,7 +2,8 @@
 // first of these that applies (one mistake, one warning):
 //   0. a supply wired straight to ground: a short;
 //   1. a supply on a signal pin (io/input/output) or a pin the board uses
-//      itself (reserved);
+//      itself (reserved), except an input its maker says may be tied to a
+//      supply to hold it high (`tieHigh`, R176);
 //   2. a supply above a power pin's maxInVolts;
 //   3. two live sources of different voltage tied together;
 //   4. a board's rail that its regulator makes from VIN or its jack, with a
@@ -22,6 +23,7 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Figure, PinDef, SettingDef } from "../../parts/types";
 import type { Net, NetPin, NetVolts } from "../nets";
 import { pinKey } from "../nets";
+import { resolveMinHigh } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
   batteryNames,
@@ -288,12 +290,30 @@ function short(
 
 const VICTIM_KINDS = new Set(["io", "input", "output", "reserved"]);
 
+/**
+ * An input its maker says may be wired straight to a supply to hold it high
+ * (`tieHigh`), on a net whose every source stays within what the document
+ * allows: no higher than its figure, and high enough to read as high.
+ */
+function tiedHigh(ctx: RuleContext, p: NetPin, sources: NetPin[]): boolean {
+  const allow = p.def.kind === "input" ? p.def.tieHigh : undefined;
+  if (!allow) return false;
+  const low = resolveMinHigh(p.def, ctx.power.levels.get(pinKey(p.ref)));
+  return sources.every((s) => {
+    const { nominal, top } = sourceVolts(s.def);
+    if (!nominal || !top || top.value > allow.maxVolts.value) return false;
+    return !low || nominal.value >= low.volts;
+  });
+}
+
 function signalPin(
   ctx: RuleContext,
   net: Net,
   sources: NetPin[],
 ): Warning | undefined {
-  const signals = net.pins.filter((p) => VICTIM_KINDS.has(p.def.kind));
+  const signals = net.pins.filter(
+    (p) => VICTIM_KINDS.has(p.def.kind) && !tiedHigh(ctx, p, sources),
+  );
   if (!signals.length) return undefined;
   const src = sources[0];
   const first = signals[0];

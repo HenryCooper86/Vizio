@@ -44,6 +44,24 @@ export default defineConfig({
         welcome: fileURLToPath(new URL("./welcome.html", import.meta.url)),
         embed: fileURLToPath(new URL("./embed.html", import.meta.url)),
       },
+      // Named chunks for the big libraries (R176), so no file passes 500 kB and
+      // a release that changes only Vizio's own code leaves them cached. Each
+      // group is one library whose modules are only ever loaded together, so a
+      // group never pulls a lazy module into a page that didn't ask for it:
+      // React is on every page, zod wherever a design is read, and three.js
+      // only behind the 3D tab (its core and its WebGL renderer are the two
+      // files three ships, `three.core.js` and `three.module.js`).
+      output: {
+        codeSplitting: {
+          groups: [
+            // Not react-dom/server: only the exports use it, and they load it when asked.
+            { name: "react", test: /node_modules[\\/](react|scheduler)[\\/]|node_modules[\\/]react-dom[\\/](?!.*server)/, priority: 3 },
+            { name: "zod", test: /node_modules[\\/]zod[\\/]/, priority: 3 },
+            { name: "three-core", test: /node_modules[\\/]three[\\/]build[\\/]three\.core/, priority: 3 },
+            { name: "three", test: /node_modules[\\/]three[\\/]/, priority: 2 },
+          ],
+        },
+      },
     },
   },
   // The console's MicroPython worker (src/sim/mpy/worker.ts) is a module

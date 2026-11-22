@@ -1553,3 +1553,31 @@ test("3D: the Comau N-220-27 loads when picked, its axes follow the servos, and 
   await page.getByRole("tab", { name: "3D" }).click();
   await expect(page.getByRole("region", { name: "3D view" }).locator("[data-sim3d]")).toHaveAttribute("data-robot", "comau-n220", { timeout: 60_000 });
 });
+
+// Rulings R175: the Plant monitor example on the new analog sensors. The Serial Monitor reads them under
+// their own names, the soil sensor gives DFRobot's dry reading at 0 % moisture, and the diagram draws both gauges.
+test("the plant monitor example: the Serial Monitor reads the soil and light sensors, and the diagram shows their gauges", async ({ page }) => {
+  await page.routeWebSocket(/127\.0\.0\.1:7341/, (ws) => void ws.close());
+  await page.goto("/");
+  await expect(page.locator("[data-part]").first()).toBeVisible();
+  await tutorial(page).getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: "Open the Plant monitor example" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(5);
+  await expect(page.locator(".warn-badge")).toHaveText("No problems");
+  await page.getByRole("button", { name: "Console" }).click();
+  const panel = page.getByRole("region", { name: "Console" });
+  await expect(panel.getByRole("list", { name: "Devices" }).getByRole("listitem")).toHaveCount(4);
+  await expect(page.locator('[data-layer="sim"] [data-sim-gauge="moisture"]')).toBeAttached();
+  await expect(page.locator('[data-layer="sim"] [data-sim-gauge="light"]')).toHaveAttribute("data-sim-percent", "50");
+  const input = panel.getByLabel("Console input");
+  await input.fill("read light");
+  await input.press("Enter");
+  // Half light on the Uno's 5 V: half of its 10 bits.
+  await expect(panel.getByRole("log")).toContainText(/light: 51[12]/);
+  await panel.getByRole("slider", { name: /Soil moisture/ }).fill("0");
+  await input.fill("read soil");
+  await input.press("Enter");
+  await expect(panel.getByRole("log")).toContainText("soil: 520");
+  await expect(page.locator('[data-layer="sim"] [data-sim-gauge="moisture"]')).toHaveAttribute("data-sim-percent", "0");
+});

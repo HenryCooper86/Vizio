@@ -103,14 +103,29 @@ export type PinDef = {
   // fraction of the pin's own logic level (0.7 × VDD on the A4988, whose
   // level follows VDD).
   minHigh?: Figure | { ofLevel: Figure };
+  // required input pins: the board itself holds this pin low until something
+  // outside takes it high (the DRV8825 carrier's RST and SLP), so a wire that
+  // only reaches other inputs, as RST joined to SLP, doesn't finish it.
+  // Never set from a guess: the part's sources must say so.
+  heldLow?: boolean;
+  // input pins: the maker's document says this pin may be wired straight to
+  // a supply to hold it high, up to this voltage (the DRV8825 carrier's RST
+  // and SLP: "a logic high voltage between 2.2 and 5.25 V"). Rule 3 then
+  // leaves a supply on it alone while every source on the net stays at or
+  // under this and at or over the pin's `minHigh` (R176). Never set from a
+  // guess: without the document's own voltage a supply on a signal pin
+  // stays a problem (R82).
+  tieHigh?: { maxVolts: Figure };
 };
 
 /**
  * Two contact pins the part's switch joins, and when: a button while it is
- * pressed, a relay while its coil is on, or while it is off (at rest). Vizio
- * never models which state the switch is in.
+ * pressed, a hand-worked change-over switch while it is pressed or while it
+ * is released (a limit switch's COM and NC, R176), a relay while its coil is
+ * on, or while it is off (at rest). Vizio never models which state the
+ * switch is in.
  */
-export type SwitchPair = { a: string; b: string; when: "pressed" | "on" | "off" };
+export type SwitchPair = { a: string; b: string; when: "pressed" | "released" | "on" | "off" };
 
 /** A socket a cable plugs into. One cable per port. */
 export type PortDef = {

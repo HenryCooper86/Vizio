@@ -53,7 +53,9 @@ const CATEGORY_SIZE: Record<Category, [number, number, number]> = {
 const LOOK_BY_TYPE: Record<string, Look> = {
   "led-5mm": "led",
   "push-button-6mm": "button",
+  "limit-switch": "button",
   sg90: "servo",
+  mg90s: "servo",
   mg996r: "servo",
   sts3215: "servo",
   "tt-gear-motor": "motor",
@@ -61,6 +63,8 @@ const LOOK_BY_TYPE: Record<string, Look> = {
   "nema17-stepper": "motor",
   "ws2812b-strip": "strip",
   "ssd1306-oled-i2c": "screen",
+  "lcd-1602-i2c": "screen",
+  "max7219-matrix": "screen",
 };
 
 export const ROW_MAX = 240;

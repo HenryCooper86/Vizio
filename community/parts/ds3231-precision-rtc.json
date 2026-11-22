@@ -1,0 +1,68 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-81dcb118-fac1-4fb4-9ce3-fb5bc46ac01f",
+    "name": "DS3231 precision RTC",
+    "category": "Helpers",
+    "description": "Adafruit DS3231 real-time clock on I2C, powered from 2.3-5.5 V. SQW and 32K are open drain: they need a pull-up to be read. BAT is the coin cell's positive pad.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "Vin",
+        "kind": "power-in",
+        "required": true,
+        "minV": 2.3,
+        "maxV": 5.5
+      },
+      {
+        "id": "p2",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p3",
+        "label": "SCL",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p1",
+        "needs": "i2c-scl"
+      },
+      {
+        "id": "p4",
+        "label": "SDA",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p1",
+        "needs": "i2c-sda"
+      },
+      {
+        "id": "p5",
+        "label": "BAT",
+        "kind": "power-in",
+        "minV": 2.3,
+        "maxV": 5.5
+      },
+      {
+        "id": "p6",
+        "label": "32K",
+        "kind": "signal-out"
+      },
+      {
+        "id": "p7",
+        "label": "SQW",
+        "kind": "signal-out"
+      },
+      {
+        "id": "p8",
+        "label": "RST",
+        "kind": "signal-out"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://learn.adafruit.com/adafruit-ds3231-precision-rtc-breakout/pinouts"
+  ],
+  "added": "2026-11-22"
+}

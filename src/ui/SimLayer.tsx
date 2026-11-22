@@ -115,6 +115,19 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
           ))}
         </>
       );
+    case "matrix":
+      // The 8x8 LEDs as the driver holds them: a lit one red, a dark one a faint dot.
+      return (
+        <g data-sim-matrix={v.rows.map((r) => r.toString(16).padStart(2, "0")).join("")}>
+          <rect x={-19} y={-19} width={38} height={38} rx={3} fill="#0B1220" stroke={color} strokeWidth={1} />
+          {v.rows.slice(0, 8).flatMap((row, y) =>
+            Array.from({ length: 8 }, (_, x) => {
+              const lit = (row >> (7 - x)) & 1;
+              return <circle key={`${x},${y}`} cx={-15.75 + x * 4.5} cy={-15.75 + y * 4.5} r={1.6} fill={lit ? "#FF3B30" : "#3A4354"} />;
+            }),
+          )}
+        </g>
+      );
     case "lidar":
       return (
         <>
@@ -345,6 +358,36 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
         </>
       );
     }
+    case "gauge": {
+      // An analog sensor's scene as a level in a tube: a sun over it for light, a drop for moisture.
+      const pct = Math.max(0, Math.min(100, v.percent));
+      const h = (16 * pct) / 100;
+      return (
+        <g data-sim-gauge={v.what} data-sim-percent={fmt(pct)}>
+          <rect x={-22} y={-9} width={8} height={18} rx={2} fill="none" stroke={color} strokeWidth={1.5} />
+          <rect className="sim-turn" x={-21} y={8 - h} width={6} height={h} rx={1} fill={color} fillOpacity={0.6} />
+          {v.what === "light" ? (
+            <>
+              <circle cx={-6} cy={0} r={2.6} fill={color} />
+              <path d="M-6 -6v1.6M-6 4.4V6M-12 0h1.6M-1.6 0H0M-10.2 -4.2l1.1 1.1M-2.9 3.1l1.1 1.1M-10.2 4.2l1.1 -1.1M-2.9 -3.1l1.1 -1.1" stroke={color} strokeWidth={1.2} strokeLinecap="round" fill="none" />
+            </>
+          ) : (
+            <path d="M-6 -6c2.4 3 3.6 4.9 3.6 6.6a3.6 3.6 0 0 1 -7.2 0C-9.6 -1.1 -8.4 -3 -6 -6Z" fill={color} fillOpacity={0.45} stroke={color} strokeWidth={1.2} strokeLinejoin="round" />
+          )}
+          {text(`${fmt(pct)}%`, 4)}
+        </g>
+      );
+    }
+    case "obstacle":
+      // The sensor's eye, its beam, and a wall the beam meets while something is in range.
+      return (
+        <g data-sim-obstacle={v.seen ? "yes" : "no"}>
+          <rect x={-23} y={-5} width={6} height={10} rx={1.5} fill="none" stroke={color} strokeWidth={1.5} />
+          <line x1={-15} y1={0} x2={v.seen ? -4 : 6} y2={0} stroke={color} strokeWidth={1.5} strokeDasharray="2 2" />
+          {v.seen && <line x1={-2} y1={-8} x2={-2} y2={8} stroke={color} strokeWidth={2.5} strokeLinecap="round" />}
+          <circle cx={14} cy={0} r={5} fill={v.seen ? color : "none"} stroke={color} strokeWidth={1.5} />
+        </g>
+      );
     case "encoder":
       // An endless knob with a notch that moves a detent at a time (15 degrees each), a centre that fills when it is pressed, and the detent count.
       return (
@@ -372,6 +415,8 @@ const widthOf = (v: SimVisual): number => {
     case "oled":
     case "gps": // "-90.00 -180.00" is 14 characters
       return 104;
+    case "matrix":
+      return 48;
     case "pixels":
       return Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16);
     case "driver":
@@ -391,6 +436,7 @@ const widthOf = (v: SimVisual): number => {
       return 70;
     case "motion": // "motion"
     case "encoder": // "-1000"
+    case "gauge": // "100%"
       return 66;
     case "camera":
       return THUMB_W + 8;
@@ -403,7 +449,7 @@ const widthOf = (v: SimVisual): number => {
   }
 };
 /** The badge's height: the camera's thumbnail and the Bluetooth lines need more than a one-line badge. */
-const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : H);
+const heightOf = (v: SimVisual) => (v.kind === "camera" ? THUMB_H + 16 : v.kind === "bluetooth" ? 34 : v.kind === "matrix" ? 42 : H);
 
 export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
   return (
@@ -418,7 +464,7 @@ export function SimLayer({ design, visuals, palette: C = LIGHT }: Props) {
         return (
           <g key={p.id} data-sim={p.id} data-sim-kind={v.kind} transform={`translate(${p.x + width / 2} ${p.y - RISE - bh / 2})`}>
             <rect x={-bw / 2} y={-bh / 2 - 2} width={bw} height={bh + 4} rx={6} fill={C.labelPill} fillOpacity={0.88} stroke={color} strokeOpacity={0.6} strokeWidth={1} />
-            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" ? "" : `translate(${-bw / 2 + 26} 0)`}>
+            <g transform={v.kind === "oled" || v.kind === "camera" || v.kind === "pixels" || v.kind === "matrix" ? "" : `translate(${-bw / 2 + 26} 0)`}>
               <Glyph v={v} color={color} C={C} />
             </g>
           </g>

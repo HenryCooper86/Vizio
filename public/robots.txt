@@ -1,0 +1,7 @@
+# Vizio is a static site: every page may be read. The embed view is a frame
+# for other people's pages, not a page of its own.
+User-agent: *
+Allow: /
+Disallow: /embed
+
+Sitemap: https://vizio.bionicloud.net/sitemap.xml

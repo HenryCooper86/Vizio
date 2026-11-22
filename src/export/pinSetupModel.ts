@@ -20,6 +20,10 @@ export type CodeLanguage = "arduino" | "micropython" | "gpiozero" | "hobot";
 const LANGUAGE: Record<string, CodeLanguage> = {
   "arduino-uno-r3": "arduino",
   "arduino-nano": "arduino",
+  "arduino-mega-2560-r3": "arduino",
+  "esp32-c3-devkitm-1": "arduino",
+  "pi-pico-w": "micropython",
+  "raspberry-pi-4": "gpiozero",
   "esp32-devkitc": "arduino",
   "esp32-s3-devkitc-1": "arduino",
   "pi-pico-2": "micropython",
@@ -62,16 +66,20 @@ export function pinNumber(partType: string, pin: PinDef): string | null {
   switch (partType) {
     case "arduino-uno-r3":
     case "arduino-nano":
+    case "arduino-mega-2560-r3":
       m = pin.id.match(/^([da])(\d+)$/);
       return m ? (m[1] === "a" ? `A${m[2]}` : m[2]) : null;
     case "esp32-devkitc":
     case "esp32-s3-devkitc-1":
+    case "esp32-c3-devkitm-1":
       m = pin.id.match(/^gpio(\d+)$/);
       return m ? m[1] : null;
     case "pi-pico-2":
+    case "pi-pico-w":
       m = pin.label.match(/^GP(\d+) \(pin \d+\)$/);
       return m ? m[1] : null;
     case "raspberry-pi-5":
+    case "raspberry-pi-4":
       m = pin.label.match(/^GPIO(\d+) \(pin \d+\)$/);
       return m ? m[1] : null;
     default:
@@ -96,6 +104,21 @@ const I2C_MAP: Record<string, Record<string, I2cLine>> = {
   "pi-pico-2": {
     "4": { controller: "I2C0", line: "sda", bus: 0 },
     "5": { controller: "I2C0", line: "scl", bus: 0 },
+  },
+  // RP2040 datasheet §1.4.3 Table 2 (https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf):
+  // GPIO 4 "I2C0 SDA", GPIO 5 "I2C0 SCL"; the Pico W pinout marks the pair as the I2C default,
+  // and MicroPython's rp2 quick reference gives the same default as for the Pico 2 above.
+  "pi-pico-w": {
+    "4": { controller: "I2C0", line: "sda", bus: 0 },
+    "5": { controller: "I2C0", line: "scl", bus: 0 },
+  },
+  // Pi 4 datasheet, Table 5 (https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-datasheet.pdf):
+  // GPIO2 ALT0 "SDA1", GPIO3 ALT0 "SCL1". The Pi 4 device tree
+  // (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm/boot/dts/broadcom/bcm2711-rpi-4-b.dts
+  // with bcm270x-rpi.dtsi): "i2c_arm: &i2c1", so the bus is /dev/i2c-1 as on the Pi 5.
+  "raspberry-pi-4": {
+    "2": { controller: "I2C1", line: "sda", bus: 1 },
+    "3": { controller: "I2C1", line: "scl", bus: 1 },
   },
   // Raspberry Pi's kernel tree, Pi 5 device tree
   // (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/bcm2712-rpi.dtsi):

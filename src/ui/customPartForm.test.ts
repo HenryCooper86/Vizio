@@ -6,14 +6,14 @@
 import { describe, expect, it } from "vitest";
 import { CUSTOM_PARTS } from "../i18n/customParts";
 import { parseCustomPart } from "../parts/custom";
-import { i2c, motor, sensor } from "../parts/customTesting";
+import { driver, i2c, motor, sensor } from "../parts/customTesting";
 import { blankPin, checkDraft, draftFrom, newDraft, nextPinId, pinKey } from "./customPartForm";
 
 const m = CUSTOM_PARTS.en.errors;
 
 describe("the form's model", () => {
   it("gives back exactly the spec it was opened on, and that spec passes the strict check", () => {
-    for (const s of [sensor(), i2c(), motor()]) {
+    for (const s of [sensor(), i2c(), motor(), driver()]) {
       const { errors, spec } = checkDraft(draftFrom(s), m);
       expect(errors).toEqual([]);
       expect(spec).toEqual(parseCustomPart(s));

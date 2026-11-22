@@ -45,7 +45,7 @@ test("the whole page is there without scrolling: a section far down is already v
   await open(page);
   const step = page.locator("[data-route] li").first();
   expect(await step.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-  await expect(page.locator("[data-part-link]")).toHaveCount(60);
+  await expect(page.locator("[data-part-link]")).toHaveCount(74);
 });
 
 test("the language button switches the page to Chinese", async ({ page }) => {

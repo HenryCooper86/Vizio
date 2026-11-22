@@ -2,6 +2,9 @@ import type { Feature, PartShape } from "../shapes";
 
 const T = 1.6; // Estimated PCB thickness.
 const BUZZER = "https://sensorkit.joy-it.net/en/sensors/ky-006";
+const KY018 = "https://sensorkit.joy-it.net/en/sensors/ky-018";
+const KY032 = "https://arduinomodules.info/ky-032-infrared-obstacle-avoidance-sensor-module/";
+const SOIL_WIKI = "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193";
 const DHT = "https://cdn-shop.adafruit.com/datasheets/DHT22.pdf";
 const DHT_PITCH = "https://www.adafruit.com/product/385";
 const DRV = "https://github.com/adafruit/Adafruit-DRV8833-Motor-Driver-Breakout-PCB/blob/master/Adafruit%20DRV8833.brd";
@@ -232,6 +235,59 @@ export const CONTROL_SHAPES: Record<string, PartShape> = {
       ...[14.351, 18.161].map((x): Feature => ({
         kind: "chip", source: TOF, estimate: true, x: x - 1.45, y: 7.986, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3,
       })),
+    ],
+  },
+  "photoresistor-ky018": {
+    // Joy-IT: "Dimensions 21 x 15 x 6 mm". The 6 mm is taken as the board with its photoresistor; the
+    // header is drawn standing up as on the other KY modules, so the height here is that of its pins.
+    size: { source: KY018, estimate: true, w: 21, d: 15, h: 10.1 },
+    features: [
+      { kind: "pcb", source: KY018, estimate: true, x: 0, y: 0, w: 21, d: 15, t: T, finish: "pcb-black" },
+      // The photoresistor: a 5 mm disc on two legs, its face up. Size and place are not printed.
+      { kind: "cylinder", source: KY018, estimate: true, x: 6, y: 7.5, z: T, diameter: 5.1, h: 2.4, axis: "z", finish: "beige" },
+      { kind: "box", source: KY018, estimate: true, x: 4.2, y: 7.2, z: T + 2.4, w: 3.6, d: 0.6, h: 0.06, finish: "red" },
+      // "Fixed known resistance 10 kΩ": a small surface-mount part; place estimated.
+      { kind: "box", source: KY018, estimate: true, x: 12, y: 6.7, z: T, w: 2, d: 1.25, h: 0.5, finish: "black" },
+      { kind: "header", source: KY018, estimate: true, x: 19.5, y: 4.96, z: T, pins: 3, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "ir-obstacle-ky032": {
+    // arduinomodules.info: "Board size 16 mm × 40 mm". Its parts are named there (an NE555, an IR
+    // emitter, an "HS0038-type receiver", "Two onboard multi-turn trimmers", the EN jumper and four
+    // header pins); none of their sizes or places is printed, so every one is an estimate.
+    size: { source: KY032, estimate: true, w: 40, d: 16, h: 11.6 },
+    features: [
+      { kind: "pcb", source: KY032, estimate: true, x: 0, y: 0, w: 40, d: 16, t: T, finish: "pcb-black" },
+      // The emitter (clear) and the receiver (black) look out over the end of the board.
+      { kind: "cylinder", source: KY032, estimate: true, x: 0, y: 4.5, z: T, diameter: 5, h: 8.6, axis: "x", finish: "clear" },
+      { kind: "box", source: KY032, estimate: true, x: 0.5, y: 9, z: T, w: 5.5, d: 5, h: 6.9, finish: "black" },
+      { kind: "dome", source: KY032, estimate: true, x: 2.2, y: 11.5, z: T + 6.9, diameter: 3.4, h: 1.2, finish: "black" },
+      { kind: "chip", source: KY032, estimate: true, x: 11.5, y: 6, z: T, w: 4.9, d: 3.9, h: 1.75, package: "soic", pins: 8, label: "NE555" },
+      // The two trimmers, range and frequency.
+      { kind: "box", source: KY032, estimate: true, x: 19, y: 1.2, z: T, w: 9.5, d: 4.8, h: 10, finish: "blue", label: "pot" },
+      { kind: "box", source: KY032, estimate: true, x: 19, y: 10, z: T, w: 9.5, d: 4.8, h: 10, finish: "blue", label: "pot" },
+      // The EN jumper, fitted as the module ships.
+      { kind: "box", source: KY032, estimate: true, x: 31, y: 11, z: T, w: 2.5, d: 5, h: 6, finish: "green" },
+      { kind: "led", source: KY032, estimate: true, x: 16, y: 13.5, z: T, size: 1.6, colour: "red" },
+      { kind: "header", source: KY032, estimate: true, x: 38, y: 4.19, z: T, pins: 4, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "soil-moisture-capacitive": {
+    // DFRobot's wiki: "Dimensions 3.86 x 0.905 inches (L x W)", which is 98.0 x 23.0 mm, and "Interface
+    // PH2.0-3P". The pointed end, the connector's size and the board's thickness are not printed.
+    size: { source: SOIL_WIKI, estimate: true, w: 98, d: 23, h: 7.6 },
+    features: [
+      {
+        kind: "pcb", source: SOIL_WIKI, estimate: true, x: 0, y: 0, w: 98, d: 23, t: T, finish: "pcb-black",
+        outline: [[0, 0], [84, 0], [98, 11.5], [84, 23], [0, 23]],
+      },
+      // The PH2.0 socket at the square end, its opening toward the cable.
+      { kind: "box", source: SOIL_WIKI, estimate: true, x: 0.5, y: 7.5, z: T, w: 4.5, d: 8, h: 6, finish: "white" },
+      // The 555 oscillator and the 3.0 V regulator the schematic shows; places estimated.
+      { kind: "chip", source: SOIL_WIKI, estimate: true, x: 9, y: 9.5, z: T, w: 4.9, d: 3.9, h: 1.75, package: "soic", pins: 8, label: "555" },
+      { kind: "chip", source: SOIL_WIKI, estimate: true, x: 16.5, y: 10.2, z: T, w: 2.9, d: 1.6, h: 1.1, package: "sot", pins: 3 },
+      // The line the electronics must stay above: a look, not a figure.
+      { kind: "box", source: SOIL_WIKI, estimate: true, x: 24, y: 1.5, z: T, w: 0.5, d: 20, h: 0.05, finish: "white" },
     ],
   },
 };

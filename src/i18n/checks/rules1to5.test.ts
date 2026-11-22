@@ -132,10 +132,12 @@ const voltageCases: Cases<typeof voltageMismatchMessages.zh> = {
     { args: ["Push button (6x6 mm)", "pressed", "", "", P("Raspberry Pi Pico 2", L("VSYS (pin 39)")), L("GP15 (pin 20)"), fig(5, true), true], absent: ["pressed"] },
     { args: ["5 V relay module (1 channel)", "on", "COM", "NO", LIPO_PLUS, P(UNO, "D2"), fig(8.4), false], absent: ["on", "COM", "NO"] },
     { args: ["5 V relay module (1 channel)", "off", "COM", "NC", UNO_5V, P(ESP, "IO18"), fig(5), false], absent: ["off", "COM", "NC"] },
+    { args: ["Limit switch (micro switch)", "released", "COM", "NC", UNO_5V, P(ESP, "IO18"), fig(5), false], absent: ["released", "COM", "NC"] },
   ],
   switchOverFix: [
     { args: [L("VBUS (pin 40)"), L("GP15 (pin 20)"), { up: "Pin.PULL_UP", down: null, rail: null, downMax: 8.2 } as PullAdvice, true], absent: [8.2] },
     { args: [LIPO_PLUS, "D2", { up: "INPUT_PULLUP", down: null, rail: "5V", downMax: null } as PullAdvice, false], absent: ["5V"] },
+    { args: [LIPO_PLUS, "D2", { up: "INPUT_PULLUP", down: null, rail: "5V", downMax: null } as PullAdvice, false, true], absent: ["5V"] },
   ],
   downPerSignal: [[SHIFTER, 5, 3.3], [SHIFTER, 5, undefined]],
   downMove: [

@@ -27,7 +27,8 @@ export type SimVisual =
   | { kind: "led"; brightness: number } // an indicator LED, 0 (off) .. 1 (full)
   | { kind: "buzzer"; hz: number | null } // a passive buzzer: the square wave's frequency while it sounds, else null
   | { kind: "pixels"; colours: [number, number, number][] } // an addressable LED strip: one [r, g, b] (0..255 each) per LED
-  | { kind: "oled"; lines: string[] } // up to 4 lines of 16 characters
+  | { kind: "oled"; lines: string[] } // up to 4 lines of 16 characters (the character LCD shows its 2 here too)
+  | { kind: "matrix"; rows: number[] } // an 8x8 LED matrix: a byte a row, top first, bit 7 at the left
   | { kind: "lidar"; sweeping: boolean; angle: number } // the sweep's current angle, degrees
   | { kind: "sonar"; pinging: boolean; distanceCm: number | null }
   | { kind: "button"; pressed: boolean }
@@ -39,6 +40,8 @@ export type SimVisual =
   | { kind: "gps"; fix: boolean; lat: number; lon: number } // degrees, north and east positive; the position is only meaningful with a fix
   | { kind: "stick"; x: number; y: number; pressed: boolean } // a thumb joystick: each axis −100..100 %, 0 centred
   | { kind: "knob"; turn: number } // a potentiometer's shaft: 0..100 % of its travel
+  | { kind: "gauge"; what: "light" | "moisture"; percent: number } // an analog sensor's scene: the light on a photoresistor or the moisture round a soil probe, 0..100 %
+  | { kind: "obstacle"; seen: boolean } // an IR obstacle sensor: something is in its range
   | { kind: "encoder"; position: number; pressed: boolean } // a rotary encoder: detents turned from where it started, and its push switch
   | { kind: "driver"; channels: number[]; outputs?: Record<string, number> } // an H-bridge's or stepper driver's per-channel drive, −1..1; an H-bridge's OUT pins, 0..1 of its motor supply (R166)
   | { kind: "pwm"; channels: number[]; freqHz: number | null } // a PWM driver's 16 outputs, 0..1 of each period high, and its frequency (null asleep)
@@ -66,12 +69,12 @@ export type BoardPinState =
 export type SceneKnob =
   | { id: "distance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "cm" | "mm" }
   | { id: "pitch" | "roll" | "latitude" | "longitude"; kind: "range"; min: number; max: number; step: number; value: number; unit: "deg" }
-  | { id: "charge" | "light" | "humidity" | "stickX" | "stickY" | "turn"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
+  | { id: "charge" | "light" | "humidity" | "moisture" | "stickX" | "stickY" | "turn"; kind: "range"; min: number; max: number; step: number; value: number; unit: "%" }
   | { id: "position"; kind: "range"; min: number; max: number; step: number; value: number; unit: "detents" }
   | { id: "temperature"; kind: "range"; min: number; max: number; step: number; value: number; unit: "degC" }
   | { id: "pressure"; kind: "range"; min: number; max: number; step: number; value: number; unit: "hPa" }
   | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
-  | { id: "dark" | "load" | "paired" | "motion" | "fix"; kind: "toggle"; value: boolean }
+  | { id: "dark" | "load" | "paired" | "motion" | "fix" | "obstacle"; kind: "toggle"; value: boolean }
   | { id: "message"; kind: "text"; value: string }; // a line to send (the strip shows an input and a Send button)
 
 export type SceneValue = number | boolean | string;
@@ -196,6 +199,12 @@ export interface Device {
    * rendered.
    */
   showText?(lines: string[]): void;
+  /**
+   * One packet to a MAX7219: its register `address` and `data`, as the 16
+   * bits a sketch shifts out would latch them. The scripted Serial Monitor
+   * sends what its sketch sends without clocking 16 edges a packet.
+   */
+  setRegister?(address: number, data: number): void;
   /**
    * The shells' path to an addressable LED strip (the WS2812B). Its one-wire
    * bit stream is not a pin `Drive`, so, as the OLED takes `showText`, the

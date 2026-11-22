@@ -1,0 +1,87 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-2a1537f8-eb59-491a-b435-5d1de1d8e76f",
+    "name": "ULN2003 stepper driver board",
+    "category": "Drivers",
+    "description": "The driver board sold with the 28BYJ-48. IN1–IN4 take any four digital pins; OUT1–OUT4 and + are its motor socket, in the motor's wire order 1–5. Give it its own 5 V supply, not the board's 5V pin.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "IN1",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true
+      },
+      {
+        "id": "p2",
+        "label": "IN2",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true
+      },
+      {
+        "id": "p3",
+        "label": "IN3",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true
+      },
+      {
+        "id": "p4",
+        "label": "IN4",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true
+      },
+      {
+        "id": "p5",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p6",
+        "label": "VCC",
+        "kind": "power-in",
+        "required": true
+      },
+      {
+        "id": "p7",
+        "label": "OUT1",
+        "kind": "motor-out",
+        "from": "p6"
+      },
+      {
+        "id": "p8",
+        "label": "OUT2",
+        "kind": "motor-out",
+        "from": "p6"
+      },
+      {
+        "id": "p9",
+        "label": "OUT3",
+        "kind": "motor-out",
+        "from": "p6"
+      },
+      {
+        "id": "p10",
+        "label": "OUT4",
+        "kind": "motor-out",
+        "from": "p6"
+      },
+      {
+        "id": "p11",
+        "label": "+ (motor)",
+        "kind": "power-out",
+        "from": "p6"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://www.ti.com/lit/ds/symlink/uln2003a.pdf",
+    "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/"
+  ],
+  "added": "2026-11-22"
+}

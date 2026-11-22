@@ -63,13 +63,13 @@ export interface VoltageMismatchMessages {
   upMove(part: string, moves: { pins: string[]; from: string; to: string }[], hv: number): string;
   /**
    * A switch puts a supply's level on a board pin that can't take it: `part`
-   * the button or relay, `when` how its contacts `a` and `b` join (a button:
-   * pressed), `supply` and `pin` as named in the text, `may` when the limit or
+   * the button, limit switch or relay, `when` how its contacts `a` and `b`
+   * join (a button: pressed; a limit switch: pressed or released), `supply` and `pin` as named in the text, `may` when the limit or
    * the level is an estimate.
    */
-  switchOver(part: string, when: "pressed" | "on" | "off", a: string, b: string, supply: string, pin: string, level: Amount, may: boolean): string;
-  /** Move the switch to GND and use the board's pull-up (`label`: the board pin's label). */
-  switchOverFix(supply: string, label: string, pull: PullAdvice, button: boolean): string;
+  switchOver(part: string, when: "pressed" | "released" | "on" | "off", a: string, b: string, supply: string, pin: string, level: Amount, may: boolean): string;
+  /** Move the switch to GND and use the board's pull-up (`label`: the board pin's label). `hand`: a limit switch, not a relay. */
+  switchOverFix(supply: string, label: string, pull: PullAdvice, button: boolean, hand?: boolean): string;
 }
 
 const levelText = (lv: number | undefined) =>
@@ -184,12 +184,13 @@ const en: VoltageMismatchMessages = {
     const v = `${level.estimate ? "about " : ""}${volts(level.value)} V`;
     const cant = `which ${may ? "may not" : "can't"} take ${v}`;
     if (when === "pressed") return `Pressing ${part} puts ${v} from ${supply} onto ${pin}, ${cant}.`;
+    if (when === "released") return `While ${part} isn't pressed, its ${a} joins ${b} and keeps ${v} from ${supply} on ${pin}, ${cant}.`;
     return when === "on"
       ? `When ${part} switches on, its ${a} joins ${b} and puts ${v} from ${supply} onto ${pin}, ${cant}.`
       : `While ${part} is off, its ${a} joins ${b} and keeps ${v} from ${supply} on ${pin}, ${cant}.`;
   },
-  switchOverFix: (supply, label, pull, button) =>
-    `Wire the ${button ? "button" : "relay's contact"} to GND instead of ${supply} and ${pullMessages.en.setUp(label, pull)}.`,
+  switchOverFix: (supply, label, pull, button, hand) =>
+    `Wire the ${button ? "button" : hand ? "switch" : "relay's contact"} to GND instead of ${supply} and ${pullMessages.en.setUp(label, pull)}.`,
 };
 
 const zhLevel = (lv: number | undefined) => (lv === undefined ? "较低的电源" : `${volts(lv)} V`);
@@ -272,12 +273,13 @@ const zh: VoltageMismatchMessages = {
     const v = zhs.v(level);
     const cant = cn`它${may ? "可能" : ""}承受不了${v}`;
     if (when === "pressed") return cn`按下${part}会把来自${supply}的${v}送到${pin}上，${cant}。`;
+    if (when === "released") return cn`${part}没被压下时，公共端${a}与常闭端${b}相通，来自${supply}的${v}会一直留在${pin}上，${cant}。`;
     return when === "on"
       ? cn`${part}吸合时，公共端${a}会与常开端${b}接通，把来自${supply}的${v}送到${pin}上，${cant}。`
       : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，来自${supply}的${v}会一直留在${pin}上，${cant}。`;
   },
-  switchOverFix: (supply, label, pull, button) =>
-    cn`把${button ? "按钮" : "继电器的触点"}改接到 GND（地），不要接${supply}，并${pullMessages.zh.setUp(label, pull)}。`,
+  switchOverFix: (supply, label, pull, button, hand) =>
+    cn`把${button ? "按钮" : hand ? "开关" : "继电器的触点"}改接到 GND（地），不要接${supply}，并${pullMessages.zh.setUp(label, pull)}。`,
 };
 
 export const voltageMismatchMessages: Record<Lang, VoltageMismatchMessages> = { en, zh };

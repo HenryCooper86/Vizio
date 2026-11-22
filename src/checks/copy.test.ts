@@ -312,7 +312,7 @@ describe("an empty required port names where it goes (B14)", () => {
     // IMX708.
     expect(todos("pi-camera-module-3")).toEqual({
       "Raspberry Pi Camera Module 3 Camera connector isn't connected yet.":
-        "Plug Camera connector into a Raspberry Pi 5, an RDK X5 or an RDK X3 Module.",
+        "Plug Camera connector into a Raspberry Pi 5, an RDK X5, an RDK X3 Module or a Raspberry Pi 4 Model B.",
     });
     expect(todos(D457)).toEqual({
       "Intel RealSense Depth Camera D457 GMSL (FAKRA) isn't connected yet.":
@@ -968,7 +968,7 @@ describe("copy length over catalog combinations", () => {
     const top = cands
       .sort((a, b) => b.n - a.n)
       .filter((c) => !seen.has(c.type) && Boolean(seen.add(c.type)))
-      .slice(0, 9);
+      .slice(0, 11);
     const combos = (k: number, from = 0): (typeof top)[] =>
       k === 0
         ? [[]]

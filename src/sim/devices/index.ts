@@ -8,9 +8,11 @@ import { busServoAdapter } from "./busServoAdapter";
 import { buzzer } from "./buzzer";
 import { camera } from "./camera";
 import { dht22 } from "./dht22";
+import { drv8825 } from "./drv8825";
 import { gpsNeo6m } from "./gpsNeo6m";
 import { hc05 } from "./hc05";
 import { hcSr04 } from "./hcSr04";
+import { irObstacle } from "./irObstacle";
 import { joystick } from "./joystick";
 import { drv8833, l298n, tb6612fng } from "./hBridge";
 import { ld19 } from "./ld19";
@@ -20,13 +22,18 @@ import { mpu6050 } from "./mpu6050";
 import { n20EncoderMotor } from "./n20EncoderMotor";
 import { nema17 } from "./nema17";
 import { pca9685 } from "./pca9685";
+import { photoresistor } from "./photoresistor";
 import { pirHcSr501 } from "./pir";
 import { potentiometer } from "./potentiometer";
 import { power } from "./power";
+import { lcd1602 } from "./lcd1602";
+import { limitSwitch } from "./limitSwitch";
+import { max7219 } from "./max7219";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { rotaryEncoder } from "./rotaryEncoder";
 import { servo } from "./servo";
+import { soilMoisture } from "./soilMoisture";
 import { sts3215 } from "./sts3215";
 import { ssd1306 } from "./ssd1306";
 import { tcrt5000 } from "./tcrt5000";
@@ -36,9 +43,13 @@ import { ws2812b } from "./ws2812b";
 
 export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.freeze({
   "hc-sr04": hcSr04,
+  "lcd-1602-i2c": lcd1602,
+  "max7219-matrix": max7219,
   "push-button-6mm": pushButton,
+  "limit-switch": limitSwitch,
   tcrt5000,
   sg90: servo,
+  mg90s: servo,
   mg996r: servo,
   l298n,
   tb6612fng,
@@ -46,6 +57,7 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "n20-encoder-motor": n20EncoderMotor,
   "tt-gear-motor": ttMotor,
   a4988,
+  drv8825,
   "nema17-stepper": nema17,
   pca9685,
   "relay-module-5v-1ch": relay,
@@ -54,6 +66,9 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   bme280,
   vl53l0x,
   "pir-hc-sr501": pirHcSr501,
+  "ir-obstacle-ky032": irObstacle,
+  "photoresistor-ky018": photoresistor,
+  "soil-moisture-capacitive": soilMoisture,
   dht22,
   "gps-neo6m": gpsNeo6m,
   "joystick-ky023": joystick,
@@ -78,6 +93,8 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "rdk-s100-camera-board": camera,
   // The power parts: one factory.
   "lipo-2s": power,
+  "lipo-3s": power,
+  "battery-9v": power,
   "aa-pack-4": power,
   "aa-pack-6": power,
   lm2596: power,

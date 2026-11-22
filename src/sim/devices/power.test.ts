@@ -30,7 +30,7 @@ const at = (type: string, charge: number, settings = {}) => {
 describe("the power parts", () => {
   it("one factory serves every power part type", () => {
     for (const t of POWER_TYPES) expect(DEVICE_FACTORIES[t], t).toBe(power);
-    expect(POWER_TYPES).toHaveLength(8);
+    expect(POWER_TYPES).toHaveLength(10);
   });
 
   it("2S LiPo: 8.4 V full, 7.4 V at half, 6.6 V empty", () => {

@@ -1,5 +1,6 @@
 // Rule 12: a switch that would short a supply. For each pair of contacts a
-// part's switch joins (a push button's two sides when pressed, a relay's COM
+// part's switch joins (a push button's two sides when pressed, a limit
+// switch's COM and NO when pressed, COM and NC while released, a relay's COM
 // and NO when on, COM and NC while off), it fires when one side's net has a
 // live supply and no ground and the other side's net has a ground and no
 // live supply, or when both sides are live at different voltages: switching
@@ -24,7 +25,7 @@ import type { SwitchPair } from "../../parts/types";
 import { pinKey } from "../nets";
 import { pullAdvice } from "../pullPhrase";
 import type { Net, NetPin, NetVolts } from "../nets";
-import { switchPairs } from "../switches";
+import { handSwitch, switchPairs } from "../switches";
 import type { Rule, RuleContext, Warning } from "../types";
 import { netProblem, shortingGround } from "./powerWrongPlace";
 import {
@@ -151,7 +152,12 @@ function warningOf(ctx: RuleContext, f: Found): Warning {
       : m[f.pair.when](name, a, b, supply, other);
   const supplyLabel = pinLabel(ctx, f.supply.def.label);
   let fix: string;
-  if (f.pair.when !== "pressed") {
+  const def = getPart(ctx.design.parts.find((p) => p.id === f.part)!.type);
+  if (def && handSwitch(def)) {
+    // A limit switch: its terminals have names, not legs, so the fix names
+    // what the wires are on.
+    fix = m.switchFix(supplyLabel, f.other && pinLabel(ctx, f.other.def.label));
+  } else if (f.pair.when !== "pressed") {
     fix = m.relayFix(a, b, f.ground ? label(f.far.pin) : undefined);
   } else {
     // The ground side also holds a board pin: a pull-down without its

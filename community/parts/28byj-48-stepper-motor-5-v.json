@@ -1,0 +1,49 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-f80a6b3d-ce1b-434c-8091-0d9e1135e513",
+    "name": "28BYJ-48 stepper motor (5 V)",
+    "category": "Motors",
+    "description": "Small geared 5 V unipolar stepper, 4 phases, 50 Ω each. Red is the coils' common and takes the supply; a ULN2003 board switches the other four to ground. 240 mA is a tutorial's figure.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "1 Blue",
+        "kind": "motor",
+        "required": true
+      },
+      {
+        "id": "p2",
+        "label": "2 Pink",
+        "kind": "motor",
+        "required": true
+      },
+      {
+        "id": "p3",
+        "label": "3 Yellow",
+        "kind": "motor",
+        "required": true
+      },
+      {
+        "id": "p4",
+        "label": "4 Orange",
+        "kind": "motor",
+        "required": true
+      },
+      {
+        "id": "p5",
+        "label": "5 Red",
+        "kind": "power-in",
+        "required": true,
+        "maxV": 5,
+        "peakMa": 240
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://components101.com/sites/default/files/component_datasheet/28byj48-step-motor-datasheet.pdf",
+    "https://lastminuteengineers.com/28byj48-stepper-motor-arduino-tutorial/"
+  ],
+  "added": "2026-11-22"
+}

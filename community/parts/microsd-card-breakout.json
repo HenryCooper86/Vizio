@@ -1,0 +1,68 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-f153c0dc-4696-4f19-bf73-10bee491033a",
+    "name": "microSD card breakout",
+    "category": "Helpers",
+    "description": "Adafruit microSD breakout board+. Onboard regulator takes 3.3-6 V on the 5V pin; inputs are level-shifted for 3.3 V or 5 V boards. SPI: CLK, DO, DI, CS.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "5V",
+        "kind": "power-in",
+        "required": true,
+        "minV": 3.3,
+        "maxV": 6
+      },
+      {
+        "id": "p2",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p3",
+        "label": "CLK",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true,
+        "needs": "spi-sck"
+      },
+      {
+        "id": "p4",
+        "label": "DO",
+        "kind": "signal-out",
+        "required": true,
+        "level": 3.3,
+        "needs": "spi-miso"
+      },
+      {
+        "id": "p5",
+        "label": "DI",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true,
+        "needs": "spi-mosi"
+      },
+      {
+        "id": "p6",
+        "label": "CS",
+        "kind": "signal-in",
+        "required": true,
+        "tolerant5V": true
+      },
+      {
+        "id": "p7",
+        "label": "CD",
+        "kind": "signal-out"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://learn.adafruit.com/adafruit-micro-sd-breakout-board-card-tutorial/look-out",
+    "https://learn.adafruit.com/adafruit-micro-sd-breakout-board-card-tutorial/arduino-wiring",
+    "https://www.adafruit.com/product/254"
+  ],
+  "added": "2026-11-22"
+}

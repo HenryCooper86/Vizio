@@ -1000,7 +1000,7 @@ describe("RDK X5 Power Adapter", () => {
         p.id !== "rdk-x5-power-adapter" &&
         p.ports?.some((q) => q.type === "usb-c"),
     ).map((p) => p.id);
-    expect(usbParts.sort()).toEqual(["raspberry-pi-5", "rdk-x3", "rdk-x5"]);
+    expect(usbParts.sort()).toEqual(["raspberry-pi-4", "raspberry-pi-5", "rdk-x3", "rdk-x5"]);
     for (const id of usbParts) {
       for (const usb of [true, false]) {
         const b = builder();
@@ -1225,7 +1225,9 @@ describe("RDK X5 PoE Module", () => {
     expect(batteryNames(undefined, undefined, 0)).toEqual([
       "4×AA battery pack",
       "6×AA battery pack",
+      "9 V battery",
       "2S LiPo battery",
+      "3S LiPo battery",
     ]);
   });
 

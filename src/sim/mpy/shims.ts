@@ -15,6 +15,7 @@
 // missing name raises.
 
 import { nmeaPython } from "../devices/nmeaMath";
+import { lcdPython, matrixPython } from "../devices/displayPython";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { rangePython } from "../devices/vl53l0xMath";
 
@@ -23,6 +24,23 @@ export const SERVO_DRIVER_PY = [
   "def servo_driver(i2c, channel, angle):",
   "    # a servo on output `channel` of the PCA9685 at 0x40 to `angle` degrees: 50 Hz, then the channel's ON/OFF counts",
   ...servoDriverPython("machine", "    "),
+].join("\n");
+
+/** `lcd_text(i2c, *lines)` in vizio.py: real bytes to the backpack, so it runs on a Pico 2 as it is (one copy, displayPython.ts). */
+export const LCD_TEXT_PY = [
+  "def lcd_text(i2c, *lines):",
+  "    # 16x2 character LCD on an I2C backpack (PCF8574 at 0x27): up to 2 lines of 16 characters",
+  "    lines = [str(t) for t in lines[:2]]",
+  ...lcdPython("machine", "    "),
+].join("\n");
+
+/** `matrix_rows(din, cs, clk, rows)` in vizio.py: the MAX7219's packets shifted out of three pins. */
+export const MATRIX_ROWS_PY = [
+  "def matrix_rows(din, cs, clk, rows):",
+  "    # MAX7219 8x8 matrix on three Pins: rows is 8 numbers from 0 to 255, top row first, the left LED is the highest bit",
+  "    for pin in (din, cs, clk):",
+  "        pin.init(Pin.OUT)",
+  ...matrixPython("    "),
 ].join("\n");
 
 /** `range_mm(i2c)` in vizio.py: the VL53L0X's single-shot range (one copy, vl53l0xMath.ts), taking the I2C as the other I2C helpers do. */
@@ -575,6 +593,12 @@ def oled_text(i2c, *lines):
     for row, text in enumerate(lines):
         oled.text(text, 0, row * 16)
     oled.show()
+
+
+${LCD_TEXT_PY}
+
+
+${MATRIX_ROWS_PY}
 
 
 # ---- serial parts: real code over machine.UART (it runs on a Pico 2 as it is)

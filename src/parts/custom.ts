@@ -44,7 +44,8 @@ export const OUTPUT_NEEDS = ["analog", "serial", "spi-miso"] as const;
 export type InputNeed = (typeof INPUT_NEEDS)[number];
 export type OutputNeed = (typeof OUTPUT_NEEDS)[number];
 
-export const CUSTOM_PIN_KINDS = ["ground", "power-in", "power-out", "signal-in", "signal-out", "motor"] as const;
+// "motor" is a motor's own terminal; "motor-out" is a driver's output that such a terminal is wired to (R176).
+export const CUSTOM_PIN_KINDS = ["ground", "power-in", "power-out", "signal-in", "signal-out", "motor", "motor-out"] as const;
 export type CustomPinKind = (typeof CUSTOM_PIN_KINDS)[number];
 
 /** The edge of the part's box a pin is drawn on. Absent on every pin: Vizio lays them out (`customPinSide`). */
@@ -60,7 +61,8 @@ export type CustomPin =
   | (Base & { kind: "power-out"; volts?: number; maxMa?: number; from?: string })
   | (Base & { kind: "signal-in"; level?: number; follows?: string; tolerant5V?: boolean; needs?: InputNeed })
   | (Base & { kind: "signal-out"; level?: number; follows?: string; needs?: OutputNeed })
-  | (Base & { kind: "motor"; peakMa?: number; typicalMa?: number });
+  | (Base & { kind: "motor"; peakMa?: number; typicalMa?: number })
+  | (Base & { kind: "motor-out"; from?: string });
 
 export type CustomPartSpec = {
   id: string;
@@ -110,6 +112,7 @@ const pinSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...base, kind: z.literal("signal-in"), level: level.optional(), follows: pinId.optional(), tolerant5V: z.boolean().optional(), needs: z.enum(INPUT_NEEDS).optional() }),
   z.strictObject({ ...base, kind: z.literal("signal-out"), level: level.optional(), follows: pinId.optional(), needs: z.enum(OUTPUT_NEEDS).optional() }),
   z.strictObject({ ...base, kind: z.literal("motor"), peakMa: ma.optional(), typicalMa: ma.optional() }),
+  z.strictObject({ ...base, kind: z.literal("motor-out"), from: pinId.optional() }),
 ]);
 
 /**
@@ -157,7 +160,7 @@ export function specProblems(spec: CustomPartSpec): SpecProblem[] {
     if ((p.kind === "signal-in" || p.kind === "signal-out") && p.follows !== undefined) {
       if (!powerIns.has(p.follows)) out.push({ pin: i, field: "follows", problem: "no-such-power-in" });
     }
-    if (p.kind === "power-out" && p.from !== undefined && !powerIns.has(p.from))
+    if ((p.kind === "power-out" || p.kind === "motor-out") && p.from !== undefined && !powerIns.has(p.from))
       out.push({ pin: i, field: "from", problem: "no-such-power-in" });
   });
   if (spec.makesPower && !spec.pins.some((p) => p.kind === "power-out"))
@@ -199,6 +202,8 @@ export function canonicalSpec(spec: CustomPartSpec): CustomPartSpec {
         return pick(p, ["id", "label", "kind", "required", "level", "follows", "needs", "side"]);
       case "motor":
         return pick(p, ["id", "label", "kind", "required", "peakMa", "typicalMa", "side"]);
+      case "motor-out":
+        return pick(p, ["id", "label", "kind", "required", "from", "side"]);
     }
   });
   const head = pick(spec, ["id", "name", "category", "description", "makesPower", "accent", "icon"]);
@@ -278,6 +283,10 @@ function pinDef(p: CustomPin, index: number, count: number): PinDef {
       };
     case "motor":
       return { ...common, kind: "motor-in", ...opt("drawMa", p.peakMa), ...opt("typicalMa", p.typicalMa) };
+    // A driver's output: the motor's current comes through the driver from the power input named,
+    // as a catalog driver's coil pins say it.
+    case "motor-out":
+      return { ...common, kind: "motor-out", ...(p.from ? { drawsFrom: { pins: [p.from], converter: "linear" as const } } : {}) };
   }
 }
 
@@ -332,6 +341,7 @@ const KEYS: Partial<Record<PinDef["kind"], string[]>> = {
   input: ["logic", "tolerant5V", "needs"],
   output: ["logic", "needs", "analogOut"],
   "motor-in": ["drawMa", "typicalMa"],
+  "motor-out": ["drawsFrom"],
 };
 
 /**
@@ -399,6 +409,16 @@ export function specFromCatalog(def: PartDef, settings: SettingValues, id: strin
       case "motor-in":
         pins.push({ ...base, kind: "motor", peakMa: p.drawMa?.value, typicalMa: p.typicalMa?.value });
         break;
+      case "motor-out": {
+        let from: string | undefined;
+        if (p.drawsFrom) {
+          if (p.drawsFrom.converter !== "linear" || p.drawsFrom.efficiency || p.drawsFrom.pins.length !== 1) return null;
+          from = powerIn(p.drawsFrom.pins[0]);
+          if (!from) return null;
+        }
+        pins.push({ ...base, kind: "motor-out", from });
+        break;
+      }
       default:
         return null;
     }

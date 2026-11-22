@@ -52,6 +52,8 @@ export type ConsoleDevice = (
   | { kind: "stepper"; name: string; step: ConsolePin; dir: ConsolePin; enable: ConsolePin | null }
   | { kind: "relay"; name: string; pin: ConsolePin }
   | { kind: "oled"; name: string }
+  | { kind: "lcd"; name: string }
+  | { kind: "matrix"; name: string; din: ConsolePin; cs: ConsolePin; clk: ConsolePin }
   | { kind: "led"; name: string; pin: ConsolePin }
   | { kind: "buzzer"; name: string; pin: ConsolePin }
   | { kind: "pixels"; name: string; pin: ConsolePin; count: number }
@@ -76,6 +78,12 @@ export const ECHO_TIMEOUT_US = 30000;
 /** The OLED text area the model and the badge show: 16 characters by 4 rows, 16 pixels apart. */
 export const OLED_COLUMNS = 16;
 export const OLED_ROWS = 4;
+/** The character LCD's backpack (a PCF8574T) and its glass: 2 rows of 16. */
+export const LCD_ADDRESS = 0x27;
+export const LCD_COLUMNS = 16;
+export const LCD_ROWS = 2;
+/** What the sketch sets the matrix's brightness register to: 1 of 0..15, to keep its current low. */
+export const MATRIX_INTENSITY = 1;
 export const OLED_ROW_PX = 16;
 /** The bus servo adapter's line speed (the STS3215's 1 Mbit/s bus) and the HC-05's data speed. */
 export const BUS_BAUD = 1_000_000;
@@ -88,6 +96,27 @@ export const BUS_ACC = 50;
  * What `analogRead` gives for a voltage: an Uno or Nano has a 10-bit ADC on a 5 V
  * reference (it truncates, so 5 V is 1023), an ESP32 a 12-bit one over 3.3 V.
  */
+/**
+ * The Mega 2560's three spare hardware serial ports, by the board pin each
+ * one's RX and TX are on: "Serial 1: 19 (RX) and 18 (TX); Serial 2: 17 (RX)
+ * and 16 (TX); Serial 3: 15 (RX) and 14 (TX)" (the Mega's store page, quoted
+ * in its part file).
+ */
+const MEGA_SERIAL: Readonly<Record<string, { name: string; tx: string }>> = {
+  d19: { name: "Serial1", tx: "d18" },
+  d17: { name: "Serial2", tx: "d16" },
+  d15: { name: "Serial3", tx: "d14" },
+};
+/** The Mega's hardware serial port for a part whose wires sit on that port's own RX (and TX, when it has one); null on any other board or pins. */
+export function megaSerial(boardType: string, rx: string, tx?: string | null): string | null {
+  if (boardType !== "arduino-mega-2560-r3" || !Object.hasOwn(MEGA_SERIAL, rx)) return null;
+  const port = MEGA_SERIAL[rx];
+  return !tx || tx === port.tx ? port.name : null;
+}
+/** Whether a serial part on these board pins gets a hardware port in the sketch (any ESP32 pin, a Mega port's own pins) and not SoftwareSerial. */
+export const hardwareSerial = (boardType: string, rx: string, tx?: string | null): boolean =>
+  boardType.startsWith("esp32") || megaSerial(boardType, rx, tx) !== null;
+
 export function analogCount(boardType: string, volts: number): number {
   const esp = boardType.startsWith("esp32");
   const max = esp ? 4095 : 1023;
@@ -149,6 +178,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         break;
       }
       case "sg90":
+      case "mg90s":
       case "mg996r": {
         const pin = take(id, "signal");
         const channel = channelOf.get(`${id}/signal`);
@@ -195,7 +225,8 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         }
         break;
       }
-      case "a4988": {
+      case "a4988":
+      case "drv8825": {
         if (!has(id, "step") || !has(id, "dir")) break;
         devices.push({ kind: "stepper", name: next("stepper", true), step: take(id, "step")!, dir: take(id, "dir")!, enable: take(id, "en") });
         break;
@@ -229,6 +260,18 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: oled ? "oled" : "imu", name: next(oled ? "oled" : "imu", true) });
         break;
       }
+      case "lcd-1602-i2c": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        devices.push({ kind: "lcd", name: next("lcd", true) });
+        break;
+      }
+      case "max7219-matrix": {
+        if (!has(id, "din") || !has(id, "cs") || !has(id, "clk")) break;
+        devices.push({ kind: "matrix", name: next("matrix", true), din: take(id, "din")!, cs: take(id, "cs")!, clk: take(id, "clk")! });
+        break;
+      }
       case "bme280": {
         if (!has(id, "sdi") || !has(id, "sck")) break;
         take(id, "sdi");
@@ -243,6 +286,23 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         take(id, "shdn");
         take(id, "gpio");
         devices.push({ kind: "tof", name: next("distance", true) });
+        break;
+      }
+      // The analog sensors read like the potentiometer: analogRead on their one output.
+      case "photoresistor-ky018": {
+        const pin = take(id, "s");
+        if (pin) devices.push({ kind: "pot", name: next("light", true), pin });
+        break;
+      }
+      case "soil-moisture-capacitive": {
+        const pin = take(id, "aout");
+        if (pin) devices.push({ kind: "pot", name: next("soil", true), pin });
+        break;
+      }
+      // S is a plain level, LOW while an obstacle is in range; a wired EN stays a pin of its own.
+      case "ir-obstacle-ky032": {
+        const pin = take(id, "s");
+        if (pin) devices.push({ kind: "pin", name: next("obstacle", true), pin, readable: true, pull: null });
         break;
       }
       case "pir-hc-sr501": {
@@ -288,6 +348,15 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         if (pressed === null) break;
         used.add(leg.boardPin);
         devices.push({ kind: "button", name: next("button", false), pin: pinOf(leg), pressed, pull: pressed === 1 ? "down" : "up" });
+        break;
+      }
+      // A limit switch is a plain level: which way it reads depends on the terminal the board is on
+      // (NO or NC), so the console prints the level and leaves the meaning to the maker.
+      case "limit-switch": {
+        const leg = ["no", "nc", "com"].map((l) => byPartPin.get(`${id}/${l}`)).find((x) => x);
+        if (!leg || used.has(leg.boardPin)) break;
+        used.add(leg.boardPin);
+        devices.push({ kind: "pin", name: next("switch", true), pin: pinOf(leg), readable: true, pull: leg.mode === "pullup" ? "up" : null });
         break;
       }
       case "bus-servo-adapter": {
@@ -414,6 +483,16 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const t: SerialMonitorMessages = SERIAL_MONITOR[lang];
   const c = t.comments;
   const esp = boardType.startsWith("esp32");
+  // The ESP32-C3 has two UARTs, UART0 for the Serial Monitor and UART1: every serial part gets HardwareSerial(1) there.
+  const espUart = (n: 1 | 2) => (boardType === "esp32-c3-devkitm-1" ? 1 : n);
+  // A Mega's own hardware port, declared under the name the rest of the sketch uses.
+  const megaPort = (ser: string, baud: number, rx: ConsolePin, tx?: ConsolePin | null): boolean => {
+    const port = megaSerial(boardType, rx.boardPin, tx?.boardPin);
+    if (!port) return false;
+    globals.push(`HardwareSerial& ${ser} = ${port};`);
+    setup.push(`${ser}.begin(${baud});`);
+    return true;
+  };
   const includes: string[] = [];
   const globals: string[] = [];
   const setup: string[] = [];
@@ -424,7 +503,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "imu" || d.kind === "climate" || d.kind === "tof" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "climate" || d.kind === "tof" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -725,9 +804,9 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       case "gps": {
         const ser = `${n}Serial`;
         if (esp) {
-          globals.push(`HardwareSerial ${ser}(2);`);
+          globals.push(`HardwareSerial ${ser}(${espUart(2)});`);
           setup.push(`${ser}.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, -1);`);
-        } else {
+        } else if (!megaPort(ser, d.baud, d.rx)) {
           addInclude("<SoftwareSerial.h>");
           globals.push(`SoftwareSerial ${ser}(${d.rx.constName}, 255);`);
           setup.push(`${ser}.begin(${d.baud});`);
@@ -823,9 +902,9 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       case "lidar": {
         const ser = `${n}Serial`;
         if (esp) {
-          globals.push(`HardwareSerial ${ser}(2);`);
+          globals.push(`HardwareSerial ${ser}(${espUart(2)});`);
           setup.push(`${ser}.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, -1);`);
-        } else {
+        } else if (!megaPort(ser, d.baud, d.rx)) {
           addInclude("<SoftwareSerial.h>");
           globals.push(`// ${oneLine(c.lidarSlow)}`, `SoftwareSerial ${ser}(${d.rx.constName}, 255);`);
           setup.push(`${ser}.begin(${d.baud});`);
@@ -858,9 +937,12 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       case "busServo": {
         addInclude("<SCServo.h>");
         globals.push("SMS_STS st;");
+        const fast = hardwareSerial(boardType, d.rx.boardPin, d.tx.boardPin);
         if (esp) {
           globals.push("HardwareSerial servoSerial(1);");
           setup.push(`servoSerial.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, ${d.tx.constName});`);
+        } else if (megaPort("servoSerial", d.baud, d.rx, d.tx)) {
+          // Serial1, 2 or 3: a hardware port, so the servos' baud rate is no trouble.
         } else {
           addInclude("<SoftwareSerial.h>");
           globals.push(`// ${oneLine(c.busServoSlow)}`, `SoftwareSerial servoSerial(${d.rx.constName}, ${d.tx.constName});`);
@@ -878,7 +960,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `    return 1;`,
           `  }`,
           `  int id = idText.toInt();`,
-          ...(esp
+          ...(fast
             ? [
                 `  if (posText.length() == 0) {`,
                 `    int pos = st.ReadPos(id);`,
@@ -904,9 +986,9 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       }
       case "bluetooth": {
         if (esp) {
-          globals.push("HardwareSerial btSerial(2);");
+          globals.push(`HardwareSerial btSerial(${espUart(2)});`);
           setup.push(`btSerial.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, ${d.tx.constName});`);
-        } else {
+        } else if (!megaPort("btSerial", d.baud, d.rx, d.tx)) {
           addInclude("<SoftwareSerial.h>");
           globals.push(`SoftwareSerial btSerial(${d.rx.constName}, ${d.tx.constName});`);
           setup.push(`btSerial.begin(${d.baud});`);
@@ -1209,6 +1291,108 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `    ${n}.show();`,
           `    ${say((a, b, e, f) => t.pixelsOne(n, a, b, e, f), "v[0]", "v[1]", "v[2]", "v[3]")}`,
           `  }`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "lcd": {
+        // The backpack's port expander over Wire, with no library: P0 RS, P2 E, P3 the backlight, P4-P7 the data lines.
+        const a = `0x${LCD_ADDRESS.toString(16)}`;
+        funcs.push(
+          `// ${oneLine(c.lcdPort)}`,
+          `void ${n}_port(uint8_t bits) {`,
+          `  Wire.beginTransmission(${a});`,
+          `  Wire.write(bits | 0x08);`,
+          `  Wire.endTransmission();`,
+          `}`,
+          "",
+          `// ${oneLine(c.lcdNibble)}`,
+          `void ${n}_nibble(uint8_t nibble, uint8_t rs) {`,
+          `  uint8_t bits = (nibble << 4) | rs;`,
+          `  ${n}_port(bits | 0x04);`,
+          `  delayMicroseconds(1);`,
+          `  ${n}_port(bits);`,
+          `  delayMicroseconds(50);`,
+          `}`,
+          "",
+          `void ${n}_byte(uint8_t value, uint8_t rs) {`,
+          `  ${n}_nibble(value >> 4, rs);`,
+          `  ${n}_nibble(value & 0x0F, rs);`,
+          `}`,
+          "",
+        );
+        setup.push(
+          `// ${oneLine(c.lcdBegin)}`,
+          `delay(50);`,
+          `${n}_nibble(0x3, 0); delay(5);`,
+          `${n}_nibble(0x3, 0); delay(5);`,
+          `${n}_nibble(0x3, 0);`,
+          `${n}_nibble(0x2, 0);`,
+          `${n}_byte(0x28, 0);`,
+          `${n}_byte(0x0C, 0);`,
+          `${n}_byte(0x06, 0);`,
+          `${n}_byte(0x01, 0); delay(2);`,
+        );
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
+          `  ${n}_byte(0x01, 0); delay(2);`,
+          `  // ${oneLine(c.lcdRows)}`,
+          `  for (int row = 0; row < ${LCD_ROWS}; row++) {`,
+          `    if ((int)arg.length() <= row * ${LCD_COLUMNS}) break;`,
+          `    ${n}_byte(row == 0 ? 0x80 : 0xC0, 0);`,
+          `    for (int i = row * ${LCD_COLUMNS}; i < (row + 1) * ${LCD_COLUMNS} && i < (int)arg.length(); i++) ${n}_byte(arg.charAt(i), 1);`,
+          `  }`,
+          `  ${say(() => t.oledShown(n))}`,
+          `  return 1;`,
+          `}`,
+        );
+        break;
+      }
+      case "matrix": {
+        ensureMode(d.din, "OUTPUT");
+        ensureMode(d.cs, "OUTPUT");
+        ensureMode(d.clk, "OUTPUT");
+        funcs.push(
+          `// ${oneLine(c.matrixSend)}`,
+          `void ${n}_send(uint8_t reg, uint8_t value) {`,
+          `  digitalWrite(${d.cs.constName}, LOW);`,
+          `  shiftOut(${d.din.constName}, ${d.clk.constName}, MSBFIRST, reg);`,
+          `  shiftOut(${d.din.constName}, ${d.clk.constName}, MSBFIRST, value);`,
+          `  digitalWrite(${d.cs.constName}, HIGH);`,
+          `}`,
+          "",
+          `int ${n}_hex(char ch) {`,
+          `  if (ch >= '0' && ch <= '9') return ch - '0';`,
+          `  if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;`,
+          `  if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;`,
+          `  return -1;`,
+          `}`,
+          "",
+        );
+        setup.push(
+          `// ${oneLine(c.matrixBegin)}`,
+          `${n}_send(0x0F, 0);`,
+          `${n}_send(0x09, 0);`,
+          `${n}_send(0x0B, 7);`,
+          `${n}_send(0x0A, ${MATRIX_INTENSITY});`,
+          `for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, 0);`,
+          `${n}_send(0x0C, 1);`,
+        );
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  if (arg == "on" || arg == "off") {`,
+          `    for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, arg == "on" ? 0xFF : 0);`,
+          `    ${say(() => t.oledShown(n))}`,
+          `    return 1;`,
+          `  }`,
+          `  bool ok = arg.length() == 16;`,
+          `  for (unsigned int i = 0; ok && i < 16; i++) ok = ${n}_hex(arg.charAt(i)) >= 0;`,
+          `  if (!ok) { ${say(() => t.badValue(n, t.hintMatrix))} return 1; }`,
+          `  // ${oneLine(c.matrixRows)}`,
+          `  for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, ${n}_hex(arg.charAt(row * 2)) * 16 + ${n}_hex(arg.charAt(row * 2 + 1)));`,
+          `  ${say(() => t.oledShown(n))}`,
           `  return 1;`,
           `}`,
         );

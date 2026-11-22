@@ -27,6 +27,9 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi5-wheeled-dog": { title: "Wheel-legged robot dog", blurb: "A Raspberry Pi 5 moves sixteen STS3215 bus servos, one for each leg joint and wheel of a wheel-legged robot dog, in three groups, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the DEEP Robotics M20 follow your code." },
     "pi5-dual-arm": { title: "Two-armed robot", blurb: "A Raspberry Pi 5 moves fourteen STS3215 bus servos, seven for each of two arms, in three groups, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the Franka FR3 Duo follow your code." },
     "pi5-g2": { title: "Two-armed mobile robot", blurb: "A Raspberry Pi 5 moves twenty-four STS3215 bus servos, laid out as the AgiBot G2's body, head, two arms and grippers, in four groups of six, each with its own adapter, serial port and 12 V 5 A supply. Open the 3D tab to watch the AgiBot G2 follow your code." },
+    "uno-plant-monitor": { title: "Plant monitor", blurb: "An Arduino Uno reads a capacitive soil moisture sensor and a photoresistor module on two analog pins, and lights an LED and sounds a buzzer when the soil is dry." },
+    "esp32-camera-slider": { title: "Camera slider", blurb: "An ESP32 steps a NEMA 17 along a rail through a DRV8825 from a 3S LiPo; an IR obstacle sensor finds the end of the rail and a button starts the move." },
+    "pico-sun-tracker": { title: "Sun tracker", blurb: "A Raspberry Pi Pico 2 compares two photoresistor modules on its ADC pins and turns an MG90S servo toward the brighter one; the servo has its own pack of four rechargeable AA cells." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -46,6 +49,9 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "pi5-wheeled-dog": { title: "轮腿机器狗", blurb: "Raspberry Pi 5 驱动十六个 STS3215 总线舵机，轮腿机器狗的每个腿部关节和轮子各一个，分成三组，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 DEEP Robotics M20 跟着你的代码运动。" },
     "pi5-dual-arm": { title: "双臂机器人", blurb: "Raspberry Pi 5 驱动十四个 STS3215 总线舵机，两条手臂各七个，分成三组，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 Franka FR3 Duo 跟着你的代码运动。" },
     "pi5-g2": { title: "双臂移动机器人", blurb: "Raspberry Pi 5 驱动二十四个 STS3215 总线舵机，按 AgiBot G2 的躯干、头部、双臂和夹爪排布，分成四组，每组六个，各有自己的适配板、串口和 12 V 5 A 电源。打开 3D 标签页，可以看到 AgiBot G2 跟着你的代码运动。" },
+    "uno-plant-monitor": { title: "植物监测器", blurb: "Arduino Uno 用两个模拟引脚读取电容式土壤湿度传感器和光敏电阻模块，土壤变干时点亮 LED 并让蜂鸣器发声。" },
+    "esp32-camera-slider": { title: "相机滑轨", blurb: "ESP32 通过 DRV8825 驱动 NEMA 17 沿滑轨移动，由 3S 锂电池供电；红外避障传感器检测滑轨的尽头，按钮用来启动。" },
+    "pico-sun-tracker": { title: "追光器", blurb: "Raspberry Pi Pico 2 用它的模拟输入引脚比较两个光敏电阻模块，并把 MG90S 舵机转向更亮的一侧；舵机由单独的 4 节 AA 充电电池供电。" },
   },
 };
 

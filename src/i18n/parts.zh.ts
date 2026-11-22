@@ -155,12 +155,44 @@ export const PARTS_ZH: Record<string, PartZh> = {
       "经典款 Arduino Nano（SKU A000005，Nano 3.x），采用 ATmega328P 芯片，5 V 逻辑电平，带一个 Mini-B USB 接口。A6 和 A7 只能作模拟输入。",
     settings: usbFromBatteryOrVin,
   },
+  "arduino-mega-2560-r3": {
+    description:
+      "官方 Arduino Mega 2560 Rev3，采用 ATmega2560 芯片，5 V 逻辑电平，有 54 个数字引脚、16 个模拟输入、四个硬件串口和一个 USB-B 接口。",
+    settings: usbFromBatteryOrVin,
+  },
+  "raspberry-pi-4": {
+    description:
+      "Raspberry Pi 4 Model B（任意内存容量），带 40 针 GPIO 排针、USB-C 电源接口和一个 15 针摄像头接口（CAMERA）。它的 GPIO 引脚为 3.3 V，不耐受 5 V。主串口被蓝牙芯片占用，所以引脚设置代码会关闭蓝牙（dtoverlay=disable-bt），把这个串口放到 GPIO14 和 GPIO15 上。",
+    settings: {
+      usb: {
+        label: "由 USB 供电",
+        help: "Pi 由其 USB-C 电源供电时请打开。通过排针上的 5V 引脚供电时请关闭。",
+      },
+    },
+    ports: { usb: "USB-C 电源接口", cam: "CAMERA (CSI)" },
+  },
+  "pi-pico-w": {
+    description:
+      "Raspberry Pi Pico W（RP2040，带 Wi-Fi 和蓝牙，不是 Pico 2 W），带 40 个边缘引脚和一个 micro-USB 接口。它的 GPIO 引脚为 3.3 V；请按不耐受 5 V 对待。GP23、GP24、GP25 和 GP29 被无线芯片占用，没有引到边缘，板上的 LED 也由无线芯片驱动。",
+    settings: {
+      usb: { label: "由 USB 供电", help: "当主板由连接到其 VSYS 或 VBUS 引脚的电池或电源供电时，请关闭此项。" },
+    },
+  },
+  "esp32-c3-devkitm-1": {
+    description:
+      "Espressif 的 ESP32-C3-DevKitM-1，搭载 ESP32-C3-MINI-1 模组（4 MB 闪存，RISC-V，Wi-Fi 和低功耗蓝牙），3.3 V 逻辑电平，带一个 micro-USB 接口。它的引脚不耐受 5 V。",
+    settings: usbFromBatteryOrRegulator,
+  },
   "tt-gear-motor": {
     description:
       "常见的黄色塑料 TT 减速直流电机（减速比约 1:48），额定 3–6 V。堵转时电流可达约 1.5 A，所以需要电机驱动板。",
   },
   sg90: {
     description: "Tower Pro SG90 9 g 微型舵机（及其常见仿制品），棕-红-橙三色引线，转动范围 180°，适用 4.8–6 V。",
+  },
+  mg90s: {
+    description:
+      "Tower Pro MG90S 9 g 金属齿轮微型舵机（及其常见仿制品），棕-红-橙三色引线，转动范围约 180°，适用 4.8–6 V。棕色是 GND，红色是 V+，橙色是信号。电机转动或堵转时电流可达几百毫安，所以要给它单独的电源，不要接主板的 5 V 引脚。",
   },
   mg996r: {
     description: "Tower Pro MG996R 大扭矩金属齿轮标准舵机，适用 4.8–7.2 V。堵转时电流可达 2.5 A，所以需要单独的电源。",
@@ -215,9 +247,21 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "6x6 mm 4 脚轻触按键。每一侧的两个引脚（1 和 2、3 和 4）在内部始终相通；按下时两侧接通。把一侧接到主板引脚，另一侧接到 GND，并在代码里使用 INPUT_PULLUP（或另加一个 10 kΩ 电阻）。ESP32 的 GPIO34–39 没有内部上拉：请加一个 10 kΩ 电阻接到 3.3 V，或换用其他引脚。",
   },
+  "limit-switch": {
+    description:
+      "带滚轮摇臂和三个焊接端子的超小型微动限位开关，常用作限位和碰撞检测：欧姆龙的 SS-01GL2，是 SS 系列中用于小信号的型号，常见的 KW12 微动开关与它相仿。摇臂松开时 COM 与 NC 相通，压下时 COM 与 NO 相通。作为主板输入时，把 COM 接到 GND，把 NO 接到开启了内部上拉（INPUT_PULLUP）的引脚；如果希望摇臂松开时引脚读到低电平，就改接 NC。欧姆龙给它的额定值是直流 30 V、0.1 A，所以它只用来传信号，不能用来开关电机。",
+  },
   "ssd1306-oled-i2c": {
     description:
       "常见的 0.96 英寸 128x64 SSD1306 OLED 模块，4 个引脚，通过 I²C 通信，地址为 0x3C（个别为 0x3D）。大多数带 3.3 V 稳压器和 I²C 上拉电阻，可用 3.3 V 或 5 V 供电；请查看你手上的这块，因为有些板子只能用 3.3 V。SDA 和 SCL 接主板的 I²C 引脚（Uno 上是 A4 和 A5）。有些板子的 VCC 和 GND 位置相反，请按板上印的标记接线。",
+  },
+  "lcd-1602-i2c": {
+    description:
+      "背面焊好 I²C 转接板的 16x2 字符液晶屏（HD44780 型），只需四根线：GND、VCC、SDA、SCL。工作电压为 5 V。转接板是 PCF8574 端口扩展芯片，地址为 0x27（PCF8574AT 的板子是 0x3F；焊盘 A0–A2 可以改地址）。请转动背面的蓝色电位器，直到字符显示出来。用 5 V 供电时，它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。",
+  },
+  "max7219-matrix": {
+    description:
+      "MAX7219 驱动模块上的 8x8 红色 LED 点阵，五个引脚：VCC、GND、DIN、CS、CLK。任意三个数字引脚都能驱动它。工作电压为 5 V：它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。所有 LED 以最大亮度点亮时，电流可达 330 mA，主板的 5V 引脚再带上其他器件就不够了，所以请把亮度设低一些，或给它单独的 5 V 电源。另一侧的第二排排针把信号传给级联的下一个模块。",
   },
   a4988: {
     description:
@@ -225,6 +269,14 @@ export const PARTS_ZH: Record<string, PartZh> = {
     todoFix: {
       rst: "把 RST 接到 SLP 所在的网络，或者把两者都接到一个在代码中设为高电平的主板引脚。",
       slp: "把 RST 接到 SLP 所在的网络，或者把两者都接到一个在代码中设为高电平的主板引脚。",
+    },
+  },
+  drv8825: {
+    description:
+      "Pololu 风格的 DRV8825 步进电机驱动板及其常见仿制品（16 针），适用于 8.2–45 V 的电机，不加散热片时每相约 1.5 A（加强散热时 2.2 A）。它没有逻辑电源引脚：逻辑部分由电机电源供电，可读取 2.2–5.25 V 的信号，所以 3.3 V 和 5 V 主板都能驱动它。请在 VMOT 和 GND 之间并联一个至少 47 µF 的电容，并在连接电机之前用电位器设定电流限值（限值的安培数 = 2 × VREF）。A1/A2 是一个线圈，B1/B2 是另一个线圈。驱动板通电时，切勿插拔电机。RST 和 SLP 在板上都被下拉，所以要把两者接到 3.3 V 或 5 V 引脚，或者接到一个设为高电平的主板引脚，否则电机不会动。FLT 是输出，出现故障时变为低电平；不读取它就不用接。M0、M1 和 M2 设定细分（全部悬空为整步）。",
+    todoFix: {
+      rst: "把 RST 和 SLP 接到 3.3 V 或 5 V 引脚，或者接到一个在代码中设为高电平的主板引脚；两者可以共用一个引脚。",
+      slp: "把 RST 和 SLP 接到 3.3 V 或 5 V 引脚，或者接到一个在代码中设为高电平的主板引脚；两者可以共用一个引脚。",
     },
   },
   pca9685: {
@@ -304,6 +356,18 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "白色四脚外壳的 DHT22（AM2302）温湿度传感器：−40 到 80 °C、0 到 100 % 湿度，通过一根数据线读取，最快每 2 秒一次。1 脚是电源（3 到 5 V），2 脚是数据，3 脚不用，4 脚是地。请在 VCC 和数据脚之间接一个 10 kΩ 电阻，并用主板自身的逻辑电压供电。",
   },
+  "ir-obstacle-ky032": {
+    description:
+      "KY-032 红外避障模块（GND、+、S、EN），适用 3.3–5 V。有障碍物在范围内（约 2 到 40 cm，用电位器调节）时 S 为低电平，否则为高电平。EN 用来开启检测：出厂时上面插着跳线帽，所以不用接 EN；也可以拔掉跳线帽，用主板引脚控制 EN（高电平开启，低电平关闭）。",
+  },
+  "photoresistor-ky018": {
+    description:
+      "KY-018 光敏电阻模块：一个光敏电阻和一个 10 kΩ 固定电阻组成分压电路，适用 3.3–5 V。S 输出一个在地和电源之间的电压，光线越亮电压越高，所以要接到模拟引脚。中间的引脚是电源，− 是地。",
+  },
+  "soil-moisture-capacitive": {
+    description:
+      "DFRobot 的 Gravity 模拟电容式土壤湿度传感器（SEN0193），众多“v1.2”仿制品仿的就是它，使用 3 针 PH2.0 接口。供电 3.3–5.5 V（板上有稳压器），电流约 5 mA。无论电源电压是多少，AOUT 都输出 0–3.0 V 的电压，探头周围的土壤越湿电压越低，所以要接到模拟引脚。请像 DFRobot 的示例那样，分别在空气中和水中校准。电路部分要保持在土面以上。",
+  },
   "gps-neo6m": {
     description:
       "常见的 u-blox NEO-6M GPS 模块，带陶瓷贴片天线和 3.3 V 稳压器。用 5 V 给 VCC 供电。TxD 以 9600 波特率每秒发送一次定位语句，是 3.3 V 的信号，接到主板的串口 RX 引脚；RxD 用来接收命令，只有修改设置时才需要。它要在开阔的天空下才能定位。",
@@ -364,6 +428,21 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "小型两节（2S）锂聚合物电池组，例如 1000 mAh 20C 的航模电池：标称 7.4 V，充满时 8.4 V。需要用 LiPo 平衡充电器充电。",
     settings: { capacityMah: { label: "容量", help: "你的电池组上印的 mAh 数。" } },
+  },
+  "lipo-3s": {
+    description:
+      "小型三节（3S）锂聚合物电池组，例如 1000 mAh 20C 的航模电池：标称 11.1 V，充满时 12.6 V。需要用 LiPo 平衡充电器充电。",
+    settings: { capacityMah: { label: "容量", help: "你的电池组上印的 mAh 数。" } },
+  },
+  "battery-9v": {
+    description:
+      "带电池扣的 9 V 碱性电池（6LR61，也叫 PP3），标称 9 V。它在 50 mA 时只有约 450 mAh，数据表里没有更大电流的数据，所以适合给主板和小型传感器供电，不适合电机和舵机。",
+    settings: {
+      capacityMah: {
+        label: "容量",
+        help: "9 V 碱性电池在 10 mA 时约有 600 mAh，在 50 mA 时只有约 450 mAh，所以除非你的电池数据表另有说明，请保持 450。",
+      },
+    },
   },
   lm2596: {
     description:

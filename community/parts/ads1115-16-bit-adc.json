@@ -1,0 +1,78 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-e5df1b1f-9498-4fa8-bd69-3dfe97f1eb3c",
+    "name": "ADS1115 16-bit ADC",
+    "category": "Helpers",
+    "description": "Adafruit 4-channel I2C ADC, base address 0x48; the ADDR pin selects another. VIN 2-5 V, same as your logic level. Never put more than VDD + 0.3 V on A0-A3.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "VIN",
+        "kind": "power-in",
+        "required": true,
+        "minV": 2,
+        "maxV": 5
+      },
+      {
+        "id": "p2",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p3",
+        "label": "SCL",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p1",
+        "needs": "i2c-scl"
+      },
+      {
+        "id": "p4",
+        "label": "SDA",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p1",
+        "needs": "i2c-sda"
+      },
+      {
+        "id": "p5",
+        "label": "ADDR",
+        "kind": "signal-in"
+      },
+      {
+        "id": "p6",
+        "label": "ALRT",
+        "kind": "signal-out"
+      },
+      {
+        "id": "p7",
+        "label": "A0",
+        "kind": "signal-in"
+      },
+      {
+        "id": "p8",
+        "label": "A1",
+        "kind": "signal-in"
+      },
+      {
+        "id": "p9",
+        "label": "A2",
+        "kind": "signal-in"
+      },
+      {
+        "id": "p10",
+        "label": "A3",
+        "kind": "signal-in"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://learn.adafruit.com/adafruit-4-channel-adc-breakouts/pinouts",
+    "https://learn.adafruit.com/adafruit-4-channel-adc-breakouts/assembly-and-wiring",
+    "https://learn.adafruit.com/adafruit-4-channel-adc-breakouts/overview"
+  ],
+  "added": "2026-11-22"
+}

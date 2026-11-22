@@ -35,7 +35,7 @@ The ACME account has no notification email. Renewal is handled by the system tim
 
 ## Release
 
-Commit the code first. From the repository root:
+Commit the code first. The deploy script runs the unit tests and the build, not the browser smoke tests: while CI is not there to run them on the push, run `npm run verify` first (`ops/verify.sh`: everything CI's `test` job runs). From the repository root:
 
 ```sh
 VIZIO_SSH_KEY=/absolute/path/to/LightsailDefaultKey-ap-northeast-2.pem ./ops/deploy-lightsail.sh

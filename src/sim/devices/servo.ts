@@ -19,6 +19,9 @@ import type { DeviceFactory, SceneKnob } from "../types";
 export const SERVO_PULSE_US: Readonly<Record<string, { min: number; max: number }>> = {
   sg90: { min: 1000, max: 2000 },
   mg996r: { min: 1000, max: 2000 },
+  // MG90S: its data sheet's "Position \"0\" (1.5 ms pulse) is middle, \"90\" (~2 ms pulse) is all the way to the
+  // right, \"-90\" (~1 ms pulse) is all the way to the left", the same 1–2 ms over 180° as the SG90.
+  mg90s: { min: 1000, max: 2000 },
 };
 const FALLBACK = { min: 500, max: 2400 };
 

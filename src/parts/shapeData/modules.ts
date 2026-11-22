@@ -27,6 +27,8 @@ const L78M = "https://www.st.com/resource/en/datasheet/l78m.pdf";
 const TB_DS = "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf";
 const TB_BRD = "https://cdn.sparkfun.com/assets/4/0/c/e/4/SparkFun_Motor_Driver-TB6612FNG_v11c.zip";
 const A4988_DS = "https://www.allegromicro.com/-/media/files/datasheets/a4988-datasheet.pdf";
+const DRV8825_DIM = "https://www.pololu.com/file/0J1075/drv8825-stepper-motor-driver-carrier-high-current-dimension-diagram.pdf";
+const DRV8825_DS = "https://www.ti.com/lit/ds/symlink/drv8825.pdf";
 const POLOLU_DIM = "https://a.pololu-files.com/picture/0J10061.1200.jpg?28dcebcb0b7b778f9af83cdb52c0ef8a";
 const PCA_NXP = "https://www.nxp.com/docs/en/data-sheet/PCA9685.pdf";
 const PCA_BRD = "https://github.com/adafruit/Adafruit-16-Channel-PWM-Servo-Driver-PCB";
@@ -44,6 +46,14 @@ const LLS_BRD = "https://github.com/sparkfun/Logic_Level_Converter";
 const WAVESHARE_WIKI = "https://www.waveshare.com/wiki/Bus_Servo_Adapter_(A)";
 const WAVESHARE_SCH = "https://files.waveshare.com/wiki/Bus-Servo-Adapter-(A)/Bus%20Servo%20Adapter%20(A)-Sch.pdf";
 const DTS61 = "https://raw.github.com/watterott/StarterKit-Arduino/master/datasheets/DTS61.pdf";
+// Omron's SS subminiature basic switch catalog: the case drawing's 19.8, 10.2 and 6.4 mm.
+// Handson Technology's guides: the I2C 1602 module ("Board Size: 80x36 mm") and the MAX7219 8x8 module
+// ("Module size: 5 x 3.2 x 1.5cm (L x W x H)").
+const LCD1602_GUIDE = "https://www.handsontec.com/dataspecs/module/I2C_1602_LCD.pdf";
+const MAX7219_GUIDE = "https://www.handsontec.com/dataspecs/display/MAX7219-8x8.pdf";
+// Xiamen Ocular's GDM1602K: "Module dimension 80.0x36.0", "Viewing area 64.5x16.4".
+const GDM1602K = "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf";
+const OMRON_SS = "https://omronfs.omron.com/en_US/ecb/products/pdf/en-ss.pdf";
 
 export const MODULE_SHAPES: Record<string, PartShape> = {
   // ------------------------------------------------------------------ HC-SR04
@@ -353,6 +363,76 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "box", source: DTS61, estimate: true, x: 0.2, y: 5.0, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
       { kind: "box", source: DTS61, estimate: true, x: 6.7, y: 0.5, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
       { kind: "box", source: DTS61, estimate: true, x: 6.7, y: 5.0, z: 0, w: 1.0, d: 0.7, h: 3.5, finish: "metal" },
+    ],
+  },
+  "limit-switch": {
+    // Omron's dimension drawings for the SS series: the case is 19.8 long, 10.2 high and 6.4 thick.
+    // It stands on its three solder terminals here (z = 0 is their tips). Their length, the lever
+    // and the roller are drawn from the look of the drawing, not from its figures.
+    size: { source: OMRON_SS, estimate: true, w: 19.8, d: 6.4, h: 4 + 10.2 + 6.2 },
+    extraSources: [OMRON_SS],
+    features: [
+      { kind: "box", source: OMRON_SS, x: 0, y: 0, z: 4, w: 19.8, d: 6.4, h: 10.2, finish: "black", label: "switch body" },
+      // COM, NO and NC: flat solder tabs under the case.
+      { kind: "box", source: OMRON_SS, estimate: true, x: 1.6, y: 2.95, z: 0, w: 3.2, d: 0.5, h: 4, finish: "metal" },
+      { kind: "box", source: OMRON_SS, estimate: true, x: 8.3, y: 2.95, z: 0, w: 3.2, d: 0.5, h: 4, finish: "metal" },
+      { kind: "box", source: OMRON_SS, estimate: true, x: 15, y: 2.95, z: 0, w: 3.2, d: 0.5, h: 4, finish: "metal" },
+      // The hinge lever over the case and the roller at its free end.
+      { kind: "box", source: OMRON_SS, estimate: true, x: 2, y: 1.2, z: 15.2, w: 16, d: 4, h: 0.4, finish: "metal" },
+      { kind: "cylinder", source: OMRON_SS, estimate: true, x: 17, y: 1.2, z: 15.6, diameter: 4.8, h: 4, axis: "y", finish: "grey" },
+    ],
+  },
+  "lcd-1602-i2c": {
+    // "Board Size: 80x36 mm" (Handsontec) and "Module dimension 80.0x36.0" (GDM1602K). No height is given for the module
+    // with its backpack: the heights here are a look.
+    size: { source: LCD1602_GUIDE, estimate: true, w: 80, d: 36, h: 1.6 + 8.5 },
+    extraSources: [GDM1602K],
+    features: [
+      // Outline: both documents. Thickness, colour and the four corner holes (2.5 mm in): estimates.
+      { kind: "pcb", source: LCD1602_GUIDE, estimate: true, x: 0, y: 0, w: 80, d: 36, t: 1.6, finish: "pcb-green",
+        holes: [[2.5, 2.5, 3], [77.5, 2.5, 3], [2.5, 33.5, 3], [77.5, 33.5, 3]] },
+      // The metal frame that holds the glass: no document gives it. Drawn 71 x 24, centred.
+      { kind: "box", source: GDM1602K, estimate: true, x: 4.5, y: 6, z: 1.6, w: 71, d: 24, h: 7, finish: "black", label: "LCD" },
+      // "Viewing area 64.5x16.4" (GDM1602K); centred in the frame (its place is not dimensioned in the text).
+      { kind: "screen", source: GDM1602K, estimate: true, x: 7.75, y: 9.8, z: 8.6, w: 64.5, d: 16.4 },
+      // The backpack's four pins (GND, VCC, SDA, SCL). On the module they leave sideways from the backpack behind the
+      // board; drawn standing at the board's end so the model shows where the four wires go.
+      { kind: "header", source: LCD1602_GUIDE, estimate: true, x: 1.6, y: 14.2, z: 1.6, pins: 4, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "max7219-matrix": {
+    // "Module size: 5 x 3.2 x 1.5cm (L x W x H)" (Handsontec).
+    size: { source: MAX7219_GUIDE, w: 50, d: 32, h: 15 },
+    extraSources: [MAX7219_GUIDE],
+    features: [
+      // Outline: the guide. Thickness and colour: estimates.
+      { kind: "pcb", source: MAX7219_GUIDE, estimate: true, x: 0, y: 0, w: 50, d: 32, t: 1.6, finish: "pcb-blue" },
+      // The 8x8 matrix, "Display Size: 1.3\"" across (the guide), taken as a 32 mm square block that fills the board's
+      // width; its height is what is left of the guide's 15 mm above the sockets it plugs into. Estimates.
+      { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 9, y: 0, z: 6.6, w: 32, d: 32, h: 8.4, finish: "black", label: "8x8" },
+      // The sockets under the matrix (two rows): estimate.
+      { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 10, y: 2, z: 1.6, w: 30, d: 2.5, h: 5, finish: "black" },
+      { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 10, y: 27.5, z: 1.6, w: 30, d: 2.5, h: 5, finish: "black" },
+      // The input header (VCC, GND, DIN, CS, CLK) at one end and the output header at the other: places estimated.
+      { kind: "header", source: MAX7219_GUIDE, estimate: true, x: 2.5, y: 10.9, z: 1.6, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      { kind: "header", source: MAX7219_GUIDE, estimate: true, x: 47.5, y: 10.9, z: 1.6, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  drv8825: {
+    // Pololu's dimension diagram for the DRV8825 carrier: board 15.2 (600 mil) x 20.3 (800 mil),
+    // 1.57 (62 mil) thick; 16 holes of 1.02 on a 2.54 grid, two rows of 8 that are 12.70 apart,
+    // the first hole 1.27 from the end.
+    size: { source: DRV8825_DIM, w: 15.24, d: 20.32, h: 10.1 },
+    extraSources: [DRV8825_DIM],
+    features: [
+      { kind: "pcb", source: DRV8825_DIM, x: 0, y: 0, w: 15.24, d: 20.32, t: 1.57, finish: "pcb-purple" },
+      // Soldered pointing down, as the board is plugged into a socket or breadboard: the diagram shows plain holes.
+      { kind: "header", source: DRV8825_DIM, estimate: true, x: 1.27, y: 1.27, z: 0, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-down" },
+      { kind: "header", source: DRV8825_DIM, estimate: true, x: 13.97, y: 1.27, z: 0, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-down" },
+      // DRV8825 "HTSSOP (28) 9.70 mm × 6.40 mm" (TI datasheet); its place on the board is only drawn, not dimensioned.
+      { kind: "chip", source: DRV8825_DS, estimate: true, x: 4.4, y: 4.6, z: 1.57, w: 6.4, d: 9.7, h: 1.2, package: "soic", pins: 28, label: "DRV8825" },
+      // Current-limit trimmer near one end (the diagram's top view): size and place estimated.
+      { kind: "box", source: DRV8825_DIM, estimate: true, x: 2.6, y: 15.4, z: 1.57, w: 3.2, d: 3.2, h: 1.8, finish: "metal", label: "VREF pot" },
     ],
   },
 };

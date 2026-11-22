@@ -13,7 +13,7 @@ import {
   type CustomPartSpec,
 } from "./custom";
 import { customPartSpec, registeredCustomParts, resetCustomParts, setDesignCustomParts, setLibraryCustomParts } from "./customRegistry";
-import { I2C_ID, SENSOR_ID, i2c, motor, sensor, useLibrary } from "./customTesting";
+import { I2C_ID, SENSOR_ID, i2c, driver, motor, sensor, useLibrary } from "./customTesting";
 import { resolvePins, type Figure, type PinDef } from "./types";
 
 afterEach(() => resetCustomParts());
@@ -25,7 +25,7 @@ const figures = (pin: PinDef): Figure[] =>
 
 describe("a spec", () => {
   it("is accepted as the form makes it, in its canonical form", () => {
-    for (const s of [sensor(), i2c(), motor()]) expect(parseCustomPart(s)).toEqual(canonicalSpec(s));
+    for (const s of [sensor(), i2c(), motor(), driver()]) expect(parseCustomPart(s)).toEqual(canonicalSpec(s));
   });
 
   const bad: [string, (s: CustomPartSpec) => unknown][] = [
@@ -120,7 +120,7 @@ describe("the PartDef", () => {
   });
 
   it("has the restricted shape: no settings, ports, ties, switches or camera; never a board", () => {
-    for (const s of [sensor(), i2c(), motor()]) {
+    for (const s of [sensor(), i2c(), motor(), driver()]) {
       const def = customPartDef(s);
       expect(def.settings).toBeUndefined();
       expect(def.ports).toBeUndefined();

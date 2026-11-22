@@ -16,12 +16,13 @@ import type { Drive, Level } from "../../../src/sim/types";
 export const MIN_PWM_HZ = 40;
 /**
  * Device pins (`type:pin`) that count edges: an HC-SR04 ranges on each fall of
- * Trig, an A4988 steps on each rise of STEP. They always get levels, never a
+ * Trig, an A4988 or a DRV8825 steps on each rise of STEP. They always get levels, never a
  * measured pwm, however fast they toggle.
  */
 export const EDGE_PINS: ReadonlySet<string> = new Set([
   "hc-sr04:trig",
   "a4988:step",
+  "drv8825:step",
 ]);
 /** Periods (and high times) agree when within this share of the period, or a few cycles. */
 const SAME = 0.01;

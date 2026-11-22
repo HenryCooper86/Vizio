@@ -20,6 +20,7 @@ import { esp32RobotArm } from "./esp32RobotArm";
 import { esp32BusArm } from "./esp32BusArm";
 import { pi5Humanoid } from "./pi5Humanoid";
 import { pi5DualArm, pi5G2, pi5RobotDog, pi5WheeledDog } from "./pi5Robots";
+import { esp32CameraSlider, picoSunTracker, unoPlantMonitor } from "./sensorProjects";
 
 export type ExampleId =
   | "obstacle-car"
@@ -38,7 +39,10 @@ export type ExampleId =
   | "pi5-robot-dog"
   | "pi5-wheeled-dog"
   | "pi5-dual-arm"
-  | "pi5-g2";
+  | "pi5-g2"
+  | "uno-plant-monitor"
+  | "esp32-camera-slider"
+  | "pico-sun-tracker";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -69,5 +73,9 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "pi5-wheeled-dog", board: "raspberry-pi-5", build: pi5WheeledDog },
   { id: "pi5-dual-arm", board: "raspberry-pi-5", build: pi5DualArm },
   { id: "pi5-g2", board: "raspberry-pi-5", build: pi5G2 },
+  // Projects on the parts of R175: analog sensors, the DRV8825, the 3S LiPo and the MG90S.
+  { id: "uno-plant-monitor", board: "arduino-uno-r3", build: unoPlantMonitor },
+  { id: "esp32-camera-slider", board: "esp32-devkitc", build: esp32CameraSlider },
+  { id: "pico-sun-tracker", board: "pi-pico-2", build: picoSunTracker },
 ];
 

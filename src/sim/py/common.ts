@@ -34,6 +34,8 @@ export function setupPinOf(d: SimDevice, devicePin: string): SetupPin | undefine
 export const HCSR04 = "hc-sr04";
 export const MPU6050 = "mpu6050-gy521";
 export const OLED = "ssd1306-oled-i2c";
+export const LCD1602 = "lcd-1602-i2c";
+export const MAX7219 = "max7219-matrix";
 export const LD19 = "ld19-lidar";
 export const MPU_ADDR = 0x68;
 export const BME280 = "bme280";

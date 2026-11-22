@@ -17,6 +17,8 @@ npm run smoke               # builds, then runs the browser smoke test
 
 CI runs all of these on every push to `main` and every pull request. Run the smoke test before a pull request that touches the UI.
 
+`npm run verify` runs the same checks in CI's order on your own machine (`npm run verify:quick` stops after the unit tests and the type check). `npm run hooks` turns on a pre-push hook for your clone that runs it before a push that updates `main`; `git push --no-verify` skips it once.
+
 ## Keep it small
 
 Vizio does one thing: a maker plans a robot's parts and wiring, checks it, and shares it. A feature that doesn't serve that belongs on the v2 list in `docs/superpowers/specs/2026-11-02-vizio-maker-design.md`, not in the app. Accounts, a server, an AI assistant and circuit simulation are out entirely.

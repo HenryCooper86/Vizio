@@ -14,6 +14,8 @@ export interface SwitchShortMessages {
   on(part: string, a: string, b: string, supply: string, other?: string): string;
   /** A relay's contacts `a` and `b`, joined while it is off (at rest). */
   off(part: string, a: string, b: string, supply: string, other?: string): string;
+  /** A hand-worked change-over switch's contacts `a` and `b`, joined while it is released (at rest). */
+  released(part: string, a: string, b: string, supply: string, other?: string): string;
   /** A supply joined to ground. */
   shortWhy: string;
   /** Two supplies at different voltages joined. */
@@ -30,6 +32,8 @@ export interface SwitchShortMessages {
   buttonFix(supply: string, other?: string): string;
   /** A relay: `a` and `b` its contacts, `ground` the one on the ground side (missing for two supplies). */
   relayFix(a: string, b: string, ground?: string): string;
+  /** A limit switch: `supply` and `other` are the labels of what it joins (GND when `other` is missing). */
+  switchFix(supply: string, other?: string): string;
 }
 
 const en: SwitchShortMessages = {
@@ -45,6 +49,10 @@ const en: SwitchShortMessages = {
     other
       ? `While ${part} is off, ${a} is joined to ${b}, tying ${supply} to ${other}.`
       : `While ${part} is off, ${a} is joined to ${b}, so ${supply} is shorted to GND for as long as the relay stays off.`,
+  released: (part, a, b, supply, other) =>
+    other
+      ? `While ${part} isn't pressed, ${a} is joined to ${b}, tying ${supply} to ${other}.`
+      : `While ${part} isn't pressed, ${a} is joined to ${b}, so ${supply} is shorted to GND until something presses it.`,
   shortWhy:
     "A short pulls the supply down: the board can reset, the wires can heat up, a regulator or USB port can be damaged, and a LiPo can catch fire.",
   tiedWhy:
@@ -57,6 +65,8 @@ const en: SwitchShortMessages = {
     ground
       ? `A relay's ${a} and ${b} switch a load: put the load (motor, lamp) between ${ground} and GND, not a bare wire.`
       : `A relay's ${a} and ${b} switch a load: wire them to one supply and the load (motor, lamp), not to two supplies.`,
+  switchFix: (supply, other) =>
+    `Wire one side of the switch to a board pin, not straight to ${supply} or ${other ?? "GND"}.`,
 };
 
 /** A relay contact's term before its printed label (GLOSSARY.md: 公共端 COM). */
@@ -76,6 +86,10 @@ const zh: SwitchShortMessages = {
     other
       ? cn`${part}未吸合时，公共端${a}与常闭端${b}相通，把${supply}和${other}连在了一起。`
       : cn`${part}未吸合时，公共端${a}与常闭端${b}相通，所以只要继电器未吸合，${supply}就与 GND（地）短路。`,
+  released: (part, a, b, supply, other) =>
+    other
+      ? cn`${part}没被压下时，${term(a)}与${term(b)}相通，把${supply}和${other}连在了一起。`
+      : cn`${part}没被压下时，${term(a)}与${term(b)}相通，所以在它被压下之前，${supply}一直与 GND（地）短路。`,
   shortWhy: "短路会把电源电压拉低：主板可能复位，导线可能发热，稳压器或 USB 接口可能损坏，LiPo 电池甚至可能起火。",
   tiedWhy: "电压较高的电源会把电流倒灌进电压较低的电源，可能损坏主板或它的稳压器。",
   pullupFix: (ground, leg, supply, io, pull, to) =>
@@ -88,6 +102,8 @@ const zh: SwitchShortMessages = {
     ground
       ? cn`继电器的${term(a)}和${term(b)}用来切换负载：把负载（电机、灯）接在${term(ground)}和 GND（地）之间，而不是只接一条导线。`
       : cn`继电器的${term(a)}和${term(b)}用来切换负载：把它们接到一个电源和负载（电机、灯）上，不要接到两个电源上。`,
+  switchFix: (supply, other) =>
+    cn`把开关的一侧接到主板引脚，不要直接接到${supply}或${other ?? "GND"}。`,
 };
 
 export const switchShortMessages: Record<Lang, SwitchShortMessages> = { en, zh };

@@ -971,7 +971,7 @@ export const RULE_FIXTURES: RuleFixture[] = [
   {
     name: "a Pi camera alone: the boards whose socket fits",
     rule: "unfinished",
-    says: "into a Raspberry Pi 5, an RDK X5 or an RDK X3 Module",
+    says: "into a Raspberry Pi 5, an RDK X5, an RDK X3 Module or a Raspberry Pi 4 Model B",
     build: make((b) => {
       b.add("pi-camera-module-3");
     }),
@@ -1507,6 +1507,28 @@ export const RULE_FIXTURES: RuleFixture[] = [
       b.wire([relay, "gnd"], [uno, "gnd1"]);
       b.wire([relay, "com"], [uno, "5v"]);
       b.wire([relay, "nc"], [uno, "gnd2"]);
+    }),
+  },
+  {
+    name: "a limit switch's COM on 5V and NC on GND, shorted while released",
+    rule: "switch-short",
+    says: "isn't pressed, COM is joined to NC",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const sw = b.add("limit-switch");
+      b.wire([sw, "com"], [uno, "5v"]);
+      b.wire([sw, "nc"], [uno, "gnd1"]);
+    }),
+  },
+  {
+    name: "a limit switch's COM on 5V and NO on GND, shorted when pressed",
+    rule: "switch-short",
+    says: "Wire one side of the switch to a board pin",
+    build: make((b) => {
+      const uno = b.add("arduino-uno-r3");
+      const sw = b.add("limit-switch");
+      b.wire([sw, "com"], [uno, "5v"]);
+      b.wire([sw, "no"], [uno, "gnd1"]);
     }),
   },
   {

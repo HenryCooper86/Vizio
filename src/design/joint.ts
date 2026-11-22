@@ -6,6 +6,6 @@ export type JointId = 1 | 2 | 3 | 4 | 5 | 6;
 export const JOINT_IDS: readonly JointId[] = [1, 2, 3, 4, 5, 6];
 
 /** The part types that can be given a joint: the hobby servos, whose horn the console already simulates. */
-export const JOINT_SERVO_TYPES: readonly string[] = ["sg90", "mg996r"];
+export const JOINT_SERVO_TYPES: readonly string[] = ["sg90", "mg90s", "mg996r"];
 export const takesJoint = (type: string): boolean => JOINT_SERVO_TYPES.includes(type);
 export const isJointId = (v: unknown): v is JointId => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 6;

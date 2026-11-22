@@ -1,6 +1,6 @@
 {
   "name": "vizio",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,9 @@
     "test": "vitest run",
     "preview": "vite preview --host 127.0.0.1",
     "smoke": "npm run build && playwright test",
+    "verify": "ops/verify.sh",
+    "verify:quick": "ops/verify.sh --quick",
+    "hooks": "git config core.hooksPath .githooks",
     "lab:build": "vite build --config lab/vite.config.ts",
     "lab:unit": "vitest run lab/src",
     "lab:test": "npm run lab:test:linux && npm run lab:test:pico && npm run lab:test:avr && npm run lab:test:esp32 && npm run lab:test:esp32-qemu",

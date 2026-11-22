@@ -1,0 +1,47 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-197b05ec-be0c-41b9-bb5c-c7b31420ad81",
+    "name": "TM1637 4-digit display",
+    "category": "Helpers",
+    "description": "4-digit 7-segment display module with a TM1637 chip. Two-wire CLK/DIO, not I2C: any two digital pins. Figures are for Seeed's Grove module.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p2",
+        "label": "VCC",
+        "kind": "power-in",
+        "required": true,
+        "minV": 3.3,
+        "maxV": 5.5,
+        "peakMa": 80,
+        "typicalMa": 27
+      },
+      {
+        "id": "p3",
+        "label": "CLK",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p2"
+      },
+      {
+        "id": "p4",
+        "label": "DIO",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p2"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://wiki.seeedstudio.com/Grove-4-Digit_Display/",
+    "https://akizukidenshi.com/goodsaffix/TM1637_V2.4_EN.PDF"
+  ],
+  "added": "2026-11-22"
+}

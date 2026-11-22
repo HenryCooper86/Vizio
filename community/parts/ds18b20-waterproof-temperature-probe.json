@@ -1,0 +1,40 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-b60b2d0c-8f04-4153-aff2-f5f8d29f9529",
+    "name": "DS18B20 waterproof temperature probe",
+    "category": "Sensors",
+    "description": "1-Wire temperature probe on a cable, 3.0-5.5 V. The data wire needs a 4.7 kΩ pull-up resistor to the supply. Wire colours are Adafruit's: red power, black or blue ground, yellow or white data.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "VDD (red)",
+        "kind": "power-in",
+        "required": true,
+        "minV": 3,
+        "maxV": 5.5,
+        "peakMa": 1.5,
+        "typicalMa": 1
+      },
+      {
+        "id": "p2",
+        "label": "GND (blk/blue)",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p3",
+        "label": "DQ (yel/white)",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p1"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://www.analog.com/media/en/technical-documentation/data-sheets/DS18B20.pdf",
+    "https://www.adafruit.com/product/381"
+  ],
+  "added": "2026-11-22"
+}

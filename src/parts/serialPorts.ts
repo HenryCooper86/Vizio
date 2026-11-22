@@ -21,7 +21,29 @@ const pi5 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, d
 // The Pi 5 device tree (https://github.com/raspberrypi/linux/blob/rpi-6.12.y/arch/arm64/boot/dts/broadcom/bcm2712-rpi-5-b.dts):
 // aliases "serial0 = &uart0;", "serial2 = &uart2;", "serial3 = &uart3;",
 // "serial4 = &uart4;", which the kernel names /dev/ttyAMA0, 2, 3 and 4.
+
+// The Pi 4 (BCM2711). Its datasheet's Table 5 (https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-datasheet.pdf):
+// GPIO14 ALT0 "TXD0", GPIO15 ALT0 "RXD0"; ALT4 "TXD3"/"RXD3" on GPIO4/5, "TXD4"/"RXD4" on GPIO8/9,
+// "TXD5"/"RXD5" on GPIO12/13. The same header pins as the Pi 5's, but other port numbers.
+// Overlay README: "uart3 … Enable uart 3 on GPIOs 4-7. BCM2711 only.", "uart4 … GPIOs 8-11",
+// "uart5 … GPIOs 12-15"; "midi-uart3 … Configures UART3 (ttyAMA3)", and the same for UART4
+// (ttyAMA4) and UART5 (ttyAMA5). UART2 (GPIO0/1, the ID EEPROM pins) is left out.
+// The header's own port: on a Pi 4 the Bluetooth chip holds UART0 and GPIO14/15 carry the
+// mini UART ("midi-uart1 … UART1 (ttyS0)") until "disable-bt … On Pis prior to Pi 5 this
+// restores UART0/ttyAMA0 over GPIOs 14 & 15", which is the line given here (rulings R176).
+const pi4 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, device: `/dev/ttyAMA${port}`, overlay: port === 0 ? "disable-bt" : `uart${port}` });
+
 const SERIAL_PORTS: Record<string, Record<string, SerialPortPin>> = {
+  "raspberry-pi-4": {
+    pin8: pi4(0, "tx"),
+    pin10: pi4(0, "rx"),
+    pin7: pi4(3, "tx"),
+    pin29: pi4(3, "rx"),
+    pin24: pi4(4, "tx"),
+    pin21: pi4(4, "rx"),
+    pin32: pi4(5, "tx"),
+    pin33: pi4(5, "rx"),
+  },
   "raspberry-pi-5": {
     pin8: pi5(0, "tx"),
     pin10: pi5(0, "rx"),

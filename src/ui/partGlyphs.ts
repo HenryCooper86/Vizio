@@ -15,6 +15,10 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // Arduino Uno: the wide board with its USB socket and barrel jack on the left edge and two header rows.
   "board-uno": [rect(6, 4, 16, 16, 2), p("M6 7H2v4h4"), p("M6 14H3v3h3"), p("M11 8h.01M14.5 8h.01M18 8h.01"), p("M11 16h.01M14.5 16h.01M18 16h.01")],
   // Arduino Nano: a short DIP-style board, legs both sides, mini-USB on one end.
+  "board-mega": [rect(4, 5, 18, 14, 2), p("M4 8H1.5v3.5H4"), p("M4 14H2v3h2"), p("M8 8h.01M11 8h.01M14 8h.01M17 8h.01"), p("M8 16h.01M11 16h.01M14 16h.01"), p("M19.5 10.5v5M17.5 10.5v5")],
+  "board-pi4": [rect(2, 5, 20, 14, 2), p("M5 8.5h9"), rect(5.5, 11.5, 4.5, 4.5, 0.5), p("M13 12v4"), p("M22 7.5h-3.5v3H22M22 12h-3.5v3H22")],
+  "board-pico-w": [rect(7, 2, 10, 20, 1.5), p("M10 2v3h4V2"), rect(10, 7.5, 4, 4, 0.5), rect(9.5, 14, 5, 3.5, 0.5), p("M10 20.5c1.2-1 2.8-1 4 0")],
+  "board-esp32-c3": [rect(7, 3, 10, 18, 1.5), p("M9.5 7V5h2v2h2V5"), rect(9.5, 9.5, 5, 4, 0.5), p("M10 21v-2.5h4V21"), p("M9 16.5h.01M15 16.5h.01")],
   "board-nano": [rect(3, 8, 18, 8, 1.5), p("M3 10.5h3v3H3"), p("M9 8V5M13 8V5M17 8V5"), p("M9 16v3M13 16v3M17 16v3")],
   // ESP32 DevKitC: a tall board, the radio module's meander antenna at the top, one USB at the bottom.
   "board-esp32": [rect(6, 2, 12, 20, 1.5), p("M8.5 8V5H12v3h3.5V5"), rect(9, 11.5, 6, 4.5, 0.5), p("M10.5 22v-3h3v3")],
@@ -37,10 +41,14 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   // A 6 mm push button: the square body, its round cap and four legs.
   "part-button": [rect(6, 6, 12, 12, 1.5), circle(12, 12, 2.5), p("M3 9h3M3 15h3M18 9h3M18 15h3")],
   // SSD1306 OLED: a small board that is nearly all screen, four header pins on top.
+  "part-lcd": [rect(2, 6, 20, 12, 1.5), rect(4.5, 8.5, 15, 7, 0.5), p("M7 11h2M11 11h2M15 11h2M7 13.5h2M11 13.5h2")],
+  "part-led-matrix": [rect(3, 3, 18, 18, 2), circle(8, 8, 1.2), circle(12, 8, 1.2), circle(16, 8, 1.2), circle(8, 12, 1.2), circle(12, 12, 1.2), circle(16, 12, 1.2), circle(8, 16, 1.2), circle(12, 16, 1.2), circle(16, 16, 1.2)],
   "part-oled": [rect(3, 6, 18, 14, 2), rect(6, 10, 12, 7, 0.5), p("M8 6V3.5M10.7 6V3.5M13.3 6V3.5M16 6V3.5")],
   // Relay module: the relay's block on its board, screw terminals at one end.
   // NRF24L01: a small board with its zig-zag antenna trace at one end and the header dots at the other.
   "part-radio": [rect(4, 3, 16, 18, 2), p("M7 11V6h2.5v3H12V6h2.5v3H17V6"), p("M9 15h.01M12 15h.01M15 15h.01M9 18h.01M12 18h.01M15 18h.01")],
+  // Limit switch: the case on three terminals, the hinge lever over it and its roller.
+  "part-limit-switch": [rect(3, 10, 16, 8, 1), p("M6 18v3M11 18v3M16 18v3"), p("M5 8 17.5 5"), circle(19, 4.5, 1.8)],
   "part-relay": [rect(2, 5, 20, 14, 2), rect(5, 8, 8, 8, 0.5), p("M17.5 9.5h.01M17.5 14.5h.01")],
   // MPU-6050: the three axes it measures.
   "part-imu": [p("M12 13V3"), p("m9 6 3-3 3 3"), p("m12 13 8.5 5"), p("m12 13-8.5 5"), p("M16.5 18.5 20.5 18l-1.5-3.8"), p("M7.5 18.5 3.5 18 5 14.2")],
@@ -74,6 +82,16 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
   // A4988 stepper driver: the step pulses it turns into motion.
   "part-stepper-driver": [p("M3 16h4V8h4v8h4V8h4v8h2")],
+  // MG90S: the servo from the side, its mounting ears, the output shaft and a one-armed horn.
+  "part-servo-metal": [rect(6, 10, 12, 11, 1.5), p("M3 13h3M18 13h3"), circle(10, 6, 2), p("M12 6h7")],
+  // DRV8825: the step pulses getting finer (it goes down to 1/32 step).
+  "part-stepper-driver-fine": [p("M2 16h3V8h4v8h3v-5h2.5v5H17v-3h1.5v3H22")],
+  // IR obstacle sensor: the board, its two beams and the obstacle they meet.
+  "part-ir-obstacle": [rect(2, 7, 8, 10, 1.5), p("M10 10h4.5M10 14h4.5"), p("M17 9.5a4 4 0 0 1 0 5"), p("M21 4v16")],
+  // Photoresistor: the round cell with its zig-zag track, light falling on it.
+  "part-ldr": [circle(12, 14.5, 6.5), p("M8 14.5h1.5l1-2.5 2 5 1-2.5H16"), p("M5.5 4.5 7.5 7M12 2.5v3M18.5 4.5 16.5 7")],
+  // Capacitive soil moisture sensor: the pointed blade pushed into the soil line.
+  "part-soil": [p("M9 2.5h6V16l-3 5.5L9 16Z"), p("M3 12h3M18 12h3"), p("M12 5.5v3")],
   // LD19 LiDAR: the puck from above, its turret and one beam (the glyph spins when the part is ready).
   "part-lidar": [circle(12, 12, 9), circle(12, 12, 3), p("M12 3v6")],
   // L298N: the board under its tall heatsink.
@@ -106,6 +124,10 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "power-aa-6": [rect(2, 5, 20, 14, 2), p("M8.7 5v14M15.3 5v14"), p("M2 12h20")],
   // 2S LiPo: the flat pack, its label band and two leads.
   "power-lipo": [rect(2, 7, 16, 10, 1.5), p("M6.5 7v10"), p("M18 10h4M18 14h4")],
+  // 3S LiPo: the same pack with a band for each extra cell.
+  "power-lipo-3s": [rect(2, 7, 16, 10, 1.5), p("M7 7v10M12.5 7v10"), p("M18 10h4M18 14h4")],
+  // 9 V battery: the block standing up, its two snap terminals on top, one round and one wide.
+  "power-9v": [rect(5, 8, 14, 14, 2), circle(9, 5, 1.5), rect(13, 3.5, 4, 3, 0.5), p("M5 13h14")],
   // LM2596 buck converter: the board with its inductor and trimmer.
   "power-buck": [rect(2, 6, 20, 12, 2), circle(8.5, 12, 3), rect(15, 9.5, 3.5, 5, 0.5)],
   // RDK X5 power adapter: the wall plug and its lead with a USB-C end.

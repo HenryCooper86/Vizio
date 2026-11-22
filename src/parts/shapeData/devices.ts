@@ -21,6 +21,9 @@ const STS_WAVESHARE = "https://www.waveshare.com/wiki/ST3215_Servo";
 const POLOLU = "https://www.pololu.com/product/2267";
 const E91 = "https://cdn.connectec.uk/Files/Products/Batteries/energizer_batteries/e91_aa_battery_datasheet.pdf";
 const LIPO_PACK = "https://hobbyking.com/en_us/rhino-1000mah-2s-20c-lipo-battery-pack-w-xt60.html";
+const MG90S_TOWERPRO = "https://www.towerpro.com.tw/product/mg90s-3/";
+const MG90S_PROTO = "https://protosupplies.com/product/servo-motor-micro-mg90s/";
+const ENERGIZER_522 = "https://data.energizer.com/pdfs/522.pdf";
 const ADAFRUIT_PSU = "https://www.adafruit.com/product/352";
 const LD19_SHEET = "https://botland.com.pl/img/art/inne/21991_Karta%20katalogowa.pdf";
 const CM3_BRIEF = "https://datasheets.raspberrypi.com/camera/camera-module-3-product-brief.pdf";
@@ -331,6 +334,48 @@ export const DEVICE_SHAPES: Record<string, PartShape> = {
       { kind: "cylinder", x: 26, y: 21.65, z: 14.3, diameter: 8.4, h: 7, axis: "x", finish: "grey", source: RDK_PSU_SHEET, estimate: true }, // molded strain relief
       { kind: "cylinder", x: 7, y: 21.65, z: 15.65, diameter: 5.7, h: 25, axis: "x", finish: "black", source: RDK_PSU_SHEET, estimate: true }, // cable stub; 18AWG sheet figure, drawn diameter assumed
       { kind: "box", x: 0, y: 17.45, z: 17.0, w: 7, d: 8.4, h: 3, finish: "metal", source: RDK_PSU_SHEET, estimate: true }, // USB-C plug: 7 +-0.3 printed (read as its length); 8.4 x 3 are the usual USB-C plug size, not on the sheet
+    ],
+  },
+  mg90s: {
+    // Tower Pro: "Dimension: 22.8×12.2×28.5mm" (the case, to the top of its gear housing).
+    // ProtoSupplies: "Motor Height (w/ shaft) 32mm", "Motor Width (w/ ears) 32mm".
+    size: { w: 32, d: 12.2, h: 32, source: MG90S_PROTO, estimate: true }, // w and h printed; the horn above the shaft is left inside them
+    features: [
+      { kind: "box", x: 4.6, y: 0, z: 0, w: 22.8, d: 12.2, h: 22.5, finish: "graphite", source: MG90S_TOWERPRO, estimate: true }, // 22.8 x 12.2 printed; the split of the 28.5 height between case and gear housing is not
+      { kind: "box", x: 0, y: 0, z: 15.6, w: 32, d: 12.2, h: 2.5, finish: "graphite", source: MG90S_PROTO, estimate: true }, // 32 across the ears printed; their height on the case and thickness are not (placed as on the SG90)
+      { kind: "cylinder", x: 10.4, y: 6.1, z: 22.5, diameter: 11.6, h: 6, axis: "z", finish: "graphite", source: MG90S_TOWERPRO, estimate: true }, // gear housing: top at the printed 28.5; diameter and place not printed
+      { kind: "cylinder", x: 10.4, y: 6.1, z: 28.5, diameter: 4.8, h: 2, axis: "z", finish: "gold", source: MG90S_TOWERPRO, estimate: true }, // output shaft: "servo gear set and shaft to aluminum 6061-T6"; size not printed
+      { kind: "box", x: 6.9, y: 4.1, z: 30.5, w: 22, d: 4, h: 1.5, finish: "white", servoHorn: true, source: MG90S_TOWERPRO, estimate: true }, // one of the "servo arms" included; size not printed
+      { kind: "text", x: 21.6, y: 6.1, z: 22.5, w: 9, text: "MG90S", finish: "white", source: MG90S_TOWERPRO, estimate: true },
+      ...[2.3, 29.7].map((x): Feature =>
+        ({ kind: "cylinder", x, y: 6.1, z: 18.1, diameter: 2, h: 0.15, axis: "z", finish: "grey", source: MG90S_PROTO, estimate: true })), // mount eyelets: place not printed
+    ],
+  },
+  "lipo-3s": {
+    // No 3S pack's page could be read (see the part's own file): the 2S pack's footprint with one more cell's thickness. A look, not a figure.
+    size: { w: 105, d: 35, h: 23, source: LIPO_PACK, estimate: true },
+    features: [
+      { kind: "box", x: 0, y: 0, z: 0, w: 75, d: 35, h: 22, finish: "blue", source: LIPO_PACK, estimate: true }, // three cells of the 2S pack's 7.35 mm each
+      { kind: "box", x: 7.5, y: 4, z: 22, w: 60, d: 27, h: 0.08, finish: "white", source: LIPO_PACK, estimate: true }, // label sticker
+      { kind: "text", x: 37.5, y: 23, z: 22.1, w: 45, text: "3S  1000 mAh", finish: "black", source: LIPO_PACK, estimate: true },
+      { kind: "cylinder", x: 75, y: 14, z: 9, diameter: 2.5, h: 15, axis: "x", finish: "red", source: LIPO_PACK, estimate: true }, // leads: not in any document
+      { kind: "cylinder", x: 75, y: 21, z: 9, diameter: 2.5, h: 15, axis: "x", finish: "black", source: LIPO_PACK, estimate: true },
+      { kind: "box", x: 90, y: 13.5, z: 3.5, w: 15.6, d: 8, h: 16, finish: "yellow", source: LIPO_PACK, estimate: true }, // XT60 shell, as on the 2S pack
+    ],
+  },
+  "battery-9v": {
+    // Energizer 522, "Industry Standard Dimensions, mm": 26.50 / 24.50 wide, 17.50 / 15.50 thick,
+    // 48.50 / 46.50 high over the terminals, body "46.40 Maximum". Drawn lying on its wide face,
+    // terminals toward −x (the end the bench and the preview look at), at the maximum of each range.
+    size: { w: 48.5, d: 26.5, h: 17.5, source: ENERGIZER_522 },
+    features: [
+      { kind: "box", x: 2.1, y: 0, z: 0, w: 46.4, d: 26.5, h: 17.5, finish: "black", source: ENERGIZER_522 },
+      { kind: "box", x: 33.5, y: 0, z: 17.5, w: 15, d: 26.5, h: 0.08, finish: "metal", source: ENERGIZER_522, estimate: true }, // the label's band: a look
+      { kind: "text", x: 19, y: 13.25, z: 17.6, w: 20, text: "9 V", finish: "white", source: ENERGIZER_522, estimate: true },
+      // "Terminal: Miniature Snap": two studs 2.1 mm proud (48.50 − 46.40). The drawing's 12.95 / 12.45 between
+      // them is read as their centre spacing; their diameters are not printed.
+      { kind: "cylinder", x: 0, y: 6.9, z: 5.9, diameter: 5.7, h: 2.1, axis: "x", finish: "metal", source: ENERGIZER_522, estimate: true },
+      { kind: "cylinder", x: 0, y: 19.6, z: 4.75, diameter: 8, h: 2.1, axis: "x", finish: "metal", source: ENERGIZER_522, estimate: true },
     ],
   },
 };

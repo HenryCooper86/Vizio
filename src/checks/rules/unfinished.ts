@@ -1,7 +1,8 @@
 // Rule 7 (a todo, not a problem): a part still missing required pins, or one
 // that needs power and has none. A required pin counts as connected when a
 // wire ends on it or on a pin tied to it (R7); a tie to a port line doesn't
-// count. Only parts with powersPart pins or required power-in pins need power
+// count, and a pin the board holds low (`heldLow`, R175) needs a wire that
+// reaches something able to take it high. Only parts with powersPart pins or required power-in pins need power
 // (R18).
 
 import { pick } from "../../i18n/lang";
@@ -58,6 +59,18 @@ const groupOf = (p: PinDef) => {
   return i < 0 ? GROUPS.length : i;
 };
 const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
+
+/**
+ * A `heldLow` input whose wires reach nothing that could take it high: only
+ * its own part's pins, or other parts' inputs (a DRV8825's RST joined to its
+ * SLP and to nothing else). What is on the far end isn't judged further: a
+ * board pin, an output or a supply all count, and the other rules speak for
+ * the ones that are wrong there.
+ */
+function undriven(ctx: RuleContext, partId: string, pinId: string): boolean {
+  const net = ctx.nets.find((n) => n.pins.some((q) => q.ref.part === partId && q.ref.pin === pinId));
+  return !net || !net.pins.some((q) => q.ref.part !== partId && q.def.kind !== "input");
+}
 
 /**
  * "Wire VCC to a power source, GND to a GND pin and Trig and Echo to board
@@ -587,7 +600,7 @@ export const unfinished: Rule = (ctx) => {
     const seen = new Set<string>();
     for (const p of pins) {
       if (!p.required || p.port) continue; // a port's lines are joined by its cable
-      if (tieWired(ctx, part.id, p.id)) continue;
+      if (tieWired(ctx, part.id, p.id) && !(p.heldLow && undriven(ctx, part.id, p.id))) continue;
       const key = tieGroup(ctx, part.id, p.id).join(",");
       if (seen.has(key)) continue;
       seen.add(key);

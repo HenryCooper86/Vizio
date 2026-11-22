@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Before a push that updates main, run the checks CI runs (ops/verify.sh).
+# Turn this hook on for your clone with `npm run hooks`; skip it once with
+# `git push --no-verify` or VIZIO_SKIP_VERIFY=1.
+set -euo pipefail
+
+[ "${VIZIO_SKIP_VERIFY:-}" = 1 ] && exit 0
+
+to_main=0
+# stdin: <local ref> <local sha> <remote ref> <remote sha>, one line per ref pushed.
+while read -r _local_ref local_sha remote_ref _remote_sha; do
+  # A deleted ref pushes the all-zero id: nothing to check.
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+  [ "$remote_ref" = "refs/heads/main" ] && to_main=1
+done
+
+[ "$to_main" = 1 ] || exit 0
+
+echo "pre-push: this push updates main, running ops/verify.sh (skip once with --no-verify)."
+# The checks read nothing from the push's own stdin.
+exec "$(git rev-parse --show-toplevel)/ops/verify.sh" </dev/null

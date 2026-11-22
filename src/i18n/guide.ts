@@ -327,10 +327,10 @@ const en: GuideMessages = {
       { term: "Knobs", text: `Set what a part senses, such as ${b(c.knob.distance)}, ${b(c.knob.temperature)} or ${b(c.knob.pressed)}, and watch the code react.` },
       { term: "Arduino and ESP32 boards", text: "A Serial Monitor runs a sketch for the parts you wired. Type help to see its commands." },
       {
-        term: "Raspberry Pi Pico 2",
+        term: "Raspberry Pi Pico 2 and Pico W",
         text: `A MicroPython prompt. ${b(c.real)} runs the real MicroPython in your browser, with a ${b(c.program)} box for longer code; ${b(c.scripted)} is a lighter stand-in.`,
       },
-      { term: "Raspberry Pi 5 and RDK boards", text: "A Python prompt, with gpiozero on the Pi 5 and Hobot.GPIO on the RDK boards." },
+      { term: "Raspberry Pi 5, Pi 4 and RDK boards", text: "A Python prompt, with gpiozero on the Pi 5 and the Pi 4 and Hobot.GPIO on the RDK boards." },
       { term: c.showCode, text: "In the scripted console: shows the program the simulated board runs." },
       {
         term: u.panel.sim3d,
@@ -338,7 +338,7 @@ const en: GuideMessages = {
       },
     ],
     labTitle: "Vizio Lab",
-    lab: `Vizio Lab runs the board in Docker on your own computer, with a real terminal: Linux for the Pi 5 and RDK boards, Arduino's tools for the Arduino and ESP32 boards, and MicroPython for the Pico 2. Switch the console to ${b(c.lab.lab)} and it shows the command that starts it.`,
+    lab: `Vizio Lab runs the board in Docker on your own computer, with a real terminal: Linux for the Pi 5 and RDK boards, Arduino's tools for the Uno, the Nano and the two ESP32 DevKitC boards, and MicroPython for the Pico 2. The Mega 2560, the Pi 4, the Pico W and the ESP32-C3 run in the built-in console only. Switch the console to ${b(c.lab.lab)} and it shows the command that starts it.`,
   },
   examples: {
     examplesTitle: u.topBar.examples,
@@ -652,10 +652,10 @@ const zh: GuideMessages = {
       { term: "旋钮和开关", text: `设置元件感知到的情况，比如${b(cz.knob.distance)}、${b(cz.knob.temperature)}或${b(cz.knob.pressed)}，然后看代码如何反应。` },
       { term: "Arduino 和 ESP32 主板", text: "串口监视器运行一段为你所接元件写的程序。输入 help 可以查看它的命令。" },
       {
-        term: "Raspberry Pi Pico 2",
+        term: "Raspberry Pi Pico 2 和 Raspberry Pi Pico W",
         text: `MicroPython 命令行。${b(cz.real)}在你的浏览器里运行真实的 MicroPython，并带有一个${b(cz.program)}框，用来写较长的代码；${b(cz.scripted)}是更轻便的替代方式。`,
       },
-      { term: "Raspberry Pi 5 和 RDK 主板", text: "Python 命令行：Raspberry Pi 5 上用 gpiozero，RDK 主板上用 Hobot.GPIO。" },
+      { term: "Raspberry Pi 5、Raspberry Pi 4 和 RDK 主板", text: "Python 命令行：Raspberry Pi 5 和 Raspberry Pi 4 上用 gpiozero，RDK 主板上用 Hobot.GPIO。" },
       { term: cz.showCode, text: "在脚本模拟控制台中：显示模拟主板运行的程序。" },
       {
         term: uz.panel.sim3d,
@@ -663,7 +663,7 @@ const zh: GuideMessages = {
       },
     ],
     labTitle: "Vizio Lab",
-    lab: `Vizio Lab 用 Docker 在你自己的电脑上运行这块主板，并提供真实的终端：Raspberry Pi 5 和 RDK 主板是 Linux，Arduino 和 ESP32 主板是 Arduino 的工具，Raspberry Pi Pico 2 是 MicroPython。把控制台切换到${b(cz.lab.lab)}，它就会显示启动它的命令。`,
+    lab: `Vizio Lab 用 Docker 在你自己的电脑上运行这块主板，并提供真实的终端：Raspberry Pi 5 和 RDK 主板是 Linux，Arduino Uno、Arduino Nano 和两块 ESP32 DevKitC 主板是 Arduino 的工具，Raspberry Pi Pico 2 是 MicroPython。Arduino Mega 2560 Rev3、Raspberry Pi 4、Raspberry Pi Pico W 和 ESP32-C3-DevKitM-1 只在内置控制台里运行。把控制台切换到${b(cz.lab.lab)}，它就会显示启动它的命令。`,
   },
   examples: {
     examplesTitle: uz.topBar.examples,

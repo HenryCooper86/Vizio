@@ -1,0 +1,53 @@
+{
+  "vizioCommunityPart": 1,
+  "part": {
+    "id": "custom-372ce1d1-460d-49fe-9ee4-11c28f062b99",
+    "name": "HX711 load cell amplifier",
+    "category": "Sensors",
+    "description": "SparkFun HX711 board. VCC (2.7-5 V) powers the load cell; VDD (2.7-5 V) sets the logic level, so on 3.3 V logic put VDD on 3.3 V. The load cell pads are not modelled.",
+    "pins": [
+      {
+        "id": "p1",
+        "label": "VCC",
+        "kind": "power-in",
+        "required": true,
+        "minV": 2.7,
+        "maxV": 5
+      },
+      {
+        "id": "p2",
+        "label": "VDD",
+        "kind": "power-in",
+        "required": true,
+        "minV": 2.7,
+        "maxV": 5
+      },
+      {
+        "id": "p3",
+        "label": "GND",
+        "kind": "ground",
+        "required": true
+      },
+      {
+        "id": "p4",
+        "label": "DAT",
+        "kind": "signal-out",
+        "required": true,
+        "follows": "p2"
+      },
+      {
+        "id": "p5",
+        "label": "CLK",
+        "kind": "signal-in",
+        "required": true,
+        "follows": "p2"
+      }
+    ]
+  },
+  "by": "Vizio project",
+  "sources": [
+    "https://learn.sparkfun.com/tutorials/load-cell-amplifier-hx711-breakout-hookup-guide",
+    "https://cdn.sparkfun.com/datasheets/Sensors/ForceFlex/hx711_english.pdf"
+  ],
+  "added": "2026-11-22"
+}

@@ -21,6 +21,9 @@ export type PinSetupResult = { code: string; filename: string; language: CodeLan
 const BUS_KIND: Record<string, BusKind> = {
   "arduino-uno-r3": "avr",
   "arduino-nano": "avr",
+  "arduino-mega-2560-r3": "mega",
+  "esp32-c3-devkitm-1": "esp32-c3",
+  "pi-pico-w": "pico",
   "esp32-devkitc": "esp32",
   "esp32-s3-devkitc-1": "esp32",
   "pi-pico-2": "pico",
@@ -185,7 +188,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     const sclLine = scl.length === 1 ? lineOf(ofBus("i2c-scl")[0], "scl") : null;
     const lookup = () =>
       t.i2c(busKind, sda.length === 1 ? sda[0] : null, scl.length === 1 ? scl[0] : null);
-    if (busKind === "avr" || busKind === "esp32") busLines.push(lookup());
+    if (busKind === "avr" || busKind === "mega" || busKind === "esp32" || busKind === "esp32-c3") busLines.push(lookup());
     else if (!sda.length || !scl.length) busLines.push(t.i2cMissing(sda.length ? "SCL" : "SDA"));
     else if (!sdaLine || !sclLine) busLines.push(lookup());
     else if (sdaLine.controller !== sclLine.controller)
@@ -225,7 +228,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
       return on.length === 1 ? on[0].name : null;
     };
     busLines.push(
-      placed.type === "raspberry-pi-5"
+      placed.type === "raspberry-pi-5" || placed.type === "raspberry-pi-4"
         ? t.spiPi
         : t.spi(busKind, { sck: line("spi-sck"), mosi: line("spi-mosi"), miso: line("spi-miso") }),
     );

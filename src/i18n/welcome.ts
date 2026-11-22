@@ -174,6 +174,9 @@ const en: WelcomeMessages = {
       { title: "Works on a phone", text: "The diagram, the warnings and the tables fit a phone, for checking a wire at the bench." },
       { title: "English and Chinese", text: "Every screen, every warning and both guides, in either language." },
       { title: "Works with no connection", text: "Once the editor has been opened, it opens again offline. At a bench with no Wi-Fi, the diagram, the checks and the tables still work." },
+      { title: "Present and record", text: "Show the diagram alone, full screen, one part at a time, and record the tab as a video with the browser's own recorder." },
+      { title: "Community parts", text: "Parts other makers have described, each with a credit and the documents its figures came from. Adding one makes it yours to check and change." },
+      { title: "Embed a design", text: "A frame for your own page that shows a design read-only, with its warning count and a link that opens it in Vizio." },
     ],
   },
   route: {
@@ -291,6 +294,9 @@ const zh: WelcomeMessages = {
       { title: "手机上也能用", text: "接线图、警告和表格都适配手机，方便在工作台边核对一根线。" },
       { title: "中文和英文", text: "每个界面、每条警告和两份指南，都有两种语言。" },
       { title: "没有网络也能用", text: "编辑器打开过一次之后，离线也能再次打开。工作台边没有 Wi-Fi，接线图、检查和表格照样可用。" },
+      { title: "演示和录制", text: "只显示接线图，全屏，一次讲一个零件；还能用浏览器自带的录屏功能把标签页录成视频。" },
+      { title: "社区元件", text: "其他创客描述并分享的零件，每个都注明分享者和参数来源的文档。添加后就是你自己的，可以检查和修改。" },
+      { title: "嵌入设计", text: "放进你自己网页的一个框，以只读方式显示设计，带警告数量和在 Vizio 中打开的链接。" },
     ],
   },
   route: {

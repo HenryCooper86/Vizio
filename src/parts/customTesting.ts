@@ -44,6 +44,22 @@ export const motor = (): CustomPartSpec => ({
   ],
 });
 
+export const DRIVER_ID = "custom-00000000-0000-4000-8000-000000000004";
+
+/** A one-channel driver: an input, a motor supply, and two outputs fed from it (R176). */
+export const driver = (): CustomPartSpec => ({
+  id: DRIVER_ID,
+  name: "Small driver",
+  category: "Drivers",
+  pins: [
+    { id: "p1", label: "IN", kind: "signal-in", required: true, tolerant5V: true },
+    { id: "p2", label: "VM", kind: "power-in", required: true, minV: 5, maxV: 12 },
+    { id: "p3", label: "GND", kind: "ground", required: true },
+    { id: "p4", label: "OUT+", kind: "motor-out", from: "p2" },
+    { id: "p5", label: "OUT-", kind: "motor-out" },
+  ],
+});
+
 /** Puts specs in the device library (and clears the open design's), for a test. */
 export function useLibrary(...specs: CustomPartSpec[]): void {
   resetCustomParts();

@@ -23,10 +23,17 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "drv8833": "part-small-driver",
   "n20-encoder-motor": "part-n20",
   "nema17-stepper": "disc-3",
+  "arduino-mega-2560-r3": "board-mega",
+  "raspberry-pi-4": "board-pi4",
+  "pi-pico-w": "board-pico-w",
+  "esp32-c3-devkitm-1": "board-esp32-c3",
   "hc-sr04": "part-sonar",
   "tcrt5000": "scan-line",
   "push-button-6mm": "part-button",
+  "limit-switch": "part-limit-switch",
   "ssd1306-oled-i2c": "part-oled",
+  "lcd-1602-i2c": "part-lcd",
+  "max7219-matrix": "part-led-matrix",
   "hc05-bluetooth": "bluetooth",
   "nrf24l01": "part-radio",
   "relay-module-5v-1ch": "part-relay",
@@ -71,7 +78,14 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "rdk-x3-camera-adapter": "split",
   "rdk-s100-camera-board": "adapter-s100-camera",
   "yahboom-imx219-camera": "cam-imx219",
-  "realsense-d457": "cam-realsense"
+  "realsense-d457": "cam-realsense",
+  "mg90s": "part-servo-metal",
+  "drv8825": "part-stepper-driver-fine",
+  "ir-obstacle-ky032": "part-ir-obstacle",
+  "photoresistor-ky018": "part-ldr",
+  "soil-moisture-capacitive": "part-soil",
+  "battery-9v": "power-9v",
+  "lipo-3s": "power-lipo-3s"
 };
 
 const LUCIDE_NODES: Readonly<Record<string, IconNode>> = {

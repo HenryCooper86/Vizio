@@ -5,7 +5,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pinSetup } from "../../export/pinSetup";
 import { simModel } from "../model";
-import type { SimBoard } from "../types";
+import { lcd1602 } from "../devices/lcd1602";
+import { max7219 } from "../devices/max7219";
+import type { DeviceContext, SimBoard } from "../types";
 import { createRuntime, type Runtime } from "./runtime";
 import { picoDesign, simWarnings, WASM_URL } from "./testing";
 
@@ -86,6 +88,41 @@ describe("real MicroPython over the simulated Pico 2", () => {
     expect(await say("from vizio import oled_text")).toEqual([]);
     expect(await say("oled_text(i2c, 'Hello', 'Pico')")).toEqual([]);
     expect(board.visuals().get(oled)).toEqual({ kind: "oled", lines: ["Hello", "Pico"] });
+  });
+
+  it("lcd_text and matrix_rows are real code: the bytes and pin changes they send drive the display models", async () => {
+    out.length = 0;
+    await rt.runProgram(
+      [
+        "from vizio import lcd_text, matrix_rows",
+        "class Bus:",
+        "    def writeto(self, addr, data):",
+        "        print('i2c', addr, ' '.join(str(b) for b in data))",
+        "class Wire:",
+        "    OUT = 1",
+        "    def __init__(self, name):",
+        "        self.name = name",
+        "    def init(self, mode):",
+        "        pass",
+        "    def value(self, v):",
+        "        print('pin', self.name, v)",
+        "lcd_text(Bus(), 'Hello', 'Pico')",
+        "matrix_rows(Wire('din'), Wire('cs'), Wire('clk'), [0x81, 0x42])",
+        "",
+      ].join("\n"),
+    );
+    const ctx = { partId: "x", fixedLevel: () => null } as unknown as DeviceContext;
+    const lcd = lcd1602(ctx);
+    const matrix = max7219(ctx);
+    for (const line of out) {
+      const [kind, a, ...rest] = line.split(" ");
+      if (kind === "i2c") {
+        expect(a).toBe("39"); // 0x27
+        lcd.i2c!.write(rest.map(Number), 0);
+      } else if (kind === "pin") matrix.write(a, { kind: "level", level: Number(rest[0]) as 0 | 1 }, 0);
+    }
+    expect(lcd.visual(0)).toEqual({ kind: "oled", lines: ["Hello", "Pico"] });
+    expect(matrix.visual(0)).toEqual({ kind: "matrix", rows: [0x81, 0x42, 0, 0, 0, 0, 0, 0] });
   });
 
   it("a program prints as it runs, and time.sleep advances the board's clock", async () => {

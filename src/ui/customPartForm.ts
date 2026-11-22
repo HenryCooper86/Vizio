@@ -153,6 +153,8 @@ export function draftFrom(spec: CustomPartSpec): Draft {
           return { ...d, volts: str(p.volts), maxMa: str(p.maxMa), from: p.from ?? "" };
         case "motor":
           return { ...d, peakMa: str(p.peakMa), typicalMa: str(p.typicalMa) };
+        case "motor-out":
+          return { ...d, from: p.from ?? "" };
         case "signal-in":
         case "signal-out": {
           const level =
@@ -267,6 +269,10 @@ export function checkDraft(draft: Draft, m: CustomPartMessages["errors"]): { err
         break;
       case "motor":
         pins.push({ ...base, kind: "motor", peakMa: mA("peakMa", p.peakMa), typicalMa: mA("typicalMa", p.typicalMa) });
+        break;
+      case "motor-out":
+        if (p.from && !powerIns.has(p.from)) fail(key("from"), m.followsGone);
+        pins.push({ ...base, kind: "motor-out", from: p.from || undefined });
         break;
     }
   }

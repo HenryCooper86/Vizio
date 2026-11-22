@@ -419,6 +419,10 @@ const LAST: Record<string, Set<string>> = {
   "esp32-devkitc": new Set(["gpio0", "gpio2", "gpio5", "gpio12", "gpio15"]),
   "esp32-s3-devkitc-1": new Set(["gpio0", "gpio3", "gpio45", "gpio46"]),
   "arduino-nano": new Set(["a6", "a7"]),
+  // ESP32-C3: "Strapping pins: GPIO2, GPIO8, and GPIO9"
+  // (https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf, §3);
+  // on the DevKitM-1, GPIO8 also drives the RGB LED and GPIO9 is the Boot button.
+  "esp32-c3-devkitm-1": new Set(["gpio2", "gpio8", "gpio9"]),
 };
 
 const UART: Capability[] = ["uart-tx", "uart-rx"];

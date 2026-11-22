@@ -302,6 +302,30 @@ export function CustomPartDialog(p: Props) {
   const pinFields = (pin: DraftPin): ReactNode => {
     const k = (fl: PinField) => pinKey(pin.id, fl);
     const set = (patch: Partial<DraftPin>) => setPin(pin.id, patch);
+    // Where a power output's or a driver output's current comes from: one of this part's power inputs.
+    const fromField = powerIns.length > 0 && (
+              <div className="cp-field">
+                <label htmlFor={`${uid}-${k("from")}`}>{f.from}</label>
+                <select
+                  {...field(k("from"))}
+                  value={pin.from}
+                  onChange={(e) => set({ from: e.target.value })}
+                >
+                  <option value="">{f.fromNone}</option>
+                  {powerIns.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {pinName(x)}
+                    </option>
+                  ))}
+                  {pin.from && !powerIns.some((x) => x.id === pin.from) && (
+                    <option value={pin.from} disabled>
+                      —
+                    </option>
+                  )}
+                </select>
+                {errText({ k: k("from") })}
+              </div>
+            );
     switch (pin.kind) {
       case "power-in":
         return (
@@ -353,29 +377,7 @@ export function CustomPartDialog(p: Props) {
               max: CUSTOM_MA_MAX,
               onChange: (v) => set({ maxMa: v }),
             })}
-            {powerIns.length > 0 && (
-              <div className="cp-field">
-                <label htmlFor={`${uid}-${k("from")}`}>{f.from}</label>
-                <select
-                  {...field(k("from"))}
-                  value={pin.from}
-                  onChange={(e) => set({ from: e.target.value })}
-                >
-                  <option value="">{f.fromNone}</option>
-                  {powerIns.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {pinName(x)}
-                    </option>
-                  ))}
-                  {pin.from && !powerIns.some((x) => x.id === pin.from) && (
-                    <option value={pin.from} disabled>
-                      —
-                    </option>
-                  )}
-                </select>
-                {errText({ k: k("from") })}
-              </div>
-            )}
+            {fromField}
           </>
         );
       case "motor":
@@ -397,6 +399,8 @@ export function CustomPartDialog(p: Props) {
             })}
           </>
         );
+      case "motor-out":
+        return <>{fromField}</>;
       case "signal-in":
       case "signal-out": {
         const levelValue =

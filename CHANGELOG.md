@@ -6,6 +6,15 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Seven parts, all simulated in the Console: the MG90S micro servo, the DRV8825 stepper driver (no logic supply pin, RST and SLP both held low until a pin takes them high), a 3S LiPo battery, a 9 V battery, the KY-018 photoresistor module, the KY-032 IR obstacle sensor and DFRobot's capacitive soil moisture sensor.
+- Three examples: Plant monitor, Camera slider and Sun tracker.
+- Four boards: the Arduino Mega 2560 Rev3, the Raspberry Pi 4 Model B, the Raspberry Pi Pico W and the ESP32-C3-DevKitM-1, each with its pins and figures from its maker's documents, pin setup code, a console (Serial Monitor on the Mega and the C3, MicroPython on the Pico W, gpiozero on the Pi 4) and a bench model. They run in the built-in console only, not in Vizio Lab.
+- Two displays in the catalog, drawn while the console runs: the LCD 1602 with its I²C backpack (two rows of text) and the MAX7219 8×8 LED matrix (its 64 LEDs). The Serial Monitor has `lcd` and `matrix` commands and MicroPython has `lcd_text` and `matrix_rows`.
+- A limit switch (micro switch) with COM, NO and NC: the checks know which pair is joined while it is released and which while pressed.
+- Your own parts can have a driver's output (a pin a motor's terminal is wired to), so a driver board can be described and shared.
+- Ten community parts to start the registry: ADS1115, BH1750 (GY-302), DS18B20 probe, DS3231, HX711, INA219, microSD breakout, TM1637 display, and the 28BYJ-48 stepper motor with its ULN2003 driver board.
+- `npm run verify`: the checks CI runs, on your own machine (`npm run verify:quick` for the tests and type check alone), and a pre-push hook for pushes to `main` that a clone turns on with `npm run hooks`.
+- `robots.txt` and a sitemap, and three more cards on the overview (Present and record, Community parts, Embed a design).
 - Present: the diagram alone, read-only and full screen where the browser allows it, with a bar that steps through the parts one at a time (arrow keys, a clicker's keys, Esc), a pointer for an audience to follow, and "Copy presentation link", a share link that opens straight in this view.
 - Record: a video of the tab through the browser's own screen recorder, with the microphone if chosen, then Save or Share. The video is made in the browser and nothing is uploaded; a recording stops by itself after 30 minutes.
 - Full screen, beside the zoom controls with Present and Record (More in a narrow window).
@@ -31,6 +40,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Vizio Lab is 1.0.4: its companions know the seven new parts, and the Arduino lab counts a DRV8825's steps.
+- zod 4.6.7 and undici 8.13.1, for their security advisories.
 - The overview page was rebuilt: every section is on the page from the start (nothing waits to be scrolled to, and its entrance motion is gone), and the overview, the guide and the parts reference share the editor's brand mark; the pulsing dot beside the guide's name is gone.
 - On a phone the diagram fits with a smaller margin, so a design is drawn larger.
 - The Arduino sketch the Console shows keeps its messages in program memory, so it leaves an Uno most of its RAM (the example car's sketch went from 56% to 13%).

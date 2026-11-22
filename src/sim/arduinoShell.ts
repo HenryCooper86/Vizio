@@ -21,6 +21,11 @@ import {
   ECHO_TIMEOUT_US,
   CLIMATE_ADDRESSES,
   IMU_ADDRESS,
+  LCD_ADDRESS,
+  LCD_COLUMNS,
+  hardwareSerial,
+  MATRIX_INTENSITY,
+  LCD_ROWS,
   OLED_ADDRESS,
   OLED_COLUMNS,
   OLED_ROWS,
@@ -56,6 +61,12 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
 
   // setup(): what the sketch does before its loop. First its pinMode(…, OUTPUT) lines: an AVR's and an ESP32's outputs start LOW (R166).
   for (const sp of board.setup.pins) if (sp.mode === "output" && !sp.bus) board.write(sp.boardPin, level(0));
+  // The displays' start-up: the LCD on and clear; the matrix's display test off, no decoding, all 8 rows, low brightness, out of shutdown.
+  const chipOf = (partId: string | undefined) => board.devices.find((x) => x.part.id === partId)?.device;
+  for (const d of devices) {
+    if (d.kind === "lcd") board.i2cDevice(LCD_ADDRESS)?.showText?.([]);
+    if (d.kind === "matrix") for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, MATRIX_INTENSITY], [0x0c, 1]]) chipOf(d.partId)?.setRegister?.(reg, value);
+  }
   const wake = board.i2cDevice(IMU_ADDRESS);
   if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
   // The PCA9685's wake-up, as the sketch's setup() writes it: asleep to set 50 Hz, then awake with auto-increment.
@@ -342,6 +353,20 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         board.i2cDevice(OLED_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${OLED_COLUMNS}}`, "g")) ?? [arg]).slice(0, OLED_ROWS));
         return [t.oledShown(n)];
       }
+      case "lcd": {
+        if (!arg.length) return bad(t.hintText);
+        // As the sketch: the text in rows of 16 characters, at most 2 rows.
+        board.i2cDevice(LCD_ADDRESS)?.showText?.((arg.match(new RegExp(`.{1,${LCD_COLUMNS}}`, "g")) ?? [arg]).slice(0, LCD_ROWS));
+        return [t.oledShown(n)];
+      }
+      case "matrix": {
+        const all = arg === "on" || arg === "off";
+        if (!all && !/^[0-9a-fA-F]{16}$/.test(arg)) return bad(t.hintMatrix);
+        // The packets the sketch shifts out: a row's byte into each digit register.
+        const chip = chipOf(d.partId);
+        for (let row = 0; row < 8; row++) chip?.setRegister?.(row + 1, all ? (arg === "on" ? 0xff : 0) : parseInt(arg.slice(row * 2, row * 2 + 2), 16));
+        return [t.oledShown(n)];
+      }
       case "busServo": {
         // As the sketch: the id is up to the first space, the position is everything after it.
         const gap = arg.indexOf(" ");
@@ -349,7 +374,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         const posText = gap < 0 ? "" : arg.slice(gap + 1).trim();
         const hasPos = posText !== "";
         if (!isNumber(idText) || toInt(idText) < 1 || toInt(idText) > 253 || (hasPos && (!isNumber(posText) || toInt(posText) < 0 || toInt(posText) > 4095))) return bad(t.hintBusServo);
-        if (!board.board.type.startsWith("esp32")) return [t.busServoSlow(n)];
+        if (!hardwareSerial(board.board.type, d.rx.boardPin, d.tx.boardPin)) return [t.busServoSlow(n)];
         const id = toInt(idText);
         // The same bytes the SCServo library sends: READ 56 (two bytes) or WritePosEx (acceleration, position, time, speed from 41).
         const pos = hasPos ? toInt(posText) : 0;

@@ -15,7 +15,8 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
-import { BME280, DHT22, HCSR04, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { lcdPython } from "../devices/displayPython";
+import { BME280, DHT22, HCSR04, LCD1602, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import {
@@ -400,6 +401,24 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
+  const lcd = wiredOfType(board, LCD1602)[0];
+  if (lcd && onI2c(lcd)) {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.lcd_text = fn("lcd_text", (a, k) => {
+      const [l1, l2] = parseArgs("lcd_text", a, k, ["line1", "line2"], 1);
+      lcd.device?.showText?.([l1, l2 ?? str("")].map((v) => asStr(v, "lcd_text")));
+      return NONE;
+    });
+    src.push(
+      "def lcd_text(line1, line2=''):",
+      "    # 16x2 character LCD on its I2C backpack: no library beyond smbus2",
+      "    lines = [line1, line2]",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...lcdPython("smbus", "        "),
+      "",
+    );
+  }
+
   const pca = wiredOfType(board, PCA9685)[0];
   if (pca && onI2c(pca)) {
     imports.add("import time").add("from smbus2 import SMBus");
@@ -413,7 +432,7 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.climate || natives.servo_driver || natives.range_mm)
+  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.servo_driver || natives.range_mm)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
   addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });

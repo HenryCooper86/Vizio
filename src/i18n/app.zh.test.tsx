@@ -16,6 +16,7 @@ import { RULE_FIXTURES } from "./checks/fixtures";
 import { namesIn } from "./checks/messageTests";
 import { LangProvider } from "./LangProvider";
 import { DEFAULT_DESIGN_NAME, TUTORIAL_NAME } from "./names";
+import { COMMUNITY_PARTS } from "../parts/community";
 import { PART_TEXT_NAMES, strayEnglish } from "./testing";
 import type { Design } from "../design/types";
 
@@ -27,7 +28,10 @@ const okStore = { saveDesign: () => ({ ok: true as const }) };
 // Allowed leftovers: brand and product names, the product name, key names
 // (Esc, Ctrl, Shift, as printed on keyboards), and the language switch's own
 // label ("Language / 语言", bilingual on purpose so an English reader can find it).
-const EXTRA = [...PART_TEXT_NAMES, "Vizio", "Esc", "Ctrl", "Shift", "Language"];
+// The community parts are their sharers' own words, like a maker's own parts: the dialog (in the page even while closed)
+// shows each one's name, description, pin labels and credit as written.
+const COMMUNITY_TEXT = COMMUNITY_PARTS.flatMap(({ part, by }) => [part.name, part.description ?? "", by, ...part.pins.map((p) => p.label)]).filter(Boolean);
+const EXTRA = [...PART_TEXT_NAMES, ...COMMUNITY_TEXT, "Vizio", "Esc", "Ctrl", "Shift", "Language"];
 
 /**
  * Every text node (a space apart), plus every aria-label, title and placeholder.

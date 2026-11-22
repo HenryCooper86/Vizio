@@ -77,7 +77,7 @@ const zh: ExportMessages = {
 
 // The pin setup code's comments. Code and identifiers stay ASCII and are not
 // here; library calls quoted inside comments are.
-export type BusKind = "avr" | "esp32" | "pico" | "linux";
+export type BusKind = "avr" | "mega" | "esp32" | "esp32-c3" | "pico" | "linux";
 export type SetupNote =
   | "both-directions"
   | "shifter"
@@ -178,7 +178,10 @@ const pinEn: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "I2C: Wire.begin() uses A4 (SDA) and A5 (SCL)";
+      case "mega":
+        return "I2C: Wire.begin() uses D20 (SDA) and D21 (SCL)";
       case "esp32":
+      case "esp32-c3":
         return sda && scl
           ? `I2C: Wire.begin(${sda}, ${scl});`
           : "I2C: Wire.begin(sda, scl) takes the pins you wired";
@@ -203,6 +206,10 @@ const pinEn: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "serial: Serial uses D0 and D1; other pins need SoftwareSerial";
+      case "mega":
+        return "serial: Serial uses D0 and D1; Serial1 is D19 (RX) and D18 (TX), Serial2 is D17 (RX) and D16 (TX), Serial3 is D15 (RX) and D14 (TX)";
+      case "esp32-c3":
+        return "serial: start Serial1 on the pins you wired, e.g. Serial1.begin(9600, SERIAL_8N1, rxPin, txPin); this chip has no Serial2";
       case "esp32":
         return "serial: start Serial1 or Serial2 on the pins you wired, e.g. Serial2.begin(9600, SERIAL_8N1, rxPin, txPin)";
       case "pico":
@@ -215,7 +222,10 @@ const pinEn: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "SPI: SPI.begin() uses D11 (MOSI), D12 (MISO) and D13 (SCK); chip select can be any pin set as an output";
+      case "mega":
+        return "SPI: SPI.begin() uses D51 (MOSI), D50 (MISO) and D52 (SCK); chip select can be any pin set as an output";
       case "esp32":
+      case "esp32-c3":
         return p.sck && p.mosi && p.miso
           ? `SPI: SPI.begin(${p.sck}, ${p.miso}, ${p.mosi});`
           : "SPI: SPI.begin(sck, miso, mosi) takes the pins you wired";
@@ -275,7 +285,10 @@ const pinZh: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "I2C：Wire.begin() 使用 A4（SDA）和 A5（SCL）";
+      case "mega":
+        return "I2C：Wire.begin() 使用 D20（SDA）和 D21（SCL）";
       case "esp32":
+      case "esp32-c3":
         return sda && scl
           ? `I2C：Wire.begin(${sda}, ${scl});`
           : "I2C：Wire.begin(sda, scl) 使用你接线的引脚";
@@ -298,6 +311,10 @@ const pinZh: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "串口：Serial 使用 D0 和 D1；其他引脚需要 SoftwareSerial";
+      case "mega":
+        return "串口：Serial 使用 D0 和 D1；Serial1 是 D19（RX）和 D18（TX），Serial2 是 D17（RX）和 D16（TX），Serial3 是 D15（RX）和 D14（TX）";
+      case "esp32-c3":
+        return "串口：在你接线的引脚上启动 Serial1，例如 Serial1.begin(9600, SERIAL_8N1, rxPin, txPin)；这款芯片没有 Serial2";
       case "esp32":
         return "串口：在你接线的引脚上启动 Serial1 或 Serial2，例如 Serial2.begin(9600, SERIAL_8N1, rxPin, txPin)";
       case "pico":
@@ -310,7 +327,10 @@ const pinZh: PinSetupMessages = {
     switch (kind) {
       case "avr":
         return "SPI：SPI.begin() 使用 D11（MOSI）、D12（MISO）和 D13（SCK）；片选可以用任何设为输出的引脚";
+      case "mega":
+        return "SPI：SPI.begin() 使用 D51（MOSI）、D50（MISO）和 D52（SCK）；片选可以用任何设为输出的引脚";
       case "esp32":
+      case "esp32-c3":
         return p.sck && p.mosi && p.miso
           ? `SPI：SPI.begin(${p.sck}, ${p.miso}, ${p.mosi});`
           : "SPI：SPI.begin(sck, miso, mosi) 使用你接线的引脚";

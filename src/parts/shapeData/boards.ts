@@ -22,6 +22,13 @@ const PI5_DRAWING =
   "https://pip-assets.raspberrypi.com/categories/892-raspberry-pi-5/documents/RP-008347-DS-1-raspberry-pi-5-mechanical-drawing.pdf";
 const PI5_STEP =
   "https://pip-assets.raspberrypi.com/categories/892-raspberry-pi-5/documents/RP-010083-CA-1-rpi-5%203D%20STEP%20-%20No%20Graphics%20small%20file.zip";
+// The four boards of R176. Their documents are in each part's `sources`.
+const MEGA_CAD = "https://docs.arduino.cc/static/00ab83283ad8f7aae17832d0fe1b1d51/A000067-cad-files.zip";
+const PI4_DRAWING = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf";
+const PICOW = "https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf";
+const PICOW_STEP = "https://datasheets.raspberrypi.com/picow/PicoW-step.zip";
+const C3_DXF = "https://dl.espressif.com/dl/schematics/DIMENSION_ESP32-C3-DEVKITM-1_V1_20200915AA.dxf";
+const C3_MINI1 = "https://www.espressif.com/sites/default/files/documentation/esp32-c3-mini-1_datasheet_en.pdf";
 const RDK_STEP = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_pcb.stp";
 const X5_PHOTO = boardPages["rdk-x5"];
 
@@ -291,6 +298,165 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       { kind: "chip", x: 61, y: 20.5, z: 1.36, w: 6, d: 6, h: 0.83, package: "module", pins: 0, rot: 45, source: PI5_STEP },
     ],
     extraSources: [PI5_DRAWING, PI5_STEP],
+  },
+
+  // Arduino Mega 2560 Rev3 (R176). Frame: the board file's own, as the Uno's (USB-B and DC jack on the left edge, y up); the file's outline corner sits at (-0.03, -0.01), which is left as it is.
+  // Read 2026-11-22 from MEGA2560_Rev3e.brd (Eagle XML, mm) in Arduino's A000067 CAD zip: the Dimension-layer outline, the six <hole>s, and each <element>'s place with its package's tPlace/tDocu outline and pads.
+  // Only top-side elements are drawn; 0603 passives, resistor arrays, the 2x2 jumper (JP5) and fiducials are left out. No Arduino document gives a part's height, so every height but the ATmega2560's and the sockets' is an estimate, the same ones as the Uno's.
+  // No bodyData.ts entry: the Mega has no printable case yet, so its size takes in the USB-B socket's 6.34 mm past the left edge.
+  "arduino-mega-2560-r3": {
+    size: { w: 107.94, d: 53.34, h: 12.6, source: MEGA_CAD, estimate: true },
+    features: [
+      // Outline: 101.6 x 53.34 with 1 mm corners, the notch at the right (2.54 mm chamfers) and the cut corner at the top right. Holes: six, drill 3.2. Thickness: no document (1.6 estimate, as the Uno's).
+      { kind: "pcb", x: 0, y: 0, w: 101.6, d: 53.34, t: 1.6, finish: "pcb-teal", outline: [[0, 1], [0.293, 0.293], [1, 0], [98.03, 0], [98.74, 0.293], [99.03, 1], [99.03, 2.54], [101.57, 5.08], [101.57, 37.85], [99.03, 40.39], [99.03, 51.82], [97.51, 53.34], [1, 53.34], [0.293, 53.05], [0, 52.34]], holes: [[13.97, 2.54, 3.2], [15.24, 50.8, 3.2], [90.17, 50.8, 3.2], [96.52, 2.54, 3.2], [66.04, 7.62, 3.2], [66.04, 35.56, 3.2]], source: MEGA_CAD, estimate: true },
+      // X2 PN61729 (USB-B), R270 at (3.81, 38.1): tPlace outline x -6.34..9.41, y 32.2..44.0. Height: no document, 11 mm a typical USB-B socket.
+      { kind: "box", x: -6.34, y: 32.2, z: 1.6, w: 15.75, d: 11.8, h: 11, socket: "single", finish: "metal", label: "USB-B", source: MEGA_CAD, estimate: true },
+      // X1 POWERSUPPLY_DC-21MM, R90 at (5.334, 8.382): tPlace outline x -1.8..11.68, y 3.3..12.29. Height: no document, 11 mm a typical barrel jack.
+      { kind: "box", x: -1.8, y: 3.3, z: 1.6, w: 13.48, d: 8.99, h: 11, socket: "barrel", finish: "black", label: "DC jack", source: MEGA_CAD, estimate: true },
+      // IC3 ATMEGA2560-15AU, TQFP100 at (50.8, 28.35): tPlace body outline x 43.8..57.8, y 21.35..35.35 (14 x 14). Its datasheet's package 100A is the "Thin (1.0mm)" TQFP.
+      { kind: "chip", x: 43.8, y: 21.35, z: 1.6, w: 14, d: 14, h: 1, package: "qfp", pins: 100, label: "ATmega2560", source: MEGA_CAD },
+      // IC4 ATMEGA16U2-MU, MLF32 at (19.939, 34.798), R90: outline x 17.44..22.44, y 32.3..37.3 (5 x 5). Height: 1.0 mm is the usual MLF32 (estimate).
+      { kind: "chip", x: 17.44, y: 32.3, z: 1.6, w: 5, d: 5, h: 1, package: "qfn", pins: 32, rot: 90, label: "ATmega16U2", source: MEGA_CAD, estimate: true },
+      // Y2 QS 16MHz at (18.415, 26.035), R180: tPlace outline x 14.99..21.84, y 23.75..28.32. Height: no document (estimate).
+      { kind: "box", x: 14.99, y: 23.75, z: 1.6, w: 6.85, d: 4.57, h: 3.5, finish: "metal", source: MEGA_CAD, estimate: true },
+      // Y1 RESONATOR CSTCE16M0V53-R0 at (38.354, 14.605), R270: outline x 37.55..39.15, y 13.01..16.21. Height: no document (estimate).
+      { kind: "box", x: 37.55, y: 13.01, z: 1.6, w: 1.6, d: 3.2, h: 1, finish: "beige", source: MEGA_CAD, estimate: true },
+      // IC1 LD1117S50CTR, SOT223 at (8.636, 17.78), R90: body outline x 6.86..10.41, y 14.5..21.06. Height: not read from a drawing (estimate).
+      { kind: "chip", x: 6.86, y: 14.5, z: 1.6, w: 3.55, d: 6.56, h: 1.7, package: "sot", pins: 4, label: "LD1117", source: MEGA_CAD, estimate: true },
+      // IC6 LP2985-33DBVR, SOT23-5 at (27.94, 25.17), R180: outline x 26.52..29.36, y 24.36..25.98. Height: estimate.
+      { kind: "chip", x: 26.52, y: 24.36, z: 1.6, w: 2.84, d: 1.62, h: 1.1, package: "sot", pins: 5, source: MEGA_CAD, estimate: true },
+      // IC7 LMV358IDGKR, MSOP08 at (18.415, 21.336), R90: outline 3.25 square; body 3.0 mm, 1.1 mm high typical (estimate).
+      { kind: "chip", x: 16.915, y: 19.836, z: 1.6, w: 3, d: 3, h: 1.1, package: "soic", pins: 8, source: MEGA_CAD, estimate: true },
+      // F1 L1812 MF-MSMF050-2 at (4.445, 26.67), R90: tDocu x 2.84..6.05, y 25.2..28.14. Height: no document (estimate).
+      { kind: "box", x: 2.84, y: 25.2, z: 1.6, w: 3.21, d: 2.94, h: 1.8, finish: "yellow", source: MEGA_CAD, estimate: true },
+      // D1 SMB M7 at (21.59, 2.794), R180: outline x 19.33..23.85, y 0.89..4.7. Height: SMB about 2.3 mm (estimate).
+      { kind: "box", x: 19.33, y: 0.89, z: 1.6, w: 4.52, d: 3.81, h: 2.3, finish: "black", source: MEGA_CAD, estimate: true },
+      // PC1 and PC2 PANASONIC_D 47uF at (18.415, 9.144) and (25.527, 9.144): footprint 6.5 mm wide (a 6.3 mm can). Height: not in the file (estimate).
+      { kind: "cylinder", x: 18.415, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: MEGA_CAD, estimate: true },
+      { kind: "cylinder", x: 25.527, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: MEGA_CAD, estimate: true },
+      // Top edge, y 50.8: JP6 1X10 (SCL, SDA, AREF, GND, D13..D8) pads 18.8..41.66; PWML 1X08 (D7..D0) 45.72..63.5; COMMUNICATION 1X08 (D14..D21) 68.58..86.36. Female, 8.5 mm tall (the package name FH254-1xxDF08500V).
+      { kind: "header", x: 18.8, y: 50.8, z: 1.6, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      { kind: "header", x: 45.72, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      { kind: "header", x: 68.58, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      // Bottom edge, y 2.54: POWER 1X08 pads 27.94..45.72; ADCL 1X08 (A0..A7) 50.8..68.58; ADCH 1X08 (A8..A15) 73.66..91.44.
+      { kind: "header", x: 27.94, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      { kind: "header", x: 50.8, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      { kind: "header", x: 73.66, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      // XIO 2X18 "18x2F-H8.5" (5V, D22..D53, GND), R270 at (95.25, 29.21): pads x 93.98 and 96.52, y 7.62..50.8.
+      { kind: "header", x: 93.98, y: 7.62, z: 1.6, pins: 18, rows: 2, pitch: 2.54, along: "y", style: "female", source: MEGA_CAD },
+      // ICSP 2X03 male, R270 at (64.897, 27.94): pads x 63.63 and 66.17, y 25.4..30.48. Pin height: not in the file.
+      { kind: "header", x: 63.63, y: 25.4, z: 1.6, pins: 3, rows: 2, pitch: 2.54, along: "y", style: "male-up", source: MEGA_CAD, estimate: true },
+      // ICSP1 2X03 male (the 16U2's), R180 at (18.288, 46.228): pads x 15.75..20.83, y 44.96 and 47.5.
+      { kind: "header", x: 15.75, y: 44.96, z: 1.6, pins: 3, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: MEGA_CAD, estimate: true },
+      // RESET TS42 at (6.223, 48.769): outline x 3.12..9.22, y 45.77..51.77. Height: no document (estimate).
+      { kind: "box", x: 3.12, y: 45.77, z: 1.6, w: 6.1, d: 6, h: 3.8, finish: "black", label: "RESET", source: MEGA_CAD, estimate: true },
+      // L, ON, TX and RX: CHIPLED_0805 at (27.94, 42.164), (76.2, 36.83), (27.94, 36.576) and (27.94, 34.29). L is on PB7, the Mega's D13 (the .brd's net). An 0805 is 2.0 x 1.25 mm; its height is an estimate.
+      { kind: "led", x: 27.94, y: 42.164, z: 1.6, size: 2, colour: "yellow", pin: "d13", source: MEGA_CAD, estimate: true },
+      { kind: "led", x: 76.2, y: 36.83, z: 1.6, size: 2, colour: "green", pin: "power", source: MEGA_CAD, estimate: true },
+      { kind: "led", x: 27.94, y: 36.576, z: 1.6, size: 2, colour: "yellow", pin: "", source: MEGA_CAD, estimate: true },
+      { kind: "led", x: 27.94, y: 34.29, z: 1.6, size: 2, colour: "yellow", pin: "", source: MEGA_CAD, estimate: true },
+    ],
+    extraSources: [],
+  },
+
+  // Raspberry Pi 4 Model B (R176). Frame: the mechanical drawing's (origin at the board's lower-left, x along the 85 mm side, USB and Ethernet on the RIGHT edge, the 2x20 GPIO header on the top edge, USB-C power, micro-HDMI and the audio jack on the bottom edge), the Pi 5's frame.
+  // Read 2026-11-22 from Raspberry Pi's mechanical drawing (one page, no text layer, rendered at 150 dpi). Printed there: 85, 56, corner radius 3.0, holes 3.5 from the edges and 58 x 49 apart, the bottom-edge chain 7.7 / 14.8 / 13.5 / 7.5 from the first hole (USB-C at 11.2, micro-HDMI at 26.0 and 39.5, the camera connector at 47.0), the audio jack's 6 and 2.7, the right-edge centres 9, 27 and 45.75, the PoE header's 6.14, the SoC's 25.75 and 32.5, the display connector's 4 and 24.5, and each height as "Z=".
+  // A part's width and depth are not printed: each is scaled from the drawing (0.11 mm a pixel), so every feature but the outline is an estimate. Heights are the drawing's Z figures, taken as above the board's top. Board thickness and hole diameter: no document in hand (1.4 and 2.7 estimates). Chips are drawn unlabelled: the drawing names none.
+  "raspberry-pi-4": {
+    // Over all: the 85 x 56 board, the USB and Ethernet sockets' 2.8 mm past its right edge and the audio jack's 2.7 mm past its bottom one.
+    size: { w: 87.8, d: 58.7, h: 17.4, source: PI4_DRAWING, estimate: true },
+    features: [
+      { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.4, finish: "pcb-green", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 3.5, 2.7], [61.5, 52.5, 2.7]], source: PI4_DRAWING, estimate: true },
+      // GPIO header: the block drawn 50.8 x 5.08 centred 32.5 from the left edge (29 + 3.5) and 3.5 from the top edge, "Z=8.5". Pin 1 at the left end of the inner row.
+      { kind: "header", x: 8.37, y: 51.23, z: 1.4, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DRAWING, estimate: true },
+      // Ethernet: centre 45.75 up the right edge, "Z=13.5"; drawn x 66.6..87.8, y 38.0..53.5.
+      { kind: "box", x: 66.6, y: 38, z: 1.4, w: 21.2, d: 15.5, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI4_DRAWING, estimate: true },
+      // USB stacks: centres 27 and 9 up the right edge, "Z=16.0" each; drawn x 70.3..87.4, 13.2 deep. Which is USB 3 is not in the drawing.
+      { kind: "box", x: 70.3, y: 20.4, z: 1.4, w: 17.1, d: 13.2, h: 16, socket: "stacked", finish: "metal", source: PI4_DRAWING, estimate: true },
+      { kind: "box", x: 70.3, y: 2.4, z: 1.4, w: 17.1, d: 13.2, h: 16, socket: "stacked", finish: "metal", source: PI4_DRAWING, estimate: true },
+      // USB-C power: centre 11.2 (3.5 + 7.7), "Z=3.2"; drawn x 6.9..15.5, y -1.3..6.2.
+      { kind: "box", x: 6.9, y: -1.3, z: 1.4, w: 8.6, d: 7.5, h: 3.2, socket: "single", finish: "metal", label: "USB-C", source: PI4_DRAWING, estimate: true },
+      // Micro-HDMI 0 and 1: centres 26.0 and 39.5, "Z=3.0"; drawn 6.2 wide, y -1.1..6.6.
+      { kind: "box", x: 22.9, y: -1.1, z: 1.4, w: 6.2, d: 7.7, h: 3, socket: "single", finish: "metal", label: "HDMI 0", source: PI4_DRAWING, estimate: true },
+      { kind: "box", x: 36.4, y: -1.1, z: 1.4, w: 6.2, d: 7.7, h: 3, socket: "single", finish: "metal", label: "HDMI 1", source: PI4_DRAWING, estimate: true },
+      // Camera connector (CAMERA, the 15-pin one): centre 47.0 along and 11.5 up, "Z=5.5"; drawn about 3 x 22.
+      { kind: "box", x: 45.5, y: 0.5, z: 1.4, w: 3, d: 22, h: 5.5, finish: "white", label: "CAMERA", source: PI4_DRAWING, estimate: true },
+      // Audio jack: 6 wide, 2.7 past the bottom edge, "Z=6.0"; drawn centred at 54, back to y 12.4.
+      { kind: "cylinder", x: 54, y: 4.85, z: 4.4, diameter: 6, h: 15.1, axis: "y", finish: "black", source: PI4_DRAWING, estimate: true },
+      // Display connector (DISPLAY): centre 4 from the left edge and 28 up (3.5 + 24.5), "Z=5.5"; drawn about 3 x 21.
+      { kind: "box", x: 2.5, y: 17.5, z: 1.4, w: 3, d: 21, h: 5.5, finish: "white", label: "DISPLAY", source: PI4_DRAWING, estimate: true },
+      // PoE header: 2 x 2 pins, its centre 6.14 below the top-right hole (61.4, 46.36).
+      { kind: "header", x: 60.13, y: 45.09, z: 1.4, pins: 2, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DRAWING, estimate: true },
+      // The package at 29.25 along (3.5 + 25.75) and 32.5 up, "Z=2.4": drawn 15 x 15, with a lid.
+      { kind: "chip", x: 21.75, y: 25, z: 1.4, w: 15, d: 15, h: 2.4, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
+      // The package beside it: drawn x 39.1..50.6, y 25..40. Its height is not printed (1 mm estimate).
+      { kind: "chip", x: 39.1, y: 25, z: 1.4, w: 11.5, d: 15, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
+      // The shielded block under the header: drawn x 6.75..17.4, y 36.1..48.9. Height not printed (2 mm estimate).
+      { kind: "box", x: 6.75, y: 36.1, z: 1.4, w: 10.65, d: 12.8, h: 2, finish: "metal", source: PI4_DRAWING, estimate: true },
+      // Two more packages near the sockets: drawn x 55.4..63.5, y 19.9..27.9 and x 55.4..61.4, y 34.9..41. Heights not printed (1 mm estimates).
+      { kind: "chip", x: 55.4, y: 19.9, z: 1.4, w: 8.1, d: 8, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
+      { kind: "chip", x: 55.4, y: 34.9, z: 1.4, w: 6, d: 6.1, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
+    ],
+    extraSources: [],
+  },
+
+  // Raspberry Pi Pico W (R176). Frame: the Pico 2's (USB on the left edge, pin 1 beside it at the lower left): x = 51 - Y, y = X of Raspberry Pi's STEP model PicoW.stp, whose board is X 0..21, Y 0..51 with its top face at z = 0.
+  // Read 2026-11-22: the datasheet's section 2.1 and Figure 3 (51 x 21 x 1 mm, pins on a 2.54 mm grid with 1 mm holes, 1.61 from the long edges and 48.26 end to end, four 2.1 mm holes 2 mm from the short edges and 11.4 apart) and the STEP model's named parts, each one's bounding box taken from its vertices.
+  // The antenna is printed on the board at the far end (the datasheet's 14 x 9 mm keep-out is for the board under it) and is not drawn. The LED is driven by the wireless chip, so no board pin lights it here.
+  "pi-pico-w": {
+    // Over all: the 51 x 21 board and the micro-USB socket's 1.35 mm past its end.
+    size: { w: 52.35, d: 21, h: 3.69, source: PICOW_STEP },
+    features: [
+      // Hole centres: 2 mm in from each short edge and 11.4 apart across the 21 mm width (so 4.8 and 16.2, taking the pair as centred). The land diameter is a visual estimate.
+      { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, estimate: true,
+        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICOW },
+      // RPI_RP2040: X 7.0..14.0, Y 23.55..30.55, z 0.05..0.95 (the 7 x 7 QFN-56).
+      { kind: "chip", x: 20.45, y: 7, z: 1.05, w: 7, d: 7, h: 0.9, package: "qfn", pins: 56, label: "RP2040", source: PICOW_STEP },
+      // RF_SHIELD_PICOW (the can over the wireless chip): X 4.5..16.5, Y 8.2..18.2, 1.7 high.
+      { kind: "box", x: 32.8, y: 4.5, z: 1, w: 10, d: 12, h: 1.7, finish: "metal", source: PICOW_STEP },
+      // XTAL320X250X100: X 4.2..7.4, Y 19.34..21.84, 0.9 high.
+      { kind: "box", x: 29.16, y: 4.2, z: 1, w: 2.5, d: 3.2, h: 0.9, finish: "metal", source: PICOW_STEP },
+      // RT-WDFN-14AL (the buck-boost regulator): X 10.77..14.77, Y 38.59..41.59, 0.8 high. Leg count from the package name.
+      { kind: "chip", x: 9.41, y: 10.77, z: 1, w: 3, d: 4, h: 0.8, package: "qfn", pins: 14, source: PICOW_STEP },
+      // TONEPARTS_TP-1221U-K9K5325 (BOOTSEL): X 5.4..8.6, Y 36.87..41.12, 2.5 high with its plunger.
+      { kind: "box", x: 9.88, y: 5.4, z: 1, w: 4.25, d: 3.2, h: 2.5, finish: "black", label: "BOOTSEL", source: PICOW_STEP },
+      // SOD123FL (the diode beside the USB socket): X 15.68..17.33, Y 42.6..46.2, 0.98 high.
+      { kind: "box", x: 4.8, y: 15.68, z: 1, w: 3.6, d: 1.65, h: 0.98, finish: "black", source: PICOW_STEP },
+      // AVAGO_QSM (the green LED): X 3.97..5.62, Y 45.83..46.56, so its centre is (4.8, 4.8) here.
+      { kind: "led", x: 4.8, y: 4.8, z: 1, size: 1.6, colour: "green", pin: "", source: PICOW_STEP },
+      // FCI_10103594-0001LF (micro-USB): X 6.51..14.49, Y 46.29..52.35, z -0.8..2.69 (its legs go through the board).
+      { kind: "box", x: -1.35, y: 6.51, z: 0.2, w: 6.06, d: 7.98, h: 3.49, socket: "single", finish: "metal", label: "micro-USB", source: PICOW_STEP },
+    ],
+    extraSources: [],
+  },
+
+  // ESP32-C3-DevKitM-1 (R176). Frame: the other ESP32 boards' (USB on the left edge): x = Y, y = 25.4 - X of Espressif's dimension DXF, whose board is X 0..25.4, Y 0..38.91 with the micro-USB socket on the Y = 0 edge and the module's antenna past the far one.
+  // Read 2026-11-22 from DIMENSION_ESP32-C3-DEVKITM-1_V1_20200915AA.dxf: its printed dimensions (38.91, 25.40, 22.86 between the header rows, 2.54 pitch), BOARD_OUTLINE, the header pads (X 1.27 and 24.13, Y 1.27..36.83) and the part outlines on 2DLINES_1 / PLACEMENT_OUTLINE_TOP, named by the drawing's own labels (U4, J2, SW1 "Boot", SW2 "RST", "RGB@IO8", U3).
+  // The drawing has no mounting holes and gives no height: the module's 2.4 mm is its datasheet's (13.2 x 16.6 x 2.4), every other height and the board's thickness are estimates. The pin headers are on the underside (PLACEMENT_OUTLINE_BOTTOM).
+  "esp32-c3-devkitm-1": {
+    // Over all: the 38.91 x 25.4 board, the socket's 0.65 mm past one end and the antenna's 5.35 mm past the other.
+    size: { w: 44.91, d: 25.4, h: 4.4, source: C3_DXF, estimate: true },
+    features: [
+      { kind: "pcb", x: 0, y: 0, w: 38.91, d: 25.4, t: 1.6, finish: "pcb-black", source: C3_DXF, estimate: true },
+      // U4 ESP32-C3-MINI-1: outline X 6.1..19.3 (13.2), Y 27.66..44.26 (16.6), with the drawing's line at Y 38.86 between the can (11.2 long) and the antenna end (5.4). 2.4 high (module datasheet).
+      { kind: "chip", x: 27.66, y: 6.1, z: 1.6, w: 11.2, d: 13.2, h: 2.4, package: "module", pins: 0, label: "ESP32-C3-MINI-1", source: C3_MINI1 },
+      // The module's antenna end, "MINI-ANT-TYPED" in the drawing: Y 38.86..44.26. Its board's thickness is the datasheet's 0.8.
+      { kind: "box", x: 38.86, y: 6.1, z: 1.6, w: 5.4, d: 13.2, h: 0.8, finish: "beige", source: C3_MINI1 },
+      // J2 micro-USB: outline X 8.95..16.45, Y -0.65..4.95. Height: no document (estimate).
+      { kind: "box", x: -0.65, y: 8.95, z: 1.6, w: 5.6, d: 7.5, h: 2.8, socket: "single", finish: "metal", label: "micro-USB", source: C3_DXF, estimate: true },
+      // SW1 "Boot": outline X 3.48..6.72, Y 1.07..5.28. Height: estimate.
+      { kind: "box", x: 1.07, y: 18.68, z: 1.6, w: 4.21, d: 3.24, h: 1.8, finish: "black", label: "Boot", source: C3_DXF, estimate: true },
+      // SW2 "RST": outline X 18.68..21.93, Y 1.07..5.28. Height: estimate.
+      { kind: "box", x: 1.07, y: 3.47, z: 1.6, w: 4.21, d: 3.25, h: 1.8, finish: "black", label: "RST", source: C3_DXF, estimate: true },
+      // U3 (the 3.3 V regulator): outline X 7.44..13.85, Y 17.15..23.85, its tab to X 16.19. Height: estimate.
+      { kind: "chip", x: 17.15, y: 11.55, z: 1.6, w: 6.7, d: 6.41, h: 1.7, package: "sot", pins: 4, source: C3_DXF, estimate: true },
+      // "RGB@IO8": the 3.5 mm square at X 17.68..21.18, Y 20.32..23.82, on GPIO8. An addressable LED: its data line is not a level, so no pin lights it here.
+      { kind: "led", x: 22.07, y: 5.97, z: 1.6, size: 3.5, colour: "rgb", pin: "", source: C3_DXF, estimate: true },
+      // J1 (X 1.27) and J3 (X 24.13): 15 pads each, Y 1.27..36.83, pointing down.
+      { kind: "header", x: 1.27, y: 24.13, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF },
+      { kind: "header", x: 1.27, y: 1.27, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF },
+    ],
+    extraSources: [],
   },
 
   // D-Robotics RDK X5. Frame: the DXF's and STEP's own (origin at the board's lower-left, x along the 85 mm side, USB-A stacks and Ethernet on the RIGHT edge, the 40-pin header on the top edge, USB-C/micro-USB on the bottom edge, HDMI and the audio jack on the LEFT edge). No bodyData.ts entry exists for this board.

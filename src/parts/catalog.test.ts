@@ -199,6 +199,10 @@ describe("part catalog", () => {
         "arduino-uno-r3",
         "esp32-devkitc",
         "raspberry-pi-5",
+        "arduino-mega-2560-r3",
+        "raspberry-pi-4",
+        "pi-pico-w",
+        "esp32-c3-devkitm-1",
         "tt-gear-motor",
         "sg90",
         "mg996r",
@@ -242,7 +246,10 @@ describe("part catalog", () => {
         "bus-servo-adapter",
         "pi-pico-2",
         "push-button-6mm",
+        "limit-switch",
         "ssd1306-oled-i2c",
+        "lcd-1602-i2c",
+        "max7219-matrix",
         "hc05-bluetooth",
         "nrf24l01",
         "relay-module-5v-1ch",
@@ -256,6 +263,13 @@ describe("part catalog", () => {
         "nema17-stepper",
         "esp32-s3-devkitc-1",
         "arduino-nano",
+        "mg90s",
+        "drv8825",
+        "ir-obstacle-ky032",
+        "photoresistor-ky018",
+        "soil-moisture-capacitive",
+        "battery-9v",
+        "lipo-3s",
       ].sort(),
     );
   });
@@ -2994,6 +3008,7 @@ describe("searchParts", () => {
   it('searchParts("servo") returns the hobby servos, the STS3215 and its adapter, and the PCA9685 servo driver', () => {
     expect(ids("servo")).toEqual([
       "bus-servo-adapter",
+      "mg90s",
       "mg996r",
       "pca9685",
       "sg90",
@@ -3060,6 +3075,162 @@ describe("pinned figures", () => {
 
   it("matches the reviewed values", () => {
     expect(collect()).toEqual({
+      "arduino-mega-2560-r3 [usb=false] 3v3.maxCurrentMa": "50",
+      "arduino-mega-2560-r3 [usb=false] 3v3.volts": "3.3",
+      "arduino-mega-2560-r3 [usb=false] 5v-x1.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=false] 5v-x1.maxCurrentMa": "140e",
+      "arduino-mega-2560-r3 [usb=false] 5v-x1.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=false] 5v-x1.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=false] 5v-x1.volts": "5",
+      "arduino-mega-2560-r3 [usb=false] 5v-x2.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=false] 5v-x2.maxCurrentMa": "140e",
+      "arduino-mega-2560-r3 [usb=false] 5v-x2.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=false] 5v-x2.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=false] 5v-x2.volts": "5",
+      "arduino-mega-2560-r3 [usb=false] 5v.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=false] 5v.maxCurrentMa": "140e",
+      "arduino-mega-2560-r3 [usb=false] 5v.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=false] 5v.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=false] 5v.volts": "5",
+      "arduino-mega-2560-r3 [usb=false] vin.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=false] vin.maxInVolts": "12",
+      "arduino-mega-2560-r3 [usb=false] vin.minInVolts": "7",
+      "arduino-mega-2560-r3 [usb=true] 3v3.maxCurrentMa": "50",
+      "arduino-mega-2560-r3 [usb=true] 3v3.volts": "3.3",
+      "arduino-mega-2560-r3 [usb=true] 5v-x1.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=true] 5v-x1.maxCurrentMa": "400e",
+      "arduino-mega-2560-r3 [usb=true] 5v-x1.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=true] 5v-x1.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=true] 5v-x1.volts": "5",
+      "arduino-mega-2560-r3 [usb=true] 5v-x2.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=true] 5v-x2.maxCurrentMa": "400e",
+      "arduino-mega-2560-r3 [usb=true] 5v-x2.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=true] 5v-x2.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=true] 5v-x2.volts": "5",
+      "arduino-mega-2560-r3 [usb=true] 5v.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=true] 5v.maxCurrentMa": "400e",
+      "arduino-mega-2560-r3 [usb=true] 5v.maxInVolts": "5.5",
+      "arduino-mega-2560-r3 [usb=true] 5v.minInVolts": "4.5",
+      "arduino-mega-2560-r3 [usb=true] 5v.volts": "5",
+      "arduino-mega-2560-r3 [usb=true] vin.drawMa": "50e",
+      "arduino-mega-2560-r3 [usb=true] vin.maxInVolts": "12",
+      "arduino-mega-2560-r3 [usb=true] vin.minInVolts": "7",
+      "arduino-mega-2560-r3 io.logic": "5",
+      "arduino-mega-2560-r3 io.maxCurrentMa": "20",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_1.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_1.maxCurrentMa": "60e",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_1.maxInVolts": "3.6",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_1.minInVolts": "3",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_1.volts": "3.3",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_2.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_2.maxCurrentMa": "60e",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_2.maxInVolts": "3.6",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_2.minInVolts": "3",
+      "esp32-c3-devkitm-1 [usb=false] 3v3_2.volts": "3.3",
+      "esp32-c3-devkitm-1 [usb=false] 5v_1.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_1.maxCurrentMa": "85e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_1.maxInVolts": "5.5e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_1.minInVolts": "3.7",
+      "esp32-c3-devkitm-1 [usb=false] 5v_1.volts": "5",
+      "esp32-c3-devkitm-1 [usb=false] 5v_2.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_2.maxCurrentMa": "85e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_2.maxInVolts": "5.5e",
+      "esp32-c3-devkitm-1 [usb=false] 5v_2.minInVolts": "3.7",
+      "esp32-c3-devkitm-1 [usb=false] 5v_2.volts": "5",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_1.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_1.maxCurrentMa": "50e",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_1.maxInVolts": "3.6",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_1.minInVolts": "3",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_1.volts": "3.3",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_2.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_2.maxCurrentMa": "50e",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_2.maxInVolts": "3.6",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_2.minInVolts": "3",
+      "esp32-c3-devkitm-1 [usb=true] 3v3_2.volts": "3.3",
+      "esp32-c3-devkitm-1 [usb=true] 5v_1.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_1.maxCurrentMa": "85e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_1.maxInVolts": "5.5e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_1.minInVolts": "3.7",
+      "esp32-c3-devkitm-1 [usb=true] 5v_1.volts": "5",
+      "esp32-c3-devkitm-1 [usb=true] 5v_2.drawMa": "365e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_2.maxCurrentMa": "85e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_2.maxInVolts": "5.5e",
+      "esp32-c3-devkitm-1 [usb=true] 5v_2.minInVolts": "3.7",
+      "esp32-c3-devkitm-1 [usb=true] 5v_2.volts": "5",
+      "esp32-c3-devkitm-1 io.logic": "3.3",
+      "esp32-c3-devkitm-1 io.maxCurrentMa": "20e",
+      "pi-pico-w [usb=false] pin36.maxCurrentMa": "300",
+      "pi-pico-w [usb=false] pin36.volts": "3.3",
+      "pi-pico-w [usb=false] pin39.drawMa": "100e",
+      "pi-pico-w [usb=false] pin39.maxCurrentMa": "30e",
+      "pi-pico-w [usb=false] pin39.maxInVolts": "5.5",
+      "pi-pico-w [usb=false] pin39.maxVolts": "5e",
+      "pi-pico-w [usb=false] pin39.minInVolts": "1.8",
+      "pi-pico-w [usb=false] pin39.volts": "4.7e",
+      "pi-pico-w [usb=false] pin40.drawMa": "100e",
+      "pi-pico-w [usb=false] pin40.maxCurrentMa": "70e",
+      "pi-pico-w [usb=false] pin40.maxInVolts": "5.5",
+      "pi-pico-w [usb=false] pin40.minInVolts": "4.5",
+      "pi-pico-w [usb=false] pin40.volts": "5",
+      "pi-pico-w [usb=true] pin36.maxCurrentMa": "300",
+      "pi-pico-w [usb=true] pin36.volts": "3.3",
+      "pi-pico-w [usb=true] pin39.drawMa": "100e",
+      "pi-pico-w [usb=true] pin39.maxCurrentMa": "30e",
+      "pi-pico-w [usb=true] pin39.maxInVolts": "5.5",
+      "pi-pico-w [usb=true] pin39.maxVolts": "5e",
+      "pi-pico-w [usb=true] pin39.minInVolts": "1.8",
+      "pi-pico-w [usb=true] pin39.volts": "4.7e",
+      "pi-pico-w [usb=true] pin40.drawMa": "100e",
+      "pi-pico-w [usb=true] pin40.maxCurrentMa": "70e",
+      "pi-pico-w [usb=true] pin40.maxInVolts": "5.5",
+      "pi-pico-w [usb=true] pin40.minInVolts": "4.5",
+      "pi-pico-w [usb=true] pin40.volts": "5",
+      "pi-pico-w io.logic": "3.3",
+      "pi-pico-w io.maxCurrentMa": "12",
+      "raspberry-pi-4 [usb=false] cam-3v3.maxCurrentMa": "250e",
+      "raspberry-pi-4 [usb=false] cam-3v3.volts": "3.3",
+      "raspberry-pi-4 [usb=false] pin1.maxCurrentMa": "50e",
+      "raspberry-pi-4 [usb=false] pin1.volts": "3.3",
+      "raspberry-pi-4 [usb=false] pin17.maxCurrentMa": "50e",
+      "raspberry-pi-4 [usb=false] pin17.volts": "3.3",
+      "raspberry-pi-4 [usb=false] pin2.drawMa": "1250e",
+      "raspberry-pi-4 [usb=false] pin2.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=false] pin2.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=false] pin2.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=false] pin2.volts": "5",
+      "raspberry-pi-4 [usb=false] pin4.drawMa": "1250e",
+      "raspberry-pi-4 [usb=false] pin4.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=false] pin4.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=false] pin4.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=false] pin4.volts": "5",
+      "raspberry-pi-4 [usb=false] usb-vbus.drawMa": "1250e",
+      "raspberry-pi-4 [usb=false] usb-vbus.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=false] usb-vbus.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=false] usb-vbus.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=false] usb-vbus.volts": "5",
+      "raspberry-pi-4 [usb=true] cam-3v3.maxCurrentMa": "250e",
+      "raspberry-pi-4 [usb=true] cam-3v3.volts": "3.3",
+      "raspberry-pi-4 [usb=true] pin1.maxCurrentMa": "50e",
+      "raspberry-pi-4 [usb=true] pin1.volts": "3.3",
+      "raspberry-pi-4 [usb=true] pin17.maxCurrentMa": "50e",
+      "raspberry-pi-4 [usb=true] pin17.volts": "3.3",
+      "raspberry-pi-4 [usb=true] pin2.drawMa": "1250e",
+      "raspberry-pi-4 [usb=true] pin2.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=true] pin2.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=true] pin2.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=true] pin2.volts": "5",
+      "raspberry-pi-4 [usb=true] pin4.drawMa": "1250e",
+      "raspberry-pi-4 [usb=true] pin4.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=true] pin4.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=true] pin4.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=true] pin4.volts": "5",
+      "raspberry-pi-4 [usb=true] usb-vbus.drawMa": "1250e",
+      "raspberry-pi-4 [usb=true] usb-vbus.maxCurrentMa": "550e",
+      "raspberry-pi-4 [usb=true] usb-vbus.maxInVolts": "5.25e",
+      "raspberry-pi-4 [usb=true] usb-vbus.minInVolts": "4.75e",
+      "raspberry-pi-4 [usb=true] usb-vbus.volts": "5",
+      "raspberry-pi-4 io.logic": "3.3",
+      "raspberry-pi-4 io.maxCurrentMa": "16",
       "arduino-uno-r3 io.maxCurrentMa": "20",
       "arduino-uno-r3 io.logic": "5",
       "arduino-uno-r3 [usb=true] 3v3.volts": "3.3",
@@ -3878,11 +4049,38 @@ describe("pinned figures", () => {
       "relay-module-5v-1ch [] vcc.drawMa": "90e",
       "relay-module-5v-1ch [] vcc.maxInVolts": "5.5e",
       "relay-module-5v-1ch [] vcc.minInVolts": "4.5e",
+      "lcd-1602-i2c [] vcc.drawMa": "164e",
+      "lcd-1602-i2c [] vcc.maxInVolts": "5.5e",
+      "lcd-1602-i2c [] vcc.minInVolts": "4.5e",
+      "max7219-matrix [] vcc.drawMa": "330",
+      "max7219-matrix [] vcc.maxInVolts": "5.5",
+      "max7219-matrix [] vcc.minInVolts": "4",
       "ssd1306-oled-i2c [] scl.logic": "3.3",
       "ssd1306-oled-i2c [] sda.logic": "3.3",
       "ssd1306-oled-i2c [] vcc.drawMa": "20e",
       "ssd1306-oled-i2c [] vcc.maxInVolts": "5.5e",
       "ssd1306-oled-i2c [] vcc.minInVolts": "3.3",
+      "battery-9v [capacityMah=450] plus.maxCurrentMa": "50e",
+      "battery-9v [capacityMah=450] plus.volts": "9",
+      "drv8825 [] vmot.drawMa": "8",
+      "drv8825 [] vmot.maxInVolts": "45",
+      "drv8825 [] vmot.minInVolts": "8.2",
+      "ir-obstacle-ky032 [] vcc.drawMa": "20e",
+      "ir-obstacle-ky032 [] vcc.maxInVolts": "5",
+      "ir-obstacle-ky032 [] vcc.minInVolts": "3.3",
+      "lipo-3s [capacityMah=1000] plus.maxCurrentMa": "5000e",
+      "lipo-3s [capacityMah=1000] plus.maxVolts": "12.6",
+      "lipo-3s [capacityMah=1000] plus.volts": "11.1",
+      "mg90s [] vplus.drawMa": "700e",
+      "mg90s [] vplus.maxInVolts": "6",
+      "mg90s [] vplus.minInVolts": "4.8",
+      "photoresistor-ky018 [] vcc.drawMa": "0.5e",
+      "photoresistor-ky018 [] vcc.maxInVolts": "5",
+      "photoresistor-ky018 [] vcc.minInVolts": "3.3",
+      "soil-moisture-capacitive [] aout.logic": "3",
+      "soil-moisture-capacitive [] vcc.drawMa": "5",
+      "soil-moisture-capacitive [] vcc.maxInVolts": "5.5",
+      "soil-moisture-capacitive [] vcc.minInVolts": "3.3",
     });
   });
 
@@ -4468,6 +4666,10 @@ describe("power budget data", () => {
 // Boards and RDK accessories: every ¥ figure is a USD x USD_TO_CNY estimate and
 // every Buy link is a JD search (rulings R62, R63); no official listing was opened.
 const STORE_DONE_BOARDS_RDK = [
+  "arduino-mega-2560-r3",
+  "esp32-c3-devkitm-1",
+  "pi-pico-w",
+  "raspberry-pi-4",
   "arduino-nano",
   "arduino-uno-r3",
   "esp32-devkitc",
@@ -4664,6 +4866,21 @@ describe("switch, pull and logic-high data", () => {
     ]);
   });
 
+  it("the limit switch joins COM to NO when pressed and to NC when released", () => {
+    const part = getPart("limit-switch")!;
+    expect(part.switches).toEqual([
+      { a: "com", b: "no", when: "pressed" },
+      { a: "com", b: "nc", when: "released" },
+    ]);
+    expect(part.category).toBe("Helpers");
+    expect(resolvePins(part, {}).map((p) => [p.label, p.kind])).toEqual([
+      ["COM", "contact"],
+      ["NO", "contact"],
+      ["NC", "contact"],
+    ]);
+    expect(part.ties).toBeUndefined();
+  });
+
   it("the relay joins COM to NO when on and to NC when off", () => {
     expect(getPart("relay-module-5v-1ch")!.switches).toEqual([
       { a: "com", b: "no", when: "on" },
@@ -4691,7 +4908,7 @@ describe("switch, pull and logic-high data", () => {
       expect(pinOf("esp32-devkitc", id).kind, id).toBe("io");
   });
 
-  it("only the Uno's and Nano's digital pins and A0–A5, and the Pico 2's GP pins, have no internal pull-down", () => {
+  it("only the Uno's and Nano's digital pins and A0–A5, the Mega's D0–D53 and A0–A15, and the Pico 2's GP pins, have no internal pull-down", () => {
     const flagged = new Set<string>();
     eachResolved((part, pins) => {
       for (const pin of pins)
@@ -4708,6 +4925,10 @@ describe("switch, pull and logic-high data", () => {
       ...Array.from({ length: 14 }, (_, n) => `d${n}`),
       ...Array.from({ length: 6 }, (_, n) => `a${n}`),
     ];
+    const mega = [
+      ...Array.from({ length: 54 }, (_, n) => `d${n}`),
+      ...Array.from({ length: 16 }, (_, n) => `a${n}`),
+    ];
     const pico = pinsOf("pi-pico-2").filter((p) => p.kind === "io");
     // GP0–GP22 and GP26–GP28.
     expect(pico).toHaveLength(26);
@@ -4715,20 +4936,26 @@ describe("switch, pull and logic-high data", () => {
       [
         ...arduino.map((id) => `arduino-uno-r3 ${id}`),
         ...arduino.map((id) => `arduino-nano ${id}`),
+        ...mega.map((id) => `arduino-mega-2560-r3 ${id}`),
         ...pico.map((p) => `pi-pico-2 ${p.id}`),
       ].sort(),
     );
     for (const id of ["a6", "a7"])
       expect(pinOf("arduino-nano", id).noInternalPullDown, id).toBeUndefined();
+    // The Pico W's RP2040 has a working pull-down on every pad (its datasheet's Table 646), unlike the Pico 2's RP2350.
+    for (const p of pinsOf("pi-pico-w")) expect(p.noInternalPullDown, p.id).toBeUndefined();
   });
 
   it("every part with no internal pull-down lists the datasheet that says so", () => {
     const ATMEGA328P =
       "https://ww1.microchip.com/downloads/aemDocuments/documents/MCU08/ProductDocuments/DataSheets/ATmega48A-PA-88A-PA-168A-PA-328-P-DS-DS40002061B.pdf";
     const RP2350 = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf";
+    const ATMEGA2560 =
+      "https://ww1.microchip.com/downloads/aemDocuments/documents/OTH/ProductDocuments/DataSheets/ATmega640-1280-1281-2560-2561-Datasheet-DS40002211A.pdf";
     const source: Record<string, string> = {
       "arduino-uno-r3": ATMEGA328P,
       "arduino-nano": ATMEGA328P,
+      "arduino-mega-2560-r3": ATMEGA2560,
       "pi-pico-2": RP2350,
     };
     const parts = new Set<string>();
@@ -4773,7 +5000,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "l298n", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "drv8825", "l298n", "lcd-1602-i2c", "max7219-matrix", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 
@@ -4791,12 +5018,12 @@ describe("switch, pull and logic-high data", () => {
 });
 
 describe("signal-pin maximum and VSYS top", () => {
-  it("every Uno and Nano io pin has maxSignalVolts 5.5 with a source; A6/A7 and other parts' pins have none", () => {
+  it("every Uno, Nano and Mega io pin has maxSignalVolts 5.5 with a source; A6/A7 and other parts' pins have none", () => {
     for (const part of CATALOG) {
       for (const s of settingsCombos(part)) {
         for (const pin of resolvePins(part, s)) {
           const board =
-            part.id === "arduino-uno-r3" || part.id === "arduino-nano";
+            part.id === "arduino-uno-r3" || part.id === "arduino-nano" || part.id === "arduino-mega-2560-r3";
           const wants = board && pin.kind === "io" && !pin.analogOnly;
           const at = `${part.id} ${pin.id}`;
           if (wants) {
@@ -4852,6 +5079,18 @@ describe("SPI pins", () => {
       "pin23 GPIO11 (pin 23)": "spi-sck",
     },
     "pi-pico-2": { "pin25 GP19 (pin 25)": "spi-mosi", "pin21 GP16 (pin 21)": "spi-miso", "pin24 GP18 (pin 24)": "spi-sck" },
+    // The Mega's store page: "SPI: 50 (MISO), 51 (MOSI), 52 (SCK), 53 (SS)".
+    "arduino-mega-2560-r3": { "d51 D51": "spi-mosi", "d50 D50": "spi-miso", "d52 D52": "spi-sck" },
+    // The Pi 4's datasheet, Table 5: ALT0 "SPI0 MOSI" GPIO10, "SPI0 MISO" GPIO9, "SPI0 SCLK" GPIO11.
+    "raspberry-pi-4": {
+      "pin19 GPIO10 (pin 19)": "spi-mosi",
+      "pin21 GPIO9 (pin 21)": "spi-miso",
+      "pin23 GPIO11 (pin 23)": "spi-sck",
+    },
+    // The Pico W's pinout: the same default set as the Pico 2's.
+    "pi-pico-w": { "pin25 GP19 (pin 25)": "spi-mosi", "pin21 GP16 (pin 21)": "spi-miso", "pin24 GP18 (pin 24)": "spi-sck" },
+    // The Arduino core's esp32c3 variant: "MOSI = 6; MISO = 5; SCK = 4".
+    "esp32-c3-devkitm-1": { "gpio6 GPIO6": "spi-mosi", "gpio5 GPIO5": "spi-miso", "gpio4 GPIO4": "spi-sck" },
     "rdk-x5": {
       "pin19 SPI1_MOSI (pin 19)": "spi-mosi",
       "pin21 SPI1_MISO (pin 21)": "spi-miso",
@@ -4992,5 +5231,189 @@ describe("NRF24L01 radio module", () => {
       "gnd", "vcc", "ce", "csn", "sck", "mosi", "miso",
     ]);
     expect(part.sources).toHaveLength(2);
+  });
+});
+
+// Rulings R175: seven more parts.
+describe("MG90S, DRV8825, the 3S LiPo, the 9 V battery and three sensors", () => {
+  const labels = (id: string) => pinsOf(id).map((p) => p.label);
+
+  it("the MG90S is wired like the SG90, with its own figures", () => {
+    const part = getPart("mg90s")!;
+    expect(part.category).toBe("Motors");
+    expect(pinsOf("mg90s").map((p) => [p.id, p.kind, p.required])).toEqual([
+      ["gnd", "ground", true],
+      ["vplus", "power-in", true],
+      ["signal", "input", true],
+    ]);
+    const signal = pinOf("mg90s", "signal");
+    expect(signal.needs).toEqual(["pwm"]);
+    expect(signal.tolerant5V).toBe(true);
+    const v = pinOf("mg90s", "vplus");
+    expect([fig(v.minInVolts), fig(v.maxInVolts)]).toEqual([
+      { value: 4.8, estimate: false },
+      { value: 6, estimate: false },
+    ]);
+    // No maker prints a stall or a moving current: both are a distributor's measurements.
+    expect(fig(v.drawMa)).toEqual({ value: 700, estimate: true });
+    expect(fig(v.typicalMa)).toEqual({ value: 185, estimate: true });
+    expect(v.drawMa!.value).toBeGreaterThan(v.typicalMa!.value);
+  });
+
+  it("the DRV8825's header, in Pololu's order", () => {
+    const part = getPart("drv8825")!;
+    expect(part.category).toBe("Drivers");
+    expect(part.ties).toEqual([["gnd1", "gnd2"]]);
+    expect(labels("drv8825")).toEqual([
+      "EN", "M0", "M1", "M2", "RST", "SLP", "STEP", "DIR",
+      "VMOT", "GND", "B2", "B1", "A1", "A2", "FLT", "GND",
+    ]);
+    const get = (id: string) => pinOf("drv8825", id);
+    // It has no logic supply: every input reads 2.2 V as high, takes 5 V, and follows no pin.
+    for (const id of ["en", "m0", "m1", "m2", "rst", "slp", "step", "dir"]) {
+      expect([get(id).kind, get(id).tolerant5V, get(id).minHigh, get(id).logic], id).toEqual([
+        "input", true, { value: 2.2, source: "https://www.ti.com/lit/ds/symlink/drv8825.pdf" }, undefined,
+      ]);
+      expect(get(id).needs, id).toBeUndefined();
+    }
+    for (const id of ["step", "rst", "slp"]) expect(get(id).required, id).toBe(true);
+    for (const id of ["en", "m0", "m1", "m2", "dir"]) expect(get(id).required, id).toBeUndefined();
+    // Both are pulled low on the board, so the fix is a high level, not a jumper between them.
+    expect(get("rst").todoFix).toBe(get("slp").todoFix);
+    // Joined to each other they are still low (rule 7 reads `heldLow`), and no other catalog pin claims it.
+    expect([get("rst").heldLow, get("slp").heldLow, get("step").heldLow]).toEqual([true, true, undefined]);
+    const held: string[] = [];
+    eachResolved((part, pins) => {
+      for (const pin of pins) if (pin.heldLow && !held.includes(`${part.id}/${pin.id}`)) held.push(`${part.id}/${pin.id}`);
+    });
+    expect(held).toEqual(["drv8825/rst", "drv8825/slp"]);
+    expect(get("rst").todoFix).toBe("Wire RST and SLP to a 3.3 V or 5 V pin, or to a board pin you set HIGH in code; one pin can hold both.");
+    // Pololu: "a logic "high" voltage between 2.2 and 5.25 V". Only these two pins may sit on a supply (R176).
+    const tied: string[] = [];
+    eachResolved((part, pins) => {
+      for (const pin of pins) if (pin.tieHigh && !tied.includes(`${part.id}/${pin.id}`)) tied.push(`${part.id}/${pin.id}`);
+    });
+    expect(tied).toEqual(["drv8825/rst", "drv8825/slp"]);
+    expect(get("rst").tieHigh).toEqual({ maxVolts: { value: 5.25, source: "https://www.pololu.com/product/2133" } });
+    for (const id of ["outa1", "outa2", "outb1", "outb2"]) {
+      expect(get(id).kind, id).toBe("motor-out");
+      expect(get(id).drawsFrom, id).toEqual({ pins: ["vmot"], converter: "linear" });
+    }
+    // FAULT is open drain: an output with no level of its own, never required.
+    expect([get("flt").kind, get("flt").logic, get("flt").required]).toEqual(["output", undefined, undefined]);
+    expect(fig(get("vmot").typicalMa)).toEqual({ value: 5, estimate: false });
+  });
+
+  it("the 3S LiPo is the 2S pack with one more cell", () => {
+    const part = getPart("lipo-3s")!;
+    expect(part.category).toBe("Power");
+    expect(part.alwaysPowered).toBe(true);
+    const plus = pinOf("lipo-3s", "plus");
+    expect(plus.kind).toBe("power-out");
+    expect([plus.volts?.value, plus.maxVolts?.value]).toEqual([11.1, 12.6]);
+    const two = pinOf("lipo-2s", "plus");
+    expect(plus.volts!.value / 3).toBeCloseTo(two.volts!.value / 2, 6);
+    expect(plus.maxVolts!.value / 3).toBeCloseTo(two.maxVolts!.value / 2, 6);
+    // The current a pack gives is not on any page that could be read: an estimate.
+    expect(fig(plus.maxCurrentMa)).toEqual({ value: 5000, estimate: true });
+    expect(pinOf("lipo-3s", "minus").kind).toBe("ground");
+    expect(part.settings?.map((s) => s.id)).toEqual(["capacityMah"]);
+  });
+
+  it("the 9 V battery gives 9 V and little current", () => {
+    const part = getPart("battery-9v")!;
+    expect(part.category).toBe("Power");
+    expect(part.alwaysPowered).toBe(true);
+    expect(labels("battery-9v")).toEqual(["+", "−"]);
+    const plus = pinOf("battery-9v", "plus");
+    expect(fig(plus.volts)).toEqual({ value: 9, estimate: false });
+    expect(plus.volts!.source).toBe("https://data.energizer.com/pdfs/522.pdf");
+    expect(plus.maxVolts).toBeUndefined();
+    // The sheet prints no maximum current: the budget is the highest drain its capacity chart covers.
+    expect(fig(plus.maxCurrentMa)).toEqual({ value: 50, estimate: true });
+    const capacity = part.settings!.find((s) => s.id === "capacityMah")!;
+    expect(capacity.type === "number" && capacity.default).toBe(450);
+  });
+
+  it("the photoresistor module has one analog output that follows its supply", () => {
+    expect(getPart("photoresistor-ky018")!.category).toBe("Sensors");
+    expect(labels("photoresistor-ky018")).toEqual(["S", "+", "−"]);
+    const s = pinOf("photoresistor-ky018", "s");
+    expect([s.kind, s.analogOut, s.required, follows(s)]).toEqual(["output", true, true, "vcc"]);
+    expect(pinOf("photoresistor-ky018", "vcc").drawMa?.estimate).toBe(true);
+    expect(pinOf("photoresistor-ky018", "gnd").kind).toBe("ground");
+  });
+
+  it("the IR obstacle sensor's EN is optional and wants an output", () => {
+    expect(getPart("ir-obstacle-ky032")!.category).toBe("Sensors");
+    expect(labels("ir-obstacle-ky032")).toEqual(["GND", "+", "S", "EN"]);
+    const s = pinOf("ir-obstacle-ky032", "s");
+    expect([s.kind, s.required, follows(s), s.analogOut]).toEqual(["output", true, "vcc", undefined]);
+    const en = pinOf("ir-obstacle-ky032", "en");
+    expect([en.kind, en.required, en.needs, follows(en), en.tolerant5V]).toEqual(["input", undefined, ["out"], "vcc", undefined]);
+  });
+
+  it("the soil moisture sensor's output stays at 3.0 V or under, whatever the supply", () => {
+    const part = getPart("soil-moisture-capacitive")!;
+    expect(part.category).toBe("Sensors");
+    expect(labels("soil-moisture-capacitive")).toEqual(["GND", "VCC", "AOUT"]);
+    const out = pinOf("soil-moisture-capacitive", "aout");
+    expect([out.kind, out.analogOut, out.required, logicVolts(out), follows(out)]).toEqual(["output", true, true, 3, undefined]);
+    const vcc = pinOf("soil-moisture-capacitive", "vcc");
+    expect([fig(vcc.minInVolts), fig(vcc.maxInVolts), fig(vcc.drawMa)]).toEqual([
+      { value: 3.3, estimate: false },
+      { value: 5.5, estimate: false },
+      { value: 5, estimate: false },
+    ]);
+    expect(part.sources).toContain("https://wiki.dfrobot.com/sen0193/docs/18037");
+  });
+});
+
+describe("the LCD 1602 (I²C) and the MAX7219 matrix (R176)", () => {
+  it("the LCD has the backpack's four pins in its header's order, I²C inputs that follow VCC and need 0.7 of it", () => {
+    const part = getPart("lcd-1602-i2c")!;
+    const pins = resolvePins(part, defaultSettings(part));
+    expect(pins.map((p) => [p.id, p.label, p.kind])).toEqual([
+      ["gnd", "GND", "ground"],
+      ["vcc", "VCC", "power-in"],
+      ["sda", "SDA", "input"],
+      ["scl", "SCL", "input"],
+    ]);
+    for (const id of ["sda", "scl"]) {
+      const pin = pins.find((p) => p.id === id)!;
+      expect(pin.logic).toEqual({ followsPin: "vcc" });
+      expect(pin.minHigh).toEqual({ ofLevel: { value: 0.7, source: "https://www.ti.com/lit/ds/symlink/pcf8574.pdf" } });
+      expect(pin.required).toBe(true);
+    }
+    expect(pins.find((p) => p.id === "sda")!.needs).toEqual(["i2c-sda"]);
+    expect(pins.find((p) => p.id === "scl")!.needs).toEqual(["i2c-scl"]);
+    // No maker prints the module's current: both figures are another display's, marked estimates.
+    const vcc = pins.find((p) => p.id === "vcc")!;
+    expect(vcc.drawMa?.estimate).toBe(true);
+    expect(vcc.typicalMa).toEqual({ value: 121.5, source: "https://www.sparkfun.com/datasheets/LCD/GDM1602K.pdf", estimate: true });
+  });
+
+  it("the matrix has the module's five pins, the datasheet's 4.0–5.5 V and 330 mA, and inputs that need 3.5 V on any pin", () => {
+    const part = getPart("max7219-matrix")!;
+    const pins = resolvePins(part, defaultSettings(part));
+    const sheet = "https://cdn.sparkfun.com/assets/0/1/7/c/a/MAX7219.pdf";
+    expect(pins.map((p) => [p.id, p.label, p.kind])).toEqual([
+      ["vcc", "VCC", "power-in"],
+      ["gnd", "GND", "ground"],
+      ["din", "DIN", "input"],
+      ["cs", "CS", "input"],
+      ["clk", "CLK", "input"],
+    ]);
+    const vcc = pins.find((p) => p.id === "vcc")!;
+    expect(vcc.minInVolts).toEqual({ value: 4, source: sheet });
+    expect(vcc.maxInVolts).toEqual({ value: 5.5, source: sheet });
+    expect(vcc.drawMa).toEqual({ value: 330, source: sheet });
+    expect(vcc.typicalMa?.estimate).toBe(true);
+    for (const id of ["din", "cs", "clk"]) {
+      const pin = pins.find((p) => p.id === id)!;
+      expect(pin.minHigh).toEqual({ value: 3.5, source: sheet });
+      // The usual libraries shift the bits out in code: no SPI pin is asked for.
+      expect(pin.needs).toBeUndefined();
+    }
   });
 });

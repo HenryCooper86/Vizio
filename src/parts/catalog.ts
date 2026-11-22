@@ -1,4 +1,11 @@
 import { a4988 } from "./defs/a4988";
+import { battery9v } from "./defs/battery-9v";
+import { drv8825 } from "./defs/drv8825";
+import { irObstacleKy032 } from "./defs/ir-obstacle-ky032";
+import { lipo3s } from "./defs/lipo-3s";
+import { mg90s } from "./defs/mg90s";
+import { photoresistorKy018 } from "./defs/photoresistor-ky018";
+import { soilMoistureCapacitive } from "./defs/soil-moisture-capacitive";
 import { pca9685 } from "./defs/pca9685";
 import { drv8833 } from "./defs/drv8833";
 import { n20EncoderMotor } from "./defs/n20-encoder-motor";
@@ -32,6 +39,9 @@ import { rotaryEncoderKy040 } from "./defs/rotary-encoder-ky040";
 import { nema17Stepper } from "./defs/nema17-stepper";
 import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
+import { lcd1602I2c } from "./defs/lcd-1602-i2c";
+import { limitSwitch } from "./defs/limit-switch";
+import { max7219Matrix } from "./defs/max7219-matrix";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -58,6 +68,10 @@ import { tb6612fng } from "./defs/tb6612fng";
 import { tcrt5000 } from "./defs/tcrt5000";
 import { ttGearMotor } from "./defs/tt-gear-motor";
 import { yahboomImx219Camera } from "./defs/yahboom-imx219-camera";
+import { arduinoMega2560 } from "./defs/arduino-mega-2560";
+import { raspberryPi4 } from "./defs/raspberry-pi-4";
+import { piPicoW } from "./defs/pi-pico-w";
+import { esp32C3DevkitM1 } from "./defs/esp32-c3-devkitm-1";
 import type { Lang } from "../i18n/lang";
 import { categoryLabel, partText } from "../i18n/partText";
 import { customPart, registeredCustomParts } from "./customRegistry";
@@ -75,8 +89,13 @@ export const CATALOG: PartDef[] = [
   piPico2,
   esp32S3DevkitC1,
   arduinoNano,
+  arduinoMega2560,
+  raspberryPi4,
+  piPicoW,
+  esp32C3DevkitM1,
   ttGearMotor,
   sg90,
+  mg90s,
   mg996r,
   sts3215,
   nema17Stepper,
@@ -85,6 +104,7 @@ export const CATALOG: PartDef[] = [
   tb6612fng,
   drv8833,
   a4988,
+  drv8825,
   pca9685,
   busServoAdapter,
   hcSr04,
@@ -95,6 +115,9 @@ export const CATALOG: PartDef[] = [
   pirHcSr501,
   dht22,
   gpsNeo6m,
+  irObstacleKy032,
+  photoresistorKy018,
+  soilMoistureCapacitive,
   piCameraModule3,
   rdkX5CameraRs800w,
   rdkX3CameraRs400w,
@@ -105,7 +128,9 @@ export const CATALOG: PartDef[] = [
   ld19Lidar,
   aaPack4,
   aaPack6,
+  battery9v,
   lipo2s,
+  lipo3s,
   lm2596,
   rdkX5PowerAdapter,
   rdkX5PoeModule,
@@ -115,7 +140,10 @@ export const CATALOG: PartDef[] = [
   rdkX3CameraAdapter,
   rdkS100CameraBoard,
   pushButton6mm,
+  limitSwitch,
   ssd1306OledI2c,
+  lcd1602I2c,
+  max7219Matrix,
   hc05Bluetooth,
   nrf24l01,
   relayModule5v1ch,

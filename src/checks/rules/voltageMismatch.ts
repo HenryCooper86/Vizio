@@ -18,7 +18,7 @@ import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Figure, PinDef } from "../../parts/types";
 import type { Net, NetPin } from "../nets";
 import { pinKey } from "../nets";
-import { resolveMinHigh, switchPairs } from "../switches";
+import { handSwitch, resolveMinHigh, switchPairs } from "../switches";
 import { pullAdvice } from "../pullPhrase";
 import type { Rule, RuleContext, Warning } from "../types";
 import {
@@ -791,6 +791,7 @@ function switchOver(ctx: RuleContext, net: Net): Warning[] {
         ioLabel,
         pullAdvice(ctx, io),
         far.buttons,
+        def !== undefined && handSwitch(def),
       ),
       parts: partsOf([io, far.contact, supply]),
       wires: [...new Set([...net.wireIds, ...far.net.wireIds])],

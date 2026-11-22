@@ -9,6 +9,14 @@ export function switchPairs(def: PartDef): SwitchPair[] {
   return def.switches ?? [];
 }
 
+/**
+ * A change-over switch worked by hand (a limit switch): it has a pair joined
+ * while released. A plain button has only pressed pairs, a relay on and off.
+ */
+export function handSwitch(def: PartDef): boolean {
+  return switchPairs(def).some((p) => p.when === "released");
+}
+
 /** The pin and every pin tied to it inside the part. */
 function tieGroup(def: PartDef, pinId: string): string[] {
   return (def.ties ?? []).find((g) => g.includes(pinId)) ?? [pinId];

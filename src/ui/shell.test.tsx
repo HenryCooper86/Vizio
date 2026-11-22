@@ -51,8 +51,8 @@ describe("library", () => {
     await userEvent.type(within(lib).getByRole("searchbox", { name: "Search parts" }), "servo");
     // "Make your own part" stays at the end, whatever the search finds.
     const names = within(lib).getAllByRole("button").filter((b) => b.hasAttribute("data-part-type")).map((b) => b.textContent ?? "");
-    expect(names).toHaveLength(5);
-    for (const name of ["SG90", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
+    expect(names).toHaveLength(6);
+    for (const name of ["SG90", "MG90S", "MG996R", "STS3215 bus servo", "Bus Servo Adapter (A)", "PCA9685 16-channel servo driver"])
       expect(names.some((n) => n.includes(name)), name).toBe(true);
   });
 
