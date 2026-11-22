@@ -117,7 +117,9 @@ void *pollLoop(void *arg) {
 HardwareSerial Serial(0);
 HardwareSerial &Serial0 = Serial;
 HardwareSerial Serial1(1);
+#if VIZIO_UART_COUNT > 2
 HardwareSerial Serial2(2);
+#endif
 
 HardwareSerial::HardwareSerial(uint8_t uart_nr) : _uart_nr(uart_nr), _u(new VizioUart()) {
   if (uart_nr == 0) stdinTarget = _u;
@@ -145,6 +147,12 @@ void HardwareSerial::begin(unsigned long baud, uint32_t config, int8_t rxPin, in
       pthread_create(&t, &a, stdinLoop, nullptr);
       pthread_attr_destroy(&a);
     }
+    return;
+  }
+  if (_uart_nr >= VIZIO_UART_COUNT) {
+    // A HardwareSerial(n) for a UART the chip doesn't have compiles on a real board too, and begin() refuses it.
+    vizio_log('E', "uart", "UART%u doesn't exist on the %s: it has UART0 to UART%d", (unsigned)_uart_nr, VIZIO_CHIP_MODEL,
+              VIZIO_UART_COUNT - 1);
     return;
   }
   if (_u->begun) end();
@@ -364,7 +372,9 @@ static bool hasData(VizioUart *u) {
 void serialEventRun(void) {
   if (hasData(Serial._u)) serialEvent();
   if (hasData(Serial1._u)) serialEvent1();
+#if VIZIO_UART_COUNT > 2
   if (hasData(Serial2._u)) serialEvent2();
+#endif
 }
 
 namespace vizio {

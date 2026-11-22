@@ -291,6 +291,21 @@ function impliedArt(shape: PartShape, pcb: Pcb): Pick<PcbArt, "traces" | "pads" 
   return { traces: [], pads, rings, silk, texts: shape.legends?.texts ?? [] };
 }
 
+/** An 8x8 LED matrix's face on a canvas: `dots` top row first, left to right; a lit LED red, a dark one a faint dot. */
+export function drawMatrixFace(canvas: HTMLCanvasElement, dots: boolean[]) {
+  const g = canvas.getContext("2d");
+  if (!g) return;
+  const { width: W, height: H } = canvas;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 64; i++) {
+    g.fillStyle = dots[i] ? "#ff3b30" : "#262b35";
+    g.beginPath();
+    g.ellipse(((i & 7) + 0.5) * (W / 8), ((i >> 3) + 0.5) * (H / 8), (W / 8) * 0.36, (H / 8) * 0.36, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
 /** The board's top as a picture: solder mask, traces under it, tinned pads, drilled holes, white silkscreen; or, in the CAD look, a drafting of the same. */
 function pcbTexture(pcb: Pcb, art: Pick<PcbArt, "traces" | "pads" | "rings" | "silk" | "texts">, mats: ShapeMaterials): CanvasTexture {
   const s = Math.max(6, Math.min(28, 2048 / Math.max(pcb.w, pcb.d)));
@@ -676,7 +691,16 @@ function feature(f: Feature, c: Ctx): Object3D | null {
     case "screen": {
       const mat = real ? new MeshStandardMaterial({ color: "#05070c", roughness: 0.15, emissive: new Color("#000000") }) : mats.finish("black");
       const mesh = place(new Mesh(new PlaneGeometry(f.w, f.d), mat), f.x + f.w / 2, f.y + f.d / 2, f.z + 0.02);
-      mesh.userData.screen = true;
+      // A square face is an LED matrix's: its 64 LEDs show dark until the bench lights them (R177).
+      const square = Math.abs(f.w - f.d) < 0.01;
+      if (real && square && typeof document !== "undefined") {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 256;
+        drawMatrixFace(canvas, []);
+        mat.color.set("#ffffff");
+        mat.map = new CanvasTexture(canvas);
+      }
+      mesh.userData.screen = { square };
       return mesh;
     }
     case "led": {

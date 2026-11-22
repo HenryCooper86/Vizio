@@ -18,6 +18,7 @@
 import { mkdirSync, chmodSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
+import { onboardPin } from "../../src/sim/py/common";
 import type { Device, Drive, Level, SimBoard, SimDevice } from "../../src/sim/types";
 import type { HeaderPin, LabBoard, LabI2c } from "./boards";
 import { cameraModel } from "./cameras";
@@ -89,8 +90,9 @@ export function createBridge(board: SimBoard, lab: LabBoard, extra: Record<strin
   const pinOf = (req: BridgeRequest): HeaderPin => headerPin(l, req.pin, req.numbering);
   const wired = (h: HeaderPin) => setupPinFor(b.setup.pins, h)?.boardPin ?? null;
   const drive = (h: HeaderPin, d: Drive) => {
-    const bp = wired(h);
-    // An unwired pin writes nothing, as the scripted shells do.
+    // An unwired pin writes nothing, as the scripted shells do; a Pico's on-board LED is kept by the
+    // board under its own name (`onboardPin`), so the pin readout and the bench show it (R177).
+    const bp = wired(h) ?? (h.gp !== undefined ? onboardPin(l.type, h.gp) : null);
     if (bp) b.write(bp, d);
   };
 

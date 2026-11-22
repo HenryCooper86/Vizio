@@ -6,7 +6,7 @@
 // Plain TypeScript over a `SimBoard`: no DOM, so it runs in the worker and
 // in node tests.
 
-import { onboardPin } from "../py/common";
+import { PICO_LED_GP, ledPinNumber, onboardPin } from "../py/common";
 import { dhtDecode } from "../devices/dht22Math";
 import { objectRadius } from "../scene";
 import type { SimBoard } from "../types";
@@ -58,6 +58,10 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
   };
 
   return {
+    /** The pin number `Pin("LED")` stands for on this board (GP25 on a Pico 2; the Pico W's own key for its wireless chip's LED pin). */
+    led_pin(): number {
+      return ledPinNumber(board.board.type) ?? PICO_LED_GP;
+    },
     /** The level a GP reads as an input with this pull ("up", "down" or null). */
     read(gp: number, pull: string | null): 0 | 1 {
       const p = pull === "up" || pull === "down" ? pull : null;

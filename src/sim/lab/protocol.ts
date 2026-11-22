@@ -11,8 +11,9 @@ import type { Lang } from "../../i18n/lang";
 import type { SceneKnob, SceneValue, SimVisual } from "../types";
 
 /**
- * A board family is one lab image: the Linux boards share a Debian container; the Uno and Nano
- * run on avr8js; the ESP32 boards on the native core; the Pico 2 on MicroPython's unix port.
+ * A board family is one lab image: the Linux boards share a Debian container; the Uno, Nano and
+ * Mega 2560 run on avr8js; the ESP32 boards on the native core; the Pico 2 and Pico W on
+ * MicroPython's unix port (R177 brought the Mega, the Pi 4, the Pico W and the ESP32-C3 in).
  */
 export type LabFamily = "linux" | "avr" | "esp32" | "pico";
 /** Each family's companion listens on its own port, 127.0.0.1 only, so two labs can run at once. */
@@ -32,7 +33,7 @@ export const LAB_IMAGE_BY_FAMILY: Readonly<Record<LabFamily, string>> = Object.f
  * names this tag, so a maker who copies it gets these images and never a
  * stale `latest` from Docker's cache; bump it with any change under `lab/`.
  */
-export const LAB_VERSION = "1.0.4";
+export const LAB_VERSION = "1.0.5";
 /** A family's image at this site's version. */
 export const labImage = (family: LabFamily): string => `${LAB_IMAGE_BY_FAMILY[family]}:${LAB_VERSION}`;
 /**
@@ -91,15 +92,19 @@ export type LabErrorCode =
 /** Which family runs each board type. */
 export const LAB_FAMILY_OF: Readonly<Record<string, LabFamily>> = Object.freeze({
   "raspberry-pi-5": "linux",
+  "raspberry-pi-4": "linux",
   "rdk-x5": "linux",
   "rdk-x3": "linux",
   "rdk-x3-module": "linux",
   "rdk-s100": "linux",
   "arduino-uno-r3": "avr",
   "arduino-nano": "avr",
+  "arduino-mega-2560-r3": "avr",
   "esp32-devkitc": "esp32",
   "esp32-s3-devkitc-1": "esp32",
+  "esp32-c3-devkitm-1": "esp32",
   "pi-pico-2": "pico",
+  "pi-pico-w": "pico",
 });
 export const labFamilyOf = (boardType: string): LabFamily | null =>
   Object.hasOwn(LAB_FAMILY_OF, boardType) ? LAB_FAMILY_OF[boardType] : null;

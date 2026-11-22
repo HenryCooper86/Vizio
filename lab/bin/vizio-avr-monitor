@@ -23,7 +23,7 @@ import socket
 import sys
 import time
 
-BOARDS = {"arduino-uno-r3": "Uno", "arduino-nano": "Nano"}
+BOARDS = {"arduino-uno-r3": "Uno", "arduino-nano": "Nano", "arduino-mega-2560-r3": "Mega 2560"}
 
 
 class Bridge:

@@ -88,6 +88,7 @@ EOF2
 avr_fqbn() {
   case "${VIZIO_BOARD:-}" in
     arduino-nano) echo "arduino:avr:nano" ;;
+    arduino-mega-2560-r3) echo "arduino:avr:mega" ;;
     *) echo "arduino:avr:uno" ;;
   esac
 }
@@ -156,6 +157,7 @@ EOF4
 esp32_fqbn() {
   case "${VIZIO_BOARD:-}" in
     esp32-s3-devkitc-1) echo "vizio:esp32:s3devkitc1" ;;
+    esp32-c3-devkitm-1) echo "vizio:esp32:c3devkitm1" ;;
     *) echo "vizio:esp32:devkitc" ;;
   esac
 }
@@ -259,6 +261,12 @@ fw_run() {
 }
 
 esp32_firmware() {
+  # The ESP32-C3 is a RISC-V chip: the firmware image has Espressif's Xtensa
+  # QEMU and toolchains only, so it has no real-firmware mode.
+  if [ "${VIZIO_BOARD:-}" = "esp32-c3-devkitm-1" ]; then
+    echo "vizio firmware: not offered for the ESP32-C3-DevKitM-1 (the firmware image emulates the ESP32 and the ESP32-S3 only). Use vizio build and vizio run." >&2
+    exit 2
+  fi
   if ! command -v qemu-system-xtensa >/dev/null 2>&1; then
     echo "vizio firmware: real ESP32 firmware under QEMU is in the image $FIRMWARE_IMAGE, not this one (in the repository: docker compose -f lab/compose.yaml --profile esp32-qemu up --build)." >&2
     exit 2

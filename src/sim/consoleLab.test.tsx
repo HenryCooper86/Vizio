@@ -187,7 +187,7 @@ describe("Vizio Lab in the console panel", () => {
     await waitFor(() => expect(FakeSocket.all).toHaveLength(1));
     expect(FakeSocket.all[0].url).toBe("ws://127.0.0.1:7341/");
     act(() => void vi.advanceTimersByTime(LAB_DEADLINE_MS + 100));
-    expect(await screen.findByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeInTheDocument();
+    expect(await screen.findByText("Vizio Lab for the Arduino Uno, Nano and Mega isn't running on this computer.")).toBeInTheDocument();
     expect(screen.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeInTheDocument();
     act(() => {
       FakeSocket.all[0].open();

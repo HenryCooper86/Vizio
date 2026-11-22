@@ -25,6 +25,7 @@ import type { Design } from "../design/types";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { SerialMonitorMessages } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
+import { serialPortOf, serialPortPin, spareSerialPorts } from "../parts/serialPorts";
 
 /** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
 export type ConsolePin = { boardPin: string; constName: string; mode: SetupPin["mode"] };
@@ -97,21 +98,16 @@ export const BUS_ACC = 50;
  * reference (it truncates, so 5 V is 1023), an ESP32 a 12-bit one over 3.3 V.
  */
 /**
- * The Mega 2560's three spare hardware serial ports, by the board pin each
- * one's RX and TX are on: "Serial 1: 19 (RX) and 18 (TX); Serial 2: 17 (RX)
- * and 16 (TX); Serial 3: 15 (RX) and 14 (TX)" (the Mega's store page, quoted
- * in its part file).
+ * The Mega's hardware serial port for a part whose wires sit on that port's
+ * own RX (and TX, when it has one): `Serial1`, `Serial2` or `Serial3`
+ * (src/parts/serialPorts.ts). Null on any other board or pins, and for
+ * `Serial` itself, which is the Serial Monitor's.
  */
-const MEGA_SERIAL: Readonly<Record<string, { name: string; tx: string }>> = {
-  d19: { name: "Serial1", tx: "d18" },
-  d17: { name: "Serial2", tx: "d16" },
-  d15: { name: "Serial3", tx: "d14" },
-};
-/** The Mega's hardware serial port for a part whose wires sit on that port's own RX (and TX, when it has one); null on any other board or pins. */
 export function megaSerial(boardType: string, rx: string, tx?: string | null): string | null {
-  if (boardType !== "arduino-mega-2560-r3" || !Object.hasOwn(MEGA_SERIAL, rx)) return null;
-  const port = MEGA_SERIAL[rx];
-  return !tx || tx === port.tx ? port.name : null;
+  if (boardType !== "arduino-mega-2560-r3") return null;
+  const at = serialPortOf(boardType, rx);
+  if (!at || at.line !== "rx" || at.port === 0) return null;
+  return !tx || tx === serialPortPin(boardType, at.port, "tx") ? at.name : null;
 }
 /** Whether a serial part on these board pins gets a hardware port in the sketch (any ESP32 pin, a Mega port's own pins) and not SoftwareSerial. */
 export const hardwareSerial = (boardType: string, rx: string, tx?: string | null): boolean =>
@@ -483,8 +479,16 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const t: SerialMonitorMessages = SERIAL_MONITOR[lang];
   const c = t.comments;
   const esp = boardType.startsWith("esp32");
-  // The ESP32-C3 has two UARTs, UART0 for the Serial Monitor and UART1: every serial part gets HardwareSerial(1) there.
-  const espUart = (n: 1 | 2) => (boardType === "esp32-c3-devkitm-1" ? 1 : n);
+  // An ESP32's serial parts each take one of the hardware ports left after UART0, the Serial Monitor's
+  // (two on the ESP32 and the S3, one on the C3: `spareSerialPorts`): the one asked for, or the other when
+  // that is taken. Rule 8 keeps a part past the count out of the sketch (rulings R177).
+  const espTaken = new Set<number>();
+  const espUart = (prefer: 1 | 2): number => {
+    const ports = spareSerialPorts(boardType) ?? 2;
+    const n = [prefer, 1, 2].find((x) => x <= ports && !espTaken.has(x)) ?? Math.min(prefer, ports);
+    espTaken.add(n);
+    return n;
+  };
   // A Mega's own hardware port, declared under the name the rest of the sketch uses.
   const megaPort = (ser: string, baud: number, rx: ConsolePin, tx?: ConsolePin | null): boolean => {
     const port = megaSerial(boardType, rx.boardPin, tx?.boardPin);
@@ -939,7 +943,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         globals.push("SMS_STS st;");
         const fast = hardwareSerial(boardType, d.rx.boardPin, d.tx.boardPin);
         if (esp) {
-          globals.push("HardwareSerial servoSerial(1);");
+          globals.push(`HardwareSerial servoSerial(${espUart(1)});`);
           setup.push(`servoSerial.begin(${d.baud}, SERIAL_8N1, ${d.rx.constName}, ${d.tx.constName});`);
         } else if (megaPort("servoSerial", d.baud, d.rx, d.tx)) {
           // Serial1, 2 or 3: a hardware port, so the servos' baud rate is no trouble.

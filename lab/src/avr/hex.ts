@@ -1,5 +1,6 @@
 // Intel HEX, the file arduino-cli writes (`<sketch>.ino.hex`), into the
-// ATmega328P's 32 KB of flash. Records: 00 data, 01 end of file, 02 extended
+// chip's flash (the ATmega328P's 32 KB unless the caller says otherwise: the
+// ATmega2560's 256 KB, ./chips.ts). Records: 00 data, 01 end of file, 02 extended
 // segment address, 04 extended linear address; 03 and 05 (start addresses)
 // mean nothing to an AVR and are skipped. Every record's checksum is checked:
 // a corrupt file is refused rather than run.

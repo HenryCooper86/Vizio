@@ -7,8 +7,8 @@
 #     in a temp directory (or uses ARDUINO_DIRECTORIES_USER when it is set and
 #     already holds the platform, as in the lab image), and the pinned Adafruit
 #     libraries with `arduino-cli lib install`.
-#  3. Compiles blink, sonar_oled, wifi and api for vizio:esp32:devkitc and
-#     vizio:esp32:s3devkitc1, and checks that a not-emulated header
+#  3. Compiles blink, sonar_oled, wifi and api for vizio:esp32:devkitc,
+#     vizio:esp32:s3devkitc1 and vizio:esp32:c3devkitm1, and checks that a not-emulated header
 #     (driver/rmt.h) fails the build with its reason.
 #  4. Runs each program against a fake board bridge (fake_bridge.py) and checks
 #     what it did: the LED toggling at 1 Hz, the sonar distance and the OLED's
@@ -24,7 +24,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PLATFORM="$(cd "$HERE/.." && pwd)"
 CLI_VERSION=1.5.1
 LIBS=("Adafruit BusIO@1.17.4" "Adafruit GFX Library@1.13.0" "Adafruit SSD1306@2.5.17")
-FQBNS=(vizio:esp32:devkitc vizio:esp32:s3devkitc1)
+FQBNS=(vizio:esp32:devkitc vizio:esp32:s3devkitc1 vizio:esp32:c3devkitm1)
 SKETCHES=(blink sonar_oled wifi api)
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/vizio-esp32-test.XXXXXX")"
@@ -143,5 +143,9 @@ python3 "$HERE/fake_bridge.py" wifi "$out/devkitc/wifi/wifi.ino.elf" --board esp
 python3 "$HERE/fake_bridge.py" wifi "$out/s3devkitc1/wifi/wifi.ino.elf" --board esp32-s3-devkitc-1
 python3 "$HERE/fake_bridge.py" api "$out/devkitc/api/api.ino.elf" --board esp32-devkitc
 python3 "$HERE/fake_bridge.py" api "$out/s3devkitc1/api/api.ino.elf" --board esp32-s3-devkitc-1
+python3 "$HERE/fake_bridge.py" blink "$out/c3devkitm1/blink/blink.ino.elf" --board esp32-c3-devkitm-1 --led 8
+python3 "$HERE/fake_bridge.py" sonar "$out/c3devkitm1/sonar_oled/sonar_oled.ino.elf" --board esp32-c3-devkitm-1
+python3 "$HERE/fake_bridge.py" wifi "$out/c3devkitm1/wifi/wifi.ino.elf" --board esp32-c3-devkitm-1
+python3 "$HERE/fake_bridge.py" api "$out/c3devkitm1/api/api.ino.elf" --board esp32-c3-devkitm-1
 
 step "all passed"

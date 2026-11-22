@@ -4,10 +4,17 @@
 // the line that turns it on, and the scripted console opens a port by its
 // device name. Keyed by the board's own pin ids.
 
-/** One board pin's serial port: its number, which line the pin is, its device, and the overlay that turns it on. */
-export type SerialPortPin = { port: number; line: "tx" | "rx"; device: string; overlay: string };
+/**
+ * One board pin's serial port: its number, which line the pin is, the name a
+ * maker knows the port by ("UART2", "Serial1"), and on a Linux board its
+ * device and the overlay that turns it on (a microcontroller's port has
+ * neither).
+ */
+export type SerialPortPin = { port: number; line: "tx" | "rx"; name: string; device?: string; overlay?: string };
+/** A Linux board's port: one with a device node. */
+export type LinuxSerialPortPin = SerialPortPin & { device: string; overlay: string };
 
-const pi5 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, device: `/dev/ttyAMA${port}`, overlay: `uart${port}-pi5` });
+const pi5 = (port: number, line: "tx" | "rx"): LinuxSerialPortPin => ({ port, line, name: `UART${port}`, device: `/dev/ttyAMA${port}`, overlay: `uart${port}-pi5` });
 
 // RP1 peripherals, the GPIO function table (https://datasheets.raspberrypi.com/rp1/rp1-peripherals.pdf):
 // GPIO14 "UART0_TX", GPIO15 "UART0_RX", GPIO4 "UART2_TX", GPIO5 "UART2_RX",
@@ -31,9 +38,26 @@ const pi5 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, d
 // The header's own port: on a Pi 4 the Bluetooth chip holds UART0 and GPIO14/15 carry the
 // mini UART ("midi-uart1 … UART1 (ttyS0)") until "disable-bt … On Pis prior to Pi 5 this
 // restores UART0/ttyAMA0 over GPIOs 14 & 15", which is the line given here (rulings R176).
-const pi4 = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, device: `/dev/ttyAMA${port}`, overlay: port === 0 ? "disable-bt" : `uart${port}` });
+const pi4 = (port: number, line: "tx" | "rx"): LinuxSerialPortPin => ({ port, line, name: `UART${port}`, device: `/dev/ttyAMA${port}`, overlay: port === 0 ? "disable-bt" : `uart${port}` });
+
+// The Mega 2560's four hardware serial ports, by the names a sketch uses:
+// "Serial: 0 (RX) and 1 (TX); Serial 1: 19 (RX) and 18 (TX); Serial 2: 17 (RX)
+// and 16 (TX); Serial 3: 15 (RX) and 14 (TX)" (the Mega's store page, quoted
+// in its part file). `Serial` is also the USB port's, which the Serial Monitor
+// uses (rulings R177).
+const mega = (port: number, line: "tx" | "rx"): SerialPortPin => ({ port, line, name: port === 0 ? "Serial" : `Serial${port}` });
 
 const SERIAL_PORTS: Record<string, Record<string, SerialPortPin>> = {
+  "arduino-mega-2560-r3": {
+    d1: mega(0, "tx"),
+    d0: mega(0, "rx"),
+    d18: mega(1, "tx"),
+    d19: mega(1, "rx"),
+    d16: mega(2, "tx"),
+    d17: mega(2, "rx"),
+    d14: mega(3, "tx"),
+    d15: mega(3, "rx"),
+  },
   "raspberry-pi-4": {
     pin8: pi4(0, "tx"),
     pin10: pi4(0, "rx"),
@@ -67,6 +91,46 @@ export function serialPortPin(partType: string, port: number, line: "tx" | "rx")
   const board = Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {};
   return Object.keys(board).find((id) => board[id].port === port && board[id].line === line) ?? null;
 }
+
+/** A Linux board's port for a pin: the one with a device node and an overlay, or null. */
+export function linuxSerialPortOf(partType: string, pinId: string): LinuxSerialPortPin | null {
+  const at = serialPortOf(partType, pinId);
+  return at && at.device !== undefined && at.overlay !== undefined ? { ...at, device: at.device, overlay: at.overlay } : null;
+}
+
+/**
+ * The board pins a sketch can receive serial data on through SoftwareSerial,
+ * where that is not every pin. The Mega 2560: the Arduino core's own pin file
+ * (https://github.com/arduino/ArduinoCore-avr/blob/master/variants/mega/pins_arduino.h):
+ * "A majority of the pins are NOT PCINTs, SO BE WARNED (i.e. you cannot use
+ * them as receive pins) … Only pins available for RECEIVE (TRANSMIT can be on
+ * any pin): … Pins: 10, 11, 12, 13, 50, 51, 52, 53, 62, 63, 64, 65, 66, 67,
+ * 68, 69" (62–69 are A8–A15). Null: any pin can (the Uno, the Nano).
+ */
+const SOFT_SERIAL_RX: Record<string, readonly string[]> = {
+  "arduino-mega-2560-r3": ["d10", "d11", "d12", "d13", "d50", "d51", "d52", "d53", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15"],
+};
+export const softSerialRxPins = (partType: string): readonly string[] | null =>
+  Object.hasOwn(SOFT_SERIAL_RX, partType) ? SOFT_SERIAL_RX[partType] : null;
+
+/**
+ * How many hardware serial ports an ESP32 board's sketch has for parts: the
+ * chip's UARTs less UART0, which each board's USB-to-UART bridge holds for
+ * the Serial Monitor. "Three UART interfaces" (ESP32 datasheet,
+ * https://documentation.espressif.com/esp32_datasheet_en.pdf, and ESP32-S3
+ * datasheet, https://documentation.espressif.com/esp32-s3_datasheet_en.pdf);
+ * "Two UARTs" (ESP32-C3 datasheet,
+ * https://www.espressif.com/sites/default/files/documentation/esp32-c3_datasheet_en.pdf).
+ * Null: the board's sketch has no such limit to check here (the Uno, Nano
+ * and Mega use SoftwareSerial for more; the Python boards open ports by pin).
+ */
+const SPARE_SERIAL_PORTS: Record<string, number> = {
+  "esp32-devkitc": 2,
+  "esp32-s3-devkitc-1": 2,
+  "esp32-c3-devkitm-1": 1,
+};
+export const spareSerialPorts = (partType: string): number | null =>
+  Object.hasOwn(SPARE_SERIAL_PORTS, partType) ? SPARE_SERIAL_PORTS[partType] : null;
 
 /** Every board pin id with a serial port, for tests. */
 export const serialPortPins = (partType: string): string[] => Object.keys(Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {});

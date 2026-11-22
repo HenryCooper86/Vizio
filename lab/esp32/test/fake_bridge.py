@@ -16,8 +16,9 @@ Scenarios:
   wifi         WiFi.status() is WL_NO_SHIELD (255).
   api          a button on GPIO4 falling 5 times a second (attachInterrupt),
                LEDC and analogWrite, the ADC at 1.65 V, a FreeRTOS task,
-               Preferences, Serial2 on a part that answers "OK", and (on the
-               ESP32) pinMode(34, OUTPUT)'s error.
+               Preferences, Serial2 (Serial1 on the C3) on a part that answers
+               "OK", and one error: pinMode(34, OUTPUT)'s on the ESP32, a
+               UART the chip doesn't have on the C3.
 """
 
 from __future__ import annotations
@@ -163,6 +164,9 @@ def run(scenario: str, elf: str, board: str, led: int) -> None:
         if scenario == "api" and board == "esp32-devkitc":
             if len(errors) != 1 or "gpio: GPIO34 can only be input" not in errors[0]:
                 fail("pinMode(34, OUTPUT) should log one error: GPIO34 can only be input", out, err, fake)
+        elif scenario == "api" and board == "esp32-c3-devkitm-1":
+            if len(errors) != 1 or "uart: UART2 doesn't exist on the ESP32-C3" not in errors[0]:
+                fail("HardwareSerial(2).begin() should log one error: the C3 has no UART2", out, err, fake)
         elif errors:
             fail("the program logged an error", out, err, fake)
         if "W (" in err:
@@ -234,9 +238,13 @@ def check(scenario, out, err, fake, stamps, led, board):
                      "modem: O", "modem: K"):
             if want not in out:
                 fail(f"expected '{want}'", out, err, fake)
-        chip = "ESP32-D0WD-V3" if board == "esp32-devkitc" else "ESP32-S3"
-        if f"chip: {chip}, 2 cores" not in out:
+        c3 = board == "esp32-c3-devkitm-1"
+        chip = "ESP32-D0WD-V3" if board == "esp32-devkitc" else "ESP32-C3" if c3 else "ESP32-S3"
+        if f"chip: {chip}, {1 if c3 else 2} cores" not in out:
             fail(f"ESP.getChipModel() should be {chip}", out, err, fake)
+        # The C3's pins for the sketch (api.ino): its LED and motor on GPIO3 and GPIO2, the part on Serial1.
+        led_pin, motor_pin = (3, 2) if c3 else (13, 12)
+        port, rx, tx = (1, 6, 7) if c3 else (2, 16, 17)
         if "hidden at the default" in err:
             fail("ESP_LOGI should print nothing at the default Core Debug Level", out, err, fake)
         ticks = [int(l.split(":")[1]) for l in out.splitlines() if l.startswith("ticks:")]
@@ -254,21 +262,21 @@ def check(scenario, out, err, fake, stamps, led, board):
         def has(pin, hz, duty):
             return any(r["pin"] == pin and r["hz"] == hz and r["duty"] == duty for r in pwm)
 
-        if not has(13, 5000, 0.5):
-            fail("ledcWrite(13, 128) at 8 bits should be duty 0.5 at 5000 Hz", out, err, fake)
-        if not has(12, 1000, 1):
-            fail("analogWrite(12, 255) should be fully on at 1000 Hz", out, err, fake)
-        if not has(13, 5000, None) or not has(12, 1000, None):
-            fail("Ctrl-C should stop the PWM on GPIO12 and GPIO13", out, err, fake)
+        if not has(led_pin, 5000, 0.5):
+            fail(f"ledcWrite({led_pin}, 128) at 8 bits should be duty 0.5 at 5000 Hz", out, err, fake)
+        if not has(motor_pin, 1000, 1):
+            fail(f"analogWrite({motor_pin}, 255) should be fully on at 1000 Hz", out, err, fake)
+        if not has(led_pin, 5000, None) or not has(motor_pin, 1000, None):
+            fail(f"Ctrl-C should stop the PWM on GPIO{motor_pin} and GPIO{led_pin}", out, err, fake)
         opens = fake.of("uart.open")
-        if opens != [{"op": "uart.open", "port": 2, "baud": 9600, "tx": 17, "rx": 16, "numbering": "gpio"}]:
+        if opens != [{"op": "uart.open", "port": port, "baud": 9600, "tx": tx, "rx": rx, "numbering": "gpio"}]:
             fail(f"unexpected uart.open {opens}", out, err, fake)
         if [r["bytes"] for r in fake.of("uart.write")] != [[65, 84]]:
             fail("Serial2.print(\"AT\") should be one uart.write", out, err, fake)
         if [r["uart"] for r in fake.of("uart.close")] != [7]:
             fail("Ctrl-C should close the UART", out, err, fake)
-        if [r["pin"] for r in fake.of("adc.read")] != [36 if board == "esp32-devkitc" else 1] * 2:
-            fail("analogRead(A0) should read GPIO36 (ESP32) or GPIO1 (ESP32-S3)", out, err, fake)
+        if [r["pin"] for r in fake.of("adc.read")] != [36 if board == "esp32-devkitc" else 0 if c3 else 1] * 2:
+            fail("analogRead(A0) should read GPIO36 (ESP32), GPIO1 (ESP32-S3) or GPIO0 (ESP32-C3)", out, err, fake)
     elif scenario == "wifi":
         if "WiFi.status(): 255" not in out or "WL_NO_SHIELD" not in out:
             fail("WiFi.status() should be WL_NO_SHIELD (255)", out, err, fake)

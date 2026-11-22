@@ -10,6 +10,7 @@ chose: "board" (physical header pin) or "bcm". The companion does the mapping.
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -31,9 +32,21 @@ RISING = 31
 FALLING = 32
 BOTH = 33
 
-# Some code prints these; the values are plausible for the Pi 5 the lab imitates.
+# Some code prints these; the values are plausible for the board the lab
+# imitates (VIZIO_BOARD, which the session sets): a 4GB Pi 5, or a 4GB Pi 4
+# Model B rev 1.2 (revision code c03112, BCM2711).
 VERSION = "0.7.1"
-RPI_INFO = {
+_PI_INFO = {
+    "raspberry-pi-4": {
+        "P1_REVISION": 3,
+        "REVISION": "c03112",
+        "TYPE": "Pi 4 Model B",
+        "MANUFACTURER": "Sony UK",
+        "PROCESSOR": "BCM2711",
+        "RAM": "4GB",
+    },
+}
+_PI5_INFO = {
     "P1_REVISION": 3,
     "REVISION": "d04170",
     "TYPE": "Pi 5 Model B",
@@ -41,6 +54,13 @@ RPI_INFO = {
     "PROCESSOR": "BCM2712",
     "RAM": "4GB",
 }
+
+
+def _pi_info(board: str) -> dict:
+    return dict(_PI_INFO.get(board, _PI5_INFO))
+
+
+RPI_INFO = _pi_info(os.environ.get("VIZIO_BOARD", ""))
 
 __all__ = [
     "BOARD", "BCM", "OUT", "IN", "HIGH", "LOW", "PUD_OFF", "PUD_DOWN", "PUD_UP",

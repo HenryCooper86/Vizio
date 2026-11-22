@@ -13,13 +13,31 @@ export function boardPinFor(board: SimBoard, n: number): string | null {
 
 /** The Pico 2's on-board LED is on GP25, which no header pin carries ("GPIO25 … LED", its datasheet). */
 export const PICO_LED_GP = 25;
+/**
+ * The Pico W's on-board LED is on its wireless chip, not on a GPIO of the
+ * RP2040: "WL_GPIO0 OP connected to user LED" (Pico W datasheet §2.1,
+ * https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf). MicroPython
+ * reaches it by name only, `Pin("LED")`, which its port maps to the pin it
+ * prints as EXT_GPIO0 ("LED,EXT_GPIO0", ports/rp2/boards/RPI_PICO_W/pins.csv).
+ * The number here is this simulator's own key for that pin: no `Pin(n)`
+ * a program can write reaches it (GP numbers stop at 29), so `Pin(25)` on a
+ * Pico W lights nothing, as on the board (R177).
+ */
+export const PICO_W_LED = 64;
+
+/** The pin `Pin("LED")` stands for on a board, or null where the board has no such name. */
+export function ledPinNumber(boardType: string): number | null {
+  return boardType === "pi-pico-2" ? PICO_LED_GP : boardType === "pi-pico-w" ? PICO_W_LED : null;
+}
 
 /**
  * A pin the code can drive that only lights an on-board LED: the board pin id
  * the board's own state keeps it under (R165), or null.
  */
 export function onboardPin(boardType: string, n: number): string | null {
-  return boardType === "pi-pico-2" && n === PICO_LED_GP ? "gp25" : null;
+  if (boardType === "pi-pico-2" && n === PICO_LED_GP) return "gp25";
+  if (boardType === "pi-pico-w" && n === PICO_W_LED) return "wl-gpio0";
+  return null;
 }
 
 /** Every wired part of `type` (simulated or not) with the board pins it reaches. */

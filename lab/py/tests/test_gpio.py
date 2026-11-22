@@ -20,6 +20,15 @@ def test_constants(GPIO):
     assert GPIO.RPI_INFO["TYPE"] and GPIO.VERSION
 
 
+def test_rpi_info_follows_the_board():
+    from vizio_lab.gpio import _pi_info
+
+    assert _pi_info("raspberry-pi-5")["TYPE"] == "Pi 5 Model B"
+    assert _pi_info("rdk-x5")["TYPE"] == "Pi 5 Model B"  # Hobot.GPIO keeps RPi.GPIO's table
+    pi4 = _pi_info("raspberry-pi-4")
+    assert (pi4["TYPE"], pi4["PROCESSOR"], pi4["REVISION"]) == ("Pi 4 Model B", "BCM2711", "c03112")
+
+
 def test_both_modules_share_one_implementation():
     import Hobot.GPIO as H
     import RPi.GPIO as R

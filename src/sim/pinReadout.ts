@@ -11,8 +11,8 @@ import type { BoardPinState, SimVisual } from "./types";
 
 export type PinRow = { pin: string; label: string; state: string; kind: BoardPinState["kind"]; on: boolean };
 
-/** Pins the code can drive that have no header pin: the on-board LEDs (the Pico 2's GP25). */
-export const UNLISTED_PIN_LABEL: Record<string, string> = { gp25: "GP25 (LED)" };
+/** Pins the code can drive that have no header pin: the on-board LEDs (the Pico 2's GP25, and the Pico W's, which is on its wireless chip). */
+export const UNLISTED_PIN_LABEL: Record<string, string> = { gp25: "GP25 (LED)", "wl-gpio0": "LED (WL_GPIO0)" };
 
 const fixed = (n: number, digits: number) => n.toFixed(digits);
 

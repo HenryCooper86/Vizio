@@ -112,4 +112,10 @@ class TwoWire : public Stream {
 };
 
 extern TwoWire Wire;
+// A chip with one I2C controller (the ESP32-C3) has no Wire1, as in arduino-esp32.
+#ifndef VIZIO_I2C_COUNT
+#define VIZIO_I2C_COUNT 2
+#endif
+#if VIZIO_I2C_COUNT > 1
 extern TwoWire Wire1;
+#endif

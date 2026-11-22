@@ -14,7 +14,8 @@
 // device (the MPU-6050) that is the same as one read of all the bytes.
 //
 // An address is acknowledged when a simulated device with it sits on the
-// board's SDA and SCL pins (A4 and A5 on both boards). Each byte takes the
+// board's SDA and SCL pins (A4 and A5 on the Uno and Nano, D20 and D21 on the
+// Mega). Each byte takes the
 // nine SCL clocks it takes on the wire at the sketch's TWBR setting.
 
 import type { AVRTWI, TWIEventHandler } from "avr8js";
@@ -41,6 +42,8 @@ export function createTwiHandler(
   board: () => SimBoard,
   /** Called after a bus transfer, which may change what a device holds on its pins. */
   touched: () => void = () => {},
+  /** The board's bus pins (the Uno's and Nano's when not given). */
+  bus: { sda: string; scl: string } = { sda: SDA, scl: SCL },
 ): TWIEventHandler {
   let device: Bus | null = null;
   let reading = false;
@@ -82,7 +85,7 @@ export function createTwiHandler(
     if (!d?.i2c) return null;
     const sd = b.devices.find((x) => x.device === d);
     const pins = new Set(sd?.pins.map((p) => p.boardPin.boardPin) ?? []);
-    return pins.has(SDA) && pins.has(SCL) ? d.i2c : null;
+    return pins.has(bus.sda) && pins.has(bus.scl) ? d.i2c : null;
   };
 
   return {

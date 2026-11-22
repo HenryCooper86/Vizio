@@ -108,7 +108,7 @@ COPY lab/esp32 /opt/arduino/user/hardware/vizio/esp32
 RUN rm -rf /opt/arduino/user/hardware/vizio/esp32/test
 ENV ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
     ARDUINO_DIRECTORIES_BUILTIN_LIBRARIES=/opt/arduino/libraries
-# A warm cache: the core compiled for both boards, and every library compiled
+# A warm cache: the core compiled for each board, and every library compiled
 # against the core with an empty sketchbook (which proves the built-in path).
 RUN set -eu; \
     mkdir -p /tmp/warm/warm /tmp/libcheck/libcheck; \
@@ -117,7 +117,7 @@ RUN set -eu; \
       'Adafruit_SSD1306 oled(128, 64, &Wire, -1); MPU6050 imu; SMS_STS sts; Servo s;' \
       'void setup() { Wire.begin(); imu.initialize(); oled.begin(SSD1306_SWITCHCAPVCC, 0x3C); s.attach(18); Serial1.begin(1000000); sts.pSerial = &Serial1; }' \
       'void loop() { s.write(90); sts.WritePosEx(1, 2048, 1500, 50); }' > /tmp/libcheck/libcheck/libcheck.ino; \
-    for fqbn in vizio:esp32:devkitc vizio:esp32:s3devkitc1; do \
+    for fqbn in vizio:esp32:devkitc vizio:esp32:s3devkitc1 vizio:esp32:c3devkitm1; do \
       arduino-cli compile --fqbn "$fqbn" /tmp/warm/warm; \
       arduino-cli compile --fqbn "$fqbn" /tmp/libcheck/libcheck; \
     done; \

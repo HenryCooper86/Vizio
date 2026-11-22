@@ -6,9 +6,14 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Vizio Lab runs the four newer boards too, so every board has it: the Raspberry Pi 4 in the Linux image, the Pico W in the MicroPython image (`Pin("LED")` works; no Wi-Fi or Bluetooth), the ESP32-C3-DevKitM-1 in the ESP32 image (its own pins, one core, no `Serial2` or `Wire1`; no real-firmware mode) and the Arduino Mega 2560 in the Arduino image, where the compiled sketch runs on an emulated ATmega2560 with all six timers, four serial ports and sixteen analog inputs.
+- A printable case for the Mega 2560, the Pi 4, the Pico W and the ESP32-C3. The Pi 4's bench model is now drawn from its maker's drawing file, and its case has an opening under the board for the microSD card.
+- Two serial warnings: on a Mega, a part's TX on a pin that can't receive; on an ESP32, more serial parts than the board has spare hardware ports (one on the C3). A part's TX and RX on two of the Mega's ports is flagged as on the Pi boards.
+- The Pico W's on-board LED lights in the console and on the bench when code uses `Pin("LED")`.
+- The LED matrix lights on the 3D bench, and `matrix_rows`, `lcd_text` and `oled_text` work in the Raspberry Pi and RDK consoles as well as MicroPython's.
 - Seven parts, all simulated in the Console: the MG90S micro servo, the DRV8825 stepper driver (no logic supply pin, RST and SLP both held low until a pin takes them high), a 3S LiPo battery, a 9 V battery, the KY-018 photoresistor module, the KY-032 IR obstacle sensor and DFRobot's capacitive soil moisture sensor.
 - Three examples: Plant monitor, Camera slider and Sun tracker.
-- Four boards: the Arduino Mega 2560 Rev3, the Raspberry Pi 4 Model B, the Raspberry Pi Pico W and the ESP32-C3-DevKitM-1, each with its pins and figures from its maker's documents, pin setup code, a console (Serial Monitor on the Mega and the C3, MicroPython on the Pico W, gpiozero on the Pi 4) and a bench model. They run in the built-in console only, not in Vizio Lab.
+- Four boards: the Arduino Mega 2560 Rev3, the Raspberry Pi 4 Model B, the Raspberry Pi Pico W and the ESP32-C3-DevKitM-1, each with its pins and figures from its maker's documents, pin setup code, a console (Serial Monitor on the Mega and the C3, MicroPython on the Pico W, gpiozero on the Pi 4) and a bench model.
 - Two displays in the catalog, drawn while the console runs: the LCD 1602 with its I²C backpack (two rows of text) and the MAX7219 8×8 LED matrix (its 64 LEDs). The Serial Monitor has `lcd` and `matrix` commands and MicroPython has `lcd_text` and `matrix_rows`.
 - A limit switch (micro switch) with COM, NO and NC: the checks know which pair is joined while it is released and which while pressed.
 - Your own parts can have a driver's output (a pin a motor's terminal is wired to), so a driver board can be described and shared.
@@ -40,6 +45,9 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Vizio Lab is 1.0.5: its companions run the Mega 2560, the Pi 4, the Pico W and the ESP32-C3, and show a Pico's on-board LED.
+- The ESP32-C3-DevKitM-1's price is its seller's ($9.95) and no longer an estimate.
+- Two ESP32 serial parts each get their own hardware port in the pin setup code and the console's sketch.
 - Vizio Lab is 1.0.4: its companions know the seven new parts, and the Arduino lab counts a DRV8825's steps.
 - zod 4.6.7 and undici 8.13.1, for their security advisories.
 - The overview page was rebuilt: every section is on the page from the start (nothing waits to be scrolled to, and its entrance motion is gone), and the overview, the guide and the parts reference share the editor's brand mark; the pulsing dot beside the guide's name is gone.

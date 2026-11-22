@@ -66,3 +66,37 @@ describe("the Pico 2's on-board LED (R165)", () => {
     expect(pins().gp25).toEqual({ kind: "out", level: 0 });
   });
 });
+
+describe("the Pico W's on-board LED (R177)", () => {
+  it("is reached by Pin(\"LED\") only, in the scripted REPL and the real MicroPython's bridge; Pin(25) lights nothing", async () => {
+    const { simModel } = await import("./model");
+    const { runChecks } = await import("../checks");
+    const { pythonRepl } = await import("./pyRepl");
+    const { boardBridge } = await import("./mpy/bridge");
+    const { PICO_W_LED, ledPinNumber, onboardPin } = await import("./py/common");
+    const b = builder();
+    const pico = b.add("pi-pico-w");
+    const board = simModel(b.design, runChecks(b.design), pico);
+    const shell = pythonRepl(board, b.design, "en")!;
+    shell.run("from machine import Pin");
+    expect(shell.run('led = Pin("LED", Pin.OUT)')).toEqual([]);
+    expect(shell.run("led")).toEqual(["Pin(EXT_GPIO0, mode=OUT)"]);
+    shell.run("led.on()");
+    const pins = () => (board.visuals().get(pico) as Extract<SimVisual, { kind: "board" }>).pins;
+    expect(pins()["wl-gpio0"]).toEqual({ kind: "out", level: 1 });
+    expect(pinRows(b.design, pico, board.visuals(), "en").find((r) => r.pin === "wl-gpio0")!.label).toBe("LED (WL_GPIO0)");
+    // GP25 is not the LED on this board, and no number reaches the wireless chip's pin.
+    shell.run("p = Pin(25, Pin.OUT)");
+    shell.run("p.off()");
+    expect(pins()["wl-gpio0"]).toEqual({ kind: "out", level: 1 });
+    expect(pins().gp25).toBeUndefined();
+    expect(shell.run(`Pin(${PICO_W_LED}, Pin.OUT)`).join("\n")).toContain("ValueError: invalid pin");
+    const bridge = boardBridge(board, { wait: () => {} });
+    expect(bridge.led_pin()).toBe(PICO_W_LED);
+    bridge.write_level(bridge.led_pin(), 0);
+    expect(pins()["wl-gpio0"]).toEqual({ kind: "out", level: 0 });
+    expect(ledPinNumber("pi-pico-2")).toBe(25);
+    expect(ledPinNumber("arduino-uno-r3")).toBeNull();
+    expect(onboardPin("pi-pico-w", 25)).toBeNull();
+  });
+});

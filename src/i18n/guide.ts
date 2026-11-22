@@ -338,7 +338,7 @@ const en: GuideMessages = {
       },
     ],
     labTitle: "Vizio Lab",
-    lab: `Vizio Lab runs the board in Docker on your own computer, with a real terminal: Linux for the Pi 5 and RDK boards, Arduino's tools for the Uno, the Nano and the two ESP32 DevKitC boards, and MicroPython for the Pico 2. The Mega 2560, the Pi 4, the Pico W and the ESP32-C3 run in the built-in console only. Switch the console to ${b(c.lab.lab)} and it shows the command that starts it.`,
+    lab: `Vizio Lab runs the board in Docker on your own computer, with a real terminal: Linux for the Pi 5, the Pi 4 and the RDK boards, Arduino's tools for the Uno, the Nano, the Mega 2560 and the three ESP32 boards, and MicroPython for the Pico 2 and the Pico W. Switch the console to ${b(c.lab.lab)} and it shows the command that starts it.`,
   },
   examples: {
     examplesTitle: u.topBar.examples,
@@ -663,7 +663,7 @@ const zh: GuideMessages = {
       },
     ],
     labTitle: "Vizio Lab",
-    lab: `Vizio Lab 用 Docker 在你自己的电脑上运行这块主板，并提供真实的终端：Raspberry Pi 5 和 RDK 主板是 Linux，Arduino Uno、Arduino Nano 和两块 ESP32 DevKitC 主板是 Arduino 的工具，Raspberry Pi Pico 2 是 MicroPython。Arduino Mega 2560 Rev3、Raspberry Pi 4、Raspberry Pi Pico W 和 ESP32-C3-DevKitM-1 只在内置控制台里运行。把控制台切换到${b(cz.lab.lab)}，它就会显示启动它的命令。`,
+    lab: `Vizio Lab 用 Docker 在你自己的电脑上运行这块主板，并提供真实的终端：Raspberry Pi 5、Raspberry Pi 4 和 RDK 主板是 Linux，Arduino Uno、Arduino Nano、Arduino Mega 2560 Rev3 和三块 ESP32 主板是 Arduino 的工具，Raspberry Pi Pico 2 和 Raspberry Pi Pico W 是 MicroPython。把控制台切换到${b(cz.lab.lab)}，它就会显示启动它的命令。`,
   },
   examples: {
     examplesTitle: uz.topBar.examples,

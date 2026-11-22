@@ -7,10 +7,22 @@
 # What differs from a Pico 2: the unix port runs on the container's CPU
 # (floats are doubles, _thread differs), there is no machine.WDT, no PIO
 # (rp2.py says so) and no USB.
+#
+# The same module serves the Pico W (VIZIO_BOARD is "pi-pico-w"): its LED is
+# on the wireless chip, so only Pin("LED") reaches it, and its clock is the
+# RP2040's. There is no Wi-Fi or Bluetooth: the unix port has no network or
+# bluetooth module to import.
+import os
 import sys
 import time
 import _thread
 import vizio_board as _b
+
+_PICO_W = os.getenv("VIZIO_BOARD") == "pi-pico-w"
+# Pin("LED"): GP25 on a Pico 2. On a Pico W the LED is the wireless chip's
+# WL_GPIO0, which MicroPython prints as EXT_GPIO0 and no GP number names; 64
+# is the lab's own number for it (the bridge's, lab/src/boards.ts).
+_LED = 64 if _PICO_W else 25
 
 _IN = 0
 _OUT = 1
@@ -177,10 +189,12 @@ class Pin:
     IRQ_RISING = 8
 
     def __init__(self, id, mode=_UNSET, pull=_UNSET, *, value=None, alt=_UNSET):
+        named = False  # reached by a name or through a Pin: only so is the Pico W's LED
         if isinstance(id, str):
             name = id.upper()
             if name == "LED":
-                id = 25  # the Pico 2's on-board LED is on GP25
+                id = _LED
+                named = True
             elif name.startswith("GPIO") and name[4:].isdigit():
                 id = int(name[4:])
             elif name.startswith("GP") and name[2:].isdigit():
@@ -189,7 +203,8 @@ class Pin:
                 raise ValueError("unknown named pin")
         elif isinstance(id, Pin):
             id = id._id
-        if not isinstance(id, int) or id < 0 or id > 29:
+            named = True
+        if not isinstance(id, int) or id < 0 or (id > 29 and not (named and id == _LED)):
             raise ValueError("invalid pin")
         self._id = id
         self.init(mode, pull, value=value)
@@ -283,7 +298,8 @@ class Pin:
         s = _state(self._id)
         mode = {_IN: "IN", _OUT: "OUT", _OPEN_DRAIN: "OPEN_DRAIN"}.get(s[0], "ALT")
         pull = {_PULL_UP: ", pull=PULL_UP", _PULL_DOWN: ", pull=PULL_DOWN"}.get(s[1], "")
-        return "Pin(GPIO%d, mode=%s%s)" % (self._id, mode, pull)
+        name = "GPIO%d" % self._id if self._id <= 29 else "EXT_GPIO0"
+        return "Pin(%s, mode=%s%s)" % (name, mode, pull)
 
 
 # -- PWM
@@ -625,7 +641,7 @@ def unique_id():
 
 def freq(hz=None, *args):
     if hz is None:
-        return 150000000  # the RP2350's default system clock
+        return 125000000 if _PICO_W else 150000000  # the default system clock: the Pico W's RP2040, the Pico 2's RP2350
 
 
 def _exit(code):

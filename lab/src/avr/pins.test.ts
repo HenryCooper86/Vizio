@@ -72,9 +72,10 @@ describe("the Uno's and Nano's port pins", () => {
     expect(adcPin("nano", 8)).toBeNull();
   });
 
-  it("knows the two boards by part type", () => {
+  it("knows the three boards by part type", () => {
     expect(variantOf("arduino-uno-r3")).toBe("uno");
     expect(variantOf("arduino-nano")).toBe("nano");
+    expect(variantOf("arduino-mega-2560-r3")).toBe("mega");
     expect(variantOf("raspberry-pi-5")).toBeNull();
   });
 });

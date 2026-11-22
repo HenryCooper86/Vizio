@@ -19,10 +19,10 @@ export function built(d: Design, type: string) {
 export const lidarExample = () => built(pi5Lidar(), "raspberry-pi-5");
 export const x5Example = () => built(rdkX5Vision(), "rdk-x5");
 
-/** A Pi 5 ranging with an HC-SR04 (Trig GPIO23 pin 16, Echo GPIO24 pin 18 through a BSS138) and an MPU-6050 on GPIO2/3. */
-export function piSonar(): Design {
+/** A Pi 5 (or a Pi 4: the same header) ranging with an HC-SR04 (Trig GPIO23 pin 16, Echo GPIO24 pin 18 through a BSS138) and an MPU-6050 on GPIO2/3. */
+export function piSonar(type: "raspberry-pi-5" | "raspberry-pi-4" = "raspberry-pi-5"): Design {
   const b = builder();
-  const pi = b.add("raspberry-pi-5");
+  const pi = b.add(type);
   const sonar = b.add("hc-sr04");
   const shifter = b.add("level-shifter-bss138");
   const imu = b.add("mpu6050-gy521");
@@ -78,8 +78,49 @@ export function nanoBench(): Design {
   return { ...b.design, name: "Nano bench" };
 }
 
-/** The design and SimBoard of an Uno or Nano fixture (the AVR boards have no Linux header). */
-export function builtAvr(d: Design, type: "arduino-uno-r3" | "arduino-nano") {
+/**
+ * A Mega 2560 bench (R177), on pins only the Mega has: an HC-05 on Serial1
+ * (its TXD on D19, the board's RX1; D18, TX1, to its RXD through a BSS138
+ * channel), an MPU-6050 on D20/D21 (SDA/SCL), an HC-SR04 (Trig D22, Echo
+ * D23), a TCRT5000 (AO on A8, DO on D3) and a relay on D42.
+ */
+export function megaBench(): Design {
+  const b = builder();
+  const mega = b.add("arduino-mega-2560-r3");
+  const bt = b.add("hc05-bluetooth");
+  const shifter = b.add("level-shifter-bss138");
+  const imu = b.add("mpu6050-gy521");
+  const sonar = b.add("hc-sr04");
+  const line = b.add("tcrt5000");
+  const relay = b.add("relay-module-5v-1ch");
+  b.wire([bt, "vcc"], [mega, "5v"]);
+  b.wire([bt, "gnd"], [mega, "gnd1"]);
+  b.wire([bt, "txd"], [mega, "d19"]);
+  b.wire([mega, "d18"], [shifter, "hv1"]);
+  b.wire([shifter, "lv1"], [bt, "rxd"]);
+  b.wire([shifter, "lv"], [mega, "3v3"]);
+  b.wire([shifter, "hv"], [mega, "5v"]);
+  b.wire([shifter, "gnd1"], [mega, "gnd2"]);
+  b.wire([imu, "vcc"], [mega, "5v"]);
+  b.wire([imu, "gnd"], [mega, "gnd3"]);
+  b.wire([imu, "sda"], [mega, "d20"]);
+  b.wire([imu, "scl"], [mega, "d21"]);
+  b.wire([sonar, "vcc"], [mega, "5v-x1"]);
+  b.wire([sonar, "gnd"], [mega, "gnd4"]);
+  b.wire([sonar, "trig"], [mega, "d22"]);
+  b.wire([sonar, "echo"], [mega, "d23"]);
+  b.wire([line, "vcc"], [mega, "5v-x2"]);
+  b.wire([line, "gnd"], [mega, "gnd5"]);
+  b.wire([line, "ao"], [mega, "a8"]);
+  b.wire([line, "do"], [mega, "d3"]);
+  b.wire([relay, "vcc"], [mega, "5v-x1"]);
+  b.wire([relay, "gnd"], [mega, "gnd4"]);
+  b.wire([relay, "in"], [mega, "d42"]);
+  return { ...b.design, name: "Mega bench" };
+}
+
+/** The design and SimBoard of an Uno, Nano or Mega fixture (the AVR boards have no Linux header). */
+export function builtAvr(d: Design, type: "arduino-uno-r3" | "arduino-nano" | "arduino-mega-2560-r3") {
   const board = boardOf(d, type);
   return { design: d, board, sim: simModel(d, runChecks(d), board.id) };
 }
@@ -146,6 +187,40 @@ export function esp32Bench(): Design {
   b.wire([oled, "sda"], [esp, "gpio21"]);
   b.wire([oled, "scl"], [esp, "gpio22"]);
   return { ...b.design, name: "ESP32 bench" };
+}
+
+/**
+ * An ESP32-C3-DevKitM-1 with an LED on GPIO3 and an SSD1306 on GPIO8/9 (Wire's
+ * default pins on the C3). An LED, not the other benches' relay: the relay
+ * module draws more than this board's 5V pin gives.
+ */
+export function c3Bench(): Design {
+  const b = builder();
+  const esp = b.add("esp32-c3-devkitm-1");
+  const led = b.add("led-5mm");
+  const oled = b.add("ssd1306-oled-i2c");
+  b.wire([led, "anode"], [esp, "gpio3"]);
+  b.wire([led, "cathode"], [esp, "gnd1"]);
+  b.wire([oled, "vcc"], [esp, "3v3_1"]);
+  b.wire([oled, "gnd"], [esp, "gnd2"]);
+  b.wire([oled, "sda"], [esp, "gpio8"]);
+  b.wire([oled, "scl"], [esp, "gpio9"]);
+  return { ...b.design, name: "C3 bench" };
+}
+
+/** A Pico W with an LED on GP15 (pin 20) and an MPU-6050 on I2C0's default pins GP4/GP5 (pins 6/7). */
+export function picoWBench(): Design {
+  const b = builder();
+  const pico = b.add("pi-pico-w");
+  const led = b.add("led-5mm");
+  const imu = b.add("mpu6050-gy521");
+  b.wire([led, "anode"], [pico, "pin20"]); // GP15
+  b.wire([led, "cathode"], [pico, "pin18"]);
+  b.wire([imu, "vcc"], [pico, "pin36"]);
+  b.wire([imu, "gnd"], [pico, "pin3"]);
+  b.wire([imu, "sda"], [pico, "pin6"]); // GP4
+  b.wire([imu, "scl"], [pico, "pin7"]); // GP5
+  return { ...b.design, name: "Pico W bench" };
 }
 
 /** An ESP32 DevKitC with an HC-SR04 (Trig GPIO5, Echo GPIO18 through a BSS138). */

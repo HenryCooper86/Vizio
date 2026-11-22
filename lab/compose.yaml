@@ -1,11 +1,11 @@
 # Vizio Lab on this computer, one service per board family. Each publishes its own port on
 # 127.0.0.1 only (the container always listens on 7340 inside); nothing of the host is mounted.
 #
-#   docker compose -f lab/compose.yaml up --build                 # the Linux boards (Pi 5, RDK)
-#   docker compose -f lab/compose.yaml --profile avr up --build   # Uno, Nano
-#   docker compose -f lab/compose.yaml --profile esp32 up --build # ESP32 DevKitC, ESP32-S3
+#   docker compose -f lab/compose.yaml up --build                 # the Linux boards (Pi 5, Pi 4, RDK)
+#   docker compose -f lab/compose.yaml --profile avr up --build   # Uno, Nano, Mega 2560
+#   docker compose -f lab/compose.yaml --profile esp32 up --build # ESP32 DevKitC, ESP32-S3, ESP32-C3
 #   docker compose -f lab/compose.yaml --profile esp32-qemu up --build # the same, plus real firmware under QEMU
-#   docker compose -f lab/compose.yaml --profile pico up --build  # Pico 2
+#   docker compose -f lab/compose.yaml --profile pico up --build  # Pico 2, Pico W
 #
 # Several profiles can run at once; the Console panel connects to the port of the design's board.
 # esp32 and esp32-qemu are the same family on the same port (7342): run one of them.

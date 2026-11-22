@@ -1265,6 +1265,50 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a GPS sending to a Mega pin a sketch can't receive on",
+    rule: "pin-capability",
+    says: "where a sketch on Arduino Mega 2560 Rev3 can't receive serial data",
+    build: make((b) => {
+      const mega = b.add("arduino-mega-2560-r3");
+      const gps = b.add("gps-neo6m");
+      b.wire([gps, "txd"], [mega, "d22"]);
+    }),
+  },
+  {
+    name: "a GPS on the Mega's USB serial pin",
+    rule: "pin-capability",
+    says: "is the USB port's own serial line",
+    build: make((b) => {
+      const mega = b.add("arduino-mega-2560-r3");
+      const gps = b.add("gps-neo6m");
+      b.wire([gps, "txd"], [mega, "d0"]);
+    }),
+  },
+  {
+    name: "a Bluetooth module on a Mega port's RX with its other wire off that port's TX",
+    rule: "pin-capability",
+    says: "which is not Serial1's TX pin (D18)",
+    build: make((b) => {
+      const mega = b.add("arduino-mega-2560-r3");
+      const bt = b.add("hc05-bluetooth");
+      b.wire([bt, "txd"], [mega, "d19"]);
+      b.wire([bt, "rxd"], [mega, "d5"]);
+    }),
+  },
+  {
+    name: "two serial parts on an ESP32-C3, which has one serial port for parts",
+    rule: "pin-capability",
+    says: "has one serial port for parts, and 2 parts need one each",
+    build: make((b) => {
+      const c3 = b.add("esp32-c3-devkitm-1");
+      const gps = b.add("gps-neo6m");
+      const bt = b.add("hc05-bluetooth");
+      b.wire([gps, "txd"], [c3, "gpio4"]);
+      b.wire([bt, "txd"], [c3, "gpio5"]);
+      b.wire([bt, "rxd"], [c3, "gpio6"]);
+    }),
+  },
+  {
     name: "a servo on a pin without PWM",
     rule: "pin-capability",
     says: "which isn't a PWM pin",

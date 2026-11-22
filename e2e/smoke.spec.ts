@@ -751,7 +751,7 @@ test("Lab: the example car's Uno console, with no companion, shows the Arduino i
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await page.getByRole("button", { name: "Console" }).click();
   const panel = page.getByRole("region", { name: "Console" });
-  await expect(panel.getByText("Vizio Lab for the Arduino Uno and Nano isn't running on this computer.")).toBeVisible({ timeout: 5000 });
+  await expect(panel.getByText("Vizio Lab for the Arduino Uno, Nano and Mega isn't running on this computer.")).toBeVisible({ timeout: 5000 });
   await expect(panel.getByText(`docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr:${LAB_VERSION}`)).toBeVisible();
 });
 

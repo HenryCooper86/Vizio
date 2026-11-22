@@ -50,13 +50,13 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { BoardBody, LedColour } from "../parts/bodies";
 import type { SimVisual } from "../sim/types";
-import { boardLedLevel } from "./lit";
+import { boardLedLevel, matrixDots } from "./lit";
 import type { CaseMeshes } from "./caseMesh";
 import type { BenchItem } from "./layout";
 import type { PartShape } from "../parts/shapes";
 import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { addEdges, buildShape, ShapeMaterials, type ShapeLook } from "./shapeMesh";
+import { addEdges, buildShape, drawMatrixFace, ShapeMaterials, type ShapeLook } from "./shapeMesh";
 import type { TriMesh } from "./stl";
 
 /** `ink` draws the labels, with a halo of `desk` so they read on any part's colour. */
@@ -461,9 +461,11 @@ export class BenchStage {
       if (o.userData.screen && this.look === "real") {
         const canvas = document.createElement("canvas");
         canvas.width = 256;
-        canvas.height = 128;
+        // A square face (the LED matrix's) gets a square picture, so its LEDs are round.
+        canvas.height = o.userData.screen.square ? 256 : 128;
         const tex = new CanvasTexture(canvas);
         const m = o.material as MeshStandardMaterial;
+        m.map?.dispose(); // the shape's own still face, which this live one replaces
         m.map = tex;
         m.emissiveMap = tex;
         m.emissive.set("#ffffff");
@@ -544,6 +546,7 @@ export class BenchStage {
     const pcb = new Mesh(new ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: 16 }), this.mat(b.pcb, { roughness: 0.75 }));
     board.add(pcb);
     for (const c of b.connectors) {
+      if (c.under) continue; // under the board: not drawn, as every underside part
       const depth = Math.max(c.overhang + 6, 8); // how far back it reaches onto the board: a look
       const m = this.mat(c.kind === "dc-jack" ? DARK : METAL, { metalness: c.kind === "dc-jack" ? 0 : 0.7, roughness: 0.35 });
       if (c.edge === "left") this.box(board, depth, c.width, c.height, -c.overhang, c.at - c.width / 2, T, m);
@@ -652,9 +655,22 @@ export class BenchStage {
     this.label(g, s.label, w * 0.9, d, h, x + w * 0.05, y);
   }
 
+  /** An LED matrix's face: its 64 LEDs, a lit one red and a dark one a faint dot, as the diagram draws them (R177). */
+  private drawMatrix(id: string, dots: boolean[]) {
+    const sc = this.live.screens.get(id);
+    if (!sc) return;
+    const key = `m${dots.map((d) => (d ? 1 : 0)).join("")}`;
+    if (key === sc.last) return;
+    sc.last = key;
+    drawMatrixFace(sc.canvas, dots);
+    sc.tex.needsUpdate = true;
+  }
+
   private drawScreen(id: string, lines: string[]) {
     const sc = this.live.screens.get(id);
     if (!sc) return;
+    // A matrix's face with nothing running: its 64 LEDs, all dark.
+    if (sc.canvas.height === sc.canvas.width) return this.drawMatrix(id, matrixDots(undefined));
     const key = lines.join("\n");
     if (key === sc.last) return;
     sc.last = key;
@@ -720,7 +736,8 @@ export class BenchStage {
     }
     for (const id of this.live.screens.keys()) {
       const v = visuals?.get(id);
-      this.drawScreen(id, v?.kind === "oled" ? v.lines : []);
+      if (v?.kind === "matrix") this.drawMatrix(id, matrixDots(v));
+      else this.drawScreen(id, v?.kind === "oled" ? v.lines : []);
     }
   }
 

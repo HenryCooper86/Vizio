@@ -76,6 +76,24 @@ export interface PinCapabilityMessages {
   /** Neither port has its other pin free: name one port's pair. */
   serialSplitFixBoth(port: string, tx: string, rx: string): string;
 
+  // A board pin a sketch can't receive serial data on (the Mega 2560, R177).
+  /** `pin`: the part's sending pin, named with its part; `io`: the board pin it is on. */
+  noReceiveWhat(pin: string, io: string, board: string): string;
+  /** `usb`: the pin is the USB port's own RX. `hardware`: the hardware RX pins; `soft`: the pins SoftwareSerial can listen on, as ranges. */
+  noReceiveWhy(board: string, io: string, usb: boolean, hardware: string[], soft: string[]): string;
+  noReceiveFix(io: string, labels: string[]): string;
+  noReceiveFixNone(io: string, board: string): string;
+  /** A part that sends to a hardware port's RX while its own RX is not on that port's TX. */
+  serialPairWhat(part: string, a: SerialSide, b: SerialSide, tx: string): string;
+  serialPairWhy(part: string, io: string, port: string): string;
+
+  // More serial parts than the board has serial ports for (the ESP32 boards, R177).
+  /** `ports`: how many serial ports the board has for parts; `parts`: every part that needs one. */
+  serialCrowdWhat(board: string, ports: number, parts: string[]): string;
+  serialCrowdWhy(board: string, ports: number): string;
+  /** `extra`: the parts past the count, in the order they were placed. */
+  serialCrowdFix(extra: string[]): string;
+
   // An input-only pin, and an analog-only pin.
   inputOnlyWhat(io: string, inputs: string[]): string;
   inputOnlyWhy(label: string, parts: string[]): string;
@@ -195,6 +213,24 @@ const en: PinCapabilityMessages = {
   serialSplitFix: (from, to, port) => `Move the wire on ${from} to ${to}, the other pin of ${port}.`,
   serialSplitFixBoth: (port, tx, rx) => `Put both wires on one port's pair of pins, for example ${port}: ${tx} and ${rx}.`,
 
+  noReceiveWhat: (pin, io, board) => `${pin} is on ${io}, where a sketch on ${board} can't receive serial data.`,
+  noReceiveWhy: (board, io, usb, hardware, soft) =>
+    usb
+      ? `${io} is the USB port's own serial line: the Serial Monitor and every upload use it, so a part wired there collides with them.`
+      : `${board} receives serial data on the RX pins of its hardware serial ports (${joinList(hardware)}) or, with SoftwareSerial, only on ${joinList(soft)}. ${io} is none of these, so the sketch would never hear the part.`,
+  noReceiveFix: (io, labels) => `Move the wire on ${io} to ${joinList(labels, "or")}.`,
+  noReceiveFixNone: (io, board) => `Move the wire on ${io} to a pin that can receive. Every one on ${board} is in use, so free one up first.`,
+  serialPairWhat: (part, a, b, tx) =>
+    `${part} has ${a.pin} on ${a.io}, the RX pin of ${a.port}, but ${b.pin} on ${b.io}, which is not ${a.port}'s TX pin (${tx}).`,
+  serialPairWhy: (part, io, port) =>
+    `${io} receives only as ${port}, and a hardware serial port sends on its own TX pin, so a sketch could hear ${part} or talk to it, never both.`,
+
+  serialCrowdWhat: (board, ports, parts) =>
+    `${board} has ${ports === 1 ? "one serial port" : `${ports} serial ports`} for parts, and ${parts.length} parts need one each: ${joinList(parts)}.`,
+  serialCrowdWhy: (board, ports) =>
+    `One serial port talks to one part. The other serial port of ${board} is its USB port's, which the Serial Monitor uses, so ${ports === 1 ? "only one is" : `only ${ports} are`} left.`,
+  serialCrowdFix: (extra) => `Leave ${joinList(extra, "or")} out, or use a board with more serial ports.`,
+
   inputOnlyWhat: (io, inputs) =>
     `${io} is input-only, so it can't drive ${joinList(inputs)}.`,
   inputOnlyWhy: (label, parts) =>
@@ -304,6 +340,24 @@ const zh: PinCapabilityMessages = {
     cn`一个串口用它自己的一对引脚收发数据。${board}上的程序打开一个串口，只能用到这两根线中的一根，所以它要么只能向${part}发送，要么只能接收，无法两者兼顾。`,
   serialSplitFix: (from, to, port) => cn`把${from}上的线移到${to}，也就是${port}的另一个引脚。`,
   serialSplitFixBoth: (port, tx, rx) => cn`把两根线接到同一个串口的一对引脚上，例如${port}：${tx}和${rx}。`,
+
+  noReceiveWhat: (pin, io, board) => cn`${pin}接在${io}上，而${board}上的程序在这个引脚上接收不了串口数据。`,
+  noReceiveWhy: (board, io, usb, hardware, soft) =>
+    usb
+      ? cn`${io}是 USB 接口自己的串口线：串口监视器和每次上传都要用它，接在这里的元件会和它们冲突。`
+      : cn`${board}只能在硬件串口的 RX 引脚（${zhs.list(hardware)}）上接收串口数据，或者用 SoftwareSerial 在${zhs.list(soft)}上接收。${io}不在其中，所以程序永远收不到这个元件发来的数据。`,
+  noReceiveFix: (io, labels) => cn`把${io}上的线移到${zhs.list(labels, "or")}。`,
+  noReceiveFixNone: (io, board) => cn`把${io}上的线移到能接收串口数据的引脚上。${board}上这样的引脚都已占用，请先腾出一个。`,
+  serialPairWhat: (part, a, b, tx) =>
+    cn`${part}的${a.pin}接在${a.io}（${a.port}的 RX 引脚）上，但${b.pin}接在${b.io}上，这不是${a.port}的 TX 引脚（${tx}）。`,
+  serialPairWhy: (part, io, port) =>
+    cn`${io}只能作为${port}来接收，而硬件串口只从它自己的 TX 引脚发送，所以程序要么只能收到${part}的数据，要么只能向它发送，无法两者兼顾。`,
+
+  serialCrowdWhat: (board, ports, parts) =>
+    cn`${board}只有${ports}个串口可以接元件，而有${parts.length}个元件各需要一个：${zhs.list(parts)}。`,
+  serialCrowdWhy: (board, ports) =>
+    cn`一个串口只能和一个元件通信。${board}的另一个串口是 USB 接口用的，串口监视器要用它，所以只剩${ports}个。`,
+  serialCrowdFix: (extra) => cn`去掉${zhs.list(extra, "or")}，或者换一块串口更多的主板。`,
 
   inputOnlyWhat: (io, inputs) => cn`${io}只能输入，所以驱动不了${zhs.list(inputs)}。`,
   inputOnlyWhy: (label, parts) =>

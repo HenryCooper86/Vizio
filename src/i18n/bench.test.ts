@@ -10,6 +10,7 @@ function texts(m: Record<string, unknown>): string[] {
     { kind: "led", label: "RX", why: "crowded" },
     { kind: "button", label: "BOOTSEL", why: "place" },
     { kind: "hole", label: "49, 4.8 mm", why: "place" },
+    { kind: "led", label: "PWR", why: "edge" },
   ];
   for (const [k, v] of Object.entries(m)) {
     if (typeof v === "string") out.push(v);
@@ -27,7 +28,7 @@ function texts(m: Record<string, unknown>): string[] {
 describe("the bench's text (R165)", () => {
   it("has every English message in Chinese, and no English left in it", () => {
     expect(Object.keys(BENCH.zh).sort()).toEqual(Object.keys(BENCH.en).sort());
-    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "BOOTSEL", "Arduino", "Uno", "CAD", "UNO", "CC", "BY-SA", "Shift", "Escape"]), t).toEqual([]);
+    for (const t of texts(BENCH.zh as unknown as Record<string, unknown>)) expect(strayEnglish(t, ["STL", "LED", "RX", "PWR", "BOOTSEL", "Arduino", "Uno", "CAD", "UNO", "CC", "BY-SA", "Shift", "Escape"]), t).toEqual([]);
   });
 
   it("the console's pin states too", () => {
@@ -38,5 +39,7 @@ describe("the bench's text (R165)", () => {
 
   it("puts a space between a Latin label and the Chinese after it", () => {
     expect(BENCH.zh.leftOut({ kind: "led", label: "RX", why: "crowded" })).toBe("RX 上方没有导光柱：会和旁边的挤在一起。");
+    expect(BENCH.zh.leftOut({ kind: "led", label: "PWR", why: "edge" })).toBe("PWR 上方没有导光柱：离外壳的壁太近。");
+    expect(BENCH.en.leftOut({ kind: "led", label: "PWR", why: "edge" })).toBe("No light pipe over PWR: it is too close to the case's wall.");
   });
 });

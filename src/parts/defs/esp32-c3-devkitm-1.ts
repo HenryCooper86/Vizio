@@ -37,8 +37,10 @@ const IDF_GPIO =
 const SGM2212 =
   "https://www.sg-micro.com/rect/assets/54089b71-cc25-4f36-af2e-34b07f00a108/SGM2212.pdf";
 // Price: Espressif publishes no list price, and the user guide marks the plain
-// "ESP32-C3-DevKitM-1" "(EOL)" beside "ESP32-C3-DevKitM-1-N4X". No distributor
-// page could be read, so the price below is an estimate (about 8 USD).
+// "ESP32-C3-DevKitM-1" "(EOL)" beside "ESP32-C3-DevKitM-1-N4X". Adafruit lists
+// the board (maker "Espressif", model "DevKitM-01 ESP32-C3-MINI-1", "ESP32-C3
+// DevKitM-01 - 4 MB SPI Flash") at $9.95 (read 2026-11-23, R177).
+const PRICE = "https://www.adafruit.com/product/5337";
 
 // The ESP32-C3 runs its I/O at VDD = 3.3 V. Inputs are not 5 V tolerant:
 // "VIH High-level input voltage 0.75 × VDD … VDD + 0.3" = 3.6 V (datasheet
@@ -291,8 +293,8 @@ export const esp32C3DevkitM1: PartDef = {
     "microcontroller",
     "board",
   ],
-  priceUsd: 8, // an estimate: no price page was read (see the note at the top)
-  priceCny: estimatedCny(8, "ESP32-C3-DevKitM-1 开发板"),
+  priceUsd: 9.95, // Adafruit, $9.95 (see PRICE)
+  priceCny: estimatedCny(9.95, "ESP32-C3-DevKitM-1 开发板"),
   buy: searchBuy("ESP32-C3-DevKitM-1 开发板"),
   sources: [
     GUIDE,
@@ -304,6 +306,7 @@ export const esp32C3DevkitM1: PartDef = {
     ARDUINO_PINS,
     IDF_GPIO,
     SGM2212,
+    PRICE,
   ],
   settings: [
     {

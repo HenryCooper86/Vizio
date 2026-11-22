@@ -3,7 +3,7 @@
 import type { Lang } from "./lang";
 import { zhGap } from "./lang";
 
-export type BenchLeftOut = { kind: "led" | "button" | "hole"; label: string; why: "place" | "crowded" };
+export type BenchLeftOut = { kind: "led" | "button" | "hole"; label: string; why: "place" | "crowded" | "edge" };
 
 export interface BenchMessages {
   /** The 3D tab's picker: what it shows. */
@@ -94,6 +94,7 @@ const en: BenchMessages = {
     "No maker's document gives the boards' heights, so those are typical figures, and some sizes are read off drawings. Check the case against your board before printing.",
   leftOut: ({ kind, label, why }) => {
     const what = kind === "led" ? `No light pipe over ${label}` : kind === "button" ? `No hole over ${label}` : `No standoff under the hole at ${label}`;
+    if (why === "edge") return `${what}: it is too close to the case's wall.`;
     return why === "crowded" ? `${what}: it would crowd the one beside it.` : `${what}: its place isn't printed in the board's documents.`;
   },
   ledsLeftOut: (n) => (n === 1 ? "One LED hole didn't fit on the lid." : `${n} LED holes didn't fit on the lid.`),
@@ -152,6 +153,7 @@ const zh: BenchMessages = {
         : kind === "button"
           ? `${label}${zhGap(label.slice(-1), "上")}上方没有孔`
           : `${label}${zhGap(label.slice(-1), "处")}处的孔下没有支柱`;
+    if (why === "edge") return `${what}：离外壳的壁太近。`;
     return why === "crowded" ? `${what}：会和旁边的挤在一起。` : `${what}：主板文档里没有给出它的位置。`;
   },
   ledsLeftOut: (n) => `有 ${n} 个 LED 孔在上盖上放不下。`,

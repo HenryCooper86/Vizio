@@ -106,7 +106,13 @@ class HardwareSerial : public Stream {
 extern HardwareSerial Serial;
 extern HardwareSerial &Serial0;
 extern HardwareSerial Serial1;
+// A chip with two UARTs (the ESP32-C3) has no Serial2, as in arduino-esp32.
+#ifndef VIZIO_UART_COUNT
+#define VIZIO_UART_COUNT 3
+#endif
+#if VIZIO_UART_COUNT > 2
 extern HardwareSerial Serial2;
+#endif
 
 // Called by main() after each loop() when the sketch defines serialEvent().
 void serialEventRun(void);

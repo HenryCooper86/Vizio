@@ -1,6 +1,7 @@
-// An Uno or Nano running a real sketch: avr8js's ATmega328P core (CPU,
-// timers, ports, USART, TWI, ADC, SPI, EEPROM, watchdog) against the session's
-// SimBoard. The device models are JavaScript, so the emulator calls them on
+// An Uno, Nano or Mega 2560 running a real sketch: avr8js's CPU with the
+// board's chip around it (./chips.ts: the ATmega328P, or the ATmega2560 with
+// its eleven ports, six timers and four USARTs; ports, timers, USART, TWI,
+// ADC, SPI, EEPROM, watchdog) against the session's SimBoard. The device models are JavaScript, so the emulator calls them on
 // the AVR's own cycle clock: a sonar echo, an I²C read and an ADC conversion
 // land at the cycle they would on the chip, even when the emulator runs
 // slower than real time.
@@ -13,12 +14,13 @@
 //
 // Serial devices (an HC-05, the bus servo adapter): on D0/D1 they share
 // USART0 with the terminal (bytes pass when the USART's baud is the device's);
-// on any other pin they are SoftwareSerial, decoded from the TX pin's edges and
+// on the pins of the Mega's Serial1–Serial3 they are on that USART (R177); on
+// any other pin they are SoftwareSerial, decoded from the TX pin's edges and
 // encoded onto the RX pin as bits on the cycle clock (./softSerial.ts), up to
 // 115 200 baud; a faster device gets a note instead (ruling R136).
 //
 // Spec: docs/superpowers/specs/2026-11-10-vizio-lab-2-design.md, "Uno R3 and
-// Nano". Not emulated: the bootloader and SPM, fuses, ICP1 input capture,
+// Nano"; the Mega is ruling R177. Not emulated: the bootloader and SPM, fuses, ICP1 input capture,
 // clock stretching, SLEEP (a no-op), voltages and currents.
 
 import {
@@ -34,24 +36,12 @@ import {
   CPU,
   EEPROMMemoryBackend,
   PinState,
-  adcConfig,
   avrInstruction,
-  clockConfig,
-  eepromConfig,
-  portBConfig,
-  portCConfig,
-  portDConfig,
-  spiConfig,
-  timer0Config,
-  timer1Config,
-  timer2Config,
-  twiConfig,
-  usart0Config,
-  watchdogConfig,
 } from "avr8js";
 import type { Drive, Level, SimBoard } from "../../../src/sim/types";
 import { attachAdc } from "./adc";
-import { FLASH_BYTES, parseHex } from "./hex";
+import { ATMEGA328P, chipOf, type ChipUsart } from "./chips";
+import { parseHex } from "./hex";
 import { portPins, type AvrVariant, type PortName, type PortPin } from "./pins";
 import { EDGE_PINS, PwmMeter } from "./pwm";
 import {
@@ -62,14 +52,14 @@ import {
 } from "./softSerial";
 import { ECHO_DELAY_US, sonarOn } from "./sonar";
 import { createTwiHandler } from "./twi";
-import { createUart } from "./uart";
+import { createUart, type Uart } from "./uart";
 
-/** The Uno's and Nano's crystal: 16 MHz. */
+/** The Uno's, Nano's and Mega's crystal: 16 MHz. */
 export const CPU_HZ = 16_000_000;
 /** The ATmega328P's SRAM (datasheet §1: "2KBytes Internal SRAM"). */
-export const SRAM_BYTES = 2048;
+export const SRAM_BYTES = ATMEGA328P.sramBytes;
 /** The ATmega328P's EEPROM (datasheet §1: "1KBytes EEPROM"). */
-export const EEPROM_BYTES = 1024;
+export const EEPROM_BYTES = ATMEGA328P.eepromBytes;
 /** One slice: 10 ms of AVR time. */
 export const SLICE_CYCLES = 160_000;
 export const SLICE_MS = 10;
@@ -77,7 +67,11 @@ export const SLICE_MS = 10;
 export const CATCHUP_MS = 200;
 /** Speed is reported this often (wall time). */
 export const SPEED_WINDOW_MS = 1000;
-/** USART0's pins: a serial device here shares `Serial` with the terminal (./uart.ts); elsewhere it is SoftwareSerial (./softSerial.ts). */
+/**
+ * USART0's pins: a serial device here shares `Serial` with the terminal (./uart.ts). On the Mega's other
+ * hardware ports (Serial1–Serial3, ./chips.ts) it has the port to itself; elsewhere it is SoftwareSerial
+ * (./softSerial.ts).
+ */
 export const UART0_RX = "d0";
 export const UART0_TX = "d1";
 /** A started runner gives the event loop a turn at least this often (wall time). */
@@ -135,20 +129,24 @@ const modeOf = (s: PinState): PinMode =>
         ? "pullup"
         : "in";
 
-const PORT_CONFIG = { B: portBConfig, C: portCConfig, D: portDConfig } as const;
-
 type Machine = {
   cpu: CPU;
-  ports: Record<PortName, AVRIOPort>;
-  usart: AVRUSART;
+  ports: Partial<Record<PortName, AVRIOPort>>;
+  /** One per hardware port of the chip, in its order: the first is `Serial`. */
+  usarts: AVRUSART[];
 };
+
+/** A hardware serial port across CPU rebuilds: its queue into the sketch and what the sketch sent a device on it. */
+type HwPort = ChipUsart & { uart: Uart; out: number[] };
 
 export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   const now = opts.now ?? (() => performance.now());
   let board = opts.board;
-  const pins = portPins();
+  const chip = chipOf(opts.variant);
+  const pins = portPins(opts.variant);
   const pinById = new Map(pins.map((p) => [p.id, p]));
-  const eeprom = new EEPROMMemoryBackend(EEPROM_BYTES);
+  const portNames = Object.keys(chip.ports) as PortName[];
+  const eeprom = new EEPROMMemoryBackend(chip.eepromBytes);
   eeprom.memory.fill(0xff); // erased
 
   // Board-facing state, kept across CPU rebuilds (load, reset).
@@ -159,13 +157,12 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   let withDevice: PortPin[] = []; // pins whose net holds a simulated device
   let edgePins = new Set<string>();
   let trigPins = new Set<string>(); // pins an HC-SR04's Trig reaches
-  // SoftwareSerial: pins (not D0/D1) where a serial device listens (the sketch's TX) or talks (its RX).
+  // SoftwareSerial: pins (not a hardware port's) where a serial device listens (the sketch's TX) or talks (its RX).
   let softTx = new Set<string>();
   let softRx = new Set<string>();
   const decoders = new Map<string, SerialDecoder>();
   const encoders = new Map<string, SerialEncoder>();
   const noted = new Set<string>();
-  let hwTx: number[] = []; // USART0 bytes for a device on D1, gathered over a slice
 
   let program: Uint16Array | null = null;
   let m: Machine | null = null;
@@ -173,12 +170,22 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   let changes: PinChange[] = [];
   let serialOut: number[] = [];
 
-  const uart = createUart((b) => {
-    serialOut.push(b);
-    // A device on D1 hears Serial too, when it listens at the USART's baud (else it gets garbage: dropped).
-    const dev = board.serialFrom(UART0_TX)?.serial;
-    if (dev && m && sameBaud(m.usart.baudRate, dev.baud)) hwTx.push(b);
+  // The hardware ports. What the sketch sends on one reaches the device on its TX pin when the device listens
+  // at the USART's baud (else it gets garbage: dropped); `Serial`'s bytes go to the terminal as well.
+  const hw: HwPort[] = chip.usarts.map((u, i) => {
+    const port: HwPort = {
+      ...u,
+      out: [],
+      uart: createUart((b) => {
+        if (i === 0) serialOut.push(b);
+        const dev = board.serialFrom(u.tx)?.serial;
+        if (dev && m && sameBaud(m.usarts[i].baudRate, dev.baud)) port.out.push(b);
+      }),
+    };
+    return port;
   });
+  const uart = hw[0].uart;
+  const hwPins = new Set(hw.flatMap((h) => [h.rx, h.tx]));
 
   const survey = () => {
     withDevice = pins.filter((p) => board.deviceOn(p.id) !== null);
@@ -196,7 +203,7 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     softTx = new Set();
     softRx = new Set();
     for (const p of pins) {
-      if (p.id === UART0_RX || p.id === UART0_TX) continue;
+      if (hwPins.has(p.id)) continue;
       if (board.serialFrom(p.id)) {
         softTx.add(p.id);
         edgePins.add(p.id); // bits, never a pwm
@@ -228,9 +235,15 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     const key = `${sd?.part.id ?? id}:${baud}`;
     if (noted.has(key)) return;
     noted.add(key);
-    const chip = opts.variant === "uno" ? "an Uno" : "a Nano";
+    const ports =
+      hw.length > 1
+        ? `a hardware port: ${hw
+            .slice(1)
+            .map((h) => `${h.name} (RX ${h.rx.toUpperCase()}, TX ${h.tx.toUpperCase()})`)
+            .join(", ")}`
+        : "the hardware UART, D0 (RX) and D1 (TX)";
     opts.onNote?.(
-      `SoftwareSerial can't run at ${baud} baud on ${chip} (${SOFT_SERIAL_MAX_BAUD} at most); ${name} on ${id.toUpperCase()} needs the hardware UART, D0 (RX) and D1 (TX)`,
+      `SoftwareSerial can't run at ${baud} baud on ${chip.board} (${SOFT_SERIAL_MAX_BAUD} at most); ${name} on ${id.toUpperCase()} needs ${ports}`,
     );
   };
 
@@ -282,7 +295,7 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
     for (const p of only ?? pins) {
       const md = mode.get(p.id) ?? "in";
       if (md === "low" || md === "high") continue;
-      m.ports[p.port].setPin(p.bit, inputLevel(p, md));
+      m.ports[p.port]!.setPin(p.bit, inputLevel(p, md));
     }
   };
 
@@ -339,48 +352,46 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
   const portListener = (port: PortName) => () => {
     const mm = m;
     if (!mm) return;
-    const gpio = mm.ports[port];
+    const gpio = mm.ports[port]!;
     for (const p of pins)
       if (p.port === port) pinChanged(p, modeOf(gpio.pinState(p.bit)));
   };
 
   const build = () => {
     if (!program) return;
-    const cpu = new CPU(program, SRAM_BYTES);
-    const ports = {
-      B: new AVRIOPort(cpu, PORT_CONFIG.B),
-      C: new AVRIOPort(cpu, PORT_CONFIG.C),
-      D: new AVRIOPort(cpu, PORT_CONFIG.D),
-    };
-    new AVRTimer(cpu, timer0Config);
-    new AVRTimer(cpu, timer1Config);
-    new AVRTimer(cpu, timer2Config);
-    const clock = new AVRClock(cpu, CPU_HZ, clockConfig);
-    new AVRWatchdog(cpu, watchdogConfig, clock);
-    new AVREEPROM(cpu, eeprom, eepromConfig);
-    new AVRSPI(cpu, spiConfig, CPU_HZ); // nothing on the bus: transfers read 0
-    const usart = new AVRUSART(cpu, usart0Config, CPU_HZ);
-    uart.attach(usart);
-    const adc = new AVRADC(cpu, adcConfig);
+    const cpu = new CPU(program, chip.cpuRamBytes);
+    const ports: Partial<Record<PortName, AVRIOPort>> = {};
+    for (const name of portNames) ports[name] = new AVRIOPort(cpu, chip.ports[name]!);
+    for (const t of chip.timers) new AVRTimer(cpu, t);
+    const clock = new AVRClock(cpu, CPU_HZ, chip.clock);
+    new AVRWatchdog(cpu, chip.watchdog, clock);
+    new AVREEPROM(cpu, eeprom, chip.eeprom);
+    new AVRSPI(cpu, chip.spi, CPU_HZ); // nothing on the bus: transfers read 0
+    const usarts = hw.map((h) => {
+      const u = new AVRUSART(cpu, h.config, CPU_HZ);
+      h.uart.attach(u);
+      return u;
+    });
+    const adc = new AVRADC(cpu, chip.adc);
     attachAdc(adc, cpu, opts.variant, () => board);
-    const twi = new AVRTWI(cpu, twiConfig, CPU_HZ);
+    const twi = new AVRTWI(cpu, chip.twi, CPU_HZ);
     twi.eventHandler = createTwiHandler(
       twi,
       cpu,
       CPU_HZ,
       () => board,
       () => refreshInputs(withDevice),
+      chip,
     );
-    m = { cpu, ports, usart };
-    for (const name of ["B", "C", "D"] as const)
-      ports[name].addListener(portListener(name));
+    m = { cpu, ports, usarts };
+    for (const name of portNames) ports[name]!.addListener(portListener(name));
     nextTick = SLICE_CYCLES;
     held.clear();
     // Bits in flight die with the old CPU.
     for (const e of encoders.values()) e.stop();
     encoders.clear();
     decoders.clear();
-    hwTx = [];
+    for (const h of hw) h.out = [];
     // Every pin starts as an input: what the old program drove lets go.
     for (const p of pins) {
       meterOf(p.id).clear();
@@ -399,10 +410,11 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
       if (bytes.length)
         board.serialFrom(id)?.serial?.receive(bytes, board.now());
     }
-    if (hwTx.length) {
-      const bytes = hwTx;
-      hwTx = [];
-      board.serialFrom(UART0_TX)?.serial?.receive(bytes, board.now());
+    for (const h of hw) {
+      if (!h.out.length) continue;
+      const bytes = h.out;
+      h.out = [];
+      board.serialFrom(h.tx)?.serial?.receive(bytes, board.now());
     }
   };
 
@@ -422,16 +434,18 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
       const n = e.room(SLICE_CYCLES, dev.baud);
       if (n > 0) e.send(dev.transmit(n, board.now()), dev.baud);
     }
-    // D0: the device's bytes reach Serial when the receiver is on at the device's baud; else the line is lost on them.
-    const dev = board.serialInto(UART0_RX)?.serial;
-    if (dev && dev.baud > 0) {
-      const u = mm.usart;
+    // A hardware port's RX pin (D0, and the Mega's D19, D17, D15): the device's bytes reach the port when its
+    // receiver is on at the device's baud; else the line is lost on them.
+    hw.forEach((h, i) => {
+      const dev = board.serialInto(h.rx)?.serial;
+      if (!dev || !(dev.baud > 0)) return;
+      const u = mm.usarts[i];
       const deliver = u.rxEnable && sameBaud(u.baudRate, dev.baud);
       const perSlice = Math.ceil((SLICE_CYCLES * dev.baud) / (10 * CPU_HZ));
-      const n = perSlice + 1 - (deliver ? uart.queued() : 0);
+      const n = perSlice + 1 - (deliver ? h.uart.queued() : 0);
       const bytes = n > 0 ? dev.transmit(n, board.now()) : [];
-      if (deliver && bytes.length) uart.write(Uint8Array.from(bytes));
-    }
+      if (deliver && bytes.length) h.uart.write(Uint8Array.from(bytes));
+    });
   };
 
   const flush = () => {
@@ -468,7 +482,7 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
         }
         deliverSerial(); // first, so a device's answer can start this slice
         pollSerial();
-        uart.pump();
+        for (const h of hw) h.uart.pump();
         // Before the next slice: the inputs as the devices hold them now.
         refreshInputs();
         flush();
@@ -537,8 +551,8 @@ export function createAvrRunner(opts: AvrRunnerOptions): AvrRunner {
 
   return {
     load(hex) {
-      const { flash, size } = parseHex(hex, FLASH_BYTES);
-      const words = new Uint16Array(FLASH_BYTES / 2);
+      const { flash, size } = parseHex(hex, chip.flashBytes);
+      const words = new Uint16Array(chip.flashBytes / 2);
       for (let i = 0; i < words.length; i++)
         words[i] = flash[2 * i] | (flash[2 * i + 1] << 8);
       program = words;

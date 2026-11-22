@@ -82,7 +82,7 @@ describe("the WebSocket server", () => {
       version: "test",
       arch: "arm64",
       family: "linux",
-      boards: ["raspberry-pi-5", "rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"],
+      boards: ["raspberry-pi-5", "raspberry-pi-4", "rdk-x5", "rdk-x3", "rdk-x3-module", "rdk-s100"],
     });
     c.ws.close();
   });

@@ -2,8 +2,10 @@
 // shell: the scripted helpers show it as their source, and real MicroPython
 // runs it. `lcdPython` is the body of a function that has `lines` (a list of
 // text), `time`, and either a MicroPython `i2c` or an open smbus2 `bus`;
-// `matrixPython` is the body of one that has the three `Pin`s `din`, `cs` and
-// `clk` (already outputs) and `rows`.
+// `matrixPython` is the body of one that has `rows` and the matrix's three
+// pins as the shell's own output objects (MicroPython `Pin`s named `din`,
+// `cs` and `clk` unless told how else to write one: gpiozero's devices and
+// Hobot.GPIO's channels, R177).
 
 import { LCD1602_ADDRESS } from "./lcd1602";
 
@@ -37,16 +39,25 @@ export function lcdPython(io: "machine" | "smbus", indent: string): string[] {
   ].map((l) => indent + l);
 }
 
-/** Eight row bytes onto the MAX7219 matrix: 16 bits a packet, the register first, taken when CS goes high. */
-export function matrixPython(indent: string): string[] {
+/** How a shell's Python puts a level (an expression, or "0"/"1") on one of the matrix's three pins. */
+export type MatrixWrite = (pin: "din" | "cs" | "clk", level: string) => string;
+/** MicroPython's `Pin`s named `din`, `cs` and `clk`, already outputs. */
+const machineWrite: MatrixWrite = (pin, level) => `${pin}.value(${level})`;
+
+/**
+ * Eight row bytes onto the MAX7219 matrix: 16 bits a packet, the register
+ * first, taken when CS goes high. `write` says how the shell's own pin
+ * objects take a level (MicroPython's `Pin.value` when left out).
+ */
+export function matrixPython(indent: string, write: MatrixWrite = machineWrite): string[] {
   return [
     "def send(register, value):",
-    "    cs.value(0)",
+    `    ${write("cs", "0")}`,
     "    for bit in range(15, -1, -1):",
-    "        din.value(((register << 8 | value) >> bit) & 1)",
-    "        clk.value(1)",
-    "        clk.value(0)",
-    "    cs.value(1)",
+    `        ${write("din", "((register << 8 | value) >> bit) & 1")}`,
+    `        ${write("clk", "1")}`,
+    `        ${write("clk", "0")}`,
+    `    ${write("cs", "1")}`,
     "# display test off, no decoding, all 8 rows, low brightness, leave shutdown",
     "for register, value in ((0x0F, 0), (0x09, 0), (0x0B, 7), (0x0A, 1), (0x0C, 1)):",
     "    send(register, value)",

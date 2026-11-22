@@ -10,6 +10,7 @@ import { consoleSketch } from "./arduinoSketch";
 import { lcdPython, matrixPython } from "./devices/displayPython";
 import { LCD1602_ADDRESS } from "./devices/lcd1602";
 import { simModel } from "./model";
+import { pythonRepl } from "./pyRepl";
 import type { SimBoard, SimVisual } from "./types";
 
 const problems = (d: Parameters<typeof runChecks>[0]) => runChecks(d).filter((w) => w.severity !== "todo").map((w) => w.rule);
@@ -238,5 +239,84 @@ describe("the matrix's device", () => {
     expect(code).toContain("matrix_send(0x0C, 1);");
     expect(code).not.toContain("LedControl");
     expect(matrixPython("").join("\n")).toContain("clk.value(1)");
+  });
+});
+
+// The Linux boards' Python (R177): the Pi's gpiozero shell and the RDK's
+// Hobot.GPIO shell drive both displays too, through a level shifter (their
+// 3.3 V pins are under the 3.5 V both displays need for a high).
+function linuxRig(boardType: string, v5: string, v3: string) {
+  const b = builder();
+  const board = b.add(boardType);
+  const lcd = b.add("lcd-1602-i2c");
+  const matrix = b.add("max7219-matrix");
+  const oled = b.add("ssd1306-oled-i2c");
+  const s1 = b.add("level-shifter-bss138");
+  const s2 = b.add("level-shifter-bss138");
+  const pack = b.add("aa-pack-4", { cells: "nimh" });
+  for (const s of [s1, s2]) {
+    b.wire([s, "lv"], [board, v3]);
+    b.wire([s, "hv"], [board, v5]);
+    b.wire([s, "gnd1"], [board, "pin6"]);
+  }
+  // I2C on header pins 3 and 5, the LCD behind the first shifter and the OLED straight on the bus.
+  b.wire([board, "pin3"], [s1, "lv1"]);
+  b.wire([s1, "hv1"], [lcd, "sda"]);
+  b.wire([board, "pin5"], [s1, "lv2"]);
+  b.wire([s1, "hv2"], [lcd, "scl"]);
+  b.wire([lcd, "vcc"], [board, v5]);
+  b.wire([lcd, "gnd"], [board, "pin9"]);
+  b.wire([oled, "sda"], [board, "pin3"]);
+  b.wire([oled, "scl"], [board, "pin5"]);
+  b.wire([oled, "vcc"], [board, v3]);
+  b.wire([oled, "gnd"], [board, "pin14"]);
+  // The matrix on its own cells, its three lines behind the second shifter.
+  b.wire([matrix, "vcc"], [pack, "plus"]);
+  b.wire([matrix, "gnd"], [pack, "minus"]);
+  b.wire([pack, "minus"], [board, "pin20"]);
+  b.wire([board, "pin11"], [s2, "lv1"]);
+  b.wire([s2, "hv1"], [matrix, "din"]);
+  b.wire([board, "pin13"], [s2, "lv2"]);
+  b.wire([s2, "hv2"], [matrix, "cs"]);
+  b.wire([board, "pin15"], [s2, "lv3"]);
+  b.wire([s2, "hv3"], [matrix, "clk"]);
+  return { design: b.design, board, lcd, matrix, oled };
+}
+
+describe.each([
+  ["raspberry-pi-5", "pin2", "pin1"],
+  ["raspberry-pi-4", "pin2", "pin1"],
+  ["rdk-x5", "pin2", "pin1"],
+] as const)("the displays in %s's Python (R177)", (type, v5, v3) => {
+  const r = linuxRig(type, v5, v3);
+  it("is clean, every display simulated", () => {
+    expect(runChecks(r.design).map((w) => w.what)).toEqual([]);
+    const board = boardOf(r.design, r.board);
+    expect(board.devices.filter((d) => [r.lcd, r.matrix, r.oled].includes(d.part.id)).map((d) => d.why)).toEqual([null, null, null]);
+  });
+
+  it("lcd_text, oled_text and matrix_rows show on the parts, and the shown program holds their source", () => {
+    const board = boardOf(r.design, r.board);
+    const shell = pythonRepl(board, r.design, "en")!;
+    expect(shell.run('lcd_text("Hello", "Vizio")')).toEqual([]);
+    expect(visual(board, r.lcd)).toEqual({ kind: "oled", lines: ["Hello", "Vizio"] });
+    expect(shell.run('oled_text("one", "two")')).toEqual([]);
+    expect(visual(board, r.oled)).toEqual({ kind: "oled", lines: ["one", "two", "", ""] });
+    expect(shell.run("matrix_rows([0x81, 0, 0, 0, 0, 0, 0, 0xFF])")).toEqual([]);
+    expect(visual(board, r.matrix)).toEqual({ kind: "matrix", rows: [0x81, 0, 0, 0, 0, 0, 0, 0xff] });
+    const code = shell.code!;
+    for (const def of ["def lcd_text(line1, line2=''):", "def oled_text(line1, line2='', line3='', line4=''):", "def matrix_rows(rows):"]) expect(code, def).toContain(def);
+    // The matrix's source writes the shell's own pin objects, never MicroPython's Pin.
+    const body = code.slice(code.indexOf("def matrix_rows"));
+    expect(body).not.toContain(".value(");
+    if (type.startsWith("rdk")) {
+      expect(body).toContain("    GPIO.setup(LEVEL_SHIFTER_BSS138_2_LV1, GPIO.OUT)");
+      expect(body).toContain("    GPIO.output(LEVEL_SHIFTER_BSS138_2_LV2, 0)");
+    } else {
+      // Behind a shifter the setup code makes no device, so the helper opens the three for the call.
+      expect(body).toContain("    with OutputDevice(LEVEL_SHIFTER_BSS138_2_LV1) as din, OutputDevice(LEVEL_SHIFTER_BSS138_2_LV2) as cs, OutputDevice(LEVEL_SHIFTER_BSS138_2_LV3) as clk:");
+      expect(body).toContain("            cs.value = 0");
+      expect(code).toContain("from gpiozero import OutputDevice");
+    }
   });
 });

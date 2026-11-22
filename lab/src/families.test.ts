@@ -71,6 +71,41 @@ describe("labBoard per family", () => {
     expect(() => headerPin(l, 7, "board")).toThrow(/no board numbering/);
   });
 
+  it("the four boards of R177: a Pi 4 as pi with BCM numbers, a Pico W whose LED is not a GP, an ESP32-C3 with one I2C controller, a Mega on the AVR worker", () => {
+    const one = (type: string, wire?: (b: ReturnType<typeof builder>, id: string) => void) => {
+      const b = builder();
+      const id = b.add(type);
+      wire?.(b, id);
+      return labBoard(b.design, boardOf(b.design, type))!;
+    };
+    const pi4 = one("raspberry-pi-4");
+    expect(pi4).toMatchObject({ family: "linux", user: "pi", bcm: true, native: "bcm", numberings: ["board", "bcm"], workspace: null });
+    expect(headerPin(pi4, 17, "bcm")).toEqual({ id: "pin11", physical: 11, bcm: 17 });
+    expect(headerPin(pi4, 11, "board").bcm).toBe(17);
+    // UART0 on GPIO14/15 is /dev/ttyAMA0 once dtoverlay=disable-bt gives it back, as the pin setup code says.
+    expect(pi4.uarts).toEqual([{ device: "/dev/ttyAMA0", rx: "pin10", tx: "pin8" }]);
+    expect(pi4.i2c).toEqual([{ bus: 1, controller: "I2C1", sda: "pin3", scl: "pin5" }]);
+
+    const picoW = one("pi-pico-w");
+    expect(picoW).toMatchObject({ family: "pico", user: "maker", host: "picow", workspace: "pico", native: "gp", numberings: ["gp", "board"], i2cControllers: 2 });
+    expect(picoW.pins).toHaveLength(27);
+    expect(headerPin(picoW, 15, "gp")).toEqual({ id: "pin20", physical: 20, bcm: null, gp: 15 });
+    // The LED is the wireless chip's: the bridge's own number for it, which Pin("LED") sends; GP25 is not a pin.
+    expect(headerPin(picoW, 64, "gp")).toEqual({ id: "led", physical: null, bcm: null, gp: 64 });
+    expect(() => headerPin(picoW, 25, "gp")).toThrow(/its LED is Pin\("LED"\), on the wireless chip/);
+
+    const c3 = one("esp32-c3-devkitm-1");
+    expect(c3).toMatchObject({ family: "esp32", user: "maker", host: "esp32-c3", workspace: "sketch", numberings: ["gpio"], i2cControllers: 1 });
+    expect(headerPin(c3, 8, "gpio")).toEqual({ id: "gpio8", physical: null, bcm: null, gpio: 8 });
+    for (const n of [0, 1, 2, 3, 4]) expect(headerPin(c3, n, "gpio")).toMatchObject({ analog: true });
+    expect(headerPin(c3, 5, "gpio").analog).toBeUndefined(); // ADC2, which the part leaves out
+    // GPIO11–17 are the module's flash; nothing past GPIO21 exists.
+    for (const n of [12, 15, 17, 22, 34]) expect(() => headerPin(c3, n, "gpio")).toThrow(PinError);
+
+    const mega = one("arduino-mega-2560-r3");
+    expect(mega).toMatchObject({ family: "avr", user: "maker", host: "mega", workspace: "sketch", numberings: [], pins: [], uarts: [] });
+  });
+
   it("power: the parts on the board's supply pins, and the supplies behind them", () => {
     const b = built(piBattery(), "raspberry-pi-5");
     const id = (t: string) => b.design.parts.find((p) => p.type === t)!.id;
@@ -79,6 +114,33 @@ describe("labBoard per family", () => {
     // The X5 example's LiPo feeds the servo adapter, not the board.
     const x = x5Example();
     expect(x.lab.powerChain).not.toContain(x.design.parts.find((p) => p.type === "lipo-2s")!.id);
+  });
+});
+
+describe("a Pico's on-board LED in the lab (R177)", () => {
+  const pinsOf = (b: ReturnType<typeof built>) => (b.sim.visuals().get(b.board.id) as { kind: "board"; pins: Record<string, unknown> }).pins;
+
+  it("the Pico 2's LED on GP25 shows in the board's pins, as in the page's console", () => {
+    const b = picoExample();
+    const { call } = bridgeOf(b);
+    ok(call("gpio.setup", { pin: 25, numbering: "gp", mode: "out" }));
+    ok(call("gpio.write", { pin: 25, numbering: "gp", level: 1 }));
+    expect(pinsOf(b).gp25).toEqual({ kind: "out", level: 1 });
+    ok(call("gpio.write", { pin: 25, numbering: "gp", level: 0 }));
+    expect(pinsOf(b).gp25).toEqual({ kind: "out", level: 0 });
+  });
+
+  it("the Pico W's LED is the bridge's pin 64, the wireless chip's WL_GPIO0; GP25 is refused", () => {
+    const d = builder();
+    d.add("pi-pico-w");
+    const b = built(d.design, "pi-pico-w");
+    const { call } = bridgeOf(b);
+    expect(ok(call("hello"))).toMatchObject({ board: "pi-pico-w", family: "pico", language: "micropython" });
+    ok(call("gpio.setup", { pin: 64, numbering: "gp", mode: "out" }));
+    ok(call("gpio.write", { pin: 64, numbering: "gp", level: 1 }));
+    expect(pinsOf(b)["wl-gpio0"]).toEqual({ kind: "out", level: 1 });
+    expect(ok(call("gpio.read", { pin: 64, numbering: "gp" })).level).toBe(1);
+    expect(err(call("gpio.setup", { pin: 25, numbering: "gp", mode: "out" })).message).toMatch(/GP25 is not a pin code can use on a Raspberry Pi Pico W/);
   });
 });
 

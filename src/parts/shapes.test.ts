@@ -1,3 +1,4 @@
+import { UNLISTED_PIN_LABEL } from "../sim/pinReadout";
 import { describe, expect, it } from "vitest";
 import { BODIES } from "./bodies";
 import { CATALOG, getPart } from "./catalog";
@@ -102,7 +103,7 @@ describe("part shapes (R169)", () => {
       for (const h of body.holes) expect(pcb!.holes?.some(([x, y]) => Math.hypot(x - h.x, y - h.y) < 0.2), `${id} hole ${h.x},${h.y}`).toBe(true);
       const pins = new Set(resolvePins(getPart(id)!, defaultSettings(getPart(id)!)).map((p) => p.id));
       for (const led of shape.features.filter((f): f is Extract<Feature, { kind: "led" }> => f.kind === "led")) {
-        if (led.pin && led.pin !== "power" && led.pin !== "gp25") expect(pins.has(led.pin), `${id} LED pin ${led.pin}`).toBe(true);
+        if (led.pin && led.pin !== "power" && !(led.pin in UNLISTED_PIN_LABEL)) expect(pins.has(led.pin), `${id} LED pin ${led.pin}`).toBe(true);
         const known = body.leds.find((l) => Math.hypot(l.x - led.x, l.y - led.y) < 1.5);
         if (known) expect(led.pin ?? "", `${id} LED at ${led.x},${led.y}`).toBe(known.pin);
       }

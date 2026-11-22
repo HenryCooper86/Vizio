@@ -38,7 +38,12 @@ export function headerPin(lab: LabBoard, pin: unknown, numbering: unknown): Head
     }
     case "gp": {
       const p = lab.pins.find((x) => x.gp === pin);
-      if (!p) throw new PinError(`GP${pin} is not a pin code can use on a ${lab.name} (GP0–GP22, GP26–GP28 and the LED, GP25)`);
+      if (!p)
+        throw new PinError(
+          lab.type === "pi-pico-w"
+            ? `GP${pin} is not a pin code can use on a ${lab.name} (GP0–GP22 and GP26–GP28; its LED is Pin("LED"), on the wireless chip)`
+            : `GP${pin} is not a pin code can use on a ${lab.name} (GP0–GP22, GP26–GP28 and the LED, GP25)`,
+        );
       return p;
     }
     case "gpio": {

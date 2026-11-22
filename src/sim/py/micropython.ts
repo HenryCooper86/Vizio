@@ -5,10 +5,11 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BME280, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
+  BME280, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
 } from "./common";
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
+import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
 import { rangePython } from "../devices/vl53l0xMath";
 import { neopixelModule } from "./pixels";
 import { uartClass } from "./serialPort";
@@ -76,8 +77,10 @@ export function micropythonBindings(board: SimBoard): Bindings {
 
   const makePin = (args: PyValue[], kw: Record<string, PyValue>): PyValue => {
     const [idv, mode, pull, value] = parseArgs("Pin", args, kw, ["id", "mode", "pull", "value"], 1);
-    // Pin("LED") is the Pico 2's on-board LED, as on the real port.
-    const n = idv?.k === "str" && idv.v.toUpperCase() === "LED" ? PICO_LED_GP : asInt(idv, "Pin id");
+    // Pin("LED") is the on-board LED, as on the real port: GP25 on a Pico 2, the wireless chip's pin on a Pico W.
+    const n = idv?.k === "str" && idv.v.toUpperCase() === "LED" ? (ledPinNumber(board.board.type) ?? PICO_LED_GP) : asInt(idv, "Pin id");
+    // A program's own numbers are the RP2040's GPIOs: nothing but the name reaches the Pico W's LED.
+    if (n === PICO_W_LED && idv?.k !== "str") throw new PyError("ValueError", "invalid pin");
     const st = stateOf(n);
     const p = new PinObj(n, st, boardPinFor(board, n));
     if (pull !== undefined) st.pull = pull.k === "none" ? null : asInt(pull, "pull");
@@ -110,7 +113,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
       const base = v.o.repr;
       v.o.repr =
         base ??
-        (() => `Pin(GPIO${n}, mode=${st.mode === OUT ? "OUT" : "IN"}${st.pull === PULL_UP ? ", pull=PULL_UP" : st.pull === PULL_DOWN ? ", pull=PULL_DOWN" : ""})`);
+        (() => `Pin(${n === PICO_W_LED ? "EXT_GPIO0" : `GPIO${n}`}, mode=${st.mode === OUT ? "OUT" : "IN"}${st.pull === PULL_UP ? ", pull=PULL_UP" : st.pull === PULL_DOWN ? ", pull=PULL_DOWN" : ""})`);
     }
     return v;
   };
@@ -400,12 +403,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
 
   const oled = wiredOfType(board, OLED)[0];
   if (oled && setupPinOf(oled, "sda") && setupPinOf(oled, "scl")) {
-    natives.oled_text = fn("oled_text", (a, k) => {
-      const [l1, l2, l3, l4] = parseArgs("oled_text", a, k, ["line1", "line2", "line3", "line4"], 1);
-      const lines = [l1, l2 ?? str(""), l3 ?? str(""), l4 ?? str("")].map((v) => asStr(v, "oled_text"));
-      oled.device?.showText?.(lines);
-      return NONE;
-    });
+    natives.oled_text = oledTextNative(oled);
     src.push(
       "def oled_text(line1, line2='', line3='', line4=''):",
       "    # needs ssd1306.py from the MicroPython drivers (copy it to the board)",
@@ -422,11 +420,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
   const lcd = wiredOfType(board, LCD1602)[0];
   if (lcd && setupPinOf(lcd, "sda") && setupPinOf(lcd, "scl")) {
     imports.add("import time");
-    natives.lcd_text = fn("lcd_text", (a, k) => {
-      const [l1, l2] = parseArgs("lcd_text", a, k, ["line1", "line2"], 1);
-      lcd.device?.showText?.([l1, l2 ?? str("")].map((v) => asStr(v, "lcd_text")));
-      return NONE;
-    });
+    natives.lcd_text = lcdTextNative(lcd);
     src.push(
       "def lcd_text(line1, line2=''):",
       "    # 16x2 character LCD on its I2C backpack: no library needed",
@@ -441,14 +435,7 @@ export function micropythonBindings(board: SimBoard): Bindings {
   const mCs = matrix && setupPinOf(matrix, "cs");
   const mClk = matrix && setupPinOf(matrix, "clk");
   if (matrix && mDin && mCs && mClk) {
-    natives.matrix_rows = fn("matrix_rows", (a, k) => {
-      const [rows] = parseArgs("matrix_rows", a, k, ["rows"], 1);
-      const bytes = rows && rows.k === "list" ? rows.v.map((v: PyValue) => asInt(v, "matrix_rows") & 0xff) : [];
-      // What the Python below shifts out, a packet at a time.
-      for (const [reg, value] of [[0x0f, 0], [0x09, 0], [0x0b, 7], [0x0a, 1], [0x0c, 1]]) matrix.device?.setRegister?.(reg, value);
-      for (let row = 0; row < 8; row++) matrix.device?.setRegister?.(row + 1, bytes[row] ?? 0);
-      return NONE;
-    });
+    natives.matrix_rows = matrixRowsNative(matrix);
     src.push(
       "def matrix_rows(rows):",
       "    # MAX7219 8x8 matrix: 8 numbers from 0 to 255, top row first, the left LED is the highest bit",

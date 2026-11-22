@@ -11,7 +11,7 @@ import type { Lang } from "../i18n/lang";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { defaultSettings, resolvePins } from "../parts/types";
-import { serialPortOf } from "../parts/serialPorts";
+import { linuxSerialPortOf } from "../parts/serialPorts";
 import { boardLanguage, i2cBus, pinSetupModel, pullDownMaxKohm } from "./pinSetupModel";
 import type { CodeLanguage, I2cLine, SetupPin } from "./pinSetupModel";
 import { slugOf } from "./slug";
@@ -203,7 +203,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
     // A board with several serial ports (the Pi 5, R163): one line per port
     // in use, and one for a part whose serial pins sit on two ports.
     const ported = ofBus("uart").flatMap((p) => {
-      const line = serialPortOf(placed.type, p.boardPin);
+      const line = linuxSerialPortOf(placed.type, p.boardPin);
       return line ? [{ p, line }] : [];
     });
     if (!ported.length) busLines.push(t.uart(busKind));

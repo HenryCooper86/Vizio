@@ -93,3 +93,78 @@ describe("planCase (R165)", () => {
     expect(p.cuts.every((c) => c.why === "connector")).toBe(true);
   });
 });
+
+describe("planCase for the four boards of R177", () => {
+  const pi4 = BODIES["raspberry-pi-4"];
+  const mega = BODIES["arduino-mega-2560-r3"];
+  const picoW = BODIES["pi-pico-w"];
+  const c3 = BODIES["esp32-c3-devkitm-1"];
+
+  it("opens the Pi 4's case on three sides: four sockets below, three on the right, the card's slot under the board on the left", () => {
+    const p = planCase(pi4);
+    // The USB and Ethernet sockets come forward to the right wall's outer face (3 mm past the edge, a 2 mm wall).
+    expect(p.inner.length).toBeCloseTo(PRINT.gap + 85 + 1);
+    expect(p.supports.map((s) => [s.kind, s.x, s.y])).toEqual([["standoff", 4, 4], ["standoff", 4, 53], ["standoff", 62, 4], ["standoff", 62, 53]]);
+    const top = p.board.z + pi4.thickness.mm;
+    const cut = (id: string) => p.cuts.find((c) => c.id === id)!;
+    for (const id of ["power", "hdmi0", "hdmi1", "av"]) {
+      expect(cut(id).min[1], id).toBeLessThan(-PRINT.wall);
+      expect(cut(id).min[2], id).toBeCloseTo(top - PRINT.connectorMargin);
+    }
+    expect(cut("power").max[2]).toBeCloseTo(top + 3.2 + PRINT.connectorMargin);
+    for (const id of ["usb2", "usb3", "ethernet"]) expect(cut(id).max[0], id).toBeGreaterThan(p.inner.length + PRINT.wall);
+    expect(cut("usb3").max[2]).toBeCloseTo(top + 16 + PRINT.connectorMargin);
+    // The microSD socket hangs under the board: its opening is below the board's bottom, above the floor.
+    const sd = cut("sd");
+    expect(sd.min[0]).toBeLessThan(-PRINT.wall);
+    expect(sd.max[2]).toBeCloseTo(p.board.z + PRINT.connectorMargin);
+    expect(sd.min[2]).toBeGreaterThanOrEqual(0);
+    expect(sd.max[2]).toBeLessThan(top);
+    expect([sd.min[1], sd.max[1]]).toEqual([p.board.y + 28.01 - 5.5 - PRINT.connectorMargin, p.board.y + 28.01 + 5.5 + PRINT.connectorMargin]);
+    // The cable slot takes the one free side, by the GPIO header.
+    const slot = cut("slot");
+    expect(slot.max[1]).toBeGreaterThan(p.inner.width + PRINT.wall);
+  });
+
+  it("gives the Pi 4's two LEDs no pipe: they sit 1.1 mm from the board's edge, where an opening would run into the wall", () => {
+    const p = planCase(pi4);
+    expect(p.pipes).toEqual([]);
+    expect(p.leftOut).toEqual([
+      { kind: "led", id: "pwr", why: "edge" },
+      { kind: "led", id: "act", why: "edge" },
+    ]);
+  });
+
+  it("stands the Mega on its six holes and pipes L, ON and TX, as the Uno", () => {
+    const p = planCase(mega);
+    expect(p.supports.map((s) => s.kind)).toEqual(Array(6).fill("standoff"));
+    expect(p.board.x).toBeCloseTo(6.34 - PRINT.wall);
+    expect(p.pipes.map((x) => x.led)).toEqual(["l", "on", "tx"]);
+    expect(p.leftOut).toEqual([{ kind: "led", id: "rx", why: "crowded" }]);
+    expect(p.lidHoles.filter((h) => h.why === "button")).toHaveLength(1);
+    expect(p.cuts.map((c) => c.id)).toEqual(["usb", "dc", "slot"]);
+  });
+
+  it("cuts the Pico W's lid over its LED and BOOTSEL and its wall to the 3D model's socket height", () => {
+    const p = planCase(picoW);
+    expect(p.pipes.map((x) => x.led)).toEqual(["led"]);
+    expect(p.lidHoles.map((h) => [h.x, h.y, h.why])).toEqual([[p.board.x + 4.8, p.board.y + 4.8, "pipe"], [p.board.x + 12, p.board.y + 7, "button"]]);
+    const usb = p.cuts.find((c) => c.id === "usb")!;
+    expect(usb.max[2] - usb.min[2]).toBeCloseTo(2.69 + 2 * PRINT.connectorMargin);
+    // The far pair of holes is scaled off the drawing: a post there, as the Pico 2's.
+    expect(p.supports.map((s) => s.kind)).toEqual(["standoff", "standoff", "post"]);
+  });
+
+  it("makes room for the C3's antenna and opens the lid over Boot, RST and the RGB LED", () => {
+    const p = planCase(c3);
+    expect(p.supports.map((s) => s.kind)).toEqual(["post", "post"]);
+    expect(p.inner.length).toBeCloseTo(PRINT.gap + 38.91 + 5.35 + PRINT.gap, 1);
+    expect(p.lidHoles.map((h) => h.why)).toEqual(["pipe", "button", "button"]);
+    expect(p.leftOut).toEqual([]);
+  });
+
+  it("leaves every earlier board's openings as they were: none of them is near a wall", () => {
+    for (const id of ["arduino-uno-r3", "arduino-nano", "pi-pico-2", "esp32-devkitc", "esp32-s3-devkitc-1"])
+      expect(planCase(BODIES[id]).leftOut.filter((l) => l.why === "edge"), id).toEqual([]);
+  });
+});

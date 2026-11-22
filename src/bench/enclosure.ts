@@ -77,9 +77,11 @@ export type CasePlan = {
   /**
    * What the lid has no opening for, and why: its place isn't printed in the
    * board's documents (`place`), or a light pipe would crowd one already
-   * there (`crowded`: the Uno's TX and RX sit 2.3 mm apart).
+   * there (`crowded`: the Uno's TX and RX sit 2.3 mm apart), or the opening
+   * would run into a wall (`edge`: the Pi 4's two LEDs sit 1.1 mm from its
+   * edge, R177).
    */
-  leftOut: { kind: "led" | "button" | "hole"; id: string; why: "place" | "crowded" }[];
+  leftOut: { kind: "led" | "button" | "hole"; id: string; why: "place" | "crowded" | "edge" }[];
 };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -133,7 +135,9 @@ export function planCase(body: BoardBody, options: CaseOptions = DEFAULT_CASE): 
   const along = (edge: Edge, at: number) => (edge === "left" || edge === "right" ? board.y + at : board.x + at);
   const cuts: CasePlan["cuts"] = body.connectors.map((c) => {
     const mid = along(c.edge, c.at);
-    return { ...through(c.edge, mid - c.width / 2 - m, mid + c.width / 2 + m, top - m, top + c.height + m), why: "connector", id: c.id };
+    // Above the board from its top, or (a socket under the board) below it from its bottom, never into the floor.
+    const [z0, z1] = c.under ? [Math.max(0, board.z - c.height - m), board.z + m] : [top - m, top + c.height + m];
+    return { ...through(c.edge, mid - c.width / 2 - m, mid + c.width / 2 + m, z0, z1), why: "connector", id: c.id };
   });
 
   if (options.cableSlot) {
@@ -154,6 +158,9 @@ export function planCase(body: BoardBody, options: CaseOptions = DEFAULT_CASE): 
   const lidHoles: LidHole[] = [];
   const pipes: Pipe[] = [];
   const clearOf = (x: number, y: number, d: number) => lidHoles.every((h) => Math.hypot(h.x - x, h.y - y) >= (h.d + d) / 2 + 1);
+  // An opening stays inside the walls: it may notch the lid's lip, never reach a wall.
+  const inside = (x: number, y: number, d: number) =>
+    Math.min(x, inner.length - x, y, inner.width - y) - d / 2 >= PRINT.lip.fit;
   if (options.lightPipes) {
     // The code's LEDs first, then power, then the rest: where two would crowd, the first keeps its pipe.
     const rank = (pin: string) => (pin === "" ? 2 : pin === "power" ? 1 : 0);
@@ -161,6 +168,7 @@ export function planCase(body: BoardBody, options: CaseOptions = DEFAULT_CASE): 
       const x = board.x + led.x;
       const y = board.y + led.y;
       if (!placeIsSourced(led)) leftOut.push({ kind: "led", id: led.id, why: "place" });
+      else if (!inside(x, y, PRINT.pipe.hole)) leftOut.push({ kind: "led", id: led.id, why: "edge" });
       else if (!clearOf(x, y, PRINT.pipe.hole)) leftOut.push({ kind: "led", id: led.id, why: "crowded" });
       else {
         lidHoles.push({ x, y, d: PRINT.pipe.hole, why: "pipe" });
@@ -174,6 +182,7 @@ export function planCase(body: BoardBody, options: CaseOptions = DEFAULT_CASE): 
       const x = board.x + b.x;
       const y = board.y + b.y;
       if (!placeIsSourced(b)) leftOut.push({ kind: "button", id: b.id, why: "place" });
+      else if (!inside(x, y, d)) leftOut.push({ kind: "button", id: b.id, why: "edge" });
       else if (!clearOf(x, y, d)) leftOut.push({ kind: "button", id: b.id, why: "crowded" });
       else lidHoles.push({ x, y, d, why: "button" });
     }

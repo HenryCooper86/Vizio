@@ -1,7 +1,7 @@
 # Vizio Lab
 
-A real Linux shell for the Console panel. On a Raspberry Pi 5 or an RDK board
-(X5, X3, X3 Module, S100), the panel finds Vizio Lab on `127.0.0.1:7340` and
+A real Linux shell for the Console panel. On a Raspberry Pi 5, a Raspberry Pi 4
+or an RDK board (X5, X3, X3 Module, S100), the panel finds Vizio Lab on `127.0.0.1:7340` and
 swaps its scripted REPL for a terminal: bash as the board's user in a Debian 12
 container, with Python 3.11, `gpiozero`, `pyserial`, `RPi.GPIO`, `Hobot.GPIO`,
 `smbus2`, `nano`, `vim` and `less`. The parts wired in the diagram answer from
@@ -10,15 +10,19 @@ readings are simulated, never measured.
 
 What a session gives you:
 
-- **Login**: `pi@<design-slug>` on a Pi 5, `sunrise@ubuntu` on an RDK board.
+- **Login**: `pi@<design-slug>` on a Pi 5 or a Pi 4, `sunrise@ubuntu` on an RDK board.
 - **Home**: the pin setup code (Export → Pin setup code) as its file, written
   at the start and after each design change. If you edited it, the new one is
   written beside it as `<name>.new`.
 - **GPIO, PWM, I²C**: through the bridge below. `gpiozero` uses the `vizio`
   pin factory (`GPIOZERO_PIN_FACTORY=vizio` is set), `RPi.GPIO`/`Hobot.GPIO`
-  take BOARD numbers (and BCM on the Pi 5), `smbus2.SMBus(n)` opens the
+  take BOARD numbers (and BCM on the Pi boards; `RPi.GPIO.RPI_INFO` names the
+  board, a Pi 5 or a Pi 4 Model B), `smbus2.SMBus(n)` opens the
   board's bus. `i2cdetect -y <bus>` scans it; `/dev/i2c-<bus>` is a placeholder.
-- **UART**: the header UART exists (`/dev/ttyAMA0` on the Pi 5, `/dev/ttyS1`
+- **UART**: the header UART exists (`/dev/ttyAMA0` on the Pi 5 and on the Pi 4,
+  which is that board after `dtoverlay=disable-bt`, as its pin setup code says;
+  UART3, 4 and 5 with a wire on GPIO4/5, 8/9 or 12/13 are `/dev/ttyAMA3`–`5`
+  there; `/dev/ttyS1`
   on the X5, `/dev/ttyS3` on the X3 and X3 Module, `/dev/ttyS2` on the S100
   with its 40PIN lever on UART2). On the Pi 5, each of UART2, 3 and 4 with a
   wire on one of its pins (GPIO4/5, 8/9, 12/13) is there too, as
@@ -232,18 +236,18 @@ naming the image that does, so the panel can say which one to start.
 
 | Family | Boards | Image | Port | Shell |
 | --- | --- | --- | --- | --- |
-| linux | Pi 5, RDK X5/X3/X3 Module/S100 | `ghcr.io/henrycooper86/vizio-lab` | 7340 | `pi@<design>`, `sunrise@ubuntu` |
-| avr | Uno R3, Nano | `ghcr.io/henrycooper86/vizio-lab-avr` | 7341 | `maker@uno`, `maker@nano` in `~/sketch` |
-| esp32 | ESP32 DevKitC, ESP32-S3 | `ghcr.io/henrycooper86/vizio-lab-esp32` | 7342 | `maker@esp32`, `maker@esp32-s3` in `~/sketch` |
+| linux | Pi 5, Pi 4, RDK X5/X3/X3 Module/S100 | `ghcr.io/henrycooper86/vizio-lab` | 7340 | `pi@<design>`, `sunrise@ubuntu` |
+| avr | Uno R3, Nano, Mega 2560 | `ghcr.io/henrycooper86/vizio-lab-avr` | 7341 | `maker@uno`, `maker@nano`, `maker@mega` in `~/sketch` |
+| esp32 | ESP32 DevKitC, ESP32-S3, ESP32-C3 | `ghcr.io/henrycooper86/vizio-lab-esp32` | 7342 | `maker@esp32`, `maker@esp32-s3`, `maker@esp32-c3` in `~/sketch` |
 | esp32 + real firmware | ESP32 DevKitC, ESP32-S3 | `ghcr.io/henrycooper86/vizio-lab-esp32-qemu` | 7342 | as esp32, plus `vizio firmware` |
-| pico | Pico 2 | `ghcr.io/henrycooper86/vizio-lab-pico` | 7343 | `maker@pico2` in `~/pico` |
+| pico | Pico 2, Pico W | `ghcr.io/henrycooper86/vizio-lab-pico` | 7343 | `maker@pico2`, `maker@picow` in `~/pico` |
 
 Every microcontroller session is bash in a workspace whose first file is the
 pin setup code (Export → Pin setup code), with a `vizio` command (`vizio help`
 lists its verbs). A design edit rebuilds the board and keeps the shell;
 Restart is a reboot that ends everything the shell started.
 
-### Pico 2
+### Pico 2 and Pico W
 
 Start: `docker run --rm --init -p 127.0.0.1:7343:7340 ghcr.io/henrycooper86/vizio-lab-pico`
 (or `docker build -f lab/Dockerfile.pico -t vizio-lab-pico .` from this repository).
@@ -275,7 +279,15 @@ host's, floats are doubles and timing is the host's. There is no
 `machine.WDT`, no PIO (`rp2` says so) and no USB. GP29's VSYS/3 reading isn't
 modelled (rulings R130).
 
-### Uno R3 and Nano
+**Pico W** (rulings R177): the same image and module. `Pin("LED")` is the LED
+on its wireless chip (it prints as `Pin(EXT_GPIO0, …)`), which no GP number
+reaches: `Pin(25)` is a `ValueError`, since GP23, 24, 25 and 29 are the
+wireless chip's. `machine.freq()` is the RP2040's 125 MHz. There is no Wi-Fi
+or Bluetooth: the unix port has no `network` or `bluetooth` module, so
+`import network` is an `ImportError`. The on-board LED of either Pico shows in
+the panel's Pins list and on the bench.
+
+### Uno R3, Nano and Mega 2560
 
 Start: `docker run --rm --init -p 127.0.0.1:7341:7340 ghcr.io/henrycooper86/vizio-lab-avr`
 (or `docker build -f lab/Dockerfile.avr -t vizio-lab-avr .`). The image is
@@ -301,7 +313,7 @@ cycle it would on the chip.
   folder of its own because arduino-cli builds every `.ino` in a folder as
   one program.
 - `vizio build [SKETCH]` runs `arduino-cli compile --fqbn arduino:avr:uno`
-  (or `arduino:avr:nano`) with output in `SKETCH/out`.
+  (or `arduino:avr:nano`, `arduino:avr:mega`) with output in `SKETCH/out`.
 - `vizio run [SKETCH]` builds when a source is newer than the `.hex`, loads
   it (`avr.load`) and attaches Serial to the terminal. Each line you type goes
   to the sketch with a newline, as the Arduino IDE's Serial Monitor sends it.
@@ -323,18 +335,30 @@ cycle it would on the chip.
   1 000 000 can't run on it (a real Uno can't either): the terminal says so
   once and nothing reaches the adapter. Put it on D0/D1 (rulings R136).
 
+**Mega 2560** (rulings R177): the sketch runs on an emulated ATmega2560.
+avr8js ships peripheral descriptions for the ATmega328P only, so the Mega's
+are this project's (`lab/src/avr/chips.ts`, from avr-libc's `iomxx0_1.h` and
+the datasheet): eleven ports, INT0–INT7, the pin change groups, six timers
+(PWM on D2–D13 and D44–D46), four USARTs, the TWI on D20/D21, sixteen ADC
+channels, 256 KB of flash, 8 KB of SRAM and 4 KB of EEPROM; the pin map is the
+Arduino core's `variants/mega`. A serial device on the pins of `Serial1`
+(RX D19, TX D18), `Serial2` (D17, D16) or `Serial3` (D15, D14) has that port to
+itself; on any other pins it is `SoftwareSerial`, as on the Uno. Not emulated
+on it, beyond the list below: the ADC's differential inputs, the analog
+comparator and external memory.
+
 What isn't emulated: the bootloader and avrdude (avr8js has no SPM), the
 USB bridge's auto-reset, fuses, sleep (a no-op), input capture (ICP1), clock
 stretching, voltages and currents (the checks cover those). Below 1× real time (a slow computer) `millis()` stays consistent;
 the sketch is just slower than the wall clock (rulings R131, R132).
 
-### ESP32 DevKitC and ESP32-S3
+### ESP32 DevKitC, ESP32-S3 and ESP32-C3
 
 Start: `docker run --rm --init -p 127.0.0.1:7342:7340 ghcr.io/henrycooper86/vizio-lab-esp32`
 (or `docker build -f lab/Dockerfile.esp32 -t vizio-lab-esp32 .`). The image is
 about 760 MB on disk (the AVR image's is 710 MB): Debian's gcc 12 and g++, arduino-cli 1.5.1, Vizio's native core
 (`lab/esp32`, the arduino-cli platform `vizio:esp32` with the boards
-`devkitc` and `s3devkitc1`) and these libraries, baked in at exact versions so
+`devkitc`, `s3devkitc1` and `c3devkitm1`) and these libraries, baked in at exact versions so
 a build needs no network: Adafruit SSD1306 2.5.17, Adafruit GFX Library 1.13.0,
 Adafruit BusIO 1.17.4, MPU6050 1.4.5 (Electronic Cats), ESP32Servo 3.2.1 and
 SCServo 1.0.2 (Feetech's `SMS_STS`), all checked to compile against the core,
@@ -359,7 +383,14 @@ to be an output.
   folder of its own because arduino-cli builds every `.ino` in a folder as
   one program.
 - `vizio build [SKETCH]` runs `arduino-cli compile --fqbn vizio:esp32:devkitc`
-  (or `vizio:esp32:s3devkitc1`, chosen by the board) with output in `SKETCH/out`.
+  (or `vizio:esp32:s3devkitc1`, `vizio:esp32:c3devkitm1`, chosen by the board)
+  with output in `SKETCH/out`.
+- The **ESP32-C3-DevKitM-1** (rulings R177) has its chip's own shape: GPIO0–21,
+  `Wire` on GPIO8/9, `A0`–`A4` on GPIO0–4, one core at 160 MHz, six LEDC
+  channels of 14 bits. It has two UARTs and one I²C controller, so there is no
+  `Serial2` and no `Wire1`: a sketch that names either doesn't compile, as on
+  Espressif's core. `LED_BUILTIN` is GPIO8 as a plain pin (the board's RGB LED
+  needs RMT).
 - `vizio run [SKETCH]` builds when a source is newer than the program, then
   runs it in the foreground on the terminal: Serial is the terminal (lines you
   type reach `Serial`), and Ctrl-C stops it and releases its pins.
@@ -377,6 +408,9 @@ compiles, but its writes don't reach the pins; NeoPixel/WS2812 libraries use the
 RMT and stop the build. Why stock QEMU wasn't used is in rulings R134.
 
 ### Real firmware under QEMU (ESP32 and ESP32-S3)
+
+Not for the ESP32-C3: it is a RISC-V chip and this image carries Espressif's
+Xtensa QEMU and toolchains only. `vizio firmware` says so on a C3.
 
 Start: `docker run --rm --init -p 127.0.0.1:7342:7340 ghcr.io/henrycooper86/vizio-lab-esp32-qemu`
 (or `docker compose -f lab/compose.yaml --profile esp32-qemu up --build`, or
@@ -463,8 +497,9 @@ prints, but Espressif's S3 machine is younger and covers less. Use the native
 ### More bridge ops
 
 Beside the table above. Every pin op takes `numbering`: `board` (header pin;
-a Pico 2's edge pin), `bcm` (Pi 5), `gp` (Pico 2 GP number) or `gpio` (ESP32
-GPIO number), as the board has them. The Uno's and Nano's pins belong to
+a Pico's edge pin), `bcm` (Pi 5, Pi 4), `gp` (a Pico's GP number; 64 is the
+Pico W's on-board LED) or `gpio` (ESP32 GPIO number), as the board has them.
+The Uno's, Nano's and Mega's pins belong to
 the sketch, not the bridge.
 
 | op | request | reply |

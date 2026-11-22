@@ -179,17 +179,20 @@ class Pin:
     PULL_DOWN = _PULL_DOWN
 
     def __init__(self, id, mode=_UNSET, pull=_UNSET, *, value=None):
+        led = False
         if isinstance(id, str):
             name = id.upper()
             if name == "LED":
-                id = 25  # the Pico 2's on-board LED is on GP25
+                # GP25 on a Pico 2; on a Pico W the wireless chip's pin, which only this name reaches
+                id = _b.led_pin()
+                led = True
             elif name.startswith("GPIO") and name[4:].isdigit():
                 id = int(name[4:])
             elif name.startswith("GP") and name[2:].isdigit():
                 id = int(name[2:])
             else:
                 raise ValueError("unknown named pin")
-        if not isinstance(id, int) or id < 0 or id > 29:
+        if not isinstance(id, int) or id < 0 or (id > 29 and not led):
             raise ValueError("invalid pin")
         self._id = id
         self.init(mode, pull, value=value)
@@ -252,7 +255,8 @@ class Pin:
         s = _state(self._id)
         mode = {_IN: "IN", _OUT: "OUT", _OPEN_DRAIN: "OPEN_DRAIN"}.get(s[0], "ALT")
         pull = {_PULL_UP: ", pull=PULL_UP", _PULL_DOWN: ", pull=PULL_DOWN"}.get(s[1], "")
-        return "Pin(GPIO%d, mode=%s%s)" % (self._id, mode, pull)
+        name = "GPIO%d" % self._id if self._id <= 29 else "EXT_GPIO0"
+        return "Pin(%s, mode=%s%s)" % (name, mode, pull)
 
 
 class PWM:

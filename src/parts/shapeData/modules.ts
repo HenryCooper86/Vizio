@@ -409,7 +409,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "pcb", source: MAX7219_GUIDE, estimate: true, x: 0, y: 0, w: 50, d: 32, t: 1.6, finish: "pcb-blue" },
       // The 8x8 matrix, "Display Size: 1.3\"" across (the guide), taken as a 32 mm square block that fills the board's
       // width; its height is what is left of the guide's 15 mm above the sockets it plugs into. Estimates.
-      { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 9, y: 0, z: 6.6, w: 32, d: 32, h: 8.4, finish: "black", label: "8x8" },
+      { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 9, y: 0, z: 6.6, w: 32, d: 32, h: 8.4, finish: "black" },
+      // Its face, where the bench lights the 64 LEDs the console holds (R177): the block's top, so an estimate too.
+      { kind: "screen", source: MAX7219_GUIDE, estimate: true, x: 9, y: 0, z: 15, w: 32, d: 32 },
       // The sockets under the matrix (two rows): estimate.
       { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 10, y: 2, z: 1.6, w: 30, d: 2.5, h: 5, finish: "black" },
       { kind: "box", source: MAX7219_GUIDE, estimate: true, x: 10, y: 27.5, z: 1.6, w: 30, d: 2.5, h: 5, finish: "black" },

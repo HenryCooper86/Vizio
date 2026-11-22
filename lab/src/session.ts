@@ -203,18 +203,20 @@ export function motd(
   switch (b.lab.family) {
     case "pico":
       lines.push(
-        `Vizio Lab: a Raspberry Pi Pico 2 for the design ${design}, running real MicroPython (its unix port) with the Pico's machine module over Vizio's board bridge.`,
+        `Vizio Lab: a ${b.lab.name} for the design ${design}, running real MicroPython (its unix port) with the Pico's machine module over Vizio's board bridge.`,
         simulated,
         `Workspace: ~/pico${setupFile ? ` (${plain(setupFile.replace(/^pico\//, ""))}: the pin setup code)` : ""}${
           extra.consoleFile ? `; ~/${plain(extra.consoleFile)} is the console's program (vizio run console)` : ""
         }.`,
         "vizio run: boot.py, main.py, then the REPL (Ctrl-D reboots, twice leaves). vizio repl: the bare REPL. vizio build: check with mpy-cross.",
-        "Not an RP2350: _thread differs, there is no machine.WDT or PIO, floats are doubles, and there is no USB.",
+        b.lab.type === "pi-pico-w"
+          ? 'Not an RP2040: _thread differs, there is no machine.WDT or PIO, floats are doubles, and there is no USB. No Wi-Fi or Bluetooth either: there is no network or bluetooth module to import. Pin("LED") is the on-board LED.'
+          : "Not an RP2350: _thread differs, there is no machine.WDT or PIO, floats are doubles, and there is no USB.",
       );
       return [...lines, ...end].map((l) => `${l}\r\n`).join("");
     case "avr":
       lines.push(
-        `Vizio Lab: an ${b.lab.name} for the design ${design}. Your sketch, compiled by arduino-cli, runs on avr8js, an ATmega328P emulator, against the diagram's parts.`,
+        `Vizio Lab: an ${b.lab.name} for the design ${design}. Your sketch, compiled by arduino-cli, runs on avr8js, an ${b.lab.type === "arduino-mega-2560-r3" ? "ATmega2560" : "ATmega328P"} emulator, against the diagram's parts.`,
         simulated,
         `Workspace: ~/sketch${setupFile ? ` (${plain(setupFile.replace(/^sketch\//, ""))}: the pin setup code)` : ""}${
           extra.consoleFile ? `; ~/${plain(extra.consoleFile)} is the console's sketch (vizio run console)` : ""

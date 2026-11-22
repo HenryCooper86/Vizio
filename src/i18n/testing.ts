@@ -68,7 +68,7 @@ export const PART_TEXT_NAMES = [
   "D-Robotics", "Espressif", "Tower Pro", "Feetech", "Waveshare", "SparkFun", "Adafruit", "Sony",
   "SmartSens", "Yahboom", "Seeed", "LDROBOT", "Raspberry Pi",
   // boards, modules, chips and their versions
-  "Arduino Mega 2560 Rev3", "ATmega2560", "ESP32-C3-DevKitM-1", "ESP32-C3-MINI-1", "RISC-V", "CAMERA", "dtoverlay=disable-bt",
+  "Arduino Mega 2560 Rev3", "ATmega2560", "SoftwareSerial", "Serial1", "Serial2", "Serial3", "Serial", "ESP32-C3-DevKitM-1", "ESP32-C3-MINI-1", "RISC-V", "CAMERA", "dtoverlay=disable-bt",
   "Arduino Uno Rev3", "ATmega328P", "ESP32-DevKitC V4", "DevKitC-32E", "ESP32-WROOM-32E", "WROOM-32",
   "ESP32-S3-WROOM-1-N16R8", "PSRAM", "RP2350", "Pico 2 W", "Nano 3.x", "SKU", "Sunrise 3", "Sunrise 5",
   "RDK X3 MD Carrier Board", "RDK X3 MD", "eMMC", "S100P", "TOPS", "MCU", "M.2 E Key", "ST3215 Servo",
@@ -106,5 +106,5 @@ export const PART_TEXT_NAMES = [
   // the 3D view's commands, as the shells accept them
   "import vizio", "vizio.bus_servo(1).move(3000)", "servo 1 3000",
   // silkscreen labels quoted in text
-  "STATE", "RXD", "TXD", "VCC", "COM", "Uno",
+  "STATE", "RXD", "TXD", "VCC", "COM", "Uno", "Mega",
 ];

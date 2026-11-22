@@ -1,12 +1,20 @@
 // Vizio Lab test: more of the arduino-esp32 API in one sketch: an interrupt
 // with a critical section, LEDC and analogWrite, the ADC, a FreeRTOS task
-// with a semaphore and a queue, Preferences, Serial2 on a wired part, ESP,
+// with a semaphore and a queue, Preferences, Serial2 (Serial1 on a C3) on a wired part, ESP,
 // String and map/constrain/min, ESP_LOGI, and an input-only pin's error.
 #include <Preferences.h>
 
 const int BUTTON_PIN = 4;
+// The ESP32-C3 has GPIO0-21 (12-17 are its flash's), two UARTs and no Serial2.
+#if CONFIG_IDF_TARGET_ESP32C3
+const int LED_PIN = 3;
+const int MOTOR_PIN = 2;
+const int MODEM_UART = 1, MODEM_RX = 6, MODEM_TX = 7;
+#else
 const int LED_PIN = 13;
 const int MOTOR_PIN = 12;
+const int MODEM_UART = 2, MODEM_RX = 16, MODEM_TX = 17;
+#endif
 
 volatile int presses = 0;
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
@@ -33,7 +41,7 @@ void work(void *arg) {
 }
 
 Preferences prefs;
-HardwareSerial modem(2);
+HardwareSerial modem(MODEM_UART);
 
 void setup() {
   Serial.begin(115200);
@@ -61,7 +69,11 @@ void setup() {
   prefs.end();
   Serial.printf("boots: %u\n", boots);
 
-  modem.begin(9600, SERIAL_8N1, 16, 17);
+  modem.begin(9600, SERIAL_8N1, MODEM_RX, MODEM_TX);
+#if CONFIG_IDF_TARGET_ESP32C3
+  HardwareSerial none(2);
+  none.begin(9600);  // no UART2 on this chip: the core logs an error and goes on
+#endif
   modem.print("AT");
 
   Serial.printf("chip: %s, %d cores\n", ESP.getChipModel(), ESP.getChipCores());

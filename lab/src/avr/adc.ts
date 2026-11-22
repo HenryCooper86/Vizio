@@ -29,7 +29,7 @@ export function attachAdc(
       case ADCMuxInputType.Temperature:
         return 0.378125; // avr8js's own 25 °C reading
       default:
-        return 0; // the ATmega328P has no differential inputs
+        return 0; // the ATmega328P has no differential inputs; the ATmega2560's aren't emulated
     }
   };
   adc.onADCRead = (input) => {

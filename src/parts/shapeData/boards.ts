@@ -25,6 +25,8 @@ const PI5_STEP =
 // The four boards of R176. Their documents are in each part's `sources`.
 const MEGA_CAD = "https://docs.arduino.cc/static/00ab83283ad8f7aae17832d0fe1b1d51/A000067-cad-files.zip";
 const PI4_DRAWING = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf";
+// The same drawing as a DXF, with every part's outline, the pin centres and the silkscreen (R177).
+const PI4_DXF = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.dxf";
 const PICOW = "https://datasheets.raspberrypi.com/picow/pico-w-datasheet.pdf";
 const PICOW_STEP = "https://datasheets.raspberrypi.com/picow/PicoW-step.zip";
 const C3_DXF = "https://dl.espressif.com/dl/schematics/DIMENSION_ESP32-C3-DEVKITM-1_V1_20200915AA.dxf";
@@ -303,9 +305,9 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
   // Arduino Mega 2560 Rev3 (R176). Frame: the board file's own, as the Uno's (USB-B and DC jack on the left edge, y up); the file's outline corner sits at (-0.03, -0.01), which is left as it is.
   // Read 2026-11-22 from MEGA2560_Rev3e.brd (Eagle XML, mm) in Arduino's A000067 CAD zip: the Dimension-layer outline, the six <hole>s, and each <element>'s place with its package's tPlace/tDocu outline and pads.
   // Only top-side elements are drawn; 0603 passives, resistor arrays, the 2x2 jumper (JP5) and fiducials are left out. No Arduino document gives a part's height, so every height but the ATmega2560's and the sockets' is an estimate, the same ones as the Uno's.
-  // No bodyData.ts entry: the Mega has no printable case yet, so its size takes in the USB-B socket's 6.34 mm past the left edge.
+  // Its size is the board's; the USB-B socket and the DC jack reach past the left edge by what its body (bodyData.ts, R177) documents.
   "arduino-mega-2560-r3": {
-    size: { w: 107.94, d: 53.34, h: 12.6, source: MEGA_CAD, estimate: true },
+    size: { w: 101.6, d: 53.34, h: 12.6, source: MEGA_CAD, estimate: true },
     features: [
       // Outline: 101.6 x 53.34 with 1 mm corners, the notch at the right (2.54 mm chamfers) and the cut corner at the top right. Holes: six, drill 3.2. Thickness: no document (1.6 estimate, as the Uno's).
       { kind: "pcb", x: 0, y: 0, w: 101.6, d: 53.34, t: 1.6, finish: "pcb-teal", outline: [[0, 1], [0.293, 0.293], [1, 0], [98.03, 0], [98.74, 0.293], [99.03, 1], [99.03, 2.54], [101.57, 5.08], [101.57, 37.85], [99.03, 40.39], [99.03, 51.82], [97.51, 53.34], [1, 53.34], [0.293, 53.05], [0, 52.34]], holes: [[13.97, 2.54, 3.2], [15.24, 50.8, 3.2], [90.17, 50.8, 3.2], [96.52, 2.54, 3.2], [66.04, 7.62, 3.2], [66.04, 35.56, 3.2]], source: MEGA_CAD, estimate: true },
@@ -359,53 +361,61 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
     extraSources: [],
   },
 
-  // Raspberry Pi 4 Model B (R176). Frame: the mechanical drawing's (origin at the board's lower-left, x along the 85 mm side, USB and Ethernet on the RIGHT edge, the 2x20 GPIO header on the top edge, USB-C power, micro-HDMI and the audio jack on the bottom edge), the Pi 5's frame.
-  // Read 2026-11-22 from Raspberry Pi's mechanical drawing (one page, no text layer, rendered at 150 dpi). Printed there: 85, 56, corner radius 3.0, holes 3.5 from the edges and 58 x 49 apart, the bottom-edge chain 7.7 / 14.8 / 13.5 / 7.5 from the first hole (USB-C at 11.2, micro-HDMI at 26.0 and 39.5, the camera connector at 47.0), the audio jack's 6 and 2.7, the right-edge centres 9, 27 and 45.75, the PoE header's 6.14, the SoC's 25.75 and 32.5, the display connector's 4 and 24.5, and each height as "Z=".
-  // A part's width and depth are not printed: each is scaled from the drawing (0.11 mm a pixel), so every feature but the outline is an estimate. Heights are the drawing's Z figures, taken as above the board's top. Board thickness and hole diameter: no document in hand (1.4 and 2.7 estimates). Chips are drawn unlabelled: the drawing names none.
+  // Raspberry Pi 4 Model B (R176; redrawn from the DXF in R177). Frame: the mechanical drawing's own (origin at the board's lower-left, x along the 85 mm side, USB and Ethernet on the RIGHT edge, the 2x20 GPIO header on the top edge, USB-C power, micro-HDMI and the A/V jack on the bottom edge), the Pi 5's frame.
+  // Read 2026-11-23 from Raspberry Pi's DXF of the drawing (raspberry-pi-4-mechanical-drawing.dxf, mm): BOARD_OUTLINE (85 x 56, 3 mm corners), the four holes (r 1.35, so 2.7 across), each part's outline on PARTS_TOP, the header's pin centres on PINS_TOP and the silkscreen's own names (HDMI0, HDMI1, CAMERA, DISPLAY, A/V, USB2, USB3, ETHERNET, PoE, ACT, PWR).
+  // The DXF is flat: a height is the PDF drawing's printed "Z=" figure (Ethernet 13.5, USB 16.0, USB-C 3.2, micro-HDMI 3.0, the two ribbon connectors 5.5, the A/V jack 6.0, the largest package 2.4), read as above the board's top; where it prints none the height is an estimate, and so is the board's thickness (no document in hand).
+  // Underside parts (the microSD socket: its card reaches 2.27 mm past the left edge, which the board's body in bodyData.ts gives the case) are not drawn. The DXF names no chip, so none is labelled. J2 (RUN, GLOBAL_EN) is bare holes on the board and is left out.
   "raspberry-pi-4": {
-    // Over all: the 85 x 56 board, the USB and Ethernet sockets' 2.8 mm past its right edge and the audio jack's 2.7 mm past its bottom one.
-    size: { w: 87.8, d: 58.7, h: 17.4, source: PI4_DRAWING, estimate: true },
+    // The board; its sockets reach past three edges by what its body documents.
+    size: { w: 85, d: 56, h: 17.4, source: PI4_DXF, estimate: true },
     features: [
-      { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.4, finish: "pcb-green", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 3.5, 2.7], [61.5, 52.5, 2.7]], source: PI4_DRAWING, estimate: true },
-      // GPIO header: the block drawn 50.8 x 5.08 centred 32.5 from the left edge (29 + 3.5) and 3.5 from the top edge, "Z=8.5". Pin 1 at the left end of the inner row.
-      { kind: "header", x: 8.37, y: 51.23, z: 1.4, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DRAWING, estimate: true },
-      // Ethernet: centre 45.75 up the right edge, "Z=13.5"; drawn x 66.6..87.8, y 38.0..53.5.
-      { kind: "box", x: 66.6, y: 38, z: 1.4, w: 21.2, d: 15.5, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI4_DRAWING, estimate: true },
-      // USB stacks: centres 27 and 9 up the right edge, "Z=16.0" each; drawn x 70.3..87.4, 13.2 deep. Which is USB 3 is not in the drawing.
-      { kind: "box", x: 70.3, y: 20.4, z: 1.4, w: 17.1, d: 13.2, h: 16, socket: "stacked", finish: "metal", source: PI4_DRAWING, estimate: true },
-      { kind: "box", x: 70.3, y: 2.4, z: 1.4, w: 17.1, d: 13.2, h: 16, socket: "stacked", finish: "metal", source: PI4_DRAWING, estimate: true },
-      // USB-C power: centre 11.2 (3.5 + 7.7), "Z=3.2"; drawn x 6.9..15.5, y -1.3..6.2.
-      { kind: "box", x: 6.9, y: -1.3, z: 1.4, w: 8.6, d: 7.5, h: 3.2, socket: "single", finish: "metal", label: "USB-C", source: PI4_DRAWING, estimate: true },
-      // Micro-HDMI 0 and 1: centres 26.0 and 39.5, "Z=3.0"; drawn 6.2 wide, y -1.1..6.6.
-      { kind: "box", x: 22.9, y: -1.1, z: 1.4, w: 6.2, d: 7.7, h: 3, socket: "single", finish: "metal", label: "HDMI 0", source: PI4_DRAWING, estimate: true },
-      { kind: "box", x: 36.4, y: -1.1, z: 1.4, w: 6.2, d: 7.7, h: 3, socket: "single", finish: "metal", label: "HDMI 1", source: PI4_DRAWING, estimate: true },
-      // Camera connector (CAMERA, the 15-pin one): centre 47.0 along and 11.5 up, "Z=5.5"; drawn about 3 x 22.
-      { kind: "box", x: 45.5, y: 0.5, z: 1.4, w: 3, d: 22, h: 5.5, finish: "white", label: "CAMERA", source: PI4_DRAWING, estimate: true },
-      // Audio jack: 6 wide, 2.7 past the bottom edge, "Z=6.0"; drawn centred at 54, back to y 12.4.
-      { kind: "cylinder", x: 54, y: 4.85, z: 4.4, diameter: 6, h: 15.1, axis: "y", finish: "black", source: PI4_DRAWING, estimate: true },
-      // Display connector (DISPLAY): centre 4 from the left edge and 28 up (3.5 + 24.5), "Z=5.5"; drawn about 3 x 21.
-      { kind: "box", x: 2.5, y: 17.5, z: 1.4, w: 3, d: 21, h: 5.5, finish: "white", label: "DISPLAY", source: PI4_DRAWING, estimate: true },
-      // PoE header: 2 x 2 pins, its centre 6.14 below the top-right hole (61.4, 46.36).
-      { kind: "header", x: 60.13, y: 45.09, z: 1.4, pins: 2, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DRAWING, estimate: true },
-      // The package at 29.25 along (3.5 + 25.75) and 32.5 up, "Z=2.4": drawn 15 x 15, with a lid.
-      { kind: "chip", x: 21.75, y: 25, z: 1.4, w: 15, d: 15, h: 2.4, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
-      // The package beside it: drawn x 39.1..50.6, y 25..40. Its height is not printed (1 mm estimate).
-      { kind: "chip", x: 39.1, y: 25, z: 1.4, w: 11.5, d: 15, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
-      // The shielded block under the header: drawn x 6.75..17.4, y 36.1..48.9. Height not printed (2 mm estimate).
-      { kind: "box", x: 6.75, y: 36.1, z: 1.4, w: 10.65, d: 12.8, h: 2, finish: "metal", source: PI4_DRAWING, estimate: true },
-      // Two more packages near the sockets: drawn x 55.4..63.5, y 19.9..27.9 and x 55.4..61.4, y 34.9..41. Heights not printed (1 mm estimates).
-      { kind: "chip", x: 55.4, y: 19.9, z: 1.4, w: 8.1, d: 8, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
-      { kind: "chip", x: 55.4, y: 34.9, z: 1.4, w: 6, d: 6.1, h: 1, package: "module", pins: 0, source: PI4_DRAWING, estimate: true },
+      { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.4, finish: "pcb-green", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 3.5, 2.7], [61.5, 52.5, 2.7]], source: PI4_DXF, estimate: true },
+      // J8, the GPIO header: 40 pin centres, x 8.37..56.63 in rows at y 51.23 and 53.77 (outline x 7.1..57.9, y 50..55).
+      { kind: "header", x: 8.37, y: 51.23, z: 1.4, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DXF },
+      // J10 "ETHERNET": outline x 66.65..88.0, y 37.995..53.505. "Z=13.5".
+      { kind: "box", x: 66.65, y: 37.995, z: 1.4, w: 21.35, d: 15.51, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI4_DXF },
+      // J12 "USB3": outline x 70.5..88.0, y 20.43..33.57. "Z=16.0".
+      { kind: "box", x: 70.5, y: 20.43, z: 1.4, w: 17.5, d: 13.14, h: 16, socket: "usb3-stack", finish: "metal", source: PI4_DXF },
+      // J11 "USB2": outline x 70.3..88.0, y 2.43..15.57. "Z=16.0".
+      { kind: "box", x: 70.3, y: 2.43, z: 1.4, w: 17.7, d: 13.14, h: 16, socket: "usb2-stack", finish: "metal", source: PI4_DXF },
+      // J1 "POWER IN" (USB-C): outline x 6.875..15.525, y -1.25..6.15. "Z=3.2".
+      { kind: "box", x: 6.875, y: -1.25, z: 1.4, w: 8.65, d: 7.4, h: 3.2, socket: "single", finish: "metal", label: "USB-C", source: PI4_DXF },
+      // J6 "HDMI0" and J13 "HDMI1" (micro-HDMI): bodies x 22.9..29.1 and 36.4..42.6, y -1.43..6.52 (the mouth's flange is 7.2 wide). "Z=3.0".
+      { kind: "box", x: 22.9, y: -1.43, z: 1.4, w: 6.2, d: 7.95, h: 3, socket: "single", finish: "metal", label: "HDMI 0", source: PI4_DXF },
+      { kind: "box", x: 36.4, y: -1.43, z: 1.4, w: 6.2, d: 7.95, h: 3, socket: "single", finish: "metal", label: "HDMI 1", source: PI4_DXF },
+      // J3 "CAMERA" (the 15-pin ribbon connector): outline x 45.05..49.0, y 0.3..22.7. "Z=5.5".
+      { kind: "box", x: 45.05, y: 0.3, z: 1.4, w: 3.95, d: 22.4, h: 5.5, finish: "white", label: "CAMERA", source: PI4_DXF },
+      // J7 "A/V" (the 3.5 mm jack): body x 50.5..57.5, y 0..12.5, and its barrel x 51..57 out to y -2.5. "Z=6.0".
+      { kind: "box", x: 50.5, y: 0, z: 1.4, w: 7, d: 12.5, h: 6, finish: "black", source: PI4_DXF },
+      { kind: "cylinder", x: 54, y: -1.25, z: 4.4, diameter: 6, h: 2.5, axis: "y", finish: "black", source: PI4_DXF },
+      // J4 "DISPLAY": outline x 1.5..5.45, y 16.8..39.2. "Z=5.5".
+      { kind: "box", x: 1.5, y: 16.8, z: 1.4, w: 3.95, d: 22.4, h: 5.5, finish: "white", label: "DISPLAY", source: PI4_DXF },
+      // J14 "PoE": 2 x 2 pins, outline x 59..64, y 43.86..48.86 (centre 61.5, 46.36).
+      { kind: "header", x: 60.23, y: 45.09, z: 1.4, pins: 2, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DXF },
+      // The largest package: outline x 21.75..36.75, y 25..40 (15 x 15). "Z=2.4".
+      { kind: "chip", x: 21.75, y: 25, z: 1.4, w: 15, d: 15, h: 2.4, package: "module", pins: 0, source: PI4_DXF },
+      // The package beside it: outline x 39.05..50.55, y 25..40. No height is printed (1 mm estimate).
+      { kind: "chip", x: 39.05, y: 25, z: 1.4, w: 11.5, d: 15, h: 1, package: "module", pins: 0, source: PI4_DXF, estimate: true },
+      // The shielded block under the header: outline x 6.6..17.4, y 36.1..49.1. No height is printed (2 mm estimate).
+      { kind: "box", x: 6.6, y: 36.1, z: 1.4, w: 10.8, d: 13, h: 2, finish: "metal", source: PI4_DXF, estimate: true },
+      // Three more packages: outlines x 55.5..63.5, y 20..28; x 55.5..61.5, y 35..41; x 7.4..12.4, y 9.7..14.7. No heights are printed (1 mm estimates).
+      { kind: "chip", x: 55.5, y: 20, z: 1.4, w: 8, d: 8, h: 1, package: "module", pins: 0, source: PI4_DXF, estimate: true },
+      { kind: "chip", x: 55.5, y: 35, z: 1.4, w: 6, d: 6, h: 1, package: "module", pins: 0, source: PI4_DXF, estimate: true },
+      { kind: "chip", x: 7.4, y: 9.7, z: 1.4, w: 5, d: 5, h: 1, package: "module", pins: 0, source: PI4_DXF, estimate: true },
+      // The two status LEDs at the left edge: outlines x 0.75..1.45, y 10.7..12.3 and y 7.1..8.7, the silkscreen's "ACT" beside the upper and "PWR" beside the lower.
+      // PWR is lit while the board is powered; ACT is the firmware's (no header pin drives it). Colours and height: a look and an estimate.
+      { kind: "led", x: 1.1, y: 11.5, z: 1.4, size: 1.6, colour: "green", pin: "", source: PI4_DXF, estimate: true },
+      { kind: "led", x: 1.1, y: 7.9, z: 1.4, size: 1.6, colour: "red", pin: "power", source: PI4_DXF, estimate: true },
     ],
-    extraSources: [],
+    extraSources: [PI4_DRAWING],
   },
 
   // Raspberry Pi Pico W (R176). Frame: the Pico 2's (USB on the left edge, pin 1 beside it at the lower left): x = 51 - Y, y = X of Raspberry Pi's STEP model PicoW.stp, whose board is X 0..21, Y 0..51 with its top face at z = 0.
   // Read 2026-11-22: the datasheet's section 2.1 and Figure 3 (51 x 21 x 1 mm, pins on a 2.54 mm grid with 1 mm holes, 1.61 from the long edges and 48.26 end to end, four 2.1 mm holes 2 mm from the short edges and 11.4 apart) and the STEP model's named parts, each one's bounding box taken from its vertices.
-  // The antenna is printed on the board at the far end (the datasheet's 14 x 9 mm keep-out is for the board under it) and is not drawn. The LED is driven by the wireless chip, so no board pin lights it here.
+  // The antenna is printed on the board at the far end (the datasheet's 14 x 9 mm keep-out is for the board under it) and is not drawn. The LED is driven by the wireless chip ("WL_GPIO0 OP connected to user LED", the datasheet): `wl-gpio0` is the simulator's name for that pin, which only `Pin("LED")` reaches (R177).
   "pi-pico-w": {
-    // Over all: the 51 x 21 board and the micro-USB socket's 1.35 mm past its end.
-    size: { w: 52.35, d: 21, h: 3.69, source: PICOW_STEP },
+    // The board; the micro-USB socket reaches 1.35 mm past its end, which its body (bodyData.ts, R177) documents.
+    size: { w: 51, d: 21, h: 3.69, source: PICOW_STEP },
     features: [
       // Hole centres: 2 mm in from each short edge and 11.4 apart across the 21 mm width (so 4.8 and 16.2, taking the pair as centred). The land diameter is a visual estimate.
       { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, estimate: true,
@@ -423,7 +433,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // SOD123FL (the diode beside the USB socket): X 15.68..17.33, Y 42.6..46.2, 0.98 high.
       { kind: "box", x: 4.8, y: 15.68, z: 1, w: 3.6, d: 1.65, h: 0.98, finish: "black", source: PICOW_STEP },
       // AVAGO_QSM (the green LED): X 3.97..5.62, Y 45.83..46.56, so its centre is (4.8, 4.8) here.
-      { kind: "led", x: 4.8, y: 4.8, z: 1, size: 1.6, colour: "green", pin: "", source: PICOW_STEP },
+      { kind: "led", x: 4.8, y: 4.8, z: 1, size: 1.6, colour: "green", pin: "wl-gpio0", source: PICOW_STEP },
       // FCI_10103594-0001LF (micro-USB): X 6.51..14.49, Y 46.29..52.35, z -0.8..2.69 (its legs go through the board).
       { kind: "box", x: -1.35, y: 6.51, z: 0.2, w: 6.06, d: 7.98, h: 3.49, socket: "single", finish: "metal", label: "micro-USB", source: PICOW_STEP },
     ],
@@ -434,8 +444,8 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
   // Read 2026-11-22 from DIMENSION_ESP32-C3-DEVKITM-1_V1_20200915AA.dxf: its printed dimensions (38.91, 25.40, 22.86 between the header rows, 2.54 pitch), BOARD_OUTLINE, the header pads (X 1.27 and 24.13, Y 1.27..36.83) and the part outlines on 2DLINES_1 / PLACEMENT_OUTLINE_TOP, named by the drawing's own labels (U4, J2, SW1 "Boot", SW2 "RST", "RGB@IO8", U3).
   // The drawing has no mounting holes and gives no height: the module's 2.4 mm is its datasheet's (13.2 x 16.6 x 2.4), every other height and the board's thickness are estimates. The pin headers are on the underside (PLACEMENT_OUTLINE_BOTTOM).
   "esp32-c3-devkitm-1": {
-    // Over all: the 38.91 x 25.4 board, the socket's 0.65 mm past one end and the antenna's 5.35 mm past the other.
-    size: { w: 44.91, d: 25.4, h: 4.4, source: C3_DXF, estimate: true },
+    // The board; the socket reaches 0.65 mm past one end and the antenna 5.35 mm past the other, which its body (bodyData.ts, R177) documents.
+    size: { w: 38.91, d: 25.4, h: 4.4, source: C3_DXF, estimate: true },
     features: [
       { kind: "pcb", x: 0, y: 0, w: 38.91, d: 25.4, t: 1.6, finish: "pcb-black", source: C3_DXF, estimate: true },
       // U4 ESP32-C3-MINI-1: outline X 6.1..19.3 (13.2), Y 27.66..44.26 (16.6), with the drawing's line at Y 38.86 between the can (11.2 long) and the antenna end (5.4). 2.4 high (module datasheet).

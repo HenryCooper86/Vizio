@@ -22,7 +22,12 @@
 // to-finish note, with the same guards (rulings R93). Pull advice is worded
 // for the board's language (src/checks/pullPhrase.ts, rulings R94). A part's
 // TX and RX on two different serial ports of one board is one problem for
-// the part (the Pi 5, rulings R163).
+// the part (the Pi 5, rulings R163; the Pi 4 and the Mega's Serial1–Serial3,
+// R177). On a Mega a part's TX must reach a pin that can receive: a hardware
+// port's RX, or one of the pins SoftwareSerial can listen on (`noReceive`;
+// D0/D1 are the USB's). And a board has only so many spare hardware ports
+// for the serial parts that need one (the ESP32-C3: one): each part past
+// that is a problem of its own (`serialCrowd`, R177).
 
 import { pick } from "../../i18n/lang";
 import {
@@ -30,7 +35,7 @@ import {
   type PinWant,
 } from "../../i18n/checks/pinCapability";
 import { getPart } from "../../parts/catalog";
-import { serialPortOf, serialPortPin } from "../../parts/serialPorts";
+import { serialPortOf, serialPortPin, softSerialRxPins, spareSerialPorts } from "../../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type { Capability, PinDef } from "../../parts/types";
 import type { NetPin } from "../nets";
@@ -557,7 +562,7 @@ function noPullDown(
  * free other pin of the port the other wire is on.
  */
 function serialSplit(ctx: RuleContext): Warning[] {
-  type Side = { pin: NetPin; io: NetPin; port: number; line: "tx" | "rx" };
+  type Side = { pin: NetPin; io: NetPin; port: number; line: "tx" | "rx"; name: string };
   const byPart = new Map<string, Side[]>();
   for (const net of ctx.nets)
     for (const pin of net.pins) {
@@ -567,7 +572,7 @@ function serialSplit(ctx: RuleContext): Warning[] {
         if (io.def.kind !== "io") continue;
         const at = serialPortOf(io.partType, io.ref.pin);
         if (!at || at.line !== line) continue;
-        byPart.set(pin.ref.part, [...(byPart.get(pin.ref.part) ?? []), { pin, io, port: at.port, line }]);
+        byPart.set(pin.ref.part, [...(byPart.get(pin.ref.part) ?? []), { pin, io, port: at.port, line, name: at.name }]);
       }
     }
   const m = msgs(ctx);
@@ -579,8 +584,7 @@ function serialSplit(ctx: RuleContext): Warning[] {
     const b = sides.find((x) => x.io.ref.part === a.io.ref.part && x.port !== a.port);
     if (!b) continue;
     const board = a.io.ref.part;
-    const name = (n: number) => `UART${n}`;
-    const side = (x: Side) => ({ pin: pinLabel(ctx, x.pin.def.label), io: pinLabel(ctx, x.io.def.label), port: name(x.port) });
+    const side = (x: Side) => ({ pin: pinLabel(ctx, x.pin.def.label), io: pinLabel(ctx, x.io.def.label), port: x.name });
     const label = (id: string | null) => {
       const def = id ? pinsOfPart(ctx, board).find((p) => p.id === id) : undefined;
       return def ? pinLabel(ctx, def.label) : null;
@@ -589,7 +593,7 @@ function serialSplit(ctx: RuleContext): Warning[] {
     const move = (from: Side, stay: Side): string | null => {
       const to = serialPortPin(a.io.partType, stay.port, from.line);
       const toLabel = to && !taken(board, to) ? label(to) : null;
-      return toLabel ? m.serialSplitFix(pinLabel(ctx, from.io.def.label), toLabel, name(stay.port)) : null;
+      return toLabel ? m.serialSplitFix(pinLabel(ctx, from.io.def.label), toLabel, stay.name) : null;
     };
     const pair = (line: "tx" | "rx") => label(serialPortPin(a.io.partType, a.port, line)) ?? "";
     const wires = ctx.design.wires
@@ -601,7 +605,7 @@ function serialSplit(ctx: RuleContext): Warning[] {
       severity: "problem",
       what: m.serialSplitWhat(partName(ctx, a.pin.ref.part), partName(ctx, board), side(a), side(b)),
       why: m.serialSplitWhy(partName(ctx, a.pin.ref.part), partName(ctx, board)),
-      fix: move(b, a) ?? move(a, b) ?? m.serialSplitFixBoth(name(a.port), pair("tx"), pair("rx")),
+      fix: move(b, a) ?? move(a, b) ?? m.serialSplitFixBoth(a.name, pair("tx"), pair("rx")),
       parts: partsOf([a.pin, a.io]),
       wires,
       estimate: false,
@@ -610,8 +614,184 @@ function serialSplit(ctx: RuleContext): Warning[] {
   return out;
 }
 
+const SERIAL_TX_LABELS = new Set(["TX", "TXD"]);
+const SERIAL_RX_LABELS = new Set(["RX", "RXD"]);
+/** A part's serial line by its pin: "tx" for the pin it sends on, "rx" for the one it listens on (by `needs`, else by its printed label, as the pin setup code does). */
+function serialLine(def: PinDef): "tx" | "rx" | null {
+  if (def.kind === "output" && (def.needs?.includes("uart-rx") || SERIAL_TX_LABELS.has(def.label.toUpperCase()))) return "tx";
+  if (def.kind === "input" && (def.needs?.includes("uart-tx") || SERIAL_RX_LABELS.has(def.label.toUpperCase()))) return "rx";
+  return null;
+}
+
+/** "D10–D13, D50–D53, A8–A15": runs of pins with one prefix and consecutive numbers, from their labels in order. */
+function labelRuns(labels: string[]): string[] {
+  const out: { prefix: string; from: number; to: number }[] = [];
+  const plain: string[] = [];
+  for (const label of labels) {
+    const m = label.match(/^([A-Za-z]+)(\d+)$/);
+    if (!m) {
+      plain.push(label);
+      continue;
+    }
+    const last = out.at(-1);
+    if (last && last.prefix === m[1] && Number(m[2]) === last.to + 1) last.to = Number(m[2]);
+    else out.push({ prefix: m[1], from: Number(m[2]), to: Number(m[2]) });
+  }
+  return [...out.map((r) => (r.from === r.to ? `${r.prefix}${r.from}` : `${r.prefix}${r.from}–${r.prefix}${r.to}`)), ...plain];
+}
+
+/**
+ * A part that sends serial data to a board pin a sketch can't receive on
+ * (rulings R177). Only where SoftwareSerial can't listen on every pin (the
+ * Mega 2560, `softSerialRxPins`): the part's sending pin must be on the RX of
+ * a hardware port other than the USB's, with its listening pin (when wired)
+ * on that port's TX, or on a pin SoftwareSerial can listen on. A pin that
+ * lacks a capability the part asks for, and a part on two hardware ports,
+ * have their own warnings above (one mistake, one warning).
+ */
+function noReceive(ctx: RuleContext, split: ReadonlySet<string>): Warning[] {
+  const m = msgs(ctx);
+  const out: Warning[] = [];
+  const wired = (board: string, pinId: string) =>
+    ctx.design.wires.some((w) => [w.a, w.b].some((e) => e.part === board && e.pin === pinId));
+  for (const net of ctx.nets)
+    for (const output of net.pins) {
+      if (serialLine(output.def) !== "tx" || split.has(output.ref.part)) continue;
+      for (const io of net.pins) {
+        if (io.def.kind !== "io") continue;
+        const soft = softSerialRxPins(io.partType);
+        if (!soft) continue;
+        const board = io.ref.part;
+        // The capability warning already covers a pin the part's own needs rule out.
+        if ((output.def.needs ?? []).some((c) => !offers(io.def).includes(c))) continue;
+        // Where the part listens: the board pin its own RX is wired to, if any.
+        let heard: NetPin | undefined;
+        let mine: NetPin | undefined;
+        for (const n of ctx.nets) {
+          const own = n.pins.find((p) => p.ref.part === output.ref.part && serialLine(p.def) === "rx");
+          const there = own && n.pins.find((p) => p.ref.part === board && p.def.kind === "io");
+          if (own && there) {
+            mine = own;
+            heard = there;
+            break;
+          }
+        }
+        const at = serialPortOf(io.partType, io.ref.pin);
+        const port = at && at.line === "rx" && at.port !== 0 ? at : null;
+        const portTx = port ? serialPortPin(io.partType, port.port, "tx") : null;
+        if (port && (!heard || heard.ref.pin === portTx)) continue; // a hardware port's own pins
+        if (!port && soft.includes(io.ref.pin)) continue; // SoftwareSerial listens here
+        const boardPins = pinsOfPart(ctx, board);
+        const labelOf = (id: string | null) => {
+          const def = id ? boardPins.find((p) => p.id === id) : undefined;
+          return def ? pinLabel(ctx, def.label) : "";
+        };
+        const wires = ctx.design.wires
+          .filter((w) => [output, mine].some((x) => x && [w.a, w.b].some((e) => e.part === x.ref.part && e.pin === x.ref.pin)))
+          .map((w) => w.id);
+        const part = partName(ctx, output.ref.part);
+        const ioLabel = pinLabel(ctx, io.def.label);
+        if (port && heard && mine) {
+          // On a hardware RX, the other wire somewhere else.
+          const txLabel = labelOf(portTx);
+          out.push({
+            id: warningId("pin-capability", [pinKey(output.ref), pinKey(io.ref), "serial-pair"]),
+            rule: "pin-capability",
+            severity: "problem",
+            what: m.serialPairWhat(
+              part,
+              { pin: pinLabel(ctx, output.def.label), io: ioLabel, port: port.name },
+              { pin: pinLabel(ctx, mine.def.label), io: pinLabel(ctx, heard.def.label), port: port.name },
+              txLabel,
+            ),
+            why: m.serialPairWhy(part, ioLabel, port.name),
+            fix:
+              portTx && !wired(board, portTx)
+                ? m.serialSplitFix(pinLabel(ctx, heard.def.label), txLabel, port.name)
+                : m.serialSplitFixBoth(port.name, txLabel, ioLabel),
+            parts: partsOf([output, io]),
+            wires,
+            estimate: false,
+          });
+          continue;
+        }
+        // Where the wire can go: a free hardware RX whose TX suits the other wire, then the SoftwareSerial pins.
+        const hardware = boardPins.filter((p) => {
+          const x = serialPortOf(io.partType, p.id);
+          return x?.line === "rx" && x.port !== 0;
+        });
+        const fitsPort = (id: string) => !heard || heard.ref.pin === serialPortPin(io.partType, serialPortOf(io.partType, id)!.port, "tx");
+        const free = [...hardware.filter((p) => fitsPort(p.id)).map((p) => p.id), ...soft].filter((id) => !wired(board, id)).slice(0, 4);
+        out.push({
+          id: warningId("pin-capability", [pinKey(output.ref), pinKey(io.ref), "no-receive"]),
+          rule: "pin-capability",
+          severity: "problem",
+          what: m.noReceiveWhat(pinName(ctx, output), pinName(ctx, io), partName(ctx, board)),
+          why: m.noReceiveWhy(
+            partName(ctx, board),
+            ioLabel,
+            at?.port === 0,
+            hardware.map((p) => pinLabel(ctx, p.label)),
+            labelRuns(soft.map((id) => labelOf(id))),
+          ),
+          fix: free.length ? m.noReceiveFix(ioLabel, free.map(labelOf)) : m.noReceiveFixNone(ioLabel, partName(ctx, board)),
+          parts: partsOf([output, io]),
+          wires: wires.filter((id) => ctx.design.wires.some((w) => w.id === id && [w.a, w.b].some((e) => e.part === output.ref.part && e.pin === output.ref.pin))),
+          estimate: false,
+        });
+      }
+    }
+  return out;
+}
+
+/**
+ * More serial parts on a board than it has serial ports for them (rulings
+ * R177): an ESP32 board's sketch gives each serial part a hardware port, and
+ * the chip has only so many after the USB port's (`spareSerialPorts`). One
+ * warning for the board, on the parts past the count in the order they were
+ * placed, so the ones that fit stay ready.
+ */
+function serialCrowd(ctx: RuleContext): Warning[] {
+  const m = msgs(ctx);
+  const out: Warning[] = [];
+  for (const board of ctx.design.parts) {
+    const ports = spareSerialPorts(board.type);
+    if (ports === null) continue;
+    const users = new Set<string>();
+    const lines: NetPin[] = []; // every part's serial pin that reaches this board
+    for (const net of ctx.nets) {
+      if (!net.pins.some((p) => p.ref.part === board.id && p.def.kind === "io")) continue;
+      for (const p of net.pins)
+        if (p.ref.part !== board.id && serialLine(p.def)) {
+          users.add(p.ref.part);
+          lines.push(p);
+        }
+    }
+    const order = ctx.design.parts.filter((p) => users.has(p.id)).map((p) => p.id);
+    if (order.length <= ports) continue;
+    const extra = order.slice(ports);
+    const wires = ctx.design.wires
+      .filter((w) => lines.some((p) => extra.includes(p.ref.part) && [w.a, w.b].some((e) => e.part === p.ref.part && e.pin === p.ref.pin)))
+      .map((w) => w.id);
+    out.push({
+      id: warningId("pin-capability", [board.id, ...extra, "serial-crowd"]),
+      rule: "pin-capability",
+      severity: "problem",
+      what: m.serialCrowdWhat(partName(ctx, board.id), ports, order.map((id) => partName(ctx, id))),
+      why: m.serialCrowdWhy(partName(ctx, board.id), ports),
+      fix: m.serialCrowdFix(extra.map((id) => partName(ctx, id))),
+      parts: extra,
+      wires,
+      estimate: false,
+    });
+  }
+  return out;
+}
+
 export const pinCapability: Rule = (ctx) => {
-  const out: Warning[] = [...reservedPins(ctx), ...serialSplit(ctx)];
+  const split = serialSplit(ctx);
+  const splitParts = new Set(split.flatMap((w) => w.parts));
+  const out: Warning[] = [...reservedPins(ctx), ...split, ...noReceive(ctx, splitParts), ...serialCrowd(ctx)];
   for (const net of ctx.nets) {
     for (const io of net.pins) {
       if (io.def.kind !== "io") continue;

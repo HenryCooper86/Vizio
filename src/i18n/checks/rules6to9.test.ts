@@ -22,6 +22,7 @@ const P = sharedMessages.zh.possessive;
 const L = (label: string) => pinLabelText("zh", label);
 const UNO = "Arduino Uno R3";
 const ESP = "ESP32 DevKitC";
+const MEGA = "Arduino Mega 2560 Rev3";
 const HC = "HC-SR04 ultrasonic sensor";
 const HC2 = "HC-SR04 ultrasonic sensor 2";
 const LD19 = "LD19 LiDAR";
@@ -159,6 +160,18 @@ const pinCases: Cases<typeof pinCapabilityMessages.zh> = {
   serialSplitWhy: [[ADAPTER, "Raspberry Pi 5"]],
   serialSplitFix: [[L("GPIO9 (pin 21)"), L("GPIO5 (pin 29)"), "UART2"]],
   serialSplitFixBoth: [["UART2", L("GPIO4 (pin 7)"), L("GPIO5 (pin 29)")]],
+  noReceiveWhat: [[P("NEO-6M GPS module", "TxD"), P(MEGA, "D22"), MEGA]],
+  noReceiveWhy: [
+    [MEGA, "D22", false, ["D19", "D17", "D15"], ["D10–D13", "D50–D53", "A8–A15"]],
+    { args: [MEGA, "D0", true, ["D19", "D17", "D15"], ["D10–D13"]], absent: [MEGA, "D19", "D17", "D15", "D10–D13"] },
+  ],
+  noReceiveFix: [["D22", ["D19", "D17", "D15", "D10"]]],
+  noReceiveFixNone: [["D22", MEGA]],
+  serialPairWhat: [["HC-05 Bluetooth module", { pin: "TXD", io: "D19", port: "Serial1" }, { pin: "RXD", io: "D5", port: "Serial1" }, "D18"]],
+  serialPairWhy: [["HC-05 Bluetooth module", "D19", "Serial1"]],
+  serialCrowdWhat: [["ESP32-C3-DevKitM-1", 1, ["NEO-6M GPS module", "HC-05 Bluetooth module"]], ["ESP32 DevKitC", 2, ["a", "b", "c"]]],
+  serialCrowdWhy: [["ESP32-C3-DevKitM-1", 1], ["ESP32 DevKitC", 2]],
+  serialCrowdFix: [[["HC-05 Bluetooth module"]]],
   inputOnlyWhat: [[P(ESP, "IO34"), [P(HC, "Trig")]], [P(ESP, "IO34"), [P("L298N motor driver", "IN1"), P(HC, "Trig")]]],
   inputOnlyWhy: [["IO34", [HC]], ["IO34", ["L298N motor driver", HC]]],
   analogWhat: [["A6"]],

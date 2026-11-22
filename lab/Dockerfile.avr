@@ -77,7 +77,7 @@ RUN printf '%s\n' \
       '# Vizio Lab: arduino-cli upload starts the sketch in the emulator (lab/bin/vizio).' \
       'tools.avrdude.upload.pattern=/usr/local/bin/vizio upload-hex "{build.path}/{build.project_name}.hex"' \
       > "$(ls -d /opt/arduino/data/packages/arduino/hardware/avr/*/)platform.local.txt"
-# A warm cache: the core compiled for both boards. The libraries are then
+# A warm cache: the core compiled for each board. The libraries are then
 # moved to where a maker's arduino-cli finds them as built-in, and a sketch
 # using each is compiled with an empty sketchbook, which proves they are found.
 RUN set -eu; \
@@ -85,6 +85,7 @@ RUN set -eu; \
     printf 'void setup() {}\nvoid loop() {}\n' > /tmp/warm/warm/warm.ino; \
     arduino-cli compile --fqbn arduino:avr:uno /tmp/warm/warm; \
     arduino-cli compile --fqbn arduino:avr:nano /tmp/warm/warm; \
+    arduino-cli compile --fqbn arduino:avr:mega /tmp/warm/warm; \
     printf '%s\n' '#include <Wire.h>' '#include <Servo.h>' '#include <Stepper.h>' '#include <SoftwareSerial.h>' '#include <EEPROM.h>' '#include <Adafruit_GFX.h>' \
       '#include <Adafruit_SSD1306.h>' '#include <MPU6050.h>' '#include <SCServo.h>' \
       'Adafruit_SSD1306 oled(128, 64, &Wire, -1); MPU6050 imu; SMS_STS sts; Servo s;' \

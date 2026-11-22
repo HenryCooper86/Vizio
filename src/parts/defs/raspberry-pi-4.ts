@@ -22,6 +22,9 @@ const BRIEF =
   "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-product-brief.pdf";
 const MECHANICAL =
   "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf";
+// The same drawing as a DXF: the outline, holes and every part's outline in millimetres (R177).
+const MECHANICAL_DXF =
+  "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.dxf";
 const SCHEMATIC =
   "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-reduced-schematics.pdf";
 // The Pi 4's chip, with its alternate function table (section 5.3).
@@ -302,6 +305,7 @@ export const raspberryPi4: PartDef = {
     DATASHEET,
     BRIEF,
     MECHANICAL,
+    MECHANICAL_DXF,
     SCHEMATIC,
     BCM2711,
     UART_OVERLAYS,

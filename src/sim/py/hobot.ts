@@ -15,8 +15,9 @@ import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
 import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
-import { lcdPython } from "../devices/displayPython";
-import { BME280, DHT22, HCSR04, LCD1602, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { lcdPython, matrixPython } from "../devices/displayPython";
+import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
+import { BME280, DHT22, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
 import {
@@ -381,12 +382,7 @@ export function hobotBindings(board: SimBoard): Bindings {
 
   const oled = wiredOfType(board, OLED)[0];
   if (oled && onI2c(oled)) {
-    natives.oled_text = fn("oled_text", (a, k) => {
-      const [l1, l2, l3, l4] = parseArgs("oled_text", a, k, ["line1", "line2", "line3", "line4"], 1);
-      const lines = [l1, l2 ?? str(""), l3 ?? str(""), l4 ?? str("")].map((v) => asStr(v, "oled_text"));
-      oled.device?.showText?.(lines);
-      return NONE;
-    });
+    natives.oled_text = oledTextNative(oled);
     src.push(
       "def oled_text(line1, line2='', line3='', line4=''):",
       "    # needs a driver library, for example: pip install luma.oled",
@@ -404,17 +400,33 @@ export function hobotBindings(board: SimBoard): Bindings {
   const lcd = wiredOfType(board, LCD1602)[0];
   if (lcd && onI2c(lcd)) {
     imports.add("import time").add("from smbus2 import SMBus");
-    natives.lcd_text = fn("lcd_text", (a, k) => {
-      const [l1, l2] = parseArgs("lcd_text", a, k, ["line1", "line2"], 1);
-      lcd.device?.showText?.([l1, l2 ?? str("")].map((v) => asStr(v, "lcd_text")));
-      return NONE;
-    });
+    natives.lcd_text = lcdTextNative(lcd);
     src.push(
       "def lcd_text(line1, line2=''):",
       "    # 16x2 character LCD on its I2C backpack: no library beyond smbus2",
       "    lines = [line1, line2]",
       "    with SMBus(I2C_BUS) as bus:",
       ...lcdPython("smbus", "        "),
+      "",
+    );
+  }
+
+  // The matrix's three wires (R177): channels the setup code made outputs, or (behind a level shifter,
+  // where the setup code leaves the mode to the part on the far side) ones the helper sets up itself.
+  const matrix = wiredOfType(board, MAX7219)[0];
+  const mPins = (["din", "cs", "clk"] as const).map((pin) => {
+    const p = matrix && setupPinOf(matrix, pin);
+    return p ? { pin, name: p.name, ready: p.mode === "output" } : null;
+  });
+  if (matrix && mPins.every((p) => p !== null)) {
+    const pins = mPins.filter((p) => p !== null);
+    const name = (pin: "din" | "cs" | "clk") => pins.find((p) => p.pin === pin)!.name;
+    natives.matrix_rows = matrixRowsNative(matrix);
+    src.push(
+      "def matrix_rows(rows):",
+      "    # MAX7219 8x8 matrix: 8 numbers from 0 to 255, top row first, the left LED is the highest bit",
+      ...pins.filter((p) => !p.ready).map((p) => `    GPIO.setup(${p.name}, GPIO.OUT)`),
+      ...matrixPython("    ", (pin, level) => `GPIO.output(${name(pin)}, ${level})`),
       "",
     );
   }

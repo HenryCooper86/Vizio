@@ -37,9 +37,16 @@ uint32_t EspClass::getMaxAllocPsram() { return VIZIO_PSRAM_BYTES; }
 
 uint16_t EspClass::getChipRevision() { return VIZIO_CHIP_REVISION; }
 const char *EspClass::getChipModel() { return VIZIO_CHIP_MODEL; }
-uint8_t EspClass::getChipCores() { return 2; }
-uint32_t EspClass::getCpuFreqMHz() { return 240; }
-uint32_t EspClass::getCycleCount() { return (uint32_t)((uint64_t)esp_timer_get_time() * 240u); }
+// Two cores at 240 MHz unless the board's variant says otherwise (the ESP32-C3: one at 160 MHz).
+#ifndef VIZIO_CHIP_CORES
+#define VIZIO_CHIP_CORES 2
+#endif
+#ifndef VIZIO_CPU_MHZ
+#define VIZIO_CPU_MHZ 240
+#endif
+uint8_t EspClass::getChipCores() { return VIZIO_CHIP_CORES; }
+uint32_t EspClass::getCpuFreqMHz() { return VIZIO_CPU_MHZ; }
+uint32_t EspClass::getCycleCount() { return (uint32_t)((uint64_t)esp_timer_get_time() * (uint64_t)VIZIO_CPU_MHZ); }
 const char *EspClass::getSdkVersion() { return "Vizio Lab native core (not ESP-IDF)"; }
 const char *EspClass::getCoreVersion() { return ESP_ARDUINO_VERSION_STR; }
 

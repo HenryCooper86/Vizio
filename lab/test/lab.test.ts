@@ -107,6 +107,28 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab in its container", () => {
     c.ws.close();
   }, 90_000);
 
+  it("Pi 4 (R177): logs in as pi, RPi.GPIO says it is a Pi 4 Model B, gpiozero ranges and i2cdetect finds 0x68", async () => {
+    const c = await session(piSonar("raspberry-pi-4"), "raspberry-pi-4");
+    expect(await c.waitFor("ready", 30_000)).toMatchObject({ user: "pi", host: "sonar-test" });
+    await c.waitText(/pi@sonar-test:~ \$ /);
+    expect(c.text()).toContain("Raspberry Pi 4");
+    await run(c, `python3 -c "import RPi.GPIO as G; print('info', G.RPI_INFO['TYPE'], G.RPI_INFO['PROCESSOR'])"`, /\n\r?info Pi 4 Model B BCM2711\r\n/);
+    const readings: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const ranged = await run(
+        c,
+        `python3 -c "from gpiozero import DistanceSensor; s = DistanceSensor(echo=24, trigger=23); print('cm', round(s.distance * 100))"`,
+        /\n\r?cm \d+\r\n/,
+      );
+      const cm = Number(ranged.match(/cm (\d+)/)![1]);
+      readings.push(cm);
+      if (cm >= 38 && cm <= 46) break;
+    }
+    expect(readings.some((cm) => cm >= 38 && cm <= 46), `readings ${readings.join(", ")}`).toBe(true);
+    await run(c, "i2cdetect -y 1", /60: -- -- -- -- -- -- -- -- 68/);
+    c.ws.close();
+  }, 90_000);
+
   it("Pi 5 on a battery with an HC-05: pyserial talks to it through /dev/ttyAMA0, the battery's files are there", async () => {
     const d = piBattery();
     const { c } = await sessionWithUart(d, "raspberry-pi-5", "/dev/ttyAMA0");

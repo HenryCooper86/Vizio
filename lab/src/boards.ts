@@ -9,9 +9,10 @@ import type { Design, PlacedPart } from "../../src/design/types";
 import { boardLanguage, i2cBus, pinNumber } from "../../src/export/pinSetupModel";
 import { slugOf } from "../../src/export/slug";
 import { getPart } from "../../src/parts/catalog";
-import { serialPortOf, serialPortPins } from "../../src/parts/serialPorts";
+import { linuxSerialPortOf, serialPortPins } from "../../src/parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../src/parts/types";
 import { labFamilyOf, type LabFamily } from "../../src/sim/lab/protocol";
+import { PICO_W_LED } from "../../src/sim/py/common";
 import type { Numbering } from "./pins";
 
 type BoardFacts = {
@@ -34,6 +35,12 @@ type BoardFacts = {
 // https://www.raspberrypi.com/documentation/computers/configuration.html#configure-uarts
 // lists "/dev/ttyAMA0 | First PL011 (UART0)" and "/dev/ttyAMA10 | Debug UART
 // on Raspberry Pi 5" (the separate debug header, not on the 40 pins).
+//
+// The Pi 4 (R177) logs in the same way. Its header UART on GPIO14/15 is the
+// PL011, /dev/ttyAMA0, once `dtoverlay=disable-bt` hands it back from the
+// Bluetooth chip, which is what the pin setup code tells the maker to do
+// (serialPorts.ts, port 0); the lab is the board after that line. UART3–5
+// appear as they do on the Pi 5, each while wired.
 //
 // RDK boards: D-Robotics' images log in as `sunrise` on host `ubuntu`. The
 // header UART names come from each board's UART page, the def's UART_DOC:
@@ -68,15 +75,19 @@ const mcu = (host: string, native: Numbering, workspace: string): BoardFacts => 
 });
 const FACTS: Record<string, BoardFacts> = {
   "raspberry-pi-5": linux("pi", null, "/dev/ttyAMA0", true),
+  "raspberry-pi-4": linux("pi", null, "/dev/ttyAMA0", true),
   "rdk-x5": linux("sunrise", "ubuntu", "/dev/ttyS1", false),
   "rdk-x3": linux("sunrise", "ubuntu", "/dev/ttyS3", false),
   "rdk-x3-module": linux("sunrise", "ubuntu", "/dev/ttyS3", false),
   "rdk-s100": linux("sunrise", "ubuntu", "/dev/ttyS2", false),
   "pi-pico-2": mcu("pico2", "gp", "pico"),
+  "pi-pico-w": mcu("picow", "gp", "pico"),
   "arduino-uno-r3": mcu("uno", "board", "sketch"),
   "arduino-nano": mcu("nano", "board", "sketch"),
   "esp32-devkitc": mcu("esp32", "gpio", "sketch"),
+  "arduino-mega-2560-r3": mcu("mega", "board", "sketch"),
   "esp32-s3-devkitc-1": mcu("esp32-s3", "gpio", "sketch"),
+  "esp32-c3-devkitm-1": mcu("esp32-c3", "gpio", "sketch"),
 };
 
 /**
@@ -86,6 +97,13 @@ const FACTS: Record<string, BoardFacts> = {
  * diagram; it reads back what it was set to.
  */
 export const PICO_LED: HeaderPin = { id: "led", physical: null, bcm: null, gp: 25 };
+/**
+ * The Pico W's on-board LED: on its wireless chip ("WL_GPIO0 OP connected to
+ * user LED", Pico W datasheet §2.1), not on GP25. Only `Pin("LED")` reaches
+ * it; the number is the simulator's own key for it (`PICO_W_LED`), which no
+ * `Pin(n)` a program writes can name (R177).
+ */
+export const PICO_W_LED_PIN: HeaderPin = { id: "led", physical: null, bcm: null, gp: PICO_W_LED };
 
 /** One signal pin code can name: a 40-pin header pin, a Pico 2 edge pin, an ESP32 GPIO. */
 export type HeaderPin = {
@@ -175,8 +193,8 @@ function moreUarts(design: Design, board: PlacedPart, first: string | null): Lab
   const wired = (pin: string) => design.wires.some((w) => [w.a, w.b].some((e) => e.part === board.id && e.pin === pin));
   const byDevice = new Map<string, LabUart>();
   for (const id of serialPortPins(board.type)) {
-    const at = serialPortOf(board.type, id)!;
-    if (at.device === first) continue;
+    const at = linuxSerialPortOf(board.type, id);
+    if (!at || at.device === first) continue; // a microcontroller's ports have no device node
     const u = byDevice.get(at.device) ?? { device: at.device, rx: null, tx: null };
     u[at.line] = id;
     byDevice.set(at.device, u);
@@ -241,6 +259,7 @@ export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
     }
   }
   if (board.type === "pi-pico-2") pins.push(PICO_LED);
+  if (board.type === "pi-pico-w") pins.push(PICO_W_LED_PIN);
   const i2c: LabI2c[] = [];
   for (const [controller, e] of lines)
     if (e.sda && e.scl && Number.isInteger(e.bus)) i2c.push({ bus: e.bus, controller, sda: e.sda, scl: e.scl });
@@ -258,10 +277,11 @@ export function labBoard(design: Design, board: PlacedPart): LabBoard | null {
     numberings,
     native: facts.native,
     workspace: facts.workspace,
-    // Two controllers each, I2C0 and I2C1: on the Pico 2 each on its own set
-    // of GPs (machine.py checks which), on the ESP32 boards on any GPIO
-    // through the GPIO matrix (Wire and Wire1).
-    i2cControllers: family === "pico" || family === "esp32" ? 2 : 0,
+    // Two controllers each, I2C0 and I2C1: on the Pico 2 and Pico W each on
+    // its own set of GPs (machine.py checks which), on the ESP32 boards on any
+    // GPIO through the GPIO matrix (Wire and Wire1). The ESP32-C3 has one
+    // ("1 × I2C", its datasheet's feature list): Wire only.
+    i2cControllers: board.type === "esp32-c3-devkitm-1" ? 1 : family === "pico" || family === "esp32" ? 2 : 0,
     ...powerOf(design, board.id),
     pins: pins.sort((a, b) => (a.physical ?? a.gpio ?? 99) - (b.physical ?? b.gpio ?? 99)),
     uarts: [...(facts.uartDevice && (rx || tx) ? [{ device: facts.uartDevice, rx, tx }] : []), ...moreUarts(design, board, facts.uartDevice)],

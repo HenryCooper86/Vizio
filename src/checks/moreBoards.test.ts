@@ -127,6 +127,9 @@ describe("the Pi 4, the Pico W and the C3's pins", () => {
     expect(labels(C3, "i2c-scl")).toEqual(["GPIO9"]);
     expect(labels(C3, "uart-tx")).toEqual(["TX (GPIO21)"]);
     expect(labels(C3, "uart-rx")).toEqual(["RX (GPIO20)"]);
+    // R177: the price is a listing's, and the listing is a source.
+    expect(getPart(C3)!.priceUsd).toBe(9.95);
+    expect(getPart(C3)!.sources).toContain("https://www.adafruit.com/product/5337");
   });
 });
 
@@ -261,12 +264,12 @@ describe("pin setup code for the new boards", () => {
 });
 
 describe("the console on the new boards", () => {
-  it("each has a language, and none is in Vizio Lab", () => {
+  it("each has a language, and (R177) the Vizio Lab family whose image runs it", () => {
     expect(boardLanguage(MEGA)).toBe("arduino");
     expect(boardLanguage(C3)).toBe("arduino");
     expect(boardLanguage(PICO_W)).toBe("micropython");
     expect(boardLanguage(PI4)).toBe("gpiozero");
-    for (const id of [MEGA, C3, PICO_W, PI4]) expect(labFamilyOf(id), id).toBeNull();
+    expect([MEGA, C3, PICO_W, PI4].map(labFamilyOf)).toEqual(["avr", "esp32", "pico", "linux"]);
   });
 
   it("the Mega's sketch uses a hardware serial port when the pins are one port's pair", () => {

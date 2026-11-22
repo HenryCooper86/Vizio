@@ -8,8 +8,9 @@
 // Frame: the board flat, component side up, seen from above; x along the
 // longer edge, y along the shorter, origin at the outline's lower-left corner.
 // An edge connector's `at` is its centre along that edge (x on the top and
-// bottom edges, y on the left and right), its height is above the PCB's top,
-// and its overhang is how far it reaches past the edge.
+// bottom edges, y on the left and right), its height is above the PCB's top
+// (below its bottom for one that hangs `under` the board, R177), and its
+// overhang is how far it reaches past the edge.
 
 import { BODY_DATA } from "./bodyData";
 
@@ -21,7 +22,7 @@ import { BODY_DATA } from "./bodyData";
  */
 export type Sourced = { source: string; estimate?: boolean; placeSourced?: boolean };
 export type Edge = "left" | "right" | "top" | "bottom";
-export type ConnectorKind = "usb-b" | "usb-mini" | "usb-micro" | "usb-c" | "dc-jack";
+export type ConnectorKind = "usb-b" | "usb-mini" | "usb-micro" | "usb-c" | "dc-jack" | "micro-hdmi" | "audio-jack" | "usb-a-stack" | "ethernet" | "microsd";
 export type LedColour = "green" | "yellow" | "orange" | "red" | "blue" | "white" | "rgb";
 
 export type BoardBody = {
@@ -29,7 +30,8 @@ export type BoardBody = {
   outline: Sourced & { length: number; width: number; points?: [number, number][] };
   thickness: Sourced & { mm: number };
   holes: (Sourced & { x: number; y: number; d: number })[];
-  connectors: (Sourced & { id: string; kind: ConnectorKind; edge: Edge; at: number; width: number; height: number; overhang: number })[];
+  /** `under`: it hangs below the PCB (the Pi 4's microSD socket), its height measured down from the PCB's bottom. */
+  connectors: (Sourced & { id: string; kind: ConnectorKind; edge: Edge; at: number; width: number; height: number; overhang: number; under?: boolean })[];
   buttons: (Sourced & { id: string; label: string; x: number; y: number; size: number })[];
   /** `pin`: the board pin id that lights it (high = on), or "power" for one lit while the board is powered. */
   leds: (Sourced & { id: string; label: string; x: number; y: number; colour: LedColour; pin: string })[];

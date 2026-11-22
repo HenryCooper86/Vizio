@@ -6,7 +6,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { pi5Lidar } from "../../src/examples/pi5Lidar";
-import { picoBench } from "../src/fixtures";
+import { picoBench, picoWBench } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
 const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab-pico:test";
@@ -85,6 +85,42 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the Pico 2 image", () => 
     await c.waitText(/MPY: soft reboot[\s\S]*main done[\s\S]*>>> $/, 30_000);
     c.ws.send(JSON.stringify({ type: "term.in", data: "\x04" }));
     await waitUntil(c, () => /maker@pico2:~\/pico \$ $/.test(c.text()), 10_000, "the shell prompt");
+    c.ws.close();
+  }, 120_000);
+
+  it("Pico W (R177): Pin(\"LED\") is the wireless chip's LED, GP25 is no pin, the clock is the RP2040's, and there is no network module", async () => {
+    const d = picoWBench();
+    const c = await lab.session(d, "pi-pico-w");
+    // The container's home is the last board's too: the Pico W's pin setup code lands beside the Pico 2 case's main.py.
+    expect(await c.waitFor("ready", 30_000)).toMatchObject({ user: "maker", host: "picow", setupFile: expect.stringMatching(/^pico\/main\.py(\.new)?$/), uarts: [] });
+    await c.waitText(/maker@picow:~\/pico \$ /);
+    expect(c.text()).toContain("a Raspberry Pi Pico W for the design");
+    expect(c.text()).toContain("No Wi-Fi or Bluetooth");
+    await run(c, "if [ -f main.py.new ]; then mv main.py.new main.py; fi; vizio build", /vizio build: 2 files OK/);
+    const boardId = d.parts.find((p) => p.type === "pi-pico-w")!.id;
+    const ledId = d.parts.find((p) => p.type === "led-5mm")!.id;
+    const lastVisual = (id: string) => {
+      for (let i = c.out.length - 1; i >= 0; i--) {
+        const m = c.out[i];
+        if (m.type !== "visuals") continue;
+        const v = m.entries.find(([x]) => x === id)?.[1];
+        if (v) return v as Record<string, unknown>;
+      }
+      return null;
+    };
+    await run(c, "vizio repl", />>> $/, 30_000);
+    await run(c, "from machine import Pin, I2C, freq", />>> $/);
+    await run(c, 'led = Pin("LED", Pin.OUT); led.on(); print(led)', /Pin\(EXT_GPIO0, mode=OUT\)\r\n>>> $/);
+    await waitUntil(c, () => (lastVisual(boardId)?.pins as Record<string, { level?: number }> | undefined)?.["wl-gpio0"]?.level === 1, 5000, "the on-board LED on");
+    await run(c, "led.off(); print('off', led.value())", /off 0\r\n>>> $/);
+    await waitUntil(c, () => (lastVisual(boardId)?.pins as Record<string, { level?: number }> | undefined)?.["wl-gpio0"]?.level === 0, 5000, "the on-board LED off");
+    // GP25 is the wireless chip's, not a pin code can name; nor is the lab's own number for the LED.
+    await run(c, "Pin(25, Pin.OUT)", /ValueError[^\r\n]*\r\n>>> $/);
+    await run(c, "Pin(64, Pin.OUT)", /ValueError: invalid pin\r\n>>> $/);
+    // The edge pins work as on a Pico 2: the LED on GP15 lights, I2C0 finds the MPU-6050.
+    await run(c, "Pin(15, Pin.OUT).on(); print('i2c', I2C(0).scan(), freq())", /i2c \[104\] 125000000\r\n>>> $/);
+    await waitUntil(c, () => Number(lastVisual(ledId)?.brightness) > 0, 5000, "the LED on GP15");
+    await run(c, "import network", /ImportError[^\r\n]*\r\n>>> $/);
     c.ws.close();
   }, 120_000);
 

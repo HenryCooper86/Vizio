@@ -6,7 +6,7 @@
 // VIZIO_LAB_IT is set.
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { esp32Bench, esp32Sonar } from "../src/fixtures";
+import { c3Bench, esp32Bench, esp32Sonar } from "../src/fixtures";
 import { heredoc, run, startLab, waitUntil, type Lab } from "./harness";
 
 const IMAGE = process.env.VIZIO_LAB_IMAGE || "vizio-lab-esp32:test";
@@ -59,6 +59,30 @@ void setup() {
   exit(0);
 }
 void loop() {}`;
+
+// The C3: its own pins (Wire on GPIO8/9, A0 on GPIO0), one core at 160 MHz, an LED on GPIO3.
+const C3 = `#include <Wire.h>
+void setup() {
+  Serial.begin(115200);
+  pinMode(3, OUTPUT);
+  Wire.begin();
+  for (byte a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) {
+      Serial.print("found 0x");
+      Serial.println(a, HEX);
+    }
+  }
+  Serial.printf("chip %s cores %d mhz %d\\n", ESP.getChipModel(), (int)ESP.getChipCores(), (int)ESP.getCpuFreqMHz());
+  Serial.printf("sda %d scl %d a0 %d led %d\\n", SDA, SCL, A0, LED_BUILTIN);
+  Serial.println("c3 up");
+}
+void loop() {
+  digitalWrite(3, HIGH);
+  delay(500);
+  digitalWrite(3, LOW);
+  delay(500);
+}`;
 
 const RMT = `#include <driver/rmt.h>
 void setup() {}
@@ -155,6 +179,52 @@ describe.skipIf(!process.env.VIZIO_LAB_IT)("Vizio Lab: the ESP32 image", () => {
     // Real firmware under QEMU is the other image's, and the command says which.
     await run(c, "vizio firmware run || echo NOFW-$((40+2))", /ghcr\.io\/henrycooper86\/vizio-lab-esp32-qemu[\s\S]*NOFW-42/);
     await run(c, "vizio help | grep -c 'vizio firmware'; echo HELP-$((40+2))", /[\r\n]0\r?\n[\s\S]*HELP-42/);
+    c.ws.close();
+  }, 480_000);
+
+  it("ESP32-C3-DevKitM-1 (R177): a sketch blinks the LED on GPIO3, Wire finds the OLED on GPIO8/9, the chip is a one-core ESP32-C3 with no Serial2", async () => {
+    const d = c3Bench();
+    const c = await lab.session(d, "esp32-c3-devkitm-1");
+    // The container's home is the last board's too: the C3's pin setup code lands beside the DevKitC case's sketch.
+    expect(await c.waitFor("ready", 30_000)).toMatchObject({ user: "maker", host: "esp32-c3", setupFile: expect.stringMatching(/^sketch\/sketch\.ino(\.new)?$/), uarts: [] });
+    await c.waitText(/maker@esp32-c3:~\/sketch \$ /);
+    expect(c.text()).toContain("an ESP32-C3-DevKitM-1 for the design");
+    await run(c, "if [ -f sketch.ino.new ]; then mv sketch.ino.new sketch.ino; fi; vizio build && echo BUILD-$((40+2))", /BUILD-42/, 120_000);
+    await run(c, "vizio build console && echo CONSOLE-$((40+2))", /CONSOLE-42/, 120_000);
+    await run(c, heredoc("sketch.ino", C3), /\$ $/);
+    const ledId = d.parts.find((p) => p.type === "led-5mm")!.id;
+    const flips = () => {
+      const out: { at: number; on: boolean }[] = [];
+      c.out.forEach((m, i) => {
+        if (m.type !== "visuals") return;
+        const v = m.entries.find(([id]) => id === ledId)?.[1] as { kind: string; brightness?: number } | undefined;
+        if (v?.kind !== "led") return;
+        const on = Number(v.brightness) > 0;
+        if (out.at(-1)?.on !== on) out.push({ at: c.at[i], on });
+      });
+      return out;
+    };
+    const out = await run(c, "vizio run", /c3 up/, 120_000);
+    expect(out).toMatch(/found 0x3C/);
+    expect(out).toMatch(/chip ESP32-C3 cores 1 mhz 160/);
+    expect(out).toMatch(/sda 8 scl 9 a0 0 led 8/);
+    const from = flips().length;
+    await new Promise((r) => setTimeout(r, 4500));
+    const seen = flips().slice(from);
+    const gaps = seen.slice(1).map((f, i) => f.at - seen[i].at);
+    const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    expect(gaps.length, `flips at ${seen.map((f) => f.at).join(",")}`).toBeGreaterThanOrEqual(4);
+    expect(mean).toBeGreaterThan(400);
+    expect(mean).toBeLessThan(600);
+    c.ws.send(JSON.stringify({ type: "term.in", data: "\x03" }));
+    await waitUntil(c, () => /maker@esp32-c3:~\/sketch \$ $/.test(c.text()), 10_000, "the shell after Ctrl-C");
+    // No Serial2 or Wire1 on this chip, as in arduino-esp32: a sketch naming one doesn't build.
+    await run(c, "mkdir -p ~/s2", /\$ $/);
+    await run(c, heredoc("~/s2/s2.ino", "void setup() { Serial2.begin(9600); }\nvoid loop() {}"), /\$ $/);
+    await run(c, "vizio build ~/s2 || echo NO-SERIAL2-$((40+2))", /NO-SERIAL2-42/, 120_000);
+    expect(c.text()).toMatch(/Serial2. was not declared/);
+    // Real firmware under QEMU is not offered for the C3.
+    await run(c, "vizio firmware run || echo NOFW-$((40+2))", /not offered for the ESP32-C3-DevKitM-1[\s\S]*NOFW-42/);
     c.ws.close();
   }, 480_000);
 

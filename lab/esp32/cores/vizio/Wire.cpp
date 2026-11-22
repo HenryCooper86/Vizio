@@ -7,7 +7,9 @@
 #include "vizio_internal.h"
 
 TwoWire Wire(0);
+#if VIZIO_I2C_COUNT > 1
 TwoWire Wire1(1);
+#endif
 
 namespace {
 
