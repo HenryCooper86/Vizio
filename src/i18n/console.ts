@@ -51,6 +51,7 @@ export interface ConsoleMessages {
     temperature: string;
     humidity: string;
     pressure: string;
+    illuminance: string;
     charge: string;
     light: string;
     load: string;
@@ -67,7 +68,7 @@ export interface ConsoleMessages {
     obstacle: string;
     position: string;
   };
-  unit: { cm: string; mm: string; deg: string; degC: string; hPa: string; detents: string; "%": string };
+  unit: { cm: string; mm: string; deg: string; degC: string; hPa: string; lx: string; detents: string; "%": string };
   showCode: string;
   hideCode: string;
   copyCode: string;
@@ -172,6 +173,7 @@ const en: ConsoleMessages = {
     temperature: "Temperature",
     humidity: "Humidity",
     pressure: "Pressure",
+    illuminance: "Light level",
     charge: "Charge",
     light: "Light",
     load: "Load on the horn",
@@ -188,7 +190,7 @@ const en: ConsoleMessages = {
     obstacle: "Obstacle in range",
     position: "Knob position",
   },
-  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "clicks", "%": "%" },
+  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", lx: "lx", detents: "clicks", "%": "%" },
   showCode: "Show code",
   hideCode: "Hide code",
   copyCode: "Copy",
@@ -290,6 +292,7 @@ const zh: ConsoleMessages = {
     temperature: "温度",
     humidity: "湿度",
     pressure: "气压",
+    illuminance: "光照度",
     charge: "电量",
     light: "光照",
     load: "舵机负载",
@@ -306,7 +309,7 @@ const zh: ConsoleMessages = {
     obstacle: "范围内有障碍物",
     position: "旋钮位置",
   },
-  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", detents: "格", "%": "%" },
+  unit: { cm: "cm", mm: "mm", deg: "°", degC: "°C", hPa: "hPa", lx: "lx", detents: "格", "%": "%" },
   showCode: "显示代码",
   hideCode: "隐藏代码",
   copyCode: "复制",

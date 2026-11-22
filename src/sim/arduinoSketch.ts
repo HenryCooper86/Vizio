@@ -8,6 +8,8 @@
 // sketch's comments, and the prose in the strings it prints, follow `lang`.
 
 import { CLIMATE_ADDRESSES } from "./devices/bme280Math";
+import { BH1750_OP, LUX_ADDRESSES } from "./devices/bh1750Math";
+import { DS3231_ADDRESS } from "./devices/ds3231Math";
 import { ledCount } from "./devices/ws2812b";
 import { GPS_BAUD } from "./devices/nmeaMath";
 import { quadratureTableText } from "./devices/quadratureMath";
@@ -36,6 +38,9 @@ export type ConsoleDevice = (
   | { kind: "line"; name: string; digital: ConsolePin; analog: ConsolePin }
   | { kind: "imu"; name: string }
   | { kind: "climate"; name: string }
+  | { kind: "lux"; name: string } // a BH1750 on I²C: the console reads one measurement with plain Wire code
+  | { kind: "clock"; name: string } // a DS3231 on I²C: the console reads the date and time with plain Wire code
+  | { kind: "clockSet"; name: string } // the same DS3231: `setclock` writes them
   | { kind: "tof"; name: string } // a VL53L0X on I²C: the console reads one range with plain Wire code
   | { kind: "motion"; name: string; pin: ConsolePin }
   | { kind: "dht"; name: string; pin: ConsolePin }
@@ -73,7 +78,7 @@ export const SERVO_PERIOD_US = 20000;
 export const PWM_HZ = 490;
 export const STEP_LIMIT = 10000;
 export const IMU_ADDRESS = 0x68;
-export { CLIMATE_ADDRESSES };
+export { CLIMATE_ADDRESSES, LUX_ADDRESSES };
 export const OLED_ADDRESS = 0x3c;
 export const ECHO_TIMEOUT_US = 30000;
 /** The OLED text area the model and the badge show: 16 characters by 4 rows, 16 pixels apart. */
@@ -275,6 +280,21 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
         devices.push({ kind: "climate", name: next("climate", true) });
         break;
       }
+      case "bh1750": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        take(id, "addr");
+        devices.push({ kind: "lux", name: next("lux", true) });
+        break;
+      }
+      case "ds3231": {
+        if (!has(id, "sda") || !has(id, "scl")) break;
+        take(id, "sda");
+        take(id, "scl");
+        devices.push({ kind: "clock", name: next("clock", true) }, { kind: "clockSet", name: next("setclock", true) });
+        break;
+      }
       case "vl53l0x": {
         if (!has(id, "sda") || !has(id, "scl")) break;
         take(id, "sda");
@@ -392,7 +412,7 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
 }
 
 export const isReadable = (d: ConsoleDevice): boolean =>
-  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lidar" ||
+  d.kind === "distance" || d.kind === "button" || d.kind === "line" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "lidar" ||
   d.kind === "tof" || d.kind === "motion" || d.kind === "dht" || d.kind === "gps" || d.kind === "joystick" || d.kind === "pot" || d.kind === "encoder" || d.kind === "motorEncoder" ||
   (d.kind === "pin" && d.readable);
 
@@ -405,6 +425,7 @@ export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): s
   if (devices.some((d) => d.kind === "led")) extra.push(t.helpLed);
   if (devices.some((d) => d.kind === "buzzer")) extra.push(t.helpBuzzer);
   if (devices.some((d) => d.kind === "pixels")) extra.push(t.helpPixels);
+  if (devices.some((d) => d.kind === "clockSet")) extra.push(t.helpClock);
   return [...base.slice(0, -1), ...extra, base[base.length - 1]];
 }
 
@@ -466,6 +487,10 @@ const NEO_GUARD = (comment: string): string[] => [
   "#endif",
 ];
 
+/** The DS3231 helpers' first lines: also how the sketch knows it wrote them once. */
+const BCD_FUNC = "int fromBcd(int v) {";
+const TO_BCD_FUNC = "int toBcd(int v) {";
+
 /** The PCA9685 helper's first line: also how the sketch knows it wrote the helpers once. */
 const PCA_WRITE = "void pcaWrite(uint8_t reg, uint8_t value) {";
 
@@ -507,7 +532,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
   const readCases: string[] = [];
   const readAll: string[] = [];
   const setCases: string[] = [];
-  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "climate" || d.kind === "tof" || d.kind === "driverServo");
+  const needsWire = devices.some((d) => d.kind === "oled" || d.kind === "lcd" || d.kind === "imu" || d.kind === "climate" || d.kind === "lux" || d.kind === "clock" || d.kind === "clockSet" || d.kind === "tof" || d.kind === "driverServo");
   const modeLines = new Set<string>();
   const ensureMode = (p: ConsolePin, mode: "OUTPUT" | "INPUT") => {
     if (p.mode === null && !modeLines.has(p.constName)) {
@@ -691,6 +716,102 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `  ${say((a, b, cc) => t.climate(n, a, b, cc), "String(celsius, 1)", "String(h, 1)", "String(pa / 100.0, 1)")}`,
           `}`,
           "",
+        );
+        break;
+      }
+      case "lux": {
+        const [a0, a1] = LUX_ADDRESSES.map((a) => "0x" + a.toString(16));
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.lux)}`,
+          `  uint8_t addr = ${a0};`,
+          `  Wire.beginTransmission(addr);`,
+          `  Wire.write(0x${BH1750_OP.contHigh.toString(16)});`,
+          `  if (Wire.endTransmission() != 0) {`,
+          `    addr = ${a1};`,
+          `    Wire.beginTransmission(addr);`,
+          `    Wire.write(0x${BH1750_OP.contHigh.toString(16)});`,
+          `    if (Wire.endTransmission() != 0) {`,
+          `      ${say(() => t.noAnswer(n))}`,
+          `      return;`,
+          `    }`,
+          `  }`,
+          `  delay(180);`,
+          `  if (Wire.requestFrom(addr, (uint8_t)2, (uint8_t)true) != 2) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  int hi = Wire.read();`,
+          `  int lo = Wire.read();`,
+          `  float lux = ((hi << 8) | lo) / 1.2;`,
+          `  ${say((v) => t.lux(n, v), "String(lux, 1)")}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "clock": {
+        const addr = "0x" + DS3231_ADDRESS.toString(16);
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        if (!funcs.includes(BCD_FUNC)) funcs.push(BCD_FUNC, "  return (v >> 4) * 10 + (v & 0x0F);", "}", "");
+        funcs.push(
+          `void read_${n}() {`,
+          `  // ${oneLine(c.clock)}`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(0x00);`,
+          `  if (Wire.endTransmission() != 0 || Wire.requestFrom((uint8_t)${addr}, (uint8_t)7, (uint8_t)true) != 7) {`,
+          `    ${say(() => t.noAnswer(n))}`,
+          `    return;`,
+          `  }`,
+          `  int sec = fromBcd(Wire.read() & 0x7F);`,
+          `  int minute = fromBcd(Wire.read() & 0x7F);`,
+          `  int hr = Wire.read();`,
+          `  Wire.read();`,
+          `  int date = fromBcd(Wire.read() & 0x3F);`,
+          `  int mo = Wire.read();`,
+          `  int year = 2000 + fromBcd(Wire.read()) + ((mo & 0x80) ? 100 : 0);`,
+          `  int hour = (hr & 0x40) ? (fromBcd(hr & 0x1F) % 12) + ((hr & 0x20) ? 12 : 0) : fromBcd(hr & 0x3F);`,
+          `  char text[20];`,
+          `  snprintf(text, sizeof(text), "%04d-%02d-%02d %02d:%02d:%02d", year, fromBcd(mo & 0x1F), date, hour, minute, sec);`,
+          `  ${say((v) => t.clock(n, v), "String(text)")}`,
+          `}`,
+          "",
+        );
+        break;
+      }
+      case "clockSet": {
+        const addr = "0x" + DS3231_ADDRESS.toString(16);
+        if (!setup.includes("Wire.begin();")) setup.push("Wire.begin();");
+        if (!funcs.includes(BCD_FUNC)) funcs.push(BCD_FUNC, "  return (v >> 4) * 10 + (v & 0x0F);", "}", "");
+        if (!funcs.includes(TO_BCD_FUNC)) funcs.push(TO_BCD_FUNC, "  return ((v / 10) << 4) | (v % 10);", "}", "");
+        setCases.push(
+          `if (name == ${q}) {`,
+          `  // ${oneLine(c.clockSet)}`,
+          `  bool ok = arg.length() == 19 && arg.charAt(4) == '-' && arg.charAt(7) == '-' && arg.charAt(10) == ' ' && arg.charAt(13) == ':' && arg.charAt(16) == ':';`,
+          `  int year = arg.substring(0, 4).toInt();`,
+          `  int mo = arg.substring(5, 7).toInt();`,
+          `  int date = arg.substring(8, 10).toInt();`,
+          `  int hour = arg.substring(11, 13).toInt();`,
+          `  int minute = arg.substring(14, 16).toInt();`,
+          `  int sec = arg.substring(17, 19).toInt();`,
+          `  int days = (mo == 2) ? ((year % 4 == 0) ? 29 : 28) : ((mo == 4 || mo == 6 || mo == 9 || mo == 11) ? 30 : 31);`,
+          `  if (!ok || year < 2000 || year > 2099 || mo < 1 || mo > 12 || date < 1 || date > days || hour > 23 || minute > 59 || sec > 59) { ${say(() => t.badValue(n, t.hintClock))} return 1; }`,
+          `  int y = year - (mo < 3 ? 1 : 0);`,
+          `  int weekday = (y + y / 4 - y / 100 + y / 400 + "032503514624"[mo - 1] - '0' + date) % 7 + 1;`,
+          `  Wire.beginTransmission(${addr});`,
+          `  Wire.write(0x00);`,
+          `  Wire.write(toBcd(sec));`,
+          `  Wire.write(toBcd(minute));`,
+          `  Wire.write(toBcd(hour));`,
+          `  Wire.write(weekday);`,
+          `  Wire.write(toBcd(date));`,
+          `  Wire.write(toBcd(mo));`,
+          `  Wire.write(toBcd(year - 2000));`,
+          `  if (Wire.endTransmission() != 0) { ${say(() => t.noAnswer(n))} return 1; }`,
+          `  ${say((v) => t.clockSet(n, v), "arg")}`,
+          `  return 1;`,
+          `}`,
         );
         break;
       }

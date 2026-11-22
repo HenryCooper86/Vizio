@@ -42,6 +42,8 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "buzzer-ky006": "part-buzzer",
   "mpu6050-gy521": "part-imu",
   "bme280": "part-climate",
+  "bh1750": "part-lux",
+  "ds3231": "part-clock",
   "vl53l0x": "part-tof",
   "pir-hc-sr501": "part-pir",
   "dht22": "part-dht",

@@ -35,6 +35,8 @@ export type SimVisual =
   | { kind: "line"; dark: boolean } // an IR line sensor over a dark (non-reflective) surface
   | { kind: "imu"; pitch: number; roll: number } // degrees
   | { kind: "climate"; celsius: number; humidity: number; hpa: number | null } // °C, %RH, hPa (null: the sensor has no pressure, as the DHT22)
+  | { kind: "lux"; lux: number } // a light sensor (BH1750): the illuminance it sees, in lux
+  | { kind: "clock"; text: string } // a real-time clock (DS3231): the date and time it holds, "YYYY-MM-DD HH:MM:SS"
   | { kind: "tof"; distanceMm: number | null } // a time-of-flight ranger (VL53L0X): the distance it last measured, null when nothing came back
   | { kind: "motion"; detected: boolean } // a PIR sensor: its OUT is high while it sees motion
   | { kind: "gps"; fix: boolean; lat: number; lon: number } // degrees, north and east positive; the position is only meaningful with a fix
@@ -73,6 +75,7 @@ export type SceneKnob =
   | { id: "position"; kind: "range"; min: number; max: number; step: number; value: number; unit: "detents" }
   | { id: "temperature"; kind: "range"; min: number; max: number; step: number; value: number; unit: "degC" }
   | { id: "pressure"; kind: "range"; min: number; max: number; step: number; value: number; unit: "hPa" }
+  | { id: "illuminance"; kind: "range"; min: number; max: number; step: number; value: number; unit: "lx" }
   | { id: "pressed"; kind: "hold"; value: boolean } // shown as a press that latches until pressed again
   | { id: "dark" | "load" | "paired" | "motion" | "fix" | "obstacle"; kind: "toggle"; value: boolean }
   | { id: "message"; kind: "text"; value: string }; // a line to send (the strip shows an input and a Send button)

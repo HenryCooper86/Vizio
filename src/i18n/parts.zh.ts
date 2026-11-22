@@ -259,6 +259,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "背面焊好 I²C 转接板的 16x2 字符液晶屏（HD44780 型），只需四根线：GND、VCC、SDA、SCL。工作电压为 5 V。转接板是 PCF8574 端口扩展芯片，地址为 0x27（PCF8574AT 的板子是 0x3F；焊盘 A0–A2 可以改地址）。请转动背面的蓝色电位器，直到字符显示出来。用 5 V 供电时，它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。",
   },
+  ds3231: {
+    description:
+      "Adafruit 的 DS3231 实时时钟模块：带温度补偿的时钟，通过 I²C 保存日期和时间（地址 0x68，与 MPU-6050 的默认地址相同），供电范围 2.3 V 到 5.5 V；Vin 断电后由 CR1220 纽扣电池维持计时。SCL 和 SDA 上有接到 Vin 的 10 kΩ 上拉电阻。32K、SQW 和 RST 是开漏输出：要读取它们需要上拉电阻，而且都可以不接。",
+  },
   "max7219-matrix": {
     description:
       "MAX7219 驱动模块上的 8x8 红色 LED 点阵，五个引脚：VCC、GND、DIN、CS、CLK。任意三个数字引脚都能驱动它。工作电压为 5 V：它的输入要 3.5 V 才读作高电平，所以 3.3 V 主板需要电平转换器。所有 LED 以最大亮度点亮时，电流可达 330 mA，主板的 5V 引脚再带上其他器件就不够了，所以请把亮度设低一些，或给它单独的 5 V 电源。另一侧的第二排排针把信号传给级联的下一个模块。",
@@ -343,6 +347,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
   bme280: {
     description:
       "Adafruit 的 Bosch BME280 模块，通过 I²C 测量温度、相对湿度和气压（地址 0x77；把 SDO 接到 GND 时为 0x76）。板上有 3.3 V 稳压器和电平转换，所以用主板自身的逻辑电压（3.3 V 或 5 V）给 Vin 供电。SCK 接主板的 SCL，SDI 接主板的 SDA。",
+  },
+  bh1750: {
+    description:
+      "带 ROHM BH1750 环境光传感器的 GY-302 模块，通过 I²C 测量光照度（单位为勒克斯；地址 0x23，ADDR 电压达到 0.7 × VCC 或更高时为 0x5C）。AZ-Delivery 的数据手册给出该模块的供电范围为 3.3 V 到 5 V。SCL 接主板的 SCL，SDA 接主板的 SDA。",
   },
   vl53l0x: {
     description:

@@ -4,6 +4,8 @@
 import type { DeviceFactory } from "../types";
 import { a4988 } from "./a4988";
 import { bme280 } from "./bme280";
+import { bh1750 } from "./bh1750";
+import { ds3231 } from "./ds3231";
 import { busServoAdapter } from "./busServoAdapter";
 import { buzzer } from "./buzzer";
 import { camera } from "./camera";
@@ -64,6 +66,8 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "ssd1306-oled-i2c": ssd1306,
   "mpu6050-gy521": mpu6050,
   bme280,
+  bh1750,
+  ds3231,
   vl53l0x,
   "pir-hc-sr501": pirHcSr501,
   "ir-obstacle-ky032": irObstacle,

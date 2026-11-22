@@ -298,6 +298,28 @@ function Glyph({ v, color, C }: { v: SimVisual; color: string; C: Palette }) {
         </>
       );
     }
+    case "lux":
+      // A light sensor: the sun over its window, and the lux it sees.
+      return (
+        <g data-sim-lux={fmt(v.lux)}>
+          <rect x={-23} y={-1} width={10} height={6} rx={1.5} fill="none" stroke={color} strokeWidth={1.5} />
+          <circle cx={-18} cy={-6} r={1.8} fill={color} />
+          <path d="M-18 -10v1M-22 -8l.8.8M-14 -8l-.8.8" stroke={color} strokeWidth={1.1} strokeLinecap="round" fill="none" />
+          {text(`${fmt(v.lux)} lx`, -8)}
+        </g>
+      );
+    case "clock": {
+      // A clock face, and the date and the time the chip holds, one above the other.
+      const [day, time] = v.text.split(" ");
+      return (
+        <g data-sim-clock={v.text}>
+          <circle cx={-33} cy={0} r={7.5} fill="none" stroke={color} strokeWidth={1.5} />
+          <path d="M-33 -4v4l3 2" stroke={color} strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <text x={-22} y={-2} fontSize={9} fontFamily={MONO} fill={C.text} textAnchor="start">{day}</text>
+          <text x={-22} y={9} fontSize={9} fontFamily={MONO} fill={C.text} textAnchor="start">{time}</text>
+        </g>
+      );
+    }
     case "tof":
       // A ranger: its eye, a dashed beam out of it, and the distance it last measured in mm.
       return (
@@ -421,7 +443,10 @@ const widthOf = (v: SimVisual): number => {
       return Math.max(W, Math.min(v.colours.length, PIXELS_SHOWN) * PIXEL_PITCH + 16);
     case "driver":
       return 94;
+    case "clock": // "2026-11-23" beside the face
+      return 92;
     case "climate":
+    case "lux": // "10000 lx"
     case "pwm":
       return 90;
     case "stick": // "-100 -100"

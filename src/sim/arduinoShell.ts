@@ -11,6 +11,8 @@ import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
 import type { NotSimulated, Shell, SimBoard } from "./types";
 import { readClimate } from "./devices/bme280Math";
+import { LUX_ADDRESSES, luxReading } from "./devices/bh1750Math";
+import { DS3231_ADDRESS, readClock, setBytesFor, setClock } from "./devices/ds3231Math";
 import { dhtDecode } from "./devices/dht22Math";
 import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, rangeMm } from "./devices/vl53l0xMath";
 import { INSTR, packet } from "./devices/sts3215";
@@ -162,6 +164,18 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         const i2c = CLIMATE_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
         const c = i2c && readClimate({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
         return c ? t.climate(n, c.celsius.toFixed(1), c.humidity.toFixed(1), c.hpa.toFixed(1)) : t.noAnswer(n);
+      }
+      case "lux": {
+        // The sketch tries 0x23, then 0x5C (ADDR at 0.7 x VCC or more), sends the continuous H-resolution opcode and reads two bytes.
+        const i2c = LUX_ADDRESSES.map((a) => board.i2cDevice(a)?.i2c).find((x) => x);
+        const lux = i2c && luxReading({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
+        return lux === null || lux === undefined ? t.noAnswer(n) : t.lux(n, lux.toFixed(1));
+      }
+      case "clock": {
+        // The sketch sets the pointer to 00h and reads seven bytes from 0x68.
+        const i2c = board.i2cDevice(DS3231_ADDRESS)?.i2c;
+        const text = i2c && readClock({ write: (bytes) => i2c.write(bytes, board.now()), read: (count, reg) => i2c.read(count, reg, board.now()) });
+        return text ? t.clock(n, text) : t.noAnswer(n);
       }
       case "lidar": {
         const dev = board.uartInto(d.rx.boardPin);
@@ -346,6 +360,14 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         strip[v[0]] = [...colour];
         show();
         return [t.pixelsOne(n, String(v[0]), String(v[1]), String(v[2]), String(v[3]))];
+      }
+      case "clockSet": {
+        // The sketch checks the text, then writes register 00h and the seven bytes after it in one go.
+        const i2c = board.i2cDevice(DS3231_ADDRESS)?.i2c;
+        if (!setBytesFor(arg)) return bad(t.hintClock);
+        if (!i2c) return [t.noAnswer(n)];
+        setClock({ write: (bytes) => i2c.write(bytes, board.now()), read: () => [] }, arg);
+        return [t.clockSet(n, arg)];
       }
       case "oled": {
         if (!arg.length) return bad(t.hintText);

@@ -50,6 +50,14 @@ export function exampleProgram(board: SimBoard, setupCode: string, lang: Lang): 
     imports.add("climate");
     reads.push(`print("climate", climate(i2c))`);
   }
+  if (hasI2c && wired(board, "bh1750").length) {
+    imports.add("lux");
+    reads.push(`print("lux", lux(i2c))`);
+  }
+  if (hasI2c && wired(board, "ds3231").length) {
+    imports.add("rtc_time");
+    reads.push(`print("clock", rtc_time(i2c))`);
+  }
   if (hasI2c && wired(board, "vl53l0x").length) {
     imports.add("range_mm");
     reads.push(`print("range_mm", range_mm(i2c))`);

@@ -212,6 +212,7 @@ describe("part catalog", () => {
         "tcrt5000",
         "mpu6050-gy521",
         "bme280",
+        "bh1750",
         "vl53l0x",
         "pir-hc-sr501",
         "dht22",
@@ -249,6 +250,7 @@ describe("part catalog", () => {
         "limit-switch",
         "ssd1306-oled-i2c",
         "lcd-1602-i2c",
+        "ds3231",
         "max7219-matrix",
         "hc05-bluetooth",
         "nrf24l01",
@@ -2366,6 +2368,66 @@ describe("sensor facts", () => {
     expect(part.sources).toHaveLength(2);
   });
 
+  it("bh1750 (GY-302 module)", () => {
+    const part = getPart("bh1750")!;
+    expect(part.category).toBe("Sensors");
+    expect(pinsOf("bh1750").map((x) => x.label)).toEqual(["VCC", "GND", "SCL", "SDA", "ADDR"]);
+    expect(pinOf("bh1750", "scl").needs).toEqual(["i2c-scl"]);
+    expect(pinOf("bh1750", "sda").needs).toEqual(["i2c-sda"]);
+    // AZ-Delivery: "From 3.3V to 5V DC", "190μA (max)"; ROHM's 120 µA is the chip's, so an estimate.
+    const vcc = pinOf("bh1750", "vcc");
+    expect([vcc.minInVolts?.value, vcc.maxInVolts?.value, vcc.drawMa?.value, vcc.drawMa?.estimate]).toEqual([3.3, 5, 0.19, undefined]);
+    expect([vcc.typicalMa?.value, vcc.typicalMa?.estimate]).toEqual([0.12, true]);
+    // Levels follow VCC; no pull-ups and no 5 V tolerance are claimed (no document says either).
+    for (const id of ["scl", "sda", "addr"]) {
+      const pin = pinOf("bh1750", id);
+      expect(pin.logic, id).toEqual({ followsPin: "vcc" });
+      expect(pin.tolerant5V, id).toBeUndefined();
+      expect(pin.pullUp, id).toBeUndefined();
+    }
+    // ADDR: "VAH 0.7 * VCC" (ROHM). SDA and SCL read 0.7 x DVI, and no document says what the module
+    // ties DVI to, so they carry no threshold (a guessed one could warn about a bus that is fine).
+    const level = (id: string) => (pinOf("bh1750", id).minHigh as { ofLevel: { value: number; estimate?: boolean } }).ofLevel;
+    expect([level("addr").value, level("addr").estimate]).toEqual([0.7, undefined]);
+    for (const id of ["scl", "sda"]) expect(pinOf("bh1750", id).minHigh, id).toBeUndefined();
+    for (const id of ["scl", "sda", "addr"]) expect(pinOf("bh1750", id).tieHigh, id).toBeUndefined();
+    expect(pinsOf("bh1750").filter((x) => x.required).map((x) => x.id)).toEqual(["vcc", "gnd", "scl", "sda"]);
+    expect(part.sources).toHaveLength(2);
+  });
+
+  it("ds3231 (Adafruit RTC breakout)", () => {
+    const part = getPart("ds3231")!;
+    expect(part.category).toBe("Helpers");
+    expect(pinsOf("ds3231").map((x) => x.label)).toEqual(["Vin", "GND", "SCL", "SDA", "BAT", "32K", "SQW", "RST"]);
+    // Adafruit: "2.3V to 5.5V"; the data sheet's "VCC 2.3 3.3 5.5".
+    const vin = pinOf("ds3231", "vin");
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.minInVolts?.estimate, vin.maxInVolts?.estimate]).toEqual([2.3, 5.5, undefined, undefined]);
+    // The chip's "650 µA max" conversion current and "170 µA max" standby current: the chip's, so estimates.
+    expect([vin.drawMa?.value, vin.drawMa?.estimate, vin.typicalMa?.value, vin.typicalMa?.estimate]).toEqual([0.65, true, 0.17, true]);
+    // SCL and SDA: "a 10K pullup resistor to Vin" (Adafruit); "VIH 0.7 x VCC" (data sheet, not an estimate).
+    for (const [id, need] of [["scl", "i2c-scl"], ["sda", "i2c-sda"]] as const) {
+      const pin = pinOf("ds3231", id);
+      expect(pin.needs, id).toEqual([need]);
+      expect(pin.pullUp, id).toBe(true);
+      expect(pin.required, id).toBe(true);
+      expect(pin.logic, id).toEqual({ followsPin: "vin" });
+      const level = (pin.minHigh as { ofLevel: { value: number; estimate?: boolean } }).ofLevel;
+      expect([level.value, level.estimate], id).toEqual([0.7, undefined]);
+      expect(pin.tolerant5V, id).toBeUndefined();
+      expect(pin.tieHigh, id).toBeUndefined();
+    }
+    // BAT: "VBat can be between 2.3V and 5.5V"; optional, and no current figure.
+    const bat = pinOf("ds3231", "bat");
+    expect([bat.kind, bat.minInVolts?.value, bat.maxInVolts?.value, bat.required, bat.drawMa, bat.typicalMa]).toEqual(["power-in", 2.3, 5.5, undefined, undefined, undefined]);
+    // 32K, SQW and RST are open drain: outputs with no level of their own, as the DRV8833's FLT; all optional.
+    for (const id of ["32k", "sqw", "rst"]) {
+      const pin = pinOf("ds3231", id);
+      expect([pin.kind, pin.logic, pin.required, pin.pullUp, pin.minHigh], id).toEqual(["output", undefined, undefined, undefined, undefined]);
+    }
+    expect(pinsOf("ds3231").filter((x) => x.required).map((x) => x.id)).toEqual(["vin", "gnd", "scl", "sda"]);
+    expect(part.sources).toHaveLength(3);
+  });
+
   it("mpu6050 gy-521", () => {
     expect(getPart("mpu6050-gy521")!.category).toBe("Sensors");
     const sda = pinOf("mpu6050-gy521", "sda");
@@ -3889,6 +3951,14 @@ describe("pinned figures", () => {
       "bme280 [] vin.drawMa": "1e",
       "bme280 [] 3vo.volts": "3.3",
       "bme280 [] 3vo.maxCurrentMa": "100",
+      "bh1750 [] vcc.minInVolts": "3.3",
+      "bh1750 [] vcc.maxInVolts": "5",
+      "bh1750 [] vcc.drawMa": "0.19",
+      "ds3231 [] vin.minInVolts": "2.3",
+      "ds3231 [] vin.maxInVolts": "5.5",
+      "ds3231 [] vin.drawMa": "0.65e",
+      "ds3231 [] bat.minInVolts": "2.3",
+      "ds3231 [] bat.maxInVolts": "5.5",
       "ld19-lidar [] tx.logic": "3.3",
       "ld19-lidar [] pwm.logic": "3.3",
       "ld19-lidar [] p5v.minInVolts": "4.5",
@@ -4485,6 +4555,8 @@ describe("power budget data", () => {
       ["tcrt5000", "vcc", {}, 20, false],
       ["mpu6050-gy521", "vcc", {}, 5, true],
       ["bme280", "vin", {}, 1, true],
+      ["bh1750", "vcc", {}, 0.12, true],
+      ["ds3231", "vin", {}, 0.17, true],
       ["nrf24l01", "vcc", {}, 13.5, false],
       ["vl53l0x", "vin", {}, 20, true],
       ["pir-hc-sr501", "vcc", {}, 2, false],
@@ -5000,7 +5072,7 @@ describe("switch, pull and logic-high data", () => {
           withMinHigh.add(part.id);
         }
     });
-    expect([...withMinHigh].sort()).toEqual(["a4988", "drv8825", "l298n", "lcd-1602-i2c", "max7219-matrix", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
+    expect([...withMinHigh].sort()).toEqual(["a4988", "bh1750", "drv8825", "ds3231", "l298n", "lcd-1602-i2c", "max7219-matrix", "nrf24l01", "tb6612fng", "ws2812b-strip"]);
     expect(pinOf("relay-module-5v-1ch", "in").minHigh).toBeUndefined();
   });
 

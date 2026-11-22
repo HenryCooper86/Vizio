@@ -7282,6 +7282,91 @@
     "ports": null,
     "ties": null
   },
+  "bh1750": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+            "value": 0.19
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://wemos-docs.readthedocs.io/en/latest/_static/files/bh1750fvi-tr.pdf",
+            "value": 0.12
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "addr",
+          "kind": "input",
+          "label": "ADDR",
+          "logic": {
+            "followsPin": "vcc"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://wemos-docs.readthedocs.io/en/latest/_static/files/bh1750fvi-tr.pdf",
+              "value": 0.7
+            }
+          },
+          "side": "left"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "bme280": {
     "pins": {
       "(no settings)": [
@@ -8116,6 +8201,126 @@
           "id": "bout2",
           "kind": "motor-out",
           "label": "BOUT2",
+          "side": "right"
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ds3231": {
+    "pins": {
+      "(no settings)": [
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+            "value": 0.65
+          },
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-ds3231-precision-rtc-breakout/pinouts",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-ds3231-precision-rtc-breakout/pinouts",
+            "value": 2.3
+          },
+          "required": true,
+          "side": "left",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+            "value": 0.17
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "scl",
+          "kind": "input",
+          "label": "SCL",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-scl"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sda",
+          "kind": "input",
+          "label": "SDA",
+          "logic": {
+            "followsPin": "vin"
+          },
+          "minHigh": {
+            "ofLevel": {
+              "source": "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf",
+              "value": 0.7
+            }
+          },
+          "needs": [
+            "i2c-sda"
+          ],
+          "pullUp": true,
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "bat",
+          "kind": "power-in",
+          "label": "BAT",
+          "maxInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-ds3231-precision-rtc-breakout/pinouts",
+            "value": 5.5
+          },
+          "minInVolts": {
+            "source": "https://learn.adafruit.com/adafruit-ds3231-precision-rtc-breakout/pinouts",
+            "value": 2.3
+          },
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "32k",
+          "kind": "output",
+          "label": "32K",
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "sqw",
+          "kind": "output",
+          "label": "SQW",
+          "side": "right"
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "output",
+          "label": "RST",
           "side": "right"
         }
       ]

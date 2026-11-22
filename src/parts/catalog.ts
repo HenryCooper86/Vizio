@@ -29,6 +29,7 @@ import { lm2596 } from "./defs/lm2596";
 import { mg996r } from "./defs/mg996r";
 import { mpu6050Gy521 } from "./defs/mpu6050-gy521";
 import { bme280 } from "./defs/bme280";
+import { bh1750 } from "./defs/bh1750";
 import { vl53l0x } from "./defs/vl53l0x";
 import { pirHcSr501 } from "./defs/pir-hc-sr501";
 import { dht22 } from "./defs/dht22";
@@ -40,6 +41,7 @@ import { nema17Stepper } from "./defs/nema17-stepper";
 import { piPico2 } from "./defs/pi-pico-2";
 import { piCameraModule3 } from "./defs/pi-camera-module-3";
 import { lcd1602I2c } from "./defs/lcd-1602-i2c";
+import { ds3231 } from "./defs/ds3231";
 import { limitSwitch } from "./defs/limit-switch";
 import { max7219Matrix } from "./defs/max7219-matrix";
 import { pushButton6mm } from "./defs/push-button-6mm";
@@ -111,6 +113,7 @@ export const CATALOG: PartDef[] = [
   tcrt5000,
   mpu6050Gy521,
   bme280,
+  bh1750,
   vl53l0x,
   pirHcSr501,
   dht22,
@@ -143,6 +146,7 @@ export const CATALOG: PartDef[] = [
   limitSwitch,
   ssd1306OledI2c,
   lcd1602I2c,
+  ds3231,
   max7219Matrix,
   hc05Bluetooth,
   nrf24l01,

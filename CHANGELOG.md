@@ -6,6 +6,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Four examples, one on each of the newer boards, so every board has one: GPS rover (Arduino Mega 2560, with a Bluetooth radio and a GPS module each on a serial port of its own), Motion camera (Raspberry Pi 4), Matrix sign (Raspberry Pi Pico W, with a level shifter for the 5 V matrix) and Distance gauge (ESP32-C3-DevKitM-1).
+- Two parts in the catalog, simulated in the Console: the BH1750 light sensor (GY-302), read in lux with a Light level slider, and the DS3231 real-time clock, which counts from the moment the simulation starts and can be set from code. The Serial Monitor has `read lux`, `read clock` and `setclock`; the Python consoles have `lux()`, `rtc_time()` and `rtc_set()`. Both moved from the community parts.
 - Vizio Lab runs the four newer boards too, so every board has it: the Raspberry Pi 4 in the Linux image, the Pico W in the MicroPython image (`Pin("LED")` works; no Wi-Fi or Bluetooth), the ESP32-C3-DevKitM-1 in the ESP32 image (its own pins, one core, no `Serial2` or `Wire1`; no real-firmware mode) and the Arduino Mega 2560 in the Arduino image, where the compiled sketch runs on an emulated ATmega2560 with all six timers, four serial ports and sixteen analog inputs.
 - A printable case for the Mega 2560, the Pi 4, the Pico W and the ESP32-C3. The Pi 4's bench model is now drawn from its maker's drawing file, and its case has an opening under the board for the microSD card.
 - Two serial warnings: on a Mega, a part's TX on a pin that can't receive; on an ESP32, more serial parts than the board has spare hardware ports (one on the C3). A part's TX and RX on two of the Mega's ports is flagged as on the Pi boards.
@@ -17,7 +19,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 - Two displays in the catalog, drawn while the console runs: the LCD 1602 with its I²C backpack (two rows of text) and the MAX7219 8×8 LED matrix (its 64 LEDs). The Serial Monitor has `lcd` and `matrix` commands and MicroPython has `lcd_text` and `matrix_rows`.
 - A limit switch (micro switch) with COM, NO and NC: the checks know which pair is joined while it is released and which while pressed.
 - Your own parts can have a driver's output (a pin a motor's terminal is wired to), so a driver board can be described and shared.
-- Ten community parts to start the registry: ADS1115, BH1750 (GY-302), DS18B20 probe, DS3231, HX711, INA219, microSD breakout, TM1637 display, and the 28BYJ-48 stepper motor with its ULN2003 driver board.
+- Eight community parts to start the registry: ADS1115, DS18B20 probe, HX711, INA219, microSD breakout, TM1637 display, and the 28BYJ-48 stepper motor with its ULN2003 driver board.
 - `npm run verify`: the checks CI runs, on your own machine (`npm run verify:quick` for the tests and type check alone), and a pre-push hook for pushes to `main` that a clone turns on with `npm run hooks`.
 - `robots.txt` and a sitemap, and three more cards on the overview (Present and record, Community parts, Embed a design).
 - Present: the diagram alone, read-only and full screen where the browser allows it, with a bar that steps through the parts one at a time (arrow keys, a clicker's keys, Esc), a pointer for an audience to follow, and "Copy presentation link", a share link that opens straight in this view.
@@ -45,6 +47,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Vizio Lab is 1.0.6: its companions know the BH1750 and the DS3231, and the Pico helper file gained `lux`, `rtc_time` and `rtc_set`.
 - Vizio Lab is 1.0.5: its companions run the Mega 2560, the Pi 4, the Pico W and the ESP32-C3, and show a Pico's on-board LED.
 - The ESP32-C3-DevKitM-1's price is its seller's ($9.95) and no longer an estimate.
 - Two ESP32 serial parts each get their own hardware port in the pin setup code and the console's sketch.

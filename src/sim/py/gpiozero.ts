@@ -12,9 +12,12 @@ import { VIZIO_UNDERSTOOD } from "./vizio";
 import type { Drive, Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BME280, DHT22, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
+import { luxPython } from "../devices/bh1750Math";
+import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
+import { rtcNatives } from "./rtc";
 import {
   NONE, PyError, asBool, asInt, asNum, bool, cls, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type Prop, type PyValue,
@@ -388,6 +391,11 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
           device(addr).write([asInt(reg, "register") & 0xff, asInt(v, "value") & 0xff], board.now());
           return NONE;
         },
+        write_byte: (x, y) => {
+          const [addr, v] = parseArgs("write_byte", x, y, ["i2c_addr", "value"], 2);
+          device(addr).write([asInt(v, "value") & 0xff], board.now());
+          return NONE;
+        },
         read_byte_data: (x, y) => {
           const [addr, reg] = parseArgs("read_byte_data", x, y, ["i2c_addr", "register"], 2);
           return int(device(addr).read(1, asInt(reg, "register"), board.now())[0] & 0xff);
@@ -509,6 +517,46 @@ export function gpiozeroBindings(board: SimBoard): Bindings {
       "        time.sleep(0.015)",
       "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const lightSensor = wiredOfType(board, BH1750)[0];
+  const lightSda = lightSensor && setupPinOf(lightSensor, "sda");
+  const lightScl = lightSensor && setupPinOf(lightSensor, "scl");
+  if (lightSensor && lightSda && lightScl && lightSda.number === "2" && lightScl.number === "3") {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.lux = fn("lux", () => {
+      const lux = luxReadingAt((a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), board.now());
+      if (lux === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return float(lux);
+    });
+    src.push(
+      "def lux():",
+      "    # BH1750 at 0x23 on I2C bus 1 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
+      "    with SMBus(1) as bus:",
+      ...luxPython("smbus", "        "),
+      "",
+    );
+  }
+
+  const rtc = wiredOfType(board, DS3231)[0];
+  const rtcSda = rtc && setupPinOf(rtc, "sda");
+  const rtcScl = rtc && setupPinOf(rtc, "scl");
+  if (rtc && rtcSda && rtcScl && rtcSda.number === "2" && rtcScl.number === "3") {
+    imports.add("from smbus2 import SMBus");
+    Object.assign(natives, rtcNatives(board, (a) => (bus1Wired() ? board.i2cDevice(a)?.i2c : null), () => new PyError("OSError", "[Errno 121] Remote I/O error")));
+    src.push(
+      "def rtc_time():",
+      "    # DS3231 at 0x68 on I2C bus 1: read registers 00h-06h (all BCD) and make 'YYYY-MM-DD HH:MM:SS' of them",
+      "    with SMBus(1) as bus:",
+      ...rtcTimePython("smbus", "        "),
+      "",
+      "",
+      "def rtc_set(year, month, day, hour, minute, second):",
+      "    # DS3231 at 0x68 on I2C bus 1: write registers 00h-06h in one go, 24-hour mode; the weekday is worked out from the date",
+      "    with SMBus(1) as bus:",
+      ...rtcSetPython("smbus", "        "),
       "",
     );
   }

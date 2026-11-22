@@ -36,6 +36,10 @@ const MPU_DS = "https://cdn.sparkfun.com/datasheets/Components/General%20IC/PS-M
 const GY521_SHOP = "https://fluxworkshop.com/collections/abd-sensors/products/bdaa100044-gy-521-mpu-6050";
 const BOSCH = "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf";
 const BME_BRD = "https://github.com/adafruit/Adafruit-BME280-Breakout-PCB";
+const AZ_GY302 = "https://cdn.shopify.com/s/files/1/1509/1638/files/GY-302_Licht_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf";
+const BH1750_DS = "https://wemos-docs.readthedocs.io/en/latest/_static/files/bh1750fvi-tr.pdf";
+const ADA_RTC_SHOP = "https://www.adafruit.com/product/3013";
+const DS3231_DS = "https://cdn-shop.adafruit.com/product-files/3013/DS3231.pdf";
 const OLED_DRAW = "https://www.lcdwiki.com/res/MC096GX/MC096GX-size-EN.jpg";
 const HC05_DIM = "https://components101.com/sites/default/files/inline-images/HC-05-Dimensions.png";
 const HC05_PROTO = "https://protosupplies.com/product/hc-05-zs-040-bluetooth-module/";
@@ -236,6 +240,39 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: BME_BRD, estimate: true, x: 12.8, y: 6.1, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       // 7-pin 2.54 header along the bottom edge (.brd JP2): VIN, 3Vo, GND, SCK, SDO, SDI, CS; first pin (1.27, 2.54). Style estimated.
       { kind: "header", source: BME_BRD, estimate: true, x: 1.27, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
+    ],
+  },
+
+  // -------------------------------------------------------------------- BH1750 (GY-302)
+  bh1750: {
+    // AZ-Delivery's data sheet: "Dimensions 19mm x 14mm x 2mm". No drawing places anything on the board, so every place below is estimated.
+    size: { source: AZ_GY302, estimate: true, w: 19, d: 14, h: 2 + 8.5 },
+    extraSources: [AZ_GY302, BH1750_DS],
+    features: [
+      // Outline: 19 x 14 mm (the data sheet). Thickness estimated, no mounting holes claimed.
+      { kind: "pcb", source: AZ_GY302, estimate: true, x: 0, y: 0, w: 19, d: 14, t: T, finish: "pcb-purple" },
+      // BH1750FVI: WSOF6I, 3.0 x 1.6 mm, 0.75 mm high at most (ROHM package outline); where it sits on the board is estimated.
+      { kind: "chip", source: BH1750_DS, estimate: true, x: 9.5, y: 6.2, z: T, w: 3.0, d: 1.6, h: 0.75, package: "sot", pins: 6, label: "BH1750" },
+      // 5-pin 2.54 header (VCC, GND, SCL, SDA, ADDR) along the short left edge; its place, pitch and style are estimated.
+      { kind: "header", source: AZ_GY302, estimate: true, x: 1.27, y: 1.92, z: T, pins: 5, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+
+  // -------------------------------------------------------------------- DS3231 (Adafruit RTC)
+  ds3231: {
+    // Adafruit's product page: "Dimensions: 23mm x 17.6mm x 7.2mm". No drawing places anything on the board, so every place below is estimated.
+    // The page does not say whether its 7.2 mm counts a header's pins, so the height is the tallest thing drawn (the pins' tops, 10.1 mm) and an estimate.
+    size: { source: ADA_RTC_SHOP, estimate: true, w: 23, d: 17.6, h: 10.1 },
+    extraSources: [ADA_RTC_SHOP, DS3231_DS],
+    features: [
+      // Outline: 23 x 17.6 mm (the product page). Thickness estimated, no mounting holes claimed.
+      { kind: "pcb", source: ADA_RTC_SHOP, estimate: true, x: 0, y: 0, w: 23, d: 17.6, t: T, finish: "pcb-blue" },
+      // The coin cell the board needs ("use any CR1220", product page): 12.5 mm across is the CR1220's size, which no fetched document gives, and its top is placed at the 7.2 mm height the page gives; the holder is not drawn.
+      { kind: "cylinder", source: ADA_RTC_SHOP, estimate: true, x: 6.3, y: 10.5, z: T, diameter: 12.5, h: 7.2 - T, axis: "z", finish: "metal" },
+      // DS3231SN: "16 SO" (data sheet ordering information), a wide-body package; its body size is on a drawing the data sheet only names (W16#H2), so this is the usual 10.3 x 7.5 x 2.65 mm and its place is estimated.
+      { kind: "chip", source: DS3231_DS, estimate: true, x: 12.5, y: 6, z: T, w: 10.3, d: 7.5, h: 2.65, package: "soic", pins: 16, label: "DS3231" },
+      // 8-pin 2.54 header (Vin, GND, SCL, SDA, BAT, 32K, SQW, RST) along the long bottom edge; the guide gives the pins but no layout, so its place, pitch and style are estimated.
+      { kind: "header", source: ADA_RTC_SHOP, estimate: true, x: 2.6, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
     ],
   },
 

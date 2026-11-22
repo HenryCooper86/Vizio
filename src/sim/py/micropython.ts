@@ -5,12 +5,15 @@
 
 import type { Level, SimBoard } from "../types";
 import {
-  BME280, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
+  BH1750, BME280, DS3231, HCSR04, LCD1602, LD19, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, PICO_LED_GP, PICO_W_LED, ledPinNumber, boardPinFor, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType,
 } from "./common";
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
 import { rangePython } from "../devices/vl53l0xMath";
+import { luxPython } from "../devices/bh1750Math";
+import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
+import { rtcNatives } from "./rtc";
 import { neopixelModule } from "./pixels";
 import { uartClass } from "./serialPort";
 import { servoDriverNative } from "./servoDriver";
@@ -365,6 +368,42 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "    time.sleep_ms(15)",
       "    raw = i2c.readfrom_mem(addr, 0xF7, 8)",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const lightSensor = wiredOfType(board, BH1750)[0];
+  const lightSda = lightSensor && setupPinOf(lightSensor, "sda");
+  const lightScl = lightSensor && setupPinOf(lightSensor, "scl");
+  if (lightSensor && lightSda && lightScl && lightSda.bus === "i2c-sda" && lightScl.bus === "i2c-scl") {
+    imports.add("import time");
+    natives.lux = fn("lux", () => {
+      const lux = luxReadingAt((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (lux === null) throw enodev();
+      return float(lux);
+    });
+    src.push(
+      "def lux():",
+      "    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
+      ...luxPython("machine", "    "),
+      "",
+    );
+  }
+
+  const rtc = wiredOfType(board, DS3231)[0];
+  const rtcSda = rtc && setupPinOf(rtc, "sda");
+  const rtcScl = rtc && setupPinOf(rtc, "scl");
+  if (rtc && rtcSda && rtcScl && rtcSda.bus === "i2c-sda" && rtcScl.bus === "i2c-scl") {
+    Object.assign(natives, rtcNatives(board, (a) => board.i2cDevice(a)?.i2c, enodev));
+    src.push(
+      "def rtc_time():",
+      "    # DS3231 at 0x68: read registers 00h-06h (all BCD) and make 'YYYY-MM-DD HH:MM:SS' of them",
+      ...rtcTimePython("machine", "    "),
+      "",
+      "",
+      "def rtc_set(year, month, day, hour, minute, second):",
+      "    # DS3231 at 0x68: write registers 00h-06h in one go, 24-hour mode; the weekday is worked out from the date",
+      ...rtcSetPython("machine", "    "),
       "",
     );
   }

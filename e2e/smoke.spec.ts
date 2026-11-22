@@ -287,7 +287,7 @@ test("Examples has its own button: the gallery opens a copy of the Servo radar, 
   expect(allExamples).toBeGreaterThanOrEqual(11);
   // Each tile shows the parts it uses.
   await expect(rows.first().locator(".example-parts > li").first()).toBeVisible();
-  await dialog.getByRole("searchbox").fill("ESP32 SSD1306");
+  await dialog.getByRole("searchbox").fill("ESP32 DevKitC SSD1306");
   await expect(rows).toHaveCount(1);
   await dialog.getByRole("button", { name: "Open the Servo radar example" }).click();
   await expect(dialog).toBeHidden();

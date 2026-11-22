@@ -17,9 +17,12 @@ import { i2cBus } from "../../export/pinSetupModel";
 import type { Level, SimBoard } from "../types";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
-import { BME280, DHT22, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
+import { BH1750, BME280, DHT22, DS3231, HCSR04, LCD1602, MAX7219, MPU6050, MPU_ADDR, OLED, PCA9685, VL53L0X, climateMaths, climateReading, luxReadingAt, int16s, rangeReading, roundTo, setupPinOf, wiredOfType } from "./common";
 import { dhtDecode, dhtDecodePython } from "../devices/dht22Math";
 import { rangePython } from "../devices/vl53l0xMath";
+import { luxPython } from "../devices/bh1750Math";
+import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
+import { rtcNatives } from "./rtc";
 import {
   NONE, PyError, asInt, asNum, asStr, float, fn, instance, int, list, module, parseArgs, str,
   type Bindings, type PyValue,
@@ -205,6 +208,11 @@ export function hobotBindings(board: SimBoard): Bindings {
           device(addr).write([asInt(reg, "register") & 0xff, asInt(v, "value") & 0xff], board.now());
           return NONE;
         },
+        write_byte: (x, y) => {
+          const [addr, v] = parseArgs("write_byte", x, y, ["i2c_addr", "value"], 2);
+          device(addr).write([asInt(v, "value") & 0xff], board.now());
+          return NONE;
+        },
         read_byte_data: (x, y) => {
           const [addr, reg] = parseArgs("read_byte_data", x, y, ["i2c_addr", "register"], 2);
           return int(device(addr).read(1, asInt(reg, "register"), board.now())[0] & 0xff);
@@ -321,6 +329,42 @@ export function hobotBindings(board: SimBoard): Bindings {
       "        time.sleep(0.015)",
       "        raw = bytes(bus.read_i2c_block_data(addr, 0xF7, 8))",
       ...climateMaths("    "),
+      "",
+    );
+  }
+
+  const lightSensor = wiredOfType(board, BH1750)[0];
+  if (lightSensor && onI2c(lightSensor)) {
+    imports.add("import time").add("from smbus2 import SMBus");
+    natives.lux = fn("lux", () => {
+      const lux = luxReadingAt((a) => board.i2cDevice(a)?.i2c, board.now());
+      if (lux === null) throw new PyError("OSError", "[Errno 121] Remote I/O error");
+      return float(lux);
+    });
+    src.push(
+      "def lux():",
+      "    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...luxPython("smbus", "        "),
+      "",
+    );
+  }
+
+  const rtc = wiredOfType(board, DS3231)[0];
+  if (rtc && onI2c(rtc)) {
+    imports.add("from smbus2 import SMBus");
+    Object.assign(natives, rtcNatives(board, (a) => board.i2cDevice(a)?.i2c, () => new PyError("OSError", "[Errno 121] Remote I/O error")));
+    src.push(
+      "def rtc_time():",
+      "    # DS3231 at 0x68: read registers 00h-06h (all BCD) and make 'YYYY-MM-DD HH:MM:SS' of them",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...rtcTimePython("smbus", "        "),
+      "",
+      "",
+      "def rtc_set(year, month, day, hour, minute, second):",
+      "    # DS3231 at 0x68: write registers 00h-06h in one go, 24-hour mode; the weekday is worked out from the date",
+      "    with SMBus(I2C_BUS) as bus:",
+      ...rtcSetPython("smbus", "        "),
       "",
     );
   }
@@ -444,7 +488,7 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.servo_driver || natives.range_mm)
+  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.lux || natives.rtc_time || natives.servo_driver || natives.range_mm)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
   addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });

@@ -80,6 +80,10 @@ export const GLYPH_NODES: Readonly<Record<string, IconNode>> = {
   "part-n20": [rect(7, 8, 10, 8, 1), p("M7 10H4v4h3"), p("M4 12H1.5"), p("M17 9.5h2.5v5H17"), p("M21.5 8v8")],
   // BME280: a thermometer, with a drop for the humidity it also reads.
   "part-climate": [p("M10 13.5V5a2 2 0 0 0-4 0v8.5a4 4 0 1 0 4 0Z"), p("M8 16h.01"), p("M17.5 6.5c1.6 2 2.5 3.3 2.5 4.6a2.5 2.5 0 0 1-5 0c0-1.3.9-2.6 2.5-4.6Z")],
+  // BH1750 light sensor: the small board with its window, light falling on it.
+  "part-lux": [rect(4, 14, 16, 7, 1.5), rect(9, 16, 6, 3, 0.5), p("M12 3v3.5M5.5 5.5 8 8M18.5 5.5 16 8")],
+  // DS3231 real-time clock: a clock face with its two hands.
+  "part-clock": [circle(12, 12, 9), p("M12 7v5l3.5 2")],
   // A4988 stepper driver: the step pulses it turns into motion.
   "part-stepper-driver": [p("M3 16h4V8h4v8h4V8h4v8h2")],
   // MG90S: the servo from the side, its mounting ears, the output shaft and a one-armed horn.

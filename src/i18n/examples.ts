@@ -30,6 +30,10 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "uno-plant-monitor": { title: "Plant monitor", blurb: "An Arduino Uno reads a capacitive soil moisture sensor and a photoresistor module on two analog pins, and lights an LED and sounds a buzzer when the soil is dry." },
     "esp32-camera-slider": { title: "Camera slider", blurb: "An ESP32 steps a NEMA 17 along a rail through a DRV8825 from a 3S LiPo; an IR obstacle sensor finds the end of the rail and a button starts the move." },
     "pico-sun-tracker": { title: "Sun tracker", blurb: "A Raspberry Pi Pico 2 compares two photoresistor modules on its ADC pins and turns an MG90S servo toward the brighter one; the servo has its own pack of four rechargeable AA cells." },
+    "mega-gps-rover": { title: "GPS rover", blurb: "An Arduino Mega 2560 drives two motors through an L298N and talks to an HC-05 Bluetooth radio and a NEO-6M GPS module, each on a hardware serial port of its own, with an OLED display on its I²C pins." },
+    "pi4-motion-camera": { title: "Motion camera", blurb: "A Raspberry Pi 4 with a Camera Module 3 takes a picture when its PIR sensor sees movement or its button is pressed, with a light and a buzzer to say so." },
+    "picow-matrix-sign": { title: "Matrix sign", blurb: "A Raspberry Pi Pico W draws on a MAX7219 LED matrix through a level shifter, since the matrix reads 3.5 V as high; the matrix has its own pack of four rechargeable AA cells and a button changes the message." },
+    "c3-distance-gauge": { title: "Distance gauge", blurb: "An ESP32-C3-DevKitM-1 reads a VL53L0X distance sensor and shows the distance on an OLED display, both on its one I²C bus, with a light and a buzzer for when something is too close." },
   },
   zh: {
     "obstacle-car": { title: CAR_DESIGN_NAME.zh, blurb: "Arduino Uno 通过 L298N 驱动两个电机，并在 HC-SR04 测到障碍时停下。电池供电。" },
@@ -52,6 +56,10 @@ export const EXAMPLE_TEXT: Record<Lang, Record<ExampleId, ExampleText>> = {
     "uno-plant-monitor": { title: "植物监测器", blurb: "Arduino Uno 用两个模拟引脚读取电容式土壤湿度传感器和光敏电阻模块，土壤变干时点亮 LED 并让蜂鸣器发声。" },
     "esp32-camera-slider": { title: "相机滑轨", blurb: "ESP32 通过 DRV8825 驱动 NEMA 17 沿滑轨移动，由 3S 锂电池供电；红外避障传感器检测滑轨的尽头，按钮用来启动。" },
     "pico-sun-tracker": { title: "追光器", blurb: "Raspberry Pi Pico 2 用它的模拟输入引脚比较两个光敏电阻模块，并把 MG90S 舵机转向更亮的一侧；舵机由单独的 4 节 AA 充电电池供电。" },
+    "mega-gps-rover": { title: "GPS 小车", blurb: "Arduino Mega 2560 通过 L298N 驱动两个电机，并用各自独立的硬件串口连接 HC-05 蓝牙模块和 NEO-6M GPS 模块，I²C 引脚上接一块 OLED 显示屏。" },
+    "pi4-motion-camera": { title: "移动侦测相机", blurb: "Raspberry Pi 4 配 Camera Module 3，在人体红外传感器检测到有人移动或按下按钮时拍照，并用指示灯和蜂鸣器提示。" },
+    "picow-matrix-sign": { title: "点阵显示牌", blurb: "Raspberry Pi Pico W 通过电平转换器驱动 MAX7219 LED 点阵，因为点阵要到 3.5 V 才算高电平；点阵由单独的 4 节 AA 充电电池供电，按钮用来切换显示的信息。" },
+    "c3-distance-gauge": { title: "测距仪", blurb: "ESP32-C3-DevKitM-1 读取 VL53L0X 测距传感器，并把距离显示在 OLED 显示屏上，两者共用它唯一的 I²C 总线；物体过近时指示灯亮起、蜂鸣器发声。" },
   },
 };
 

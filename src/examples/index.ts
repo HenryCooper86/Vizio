@@ -21,6 +21,7 @@ import { esp32BusArm } from "./esp32BusArm";
 import { pi5Humanoid } from "./pi5Humanoid";
 import { pi5DualArm, pi5G2, pi5RobotDog, pi5WheeledDog } from "./pi5Robots";
 import { esp32CameraSlider, picoSunTracker, unoPlantMonitor } from "./sensorProjects";
+import { c3DistanceGauge, megaGpsRover, pi4MotionCamera, picoWMatrixSign } from "./newBoards";
 
 export type ExampleId =
   | "obstacle-car"
@@ -42,7 +43,11 @@ export type ExampleId =
   | "pi5-g2"
   | "uno-plant-monitor"
   | "esp32-camera-slider"
-  | "pico-sun-tracker";
+  | "pico-sun-tracker"
+  | "mega-gps-rover"
+  | "pi4-motion-camera"
+  | "picow-matrix-sign"
+  | "c3-distance-gauge";
 
 export type ExampleDef = {
   id: ExampleId;
@@ -77,5 +82,10 @@ export const EXAMPLES: ExampleDef[] = [
   { id: "uno-plant-monitor", board: "arduino-uno-r3", build: unoPlantMonitor },
   { id: "esp32-camera-slider", board: "esp32-devkitc", build: esp32CameraSlider },
   { id: "pico-sun-tracker", board: "pi-pico-2", build: picoSunTracker },
+  // One project on each of the four boards of R176, so every board has an example (R178).
+  { id: "mega-gps-rover", board: "arduino-mega-2560-r3", build: megaGpsRover },
+  { id: "pi4-motion-camera", board: "raspberry-pi-4", build: pi4MotionCamera },
+  { id: "picow-matrix-sign", board: "pi-pico-w", build: picoWMatrixSign },
+  { id: "c3-distance-gauge", board: "esp32-c3-devkitm-1", build: c3DistanceGauge },
 ];
 

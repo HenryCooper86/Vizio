@@ -30,6 +30,7 @@ export interface SerialMonitorMessages {
   hintPin: string;
   hintBusServo: string;
   hintMatrix: string;
+  hintClock: string;
   hintLed: string;
   hintBuzzer: string;
   /** `max` is the strip's last LED number (its LED count minus 1). */
@@ -46,6 +47,11 @@ export interface SerialMonitorMessages {
   lidar(name: string, count: string, a0: string, a1: string, d0: string, d1: string): string;
   lidarNone(name: string): string;
   rangeMm(name: string, mm: string): string;
+  lux(name: string, lux: string): string;
+  /** A DS3231 read: the date and time it holds, "YYYY-MM-DD HH:MM:SS". */
+  clock(name: string, text: string): string;
+  /** A DS3231 set: the date and time just written. */
+  clockSet(name: string, text: string): string;
   motionYes(name: string): string;
   motionNo(name: string): string;
   dht(name: string, celsius: string, humidity: string): string;
@@ -117,6 +123,7 @@ export interface SerialMonitorMessages {
   helpLed: string;
   helpBuzzer: string;
   helpPixels: string;
+  helpClock: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -132,6 +139,12 @@ export interface SerialMonitorMessages {
     imuWake: string;
     climate: string;
     climateCompensate: string;
+    /** The BH1750 in plain Wire code. */
+    lux: string;
+    /** The DS3231 read in plain Wire code. */
+    clock: string;
+    /** The DS3231 set in plain Wire code. */
+    clockSet: string;
     /** The VL53L0X's single-shot range in plain Wire code, and what a real sensor needs besides. */
     tof: string;
     /** The DHT22's start pulse, the 40 timed bits and the two-second rule. */
@@ -203,6 +216,7 @@ const en: SerialMonitorMessages = {
   hintPin: "give 0 or 1",
   hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
   hintMatrix: "say on or off, or give 16 hex digits: two for each row, top row first",
+  hintClock: "give a date and time as YYYY-MM-DD HH:MM:SS between 2000 and 2099, for example 2026-11-23 14:05:09",
   hintLed: "say on, off, or a brightness from 0 to 100",
   hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
   hintPixels: (max) => `say off, or red green blue from 0 to 255 for every LED, or an LED number from 0 to ${max} first for one LED`,
@@ -218,6 +232,9 @@ const en: SerialMonitorMessages = {
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} points, ${a0}-${a1} deg, ${d0}-${d1} mm`,
   lidarNone: (name) => `${name}: no data`,
   rangeMm: (name, mm) => `${name}: ${mm} mm`,
+  lux: (name, lux) => `${name}: ${lux} lx`,
+  clock: (name, text) => `${name}: ${text}`,
+  clockSet: (name, text) => `${name}: set to ${text}`,
   motionYes: (name) => `${name}: detected`,
   motionNo: (name) => `${name}: none`,
   dht: (name, c, h) => `${name}: ${c} C, humidity ${h} %`,
@@ -275,6 +292,7 @@ const en: SerialMonitorMessages = {
   helpLed: "  led1 on|off|40    light an LED, switch it off, or dim it to a percentage",
   helpBuzzer: "  buzzer1 2000      sound a buzzer at a frequency in Hz (buzzer1 off silences it)",
   helpPixels: "  pixels1 255 0 0   colour every LED of a strip; pixels1 3 0 0 255 does LED 3 only; pixels1 off clears it",
+  helpClock: "  setclock 2026-11-23 14:05:09   set the DS3231 clock (24-hour time); read clock shows it",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -287,6 +305,9 @@ const en: SerialMonitorMessages = {
     imuWake: "wake the MPU-6050 from sleep",
     climate: "BME280: read its calibration, then take one forced measurement (humidity, temperature and pressure x1) and read the 8 data bytes. The address is 0x77, or 0x76 with SDO wired to GND",
     climateCompensate: "the compensation formulas in double precision from the BME280 data sheet (Bosch, section 8.1)",
+    clock: "DS3231 at 0x68: set the register pointer to 00h, read 7 bytes (seconds, minutes, hours, weekday, date, month, year), all BCD. Bit 6 of the hours register says 12-hour mode (bit 5 is then PM, otherwise it is the 20-hour bit), and bit 7 of the month register is the century",
+    clockSet: "DS3231 at 0x68: write register 00h and the seven bytes after it in one go (BCD, 24-hour mode, the weekday as 1 to 7). Writing the seconds register restarts the second",
+    lux: "BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): send 0x10 (continuous H-resolution mode, which also powers it on), wait 180 ms, read two bytes, high first. Lux is the 16-bit count divided by 1.2 (ROHM data sheet)",
     tof: "VL53L0X at 0x29: start one measurement (register 0x00), wait for the interrupt status (0x13), read the distance in mm from 0x1E and 0x1F, then clear the interrupt (0x0B). A real sensor needs the long initialisation sequence from a library (Adafruit_VL53L0X or Pololu's VL53L0X) for accurate results",
     dht: "DHT22: pull the data line low for at least 1 ms, let go, then time the 40 bits it sends (a high longer than about 50 microseconds is a 1). The bytes are humidity x10, temperature x10 (the top bit is the sign) and a checksum. Read it no more than once every 2 seconds",
     gps: "NEO-6M: it sends NMEA sentences at 9600 baud once a second. Skip to the next $, then read one line",
@@ -344,6 +365,7 @@ const zh: SerialMonitorMessages = {
   hintPin: "请给出 0 或 1",
   hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
   hintMatrix: "请输入 on 或 off；或给出 16 个十六进制数字：每行两个，从最上面一行开始",
+  hintClock: "请按 YYYY-MM-DD HH:MM:SS 给出 2000 到 2099 年之间的日期和时间，例如 2026-11-23 14:05:09",
   hintLed: "请输入 on、off，或 0 到 100 的亮度",
   hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
   hintPixels: (max) => `请输入 off；或给出 0 到 255 的红、绿、蓝三个值，让所有灯珠同色；或先给出 0 到 ${max} 的灯珠编号，只设置那一颗`,
@@ -359,6 +381,9 @@ const zh: SerialMonitorMessages = {
   lidar: (name, count, a0, a1, d0, d1) => `${name}: ${count} 个点，${a0}-${a1} 度，${d0}-${d1} 毫米`,
   lidarNone: (name) => `${name}: 没有数据`,
   rangeMm: (name, mm) => `${name}: ${mm} 毫米`,
+  lux: (name, lux) => `${name}: ${lux} lx`,
+  clock: (name, text) => `${name}: ${text}`,
+  clockSet: (name, text) => `${name}: 已设为 ${text}`,
   motionYes: (name) => `${name}: 检测到活动`,
   motionNo: (name) => `${name}: 没有检测到`,
   dht: (name, c, h) => `${name}: 温度 ${c} °C，湿度 ${h}%`,
@@ -416,6 +441,7 @@ const zh: SerialMonitorMessages = {
   helpLed: "  led1 on|off|40    点亮 LED、熄灭它，或调到某个百分比的亮度",
   helpBuzzer: "  buzzer1 2000      让蜂鸣器按某个频率（Hz）发声（buzzer1 off 让它静音）",
   helpPixels: "  pixels1 255 0 0   让灯带上所有灯珠同色；pixels1 3 0 0 255 只设置 3 号灯珠；pixels1 off 全部熄灭",
+  helpClock: "  setclock 2026-11-23 14:05:09   设置 DS3231 的时钟（24 小时制）；read clock 显示当前时间",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",
@@ -428,6 +454,9 @@ const zh: SerialMonitorMessages = {
     imuWake: "唤醒 MPU-6050（它上电时处于睡眠）",
     climate: "BME280：先读出校准参数，再做一次强制测量（湿度、温度、气压都是 1 倍过采样），然后读 8 个数据字节。地址是 0x77，SDO 接 GND 时是 0x76",
     climateCompensate: "BME280 数据手册（Bosch，8.1 节）里的双精度补偿公式",
+    clock: "DS3231 地址 0x68：先把寄存器指针设为 00h，再读 7 个字节（秒、分、时、星期、日、月、年），全是 BCD 码。时寄存器的第 6 位表示 12 小时制（此时第 5 位是下午标志，否则是 20 小时位），月寄存器的第 7 位是世纪位",
+    clockSet: "DS3231 地址 0x68：一次写入寄存器 00h 以及后面的 7 个字节（BCD 码，24 小时制，星期取 1 到 7）。写入秒寄存器会让秒重新开始计时",
+    lux: "BH1750 地址 0x23（ADDR 电压达到 0.7 × VCC 或更高时为 0x5C）：发送 0x10（连续高分辨率模式，同时开机），等 180 毫秒，读两个字节，高字节在前。光照度（lux）等于 16 位计数值除以 1.2（ROHM 数据手册）",
     tof: "VL53L0X 地址 0x29：先启动一次测量（寄存器 0x00），等中断状态（0x13）置位，再从 0x1E 和 0x1F 读出以毫米为单位的距离，最后清除中断（0x0B）。真正的传感器还需要库（Adafruit_VL53L0X 或 Pololu 的 VL53L0X）里那一长串初始化步骤，读数才准确",
     dht: "DHT22：先把数据线拉低至少 1 毫秒，再松开，然后计时它发来的 40 位数据（高电平超过约 50 微秒就是 1）。这几个字节依次是湿度 ×10、温度 ×10（最高位是符号）和校验和。两次读取之间至少隔 2 秒",
     gps: "NEO-6M：它以 9600 波特率每秒发送一次 NMEA 语句。先跳到下一个 $，再读一行",

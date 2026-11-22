@@ -113,6 +113,37 @@ def range_mm(i2c):
     return (data[0] << 8) | data[1]  # 8190 or 8191 means no target
 
 
+def lux(i2c):
+    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux
+    addr = 0x23 if 0x23 in i2c.scan() else 0x5C  # ADDR low (or open): 0x23; ADDR at 0.7 x VCC or more: 0x5C
+    i2c.writeto(addr, b'\x10')  # continuous H-resolution mode (powers the chip on too)
+    time.sleep_ms(180)  # the first result takes up to 180 ms
+    data = i2c.readfrom(addr, 2)  # high byte, then low byte
+    return round(((data[0] << 8) | data[1]) / 1.2, 1)  # lux = count / 1.2
+
+
+def rtc_time(i2c):
+    # DS3231 at 0x68: read registers 00h-06h (all BCD) and make 'YYYY-MM-DD HH:MM:SS' of them
+    d = i2c.readfrom_mem(0x68, 0x00, 7)  # registers 00h-06h, all BCD
+    from_bcd = lambda v: (v >> 4) * 10 + (v & 0x0F)
+    if d[2] & 0x40:  # 12-hour mode: bit 5 is PM
+        hour = from_bcd(d[2] & 0x1F) % 12 + (12 if d[2] & 0x20 else 0)
+    else:  # 24-hour mode: bit 5 is the 20-hour bit
+        hour = from_bcd(d[2] & 0x3F)
+    year = 2000 + from_bcd(d[6]) + (100 if d[5] & 0x80 else 0)  # bit 7 of the month register is the century
+    return "%04d-%02d-%02d %02d:%02d:%02d" % (year, from_bcd(d[5] & 0x1F), from_bcd(d[4] & 0x3F), hour, from_bcd(d[1] & 0x7F), from_bcd(d[0] & 0x7F))
+
+
+def rtc_set(i2c, year, month, day, hour, minute, second):
+    # DS3231 at 0x68: write registers 00h-06h in one go, 24-hour mode; the weekday is worked out from the date
+    to_bcd = lambda n: ((n // 10) << 4) | (n % 10)
+    t = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4)
+    y = year - (1 if month < 3 else 0)
+    weekday = (y + y // 4 - y // 100 + y // 400 + t[month - 1] + day) % 7 + 1  # 1 is Sunday
+    regs = [to_bcd(second), to_bcd(minute), to_bcd(hour), weekday, to_bcd(day), to_bcd(month), to_bcd(year - 2000)]  # 24-hour mode
+    i2c.writeto_mem(0x68, 0x00, bytes(regs))  # the pointer, then registers 00h-06h
+
+
 def lidar_points(uart_rx_gp, n=12):
     # LD19: [angle in degrees, distance in mm] for the next n points it sends
     from machine import UART

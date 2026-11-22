@@ -18,6 +18,8 @@ import { nmeaPython } from "../devices/nmeaMath";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { rangePython } from "../devices/vl53l0xMath";
+import { luxPython } from "../devices/bh1750Math";
+import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
 
 /** `servo_driver(i2c, channel, angle)` in vizio.py: the scripted helpers' body (one copy, pca9685Math.ts), taking the I2C as the other I2C helpers do. */
 export const SERVO_DRIVER_PY = [
@@ -48,6 +50,25 @@ export const RANGE_MM_PY = [
   "def range_mm(i2c):",
   "    # VL53L0X at 0x29: start one measurement, wait for it, read the distance in mm (a real sensor needs its library's start-up first)",
   ...rangePython("machine", "    "),
+].join("\n");
+
+/** `lux(i2c)` in vizio.py: the BH1750's continuous H-resolution reading in lux (one copy, bh1750Math.ts), taking the I2C as the other I2C helpers do. */
+export const LUX_PY = [
+  "def lux(i2c):",
+  "    # BH1750 at 0x23 (0x5C with ADDR at 0.7 x VCC or more): start a continuous measurement, wait for the first result, read it in lux",
+  ...luxPython("machine", "    "),
+].join("\n");
+
+/** `rtc_time(i2c)` and `rtc_set(i2c, ...)` in vizio.py: the DS3231's clock (one copy, ds3231Math.ts), taking the I2C as the other I2C helpers do. */
+export const RTC_PY = [
+  "def rtc_time(i2c):",
+  "    # DS3231 at 0x68: read registers 00h-06h (all BCD) and make 'YYYY-MM-DD HH:MM:SS' of them",
+  ...rtcTimePython("machine", "    "),
+  "",
+  "",
+  "def rtc_set(i2c, year, month, day, hour, minute, second):",
+  "    # DS3231 at 0x68: write registers 00h-06h in one go, 24-hour mode; the weekday is worked out from the date",
+  ...rtcSetPython("machine", "    "),
 ].join("\n");
 
 /** `nmea_position(line)` and the `gps` object in vizio.py (the NMEA arithmetic is nmeaMath.ts's `nmeaPython`). */
@@ -546,6 +567,12 @@ ${SERVO_DRIVER_PY}
 
 
 ${RANGE_MM_PY}
+
+
+${LUX_PY}
+
+
+${RTC_PY}
 
 
 def lidar_points(uart_rx_gp, n=12):
