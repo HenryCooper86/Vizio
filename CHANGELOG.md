@@ -6,6 +6,11 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Added
 
+- Present: the diagram alone, read-only and full screen where the browser allows it, with a bar that steps through the parts one at a time (arrow keys, a clicker's keys, Esc), a pointer for an audience to follow, and "Copy presentation link", a share link that opens straight in this view.
+- Record: a video of the tab through the browser's own screen recorder, with the microphone if chosen, then Save or Share. The video is made in the browser and nothing is uploaded; a recording stops by itself after 30 minutes.
+- Full screen, beside the zoom controls with Present and Record (More in a narrow window).
+- The parts library can be hidden in a wide window and brought back with the Parts button; the guide's and the parts reference's "On this page" list hides the same way. Both are remembered on the device.
+- A finishing pass on the look: the brand gradient on the mark, Export and a line under the top bar, short opening motion for menus, cards and dialogs, library headings that stay in view, thinner scrollbars.
 - The overview opens on a live demonstration: the obstacle-avoiding car drawn by the editor's own code, with three wiring mistakes to make on it and the warning each one raises, in the checks' own words. It also lists all twelve checks and every part in the catalog, each linked to the guide or the parts reference.
 - The site works with no connection after one visit: a service worker keeps the editor, the overview, the guide and the parts reference.
 - Export has "Embed code (HTML)": a frame for your own page that shows a read-only picture of the design with its warning count and a link that opens it in Vizio.

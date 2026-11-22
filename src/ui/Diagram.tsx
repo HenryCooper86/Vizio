@@ -31,7 +31,7 @@ import type { Design, PinRef, PortRef } from "../design/types";
 import { wireType } from "../tables/pinTable";
 import { CableLabel, CableView, cableShape, portName } from "./CableView";
 import { diagramExtent } from "./extent";
-import { pinPoint, portPoint, usedPortsByPart } from "./layout";
+import { partBox, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { readyParts } from "../checks/ready";
 import { glowColor } from "./glow";
@@ -55,7 +55,7 @@ import {
   type TapTarget,
 } from "./touchTargets";
 import { isTypingTarget, modalOpen, type Selection } from "./useDesign";
-import { fitMargin, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
+import { clampZoom, fitMargin, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
 import { WireView } from "./WireView";
 import { paletteFor } from "./palette";
@@ -112,7 +112,16 @@ export type DiagramControls = {
   frame(dx: number, dy: number, factor: number, about: Point): void;
   /** Drop a wire or cable waiting for its second tap, and its hint. One started from the keyboard stays. */
   cancelPending(): void;
+  /**
+   * Glides the view to one part, drawn large with room beside it for its card
+   * (the presentation's steps, R174); `null` glides back to the whole design.
+   */
+  focusPart(id: string | null): void;
 };
+
+/** The largest a part is drawn when the view goes to it, and how long the glide there takes. */
+const FOCUS_MAX_ZOOM = 1.25;
+const GLIDE_MS = 420;
 
 /** A finger that may be a tap: what it went down on, and where (client coordinates). */
 type Tap = { target: TapTarget; client: Point };
@@ -251,6 +260,60 @@ export function Diagram(props: DiagramProps) {
   // same design opens as a shared (read-only) view or comes back from one.
   useLayoutEffect(() => fit("load"), [design.id, readOnly, fit]);
 
+  // A glide: the view eases to a target over GLIDE_MS, the middle of the view
+  // moving in a straight line across the canvas while the zoom changes evenly
+  // (by ratio). The maker's own pan or zoom ends it where it is; with reduced
+  // motion, or where there are no animation frames, the view just goes there.
+  const glide = useRef<number | null>(null);
+  const stopGlide = useCallback(() => {
+    if (glide.current !== null) cancelAnimationFrame(glide.current);
+    glide.current = null;
+  }, []);
+  useEffect(() => stopGlide, [stopGlide]);
+  const glideTo = useCallback(
+    (target: Viewport) => {
+      stopGlide();
+      const still =
+        typeof requestAnimationFrame !== "function" ||
+        (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      const s = size();
+      if (still || !(s.w > 0 && s.h > 0)) return setView(target);
+      const mid = { x: s.w / 2, y: s.h / 2 };
+      const from = viewRef.current;
+      const a = screenToCanvas(from, mid);
+      const b = screenToCanvas(target, mid);
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / GLIDE_MS);
+        const e = 1 - (1 - k) ** 3;
+        const zoom = from.zoom * (target.zoom / from.zoom) ** e;
+        const c = { x: a.x + (b.x - a.x) * e, y: a.y + (b.y - a.y) * e };
+        setView(k === 1 ? target : { x: mid.x - c.x * zoom, y: mid.y - c.y * zoom, zoom });
+        glide.current = k === 1 ? null : requestAnimationFrame(step);
+      };
+      glide.current = requestAnimationFrame(step);
+    },
+    [setView, size, stopGlide],
+  );
+  const focusPart = useCallback(
+    (id: string | null) => {
+      const d = propsRef.current.design;
+      const room = size();
+      const part = id === null ? undefined : d.parts.find((p) => p.id === id);
+      if (!part) {
+        const b = diagramExtent(d, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
+        return glideTo(fitTo(b, room, fitMargin(room)));
+      }
+      const box = partBox(part);
+      // The part's card opens on the right of a wide view: the part sits in the room left of it.
+      const card = room.w >= 760 ? 332 : 0;
+      const free = { w: Math.max(1, room.w - card), h: room.h };
+      const zoom = clampZoom(Math.min(FOCUS_MAX_ZOOM, (free.w * 0.62) / box.width, (free.h * 0.62) / box.height));
+      glideTo({ x: free.w / 2 - (part.x + box.width / 2) * zoom, y: free.h / 2 - (part.y + box.height / 2) * zoom, zoom });
+    },
+    [glideTo, size],
+  );
+
   // The middle of the view moves when the view does, and when the canvas is resized.
   const reportCenter = useCallback(() => {
     const s = size();
@@ -300,13 +363,14 @@ export function Diagram(props: DiagramProps) {
       e.preventDefault();
       // Mid-gesture the view stays put: a drag measures from the view it started in.
       if (gesture.current) return;
+      stopGlide();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
       setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)), "wheel");
       propsRef.current.onUserMove?.();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [local, setView]);
+  }, [local, setView, stopGlide]);
 
   const endGesture = useCallback(() => {
     gesture.current = null;
@@ -384,6 +448,7 @@ export function Diagram(props: DiagramProps) {
   };
 
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    stopGlide();
     if (e.pointerType === "touch") return onTouchDown(e);
     touchFocus.current = false;
     if (e.button !== 0 || gesture.current) return;
@@ -811,8 +876,9 @@ export function Diagram(props: DiagramProps) {
         setView(panBy(zoomed, dx, dy));
       },
       cancelPending,
+      focusPart,
     }),
-    [zoomBy, fit, setView, size, local, cancelPending],
+    [zoomBy, fit, setView, size, local, cancelPending, focusPart],
   );
 
   const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);

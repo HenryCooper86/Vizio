@@ -10,6 +10,8 @@ Export → Pin setup code… writes the pins you have wired on one board as code
 
 Turn on Show flow (in the More menu on a phone) to see power and one-way signals move along the wires in the direction they run; it is off by default and never appears in exports.
 
+Beside the zoom controls (in the More menu in a narrow window) are three ways to show a design to other people. Present shows the diagram alone, read-only and full screen where the browser allows it, and steps through the parts one at a time with the arrow keys or a clicker; its bar has a pointer for an audience to follow and a button that copies a presentation link, a share link that opens straight in this view. Record makes a video of the tab with the browser's own screen recorder, with your microphone if you choose; the video is made in the browser and is only saved or shared when you say so. Full screen fills the screen with Vizio. The parts library can be hidden with the button at the right of its title, and the Parts button brings it back.
+
 Vizio works on a phone too: tap one pin, then the pin it connects to, to make a wire, and pinch to zoom.
 
 The earlier, much larger mobility app is preserved at the git tag `v0-mobility`.

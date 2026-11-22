@@ -1,8 +1,9 @@
-import { ChevronDown, Download, Layers, Search, Pencil, Plus, Upload, Users, X } from "lucide-react";
+import { ChevronDown, Download, Layers, PanelLeftClose, Search, Pencil, Plus, Upload, Users, X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CUSTOM_PARTS } from "../i18n/customParts";
 import { PART_CARD } from "../i18n/partCard";
 import { COMMUNITY } from "../i18n/community";
+import { STAGE } from "../i18n/stage";
 import { COMMUNITY_PARTS } from "../parts/community";
 import { CommunityPartsDialog } from "./CommunityPartsDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -27,6 +28,10 @@ type Props = {
   disabledReason?: string;
   /** The open design's own parts: those not in this device's library are listed too. */
   designParts?: readonly CustomPartSpec[];
+  /** A wide window's sidebar is hidden (R174): out of view, the tab order and the accessibility tree. */
+  collapsed?: boolean;
+  /** Hides the sidebar; the title row's button for it shows only in a wide window. */
+  onCollapse?(): void;
 };
 
 /** The maker's own parts to list: the library's, then the open design's that the library lacks. */
@@ -40,7 +45,7 @@ function ownParts(library: readonly CustomPartSpec[], design: readonly CustomPar
   ];
 }
 
-export function Library({ open, onClose, onAdd, disabledReason, designParts }: Props) {
+export function Library({ open, onClose, onAdd, disabledReason, designParts, collapsed, onCollapse }: Props) {
   const { lang } = useLang();
   const ui = useUi();
   const own = CUSTOM_PARTS[lang].library;
@@ -86,6 +91,7 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
     <aside
       className={`library${open ? " is-open" : ""}`}
       aria-label={ui.library.region}
+      inert={collapsed || undefined}
       onKeyDown={(e) => {
         if (!open || e.key !== "Escape") return;
         e.preventDefault(); // handled: the diagram leaves a waiting wire alone
@@ -95,6 +101,18 @@ export function Library({ open, onClose, onAdd, disabledReason, designParts }: P
       <div className="library-title">
         <Layers aria-hidden size={19} />
         <h2 ref={heading} tabIndex={-1}>{ui.library.region}</h2>
+        {onCollapse && (
+          <button
+            type="button"
+            className="icon-btn library-collapse"
+            aria-label={STAGE[lang].library.hide}
+            title={STAGE[lang].library.hide}
+            data-library-collapse=""
+            onClick={onCollapse}
+          >
+            <PanelLeftClose aria-hidden size={18} />
+          </button>
+        )}
         <button type="button" className="icon-btn library-close" aria-label={ui.library.close} onClick={onClose}>
           <X aria-hidden size={18} />
         </button>

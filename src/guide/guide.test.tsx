@@ -142,7 +142,7 @@ describe("the guide's Chinese", () => {
   // bilingual language label: as the app's own Chinese tests allow them.
   const EXTRA = [
     ...PART_TEXT_NAMES, "Vizio Lab", "Vizio", "Lab", "Docker", "Linux", "Mac", "Arduino", "MicroPython", "Python",
-    "Hobot.GPIO", "gpiozero", "help", "Language", "Ctrl", "Shift", "Esc", "Enter", "Tab", "Home", "End", "Delete", "Backspace",
+    "Hobot.GPIO", "gpiozero", "help", "Language", "Ctrl", "Shift", "Esc", "Enter", "Tab", "Home", "End", "Page", "Down", "Delete", "Backspace",
   ];
 
   function words(el: Element): string {

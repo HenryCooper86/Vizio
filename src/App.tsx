@@ -52,6 +52,15 @@ import { TUTORIALS } from "./tutorial/defs";
 import { readTutorial, runningTutorial } from "./tutorial/memory";
 import { useTutorial } from "./tutorial/useTutorial";
 import { WarningsPanel } from "./ui/WarningsPanel";
+import { PresentBar, type LinkResult } from "./present/PresentBar";
+import { presentBase, presentRequested, withoutPresent } from "./present/link";
+import { presentStops } from "./present/stops";
+import { RecordDialog } from "./record/RecordDialog";
+import type { RecorderEnv } from "./record/recorder";
+import { useRecorder } from "./record/useRecorder";
+import { RecordButton, StageTools } from "./ui/StageTools";
+import { useFullscreen } from "./ui/useFullscreen";
+import { useStoredFlag } from "./ui/useStoredFlag";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
 // The assistant's code is its own chunk, fetched when the panel is first opened.
@@ -141,6 +150,8 @@ type Props = {
   clearHash?: () => void;
   /** Puts a link back in the address without opening it again (no hashchange). */
   setHash?: (hash: string) => void;
+  /** What the recorder asks the browser for (R174); a test stands in for it. */
+  recorderEnv?: RecorderEnv;
 };
 
 const defaultGetHash = () => window.location.hash;
@@ -190,6 +201,7 @@ export default function App({
   getHash = defaultGetHash,
   clearHash = defaultClearHash,
   setHash = defaultSetHash,
+  recorderEnv,
 }: Props = {}) {
   // Every read and write goes through the injected store; what it leaves out is this device's.
   const { lang } = useLang();
@@ -472,6 +484,10 @@ export default function App({
   const [showFlow, setShowFlow] = useFlow();
   // At wide widths the library is a sidebar and the Parts button is not displayed.
   const [partsHidden, setPartsHidden] = useState(false);
+  // The sidebar can be hidden to give the diagram the room (R174): remembered
+  // on this device, and only a wide window's choice (a narrow one has the drawer).
+  const [libraryHidden, setLibraryHidden] = useStoredFlag("library-hidden");
+  const libraryCollapsed = libraryHidden && !narrow;
   useLayoutEffect(() => {
     const check = () => {
       const el = partsBtn.current;
@@ -480,9 +496,131 @@ export default function App({
     check();
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
-  }, []);
+  }, [libraryCollapsed]);
   const libraryShown = drawer || partsHidden;
+  // The Parts button: brings a hidden sidebar back with its search box ready, or opens the drawer.
+  const [searchFocus, setSearchFocus] = useState(0);
+  const openLibrary = () => {
+    if (libraryCollapsed) {
+      setLibraryHidden(false);
+      setSearchFocus((n) => n + 1);
+    } else setDrawer(true);
+  };
+  useEffect(() => {
+    if (searchFocus > 0) document.querySelector<HTMLInputElement>(".library-search")?.focus();
+  }, [searchFocus]);
+  const hideLibrary = () => {
+    setLibraryHidden(true);
+    // The button that hid it is gone: focus goes to the one that brings it back.
+    requestAnimationFrame(() => partsBtn.current?.focus());
+  };
   const lastPointer = useLastPointerType();
+  // Full screen, the presentation view and the recorder (R174).
+  const fullscreen = useFullscreen();
+  const recorder = useRecorder(recorderEnv);
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [presenting, setPresenting] = useState(() => presentRequested(window.location.search));
+  const [presentStep, setPresentStep] = useState(0);
+  const [pointer, setPointer] = useStoredFlag("present-pointer");
+  const stops = useMemo(() => presentStops(d.design), [d.design]);
+  // Presenting took the page full screen: leaving full screen (Esc does) ends the presentation with it.
+  const presentedFullscreen = useRef(false);
+  const startPresenting = () => {
+    cancelPending();
+    setDrawer(false);
+    setPresentStep(0);
+    d.select(null);
+    setPresenting(true);
+    if (fullscreen.supported && !document.fullscreenElement)
+      void fullscreen.enter().then((ok) => {
+        presentedFullscreen.current = ok;
+      });
+  };
+  const stopPresenting = useCallback(() => {
+    setPresenting(false);
+    if (presentedFullscreen.current) void fullscreen.exit();
+    presentedFullscreen.current = false;
+    // A presentation link's parameter goes, so a reload opens the ordinary view.
+    if (presentRequested(window.location.search))
+      window.history.replaceState(null, "", window.location.pathname + withoutPresent(window.location.search) + window.location.hash);
+  }, [fullscreen]);
+  useEffect(() => {
+    // Asked of the page itself, not of state that may be a render behind the request's answer.
+    if (presenting && presentedFullscreen.current && !document.fullscreenElement) stopPresenting();
+  }, [presenting, fullscreen.active, stopPresenting]);
+  const goToStop = (index: number) => {
+    const stop = stops[index];
+    if (!stop) return;
+    setPresentStep(index);
+    d.select(stop.kind === "part" ? { kind: "part", id: stop.id } : null);
+    diagram.current?.focusPart(stop.kind === "part" ? stop.id : null);
+  };
+  // The view's room changes as the chrome goes, with full screen and with the
+  // window: while presenting, the stop is framed again whenever it does. When
+  // the presentation ends, the whole design is fitted to the room that is back.
+  const stepRef = useRef({ presentStep, stops });
+  stepRef.current = { presentStep, stops };
+  const wasPresenting = useRef(false);
+  useEffect(() => {
+    if (!presenting) {
+      if (!wasPresenting.current) return;
+      wasPresenting.current = false;
+      const frame = requestAnimationFrame(() => diagram.current?.fit());
+      return () => cancelAnimationFrame(frame);
+    }
+    wasPresenting.current = true;
+    const el = document.querySelector(".diagram");
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const stop = stepRef.current.stops[stepRef.current.presentStep];
+        diagram.current?.focusPart(stop?.kind === "part" ? stop.id : null);
+      });
+    });
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [presenting]);
+  const copyPresentLink = async (): Promise<LinkResult> => {
+    let link: string;
+    try {
+      link = await encodeShare(d.design, presentBase(window.location.origin, window.location.pathname));
+    } catch {
+      return { copied: false, link: null };
+    }
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("no clipboard");
+      await navigator.clipboard.writeText(link);
+      return { copied: true };
+    } catch {
+      return { copied: false, link };
+    }
+  };
+  // Record: the clock and Stop while one runs, else the dialog. A finished video opens the dialog again.
+  const recordMs = recorder.state.kind === "recording" ? recorder.state.ms : null;
+  const record = recorder.supported
+    ? {
+        ms: recordMs,
+        start: () => {
+          cancelPending();
+          setRecordOpen(true);
+        },
+        stop: recorder.stop,
+      }
+    : undefined;
+  const recorderKind = recorder.state.kind;
+  useEffect(() => {
+    if (recorderKind === "done") setRecordOpen(true);
+  }, [recorderKind]);
+  const stage = {
+    onPresent: startPresenting,
+    fullscreen,
+    record,
+  };
   const tour = useTutorial({
     libraryShown,
     touch: lastPointer === "touch",
@@ -632,7 +770,10 @@ export default function App({
 
   return (
     <CustomPartsContext.Provider value={partActions}>
-    <div className={`app${assistantOpen ? " with-assistant" : ""}`}>
+    <div
+      className={`app${assistantOpen && !presenting ? " with-assistant" : ""}${libraryCollapsed ? " library-collapsed" : ""}${presenting ? " is-presenting" : ""}${presenting && pointer ? " has-pointer" : ""}`}
+      data-presenting={presenting ? "" : undefined}
+    >
       <TopBar
         showFlow={showFlow}
         onShowFlow={setShowFlow}
@@ -661,8 +802,10 @@ export default function App({
         onKeepCopy={keepMineAsCopy}
         onOpenLibrary={() => {
           cancelPending();
-          setDrawer(true);
+          openLibrary();
         }}
+        libraryCollapsed={libraryCollapsed}
+        stage={stage}
         partsRef={partsBtn}
         onOpenDesigns={() => {
           cancelPending();
@@ -754,6 +897,8 @@ export default function App({
         <Library
           open={drawer}
           onClose={closeDrawer}
+          collapsed={libraryCollapsed}
+          onCollapse={hideLibrary}
           disabledReason={d.readOnly ? readOnlyReason(lang) : undefined}
           designParts={d.design.customParts}
           onAdd={(type) => {
@@ -771,7 +916,10 @@ export default function App({
           {!narrow && (
             <div className="drawing-bar">
               <h2><CircuitBoard aria-hidden size={20} />{ui.diagram.region}</h2>
-              {viewControls}
+              <div className="drawing-tools">
+                {viewControls}
+                <StageTools {...stage} />
+              </div>
             </div>
           )}
           <section className="diagram" aria-label={ui.diagram.region}>
@@ -781,7 +929,8 @@ export default function App({
               selection={d.selection}
               buildConnection={buildConnection}
               highlight={highlight}
-              readOnly={d.readOnly}
+              // Presenting: the design is shown, never changed by a stray drag.
+              readOnly={d.readOnly || presenting}
               onSelect={d.select}
               onPreview={d.preview}
               onCommit={d.commit}
@@ -795,13 +944,13 @@ export default function App({
               showFlow={showFlow}
               sim={simVisuals ?? undefined}
             />
-            {d.design.parts.length === 0 && !d.readOnly && tour.view.kind === "off" && (
+            {d.design.parts.length === 0 && !d.readOnly && !presenting && tour.view.kind === "off" && (
               <StartPanel
                 onBoard={() => {
                   cancelPending();
                   // Where the library is always visible, the search box is the way in.
                   if (partsHidden) document.querySelector<HTMLInputElement>(".library-search")?.focus();
-                  else setDrawer(true);
+                  else openLibrary();
                 }}
                 onExample={() => {
                   cancelPending();
@@ -918,6 +1067,38 @@ export default function App({
         onFrame={(dx, dy, factor, about) => diagram.current?.frame(dx, dy, factor, about)}
         zoom={zoom.value}
         userMoves={userMoves}
+      />
+      {presenting && (
+        <PresentBar
+          designName={d.design.name}
+          stops={stops}
+          index={Math.min(presentStep, stops.length - 1)}
+          onStep={goToStop}
+          showFlow={showFlow}
+          onShowFlow={setShowFlow}
+          onFit={() => diagram.current?.focusPart(null)}
+          pointer={pointer}
+          onPointer={setPointer}
+          fullscreen={fullscreen}
+          record={record}
+          onCopyLink={copyPresentLink}
+          onExit={stopPresenting}
+        />
+      )}
+      {/* A narrow window has no zoom bar to carry the running recording's clock. */}
+      {narrow && record && record.ms !== null && <RecordButton record={record} pill />}
+      <RecordDialog
+        open={recordOpen}
+        recorder={recorder}
+        designName={d.design.name}
+        onBegin={({ mic, present }) => {
+          void recorder.start({ mic }).then((ok) => {
+            if (!ok) return;
+            setRecordOpen(false);
+            if (present && !presenting) startPresenting();
+          });
+        }}
+        onClose={() => setRecordOpen(false)}
       />
       <CustomPartDialog
         open={partForm.open}

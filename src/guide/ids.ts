@@ -17,6 +17,7 @@ export const SECTION_IDS = [
   "console",
   "examples-tutorials",
   "save-share-export",
+  "present-record",
   "assistant",
   "appearance",
   "keyboard",

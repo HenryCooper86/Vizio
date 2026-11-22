@@ -1,0 +1,148 @@
+/* The presentation view and the recorder (rulings R174). App tokens only: no
+   colour is written here. The bar is ink navy in both themes, like a player's
+   controls, so it reads as apart from the drawing under it. */
+
+/* Presenting: the diagram alone. Everything else stays mounted (the console
+   keeps running, the assistant keeps its chat) and comes back as it was. */
+.app.is-presenting > .topbar,
+.app.is-presenting > .share-banner,
+.app.is-presenting > [data-notices],
+.app.is-presenting > .notice,
+.app.is-presenting > .share-popover,
+.app.is-presenting .library,
+.app.is-presenting .scrim,
+.app.is-presenting .drawing-bar,
+.app.is-presenting .bottom-panel,
+.app.is-presenting .tutorial-card,
+.app.is-presenting .tour-ring,
+.app.is-presenting .assistant-panel,
+.app.is-presenting .recording-pill { display: none; }
+.app.is-presenting .body { overflow: hidden; margin-right: 0; }
+.app.is-presenting .main { flex: 1; width: auto; min-height: 0; }
+.app.is-presenting .diagram { flex: 1; height: auto; min-height: 0; }
+/* A soft light from above, so the stage has some depth behind the drawing. */
+.app.is-presenting .diagram::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%);
+}
+/* The warnings badge and a part's card keep clear of the bar. */
+.app.is-presenting .selection-card { max-height: calc(100% - 96px); }
+.app.is-presenting.has-pointer .diagram-canvas,
+.app.is-presenting.has-pointer .diagram-canvas * { cursor: none; }
+
+.present-bar {
+  position: fixed; left: 50%; bottom: 18px; z-index: 40; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; max-width: calc(100vw - 20px);
+  padding: 6px; color: var(--chrome-text); font-size: 13px;
+  background: color-mix(in srgb, var(--chrome) 90%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+  border: 1px solid var(--chrome-line); border-radius: var(--r-surface);
+  box-shadow: 0 1px 0 var(--sheen) inset, 0 12px 36px rgb(var(--shadow-ink) / 0.35);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.present-bar.is-idle { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; }
+.present-bar .icon-btn {
+  min-height: 36px; min-width: 36px; padding: 0 9px; justify-content: center; border: 0;
+  background: transparent; color: var(--chrome-text);
+}
+.present-bar .icon-btn:hover:not(:disabled) { background: var(--chrome-2); border: 0; }
+.present-bar .icon-btn:active:not(:disabled) { background: var(--chrome-line); }
+.present-bar .icon-btn:disabled { opacity: 0.35; }
+.present-bar .icon-btn[aria-pressed="true"] { background: var(--chrome-accent-soft); color: var(--chrome-accent); }
+.present-bar :focus-visible { outline-color: var(--chrome-accent); }
+.present-name {
+  display: inline-flex; align-items: center; gap: 8px; min-width: 0; padding: 0 10px 0 4px;
+  font-family: var(--font-display); font-weight: 600; font-size: 14px;
+}
+.present-name .brand-mark { width: 26px; height: 26px; border-radius: var(--r-control); flex: none; }
+.present-name-text { max-width: 22ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.present-steps, .present-group {
+  display: flex; align-items: center; gap: 2px; padding-left: 6px; border-left: 1px solid var(--chrome-line);
+}
+.present-step { display: inline-flex; align-items: baseline; gap: 8px; min-width: 9ch; max-width: 30ch; padding: 0 4px; justify-content: center; }
+.present-count { color: var(--chrome-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.present-step-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.present-bar .present-exit {
+  margin-left: 4px; padding: 0 12px 0 9px; font-weight: 600; color: var(--chrome);
+  background: linear-gradient(100deg, var(--chrome-btn-a), var(--chrome-btn-b));
+}
+.present-bar .present-exit:hover:not(:disabled) { background: linear-gradient(100deg, var(--chrome-btn-a-hover), var(--chrome-btn-b-hover)); }
+.present-hint, .present-link {
+  position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); margin: 0;
+  padding: 5px 12px; white-space: nowrap; font-size: 12.5px; color: var(--chrome-text);
+  background: color-mix(in srgb, var(--chrome) 90%, transparent); border: 1px solid var(--chrome-line);
+  border-radius: var(--r-control);
+}
+.present-link { display: flex; align-items: center; gap: 8px; }
+.present-link input {
+  width: min(360px, 50vw); padding: 4px 8px; color: var(--chrome-text);
+  background: var(--chrome-2); border: 1px solid var(--chrome-line-strong); border-radius: var(--r-control);
+}
+
+/* The recorder's clock, here and beside the zoom controls: a pulsing dot and the time. */
+.record-live { color: var(--danger); font-variant-numeric: tabular-nums; font-weight: 600; }
+.present-bar .record-live, .recording-pill.record-live { color: var(--chrome-danger); }
+.record-live svg { animation: record-pulse 1.2s ease-in-out infinite; }
+@keyframes record-pulse { 50% { opacity: 0.35; } }
+
+/* The pointer: a dot with a glow under the mouse, and a ring from each press. */
+.present-laser { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.present-dot {
+  position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; opacity: 0;
+  background: var(--laser);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--laser) 28%, transparent), 0 0 18px 6px color-mix(in srgb, var(--laser) 45%, transparent);
+  transition: opacity 0.15s; will-change: transform;
+}
+.present-ring {
+  position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 2.5px solid var(--laser); animation: present-ring 0.6s ease-out forwards;
+}
+@keyframes present-ring { from { transform: scale(0.25); opacity: 0.9; } to { transform: scale(1.5); opacity: 0; } }
+
+@media (max-width: 759px) {
+  .present-bar { bottom: 10px; gap: 2px; padding: 4px; }
+  .present-name, .present-step-name, .present-exit span { display: none; }
+  .present-step { min-width: 0; }
+  .present-steps, .present-group { padding-left: 2px; }
+  .present-bar .icon-btn { min-height: 44px; min-width: 40px; padding: 0 6px; }
+  .present-hint, .present-link { white-space: normal; width: max-content; max-width: calc(100vw - 24px); }
+}
+/* A phone's width: the whole design is the first stop, so Fit gives its place to the rest. */
+@media (max-width: 480px) {
+  .present-bar .present-fit { display: none; }
+  .present-bar .icon-btn { min-width: 36px; padding: 0 4px; }
+}
+/* No keys to name where the pointer is a finger. */
+@media (pointer: coarse) {
+  .present-keys { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .record-live svg, .present-ring { animation: none; }
+  .present-ring { opacity: 0; }
+}
+
+/* The record dialog. */
+.record-dialog { width: min(560px, calc(100vw - 32px)); }
+.record-intro { margin: 0 0 8px; line-height: 1.5; }
+.record-note { margin: 0 0 12px; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
+.record-check { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 500; }
+.record-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.record-preview {
+  display: block; width: 100%; max-height: 52vh; margin: 0 0 8px; border: 1px solid var(--line);
+  border-radius: var(--r-control); background: var(--chrome);
+}
+.record-details { margin: 0 0 12px; color: var(--muted); font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.record-actions { gap: 8px; align-items: center; }
+.record-actions .record-discard { margin-left: auto; }
+.record-running { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.record-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--danger); animation: record-pulse 1.2s ease-in-out infinite; }
+@media (max-width: 759px) {
+  .record-check { min-height: 44px; }
+  .record-check input { width: 22px; height: 22px; }
+}
+
+/* Recording in a narrow window, where the zoom bar's own clock isn't shown: a pill in the corner. */
+.recording-pill {
+  position: fixed; right: 10px; bottom: 10px; z-index: 35; min-height: 44px;
+  background: var(--chrome); border-color: var(--chrome-line); box-shadow: var(--shadow-surface);
+}

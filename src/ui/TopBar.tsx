@@ -13,6 +13,8 @@ import { readOnlyReason } from "./readOnlyReason";
 import { ThemeMenu } from "./ThemeMenu";
 import { NARROW, PHONE, useMedia } from "./useMedia";
 import type { Conflict, SaveState } from "./useDesign";
+import { STAGE } from "../i18n/stage";
+import type { StageActions } from "./MoreMenu";
 
 type Props = {
   /** Show which way power and one-way signals run. */
@@ -53,6 +55,10 @@ type Props = {
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
   compactViewControls?: React.ReactNode;
+  /** The sidebar is hidden (a wide window): the Parts button shows, and brings it back. */
+  libraryCollapsed?: boolean;
+  /** The view modes (R174), for More in a narrow window; a wide one has them beside the zoom controls. */
+  stage?: StageActions;
 };
 
 export function TopBar(p: Props) {
@@ -78,7 +84,14 @@ export function TopBar(p: Props) {
 
   return (
     <header className="topbar">
-      <button type="button" className="icon-btn parts-toggle" data-tour="parts" ref={p.partsRef} onClick={p.onOpenLibrary}>
+      <button
+        type="button"
+        className="icon-btn parts-toggle"
+        data-tour="parts"
+        ref={p.partsRef}
+        title={p.libraryCollapsed ? STAGE[lang].library.show : undefined}
+        onClick={p.onOpenLibrary}
+      >
         <PanelLeft aria-hidden size={16} />
         <span>{t.parts}</span>
       </button>
@@ -120,6 +133,7 @@ export function TopBar(p: Props) {
               onTutorial={p.onTutorial}
               onAssistant={p.onAssistant}
               onConsole={p.onConsole}
+              stage={p.stage}
               onOpen={p.onOpenExport}
               flow={{ on: !!p.showFlow, set: (on) => p.onShowFlow?.(on) }}
               redo={redoInMore ? { disabled: !p.canRedo, run: p.onRedo } : undefined}

@@ -1,13 +1,22 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial, then the
 // language and the Theme group.
 
-import { Bot, Check, CircleQuestionMark, Ellipsis, FolderOpen, Languages, Redo2, Share2, SquareTerminal, Waves, LayoutGrid } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, Ellipsis, Expand, FolderOpen, Languages, Presentation, Redo2, Share2, Shrink, SquareTerminal, Video, Waves, LayoutGrid } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { readOnlyReason } from "./readOnlyReason";
+import { STAGE } from "../i18n/stage";
+import type { Fullscreen } from "./useFullscreen";
 import { ThemeRows } from "./ThemeMenu";
 import { useMenuKeys } from "./useMenuKeys";
+
+/** The view modes (R174): Present always; Full screen and Record where the browser has them. */
+export type StageActions = {
+  onPresent(): void;
+  fullscreen: Fullscreen;
+  record?: { ms: number | null; start(): void; stop(): void };
+};
 
 type Props = {
   readOnly: boolean;
@@ -25,11 +34,12 @@ type Props = {
   redo?: { disabled: boolean; run(): void };
   /** The Show flow choice: an item that is on or off. */
   flow?: { on: boolean; set(on: boolean): void };
+  stage?: StageActions;
   /** The button that opens it, so focus can return there after a dialog closes. */
   buttonRef?: Ref<HTMLButtonElement>;
 };
 
-export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onTutorial, onAssistant, onConsole, onOpen, redo, flow, buttonRef }: Props) {
+export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onTutorial, onAssistant, onConsole, onOpen, redo, flow, stage, buttonRef }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -37,6 +47,7 @@ export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onT
   const themeId = useId();
   const { lang, setLang } = useLang();
   const t = useUi().topBar;
+  const st = STAGE[lang];
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +75,25 @@ export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onT
     { label: t.tutorial, icon: <CircleQuestionMark aria-hidden size={16} />, run: onTutorial, disabled: readOnly, reason: readOnlyReason(lang) },
     ...(flow
       ? [{ label: t.showFlow, icon: <Waves aria-hidden size={16} />, run: () => flow.set(!flow.on), disabled: false, reason: undefined, checked: flow.on }]
+      : []),
+    ...(stage
+      ? [
+          { label: st.present.start, icon: <Presentation aria-hidden size={16} />, run: stage.onPresent, disabled: false, reason: undefined },
+          ...(stage.record
+            ? [
+                stage.record.ms === null
+                  ? { label: st.record.start, icon: <Video aria-hidden size={16} />, run: stage.record.start, disabled: false, reason: undefined }
+                  : { label: st.record.stopTitle, icon: <Video aria-hidden size={16} />, run: stage.record.stop, disabled: false, reason: undefined },
+              ]
+            : []),
+          ...(stage.fullscreen.supported
+            ? [
+                stage.fullscreen.active
+                  ? { label: st.fullscreen.exit, icon: <Shrink aria-hidden size={16} />, run: stage.fullscreen.toggle, disabled: false, reason: undefined }
+                  : { label: st.fullscreen.enter, icon: <Expand aria-hidden size={16} />, run: stage.fullscreen.toggle, disabled: false, reason: undefined },
+              ]
+            : []),
+        ]
       : []),
     // The other language, named in that language.
     lang === "en"

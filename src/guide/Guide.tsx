@@ -251,6 +251,14 @@ function SectionBody({ id, g, ui, onExamplesShown }: { id: SectionId; g: GuideMe
           <Para text={g.assistant.note} />
         </>
       );
+    case "present-record":
+      return (
+        <>
+          <Para text={g.present.intro} />
+          <Rows rows={plainRows(g.present.rows)} />
+          <Para text={g.present.note} />
+        </>
+      );
     case "appearance":
       return (
         <>

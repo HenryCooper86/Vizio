@@ -20,6 +20,7 @@ import { CONSOLE } from "./console";
 import { CUSTOM_PARTS } from "./customParts";
 import { listZh, type Lang } from "./lang";
 import { pinLabelText } from "./partText";
+import { STAGE } from "./stage";
 import { tutorialListText } from "./tutorial";
 import { UI, type UiMessages } from "./ui";
 
@@ -107,6 +108,8 @@ export interface GuideMessages {
     exportItems: Record<ExportItem, string>;
   };
   assistant: { intro: string; rows: GuideRow[]; note: string };
+  /** The view modes (rulings R174): the presentation view, the recorder and full screen. */
+  present: { intro: string; rows: GuideRow[]; note: string };
   appearance: { paras: string[] };
   keyboard: { intro: string; shortcuts: GuideShortcut[] };
   questions: GuideQuestion[];
@@ -137,6 +140,7 @@ const pins = (lang: Lang) => ({
 
 const u = UI.en;
 const c = CONSOLE.en;
+const se = STAGE.en;
 const o = CUSTOM_PARTS.en;
 const a = PANEL.en;
 const p = pins("en");
@@ -168,6 +172,7 @@ const en: GuideMessages = {
     console: "Console",
     "examples-tutorials": "Examples and tutorials",
     "save-share-export": "Save, share and export",
+    "present-record": "Present and record",
     assistant: "The assistant",
     appearance: "Appearance and language",
     keyboard: "Keyboard shortcuts",
@@ -212,7 +217,7 @@ const en: GuideMessages = {
     selectionCard: "Selection card",
     text: {
       topBar: `Undo and redo, zoom, your designs, examples, sharing, the console, the assistant, tutorials, theme, language and ${b(u.exportMenu.export)}.`,
-      library: `Every part, grouped by kind. Click a part to add it, or search by name. On a phone, ${b(u.topBar.parts)} opens it.`,
+      library: `Every part, grouped by kind. Click a part to add it, or search by name. On a phone, ${b(u.topBar.parts)} opens it. In a wide window, the button at the right of its title hides it to give the diagram the room, and ${b(u.topBar.parts)} in the top bar brings it back.`,
       diagram: "Your parts and wires. Drag a part to move it, drag empty space to pan, and scroll or pinch to zoom.",
       warnings: "The badge at the top left of the diagram counts problems and things to finish. Press it for the list.",
       card: `Select a part, pin, wire or cable to see its card at the top right of the diagram, or along the bottom on a phone. A part's card has its name, settings and wires, with ${b(u.card.duplicate)} and ${b(u.card.delete)}.`,
@@ -367,6 +372,32 @@ const en: GuideMessages = {
     ],
     note: "Everything else in Vizio works without the assistant. The assistant can be wrong; Vizio's own warnings come from the parts' datasheets.",
   },
+  present: {
+    intro: `Three buttons beside the zoom controls, above the diagram, are for showing your design to other people. In a window under 760 pixels wide they are under ${b(u.topBar.more)}.`,
+    rows: [
+      {
+        term: se.present.start,
+        text: `Shows the diagram alone, full screen where the browser allows it. The design can't be changed while it shows. The bar at the bottom goes through the parts one at a time, each with its card; it fades when the mouse rests and comes back when it moves. ${k("Esc")} or ${b(se.present.exit)} ends it.`,
+      },
+      {
+        term: se.present.pointer,
+        text: "In the presentation's bar: a bright dot under the mouse and a ring at each click, so people watching can follow it.",
+      },
+      {
+        term: se.present.copyLink,
+        text: "In the presentation's bar: copies a share link that opens the design straight in the presentation view. Like any share link, it is read-only for whoever opens it.",
+      },
+      {
+        term: se.record.start,
+        text: `Records this tab as a video. Your browser asks what to share; choose this tab. You can add your microphone, and start in the presentation view. While it records, the button is a clock; press it to stop, then save the video or share it. The video is made in your browser and nothing is uploaded. A recording stops by itself after 30 minutes.`,
+      },
+      {
+        term: se.fullscreen.enter,
+        text: `Fills the screen with Vizio. Press the button again, or ${k("Esc")}, to leave.`,
+      },
+    ],
+    note: `${b(se.record.start)} and ${b(se.fullscreen.enter)} show only where the browser can do them. A phone's browser can't record its own tab.`,
+  },
   appearance: {
     paras: [
       `The theme button in the top bar moves through ${b(u.topBar.themeChoices.light)}, ${b(u.topBar.themeChoices.dark)} and ${b(u.topBar.themeChoices.system)}; its icon shows the current one. In a narrow window the three are under ${b(u.topBar.more)}.`,
@@ -389,6 +420,7 @@ const en: GuideMessages = {
       { keys: [["↑"], ["↓"]], text: "On the bottom panel's handle: make the panel taller or shorter. Double-click the handle for its tallest, and again to go back." },
       { keys: [["Enter"], ["Esc"]], text: `In a name field: ${k("Enter")} keeps the new name, ${k("Esc")} puts the old one back.` },
       { keys: [["Enter"], ["↑"], ["↓"]], text: `In the console: ${k("Enter")} runs a line, ${k("↑")} and ${k("↓")} recall earlier lines.` },
+      { keys: [["←"], ["→"], ["Page Up"], ["Page Down"], ["Home"], ["End"]], text: `In the presentation view: the previous or next part (a clicker's buttons work too), the whole design, the last part. ${k("Esc")} ends the presentation.` },
     ],
   },
   questions: [
@@ -433,6 +465,7 @@ const en: GuideMessages = {
 
 const uz = UI.zh;
 const cz = CONSOLE.zh;
+const sz = STAGE.zh;
 const oz = CUSTOM_PARTS.zh;
 const az = PANEL.zh;
 const pz = pins("zh");
@@ -464,6 +497,7 @@ const zh: GuideMessages = {
     console: "控制台",
     "examples-tutorials": "示例和教程",
     "save-share-export": "保存、分享和导出",
+    "present-record": "演示和录制",
     assistant: "助手",
     appearance: "外观和语言",
     keyboard: "键盘快捷键",
@@ -508,7 +542,7 @@ const zh: GuideMessages = {
     selectionCard: "选中卡片",
     text: {
       topBar: `撤销和重做、缩放、你的设计、示例、分享、控制台、助手、教程、主题、语言和${b(uz.exportMenu.export)}。`,
-      library: `所有元件按类别排列。点击元件即可添加，也可以按名称搜索。在手机上，用${b(uz.topBar.parts)}打开它。`,
+      library: `所有元件按类别排列。点击元件即可添加，也可以按名称搜索。在手机上，用${b(uz.topBar.parts)}打开它。在宽窗口中，标题右侧的按钮可以把它隐藏起来，给接线图腾出空间；顶栏上的${b(uz.topBar.parts)}可以让它回来。`,
       diagram: "你的元件和导线。拖动元件可以移动它，拖动空白处可以平移，滚动鼠标滚轮或双指缩放可以缩放。",
       warnings: "接线图左上角的标记统计问题和待完成的事项。按下它可以查看列表。",
       card: `选中元件、引脚、导线或线缆，它的卡片会出现在接线图右上角，在手机上则出现在底部。元件的卡片上有它的名称、设置和导线，以及${b(uz.card.duplicate)}和${b(uz.card.delete)}。`,
@@ -663,6 +697,32 @@ const zh: GuideMessages = {
     ],
     note: "Vizio 的其他功能都不需要助手。助手也可能出错；Vizio 自己的警告来自元件的数据手册。",
   },
+  present: {
+    intro: `接线图上方、缩放控件旁边的三个按钮，用来把你的设计展示给别人看。窗口宽度不足 760 像素时，它们在${b(uz.topBar.more)}里。`,
+    rows: [
+      {
+        term: sz.present.start,
+        text: `只显示接线图，浏览器允许时会进入全屏。演示期间不能修改设计。底部的控制条可以逐个查看元件，每个元件都带着它的卡片；鼠标不动时控制条会淡出，一动就回来。按 ${k("Esc")} 或${b(sz.present.exit)}结束演示。`,
+      },
+      {
+        term: sz.present.pointer,
+        text: "在演示的控制条上：鼠标下方出现一个醒目的光点，每次点击出现一个光圈，方便观众跟上你的讲解。",
+      },
+      {
+        term: sz.present.copyLink,
+        text: "在演示的控制条上：复制一个分享链接，打开后直接以演示视图显示这个设计。和其他分享链接一样，打开它的人只能查看。",
+      },
+      {
+        term: sz.record.start,
+        text: "把这个标签页录制成视频。浏览器会询问要共享的内容，请选择这个标签页。你可以同时录制麦克风，也可以以演示视图开始。录制时按钮会变成计时器；按下它停止，然后保存或分享视频。视频在你的浏览器里生成，不会上传任何内容。录制满 30 分钟会自动停止。",
+      },
+      {
+        term: sz.fullscreen.enter,
+        text: `让 Vizio 占满整个屏幕。再按一次按钮，或按 ${k("Esc")}，即可退出。`,
+      },
+    ],
+    note: `只有浏览器支持时才会显示${b(sz.record.start)}和${b(sz.fullscreen.enter)}。手机上的浏览器无法录制自己的标签页。`,
+  },
   appearance: {
     paras: [
       `顶栏上的主题按钮依次切换${b(uz.topBar.themeChoices.light)}、${b(uz.topBar.themeChoices.dark)}和${b(uz.topBar.themeChoices.system)}；它的图标显示当前的选择。在窄窗口中，这三项在${b(uz.topBar.more)}里。`,
@@ -685,6 +745,7 @@ const zh: GuideMessages = {
       { keys: [["↑"], ["↓"]], text: "在底部面板的把手上：调高或调低面板。双击把手调到最高，再双击还原。" },
       { keys: [["Enter"], ["Esc"]], text: `在名称输入框中：${k("Enter")} 保留新名称，${k("Esc")} 恢复原来的名称。` },
       { keys: [["Enter"], ["↑"], ["↓"]], text: `在控制台中：${k("Enter")} 运行一行，${k("↑")} 和 ${k("↓")} 调出之前输入的行。` },
+      { keys: [["←"], ["→"], ["Page Up"], ["Page Down"], ["Home"], ["End"]], text: `在演示视图中：上一个或下一个元件（翻页笔的按键也可以）、整个设计、最后一个元件。按 ${k("Esc")} 结束演示。` },
     ],
   },
   questions: [
