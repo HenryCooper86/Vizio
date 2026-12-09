@@ -1371,7 +1371,9 @@ test("3D: the Asimov 1 humanoid loads when picked and the six-servo example move
 
 // Ruling R164: the view's own controls, with the real engine: time, a joint set by hand, a pull on a link, and the view options.
 test("3D: pause, step and speed; a slider sets a joint; Grab pulls the arm; the view options are remembered", async ({ page }) => {
-  test.setTimeout(180_000);
+  // About a minute with a graphics card. CI draws it without one, some four times slower, and it
+  // ran out of 180 seconds there while still hunting for the arm.
+  test.setTimeout(480_000);
   await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
