@@ -1167,6 +1167,8 @@ test("3D: the robot dog example opens on the Lite3, the Pi's console moves a leg
 // Hands on the bench (rulings R173): a part is dragged across the desk, turned, zoomed to and
 // nudged from the keyboard; the arrangement is kept for the design and Tidy up undoes it.
 test("3D: a bench part is dragged, turned, zoomed to and nudged; the arrangement survives a reload and Tidy up clears it", async ({ page }) => {
+  // The bench is drawn without a graphics card in CI, and the hunt for a part under the cursor is many frames of it.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 1400, height: 1000 });
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
