@@ -84,8 +84,11 @@ MISSING=()
 for lib in "${LIBS[@]}"; do
   "$CLI" lib list "${lib%@*}" 2>/dev/null | grep -q "${lib#*@}" || MISSING+=("$lib")
 done
+# --no-deps, as the lab images install them: each library is pinned here, and
+# without it Adafruit SSD1306 brings the newest Adafruit GFX Library, which
+# replaces the pinned one.
 if [ ${#MISSING[@]} -gt 0 ]; then
-  "$CLI" lib install "${MISSING[@]}" 2>&1 | grep -v '%' || true
+  "$CLI" lib install --no-deps "${MISSING[@]}" 2>&1 | grep -v '%' || true
 fi
 for lib in "${LIBS[@]}"; do
   name="${lib%@*}"
