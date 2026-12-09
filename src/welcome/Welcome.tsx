@@ -28,6 +28,7 @@ import simulateClip from "./clips/simulate.mp4";
 import warningsPoster from "./clips/warnings.jpg";
 import warningsClip from "./clips/warnings.mp4";
 import { useClips } from "./useClips";
+import { useReveal } from "./useReveal";
 
 /** The live demonstration: the editor's drawing and checks, fetched once the page's words are up. */
 const HeroDemo = lazy(() => import("./HeroDemo"));
@@ -73,6 +74,7 @@ export function Welcome() {
   const other = lang === "en" ? "zh" : "en";
   const guide = GUIDE[lang].warnings;
   useClips();
+  useReveal(lang);
   const openExample = async (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button) return;
     event.preventDefault();

@@ -41,11 +41,26 @@ test("its buttons open the editor and the guide", async ({ page }) => {
   await page.waitForLoadState("networkidle");
 });
 
-test("the whole page is there without scrolling: a section far down is already visible to a capture", async ({ page }) => {
+test("a section far down arrives when it is scrolled to, and again when it is scrolled back to", async ({ page }) => {
+  await open(page);
+  const step = page.locator("[data-route] li").first();
+  await expect(step).toHaveAttribute("data-reveal", "");
+  await step.scrollIntoViewIfNeeded();
+  await expect(step).toHaveAttribute("data-reveal", "in");
+  await expect.poll(() => step.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(step).toHaveAttribute("data-reveal", "");
+  await step.scrollIntoViewIfNeeded();
+  await expect.poll(() => step.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect(page.locator("[data-part-link]")).toHaveCount(76);
+});
+
+test("with reduced motion the whole page is there without scrolling", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   const step = page.locator("[data-route] li").first();
   expect(await step.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
-  await expect(page.locator("[data-part-link]")).toHaveCount(76);
+  await expect(page.locator("[data-reveal]")).toHaveCount(0);
 });
 
 test("the language button switches the page to Chinese", async ({ page }) => {

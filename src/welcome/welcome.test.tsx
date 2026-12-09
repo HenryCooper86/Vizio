@@ -7,7 +7,7 @@ import { GUIDE } from "../i18n/guide";
 import { UI } from "../i18n/ui";
 import { checkAnchor } from "../guide/ids";
 import { MISTAKES, applyMistake, demoCar } from "./demo";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runChecks } from "../checks";
 import { RULE_ORDER } from "../checks/types";
 import { EXAMPLES } from "../examples";
@@ -160,11 +160,40 @@ describe("the overview page", () => {
     expect(WELCOME.en.more.cards).toHaveLength(12);
   });
 
-  it("hides nothing until it is scrolled to: no part of the page waits for a script to reveal it", () => {
+  it("shows everything without a script to reveal it: the markup carries no mark of the motion, and nothing is marked ready in a browser with no observer", () => {
     const { container } = show();
     expect(document.documentElement.dataset.revealReady).toBeUndefined();
     expect(container.querySelector("[data-reveal]")).toBeNull();
-    expect(readFileSync("src/welcome/welcome.css", "utf8")).not.toMatch(/opacity:\s*0|@keyframes|animation/);
+  });
+
+  it("hides only what the reveal has marked, only while it is ready, and never with reduced motion", () => {
+    const css = readFileSync("src/welcome/welcome.css", "utf8");
+    const hiding = css.split("\n").filter((line) => /opacity:\s*0/.test(line));
+    expect(hiding.length).toBeGreaterThan(0);
+    for (const line of hiding) expect(line).toMatch(/\[data-reveal-ready\].*\[data-reveal=""\]/);
+    const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+    expect(css.indexOf("opacity: 0")).toBeGreaterThan(css.indexOf("@media (prefers-reduced-motion: no-preference)"));
+    expect(motion).toContain("animation: welcome-beckon");
+    expect(css.slice(0, css.indexOf("@media (prefers-reduced-motion: no-preference)"))).not.toMatch(/animation:/);
+  });
+
+  it("marks the sections and watches them where the browser can, and lets go when the page goes", () => {
+    const watched: Element[] = [];
+    class Watch { observe(el: Element) { watched.push(el); } disconnect() {} unobserve() {} takeRecords() { return []; } }
+    vi.stubGlobal("IntersectionObserver", Watch);
+    try {
+      const { container, unmount } = show();
+      expect(document.documentElement.dataset.revealReady).toBe("");
+      const marked = [...container.querySelectorAll("[data-reveal]")];
+      expect(marked.length).toBeGreaterThan(20);
+      // The recordings are watched too, by useClips; count only what the reveal marked.
+      expect(new Set(watched.filter((el) => el.hasAttribute("data-reveal"))).size).toBe(marked.length);
+      expect(container.querySelector(".welcome-hero [data-reveal], .welcome-demo [data-reveal]")).toBeNull();
+      unmount();
+      expect(document.documentElement.dataset.revealReady).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("lists all twelve checks by the guide's own names, each a link to its row in the guide", () => {
