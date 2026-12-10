@@ -85,9 +85,10 @@ describe("library", () => {
     for (const name of [/Arduino Uno R3/, /L298N/, /TT gear motor/, /TT gear motor/, /HC-SR04/, /6×AA/]) {
       await userEvent.click(within(lib).getByRole("button", { name }));
     }
-    await vi.waitFor(() => expect(store.saveDesign).toHaveBeenCalled());
+    // The design is saved as it changes, so on a slow machine an early save holds fewer parts:
+    // wait for the one that has all six.
+    await vi.waitFor(() => expect(store.saveDesign.mock.calls.at(-1)?.[0].parts).toHaveLength(6));
     const saved: Design = store.saveDesign.mock.calls.at(-1)![0];
-    expect(saved.parts).toHaveLength(6);
     const boxes = saved.parts.map((p) => ({ x: p.x, y: p.y, ...partBox(p) }));
     for (let i = 0; i < boxes.length; i++)
       for (let j = i + 1; j < boxes.length; j++) {
