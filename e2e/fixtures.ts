@@ -35,6 +35,9 @@ export const test = base.extend({
       p.on("requestfailed", (r) => {
         if (!r.url().startsWith(origin)) return;
         if (r.failure()?.errorText === "net::ERR_ABORTED") {
+          // A video's own request is the browser's to cut off: it stops one when it has buffered
+          // enough, or when the clip pauses as it scrolls away, and asks again for the rest.
+          if (r.resourceType() === "media") return;
           const now = left.get(p) ?? 0;
           const at = begun.get(r) ?? now;
           // Asked for by a document the page has since left, or held until the page leaves this one.

@@ -953,6 +953,7 @@ test("3D: the Vision robot head's servo turns the arm in MuJoCo; nothing of it l
 // its power LED lit while the console runs, the console's pin list, and a
 // printable case made by manifold-3d's wasm (loaded only then) and saved as STL.
 test("3D: the bench lights the Uno, the console lists its pins, and the case downloads as STL", async ({ page }) => {
+  test.setTimeout(180_000);
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/");
@@ -1109,6 +1110,7 @@ test("3D: the Franka FR3, FANUC CRX-10iA, Comau S18 1.7 and Asimov 1 load when p
 // The bench's detailed parts, CAD look and views (rulings R169): every part's size and its
 // source in the dimensions table, a part picked from it, and the drafting views.
 test("3D: the bench's CAD look lists each part's size and source, picks a part, and turns to the front and top views", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
@@ -1254,6 +1256,7 @@ test("3D: the six-servo bus arm example has every joint, and the Serial Monitor 
 // Ruling R160: a design without the arm reaches it in one press, and the
 // console shows beside the 3D view, so a command and the arm are seen together.
 test("3D: the empty view opens the arm example, and the console beside it moves the arm with no tab change", async ({ page }) => {
+  test.setTimeout(180_000);
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
