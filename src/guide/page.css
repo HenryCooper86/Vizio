@@ -101,6 +101,10 @@ html:has(> body.guide-page) { background: var(--panel); scroll-padding-top: 12px
   .guide-intro h1 { font-size: 28px; }
   .guide .guide-open { min-height: 44px; }
 }
+/* The header's text links stop fitting beside the label and the buttons a little under 600px. */
+@media (max-width: 640px) {
+  .guide .guide-header-link { display: none; }
+}
 @media (max-width: 480px) {
   .guide-header-inner { gap: 6px; }
   .guide-header-label, .guide .guide-header-link { display: none; }
