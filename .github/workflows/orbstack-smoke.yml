@@ -1,0 +1,23 @@
+name: OrbStack smoke (pilot)
+on:
+  push:
+    branches: [ci/orbstack-vizio-pilot]
+    paths: ['.github/workflows/orbstack-smoke.yml']
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    if: github.repository == 'HenryCooper86/Vizio' && github.ref == 'refs/heads/ci/orbstack-vizio-pilot'
+    runs-on: [self-hosted, linux, ARM64, orbstack-vizio-smoke]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Check architecture and run unit tests
+        run: |
+          test "$(uname -m)" = aarch64
+          node --version
+          npm ci
+          npm run lab:unit
