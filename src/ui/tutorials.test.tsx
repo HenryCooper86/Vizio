@@ -107,13 +107,14 @@ describe("the Tutorials list", () => {
     seed();
     render(<App {...noHash} />);
     await click("Tutorial");
-    // The tutorials are the entries with an id; under them are the two links to read (guide, parts reference).
+    // The tutorials are the entries with an id; under them are the links to read (guide, parts reference, wiring guides).
     const items = within(list()).getAllByRole("listitem").filter((li) => li.hasAttribute("data-id"));
     expect(items).toHaveLength(5);
     const links = within(list()).getAllByRole("link");
-    expect(links.map((a) => [a.textContent?.includes("User guide") || a.textContent?.includes("Parts reference"), a.getAttribute("href")])).toEqual([
+    expect(links.map((a) => [a.textContent?.includes("User guide") || a.textContent?.includes("Parts reference") || a.textContent?.includes("Wiring guides"), a.getAttribute("href")])).toEqual([
       [true, "guide.html"],
       [true, "parts.html"],
+      [true, "wiring/"],
     ]);
     expect(TUTORIALS.map((d) => d.id)).toEqual(["first-wiring", "drive-motor", "battery-board", "servo", "i2c-sensor"]);
     TUTORIALS.forEach((def, i) => {

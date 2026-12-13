@@ -449,6 +449,26 @@ export function freePins(
   caps: Capability[],
   limit = 6,
 ): { labels: string[]; more: boolean } {
+  const { ranked, routed } = rankFreePins(ctx, partId, caps);
+  const best = ranked
+    .slice(0, limit)
+    .sort((a, b) => routed(a) - routed(b) || naturalLabel(a, b));
+  return { labels: best.map((p) => pinLabel(ctx, p.label)), more: ranked.length > limit };
+}
+
+/**
+ * The pins `freePins` chooses from, best first: what "Connect it for me"
+ * tries in turn (R180), so its choices are the ones a to-finish note names.
+ */
+export function rankedFreePins(ctx: RuleContext, partId: string, caps: Capability[]): PinDef[] {
+  return rankFreePins(ctx, partId, caps).ranked;
+}
+
+function rankFreePins(
+  ctx: RuleContext,
+  partId: string,
+  caps: Capability[],
+): { ranked: PinDef[]; routed: (pin: PinDef) => number } {
   const wired = new Set<string>();
   for (const n of ctx.nets) for (const p of n.pins) wired.add(pinKey(p.ref));
   const serial = caps.some((c) => UART.includes(c) || SPI.includes(c));
@@ -470,17 +490,14 @@ export function freePins(
   const extra = (pin: PinDef) =>
     (pin.caps ?? []).filter((c) => !caps.includes(c) && !SPI.includes(c))
       .length;
-  const best = [...fits]
-    .sort(
-      (a, b) =>
-        last(a) - last(b) ||
-        routed(a) - routed(b) ||
-        extra(a) - extra(b) ||
-        naturalLabel(a, b),
-    )
-    .slice(0, limit)
-    .sort((a, b) => routed(a) - routed(b) || naturalLabel(a, b));
-  return { labels: best.map((p) => pinLabel(ctx, p.label)), more: fits.length > limit };
+  const ranked = [...fits].sort(
+    (a, b) =>
+      last(a) - last(b) ||
+      routed(a) - routed(b) ||
+      extra(a) - extra(b) ||
+      naturalLabel(a, b),
+  );
+  return { ranked, routed };
 }
 
 // The level shifter's two rails (part data: "HV to the 5 V side, LV to the

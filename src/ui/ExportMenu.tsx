@@ -1,6 +1,6 @@
 // The Export menu: downloads and the printable summary. Works in read-only mode.
 
-import { Braces, CodeXml, Download, FileImage, FileText, Frame, List, Spline, Table2, type LucideIcon } from "lucide-react";
+import { Braces, CodeXml, Download, FileImage, FileText, Frame, Image, List, QrCode, Spline, Table2, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
 import type { Design } from "../design/types";
@@ -11,8 +11,11 @@ import { LOAD_FAIL, load } from "../export/loadFail";
 import { slugOf } from "../export/slug";
 import type { pinSetup as PinSetupFn } from "../export/pinSetup";
 import { PinSetupDialog } from "./PinSetupDialog";
+import { useWarningsHidden } from "../challenges/hiding";
 import { useLang, useUi } from "../i18n/LangProvider";
+import { PICTURE } from "../i18n/picture";
 import { useMenuKeys } from "./useMenuKeys";
+import { useStoredFlag } from "./useStoredFlag";
 
 export type ExportNotice = { kind: "info" | "error"; text: string; code?: ErrorCode; params?: ErrorParams };
 
@@ -52,8 +55,16 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
   const menuId = useId();
   const slug = slugOf(design.name);
   const t = useUi().exportMenu;
+  const hidden = useWarningsHidden();
   // Exports are written in the interface's language; file names stay English.
   const { lang } = useLang();
+  // The diagram pictures end in Vizio's link and a QR code of the design (R179).
+  const [credit, setCredit] = useStoredFlag("export-credit", true);
+  const creditFor = async () => {
+    if (!credit) return undefined;
+    const { makeCredit } = await load(import("../export/credit"));
+    return makeCredit(design, window.location.origin + window.location.pathname);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -97,7 +108,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       label: t.diagramPng,
       run: guarded(async () => {
         const { diagramPng } = await load(import("../export/png"));
-        downloadBlob(await diagramPng(design, lang), `${slug}-diagram.png`);
+        downloadBlob(await diagramPng(design, lang, undefined, await creditFor()), `${slug}-diagram.png`);
       }),
     },
     {
@@ -105,7 +116,24 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       label: t.diagramSvg,
       run: guarded(async () => {
         const { diagramSvg } = await load(import("../export/diagramSvg"));
-        downloadBlob(text(diagramSvg(design, lang), "image/svg+xml"), `${slug}-diagram.svg`);
+        downloadBlob(text(diagramSvg(design, lang, await creditFor()), "image/svg+xml"), `${slug}-diagram.svg`);
+      }),
+    },
+    // The Picture view's two exports (R182), always light.
+    {
+      icon: Image,
+      label: PICTURE[lang].exportPng,
+      run: guarded(async () => {
+        const { picturePng } = await load(import("../picture/export"));
+        downloadBlob(await picturePng(design, lang), `${slug}-picture.png`);
+      }),
+    },
+    {
+      icon: Image,
+      label: PICTURE[lang].exportSvg,
+      run: guarded(async () => {
+        const { pictureSvg } = await load(import("../picture/export"));
+        downloadBlob(text(pictureSvg(design, lang), "image/svg+xml"), `${slug}-picture.svg`);
       }),
     },
     {
@@ -117,7 +145,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
         const w = window.open("", "_blank");
         try {
           const { summaryHtml } = await load(import("../export/summary"));
-          const html = summaryHtml(design, currency, lang, shop);
+          const html = hidden ? summaryHtml(design, currency, lang, shop, true) : summaryHtml(design, currency, lang, shop);
           if (w) {
             w.document.open();
             w.document.write(html);
@@ -162,7 +190,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       label: t.pinSetup,
       run: guarded(async () => {
         const { pinSetup } = await load(import("../export/pinSetup"));
-        setSetup({ make: pinSetup });
+        setSetup({ make: (d, board, l) => pinSetup(d, board, l, hidden) });
       }),
     },
   ];
@@ -172,7 +200,7 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
     if (refocus) button.current?.focus();
   };
 
-  const onKeyDown = useMenuKeys(root, '[role="menuitem"]', close, open);
+  const onKeyDown = useMenuKeys(root, '[role="menuitem"], [role="menuitemcheckbox"]', close, open);
   return (
     <div className="export-menu" ref={root} onKeyDown={onKeyDown}>
       <button
@@ -214,6 +242,18 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
               {it.label}
             </button>
           ))}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={credit}
+            tabIndex={-1}
+            className="export-switch"
+            onClick={() => setCredit(!credit)}
+          >
+            <QrCode aria-hidden size={16} />
+            {t.credit}
+            <span className="export-switch-state" aria-hidden>{credit ? "✓" : ""}</span>
+          </button>
         </div>
       )}
       {setup && (

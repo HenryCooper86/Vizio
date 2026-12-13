@@ -89,6 +89,8 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   const shape = useRef<SceneShape | null>(null);
   const physics = useRef<PhysicsHandle | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
+  /** While loading: files arrived out of files needed, once the worker has said. */
+  const [loaded, setLoaded] = useState<{ done: number; total: number } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [webgl] = useState(webglAvailable);
   const [angles, setAngles] = useState<number[] | null>(null);
@@ -162,6 +164,7 @@ export default function ArmView({ robot, targets, live, active, lang, children }
   // The physics worker: started on mount, on Retry and for another robot; ended on unmount.
   useEffect(() => {
     setPhase("loading");
+    setLoaded(null);
     setAngles(null);
     shape.current = null;
     root.current?.removeAttribute("data-joints");
@@ -193,6 +196,9 @@ export default function ArmView({ robot, targets, live, active, lang, children }
         const wait = READOUT_MS - (performance.now() - lastReadout);
         if (wait <= 0) readout();
         else flush ??= setTimeout(readout, wait);
+      },
+      onProgress(done, total) {
+        setLoaded({ done, total });
       },
       onFailed() {
         setPhase("failed");
@@ -409,7 +415,14 @@ export default function ArmView({ robot, targets, live, active, lang, children }
             {fixedNote ? m.grabFixed : small ? `${m.grabHint} ${m.grabSmall(UI[lang].panel.larger)}` : m.grabHint}
           </p>
         )}
-        {phase === "loading" && <p className="sim3d-status" role="status">{m.loading}</p>}
+        {phase === "loading" && (
+          <div className="sim3d-status sim3d-loading" role="status" data-sim3d-loading={loaded ? `${loaded.done}/${loaded.total}` : ""}>
+            <p>{m.loading}</p>
+            {/* No value yet: the bar runs without an end until the worker says how much there is. */}
+            <progress aria-label={m.loading} max={loaded?.total} value={loaded?.done} />
+            {loaded && <p className="sim3d-loading-count">{m.loadingFiles(loaded.done, loaded.total)}</p>}
+          </div>
+        )}
         {phase === "failed" && (
           <div className="sim3d-status" role="alert">
             <p>{m.failed}</p>

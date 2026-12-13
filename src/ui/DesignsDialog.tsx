@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { describeError, type ErrorCode, type ErrorParams } from "../design/errors";
@@ -11,7 +11,12 @@ import { IMPORT_LOAD_FAIL, load } from "../export/loadFail";
 import { storeFor, type DesignSummary, type Store } from "../storage/store";
 import type { Design } from "../design/types";
 import { openNewDesign } from "./openNewDesign";
+import { WOKWI } from "../i18n/wokwi";
+import type { ImportOpen } from "./WokwiDialog";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, type LoadResult } from "./useDesign";
+
+// The Wokwi importer and its dialog load only when asked for (R184).
+const WokwiDialog = lazy(() => import("./WokwiDialog"));
 
 type Props = {
   /** Where designs are listed, read and written (this device's storage when left out). */
@@ -47,6 +52,7 @@ export function DesignsDialog(p: Props) {
   // Where focus goes once the list or the confirm has rendered.
   const [focusNext, setFocusNext] = useState<{ id: string; action: "open" | "delete" } | { at: number } | null>(null);
   const confirmCancel = useRef<HTMLButtonElement>(null);
+  const [wokwiOpen, setWokwiOpen] = useState(false);
 
   useEffect(() => {
     if (confirming) confirmCancel.current?.focus();
@@ -160,7 +166,21 @@ export function DesignsDialog(p: Props) {
     }
   };
 
+  /** A design made from a Wokwi project: saved first, then opened as a new one (the open design is never changed). */
+  const openImported = (d: Design, dropEdits: boolean): ImportOpen => {
+    const saved = store.saveDesign(d);
+    if (!saved.ok) return { ok: false, text: saved.message, code: saved.code };
+    const r = p.onOpenDesign(d, false, dropEdits);
+    if (!r.ok) {
+      store.deleteDesign(d.id);
+      return { ok: false, refused: true, text: refusalMessage(r.reason), code: refusalCode(r.reason) };
+    }
+    close();
+    return { ok: true };
+  };
+
   return (
+    <>
     <dialog
       ref={ref}
       className="designs-dialog"
@@ -274,7 +294,16 @@ export function DesignsDialog(p: Props) {
             }}
           />
         </label>
+        <button type="button" className="icon-btn" onClick={() => setWokwiOpen(true)}>
+          {WOKWI[lang].title}
+        </button>
       </div>
     </dialog>
+    {wokwiOpen && (
+      <Suspense fallback={null}>
+        <WokwiDialog open onOpenDesign={openImported} onClose={() => setWokwiOpen(false)} />
+      </Suspense>
+    )}
+    </>
   );
 }

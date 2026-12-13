@@ -325,6 +325,8 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   background: none; cursor: pointer; font: inherit; color: inherit;
 }
 .export-list button:hover, .export-list button:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.export-list .export-switch { border-top: 1px solid var(--line); border-radius: 0 0 var(--r-control) var(--r-control); margin-top: 4px; padding-top: 4px; display: flex; align-items: center; gap: 10px; }
+.export-switch-state { margin-left: auto; min-width: 1em; text-align: right; }
 .save-state { margin: 0 4px; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
 .save-saved { color: var(--ok-ink); }
 .save-error { color: var(--warning-ink); }

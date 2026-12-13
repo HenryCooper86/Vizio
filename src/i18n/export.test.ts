@@ -41,9 +41,11 @@ const cases: Cases<typeof exportMessages.zh> = {
   problem: "text",
   toFinish: "text",
   emptyDiagram: "text",
+  creditMade: [["vizio.bionicloud.net"]],
+  creditScan: "text",
 };
 
-checkModule("export", exportMessages.en, exportMessages.zh, cases);
+checkModule("export", exportMessages.en, exportMessages.zh, cases, ["vizio", "bionicloud", "net"]);
 
 // A Chinese CSV starts with a byte order mark (covered in src/export/export.test.ts).
 const rows = (csv: string) => csv.replace(/^\uFEFF/, "").split("\r\n").map((r) => r.split(","));

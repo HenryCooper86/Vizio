@@ -1,0 +1,8 @@
+/* "Connect it for me" in a placed part's card (R180). App tokens only. */
+.card-connect { display: grid; gap: 6px; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.card-connect > .icon-btn { justify-self: start; }
+.card-connect-plan { display: grid; gap: 6px; }
+.card-connect-plan .card-line { margin: 0; }
+.card-connect-head { font-weight: 500; }
+.card-connect-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 0.85rem; line-height: 1.4; }
+.card-connect-left { color: var(--muted); }

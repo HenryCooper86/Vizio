@@ -17,19 +17,27 @@ import { LIGHT } from "../ui/palette";
 import { FONT, PartBox } from "../ui/PartBox";
 import { routeWires } from "../ui/routing";
 import { WireView } from "../ui/WireView";
+import { creditFooter, type Credit } from "./creditFooter";
 
 const MARGIN = 32;
 
-/** The diagram with its words (port labels, cable names, the empty-design note) in `lang`. */
-export function diagramSvg(d: Design, lang: Lang = "en"): string {
+/**
+ * The diagram with its words (port labels, cable names, the empty-design note) in `lang`.
+ * With a `credit` it ends in the credit footer (name, "Made with Vizio", QR code); without
+ * one the output is exactly as it always was.
+ */
+export function diagramSvg(d: Design, lang: Lang = "en", credit?: Credit): string {
   const routes = routeWires(d);
   // An empty design still gets a small page for its note.
   const b = diagramExtent(d, lang, routes);
   const x0 = b?.x ?? 0, y0 = b?.y ?? 0, x1 = b ? b.x + b.w : 160, y1 = b ? b.y + b.h : 40;
   const vx = Math.floor(x0 - MARGIN);
   const vy = Math.floor(y0 - MARGIN);
-  const w = Math.ceil(x1 - x0 + 2 * MARGIN);
-  const ht = Math.ceil(y1 - y0 + 2 * MARGIN);
+  const w0 = Math.ceil(x1 - x0 + 2 * MARGIN);
+  const ht0 = Math.ceil(y1 - y0 + 2 * MARGIN);
+  const footer = credit ? creditFooter(credit, lang, vx, vy, w0, ht0) : null;
+  const w = footer ? footer.width : w0;
+  const ht = footer ? ht0 + footer.height : ht0;
 
   const used = usedPortsByPart(d);
   const tree = h(
@@ -62,7 +70,8 @@ export function diagramSvg(d: Design, lang: Lang = "en"): string {
             }),
           ),
         ]
-      : h("text", { x: vx + w / 2, y: vy + ht / 2, textAnchor: "middle", fontSize: 14, fill: LIGHT.sub }, exportMessages[lang].emptyDiagram),
+      : h("text", { x: vx + w0 / 2, y: vy + ht0 / 2, textAnchor: "middle", fontSize: 14, fill: LIGHT.sub }, exportMessages[lang].emptyDiagram),
+    footer?.nodes,
   );
   return renderToStaticMarkup(tree);
 }

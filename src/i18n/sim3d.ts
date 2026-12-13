@@ -33,6 +33,8 @@ export interface Sim3dMessages {
   /** For an Uno or Nano: its Serial Monitor can't drive the bus. */
   avrOnly: string;
   loading: string;
+  /** Under the loading line: files arrived out of files needed (the engine and the robot's meshes). */
+  loadingFiles(done: number, total: number): string;
   failed: string;
   retry: string;
   /** The browser can't draw WebGL; the physics still runs. */
@@ -150,6 +152,7 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     moveIntro: (tab) => `Move it from the ${tab} tab:`,
     avrOnly: "An Uno's or Nano's Serial Monitor can't reach the servos' 1000000 baud. Use an ESP32, a Pico 2, a Raspberry Pi 5 or an RDK board to move the arm.",
     loading: "Loading the physics…",
+    loadingFiles: (done, total) => `${done} of ${total} files`,
     failed: "The physics couldn't start in this browser.",
     retry: "Try again",
     noWebgl: "This browser can't draw 3D here. The physics still runs: the joint angles are below.",
@@ -262,6 +265,7 @@ export const SIM3D: Record<Lang, Sim3dMessages> = {
     moveIntro: (tab) => `在${tab}标签页中让它动起来：`,
     avrOnly: "Arduino Uno 或 Arduino Nano 的串口监视器跑不到舵机的 1000000 波特率。请用 ESP32、Raspberry Pi Pico 2、Raspberry Pi 5 或 RDK 主板来控制机械臂。",
     loading: "正在加载物理引擎…",
+    loadingFiles: (done, total) => `已加载 ${done}/${total} 个文件`,
     failed: "物理引擎无法在这个浏览器中启动。",
     retry: "重试",
     noWebgl: "这个浏览器无法在这里绘制 3D。物理模拟仍在运行：关节角度见下方。",

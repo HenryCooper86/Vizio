@@ -7,6 +7,8 @@ import type { FromPhysics, SceneShape, ToPhysics } from "./protocol";
 
 export type PhysicsHooks = {
   onReady(scene: SceneShape): void;
+  /** While loading: files arrived out of files needed. */
+  onProgress?(done: number, total: number): void;
   onFrame(frame: Extract<FromPhysics, { type: "frame" }>): void;
   onFailed(message: string): void;
 };
@@ -65,7 +67,8 @@ export function startPhysics(
     if (m.type === "ready") {
       clearTimeout(timer);
       hooks.onReady(m.scene);
-    } else if (m.type === "frame") hooks.onFrame(m);
+    } else if (m.type === "progress") hooks.onProgress?.(m.done, m.total);
+    else if (m.type === "frame") hooks.onFrame(m);
     else fail(m.message);
   };
   worker.onerror = (e) => {

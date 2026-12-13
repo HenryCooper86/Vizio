@@ -12,6 +12,7 @@ import { RULE_KIND, checkAnchor } from "../guide/ids";
 import { GUIDE } from "../i18n/guide";
 import { categoryLabel } from "../i18n/partText";
 import { WELCOME, type WelcomeCase } from "../i18n/welcome";
+import { WIRING } from "../i18n/wiring";
 import { CATALOG } from "../parts/catalog";
 import type { Category } from "../parts/types";
 import { encodeShare } from "../share/share";
@@ -66,6 +67,7 @@ export async function exampleLink(id: string, base: string, lang: Lang): Promise
 export const EDITOR_HREF = "app";
 export const GUIDE_HREF = "guide.html";
 export const PARTS_HREF = "parts.html";
+export const WIRING_HREF = "wiring/";
 
 export function Welcome() {
   const { lang, setLang } = useLang();
@@ -259,6 +261,11 @@ export function Welcome() {
           <p className="welcome-band-more">
             <a href={PARTS_HREF}>{t.parts.link}</a>
           </p>
+          <p className="welcome-band-more">
+            <a href={WIRING_HREF} data-wiring-guides="">
+              {WIRING[lang].teaser}
+            </a>
+          </p>
         </section>
 
         <section className="welcome-band" aria-labelledby="welcome-route">
@@ -322,6 +329,7 @@ export function Welcome() {
             <a href={EDITOR_HREF}>{t.openEditor}</a>
             <a href={GUIDE_HREF}>{t.guideLink}</a>
             <a href={PARTS_HREF}>{t.partsLink}</a>
+            <a href={WIRING_HREF}>{WIRING[lang].label}</a>
           </nav>
         </div>
       </footer>

@@ -5,6 +5,7 @@ import { useId, useMemo } from "react";
 import { analyzePower, buildNets } from "../checks/nets";
 import { SHORT_RUNTIME_MIN, shortRuntimeBlocks } from "../checks/rules/shortRuntime";
 import { ma } from "../checks/rules/shared";
+import { useWarningsHidden } from "../challenges/hiding";
 import type { Design } from "../design/types";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { powerBudget, type SupplyBlock } from "../tables/powerBudget";
@@ -39,6 +40,8 @@ function Block({ block, short }: { block: SupplyBlock; short: boolean }) {
   const ui = useUi();
   const { lang } = useLang();
   const battery = block.capacityMah !== undefined;
+  // A challenge hides the verdicts (the to-finish mark and the over-budget notes); the figures stay.
+  const hidden = useWarningsHidden();
   const titleId = useId();
   const stars = hasStars(block);
   return (
@@ -81,7 +84,7 @@ function Block({ block, short }: { block: SupplyBlock; short: boolean }) {
       {battery && block.runtimeMin !== undefined && (
         <p className="power-line">
           {runtimeLine(block, lang)}
-          {short && (
+          {short && !hidden && (
             <>
               {" "}
               {/* A to-finish mark, coloured like the warnings panel's to-dos. */}
@@ -97,8 +100,8 @@ function Block({ block, short }: { block: SupplyBlock; short: boolean }) {
           )}
         </p>
       )}
-      {typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block, lang)}</p>}
-      {block.overPeak && <p className="power-line power-warn">{overPeakLine(block, lang)}</p>}
+      {!hidden && typicalOver(block) && <p className="power-line power-warn">{typicalOverLine(block, lang)}</p>}
+      {!hidden && block.overPeak && <p className="power-line power-warn">{overPeakLine(block, lang)}</p>}
       {block.shared && <p className="power-line">{powerShared(lang)}</p>}
       {block.loopNote && <p className="power-line">{powerLoop(lang)}</p>}
       {stars && <p className="power-foot">{estimateFoot(lang)}</p>}

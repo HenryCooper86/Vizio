@@ -61,6 +61,9 @@ import { useRecorder } from "./record/useRecorder";
 import { RecordButton, StageTools } from "./ui/StageTools";
 import { useFullscreen } from "./ui/useFullscreen";
 import { useStoredFlag } from "./ui/useStoredFlag";
+import { WarningsHiddenContext } from "./challenges/hiding";
+import { useChallenge } from "./challenges/useChallenge";
+import { CHALLENGE_LEAD } from "./i18n/challengesLead";
 import { OPEN_ANYWAY, refusalCode, refusalMessage, useDesign, type LoadResult, type StoreLike } from "./ui/useDesign";
 
 // The assistant's code is its own chunk, fetched when the panel is first opened.
@@ -68,6 +71,11 @@ const AssistantPanel = lazy(() => import("./assistant/AssistantPanel"));
 const ConsolePanel = lazy(() => import("./sim/ConsolePanel"));
 // The 3D tab: its chunk, and three.js, MuJoCo and the arm model behind it, load on its first open.
 const Sim3DPanel = lazy(() => import("./sim3d/Sim3DPanel"));
+// "Find the fault": the list and the card load when a challenge is first opened or resumed.
+const ChallengesDialog = lazy(() => import("./challenges/ChallengesDialog"));
+const ChallengeCard = lazy(() => import("./challenges/ChallengeCard"));
+// The Picture view (R182), the design drawn as its real parts: loaded on its first use.
+const PictureView = lazy(() => import("./picture/PictureView"));
 
 // Roughly half a part box, so a new part lands centered on the view.
 const DROP_OFFSET = { x: 80, y: 40 };
@@ -236,6 +244,9 @@ export default function App({
   const [designsOpen, setDesignsOpen] = useState(false);
   const [examplesOpen, setExamplesOpen] = useState(false);
   const [tutorialsOpen, setTutorialsOpen] = useState(false);
+  const [challengesOpen, setChallengesOpen] = useState(false);
+  const [challengesLoaded, setChallengesLoaded] = useState(false);
+  const [challengeFocus, setChallengeFocus] = useState(0);
   // The assistant panel mounts on first open and then stays for the session, hidden
   // while closed, so its chat and key survive closing; the chat resets with the design (see useAssistant).
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -258,6 +269,8 @@ export default function App({
   const designsBtn = useRef<HTMLButtonElement>(null);
   const partsBtn = useRef<HTMLButtonElement>(null);
   const diagram = useRef<DiagramControls>(null);
+  // The Picture view in the diagram's place: view state only, never remembered.
+  const [picture, setPicture] = useState(false);
   // Every design load (another design, a shared link, the other tab's
   // version) drops a wire waiting for its second tap.
   const load: typeof d.load = (design, o) => {
@@ -465,6 +478,20 @@ export default function App({
     partsBtn.current?.focus();
   };
   const warnings = useMemo(() => runChecks(d.design, lang), [d.design, lang]);
+  // The challenge this design is, if any (kept on this device, never in the design). While one runs, the
+  // warnings are hidden where the app would volunteer them (each place asks WarningsHiddenContext) and the
+  // assistant waits; the console keeps its checks but not their words, so a part that won't run is named
+  // there without its reason, as on a bench.
+  const ch = useChallenge(d.design.id, d.readOnly);
+  const consoleWarnings = useMemo(
+    () => (ch.hiding ? warnings.map((w) => ({ ...w, what: CHALLENGE_LEAD[lang].reasonHidden, why: "", fix: "" })) : warnings),
+    [ch.hiding, warnings, lang],
+  );
+  const openChallenges = () => {
+    cancelPending();
+    setChallengesLoaded(true);
+    setChallengesOpen(true);
+  };
   // The Console tab (and the top-bar button) exist while a board is placed.
   const hasBoard = useMemo(() => d.design.parts.some((p) => boardLanguage(p.type) !== null), [d.design]);
   // `wires` holds wire and cable ids alike, as warnings do.
@@ -620,6 +647,7 @@ export default function App({
     onPresent: startPresenting,
     fullscreen,
     record,
+    picture: { on: picture, set: setPicture },
   };
   const tour = useTutorial({
     libraryShown,
@@ -770,6 +798,7 @@ export default function App({
 
   return (
     <CustomPartsContext.Provider value={partActions}>
+    <WarningsHiddenContext.Provider value={ch.hiding}>
     <div
       className={`app${assistantOpen && !presenting ? " with-assistant" : ""}${libraryCollapsed ? " library-collapsed" : ""}${presenting ? " is-presenting" : ""}${presenting && pointer ? " has-pointer" : ""}`}
       data-presenting={presenting ? "" : undefined}
@@ -888,6 +917,7 @@ export default function App({
         current={tour.current}
         done={tour.done}
         onPick={tour.start}
+        onChallenges={d.readOnly ? undefined : openChallenges}
         onClose={(picked) => {
           setTutorialsOpen(false);
           if (!picked) focusTutorialButton();
@@ -923,6 +953,11 @@ export default function App({
             </div>
           )}
           <section className="diagram" aria-label={ui.diagram.region}>
+            {picture ? (
+              <Suspense fallback={null}>
+                <PictureView design={d.design} lang={lang} controls={diagram} onZoomChange={(value, source) => setZoom({ value, source })} />
+              </Suspense>
+            ) : (
             <Diagram
               design={d.design}
               warnings={warnings}
@@ -944,6 +979,7 @@ export default function App({
               showFlow={showFlow}
               sim={simVisuals ?? undefined}
             />
+            )}
             {d.design.parts.length === 0 && !d.readOnly && !presenting && tour.view.kind === "off" && (
               <StartPanel
                 onBoard={() => {
@@ -961,6 +997,7 @@ export default function App({
                   tour.refreshDone();
                   setTutorialsOpen(true);
                 }}
+                onChallenge={openChallenges}
               />
             )}
             <WarningsPanel
@@ -1013,7 +1050,7 @@ export default function App({
                 <Suspense fallback={null}>
                   <ConsolePanel
                     design={d.design}
-                    warnings={warnings}
+                    warnings={consoleWarnings}
                     lang={lang}
                     open={consoleOpen}
                     compact={consoleBeside}
@@ -1044,6 +1081,41 @@ export default function App({
               setAssistantOpen(false);
               focusAssistantButton();
             }}
+          />
+        </Suspense>
+      )}
+      {challengesLoaded && (
+        <Suspense fallback={null}>
+          <ChallengesDialog
+            store={storeAll}
+            open={challengesOpen}
+            current={ch.run?.id ?? null}
+            done={ch.done}
+            onStart={(design, id) => {
+              const ok = ch.start(design, id);
+              if (ok) setChallengeFocus((n) => n + 1);
+              return ok;
+            }}
+            onAbandon={ch.abandon}
+            onOpenDesign={(x, discard, drop) => openDesign(x, discard || !!drop, !drop)}
+            onClose={() => setChallengesOpen(false)}
+          />
+        </Suspense>
+      )}
+      {(ch.run || ch.solved) && (
+        <Suspense fallback={null}>
+          <ChallengeCard
+            run={ch.run}
+            solved={ch.solved}
+            design={d.design}
+            warnings={warnings}
+            assistantOpen={assistantOpen}
+            focusToken={challengeFocus}
+            onHint={ch.hint}
+            onSolve={ch.solve}
+            onStop={ch.stop}
+            onDismiss={ch.dismiss}
+            onMore={openChallenges}
           />
         </Suspense>
       )}
@@ -1117,6 +1189,7 @@ export default function App({
         }}
       />
     </div>
+    </WarningsHiddenContext.Provider>
     </CustomPartsContext.Provider>
   );
 }

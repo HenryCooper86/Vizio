@@ -31,7 +31,7 @@ const okStore = { saveDesign: () => ({ ok: true as const }) };
 // The community parts are their sharers' own words, like a maker's own parts: the dialog (in the page even while closed)
 // shows each one's name, description, pin labels and credit as written.
 const COMMUNITY_TEXT = COMMUNITY_PARTS.flatMap(({ part, by }) => [part.name, part.description ?? "", by, ...part.pins.map((p) => p.label)]).filter(Boolean);
-const EXTRA = [...PART_TEXT_NAMES, ...COMMUNITY_TEXT, "Vizio", "Esc", "Ctrl", "Shift", "Language"];
+const EXTRA = [...PART_TEXT_NAMES, ...COMMUNITY_TEXT, "Vizio", "Wokwi", "Esc", "Ctrl", "Shift", "Language"];
 
 /**
  * Every text node (a space apart), plus every aria-label, title and placeholder.

@@ -79,7 +79,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "box", source: HCSR04_DS, estimate: true, x: 20.2, y: 6, z: T, w: 4.65, d: 11.05, h: 3.5, finish: "metal", label: "crystal" },
       // 4-pin 2.54 mm header, order VCC, Trig, Echo, GND = the def's pins (datasheet
       // pin list and the "Vcc Trig Echo GND" figure). Place on the board: estimate.
-      { kind: "header", source: HCSR04_DS, estimate: true, x: 18.7, y: 1.5, z: T, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      // Pins (R182): the figure is the module's face, cans toward the viewer and pins down, Vcc at the left: this
+      // frame's view from above with the header on the low-y edge, so Vcc is the first (lowest-x) pin.
+      { kind: "header", source: HCSR04_DS, estimate: true, x: 18.7, y: 1.5, z: T, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: ["vcc", "trig", "echo", "gnd"] },
     ],
   },
 
@@ -122,7 +124,8 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       ]),
       // 6-pin control header ENA, IN1..IN4, ENB (the photo's "A Enable / Logic Input /
       // B Enable" group): 2.54 pitch, 12.7 span read off the photo (5 pitches = 112 px = 12.8 mm).
-      { kind: "header", source: L298_MODULE, estimate: true, x: 1.9, y: 7.3, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Pins (R182): the photo's order runs ENA, IN1 .. IN4, ENB from output A's end, where the ENA jumper sits (y 18.8 below), so from ENB at the first pin.
+      { kind: "header", source: L298_MODULE, estimate: true, x: 1.9, y: 7.3, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["enb", "in4", "in3", "in2", "in1", "ena"] },
       // Jumper caps: ENA, ENB (on the header's ends) and the 5V-EN jumper beside the capacitor.
       { kind: "box", source: L298_MODULE, estimate: true, x: 0.6, y: 18.8, z: T, w: 5.2, d: 2.6, h: 6, finish: "black", label: "ENA jumper" },
       { kind: "box", source: L298_MODULE, estimate: true, x: 0.6, y: 6.0, z: T, w: 5.2, d: 2.6, h: 6, finish: "black", label: "ENB jumper" },
@@ -146,8 +149,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: TB_DS, x: 7.36, y: 4.99, z: T, w: 5.6, d: 7.8, h: 1.2, package: "soic", pins: 24, label: "TB6612FNG" },
       // Two 8-pin rows, 2.54 pitch, first pin y = 1.27, rows at x = 2.54 and 17.78 (.brd JP1, JP2). Fitting
       // (SparkFun ships it with plain holes) and style are not documented: estimate.
-      { kind: "header", source: TB_BRD, estimate: true, x: 2.54, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
-      { kind: "header", source: TB_BRD, estimate: true, x: 17.78, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Pins (R182): the .brd's nets from y 1.27 up: JP1 GND, B01, B02, A02, A01, GND, VCC, VM; JP2 GND, PWMB, BIN2, BIN1, STBY, AIN1, AIN2, PWMA (the silkscreen agrees).
+      { kind: "header", source: TB_BRD, estimate: true, x: 2.54, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["gnd2", "bo1", "bo2", "ao2", "ao1", "gnd1", "vcc", "vm"] },
+      { kind: "header", source: TB_BRD, estimate: true, x: 17.78, y: 1.27, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["gnd3", "pwmb", "bin2", "bin1", "stby", "ain1", "ain2", "pwma"] },
     ],
   },
 
@@ -188,12 +192,16 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: PCA_NXP, x: 28.915, y: 8.1, z: T, w: 4.4, d: 9.7, h: 1.1, package: "soic", pins: 28, label: "PCA9685" },
       // Sixteen 3-pin servo headers as four 4x3 blocks, rows along y (GND, V+, signal), 2.54 pitch:
       // .brd JP2, JP1, JP6, JP5. Style/height estimated.
-      { kind: "header", source: PCA_BRD, estimate: true, x: 6.985, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
-      { kind: "header", source: PCA_BRD, estimate: true, x: 19.685, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
-      { kind: "header", source: PCA_BRD, estimate: true, x: 34.925, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
-      { kind: "header", source: PCA_BRD, estimate: true, x: 47.625, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up" },
+      // Pins (R182): in the .brd each block's row nearest the edge is GND, then 5.0V (V+), then the signals, which run through the
+      // resistor arrays to PWM0 .. PWM3 (JP2), 4 .. 7 (JP1), 8 .. 11 (JP6), 12 .. 15 (JP5) from the lowest x; the silkscreen's "0" .. "15" agree.
+      // The GND and V+ rows are the def's gnd and vplus again (mapped on the side header), so they are left unmapped here.
+      { kind: "header", source: PCA_BRD, estimate: true, x: 6.985, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, null, null, null, null, null, null, "pwm0", "pwm1", "pwm2", "pwm3"] },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 19.685, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, null, null, null, null, null, null, "pwm4", "pwm5", "pwm6", "pwm7"] },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 34.925, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, null, null, null, null, null, null, "pwm8", "pwm9", "pwm10", "pwm11"] },
+      { kind: "header", source: PCA_BRD, estimate: true, x: 47.625, y: 1.397, z: T, pins: 4, rows: 3, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, null, null, null, null, null, null, "pwm12", "pwm13", "pwm14", "pwm15"] },
       // Two 6-pin side headers along the short edges (.brd JP3, JP4): x 1.905 and 60.325, first pin y 6.477.
-      { kind: "header", source: PCA_BRD, estimate: true, x: 1.905, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Pins (R182): JP3's nets from y 6.477 up: 5.0V (V+), VCC, SDA, SCL, OE, GND (silkscreen "V+" .. "GND"). JP4 is the same six again, for the next board in a chain, and is left unmapped.
+      { kind: "header", source: PCA_BRD, estimate: true, x: 1.905, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["vplus", "vcc", "sda", "scl", "oe", "gnd"] },
       { kind: "header", source: PCA_BRD, estimate: true, x: 60.325, y: 6.477, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
       // Power terminal block, the .brd's TERMBLOCK 1x2 3.5 mm: footprint about 7 x 7 from its package; height estimated.
       { kind: "box", source: PCA_BRD, estimate: true, x: 27.615, y: 18.09, z: T, w: 7, d: 7, h: 8.5, terminals: 2, finish: "green", label: "V+ GND" },
@@ -239,7 +247,8 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: BME_BRD, estimate: true, x: 6.8, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       { kind: "chip", source: BME_BRD, estimate: true, x: 12.8, y: 6.1, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       // 7-pin 2.54 header along the bottom edge (.brd JP2): VIN, 3Vo, GND, SCK, SDO, SDI, CS; first pin (1.27, 2.54). Style estimated.
-      { kind: "header", source: BME_BRD, estimate: true, x: 1.27, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-down" },
+      // Pins (R182): JP2's nets from the lowest x: 5.0V (VIN), 3.3V (3Vo), GND, SCK, SDO, SDI, CS, as the silkscreen prints them.
+      { kind: "header", source: BME_BRD, estimate: true, x: 1.27, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-down", pinIds: ["vin", "3vo", "gnd", "sck", "sdo", "sdi", "cs"] },
     ],
   },
 
@@ -294,7 +303,9 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       // 4-pin header at 9.84, 12.38, 14.92, 17.46 from the left (drawing: 9.84 to the first pin, 2.54 pitch); the drawing's
       // order VCC GND SCL SDA differs from the def's GND VCC SCL SDA (the def says wire by the printed labels). Pin row 3.0 mm
       // below the top edge: scaled.
-      { kind: "header", source: OLED_DRAW, estimate: true, x: 9.84, y: 24.8, z: 1.2, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      // Pins (R182): SCL and SDA are the third and fourth pins from the left in both orders; which of the first two is VCC differs
+      // between makers, so those two are left unmapped.
+      { kind: "header", source: OLED_DRAW, estimate: true, x: 9.84, y: 24.8, z: 1.2, pins: 4, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: [null, null, "scl", "sda"] },
     ],
   },
 
@@ -358,8 +369,11 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "chip", source: LLS_BRD, estimate: true, x: 1.09, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       { kind: "chip", source: LLS_BRD, estimate: true, x: 11.25, y: 5.7, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       // Two 6-pin rows (JP1 at y 1.27, JP2 at y 11.43), pins at x = 1.27 ... 13.97, 2.54 pitch. Style estimated.
-      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 1.27, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
-      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 11.43, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      // Pins (R182): the .brd's nets from the lowest x: JP1 TX_LV, RX_LV, LV, GND, RX2_LV, TX2_LV; JP2 TX_HV, RX_HV, HV, GND, RX2_HV, TX2_HV,
+      // so each low-side channel faces its high side. The def numbers the channels LV1, LV2, LV, GND, LV3, LV4 in that order, as SparkFun's
+      // hookup guide labels them.
+      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 1.27, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: ["lv1", "lv2", "lv", "gnd2", "lv3", "lv4"] },
+      { kind: "header", source: LLS_BRD, estimate: true, x: 1.27, y: 11.43, z: T, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: ["hv1", "hv2", "hv", "gnd1", "hv3", "hv4"] },
     ],
   },
 

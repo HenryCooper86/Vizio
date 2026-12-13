@@ -17,7 +17,7 @@ const noHash = { getHash: () => "", clearHash: vi.fn() };
 const zh = (ui: React.ReactElement) => render(<LangProvider initial="zh">{ui}</LangProvider>);
 // Allowed leftovers: the product name, file formats, key names and the language switch's own bilingual label.
 // The Designs dialog's Examples name boards and parts as printed (PART_TEXT_NAMES).
-const EXTRA = [...PART_TEXT_NAMES, "Vizio", "JSON", "CSV", "PNG", "SVG", "Ctrl", "Shift", "Language", "English", "http", "localhost"];
+const EXTRA = [...PART_TEXT_NAMES, "Vizio", "Wokwi", "JSON", "CSV", "PNG", "SVG", "Ctrl", "Shift", "Language", "English", "http", "localhost"];
 const noEnglish = (text: string) => expect(strayEnglish(text, EXTRA)).toEqual([]);
 
 /** Visible text plus every aria-label and title inside `el` (and on it). */
@@ -55,7 +55,7 @@ describe("Chinese shell", () => {
     await userEvent.click(screen.getByRole("button", { name: "导出" }));
     const menu = screen.getByRole("menu", { name: "导出" });
     noEnglish(words(menu));
-    expect(within(menu).getAllByRole("menuitem")).toHaveLength(8);
+    expect(within(menu).getAllByRole("menuitem")).toHaveLength(10);
   });
 
   it("the Designs dialog has no English, with a row and a delete confirm", async () => {

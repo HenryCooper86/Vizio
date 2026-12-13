@@ -6,7 +6,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Warning } from "../checks/types";
 import type { Cable } from "../design/types";
-import { useUi } from "../i18n/LangProvider";
+import { useWarningsHidden } from "../challenges/hiding";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
+import { useLang, useUi } from "../i18n/LangProvider";
 import { UI } from "../i18n/ui";
 import { checkAnchor } from "../guide/ids";
 import type { Selection } from "./useDesign";
@@ -24,6 +26,8 @@ type Props = {
 
 export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk }: Props) {
   const ui = useUi();
+  const { lang } = useLang();
+  const hidden = useWarningsHidden();
   const [open, setOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
   const badge = useRef<HTMLButtonElement>(null);
@@ -55,6 +59,16 @@ export function WarningsPanel({ warnings, cables, onHighlight, onSelect, onAsk }
     if (first) onSelect({ kind: cables.some((c) => c.id === first) ? "cable" : "wire", id: first });
     else if (w.parts[0]) onSelect({ kind: "part", id: w.parts[0] });
   };
+
+  // A challenge is on: no badge, no count, no list, only a plain note (the open list closes with it).
+  if (hidden)
+    return (
+      <div className="warnings" data-tour="warnings">
+        <p className="warn-hidden" role="status">
+          {CHALLENGE_LEAD[lang].hiddenNote}
+        </p>
+      </div>
+    );
 
   return (
     <div className="warnings" data-tour="warnings" onKeyDown={onKeyDown}>

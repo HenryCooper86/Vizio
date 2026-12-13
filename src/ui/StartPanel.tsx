@@ -2,16 +2,20 @@
 // to the guide. It sits over the diagram but only the panel catches the
 // pointer, so the canvas around it still pans. Screen only; exports never see it.
 
-import { useUi } from "../i18n/LangProvider";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
+import { useLang, useUi } from "../i18n/LangProvider";
 
 type Props = {
   onBoard(): void;
   onExample(): void;
   onTutorial(): void;
+  /** Opens the "Find the fault" list; left out, no button. */
+  onChallenge?(): void;
 };
 
-export function StartPanel({ onBoard, onExample, onTutorial }: Props) {
+export function StartPanel({ onBoard, onExample, onTutorial, onChallenge }: Props) {
   const ui = useUi();
+  const { lang } = useLang();
   return (
     <div className="start-wrap">
       <section className="start-panel" aria-labelledby="start-title">
@@ -27,6 +31,11 @@ export function StartPanel({ onBoard, onExample, onTutorial }: Props) {
           <button type="button" className="start-btn" onClick={onTutorial}>
             {ui.start.tutorial}
           </button>
+          {onChallenge && (
+            <button type="button" className="start-btn" data-action="start-challenge" onClick={onChallenge}>
+              {CHALLENGE_LEAD[lang].startButton}
+            </button>
+          )}
         </div>
         <p className="start-guide">
           {ui.start.guideLead}{" "}

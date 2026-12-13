@@ -39,7 +39,14 @@ export type ErrorCode =
   | "part-library-full"
   | "summary-downloaded"
   | "embed-copied"
-  | "embed-downloaded";
+  | "embed-downloaded"
+  | "wokwi-too-large"
+  | "wokwi-not-json"
+  | "wokwi-not-diagram"
+  | "wokwi-too-big"
+  | "wokwi-limit-parts"
+  | "wokwi-limit-wires"
+  | "wokwi-nothing";
 
 export type ErrorParams = Record<string, string>;
 

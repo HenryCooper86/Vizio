@@ -60,7 +60,7 @@ test("first visit shows the example and the offer", async ({ page }) => {
   await expect(page.locator("[data-wire]").first()).toBeVisible();
   await expect(tutorial(page).getByRole("button", { name: "Start" })).toBeVisible();
   await page.getByRole("button", { name: "Export" }).click();
-  await expect(page.locator('[role="menu"][aria-label="Export"] [role="menuitem"]')).toHaveCount(8);
+  await expect(page.locator('[role="menu"][aria-label="Export"] [role="menuitem"]')).toHaveCount(10);
 });
 
 test("pin setup code opens from Export on the example car", async ({ page }) => {
@@ -820,7 +820,7 @@ test("the app links to the guide and the parts reference: Help lists both, and a
   await ref.close();
 });
 
-test("an empty design shows a start panel with three ways to begin", async ({ page }) => {
+test("an empty design shows a start panel with four ways to begin", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-part]").first()).toBeVisible();
   await tutorial(page).getByRole("button", { name: "No thanks" }).click();
@@ -829,7 +829,7 @@ test("an empty design shows a start panel with three ways to begin", async ({ pa
   await expect(page.locator("[data-part]")).toHaveCount(0);
   const panel = page.getByRole("region", { name: "Start a design" });
   await expect(panel).toBeVisible();
-  await expect(panel.getByRole("button")).toHaveText(["Pick a board", "Open an example", "Take the tutorial"]);
+  await expect(panel.getByRole("button")).toHaveText(["Pick a board", "Open an example", "Take the tutorial", /^Find the fault/]);
   // The board button puts the maker in the library's search box.
   await panel.getByRole("button", { name: "Pick a board" }).click();
   await expect(page.getByRole("searchbox", { name: "Search parts" })).toBeFocused();

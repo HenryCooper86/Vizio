@@ -1,0 +1,23 @@
+/* The Picture view (R182). App tokens only: the picture's own colours (board
+   finishes, wires, LEDs) are data in src/picture/finishes.ts and the palettes. */
+.picture-view {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  background-color: var(--canvas);
+}
+.picture-stage {
+  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  touch-action: none; user-select: none; cursor: grab;
+}
+.picture-stage:active { cursor: grabbing; }
+.picture-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.picture-svg { display: block; width: 100%; height: 100%; font-family: inherit; }
+/* The note under the picture: what is drawn where, and the artwork's credit. */
+.picture-note {
+  flex: none; max-height: 30%; overflow-y: auto;
+  padding: 6px 12px; border-top: 1px solid var(--line);
+  background: var(--panel); color: var(--muted); font-size: 11.5px; line-height: 1.4;
+}
+.picture-note p { margin: 0; }
+.picture-note p + p { margin-top: 2px; }
+/* The toggle while the picture shows (this sheet loads with the view). */
+.view-controls [data-picture-btn][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }

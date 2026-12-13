@@ -85,6 +85,8 @@ export type ToPhysics =
 
 export type FromPhysics =
   | { type: "ready"; scene: SceneShape }
+  /** While it loads: how many of the files it needs (the engine and the robot's meshes) have arrived. */
+  | { type: "progress"; done: number; total: number }
   /** Body poses (world frame) after the latest steps: 3 floats a body in `xpos`, 4 (w, x, y, z) in `xquat`; the arm's joint angles in `qpos`. */
   | { type: "frame"; time: number; xpos: Float32Array; xquat: Float32Array; qpos: Float32Array; /** Contact points (world frame, 3 floats each), when asked for with "show". */ contacts?: Float32Array }
   | { type: "failed"; message: string };

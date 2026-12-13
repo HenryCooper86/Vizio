@@ -20,11 +20,11 @@ beforeEach(() => localStorage.clear());
 
 const noHash = { getHash: () => "", clearHash: vi.fn() };
 const zh = (ui: React.ReactElement) => render(<LangProvider initial="zh">{ui}</LangProvider>);
-const noEnglish = (text: string) => expect(strayEnglish(text, ["Vizio", "JSON", "PDF", "mystery-board"])).toEqual([]);
+const noEnglish = (text: string) => expect(strayEnglish(text, ["Vizio", "JSON", "PDF", "Wokwi", "diagram.json", "mystery-board"])).toEqual([]);
 
 describe("errorText", () => {
   it("every code has Chinese without stray English", () => {
-    const params = { type: "mystery-board", max: "200", from: "mystery-board", to: "mystery-board" };
+    const params = { type: "mystery-board", max: "200", from: "mystery-board", to: "mystery-board", kb: "1000", parts: "1000", connections: "5000" };
     expect(ZH_CODES.length).toBeGreaterThan(20);
     for (const code of ZH_CODES) {
       const text = errorText("zh", code, params, "ENGLISH");

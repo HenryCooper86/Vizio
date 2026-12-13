@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { workerSource } from "./src/offline/precache";
+import { wiringPages } from "./src/wiring/vitePlugin";
 export default defineConfig({
   plugins: [
     react(),
@@ -31,6 +32,9 @@ export default defineConfig({
         });
       },
     },
+    // The wiring guides (R181): a static page per part and board under /wiring/,
+    // written into the build once the site is, and rendered on request in dev.
+    ...wiringPages(),
   ],
   // Five pages: the app, and beside it the user guide, the parts reference, the
   // overview and the embed view at /guide.html, /parts.html, /welcome.html and

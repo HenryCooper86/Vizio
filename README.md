@@ -6,6 +6,21 @@ Vizio is a wiring planner for hobby robot makers. You pick real boards and parts
 
 **[Open Vizio](https://vizio.bionicloud.net/)**
 
+![The editor: an obstacle-avoiding car wired to an Arduino Uno, with its pin table below](docs/images/editor.png)
+
+![The same design in the Picture view: the real boards from above, with jumper wires to their pins](docs/images/picture.png)
+
+## What it does that others don't
+
+- **It checks the wiring as you draw it.** Twelve checks read each wire against the figures in the makers' own documents and say in plain words what would go wrong, why, and what to do. Every figure links to the document it came from.
+- **Connect it for me.** Select a part and Vizio proposes its wires: pins the twelve checks accept, shown before anything changes. A pin it can't place comes with the reason, such as a servo that needs its own battery. There is no model behind it and nothing is sent anywhere: it tries each wire against the checks.
+- **Wiring guides.** [vizio.bionicloud.net/wiring/](https://vizio.bionicloud.net/wiring/) has a page for each part on each board (574 of them, in English and Chinese), worked out by that same code at build time: a diagram, the wires pin by pin, what is left and why, and starter code. A page says "all twelve checks pass" only when they do.
+- **Picture view.** The Picture button shows the design as the real boards and modules from above, with jumper wires to the actual pins wherever a maker's board file or datasheet says which pin is where. A wire whose pin has no documented place ends on a labelled strip beside the part, never on a guessed pin. Export has it as a PNG and an SVG.
+- **Find the fault.** Twelve small robots, each wired with one fault that one of the checks finds. The warnings stay hidden while you look for it.
+- **Open a Wokwi project.** Designs → Open a Wokwi project reads a `diagram.json` in the browser and gives the checks its wiring to read, with a report of everything it left out and why.
+- **Pictures that lead back.** An exported diagram ends with the design's name, Vizio's address and a QR code that opens the design read-only (a switch in the Export menu turns it off).
+- **A simulated board, and a real one.** The Console runs the design on a simulated board (a scripted shell for every board, real MicroPython on the Pico 2, and Vizio Lab's containers for the real toolchains), a 3D tab moves a robot as the servos move, and a serial monitor talks to the board on your desk.
+
 Export → Pin setup code… writes the pins you have wired on one board as code you can copy or download: pin constants and pin modes for Arduino (C++) on the Uno, Nano, Mega and ESP32s, MicroPython on the Pico 2 and Pico W, gpiozero on the Pi 5 and Pi 4 and Hobot.GPIO on the RDK boards, with a comment on each pin saying what it connects to. It is a starting point, not a finished program: check each pin against your board before you power it.
 
 Turn on Show flow (in the More menu on a phone) to see power and one-way signals move along the wires in the direction they run; it is off by default and never appears in exports.
@@ -87,7 +102,7 @@ Designs are saved in your browser and never leave it. A share link carries the w
 
 ## The assistant
 
-The top bar has an optional Assistant that answers questions about your design, its warnings and its pin table. It is off until you open it and bring your own key: Vizio has no server and no key of its own. Nothing is sent to a provider until you press Send (opening the panel only loads its code from Vizio's own site); then your question and a text summary of the open design go, with your key, only to the provider you choose (Claude, DeepSeek, Qwen, Kimi, Zhipu GLM international, OpenAI, OpenRouter, Ollama on your own computer, or a custom address). The key stays in memory unless you tick "Remember on this device", and Forget key removes it. It is never put in a design, backup, share link or export. The assistant only answers; it cannot change your design, and its answers can be wrong, so check pins against the datasheet.
+The top bar has an optional Assistant that answers questions about your design, its warnings and its pin table. It is off until you open it and bring your own key: Vizio has no server and no key of its own. Nothing is sent to a provider until you press Send (opening the panel only loads its code from Vizio's own site); then your question and a text summary of the open design go, with your key, only to the provider you choose (Claude, DeepSeek, Qwen, Kimi, Zhipu GLM international, OpenAI, OpenRouter, Ollama on your own computer, or a custom address). The key stays in memory unless you tick "Remember on this device", and Forget key removes it. It is never put in a design, backup, share link or export. It can also propose changes (add a part, wire pins, fix a warning): you see what would change and the checks before and after, and nothing reaches your design until you press Apply changes, which is one undo step. Its answers can be wrong, so check pins against the datasheet.
 
 ## The console and Vizio Lab
 

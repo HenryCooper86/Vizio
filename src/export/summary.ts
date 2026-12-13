@@ -5,6 +5,7 @@
 
 import { runChecks } from "../checks";
 import type { Design } from "../design/types";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import { exportMessages } from "../i18n/export";
 import { HTML_LANG, type Lang } from "../i18n/lang";
 import { tablesMessages } from "../i18n/tables";
@@ -49,14 +50,14 @@ li{margin-bottom:.6em}.what{font-weight:600}
 @media print{body{margin:0;max-width:none;padding:0}h2{break-after:avoid}tr,li,.diagram{break-inside:avoid}}
 `;
 
-function powerBlockHtml(b: SupplyBlock, lang: Lang): string {
+function powerBlockHtml(b: SupplyBlock, lang: Lang, hideWarnings = false): string {
   const ui = UI[lang];
   const stars = hasStars(b);
   const lines: string[] = [];
   if (b.canGiveMa !== undefined) lines.push(canGiveLine(b, lang));
   if (b.capacityMah !== undefined && b.runtimeMin !== undefined) lines.push(runtimeLine(b, lang));
-  if (typicalOver(b)) lines.push(typicalOverLine(b, lang));
-  if (b.overPeak) lines.push(overPeakLine(b, lang));
+  if (!hideWarnings && typicalOver(b)) lines.push(typicalOverLine(b, lang));
+  if (!hideWarnings && b.overPeak) lines.push(overPeakLine(b, lang));
   if (b.shared) lines.push(powerShared(lang));
   if (b.loopNote) lines.push(powerLoop(lang));
   const table = b.loads.length
@@ -74,7 +75,8 @@ const usd = (n: number) => `$${n.toFixed(2)}`;
 const CNY = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY", maximumFractionDigits: 0 });
 
 /** The page in `lang`. English dates use the browser's locale, Chinese dates zh-CN. */
-export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = "en", shop: Shop = "jd"): string {
+/** `hideWarnings`: a challenge is running, so the warnings section says they are hidden instead of listing them. */
+export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = "en", shop: Shop = "jd", hideWarnings = false): string {
   const ui = UI[lang];
   const m = exportMessages[lang];
   const type = tablesMessages[lang].typeCell;
@@ -82,7 +84,7 @@ export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = 
   const free = freePins(d, lang);
   const { rows, total, estimate } = partsList(d, currency, lang, shop);
   const money = currency === "cny" ? (n: number) => CNY.format(n) : usd;
-  const warnings = runChecks(d, lang);
+  const warnings = hideWarnings ? [] : runChecks(d, lang);
   const date = new Date().toLocaleDateString(lang === "zh" ? "zh-CN" : undefined, {
     year: "numeric",
     month: "long",
@@ -103,9 +105,11 @@ export function summaryHtml(d: Design, currency: Currency = "usd", lang: Lang = 
     .join("");
   const budget = powerBudget(d, lang);
   const powerHtml = budget.length
-    ? budget.map((b) => powerBlockHtml(b, lang)).join("")
+    ? budget.map((b) => powerBlockHtml(b, lang, hideWarnings)).join("")
     : `<p>${esc(powerEmptyDesign(lang))}</p>`;
-  const warnItems = warnings.length
+  const warnItems = hideWarnings
+    ? `<p>${esc(CHALLENGE_LEAD[lang].hiddenNote)}</p>`
+    : warnings.length
     ? `<ul>${warnings
         .map(
           (w) =>

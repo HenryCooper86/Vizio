@@ -18,6 +18,8 @@ import { PART_ACCENTS } from "../parts/accents";
 import { isCustomPartId, newCustomPartId, specFromCatalog } from "../parts/custom";
 import { CUSTOM_PARTS } from "../i18n/customParts";
 import { PART_CARD, type PartCardMessages } from "../i18n/partCard";
+import { useWarningsHidden } from "../challenges/hiding";
+import { ConnectForMe } from "../connect/ConnectForMe";
 import { paletteFor } from "./palette";
 import { useTheme } from "./ThemeProvider";
 import { useCustomPartActions } from "./customPartsContext";
@@ -373,6 +375,7 @@ function PartCard(props: Inner & { part: PlacedPart }) {
   const { design, part, readOnly, onApply, onSelect, getDesign } = props;
   const { lang } = useLang();
   const ui = useUi();
+  const warningsHidden = useWarningsHidden();
   const def = getPart(part.type);
   const text = partText(lang, part.type);
   const typeName = def?.name ?? part.type;
@@ -566,6 +569,8 @@ function PartCard(props: Inner & { part: PlacedPart }) {
       <p className="sr-only" role="status">
         {said}
       </p>
+      {/* Not while a challenge hides the warnings: its preview would name the fault. */}
+      {!readOnly && !warningsHidden && <ConnectForMe design={design} part={part} getDesign={getDesign} onApply={onApply} onSaid={setSaid} />}
       {!readOnly && (
         <div className="card-actions">
           {connecting === null && pins.some((pin) => pin.kind !== "reserved") && (

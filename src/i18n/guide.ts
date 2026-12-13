@@ -16,13 +16,18 @@ import type { WireType } from "../tables/pinTable";
 import { FIRST_WIRING } from "../tutorial/defs";
 import { PANEL } from "./assistant";
 import { article, joinList } from "./checks/shared";
+import { CHALLENGE_LEAD } from "./challengesLead";
+import { CONNECT } from "./connect";
 import { CONSOLE } from "./console";
 import { CUSTOM_PARTS } from "./customParts";
 import { listZh, type Lang } from "./lang";
 import { pinLabelText } from "./partText";
+import { PICTURE } from "./picture";
 import { STAGE } from "./stage";
 import { tutorialListText } from "./tutorial";
 import { UI, type UiMessages } from "./ui";
+import { WIRING } from "./wiring";
+import { WOKWI } from "./wokwi";
 
 export type GuideRow = { term: string; text: string };
 export type GuideStep = { title: string; text: string };
@@ -361,6 +366,7 @@ const en: GuideMessages = {
       backup: `The whole design as a file. ${b(u.designs.importJson)} in ${b(u.topBar.designs)} opens it again, on any device.`,
       embed: "A line of HTML for a blog post or a lesson page. It shows the design there as a picture that can't be changed, with what the checks say and a link that opens it in Vizio. Like a share link, it holds the whole design.",
       pinSetup: `Starter code that sets up the board's pins, in ${joinList([codeNames.arduino, codeNames.micropython, codeNames.gpiozero, codeNames.hobot], "or")}.`,
+      credit: "A switch, on by default and remembered on this device. While it is on, the PNG and SVG diagrams end in the design's name, a line saying they were made with Vizio, and a QR code that opens the design read-only. A design too big for a code that scans gets no code.",
     },
   },
   assistant: {
@@ -439,6 +445,26 @@ const en: GuideMessages = {
     {
       q: "Can I add my own part?",
       a: `Yes: press ${b(o.library.make)} at the end of the parts library and describe its pins. Its figures are yours, not a datasheet's, and its card says so. Designs that use it carry a copy, so they open anywhere.`,
+    },
+    {
+      q: "Can Vizio wire a part for me?",
+      a: `Yes: select the part and press ${b(CONNECT.en.button)} on its card. Vizio picks pins that all twelve checks accept and shows you the wires first; nothing changes until you add them. A pin it leaves comes with the reason, such as a servo that needs its own battery.`,
+    },
+    {
+      q: "Where can I look up how one part wires to one board?",
+      a: `The ${b(WIRING.en.label)} (linked from ${b(u.topBar.tutorial)}) have a page for each part on each board, worked out by the same checks: a diagram, the wires pin by pin, what is left and why, and starter code.`,
+    },
+    {
+      q: "Can I see the design as the real parts?",
+      a: `Press ${b(PICTURE.en.toggle)} beside the zoom controls (${b(u.topBar.more)} on a phone). Each board and module is drawn from above, with jumper wires to its real pins where the maker's documents say which pin is where. A wire whose pin has no documented place ends on a dashed strip beside the part, never on a guessed pin. ${b(u.exportMenu.export)} has the picture as a PNG and an SVG.`,
+    },
+    {
+      q: "Can I open a Wokwi project?",
+      a: `Yes: press ${b(u.topBar.designs)}, then ${b(WOKWI.en.title)}, and choose the project's diagram.json or paste it. Vizio opens the parts it knows as a new design and lists everything it left out and why. The file is read in your browser and sent nowhere.`,
+    },
+    {
+      q: "How can I practise finding wiring faults?",
+      a: `${b(u.topBar.tutorial)} lists ${b(CHALLENGE_LEAD.en.helpTitle)}: twelve small robots, each wired with one fault that one of the checks finds. The warnings stay hidden while you look, and a hint is there when you want one.`,
     },
     {
       q: "Why does the console say a part isn't simulated?",
@@ -686,6 +712,7 @@ const zh: GuideMessages = {
       backup: `把整个设计保存为一个文件。在任何设备上用${b(uz.topBar.designs)}里的${b(uz.designs.importJson)}都能重新打开它。`,
       embed: "一行 HTML，可以放进博客文章或课程页面。设计会在那里显示为一张不能修改的图，附带检查结果和一个在 Vizio 中打开它的链接。和分享链接一样，它包含整个设计。",
       pinSetup: `设置主板引脚的起步代码，可以是${listZh([codeNamesZh.arduino, codeNamesZh.micropython, codeNamesZh.gpiozero, codeNamesZh.hobot], "或")}。`,
+      credit: "一个开关，默认开启，并记在这台设备上。开启时，PNG 和 SVG 接线图的底部会有设计名称、一行“使用 Vizio 制作”，以及一个能以只读方式打开这个设计的二维码。设计太大、做不出能扫出来的二维码时，就不放二维码。",
     },
   },
   assistant: {
@@ -764,6 +791,26 @@ const zh: GuideMessages = {
     {
       q: "我能添加自己的元件吗？",
       a: `可以：在元件库末尾按${b(oz.library.make)}，描述它的引脚。它的数值是你填写的，不是取自数据手册，它的卡片也会这样说明。用到它的设计都带着一份副本，所以在哪里都能打开。`,
+    },
+    {
+      q: "Vizio 能帮我连接元件吗？",
+      a: `能：选中元件，在它的卡片上按${b(CONNECT.zh.button)}。Vizio 会挑选全部十二项检查都接受的引脚，并先把要加的导线给你看；你确认添加之前，设计不会改变。它没有连接的引脚都会说明原因，比如舵机需要自己的电池。`,
+    },
+    {
+      q: "在哪里能查到某个元件怎样接到某块主板？",
+      a: `${b(WIRING.zh.label)}（${b(uz.topBar.tutorial)}里有链接）为每个元件接到每块主板各准备了一页，由同一套检查计算得出：接线图、逐个引脚的导线、还剩什么和原因，以及起步代码。`,
+    },
+    {
+      q: "能把设计显示成真实元件的样子吗？",
+      a: `按缩放控件旁边的${b(PICTURE.zh.toggle)}（手机上在${b(uz.topBar.more)}里）。每块主板和模块都按俯视图绘制；厂商文档说明了引脚位置的，杜邦线就接到真实的引脚上。位置没有文档说明的引脚，导线会接到元件旁边的虚线端子条上，绝不接到猜测的引脚上。${b(uz.exportMenu.export)}里可以把实物图导出为 PNG 和 SVG。`,
+    },
+    {
+      q: "能打开 Wokwi 项目吗？",
+      a: `能：按${b(uz.topBar.designs)}，再按${b(WOKWI.zh.title)}，选择项目的 diagram.json 文件或粘贴它的内容。Vizio 会把它认识的元件作为一个新设计打开，并列出所有没有带进来的内容和原因。文件只在你的浏览器里读取，不会发送到任何地方。`,
+    },
+    {
+      q: "怎样练习查找接线故障？",
+      a: `${b(uz.topBar.tutorial)}里有${b(CHALLENGE_LEAD.zh.helpTitle)}：十二个小机器人，每个都有一处故障，由其中一项检查发现。查找时警告会隐藏起来，需要时可以要提示。`,
     },
     {
       q: "为什么控制台说某个元件没有模拟？",

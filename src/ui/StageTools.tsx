@@ -2,8 +2,9 @@
 // Full screen. Record and Full screen are left out where the browser has
 // neither; while a recording runs, Record is its clock and the way to stop it.
 
-import { CircleStop, Expand, Presentation, Shrink, Video } from "lucide-react";
+import { CircleStop, Expand, Image, Presentation, Shrink, Video } from "lucide-react";
 import { useLang } from "../i18n/LangProvider";
+import { PICTURE } from "../i18n/picture";
 import { STAGE } from "../i18n/stage";
 import { clock } from "../record/recorder";
 import type { Fullscreen } from "./useFullscreen";
@@ -13,13 +14,28 @@ type Props = {
   fullscreen: Fullscreen;
   /** Absent where the browser can't record; `ms` is set while a recording runs. */
   record?: { ms: number | null; start(): void; stop(): void };
+  /** The Picture view (R182): the design drawn as real parts, in the diagram's place. */
+  picture?: { on: boolean; set(on: boolean): void };
 };
 
-export function StageTools({ onPresent, fullscreen, record }: Props) {
+export function StageTools({ onPresent, fullscreen, record, picture }: Props) {
   const { lang } = useLang();
   const t = STAGE[lang];
   return (
     <div className="view-controls stage-tools" role="group" aria-label={t.tools}>
+      {picture && (
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={PICTURE[lang].toggle}
+          title={PICTURE[lang].toggleTitle}
+          aria-pressed={picture.on}
+          data-picture-btn=""
+          onClick={() => picture.set(!picture.on)}
+        >
+          <Image aria-hidden size={16} />
+        </button>
+      )}
       <button type="button" className="icon-btn present-btn" aria-label={t.present.start} title={t.present.startTitle} data-present-btn="" onClick={onPresent}>
         <Presentation aria-hidden size={16} />
         <span>{t.present.start}</span>

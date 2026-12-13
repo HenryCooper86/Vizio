@@ -61,7 +61,8 @@ function boardStem(d: Design, boardPartId: string): string {
   return slugOf(d.parts.find((p) => p.id === boardPartId)?.type ?? "");
 }
 
-export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupResult | null {
+/** `hideWarnings`: a challenge is running, so the header leaves out the count of warnings. */
+export function pinSetup(d: Design, boardPartId: string, lang: Lang, hideWarnings = false): PinSetupResult | null {
   const model = pinSetupModel(d, boardPartId);
   const placed = d.parts.find((p) => p.id === boardPartId);
   if (!model || !placed) return null;
@@ -97,7 +98,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang): PinSetupRe
   comment(t.designLine(d.name));
   comment(t.boardLine(placed.name));
   comment(t.madeBy);
-  const warnings = runChecks(d, lang);
+  const warnings = hideWarnings ? [] : runChecks(d, lang);
   if (warnings.length) {
     const problems = warnings.filter((w) => w.severity === "problem").length;
     comment(t.countLine(problems, warnings.length - problems));

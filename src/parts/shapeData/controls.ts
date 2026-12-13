@@ -69,8 +69,10 @@ export const CONTROL_SHAPES: Record<string, PartShape> = {
       // HTSSOP-16 body from TI, placement from U1. Terminal-block and headers have estimated height.
       { kind: "chip", source: DRV_CHIP, x: 6.944, y: 7.914, z: T, w: 4.4, d: 5, h: 1.2, package: "soic", pins: 16, label: "DRV8833" },
       { kind: "box", source: DRV, estimate: true, x: 5.85, y: 18.1, z: T, w: 7, d: 7.3, h: 9, finish: "blue", terminals: 2 },
-      { kind: "header", source: DRV, estimate: true, x: 2.54, y: 3.81, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
-      { kind: "header", source: DRV, estimate: true, x: 15.24, y: 6.35, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+      // Pins (R182): the .brd's nets from the low-y end: JP5 AIN1, AIN2, !SLEEP, BIN2, BIN1, NFAULT, GND, VMOTOR; then JP2 AOUT1, AOUT2,
+      // JP3 BOUT2, BOUT1 and JP4 ASEN, BSEN (the sense pins, which the def doesn't list) on the other edge.
+      { kind: "header", source: DRV, estimate: true, x: 2.54, y: 3.81, z: T, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["ain1", "ain2", "slp", "bin2", "bin1", "flt", "gnd", "vm"] },
+      { kind: "header", source: DRV, estimate: true, x: 15.24, y: 6.35, z: T, pins: 6, rows: 1, pitch: 2.54, along: "y", style: "male-up", pinIds: ["aout1", "aout2", "bout2", "bout1", null, null] },
       { kind: "chip", source: DRV, estimate: true, x: 9.98, y: 15.73, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3 },
       ...[1.778, 4.191].map((y): Feature => ({
         kind: "box", source: DRV, estimate: true, x: 6.78, y: y - 0.8, z: T, w: 3.2, d: 1.6, h: 0.65, finish: "grey",
@@ -230,7 +232,8 @@ export const CONTROL_SHAPES: Record<string, PartShape> = {
       ...[9.0, 11.3].map((y): Feature => ({
         kind: "cylinder", source: TOF_CHIP, estimate: true, x: 10.16, y, z: 2.6, diameter: 1.1, h: 0.12, axis: "z", finish: "grey", cap: "glass",
       })),
-      { kind: "header", source: TOF, estimate: true, x: 2.54, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+      // Pins (R182): JP1's nets from the lowest x: VIN, 2.8V, GND, GPIO, XSHUT (SHDN), SCL, SDA, as the silkscreen prints them.
+      { kind: "header", source: TOF, estimate: true, x: 2.54, y: 2.54, z: T, pins: 7, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: ["vin", "2v8", "gnd", "gpio", "shdn", "scl", "sda"] },
       { kind: "chip", source: TOF, estimate: true, x: 1.471, y: 8.367, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 5 },
       ...[14.351, 18.161].map((x): Feature => ({
         kind: "chip", source: TOF, estimate: true, x: x - 1.45, y: 7.986, z: T, w: 2.9, d: 1.3, h: 1.1, package: "sot", pins: 3,

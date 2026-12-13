@@ -146,24 +146,40 @@ const MODELS: Record<RobotId, { main: string; text: Record<string, string>; mesh
   },
 };
 
+const scope = self as unknown as { postMessage(m: unknown, t: Transferable[]): void; onmessage: ((e: MessageEvent<ToPhysics>) => void) | null };
+const post = (m: FromPhysics) => scope.postMessage(m, transferables(m));
+
+// What the view's loading bar counts: the engine, then each mesh of the robot
+// asked for. The engine is fetched once; another robot counts only its meshes.
+const loaded = { engine: false, meshes: 0, of: 0 };
+const progress = () => post({ type: "progress", done: loaded.meshes + (loaded.engine ? 1 : 0), total: loaded.of + 1 });
+
 async function modelFiles(robot: RobotId) {
   const model = MODELS[robot];
   const files: Record<string, string | Uint8Array> = { ...model.text };
+  const meshes = Object.entries(model.meshes);
+  loaded.meshes = 0;
+  loaded.of = meshes.length;
+  progress();
   await Promise.all(
-    Object.entries(model.meshes).map(async ([path, url]) => {
+    meshes.map(async ([path, url]) => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
       files[path.replace(model.dir, "")] = new Uint8Array(await res.arrayBuffer());
+      loaded.meshes++;
+      progress();
     }),
   );
   return { files, main: model.main };
 }
 
-const scope = self as unknown as { postMessage(m: unknown, t: Transferable[]): void; onmessage: ((e: MessageEvent<ToPhysics>) => void) | null };
-const post = (m: FromPhysics) => scope.postMessage(m, transferables(m));
-
 const physics = createPhysics(post, {
-  load: async () => (await loadMujoco({ locateFile: () => new URL(wasmUrl, self.location.href).href })) as unknown as MujocoLike,
+  load: async () => {
+    const engine = (await loadMujoco({ locateFile: () => new URL(wasmUrl, self.location.href).href })) as unknown as MujocoLike;
+    loaded.engine = true;
+    progress();
+    return engine;
+  },
   files: modelFiles,
   clock: () => performance.now(),
   every(ms, tick) {

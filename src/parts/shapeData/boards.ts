@@ -34,6 +34,19 @@ const C3_MINI1 = "https://www.espressif.com/sites/default/files/documentation/es
 const RDK_STEP = "https://archive.d-robotics.cc/downloads/hardware/rdk_x5/RDK_X5_LPDDR4_4266MHz_V1P0_pcb.stp";
 const X5_PHOTO = boardPages["rdk-x5"];
 
+// Where each pin is (R182). The 40-pin header of the Raspberry Pi boards as
+// headers.ts numbers it: pin 1 and the odd pins along one row, the even pins
+// along the other, pin 2 beside pin 1 ("GPIO and the 40-pin header",
+// Raspberry Pi's documentation).
+const GPIO_DOCS = "https://www.raspberrypi.com/documentation/computers/raspberry-pi.html#gpio";
+const GPIO_40 = [...Array.from({ length: 20 }, (_, i) => `pin${2 * i + 1}`), ...Array.from({ length: 20 }, (_, i) => `pin${2 * i + 2}`)];
+// The Pico boards' 40 edge holes in `plated` order (the y 1.61 row from x 1.37,
+// then the y 19.39 row from x 1.37): the datasheets' pinout numbers pin 1 (GP0)
+// beside the USB socket, 1 .. 20 down one long edge and 21 .. 40 back up the
+// other, so pin 40 (VBUS) faces pin 1 across the USB end. In this frame pin 1 is
+// at the lower left (see the Pico W's frame note below).
+const PICO_PINS = [...Array.from({ length: 20 }, (_, i) => `pin${i + 1}`), ...Array.from({ length: 20 }, (_, i) => `pin${40 - i}`)];
+
 // WROOM's printed antenna in the exposed end of the module. Its centreline is
 // approximated from the module dimensions figure; the outline sets its scale.
 function wroomAntenna(source: string, x: number, y: number) {
@@ -87,13 +100,17 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // D3 MINIMELF CD1206-S01575 at (13.081, 46.228), R90: as D2.
       { kind: "cylinder", x: 13.081, y: 46.228, z: 2.46, diameter: 1.72, h: 3.7, axis: "y", finish: "orange", source: UNO_CAD, estimate: true },
       // IOL 1X08 "8x1F-H8.5" at (54.61, 50.8): eight pads 45.72..63.5 at y 50.8, 2.54 pitch; female, 8.5 mm tall (the package name). First pin listed is the lowest x.
-      { kind: "header", x: 45.72, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD },
+      // Pins (R182): UNO-TH_Rev3e.brd's nets on IOL's pads, lowest x first: IO7 .. IO0 (pads 8 .. 1), the silkscreen's "7" .. "0".
+      { kind: "header", x: 45.72, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD, pinIds: ["d7", "d6", "d5", "d4", "d3", "d2", "d1", "d0"] },
       // IOH 1X10 "10x1F-H8.5" at (30.226, 50.8): ten pads 18.8..41.66 at y 50.8.
-      { kind: "header", x: 18.8, y: 50.8, z: 1.6, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD },
+      // Pins (R182): the .brd's nets, lowest x first: AD5/SCL, AD4/SDA (the copies of A5/A4, which the def doesn't list again), AREF, GND, SCK (D13), MISO (D12), MOSI (D11), SS (D10), IO9, IO8; the silkscreen's "13" .. "8".
+      { kind: "header", x: 18.8, y: 50.8, z: 1.6, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD, pinIds: [null, null, "aref", "gnd3", "d13", "d12", "d11", "d10", "d9", "d8"] },
       // AD 1X06 "6x1F-H8.5" at (57.15, 2.54): six pads 50.8..63.5 at y 2.54.
-      { kind: "header", x: 50.8, y: 2.54, z: 1.6, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD },
+      // Pins (R182): the .brd's nets AD0 .. AD5, lowest x first.
+      { kind: "header", x: 50.8, y: 2.54, z: 1.6, pins: 6, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD, pinIds: ["a0", "a1", "a2", "a3", "a4", "a5"] },
       // POWER 1X08 "8x1F-H8.5" at (36.83, 2.54): eight pads 27.94..45.72 at y 2.54.
-      { kind: "header", x: 27.94, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD },
+      // Pins (R182): the .brd's nets, pad 1 at the lowest x: no net (NC), +5V (IOREF), RESET, +3V3, +5V, GND, GND, VIN.
+      { kind: "header", x: 27.94, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: UNO_CAD, pinIds: [null, "ioref", "reset", "3v3", "5v", "gnd1", "gnd2", "vin"] },
       // ICSP 2X03 male, R270 at (64.897, 27.94): pads x 63.63 and 66.17, y 25.4, 27.94, 30.48 (3 along y, 2 rows). Pin height: not in the file.
       { kind: "header", x: 63.63, y: 25.4, z: 1.6, pins: 3, rows: 2, pitch: 2.54, along: "y", style: "male-up", source: UNO_CAD, estimate: true },
       // ICSP1 2X03 male (the 16U2's), R180 at (18.288, 46.228): pads x 15.75, 18.29, 20.83, y 44.96 and 47.5 (3 along x, 2 rows).
@@ -130,9 +147,11 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // SW1 SMD_157SW RESET at (24.511, 10.922), R270: tDocu 2.54 x 3.99 (x 23.24..25.78, y 6.93..10.92). bodyData.ts has (24.2, 8.5) scaled off the datasheet; the file gives pad centre (24.51, 8.92). Height: no document (estimate).
       { kind: "box", x: 23.24, y: 6.93, z: 1.6, w: 2.54, d: 3.99, h: 1.6, finish: "grey", label: "RESET", source: NANO_CAD, estimate: true },
       // J1 HEAD15-NOSS (XXXX_STRIPNANO), R180 at (39.37, 16.51): 15 pads 3.81..39.37 at y 16.51, 2.54 pitch. Male pins through the board (datasheet side view: 8.5 mm below). Pin 1 end is not given here; first listed pin is the lowest x.
-      { kind: "header", x: 3.81, y: 16.51, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: NANO_CAD },
+      // Pins (R182): NanoV3.3.brd's nets on J1, lowest x first (pad 15 .. pad 1): D12/MISO, D11/MOSI, D10 .. D2, COM (GND), RESET, D0/RX, D1/TX; the silkscreen's "D12" .. "TX1" agree.
+      { kind: "header", x: 3.81, y: 16.51, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: NANO_CAD, pinIds: ["d12", "d11", "d10", "d9", "d8", "d7", "d6", "d5", "d4", "d3", "d2", "gnd1", "reset1", "d0", "d1"] },
       // J2 HEAD15-NOSS, R180 at (39.37, 1.27): 15 pads 3.81..39.37 at y 1.27.
-      { kind: "header", x: 3.81, y: 1.27, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: NANO_CAD },
+      // Pins (R182): the .brd's nets on J2, lowest x first: D13/SCK, 3V3, AREF, A0 .. A7, +5V, RESET, COM (GND), VIN; the silkscreen's "D13" .. "VIN" agree.
+      { kind: "header", x: 3.81, y: 1.27, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: NANO_CAD, pinIds: ["d13", "3v3", "aref", "a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7", "5v", "reset2", "gnd2", "vin"] },
       // J4 2X03 ICSP male, R90 at (40.538, 8.89): pads x 39.27 and 41.81, y 6.35, 8.89, 11.43 (3 along y, 2 rows). The datasheet drawing shows it as a 3 x 2 header 5 x 7.62 apart; pins stand up.
       { kind: "header", x: 39.27, y: 6.35, z: 1.6, pins: 3, rows: 2, pitch: 2.54, along: "y", style: "male-up", source: NANO_CAD },
       // L CHIPLED_0805 (Yellow) at (28.956, 4.318), R90/R270: bodyData.ts says no document places the LEDs; the board file does. Body 0805 (2.0 x 1.25 mm per the package name; height an estimate). L follows D13 and PWR is lit while powered (as the Uno's); RX/TX are the USB chip's, not a pin.
@@ -157,7 +176,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // Figure 3 gives 1 mm drills on a 2.54 mm pitch, rows 17.78 mm apart.
       // The annular land diameter is a visual estimate from that figure.
       { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, estimate: true,
-        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICO2 },
+        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), platedIds: PICO_PINS, finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICO2 },
       // rpi_rp2350a/Package: 7 x 7 QFN-60 body, z 3.63..4.47 in the file (0.84 thick).
       { kind: "chip", x: 22.5, y: 7, z: 1.05, w: 7, d: 7, h: 0.84, package: "qfn", pins: 60, label: "RP2350", source: PICO2_STEP },
       // winbond_w25q32rvxhjq/Package: 2 x 3 mm flash (WSON-8), 0.33 thick. Leg count from the part name, not the model.
@@ -206,9 +225,10 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // USB-UART bridge (QFN-28) footprint outline X 511.42..516.58, Y 409.67..414.82 (5.15 square); body 5.0 mm square and 0.9 high are the usual QFN-28 (estimate).
       { kind: "chip", x: 9.745, y: 11.44, z: 1.6, w: 5, d: 5, h: 0.9, package: "qfn", pins: 28, source: DEVKITC_DXF, estimate: true },
       // Left header (the drawing's X = 1.30 column: 3V3 at the top ... 5V at the bottom): 19 pins, the lowest 1.29 mm from the bottom edge, 2.54 pitch (drawing dimensions 1.30, 1.29, 2.54). Pin 1 (3V3) is the high-x end. Male pins pointing down.
-      { kind: "header", x: 1.29, y: 26.64, z: 1.6, pins: 19, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: DEVKITC_DXF },
-      // Right header (X = 26.64: GND ... CLK): 19 pins, same Y.
-      { kind: "header", x: 1.29, y: 1.3, z: 1.6, pins: 19, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: DEVKITC_DXF },
+      // Pins (R182): J2 in the user guide's header table (pin 1 3V3 .. pin 19 5V), so from the 5V end at the lowest x.
+      { kind: "header", x: 1.29, y: 26.64, z: 1.6, pins: 19, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: DEVKITC_DXF, pinIds: ["5v", "gpio11", "gpio10", "gpio9", "gpio13", "gnd1", "gpio12", "gpio14", "gpio27", "gpio26", "gpio25", "gpio33", "gpio32", "gpio35", "gpio34", "gpio39", "gpio36", "en", "3v3"] },
+      // Right header (X = 26.64: GND ... CLK): 19 pins, same Y. Pins (R182): J3 in the user guide's table (pin 1 GND .. pin 19 CLK), so from CLK at the lowest x.
+      { kind: "header", x: 1.29, y: 1.3, z: 1.6, pins: 19, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: DEVKITC_DXF, pinIds: ["gpio6", "gpio7", "gpio8", "gpio15", "gpio2", "gpio0", "gpio4", "gpio16", "gpio17", "gpio5", "gpio18", "gpio19", "gnd3", "gpio21", "gpio3", "gpio1", "gpio22", "gpio23", "gnd2"] },
     ],
     extraSources: [],
   },
@@ -242,9 +262,10 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // D6 RGB LED (RGB@IO38) outline X 6.09..8.9, Y 26.68..31.48, centre (7.5, 29.08) = bodyData.ts (29.08, 17.91). Body size not in the file (2.8 taken from the outline width; estimate).
       { kind: "led", x: 29.08, y: 17.91, z: 1.6, size: 2.8, colour: "rgb", pin: "", source: S3_DXF, estimate: true },
       // J1 (left, X = 1.27: 3V3 at the top ... G at the bottom): 22 pads at Y 7.96..61.3 every 2.54. Pin 1 is the high-x end. Male pins down.
-      { kind: "header", x: 7.96, y: 24.13, z: 1.6, pins: 22, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: S3_DXF },
-      // J3 (right, X = 24.13: G, TX, RX ... G): 22 pads, same Y.
-      { kind: "header", x: 7.96, y: 1.27, z: 1.6, pins: 22, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: S3_DXF },
+      // Pins (R182): J1 in the user guide's Header Block (pin 1 3V3 .. pin 22 G), so from pin 22 at the lowest x.
+      { kind: "header", x: 7.96, y: 24.13, z: 1.6, pins: 22, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: S3_DXF, pinIds: ["gnd1", "5v", "gpio14", "gpio13", "gpio12", "gpio11", "gpio10", "gpio9", "gpio46", "gpio3", "gpio8", "gpio18", "gpio17", "gpio16", "gpio15", "gpio7", "gpio6", "gpio5", "gpio4", "rst", "3v3_2", "3v3_1"] },
+      // J3 (right, X = 24.13: G, TX, RX ... G): 22 pads, same Y. Pins (R182): J3 in the Header Block (pin 1 G, TX, RX .. pin 22 G), from pin 22 at the lowest x.
+      { kind: "header", x: 7.96, y: 1.27, z: 1.6, pins: 22, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: S3_DXF, pinIds: ["gnd4", "gnd3", "gpio19", "gpio20", "gpio21", "gpio47", "gpio48", "gpio45", "gpio0", "gpio35", "gpio36", "gpio37", "gpio38", "gpio39", "gpio40", "gpio41", "gpio42", "gpio2", "gpio1", "gpio44", "gpio43", "gnd2"] },
     ],
     extraSources: [],
   },
@@ -261,7 +282,8 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // PCB: 85 x 56 with R3 corners (STEP circle centres at (3,3), (82,3), ...), mounting holes ø2.7 at (3.5, 3.5), (3.5, 52.5), (61.5, 3.5), (61.5, 52.5) (drawing: 3.5 / 58 / 49, ø2.7; STEP circles r 1.35).
       { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.28, finish: "pcb-green", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 3.5, 2.7], [61.5, 52.5, 2.7]], source: PI5_STEP },
       // GPIO header: STEP solid x 7.1..57.9, y 49.96..55.04 (50.8 x 5.08), plastic 1.34..3.88, pins to 9.88. Pin 1 at its lower-left (inner row, SD end) per the Raspberry Pi GPIO documentation; odd pins on the inner row (y 51.23), even on the outer (53.77). Drawing: 3.5 to the first ... 58 across.
-      { kind: "header", x: 8.37, y: 51.23, z: 1.28, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI5_STEP },
+      // Pins (R182): pin 1 at the low-x end of the inner row and the odd pins along it, the even pins on the outer row (the comment above), numbered as headers.ts numbers the def's pins.
+      { kind: "header", x: 8.37, y: 51.23, z: 1.28, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI5_STEP, pinIds: GPIO_40 },
       // Ethernet (RJ45): STEP OBJ4357 x 66.45..88.05, y 2.28..18.22, z up to 14.64 (overhangs the 85 mm edge by 3.05, the drawing's "3").
       { kind: "box", x: 66.45, y: 2.28, z: 1.28, w: 21.6, d: 15.94, h: 13.36, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI5_STEP },
       // USB stack, lower (nearer the Ethernet): OBJ3725 x 70.47..88.0, y 21.75..36.25, z up to 17.53. Which stack is USB 3 is not read from the files.
@@ -299,7 +321,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // Square package turned 45 deg (the diamond in the drawing, centre (64, 23.5), bounding 8.5): OBJ3653 z 1.36..2.19; side 6.0 = 8.48 / sqrt 2.
       { kind: "chip", x: 61, y: 20.5, z: 1.36, w: 6, d: 6, h: 0.83, package: "module", pins: 0, rot: 45, source: PI5_STEP },
     ],
-    extraSources: [PI5_DRAWING, PI5_STEP],
+    extraSources: [PI5_DRAWING, PI5_STEP, GPIO_DOCS],
   },
 
   // Arduino Mega 2560 Rev3 (R176). Frame: the board file's own, as the Uno's (USB-B and DC jack on the left edge, y up); the file's outline corner sits at (-0.03, -0.01), which is left as it is.
@@ -337,15 +359,24 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       { kind: "cylinder", x: 18.415, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: MEGA_CAD, estimate: true },
       { kind: "cylinder", x: 25.527, y: 9.144, z: 1.6, diameter: 6.3, h: 7, axis: "z", cap: "vent", finish: "grey", source: MEGA_CAD, estimate: true },
       // Top edge, y 50.8: JP6 1X10 (SCL, SDA, AREF, GND, D13..D8) pads 18.8..41.66; PWML 1X08 (D7..D0) 45.72..63.5; COMMUNICATION 1X08 (D14..D21) 68.58..86.36. Female, 8.5 mm tall (the package name FH254-1xxDF08500V).
-      { kind: "header", x: 18.8, y: 50.8, z: 1.6, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
-      { kind: "header", x: 45.72, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
-      { kind: "header", x: 68.58, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      // Pins (R182), from MEGA2560_Rev3e.brd's nets on each pad, lowest x first, read through the ATmega2560's port names as Arduino numbers them:
+      // JP6 SCL, SDA (copies of D21/D20, not listed again), AREF, GND, PB7 (D13), PB6, PB5, PB4, PH6, PH5 (D8); PWML PH4 (D7), PH3, PE3, PG5, PE5, PE4, PE1, PE0 (D0);
+      // COMMUNICATION TXD3 (D14), RXD3, TXD2, RXD2, TXD1, RXD1, SDA (D20), SCL (D21).
+      { kind: "header", x: 18.8, y: 50.8, z: 1.6, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: [null, null, "aref", "gnd3", "d13", "d12", "d11", "d10", "d9", "d8"] },
+      { kind: "header", x: 45.72, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: ["d7", "d6", "d5", "d4", "d3", "d2", "d1", "d0"] },
+      { kind: "header", x: 68.58, y: 50.8, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: ["d14", "d15", "d16", "d17", "d18", "d19", "d20", "d21"] },
       // Bottom edge, y 2.54: POWER 1X08 pads 27.94..45.72; ADCL 1X08 (A0..A7) 50.8..68.58; ADCH 1X08 (A8..A15) 73.66..91.44.
-      { kind: "header", x: 27.94, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
-      { kind: "header", x: 50.8, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
-      { kind: "header", x: 73.66, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD },
+      // Pins (R182), the .brd's nets: POWER pad 1 (lowest x) no net (NC), +5V (IOREF), RESET, +3V3, +5V, GND, GND, VIN; ADCL ADC0 .. ADC7; ADCH ADC8 .. ADC15.
+      { kind: "header", x: 27.94, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: [null, "ioref", "reset", "3v3", "5v", "gnd1", "gnd2", "vin"] },
+      { kind: "header", x: 50.8, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: ["a0", "a1", "a2", "a3", "a4", "a5", "a6", "a7"] },
+      { kind: "header", x: 73.66, y: 2.54, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "female", source: MEGA_CAD, pinIds: ["a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15"] },
       // XIO 2X18 "18x2F-H8.5" (5V, D22..D53, GND), R270 at (95.25, 29.21): pads x 93.98 and 96.52, y 7.62..50.8.
-      { kind: "header", x: 93.98, y: 7.62, z: 1.6, pins: 18, rows: 2, pitch: 2.54, along: "y", style: "female", source: MEGA_CAD },
+      // Pins (R182), the .brd's nets from y 7.62 up: the x 93.98 column GND, PB1 (D52), PB3 (D50), PL1 .. PL7 (D48 .. D42), PG1 (D40), PD7 (D38), PC1 .. PC7 (D36 .. D30),
+      // PA6 .. PA0 (D28 .. D22), +5V; the x 96.52 column GND, PB0 (D53), PB2 (D51), PL0 .. PL6 (D49 .. D43), PG0 (D41), PG2 (D39), PC0 .. PC6 (D37 .. D31), PA7 .. PA1 (D29 .. D23), +5V.
+      { kind: "header", x: 93.98, y: 7.62, z: 1.6, pins: 18, rows: 2, pitch: 2.54, along: "y", style: "female", source: MEGA_CAD, pinIds: [
+        "gnd4", "d52", "d50", "d48", "d46", "d44", "d42", "d40", "d38", "d36", "d34", "d32", "d30", "d28", "d26", "d24", "d22", "5v-x1",
+        "gnd5", "d53", "d51", "d49", "d47", "d45", "d43", "d41", "d39", "d37", "d35", "d33", "d31", "d29", "d27", "d25", "d23", "5v-x2",
+      ] },
       // ICSP 2X03 male, R270 at (64.897, 27.94): pads x 63.63 and 66.17, y 25.4..30.48. Pin height: not in the file.
       { kind: "header", x: 63.63, y: 25.4, z: 1.6, pins: 3, rows: 2, pitch: 2.54, along: "y", style: "male-up", source: MEGA_CAD, estimate: true },
       // ICSP1 2X03 male (the 16U2's), R180 at (18.288, 46.228): pads x 15.75..20.83, y 44.96 and 47.5.
@@ -371,7 +402,8 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
     features: [
       { kind: "pcb", x: 0, y: 0, w: 85, d: 56, t: 1.4, finish: "pcb-green", outline: [[0, 3], [0.879, 0.879], [3, 0], [82, 0], [84.121, 0.879], [85, 3], [85, 53], [84.121, 55.121], [82, 56], [3, 56], [0.879, 55.121], [0, 53]], holes: [[3.5, 3.5, 2.7], [3.5, 52.5, 2.7], [61.5, 3.5, 2.7], [61.5, 52.5, 2.7]], source: PI4_DXF, estimate: true },
       // J8, the GPIO header: 40 pin centres, x 8.37..56.63 in rows at y 51.23 and 53.77 (outline x 7.1..57.9, y 50..55).
-      { kind: "header", x: 8.37, y: 51.23, z: 1.4, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DXF },
+      // Pins (R182): the same header as the Pi 5's, in the same place on the same frame: pin 1 at the low-x end of the inner row (y 51.23), odd pins along it, even pins on the outer row, per Raspberry Pi's GPIO documentation (GPIO_DOCS).
+      { kind: "header", x: 8.37, y: 51.23, z: 1.4, pins: 20, rows: 2, pitch: 2.54, along: "x", style: "male-up", source: PI4_DXF, pinIds: GPIO_40 },
       // J10 "ETHERNET": outline x 66.65..88.0, y 37.995..53.505. "Z=13.5".
       { kind: "box", x: 66.65, y: 37.995, z: 1.4, w: 21.35, d: 15.51, h: 13.5, socket: "ethernet", finish: "metal", label: "Ethernet", source: PI4_DXF },
       // J12 "USB3": outline x 70.5..88.0, y 20.43..33.57. "Z=16.0".
@@ -407,7 +439,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       { kind: "led", x: 1.1, y: 11.5, z: 1.4, size: 1.6, colour: "green", pin: "", source: PI4_DXF, estimate: true },
       { kind: "led", x: 1.1, y: 7.9, z: 1.4, size: 1.6, colour: "red", pin: "power", source: PI4_DXF, estimate: true },
     ],
-    extraSources: [PI4_DRAWING],
+    extraSources: [PI4_DRAWING, GPIO_DOCS],
   },
 
   // Raspberry Pi Pico W (R176). Frame: the Pico 2's (USB on the left edge, pin 1 beside it at the lower left): x = 51 - Y, y = X of Raspberry Pi's STEP model PicoW.stp, whose board is X 0..21, Y 0..51 with its top face at z = 0.
@@ -419,7 +451,7 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
     features: [
       // Hole centres: 2 mm in from each short edge and 11.4 apart across the 21 mm width (so 4.8 and 16.2, taking the pair as centred). The land diameter is a visual estimate.
       { kind: "pcb", x: 0, y: 0, w: 51, d: 21, t: 1, estimate: true,
-        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICOW },
+        plated: [1.61, 19.39].flatMap(y => Array.from({ length: 20 }, (_, i): [number, number, number, number] => [1.37 + i * 2.54, y, 1, 1.65])), platedIds: PICO_PINS, finish: "pcb-green", holes: [[2, 4.8, 2.1], [2, 16.2, 2.1], [49, 4.8, 2.1], [49, 16.2, 2.1]], source: PICOW },
       // RPI_RP2040: X 7.0..14.0, Y 23.55..30.55, z 0.05..0.95 (the 7 x 7 QFN-56).
       { kind: "chip", x: 20.45, y: 7, z: 1.05, w: 7, d: 7, h: 0.9, package: "qfn", pins: 56, label: "RP2040", source: PICOW_STEP },
       // RF_SHIELD_PICOW (the can over the wireless chip): X 4.5..16.5, Y 8.2..18.2, 1.7 high.
@@ -463,8 +495,9 @@ export const BOARD_SHAPES: Record<string, PartShape> = {
       // "RGB@IO8": the 3.5 mm square at X 17.68..21.18, Y 20.32..23.82, on GPIO8. An addressable LED: its data line is not a level, so no pin lights it here.
       { kind: "led", x: 22.07, y: 5.97, z: 1.6, size: 3.5, colour: "rgb", pin: "", source: C3_DXF, estimate: true },
       // J1 (X 1.27) and J3 (X 24.13): 15 pads each, Y 1.27..36.83, pointing down.
-      { kind: "header", x: 1.27, y: 24.13, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF },
-      { kind: "header", x: 1.27, y: 1.27, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF },
+      // Pins (R182): the user guide's Header Block numbers both from the antenna end (J1 pin 1 GND .. pin 15 GND; J3 pin 1 GND, TX, RX .. pin 15 GND), so from pin 15 at the lowest x.
+      { kind: "header", x: 1.27, y: 24.13, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF, pinIds: ["gnd5", "5v_2", "5v_1", "gnd4", "gpio10", "gpio1", "gpio0", "gnd3", "rst", "gnd2", "gpio3", "gpio2", "3v3_2", "3v3_1", "gnd1"] },
+      { kind: "header", x: 1.27, y: 1.27, z: 1.6, pins: 15, rows: 1, pitch: 2.54, along: "x", style: "male-down", source: C3_DXF, pinIds: ["gnd10", "gpio19", "gpio18", "gnd9", "gpio4", "gpio5", "gpio6", "gpio7", "gnd8", "gpio8", "gpio9", "gnd7", "gpio20", "gpio21", "gnd6"] },
     ],
     extraSources: [],
   },

@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { Design } from "../design/types";
+import { useWarningsHidden } from "../challenges/hiding";
 import { ASSISTANT, PANEL } from "../i18n/assistant";
 import { ASSISTANT_EDIT, type AssistantEditMessages } from "../i18n/assistantEdit";
 import { CHANGES_SHOWN, type Proposal } from "./changes";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import type { Lang } from "../i18n/lang";
 import Answer from "./Answer";
 import { PRESETS, checkBaseUrl, type PresetId } from "./providers";
@@ -63,6 +65,7 @@ export default function AssistantPanel({
   const m = PANEL[lang];
   const e = ASSISTANT_EDIT[lang];
   const a = useAssistant(design, lang, { readOnly, onApply });
+  const paused = useWarningsHidden();
   const [draft, setDraft] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
   const keyField = useRef<HTMLInputElement>(null);
@@ -98,7 +101,7 @@ export default function AssistantPanel({
     e.stopPropagation();
   };
   const submit = (text: string) => {
-    if (!text.trim() || a.streaming) return;
+    if (!text.trim() || a.streaming || paused) return;
     setDraft("");
     void a.send(text);
   };
@@ -192,7 +195,7 @@ export default function AssistantPanel({
               <>
                 {privacy}
                 <div className="assistant-starters">
-                  {m.starters.map((s) => <button key={s} type="button" className="icon-btn" onClick={() => submit(s)}>{s}</button>)}
+                  {m.starters.map((s) => <button key={s} type="button" className="icon-btn" disabled={paused} onClick={() => submit(s)}>{s}</button>)}
                   {a.canEdit && !readOnly && e.actions.map((x) => (
                     <button
                       key={x.label}
@@ -247,13 +250,15 @@ export default function AssistantPanel({
             })}
             {a.failure && <p className="dialog-error" role="alert">{failText(a.failure)}</p>}
           </div>
-          {!readOnly && (
+          {/* While a challenge hides the warnings the assistant waits: it reads the checks, and would name the fault. */}
+          {paused && <p className="assistant-note" data-assistant-paused="">{CHALLENGE_LEAD[lang].assistantOff}</p>}
+          {!readOnly && !paused && (
             <label className="assistant-check assistant-edit-toggle" title={e.canEditHint}>
               <input type="checkbox" checked={a.canEdit} disabled={a.streaming} onChange={(ev) => a.setCanEdit(ev.target.checked)} />
               <span>{e.canEdit}</span>
             </label>
           )}
-          <form className="assistant-composer" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
+          {!paused && <form className="assistant-composer" onSubmit={(e) => { e.preventDefault(); submit(draft); }}>
             <textarea
               ref={composer}
               rows={2}
@@ -272,7 +277,7 @@ export default function AssistantPanel({
             ) : (
               <button type="submit" className="icon-btn primary" disabled={!draft.trim()}>{m.send}</button>
             )}
-          </form>
+          </form>}
         </>
       )}
       <div className="sr-only" aria-live="polite">{a.announce}</div>

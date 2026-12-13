@@ -1,0 +1,180 @@
+// The features of rulings R179–R184 in a real browser: the wiring guides (static
+// pages), "Connect it for me", the Picture view, "Find the fault", the Wokwi
+// import and the exports' credit.
+import { readFile } from "node:fs/promises";
+import { test, expect, dragPin } from "./fixtures";
+import type { Page } from "@playwright/test";
+
+const badge = (page: Page) => page.locator(".warn-badge");
+const idOf = async (page: Page, name: string) => (await page.locator("[data-part]").filter({ hasText: name }).first().getAttribute("data-part"))!;
+
+async function emptyDesign(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "New design" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(0);
+}
+
+test.describe("the wiring guides", () => {
+  test("a page reads whole with no script, and says only what the checks said", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    await page.goto("/wiring/hc-sr04-on-raspberry-pi-5.html");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("How to wire the HC-SR04 ultrasonic sensor to the Raspberry Pi 5");
+    await expect(page.locator(".wiring-diagram svg [data-part]")).toHaveCount(2);
+    await expect(page.locator(".wiring-diagram svg [data-wire]")).toHaveCount(3);
+    await expect(page.getByRole("table")).toContainText("Trig");
+    // Echo is 5 V and the Pi's pins take 3.3 V: left, with the voltage check's own advice.
+    const left = page.locator(".wiring-left");
+    await expect(left).toContainText("Echo");
+    await expect(left).toContainText("which can't take 5 V");
+    await expect(left).toContainText("Logic level shifter");
+    await expect(page.locator("pre")).toContainText("from gpiozero import");
+    // The page's own stylesheets arrived: the heading is in the site's display face, not the browser's default.
+    expect(await page.locator("link[rel=stylesheet]").count()).toBe(3);
+    const loaded = await Promise.all((await page.locator("link[rel=stylesheet]").evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href))).map((href) => page.request.get(href)));
+    for (const res of loaded) expect(res.ok(), res.url()).toBe(true);
+    await context.close();
+  });
+
+  test("its button opens that wiring in the editor, read-only, with nothing for the checks to say", async ({ page }) => {
+    await page.goto("/wiring/hc-sr04-on-arduino-uno-r3.html");
+    await expect(page.locator("[data-wiring-lead]")).toHaveAttribute("data-wiring-lead", "complete");
+    await page.getByRole("link", { name: "Open this wiring in the editor" }).click();
+    await expect(page.locator("[data-part]")).toHaveCount(2);
+    await expect(page.locator("[data-wire]")).toHaveCount(4);
+    await expect(badge(page)).toHaveText("No problems");
+    await expect(page.getByText("You're viewing a shared design.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Make my own copy" })).toBeVisible();
+  });
+
+  test("the index lists every page, and the Chinese pages are a press away", async ({ page }) => {
+    await page.goto("/wiring/");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wiring guides");
+    await expect(page.locator('main a[href^="/wiring/"][href$=".html"]')).toHaveCount(574);
+    await page.locator("[data-other-lang]").click();
+    await expect(page).toHaveURL(/\/wiring\/zh\/$/);
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
+    await page.locator('a[href="/wiring/zh/sg90-on-arduino-uno-r3.html"]').click();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("SG90");
+    // A motor's page: nothing to draw, and the drivers that can run it on this board.
+    await page.goto("/wiring/tt-gear-motor-on-arduino-uno-r3.html");
+    await expect(page.locator("[data-wiring-drivers] a")).toHaveText(["L298N motor driver", "TB6612FNG motor driver", "DRV8833 motor driver"]);
+  });
+
+  test("the guide and Help link them", async ({ page }) => {
+    await page.goto("/guide.html");
+    await page.locator("[data-wiring-guides]").click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wiring guides");
+  });
+});
+
+test("Connect it for me: the wires are shown first, added in one step, and one undo takes them back", async ({ page }) => {
+  await emptyDesign(page);
+  await page.locator('[data-part-type="arduino-uno-r3"]').click();
+  await page.locator('[data-part-type="hc-sr04"]').click();
+  await expect(page.locator("[data-part]")).toHaveCount(2);
+  await page.locator("[data-part]").filter({ hasText: "HC-SR04" }).click({ position: { x: 70, y: 12 } });
+  await page.locator("[data-connect-plan]").click();
+  const plan = page.locator("[data-connect-wires]");
+  // Every pin placed: four wires, and the plan is marked complete.
+  await expect(plan).toHaveAttribute("data-connect-wires", "4");
+  await expect(plan).toHaveAttribute("data-connect-complete", "");
+  // Nothing has changed yet.
+  await expect(page.locator("[data-wire]")).toHaveCount(0);
+  await page.locator("[data-connect-apply]").click();
+  await expect(page.locator("[data-wire]")).toHaveCount(4);
+  await expect(badge(page)).toHaveText("No problems");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-wire]")).toHaveCount(0);
+});
+
+test("Connect it for me leaves a servo's supply, with the current check's reason", async ({ page }) => {
+  await emptyDesign(page);
+  await page.locator('[data-part-type="arduino-uno-r3"]').click();
+  await page.locator('[data-part-type="sg90"]').click();
+  await page.locator("[data-part]").filter({ hasText: "SG90" }).click({ position: { x: 70, y: 12 } });
+  await page.locator("[data-connect-plan]").click();
+  await expect(page.locator("[data-connect-wires]")).toHaveAttribute("data-connect-wires", "2");
+  await expect(page.locator("[data-connect-wires]")).not.toHaveAttribute("data-connect-complete");
+  await expect(page.locator(".card-connect")).toContainText("more than Arduino Uno R3's 5V can supply");
+  await page.locator("[data-connect-apply]").click();
+  await expect(page.locator("[data-wire]")).toHaveCount(2);
+});
+
+test("the Picture view draws the design as its parts, and goes back to the diagram", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  const picture = page.locator("[data-picture]").first();
+  await expect(picture).toHaveAttribute("data-picture-parts", "6");
+  // The Uno's and the sensor's pins have documented places; the motors' and the battery's ends are on strips.
+  expect(Number(await picture.getAttribute("data-picture-real"))).toBeGreaterThan(8);
+  expect(Number(await picture.getAttribute("data-picture-strip"))).toBeGreaterThan(0);
+  await expect(page.getByText("is not on the part")).toBeVisible();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await expect(page.locator("[data-picture]")).toHaveCount(0);
+  await expect(page.locator("[data-part]")).toHaveCount(6);
+});
+
+test("Find the fault: warnings hide, hints come when asked, and the fix is recognised", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.locator("[data-help-btn]").click();
+  await page.locator('[data-action="open-challenges"]').click();
+  await page.locator('[data-challenge="ping"] button').first().click();
+  const card = page.locator("[data-challenge-card]");
+  await expect(card).toContainText("This robot has one fault");
+  await expect(page.locator("[data-part]")).toHaveCount(2);
+  // The fault is there, and nothing on the page says what it is.
+  await expect(page.getByText("Warnings are hidden for this challenge.")).toBeVisible();
+  await expect(page.locator(".warn-badge")).toHaveCount(0);
+  await page.locator("[data-part]").filter({ hasText: "HC-SR04" }).click({ position: { x: 70, y: 12 } });
+  await expect(page.locator("[data-connect-plan]")).toHaveCount(0);
+  await page.locator("[data-challenge-check]").click();
+  await expect(card).not.toContainText("Solved");
+  await page.locator("[data-challenge-hint]").click();
+  await expect(card).toContainText("Unfinished part");
+  // Fixed by hand: Echo to a free pin.
+  await dragPin(page, `${await idOf(page, "HC-SR04")}:echo`, `${await idOf(page, "Arduino Uno R3")}:d12`);
+  await page.locator("[data-challenge-check]").click();
+  await expect(card).toContainText(/solved|fixed/i);
+});
+
+test("a Wokwi project opens as a new design, and the checks read it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Designs" }).click();
+  await page.getByRole("button", { name: "Open a Wokwi project" }).click();
+  const dialog = page.locator("dialog[open]").last();
+  await dialog.locator("textarea").fill(await readFile("src/import/__fixtures__/pico2-sonar.json", "utf8"));
+  await dialog.getByRole("button", { name: "Open as a new design" }).click();
+  await expect(dialog).toContainText("2 parts and 4 wires");
+  await expect(dialog).toContainText("is now Raspberry Pi Pico 2");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(2);
+  await expect(page.locator("[data-wire]")).toHaveCount(4);
+  // A 5 V Echo into a 3.3 V pin: the simulator ran it, the checks object.
+  await expect(badge(page)).toContainText("1 problem");
+});
+
+test("an exported diagram carries the design's name, Vizio's address and a code; the switch takes them off", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  const exportSvg = async () => {
+    await page.getByRole("button", { name: "Export" }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Diagram (SVG)" }).click()]);
+    return readFile((await download.path())!, "utf8");
+  };
+  const credited = await exportSvg();
+  expect(credited).toContain("Made with Vizio · vizio.bionicloud.net");
+  expect(credited).toContain("Obstacle-avoiding car");
+  expect(credited).toContain("Scan the code to open this design");
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitemcheckbox", { name: /Add Vizio's link/ }).click();
+  await page.keyboard.press("Escape");
+  const plain = await exportSvg();
+  expect(plain).not.toContain("Made with Vizio");
+  expect(plain.length).toBeLessThan(credited.length);
+});

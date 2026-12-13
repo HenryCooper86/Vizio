@@ -33,6 +33,10 @@ export interface ExportMessages {
   toFinish: string;
   /** The diagram of a design with no parts. */
   emptyDiagram: string;
+  /** The credit footer's line under the design's name. */
+  creditMade(site: string): string;
+  /** Beside the QR code. */
+  creditScan: string;
 }
 
 const en: ExportMessages = {
@@ -53,6 +57,8 @@ const en: ExportMessages = {
   problem: "Problem: ",
   toFinish: "To finish: ",
   emptyDiagram: "Empty design",
+  creditMade: (site) => `Made with Vizio · ${site}`,
+  creditScan: "Scan the code to open this design",
 };
 
 const zh: ExportMessages = {
@@ -73,6 +79,8 @@ const zh: ExportMessages = {
   problem: "问题：",
   toFinish: "待完成：",
   emptyDiagram: "空白设计",
+  creditMade: (site) => `使用 Vizio 制作 · ${site}`,
+  creditScan: "扫描二维码，打开这个设计",
 };
 
 // The pin setup code's comments. Code and identifiers stay ASCII and are not

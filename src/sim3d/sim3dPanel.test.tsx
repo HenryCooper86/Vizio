@@ -191,6 +191,35 @@ describe("the 3D tab", () => {
     expect(screen.getByRole("button", { name: "重新跟随舵机" })).toBeInTheDocument();
   });
 
+  it("while it loads it says how much has arrived, in both languages, and the bar goes when it is ready", async () => {
+    // A worker that never answers by itself: the test sends what a loading worker would.
+    class SlowWorker extends FakeWorker {
+      postMessage(m: ToPhysics) {
+        this.sent.push(m);
+      }
+    }
+    for (const lang of ["en", "zh"] as const) {
+      vi.stubGlobal("Worker", SlowWorker);
+      vi.stubGlobal("WebAssembly", {});
+      FakeWorker.made = [];
+      render(panel(rdkX5Vision(), null, lang));
+      const status = await screen.findByRole("status");
+      const say = (r: FromPhysics) => act(() => FakeWorker.made[0].onmessage?.({ data: r } as MessageEvent<FromPhysics>));
+      // Before the worker has said anything the bar has no end.
+      expect(status).toHaveTextContent(SIM3D[lang].loading);
+      expect(status.querySelector("progress")!.hasAttribute("value")).toBe(false);
+      say({ type: "progress", done: 3, total: 12 });
+      expect(status.querySelector("progress")).toHaveAttribute("value", "3");
+      expect(status.querySelector("progress")).toHaveAttribute("max", "12");
+      expect(status).toHaveTextContent(SIM3D[lang].loadingFiles(3, 12));
+      if (lang === "zh") expect(strayEnglish(status.textContent!)).toEqual([]);
+      say({ type: "ready", scene: { bodies: 1, geoms: [], meshes: [], joints: [], axes: [], jointBodies: [], movable: [false] } });
+      await waitFor(() => expect(document.querySelector("[data-sim3d]")!.getAttribute("data-sim3d")).toBe("ready"));
+      expect(document.querySelector("[data-sim3d-loading]")).toBeNull();
+      cleanup();
+    }
+  });
+
   it("a physics that fails offers a retry, which starts a fresh worker", async () => {
     vi.stubGlobal("Worker", FakeWorker);
     vi.stubGlobal("WebAssembly", {});

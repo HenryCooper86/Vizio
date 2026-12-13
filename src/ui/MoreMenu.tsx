@@ -1,12 +1,13 @@
 // The More menu of the narrow top bar: Designs, Share and Tutorial, then the
 // language and the Theme group.
 
-import { Bot, Check, CircleQuestionMark, Ellipsis, Expand, FolderOpen, Languages, Presentation, Redo2, Share2, Shrink, SquareTerminal, Video, Waves, LayoutGrid } from "lucide-react";
+import { Bot, Check, CircleQuestionMark, Ellipsis, Expand, FolderOpen, Image, Languages, Presentation, Redo2, Share2, Shrink, SquareTerminal, Video, Waves, LayoutGrid } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Ref } from "react";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { readOnlyReason } from "./readOnlyReason";
 import { STAGE } from "../i18n/stage";
+import { PICTURE } from "../i18n/picture";
 import type { Fullscreen } from "./useFullscreen";
 import { ThemeRows } from "./ThemeMenu";
 import { useMenuKeys } from "./useMenuKeys";
@@ -16,6 +17,8 @@ export type StageActions = {
   onPresent(): void;
   fullscreen: Fullscreen;
   record?: { ms: number | null; start(): void; stop(): void };
+  /** The Picture view (R182), an item that is on or off. */
+  picture?: { on: boolean; set(on: boolean): void };
 };
 
 type Props = {
@@ -78,6 +81,18 @@ export function MoreMenu({ readOnly, onOpenDesigns, onOpenExamples, onShare, onT
       : []),
     ...(stage
       ? [
+          ...(stage.picture
+            ? [
+                {
+                  label: PICTURE[lang].toggle,
+                  icon: <Image aria-hidden size={16} />,
+                  run: () => stage.picture!.set(!stage.picture!.on),
+                  disabled: false,
+                  reason: undefined,
+                  checked: stage.picture.on,
+                },
+              ]
+            : []),
           { label: st.present.start, icon: <Presentation aria-hidden size={16} />, run: stage.onPresent, disabled: false, reason: undefined },
           ...(stage.record
             ? [

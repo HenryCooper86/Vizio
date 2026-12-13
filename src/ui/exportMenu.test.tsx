@@ -115,3 +115,42 @@ describe("export menu", () => {
   // That the export code stays out of the entry is checked on the module
   // graph itself, in exportChunks.test.ts.
 });
+
+describe("export menu: the picture credit switch", () => {
+  it("is on by default, remembered, and works with the menu's keys", async () => {
+    localStorage.removeItem("vizio-maker-v1:export-credit");
+    render(<ExportMenu design={newDesign("T")} currency="usd" onNotice={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    const sw = screen.getByRole("menuitemcheckbox", { name: /link and a QR code/ });
+    expect(sw).toHaveAttribute("aria-checked", "true");
+    await userEvent.keyboard("{End}");
+    expect(sw).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    expect(localStorage.getItem("vizio-maker-v1:export-credit")).toBe("off");
+    await userEvent.keyboard("{Home}");
+    expect(screen.getByRole("menuitem", { name: "Parts list (CSV)" })).toHaveFocus();
+  });
+
+  it("adds the footer to the SVG only while it is on", async () => {
+    const blobs: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (blobs.push(b as Blob), "blob:x"));
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const save = async () => {
+      await userEvent.click(screen.getByRole("button", { name: "Export" }));
+      await userEvent.click(screen.getByRole("menuitem", { name: "Diagram (SVG)" }));
+      await vi.waitFor(() => expect(blobs.length).toBeGreaterThan(0));
+      return blobs.pop()!.text();
+    };
+    localStorage.setItem("vizio-maker-v1:export-credit", "on");
+    render(<ExportMenu design={newDesign("My car")} currency="usd" onNotice={() => {}} />);
+    const withCredit = await save();
+    expect(withCredit).toContain("Made with Vizio");
+    expect(withCredit).toContain(">My car<");
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitemcheckbox", { name: /QR code/ }));
+    await userEvent.keyboard("{Escape}");
+    expect(await save()).not.toContain("Made with Vizio");
+  });
+});

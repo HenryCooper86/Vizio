@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "author": "A maker",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-pi-pico-2", "id": "pico", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-hc-sr04", "id": "sonar", "top": 20, "left": 200, "attrs": {} }
+  ],
+  "connections": [
+    ["sonar:VCC", "pico:VBUS", "red", []],
+    ["sonar:GND", "pico:GND.8", "black", []],
+    ["sonar:TRIG", "pico:GP14", "green", []],
+    ["sonar:ECHO", "pico:GP15", "blue", []]
+  ],
+  "dependencies": {}
+}

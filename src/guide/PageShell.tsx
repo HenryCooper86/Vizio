@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import { HTML_LANG } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { STAGE } from "../i18n/stage";
+import { WIRING } from "../i18n/wiring";
 import { useStoredFlag } from "../ui/useStoredFlag";
 import { ThemeMenu } from "../ui/ThemeMenu";
 import { NARROW, useMedia } from "../ui/useMedia";
@@ -18,6 +19,8 @@ import { useCurrentSection } from "./useCurrentSection";
 /** Where "Open editor" goes: the app, at /app beside this page. The site's
  *  root is the overview (ops/deploy-lightsail.sh puts it there on release). */
 export const EDITOR_HREF = "app";
+/** The wiring guides' index (R181): static pages under /wiring/, made at build time. */
+export const WIRING_HREF = "wiring/";
 
 /** The words the shell needs from a page's messages. */
 export type PageChrome = {
@@ -53,6 +56,7 @@ export function PageShell({ chrome, label, sibling, sections, aim, mainClass, ch
   const narrow = useMedia(NARROW);
   const [navOff, setNavOff] = useStoredFlag("page-nav-hidden");
   const navHidden = navOff && !narrow;
+  const { lang } = useLang();
   return (
     <div className="guide" id="guide-top">
       <a className="guide-skip" href="#guide-content">
@@ -86,6 +90,9 @@ export function PageShell({ chrome, label, sibling, sections, aim, mainClass, ch
           <footer className="guide-footer">
             <a href={EDITOR_HREF}>{chrome.openEditor}</a>
             <a href={sibling.href}>{sibling.label}</a>
+            <a href={WIRING_HREF} data-wiring-guides="">
+              {WIRING[lang].label}
+            </a>
             <a href="#guide-top">{chrome.backToTop}</a>
           </footer>
         </main>

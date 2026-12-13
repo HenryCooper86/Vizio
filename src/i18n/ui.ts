@@ -80,6 +80,8 @@ export interface UiMessages {
     /** Copies an iframe of the design's embed view (embed.html). */
     embed: string;
     pinSetup: string;
+    /** A switch for the PNG and SVG diagrams: Vizio's link and a QR code of the design under the picture. */
+    credit: string;
   };
   pinSetupDialog: {
     title: string;
@@ -414,6 +416,7 @@ const en: UiMessages = {
     backup: "Design backup (JSON)",
     embed: "Embed code (HTML)",
     pinSetup: "Pin setup code…",
+    credit: "Add Vizio's link and a QR code to pictures",
   },
   pinSetupDialog: {
     title: "Pin setup code",
@@ -737,6 +740,7 @@ const zh: UiMessages = {
     backup: "设计备份（JSON）",
     embed: "嵌入代码（HTML）",
     pinSetup: "引脚设置代码…",
+    credit: "图片附上 Vizio 链接和二维码",
   },
   pinSetupDialog: {
     title: "引脚设置代码",

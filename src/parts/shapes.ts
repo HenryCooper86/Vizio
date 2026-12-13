@@ -20,6 +20,15 @@
 // along x, stacked across y.
 
 export type Sourced = { source: string; estimate?: boolean };
+/**
+ * Which of the part's pins sits at each position of a header or of a board's
+ * plated holes (R182), position order as described at `headerSpot`; `null`
+ * for a position with no pin of its own in the part's def. Pin data: a
+ * mapping is only written where a document gives the order and which end is
+ * pin 1, and its comment names the document (`pinSpots.test.ts` holds every
+ * mapping to the part's pins).
+ */
+export type PinIds = readonly (string | null)[];
 /** A colour by name, so the bench's palette and the CAD view can map it. */
 export type Finish =
   | "pcb-teal" | "pcb-blue" | "pcb-green" | "pcb-black" | "pcb-red" | "pcb-purple" | "pcb-navy"
@@ -28,7 +37,7 @@ export type Finish =
 export type Feature = Sourced &
   (
     /** A printed circuit board: the part's base. `outline` when not a rectangle; holes are [x, y, diameter], plated holes are [x, y, drill, pad diameter]. */
-    | { kind: "pcb"; x: number; y: number; w: number; d: number; t: number; finish: Finish; outline?: [number, number][]; holes?: [number, number, number][]; plated?: [number, number, number, number][] }
+    | { kind: "pcb"; x: number; y: number; w: number; d: number; t: number; finish: Finish; outline?: [number, number][]; holes?: [number, number, number][]; plated?: [number, number, number, number][]; platedIds?: PinIds }
     /** A shaped solid slice, e.g. a swept fan blade. Outline points in the part frame. */
     | { kind: "plate"; outline: [number, number][]; holes?: [number, number, number][]; z: number; h: number; finish: Finish }
     /** A solid block: a connector shell, a module's case, a relay, a crystal can, a motor's gearbox. */
@@ -40,7 +49,7 @@ export type Feature = Sourced &
     /** An integrated circuit: its body and, by package, its legs. `rot` turns it on the board (degrees). */
     | { kind: "chip"; x: number; y: number; z: number; w: number; d: number; h: number; package: "qfp" | "qfn" | "soic" | "sot" | "dip" | "module"; pins: number; rot?: number; label?: string }
     /** A row (or rows) of 2.54 mm pin headers, from its first pin's centre, along x or y. */
-    | { kind: "header"; x: number; y: number; z: number; pins: number; rows: number; pitch: number; along: "x" | "y"; style: "male-up" | "male-down" | "female" | "male-right"; housing?: Finish }
+    | { kind: "header"; x: number; y: number; z: number; pins: number; rows: number; pitch: number; along: "x" | "y"; style: "male-up" | "male-down" | "female" | "male-right"; housing?: Finish; pinIds?: PinIds }
     /** Cooling fins: a heatsink's body of `fins` plates along x. */
     | { kind: "fins"; x: number; y: number; z: number; w: number; d: number; h: number; fins: number; finish: Finish }
     /** A display's lit area, drawn as a screen on top of its block. */
@@ -166,3 +175,55 @@ export type PcbArt = {
   silk: number[];
   texts: [number, number, number, number, string][];
 };
+
+type Header = Extract<Feature, { kind: "header" }>;
+
+/**
+ * The centre of a header's position `k`, in the part's frame: the positions
+ * run from the first pin along `along` (k = 0 .. pins − 1), then the second
+ * row (which lies +pitch across), and so on.
+ */
+export function headerSpot(f: Header, k: number): [number, number] {
+  const row = Math.floor(k / f.pins);
+  const col = k % f.pins;
+  return f.along === "x" ? [f.x + col * f.pitch, f.y + row * f.pitch] : [f.x + row * f.pitch, f.y + col * f.pitch];
+}
+
+/**
+ * Where a pin is on the part, in its frame, and the way a wire leaves it
+ * ([1, 0] is +x). `inner`: on a header of several rows, a row other than the
+ * outermost (its label goes the other way, so two rows' labels never meet).
+ */
+export type PinSpot = { x: number; y: number; out: [number, number]; inner?: boolean };
+
+/**
+ * Every mapped pin's spot on the part (R182): from the headers' and the plated
+ * holes' `pinIds`. A wire leaves a pin away from the part's middle, across its
+ * header (a plated hole: across the board's nearer long edge).
+ */
+export function pinSpots(shape: PartShape): Map<string, PinSpot> {
+  const out = new Map<string, PinSpot>();
+  const [x0, y0, x1, y1] = shapeBounds(shape);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  for (const f of shape.features) {
+    if (f.kind === "header" && f.pinIds) {
+      const [mx, my] = headerSpot(f, Math.floor((f.pins * f.rows - 1) / 2));
+      const dir: [number, number] = f.along === "x" ? [0, my >= cy ? 1 : -1] : [mx >= cx ? 1 : -1, 0];
+      const outer = (dir[0] || dir[1]) > 0 ? f.rows - 1 : 0;
+      f.pinIds.forEach((id, k) => {
+        if (id === null || k >= f.pins * f.rows) return;
+        const [x, y] = headerSpot(f, k);
+        const row = Math.floor(k / f.pins);
+        out.set(id, f.rows > 1 && row !== outer ? { x, y, out: dir, inner: true } : { x, y, out: dir });
+      });
+    } else if (f.kind === "pcb" && f.plated && f.platedIds) {
+      f.platedIds.forEach((id, k) => {
+        const hole = f.plated?.[k];
+        if (id === null || !hole) return;
+        const [x, y] = [f.x + hole[0], f.y + hole[1]];
+        out.set(id, { x, y, out: f.w >= f.d ? [0, y >= f.y + f.d / 2 ? 1 : -1] : [x >= f.x + f.w / 2 ? 1 : -1, 0] });
+      });
+    }
+  }
+  return out;
+}

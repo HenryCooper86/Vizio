@@ -10,6 +10,8 @@ vi.mock("../export/json", async (orig) => (loaded.push("json"), orig()));
 vi.mock("../export/png", async (orig) => (loaded.push("png"), orig()));
 vi.mock("../export/summary", async (orig) => (loaded.push("summary"), orig()));
 vi.mock("../export/diagramSvg", async (orig) => (loaded.push("diagramSvg"), orig()));
+vi.mock("../picture/export", async (orig) => (loaded.push("picture"), orig()));
+vi.mock("../picture/PictureView", async (orig) => (loaded.push("pictureView"), orig()));
 
 describe("export code loads on demand", () => {
   it("the app and its export menu load no export code up front", async () => {

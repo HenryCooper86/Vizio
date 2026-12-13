@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WarningsHiddenContext } from "../challenges/hiding";
 import { newDesign } from "../design/schema";
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import { strayEnglish } from "../i18n/testing";
 import type { Lang } from "../i18n/lang";
 import Answer from "./Answer";
@@ -112,6 +114,36 @@ describe("setup", () => {
 });
 
 describe("chat", () => {
+  it("waits while a challenge hides the warnings: no box to ask in, nothing sent, and it says why in both languages (R183)", async () => {
+    for (const lang of ["en", "zh"] as const) {
+      const user = userEvent.setup();
+      const design = newDesign("Ping");
+      const r = render(
+        <WarningsHiddenContext.Provider value>
+          <AssistantPanel design={design} lang={lang} onClose={vi.fn()} ask={{ n: 1, text: "What is wrong with my wiring?" }} />
+        </WarningsHiddenContext.Provider>,
+      );
+      await setup(user, lang);
+      const note = document.querySelector("[data-assistant-paused]")!;
+      expect(note).toHaveTextContent(CHALLENGE_LEAD[lang].assistantOff);
+      if (lang === "zh") expect(strayEnglish(note.textContent!)).toEqual([]);
+      expect(document.querySelector(".assistant-composer")).toBeNull();
+      expect(document.querySelector(".assistant-edit-toggle")).toBeNull();
+      // A question handed in from outside is not sent either.
+      expect(fetchMock).not.toHaveBeenCalled();
+      // The warnings are back (the second hint, or the challenge stopped): so is the box.
+      r.rerender(
+        <WarningsHiddenContext.Provider value={false}>
+          <AssistantPanel design={design} lang={lang} onClose={vi.fn()} />
+        </WarningsHiddenContext.Provider>,
+      );
+      expect(document.querySelector("[data-assistant-paused]")).toBeNull();
+      expect(document.querySelector(".assistant-composer")).not.toBeNull();
+      cleanup();
+      localStorage.clear();
+    }
+  });
+
   it("fetches nothing before Send", async () => {
     const user = userEvent.setup();
     open();

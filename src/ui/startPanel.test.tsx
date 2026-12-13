@@ -1,5 +1,6 @@
 // The start panel on an empty design: three ways to begin and a link to the guide.
 
+import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -41,7 +42,7 @@ describe("the start panel", () => {
     app();
     const panel = screen.getByRole("region", { name: UI.en.start.title });
     const buttons = [...panel.querySelectorAll("button")].map((b) => b.textContent);
-    expect(buttons).toEqual([UI.en.start.board, UI.en.start.example, UI.en.start.tutorial]);
+    expect(buttons).toEqual([UI.en.start.board, UI.en.start.example, UI.en.start.tutorial, CHALLENGE_LEAD.en.startButton]);
     const link = screen.getByRole("link", { name: UI.en.start.guideLink });
     expect(link).toHaveAttribute("href", "guide.html");
     expect(link).toHaveAttribute("target", "_blank");

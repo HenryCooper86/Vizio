@@ -3,15 +3,16 @@
 import { CodedError } from "../design/errors";
 import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
+import type { Credit } from "./creditFooter";
 import { diagramSvg } from "./diagramSvg";
 
 const FAIL = "Couldn't make the PNG. Try the SVG export instead.";
 const MAX_SIDE = 8000;
 
 /** Fails with a CodedError ("png-failed") that keeps the English message. */
-export async function diagramPng(d: Design, lang: Lang = "en", scale = 2): Promise<Blob> {
+export async function diagramPng(d: Design, lang: Lang = "en", scale = 2, credit?: Credit): Promise<Blob> {
   const fail = () => new CodedError("png-failed", FAIL);
-  const svg = diagramSvg(d, lang);
+  const svg = diagramSvg(d, lang, credit);
   const m = /viewBox="[-\d.]+ [-\d.]+ (\d+) (\d+)"/.exec(svg);
   const w = Number(m?.[1] ?? 0);
   const h = Number(m?.[2] ?? 0);

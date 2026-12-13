@@ -34,6 +34,7 @@ import { diagramExtent } from "./extent";
 import { partBox, pinPoint, portPoint, usedPortsByPart } from "./layout";
 import { focusPartButton, heirOf, PartBox } from "./PartBox";
 import { readyParts } from "../checks/ready";
+import { useWarningsHidden } from "../challenges/hiding";
 import { glowColor } from "./glow";
 import { SimLayer } from "./SimLayer";
 import type { SimVisual } from "../sim/types";
@@ -881,9 +882,12 @@ export function Diagram(props: DiagramProps) {
     [zoomBy, fit, setView, size, local, cancelPending, focusPart],
   );
 
-  const warnParts = useMemo(() => new Set(warnings.flatMap((w) => w.parts)), [warnings]);
-  const warnWires = useMemo(() => new Set(warnings.flatMap((w) => w.wires)), [warnings]);
-  const ready = useMemo(() => readyParts(design, warnings), [design, warnings]);
+  // While a challenge hides the warnings, no part or wire is marked, and no part glows (a part that
+  // does not glow would point at the fault); the glow and the "Ready" line return when it is solved.
+  const hidden = useWarningsHidden();
+  const warnParts = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.parts)), [warnings, hidden]);
+  const warnWires = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.wires)), [warnings, hidden]);
+  const ready = useMemo(() => (hidden ? new Set<string>() : readyParts(design, warnings)), [design, warnings, hidden]);
   const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
   // Skipped while a part is dragged: the routes are the simple ones then.
   const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);

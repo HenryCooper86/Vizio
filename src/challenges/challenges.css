@@ -1,0 +1,33 @@
+/* "Find the fault": the card and the list. App tokens only; no colour is written here. */
+
+.challenge-card {
+  position: fixed; right: 16px; bottom: 16px; z-index: 30; width: min(340px, calc(100vw - 32px));
+  padding: 12px 14px; background: var(--panel); border: 1px solid var(--line-strong); border-top: 3px solid var(--accent);
+  border-radius: var(--r-surface); box-shadow: var(--shadow-surface);
+}
+.challenge-card > * + * { margin-top: 8px; }
+.challenge-card p { margin: 0; }
+.challenge-card.is-docked { left: 0; right: 0; bottom: 0; top: auto; width: auto; border-radius: var(--r-surface) var(--r-surface) 0 0; }
+.challenge-card.is-behind { z-index: 15; }
+.challenge-head { display: flex; align-items: center; gap: 4px 8px; }
+.challenge-step { flex: 1 1 auto; color: var(--muted); font-size: 0.8rem; }
+.challenge-fold, .challenge-close { flex: none; min-height: 28px; padding: 0 6px; }
+.challenge-title { margin: 0; font-size: 1rem; }
+.challenge-fault { font-weight: 600; }
+.challenge-hint, .challenge-hints { color: var(--muted); }
+.challenge-warning { padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-control); background: var(--panel-2); }
+.challenge-warning > * + * { margin-top: 4px; }
+.challenge-verdict:empty { display: none; }
+.challenge-solved { font-weight: 600; }
+.challenge-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.challenge-card .tutorial-skip { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+@media (pointer: coarse) {
+  .challenge-fold, .challenge-close, .challenge-card .icon-btn { min-height: 44px; min-width: 44px; justify-content: center; }
+}
+@media (max-width: 759px) {
+  .challenge-card { left: 0; right: 0; bottom: 0; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .challenge-card { transition: none !important; }
+}
+.app.is-presenting .challenge-card { display: none; }

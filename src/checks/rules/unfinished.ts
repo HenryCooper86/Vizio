@@ -109,6 +109,25 @@ function wiringFix(
   return m.wiring(steps, own);
 }
 
+/**
+ * The part's required pins that still need a wire, in the definition's order.
+ * Tie groups count once: the first missing pin of each. Also what "Connect it
+ * for me" sets out to wire (R180).
+ */
+export function missingPins(ctx: RuleContext, partId: string): PinDef[] {
+  const missing: PinDef[] = [];
+  const seen = new Set<string>();
+  for (const p of pinsOfPart(ctx, partId)) {
+    if (!p.required || p.port) continue; // a port's lines are joined by its cable
+    if (tieWired(ctx, partId, p.id) && !(p.heldLow && undriven(ctx, partId, p.id))) continue;
+    const key = tieGroup(ctx, partId, p.id).join(",");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    missing.push(p);
+  }
+  return missing;
+}
+
 const cabled = (ctx: RuleContext, partId: string, portId: string) =>
   ctx.design.cables.some((c) =>
     [c.a, c.b].some((e) => e.part === partId && e.port === portId),
@@ -595,18 +614,11 @@ export const unfinished: Rule = (ctx) => {
     const pins = pinsOfPart(ctx, part.id);
     if (!pins.length) continue;
 
-    // Tie groups count once: list the first missing pin of each.
-    const missing: PinDef[] = [];
-    const seen = new Set<string>();
-    for (const p of pins) {
-      if (!p.required || p.port) continue; // a port's lines are joined by its cable
-      if (tieWired(ctx, part.id, p.id) && !(p.heldLow && undriven(ctx, part.id, p.id))) continue;
-      const key = tieGroup(ctx, part.id, p.id).join(",");
-      if (seen.has(key)) continue;
-      seen.add(key);
-      // The pin stands for its tie group: a named group goes by its name.
-      missing.push({ ...p, label: tieName(ctx, part.id, p.id) ?? p.label });
-    }
+    // The pin stands for its tie group: a named group goes by its name.
+    const missing: PinDef[] = missingPins(ctx, part.id).map((p) => ({
+      ...p,
+      label: tieName(ctx, part.id, p.id) ?? p.label,
+    }));
     missing.sort((a, b) => groupOf(a) - groupOf(b));
 
     const marked = pins.filter((p) => p.powersPart && isFeed(p));
