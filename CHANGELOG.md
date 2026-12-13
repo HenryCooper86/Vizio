@@ -4,6 +4,8 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ## Unreleased
 
+## 1.0.6 — 2026-12-13
+
 ### Added
 
 - Connect it for me: select a part and Vizio proposes its wires, each one tried against all twelve checks before it is offered. You see the wires first and add them in one undo step. A pin it can't place is left with the reason: the check that turned it down, a servo or driver that needs its own battery, or a motor that needs a driver.
