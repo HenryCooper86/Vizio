@@ -123,13 +123,67 @@ test("the Picture view draws the design as its parts, and goes back to the diagr
   await page.getByRole("button", { name: "Picture", exact: true }).click();
   const picture = page.locator("[data-picture]").first();
   await expect(picture).toHaveAttribute("data-picture-parts", "6");
-  // The Uno's and the sensor's pins have documented places; the motors' and the battery's ends are on strips.
+  // The Uno's and the sensor's pins have documented places; the motors' and the battery's ends are on lists.
   expect(Number(await picture.getAttribute("data-picture-real"))).toBeGreaterThan(8);
   expect(Number(await picture.getAttribute("data-picture-strip"))).toBeGreaterThan(0);
-  await expect(page.getByText("is not on the part")).toBeVisible();
+  await expect(page.getByText("is not on the part").first()).toBeVisible();
   await page.getByRole("button", { name: "Picture", exact: true }).click();
   await expect(page.locator("[data-picture]")).toHaveCount(0);
   await expect(page.locator("[data-part]")).toHaveCount(6);
+});
+
+test("editing in the Picture view: move a part, wire two pins, undo, and it is all there after a reload (R186)", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await expect(page.locator("[data-picture-part]")).toHaveCount(6);
+  const idOf = (name: string) =>
+    page.evaluate((n) => [...document.querySelectorAll("[data-part-select]")].find((e) => e.getAttribute("aria-label")!.includes(n))!.closest("[data-part]")!.getAttribute("data-part")!, name);
+  const middle = async (selector: string) => {
+    const r = (await page.locator(selector).first().boundingBox())!;
+    return [r.x + r.width / 2, r.y + r.height / 2] as const;
+  };
+  const uno = await idOf("Uno"), driver = await idOf("L298N"), sensor = await idOf("HC-SR04");
+  const place = (id: string) => page.locator(`[data-picture-part="${id}"] > g`).first().getAttribute("transform");
+
+  // Move the sensor: only it moves.
+  const [was, unoWas] = [await place(sensor), await place(uno)];
+  let [x, y] = await middle(`[data-picture-part="${sensor}"] > rect`);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 10, { steps: 4 });
+  await page.mouse.move(x - 30, y + 25, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => place(sensor)).not.toBe(was);
+  expect(await place(uno)).toBe(unoWas);
+  const moved = await place(sensor);
+
+  // A wire from the Uno's D3 to the driver's 5V pad, pin to pin.
+  const wires = await page.locator("[data-picture-wire]").count();
+  [x, y] = await middle(`[data-pin="${uno}:d3"] circle`);
+  const [tx, ty] = await middle(`[data-pin="${driver}:5v"] circle`);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 15, y - 15, { steps: 4 });
+  await page.mouse.move(tx, ty, { steps: 8 });
+  await expect(page.locator(`[data-pin="${driver}:5v"]`)).toHaveAttribute("data-target", "true");
+  await page.mouse.up();
+  await expect(page.locator("[data-picture-wire]")).toHaveCount(wires + 1);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-picture-wire]")).toHaveCount(wires);
+
+  // Turned with a key, kept with the design.
+  [x, y] = await middle(`[data-picture-part="${uno}"] > rect`);
+  await page.mouse.click(x, y);
+  await page.keyboard.press("r");
+  await expect.poll(() => place(uno)).toContain("rotate(90)");
+  await expect(page.locator(".save-state.save-saved")).toBeVisible(); // a tick alone at this width
+  await page.reload();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await expect.poll(() => place(uno)).toContain("rotate(90)");
+  expect(await place(sensor)).toBe(moved);
+  await page.getByRole("button", { name: "Tidy up" }).click();
+  await expect.poll(() => place(uno)).not.toContain("rotate");
 });
 
 test("Find the fault: warnings hide, hints come when asked, and the fix is recognised", async ({ page }) => {

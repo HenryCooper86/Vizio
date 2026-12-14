@@ -2,7 +2,7 @@
 // its real parts. Always light, like every export: the LIGHT palette on white
 // paper, whatever the app's theme; the parts' finishes are fixed colours. The
 // note under the picture says which wire ends are on the parts' own pins and
-// which are on terminal strips, and credits the board artwork drawn.
+// which are on pin lists, and credits the board artwork drawn.
 
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,7 +11,7 @@ import type { Design } from "../design/types";
 import type { Lang } from "../i18n/lang";
 import { PICTURE } from "../i18n/picture";
 import { LIGHT } from "../ui/palette";
-import { pictureModel } from "./model";
+import { pictureModel, SIZES } from "./model";
 import { pictureNote, wrapLines } from "./note";
 import { PictureSvg } from "./PictureSvg";
 
@@ -21,7 +21,7 @@ const NOTE_SIZE = 2.5;
 /** The picture as an SVG document, its words in `lang`. */
 export function pictureSvg(d: Design, lang: Lang = "en"): string {
   const picture = pictureModel(d, lang);
-  const width = Math.max(picture.width, 60) - 24;
+  const width = Math.max(picture.bounds.w, 60) - 2 * SIZES.margin;
   const note = wrapLines(pictureNote(picture, lang), Math.max(width, 120), NOTE_SIZE);
   return renderToStaticMarkup(
     h(PictureSvg, {

@@ -4,7 +4,7 @@
 // with renderToStaticMarkup. Colours are the fixed finishes of finishes.ts;
 // only `paper` (what shows through a drilled hole) comes from the caller.
 
-import type { ReactElement } from "react";
+import { memo, type ReactElement } from "react";
 import type { Feature, PartShape, PcbArt } from "../parts/shapes";
 import { FINISH, INK, LED, edgeOf, isLight, mix } from "./finishes";
 
@@ -37,6 +37,53 @@ function topOf(f: Feature): number {
   }
 }
 
+/** A feature's outline and how tall it stands over what it is on: what its shadow is made from. Null: too flat for one. */
+function standing(f: Feature): { d: string; h: number } | null {
+  const rect = (x: number, y: number, w: number, d: number) => `M${r2(x)} ${r2(y)}h${r2(w)}v${r2(d)}h${r2(-w)}Z`;
+  switch (f.kind) {
+    case "box":
+    case "fins":
+      return f.h < 0.4 ? null : { d: rect(f.x, f.y, f.w, f.d), h: f.h };
+    case "chip":
+      return f.rot ? null : { d: rect(f.x, f.y, f.w, f.d), h: f.h };
+    case "cylinder": {
+      const r = f.diameter / 2;
+      if (f.axis === "z") return { d: circle(f.x, f.y, r), h: f.h };
+      return { d: f.axis === "x" ? rect(f.x, f.y - r, f.h, f.diameter) : rect(f.x - r, f.y, f.diameter, f.h), h: f.diameter };
+    }
+    case "dome":
+      return { d: circle(f.x, f.y, f.diameter / 2), h: f.h };
+    case "header": {
+      if (f.style === "male-down") return null;
+      const p = f.pitch, len = f.pins * p, across = f.rows * p;
+      return { d: f.along === "x" ? rect(f.x - p / 2, f.y - p / 2, len, across) : rect(f.x - p / 2, f.y - p / 2, across, len), h: f.style === "female" ? 8.5 : 2.5 };
+    }
+    default:
+      return null;
+  }
+}
+
+/** The light's way over the picture, from the top left, in a part's own frame (y up) after its quarter turns. */
+function shadowDir(turn: number): [number, number] {
+  return ([[0.6, -0.8], [0.8, 0.6], [-0.6, 0.8], [-0.8, -0.6]] as const)[turn % 4] as [number, number];
+}
+
+/** A block's lit and shaded edges, so a flat colour reads as a solid. */
+function edges(x: number, y: number, w: number, d: number, [lx, ly]: [number, number], t = 0.28): ReactElement | null {
+  if (Math.min(w, d) < 1.2) return null;
+  const i = t / 2;
+  const [l, r, b, u] = [x + i, x + w - i, y + i, y + d - i].map(r2);
+  // The corner the light comes from, and the one opposite it.
+  const lit = `M${lx > 0 ? l : r} ${ly > 0 ? u : b}V${ly > 0 ? b : u}H${lx > 0 ? r : l}`;
+  const dark = `M${lx > 0 ? r : l} ${ly > 0 ? b : u}V${ly > 0 ? u : b}H${lx > 0 ? l : r}`;
+  return (
+    <>
+      <path d={lit} fill="none" stroke="#ffffff" strokeOpacity={0.3} strokeWidth={t} />
+      <path d={dark} fill="none" stroke="#000000" strokeOpacity={0.22} strokeWidth={t} />
+    </>
+  );
+}
+
 /** Text the right way up inside the frame's y-up group. */
 function upright(x: number, y: number, deg = 0): string {
   return `translate(${r2(x)} ${r2(y)}) scale(1 -1)${deg ? ` rotate(${-deg})` : ""}`;
@@ -62,7 +109,7 @@ function pcbShape(f: Pcb, paper: string): ReactElement {
 }
 
 /** The maker's top-side artwork over its board: copper under the mask, pads, drilled pads, silkscreen. */
-function artwork(art: PcbArt, mask: string, paper: string): ReactElement {
+function artwork(art: PcbArt, board: Pcb, paper: string): ReactElement {
   const byWidth = new Map<number, string>();
   for (let i = 0; i < art.traces.length; i += 5) {
     const w = r2(Math.max(0.1, art.traces[i + 4]));
@@ -86,7 +133,9 @@ function artwork(art: PcbArt, mask: string, paper: string): ReactElement {
     const w = r2(Math.max(0.08, art.silk[i + 4]));
     silkByWidth.set(w, (silkByWidth.get(w) ?? "") + `M${art.silk[i]} ${art.silk[i + 1]}L${art.silk[i + 2]} ${art.silk[i + 3]}`);
   }
-  const copper = mix(mask, "#ffffff", 0.2);
+  // A layout file also holds words beside the board, for the factory: they are not printed on it.
+  const printed = art.texts.filter(([x, y]) => x >= board.x && x <= board.x + board.w && y >= board.y && y <= board.y + board.d);
+  const copper = mix(FINISH[board.finish], "#ffffff", 0.2);
   return (
     <g data-art={art.work}>
       {[...byWidth].map(([w, d]) => (
@@ -98,7 +147,7 @@ function artwork(art: PcbArt, mask: string, paper: string): ReactElement {
       {[...silkByWidth].map(([w, d]) => (
         <path key={`s${w}`} d={d} stroke={INK.silk} strokeWidth={w} strokeLinecap="round" fill="none" />
       ))}
-      {art.texts.map(([x, y, h, deg, text], i) => (
+      {printed.map(([x, y, h, deg, text], i) => (
         <text key={`x${i}`} transform={upright(x, y, deg)} fontSize={r2(h * 1.25)} fill={INK.silk}>
           {text}
         </text>
@@ -176,7 +225,7 @@ function label(text: string, cx: number, cy: number, w: number, d: number, fill:
   );
 }
 
-function feature(f: Feature, i: number, paper: string): ReactElement | null {
+function feature(f: Feature, i: number, paper: string, light: [number, number]): ReactElement | null {
   switch (f.kind) {
     case "pcb":
       return <g key={i}>{pcbShape(f, paper)}</g>;
@@ -205,6 +254,7 @@ function feature(f: Feature, i: number, paper: string): ReactElement | null {
       return (
         <g key={i}>
           <rect x={r2(f.x)} y={r2(f.y)} width={r2(f.w)} height={r2(f.d)} rx={0.25} fill={fill} stroke={edgeOf(fill)} strokeWidth={0.15} />
+          {edges(f.x, f.y, f.w, f.d, light)}
           {f.socket && <rect x={r2(f.x + f.w * 0.12)} y={r2(f.y + f.d * 0.12)} width={r2(f.w * 0.76)} height={r2(f.d * 0.76)} fill="none" stroke={edgeOf(fill)} strokeWidth={0.12} />}
           {screws}
           {f.label && !f.terminals && !f.socket ? label(f.label, f.x + f.w / 2, f.y + f.d / 2, f.w, f.d, fill) : null}
@@ -231,11 +281,19 @@ function feature(f: Feature, i: number, paper: string): ReactElement | null {
         );
       }
       const [x, y, w, d] = f.axis === "x" ? [f.x, f.y - r, f.h, f.diameter] : [f.x - r, f.y, f.diameter, f.h];
-      const shine = f.axis === "x" ? `M${r2(x)} ${r2(y + d * 0.68)}h${r2(w)}` : `M${r2(x + w * 0.32)} ${r2(y)}v${r2(d)}`;
+      // Round: light along the side the light is on, darker toward the other.
+      const lit = f.axis === "x" ? -light[1] : -light[0];
+      const band = (at: number, t: number) => {
+        const c = 0.5 + Math.sign(lit) * at;
+        return f.axis === "x" ? { d: `M${r2(x)} ${r2(y + d * c)}h${r2(w)}`, w: r2(d * t) } : { d: `M${r2(x + w * c)} ${r2(y)}v${r2(d)}`, w: r2(w * t) };
+      };
+      const [shade, soft, shine] = [band(-0.4, 0.2), band(0.2, 0.3), band(0.22, 0.1)];
       return (
         <g key={i}>
           <rect x={r2(x)} y={r2(y)} width={r2(w)} height={r2(d)} rx={r2(Math.min(w, d) * 0.15)} fill={fill} stroke={edgeOf(fill)} strokeWidth={0.15} />
-          <path d={shine} stroke={mix(fill, "#ffffff", 0.35)} strokeWidth={r2(Math.min(w, d) * 0.12)} />
+          <path d={shade.d} stroke="#000000" strokeOpacity={0.2} strokeWidth={shade.w} />
+          <path d={soft.d} stroke="#ffffff" strokeOpacity={0.14} strokeWidth={soft.w} />
+          <path d={shine.d} stroke="#ffffff" strokeOpacity={0.35} strokeWidth={shine.w} />
         </g>
       );
     }
@@ -258,6 +316,7 @@ function feature(f: Feature, i: number, paper: string): ReactElement | null {
         <g key={i} transform={f.rot ? `rotate(${f.rot} ${r2(cx)} ${r2(cy)})` : undefined}>
           {leg && <path d={leg} fill={FINISH.metal} />}
           <rect x={r2(f.x)} y={r2(f.y)} width={r2(f.w)} height={r2(f.d)} rx={0.15} fill={body} stroke={edgeOf(body)} strokeWidth={0.12} />
+          {f.rot ? null : edges(f.x, f.y, f.w, f.d, light, 0.2)}
           {f.label ? label(f.label, cx, cy, Math.max(f.w, f.d), Math.min(f.w, f.d), body) : null}
         </g>
       );
@@ -273,11 +332,18 @@ function feature(f: Feature, i: number, paper: string): ReactElement | null {
         <g key={i}>
           <rect x={r2(f.x)} y={r2(f.y)} width={r2(f.w)} height={r2(f.d)} fill={fill} stroke={edgeOf(fill)} strokeWidth={0.15} />
           <path d={d} stroke={mix(fill, "#ffffff", 0.3)} strokeWidth={0.25} />
+          {edges(f.x, f.y, f.w, f.d, light)}
         </g>
       );
     }
     case "screen":
-      return <rect key={i} x={r2(f.x)} y={r2(f.y)} width={r2(f.w)} height={r2(f.d)} fill={INK.screen} stroke={mix(INK.screen, "#ffffff", 0.25)} strokeWidth={0.15} />;
+      return (
+        <g key={i}>
+          <rect x={r2(f.x)} y={r2(f.y)} width={r2(f.w)} height={r2(f.d)} fill={INK.screen} stroke={mix(INK.screen, "#ffffff", 0.25)} strokeWidth={0.15} />
+          {/* The sheen of glass, a corner of it. */}
+          <path d={`M${r2(f.x)} ${r2(f.y + f.d)}h${r2(f.w * 0.55)}L${r2(f.x + f.w * 0.2)} ${r2(f.y)}H${r2(f.x)}Z`} fill="#ffffff" fillOpacity={0.07} />
+        </g>
+      );
     case "led": {
       const c = LED[f.colour];
       return f.round ? (
@@ -302,18 +368,36 @@ type Props = {
   art: PcbArt | null;
   /** The colour behind the picture, seen through holes. */
   paper: string;
+  /** Quarter turns clockwise the caller gives the part: the light stays where it is. */
+  turn?: number;
 };
 
-/** The part's features in its own frame (y up): the caller places and flips the group. */
-export function PartPicture({ shape, art, paper }: Props) {
+/**
+ * The part's features in its own frame (y up): the caller places and flips the
+ * group. Memoised: a board's artwork is thousands of lines, and dragging a part
+ * must not draw them again.
+ */
+export const PartPicture = memo(function PartPicture({ shape, art, paper, turn = 0 }: Props) {
+  const light = shadowDir(turn);
   const order = shape.features.map((f, i) => ({ f, i, top: topOf(f) })).sort((a, b) => a.top - b.top || a.i - b.i);
   const pcb = shape.features.find((f): f is Pcb => f.kind === "pcb");
   const out: (ReactElement | null)[] = [];
   let drewArt = false;
   for (const { f, i } of order) {
-    out.push(feature(f, i, paper));
+    const solid = standing(f);
+    if (solid) {
+      const far = Math.min(1.5, Math.max(0.25, solid.h * 0.09));
+      out.push(<path key={`s${i}`} d={solid.d} transform={`translate(${r2(light[0] * far)} ${r2(light[1] * far)})`} fill="#000000" fillOpacity={0.26} />);
+    }
+    // A board lies on the table: its own outline, twice, soft at the edge.
+    if (f === pcb) {
+      const d = f.outline ? f.outline.map(([x, y], j) => `${j ? "L" : "M"}${r2(f.x + x)} ${r2(f.y + y)}`).join("") + "Z" : `M${f.x} ${f.y}h${f.w}v${f.d}h${-f.w}Z`;
+      for (const [far, dark] of [[1.5, 0.1], [0.8, 0.16]])
+        out.push(<path key={`t${far}`} d={d} transform={`translate(${r2(light[0] * far)} ${r2(light[1] * far)})`} fill="#000000" fillOpacity={dark} stroke="#000000" strokeOpacity={dark / 2} strokeWidth={far} strokeLinejoin="round" />);
+    }
+    out.push(feature(f, i, paper, light));
     if (f === pcb && art && !drewArt) {
-      out.push(<g key="art">{artwork(art, FINISH[pcb.finish], paper)}</g>);
+      out.push(<g key="art">{artwork(art, pcb, paper)}</g>);
       drewArt = true;
     }
     if (f === pcb && !drewArt) {
@@ -348,4 +432,4 @@ export function PartPicture({ shape, art, paper }: Props) {
     }
   }
   return <g>{out}</g>;
-}
+});

@@ -9,6 +9,7 @@ import { errorText } from "./i18n/errors";
 import type { Lang } from "./i18n/lang";
 import { useLang, useUi } from "./i18n/LangProvider";
 import { DEFAULT_DESIGN_NAME } from "./i18n/names";
+import { PICTURE } from "./i18n/picture";
 import { UI } from "./i18n/ui";
 import { EXAMPLES } from "./examples";
 import { obstacleCar } from "./examples/obstacleCar";
@@ -74,7 +75,7 @@ const Sim3DPanel = lazy(() => import("./sim3d/Sim3DPanel"));
 // "Find the fault": the list and the card load when a challenge is first opened or resumed.
 const ChallengesDialog = lazy(() => import("./challenges/ChallengesDialog"));
 const ChallengeCard = lazy(() => import("./challenges/ChallengeCard"));
-// The Picture view (R182), the design drawn as its real parts: loaded on its first use.
+// The Picture view (R182, R186), the design drawn and edited as its real parts: loaded on its first use.
 const PictureView = lazy(() => import("./picture/PictureView"));
 
 // Roughly half a part box, so a new part lands centered on the view.
@@ -770,6 +771,29 @@ export default function App({
     return r;
   };
 
+  // The canvas in the middle: the wiring diagram, or the Picture view (R186), which edits the same design.
+  const canvas = {
+    design: d.design,
+    warnings,
+    selection: d.selection,
+    buildConnection,
+    highlight,
+    // Presenting: the design is shown, never changed by a stray drag.
+    readOnly: d.readOnly || presenting,
+    onSelect: d.select,
+    onPreview: d.preview,
+    onCommit: d.commit,
+    onApply: d.apply,
+    onNotice: (text: string) => setNotice({ kind: "info", text, ...knownNotice(text) }),
+    onCenterChange: (p: { x: number; y: number }) => void (center.current = p),
+    controls: diagram,
+    onZoomChange: (value: number, source: ZoomSource) => setZoom({ value, source }),
+    onUserMove: userMove,
+    tourPins,
+    showFlow,
+    sim: simVisuals ?? undefined,
+  };
+
   const viewControls = (
     <ViewControls
       compact={narrow}
@@ -945,7 +969,7 @@ export default function App({
         <main className="main">
           {!narrow && (
             <div className="drawing-bar">
-              <h2><CircuitBoard aria-hidden size={20} />{ui.diagram.region}</h2>
+              <h2><CircuitBoard aria-hidden size={20} />{picture ? PICTURE[lang].heading : ui.diagram.region}</h2>
               <div className="drawing-tools">
                 {viewControls}
                 <StageTools {...stage} />
@@ -955,30 +979,10 @@ export default function App({
           <section className="diagram" aria-label={ui.diagram.region}>
             {picture ? (
               <Suspense fallback={null}>
-                <PictureView design={d.design} lang={lang} controls={diagram} onZoomChange={(value, source) => setZoom({ value, source })} />
+                <PictureView {...canvas} />
               </Suspense>
             ) : (
-            <Diagram
-              design={d.design}
-              warnings={warnings}
-              selection={d.selection}
-              buildConnection={buildConnection}
-              highlight={highlight}
-              // Presenting: the design is shown, never changed by a stray drag.
-              readOnly={d.readOnly || presenting}
-              onSelect={d.select}
-              onPreview={d.preview}
-              onCommit={d.commit}
-              onApply={d.apply}
-              onNotice={(text) => setNotice({ kind: "info", text, ...knownNotice(text) })}
-              onCenterChange={(p) => (center.current = p)}
-              controls={diagram}
-              onZoomChange={(value, source) => setZoom({ value, source })}
-              onUserMove={userMove}
-              tourPins={tourPins}
-              showFlow={showFlow}
-              sim={simVisuals ?? undefined}
-            />
+              <Diagram {...canvas} />
             )}
             {d.design.parts.length === 0 && !d.readOnly && !presenting && tour.view.kind === "off" && (
               <StartPanel

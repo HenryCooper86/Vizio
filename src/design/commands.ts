@@ -9,6 +9,7 @@ import type { ErrorCode } from "./errors";
 import { isJointId, takesJoint, type JointId } from "./joint";
 import { installationStamp, isInstalled } from "./installation";
 import { cleanNote } from "./note";
+import { cleanSpot, sameSpot, type PictureSpot } from "./pictureSpot";
 import { MAX_CABLES, MAX_PARTS, MAX_WIRES, NAME_MAX, PRICE_CNY_MAX, PRICE_MAX } from "./types";
 import type { Cable, Wire, Design, PinRef, PlacedPart, PortRef } from "./types";
 
@@ -113,6 +114,32 @@ export function movePart(d: Design, partId: string, to: { x: number; y: number }
   });
 }
 
+/**
+ * Puts parts where the maker wants them in the Picture view (R186), whose
+ * places are apart from the diagram's. Parts not in `spots` keep what they have.
+ */
+export function placeInPicture(d: Design, spots: ReadonlyMap<string, PictureSpot>): Design {
+  let changed = false;
+  const parts = d.parts.map((p) => {
+    const spot = cleanSpot(spots.get(p.id));
+    if (!spot || (p.picture && sameSpot(p.picture, spot))) return p;
+    changed = true;
+    return { ...p, picture: spot };
+  });
+  return changed ? touch(d, { parts }) : d;
+}
+
+/** Gives the Picture view's layout back to Vizio. */
+export function tidyPicture(d: Design): Design {
+  if (!d.parts.some((p) => p.picture)) return d;
+  return touch(d, {
+    parts: d.parts.map((p) => {
+      const { picture: _gone, ...rest } = p;
+      return rest;
+    }),
+  });
+}
+
 const cleanName = (s: string) => s.trim().slice(0, NAME_MAX).trim();
 
 export function renamePart(d: Design, partId: string, name: string): Design {
@@ -173,8 +200,8 @@ export function duplicatePart(d: Design, partId: string): { design: Design; part
   const p = d.parts.find((x) => x.id === partId);
   if (!p || d.parts.length >= MAX_PARTS) return { design: d, partId: null };
   const def = getPart(p.type);
-  // A copy is another servo, not the same joint again.
-  const { joint: _joint, ...rest } = p;
+  // A copy is another servo, not the same joint again; the Picture view finds it a place of its own.
+  const { joint: _joint, picture: _picture, ...rest } = p;
   const copy: PlacedPart = {
     ...rest,
     id: crypto.randomUUID(),

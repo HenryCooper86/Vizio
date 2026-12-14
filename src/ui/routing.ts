@@ -7,7 +7,7 @@ import type { Design } from "../design/types";
 import { partBox, pinPoint, type PinPos } from "./layout";
 
 export type Point = { x: number; y: number };
-type Box = { x0: number; y0: number; x1: number; y1: number };
+export type Box = { x0: number; y0: number; x1: number; y1: number };
 
 export const STUB = 14; // straight run out of the pin before the first bend
 const CLEAR = 6; // how close a route may pass a box
@@ -212,17 +212,31 @@ export function simpleRoute(a: Pick<PinPos, "x" | "y" | "side">, b: Pick<PinPos,
 /** Above this many wires, full routing is too slow to redo on every change. */
 export const FULL_ROUTING_MAX_WIRES = 150;
 
+/** One end of a line to route: its place, the way it leaves, and which pin it is (lines that share one are a net). */
+export type RouteEnd = Pick<PinPos, "x" | "y" | "side"> & { key: string };
+export type RouteLine = { id: string; a: RouteEnd; b: RouteEnd };
+
 /**
  * Routes for every wire in the design, in wire order. Wires to missing pins
  * are left out. `simple` (or a design with more than FULL_ROUTING_MAX_WIRES
  * wires) uses the cheap straight/L route.
  */
 export function routeWires(d: Design, opts: { simple?: boolean } = {}): Map<string, Point[]> {
-  const simple = opts.simple || d.wires.length > FULL_ROUTING_MAX_WIRES;
   const boxes = d.parts.map((p) => {
     const { width, height } = partBox(p);
     return { x0: p.x, y0: p.y, x1: p.x + width, y1: p.y + height };
   });
+  const lines: RouteLine[] = [];
+  for (const w of d.wires) {
+    const a = pinPoint(d, w.a);
+    const b = pinPoint(d, w.b);
+    if (a && b) lines.push({ id: w.id, a: { ...a, key: `${w.a.part}\0${w.a.pin}` }, b: { ...b, key: `${w.b.part}\0${w.b.pin}` } });
+  }
+  return routeLines(lines, boxes, { simple: opts.simple || d.wires.length > FULL_ROUTING_MAX_WIRES });
+}
+
+/** Routes for any set of lines round `boxes` (the diagram's wires, and the Picture view's, R186). */
+export function routeLines(lines: RouteLine[], boxes: Box[], { simple = false }: { simple?: boolean } = {}): Map<string, Point[]> {
   const taken = new Taken();
   const out = new Map<string, Point[]>();
   // Wires that share a pin are one group: they may share a run, others may not.
@@ -236,35 +250,27 @@ export function routeWires(d: Design, opts: { simple?: boolean } = {}): Map<stri
     }
     return find(groupOf.get(key)!);
   };
-  if (!simple) for (const w of d.wires) parent[groupAt(`${w.a.part}\0${w.a.pin}`)] = groupAt(`${w.b.part}\0${w.b.pin}`);
-  // Every wire's way out of its pins is fixed, so those stubs are taken before
-  // anything is routed: an earlier wire then keeps off a later wire's pin.
-  const ends = new Map<string, { a: PinPos; b: PinPos }>();
-  for (const w of d.wires) {
-    const a = pinPoint(d, w.a);
-    const b = pinPoint(d, w.b);
-    if (!a || !b) continue;
-    ends.set(w.id, { a, b });
-    if (simple) continue;
-    for (const [end, key] of [[a, `${w.a.part}\0${w.a.pin}`], [b, `${w.b.part}\0${w.b.pin}`]] as const) {
-      const dir = DIR[end.side];
-      taken.add({ ...seg(end, { x: end.x + dir.x * STUB, y: end.y + dir.y * STUB }), g: groupAt(key) });
-    }
+  if (!simple) {
+    for (const l of lines) parent[groupAt(l.a.key)] = groupAt(l.b.key);
+    // Every wire's way out of its pins is fixed, so those stubs are taken before
+    // anything is routed: an earlier wire then keeps off a later wire's pin.
+    for (const l of lines)
+      for (const end of [l.a, l.b]) {
+        const dir = DIR[end.side];
+        taken.add({ ...seg(end, { x: end.x + dir.x * STUB, y: end.y + dir.y * STUB }), g: groupAt(end.key) });
+      }
   }
-  for (const w of d.wires) {
-    const e = ends.get(w.id);
-    if (!e) continue;
-    const { a, b } = e;
+  for (const { id, a, b } of lines) {
     if (simple) {
-      out.set(w.id, simpleRoute(a, b));
+      out.set(id, simpleRoute(a, b));
       continue;
     }
-    const g = groupAt(`${w.a.part}\0${w.a.pin}`);
+    const g = groupAt(a.key);
     const pts = routeWire(a, b, boxes, taken, g);
     // Every run counts as taken, the runs out of the pins too: once straight
     // runs merge, they are often most of the wire.
     for (let i = 1; i < pts.length; i++) taken.add({ ...seg(pts[i - 1], pts[i]), g });
-    out.set(w.id, pts);
+    out.set(id, pts);
   }
   return out;
 }
@@ -278,7 +284,7 @@ export const BEND_RADIUS = 5;
  * that turns. Each corner is a quadratic curve through the corner point,
  * starting and ending up to BEND_RADIUS (or half the run) away from it.
  */
-export function pathOf(pts: Point[]): string {
+export function pathOf(pts: Point[], radius = BEND_RADIUS): string {
   if (pts.length < 3) return pts.map((p, i) => `${i ? "L" : "M"}${r(p.x)} ${r(p.y)}`).join(" ");
   const toward = (from: Point, to: Point, by: number): Point => {
     const len = Math.hypot(to.x - from.x, to.y - from.y);
@@ -288,8 +294,8 @@ export function pathOf(pts: Point[]): string {
   let d = `M${r(pts[0].x)} ${r(pts[0].y)}`;
   for (let i = 1; i < pts.length - 1; i++) {
     const c = pts[i];
-    const a = toward(c, pts[i - 1], BEND_RADIUS);
-    const b = toward(c, pts[i + 1], BEND_RADIUS);
+    const a = toward(c, pts[i - 1], radius);
+    const b = toward(c, pts[i + 1], radius);
     d += ` L${r(a.x)} ${r(a.y)} Q${r(c.x)} ${r(c.y)} ${r(b.x)} ${r(b.y)}`;
   }
   const end = pts[pts.length - 1];

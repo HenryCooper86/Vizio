@@ -1,4 +1,5 @@
 import type { JointId } from "./joint";
+import type { PictureSpot } from "./pictureSpot";
 import type { PartAccent } from "../parts/accents";
 import type { CustomPartSpec } from "../parts/custom";
 import type { SettingValues } from "../parts/types";
@@ -20,6 +21,8 @@ export type PlacedPart = {
   color?: PartAccent;
   /** The joint of the 3D arm this hobby servo stands for (R161). Absent: none. Only on the types `takesJoint` names. */
   joint?: JointId;
+  /** Where the maker put this part in the Picture view (R186). Absent: Vizio lays it out. */
+  picture?: PictureSpot;
 };
 export type Design = {
   schema: 2;

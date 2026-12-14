@@ -1,214 +1,119 @@
-// The Picture view (R182): the design drawn as its real parts and their
-// wires, in the diagram's place, read-only. It answers the same controls as
-// the diagram (the zoom buttons, Fit, the presentation's steps), so nothing
-// else in the editor needs to know which of the two is showing. Loaded only
-// when it is first turned on.
+// The Picture view (R182, R186): the design drawn as its real parts and their
+// wires, in the diagram's place, and edited there. It is the diagram's own
+// canvas (Diagram.tsx) on another surface, so selecting, moving, wiring,
+// deleting, undo, the part's card, touch and the keyboard are the same; this
+// file adds what only the picture has: turning a part, giving the layout back
+// to Vizio, and the note. Loaded only when it is first turned on.
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { Ref } from "react";
-import type { Design } from "../design/types";
-import type { Lang } from "../i18n/lang";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { LayoutGrid, RotateCw } from "lucide-react";
+import { placeInPicture, tidyPicture } from "../design/commands";
+import { useLang } from "../i18n/LangProvider";
 import { PICTURE } from "../i18n/picture";
-import type { DiagramControls, ZoomSource } from "../ui/Diagram";
-import { paletteFor } from "../ui/palette";
-import { useTheme } from "../ui/ThemeProvider";
-import { pictureModel, type Rect } from "./model";
+import { Diagram, type DiagramControls, type DiagramProps } from "../ui/Diagram";
+import { isTypingTarget, modalOpen } from "../ui/useDesign";
+import { pictureModel, pictureSpots } from "./model";
 import { pictureNote } from "./note";
-import { PictureLayers, PX_PER_MM } from "./PictureSvg";
+import { pictureSurface, turnInPicture } from "./surface";
 import "./picture.css";
 
-type Props = {
-  design: Design;
-  lang: Lang;
-  controls?: Ref<DiagramControls>;
-  onZoomChange?(zoom: number, source: ZoomSource): void;
-};
+type Props = Omit<DiagramProps, "surface" | "className" | "controls"> & { controls?: RefObject<DiagramControls | null> };
 
-/** The view: `s` screen pixels per millimetre, the picture's (0, 0) at (`x`, `y`) on screen. */
-type View = { s: number; x: number; y: number };
+/** How far Shift and an arrow move the selected part, mm. */
+const NUDGE = 2;
 
-const MIN_S = PX_PER_MM * 0.1;
-const MAX_S = PX_PER_MM * 8;
-const STEP = 1.25;
-const clampS = (s: number) => Math.min(MAX_S, Math.max(MIN_S, s));
-
-export default function PictureView({ design, lang, controls, onZoomChange }: Props) {
-  const { theme } = useTheme();
-  const palette = paletteFor(theme);
-  const picture = useMemo(() => pictureModel(design, lang), [design, lang]);
-  const note = useMemo(() => pictureNote(picture, lang), [picture, lang]);
+export default function PictureView(props: Props) {
+  const { design, readOnly, selection } = props;
+  const { lang } = useLang();
   const t = PICTURE[lang];
-
+  const own = useRef<DiagramControls>(null);
+  const controls = props.controls ?? own;
   const root = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({ s: PX_PER_MM, x: 0, y: 0 });
-  const viewRef = useRef(view);
-  const zoomCb = useRef(onZoomChange);
-  zoomCb.current = onZoomChange;
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const onMore = useCallback((part: string) => {
+    setOpen((was) => {
+      const next = new Set(was);
+      if (!next.delete(part)) next.add(part);
+      return next;
+    });
+  }, []);
+  // An unfolded list is taller than the room it had: go to it.
+  const unfolded = useRef(open);
+  useEffect(() => {
+    const fresh = [...open].find((id) => !unfolded.current.has(id));
+    unfolded.current = open;
+    if (fresh) controls.current?.focusPart(fresh);
+  }, [open, controls]);
+  const surface = useMemo(() => pictureSurface(open, onMore), [open, onMore]);
+  const picture = useMemo(() => pictureModel(design, lang, { simple: true }), [design, lang]);
+  const note = useMemo(() => pictureNote(picture, lang), [picture, lang]);
 
-  const show = useCallback((next: View, source: ZoomSource) => {
-    const zoomed = next.s !== viewRef.current.s;
-    viewRef.current = next;
-    setView(next);
-    if (zoomed || source === "load") zoomCb.current?.(next.s / PX_PER_MM, source);
+  const selected = selection?.kind === "part" ? selection.id : null;
+  const canTurn = !readOnly && selected !== null;
+  const turn = () => selected && props.onApply(turnInPicture(design, selected, lang));
+  const moved = design.parts.some((p) => p.picture);
+  const tidy = () => {
+    props.onApply(tidyPicture(design));
+    // The parts have gone back: show where.
+    requestAnimationFrame(() => controls.current?.focusPart(null));
+  };
+
+  const now = useRef({ design, lang, readOnly, selected, turn, onApply: props.onApply });
+  now.current = { design, lang, readOnly, selected, turn, onApply: props.onApply };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const s = now.current;
+      if (s.readOnly || !s.selected || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target) || modalOpen()) return;
+      // Only from the picture itself, or from nowhere: another panel keeps its own keys.
+      if (e.target !== document.body && !root.current?.contains(e.target as Node)) return;
+      if (e.key.toLowerCase() === "r" && !e.shiftKey) {
+        e.preventDefault();
+        s.turn();
+        return;
+      }
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!e.shiftKey || !step) return;
+      e.preventDefault();
+      const spots = pictureSpots(s.design, s.lang);
+      const at = spots.get(s.selected);
+      if (at) s.onApply(placeInPicture(s.design, spots.set(s.selected, { ...at, x: at.x + step[0] * NUDGE, y: at.y + step[1] * NUDGE })));
+    };
+    // Before the canvas's own keys, which move between a part's pins with the arrows.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  const size = () => {
-    const el = root.current;
-    return { w: el?.clientWidth || 800, h: el?.clientHeight || 600 };
-  };
-
-  /** Fits a rectangle of the picture (mm) to the view with a margin. */
-  const fitRect = useCallback(
-    (r: Rect, source: ZoomSource, most = MAX_S) => {
-      const { w, h } = size();
-      const pad = 24;
-      const s = clampS(Math.min(most, (w - 2 * pad) / Math.max(r.w, 1), (h - 2 * pad) / Math.max(r.h, 1)));
-      show({ s, x: w / 2 - (r.x + r.w / 2) * s, y: h / 2 - (r.y + r.h / 2) * s }, source);
-    },
-    [show],
-  );
-  const whole = useCallback((): Rect => ({ x: 0, y: 0, w: picture.width, h: picture.height }), [picture]);
-
-  const zoomAbout = useCallback(
-    (factor: number, ax: number, ay: number, source: ZoomSource) => {
-      const v = viewRef.current;
-      const s = clampS(v.s * factor);
-      const k = s / v.s;
-      show({ s, x: ax - (ax - v.x) * k, y: ay - (ay - v.y) * k }, source);
-    },
-    [show],
-  );
-
-  const middle = () => {
-    const { w, h } = size();
-    return [w / 2, h / 2] as const;
-  };
-
-  useImperativeHandle(
-    controls,
-    () => ({
-      zoomIn: () => zoomAbout(STEP, ...middle(), "control"),
-      zoomOut: () => zoomAbout(1 / STEP, ...middle(), "control"),
-      resetZoom: () => zoomAbout(PX_PER_MM / viewRef.current.s, ...middle(), "control"),
-      fit: () => fitRect(whole(), "control"),
-      panBy: (dx, dy) => {
-        const v = viewRef.current;
-        show({ ...v, x: v.x + dx, y: v.y + dy }, "control");
-      },
-      frame: (dx, dy, factor, about) => {
-        const box = root.current?.getBoundingClientRect();
-        zoomAbout(factor, about.x - (box?.left ?? 0), about.y - (box?.top ?? 0), "control");
-        const v = viewRef.current;
-        show({ ...v, x: v.x + dx, y: v.y + dy }, "control");
-      },
-      cancelPending: () => {},
-      focusPart: (id) => {
-        const part = id ? picture.parts.find((p) => p.id === id) : undefined;
-        if (part) fitRect(part.block, "control", PX_PER_MM * 3);
-        else fitRect(whole(), "control");
-      },
-    }),
-    [zoomAbout, fitRect, whole, show, picture],
-  );
-
-  // Fitted when it opens and whenever the design changes; refitted when the stage changes size.
+  // A part added from the library may land out of view: show everything again.
+  const count = useRef({ id: design.id, parts: design.parts.length });
   useEffect(() => {
-    fitRect(whole(), "load");
-  }, [fitRect, whole]);
-  useEffect(() => {
-    const el = root.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    let first = true;
-    const ro = new ResizeObserver(() => {
-      if (first) return void (first = false);
-      fitRect(whole(), "load");
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [fitRect, whole]);
+    const was = count.current;
+    count.current = { id: design.id, parts: design.parts.length };
+    if (was.id === design.id && design.parts.length > was.parts) controls.current?.focusPart(null);
+  }, [design, controls]);
 
-  // The wheel zooms about the pointer (a listener that may cancel the page's scroll).
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const box = el.getBoundingClientRect();
-      zoomAbout(Math.exp(-e.deltaY * 0.0015), e.clientX - box.left, e.clientY - box.top, "wheel");
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [zoomAbout]);
-
-  // A drag pans; two fingers pinch.
-  const pointers = useRef(new Map<number, { x: number; y: number }>());
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0) return;
-    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const map = pointers.current;
-    const last = map.get(e.pointerId);
-    if (!last) return;
-    const now = { x: e.clientX, y: e.clientY };
-    if (map.size >= 2) {
-      // Pinch: the distance to the other finger changes the zoom, about the point between them.
-      const other = [...map.entries()].find(([id]) => id !== e.pointerId)?.[1];
-      if (other) {
-        const before = Math.hypot(last.x - other.x, last.y - other.y);
-        const after = Math.hypot(now.x - other.x, now.y - other.y);
-        const box = root.current!.getBoundingClientRect();
-        if (before > 0) zoomAbout(after / before, (other.x + now.x) / 2 - box.left, (other.y + now.y) / 2 - box.top, "wheel");
-      }
-    } else {
-      const v = viewRef.current;
-      show({ ...v, x: v.x + now.x - last.x, y: v.y + now.y - last.y }, "control");
-    }
-    map.set(e.pointerId, now);
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    pointers.current.delete(e.pointerId);
-  };
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    const v = viewRef.current;
-    const step = 40;
-    const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
-    if (moves[e.key]) show({ ...v, x: v.x + moves[e.key][0], y: v.y + moves[e.key][1] }, "control");
-    else if (e.key === "+" || e.key === "=") zoomAbout(STEP, ...middle(), "control");
-    else if (e.key === "-") zoomAbout(1 / STEP, ...middle(), "control");
-    else if (e.key === "0") fitRect(whole(), "control");
-    else return;
-    e.preventDefault();
-  };
-
-  const empty = picture.parts.length === 0;
   return (
-    <div className="picture-view" data-picture="" data-picture-parts={picture.parts.length} data-picture-real={picture.real} data-picture-strip={picture.onStrip}>
-      <div
-        ref={root}
-        className="picture-stage"
-        tabIndex={0}
-        role="img"
-        aria-label={empty ? t.empty : t.label(picture.parts.length, picture.wires.length)}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onKeyDown={onKeyDown}
-      >
-        <svg className="picture-svg" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-          <g transform={`translate(${view.x} ${view.y}) scale(${view.s})`} fontFamily="inherit">
-            <PictureLayers picture={picture} design={design} lang={lang} palette={palette} paper={palette.canvas} />
-          </g>
-        </svg>
+    <div ref={root} className="picture-view" data-picture="" data-picture-parts={picture.parts.length} data-picture-real={picture.real} data-picture-strip={picture.onList}>
+      <div className="picture-stage">
+        <Diagram {...props} controls={controls} surface={surface} className="picture-canvas" onCenterChange={undefined} />
+        {!readOnly && design.parts.length > 0 && (
+          <div className="picture-tools" role="group" aria-label={t.tools}>
+            <button type="button" className="icon-btn" data-picture-turn="" disabled={!canTurn} title={t.turnTitle} onClick={turn}>
+              <RotateCw aria-hidden size={15} />
+              {t.turn}
+            </button>
+            <button type="button" className="icon-btn" data-picture-tidy="" disabled={!moved} title={t.tidyTitle} onClick={tidy}>
+              <LayoutGrid aria-hidden size={15} />
+              {t.tidy}
+            </button>
+          </div>
+        )}
       </div>
-      <div className="picture-note" data-picture-note="">
+      <details className="picture-note" data-picture-note="">
+        <summary>{picture.parts.length ? (picture.onList ? t.short : t.shortReal) : t.empty}</summary>
         {note.map((line, i) => (
           <p key={i}>{line}</p>
         ))}
-      </div>
+      </details>
     </div>
   );
 }

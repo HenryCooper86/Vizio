@@ -1447,7 +1447,7 @@ h1, h2, h3, .brand, .card-title, .panel-tabs [role="tab"], .start-panel h2, .exa
 .stage-tools .icon-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .stage-tools .record-live { padding-inline: 8px; }
 @container (max-width: 760px) {
-  .stage-tools .present-btn span { display: none; }
+  .stage-tools .present-btn span, .stage-tools .picture-btn span { display: none; }
 }
 @container (max-width: 600px) {
   .drawing-bar h2 { font-size: 0; gap: 0; }

@@ -1,23 +1,40 @@
-/* The Picture view (R182). App tokens only: the picture's own colours (board
-   finishes, wires, LEDs) are data in src/picture/finishes.ts and the palettes. */
-.picture-view {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  background-color: var(--canvas);
+/* The Picture view (R182, R186). App tokens only: the picture's own colours
+   (board finishes, wires, LEDs) are data in src/picture/finishes.ts and the
+   palettes. The canvas is the diagram's, with its styles. */
+.picture-view { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.picture-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+/* The rings are drawn in millimetres here, not in the diagram's pixels. */
+.picture-canvas [data-pin]:focus-visible .pin-ring { stroke-width: 0.6; }
+.picture-canvas [data-port]:focus-visible .port-pill { stroke-width: 0.7; }
+.picture-canvas .part-select:focus-visible { stroke-width: 0.7; }
+.picture-canvas [data-picture-more] { cursor: pointer; }
+.picture-canvas [data-picture-more]:focus { outline: none; }
+.picture-canvas [data-picture-more]:focus-visible rect { stroke: var(--accent); stroke-width: 0.6; }
+.picture-canvas [data-wire]:hover [data-hit], .picture-canvas [data-cable]:hover [data-hit] { stroke: var(--accent); stroke-opacity: 0.25; }
+/* Turn and Tidy up, in the corner the warnings and a part's card leave free. */
+.picture-tools {
+  position: absolute; bottom: 10px; left: 10px; z-index: 1; display: flex; gap: 2px;
+  padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel);
 }
-.picture-stage {
-  position: relative; flex: 1; min-height: 0; overflow: hidden;
-  touch-action: none; user-select: none; cursor: grab;
+.picture-tools .icon-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 8px;
+  border: 0; background: transparent; font-size: 12px;
 }
-.picture-stage:active { cursor: grabbing; }
-.picture-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.picture-svg { display: block; width: 100%; height: 100%; font-family: inherit; }
-/* The note under the picture: what is drawn where, and the artwork's credit. */
+.picture-tools .icon-btn:hover:not(:disabled) { background: var(--panel-2); }
+.app.is-presenting .picture-tools { display: none; }
+/* The live wires' key has that corner while the console runs. */
+.picture-stage:has([data-live-legend]) .picture-tools { bottom: 52px; }
+/* The note under the picture: one line that says what matters, the rest behind it. */
 .picture-note {
-  flex: none; max-height: 30%; overflow-y: auto;
-  padding: 6px 12px; border-top: 1px solid var(--line);
+  flex: none; max-height: 40%; overflow-y: auto;
+  padding: 5px 12px; border-top: 1px solid var(--line);
   background: var(--panel); color: var(--muted); font-size: 11.5px; line-height: 1.4;
 }
-.picture-note p { margin: 0; }
-.picture-note p + p { margin-top: 2px; }
+.picture-note summary { cursor: pointer; }
+.picture-note summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.picture-note p { margin: 4px 0 0; }
 /* The toggle while the picture shows (this sheet loads with the view). */
 .view-controls [data-picture-btn][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+@media (max-width: 759px), (pointer: coarse) {
+  .picture-tools .icon-btn { min-height: 44px; }
+}

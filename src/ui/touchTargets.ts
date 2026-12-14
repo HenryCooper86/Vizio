@@ -8,7 +8,7 @@ import { partText, pinLabelText } from "../i18n/partText";
 import type { UiMessages } from "../i18n/ui";
 import { findPin } from "./SelectionCard";
 import { CLEAR_MARGIN, TOUCH_RADIUS } from "./touchPick";
-import { clampZoom, panBy, zoomTo, type Viewport } from "./viewport";
+import { clampZoom, DIAGRAM_ZOOM, panBy, zoomTo, type Viewport } from "./viewport";
 
 export type Point = { x: number; y: number };
 /** One end of a connection being made: a pin (for a wire) or a port (for a cable). */
@@ -107,11 +107,11 @@ const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
  * their midpoint started, then panned by how far the midpoint has moved. The
  * canvas point that was under the starting midpoint stays under the midpoint.
  */
-export function pinchView(view: Viewport, start: [Point, Point], now: [Point, Point]): Viewport {
+export function pinchView(view: Viewport, start: [Point, Point], now: [Point, Point], limits = DIAGRAM_ZOOM): Viewport {
   const d0 = distance(...start);
   const ratio = d0 > 0 ? distance(...now) / d0 : 1;
   const m0 = midpoint(...start);
   const m1 = midpoint(...now);
-  return panBy(zoomTo(view, m0, clampZoom(view.zoom * ratio)), m1.x - m0.x, m1.y - m0.y);
+  return panBy(zoomTo(view, m0, clampZoom(view.zoom * ratio, limits), limits), m1.x - m0.x, m1.y - m0.y);
 }
 

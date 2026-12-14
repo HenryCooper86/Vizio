@@ -58,6 +58,14 @@ export const INK = {
   hole: "#15161a",
 };
 
+/**
+ * Jumper colours for the signal wires (R186), each net the next one, so a wire
+ * can be followed across the picture. Never red or black: those are power's
+ * and ground's, which keep the palette's. Bright enough to be told from a
+ * board under them; the dark edge every wire has does the rest.
+ */
+export const JUMPER = ["#2f9e4f", "#e3a008", "#3080e8", "#ea7a1f", "#9355d1", "#14a3a3", "#d8559f", "#9a7553"] as const;
+
 /** `a` mixed toward `b` by `t` (0..1), both #rrggbb. */
 export function mix(a: string, b: string, t: number): string {
   const p = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));

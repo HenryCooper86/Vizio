@@ -1,7 +1,8 @@
 // The wiring diagram: part boxes, wires and cables on a pan/zoom canvas. Parts
 // can be dragged to move them (one undo step per drag). Dragging from a pin to
 // another pin adds a wire; so does Enter/Space on one pin, then on another.
-// Ports work the same way and add a cable. Pins carry
+// Ports work the same way and add a cable. What is drawn, and where, is the
+// surface's (surface.ts): this diagram, or the Picture view (R186). Pins carry
 // data-pin="<partId>:<pinId>", ports data-port="<partId>:<portId>".
 //
 // Touch is its own path: one finger pans (or moves a part that was already
@@ -22,26 +23,21 @@ import {
   deleteCable,
   deletePart,
   deleteWire,
-  movePart,
   WIRES_LIMIT_MESSAGE,
 } from "../design/commands";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { localizeNote } from "./knownNotices";
 import type { Design, PinRef, PortRef } from "../design/types";
-import { wireType } from "../tables/pinTable";
-import { CableLabel, CableView, cableShape, portName } from "./CableView";
-import { diagramExtent } from "./extent";
-import { partBox, pinPoint, portPoint, usedPortsByPart } from "./layout";
-import { focusPartButton, heirOf, PartBox } from "./PartBox";
+import { portName } from "./CableView";
+import { DIAGRAM_SURFACE } from "./diagramSurface";
+import type { Surface } from "./surface";
+import { focusPartButton, heirOf } from "./PartBox";
 import { readyParts } from "../checks/ready";
 import { useWarningsHidden } from "../challenges/hiding";
-import { glowColor } from "./glow";
-import { SimLayer } from "./SimLayer";
 import type { SimVisual } from "../sim/types";
 import { wireFlow } from "../checks/flow";
 import { liveWires } from "../sim/liveWires";
 import { LiveLegend } from "./LiveLegend";
-import { routeWires } from "./routing";
 import { pinName, SelectionCard } from "./SelectionCard";
 import { contenders, pickNearest } from "./touchPick";
 import {
@@ -58,7 +54,6 @@ import {
 import { isTypingTarget, modalOpen, type Selection } from "./useDesign";
 import { clampZoom, fitMargin, fitTo, panBy, screenToCanvas, zoomAt, zoomTo, type Viewport } from "./viewport";
 import { WireHint } from "./WireHint";
-import { WireView } from "./WireView";
 import { paletteFor } from "./palette";
 import { useTheme } from "./ThemeProvider";
 
@@ -89,6 +84,9 @@ export type DiagramProps = {
   showFlow?: boolean;
   /** The console's device visuals by part id; the layer is drawn only while the console is open. */
   sim?: ReadonlyMap<string, SimVisual>;
+  /** What is drawn and where (surface.ts): the wiring diagram, or the Picture view. */
+  surface?: Surface;
+  className?: string;
 };
 
 /**
@@ -123,8 +121,7 @@ export type DiagramControls = {
   focusPart(id: string | null): void;
 };
 
-/** The largest a part is drawn when the view goes to it, and how long the glide there takes. */
-const FOCUS_MAX_ZOOM = 1.25;
+/** How long the glide to a part takes. */
 const GLIDE_MS = 420;
 
 /** A finger that may be a tap: what it went down on, and where (client coordinates). */
@@ -151,17 +148,14 @@ type Gesture =
 const DRAG_THRESHOLD = 3; // screen pixels before a press becomes a drag
 // The same for a finger: a fingertip wobbles a few pixels during a tap.
 const TOUCH_SLOP = 10;
-const SNAP = 10;
 const BUTTON_ZOOM = 1.25;
-const snap = (n: number) => Math.round(n / SNAP) * SNAP;
+const snap = (n: number, grid: number) => Math.round(n / grid) * grid;
 const far = (a: Point, b: Point, threshold: number) => Math.hypot(a.x - b.x, a.y - b.y) >= threshold;
-const LABEL_ZOOM = 0.75; // cable names show from this zoom up
 const sameRef = (a: PinRef, b: PinRef) => a.part === b.part && a.pin === b.pin;
 const sameEnd = (a: End, b: End) =>
   a.kind === "pin"
     ? b.kind === "pin" && sameRef(a.ref, b.ref)
     : b.kind === "port" && a.ref.part === b.ref.part && a.ref.port === b.ref.port;
-const endId = (e: End) => (e.kind === "pin" ? e.ref.pin : e.ref.port);
 
 /**
  * The pin or port under the pointer. With pointer capture the event's target
@@ -181,8 +175,6 @@ function canConnect(d: Design, a: End, b: End): boolean {
   return false;
 }
 
-const endPoint = (d: Design, e: End): Point | null => (e.kind === "pin" ? pinPoint(d, e.ref) : portPoint(d, e.ref));
-
 export function Diagram(props: DiagramProps) {
   const { lang } = useLang();
   const langRef = useRef(lang); // for fit, which must not run again when the language changes
@@ -192,7 +184,12 @@ export function Diagram(props: DiagramProps) {
   // For the window key handler, which is set up once.
   const uiRef = useRef(ui);
   uiRef.current = ui;
-  const { design, warnings, selection, highlight, readOnly, tourPins, showFlow, sim } = props;
+  const { design, warnings, selection, highlight, readOnly, tourPins, showFlow, sim, surface = DIAGRAM_SURFACE } = props;
+  // For the callbacks that outlive a render.
+  const surfaceRef = useRef(surface);
+  surfaceRef.current = surface;
+  const endPoint = (d: Design, e: End) => surfaceRef.current.endPoint(d, e, langRef.current);
+  const pinAt = (ref: PinRef) => endPoint(design, { kind: "pin", ref });
   const svgRef = useRef<SVGSVGElement>(null);
   const [view, setViewState] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const viewRef = useRef(view);
@@ -253,10 +250,9 @@ export function Diagram(props: DiagramProps) {
 
   const fit = useCallback(
     (source: ZoomSource = "control") => {
-      // Everything drawn, not only the part boxes: a cable's sag and label count too.
-      const b = diagramExtent(propsRef.current.design, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
+      const b = surfaceRef.current.extent(propsRef.current.design, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
       const room = size();
-      setView(fitTo(b, room, fitMargin(room)), source);
+      setView(fitTo(b, room, fitMargin(room), surfaceRef.current.limits), source);
     },
     [setView, size],
   );
@@ -304,15 +300,15 @@ export function Diagram(props: DiagramProps) {
     (id: string | null) => {
       const d = propsRef.current.design;
       const room = size();
-      const part = id === null ? undefined : d.parts.find((p) => p.id === id);
-      if (!part) {
-        const b = diagramExtent(d, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
-        return glideTo(fitTo(b, room, fitMargin(room)));
+      const { extent, partBox, limits, focusZoom } = surfaceRef.current;
+      const box = id === null ? null : partBox(d, id, langRef.current);
+      if (!box) {
+        const b = extent(d, langRef.current) ?? { x: 0, y: 0, w: 0, h: 0 };
+        return glideTo(fitTo(b, room, fitMargin(room), limits));
       }
-      const box = partBox(part);
       const free = besideCard(room);
-      const zoom = clampZoom(Math.min(FOCUS_MAX_ZOOM, (free.w * 0.62) / box.width, (free.h * 0.62) / box.height));
-      glideTo({ x: free.w / 2 - (part.x + box.width / 2) * zoom, y: free.h / 2 - (part.y + box.height / 2) * zoom, zoom });
+      const zoom = clampZoom(Math.min(focusZoom, (free.w * 0.62) / box.w, (free.h * 0.62) / box.h), limits);
+      glideTo({ x: free.w / 2 - (box.x + box.w / 2) * zoom, y: free.h / 2 - (box.y + box.h / 2) * zoom, zoom });
     },
     [glideTo, size],
   );
@@ -320,8 +316,8 @@ export function Diagram(props: DiagramProps) {
   useEffect(() => {
     if (!partsIn) return;
     const room = size();
-    const all = diagramExtent(propsRef.current.design, langRef.current);
-    if (all) glideTo(fitTo(all, besideCard(room), fitMargin(room)));
+    const all = surfaceRef.current.extent(propsRef.current.design, langRef.current);
+    if (all) glideTo(fitTo(all, besideCard(room), fitMargin(room), surfaceRef.current.limits));
   }, [partsIn, glideTo, size]);
 
   // The middle of the view moves when the view does, and when the canvas is resized.
@@ -351,7 +347,7 @@ export function Diagram(props: DiagramProps) {
     const dragged = (d: Design) => d.parts.find((p) => p.id === g.partId);
     const part = dragged(design);
     if (design.id === g.expected.id && part && part === dragged(g.expected)) {
-      g.startDesign = g.moved ? movePart(design, g.partId, g.origin) : design;
+      g.startDesign = g.moved ? surfaceRef.current.move(design, g.partId, g.origin, langRef.current) : design;
       g.expected = design;
       return;
     }
@@ -375,7 +371,7 @@ export function Diagram(props: DiagramProps) {
       if (gesture.current) return;
       stopGlide();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
-      setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015)), "wheel");
+      setView(zoomAt(viewRef.current, local(e), Math.exp(-e.deltaY * unit * 0.0015), surfaceRef.current.limits), "wheel");
       propsRef.current.onUserMove?.();
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -488,15 +484,15 @@ export function Diagram(props: DiagramProps) {
     if (partEl) {
       const partId = partEl.getAttribute("data-part")!;
       props.onSelect({ kind: "part", id: partId });
-      const part = design.parts.find((x) => x.id === partId);
-      if (readOnly || !part) return;
+      const origin = surface.origin(design, partId, lang);
+      if (readOnly || !origin) return;
       gesture.current = {
         kind: "move",
         pointerId: e.pointerId,
         partId,
         start: p,
         startCanvas: screenToCanvas(viewRef.current, p),
-        origin: { x: part.x, y: part.y },
+        origin,
         startDesign: design,
         expected: design,
         moved: false,
@@ -537,8 +533,8 @@ export function Diagram(props: DiagramProps) {
       setDropTarget(over && canConnect(design, g.from, over) ? over : null);
       return;
     }
-    const to = { x: snap(g.origin.x + c.x - g.startCanvas.x), y: snap(g.origin.y + c.y - g.startCanvas.y) };
-    const next = movePart(g.startDesign, g.partId, to);
+    const to = { x: snap(g.origin.x + c.x - g.startCanvas.x, surface.snap), y: snap(g.origin.y + c.y - g.startCanvas.y, surface.snap) };
+    const next = surface.move(g.startDesign, g.partId, to, lang);
     if (next === g.expected) return;
     g.expected = next;
     props.onPreview(next);
@@ -632,18 +628,16 @@ export function Diagram(props: DiagramProps) {
     const tap: Tap = { target: tapTargetOf(e.target as Element), client: { x: e.clientX, y: e.clientY } };
     const t = tap.target;
     // Read before anything changes the selection: only a part already selected moves.
-    const part =
-      t.kind === "part" && !readOnly && selection?.kind === "part" && selection.id === t.id
-        ? design.parts.find((x) => x.id === t.id)
-        : undefined;
-    gesture.current = part
+    const held = t.kind === "part" && !readOnly && selection?.kind === "part" && selection.id === t.id ? t.id : null;
+    const origin = held && surface.origin(design, held, lang);
+    gesture.current = held && origin
       ? {
           kind: "move",
           pointerId: e.pointerId,
-          partId: part.id,
+          partId: held,
           start: p,
           startCanvas: screenToCanvas(viewRef.current, p),
-          origin: { x: part.x, y: part.y },
+          origin,
           startDesign: design,
           expected: design,
           moved: false,
@@ -661,7 +655,7 @@ export function Diagram(props: DiagramProps) {
     if (g.kind !== "pinch") return drag(g, e);
     const [a, b] = g.ids.map((id) => fingers.get(id));
     if (a && b) {
-      setView(pinchView(g.view, g.start, [a, b]), "wheel");
+      setView(pinchView(g.view, g.start, [a, b], surface.limits), "wheel");
       props.onUserMove?.();
     }
   };
@@ -708,7 +702,7 @@ export function Diagram(props: DiagramProps) {
       // A winner the maker can't see, or a hidden pin about as near as it, is never picked.
       if (pick.kind !== "none" && contenders(ends, client).some((c) => c.hidden)) return say(ui.diagram.covered);
       if (pick.kind === "ambiguous") {
-        const zoomed = zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2);
+        const zoomed = zoomTo(viewRef.current, local({ clientX: client.x, clientY: client.y }), viewRef.current.zoom * 2, surface.limits);
         if (zoomed === viewRef.current) return say(ui.diagram.cantTell);
         setView(zoomed);
         props.onUserMove?.();
@@ -866,7 +860,7 @@ export function Diagram(props: DiagramProps) {
   const zoomBy = useCallback(
     (factor: number) => {
       const s = size();
-      setView(zoomAt(viewRef.current, { x: s.w / 2, y: s.h / 2 }, factor));
+      setView(zoomAt(viewRef.current, { x: s.w / 2, y: s.h / 2 }, factor, surfaceRef.current.limits));
     },
     [setView, size],
   );
@@ -877,12 +871,12 @@ export function Diagram(props: DiagramProps) {
       zoomOut: () => zoomBy(1 / BUTTON_ZOOM),
       resetZoom: () => {
         const sz = size();
-        setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1));
+        setView(zoomTo(viewRef.current, { x: sz.w / 2, y: sz.h / 2 }, 1, surfaceRef.current.limits));
       },
       fit: () => fit(),
       panBy: (dx, dy) => setView(panBy(viewRef.current, dx, dy)),
       frame: (dx, dy, factor, about) => {
-        const zoomed = zoomAt(viewRef.current, local({ clientX: about.x, clientY: about.y }), factor);
+        const zoomed = zoomAt(viewRef.current, local({ clientX: about.x, clientY: about.y }), factor, surfaceRef.current.limits);
         setView(panBy(zoomed, dx, dy));
       },
       cancelPending,
@@ -897,12 +891,10 @@ export function Diagram(props: DiagramProps) {
   const warnParts = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.parts)), [warnings, hidden]);
   const warnWires = useMemo(() => new Set(hidden ? [] : warnings.flatMap((w) => w.wires)), [warnings, hidden]);
   const ready = useMemo(() => (hidden ? new Set<string>() : readyParts(design, warnings)), [design, warnings, hidden]);
-  const routes = useMemo(() => routeWires(design, { simple: dragging }), [design, dragging]);
   // Skipped while a part is dragged: the routes are the simple ones then.
   const flows = useMemo(() => (showFlow && !dragging ? wireFlow(design) : null), [showFlow, dragging, design]);
   // While the console runs, what each wire carries now (R166); not while a part is dragged.
   const live = useMemo(() => (sim && !dragging ? liveWires(design, sim) : null), [sim, dragging, design]);
-  const usedPorts = useMemo(() => usedPortsByPart(design), [design.cables]);
   const hiParts = new Set(highlight?.parts ?? []);
   const hiWires = new Set(highlight?.wires ?? []);
   const buildEnds = [];
@@ -910,15 +902,15 @@ export function Diagram(props: DiagramProps) {
     hiWires.add(props.buildConnection);
     const wire = design.wires.find((w) => w.id === props.buildConnection);
     const cable = design.cables.find((c) => c.id === props.buildConnection);
-    if (wire) buildEnds.push(pinPoint(design, wire.a), pinPoint(design, wire.b));
-    if (cable) buildEnds.push(portPoint(design, cable.a), portPoint(design, cable.b));
+    if (wire) buildEnds.push(pinAt(wire.a), pinAt(wire.b));
+    if (cable) buildEnds.push(endPoint(design, { kind: "port", ref: cable.a }), endPoint(design, { kind: "port", ref: cable.b }));
   }
   // The waiting pin stays named while a message about the last tap shows under it.
   const waiting = pending && pendingTouch ? hintFor(design, pending, ui, lang) : null;
 
   return (
     <div
-      className={`diagram-view${view.zoom < 0.5 ? " is-far" : ""}`}
+      className={`diagram-view${view.zoom < 0.5 ? " is-far" : ""}${props.className ? ` ${props.className}` : ""}`}
       style={{ "--grid-x": `${view.x}px`, "--grid-y": `${view.y}px`, "--grid-zoom": view.zoom } as CSSProperties}
     >
       <svg
@@ -926,7 +918,7 @@ export function Diagram(props: DiagramProps) {
         data-canvas=""
         className={`diagram-canvas${panning ? " is-panning" : ""}${readOnly ? " is-readonly" : ""}`}
         role="group"
-        aria-label={ui.diagram.canvas}
+        aria-label={surface.label?.(design, lang) ?? ui.diagram.canvas}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -936,87 +928,10 @@ export function Diagram(props: DiagramProps) {
         onFocus={onFocus}
       >
         <g data-viewport="" transform={`translate(${view.x} ${view.y}) scale(${view.zoom})`}>
-          <g data-layer="wires">
-            {design.wires.map((w) => {
-              const points = routes.get(w.id);
-              if (!points) return null;
-              return (
-                <WireView
-                  key={w.id}
-                  id={w.id}
-                  points={points}
-                  type={wireType(design, w)}
-                  selected={selection?.kind === "wire" && selection.id === w.id}
-                  highlighted={hiWires.has(w.id)}
-                  warning={warnWires.has(w.id)}
-                  flow={flows?.get(w.id)}
-                  live={live?.get(w.id)}
-                  palette={palette}
-                />
-              );
-            })}
-          </g>
-          <g data-layer="cables">
-            {design.cables.map((c) => {
-              const shape = cableShape(design, c, lang, palette);
-              if (!shape) return null;
-              return (
-                <CableView
-                  key={c.id}
-                  id={c.id}
-                  {...shape}
-                  selected={selection?.kind === "cable" && selection.id === c.id}
-                  highlighted={hiWires.has(c.id)}
-                  warning={warnWires.has(c.id)}
-                  palette={palette}
-                />
-              );
-            })}
-          </g>
-          <g data-layer="parts">
-            {design.parts.map((p) => (
-              <PartBox
-                key={p.id}
-                part={p}
-                selected={selection?.kind === "part" && selection.id === p.id}
-                highlighted={hiParts.has(p.id)}
-                warning={warnParts.has(p.id)}
-                glow={ready.has(p.id) ? glowColor(p.type, palette) : undefined}
-                usedPorts={usedPorts.get(p.id)}
-                lang={lang}
-                palette={palette}
-                interaction={{
-                  tabStop: tabStops[p.id] ?? null,
-                  pending: pending?.kind === "pin" && pending.ref.part === p.id ? endId(pending) : null,
-                  target: dropTarget?.kind === "pin" && dropTarget.ref.part === p.id ? endId(dropTarget) : null,
-                  pendingPort: pending?.kind === "port" && pending.ref.part === p.id ? endId(pending) : null,
-                  targetPort: dropTarget?.kind === "port" && dropTarget.ref.part === p.id ? endId(dropTarget) : null,
-                }}
-              />
-            ))}
-          </g>
-          {sim && sim.size > 0 && <SimLayer design={design} visuals={sim} palette={palette} />}
-          {view.zoom >= LABEL_ZOOM && (
-            <g data-layer="cable-labels" pointerEvents="none" aria-hidden="true">
-              {design.cables.map((c) => {
-                const shape = cableShape(design, c, lang);
-                if (!shape) return null;
-                return (
-                  <CableLabel
-                    key={c.id}
-                    id={c.id}
-                    from={shape.from}
-                    to={shape.to}
-                    name={shape.name}
-                    selected={selection?.kind === "cable" && selection.id === c.id}
-                    highlighted={hiWires.has(c.id)}
-                    warning={warnWires.has(c.id)}
-                    palette={palette}
-                  />
-                );
-              })}
-            </g>
-          )}
+          {surface.layers({
+            design, lang, palette, selection, hiParts, hiWires, warnParts, warnWires, ready, flows, live, sim, dragging, tabStops,
+            pending, dropTarget, readOnly, connecting: !!draft || !!pending, zoom: view.zoom,
+          })}
           {buildEnds.length > 0 && (
             <g data-layer="build-endpoints" pointerEvents="none" aria-hidden="true">
               {buildEnds.map((end, i) => end && <circle key={i} cx={end.x} cy={end.y} r={10}
@@ -1026,7 +941,7 @@ export function Diagram(props: DiagramProps) {
           {tourPins && tourPins.length > 0 && (
             <g data-layer="tour" pointerEvents="none" aria-hidden="true">
               {tourPins.map((r) => {
-                const at = pinPoint(design, r);
+                const at = pinAt(r);
                 if (!at) return null;
                 return (
                   <circle

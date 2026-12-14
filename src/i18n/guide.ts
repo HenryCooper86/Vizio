@@ -455,8 +455,8 @@ const en: GuideMessages = {
       a: `The ${b(WIRING.en.label)} (linked from ${b(u.topBar.tutorial)}) have a page for each part on each board, worked out by the same checks: a diagram, the wires pin by pin, what is left and why, and starter code.`,
     },
     {
-      q: "Can I see the design as the real parts?",
-      a: `Press ${b(PICTURE.en.toggle)} beside the zoom controls (${b(u.topBar.more)} on a phone). Each board and module is drawn from above, with jumper wires to its real pins where the maker's documents say which pin is where. A wire whose pin has no documented place ends on a dashed strip beside the part, never on a guessed pin. ${b(u.exportMenu.export)} has the picture as a PNG and an SVG.`,
+      q: "Can I see and wire the design as the real parts?",
+      a: `Press ${b(PICTURE.en.toggle)} beside the zoom controls (${b(u.topBar.more)} on a phone). Each board and module is drawn from above, and you work there as on the diagram: drag a part to move it, drag from one pin to another to wire them, select something to see its card or delete it. ${b(PICTURE.en.turn)} (or the R key) turns the selected part, Shift with an arrow nudges it, and ${b(PICTURE.en.tidy)} lets Vizio lay the picture out again. The picture's places are its own; the diagram stays as you left it. A pin is on the part where the maker's documents say which pin is where; every other one is on a dashed pin list beside the part, never at a guessed place. ${b(u.exportMenu.export)} has the picture as a PNG and an SVG.`,
     },
     {
       q: "Can I open a Wokwi project?",
@@ -801,8 +801,8 @@ const zh: GuideMessages = {
       a: `${b(WIRING.zh.label)}（${b(uz.topBar.tutorial)}里有链接）为每个元件接到每块主板各准备了一页，由同一套检查计算得出：接线图、逐个引脚的导线、还剩什么和原因，以及起步代码。`,
     },
     {
-      q: "能把设计显示成真实元件的样子吗？",
-      a: `按缩放控件旁边的${b(PICTURE.zh.toggle)}（手机上在${b(uz.topBar.more)}里）。每块主板和模块都按俯视图绘制；厂商文档说明了引脚位置的，杜邦线就接到真实的引脚上。位置没有文档说明的引脚，导线会接到元件旁边的虚线端子条上，绝不接到猜测的引脚上。${b(uz.exportMenu.export)}里可以把实物图导出为 PNG 和 SVG。`,
+      q: "能用真实元件的样子查看和接线吗？",
+      a: `按缩放控件旁边的${b(PICTURE.zh.toggle)}（手机上在${b(uz.topBar.more)}里）。每块主板和模块都按俯视图绘制，操作和接线图一样：拖动元件来移动它，从一个引脚拖到另一个引脚来接线，选中后可以查看卡片或删除。${b(PICTURE.zh.turn)}（或 R 键）旋转选中的元件，Shift 加方向键微调位置，${b(PICTURE.zh.tidy)}让 Vizio 重新排布。实物图有自己的布局，接线图保持不变。厂商文档说明了位置的引脚画在元件上；其他引脚列在元件旁边虚线框的引脚列表里，绝不猜测位置。${b(uz.exportMenu.export)}里可以把实物图导出为 PNG 和 SVG。`,
     },
     {
       q: "能打开 Wokwi 项目吗？",

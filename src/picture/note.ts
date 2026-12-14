@@ -1,5 +1,5 @@
 // The Picture view's note (R182): which wire ends are on the parts' own pins
-// and which are on terminal strips, and the board artwork's credit wherever
+// and which are on pin lists, and the board artwork's credit wherever
 // that artwork is drawn.
 
 import type { Lang } from "../i18n/lang";
@@ -14,7 +14,8 @@ export function pictureNote(p: Picture, lang: Lang): string[] {
   return [
     t.note.scale,
     ...(p.real ? [t.note.real] : []),
-    ...(p.onStrip ? [t.note.strip] : []),
+    ...(p.onList ? [t.note.list] : []),
+    ...(p.wires.length ? [t.note.wires] : []),
     ...(p.cards ? [t.note.cards] : []),
     ...(p.art.length ? [t.artCredit(p.art)] : []),
   ];

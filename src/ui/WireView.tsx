@@ -30,7 +30,7 @@ export function pwmDash(duty: number): string {
 }
 
 /** What a live wire draws: a glow behind the wire for a live supply or ground, an overlay over it for a signal's state. */
-function LiveMarks({ d, live, color, palette, behind }: { d: string; live: LiveWire; color: string; palette: Palette; behind: boolean }) {
+export function LiveMarks({ d, live, color, palette, behind }: { d: string; live: LiveWire; color: string; palette: Palette; behind: boolean }) {
   const L = palette.live;
   const common = { d, fill: "none", strokeLinejoin: "round" as const, pointerEvents: "none" as const };
   if (behind) {
@@ -69,7 +69,7 @@ function LiveMarks({ d, live, color, palette, behind }: { d: string; live: LiveW
 }
 
 /** The point halfway along the route and the direction of travel there, in degrees. */
-function midpoint(points: Point[]): { x: number; y: number; angle: number } | null {
+export function midpoint(points: Point[]): { x: number; y: number; angle: number } | null {
   let total = 0;
   for (let i = 1; i < points.length; i++) total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
   if (total === 0) return null;

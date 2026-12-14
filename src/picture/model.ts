@@ -1,105 +1,149 @@
-// The Picture view's model (R182): where each part of a design is drawn, from
-// above and at one scale, where each wire lands, and where the parts' terminal
-// strips go. Pure: no DOM, no theme; the drawing and both exports read it.
+// The Picture view's model (R182, R186): where each part of a design is drawn,
+// from above and at one scale, where each of its pins can be reached, and the
+// way each wire takes. Pure: no DOM, no theme; the editor and both exports
+// read it.
 //
-// Units are millimetres, x to the right and y down, the picture's own origin at
-// its top-left corner. A part's shape (src/parts/shapes.ts) is in its own frame,
-// y up; `toPicture` turns a point of it into the picture's.
+// Units are millimetres, x to the right and y down. A part's shape
+// (src/parts/shapes.ts) is in its own frame, y up; `toPicture` turns a point of
+// it into the picture's.
 //
-// A wire ends on the pin's real spot where the shape's data gives one
-// (`pinSpots`); every other wired pin gets a pad on the part's terminal strip,
-// a separate, labelled row under the part that is not on the part.
+// A pin is on its real spot where the shape's data gives one (`pinSpots`);
+// every other pin is a pad of the part's pin list, a separate, labelled block
+// beside the part that is not on the part. Nothing here ever guesses a place.
 
 import type { Cable, Design, PlacedPart } from "../design/types";
+import type { PictureSpot } from "../design/pictureSpot";
 import type { Lang } from "../i18n/lang";
-import { pinLabelText } from "../i18n/partText";
+import { partText, pinLabelText } from "../i18n/partText";
 import { PICTURE } from "../i18n/picture";
 import { getPart } from "../parts/catalog";
+import type { PortType } from "../parts/ports";
 import { shapeOf } from "../parts/shapeData";
 import { PCB_ART } from "../parts/shapeData/pcbArt";
 import { pinSpots, shapeBounds, type PartShape, type PcbArt } from "../parts/shapes";
-import { resolvePins } from "../parts/types";
+import { resolvePins, type PinDef } from "../parts/types";
 import { wireType, type WireType } from "../tables/pinTable";
 import { partBox, textWidth } from "../ui/layout";
+import { quickLine, routePicture, type Line, type Port } from "./route";
 
 export type Point = { x: number; y: number };
 export type Rect = { x: number; y: number; w: number; h: number };
 export type Dir = [number, number];
 
+/** Pixels per millimetre at 100%: the exports' size, the screen's zoom of 1, and the router's unit. */
+export const PX_PER_MM = 4;
+
 /** Text sizes and spaces, mm. */
 export const SIZES = {
-  name: 3.4,
-  nameGap: 1.8,
+  name: 3.6,
+  nameH: 5.6,
+  nameGap: 1.2,
+  nameMax: 62,
   label: 1.7,
-  labelPad: 0.5,
-  labelOff: 1.8,
-  stripText: 2.3,
-  stripHead: 2,
-  stripPad: 2.6,
-  stripRow: 4.2,
-  stripRows: 6,
-  stripInset: 2,
-  stripGap: 4,
-  card: { w: 34, h: 22 },
-  gap: 10,
-  margin: 12,
+  labelH: 2.1,
+  labelPad: 0.6,
+  labelOff: 1.7,
+  /** A list's text, its heading, a row, a pad, and the space inside its edge. */
+  listText: 2.2,
+  listHead: 1.8,
+  listRow: 3.5,
+  pad: 2,
+  listInset: 1.4,
+  listGap: 2.4,
+  card: { w: 34, h: 18 },
+  /** Between two parts: room for a few wires side by side. */
+  gap: 12,
+  margin: 8,
 } as const;
 
-/** A wired pin drawn on the part, with its label. */
-export type PicPin = { pin: string; text: string; at: Point; out: Dir; label: Rect; labelDir: Dir };
-/** A pad of a terminal strip. */
-export type PicPad = {
+/** Up to this many pins are one column of the list; more make two. */
+const ONE_COLUMN = 5;
+/** A list longer than this shows the pins in use and a button for the rest. */
+export const LIST_MAX = 16;
+/** A board this deep has room for its labels over the board, beside the pins. */
+const ROOMY = 40;
+/** Half a header's pitch: the way out between two pins of the row outside. */
+const HALF_PITCH = 1.27;
+
+/** A pin on the part itself. */
+export type PicPin = {
   pin: string;
   text: string;
   at: Point;
-  /** Where its label starts (or ends, when `right`). */
+  out: Dir;
+  label: Rect;
+  labelDir: Dir;
+  wired: boolean;
+  reserved: boolean;
+  /** How a wire gets from the pin to open space: the pin first, the part's edge (or its label's end) last. */
+  lead: Point[];
+};
+/** A pad of the pin list: a pin, or a socket a cable goes to. */
+export type PicPad = {
+  kind: "pin" | "port";
+  pin: string;
+  text: string;
+  at: Point;
   textAt: Point;
-  /** The column it is in, and whether the pad is at the column's right end, its label before it. */
-  col: [number, number];
+  /** The whole row, for pointing at. */
+  row: Rect;
   right: boolean;
+  wired: boolean;
+  reserved: boolean;
+  portType?: PortType;
+  lead: Point[];
+};
+export type PicList = {
+  rect: Rect;
+  headAt: Point;
+  pads: PicPad[];
+  /** The button that shows the rest of a long list, or folds it again. */
+  more: { count: number; open: boolean; rect: Rect } | null;
 };
 
 export type PicPart = {
   id: string;
   type: string;
   name: string;
-  /** Where the part's body is: its shape's footprint from above, or its card. */
+  /** The middle of the body, whole millimetres: where the part is. */
+  centre: Point;
+  turn: 0 | 1 | 2 | 3;
+  /** Where the part's body is: its shape's footprint from above (turned), or its card. */
   body: Rect;
-  /** The shape, and the corner of its frame the body's top-left shows: [minX, maxY]. Null: a plain card. */
+  /** The shape, its size before turning, and the corner of its frame the body's top-left shows: [minX, maxY]. Null: a plain card. */
   shape: PartShape | null;
+  size: [number, number];
   frame: [number, number];
   art: PcbArt | null;
-  /** The part's name: centred on this point (its baseline), above the body; inside it for a card. */
-  nameAt: Point;
+  /** The part's name plate, above everything else of it, and the name as it fits there. */
+  plate: Rect;
+  nameText: string;
   pins: PicPin[];
-  strip: { rect: Rect; headAt: Point; pads: PicPad[] } | null;
-  /** Everything the part takes up: body, name, labels and strip. No two parts' blocks overlap. */
+  list: PicList | null;
+  /** What wires keep clear of. */
+  walls: Rect[];
+  /** Everything the part takes up, wired or not: body, plate, labels and list. Vizio's own layout never lets two meet. */
   block: Rect;
 };
 
-export type PicEnd = { part: string; pin: string; at: Point; out: Dir; onStrip: boolean };
-export type PicWire = { id: string; type: WireType; a: PicEnd; b: PicEnd; path: [Point, Point, Point, Point] };
-export type PicCable = { id: string; cable: Cable; path: [Point, Point, Point, Point]; mid: Point };
+export type PicEnd = { part: string; pin: string; at: Point; onList: boolean };
+export type PicWire = { id: string; type: WireType; /** Which net of signals it is, counted from 0: wires that meet are one. */ net: number; a: PicEnd; b: PicEnd; points: Point[] };
+export type PicCable = { id: string; cable: Cable; points: Point[]; mid: Point };
 
 export type Picture = {
-  width: number;
-  height: number;
+  /** Where the picture is and how large, its margin included. */
+  bounds: Rect;
   parts: PicPart[];
   wires: PicWire[];
   cables: PicCable[];
   /** The board artwork drawn, for its credit. */
   art: PcbArt[];
-  /** Wire ends on a part's own pins, and on terminal strips. */
+  /** Wire ends on a part's own pins, and on pin lists. */
   real: number;
-  onStrip: number;
+  onList: number;
   /** Parts drawn as plain cards. */
   cards: number;
 };
-
-/** A point of a part's shape frame in the picture. */
-export function toPicture(p: PicPart, x: number, y: number): Point {
-  return { x: p.body.x + (x - p.frame[0]), y: p.body.y + (p.frame[1] - y) };
-}
 
 const union = (a: Rect, b: Rect): Rect => {
   const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
@@ -113,285 +157,492 @@ export function overlaps(a: Rect, b: Rect, gap = 0): boolean {
   return a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
 }
 
+/** A point of a w × h box (y down), after `turn` quarter turns clockwise, in the turned box. */
+function turnPoint({ x, y }: Point, w: number, h: number, turn: number): Point {
+  return turn === 1 ? { x: h - y, y: x } : turn === 2 ? { x: w - x, y: h - y } : turn === 3 ? { x: y, y: w - x } : { x, y };
+}
+function turnDir([x, y]: Dir, turn: number): Dir {
+  const d: Dir = turn === 1 ? [-y, x] : turn === 2 ? [-x, -y] : turn === 3 ? [y, -x] : [x, y];
+  return [d[0] + 0, d[1] + 0];
+}
+
+/** A point of a part's shape frame in the picture. */
+export function toPicture(p: PicPart, x: number, y: number): Point {
+  const at = turnPoint({ x: x - p.frame[0], y: p.frame[1] - y }, p.size[0], p.size[1], p.turn);
+  return move(at, p.body.x, p.body.y);
+}
+
 /** A pin label's box beside its pin, running away from it along `dir`. */
 function labelRect(at: Point, dir: Dir, text: string): Rect {
   const long = textWidth(text, SIZES.label) + 2 * SIZES.labelPad;
-  const thick = SIZES.label + 2 * SIZES.labelPad;
-  const o = SIZES.labelOff;
-  if (dir[0] === 0) return { x: at.x - thick / 2, y: dir[1] < 0 ? at.y - o - long : at.y + o, w: thick, h: long };
-  return { x: dir[0] < 0 ? at.x - o - long : at.x + o, y: at.y - thick / 2, w: long, h: thick };
+  const t = SIZES.labelH, o = SIZES.labelOff;
+  if (dir[0] === 0) return { x: at.x - t / 2, y: dir[1] < 0 ? at.y - o - long : at.y + o, w: t, h: long };
+  return { x: dir[0] < 0 ? at.x - o - long : at.x + o, y: at.y - t / 2, w: long, h: t };
 }
 
-/** One part laid out with its body's top-left at (0, 0). */
-function layOut(part: PlacedPart, wired: Set<string>, lang: Lang): PicPart {
+/** The point straight out of `at` along `dir` on the edge of `r` (or `at` itself when it is already outside). */
+function toEdge(at: Point, dir: Dir, r: Rect): Point {
+  if (dir[0] > 0) return { x: Math.max(at.x, r.x + r.w), y: at.y };
+  if (dir[0] < 0) return { x: Math.min(at.x, r.x), y: at.y };
+  if (dir[1] > 0) return { x: at.x, y: Math.max(at.y, r.y + r.h) };
+  return { x: at.x, y: Math.min(at.y, r.y) };
+}
+
+/** A name that fits a plate: a very long one ends in an ellipsis (the whole of it is the plate's tooltip). */
+function cut(name: string): string {
+  if (textWidth(name, SIZES.name, true) <= SIZES.nameMax) return name;
+  const chars = [...name];
+  while (chars.length > 1 && textWidth(`${chars.join("")}…`, SIZES.name, true) > SIZES.nameMax) chars.pop();
+  return `${chars.join("").trimEnd()}…`;
+}
+
+type Row = { kind: "pin" | "port"; id: string; text: string; side: PinDef["side"] | null; reserved: boolean; portType?: PortType };
+
+/** The list's rows in columns: the sides the diagram puts the pins on, when that splits them about evenly. */
+function columns(rows: Row[]): Row[][] {
+  if (rows.length <= ONE_COLUMN) return [rows];
+  const right = rows.filter((r) => r.side === "right" || r.side === "bottom");
+  const left = rows.filter((r) => !right.includes(r));
+  if (Math.abs(left.length - right.length) <= 2) return [left, right];
+  const half = Math.ceil(rows.length / 2);
+  return [rows.slice(0, half), rows.slice(half)];
+}
+
+type LayOpts = { wired: ReadonlySet<string>; ports: ReadonlySet<string>; lang: Lang; turn: 0 | 1 | 2 | 3; open: boolean; /** Wires mostly go right. */ right: boolean };
+
+/** One part laid out with the middle of its body at (0, 0). */
+function layOut(part: PlacedPart, o: LayOpts): PicPart {
+  const { lang, turn } = o;
   const def = getPart(part.type);
   const pins = def ? resolvePins(def, part.settings).filter((p) => !p.port) : [];
-  const labelOf = (id: string) => {
-    const p = pins.find((x) => x.id === id);
-    return p ? pinLabelText(lang, p.label) : id;
-  };
-  // Wired pins in the def's order, then any the def no longer has.
-  const order = [...pins.map((p) => p.id).filter((id) => wired.has(id)), ...[...wired].filter((id) => !pins.some((p) => p.id === id))];
+  const words = partText(lang, part.type);
+  const known = new Set(pins.map((p) => p.id));
+  const rows: Row[] = [
+    ...pins.map((p): Row => ({ kind: "pin", id: p.id, text: pinLabelText(lang, p.label), side: p.side, reserved: p.kind === "reserved" })),
+    // A wire to a pin the part no longer has still needs an end.
+    ...[...o.wired].filter((id) => !known.has(id)).map((id): Row => ({ kind: "pin", id, text: id, side: null, reserved: false })),
+    ...(def?.ports ?? []).map((p): Row => ({ kind: "port", id: p.id, text: words.port(p.id), side: null, reserved: false, portType: p.type })),
+  ];
 
   const shape = def ? shapeOf(part.type) : null;
-  const nameW = textWidth(part.name, SIZES.name, true);
-  let body: Rect, frame: [number, number] = [0, 0], nameAt: Point;
-  let block: Rect;
-  const real: PicPin[] = [];
-  const loose: string[] = [];
+  const nameText = cut(part.name);
+  const nameW = textWidth(nameText, SIZES.name, true) + 4;
+  let size: [number, number], frame: [number, number] = [0, 0];
   if (shape) {
     const [x0, y0, x1, y1] = shapeBounds(shape);
-    body = { x: 0, y: 0, w: x1 - x0, h: y1 - y0 };
+    size = [x1 - x0, y1 - y0];
     frame = [x0, y1];
-    block = body;
-    const spots = pinSpots(shape);
-    for (const id of order) {
-      const s = spots.get(id);
-      if (!s) {
-        loose.push(id);
-        continue;
-      }
-      const at = { x: s.x - x0, y: y1 - s.y };
-      const out: Dir = [s.out[0], -s.out[1]];
-      const labelDir: Dir = s.inner ? [-out[0], -out[1]] : out;
-      const text = labelOf(id);
-      const label = labelRect(at, labelDir, text);
-      real.push({ pin: id, text, at, out, label, labelDir });
-      block = union(block, label);
-    }
-    // The name goes above everything, labels too.
-    nameAt = { x: body.w / 2, y: block.y - SIZES.nameGap };
-    block = union(block, { x: body.w / 2 - nameW / 2, y: nameAt.y - SIZES.name, w: nameW, h: SIZES.name + 0.8 });
-  } else {
-    body = { x: 0, y: 0, w: Math.max(SIZES.card.w, nameW + 8), h: SIZES.card.h };
-    nameAt = { x: body.w / 2, y: body.h / 2 };
-    block = body;
-    loose.push(...order);
-  }
+  } else size = [Math.max(SIZES.card.w, nameW), SIZES.card.h];
+  const [bw, bh] = shape && turn % 2 ? [size[1], size[0]] : size;
+  const body: Rect = { x: -bw / 2, y: -bh / 2, w: bw, h: bh };
 
-  let strip: PicPart["strip"] = null;
-  if (loose.length) {
-    const cols: string[][] = [];
-    loose.forEach((id, i) => {
-      if (i % SIZES.stripRows === 0) cols.push([]);
-      cols[cols.length - 1].push(id);
-    });
-    const colW = cols.map((c) => SIZES.stripPad + 1.4 + Math.max(...c.map((id) => textWidth(labelOf(id), SIZES.stripText))) + 2.4);
-    const headW = textWidth(PICTURE[lang].strip, SIZES.stripHead, true);
-    const w = Math.max(colW.reduce((a, b) => a + b, 0), headW) + 2 * SIZES.stripInset;
-    const rows = Math.min(loose.length, SIZES.stripRows);
-    const h = SIZES.stripInset * 2 + SIZES.stripHead + 1.6 + rows * SIZES.stripRow;
-    const rect = { x: body.w / 2 - w / 2, y: body.h + SIZES.stripGap, w, h };
-    const pads: PicPad[] = [];
-    let cx = rect.x + SIZES.stripInset;
-    cols.forEach((c, ci) => {
-      const col: [number, number] = [cx, cx + colW[ci] - 1];
-      c.forEach((id, ri) => {
-        const at = { x: cx + SIZES.stripPad / 2, y: rect.y + SIZES.stripInset + SIZES.stripHead + 1.6 + ri * SIZES.stripRow + SIZES.stripRow / 2 };
-        pads.push({ pin: id, text: labelOf(id), at, textAt: { x: at.x + SIZES.stripPad / 2 + 1.4, y: at.y + SIZES.stripText * 0.36 }, col, right: false });
-      });
-      cx += colW[ci];
-    });
-    strip = { rect, headAt: { x: rect.x + SIZES.stripInset, y: rect.y + SIZES.stripInset + SIZES.stripHead * 0.8 }, pads };
-    block = union(block, rect);
+  // The pins with a documented place.
+  const spots = shape ? pinSpots(shape) : new Map<string, never>();
+  const inPlace = rows.flatMap((r) => {
+    const s = r.kind === "pin" ? spots.get(r.id) : undefined;
+    if (!s) return [];
+    const at = move(turnPoint({ x: s.x - frame[0], y: frame[1] - s.y }, size[0], size[1], turn), body.x, body.y);
+    return [{ r, at, out: turnDir([s.out[0], -s.out[1]], turn), inner: !!s.inner }];
+  });
+  const behind = inPlace.filter((p) => p.inner);
+  // Labels over the part where they cover no other pin and there is room; else outside it.
+  const labelled = inPlace.map((p) => {
+    const across = p.out[0] ? body.w : body.h;
+    const paired = !p.inner && behind.some((q) => q.out[0] === p.out[0] && q.out[1] === p.out[1] && Math.hypot(q.at.x - p.at.x, q.at.y - p.at.y) < 6);
+    const inward = p.inner || (!paired && across >= ROOMY);
+    const labelDir: Dir = inward ? [-p.out[0] + 0, -p.out[1] + 0] : p.out;
+    return { ...p, inward, labelDir, label: labelRect(p.at, labelDir, p.r.text) };
+  });
+  // The wall round the body: a wired pin's label outside it counts, so no wire runs under one.
+  let wall = body, reach = body;
+  for (const p of labelled) {
+    if (o.wired.has(p.r.id)) wall = union(wall, p.label);
+    reach = union(reach, p.label);
   }
+  const real = labelled.map((p): PicPin => {
+    // The row behind goes out between two pins of the row in front.
+    const from = p.inner ? { x: p.at.x + (p.out[0] ? p.out[0] * HALF_PITCH : HALF_PITCH), y: p.at.y + (p.out[1] ? p.out[1] * HALF_PITCH : HALF_PITCH) } : p.at;
+    return {
+      pin: p.r.id, text: p.r.text, at: p.at, out: p.out, label: p.label, labelDir: p.labelDir,
+      wired: o.wired.has(p.r.id), reserved: p.r.reserved,
+      lead: [p.at, ...(p.inner ? [from] : []), toEdge(from, p.out, wall)],
+    };
+  });
+
+  let block = reach;
+  const walls = [wall];
+  const loose = rows.filter((r) => r.kind === "port" || !spots.has(r.id));
+  const inUse = (r: Row) => (r.kind === "port" ? o.ports : o.wired).has(r.id);
+  let list: PicList | null = null;
+  if (loose.length) {
+    const long = loose.length > LIST_MAX;
+    const shown = long && !o.open ? loose.filter(inUse) : loose;
+    const cols = columns(shown);
+    const colW = cols.map((c) => SIZES.pad + 1 + Math.max(6, ...c.map((r) => textWidth(r.text, SIZES.listText, true) * 1.04)) + 1);
+    const moreText = PICTURE[lang].more(loose.length - shown.length);
+    const moreH = long ? SIZES.listRow + 0.6 : 0;
+    const w = Math.max(colW.reduce((a, b) => a + b + 1.5, -1.5), textWidth(PICTURE[lang].list, SIZES.listHead, true), long ? textWidth(moreText, SIZES.listHead) + 3 : 0) + 2 * SIZES.listInset;
+    const head = SIZES.listHead + 1.2;
+    const h = 2 * SIZES.listInset + head + Math.max(...cols.map((c) => c.length)) * SIZES.listRow + moreH;
+    // On a side no pin of the part goes out of: under it, else over it, else beside it.
+    const free = (d: Dir) => !labelled.some((p) => p.out[0] === d[0] && p.out[1] === d[1]);
+    const at: Point = free([0, 1])
+      ? { x: -w / 2, y: reach.y + reach.h + SIZES.listGap }
+      : free([0, -1])
+        ? { x: -w / 2, y: reach.y - SIZES.listGap - h }
+        : { x: reach.x + reach.w + SIZES.listGap, y: -h / 2 };
+    const rect: Rect = { x: at.x, y: at.y, w, h };
+    const pads: PicPad[] = [];
+    cols.forEach((c, ci) => {
+      const right = cols.length > 1 ? ci === 1 : o.right;
+      const cw = cols.length > 1 ? colW[ci] : w - 2 * SIZES.listInset;
+      const x = cols.length > 1 && ci === 1 ? rect.x + w - SIZES.listInset - cw : rect.x + SIZES.listInset;
+      c.forEach((r, ri) => {
+        const y = rect.y + SIZES.listInset + head + (ri + 0.5) * SIZES.listRow;
+        const pad = { x: right ? x + cw - SIZES.pad / 2 : x + SIZES.pad / 2, y };
+        pads.push({
+          kind: r.kind, pin: r.id, text: r.text, reserved: r.reserved, portType: r.portType, right, wired: inUse(r),
+          at: pad,
+          textAt: { x: pad.x + (right ? -1 : 1) * (SIZES.pad / 2 + 0.9), y: y + SIZES.listText * 0.35 },
+          row: { x, y: y - SIZES.listRow / 2, w: cw, h: SIZES.listRow },
+          lead: [pad, { x: right ? rect.x + w : rect.x, y }],
+        });
+      });
+    });
+    list = {
+      rect,
+      headAt: { x: rect.x + SIZES.listInset, y: rect.y + SIZES.listInset + SIZES.listHead * 0.8 },
+      pads,
+      more: long ? { count: loose.length - shown.length, open: o.open, rect: { x: rect.x + SIZES.listInset, y: rect.y + h - SIZES.listInset - SIZES.listRow, w: w - 2 * SIZES.listInset, h: SIZES.listRow } } : null,
+    };
+    block = union(block, rect);
+    walls.push(rect);
+  }
+  // The name goes over the part, to one side when wires come out of the top there. Every place it may take counts
+  // as the part's, so its neighbours don't move when a wire is drawn.
+  const ups = real.filter((p) => p.wired && p.out[1] < 0).map((p) => p.lead.at(-1)!.x);
+  const side = Math.max(0, (Math.max(body.w, reach.w) - nameW) / 2);
+  const through = (x: number) => ups.filter((u) => Math.abs(u - x) < nameW / 2 + 1.2).length;
+  const nameX = [0, -side, side].sort((a, b) => through(a) - through(b))[0];
+  const plate: Rect = { x: nameX - nameW / 2, y: block.y - SIZES.nameGap - SIZES.nameH, w: nameW, h: SIZES.nameH };
+  block = union(block, { ...plate, x: -nameW / 2 });
+  block = union(block, plate);
+  walls.push(plate);
   return {
-    id: part.id,
-    type: part.type,
-    name: part.name,
-    body,
-    shape,
-    frame,
+    id: part.id, type: part.type, name: part.name, centre: { x: 0, y: 0 }, turn, body, shape, size, frame,
     art: shape ? (PCB_ART[part.type] ?? null) : null,
-    nameAt,
-    pins: real,
-    strip,
-    block,
+    plate, nameText, pins: real, list, walls, block,
   };
 }
 
-function place(p: PicPart, dx: number, dy: number): PicPart {
+function place(p: PicPart, at: Point): PicPart {
+  const { x, y } = at;
+  const go = (q: Point) => move(q, x, y);
   return {
     ...p,
-    body: shift(p.body, dx, dy),
-    nameAt: move(p.nameAt, dx, dy),
-    pins: p.pins.map((x) => ({ ...x, at: move(x.at, dx, dy), label: shift(x.label, dx, dy) })),
-    strip: p.strip && {
-      rect: shift(p.strip.rect, dx, dy),
-      headAt: move(p.strip.headAt, dx, dy),
-      pads: p.strip.pads.map((x) => ({ ...x, at: move(x.at, dx, dy), textAt: move(x.textAt, dx, dy), col: [x.col[0] + dx, x.col[1] + dx] as [number, number] })),
+    centre: at,
+    body: shift(p.body, x, y),
+    plate: shift(p.plate, x, y),
+    pins: p.pins.map((q) => ({ ...q, at: go(q.at), label: shift(q.label, x, y), lead: q.lead.map(go) })),
+    list: p.list && {
+      rect: shift(p.list.rect, x, y),
+      headAt: go(p.list.headAt),
+      pads: p.list.pads.map((q) => ({ ...q, at: go(q.at), textAt: go(q.textAt), row: shift(q.row, x, y), lead: q.lead.map(go) })),
+      more: p.list.more && { ...p.list.more, rect: shift(p.list.more.rect, x, y) },
     },
-    block: shift(p.block, dx, dy),
+    walls: p.walls.map((r) => shift(r, x, y)),
+    block: shift(p.block, x, y),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Vizio's own layout
 
 /** Parts whose tops are within this many diagram units are one row (as the presentation reads them). */
 const ROW_BAND = 120;
 
-/**
- * Where each block goes: at its place in the diagram, scaled, or else at the
- * free spot nearest it beside another block. Blocks are placed in the diagram's
- * reading order, so the first parts keep their places.
- */
-function arrange(d: Design, laid: Map<string, PicPart>): Map<string, Point> {
-  const parts = [...d.parts].sort((a, b) => Math.floor(a.y / ROW_BAND) - Math.floor(b.y / ROW_BAND) || a.x - b.x || (a.id < b.id ? -1 : 1));
-  const boxes = new Map(parts.map((p) => [p.id, partBox(p)]));
-  // One scale from the diagram to the picture: how much larger, typically, a part's block is than its box.
-  const ratios = parts.map((p) => laid.get(p.id)!.block.w / Math.max(1, boxes.get(p.id)!.width)).sort((a, b) => a - b);
-  const k = ratios.length ? Math.min(0.9, Math.max(0.25, ratios[Math.floor(ratios.length / 2)])) : 0.5;
-  const placed: Rect[] = [];
-  const at = new Map<string, Point>();
+type Item = { id: string; /** Its block, about its centre. */ block: Rect; /** The middle of its box in the diagram. */ from: Point };
+
+const blockAt = (i: Item, at: Point): Rect => shift(i.block, at.x, at.y);
+
+/** The free place nearest `want` for a block, beside one of those already placed. */
+function nearestFree(i: Item, want: Point, placed: Rect[]): Point {
   const gap = SIZES.gap;
-  for (const p of parts) {
-    const b = laid.get(p.id)!.block;
-    const box = boxes.get(p.id)!;
-    const want = { x: (p.x + box.width / 2) * k - b.w / 2, y: (p.y + box.height / 2) * k - b.h / 2 };
-    const free = (x: number, y: number) => !placed.some((r) => overlaps({ x, y, w: b.w, h: b.h }, r, gap));
-    let best = free(want.x, want.y) ? want : null;
-    if (!best) {
-      let bestD = Infinity;
-      for (const r of placed) {
-        for (const c of [
-          { x: r.x + r.w + gap, y: want.y },
-          { x: r.x - gap - b.w, y: want.y },
-          { x: want.x, y: r.y + r.h + gap },
-          { x: want.x, y: r.y - gap - b.h },
-          { x: r.x + r.w + gap, y: r.y },
-          { x: r.x, y: r.y + r.h + gap },
-        ]) {
-          const dist = (c.x - want.x) ** 2 + (c.y - want.y) ** 2;
-          if (dist < bestD && free(c.x, c.y)) {
-            best = c;
-            bestD = dist;
-          }
+  const free = (at: Point) => !placed.some((r) => overlaps(blockAt(i, at), r, gap - 0.01));
+  if (free(want)) return want;
+  const b = i.block;
+  const right = (r: Rect) => r.x + r.w + gap - b.x, left = (r: Rect) => r.x - gap - b.w - b.x;
+  const below = (r: Rect) => r.y + r.h + gap - b.y, above = (r: Rect) => r.y - gap - b.h - b.y;
+  const xs = [want.x, ...placed.flatMap((r) => [right(r), left(r), r.x - b.x])];
+  const ys = [want.y, ...placed.flatMap((r) => [below(r), above(r), r.y - b.y])];
+  // Every place beside one block, level with any other: near ones first, so the first free one is the answer.
+  const spots = xs.flatMap((x) => ys.map((y) => ({ x: Math.ceil(x), y: Math.ceil(y) })));
+  const far = (p: Point) => (p.x - want.x) ** 2 + (p.y - want.y) ** 2;
+  let best: Point | null = null;
+  for (const s of spots) if ((!best || far(s) < far(best)) && free(s)) best = s;
+  // Right of everything is always free.
+  return best ?? { x: Math.ceil(Math.max(...placed.map((r) => r.x + r.w)) + gap - b.x), y: want.y };
+}
+
+/** The canvas's usual shape, width to height, with the panel under it open: what a picture should fill. */
+const WIDE = 2.2;
+
+/** The places beside the blocks already there, and level with one edge or the middle of another. */
+function besides(i: Item, placed: Rect[]): Point[] {
+  const b = i.block, gap = SIZES.gap;
+  const xs = placed.flatMap((r) => [r.x + r.w + gap - b.x, r.x - gap - b.w - b.x, r.x - b.x, r.x + (r.w - b.w) / 2 - b.x]).map(Math.ceil);
+  const ys = placed.flatMap((r) => [r.y + r.h + gap - b.y, r.y - gap - b.h - b.y, r.y - b.y, r.y + (r.h - b.h) / 2 - b.y]).map(Math.ceil);
+  return [...new Set(xs)].flatMap((x) => [...new Set(ys)].map((y) => ({ x, y })));
+}
+
+/** How good an arrangement is, lower better: the size of window it needs, and how long its wires are. */
+function costOf(items: Item[], links: [string, string][], at: ReadonlyMap<string, Point>): number {
+  const all = items.map((i) => blockAt(i, at.get(i.id)!)).reduce(union);
+  let wires = 0;
+  for (const [a, b] of links) wires += Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y);
+  return Math.max(all.w / WIDE, all.h) + 0.08 * (all.w / WIDE + all.h) + (0.6 * wires) / Math.max(1, links.length);
+}
+
+/** Slides everything up, then left, until the gaps hold: the order the maker made stays, the empty space goes. */
+function settle(items: Item[], at: Map<string, Point>): void {
+  for (const axis of ["y", "x"] as const) {
+    const across = axis === "y" ? "x" : "y";
+    const [len, wid] = axis === "y" ? (["h", "w"] as const) : (["w", "h"] as const);
+    const order = [...items].sort((a, b) => blockAt(a, at.get(a.id)!)[axis] - blockAt(b, at.get(b.id)!)[axis]);
+    const done: Rect[] = [];
+    const start = Math.min(...order.map((i) => blockAt(i, at.get(i.id)!)[axis]));
+    for (const i of order) {
+      const p = at.get(i.id)!;
+      const r = blockAt(i, p);
+      let to = start;
+      for (const q of done) if (q[across] < r[across] + r[wid] + SIZES.gap && r[across] < q[across] + q[wid] + SIZES.gap) to = Math.max(to, q[axis] + q[len] + SIZES.gap);
+      const next = { ...p, [axis]: Math.ceil(p[axis] + Math.min(0, to - r[axis])) };
+      at.set(i.id, next);
+      done.push(blockAt(i, next));
+    }
+  }
+}
+
+/**
+ * Where Vizio puts every part: as the diagram has them, drawn together until
+ * only the gaps are left. The diagram's spacing suits its boxes, not the parts'
+ * real sizes, so a few scales are tried and the arrangement kept whose picture
+ * is small and whose wires are short.
+ */
+function arrange(items: Item[], links: [string, string][]): Map<string, Point> {
+  let best: Map<string, Point> | null = null;
+  let least = Infinity;
+  for (const k of [0.12, 0.18, 0.25, 0.33, 0.42, 0.55, 0.7]) {
+    const at = new Map<string, Point>();
+    const placed: Rect[] = [];
+    for (const i of items) {
+      const p = nearestFree(i, { x: Math.round(i.from.x * k), y: Math.round(i.from.y * k) }, placed);
+      at.set(i.id, p);
+      placed.push(blockAt(i, p));
+    }
+    settle(items, at);
+    const cost = costOf(items, links, at);
+    if (cost < least - 0.5) {
+      least = cost;
+      best = at;
+    }
+  }
+  return best ? improve(items, links, best) : new Map();
+}
+
+/** Past this many parts, moving each about to see is too slow; the arrangement stands as it is. */
+const IMPROVE_MAX = 14;
+
+/** Moves one part at a time to a free place beside another while that makes the picture clearly smaller or its wires shorter. */
+function improve(items: Item[], links: [string, string][], start: Map<string, Point>): Map<string, Point> {
+  if (items.length > IMPROVE_MAX) return start;
+  const at = new Map(start);
+  let cost = costOf(items, links, at);
+  for (let round = 0; round < 4; round++) {
+    let moved = false;
+    for (const i of items) {
+      const was = at.get(i.id)!;
+      const rest = items.filter((q) => q !== i).map((q) => blockAt(q, at.get(q.id)!));
+      let best = was, least = cost * 0.985;
+      for (const p of besides(i, rest)) {
+        at.set(i.id, p);
+        const c = costOf(items, links, at);
+        if (c < least && !rest.some((r) => overlaps(blockAt(i, p), r, SIZES.gap - 0.01))) {
+          least = c;
+          best = p;
         }
       }
+      at.set(i.id, best);
+      if (best !== was) {
+        cost = least;
+        moved = true;
+      }
     }
-    // Right of everything is always free; the candidates above include it, so this is only a guard.
-    if (!best) best = { x: Math.max(...placed.map((r) => r.x + r.w)) + gap, y: want.y };
-    placed.push({ x: best.x, y: best.y, w: b.w, h: b.h });
-    at.set(p.id, best);
+    if (!moved) break;
   }
   return at;
 }
 
-/** The same pad at the right end of its column, its label before it. */
-function mirror(pad: PicPad): PicPad {
-  const x = pad.col[1] - SIZES.stripPad / 2;
-  return { ...pad, at: { x, y: pad.at.y }, textAt: { x: x - SIZES.stripPad / 2 - 1.4, y: pad.textAt.y }, right: true };
-}
-
-/** A jumper wire's curve: out of each end along its way, sagging between. */
-function jumper(a: Point, ao: Dir, b: Point, bo: Dir): [Point, Point, Point, Point] {
-  const dist = Math.hypot(b.x - a.x, b.y - a.y);
-  const reach = Math.min(30, Math.max(5, dist * 0.32));
-  return [a, { x: a.x + ao[0] * reach, y: a.y + ao[1] * reach }, { x: b.x + bo[0] * reach, y: b.y + bo[1] * reach }, b];
-}
-
-/** Toward `to`, as a unit vector. */
-function toward(from: Point, to: Point): Dir {
-  const dx = to.x - from.x, dy = to.y - from.y;
-  const n = Math.hypot(dx, dy) || 1;
-  return [dx / n, dy / n];
-}
-
-/** Where the line from a rectangle's middle toward `to` leaves it. */
-function edgeToward(r: Rect, to: Point): { at: Point; out: Dir } {
-  const c = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
-  const dx = to.x - c.x, dy = to.y - c.y;
-  if (Math.abs(dx) * r.h >= Math.abs(dy) * r.w) {
-    const s = dx >= 0 ? 1 : -1;
-    return { at: { x: c.x + (s * r.w) / 2, y: c.y }, out: [s, 0] };
+/** Every part's place: the maker's, and for a part the maker hasn't placed, Vizio's. */
+function places(d: Design, laid: Map<string, PicPart>): Map<string, Point> {
+  const parts = [...d.parts].sort((a, b) => Math.floor(a.y / ROW_BAND) - Math.floor(b.y / ROW_BAND) || a.x - b.x || (a.id < b.id ? -1 : 1));
+  const items = parts.map((p): Item => {
+    const box = partBox(p);
+    return { id: p.id, block: laid.get(p.id)!.block, from: { x: p.x + box.width / 2, y: p.y + box.height / 2 } };
+  });
+  const mine = new Map(d.parts.flatMap((p) => (p.picture ? [[p.id, { x: p.picture.x, y: p.picture.y }] as const] : [])));
+  if (!mine.size) {
+    if (!items.length) return new Map();
+    return arrange(items, [...d.wires, ...d.cables].filter((l) => laid.has(l.a.part) && laid.has(l.b.part)).map((l) => [l.a.part, l.b.part]));
   }
-  const s = dy >= 0 ? 1 : -1;
-  return { at: { x: c.x, y: c.y + (s * r.h) / 2 }, out: [0, s] };
+  // A part added since: beside the one it is nearest to in the diagram.
+  const at = new Map<string, Point>(mine);
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const placed = [...mine].map(([id, p]) => blockAt(byId.get(id)!, p));
+  for (const i of items) {
+    if (at.has(i.id)) continue;
+    const near = items.filter((q) => at.has(q.id)).sort((a, b) => Math.hypot(a.from.x - i.from.x, a.from.y - i.from.y) - Math.hypot(b.from.x - i.from.x, b.from.y - i.from.y))[0];
+    const n = at.get(near.id)!;
+    const p = nearestFree(i, { x: Math.round(n.x + (i.from.x - near.from.x) * 0.33), y: Math.round(n.y + (i.from.y - near.from.y) * 0.33) }, placed);
+    at.set(i.id, p);
+    placed.push(blockAt(i, p));
+  }
+  return at;
 }
 
-/** The design as a picture of its parts, in `lang` (pin labels and the strips' widths). */
-export function pictureModel(d: Design, lang: Lang = "en"): Picture {
-  const wiredByPart = new Map<string, Set<string>>();
-  for (const w of d.wires)
-    for (const end of [w.a, w.b]) {
-      if (!wiredByPart.has(end.part)) wiredByPart.set(end.part, new Set());
-      wiredByPart.get(end.part)!.add(end.pin);
+// ---------------------------------------------------------------------------
+
+const NONE: ReadonlySet<string> = new Set();
+const cached = <T>(make: (d: Design, lang: Lang, open: ReadonlySet<string>) => T) => {
+  // A design is never changed in place, so what was worked out for one holds as long as it lives.
+  const memo = new WeakMap<Design, Map<string, T>>();
+  return (d: Design, lang: Lang = "en", open: ReadonlySet<string> = NONE): T => {
+    let mine = memo.get(d);
+    if (!mine) memo.set(d, (mine = new Map()));
+    const key = `${lang} ${[...open].sort().join(" ")}`;
+    if (!mine.has(key)) mine.set(key, make(d, lang, open));
+    return mine.get(key)!;
+  };
+};
+
+/** The design's parts in their places. `open`: the parts whose long pin list is unfolded. */
+export const pictureParts = cached((d, lang, open): PicPart[] => {
+  const wired = new Map<string, Set<string>>(), ports = new Map<string, Set<string>>();
+  const note = (m: Map<string, Set<string>>, part: string, id: string) => m.set(part, (m.get(part) ?? new Set()).add(id));
+  for (const w of d.wires) for (const e of [w.a, w.b]) note(wired, e.part, e.pin);
+  for (const c of d.cables) for (const e of [c.a, c.b]) note(ports, e.part, e.port);
+  const opts = (p: PlacedPart, right: boolean, unfold: boolean): LayOpts => ({
+    wired: wired.get(p.id) ?? NONE, ports: ports.get(p.id) ?? NONE, lang, turn: p.picture?.turn ?? 0, open: unfold, right,
+  });
+  // A list that is unfolded covers its neighbours for the moment; the layout doesn't follow it.
+  const laid = new Map(d.parts.map((p) => [p.id, layOut(p, opts(p, true, false))]));
+  const at = places(d, laid);
+  // A one-column list has its pads on the side its wires go to.
+  const pull = new Map<string, number>();
+  for (const l of [...d.wires, ...d.cables])
+    for (const [mine, other] of [[l.a, l.b], [l.b, l.a]])
+      if (at.has(mine.part) && at.has(other.part)) pull.set(mine.part, (pull.get(mine.part) ?? 0) + at.get(other.part)!.x - at.get(mine.part)!.x);
+  return d.parts.map((p) => {
+    const right = (pull.get(p.id) ?? 0) >= 0;
+    return place(right && !open.has(p.id) ? laid.get(p.id)! : layOut(p, opts(p, right, open.has(p.id))), at.get(p.id)!);
+  });
+});
+
+/** Where every part is now, as the design keeps it (R186): what a first edit of the layout writes down for all of them. */
+export function pictureSpots(d: Design, lang: Lang): Map<string, PictureSpot> {
+  return new Map(pictureParts(d, lang).map((p) => [p.id, { ...p.centre, ...(p.turn ? { turn: p.turn } : {}) }]));
+}
+
+/** Past this many wires and cables, finding each its own way is too slow to do again on every change. */
+const ROUTED_MAX = 150;
+
+/** The way a lead points, along x or y. */
+const facing = (from: Point, to: Point): Dir =>
+  Math.abs(to.x - from.x) >= Math.abs(to.y - from.y) ? [to.x >= from.x ? 1 : -1, 0] : [0, to.y >= from.y ? 1 : -1];
+
+/** Where a cable's name goes: the middle of its longest level run, so the plate lies along the cable; else of its longest run. */
+function nameSpot(points: Point[]): Point {
+  let best = points[0], most = -1;
+  for (let i = 1; i < points.length; i++) {
+    const p = points[i - 1], q = points[i];
+    const len = Math.abs(p.x - q.x) + Math.abs(p.y - q.y);
+    const score = p.y === q.y ? len * 4 : len;
+    if (score > most) {
+      most = score;
+      best = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     }
-  const laid = new Map(d.parts.map((p) => [p.id, layOut(p, wiredByPart.get(p.id) ?? new Set(), lang)]));
-  const spots = arrange(d, laid);
-  let parts = d.parts.map((p) => {
-    const l = laid.get(p.id)!;
-    const s = spots.get(p.id)!;
-    return place(l, s.x - l.block.x, s.y - l.block.y);
-  });
+  }
+  return best;
+}
 
-  // A strip whose wires mostly go right has its pads at the right of each column, their labels before them;
-  // else at the left. Either way a wire leaves its pad without crossing the labels.
-  const centre = new Map(parts.map((p) => [p.id, p.body.x + p.body.w / 2]));
-  parts = parts.map((p) => {
-    if (!p.strip) return p;
-    const mid = p.strip.rect.x + p.strip.rect.w / 2;
-    let pull = 0;
-    for (const w of d.wires)
-      for (const [mine, other] of [[w.a, w.b], [w.b, w.a]] as const)
-        if (mine.part === p.id && p.strip.pads.some((x) => x.pin === mine.pin)) pull += (centre.get(other.part) ?? mid) - mid;
-    if (pull >= 0) return { ...p, strip: { ...p.strip, pads: p.strip.pads.map((x) => mirror(x)) } };
-    return p;
-  });
-
+/** The whole picture. `simple` takes the wires' cheap way, for a part being dragged. */
+export function pictureModel(d: Design, lang: Lang = "en", opts: { open?: ReadonlySet<string>; simple?: boolean } = {}): Picture {
+  const parts = pictureParts(d, lang, opts.open);
   const byId = new Map(parts.map((p) => [p.id, p]));
-  const endOf = (ref: { part: string; pin: string }): (Omit<PicEnd, "out"> & { out: Dir | null; right?: boolean }) | null => {
-    const p = byId.get(ref.part);
-    if (!p) return null;
-    const real = p.pins.find((x) => x.pin === ref.pin);
-    if (real) return { part: p.id, pin: ref.pin, at: real.at, out: real.out, onStrip: false };
-    const pad = p.strip?.pads.find((x) => x.pin === ref.pin);
-    return pad ? { part: p.id, pin: ref.pin, at: pad.at, out: null, onStrip: true, right: pad.right } : null;
+  type End = { part: string; pin: string; at: Point; onList: boolean; lead: Point[] };
+  const endOf = (kind: "pin" | "port", part: string, pin: string): End | null => {
+    const p = byId.get(part);
+    const spot = kind === "pin" ? p?.pins.find((x) => x.pin === pin) : undefined;
+    if (spot) return { part, pin, at: spot.at, onList: false, lead: spot.lead };
+    const pad = p?.list?.pads.find((x) => x.kind === kind && x.pin === pin);
+    return pad ? { part, pin, at: pad.at, onList: true, lead: pad.lead } : null;
   };
-  // A wire leaves a pad on the pad's own side when its other end is that way, else straight for it.
-  const padOut = (e: { at: Point; right?: boolean }, to: Point): Dir => {
-    const side = e.right ? 1 : -1;
-    return Math.sign(to.x - e.at.x) === side ? [side, 0] : toward(e.at, to);
-  };
-  const wires: PicWire[] = [];
-  for (const w of d.wires) {
-    const a = endOf(w.a), b = endOf(w.b);
-    if (!a || !b) continue;
-    const ao = a.out ?? padOut(a, b.at), bo = b.out ?? padOut(b, a.at);
-    const end = (e: typeof a, out: Dir): PicEnd => ({ part: e.part, pin: e.pin, at: e.at, out, onStrip: e.onStrip });
-    wires.push({ id: w.id, type: wireType(d, w), a: end(a, ao), b: end(b, bo), path: jumper(a.at, ao, b.at, bo) });
-  }
-  const cables: PicCable[] = [];
-  for (const c of d.cables) {
-    const pa = byId.get(c.a.part), pb = byId.get(c.b.part);
-    if (!pa || !pb) continue;
-    const ca = { x: pb.body.x + pb.body.w / 2, y: pb.body.y + pb.body.h / 2 };
-    const cb = { x: pa.body.x + pa.body.w / 2, y: pa.body.y + pa.body.h / 2 };
-    const ea = edgeToward(pa.body, ca), eb = edgeToward(pb.body, cb);
-    const path = jumper(ea.at, ea.out, eb.at, eb.out);
-    const mid = { x: (path[0].x + 3 * path[1].x + 3 * path[2].x + path[3].x) / 8, y: (path[0].y + 3 * path[1].y + 3 * path[2].y + path[3].y) / 8 };
-    cables.push({ id: c.id, cable: c, path, mid });
-  }
 
-  // Shift everything so the picture starts at its margin.
-  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  const grow = (x: number, y: number) => {
-    x0 = Math.min(x0, x), y0 = Math.min(y0, y), x1 = Math.max(x1, x), y1 = Math.max(y1, y);
+  const lines: Line[] = [];
+  const ends = new Map<string, [End, End]>();
+  const add = (id: string, kind: "pin" | "port", a: End | null, b: End | null) => {
+    if (!a || !b) return;
+    ends.set(id, [a, b]);
+    const way = (e: End): Port => {
+      const [from, to] = e.lead.slice(-2);
+      const [dx, dy] = facing(from, to);
+      return { x: to.x, y: to.y, dx, dy, key: `${kind}\0${e.part}\0${e.pin}` };
+    };
+    lines.push({ id, a: way(a), b: way(b), thick: kind === "port" });
   };
-  for (const p of parts) grow(p.block.x, p.block.y), grow(p.block.x + p.block.w, p.block.y + p.block.h);
-  for (const w of [...wires, ...cables]) for (const q of w.path) grow(q.x, q.y);
-  if (!parts.length) x0 = y0 = x1 = y1 = 0;
-  const dx = SIZES.margin - x0, dy = SIZES.margin - y0;
-  parts = parts.map((p) => place(p, dx, dy));
-  const mv = (path: [Point, Point, Point, Point]) => path.map((q) => move(q, dx, dy)) as [Point, Point, Point, Point];
-  const art = [...new Map(parts.flatMap((p) => (p.art ? [[p.art.work, p.art] as const] : []))).values()];
+  for (const w of d.wires) add(w.id, "pin", endOf("pin", w.a.part, w.a.pin), endOf("pin", w.b.part, w.b.pin));
+  for (const c of d.cables) add(c.id, "port", endOf("port", c.a.part, c.a.port), endOf("port", c.b.part, c.b.port));
+  const walls = parts.flatMap((p) => p.walls).map((r) => ({ x0: r.x, y0: r.y, x1: r.x + r.w, y1: r.y + r.h }));
+  const routes = opts.simple || lines.length > ROUTED_MAX ? new Map(lines.map((l) => [l.id, quickLine(l)])) : routePicture(lines, walls);
+  const pointsOf = (id: string): Point[] => {
+    const [a, b] = ends.get(id)!;
+    return [...a.lead.slice(0, -1), ...routes.get(id)!, ...b.lead.slice(0, -1).reverse()];
+  };
+
+  // Signals that meet at a pin are one net, and one colour.
+  const boss = new Map<string, string>();
+  const root = (k: string): string => {
+    const up = boss.get(k) ?? k;
+    return up === k ? k : root(up);
+  };
+  for (const w of d.wires) boss.set(root(`${w.a.part}\0${w.a.pin}`), root(`${w.b.part}\0${w.b.pin}`));
+  const nets = new Map<string, number>();
+  const wires = d.wires.flatMap((w): PicWire[] => {
+    const e = ends.get(w.id);
+    if (!e) return [];
+    const type = wireType(d, w);
+    const net = root(`${w.a.part}\0${w.a.pin}`);
+    if (type === "signal" && !nets.has(net)) nets.set(net, nets.size);
+    const end = ({ part, pin, at, onList }: End): PicEnd => ({ part, pin, at, onList });
+    return [{ id: w.id, type, net: nets.get(net) ?? 0, a: end(e[0]), b: end(e[1]), points: pointsOf(w.id) }];
+  });
+  const cables = d.cables.flatMap((c): PicCable[] => {
+    if (!ends.has(c.id)) return [];
+    const points = pointsOf(c.id);
+    return [{ id: c.id, cable: c, points, mid: nameSpot(points) }];
+  });
+
+  let all: Rect | null = null;
+  for (const p of parts) all = all ? union(all, p.block) : p.block;
+  for (const l of [...wires, ...cables]) for (const q of l.points) all = all ? union(all, { ...q, w: 0, h: 0 }) : null;
+  const m = SIZES.margin;
+  const bounds = all ? { x: all.x - m, y: all.y - m, w: all.w + 2 * m, h: all.h + 2 * m } : { x: 0, y: 0, w: 2 * m, h: 2 * m };
+  const count = (onList: boolean) => wires.reduce((n, w) => n + +(w.a.onList === onList) + +(w.b.onList === onList), 0);
   return {
-    width: x1 - x0 + 2 * SIZES.margin,
-    height: y1 - y0 + 2 * SIZES.margin,
-    parts,
-    wires: wires.map((w) => ({ ...w, a: { ...w.a, at: move(w.a.at, dx, dy) }, b: { ...w.b, at: move(w.b.at, dx, dy) }, path: mv(w.path) })),
-    cables: cables.map((c) => ({ ...c, path: mv(c.path), mid: move(c.mid, dx, dy) })),
-    art,
-    real: wires.reduce((n, w) => n + (w.a.onStrip ? 0 : 1) + (w.b.onStrip ? 0 : 1), 0),
-    onStrip: wires.reduce((n, w) => n + (w.a.onStrip ? 1 : 0) + (w.b.onStrip ? 1 : 0), 0),
+    bounds, parts, wires, cables,
+    art: [...new Map(parts.flatMap((p) => (p.art ? [[p.art.work, p.art] as const] : []))).values()],
+    real: count(false),
+    onList: count(true),
     cards: parts.filter((p) => !p.shape).length,
   };
 }

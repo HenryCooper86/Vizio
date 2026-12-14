@@ -14,7 +14,7 @@ type Props = {
   fullscreen: Fullscreen;
   /** Absent where the browser can't record; `ms` is set while a recording runs. */
   record?: { ms: number | null; start(): void; stop(): void };
-  /** The Picture view (R182): the design drawn as real parts, in the diagram's place. */
+  /** The Picture view (R182, R186): the design as real parts, in the diagram's place. */
   picture?: { on: boolean; set(on: boolean): void };
 };
 
@@ -26,7 +26,7 @@ export function StageTools({ onPresent, fullscreen, record, picture }: Props) {
       {picture && (
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn picture-btn"
           aria-label={PICTURE[lang].toggle}
           title={PICTURE[lang].toggleTitle}
           aria-pressed={picture.on}
@@ -34,6 +34,7 @@ export function StageTools({ onPresent, fullscreen, record, picture }: Props) {
           onClick={() => picture.set(!picture.on)}
         >
           <Image aria-hidden size={16} />
+          <span>{PICTURE[lang].toggle}</span>
         </button>
       )}
       <button type="button" className="icon-btn present-btn" aria-label={t.present.start} title={t.present.startTitle} data-present-btn="" onClick={onPresent}>
