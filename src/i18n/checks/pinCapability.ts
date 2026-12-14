@@ -64,6 +64,13 @@ export interface PinCapabilityMessages {
   /** A part's SPI line (MOSI, MISO, SCK) on a board pin without it. */
   spiWhy(part: string): string;
   pwmWhy(part: string, pin: string, label: string): string;
+
+  // A bus line and another signal on one board pin (R185).
+  busSharedWhat(bus: string, other: string, io: string): string;
+  busSharedWhy(line: Capability, other: string): string;
+  /** `move`: "Move the wire to a free signal pin: D2 or D4." */
+  busSharedFix(other: string, move: string): string;
+
   needsWhy(part: string, cap: Capability, pin: string, label: string): string;
   serialWhy(part: string, pin: string, label: string): string;
 
@@ -200,6 +207,10 @@ const en: PinCapabilityMessages = {
     `I²C only works on the board's fixed SDA and SCL pins, so ${part} won't respond.`,
   spiWhy: (part) =>
     `SPI only works on the board's SPI pins (MOSI, MISO and SCK), so ${part} won't respond.`,
+  busSharedWhat: (bus, other, io) => `${bus} and ${other} are both on ${io}.`,
+  busSharedWhy: (line, other) =>
+    `That pin carries ${CAP_NAME[line]}, which switches all the time while the board talks on the bus. ${other} would switch with it, so the part won't work.`,
+  busSharedFix: (other, move) => `For ${other}: ${move.charAt(0).toLowerCase()}${move.slice(1)}`,
   pwmWhy: (part, pin, label) =>
     `${part} needs a pulse signal (PWM) on ${pin}, and ${label} can't make one.`,
   needsWhy: (part, cap, pin, label) =>
@@ -328,6 +339,10 @@ const zh: PinCapabilityMessages = {
   notI2c: (pin, io) => cn`${pin}接在${io}上，而这个主板引脚不是 I²C 引脚。`,
   i2cWhy: (part) => cn`I²C 只能用主板固定的 SDA 和 SCL 引脚，所以${part}不会响应。`,
   spiWhy: (part) => cn`SPI 只能用主板的 SPI 引脚（MOSI、MISO 和 SCK），所以${part}不会响应。`,
+  busSharedWhat: (bus, other, io) => cn`${bus}和${other}都接在${io}上。`,
+  busSharedWhy: (line, other) =>
+    cn`这个引脚是${CAP_ZH[line]}线，主板在总线上通信时它会不停变化。${other}会跟着变化，元件无法正常工作。`,
+  busSharedFix: (other, move) => cn`${other}：${move}`,
   pwmWhy: (part, pin, label) =>
     cn`${part}的${pin}需要脉冲信号（PWM），而${label}产生不了。`,
   needsWhy: (part, cap, pin, label) =>

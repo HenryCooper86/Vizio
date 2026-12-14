@@ -248,7 +248,7 @@ const en: GuideMessages = {
       tutorial: "Choose a hands-on tutorial.",
       theme: "Light, dark, or match your system. Each press moves to the next.",
       language: "Switch between English and Simplified Chinese.",
-      export: "Download the parts list, pin table, diagram, a printable summary, a backup, or pin setup code.",
+      export: "Download the parts list, pin table, diagram, a printable summary, a backup, or code for your board: the pin setup, or a starter program that tries each part.",
       parts: "On a phone: open the parts library.",
       more: "In a narrow window: the buttons that don't fit.",
     },
@@ -448,7 +448,7 @@ const en: GuideMessages = {
     },
     {
       q: "Can Vizio wire a part for me?",
-      a: `Yes: select the part and press ${b(CONNECT.en.button)} on its card. Vizio picks pins that all twelve checks accept and shows you the wires first; nothing changes until you add them. A pin it leaves comes with the reason, such as a servo that needs its own battery.`,
+      a: `Yes: select the part and press ${b(CONNECT.en.button)} on its card. Vizio picks pins that all twelve checks accept and shows you the wires first; nothing changes until you add them. When the part needs something more, such as a battery for a servo or a level shifter for a 5 V sensor, it offers to add that too. A pin it leaves comes with the reason.`,
     },
     {
       q: "Where can I look up how one part wires to one board?",
@@ -594,7 +594,7 @@ const zh: GuideMessages = {
       tutorial: "选择一个动手教程。",
       theme: "浅色、深色或跟随系统。每按一次切换到下一个。",
       language: "在英文和简体中文之间切换。",
-      export: "下载元件清单、引脚表、接线图、可打印摘要、备份或引脚设置代码。",
+      export: "下载元件清单、引脚表、接线图、可打印摘要、备份或主板代码（引脚设置，或逐个试一试元件的入门程序）。",
       parts: "在手机上：打开元件库。",
       more: "在窄窗口中：放不下的按钮都在这里。",
     },
@@ -794,7 +794,7 @@ const zh: GuideMessages = {
     },
     {
       q: "Vizio 能帮我连接元件吗？",
-      a: `能：选中元件，在它的卡片上按${b(CONNECT.zh.button)}。Vizio 会挑选全部十二项检查都接受的引脚，并先把要加的导线给你看；你确认添加之前，设计不会改变。它没有连接的引脚都会说明原因，比如舵机需要自己的电池。`,
+      a: `能：选中元件，在它的卡片上按${b(CONNECT.zh.button)}。Vizio 会挑选全部十二项检查都接受的引脚，并先把要加的导线给你看；你确认添加之前，设计不会改变。如果元件还需要别的东西，比如舵机的电池，或 5 V 传感器的电平转换器，它也会提出一并添加。它没有连接的引脚都会说明原因。`,
     },
     {
       q: "在哪里能查到某个元件怎样接到某块主板？",

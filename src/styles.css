@@ -680,6 +680,10 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   margin: 0 0 12px; padding: 10px; max-height: 50vh; overflow: auto; white-space: pre;
   background: var(--panel-2); border-radius: var(--r-control); font: 0.8rem/1.4 ui-monospace, monospace;
 }
+.pin-setup-kind { display: flex; flex-wrap: wrap; gap: 4px 18px; border: 0; margin: 0 0 8px; padding: 0; min-width: 0; }
+.pin-setup-kind label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; cursor: pointer; }
+.pin-setup-kind input { margin: 0; accent-color: var(--accent); }
+.pin-setup-hint { margin: 0 0 8px; color: var(--muted); font-size: 0.86rem; line-height: 1.45; }
 .pin-setup-board, .pin-setup-lang { display: block; margin: 0 0 8px; }
 .pin-setup-status { align-self: center; color: var(--muted); }
 .dialog-error { color: var(--danger); margin: 0 0 8px; }
@@ -792,6 +796,7 @@ input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); ou
   .cp-pin-head .icon-btn { min-height: 44px; min-width: 44px; }
   .cp-field input, .cp-field select { min-height: 44px; }
   .cp-check input { width: 22px; height: 22px; }
+  .pin-setup-kind label { min-height: 44px; }
 }
 
 .parts-switches { display: flex; flex-wrap: wrap; gap: 0 10px; }

@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addPart } from "../design/commands";
+import { WarningsHiddenContext } from "../challenges/hiding";
+import { addPart, addWire } from "../design/commands";
 import { newDesign } from "../design/schema";
 import { LangProvider } from "../i18n/LangProvider";
 import { strayEnglish } from "../i18n/testing";
@@ -150,5 +151,81 @@ describe("pin setup dialog", () => {
     await screen.findByRole("dialog");
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Export" })).toHaveFocus());
+  });
+});
+
+describe("the starter program in the pin setup dialog", () => {
+  const led = () => {
+    const a = addPart(newDesign("Rover"), "arduino-uno-r3", { x: 0, y: 0 });
+    const b = addPart(a.design, "led-5mm", { x: 0, y: 0 });
+    return addWire(b.design, { part: b.partId!, pin: "anode" }, { part: a.partId!, pin: "d8" }).design;
+  };
+
+  it("offers pin setup first, then the starter program, by mouse and by keyboard", async () => {
+    const dlg = await openDialog(led());
+    const [setup, starter] = screen.getAllByRole("radio");
+    expect(screen.getByRole("group", { name: "Code" })).toBeInTheDocument();
+    expect(setup).toBeChecked();
+    expect(setup).toHaveAccessibleName("Pin setup");
+    expect(starter).toHaveAccessibleName("Starter program");
+    const before = dlg.querySelector("pre")!.textContent;
+    expect(before).not.toContain("turn++");
+    await userEvent.click(starter);
+    expect(dlg.querySelector("pre")).toHaveTextContent("turn++;");
+    expect(dlg.querySelector("pre")).toHaveAccessibleName("Starter program");
+    setup.focus();
+    await userEvent.keyboard(" ");
+    expect(setup).toBeChecked();
+    expect(dlg.querySelector("pre")!.textContent).toBe(before);
+  });
+
+  it("copies and downloads the program that shows", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      names.push(this.download);
+    });
+    await openDialog(led());
+    await userEvent.click(screen.getByRole("radio", { name: "Starter program" }));
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeText.mock.calls[0][0]).toContain("void loop() {\n  turn++;");
+    await userEvent.click(screen.getByRole("button", { name: "Download" }));
+    expect(names).toEqual(["rover-arduino-uno-r3-starter.ino"]);
+  });
+
+  it("says so when nothing wired can go in one", async () => {
+    const dlg = await openDialog();
+    await userEvent.click(screen.getByRole("radio", { name: "Starter program" }));
+    expect(dlg).toHaveTextContent("Nothing wired to this board can go in a starter program yet.");
+    expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  });
+
+  it("is not offered while a challenge hides the warnings", async () => {
+    render(
+      <LangProvider initial="en">
+        <WarningsHiddenContext.Provider value>
+          <ExportMenu design={led()} currency="usd" onNotice={() => {}} />
+        </WarningsHiddenContext.Provider>
+      </LangProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Pin setup code…" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(dlg.querySelector("pre")).toHaveTextContent("void setup()");
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(dlg).not.toHaveTextContent("Starter program");
+  });
+
+  it("is in Chinese, with no stray English beyond code and library names", async () => {
+    const dlg = await openDialog(obstacleCar("zh"), "zh");
+    await userEvent.click(screen.getByRole("radio", { name: "入门程序" }));
+    const comments = dlg.querySelector("pre")!.textContent!.split("\n").flatMap((l) => /\/\/(.*)$/.exec(l)?.[1] ?? []);
+    const said = [...dlg.querySelector("pre")!.textContent!.matchAll(/F\("((?:[^"\\]|\\.)*)"\)/g)].map((m) => m[1]);
+    expect(comments.length).toBeGreaterThan(8);
+    expect(strayEnglish([...comments, ...said].join("\n"), ["Arduino", "IDE", "Echo", "Trig", "HIGH", "LOW", "percent"])).toEqual([]);
+    expect(dlg).toHaveTextContent("逐个试一试每个已接线的元件");
   });
 });

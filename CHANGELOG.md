@@ -4,9 +4,27 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ## Unreleased
 
+### Added
+
+- Connect it for me adds the parts a wiring needs: a level shifter for a 5 V sensor on a 3.3 V board, a battery for a servo, a driver and a supply for a motor. The card names them first, with the cells a battery pack needs, and a box leaves them out. The parts and their wires are one undo step, and the diagram moves to show them all.
+- 536 of the 574 wiring guides are now complete (330 before). Each says which other part you need, what it does and why, in the checks' own words.
+- A starter program: a short, whole program for the parts you wired, in Export → Pin setup code and on 497 of the wiring guides. It moves or lights each part once, slowly, or prints its readings. It says which libraries to install and names any part it leaves out, with the reason. A guide without one says why.
+- A new warning when a part's bus line (SPI or I²C) and another of its signals are on one board pin.
+- "Report a wrong pin or figure" on each part's card, reference entry and wiring guides, and "Send feedback" in Help. Both open a filled-in form on GitHub; your design is not sent.
+
 ### Fixed
 
 - The wiring guides and Connect it for me put the LD19 LiDAR and the bus servo adapter on serial pins that the board's own USB chip holds: the LD19 on the three ESP32 boards, the adapter on those and the Mega. They now go to free pins, and the checks' advice names those pins first. If you wired either from its guide to GPIO1 or GPIO3 (GPIO43 or GPIO44 on the S3, GPIO20 or GPIO21 on the C3, D1 on the Mega), move those wires to the pins the guide now gives.
+- The NRF24L01's guides for the ESP32-S3 and the ESP32-C3 put two of its signals on one pin, CE with a data line and CSN with another, and said all checks passed. Each signal now has its own pin. If you wired a radio from either guide, move CE and CSN to the pins it now gives.
+- On the Raspberry Pi, Pico and RDK boards, the GPS and Bluetooth modules were put on pins with no serial port. They now go to one.
+- On the RDK S100, serial parts were put on the 16-pin header, which belongs to the board's separate real-time processor. They now go to pins 8 and 10, and the guide says which switch to set.
+- The joystick's two sticks and its button, a motor's encoder, the rotary encoder's button and the DRV8825's DIR are now wired; the guides wired only power and called it done. On the six boards with no analog input, the joystick's guide now says its sticks can't be read.
+- An LED strip on a Raspberry Pi or RDK board, and a servo on the RDK X5, go to the pins the board's own software can drive them from.
+- The LD19's PWM pin is wired to ground, as its datasheet says to when it isn't used.
+
+### Changed
+
+- The DRV8833's and the VL53L0X's supply currents are now from TI's and ST's datasheets instead of estimates.
 
 ## 1.0.6 — 2026-12-13
 

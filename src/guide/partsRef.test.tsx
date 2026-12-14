@@ -276,7 +276,7 @@ describe.each(["en", "zh"] as const)("the parts reference in %s", (lang) => {
 
 describe("the parts reference's Chinese", () => {
   // Brand and product names, and the bilingual language label, as the app's own Chinese tests allow them.
-  const EXTRA = [...PART_TEXT_NAMES, "Vizio", "Arduino", "MicroPython", "Language"];
+  const EXTRA = [...PART_TEXT_NAMES, "Vizio", "GitHub", "Arduino", "MicroPython", "Language"];
 
   /** The page's words: its text and its accessible names, leaving out the URLs' own text (host names are not prose). */
   function words(el: Element): string {

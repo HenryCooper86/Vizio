@@ -4,6 +4,8 @@
 // came from. Nothing here hosts a datasheet: the page only links out.
 
 import { memo, useMemo, useState } from "react";
+import { wrongPartHref } from "../feedback/links";
+import { FEEDBACK } from "../i18n/feedback";
 import { PARTS_REF, type PartsRefMessages } from "../i18n/partsRef";
 import { type Lang } from "../i18n/lang";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -274,6 +276,11 @@ const Entry = memo(function Entry({ def, lang }: { def: PartDef; lang: Lang }) {
           </li>
         ))}
       </ol>
+      <p className="parts-report">
+        <a href={wrongPartHref(def.name)} target="_blank" rel="noopener noreferrer" aria-label={FEEDBACK[lang].wrongPartNamed(def.name)} data-report-part="">
+          {FEEDBACK[lang].wrongPart}
+        </a>
+      </p>
     </section>
   );
 });

@@ -1253,6 +1253,17 @@ export const RULE_FIXTURES: RuleFixture[] = [
     }),
   },
   {
+    name: "a radio's MOSI and CE on one pin",
+    rule: "pin-capability",
+    says: "are both on",
+    build: make((b) => {
+      const s3 = b.add("esp32-s3-devkitc-1");
+      const radio = b.add("nrf24l01");
+      b.wire([radio, "mosi"], [s3, "gpio11"]);
+      b.wire([radio, "ce"], [s3, "gpio11"]);
+    }),
+  },
+  {
     name: "an adapter's TX and RX on two serial ports of the Pi 5",
     rule: "pin-capability",
     says: "has its serial pins on two different serial ports",

@@ -1,0 +1,32 @@
+name: Wrong pin or figure / 引脚或数据有误
+description: A part's pin, voltage or current in Vizio doesn't match the real part or its datasheet.
+title: "Wrong part data: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Wrong pin data is the worst bug Vizio can have, so thank you. English or Chinese is fine. 中文或英文都可以。
+  - type: input
+    id: part
+    attributes:
+      label: Part / 元件
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page / 页面
+      description: The page you saw it on, if it was not the editor.
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong, and what should it be? / 哪里错了，应该是什么？
+      placeholder: "Pin 7 is labelled GPIO4, but on my board it is ..."
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: How do you know? / 依据是什么？
+      description: A link to the maker's datasheet or pinout with the page or table, or what you measured. A photo of the board helps.

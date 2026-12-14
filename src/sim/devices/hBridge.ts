@@ -49,22 +49,39 @@ import { defaultSettings } from "../../parts/types";
 import type { Device, DeviceContext, DeviceFactory, Drive, SceneKnob } from "../types";
 import { valueOf } from "./drive";
 
-type Channel = { in1: string; in2: string; en?: string; out1: string; out2: string };
+/** One bridge of a dual driver: its two direction inputs, its speed input where it has one, its two outputs. */
+export type BridgeChannel = { in1: string; in2: string; en?: string; out1: string; out2: string };
+type Channel = BridgeChannel;
 
-const L298N: Channel[] = [
-  { in1: "in1", in2: "in2", en: "ena", out1: "out1", out2: "out2" },
-  { in1: "in3", in2: "in4", en: "enb", out1: "out3", out2: "out4" },
-];
-const TB6612: Channel[] = [
-  { in1: "ain1", in2: "ain2", en: "pwma", out1: "ao1", out2: "ao2" },
-  { in1: "bin1", in2: "bin2", en: "pwmb", out1: "bo1", out2: "bo2" },
-];
-const DRV8833: Channel[] = [
-  { in1: "ain1", in2: "ain2", out1: "aout1", out2: "aout2" },
-  { in1: "bin1", in2: "bin2", out1: "bout1", out2: "bout2" },
-];
+/**
+ * Each driver's two bridges by its pin ids, and its standby pin (high to run).
+ * The console's sketch and the starter program name a motor's pins from here.
+ */
+export const H_BRIDGES: Readonly<Record<"l298n" | "tb6612fng" | "drv8833", { channels: readonly Channel[]; standby: string | null }>> = {
+  l298n: {
+    channels: [
+      { in1: "in1", in2: "in2", en: "ena", out1: "out1", out2: "out2" },
+      { in1: "in3", in2: "in4", en: "enb", out1: "out3", out2: "out4" },
+    ],
+    standby: null,
+  },
+  tb6612fng: {
+    channels: [
+      { in1: "ain1", in2: "ain2", en: "pwma", out1: "ao1", out2: "ao2" },
+      { in1: "bin1", in2: "bin2", en: "pwmb", out1: "bo1", out2: "bo2" },
+    ],
+    standby: "stby",
+  },
+  drv8833: {
+    channels: [
+      { in1: "ain1", in2: "ain2", out1: "aout1", out2: "aout2" },
+      { in1: "bin1", in2: "bin2", out1: "bout1", out2: "bout2" },
+    ],
+    standby: "slp",
+  },
+};
 
-function hBridge(ctx: DeviceContext, channels: Channel[], kind: "l298n" | "tb6612fng" | "drv8833"): Device {
+function hBridge(ctx: DeviceContext, channels: readonly Channel[], kind: "l298n" | "tb6612fng" | "drv8833"): Device {
   const written = new Map<string, number>();
   const value = (pin: string) => written.get(pin) ?? ctx.fixedLevel(pin) ?? 0;
   const settings = { ...defaultSettings(ctx.def), ...ctx.part.settings };
@@ -126,6 +143,6 @@ function hBridge(ctx: DeviceContext, channels: Channel[], kind: "l298n" | "tb661
   };
 }
 
-export const l298n: DeviceFactory = (ctx) => hBridge(ctx, L298N, "l298n");
-export const tb6612fng: DeviceFactory = (ctx) => hBridge(ctx, TB6612, "tb6612fng");
-export const drv8833: DeviceFactory = (ctx) => hBridge(ctx, DRV8833, "drv8833");
+export const l298n: DeviceFactory = (ctx) => hBridge(ctx, H_BRIDGES.l298n.channels, "l298n");
+export const tb6612fng: DeviceFactory = (ctx) => hBridge(ctx, H_BRIDGES.tb6612fng.channels, "tb6612fng");
+export const drv8833: DeviceFactory = (ctx) => hBridge(ctx, H_BRIDGES.drv8833.channels, "drv8833");

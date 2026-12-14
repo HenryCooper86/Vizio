@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
 import { runChecks } from "../checks";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { CATALOG, getPart } from "../parts/catalog";
+import { starterGap, starterProgram } from "../program/starterProgram";
 import { decodeShare } from "../share/share";
 import { usbSerialPins } from "../parts/serialPorts";
 import { resolvePins } from "../parts/types";
+import { partBox } from "../ui/layout";
 import { indexPath, pairPath, pairSlug, SITE, wiringOf, wiringPairs, workOut } from "./pairs";
 import { renderPairPage, WIRING_CSS, WIRING_CSS_PATH } from "./pages";
 import { siteStylesheets } from "./prerender";
@@ -94,13 +96,23 @@ describe("what every page claims", () => {
     }
   });
 
-  it("holds only the two parts, and wires only between them", () => {
+  it("holds the two parts and only the ones the plan says it added, none over another, with every wire listed", () => {
     for (const r of results) {
       const d = r.plan.design;
-      expect(d.parts.map((p) => p.type), r.pair.slug).toEqual([r.pair.board.id, r.pair.part.id]);
-      for (const w of d.wires) expect(new Set([w.a.part, w.b.part]), r.pair.slug).toEqual(new Set([r.boardId, r.partId]));
+      expect(d.parts.map((p) => p.type).slice(0, 2), r.pair.slug).toEqual([r.pair.board.id, r.pair.part.id]);
+      expect(d.parts.map((p) => p.id), r.pair.slug).toEqual([r.boardId, r.partId, ...r.plan.added]);
       expect(r.plan.wires.length, r.pair.slug).toBe(d.wires.length);
+      const boxes = d.parts.map((p) => ({ x: p.x, y: p.y, width: partBox(p).width, height: partBox(p).height }));
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1))
+          expect(a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height, r.pair.slug).toBe(false);
     }
+  });
+
+  it("gives a reason for every page that asks for more than the two parts", () => {
+    const more = results.filter((r) => r.plan.added.length);
+    expect(more.length).toBeGreaterThan(150);
+    for (const r of more) expect(r.plan.complete && r.why.length > 0, r.pair.slug).toBe(true);
   });
 
   it("puts no part on a serial pin the board's own USB chip holds", () => {
@@ -138,21 +150,32 @@ describe("a page", () => {
     expect(runChecks(opened)).toEqual([]);
   });
 
-  it("of a part a check turns down on this board: the check's own words, and no wire for that pin", async () => {
+  it("of a part that needs a level shifter here: the shifter, the check's own words for why, and no wire straight on", async () => {
     const html = await page("hc-sr04", "raspberry-pi-5");
     const text = words(html);
-    expect(html).toContain('data-wiring-lead="partial"');
-    const echo = pair("hc-sr04", "raspberry-pi-5").plan.left.find((l) => l.pin === "echo")!;
+    expect(html).toContain('data-wiring-lead="complete"');
+    expect(text).toContain("with 8 wires and one more part: Logic level shifter (4-channel).");
+    expect(text).toContain("changes the voltage of Echo between the HC-SR04 ultrasonic sensor and the board.");
+    const echo = pair("hc-sr04", "raspberry-pi-5").why.find((l) => l.pin === "echo")!;
     expect(echo.why).toBe("check");
     expect(echo.turnedDown!.rule).toBe("voltage-mismatch");
     for (const said of [echo.turnedDown!.what, echo.turnedDown!.why, echo.turnedDown!.fix]) expect(text).toContain(said);
-    expect(text).not.toMatch(/Echo GPIO\d+ \(pin \d+\) Signal/);
+    expect(text).toMatch(/HC-SR04 ultrasonic sensor · Echo Logic level shifter \(4-channel\) · HV1 Signal/);
+    expect(text).not.toMatch(/· Echo Raspberry Pi 5 ·/);
   });
 
-  it("of a servo: signal and ground, and the supply left with the current check's reason", async () => {
+  it("of a servo: the battery it needs, what it powers, and the current check's reason", async () => {
     const text = words(await page("sg90", "arduino-uno-r3"));
-    expect(text).toContain("2 of the SG90 micro servo's wires go straight to the Arduino Uno R3");
+    expect(text).toContain("and one more part: 4×AA battery pack.");
+    expect(text).toMatch(/4×AA battery pack : powers SG90 micro servo · /);
     expect(text).toContain("more than Arduino Uno R3's 5V can supply");
+  });
+
+  it("of a part nothing in the catalog can power: the supply left, with what it needs", async () => {
+    const html = await page("mg996r", "arduino-uno-r3");
+    expect(html).toContain('data-wiring-lead="partial"');
+    expect(html).toContain('id="left"');
+    expect(html).not.toContain('id="needs"');
   });
 
   it("of a driver: the motor supply is said to need a battery, in the page's words", async () => {
@@ -161,11 +184,11 @@ describe("a page", () => {
     expect(text).not.toContain("press the button");
   });
 
-  it("of a bare motor: nothing drawn, and the drivers of its kind on this board", async () => {
+  it("of a bare motor: a driver and a supply, why, and the other drivers of its kind on this board", async () => {
     const dc = await page("tt-gear-motor", "arduino-uno-r3");
-    expect(dc).toContain('data-wiring-lead="none"');
-    expect(dc).not.toContain("<svg");
-    expect(dc).not.toContain("data-open-wiring");
+    expect(dc).toContain('data-wiring-lead="complete"');
+    expect(words(dc)).toContain("2 more parts: TB6612FNG motor driver and 4×AA battery pack.");
+    expect(words(dc)).toContain("gives the TT gear motor the current a board pin can't.");
     expect(words(dc)).toContain("M+, M−: a motor runs from a motor driver's outputs, never straight from a pin of the Arduino Uno R3.");
     const drivers = (html: string) => [.../data-wiring-drivers="">(.*?)<\/ul>/.exec(html)![1].matchAll(/href="\/wiring\/([a-z0-9-]+)-on-arduino-uno-r3\.html"/g)].map((m) => m[1]);
     expect(drivers(dc)).toEqual(["l298n", "tb6612fng", "drv8833"]);
@@ -187,7 +210,15 @@ describe("a page", () => {
     expect(html).toContain('href="/wiring/sg90-on-arduino-uno-r3.html"');
     expect(html).toContain('href="/parts.html#hc-sr04"');
     expect(html).toContain('href="/parts.html#arduino-uno-r3"');
+    expect(html).toContain("github.com/HenryCooper86/Vizio/issues/new?template=wrong-part.yml");
+    expect(html).toContain(encodeURIComponent(`${SITE}/wiring/hc-sr04-on-arduino-uno-r3.html`));
     expect(html).toContain('<html lang="en">');
+  });
+
+  it("says to free the upload pin, where a part is on it", async () => {
+    expect(words(await page("ld19-lidar", "arduino-uno-r3"))).toContain("Take the wire off D0 while you upload a sketch");
+    expect(await page("hc-sr04", "arduino-uno-r3")).not.toContain("data-wiring-upload");
+    expect(await page("ld19-lidar", "arduino-mega-2560-r3")).not.toContain("data-wiring-upload");
   });
 
   it("runs no script but the theme reader, and loads nothing from another host", async () => {
@@ -199,8 +230,33 @@ describe("a page", () => {
     expect(html.match(/<link rel="stylesheet" href="([^"]+)"/g)).toEqual([...SHEETS, WIRING_CSS_PATH].map((s) => `<link rel="stylesheet" href="${s}"`));
   });
 
+  it("shows a whole starter program where one can be written, and says why where not", async () => {
+    const sonar = await page("hc-sr04", "arduino-uno-r3");
+    expect(sonar).toContain('data-wiring-code="starter"');
+    expect(sonar).toContain("void loop() {");
+    const radio = await page("nrf24l01", "arduino-uno-r3");
+    expect(radio).toContain('data-wiring-code="setup"');
+    expect(words(radio)).toContain("There is no starter program for this one: a radio needs a second radio to talk to");
+    for (const p of wiringPairs()) {
+      const r = wiringOf(p.part, p.board)!;
+      const program = starterProgram(r.plan.design, r.boardId, "en");
+      // Every guide has one or the other, and a program leaves none of the page's parts out.
+      if (program) expect(program.left, p.slug).toEqual([]);
+      // (An analog part on a board with no analog input isn't wired at all: "What is left" says why.)
+      else expect(starterGap(r.plan.design, r.boardId, r.partId, "en") ?? r.plan.left[0]?.why, p.slug).toBeTruthy();
+    }
+  });
+
+  it("says which switch the board needs set, and opens with it set", async () => {
+    const html = await page("gps-neo6m", "rdk-s100");
+    expect(words(html)).toContain("This wiring needs a switch on the RDK S100 set first. 40PIN switch (SW6): UART2 on pins 8 and 10.");
+    const r = pair("gps-neo6m", "rdk-s100");
+    expect(r.plan.design.parts.find((p) => p.id === r.boardId)!.settings.sw).toBe("uart");
+    expect(await page("hc-sr04", "rdk-s100")).not.toContain("data-wiring-setting");
+  });
+
   it("in Chinese has no English left but names, pin labels and code", async () => {
-    for (const [part, board] of [["hc-sr04", "raspberry-pi-5"], ["l298n", "arduino-uno-r3"], ["tt-gear-motor", "esp32-devkitc"], ["potentiometer-10k", "raspberry-pi-4"], ["ssd1306-oled-i2c", "pi-pico-2"]]) {
+    for (const [part, board] of [["hc-sr04", "raspberry-pi-5"], ["l298n", "arduino-uno-r3"], ["tt-gear-motor", "esp32-devkitc"], ["potentiometer-10k", "raspberry-pi-4"], ["ws2812b-strip", "esp32-devkitc"], ["mg996r", "arduino-uno-r3"], ["ssd1306-oled-i2c", "pi-pico-2"], ["nrf24l01", "arduino-uno-r3"], ["gps-neo6m", "rdk-s100"], ["photoresistor-ky018", "rdk-x3"]]) {
       const html = await page(part, board, true);
       expect(html).toContain('<html lang="zh-CN">');
       const r = wiringOf(getPart(part)!, getPart(board)!, "zh")!;
@@ -218,7 +274,7 @@ describe("the index", () => {
     const links = [...html.matchAll(/href="(\/wiring\/[a-z0-9-]+-on-[a-z0-9-]+\.html)"/g)].map((m) => m[1]);
     expect(links.sort()).toEqual(all.map((p) => pairPath(p.slug, "en")).sort());
     expect(words(html)).toContain(`${all.length} pages: ${all.length / 14} parts on 14 boards`);
-    expect(html).toMatch(/href="\/wiring\/sg90-on-arduino-uno-r3\.html">Arduino Uno R3<\/a>\*/);
+    expect(html).toMatch(/href="\/wiring\/mg996r-on-arduino-uno-r3\.html">Arduino Uno R3<\/a>\*/);
     expect(html).toMatch(/href="\/wiring\/bme280-on-arduino-uno-r3\.html">Arduino Uno R3<\/a><\/li>/);
   });
 

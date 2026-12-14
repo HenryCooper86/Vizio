@@ -12,8 +12,9 @@
 // warn about. A pin with no place that passes is left to the maker, with the
 // check that turned its best place down, in the check's own words.
 //
-// What it does not do: plug cables, add parts (a driver, a level shifter, a
-// battery), move wires that are already there, or wire a switch's load side.
+// What it does not do: plug cables, add parts, move wires that are already
+// there, or wire a switch's load side. Adding the part that is missing (a
+// level shifter, a supply, a motor driver) is withParts.ts, over this (R185).
 
 import { addWire } from "../design/commands";
 import type { Design, PinRef } from "../design/types";
@@ -21,15 +22,17 @@ import { runChecks, type Warning } from "../checks";
 import { analyzePower, buildNets, type Net } from "../checks/nets";
 import { blocks } from "../checks/ready";
 import { fits, pinsOfPart, rankedFreePins, warningId } from "../checks/rules/shared";
+import { serialLine } from "../checks/rules/pinCapability";
 import { missingPins } from "../checks/rules/unfinished";
 import { switchPairs } from "../checks/switches";
 import type { RuleContext } from "../checks/types";
 import type { Lang } from "../i18n/lang";
 import { getPart } from "../parts/catalog";
+import { serialPortOf, usbSerialPins } from "../parts/serialPorts";
 import type { Capability, PinDef } from "../parts/types";
-import { DRIVER_CHANNELS, MOTOR_WINDINGS } from "./channels";
+import { DRIVEN_FROM, DRIVER_CHANNELS, GROUND_WHEN_UNUSED, MCU_GROUP, MOTOR_WINDINGS, SOFT_SERIAL_BOARDS, WORTH_WIRING } from "./channels";
 
-/** A wire of the plan: `from` is the part's own pin, except for a `bridge`. */
+/** A wire of the plan: `from` is the part's own pin, except for a `bridge` and for the wires of a part the plan adds. */
 export type PlannedWire = {
   id: string; // the wire's id in the plan's design
   from: PinRef;
@@ -58,6 +61,8 @@ export type ConnectPlan = {
   part: string;
   board: string | null;
   wires: PlannedWire[];
+  /** The parts the plan places, by id, in the order they were added: none unless it was made by `planWithParts`. */
+  added: string[];
   left: LeftPin[];
   /** The part's signal pins it does not need and the plan does not wire (a joystick's axes, an interrupt line). */
   optional: string[];
@@ -86,7 +91,12 @@ export type ConnectRefusal = {
 
 export type ConnectResult = ConnectPlan | ConnectRefusal;
 
-export type ConnectOptions = { board?: string; lang?: Lang };
+export type ConnectOptions = {
+  board?: string;
+  lang?: Lang;
+  /** A supply (by part id) that a power pin (by pin id) must run from, in place of every other place for it. */
+  feeds?: Readonly<Record<string, string>>;
+};
 
 /** How many places are tried for one pin, and how many supply choices for the part. */
 const PLACES = 6;
@@ -94,28 +104,28 @@ const SUPPLY_CHOICES = 12;
 
 const I2C: Capability[] = ["i2c-sda", "i2c-scl"];
 const SHARED: Capability[] = [...I2C, "spi-mosi", "spi-miso", "spi-sck"];
-const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
-const isSignal = (p: PinDef) => p.kind === "input" || p.kind === "output";
+export const isFeed = (p: PinDef) => p.kind === "power-in" || p.kind === "power-rail";
+export const isSignal = (p: PinDef) => p.kind === "input" || p.kind === "output";
 const isSource = (p: PinDef) => !p.port && (p.kind === "power-out" || p.kind === "power-rail");
 
-type State = { design: Design; warnings: Warning[]; ctx: RuleContext; wires: PlannedWire[]; left: LeftPin[] };
+export type State = { design: Design; warnings: Warning[]; ctx: RuleContext; wires: PlannedWire[]; left: LeftPin[] };
 
-function contextOf(design: Design, lang: Lang): RuleContext {
+export function contextOf(design: Design, lang: Lang): RuleContext {
   const nets = buildNets(design);
   return { design, nets, power: analyzePower(design, nets), lang };
 }
 
-const typeOf = (d: Design, partId: string) => d.parts.find((p) => p.id === partId)?.type ?? "";
+export const typeOf = (d: Design, partId: string) => d.parts.find((p) => p.id === partId)?.type ?? "";
 
-const netOf = (ctx: RuleContext, ref: PinRef): Net | undefined =>
+export const netOf = (ctx: RuleContext, ref: PinRef): Net | undefined =>
   ctx.nets.find((n) => n.pins.some((p) => p.ref.part === ref.part && p.ref.pin === ref.pin));
 
 /** A wire ends on this very pin. */
-const hasWire = (d: Design, ref: PinRef) =>
+export const hasWire = (d: Design, ref: PinRef) =>
   d.wires.some((w) => [w.a, w.b].some((e) => e.part === ref.part && e.pin === ref.pin));
 
 /** The board the part is already wired to, the only board, or the choice still to make. */
-function boardFor(d: Design, ctx: RuleContext, partId: string, asked?: string): { board: string | null; choose?: string[] } {
+export function boardFor(d: Design, ctx: RuleContext, partId: string, asked?: string): { board: string | null; choose?: string[] } {
   const boards = d.parts.filter((p) => getPart(p.type)?.category === "Boards").map((p) => p.id);
   if (asked && boards.includes(asked)) return { board: asked };
   if (boards.length <= 1) return { board: boards[0] ?? null };
@@ -131,8 +141,15 @@ function boardFor(d: Design, ctx: RuleContext, partId: string, asked?: string): 
   return { board: null, choose: boards };
 }
 
+/** The pins the plan sets out to wire: those the checks ask for, and those the part is of little use without. */
+function wantedPins(ctx: RuleContext, partId: string): PinDef[] {
+  const missing = missingPins(ctx, partId);
+  const also = WORTH_WIRING[typeOf(ctx.design, partId)] ?? [];
+  return [...missing, ...pinsOfPart(ctx, partId).filter((p) => also.includes(p.id) && !missing.includes(p) && !netOf(ctx, { part: partId, pin: p.id }))];
+}
+
 /** The level most of the board's pins work at. */
-function boardLevel(ctx: RuleContext, board: string): number | undefined {
+export function boardLevel(ctx: RuleContext, board: string): number | undefined {
   const count = new Map<number, number>();
   for (const p of pinsOfPart(ctx, board))
     if (p.kind === "io" && p.logic && "value" in p.logic) count.set(p.logic.value, (count.get(p.logic.value) ?? 0) + 1);
@@ -171,7 +188,7 @@ function supplyPlaces(ctx: RuleContext, partId: string, board: string | null, pi
  * driver's motor supply, the bus servo adapter's DC+): a driver output draws
  * from it, or it is tied to a socket's power line.
  */
-function feedsLoads(ctx: RuleContext, partId: string, pin: PinDef): boolean {
+export function feedsLoads(ctx: RuleContext, partId: string, pin: PinDef): boolean {
   const pins = pinsOfPart(ctx, partId);
   if (pins.some((q) => q.kind === "motor-out" && q.drawsFrom?.pins.includes(pin.id))) return true;
   const group = getPart(typeOf(ctx.design, partId))?.ties?.find((g) => g.includes(pin.id)) ?? [];
@@ -179,7 +196,7 @@ function feedsLoads(ctx: RuleContext, partId: string, pin: PinDef): boolean {
 }
 
 /** Ground pins to wire a ground to: the board's (a free one first), else the grounds of `others`. */
-function groundPlaces(ctx: RuleContext, board: string | null, others: string[]): PinRef[] {
+export function groundPlaces(ctx: RuleContext, board: string | null, others: string[]): PinRef[] {
   const of = (part: string) => {
     const pins = pinsOfPart(ctx, part).filter((p) => p.kind === "ground" && !p.port);
     const free = pins.filter((p) => !hasWire(ctx.design, { part, pin: p.id }));
@@ -203,27 +220,58 @@ function capsFor(pin: PinDef): Capability[] {
  * pin that already carries it, so wired pins with the capability come first;
  * anything else takes a free pin in `rankedFreePins`' order. For I²C the
  * clock follows the data line's bus (the nth SCL pin with the nth SDA pin),
- * on the boards with more than one.
+ * on the boards with more than one; `mateAt` says which board pin that line is
+ * on when it reaches the board through a level shifter and shares no net with it.
  */
-function signalPlaces(ctx: RuleContext, partId: string, board: string, pin: PinDef): PinRef[] {
+export function signalPlaces(ctx: RuleContext, partId: string, board: string, pin: PinDef, mateAt?: string): PinRef[] {
   const caps = capsFor(pin);
   const ranked = rankedFreePins(ctx, board, caps);
   let pins = ranked;
+  const type = typeOf(ctx.design, board);
+  const line = pin.needs?.length ? null : serialLine(pin);
+  if (line && !SOFT_SERIAL_BOARDS.includes(type)) {
+    // A port's two lines go together: once one is wired, its mate on the same port comes first.
+    const port = pinsOfPart(ctx, partId)
+      .filter((p) => p.id !== pin.id && serialLine(p))
+      .flatMap((p) => netOf(ctx, { part: partId, pin: p.id })?.pins ?? [])
+      .find((q) => q.ref.part === board);
+    const at = port && serialPortOf(type, port.ref.pin)?.port;
+    const apart = (p: PinDef) => Number(at !== undefined && serialPortOf(type, p.id)?.port !== at);
+    pins = rankedFreePins(ctx, board, [line === "tx" ? "uart-rx" : "uart-tx"])
+      .filter((p) => !usbSerialPins(type).includes(p.id))
+      .sort((a, b) => apart(a) - apart(b));
+  }
   if (caps.some((c) => SHARED.includes(c))) {
-    const fixed = pinsOfPart(ctx, board).filter((p) => p.kind === "io" && caps.every((c) => p.caps?.includes(c)));
+    // A pin with another signal on it (a chip select, an LED) is not the bus's to share.
+    const other = (p: PinDef) =>
+      netOf(ctx, { part: board, pin: p.id })?.pins.some((q) => isSignal(q.def) && !caps.some((c) => SHARED.includes(c) && q.def.needs?.includes(c)));
+    const fixed = pinsOfPart(ctx, board).filter((p) => p.kind === "io" && caps.every((c) => p.caps?.includes(c)) && !other(p));
     pins = [...fixed, ...ranked.filter((p) => !fixed.includes(p))];
-    const line = caps.find((c) => I2C.includes(c));
-    if (line) {
-      const other: Capability = line === "i2c-sda" ? "i2c-scl" : "i2c-sda";
+    const wire = caps.find((c) => I2C.includes(c));
+    if (wire) {
+      const other: Capability = wire === "i2c-sda" ? "i2c-scl" : "i2c-sda";
       const mate = pinsOfPart(ctx, partId).find((p) => p.needs?.includes(other));
       const mateNet = mate && netOf(ctx, { part: partId, pin: mate.id });
       const mates = pinsOfPart(ctx, board).filter((p) => p.kind === "io" && p.caps?.includes(other));
-      const at = mates.findIndex((p) => mateNet?.pins.some((q) => q.ref.part === board && q.ref.pin === p.id));
+      const at = mates.findIndex((p) => p.id === mateAt || mateNet?.pins.some((q) => q.ref.part === board && q.ref.pin === p.id));
       if (at >= 0 && fixed[at]) pins = [fixed[at], ...pins.filter((p) => p !== fixed[at])];
     }
   }
-  return pins.slice(0, PLACES).map((p) => ({ part: board, pin: p.id }));
+  // A line that is only ever pulled low (a knob's or a stick's push switch, with no level of its own) needs the board
+  // pin's own pull-up. An encoder motor's maker doesn't say what its outputs are, so they go where either kind works.
+  if (pin.kind === "output" && !pin.analogOut && (!pin.logic || WORTH_WIRING[typeOf(ctx.design, partId)]?.includes(pin.id))) {
+    const led = (p: PinDef) => Number(LED_PIN[type] === p.id);
+    pins = pins.filter((p) => !p.noInternalPull).sort((a, b) => led(a) - led(b));
+  }
+  const from = DRIVEN_FROM[typeOf(ctx.design, partId)];
+  const best = (from?.pin === pin.id && from.boards[type]) || [];
+  return pins
+    .filter((p) => p.group !== MCU_GROUP)
+    .sort((a, b) => Number(best.includes(b.id)) - Number(best.includes(a.id)))
+    .map((p) => ({ part: board, pin: p.id }));
 }
+/** The pin with the board's own LED on it, which a weak pull-up may not lift: last for a line that needs one. */
+const LED_PIN: Readonly<Record<string, string>> = { "arduino-uno-r3": "d13", "arduino-nano": "d13", "arduino-mega-2560-r3": "d13" };
 
 /**
  * Add one wire and ask the checks. Kept when they say nothing the design did
@@ -250,11 +298,14 @@ const leave = (s: State, pin: string, why: LeftPin["why"], turnedDown: Warning |
 /**
  * Wire `from` to the first place the checks accept; otherwise leave the pin,
  * with the check that turned its first (best) place down, or `none` when
- * there was no place to try.
+ * there was no place to try. PLACES are tried, and the rest only while what
+ * turns them down is what the board pin itself can do (a Mega's D22 can't
+ * receive serial, its D10 can): a voltage or a current is the same on them all.
  */
 function place(s: State, partId: string, lang: Lang, from: PinRef, places: PinRef[], none: LeftPin["why"]): State {
   let reason: Warning | null = null;
   for (const [i, to] of places.entries()) {
+    if (i >= PLACES && reason?.rule !== "pin-capability") break;
     const r = tryWire(s, partId, lang, from, to);
     if ("next" in r) return r.next;
     if (i === 0) reason = r.turnedDown;
@@ -336,19 +387,19 @@ function wireSwitch(s: State, partId: string, lang: Lang, board: string): State 
 function attempt(start: State, partId: string, lang: Lang, board: string | null, feeds: PinDef[], choice: Map<string, PinRef>): State {
   let s = start;
   const done = new Set<string>();
-  const missing = () => missingPins(s.ctx, partId).filter((p) => !done.has(p.id));
+  const missing = () => wantedPins(s.ctx, partId).filter((p) => !done.has(p.id));
 
   // Grounds first, so that no signal is ever wired before the grounds are common.
   if (board) for (const g of missing().filter((p) => p.kind === "ground")) {
     done.add(g.id);
-    if (missingPins(s.ctx, partId).some((p) => p.id === g.id)) s = place(s, partId, lang, { part: partId, pin: g.id }, groundPlaces(s.ctx, board, []), "no-pin");
+    if (wantedPins(s.ctx, partId).some((p) => p.id === g.id)) s = place(s, partId, lang, { part: partId, pin: g.id }, groundPlaces(s.ctx, board, []), "no-pin");
   }
 
   // Power: the chosen supply for each pin, then its ground joined to the board's.
   const supplies: string[] = [];
   for (const f of feeds) {
     done.add(f.id);
-    if (!missingPins(s.ctx, partId).some((p) => p.id === f.id)) continue; // tied to a pin just wired
+    if (!wantedPins(s.ctx, partId).some((p) => p.id === f.id)) continue; // tied to a pin just wired
     const to = choice.get(f.id);
     if (!to) {
       s = leave(s, f.id, feedsLoads(s.ctx, partId, f) ? "load-supply" : "no-supply");
@@ -365,14 +416,16 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
   // With no board, the part's grounds go to its supply's.
   if (!board) for (const g of missing().filter((p) => p.kind === "ground")) {
     done.add(g.id);
-    if (missingPins(s.ctx, partId).some((p) => p.id === g.id)) s = place(s, partId, lang, { part: partId, pin: g.id }, groundPlaces(s.ctx, null, supplies), "no-supply");
+    if (wantedPins(s.ctx, partId).some((p) => p.id === g.id)) s = place(s, partId, lang, { part: partId, pin: g.id }, groundPlaces(s.ctx, null, supplies), "no-supply");
   }
 
-  // Signals, in the definition's order.
-  for (const p of missing().filter(isSignal)) {
+  // Signals: the bus lines first, which only a few pins can carry, then the rest, each in the definition's order.
+  const onBus = (p: PinDef) => Number(!p.needs?.some((c) => SHARED.includes(c)));
+  for (const p of missing().filter(isSignal).sort((a, b) => onBus(a) - onBus(b))) {
     done.add(p.id);
-    if (!missingPins(s.ctx, partId).some((q) => q.id === p.id)) continue;
-    s = board ? place(s, partId, lang, { part: partId, pin: p.id }, signalPlaces(s.ctx, partId, board, p), "no-pin") : leave(s, p.id, "no-pin");
+    if (!wantedPins(s.ctx, partId).some((q) => q.id === p.id)) continue;
+    const places = !board ? [] : GROUND_WHEN_UNUSED[typeOf(s.design, partId)]?.includes(p.id) ? groundPlaces(s.ctx, board, []) : signalPlaces(s.ctx, partId, board, p);
+    s = place(s, partId, lang, { part: partId, pin: p.id }, places, "no-pin");
   }
 
   s = wireMotor(s, partId, lang);
@@ -380,11 +433,11 @@ function attempt(start: State, partId: string, lang: Lang, board: string | null,
 
   // Anything required that no step above takes (a level shifter's channels).
   const taken = new Set([...s.left.map((l) => l.pin), ...pinsOfPart(s.ctx, partId).filter((p) => p.kind === "motor-in").map((p) => p.id)]);
-  for (const p of missingPins(s.ctx, partId)) if (!taken.has(p.id)) s = leave(s, p.id, "yours");
+  for (const p of wantedPins(s.ctx, partId)) if (!taken.has(p.id)) s = leave(s, p.id, "yours");
   return s;
 }
 
-const stillSaid = (s: State, partId: string) => s.warnings.filter((w) => blocks(w) && w.parts.includes(partId));
+export const stillSaid = (s: State, partId: string) => s.warnings.filter((w) => blocks(w) && w.parts.includes(partId));
 
 /** Every way to pick one supply per power pin, the most preferred first, at most SUPPLY_CHOICES. */
 function supplyChoices(feeds: PinDef[], places: Map<string, PinRef[]>): Map<string, PinRef>[] {
@@ -415,7 +468,7 @@ export function planConnection(design: Design, partId: string, options: ConnectO
   const warnings = runChecks(design, lang);
   const start: State = { design, warnings, ctx, wires: [], left: [] };
   const pins = pinsOfPart(ctx, partId).filter((p) => !p.port);
-  const missing = missingPins(ctx, partId);
+  const missing = wantedPins(ctx, partId);
   const contactsOnly = pins.length > 0 && pins.every((p) => p.kind === "contact");
   const openSwitch = contactsOnly && !pins.some((p) => hasWire(design, { part: partId, pin: p.id }));
 
@@ -429,7 +482,12 @@ export function planConnection(design: Design, partId: string, options: ConnectO
   if (needsBoard && !board) return choose ? { ok: false, reason: "which-board", boards: choose } : { ok: false, reason: "no-board" };
 
   const feeds = missing.filter(isFeed);
-  const places = new Map(feeds.map((f) => [f.id, supplyPlaces(ctx, partId, board, f).slice(0, PLACES)]));
+  const places = new Map(
+    feeds.map((f) => {
+      const from = options.feeds?.[f.id];
+      return [f.id, supplyPlaces(ctx, partId, board, f).filter((p) => !from || p.part === from).slice(0, PLACES)];
+    }),
+  );
 
   let best: State | null = null;
   const score = (s: State) => [s.left.length, stillSaid(s, partId).length, -s.wires.length];
@@ -453,6 +511,7 @@ export function planConnection(design: Design, partId: string, options: ConnectO
     part: partId,
     board,
     wires: end.wires,
+    added: [],
     left: end.left,
     optional,
     remaining,
@@ -469,7 +528,7 @@ export function canConnect(design: Design, partId: string): boolean {
   const ctx = contextOf(design, "en");
   const pins = pinsOfPart(ctx, partId).filter((p) => !p.port);
   if (pins.some((p) => p.kind === "shifted")) return false;
-  if (missingPins(ctx, partId).length) return true;
+  if (wantedPins(ctx, partId).length) return true;
   return pins.length > 0 && pins.every((p) => p.kind === "contact") && !pins.some((p) => hasWire(design, { part: partId, pin: p.id }));
 }
 

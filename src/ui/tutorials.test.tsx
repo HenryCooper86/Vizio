@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { LangProvider } from "../i18n/LangProvider";
+import { FEEDBACK_HREF } from "../feedback/links";
 import { strayEnglish } from "../i18n/testing";
 import { tutorialListText } from "../i18n/tutorial";
 import { TUTORIAL_NAMES } from "../i18n/names";
@@ -107,14 +108,15 @@ describe("the Tutorials list", () => {
     seed();
     render(<App {...noHash} />);
     await click("Tutorial");
-    // The tutorials are the entries with an id; under them are the links to read (guide, parts reference, wiring guides).
+    // The tutorials are the entries with an id; under them are the links to read (guide, parts reference, wiring guides) and the feedback form.
     const items = within(list()).getAllByRole("listitem").filter((li) => li.hasAttribute("data-id"));
     expect(items).toHaveLength(5);
     const links = within(list()).getAllByRole("link");
-    expect(links.map((a) => [a.textContent?.includes("User guide") || a.textContent?.includes("Parts reference") || a.textContent?.includes("Wiring guides"), a.getAttribute("href")])).toEqual([
+    expect(links.map((a) => [a.textContent?.includes("User guide") || a.textContent?.includes("Parts reference") || a.textContent?.includes("Wiring guides") || a.textContent?.includes("Send feedback"), a.getAttribute("href")])).toEqual([
       [true, "guide.html"],
       [true, "parts.html"],
       [true, "wiring/"],
+      [true, FEEDBACK_HREF],
     ]);
     expect(TUTORIALS.map((d) => d.id)).toEqual(["first-wiring", "drive-motor", "battery-board", "servo", "i2c-sensor"]);
     TUTORIALS.forEach((def, i) => {
@@ -397,7 +399,7 @@ describe("the Tutorials list in Chinese", () => {
     await userEvent.click(within(dlg).getByRole("button", { name: tutorialListText("zh", "first-wiring").title }));
     await userEvent.click(screen.getByRole("button", { name: "教程" }));
     expect(screen.getByRole("dialog", { name: "教程" })).toHaveTextContent("进行中");
-    expect(strayEnglish(screen.getByRole("dialog", { name: "教程" }).textContent!)).toEqual([]);
+    expect(strayEnglish(screen.getByRole("dialog", { name: "教程" }).textContent!, ["GitHub"])).toEqual([]);
   });
 
   it("all five ids have Chinese and English list text", () => {

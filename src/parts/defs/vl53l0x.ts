@@ -6,14 +6,22 @@ import { estimatedCny, searchBuy } from "../shops";
 const ADAFRUIT =
   "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts";
 
+// ST's datasheet for the sensor on it.
+const ST = "https://www.st.com/resource/en/datasheet/vl53l0x.pdf";
+
 // "Since the chip uses 2.8 VDC, we have included a voltage regulator on
 // board that will take 3-5VDC and safely convert it down." (Adafruit)
 const VIN_MIN: Figure = { value: 3, source: ADAFRUIT };
 const VIN_MAX: Figure = { value: 5, source: ADAFRUIT };
 
-// Estimate. The guide gives no supply current; a time-of-flight sensor
-// pulsing its laser while it ranges takes on the order of 20 mA.
-const VIN_DRAW: Figure = { value: 20, source: ADAFRUIT, estimate: true };
+// ST's datasheet, Table 10 (consumption at ambient temperature): "Active
+// ranging average consumption (including VCSEL) … 19 mA" typical, and "Average
+// power consumption at 10 Hz with 33 ms ranging sequence … 20" mA maximum. The
+// breakout's linear regulator passes the chip's current on to VIN. The table's
+// note that "Peak current (including VCSEL) can reach 40 mA" is the laser's own
+// short pulses, which a supply's budget here (heat, a USB port) is not a limit on.
+const VIN_DRAW: Figure = { value: 20, source: ST };
+const VIN_TYPICAL: Figure = { value: 19, source: ST };
 
 // "2v8 - this is the 2.8V output from the voltage regulator, you can grab up
 // to 100mA from this if you like" (Adafruit).
@@ -46,7 +54,7 @@ export const vl53l0x: PartDef = {
   priceUsd: 15,
   priceCny: estimatedCny(15, "VL53L0X 激光测距模块"),
   buy: searchBuy("VL53L0X 激光测距模块"),
-  sources: [ADAFRUIT],
+  sources: [ADAFRUIT, ST],
   // Header order as printed: VIN, 2v8, GND, GPIO, SHDN, SCL, SDA.
   pins: [
     {
@@ -58,7 +66,7 @@ export const vl53l0x: PartDef = {
       minInVolts: VIN_MIN,
       maxInVolts: VIN_MAX,
       drawMa: VIN_DRAW,
-      typicalMa: VIN_DRAW,
+      typicalMa: VIN_TYPICAL,
       required: true,
     },
     {

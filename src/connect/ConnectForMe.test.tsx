@@ -9,6 +9,7 @@ import { CONNECT } from "../i18n/connect";
 import type { Lang } from "../i18n/lang";
 import { LangProvider } from "../i18n/LangProvider";
 import { strayEnglish } from "../i18n/testing";
+import { CATALOG } from "../parts/catalog";
 import { ConnectForMe } from "./ConnectForMe";
 
 function design(...types: string[]): { d: Design; ids: string[] } {
@@ -64,12 +65,38 @@ describe("Connect it for me, in a part's card", () => {
     expect(onSaid).toHaveBeenCalledWith("Added 4 wires. Undo takes them all back at once.");
   });
 
-  it("says what it leaves and why, in the check's own words", async () => {
+  it("adds the part the wiring needs, named first, as one edit", async () => {
+    const user = userEvent.setup();
+    const { d, ids } = design("esp32-devkitc", "hc-sr04");
+    const { onApply, onSaid } = show(d, ids[1]);
+    await user.click(screen.getByRole("button", { name: "Connect it for me" }));
+    const plan = screen.getByRole("group", { name: "Connect it for me" });
+    expect(within(plan).getByRole("checkbox", { name: "Also add what it needs: Logic level shifter (4-channel)" })).toBeChecked();
+    expect(within(plan).getByText("Echo → Logic level shifter (4-channel) · HV1")).toBeInTheDocument();
+    expect(within(plan).getByText(/^Logic level shifter \(4-channel\) · LV1 → ESP32 DevKitC · /)).toBeInTheDocument();
+    await user.click(within(plan).getByRole("button", { name: "Add the part and 8 wires" }));
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const applied = onApply.mock.calls[0][0];
+    expect(applied.parts.map((p) => p.type)).toEqual(["esp32-devkitc", "hc-sr04", "level-shifter-bss138"]);
+    expect(runChecks(applied)).toEqual([]);
+    expect(onSaid).toHaveBeenCalledWith("Added 1 part and 8 wires. Undo takes them all back at once.");
+  });
+
+  it("names the cells a battery pack needs", async () => {
+    const user = userEvent.setup();
+    const { d, ids } = design("esp32-devkitc", "ws2812b-strip");
+    show(d, ids[1]);
+    await user.click(screen.getByRole("button", { name: "Connect it for me" }));
+    expect(screen.getByRole("checkbox").closest("label")).toHaveTextContent("4×AA battery pack (Rechargeable NiMH)");
+  });
+
+  it("without the added part, says what it leaves and why, in the check's own words", async () => {
     const user = userEvent.setup();
     const { d, ids } = design("esp32-devkitc", "hc-sr04");
     show(d, ids[1]);
     await user.click(screen.getByRole("button", { name: "Connect it for me" }));
     const plan = screen.getByRole("group", { name: "Connect it for me" });
+    await user.click(within(plan).getByRole("checkbox"));
     expect(within(plan).getByText("Left for you:")).toBeInTheDocument();
     expect(within(plan).getByText(/^Echo: HC-SR04 ultrasonic sensor's Echo sends 5 V into ESP32 DevKitC's/)).toBeInTheDocument();
     expect(within(plan).getByRole("button", { name: "Add these 3 wires" })).toBeInTheDocument();
@@ -80,6 +107,7 @@ describe("Connect it for me, in a part's card", () => {
     const { d, ids } = design("arduino-uno-r3", "a4988");
     show(d, ids[1]);
     await user.click(screen.getByRole("button", { name: "Connect it for me" }));
+    await user.click(screen.getByRole("checkbox"));
     expect(screen.getByText(/^VMOT: this is the supply for the motors, so it needs a battery or power supply that gives 8–35 V, not a board pin\./)).toBeInTheDocument();
   });
 
@@ -128,9 +156,9 @@ describe("Connect it for me, in a part's card", () => {
     for (const partId of ids.slice(2)) {
       const { container } = show(d, partId, "zh");
       await user.click(within(container).getByRole("button", { name: "帮我连接" }));
-      const names = d.parts.map((p) => p.name);
-      const text = (container.textContent ?? "").replace(/[A-Za-z0-9+−-]+ → /g, "");
-      expect(strayEnglish(text, [...names, "Vizio", "ESP32", "DevKitC", "IO", "GPIO", "VMOT", "Echo", "Trig", "VCC", "GND", "VRx", "VRy", "SW", "STEP", "DIR", "RST", "SLP", "VDD", "M"]), text).toEqual([]);
+      const names = CATALOG.map((p) => p.name);
+      const text = names.reduce((s, name) => s.replaceAll(name, " "), container.textContent ?? "").replace(/[A-Za-z0-9+−-]+ → /g, "");
+      expect(strayEnglish(text, [...names, "Vizio", "ESP32", "DevKitC", "IO", "GPIO", "VMOT", "Echo", "Trig", "VCC", "GND", "VRx", "VRy", "SW", "STEP", "DIR", "RST", "SLP", "VDD", "M", "HV", "LV", "AIN", "BIN", "PWMA", "PWMB", "STBY", "VM", "AO", "BO", "NiMH"]), text).toEqual([]);
     }
   });
 });

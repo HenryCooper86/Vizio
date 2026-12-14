@@ -21,7 +21,7 @@ CI runs all of these on every push to `main` and every pull request. Run the smo
 
 ## Keep it small
 
-Vizio does one thing: a maker plans a robot's parts and wiring, checks it, and shares it. A feature that doesn't serve that belongs on the v2 list in `docs/superpowers/specs/2026-11-02-vizio-maker-design.md`, not in the app. Accounts, a server, an AI assistant and circuit simulation are out entirely.
+Vizio does one thing: a maker plans a robot's parts and wiring, checks it, and shares it. A feature that doesn't serve that belongs on the v2 list in `docs/superpowers/specs/2026-11-02-vizio-maker-design.md`, not in the app. Accounts and a server are out entirely. The assistant is optional, uses the maker's own key straight from the browser, and changes a design only through a preview. The console simulates what a program does to the parts; it does not solve circuits, and it never says a design is safe.
 
 ## Add a part
 

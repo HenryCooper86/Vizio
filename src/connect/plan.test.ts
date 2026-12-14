@@ -229,9 +229,22 @@ describe("planConnection, the choices it makes", () => {
   });
 
   it("names the pins a part works without", () => {
+    const { d, id } = design("arduino-uno-r3", "mpu6050-gy521");
+    const plan = ok(planConnection(d, id["mpu6050-gy521"]));
+    expect(plan.optional).toEqual(["xda", "xcl", "ad0", "int"]);
+  });
+
+  it("wires the signals a part is of little use without, though no check asks for them (R185)", () => {
     const { d, id } = design("arduino-uno-r3", "joystick-ky023");
     const plan = ok(planConnection(d, id["joystick-ky023"]));
-    expect(plan.optional).toEqual(["vrx", "vry", "sw"]);
+    expect(plan.optional).toEqual([]);
+    expect(plan.wires).toHaveLength(5);
+    expect(plan.complete).toBe(true);
+    // On a board with no analog input the sticks are left, and the plan isn't complete.
+    const pi = design("raspberry-pi-5", "joystick-ky023");
+    const there = ok(planConnection(pi.d, pi.id["joystick-ky023"]));
+    expect(there.complete).toBe(false);
+    expect(there.left.map((l) => l.pin)).toEqual(["vrx", "vry"]);
   });
 
   it("gives each part its own board pins", () => {

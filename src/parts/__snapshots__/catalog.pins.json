@@ -8119,8 +8119,7 @@
         },
         {
           "drawMa": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
+            "source": "https://www.ti.com/lit/ds/symlink/drv8833.pdf",
             "value": 3
           },
           "group": "power",
@@ -8138,9 +8137,8 @@
           "required": true,
           "side": "right",
           "typicalMa": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts",
-            "value": 3
+            "source": "https://www.ti.com/lit/ds/symlink/drv8833.pdf",
+            "value": 1.7
           }
         },
         {
@@ -43214,8 +43212,7 @@
       "(no settings)": [
         {
           "drawMa": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
+            "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
             "value": 20
           },
           "group": "header",
@@ -43233,9 +43230,8 @@
           "required": true,
           "side": "left",
           "typicalMa": {
-            "estimate": true,
-            "source": "https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout/pinouts",
-            "value": 20
+            "source": "https://www.st.com/resource/en/datasheet/vl53l0x.pdf",
+            "value": 19
           }
         },
         {

@@ -3,6 +3,8 @@ import { DialogHead } from "./DialogHead";
 import { useModalDialog } from "./useModalDialog";
 import { useLang, useUi } from "../i18n/LangProvider";
 import { CHALLENGE_IDS } from "../challenges/ids";
+import { FEEDBACK_HREF } from "../feedback/links";
+import { FEEDBACK } from "../i18n/feedback";
 import { CHALLENGE_LEAD } from "../i18n/challengesLead";
 import { tutorialListText } from "../i18n/tutorial";
 import { WIRING } from "../i18n/wiring";
@@ -107,9 +109,10 @@ export function TutorialsDialog(p: Props) {
             { href: "guide.html", title: t.guide, line: t.guideLine },
             { href: "parts.html", title: t.partsRef, line: t.partsRefLine },
             { href: "wiring/", title: WIRING[lang].label, line: WIRING[lang].helpLine },
+            { href: FEEDBACK_HREF, title: FEEDBACK[lang].title, line: FEEDBACK[lang].line },
           ].map((x) => (
             <li key={x.href}>
-              <a className="tutorial-entry" href={x.href} target="_blank" rel="noopener">
+              <a className="tutorial-entry" href={x.href} target="_blank" rel="noopener noreferrer">
                 <span className="tutorial-entry-title">{x.title}</span>
                 <span className="tutorial-entry-line">{x.line}</span>
               </a>

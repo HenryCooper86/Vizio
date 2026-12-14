@@ -6,15 +6,20 @@ import { estimatedCny, searchBuy } from "../shops";
 const ADAFRUIT =
   "https://learn.adafruit.com/adafruit-drv8833-dc-stepper-motor-driver-breakout-board/pinouts";
 
+// TI's datasheet for the chip on it.
+const TI = "https://www.ti.com/lit/ds/symlink/drv8833.pdf";
+
 // "This is the voltage for the motors, not for the logic level. Keep this
 // voltage between 2.7V and 10.8V." (Adafruit) The chip has no separate logic
 // supply pin: it runs from this one.
 const VM_MIN: Figure = { value: 2.7, source: ADAFRUIT };
 const VM_MAX: Figure = { value: 10.8, source: ADAFRUIT };
 
-// Estimate. The guide gives no figure for the chip's own current; a few
-// milliamps, as for the other small H-bridge drivers here.
-const VM_DRAW: Figure = { value: 3, source: ADAFRUIT, estimate: true };
+// The chip's own current, motors aside: "IVM VM operating supply current …
+// VM = 5 V, xIN1 = 0 V, xIN2 = 0 V … 1.7 … 3 mA" (TI, Electrical
+// Characteristics: typical, then maximum).
+const VM_DRAW: Figure = { value: 3, source: TI };
+const VM_TYPICAL: Figure = { value: 1.7, source: TI };
 
 // "These are all '2.7V or higher logic level' inputs" (Adafruit): a 3.3 V or
 // a 5 V board drives them. They have no supply pin of their own to follow,
@@ -54,7 +59,7 @@ export const drv8833: PartDef = {
   priceUsd: 5,
   priceCny: estimatedCny(5, "DRV8833 电机驱动模块"),
   buy: searchBuy("DRV8833 电机驱动模块"),
-  sources: [ADAFRUIT],
+  sources: [ADAFRUIT, TI],
   // Grouped by what the pins do: the guide's text does not give the order
   // they are printed in.
   pins: [
@@ -88,7 +93,7 @@ export const drv8833: PartDef = {
       minInVolts: VM_MIN,
       maxInVolts: VM_MAX,
       drawMa: VM_DRAW,
-      typicalMa: VM_DRAW,
+      typicalMa: VM_TYPICAL,
       required: true,
     },
     // "This is the shared logic and motor ground. All grounds are connected"

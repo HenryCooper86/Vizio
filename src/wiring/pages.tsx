@@ -8,16 +8,21 @@
 import { createElement as h, Fragment, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { DRIVER_CHANNELS, MOTOR_WINDINGS } from "../connect/channels";
-import type { LeftPin } from "../connect/plan";
+import { isFeed, type LeftPin } from "../connect/plan";
 import type { Design, PinRef } from "../design/types";
 import { diagramSvg } from "../export/diagramSvg";
 import { pinSetup } from "../export/pinSetup";
+import { starterGap, starterProgram } from "../program/starterProgram";
+import { addedText } from "../connect/addedText";
+import { uploadPin } from "../parts/serialPorts";
+import { wrongPartHref } from "../feedback/links";
+import { FEEDBACK } from "../i18n/feedback";
 import { CONNECT, voltsText, type TakesVolts } from "../i18n/connect";
 import { HTML_LANG, type Lang } from "../i18n/lang";
 import { categoryLabel, partText, pinLabelText } from "../i18n/partText";
 import { WIRING, type WiringMessages } from "../i18n/wiring";
 import { getPart } from "../parts/catalog";
-import { resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
+import { defaultSettings, resolvePins, type Category, type PartDef, type PinDef } from "../parts/types";
 import { wireType } from "../tables/pinTable";
 import { indexPath, pairPath, SITE, type WiringPair, type WiringResult } from "./pairs";
 
@@ -147,17 +152,17 @@ function Refused({ l, label, t }: { l: LeftPin; label: string; t: WiringMessages
 }
 
 /** The pins the plan left, each with its reason; a motor's terminals share one entry, with the drivers' pages. */
-function LeftList({ result, lang, t, all }: { result: WiringResult; lang: Lang; t: WiringMessages; all: WiringPair[] }) {
+function LeftList({ result, left, lang, t, all }: { result: WiringResult; left: LeftPin[]; lang: Lang; t: WiringMessages; all: WiringPair[] }) {
   const { plan, pair } = result;
   const board = pair.board.name;
   const label = (pin: string) => pinText(plan.design, { part: plan.part, pin }, lang);
-  const motor = plan.left.filter((l) => l.why === "no-driver");
+  const motor = left.filter((l) => l.why === "no-driver");
   const kind = MOTOR_WINDINGS[pair.part.id]?.kind;
   const drivers = all.filter((p) => p.board.id === pair.board.id && DRIVER_CHANNELS[p.part.id]?.drives === kind);
   return h(
     "ul",
     { className: "wiring-left" },
-    plan.left
+    left
       .filter((l) => l.why !== "no-driver")
       .map((l) => {
         if (l.why === "check" && l.turnedDown) return h(Refused, { key: l.pin, l, label: label(l.pin), t });
@@ -187,6 +192,20 @@ function LeftList({ result, lang, t, all }: { result: WiringResult; lang: Lang; 
   );
 }
 
+/** What a part the plan added does in this wiring, from its own wires. */
+function roleOf({ plan, pair }: WiringResult, id: string, lang: Lang): string {
+  const t = WIRING[lang].needs;
+  const d = plan.design;
+  const def = getPart(d.parts.find((p) => p.id === id)!.type)!;
+  if (DRIVER_CHANNELS[def.id]) return t.drives(partName(pair.part));
+  // The far ends of its wires, grounds aside, the page's own part first.
+  const far = d.wires
+    .flatMap((w) => (w.a.part === id ? [w.b] : w.b.part === id ? [w.a] : []))
+    .filter((ref) => pinOf(d, ref)?.kind !== "ground");
+  if (def.category === "Power") return t.powers(far.map((ref) => `${d.parts.find((p) => p.id === ref.part)!.name} · ${pinText(d, ref, lang)}`));
+  return t.shifts(far.filter((ref) => ref.part === plan.part && !isFeed(pinOf(d, ref)!)).map((ref) => pinText(d, ref, lang)), partName(pair.part));
+}
+
 /** The page for one part on one board. `all` is every pair, for the links to its neighbours. */
 export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, all: WiringPair[]): string {
   const t = WIRING[lang];
@@ -196,9 +215,22 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
   const d = plan.design;
   const wires = plan.wires.length;
   const left = plan.left.length;
+  // The parts the wiring needs besides the two, as the page names them, and each type once for "About".
+  const extra = plan.added.map((id) => addedText(d, id, lang));
+  const extraDefs = plan.added.map((id) => getPart(d.parts.find((p) => p.id === id)!.type)!);
   // "All twelve checks pass" is the plan's own verdict (nothing left and the checks quiet), never the count of left pins alone.
-  const lead = wires === 0 ? t.lead.none(part, board) : plan.complete ? t.lead.complete(part, board, wires) : left === 0 ? t.lead.unsettled(part, board, wires) : t.lead.partial(part, board, wires, left);
-  const code = wires > 0 ? pinSetup(d, result.boardId, lang) : null;
+  const lead = wires === 0 ? t.lead.none(part, board) : plan.complete ? (extra.length ? t.lead.completeWith(part, board, wires, extra) : t.lead.complete(part, board, wires)) : left === 0 ? t.lead.unsettled(part, board, wires) : t.lead.partial(part, board, wires, left);
+  // A whole first program where one can be written, else the pins' setup and why there is no more.
+  const starter = wires > 0 ? starterProgram(d, result.boardId, lang) : null;
+  const code = starter ?? (wires > 0 ? pinSetup(d, result.boardId, lang) : null);
+  const gap = starter || !code ? null : starterGap(d, result.boardId, result.partId, lang);
+  // A board setting the wiring relies on (the RDK S100's serial switch), in the setting's own words.
+  const set = d.parts.find((p) => p.id === result.boardId)!.settings;
+  const usual = defaultSettings(pair.board);
+  const boardText = partText(lang, pair.board.id);
+  const changed = Object.keys(usual).filter((id) => id in set && set[id] !== usual[id]);
+  const onUpload = uploadPin(pair.board.id);
+  const uploads = d.wires.flatMap((w) => [w.a, w.b]).find((ref) => ref.part === result.boardId && ref.pin === onUpload);
   const path = pairPath(pair.slug, lang);
   const other = pairPath(pair.slug, lang === "en" ? "zh" : "en");
   const otherBoards = all.filter((p) => p.part.id === pair.part.id && p.board.id !== pair.board.id);
@@ -215,26 +247,37 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
       h(
         Fragment,
         null,
+        extra.length > 0 &&
+          h(
+            Fragment,
+            null,
+            h("h2", { id: "needs" }, t.needs.heading(extra.length)),
+            h("ul", { className: "wiring-needs", "data-wiring-needs": "" }, extra.map((name, i) => h("li", { key: plan.added[i] }, h("a", { href: `/parts.html#${extraDefs[i].id}` }, name), lang === "zh" ? "：" : ": ", roleOf(result, plan.added[i], lang)))),
+            result.why.length > 0 && h(Fragment, null, h("p", { className: "wiring-note" }, t.needs.intro), h(LeftList, { result, left: result.why, lang, t, all })),
+          ),
         h("h2", { id: "diagram" }, t.diagram.heading),
         h("div", { className: "wiring-diagram", role: "img", "aria-label": t.diagram.alt(part, board), dangerouslySetInnerHTML: { __html: diagramSvg(d, lang) } }),
         h("h2", { id: "pins" }, t.table.heading),
         h(
           "table",
           null,
-          h("caption", null, t.table.caption(part, board)),
-          h("thead", null, h("tr", null, h("th", { scope: "col" }, t.table.from(part)), h("th", { scope: "col" }, t.table.to(board)), h("th", { scope: "col" }, t.table.carries))),
+          h("caption", null, extra.length ? t.table.captionAll : t.table.caption(part, board)),
+          h("thead", null, h("tr", null, h("th", { scope: "col" }, extra.length ? t.table.fromAny : t.table.from(part)), h("th", { scope: "col" }, extra.length ? t.table.toAny : t.table.to(board)), h("th", { scope: "col" }, t.table.carries))),
           h(
             "tbody",
             null,
             plan.wires.map((w) => {
               const wire = d.wires.find((x) => x.id === w.id)!;
-              const far = d.parts.find((p) => p.id === w.to.part);
-              const from = w.bridge ? `${d.parts.find((p) => p.id === w.from.part)?.name ?? ""} · ${pinText(d, w.from, lang)}` : pinText(d, w.from, lang);
-              const to = far && far.id !== result.boardId ? `${far.name} · ${pinText(d, w.to, lang)}` : pinText(d, w.to, lang);
+              // With only the two parts the columns say whose pin it is; with more, each pin says so itself.
+              const named = (ref: PinRef) => `${d.parts.find((p) => p.id === ref.part)?.name ?? ""} · ${pinText(d, ref, lang)}`;
+              const from = extra.length ? named(w.from) : pinText(d, w.from, lang);
+              const to = extra.length ? named(w.to) : pinText(d, w.to, lang);
               return h("tr", { key: w.id }, h("td", null, from), h("td", null, to), h("td", null, w.bridge ? `${t.table.type.ground} (${t.table.bridgeNote})` : t.table.type[wireType(d, wire)]));
             }),
           ),
         ),
+        changed.map((id) => h("p", { key: id, "data-wiring-setting": id }, t.setting(board, boardText.setting(id).label, boardText.option(id, String(set[id]))), boardText.setting(id).help)),
+        uploads && h("p", { "data-wiring-upload": "" }, t.upload(board, pinText(d, uploads, lang))),
       ),
 
     left > 0 &&
@@ -243,22 +286,24 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
         null,
         h("h2", { id: "left" }, t.left.heading),
         h("p", { className: "wiring-note" }, t.left.intro),
-        h(LeftList, { result, lang, t, all }),
+        h(LeftList, { result, left: plan.left, lang, t, all }),
       ),
 
     plan.optional.length > 0 &&
       h(Fragment, null, h("h2", { id: "optional" }, t.optional.heading), h("p", null, CONNECT[lang].optional(plan.optional.map((pin) => pinText(d, { part: plan.part, pin }, lang))))),
 
-    code && h(Fragment, null, h("h2", { id: "code" }, t.code.heading), h("p", { className: "wiring-note" }, t.code.note(t.code.language[code.language])), h("pre", null, h("code", null, code.code))),
+    code && h(Fragment, null, h("h2", { id: "code" }, starter ? t.code.starterHeading : t.code.heading), h("p", { className: "wiring-note", "data-wiring-code": starter ? "starter" : "setup" }, (starter ? t.code.starterNote : t.code.note)(t.code.language[code.language]), gap && t.code.noStarter(gap)), h("pre", null, h("code", null, code.code))),
 
     env.share &&
       wires > 0 &&
       h(Fragment, null, h("h2", { id: "open" }, t.open.heading), h("a", { className: "wiring-open", href: env.share, "data-open-wiring": "" }, t.open.button), h("p", { className: "wiring-note" }, t.open.note)),
 
     h("h2", { id: "about" }, t.about.heading),
-    ...[pair.part, pair.board].map((def) =>
+    ...[...new Map([pair.part, pair.board, ...extraDefs].map((x) => [x.id, x])).values()].map((def) =>
       h("p", { key: def.id }, h("strong", null, def.name), ": ", partText(lang, def.id).description, " ", h("a", { href: `/parts.html#${def.id}` }, t.about.reference(def.name))),
     ),
+
+    h("p", { className: "wiring-note" }, h("a", { href: wrongPartHref(pair.part.name, `${SITE}${path}`), "data-report-part": "" }, FEEDBACK[lang].wrongPart)),
 
     otherBoards.length > 0 &&
       h(
@@ -275,7 +320,7 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
         h("ul", { className: "wiring-links" }, otherParts.map((p) => h("li", { key: p.slug }, h("a", { href: pairPath(p.slug, lang) }, p.part.name)))),
       ),
   );
-  return page(lang, h(Head, { lang, title: t.title(part, board), description: t.description(part, board, wires, left, plan.complete), path, other, env }), body);
+  return page(lang, h(Head, { lang, title: t.title(part, board), description: t.description(part, board, wires, left, plan.complete, extra), path, other, env }), body);
 }
 
 const CATEGORIES: Category[] = ["Sensors", "Motors", "Drivers", "Helpers"];

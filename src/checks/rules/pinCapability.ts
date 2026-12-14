@@ -29,6 +29,9 @@
 // for the serial parts that need one (the ESP32-C3: one): each part past
 // that is a problem of its own (`serialCrowd`, R177).
 
+// A part's bus line (SPI, I²C) never shares its board pin with another signal
+// of the same part (`busPinShared`, R185).
+
 import { pick } from "../../i18n/lang";
 import {
   pinCapabilityMessages,
@@ -617,7 +620,7 @@ function serialSplit(ctx: RuleContext): Warning[] {
 const SERIAL_TX_LABELS = new Set(["TX", "TXD"]);
 const SERIAL_RX_LABELS = new Set(["RX", "RXD"]);
 /** A part's serial line by its pin: "tx" for the pin it sends on, "rx" for the one it listens on (by `needs`, else by its printed label, as the pin setup code does). */
-function serialLine(def: PinDef): "tx" | "rx" | null {
+export function serialLine(def: PinDef): "tx" | "rx" | null {
   if (def.kind === "output" && (def.needs?.includes("uart-rx") || SERIAL_TX_LABELS.has(def.label.toUpperCase()))) return "tx";
   if (def.kind === "input" && (def.needs?.includes("uart-tx") || SERIAL_RX_LABELS.has(def.label.toUpperCase()))) return "rx";
   return null;
@@ -788,6 +791,44 @@ function serialCrowd(ctx: RuleContext): Warning[] {
   return out;
 }
 
+/**
+ * A bus line (SPI, I²C) and another signal of the same part on one board pin
+ * (rulings R185): the NRF24L01's MOSI and its CE on one GPIO. The bus switches
+ * the pin all the time, so the other signal follows it and the part can't
+ * work. Only within one part, where it is always a mistake: another part's
+ * data or clock input may share the line by right, with a chip select of its
+ * own (a MAX7219's DIN beside a radio's MOSI).
+ */
+function busPinShared(ctx: RuleContext, io: NetPin, pins: NetPin[], wires: string[]): Warning | undefined {
+  const signals = pins.filter((p) => p.def.kind === "input" || p.def.kind === "output");
+  const lineOf = (p: NetPin) => p.def.needs?.find((c) => isI2c(c) || isSpi(c));
+  const beside = (bus: NetPin) =>
+    signals.find((p) => p.ref.part === bus.ref.part && lineOf(p) !== lineOf(bus) && !(p.def.kind === "output" && bus.def.kind === "output"));
+  const bus = signals.find((p) => lineOf(p) && beside(p));
+  const line = bus && lineOf(bus);
+  const other = bus && beside(bus);
+  if (!line || !other || !offers(io.def).includes(line)) return undefined;
+  // A pin that asks for something this one lacks has a warning of its own.
+  if (other.def.needs?.some((c) => !offers(io.def).includes(c))) return undefined;
+  const needed: Capability[] = [...new Set<Capability>([...(other.def.kind === "input" ? (["out"] as const) : []), ...(other.def.needs ?? [])])];
+  const special = needed.find((c) => c !== "out");
+  const m = msgs(ctx);
+  return {
+    id: warningId("pin-capability", [pinKey(io.ref), pinKey(bus.ref), pinKey(other.ref)]),
+    rule: "pin-capability",
+    severity: "problem",
+    what: m.busSharedWhat(pinName(ctx, bus), pinName(ctx, other), pinName(ctx, io)),
+    why: m.busSharedWhy(line, pinLabel(ctx, other.def.label)),
+    fix:
+      special && isI2c(special)
+        ? i2cFix(ctx, other, io.ref.part)
+        : m.busSharedFix(pinLabel(ctx, other.def.label), movePins(ctx, io.ref.part, needed, special ? { kind: "cap", cap: special } : { kind: "free" })),
+    parts: partsOf([bus, other, io]),
+    wires,
+    estimate: false,
+  };
+}
+
 export const pinCapability: Rule = (ctx) => {
   const split = serialSplit(ctx);
   const splitParts = new Set(split.flatMap((w) => w.parts));
@@ -811,6 +852,10 @@ export const pinCapability: Rule = (ctx) => {
     }
     // An analog-only pin's digital signals have the warning above.
     const ios = allIos.filter((p) => !p.def.analogOnly);
+    for (const io of ios) {
+      const w = busPinShared(ctx, io, net.pins, [...net.wireIds]);
+      if (w) out.push(w);
+    }
     // No version-1 output has needs, so version-1 designs are unchanged.
     for (const output of net.pins) {
       if (output.def.kind !== "output" || !output.def.needs?.length) continue;

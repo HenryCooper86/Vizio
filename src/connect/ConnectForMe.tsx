@@ -1,7 +1,9 @@
 // The "Connect it for me" section of a placed part's card (R180): a button, a
 // preview of the wires the plan would add and of what it leaves, and Apply,
 // which adds them as one undo step. Nothing changes until Apply, and a plan
-// made for an older design is dropped rather than applied.
+// made for an older design is dropped rather than applied. When the wiring
+// needs a part the design doesn't have, the plan says which it would add, and
+// a box leaves it out (R185).
 
 import { WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -12,8 +14,10 @@ import { useLang } from "../i18n/LangProvider";
 import { pinLabelText } from "../i18n/partText";
 import { getPart } from "../parts/catalog";
 import { resolvePins, type PinDef } from "../parts/types";
+import { addedText } from "./addedText";
 import "./connect.css";
 import { canConnect, planConnection, type ConnectPlan, type ConnectResult, type LeftPin } from "./plan";
+import { planWithParts } from "./withParts";
 
 type Props = {
   design: Design;
@@ -23,6 +27,8 @@ type Props = {
   onApply(d: Design): void;
   /** Said to screen readers once the wires are in. */
   onSaid(text: string): void;
+  /** The edit brought parts in. */
+  onPartsAdded?(): void;
 };
 
 function pinOf(d: Design, ref: PinRef): { part: PlacedPart; pin: PinDef } | null {
@@ -59,10 +65,11 @@ function leftLines(plan: ConnectPlan, t: ConnectMessages, lang: Lang): string[] 
   return lines;
 }
 
-export function ConnectForMe({ design, part, getDesign, onApply, onSaid }: Props) {
+export function ConnectForMe({ design, part, getDesign, onApply, onSaid, onPartsAdded }: Props) {
   const { lang } = useLang();
   const t = CONNECT[lang];
-  const [shown, setShown] = useState<{ base: Design; result: ConnectResult } | null>(null);
+  const [shown, setShown] = useState<{ base: Design; whole: ConnectResult; bare: ConnectResult } | null>(null);
+  const [withParts, setWithParts] = useState(true);
   // A plan is for the design it was made from: any edit takes it down.
   useEffect(() => {
     if (shown && shown.base !== design) setShown(null);
@@ -70,8 +77,14 @@ export function ConnectForMe({ design, part, getDesign, onApply, onSaid }: Props
   const offered = useMemo(() => canConnect(design, part.id), [design, part.id]);
   if (!offered && !shown) return null;
 
-  const plan = (board?: string) => setShown({ base: design, result: planConnection(design, part.id, { board, lang }) });
-  const result = shown?.result;
+  const plan = (board?: string) => {
+    const whole = planWithParts(design, part.id, { board, lang });
+    const bare = whole.ok && whole.added.length ? planConnection(design, part.id, { board, lang }) : whole;
+    setWithParts(true);
+    setShown({ base: design, whole, bare });
+  };
+  const extra = shown?.whole.ok ? shown.whole.added : [];
+  const result = shown && (withParts ? shown.whole : shown.bare);
 
   return (
     <div className="card-connect" data-connect-for-me="">
@@ -110,7 +123,20 @@ export function ConnectForMe({ design, part, getDesign, onApply, onSaid }: Props
         </div>
       )}
       {result?.ok && (
-        <div className="card-connect-plan" role="group" aria-label={t.button} data-connect-wires={result.wires.length} data-connect-complete={result.complete ? "" : undefined}>
+        <div
+          className="card-connect-plan"
+          role="group"
+          aria-label={t.button}
+          data-connect-wires={result.wires.length}
+          data-connect-added={result.added.length}
+          data-connect-complete={result.complete ? "" : undefined}
+        >
+          {extra.length > 0 && shown?.whole.ok && (
+            <label className="card-connect-parts">
+              <input type="checkbox" checked={withParts} data-connect-parts="" onChange={(e) => setWithParts(e.target.checked)} />
+              <span>{t.alsoAdd(extra.map((id) => addedText((shown.whole as ConnectPlan).design, id, lang)))}</span>
+            </label>
+          )}
           {result.wires.length > 0 ? (
             <>
               <p className="card-line card-connect-head">{t.heading(result.wires.length)}</p>
@@ -119,7 +145,7 @@ export function ConnectForMe({ design, part, getDesign, onApply, onSaid }: Props
                   <li key={w.id}>
                     {w.bridge
                       ? t.bridge(endText(result.design, w.from, lang), endText(result.design, w.to, lang))
-                      : t.wire(pinText(result.design, w.from, lang), endText(result.design, w.to, lang))}
+                      : t.wire((w.from.part === part.id ? pinText : endText)(result.design, w.from, lang), endText(result.design, w.to, lang))}
                   </li>
                 ))}
               </ul>
@@ -161,11 +187,12 @@ export function ConnectForMe({ design, part, getDesign, onApply, onSaid }: Props
                 onClick={() => {
                   if (getDesign() !== shown!.base) return setShown(null);
                   onApply(result.design);
-                  onSaid(t.done(result.wires.length));
+                  onSaid(t.done(result.wires.length, result.added.length));
+                  if (result.added.length) onPartsAdded?.();
                   setShown(null);
                 }}
               >
-                {t.apply(result.wires.length)}
+                {t.apply(result.wires.length, result.added.length)}
               </button>
             )}
             <button type="button" className="icon-btn" onClick={() => setShown(null)}>

@@ -22,15 +22,18 @@ test.describe("the wiring guides", () => {
     const page = await context.newPage();
     await page.goto("/wiring/hc-sr04-on-raspberry-pi-5.html");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("How to wire the HC-SR04 ultrasonic sensor to the Raspberry Pi 5");
-    await expect(page.locator(".wiring-diagram svg [data-part]")).toHaveCount(2);
-    await expect(page.locator(".wiring-diagram svg [data-wire]")).toHaveCount(3);
+    await expect(page.locator(".wiring-diagram svg [data-part]")).toHaveCount(3);
+    await expect(page.locator(".wiring-diagram svg [data-wire]")).toHaveCount(8);
     await expect(page.getByRole("table")).toContainText("Trig");
-    // Echo is 5 V and the Pi's pins take 3.3 V: left, with the voltage check's own advice.
+    // Echo is 5 V and the Pi's pins take 3.3 V: a level shifter between them, with the voltage check's own words for why.
+    await expect(page.locator("[data-wiring-needs]")).toContainText("Logic level shifter (4-channel): changes the voltage of Echo");
     const left = page.locator(".wiring-left");
     await expect(left).toContainText("Echo");
     await expect(left).toContainText("which can't take 5 V");
     await expect(left).toContainText("Logic level shifter");
     await expect(page.locator("pre")).toContainText("from gpiozero import");
+    // A whole program, not only the pins.
+    await expect(page.locator("pre")).toContainText("def read_distance():");
     // The page's own stylesheets arrived: the heading is in the site's display face, not the browser's default.
     expect(await page.locator("link[rel=stylesheet]").count()).toBe(3);
     const loaded = await Promise.all((await page.locator("link[rel=stylesheet]").evaluateAll((els) => els.map((e) => (e as HTMLLinkElement).href))).map((href) => page.request.get(href)));
@@ -58,7 +61,7 @@ test.describe("the wiring guides", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await page.locator('a[href="/wiring/zh/sg90-on-arduino-uno-r3.html"]').click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("SG90");
-    // A motor's page: nothing to draw, and the drivers that can run it on this board.
+    // A motor's page: a driver and a supply, and the drivers that can run it on this board.
     await page.goto("/wiring/tt-gear-motor-on-arduino-uno-r3.html");
     await expect(page.locator("[data-wiring-drivers] a")).toHaveText(["L298N motor driver", "TB6612FNG motor driver", "DRV8833 motor driver"]);
   });
@@ -90,17 +93,28 @@ test("Connect it for me: the wires are shown first, added in one step, and one u
   await expect(page.locator("[data-wire]")).toHaveCount(0);
 });
 
-test("Connect it for me leaves a servo's supply, with the current check's reason", async ({ page }) => {
+test("Connect it for me adds the battery a servo needs, and without it says why", async ({ page }) => {
   await emptyDesign(page);
   await page.locator('[data-part-type="arduino-uno-r3"]').click();
   await page.locator('[data-part-type="sg90"]').click();
   await page.locator("[data-part]").filter({ hasText: "SG90" }).click({ position: { x: 70, y: 12 } });
   await page.locator("[data-connect-plan]").click();
-  await expect(page.locator("[data-connect-wires]")).toHaveAttribute("data-connect-wires", "2");
-  await expect(page.locator("[data-connect-wires]")).not.toHaveAttribute("data-connect-complete");
+  const plan = page.locator("[data-connect-wires]");
+  await expect(plan).toHaveAttribute("data-connect-complete", "");
+  await expect(plan).toContainText("Also add what it needs: 4×AA battery pack");
+  // Without the battery: signal and ground only, and the current check's reason.
+  await page.locator("[data-connect-parts]").uncheck();
+  await expect(plan).toHaveAttribute("data-connect-wires", "2");
+  await expect(plan).not.toHaveAttribute("data-connect-complete");
   await expect(page.locator(".card-connect")).toContainText("more than Arduino Uno R3's 5V can supply");
+  await page.locator("[data-connect-parts]").check();
   await page.locator("[data-connect-apply]").click();
-  await expect(page.locator("[data-wire]")).toHaveCount(2);
+  await expect(page.locator("[data-part]")).toHaveCount(3);
+  await expect(badge(page)).toHaveText("No problems");
+  // The part and its wires are one step.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("[data-part]")).toHaveCount(2);
+  await expect(page.locator("[data-wire]")).toHaveCount(0);
 });
 
 test("the Picture view draws the design as its parts, and goes back to the diagram", async ({ page }) => {

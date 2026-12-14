@@ -14,6 +14,7 @@ import { defaultSettings, resolvePins } from "../parts/types";
 import { linuxSerialPortOf } from "../parts/serialPorts";
 import { boardLanguage, i2cBus, pinSetupModel, pullDownMaxKohm } from "./pinSetupModel";
 import type { CodeLanguage, I2cLine, SetupPin } from "./pinSetupModel";
+import { boardStem, oneLine, pinTexts } from "./codeText";
 import { slugOf } from "./slug";
 
 export type PinSetupResult = { code: string; filename: string; language: CodeLanguage };
@@ -29,38 +30,6 @@ const BUS_KIND: Record<string, BusKind> = {
   "pi-pico-2": "pico",
 };
 
-/**
- * One line of text for a comment. A line break (any kind: \r, U+2028, NEL) or
- * another control character could end the comment or upset a compiler, and a
- * trailing backslash (or its trigraph ??/) would join the next line to a C++
- * `//` comment, so those go.
- */
-const oneLine = (s: string): string =>
-  s
-    .replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ")
-    .trim()
-    .replace(/(?:\\|\?\?\/|\s)+$/, "");
-
-/**
- * The board's part of the filename: the placed board's name ("arduino-uno-r3",
- * "arduino-uno-r3-2" for the app's second copy), or its type when the name has
- * no ASCII to use. Two boards that would still share one get -2, -3 in design
- * order, so each board's file has its own name.
- */
-function boardStem(d: Design, boardPartId: string): string {
-  const own = (p: Design["parts"][number]) =>
-    /[A-Za-z0-9]/.test(p.name.normalize("NFKD")) ? slugOf(p.name) : slugOf(p.type);
-  const boards = d.parts.filter((p) => boardLanguage(p.type) !== null);
-  const seen = new Map<string, number>();
-  for (const p of boards) {
-    const stem = own(p);
-    const n = (seen.get(stem) ?? 0) + 1;
-    seen.set(stem, n);
-    if (p.id === boardPartId) return n === 1 ? stem : `${stem}-${n}`;
-  }
-  return slugOf(d.parts.find((p) => p.id === boardPartId)?.type ?? "");
-}
-
 /** `hideWarnings`: a challenge is running, so the header leaves out the count of warnings. */
 export function pinSetup(d: Design, boardPartId: string, lang: Lang, hideWarnings = false): PinSetupResult | null {
   const model = pinSetupModel(d, boardPartId);
@@ -71,26 +40,7 @@ export function pinSetup(d: Design, boardPartId: string, lang: Lang, hideWarning
   const busKind = BUS_KIND[placed.type] ?? "linux";
   const c = language === "arduino" ? "//" : "#";
 
-  const partName = (id: string) => d.parts.find((p) => p.id === id)?.name ?? "";
-  const pinDef = (partId: string, pinId: string) => {
-    const part = d.parts.find((p) => p.id === partId);
-    const def = part && getPart(part.type);
-    return part && def
-      ? resolvePins(def, { ...defaultSettings(def), ...part.settings }).find((x) => x.id === pinId)
-      : undefined;
-  };
-  const pinLabel = (partId: string, pinId: string): string => {
-    const pin = pinDef(partId, pinId);
-    return pin ? pinLabelText(lang, pin.label) : pinId;
-  };
-  const connectsText = (r: { part: string; pin: string }) =>
-    oneLine(t.connects(partName(r.part), pinLabel(r.part, r.pin)));
-  // Tied pins of one part (a button's two legs) read as one part: "Button · 1/2".
-  const partnersText = (partners: { part: string; pin: string }[]): string => {
-    const byPart = new Map<string, string[]>();
-    for (const r of partners) byPart.set(r.part, [...(byPart.get(r.part) ?? []), pinLabel(r.part, r.pin)]);
-    return t.list([...byPart].map(([part, labels]) => oneLine(t.connects(partName(part), labels.join("/")))));
-  };
+  const { pinDef, connectsText, partnersText } = pinTexts(d, lang);
 
   // Header.
   const out: string[] = [];

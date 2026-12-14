@@ -48,10 +48,14 @@ export type ConnectMessages = {
   /** "Not wired, because the part works without them: VRx, VRy, SW." */
   optional(pins: string[]): string;
   stillHeading: string;
-  apply(n: number): string;
+  /** The box that adds the parts the wiring needs: "Also add what it needs: Logic level shifter (4-channel)". */
+  alsoAdd(parts: string[]): string;
+  /** A part with the settings the plan chose for it: "4×AA battery pack (Rechargeable NiMH)". */
+  withSettings(part: string, settings: string[]): string;
+  apply(n: number, parts: number): string;
   cancel: string;
   /** Said after the wires are added. */
-  done(n: number): string;
+  done(n: number, parts: number): string;
   nothing: string;
   whichBoard: string;
   refused: Record<"no-part" | "board" | "supply" | "cables" | "between" | "no-board" | "which-board" | "done", string>;
@@ -86,9 +90,16 @@ const en: ConnectMessages = {
   },
   optional: (pins) => `Not wired, because the part works without ${pins.length === 1 ? "it" : "them"}: ${pins.join(", ")}.`,
   stillHeading: "With these wires in, the checks still say:",
-  apply: (n) => (n === 1 ? "Add this wire" : `Add these ${n} wires`),
+  alsoAdd: (parts) => `Also add what it needs: ${parts.join(", ")}`,
+  withSettings: (part, settings) => `${part} (${settings.join(", ")})`,
+  apply: (n, parts) => (parts ? `Add ${parts === 1 ? "the part" : `the ${parts} parts`} and ${n} wires` : n === 1 ? "Add this wire" : `Add these ${n} wires`),
   cancel: "Cancel",
-  done: (n) => (n === 1 ? "Added 1 wire. Undo takes it back." : `Added ${n} wires. Undo takes them all back at once.`),
+  done: (n, parts) =>
+    parts
+      ? `Added ${parts === 1 ? "1 part" : `${parts} parts`} and ${n} wires. Undo takes them all back at once.`
+      : n === 1
+        ? "Added 1 wire. Undo takes it back."
+        : `Added ${n} wires. Undo takes them all back at once.`,
   nothing: "Vizio found no wire it could add that the checks accept.",
   whichBoard: "Connect it to",
   refused: {
@@ -129,9 +140,11 @@ const zh: ConnectMessages = {
   },
   optional: (pins) => `没有连接，因为元件不接它们也能工作：${pins.join("、")}。`,
   stillHeading: "加上这些导线后，检查还会提示：",
-  apply: (n) => `添加这 ${n} 条导线`,
+  alsoAdd: (parts) => `同时添加它需要的元件：${parts.join("、")}`,
+  withSettings: (part, settings) => `${part}（${settings.join("，")}）`,
+  apply: (n, parts) => (parts ? `添加 ${parts} 个元件和 ${n} 条导线` : `添加这 ${n} 条导线`),
   cancel: "取消",
-  done: (n) => `已添加 ${n} 条导线。撤销一次就能全部收回。`,
+  done: (n, parts) => (parts ? `已添加 ${parts} 个元件和 ${n} 条导线。撤销一次就能全部收回。` : `已添加 ${n} 条导线。撤销一次就能全部收回。`),
   nothing: "Vizio 没有找到能通过检查的导线。",
   whichBoard: "连接到",
   refused: {

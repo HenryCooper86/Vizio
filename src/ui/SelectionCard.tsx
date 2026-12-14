@@ -20,6 +20,8 @@ import { CUSTOM_PARTS } from "../i18n/customParts";
 import { PART_CARD, type PartCardMessages } from "../i18n/partCard";
 import { useWarningsHidden } from "../challenges/hiding";
 import { ConnectForMe } from "../connect/ConnectForMe";
+import { wrongPartHref } from "../feedback/links";
+import { FEEDBACK } from "../i18n/feedback";
 import { paletteFor } from "./palette";
 import { useTheme } from "./ThemeProvider";
 import { useCustomPartActions } from "./customPartsContext";
@@ -139,6 +141,8 @@ type Props = {
   onNotice?(text: string): void;
   /** Bump to move focus to the card's heading once it shows the new selection. */
   focusRequest?: number;
+  /** "Connect it for me" brought parts in, which may be out of view. */
+  onPartsAdded?(): void;
 };
 
 type Inner = Props & {
@@ -570,7 +574,7 @@ function PartCard(props: Inner & { part: PlacedPart }) {
         {said}
       </p>
       {/* Not while a challenge hides the warnings: its preview would name the fault. */}
-      {!readOnly && !warningsHidden && <ConnectForMe design={design} part={part} getDesign={getDesign} onApply={onApply} onSaid={setSaid} />}
+      {!readOnly && !warningsHidden && <ConnectForMe design={design} part={part} getDesign={getDesign} onApply={onApply} onSaid={setSaid} onPartsAdded={props.onPartsAdded} />}
       {!readOnly && (
         <div className="card-actions">
           {connecting === null && pins.some((pin) => pin.kind !== "reserved") && (
@@ -626,6 +630,10 @@ function PartCard(props: Inner & { part: PlacedPart }) {
         <p className="card-line">
           <a className="card-reference" href={`parts.html#${encodeURIComponent(def.id)}`} target="_blank" rel="noopener">
             {ui.card.reference}
+          </a>
+          {" · "}
+          <a className="card-reference" data-report-part="" href={wrongPartHref(def.name)} target="_blank" rel="noopener noreferrer">
+            {FEEDBACK[lang].wrongPart}
           </a>
         </p>
       )}

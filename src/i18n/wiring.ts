@@ -14,10 +14,12 @@ export type WiringMessages = {
   /** <title> and the meta description. */
   title(part: string, board: string): string;
   /** `passes`: the checks return nothing for the page's design. Only then may the text say they pass. */
-  description(part: string, board: string, wires: number, left: number, passes: boolean): string;
+  description(part: string, board: string, wires: number, left: number, passes: boolean, extra: string[]): string;
   heading(part: string, board: string): string;
   lead: {
     complete(part: string, board: string, wires: number): string;
+    /** Complete, with the parts the plan had to add. */
+    completeWith(part: string, board: string, wires: number, extra: string[]): string;
     partial(part: string, board: string, wires: number, left: number): string;
     /** Every pin has a wire, but a check still has something to say (no page is like this today). */
     unsettled(part: string, board: string, wires: number): string;
@@ -25,12 +27,29 @@ export type WiringMessages = {
   };
   /** Said on every page: where the page comes from and what it is not. */
   computed: string;
+  /** A part on the pin a sketch arrives on. */
+  upload(board: string, pin: string): string;
+  /** Before a board setting's own help text: this wiring needs it set to `option`. */
+  setting(board: string, setting: string, option: string): string;
+  /** The parts the wiring needs besides the two, and why. */
+  needs: {
+    heading(parts: number): string;
+    intro: string;
+    /** What each added part does here, read off its wires. */
+    powers(pins: string[]): string;
+    shifts(pins: string[], part: string): string;
+    drives(part: string): string;
+  };
   diagram: { heading: string; alt(part: string, board: string): string };
   table: {
     heading: string;
     caption(part: string, board: string): string;
+    captionAll: string;
     from(part: string): string;
     to(board: string): string;
+    /** The two columns when the wiring has more than the two parts. */
+    fromAny: string;
+    toAny: string;
     carries: string;
     type: Record<"power" | "ground" | "signal", string>;
     /** A wire that is not on the part: a supply's ground to the board's. */
@@ -52,7 +71,8 @@ export type WiringMessages = {
     yours(pin: string): string;
   };
   optional: { heading: string };
-  code: { heading: string; note(language: string): string; language: Record<"arduino" | "micropython" | "gpiozero" | "hobot", string> };
+  /** `starterHeading` and `starterNote` are for a whole program; `noStarter` follows `note`, with the reason as the program's header words it. */
+  code: { heading: string; note(language: string): string; starterHeading: string; starterNote(language: string): string; noStarter(reason: string): string; language: Record<"arduino" | "micropython" | "gpiozero" | "hobot", string> };
   open: { heading: string; button: string; note: string };
   about: { heading: string; reference(part: string): string };
   more: { otherBoards(part: string): string; otherParts(board: string): string };
@@ -68,21 +88,25 @@ export type WiringMessages = {
   };
 };
 
+const andEn = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
+
 const en: WiringMessages = {
   label: "Wiring guides",
   helpLine: "A page for each part on each board: the pins, a diagram and starter code.",
   teaser: "See how each part wires to each board",
   nav: { overview: "Overview", guide: "User guide", parts: "Parts reference", openEditor: "Open the editor", all: "All wiring guides", otherLang: "中文" },
   title: (part, board) => `How to wire the ${part} to the ${board} | Vizio`,
-  description: (part, board, wires, left, passes) =>
+  description: (part, board, wires, left, passes, extra) =>
     passes
-      ? `Pin by pin: the ${part} on the ${board}, ${wires} wires, passed by Vizio's twelve wiring checks. With a diagram, pin setup code and a link that opens it in the editor.`
+      ? `Pin by pin: the ${part} on the ${board}, ${wires} wires${extra.length ? ` with ${andEn(extra)}` : ""}, passed by Vizio's twelve wiring checks. With a diagram, starter code and a link that opens it in the editor.`
       : left === 0
         ? `Pin by pin: the ${part} on the ${board}, ${wires} wires, with what Vizio's wiring checks still say about it.`
         : `Pin by pin: the ${part} on the ${board}. ${wires} ${wires === 1 ? "wire goes" : "wires go"} straight to the board, and this page says what the rest ${left === 1 ? "needs" : "need"} and why.`,
   heading: (part, board) => `How to wire the ${part} to the ${board}`,
   lead: {
     complete: (part, board, wires) => `The ${part} connects straight to the ${board} with ${wires} ${wires === 1 ? "wire" : "wires"}. All twelve of Vizio's wiring checks pass on this wiring.`,
+    completeWith: (part, board, wires, extra) =>
+      `The ${part} connects to the ${board} with ${wires} wires and ${extra.length === 1 ? "one more part" : `${extra.length} more parts`}: ${andEn(extra)}. All twelve of Vizio's wiring checks pass on this wiring.`,
     partial: (part, board, wires, left) =>
       `${wires} of the ${part}'s wires ${wires === 1 ? "goes" : "go"} straight to the ${board}. ${left === 1 ? "One pin needs" : `${left} pins need`} something more first, and "What is left, and why" below says what.`,
     unsettled: (part, board, wires) => `The ${part} connects to the ${board} with ${wires} ${wires === 1 ? "wire" : "wires"}, but Vizio's checks still have something to say about this wiring. Open it in the editor to read it.`,
@@ -90,12 +114,24 @@ const en: WiringMessages = {
   },
   computed:
     "This page was worked out, not written by hand: the pins were picked by the same code that checks your own designs in Vizio, from the figures in the makers' documents for both parts. It is a starting point, not a guarantee. Check each pin against your own board before you power it.",
+  setting: (board, setting, option) => `This wiring needs a switch on the ${board} set first. ${setting}: ${option}. `,
+  upload: (board, pin) => `Take the wire off ${pin} while you upload a sketch, then put it back: the ${board} receives the sketch on the same pin.`,
+  needs: {
+    heading: (parts) => (parts === 1 ? "The other part you need, and why" : "The other parts you need, and why"),
+    intro: "This is what the checks say about the two parts on their own. The wiring below fixes it.",
+    powers: (pins) => `powers ${andEn(pins)}.`,
+    shifts: (pins, part) => `changes the voltage of ${andEn(pins)} between the ${part} and the board.`,
+    drives: (part) => `gives the ${part} the current a board pin can't.`,
+  },
   diagram: { heading: "The wiring", alt: (part, board) => `Wiring diagram of the ${part} connected to the ${board}` },
   table: {
     heading: "Pin by pin",
     caption: (part, board) => `Each wire between the ${part} and the ${board}`,
+    captionAll: "Every wire in the drawing, and what it joins",
     from: (part) => `${part} pin`,
     to: (board) => `Goes to (${board})`,
+    fromAny: "From",
+    toAny: "To",
     carries: "Carries",
     type: { power: "Power", ground: "Ground", signal: "Signal" },
     bridgeNote: "joins the two grounds",
@@ -117,6 +153,9 @@ const en: WiringMessages = {
   },
   optional: { heading: "Pins it works without" },
   code: { heading: "Pin setup code", note: (language) => `The pins above as ${language}: constants and pin modes, the same as Export → Pin setup code in the editor. It is a starting point, not a finished program.`,
+    starterHeading: "Starter program",
+    starterNote: (language) => `A short program in ${language} for the wiring above. It tries each part once or prints its readings, so you can see the wiring work. It was generated, and has not been run on your hardware: read it before you run it, and follow the notes at its top. The editor makes the same one under Export → Pin setup code.`,
+    noStarter: (reason) => ` There is no starter program for this one: ${reason}.`,
     language: { arduino: "Arduino (C++)", micropython: "MicroPython", gpiozero: "Python with gpiozero", hobot: "Python with Hobot.GPIO" },
   },
   open: {
@@ -134,7 +173,7 @@ const en: WiringMessages = {
     lead: (pages, parts, boards) =>
       `${pages} pages: ${parts} parts on ${boards} boards. Each one is worked out by Vizio's own checks from the makers' documents, with a diagram, a pin table and a link that opens the wiring in the editor.`,
     partialMark: "*",
-    partialLegend: "* some pins need something more first (a battery, a driver or a level shifter). The page says which and why.",
+    partialLegend: "* some pins have nowhere to go on this board, or need a supply Vizio doesn't know. The page says which and why.",
   },
 };
 
@@ -144,27 +183,40 @@ const zh: WiringMessages = {
   teaser: "看看每个元件怎样接到每块主板",
   nav: { overview: "概览", guide: "使用指南", parts: "元件参考", openEditor: "打开编辑器", all: "全部接线指南", otherLang: "EN" },
   title: (part, board) => `${part} 怎样连接到 ${board} | Vizio`,
-  description: (part, board, wires, left, passes) =>
+  description: (part, board, wires, left, passes, extra) =>
     passes
-      ? `逐个引脚说明：${part} 接在 ${board} 上，共 ${wires} 条导线，通过 Vizio 的十二项接线检查。附接线图、引脚设置代码和可在编辑器中打开的链接。`
+      ? `逐个引脚说明：${part} 接在 ${board} 上，共 ${wires} 条导线${extra.length ? `，另需${extra.join("、")}` : ""}，通过 Vizio 的十二项接线检查。附接线图、引脚设置代码和可在编辑器中打开的链接。`
       : left === 0
         ? `逐个引脚说明：${part} 接在 ${board} 上，共 ${wires} 条导线，并说明 Vizio 的接线检查对它还有什么提示。`
         : `逐个引脚说明：${part} 接在 ${board} 上。${wires} 条导线可以直接连到主板，本页说明其余引脚还需要什么以及原因。`,
   heading: (part, board) => `${part} 怎样连接到 ${board}`,
   lead: {
     complete: (part, board, wires) => `${part} 可以用 ${wires} 条导线直接连到 ${board}。这样接线能通过 Vizio 的全部十二项接线检查。`,
+    completeWith: (part, board, wires, extra) => `${part} 用 ${wires} 条导线连到 ${board}，还需要 ${extra.length} 个元件：${extra.join("、")}。这样接线能通过 Vizio 的全部十二项接线检查。`,
     partial: (part, board, wires, left) => `${part} 有 ${wires} 条导线可以直接连到 ${board}。还有 ${left} 个引脚需要先准备别的东西，下面的“还剩什么，为什么”会说明。`,
     unsettled: (part, board, wires) => `${part} 可以用 ${wires} 条导线连到 ${board}，但 Vizio 的检查对这样接线还有提示。在编辑器中打开它就能看到。`,
     none: (part, board) => `${part} 没有可以直接连到 ${board} 的引脚。下面的“还剩什么，为什么”说明它先需要什么。`,
   },
   computed:
     "本页是计算出来的，不是手写的：引脚由 Vizio 检查你自己设计时所用的同一套代码挑选，依据是两个元件各自厂商文档中的数据。它只是一个起点，不是保证。通电前，请对照你自己的主板核对每个引脚。",
+  setting: (board, setting, option) => `这样接线要先拨好 ${board} 上的开关。${setting}：${option}。`,
+  upload: (board, pin) => `上传程序时，请先拔掉 ${pin} 上的导线，上传完再接回去：${board} 也用这个引脚接收程序。`,
+  needs: {
+    heading: () => "还需要的元件，以及原因",
+    intro: "下面是检查对只用这两个元件时的说明。再往下的接线已经解决了这些问题。",
+    powers: (pins) => `给 ${pins.join("、")} 供电。`,
+    shifts: (pins, part) => `在 ${part} 和主板之间转换 ${pins.join("、")} 的电压。`,
+    drives: (part) => `给 ${part} 提供主板引脚给不了的电流。`,
+  },
   diagram: { heading: "接线图", alt: (part, board) => `${part} 连接到 ${board} 的接线图` },
   table: {
     heading: "逐个引脚",
     caption: (part, board) => `${part} 和 ${board} 之间的每条导线`,
+    captionAll: "图中的每条导线，以及它连接的两端",
     from: (part) => `${part} 的引脚`,
     to: (board) => `连接到（${board}）`,
+    fromAny: "从",
+    toAny: "到",
     carries: "类型",
     type: { power: "电源", ground: "GND（地）", signal: "信号" },
     bridgeNote: "把两边的 GND（地）连在一起",
@@ -184,6 +236,9 @@ const zh: WiringMessages = {
   },
   optional: { heading: "不接也能工作的引脚" },
   code: { heading: "引脚设置代码", note: (language) => `把上面的引脚写成 ${language}：常量和引脚模式，与编辑器里“导出 → 引脚设置代码”得到的相同。它只是一个起点，不是完整的程序。`,
+    starterHeading: "入门程序",
+    starterNote: (language) => `按上面的接线，用 ${language} 写成的简短程序。它逐个试一试元件，或者打印读数，让你看到接线是否正常。它是自动生成的，没有在你的硬件上运行过：运行前请先读一遍，并按程序开头的说明操作。编辑器里“导出 → 引脚设置代码”也能得到同样的程序。`,
+    noStarter: (reason) => `这里没有入门程序：${reason}。`,
     language: { arduino: "Arduino（C++）", micropython: "MicroPython", gpiozero: "使用 gpiozero 的 Python", hobot: "使用 Hobot.GPIO 的 Python" },
   },
   open: {
@@ -200,7 +255,7 @@ const zh: WiringMessages = {
     heading: "接线指南",
     lead: (pages, parts, boards) => `共 ${pages} 页：${parts} 个元件，${boards} 块主板。每一页都由 Vizio 自己的检查根据厂商文档计算得出，附接线图、引脚表和可在编辑器中打开的链接。`,
     partialMark: "*",
-    partialLegend: "* 有些引脚需要先准备别的东西（电池、驱动板或电平转换器）。页面会说明是哪些以及原因。",
+    partialLegend: "* 有些引脚在这块主板上没有能连接的地方，或者需要 Vizio 还没有收录的电源。页面会说明是哪些以及原因。",
   },
 };
 

@@ -150,5 +150,12 @@ const USB_SERIAL: Record<string, readonly string[]> = {
 
 export const usbSerialPins = (partType: string): readonly string[] => (Object.hasOwn(USB_SERIAL, partType) ? USB_SERIAL[partType] : []);
 
+/**
+ * The pin a sketch arrives on, on the two boards whose only hardware serial
+ * port is also the USB one: a part wired to it talks over the upload, so its
+ * wire comes off while a sketch uploads.
+ */
+export const uploadPin = (partType: string): string | null => (partType === "arduino-uno-r3" || partType === "arduino-nano" ? "d0" : null);
+
 /** Every board pin id with a serial port, for tests. */
 export const serialPortPins = (partType: string): string[] => Object.keys(Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {});

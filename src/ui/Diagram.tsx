@@ -98,6 +98,9 @@ export type DiagramProps = {
  */
 export type ZoomSource = "load" | "wheel" | "control";
 
+/** The selected part's card opens on the right of a wide view: the room left of it. */
+const besideCard = (room: { w: number; h: number }) => ({ w: Math.max(1, room.w - (room.w >= 760 ? 332 : 0)), h: room.h });
+
 /** What the top bar can ask of the diagram. Each zooms about the middle of the view. */
 export type DiagramControls = {
   zoomIn(): void;
@@ -214,6 +217,7 @@ export function Diagram(props: DiagramProps) {
   const touchFocus = useRef(false);
   const [tabStops, setTabStops] = useState<Record<string, string>>({});
   const [announcement, setAnnouncement] = useState("");
+  const [partsIn, setPartsIn] = useState(0); // bumped when "Connect it for me" brings parts in
   const [cardFocus, setCardFocus] = useState(0); // bumped to focus the selection card
   const propsRef = useRef(props);
   propsRef.current = props;
@@ -306,14 +310,19 @@ export function Diagram(props: DiagramProps) {
         return glideTo(fitTo(b, room, fitMargin(room)));
       }
       const box = partBox(part);
-      // The part's card opens on the right of a wide view: the part sits in the room left of it.
-      const card = room.w >= 760 ? 332 : 0;
-      const free = { w: Math.max(1, room.w - card), h: room.h };
+      const free = besideCard(room);
       const zoom = clampZoom(Math.min(FOCUS_MAX_ZOOM, (free.w * 0.62) / box.width, (free.h * 0.62) / box.height));
       glideTo({ x: free.w / 2 - (part.x + box.width / 2) * zoom, y: free.h / 2 - (part.y + box.height / 2) * zoom, zoom });
     },
     [glideTo, size],
   );
+  // Parts the card added may be out of view, or behind the card: glide to the whole design, once it has them.
+  useEffect(() => {
+    if (!partsIn) return;
+    const room = size();
+    const all = diagramExtent(propsRef.current.design, langRef.current);
+    if (all) glideTo(fitTo(all, besideCard(room), fitMargin(room)));
+  }, [partsIn, glideTo, size]);
 
   // The middle of the view moves when the view does, and when the canvas is resized.
   const reportCenter = useCallback(() => {
@@ -1061,6 +1070,7 @@ export function Diagram(props: DiagramProps) {
         onSelect={props.onSelect}
         onNotice={props.onNotice}
         focusRequest={cardFocus}
+        onPartsAdded={() => setPartsIn((n) => n + 1)}
       />
       {/* After the card, so the strip can keep clear of it (styles.css). */}
       {(waiting || note) && (

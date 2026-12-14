@@ -3,14 +3,17 @@
 // on every run: ids and dates are fixed from the pair's name, so a rebuild
 // gives the same pages and the same links.
 
-import { planConnection, type ConnectPlan } from "../connect/plan";
-import { addPart } from "../design/commands";
+import { planConnection, type ConnectPlan, type LeftPin } from "../connect/plan";
+import { planWithParts } from "../connect/withParts";
+import { SERIAL_SETTING } from "../connect/channels";
+import { serialLine } from "../checks/rules/pinCapability";
+import { addPart, movePart, setSetting } from "../design/commands";
 import { newDesign } from "../design/schema";
 import type { Design } from "../design/types";
 import { SITE_ADDRESS } from "../export/creditFooter";
 import type { Lang } from "../i18n/lang";
-import { CATALOG } from "../parts/catalog";
-import type { PartDef } from "../parts/types";
+import { CATALOG, getPart } from "../parts/catalog";
+import { defaultSettings, resolvePins, type PartDef } from "../parts/types";
 import { partBox } from "../ui/layout";
 
 /** The site's address with its scheme: the one name the exports' credit line also prints. */
@@ -63,6 +66,8 @@ function settle<T extends { design: Design }>(slug: string, held: T): T {
 
 export type WiringResult = {
   pair: WiringPair;
+  /** When the plan adds parts: the pins the two parts alone leave, each with the reason the extra part is for. Empty otherwise. */
+  why: LeftPin[];
   /** The board's and the part's ids in `plan.design`. */
   boardId: string;
   partId: string;
@@ -89,15 +94,47 @@ export function workOut(part: PartDef, board: PartDef, lang: Lang = "en"): Wirin
   let d = newDesign(`${part.name} on ${board.name}`);
   const placedBoard = addPart(d, board.id, { x: 0, y: 0 });
   d = placedBoard.design;
+  // A serial part on a board whose main header has its serial port behind a switch: set it, and the page says so.
+  const port = SERIAL_SETTING[board.id];
+  if (port && resolvePins(part, defaultSettings(part)).some(serialLine)) d = setSetting(d, placedBoard.partId!, port.id, port.value);
   const boardBox = partBox(d.parts[0]);
-  const placedPart = addPart(d, part.id, { x: boardBox.width + 220, y: 0 });
+  const placedPart = addPart(d, part.id, { x: boardBox.width + GAP, y: 0 });
   d = placedPart.design;
   if (!placedBoard.partId || !placedPart.partId) return null;
-  const plan = planConnection(d, placedPart.partId, { lang });
-  if (!plan.ok) return null;
-  const settled = settle(slug, plan);
-  return { pair: { part, board, slug }, boardId: settled.board!, partId: settled.part, plan: settled };
+  const found = planWithParts(d, placedPart.partId, { lang });
+  if (!found.ok) return null;
+  const alone = found.added.length ? planConnection(d, placedPart.partId, { lang }) : null;
+  const plan = { ...found, design: laidOut(found, placedBoard.partId), why: alone?.ok ? alone.left : [] };
+  const { why, ...settled } = settle(slug, plan);
+  return { pair: { part, board, slug }, why, boardId: settled.board!, partId: settled.part, plan: settled };
 }
+
+/**
+ * The drawing's places, left to right the way the wires run: the board, then
+ * what sits between (a level shifter, a motor driver), then the part, with a
+ * supply under what it feeds.
+ */
+function laidOut(plan: ConnectPlan, boardId: string): Design {
+  let d = plan.design;
+  if (!plan.added.length) return d;
+  const box = (id: string) => partBox(d.parts.find((p) => p.id === id)!);
+  const between: string[] = [];
+  const supplies: string[] = [];
+  for (const id of plan.added) (getPart(d.parts.find((p) => p.id === id)!.type)!.category === "Power" ? supplies : between).push(id);
+  let x = box(boardId).width + GAP;
+  const columns: string[] = [...between, plan.part];
+  for (const id of columns) {
+    d = movePart(d, id, { x, y: 0 });
+    x += box(id).width + GAP;
+  }
+  for (const id of supplies) {
+    const fed = columns.find((c) => d.wires.some((w) => [w.a, w.b].some((e) => e.part === id) && [w.a, w.b].some((e) => e.part === c))) ?? plan.part;
+    d = movePart(d, id, { x: d.parts.find((p) => p.id === fed)!.x, y: box(fed).height + GAP / 2 });
+  }
+  return d;
+}
+/** Room for the wires between two columns. */
+const GAP = 220;
 
 /** Every pair that has a page, in the catalog's order: by part, then board. */
 export function wiringPairs(): WiringPair[] {

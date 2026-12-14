@@ -6,3 +6,5 @@
 .card-connect-head { font-weight: 500; }
 .card-connect-list { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 0.85rem; line-height: 1.4; }
 .card-connect-left { color: var(--muted); }
+.card-connect-parts { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; line-height: 1.4; }
+.card-connect-parts input { flex: none; margin: 3px 0 0; }

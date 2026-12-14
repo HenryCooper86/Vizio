@@ -10,6 +10,7 @@ import { EMBED_COPIED, EMBED_DOWNLOADED, SUMMARY_DOWNLOADED } from "./knownNotic
 import { LOAD_FAIL, load } from "../export/loadFail";
 import { slugOf } from "../export/slug";
 import type { pinSetup as PinSetupFn } from "../export/pinSetup";
+import type { starterProgram as StarterFn } from "../program/starterProgram";
 import { PinSetupDialog } from "./PinSetupDialog";
 import { useWarningsHidden } from "../challenges/hiding";
 import { useLang, useUi } from "../i18n/LangProvider";
@@ -49,7 +50,7 @@ type Props = {
 export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, iconOnly }: Props) {
   const [open, setOpen] = useState(false);
   // The pin setup dialog: its code loads on demand, like the other exports.
-  const [setup, setSetup] = useState<{ make: typeof PinSetupFn } | null>(null);
+  const [setup, setSetup] = useState<{ make: typeof PinSetupFn; starter: typeof StarterFn } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -189,8 +190,8 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
       icon: CodeXml,
       label: t.pinSetup,
       run: guarded(async () => {
-        const { pinSetup } = await load(import("../export/pinSetup"));
-        setSetup({ make: (d, board, l) => pinSetup(d, board, l, hidden) });
+        const [{ pinSetup }, { starterProgram }] = await load(Promise.all([import("../export/pinSetup"), import("../program/starterProgram")]));
+        setSetup({ make: (d, board, l) => pinSetup(d, board, l, hidden), starter: starterProgram });
       }),
     },
   ];
@@ -261,6 +262,8 @@ export function ExportMenu({ design, currency, shop = "jd", onNotice, onOpen, ic
           open
           design={design}
           make={setup.make}
+          // It names the parts a problem keeps out, which would give a running challenge away.
+          starter={hidden ? undefined : setup.starter}
           onDownload={downloadBlob}
           onClose={() => {
             setSetup(null);

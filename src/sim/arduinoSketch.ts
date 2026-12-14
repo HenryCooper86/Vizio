@@ -13,6 +13,7 @@ import { DS3231_ADDRESS } from "./devices/ds3231Math";
 import { ledCount } from "./devices/ws2812b";
 import { GPS_BAUD } from "./devices/nmeaMath";
 import { quadratureTableText } from "./devices/quadratureMath";
+import { H_BRIDGES } from "./devices/hBridge";
 import { VL53L0X_ADDRESS, VL53L0X_NO_TARGET, VL53L0X_REG } from "./devices/vl53l0xMath";
 import { buildNets } from "../checks/nets";
 import { pinSetup } from "../export/pinSetup";
@@ -21,13 +22,17 @@ import { readyParts } from "../checks/ready";
 import { runChecks } from "../checks";
 import { throughShifters, withThroughPartners } from "./shifters";
 import { behindDrivers, driversOnBus } from "./servoDrivers";
-import { MODE1_RUN, MODE1_SETUP, PCA9685_ADDRESS, REG, SERVO_PRESCALE, SERVO_US } from "./devices/pca9685Math";
+import {
+  BT_BAUD, CLIMATE_WORDS_CPP, ECHO_TIMEOUT_US, IMU_ADDRESS, LCD_ADDRESS, MATRIX_INTENSITY, OLED_ADDRESS, SERVO_DRIVER_SETUP_CPP, SERVO_MAX_US, SERVO_MIN_US,
+  climateMathsCpp, lcdCpp, lcdSetupCpp, matrixCpp, matrixSetupCpp, megaSerial, readRegistersCpp, servoDriverCpp,
+} from "./sketchText";
+import { cString, oneLine } from "../export/codeText";
 import type { SetupPin } from "../export/pinSetupModel";
 import type { Design } from "../design/types";
 import { SERIAL_MONITOR } from "../i18n/serialMonitor";
 import type { SerialMonitorMessages } from "../i18n/serialMonitor";
 import type { Lang } from "../i18n/lang";
-import { serialPortOf, serialPortPin, spareSerialPorts } from "../parts/serialPorts";
+import { spareSerialPorts } from "../parts/serialPorts";
 
 /** A board pin a device uses: the board's pin id, the sketch's constant, the pin's mode. */
 export type ConsolePin = { boardPin: string; constName: string; mode: SetupPin["mode"] };
@@ -72,52 +77,32 @@ export type ConsoleDevice = (
 export const TONE_MIN_HZ = 31;
 export const TONE_MAX_HZ = 20000;
 
-export const SERVO_MIN_US = 1000;
-export const SERVO_MAX_US = 2000;
 export const SERVO_PERIOD_US = 20000;
 export const PWM_HZ = 490;
 export const STEP_LIMIT = 10000;
-export const IMU_ADDRESS = 0x68;
 export { CLIMATE_ADDRESSES, LUX_ADDRESSES };
-export const OLED_ADDRESS = 0x3c;
-export const ECHO_TIMEOUT_US = 30000;
+export { BT_BAUD, ECHO_TIMEOUT_US, IMU_ADDRESS, LCD_ADDRESS, MATRIX_INTENSITY, OLED_ADDRESS, SERVO_MAX_US, SERVO_MIN_US, megaSerial };
 /** The OLED text area the model and the badge show: 16 characters by 4 rows, 16 pixels apart. */
 export const OLED_COLUMNS = 16;
 export const OLED_ROWS = 4;
-/** The character LCD's backpack (a PCF8574T) and its glass: 2 rows of 16. */
-export const LCD_ADDRESS = 0x27;
+/** The character LCD's glass: 2 rows of 16. */
 export const LCD_COLUMNS = 16;
 export const LCD_ROWS = 2;
-/** What the sketch sets the matrix's brightness register to: 1 of 0..15, to keep its current low. */
-export const MATRIX_INTENSITY = 1;
 export const OLED_ROW_PX = 16;
-/** The bus servo adapter's line speed (the STS3215's 1 Mbit/s bus) and the HC-05's data speed. */
+/** The bus servo adapter's line speed (the STS3215's 1 Mbit/s bus). */
 export const BUS_BAUD = 1_000_000;
-export const BT_BAUD = 9600;
 /** The speed (steps/s) and acceleration the console's `servo` command passes to WritePosEx. */
 export const BUS_SPEED = 1500;
 export const BUS_ACC = 50;
+
+/** Whether a serial part on these board pins gets a hardware port in the sketch (any ESP32 pin, a Mega port's own pins) and not SoftwareSerial. */
+export const hardwareSerial = (boardType: string, rx: string, tx?: string | null): boolean =>
+  boardType.startsWith("esp32") || megaSerial(boardType, rx, tx) !== null;
 
 /**
  * What `analogRead` gives for a voltage: an Uno or Nano has a 10-bit ADC on a 5 V
  * reference (it truncates, so 5 V is 1023), an ESP32 a 12-bit one over 3.3 V.
  */
-/**
- * The Mega's hardware serial port for a part whose wires sit on that port's
- * own RX (and TX, when it has one): `Serial1`, `Serial2` or `Serial3`
- * (src/parts/serialPorts.ts). Null on any other board or pins, and for
- * `Serial` itself, which is the Serial Monitor's.
- */
-export function megaSerial(boardType: string, rx: string, tx?: string | null): string | null {
-  if (boardType !== "arduino-mega-2560-r3") return null;
-  const at = serialPortOf(boardType, rx);
-  if (!at || at.line !== "rx" || at.port === 0) return null;
-  return !tx || tx === serialPortPin(boardType, at.port, "tx") ? at.name : null;
-}
-/** Whether a serial part on these board pins gets a hardware port in the sketch (any ESP32 pin, a Mega port's own pins) and not SoftwareSerial. */
-export const hardwareSerial = (boardType: string, rx: string, tx?: string | null): boolean =>
-  boardType.startsWith("esp32") || megaSerial(boardType, rx, tx) !== null;
-
 export function analogCount(boardType: string, volts: number): number {
   const esp = boardType.startsWith("esp32");
   const max = esp ? 4095 : 1023;
@@ -190,34 +175,19 @@ export function consoleDevices(design: Design, boardId: string): ConsoleDevice[]
       case "l298n":
       case "tb6612fng":
       case "drv8833": {
-        const drv = part.type === "drv8833";
-        const tb = part.type === "tb6612fng";
-        const chans: (Role & { out1: string; out2: string })[] = drv
-          ? [
-              { in1: "ain1", in2: "ain2", speed: "", out1: "aout1", out2: "aout2" },
-              { in1: "bin1", in2: "bin2", speed: "", out1: "bout1", out2: "bout2" },
-            ]
-          : tb
-            ? [
-                { in1: "ain1", in2: "ain2", speed: "pwma", out1: "ao1", out2: "ao2" },
-                { in1: "bin1", in2: "bin2", speed: "pwmb", out1: "bo1", out2: "bo2" },
-              ]
-            : [
-                { in1: "in1", in2: "in2", speed: "ena", out1: "out1", out2: "out2" },
-                { in1: "in3", in2: "in4", speed: "enb", out1: "out3", out2: "out4" },
-              ];
-        for (const c of chans) {
+        const { channels, standby: standbyPin } = H_BRIDGES[part.type];
+        for (const c of channels) {
           if (!has(id, c.in1) || !has(id, c.in2)) continue;
           const name = `motor_${MOTOR_LETTERS[channel++] ?? channel}`;
-          const standby = tb ? take(id, "stby") : drv ? take(id, "slp") : null;
+          const standby = standbyPin ? take(id, standbyPin) : null;
           devices.push({
             kind: "motor",
             name,
             in1: take(id, c.in1)!,
             in2: take(id, c.in2)!,
-            speed: c.speed ? take(id, c.speed) : null,
+            speed: c.en ? take(id, c.en) : null,
             standby,
-            ...(drv ? { twoInput: true } : {}),
+            ...(c.en ? {} : { twoInput: true }),
           });
           // An N20 on this channel with its A and B wired to the board: its count can be read.
           const motor = motorWithEncoder(id, c.out1, c.out2);
@@ -432,18 +402,13 @@ export function helpLines(t: SerialMonitorMessages, devices: ConsoleDevice[]): s
 // ---- C++ text -------------------------------------------------------------
 
 const SLOT = /([\u0001-\u0008])/;
-/** A C string literal: backslashes, quotes and control characters made safe. */
-const lit = (s: string): string =>
-  `"${s.replace(/[\x00-\x1f\x7f]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\?\?/g, '?\\?')}"`;
-const oneLine = (s: string): string => s.replace(/[\s\x00-\x1f\x7f-\x9f]+/g, " ").trim().replace(/(?:\\|\?\?\/|\s)+$/, "");
-
 /**
  * A string literal kept in program memory: `F("…")`. An Uno has 2 KB of RAM,
  * and every plain literal a sketch prints is copied into it at start-up; with
  * a few parts wired the messages alone would fill it. Every core the lab
  * compiles for has `F()`.
  */
-const flash = (s: string): string => `F(${lit(s)})`;
+const flash = (s: string): string => `F(${cString(s)})`;
 
 const wrapString = (e: string): string => (e.startsWith("String(") ? e : `String(${e})`);
 
@@ -543,7 +508,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
 
   for (const d of devices) {
     const n = d.name;
-    const q = lit(n);
+    const q = cString(n);
     kindLine.push(`if (n == ${q}) return ${isReadable(d) ? 1 : 2};`);
     if (isReadable(d)) {
       readCases.push(`if (name == ${q}) { read_${n}(); return; }`);
@@ -641,20 +606,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         const [a0, a1] = CLIMATE_ADDRESSES.map((a) => "0x" + a.toString(16));
         setup.push(`Wire.begin();`);
         if (!funcs.includes("bool bmeRead(uint8_t addr, uint8_t reg, uint8_t* buf, uint8_t count) {"))
-          funcs.push(
-            "bool bmeRead(uint8_t addr, uint8_t reg, uint8_t* buf, uint8_t count) {",
-            "  Wire.beginTransmission(addr);",
-            "  Wire.write(reg);",
-            "  Wire.endTransmission(false);",
-            "  if (Wire.requestFrom(addr, count, (uint8_t)true) != count) return false;",
-            "  for (uint8_t i = 0; i < count; i++) buf[i] = Wire.read();",
-            "  return true;",
-            "}",
-            "",
-            "uint16_t bmeU16(const uint8_t* b) { return (uint16_t)b[0] | ((uint16_t)b[1] << 8); }",
-            "int16_t bmeS16(const uint8_t* b) { return (int16_t)bmeU16(b); }",
-            "",
-          );
+          funcs.push(...readRegistersCpp("bmeRead"), "", ...CLIMATE_WORDS_CPP, "");
         funcs.push(
           `void read_${n}() {`,
           `  // ${oneLine(c.climate)}`,
@@ -679,40 +631,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `    ${say(() => t.noAnswer(n))}`,
           `    return;`,
           `  }`,
-          `  int32_t adcP = ((int32_t)raw[0] << 12) | ((int32_t)raw[1] << 4) | (raw[2] >> 4);`,
-          `  int32_t adcT = ((int32_t)raw[3] << 12) | ((int32_t)raw[4] << 4) | (raw[5] >> 4);`,
-          `  int32_t adcH = ((int32_t)raw[6] << 8) | raw[7];`,
-          `  double T1 = bmeU16(lo), T2 = bmeS16(lo + 2), T3 = bmeS16(lo + 4);`,
-          `  double P1 = bmeU16(lo + 6), P2 = bmeS16(lo + 8), P3 = bmeS16(lo + 10), P4 = bmeS16(lo + 12), P5 = bmeS16(lo + 14);`,
-          `  double P6 = bmeS16(lo + 16), P7 = bmeS16(lo + 18), P8 = bmeS16(lo + 20), P9 = bmeS16(lo + 22);`,
-          `  double H1 = lo[25], H2 = bmeS16(hi), H3 = hi[2];`,
-          `  double H4 = ((int8_t)hi[3] * 16) | (hi[4] & 0x0F);`,
-          `  double H5 = ((int8_t)hi[5] * 16) | (hi[4] >> 4);`,
-          `  double H6 = (int8_t)hi[6];`,
-          `  // ${oneLine(c.climateCompensate)}`,
-          `  double v1 = (adcT / 16384.0 - T1 / 1024.0) * T2;`,
-          `  double v2 = (adcT / 131072.0 - T1 / 8192.0) * (adcT / 131072.0 - T1 / 8192.0) * T3;`,
-          `  int32_t tFine = (int32_t)(v1 + v2);`,
-          `  double celsius = (v1 + v2) / 5120.0;`,
-          `  v1 = tFine / 2.0 - 64000.0;`,
-          `  v2 = v1 * v1 * P6 / 32768.0;`,
-          `  v2 = v2 + v1 * P5 * 2.0;`,
-          `  v2 = v2 / 4.0 + P4 * 65536.0;`,
-          `  v1 = (P3 * v1 * v1 / 524288.0 + P2 * v1) / 524288.0;`,
-          `  v1 = (1.0 + v1 / 32768.0) * P1;`,
-          `  double pa = 0;`,
-          `  if (v1 != 0.0) {`,
-          `    pa = 1048576.0 - adcP;`,
-          `    pa = (pa - v2 / 4096.0) * 6250.0 / v1;`,
-          `    v1 = P9 * pa * pa / 2147483648.0;`,
-          `    v2 = pa * P8 / 32768.0;`,
-          `    pa = pa + (v1 + v2 + P7) / 16.0;`,
-          `  }`,
-          `  double h = tFine - 76800.0;`,
-          `  h = (adcH - (H4 * 64.0 + H5 / 16384.0 * h)) * (H2 / 65536.0 * (1.0 + H6 / 67108864.0 * h * (1.0 + H3 / 67108864.0 * h)));`,
-          `  h = h * (1.0 - H1 * h / 524288.0);`,
-          `  if (h > 100.0) h = 100.0;`,
-          `  if (h < 0.0) h = 0.0;`,
+          ...climateMathsCpp(oneLine(c.climateCompensate)).map((l) => `  ${l}`),
           `  ${say((a, b, cc) => t.climate(n, a, b, cc), "String(celsius, 1)", "String(h, 1)", "String(pa / 100.0, 1)")}`,
           `}`,
           "",
@@ -1179,39 +1098,12 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       }
       case "driverServo": {
         if (!funcs.includes(PCA_WRITE)) {
-          const hex = (v: number) => `0x${v.toString(16).toUpperCase().padStart(2, "0")}`;
-          const addr = hex(PCA9685_ADDRESS);
-          const span = SERVO_US.max - SERVO_US.min;
           setup.push(
             `// ${oneLine(c.servoDriver)}`,
             ...(setup.includes("Wire.begin();") ? [] : ["Wire.begin();"]),
-            `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_SETUP)});`,
-            `pcaWrite(${hex(REG.PRE_SCALE)}, ${SERVO_PRESCALE});`,
-            `pcaWrite(${hex(REG.MODE1)}, ${hex(MODE1_RUN)});`,
-            `delay(1);`,
+            ...SERVO_DRIVER_SETUP_CPP,
           );
-          funcs.push(
-            PCA_WRITE,
-            `  Wire.beginTransmission(${addr});`,
-            `  Wire.write(reg);`,
-            `  Wire.write(value);`,
-            `  Wire.endTransmission();`,
-            `}`,
-            "",
-            `// ${oneLine(c.servoDriverPulse)}`,
-            `void pcaServo(uint8_t channel, int deg) {`,
-            `  unsigned long us = ${SERVO_US.min}UL + (unsigned long)deg * ${span}UL / 180;`,
-            `  uint16_t off = (uint16_t)((us * 25UL + ${(SERVO_PRESCALE + 1) / 2}) / ${SERVO_PRESCALE + 1});`,
-            `  Wire.beginTransmission(${addr});`,
-            `  Wire.write(${hex(REG.LED0)} + 4 * channel);`,
-            `  Wire.write(0);`,
-            `  Wire.write(0);`,
-            `  Wire.write(off & 0xFF);`,
-            `  Wire.write(off >> 8);`,
-            `  Wire.endTransmission();`,
-            `}`,
-            "",
-          );
+          funcs.push(...servoDriverCpp(oneLine(c.servoDriverPulse)), "");
         }
         setCases.push(
           `if (name == ${q}) {`,
@@ -1423,42 +1315,8 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
       }
       case "lcd": {
         // The backpack's port expander over Wire, with no library: P0 RS, P2 E, P3 the backlight, P4-P7 the data lines.
-        const a = `0x${LCD_ADDRESS.toString(16)}`;
-        funcs.push(
-          `// ${oneLine(c.lcdPort)}`,
-          `void ${n}_port(uint8_t bits) {`,
-          `  Wire.beginTransmission(${a});`,
-          `  Wire.write(bits | 0x08);`,
-          `  Wire.endTransmission();`,
-          `}`,
-          "",
-          `// ${oneLine(c.lcdNibble)}`,
-          `void ${n}_nibble(uint8_t nibble, uint8_t rs) {`,
-          `  uint8_t bits = (nibble << 4) | rs;`,
-          `  ${n}_port(bits | 0x04);`,
-          `  delayMicroseconds(1);`,
-          `  ${n}_port(bits);`,
-          `  delayMicroseconds(50);`,
-          `}`,
-          "",
-          `void ${n}_byte(uint8_t value, uint8_t rs) {`,
-          `  ${n}_nibble(value >> 4, rs);`,
-          `  ${n}_nibble(value & 0x0F, rs);`,
-          `}`,
-          "",
-        );
-        setup.push(
-          `// ${oneLine(c.lcdBegin)}`,
-          `delay(50);`,
-          `${n}_nibble(0x3, 0); delay(5);`,
-          `${n}_nibble(0x3, 0); delay(5);`,
-          `${n}_nibble(0x3, 0);`,
-          `${n}_nibble(0x2, 0);`,
-          `${n}_byte(0x28, 0);`,
-          `${n}_byte(0x0C, 0);`,
-          `${n}_byte(0x06, 0);`,
-          `${n}_byte(0x01, 0); delay(2);`,
-        );
+        funcs.push(...lcdCpp(n, oneLine(c.lcdPort), oneLine(c.lcdNibble)), "");
+        setup.push(`// ${oneLine(c.lcdBegin)}`, ...lcdSetupCpp(n));
         setCases.push(
           `if (name == ${q}) {`,
           `  if (arg.length() == 0) { ${say(() => t.badValue(n, t.hintText))} return 1; }`,
@@ -1480,13 +1338,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
         ensureMode(d.cs, "OUTPUT");
         ensureMode(d.clk, "OUTPUT");
         funcs.push(
-          `// ${oneLine(c.matrixSend)}`,
-          `void ${n}_send(uint8_t reg, uint8_t value) {`,
-          `  digitalWrite(${d.cs.constName}, LOW);`,
-          `  shiftOut(${d.din.constName}, ${d.clk.constName}, MSBFIRST, reg);`,
-          `  shiftOut(${d.din.constName}, ${d.clk.constName}, MSBFIRST, value);`,
-          `  digitalWrite(${d.cs.constName}, HIGH);`,
-          `}`,
+          ...matrixCpp(n, { din: d.din.constName, cs: d.cs.constName, clk: d.clk.constName }, oneLine(c.matrixSend)),
           "",
           `int ${n}_hex(char ch) {`,
           `  if (ch >= '0' && ch <= '9') return ch - '0';`,
@@ -1496,15 +1348,7 @@ function sketchBody(devices: ConsoleDevice[], lang: Lang, boardType: string): {
           `}`,
           "",
         );
-        setup.push(
-          `// ${oneLine(c.matrixBegin)}`,
-          `${n}_send(0x0F, 0);`,
-          `${n}_send(0x09, 0);`,
-          `${n}_send(0x0B, 7);`,
-          `${n}_send(0x0A, ${MATRIX_INTENSITY});`,
-          `for (uint8_t row = 0; row < 8; row++) ${n}_send(row + 1, 0);`,
-          `${n}_send(0x0C, 1);`,
-        );
+        setup.push(`// ${oneLine(c.matrixBegin)}`, ...matrixSetupCpp(n));
         setCases.push(
           `if (name == ${q}) {`,
           `  if (arg == "on" || arg == "off") {`,

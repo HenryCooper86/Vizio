@@ -1,0 +1,19 @@
+name: Feedback / 反馈
+description: A bug, a question, an idea, or a part you would like to see.
+body:
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What would you like to tell us? / 你想告诉我们什么？
+      description: English or Chinese is fine. 中文或英文都可以。For a bug, say what you did, what happened and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Share link (optional) / 分享链接（可选）
+      description: A share link holds your whole design, and issues are public. Leave it out if you would rather not show it.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device (for a bug) / 浏览器和设备（报告问题时）

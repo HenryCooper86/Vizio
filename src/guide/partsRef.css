@@ -29,7 +29,7 @@
 .guide-section .parts-desc { margin: 10px 0 0; max-width: 68ch; }
 .guide-section .parts-camera { margin: 8px 0 0; font-size: 14px; }
 .parts-entry h4 { margin: 20px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.guide-section .parts-note { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
+.guide-section .parts-note, .guide-section .parts-report { margin: 8px 0 0; color: var(--muted); font-size: 13.5px; }
 
 /* The pin table. */
 .parts-pins { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.45; }

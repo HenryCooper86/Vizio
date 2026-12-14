@@ -41,12 +41,12 @@ export type Lab = {
   stop(): void;
 };
 
-/** Start `image` (the container listens on 7340) on a free port and wait for a hello. */
-export async function startLab(image: string, family: string): Promise<Lab> {
+/** Start `image` (the container listens on 7340) on a free port and wait for a hello; `args` are more of docker run's. */
+export async function startLab(image: string, family: string, args: string[] = []): Promise<Lab> {
   const name = `vizio-lab-it-${family}-${process.pid}`;
   const port = await freePort();
   const url = `ws://127.0.0.1:${port}/`;
-  execFileSync("docker", ["run", "-d", "--rm", "--init", "--name", name, "-p", `127.0.0.1:${port}:7340`, "-e", "VIZIO_LAB_VERSION=it", image], {
+  execFileSync("docker", ["run", "-d", "--rm", "--init", "--name", name, "-p", `127.0.0.1:${port}:7340`, "-e", "VIZIO_LAB_VERSION=it", ...args, image], {
     stdio: "pipe",
   });
   const connect = (origin: string) => connectTo(url, origin);

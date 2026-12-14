@@ -97,6 +97,14 @@ export interface UiMessages {
     download: string;
     close: string;
     codeLabel: string;
+    /** The choice between the pins' setup and a whole first program. */
+    what: string;
+    setupChoice: string;
+    starterChoice: string;
+    starterHint: string;
+    starterLabel: string;
+    /** A board is there, but nothing a starter program could use is wired to it. */
+    noStarter: string;
   };
   designs: {
     title: string;
@@ -431,6 +439,12 @@ const en: UiMessages = {
     download: "Download",
     close: "Close",
     codeLabel: "Pin setup code",
+    what: "Code",
+    setupChoice: "Pin setup",
+    starterChoice: "Starter program",
+    starterHint: "A short program that tries each wired part once: upload it to see your wiring work, then make it your own.",
+    starterLabel: "Starter program",
+    noStarter: "Nothing wired to this board can go in a starter program yet. Wire a part to its pins first.",
   },
   designs: {
     title: "Designs",
@@ -755,6 +769,12 @@ const zh: UiMessages = {
     download: "下载",
     close: "关闭",
     codeLabel: "引脚设置代码",
+    what: "代码",
+    setupChoice: "引脚设置",
+    starterChoice: "入门程序",
+    starterHint: "一个简短的程序，逐个试一试每个已接线的元件：上传后就能看到接线是否正常，然后再改成你自己的程序。",
+    starterLabel: "入门程序",
+    noStarter: "这块主板上还没有入门程序能用的元件。请先把元件接到它的引脚上。",
   },
   designs: {
     title: "设计",

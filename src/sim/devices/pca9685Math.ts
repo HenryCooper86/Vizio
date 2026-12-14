@@ -90,9 +90,10 @@ const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
  * `writeServoChannel`: `api` "machine" writes with MicroPython's
  * `i2c.writeto_mem` / `readfrom_mem` (an `i2c` in scope), "smbus" with
  * smbus2 on `bus` (inside the caller's `with SMBus(...) as bus:`). `pad`
- * indents them; `sleepMs` is the line that waits a millisecond.
+ * indents them; `check` false leaves out the range check, for a program whose
+ * own constants are in range.
  */
-export function servoDriverPython(api: "machine" | "smbus", pad: string): string[] {
+export function servoDriverPython(api: "machine" | "smbus", pad: string, check = true): string[] {
   const a = hex(PCA9685_ADDRESS);
   const rd = (reg: number) => (api === "machine" ? `i2c.readfrom_mem(${a}, ${hex(reg)}, 1)[0]` : `bus.read_byte_data(${a}, ${hex(reg)})`);
   const wr = (reg: number, v: string) => (api === "machine" ? `i2c.writeto_mem(${a}, ${hex(reg)}, bytes([${v}]))` : `bus.write_byte_data(${a}, ${hex(reg)}, ${v})`);
@@ -102,8 +103,7 @@ export function servoDriverPython(api: "machine" | "smbus", pad: string): string
       : `bus.write_i2c_block_data(${a}, ${hex(REG.LED0)} + 4 * channel, [0, 0, off & 0xFF, off >> 8])`;
   const span = SERVO_US.max - SERVO_US.min;
   return [
-    "if channel < 0 or channel > 15 or angle < 0 or angle > 180:",
-    `    raise ValueError('${SERVO_DRIVER_RANGE}')`,
+    ...(check ? ["if channel < 0 or channel > 15 or angle < 0 or angle > 180:", `    raise ValueError('${SERVO_DRIVER_RANGE}')`] : []),
     `if ${rd(REG.PRE_SCALE)} != ${SERVO_PRESCALE} or ${rd(REG.MODE1)} & ${hex(MODE1.SLEEP)}:`,
     `    ${wr(REG.MODE1, hex(MODE1_SETUP))}  # MODE1: sleep (PRE_SCALE is writable only asleep), auto-increment`,
     `    ${wr(REG.PRE_SCALE, String(SERVO_PRESCALE))}  # PRE_SCALE: round(25 MHz / (4096 x ${SERVO_HZ} Hz)) - 1`,

@@ -5,6 +5,7 @@
 //   Pico 2     the real `neopixel` module: NeoPixel(pin, n) [i] = (r, g, b) .fill() .write()
 //   Pi 5, RDK  `pixels(colours)`: a list of (r, g, b), as the real helper in the shown code sends it over SPI
 
+import { PIXELS_SPI_PY } from "../devices/pixelPython";
 import type { Device, SimBoard } from "../types";
 import { NONE, PyError, asInt, cls, fn, instance, int, list, module, parseArgs, type PyValue } from "./eval";
 
@@ -120,19 +121,7 @@ export function addPixelsHelper(
     "def pixels(colours):",
     `    # WS2812B strip on ${opts.where}: each data bit goes out as three SPI bits at 2.4 MHz (1 = 110, 0 = 100); 50 us of low latches the colours`,
     "    import spidev",
-    "    bits = ''",
-    "    for r, g, b in colours:",
-    "        for byte in (g, r, b):  # the strip takes green, red, blue",
-    "            if not 0 <= byte <= 255:",
-    "                raise ValueError('bytes value out of range')",
-    "            bits += format(byte, '08b')",
-    "    stream = ''.join('110' if bit == '1' else '100' for bit in bits) + '0' * 120",
-    "    stream += '0' * (-len(stream) % 8)",
-    "    spi = spidev.SpiDev()",
-    "    spi.open(SPI_BUS, 0)",
-    "    spi.max_speed_hz = 2400000",
-    "    spi.xfer2([int(stream[i:i + 8], 2) for i in range(0, len(stream), 8)])",
-    "    spi.close()",
+    ...PIXELS_SPI_PY.map((l) => `    ${l}`),
     "",
   );
 }
