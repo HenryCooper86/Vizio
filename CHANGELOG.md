@@ -4,6 +4,10 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ## Unreleased
 
+### Fixed
+
+- The wiring guides and Connect it for me put the LD19 LiDAR and the bus servo adapter on serial pins that the board's own USB chip holds: the LD19 on the three ESP32 boards, the adapter on those and the Mega. They now go to free pins, and the checks' advice names those pins first. If you wired either from its guide to GPIO1 or GPIO3 (GPIO43 or GPIO44 on the S3, GPIO20 or GPIO21 on the C3, D1 on the Mega), move those wires to the pins the guide now gives.
+
 ## 1.0.6 — 2026-12-13
 
 ### Added

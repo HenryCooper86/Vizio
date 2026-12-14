@@ -8,6 +8,7 @@ import { runChecks } from "../checks";
 import { PART_TEXT_NAMES, strayEnglish } from "../i18n/testing";
 import { CATALOG, getPart } from "../parts/catalog";
 import { decodeShare } from "../share/share";
+import { usbSerialPins } from "../parts/serialPorts";
 import { resolvePins } from "../parts/types";
 import { indexPath, pairPath, pairSlug, SITE, wiringOf, wiringPairs, workOut } from "./pairs";
 import { renderPairPage, WIRING_CSS, WIRING_CSS_PATH } from "./pages";
@@ -99,6 +100,14 @@ describe("what every page claims", () => {
       expect(d.parts.map((p) => p.type), r.pair.slug).toEqual([r.pair.board.id, r.pair.part.id]);
       for (const w of d.wires) expect(new Set([w.a.part, w.b.part]), r.pair.slug).toEqual(new Set([r.boardId, r.partId]));
       expect(r.plan.wires.length, r.pair.slug).toBe(d.wires.length);
+    }
+  });
+
+  it("puts no part on a serial pin the board's own USB chip holds", () => {
+    for (const r of results) {
+      const held = usbSerialPins(r.pair.board.id);
+      const used = r.plan.design.wires.flatMap((w) => [w.a, w.b]).filter((e) => e.part === r.boardId && held.includes(e.pin));
+      expect(used, r.pair.slug).toEqual([]);
     }
   });
 

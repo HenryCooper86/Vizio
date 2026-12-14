@@ -8,6 +8,7 @@ import { partText, pinLabelText } from "../../i18n/partText";
 import { sharedMessages, type SharedMessages } from "../../i18n/checks/shared";
 import { CATALOG, allParts, getPart } from "../../parts/catalog";
 import { cableTypeFor, takesPower } from "../../parts/ports";
+import { usbSerialPins } from "../../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../../parts/types";
 import type {
   Capability,
@@ -441,7 +442,8 @@ const SPI: Capability[] = ["spi-mosi", "spi-miso", "spi-sck"];
  * asks for a UART or SPI capability, pins the chip can route it to
  * (`routable`, the ESP32's GPIO matrix) fit too. They rank after the pins
  * that have it fixed, and are listed after them, so the board's default
- * serial or SPI pins come first.
+ * serial or SPI pins come first. The serial pins the board's own USB chip
+ * holds are the exception: they come last (`usbSerialPins`, R185).
  */
 export function freePins(
   ctx: RuleContext,
@@ -483,7 +485,8 @@ function rankFreePins(
       !(pin.caps ?? []).some((c) => BUS.includes(c) && !caps.includes(c)),
   );
   const type = ctx.design.parts.find((p) => p.id === partId)?.type ?? "";
-  const last = (pin: PinDef) => Number(LAST[type]?.has(pin.id) ?? false);
+  const usb = usbSerialPins(type);
+  const last = (pin: PinDef) => Number((LAST[type]?.has(pin.id) ?? false) || (serial && usb.includes(pin.id)));
   // 0 for every pin unless serial or SPI was asked for, so other suggestions
   // are unchanged.
   const routed = (pin: PinDef) => Number(!fixed(pin));

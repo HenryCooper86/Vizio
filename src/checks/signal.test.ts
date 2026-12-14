@@ -869,14 +869,14 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     ]);
   });
 
-  it("a serial fix on an ESP32 suggests the default UART pins first", () => {
+  it("a serial fix on an ESP32 leaves out the pins its USB chip holds (R185)", () => {
     // TX from the board: GPIO34 can't send.
     const tx = ofRule(
       adapterOn("esp32-devkitc", "gpio34", "gpio19"),
       "pin-capability",
     );
     expect(tx.map((w) => w.fix)).toEqual([
-      "Move the wire to a serial TX pin, such as TX (GPIO1), IO4, IO13, IO14, IO16 or IO17.",
+      "Move the wire to a serial TX pin, such as IO4, IO13, IO14, IO16, IO17 or IO18.",
     ]);
     // RX on the board: an LD19's Tx on a flash pin. Input-only pins have the
     // fewest extra capabilities, so they come next; strapping pins never.
@@ -890,11 +890,11 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     ]);
     const [rx] = found;
     expect(rx.fix).toBe(
-      "Move the wire to a serial RX pin, such as RX (GPIO3), IO4, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
+      "Move the wire to a serial RX pin, such as IO4, IO13, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
     );
   });
 
-  it("a serial fix on an ESP32-S3 suggests the default UART pins first", () => {
+  it("a serial fix on an ESP32-S3 leaves out the pins its USB chip holds (R185)", () => {
     // GPIO35 belongs to the N16R8's octal PSRAM.
     const found = ofRule(
       adapterOn("esp32-s3-devkitc-1", "gpio35", "gpio18"),
@@ -905,7 +905,7 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
     ]);
     const [p] = found;
     expect(p.fix).toBe(
-      "Move the wire to a serial TX pin, such as TX (GPIO43), GPIO11, GPIO12, GPIO13, GPIO14 or GPIO15.",
+      "Move the wire to a serial TX pin, such as GPIO11, GPIO12, GPIO13, GPIO14, GPIO15 or GPIO16.",
     );
   });
 
@@ -930,7 +930,7 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
       {
         what: "LD19 LiDAR's Tx is on ESP32 DevKitC's TX (GPIO1), which isn't a serial RX pin.",
         why: "LD19 LiDAR sends serial data on Tx, and TX (GPIO1) can't receive it.",
-        fix: "Move the wire to a serial RX pin, such as RX (GPIO3), IO4, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
+        fix: "Move the wire to a serial RX pin, such as IO4, IO13, IO34, IO35, SVN (GPIO39) or SVP (GPIO36).",
       },
     ]);
   });
@@ -959,7 +959,7 @@ describe("pin-capability: ESP32 serial through the GPIO matrix", () => {
       {
         what: "LD19 LiDAR's Tx is on ESP32-S3-DevKitC-1's TX (GPIO43), which isn't a serial RX pin.",
         why: "LD19 LiDAR sends serial data on Tx, and TX (GPIO43) can't receive it.",
-        fix: "Move the wire to a serial RX pin, such as RX (GPIO44), GPIO11, GPIO12, GPIO13, GPIO14 or GPIO15.",
+        fix: "Move the wire to a serial RX pin, such as GPIO11, GPIO12, GPIO13, GPIO14, GPIO15 or GPIO16.",
       },
     ]);
     expect(

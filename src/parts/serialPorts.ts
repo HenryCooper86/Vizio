@@ -132,5 +132,23 @@ const SPARE_SERIAL_PORTS: Record<string, number> = {
 export const spareSerialPorts = (partType: string): number | null =>
   Object.hasOwn(SPARE_SERIAL_PORTS, partType) ? SPARE_SERIAL_PORTS[partType] : null;
 
+/**
+ * The serial pins a board's own USB chip holds, on boards that have other pins
+ * for a part's serial: suggested after every other (rulings R185). On the
+ * ESP32 boards the bridge's output drives the RX pin, so a part's TX there is
+ * two outputs on one wire (each board's schematic, quoted in its part file);
+ * on the Mega they are `Serial`, the Serial Monitor's. The Uno and the Nano
+ * are not listed: D0 and D1 are the only hardware serial they have, and a
+ * part that talks faster than SoftwareSerial can has nowhere else to go.
+ */
+const USB_SERIAL: Record<string, readonly string[]> = {
+  "esp32-devkitc": ["gpio1", "gpio3"],
+  "esp32-s3-devkitc-1": ["gpio43", "gpio44"],
+  "esp32-c3-devkitm-1": ["gpio20", "gpio21"],
+  "arduino-mega-2560-r3": ["d0", "d1"],
+};
+
+export const usbSerialPins = (partType: string): readonly string[] => (Object.hasOwn(USB_SERIAL, partType) ? USB_SERIAL[partType] : []);
+
 /** Every board pin id with a serial port, for tests. */
 export const serialPortPins = (partType: string): string[] => Object.keys(Object.hasOwn(SERIAL_PORTS, partType) ? SERIAL_PORTS[partType] : {});
