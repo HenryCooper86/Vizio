@@ -23,6 +23,7 @@ const TCT40 = "https://docs.sparkfun.com/SparkFun_Ultrasonic_Distance_Sensor-Qwi
 const BRACKET = "https://protosupplies.com/product/hcsr04-ultrasonic-range-finder-module-bracket/";
 const L298 = "https://www.st.com/resource/en/datasheet/l298.pdf";
 const L298_MODULE = "https://www.handsontec.com/dataspecs/L298N%20Motor%20Driver.pdf";
+const ARDUCAM_DRAWING = "https://www.arducam.com/wp-content/uploads/2019/03/arducam-2mp-drawingjpg.jpg";
 const L78M = "https://www.st.com/resource/en/datasheet/l78m.pdf";
 const TB_DS = "https://cdn.sparkfun.com/datasheets/Robotics/TB6612FNG.pdf";
 const TB_BRD = "https://cdn.sparkfun.com/assets/4/0/c/e/4/SparkFun_Motor_Driver-TB6612FNG_v11c.zip";
@@ -609,6 +610,22 @@ export const MODULE_SHAPES: Record<string, PartShape> = {
       { kind: "screen", source: WAVESHARE_213, estimate: true, x: 10.5, y: 3.25, z: 2.65, w: 48.55, d: 23.71 },
       // The 8-pin interface (VCC, GND, DIN, CLK, CS, DC, RST, BUSY): place and look estimated.
       { kind: "header", source: WAVESHARE_213, estimate: true, x: 2.5, y: 4.5, z: 1.6, pins: 8, rows: 1, pitch: 2.54, along: "y", style: "male-up" },
+    ],
+  },
+  "arducam-mini-2mp-plus": {
+    // Arducam's mechanical drawing (the image its hardware page links): the board is 34.1 mm tall and 24.4 wide (12.2 mm
+    // either side of the lens centre line; the page's "34 x 24 mm"), two 3 mm holes (R 1.50) 10.0 mm either side of the
+    // centre line and 2.13 mm from the top edge, the lens holder 15 x 15 mm (7.5 mm either side of the centre line) centred
+    // 8.1 mm from the top edge (scaled off the drawing), and the 8 pins at 2.54 pitch centred on the line, 2.79 mm from the
+    // bottom edge, pin 1 at the left.
+    size: { source: ARDUCAM_DRAWING, w: 24.4, d: 34.1, h: 14 },
+    features: [
+      { kind: "pcb", source: ARDUCAM_DRAWING, estimate: true, x: 0, y: 0, w: 24.4, d: 34.1, t: T, finish: "pcb-black", holes: [[2.2, 31.97, 3], [22.2, 31.97, 3]] },
+      // The lens holder's square: the drawing's 15 mm; its place scaled off the drawing, its height (and the lens in it) an estimate.
+      { kind: "box", source: ARDUCAM_DRAWING, estimate: true, x: 4.7, y: 18.5, z: T, w: 15, d: 15, h: 5, finish: "black", label: "lens holder" },
+      { kind: "cylinder", source: ARDUCAM_DRAWING, estimate: true, x: 12.2, y: 26, z: T + 5, diameter: 10, h: 7.4, axis: "z", finish: "graphite", cap: "glass" },
+      // The 8-pin header, pin 1 (CS) at the left, as the drawing numbers it, then MOSI, MISO, SCLK, GND, VCC, SDA, SCL (the page's table). Its height is an estimate.
+      { kind: "header", source: ARDUCAM_DRAWING, x: 3.31, y: 2.79, z: T, pins: 8, rows: 1, pitch: 2.54, along: "x", style: "male-up", pinIds: ["cs", "mosi", "miso", "sck", "gnd", "vcc", "sda", "scl"] },
     ],
   },
   drv8825: {

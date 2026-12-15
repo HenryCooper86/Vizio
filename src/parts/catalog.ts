@@ -53,6 +53,7 @@ import { max7219Digits } from "./defs/max7219-digits";
 import { tm1637Display } from "./defs/tm1637-display";
 import { ht16k33Alphanumeric } from "./defs/ht16k33-alphanumeric";
 import { epaper2in13V4 } from "./defs/epaper-2in13-v4";
+import { arducamMini2mpPlus } from "./defs/arducam-mini-2mp-plus";
 import { microOledHdmiKit } from "./defs/micro-oled-hdmi-kit";
 import { st7735rTft128x160 } from "./defs/st7735r-tft-128x160";
 import { st7789Tft240x240 } from "./defs/st7789-tft-240x240";
@@ -146,6 +147,7 @@ export const CATALOG: PartDef[] = [
   rdkX3CameraRs800w,
   rdkStereoCamera,
   yahboomImx219Camera,
+  arducamMini2mpPlus,
   realsenseD457,
   ld19Lidar,
   ssd1306OledI2c,

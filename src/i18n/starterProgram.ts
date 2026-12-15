@@ -8,6 +8,8 @@ import type { Lang } from "./lang";
 import { cn } from "./checks/shared";
 import { SCREEN_NOTES } from "./screens";
 import type { ScreenNotes } from "../sim/devices/screenCode";
+import type { ArducamNotes } from "../sim/devices/arducamCode";
+import { ARDUCAM_NOTES } from "./arducam";
 
 export interface StarterMessages {
   // ---- header
@@ -39,6 +41,7 @@ export interface StarterMessages {
     servoPwmPin: string;
     pixelsPin(pin: string): string;
     spiPins: string;
+    cameraSpi: string;
     tofLibrary: string;
     i2cPins: string;
     secondBus: string;
@@ -142,6 +145,10 @@ export interface StarterMessages {
   screenNotes: ScreenNotes;
   screen: string;
   screenSpi: string;
+  /** The Arducam camera (R203): its code comments (shared with the console), what its function says, its SPI start, what it prints. */
+  cameraNotes: ArducamNotes;
+  camera: string;
+  cameraSpi: string;
   /** The screen's CS is on a chip select the Linux SPI driver holds (CE0, CE1). */
   screenCe(ce: number): string;
   quadrature: string;
@@ -167,6 +174,7 @@ export interface StarterMessages {
   imuReading: string;
   climateReading: string;
   luxReading: string;
+  cameraReading: string;
   orientationReading: string;
   tofReading: string;
   tofNothing: string;
@@ -216,6 +224,7 @@ const en: StarterMessages = {
     servoPwmPin: "a servo needs a hardware PWM pin: header pin 32 or 33 on this board",
     pixelsPin: (pin) => `this board can only send the LEDs' data from its SPI MOSI pin (${pin})`,
     spiPins: "the program sends the screen's bytes from the board's SPI port: wire SCK and MOSI to the board's SPI pins",
+    cameraSpi: "the program talks to the camera over the board's SPI port: wire SCK, MOSI and MISO to the board's SPI pins",
     tofLibrary: "it needs a long start-up only its own library does, and we know of no library for this board",
     i2cPins: "its SDA and SCL aren't on a pair of I2C pins this program can open",
     secondBus: "it is on a second I2C bus, and this program opens only one",
@@ -321,6 +330,9 @@ const en: StarterMessages = {
   screenNotes: SCREEN_NOTES.en,
   screen: "The screen was filled and said Hello! at the start; each turn writes its number under that",
   screenSpi: "Start the board's SPI port: SCK and MOSI carry the screen's bytes",
+  cameraNotes: ARDUCAM_NOTES.en,
+  camera: "Take a picture: SPI talks to the camera chip and brings the picture back, I2C sets the sensor up. Only its size is printed here, the bytes are yours to use",
+  cameraSpi: "Start the board's SPI port for the camera: MOSI sends its commands, MISO brings the picture back",
   screenCe: (ce) => `CS is on CE${ce}, which the SPI driver holds and sets for each transfer itself`,
   quadrature: "The encoder's two pins change in turn; this table says which way for each change. Four changes are one click",
   pollEncoder: "Look at the encoder's pins and count",
@@ -354,6 +366,7 @@ const en: StarterMessages = {
   imuReading: "acceleration {0} {1} {2} g, turning {3} {4} {5} deg/s",
   climateReading: "{0} C, humidity {1} %, pressure {2} hPa",
   luxReading: "{0} lx",
+  cameraReading: "picture taken, {0} bytes, a JPEG",
   orientationReading: "yaw {0} deg, pitch {1} deg, roll {2} deg",
   tofReading: "{0} mm",
   tofNothing: "nothing in range",
@@ -402,6 +415,7 @@ const zh: StarterMessages = {
     servoPwmPin: "舵机需要硬件 PWM 引脚：在这块主板上是排针的 32 号或 33 号引脚",
     pixelsPin: (pin) => `这块主板只能从 SPI MOSI 引脚（${pin}）发送灯带的数据`,
     spiPins: "程序从开发板的 SPI 端口发送屏幕的数据：请把 SCK 和 MOSI 接到开发板的 SPI 引脚上",
+    cameraSpi: "程序通过开发板的 SPI 端口与摄像头通信：请把 SCK、MOSI 和 MISO 接到开发板的 SPI 引脚上",
     tofLibrary: "它需要一长串只有专用库才会做的初始化，而我们还没有找到适用于这块主板的库",
     i2cPins: "它的 SDA 和 SCL 没有接在这个程序能打开的一对 I2C 引脚上",
     secondBus: "它在第二条 I2C 总线上，而这个程序只打开一条",
@@ -507,6 +521,9 @@ const zh: StarterMessages = {
   screenNotes: SCREEN_NOTES.zh,
   screen: "开始时屏幕已涂满颜色并显示 Hello!；每一轮在下面写出轮次编号",
   screenSpi: "启动开发板的 SPI 端口：屏幕的数据经 SCK 和 MOSI 送出",
+  cameraNotes: ARDUCAM_NOTES.zh,
+  camera: "拍一张照片：SPI 与摄像头芯片通信并把图像取回，I2C 用来设置传感器。这里只打印图像的大小，图像的字节留给你自己使用",
+  cameraSpi: "启动开发板的 SPI 端口给摄像头用：MOSI 送出命令，MISO 带回图像",
   screenCe: (ce) => `CS 接在 CE${ce} 上，这个引脚由 SPI 驱动占用，每次传输时由它自己设置`,
   quadrature: "编码器的两个引脚轮流变化；这个表给出每次变化对应的方向。四次变化是一格",
   pollEncoder: "查看编码器的引脚并计数",
@@ -540,6 +557,7 @@ const zh: StarterMessages = {
   imuReading: "加速度 {0} {1} {2} g，转动 {3} {4} {5} 度/秒",
   climateReading: "{0} °C，湿度 {1} %，气压 {2} hPa",
   luxReading: "{0} lx",
+  cameraReading: "已拍摄，{0} 字节，是 JPEG",
   orientationReading: "偏航 {0} 度，俯仰 {1} 度，横滚 {2} 度",
   tofReading: "{0} 毫米",
   tofNothing: "范围内没有物体",

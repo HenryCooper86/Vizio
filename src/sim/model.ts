@@ -324,7 +324,7 @@ export function simModel(design: Design, warnings: Warning[], boardId: string): 
     serialFrom: (boardPin) => at(boardPin).find(({ device, pin }) => device.serial?.rxPin === pin)?.device ?? null,
     spiOn(sck, mosi) {
       const clocked = new Set(at(sck).filter((x) => x.pin === "sck").map((x) => x.device));
-      return [...new Set(at(mosi).filter((x) => x.pin === "mosi" && clocked.has(x.device) && x.device.spiWrite).map((x) => x.device))];
+      return [...new Set(at(mosi).filter((x) => x.pin === "mosi" && clocked.has(x.device) && (x.device.spiWrite || x.device.spiExchange)).map((x) => x.device))];
     },
     deviceOn(boardPin) {
       const first = at(boardPin)[0];

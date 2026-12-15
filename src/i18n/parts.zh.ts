@@ -296,6 +296,10 @@ export const PARTS_ZH: Record<string, PartZh> = {
     description:
       "微雪的 2.13 英寸电子墨水屏 V4 版（250 x 122 像素，黑白，控制器为 SSD1680），使用 8 针接口：VCC、GND、DIN、CLK、CS、DC、RST、BUSY。DIN 和 CLK 接主板的 SPI 引脚（SPI 模式 0）；CS、DC、RST 接任意能输出信号的引脚；BUSY 由主板读取，芯片工作时为高电平。刷新一次约需 2 秒，断电后画面仍然保留。VCC 可接 3.3 V 或 5 V。",
   },
+  "arducam-mini-2mp-plus": {
+    description:
+      "Arducam 的 Mini 2MP Plus（B0067）：OV2640 的 2 MP 传感器，带 8 MB 帧缓存，由一颗 SPI 芯片（ArduChip）接出，适合没有摄像头接口的主板。8 针排针依次为 CS、MOSI、MISO、SCK、GND、VCC、SDA、SCL。SPI（模式 0，最高 8 MHz）传摄像头的命令和图像；I²C（传感器地址为 0x30，写地址 0x60）用来设置传感器，传感器必须先设置好才会输出图像。CS 接任意能输出信号的引脚；MOSI、MISO、SCK 接主板的 SPI 引脚；SDA、SCL 接 I²C 引脚。VCC 接 3.3 V 到 5 V（约 70 mA）。所有引脚都能承受 5 V 逻辑电平。Vizio 的模拟器给出的是场景的一幅很小的合成图像，不是照片。",
+  },
   "micro-oled-hdmi-kit": {
     description:
       "DisplayModule 的 0.71 英寸 micro OLED HDMI 套件，单屏，用于 AR 眼镜和头盔抬头显示：DM-OLEDC070-661 显示屏（Sony ECX335SN-6，1920 × 1080、60 Hz，亮度最高 3000 cd/m²）装在 DM-ADTTR-028-1 HDMI 转 LVDS 转接板上。它显示主板送到它 Micro HDMI 输入口的画面，例如 Raspberry Pi 的桌面；Raspberry Pi 4 或 5 需要一条 Micro HDMI 转 Micro HDMI 线缆，RDK 主板需要一条 Micro HDMI 转 HDMI 线缆。它的红色（+）和黑色（−）电源引线接 3.6–5 V，电源至少要能提供 800 mA。价格为显示屏和转接板合计。",

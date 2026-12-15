@@ -19,9 +19,10 @@ const ctx = (type: string): DeviceContext => ({
 const CAMERAS = CATALOG.filter((p) => p.camera);
 
 describe("the camera parts", () => {
-  it("are the eight with a camera spec, all on the one factory", () => {
+  it("are the nine with a camera spec, all on the one factory", () => {
     expect(CAMERAS.map((p) => p.id).sort()).toEqual(
       [
+        "arducam-mini-2mp-plus",
         "pi-camera-module-3",
         "realsense-d457",
         "rdk-stereo-camera",
@@ -32,7 +33,8 @@ describe("the camera parts", () => {
         "rdk-s100-camera-board",
       ].sort(),
     );
-    for (const p of CAMERAS) expect(DEVICE_FACTORIES[p.id], p.id).toBe(camera);
+    // The Arducam (R203) is an SPI camera with its own model; the rest share the one factory.
+    for (const p of CAMERAS.filter((x) => x.id !== "arducam-mini-2mp-plus")) expect(DEVICE_FACTORIES[p.id], p.id).toBe(camera);
   });
 
   it("every camera figure has a source from the part's sources", () => {

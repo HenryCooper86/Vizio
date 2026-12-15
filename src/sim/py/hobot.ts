@@ -10,6 +10,7 @@
 
 import { addPixelsHelper } from "./pixels";
 import { pyserialModule } from "./serialPort";
+import { addCameraHelper } from "./cameraHelper";
 import { addScreenHelper } from "./screenHelper";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
@@ -524,6 +525,7 @@ export function hobotBindings(board: SimBoard): Bindings {
   });
   if (src.length > beforeDisplays) imports.add("import time");
   addScreenHelper(board, natives, src, imports, { kind: "hobot", ready: (bp) => board.setup.pins.find((x) => x.boardPin === bp)?.mode === "output" });
+  addCameraHelper(board, natives, src, imports, { kind: "hobot", ready: (bp) => board.setup.pins.find((x) => x.boardPin === bp)?.mode === "output", i2c: i2cWired });
 
   const pca = wiredOfType(board, PCA9685)[0];
   if (pca && onI2c(pca)) {
@@ -538,7 +540,7 @@ export function hobotBindings(board: SimBoard): Bindings {
     );
   }
 
-  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.lux || natives.orientation || natives.rtc_time || natives.servo_driver || natives.range_mm)
+  if (natives.imu_accel || natives.oled_text || natives.lcd_text || natives.climate || natives.lux || natives.orientation || natives.rtc_time || natives.servo_driver || natives.range_mm || natives.camera_capture)
     src.unshift("I2C_BUS = 5  # the bus number `ls /dev/i2c*` shows for the I2C controller named in the notes above", "");
   // A WS2812B strip: Hobot.GPIO has no NeoPixel driver, so the helper clocks the strip out of the SPI MOSI pin (header pin 19).
   addPixelsHelper(board, natives, src, { mosi: "19", where: "the SPI MOSI pin (header pin 19)", busLine: "SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it" });

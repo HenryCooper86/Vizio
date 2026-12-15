@@ -246,6 +246,7 @@ describe("part catalog", () => {
         "power-supply-12v-5a",
         "rdk-s100-camera-board",
         "yahboom-imx219-camera",
+        "arducam-mini-2mp-plus",
         "realsense-d457",
         "ld19-lidar",
         "sts3215",
@@ -3067,6 +3068,7 @@ describe("searchParts", () => {
     // The adapter and the board are not cameras, but their names and
     // keywords say "camera".
     expect(ids("camera")).toEqual([
+      "arducam-mini-2mp-plus",
       "pi-camera-module-3",
       "rdk-s100-camera-board",
       "rdk-stereo-camera",
@@ -4200,6 +4202,9 @@ describe("pinned figures", () => {
       "lcd-1602-i2c [] vcc.drawMa": "164e",
       "lcd-1602-i2c [] vcc.maxInVolts": "5.5e",
       "lcd-1602-i2c [] vcc.minInVolts": "4.5e",
+      "arducam-mini-2mp-plus [] vcc.drawMa": "70",
+      "arducam-mini-2mp-plus [] vcc.maxInVolts": "5",
+      "arducam-mini-2mp-plus [] vcc.minInVolts": "3.3",
       "epaper-2in13-v4 [] vcc.drawMa": "8e",
       "epaper-2in13-v4 [] vcc.maxInVolts": "5",
       "epaper-2in13-v4 [] vcc.minInVolts": "3.3",
@@ -5299,7 +5304,7 @@ describe("SPI pins", () => {
   });
 
   it("only boards' io pins offer SPI, and only the radio and the five SPI screens ask for it", () => {
-    const askers = ["nrf24l01", "epaper-2in13-v4", "st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
+    const askers = ["nrf24l01", "epaper-2in13-v4", "arducam-mini-2mp-plus", "st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
     for (const part of CATALOG)
       for (const s of settingsCombos(part))
         for (const p of resolvePins(part, s)) {

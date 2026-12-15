@@ -66,7 +66,7 @@ export function strayEnglish(text: string, extra: string[] = []): string[] {
 export const PART_TEXT_NAMES = [
   // makers and brands
   "D-Robotics", "Espressif", "Tower Pro", "Feetech", "Waveshare", "SparkFun", "Adafruit", "Sony",
-  "SmartSens", "Yahboom", "Seeed", "LDROBOT", "Raspberry Pi",
+  "SmartSens", "Arducam", "ArduChip", "Mini 2MP Plus", "Yahboom", "Seeed", "LDROBOT", "Raspberry Pi",
   // boards, modules, chips and their versions
   "Arduino Mega 2560 Rev3", "ATmega2560", "SoftwareSerial", "Serial1", "Serial2", "Serial3", "Serial", "ESP32-C3-DevKitM-1", "ESP32-C3-MINI-1", "RISC-V", "CAMERA", "dtoverlay=disable-bt",
   "Arduino Uno Rev3", "ATmega328P", "ESP32-DevKitC V4", "DevKitC-32E", "ESP32-WROOM-32E", "WROOM-32",

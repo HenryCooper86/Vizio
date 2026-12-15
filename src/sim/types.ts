@@ -236,6 +236,14 @@ export interface Device {
    */
   spiWrite?(bytes: ArrayLike<number>, t: number): void;
   /**
+   * One cycle (or part of one) on the board's SPI port to a part that answers
+   * (the Arducam camera's ArduChip, R203): the bytes the board sends while the
+   * part's CS is low, and the bytes clocked back, the same count. A part
+   * answers only while its own CS is low; bit-banged edges reach it through
+   * `write`, and its MISO is read through `read`.
+   */
+  spiExchange?(bytes: ArrayLike<number>, t: number): number[];
+  /**
    * One command and its data bytes to a colour screen, as a driver sends them
    * (DC low for the command, high for the data): the scripted shells send
    * what their printed code sends without driving CS and DC for each byte,

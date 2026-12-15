@@ -21,6 +21,7 @@ import { getPart } from "../parts/catalog";
 import { linuxSerialPortOf, softSerialRxPins, spareSerialPorts } from "../parts/serialPorts";
 import { defaultSettings, resolvePins } from "../parts/types";
 import type { PinDef } from "../parts/types";
+import { ARDUCAM_SENSOR_ADDRESS } from "../sim/devices/arducamMath";
 import { BH1750_ADDRESS, BH1750_ADDRESS_HIGH } from "../sim/devices/bh1750Math";
 import { BNO085_ADDRESS, BNO085_ADDRESS_HIGH } from "../sim/devices/bno085Math";
 import { CLIMATE_ADDRESSES } from "../sim/devices/bme280Math";
@@ -95,6 +96,8 @@ export type Job = Base &
     | { kind: "epaper"; din: Pin; clk: Pin; cs: Pin; dc: Pin; rst: Pin; busy: Pin }
     // A colour screen on the board's SPI port (R198): SCK and MOSI on the port's pins, CS, DC and RST plain outputs, a wired backlight held high.
     | { kind: "screen"; type: ScreenType; sck: Pin; mosi: Pin; cs: Pin; dc: Pin; rst: Pin | null; backlight: Pin | null }
+    // The Arducam Mini 2MP Plus (R203): SPI for the ArduChip and the picture (CS a plain output), the sensor on the program's I²C bus.
+    | { kind: "spicam"; sck: Pin; mosi: Pin; miso: Pin; cs: Pin }
   );
 export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 
@@ -102,7 +105,7 @@ export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 export type Reason =
   | { why: "problem" }
   | { why: "pins"; pins: string[] } // the part's pins that still need a wire the program could use
-  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" }
+  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" | "cameraSpi" }
   | { why: "i2cPins" | "secondBus" }
   | { why: "sameAddress"; other: string }
   | { why: "sharedPin"; other: string }
@@ -308,6 +311,8 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
         return LCD_ADDRESS;
       case "ht16k33-alphanumeric":
         return HT16K33_ADDRESS;
+      case "arducam-mini-2mp-plus":
+        return ARDUCAM_SENSOR_ADDRESS;
       default:
         return null;
     }
@@ -638,6 +643,18 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
       case "ili9341-tft-touch":
       case "ssd1351-oled-128x128":
         return [screenJob(id, part.type)];
+      case "arducam-mini-2mp-plus": {
+        const lacking = (["sck", "mosi", "miso", "cs"] as const).filter((p) => !at(id, p));
+        if (lacking.length) return [missing(id, ...lacking)];
+        const spi = (p: Pin, cap: "spi-sck" | "spi-mosi" | "spi-miso") => [...(p.def.caps ?? []), ...(p.def.routable ?? [])].includes(cap) && !p.sp.otherBoard;
+        const sck = at(id, "sck")!;
+        const mosi = at(id, "mosi")!;
+        const miso = at(id, "miso")!;
+        if (!spi(sck, "spi-sck") || !spi(mosi, "spi-mosi") || !spi(miso, "spi-miso")) return [{ why: "cameraSpi" }];
+        const cs = out(id, "cs");
+        if (!cs) return [missing(id, "cs")];
+        return [i2c("sda", "scl", () => ({ kind: "spicam", id, sck: take(sck, true), mosi: take(mosi, true), miso: take(miso, true), cs }))];
+      }
       case "gps-neo6m": {
         const rx = at(id, "txd");
         if (!rx) return [missing(id, "txd")];

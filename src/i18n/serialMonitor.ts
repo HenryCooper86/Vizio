@@ -20,6 +20,12 @@ export interface SerialMonitorMessages {
   notSettable(name: string): string;
   /** A device on the bus that did not answer. */
   noAnswer(name: string): string;
+  cameraPicture(name: string, size: string): string;
+  cameraNotJpeg(name: string, size: string): string;
+  cameraNoSpi(name: string): string;
+  cameraNoSensor(name: string): string;
+  cameraNoFrame(name: string): string;
+  cameraEmpty(name: string): string;
   nothingToRead: string;
   badValue(name: string, hint: string): string;
   hintServo: string;
@@ -207,6 +213,7 @@ export interface SerialMonitorMessages {
     parseNumbers: string;
     screenColour: string;
     screenSpi: string;
+    cameraSpi: string;
     /** Above the stand-in strip class used when the NeoPixel library is missing. */
     pixelsMissing: string;
   };
@@ -229,6 +236,12 @@ const en: SerialMonitorMessages = {
   notReadable: (name) => `${name}: nothing to read, it is an output.`,
   notSettable: (name) => `${name}: cannot be set, it only gives readings.`,
   noAnswer: (name) => `${name}: no answer`,
+  cameraPicture: (name, size) => `${name}: picture taken, ${size} bytes, a JPEG (it starts FF D8 and ends FF D9)`,
+  cameraNotJpeg: (name, size) => `${name}: ${size} bytes came back, but they are not a JPEG`,
+  cameraNoSpi: (name) => `${name}: no answer on SPI: the test register did not echo; check CS, MOSI, MISO, SCK and GND`,
+  cameraNoSensor: (name) => `${name}: no OV2640 answered on I2C; check SDA, SCL and power`,
+  cameraNoFrame: (name) => `${name}: the capture never finished; the sensor sends nothing until it is set up`,
+  cameraEmpty: (name) => `${name}: the capture finished but the FIFO is empty`,
   nothingToRead: "nothing to read",
   badValue: (name, hint) => `${name}: ${hint}`,
   hintServo: "give an angle from 0 to 180",
@@ -379,6 +392,7 @@ const en: SerialMonitorMessages = {
     parseNumbers: "split the words on spaces; -1 when one is not a whole number or there are more than max",
     screenColour: "A colour word as RGB565: one of the names, or four hex digits; -1 for anything else",
     screenSpi: "Start the board's SPI port for the colour screen: SCK and MOSI carry its bytes",
+    cameraSpi: "Start the board's SPI port for the camera: MOSI sends its commands, MISO brings the picture back",
   },
 };
 
@@ -399,6 +413,12 @@ const zh: SerialMonitorMessages = {
   notReadable: (name) => `${name}：没有可读取的内容，它是输出。`,
   notSettable: (name) => `${name}：不能设置，它只提供读数。`,
   noAnswer: (name) => `${name}：没有应答`,
+  cameraPicture: (name, size) => `${name}：已拍摄，${size} 字节，是 JPEG（以 FF D8 开头，以 FF D9 结尾）`,
+  cameraNotJpeg: (name, size) => `${name}：读回了 ${size} 字节，但不是 JPEG`,
+  cameraNoSpi: (name) => `${name}：SPI 上没有应答：测试寄存器没有回显；请检查 CS、MOSI、MISO、SCK 和 GND`,
+  cameraNoSensor: (name) => `${name}：I2C 上没有 OV2640 应答；请检查 SDA、SCL 和电源`,
+  cameraNoFrame: (name) => `${name}：拍摄一直没有完成；传感器在设置好之前不会输出图像`,
+  cameraEmpty: (name) => `${name}：拍摄已完成，但 FIFO 是空的`,
   nothingToRead: "没有可读取的内容",
   badValue: (name, hint) => `${name}：${hint}`,
   hintServo: "请给出 0 到 180 的角度",
@@ -549,6 +569,7 @@ const zh: SerialMonitorMessages = {
     parseNumbers: "按空格拆开各个词；有一个词不是整数，或者多于 max 个时返回 -1",
     screenColour: "把颜色词换成 RGB565 值：可以是颜色名，也可以是 4 位十六进制数；其他内容返回 -1",
     screenSpi: "启动开发板的 SPI 端口给彩色屏幕用：字节经 SCK 和 MOSI 送出",
+    cameraSpi: "启动开发板的 SPI 端口给摄像头用：MOSI 送出命令，MISO 带回图像",
   },
 };
 

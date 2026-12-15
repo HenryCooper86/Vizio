@@ -21,6 +21,7 @@ const BY_PART: Readonly<Record<string, GlowHue>> = {
   "rdk-x3-camera-rs800w": "pink",
   "rdk-stereo-camera": "pink",
   "yahboom-imx219-camera": "pink",
+  "arducam-mini-2mp-plus": "pink",
   "realsense-d457": "pink",
   "ssd1306-oled-i2c": "ice",
   "ssd1306-oled-128x32-i2c": "ice",
