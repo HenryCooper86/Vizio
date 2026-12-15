@@ -316,13 +316,13 @@ describe("top bar", () => {
     expect(screen.getByRole("region", { name: "Pin table, parts list and power" })).toBeInTheDocument();
   });
 
-  it("opens the Export menu, lists ten items and closes on Escape", async () => {
+  it("opens the Export menu, lists its items and closes on Escape", async () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const exp = screen.getByRole("button", { name: "Export" });
     await userEvent.click(exp);
     expect(exp).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Picture (PNG)", "Picture (SVG)", "Printable summary", "Design backup (JSON)", "Embed code (HTML)", "Pin setup code…",
+      "Parts list (CSV)", "Pin table (CSV)", "Diagram (PNG)", "Diagram (SVG)", "Picture (PNG)", "Picture (SVG)", "Breadboard (PNG)", "Breadboard (SVG)", "Printable summary", "Design backup (JSON)", "Embed code (HTML)", "Pin setup code…",
     ]);
     await userEvent.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "Pin table (CSV)" })).toHaveFocus();

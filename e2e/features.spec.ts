@@ -246,3 +246,82 @@ test("an exported diagram carries the design's name, Vizio's address and a code;
   expect(plain).not.toContain("Made with Vizio");
   expect(plain.length).toBeLessThan(credited.length);
 });
+
+async function openExample(page: Page, title: string) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  await page.getByRole("button", { name: "Examples" }).click();
+  await page.getByRole("dialog", { name: "Examples" }).getByRole("button", { name: `Open the ${title} example` }).click();
+  await expect(page.getByRole("textbox", { name: "Design name" })).toHaveValue(title);
+}
+
+test("the breadboard: the Nano goes in, stays in when moved, and the choice is kept (R187)", async ({ page }) => {
+  await openExample(page, "Stepper turntable");
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await page.getByRole("button", { name: "Breadboard", exact: true }).click();
+  const view = page.locator("[data-picture]");
+  await expect(view).toHaveAttribute("data-picture-view", "breadboard");
+  await expect(page.getByRole("heading", { name: "On a breadboard" })).toBeVisible();
+  await expect(view).toHaveAttribute("data-breadboard-plugged", "1");
+  await expect(view).toHaveAttribute("data-breadboard-joins", "0");
+  await expect(page.locator("[data-breadboard]")).toHaveCount(1);
+  // Each of the Nano's wires is a jumper from a hole: none ends on a pin list.
+  const nano = await page.evaluate(() => [...document.querySelectorAll("[data-part-select]")].find((e) => e.getAttribute("aria-label")!.includes("Nano"))!.closest("[data-part]")!.getAttribute("data-part")!);
+  const art = () => page.locator(`[data-picture-part="${nano}"] > g`).first().getAttribute("transform");
+  const was = await art();
+  const r = (await page.locator(`[data-picture-part="${nano}"] > rect`).first().boundingBox())!;
+  const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 15, y, { steps: 4 });
+  await page.mouse.move(x + 60, y + 3, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(art).not.toBe(was);
+  await expect(view).toHaveAttribute("data-breadboard-plugged", "1");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(art).toBe(was);
+  // The picture's own places are untouched, and the choice of drawing is remembered.
+  await page.getByRole("button", { name: "Parts", exact: true }).click();
+  await expect(view).toHaveAttribute("data-picture-view", "picture");
+  await page.getByRole("button", { name: "Breadboard", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Picture", exact: true }).click();
+  await expect(page.locator("[data-picture]")).toHaveAttribute("data-picture-view", "breadboard");
+});
+
+test("a challenge made from a broken design opens for someone else with its warnings hidden", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/");
+  await page.getByRole("button", { name: "No thanks" }).click();
+  // Break the car: take away one of its ground wires.
+  await page.locator('[data-wire-type="ground"] [data-hit]').first().click({ force: true });
+  await page.keyboard.press("Delete");
+  await expect(badge(page)).not.toContainText("No problems");
+  await page.getByRole("button", { name: "Export" }).click();
+  await page.getByRole("menuitem", { name: "Share as a challenge…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Share as a challenge" });
+  await dialog.getByLabel("Title").fill("Why won't it start?");
+  await dialog.getByLabel("Hint (optional)").fill("Follow the black wires.");
+  await dialog.getByRole("button", { name: "Copy the challenge link" }).click();
+  await expect(dialog).toContainText("Link copied.");
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toMatch(/#f=/);
+
+  const student = await context.newPage();
+  await student.goto(link);
+  await expect(student.getByText("Why won't it start?").first()).toBeVisible();
+  // The warnings are hidden until asked for.
+  await expect(student.locator("[data-part][data-warning]")).toHaveCount(0);
+  await student.getByRole("button", { name: "Hint" }).click();
+  await expect(student.getByText("Follow the black wires.")).toBeVisible();
+});
+
+test("a wiring guide says whether anyone has built it on a real board", async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  await page.goto("/wiring/hc-sr04-on-raspberry-pi-5.html");
+  const tested = page.locator("[data-wiring-tested]");
+  await expect(tested).toHaveAttribute("data-wiring-tested", "no");
+  await expect(tested).toContainText("Not yet tested on a real board");
+  const report = tested.getByRole("link", { name: "Built it? Tell us how it went" });
+  expect(await report.getAttribute("href")).toMatch(/^https:\/\/github\.com\/.+\/issues\/new\?.*template=tested-guide\.yml/);
+});
