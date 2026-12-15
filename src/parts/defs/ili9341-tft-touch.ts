@@ -56,7 +56,7 @@ function touch(id: string, label: string): PinDef {
 // IM0-IM3 pick the controller's interface (the board's jumpers fix them to
 // SPI); not for wiring.
 function mode(id: string, label: string): PinDef {
-  return { id, label, kind: "reserved", group: "mode", side: "bottom" };
+  return { id, label, kind: "reserved", group: "mode", side: "right" };
 }
 
 export const ili9341TftTouch: PartDef = {

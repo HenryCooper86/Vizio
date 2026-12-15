@@ -98,8 +98,9 @@ export const SCREEN_SHAPES: Record<string, PartShape> = {
       { kind: "cylinder", source: WS_WIKI, estimate: true, x: 18.75, y: 18.75, z: T, diameter: 34, h: 2.4, axis: "z", finish: "black" },
       // "Display size: Phi 32.4mm" (wiki), centred on the board; 240 x 240 pixels show inside the circle.
       { kind: "screen", source: WS_WIKI, x: 2.55, y: 2.55, z: T + 2.4, w: 32.4, d: 32.4, pixels: { w: 240, h: 240, round: true } },
-      // The 8-pin PH2.0 connector (wiki) on the tab; its place and style are estimated, and which end is pin 1 is not in the documents read, so no pins are placed.
-      { kind: "header", source: WS_WIKI, estimate: true, x: 38, y: 11.75, z: T, pins: 8, rows: 1, pitch: 2.0, along: "y", style: "male-up" },
+      // The 8-pin PH2.0 socket (wiki) on the tab, its opening toward the cable: a housing, not a pin header. Its place and size are a look, and which end
+      // is pin 1 is not in the documents read, so no pins are placed.
+      { kind: "box", source: WS_WIKI, estimate: true, x: 35.4, y: 10.75, z: T, w: 4.5, d: 16, h: 6, finish: "white" },
     ],
   },
 

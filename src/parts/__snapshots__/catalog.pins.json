@@ -14123,28 +14123,28 @@
           "id": "im3",
           "kind": "reserved",
           "label": "IM3",
-          "side": "bottom"
+          "side": "right"
         },
         {
           "group": "mode",
           "id": "im2",
           "kind": "reserved",
           "label": "IM2",
-          "side": "bottom"
+          "side": "right"
         },
         {
           "group": "mode",
           "id": "im1",
           "kind": "reserved",
           "label": "IM1",
-          "side": "bottom"
+          "side": "right"
         },
         {
           "group": "mode",
           "id": "im0",
           "kind": "reserved",
           "label": "IM0",
-          "side": "bottom"
+          "side": "right"
         },
         {
           "group": "header",
