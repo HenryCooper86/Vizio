@@ -46,9 +46,11 @@ type Props = {
   compact?: boolean;
   /** Bumped to put the caret in the input once there is a shell (the 3D tab opened the arm example). */
   focusRequest?: number;
+  /** A new value opens the real board's serial monitor on that board (the pin setup dialog's way to put a Pico's starter program on it). */
+  realBoardRequest?: { boardId: string; n: number } | null;
 };
 
-export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0 }: Props) {
+export default function ConsolePanel({ design, warnings, lang, open = true, live = open, preferredBoard, onVisuals, compact = false, focusRequest = 0, realBoardRequest = null }: Props) {
   const m = CONSOLE[lang];
   const c = useConsole(design, warnings, lang, live, preferredBoard, onVisuals);
   const [draft, setDraft] = useState("");
@@ -76,6 +78,14 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
     wasOpen.current = open;
     if (opened && c.shell) input.current?.focus();
   }, [open, c.shell]);
+  const askedUsb = useRef(0);
+  const { setBoardId } = c;
+  useEffect(() => {
+    if (!realBoardRequest || realBoardRequest.n === askedUsb.current) return;
+    askedUsb.current = realBoardRequest.n;
+    setBoardId(realBoardRequest.boardId);
+    setUsb(true);
+  }, [realBoardRequest, setBoardId]);
   const focused = useRef(focusRequest);
   useEffect(() => {
     if (focused.current === focusRequest || !open || !c.shell) return;
@@ -327,7 +337,7 @@ export default function ConsolePanel({ design, warnings, lang, open = true, live
 
   const shown: ReactNode = usb ? (
     <Suspense fallback={<div className="serial-monitor" />}>
-      <SerialMonitor lang={lang} onClose={() => setUsb(false)} />
+      <SerialMonitor lang={lang} onClose={() => setUsb(false)} design={design} boardId={c.boardId} />
     </Suspense>
   ) : (
     main

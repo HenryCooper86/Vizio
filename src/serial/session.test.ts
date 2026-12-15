@@ -87,6 +87,53 @@ describe("a serial session", () => {
     expect(f.calls).toEqual(["open 115200", "close"]);
   });
 
+  it("hands raw bytes to a tap while it is set, then goes back to text", async () => {
+    const f = fakePort();
+    const heard: string[] = [];
+    const tapped: number[][] = [];
+    const ended = vi.fn();
+    const session = await openSession(f.port, 115200, { onText: (t) => heard.push(t), onLost: vi.fn() });
+    f.say("before\n");
+    await tick();
+    const stop = session.divert({ bytes: (b) => tapped.push([...b]), end: ended });
+    f.sayBytes([0x04, 0x3e, 0x01]);
+    await tick();
+    await session.writeBytes(new Uint8Array([0x0d, 0x01]));
+    stop();
+    f.say("after\n");
+    await tick();
+    expect(heard).toEqual(["before\n", "after\n"]);
+    expect(tapped).toEqual([[0x04, 0x3e, 0x01]]);
+    expect(f.written.at(-1)).toBe("\r\x01");
+    await session.close();
+    // The tap was taken off before the close: it hears nothing of it.
+    expect(ended).not.toHaveBeenCalled();
+  });
+
+  it("tells a tap once that the cable was pulled, or that the session was closed", async () => {
+    const f = fakePort();
+    const onLost = vi.fn();
+    const session = await openSession(f.port, 115200, { onText: vi.fn(), onLost });
+    const end = vi.fn();
+    session.divert({ bytes: vi.fn(), end });
+    f.pull();
+    await tick();
+    await tick();
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(onLost).toHaveBeenCalledTimes(1);
+    const late = vi.fn();
+    session.divert({ bytes: vi.fn(), end: late });
+    expect(late).toHaveBeenCalledTimes(1);
+    await expect(session.writeBytes(new Uint8Array([3]))).rejects.toThrow();
+
+    const g = fakePort();
+    const other = await openSession(g.port, 115200, { onText: vi.fn(), onLost: vi.fn() });
+    const closedEnd = vi.fn();
+    other.divert({ bytes: vi.fn(), end: closedEnd });
+    await other.close();
+    expect(closedEnd).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects when the port cannot be opened, as when another program has it", async () => {
     const f = fakePort();
     f.port.open = async () => {

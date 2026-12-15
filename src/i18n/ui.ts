@@ -105,6 +105,9 @@ export interface UiMessages {
     starterLabel: string;
     /** A board is there, but nothing a starter program could use is wired to it. */
     noStarter: string;
+    /** On a Pico's starter program: opens the Console tab's real-board monitor, which can write it onto the board. */
+    toBoard: string;
+    toBoardHint: string;
   };
   designs: {
     title: string;
@@ -445,6 +448,8 @@ const en: UiMessages = {
     starterHint: "A short program that tries each wired part once: upload it to see your wiring work, then make it your own.",
     starterLabel: "Starter program",
     noStarter: "Nothing wired to this board can go in a starter program yet. Wire a part to its pins first.",
+    toBoard: "Put it on a Pico over USB…",
+    toBoardHint: "Opens the Console tab's real board monitor, which can write this program onto a Pico running MicroPython and start it.",
   },
   designs: {
     title: "Designs",
@@ -775,6 +780,8 @@ const zh: UiMessages = {
     starterHint: "一个简短的程序，逐个试一试每个已接线的元件：上传后就能看到接线是否正常，然后再改成你自己的程序。",
     starterLabel: "入门程序",
     noStarter: "这块主板上还没有入门程序能用的元件。请先把元件接到它的引脚上。",
+    toBoard: "通过 USB 写到 Pico 上…",
+    toBoardHint: "打开控制台标签里的真实主板监视器，它可以把这个程序写到运行 MicroPython 的 Pico 上并运行。",
   },
   designs: {
     title: "设计",

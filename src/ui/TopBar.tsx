@@ -53,6 +53,8 @@ type Props = {
   assistantOpen?: boolean;
   /** Opens the console panel. */
   onConsole?(): void;
+  /** Opens the console's real-board monitor on a board (from the pin setup dialog). */
+  onRealBoard?(boardId: string): void;
   consoleOpen?: boolean;
   designsRef?: React.Ref<HTMLButtonElement>;
   partsRef?: React.Ref<HTMLButtonElement>;
@@ -126,7 +128,7 @@ export function TopBar(p: Props) {
       <div className="topbar-group topbar-actions">
         {narrow ? (
           <>
-            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} iconOnly />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} onRealBoard={p.onRealBoard} iconOnly />
             <MoreMenu
               readOnly={!!p.readOnly}
               onOpenDesigns={p.onOpenDesigns}
@@ -213,7 +215,7 @@ export function TopBar(p: Props) {
               <Languages aria-hidden size={16} />
               <span>{lang === "en" ? "中文" : "EN"}</span>
             </button>
-            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} />
+            <ExportMenu design={p.design} currency={p.currency} shop={p.shop} onNotice={p.onNotice} onOpen={p.onOpenExport} onShareChallenge={p.onShareChallenge} onRealBoard={p.onRealBoard} />
           </>
         )}
       </div>
