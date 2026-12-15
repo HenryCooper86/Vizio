@@ -10,6 +10,8 @@ afterEach(() => {
 
 describe("key storage", () => {
   it("stores nothing unless save is called", () => {
+    // Start from empty storage: the test setup leaves its own settings there (src/test/setup.ts).
+    localStorage.clear();
     expect(loadSaved()).toBeNull();
     expect(localStorage.length).toBe(0);
   });
