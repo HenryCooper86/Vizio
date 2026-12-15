@@ -30,6 +30,7 @@ import { PCA9685_ADDRESS } from "../sim/devices/pca9685Math";
 import { VL53L0X_ADDRESS } from "../sim/devices/vl53l0xMath";
 import { ledCount } from "../sim/devices/ws2812b";
 import { SCREEN_SPECS, isScreenType, type ScreenType } from "../sim/devices/screenMath";
+import { linuxChipSelect } from "../sim/devices/screenCode";
 import { behindDrivers } from "../sim/servoDrivers";
 import { throughShifters } from "../sim/shifters";
 import { HT16K33_ADDRESS } from "../sim/devices/ht16k33";
@@ -94,7 +95,7 @@ export type Job = Base &
     | { kind: "alpha" }
     | { kind: "epaper"; din: Pin; clk: Pin; cs: Pin; dc: Pin; rst: Pin; busy: Pin }
     // A colour screen on the board's SPI port (R198): SCK and MOSI on the port's pins, CS, DC and RST plain outputs, a wired backlight held high.
-    | { kind: "screen"; type: ScreenType; sck: Pin; mosi: Pin; cs: Pin; dc: Pin; rst: Pin | null; backlight: Pin | null }
+    | { kind: "screen"; type: ScreenType; sck: Pin; mosi: Pin; cs: Pin; dc: Pin | null; rst: Pin | null; backlight: Pin | null }
   );
 export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 
@@ -102,7 +103,7 @@ export type JobOf<K extends Job["kind"]> = Extract<Job, { kind: K }>;
 export type Reason =
   | { why: "problem" }
   | { why: "pins"; pins: string[] } // the part's pins that still need a wire the program could use
-  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" }
+  | { why: "noAnalog" | "notAnalogPin" | "dhtTiming" | "servoPwm" | "servoPwmPin" | "pixelsPin" | "tofLibrary" | "spiPins" | "sharpRam" | "sharpCs" }
   | { why: "i2cPins" | "secondBus" }
   | { why: "sameAddress"; other: string }
   | { why: "sharedPin"; other: string }
@@ -487,15 +488,21 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
   // A colour screen: the program's SPI port sends its bytes, so SCK and MOSI must be on the port's own pins (or, on an ESP32, pins it can route the port to).
   const screenJob = (id: string, type: string): Job | Reason => {
     if (!isScreenType(type)) return { why: "unknown" };
-    const lacking = (["sck", "mosi", "cs", "dc"] as const).filter((p) => !at(id, p));
+    // The Sharp Memory LCD has no DC (or RST), is write-only, and takes its chip select active HIGH (R204).
+    const sharp = SCREEN_SPECS[type].protocol === "sharp";
+    const lacking = (sharp ? (["sck", "mosi", "cs"] as const) : (["sck", "mosi", "cs", "dc"] as const)).filter((p) => !at(id, p));
     if (lacking.length) return missing(id, ...lacking);
+    // Its picture is kept in the program's memory: 3,024 bytes, more than an ATmega328P has (the maker's page).
+    if (sharp && (board.type === "arduino-uno-r3" || board.type === "arduino-nano")) return { why: "sharpRam" };
     const spi = (p: Pin, cap: "spi-sck" | "spi-mosi") => [...(p.def.caps ?? []), ...(p.def.routable ?? [])].includes(cap) && !p.sp.otherBoard;
     const sck = at(id, "sck")!;
     const mosi = at(id, "mosi")!;
     if (!spi(sck, "spi-sck") || !spi(mosi, "spi-mosi")) return { why: "spiPins" };
     const cs = out(id, "cs");
-    const dc = out(id, "dc");
-    if (!cs || !dc) return missing(id, ...(cs ? [] : ["cs"]), ...(dc ? [] : ["dc"]));
+    const dc = sharp ? null : out(id, "dc");
+    if (!cs || (!sharp && !dc)) return missing(id, ...(cs ? [] : ["cs"]), ...(sharp || dc ? [] : ["dc"]));
+    // A Linux board's SPI driver owns GPIO8 and GPIO7 as active-LOW chip selects, which this screen's is not.
+    if (sharp && linuxChipSelect(board.type, cs.sp.number) !== null) return { why: "sharpCs" };
     const light = SCREEN_SPECS[type].backlight;
     return { kind: "screen", id, type, sck: take(sck, true), mosi: take(mosi, true), cs, dc, rst: out(id, "rst"), backlight: light ? out(id, light.pin) : null };
   };
@@ -637,6 +644,8 @@ export function programPlan(d: Design, boardId: string, lang: Lang): ProgramPlan
       case "gc9a01-tft-round":
       case "ili9341-tft-touch":
       case "ssd1351-oled-128x128":
+      case "ssd1331-oled-96x64":
+      case "sharp-memory-lcd-144x168":
         return [screenJob(id, part.type)];
       case "gps-neo6m": {
         const rx = at(id, "txd");

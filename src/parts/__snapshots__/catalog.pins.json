@@ -44012,6 +44012,141 @@
     "ports": null,
     "ties": null
   },
+  "sharp-memory-lcd-144x168": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "vin",
+          "kind": "power-in",
+          "label": "Vin",
+          "maxInVolts": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left"
+        },
+        {
+          "drawsFrom": {
+            "converter": "linear",
+            "pins": [
+              "vin"
+            ]
+          },
+          "group": "header",
+          "id": "3v3",
+          "kind": "power-out",
+          "label": "3V3",
+          "maxCurrentMa": {
+            "estimate": true,
+            "source": "https://ww1.microchip.com/downloads/en/DeviceDoc/22070a.pdf",
+            "value": 300
+          },
+          "side": "left",
+          "volts": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "CLK",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "DI",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "CS",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "emd",
+          "kind": "input",
+          "label": "EMD",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "disp",
+          "kind": "input",
+          "label": "DISP",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "ein",
+          "kind": "input",
+          "label": "EIN",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
   "soil-moisture-capacitive": {
     "pins": {
       "(no settings)": [
@@ -44208,6 +44343,148 @@
           "required": true,
           "side": "bottom",
           "tolerant5V": true
+        }
+      ]
+    },
+    "ports": null,
+    "ties": null
+  },
+  "ssd1331-oled-96x64": {
+    "pins": {
+      "(no settings)": [
+        {
+          "group": "header",
+          "id": "cd",
+          "kind": "output",
+          "label": "CD",
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "miso",
+          "kind": "output",
+          "label": "MISO",
+          "needs": [
+            "spi-miso"
+          ],
+          "side": "left"
+        },
+        {
+          "group": "header",
+          "id": "mosi",
+          "kind": "input",
+          "label": "MOSI",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "needs": [
+            "spi-mosi"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "sck",
+          "kind": "input",
+          "label": "SCK",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "needs": [
+            "spi-sck"
+          ],
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "dc",
+          "kind": "input",
+          "label": "D/C",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "left",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "rst",
+          "kind": "input",
+          "label": "RST",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "cs",
+          "kind": "input",
+          "label": "OCS",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "group": "header",
+          "id": "ccs",
+          "kind": "input",
+          "label": "SDCS",
+          "logic": {
+            "source": "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB",
+            "value": 3.3
+          },
+          "side": "right",
+          "tolerant5V": true
+        },
+        {
+          "drawMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/096-mini-color-oled/power",
+            "value": 25
+          },
+          "group": "header",
+          "id": "vcc",
+          "kind": "power-in",
+          "label": "VCC",
+          "maxInVolts": {
+            "source": "https://www.adafruit.com/product/684",
+            "value": 5
+          },
+          "minInVolts": {
+            "source": "https://www.adafruit.com/product/684",
+            "value": 3.3
+          },
+          "required": true,
+          "side": "right",
+          "typicalMa": {
+            "estimate": true,
+            "source": "https://learn.adafruit.com/096-mini-color-oled/power",
+            "value": 25
+          }
+        },
+        {
+          "group": "header",
+          "id": "gnd",
+          "kind": "ground",
+          "label": "GND",
+          "required": true,
+          "side": "right"
         }
       ]
     },

@@ -127,6 +127,8 @@ const JD_URLS: [string, string][] = [
   ["gc9a01-tft-round", "https://search.jd.com/Search?keyword=1.28%E5%AF%B8%20%E5%9C%86%E5%BD%A2%20LCD%20GC9A01%20SPI%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["ili9341-tft-touch", "https://search.jd.com/Search?keyword=2.8%E5%AF%B8%20TFT%20%E8%A7%A6%E6%91%B8%E5%B1%8F%20ILI9341%20SPI%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["ssd1351-oled-128x128", "https://search.jd.com/Search?keyword=1.5%E5%AF%B8%20OLED%20%E5%BD%A9%E5%B1%8F%20SSD1351%20SPI%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["ssd1331-oled-96x64", "https://search.jd.com/Search?keyword=0.96%E5%AF%B8%20OLED%20%E5%BD%A9%E5%B1%8F%20SSD1331%20SPI%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
+  ["sharp-memory-lcd-144x168", "https://search.jd.com/Search?keyword=%E5%A4%8F%E6%99%AE%20Memory%20LCD%201.3%E5%AF%B8%20%E5%B1%8F%E5%B9%95%20%E6%A8%A1%E5%9D%97&enc=utf-8"],
   ["hc05-bluetooth", "https://search.jd.com/Search?keyword=HC-05%20%E8%93%9D%E7%89%99%E6%A8%A1%E5%9D%97%20%E4%B8%BB%E4%BB%8E%E4%B8%80%E4%BD%93&enc=utf-8"],
   ["nrf24l01", "https://search.jd.com/Search?keyword=NRF24L01%20%E6%97%A0%E7%BA%BF%E6%A8%A1%E5%9D%97%202.4G&enc=utf-8"],
   ["relay-module-5v-1ch", "https://search.jd.com/Search?keyword=5V%20%E7%BB%A7%E7%94%B5%E5%99%A8%E6%A8%A1%E5%9D%97%201%E8%B7%AF%20%E5%85%89%E8%80%A6%E9%9A%94%E7%A6%BB&enc=utf-8"],

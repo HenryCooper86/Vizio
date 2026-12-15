@@ -82,6 +82,8 @@ const LOOK_BY_TYPE: Record<string, Look> = {
   "gc9a01-tft-round": "screen",
   "ili9341-tft-touch": "screen",
   "ssd1351-oled-128x128": "screen",
+  "ssd1331-oled-96x64": "screen",
+  "sharp-memory-lcd-144x168": "screen",
 };
 
 export const ROW_MAX = 240;

@@ -37,6 +37,7 @@ import { epaper } from "./epaper";
 import { ht16k33 } from "./ht16k33";
 import { tm1637 } from "./tm1637";
 import { spiScreen } from "./spiScreen";
+import { sharpScreen } from "./sharpScreen";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { rotaryEncoder } from "./rotaryEncoder";
@@ -64,6 +65,8 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "gc9a01-tft-round": spiScreen("gc9a01-tft-round"),
   "ili9341-tft-touch": spiScreen("ili9341-tft-touch"),
   "ssd1351-oled-128x128": spiScreen("ssd1351-oled-128x128"),
+  "ssd1331-oled-96x64": spiScreen("ssd1331-oled-96x64"),
+  "sharp-memory-lcd-144x168": sharpScreen,
   "push-button-6mm": pushButton,
   "limit-switch": limitSwitch,
   tcrt5000,

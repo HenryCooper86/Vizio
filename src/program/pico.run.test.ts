@@ -14,6 +14,7 @@ import { createRuntime, type Runtime } from "../sim/mpy/runtime";
 import { WASM_URL } from "../sim/mpy/testing";
 import type { Drive, SimBoard, SimVisual } from "../sim/types";
 import { starterProgram } from "./starterProgram";
+import { SHARP_BLACK, sharpScreen } from "../sim/devices/sharpScreen";
 import { SCREEN_BACKGROUND, SCREEN_INK, SCREEN_TYPES, TEXT_SIZE, fillSteps, startSteps, textSteps } from "../sim/devices/screenMath";
 import { spiScreen } from "../sim/devices/spiScreen";
 import type { DeviceContext } from "../sim/types";
@@ -156,14 +157,17 @@ describe("the Pico starter programs on real MicroPython", () => {
     const b = builder();
     const pico = b.add("pi-pico-2");
     const screen = b.add(type);
-    const power = type === "st7735r-tft-128x160" || type === "gc9a01-tft-round" ? "vcc" : "vin";
+    const sharp = type === "sharp-memory-lcd-144x168"; // no DC or RST, CS active HIGH
+    const power = type === "st7735r-tft-128x160" || type === "gc9a01-tft-round" || type === "ssd1331-oled-96x64" ? "vcc" : "vin";
     b.wire([screen, power], [pico, "pin36"]);
     b.wire([screen, "gnd"], [pico, "pin38"]);
     b.wire([screen, "sck"], [pico, "pin24"]); // GP18, SPI0 SCK
     b.wire([screen, "mosi"], [pico, "pin25"]); // GP19, SPI0 TX
     b.wire([screen, "cs"], [pico, "pin22"]); // GP17
-    b.wire([screen, "dc"], [pico, "pin26"]); // GP20
-    b.wire([screen, "rst"], [pico, "pin27"]); // GP21
+    if (!sharp) {
+      b.wire([screen, "dc"], [pico, "pin26"]); // GP20
+      b.wire([screen, "rst"], [pico, "pin27"]); // GP21
+    }
     if (type === "st7735r-tft-128x160") b.wire([screen, "lite"], [pico, "pin29"]); // GP22
     // The ILI9341 breakout ships in its 8-bit mode: IM1-IM3 to its own 3Vo for SPI (R202).
     if (type === "ili9341-tft-touch") for (const im of ["im1", "im2", "im3"]) b.wire([screen, im], [screen, "3v3"]);
@@ -174,14 +178,15 @@ describe("the Pico starter programs on real MicroPython", () => {
     const v = seen(sim, screen, "screen")!;
     expect(v.light).toBe(1);
     // The same picture from the steps, on a bare model: the start-up, the fill, Hello!, then the two turns' numbers.
-    const bare = spiScreen(type)({ partId: "x", part: { id: "x", type, name: "", x: 0, y: 0, settings: {} }, def: { id: type }, random: () => 0, fixedLevel: () => null, neighbour: () => null } as unknown as DeviceContext);
+    const key = {};
+    const bare = (sharp ? sharpScreen : spiScreen(type))({ partId: "x", part: { id: "x", type, name: "", x: 0, y: 0, settings: {} }, def: { id: type }, random: () => 0, fixedLevel: () => null, neighbour: () => null } as unknown as DeviceContext);
     bare.write("rst", { kind: "float" }, 0);
     const y = 8 * TEXT_SIZE * 2;
-    for (const st of [...startSteps(type, false), ...fillSteps(type, SCREEN_BACKGROUND), ...textSteps(type, "Hello!", 0, 0, SCREEN_INK, SCREEN_BACKGROUND), ...textSteps(type, "1", 0, y, SCREEN_INK, SCREEN_BACKGROUND), ...textSteps(type, "2", 0, y, SCREEN_INK, SCREEN_BACKGROUND)])
+    for (const st of [...startSteps(type, false, key), ...fillSteps(type, SCREEN_BACKGROUND, key), ...textSteps(type, "Hello!", 0, 0, SCREEN_INK, SCREEN_BACKGROUND, undefined, key), ...textSteps(type, "1", 0, y, SCREEN_INK, SCREEN_BACKGROUND, undefined, key), ...textSteps(type, "2", 0, y, SCREEN_INK, SCREEN_BACKGROUND, undefined, key)])
       if ("cmd" in st) bare.screenCommand!(st.cmd, st.data);
     const want = bare.visual(0);
     expect(want.kind === "screen" && v.pixels.every((px, i) => px === want.pixels[i])).toBe(true);
-    expect(v.pixels[0]).toBe(SCREEN_BACKGROUND);
+    expect(v.pixels[0]).toBe(sharp ? SHARP_BLACK : SCREEN_BACKGROUND);
   }, 60_000);
 
   it("a bare TT motor behind a TB6612FNG with its own batteries turns forward, then back, and is left stopped and asleep", async () => {

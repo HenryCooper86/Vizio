@@ -24,11 +24,12 @@
 
 import type { DeviceFactory, Drive, SceneKnob, SimVisual } from "../types";
 import { valueOf } from "./drive";
-import { DCS, SCREEN_SPECS, SSD1351, rgb565, type ScreenType } from "./screenMath";
+import { DCS, RAW_DATA, SCREEN_SPECS, SSD1331, SSD1331_PARAMS, SSD1351, rgb565, type ScreenType } from "./screenMath";
 
 export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
   const spec = SCREEN_SPECS[type];
   const dcs = spec.protocol === "dcs";
+  const s1331 = spec.protocol === "ssd1331";
   const pixels = new Uint16Array(spec.width * spec.height);
   let version = 0;
   let dirty = false; // a pixel changed since `version` last moved
@@ -58,6 +59,10 @@ export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
   let r1 = 0;
   let col = 0;
   let row = 0;
+  // The SSD1331's: how many parameter bytes the command in hand still wants, the vertical address increment (A0h A[0]) and the rectangle fill flag (26h A[0]).
+  let need = 0;
+  let vertical = false;
+  let fill = false;
 
   const fullWindow = () => {
     c0 = spec.colStart;
@@ -74,7 +79,12 @@ export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
     params = [];
     writing = false;
     partial = [];
+    need = 0;
+    vertical = false;
+    fill = false;
     fullWindow();
+    col = c0;
+    row = r0;
   };
   reset();
 
@@ -91,9 +101,138 @@ export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
       pixels[y * spec.width + x] = colour;
       dirty = true;
     }
-    if (++col > c1) {
+    if (vertical) {
+      if (++row > r1) {
+        row = r0;
+        if (++col > c1) col = c0;
+      }
+    } else if (++col > c1) {
       col = c0;
       if (++row > r1) row = r0;
+    }
+  };
+
+  // ---- the SSD1331: every byte with D/C low is a command or its parameter; D/C high is pixel data at the address pointer.
+  const setAt = (x: number, y: number, colour: number) => {
+    if (x >= 0 && x < spec.width && y >= 0 && y < spec.height && pixels[y * spec.width + x] !== colour) {
+      pixels[y * spec.width + x] = colour;
+      dirty = true;
+    }
+  };
+  // The three six-bit colour bytes C, B, A of a drawing command, in the 65k format: C and A keep their top five bits (E[5:1], G[5:1]).
+  const drawn = (c: number, b: number, a: number) => (((c >> 1) & 0x1f) << 11) | ((b & 0x3f) << 5) | ((a >> 1) & 0x1f);
+  const run1331 = (c: number, p: number[]) => {
+    if (c === SSD1331.COLUMN) {
+      c0 = p[0] & 0x7f;
+      c1 = p[1] & 0x7f;
+      col = c0;
+    } else if (c === SSD1331.ROW) {
+      r0 = p[0] & 0x3f;
+      r1 = p[1] & 0x3f;
+      row = r0;
+    } else if (c === SSD1331.REMAP) {
+      // "A[7:6] = 00; 256 color format, 01; 65k color format, 10; 65k color format 2"; the other bits (orientation, colour order) are not modelled.
+      const depth = (p[0] >> 6) & 3;
+      bytesPerPixel = depth === 0 ? 1 : depth === 1 ? 2 : 3;
+      vertical = (p[0] & 1) === 1;
+    } else if (c === SSD1331.LOCK) {
+      if (p[0] === SSD1331.LOCK_ALL) locked = true;
+      else if (p[0] === SSD1331.UNLOCK) locked = false;
+    } else if (c === SSD1331.FILL) {
+      fill = (p[0] & 1) === 1;
+    } else if (c === SSD1331.LINE) {
+      // Bresenham between (column, row) start and end, in the line colour.
+      let [x0, y0] = [p[0] & 0x7f, p[1] & 0x3f];
+      const [x1, y1] = [p[2] & 0x7f, p[3] & 0x3f];
+      const colour = drawn(p[4], p[5], p[6]);
+      const dx = Math.abs(x1 - x0);
+      const dy = -Math.abs(y1 - y0);
+      const sx = x0 < x1 ? 1 : -1;
+      const sy = y0 < y1 ? 1 : -1;
+      let err = dx + dy;
+      for (;;) {
+        setAt(x0, y0, colour);
+        if (x0 === x1 && y0 === y1) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) {
+          err += dy;
+          x0 += sx;
+        }
+        if (e2 <= dx) {
+          err += dx;
+          y0 += sy;
+        }
+      }
+    } else if (c === SSD1331.RECT) {
+      const [xa, xb] = [Math.min(p[0] & 0x7f, p[2] & 0x7f), Math.max(p[0] & 0x7f, p[2] & 0x7f)];
+      const [ya, yb] = [Math.min(p[1] & 0x3f, p[3] & 0x3f), Math.max(p[1] & 0x3f, p[3] & 0x3f)];
+      const outline = drawn(p[4], p[5], p[6]);
+      const inside = drawn(p[7], p[8], p[9]);
+      for (let y = ya; y <= yb; y++)
+        for (let x = xa; x <= xb; x++) {
+          const edge = x === xa || x === xb || y === ya || y === yb;
+          if (edge) setAt(x, y, outline);
+          else if (fill) setAt(x, y, inside);
+        }
+    } else if (c === SSD1331.CLEAR) {
+      const [xa, xb] = [Math.min(p[0] & 0x7f, p[2] & 0x7f), Math.max(p[0] & 0x7f, p[2] & 0x7f)];
+      const [ya, yb] = [Math.min(p[1] & 0x3f, p[3] & 0x3f), Math.max(p[1] & 0x3f, p[3] & 0x3f)];
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) setAt(x, y, 0);
+    } else if (c === SSD1331.COPY) {
+      const [xa, xb] = [Math.min(p[0] & 0x7f, p[2] & 0x7f), Math.max(p[0] & 0x7f, p[2] & 0x7f)];
+      const [ya, yb] = [Math.min(p[1] & 0x3f, p[3] & 0x3f), Math.max(p[1] & 0x3f, p[3] & 0x3f)];
+      const [nx, ny] = [p[4] & 0x7f, p[5] & 0x3f];
+      const region: number[] = [];
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) region.push(x < spec.width && y < spec.height ? pixels[y * spec.width + x] : 0);
+      let k = 0;
+      for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) setAt(nx + (x - xa), ny + (y - ya), region[k++]);
+    }
+  };
+  const feed1331 = (b: number, isData: boolean) => {
+    if (isData) {
+      // "The locked OLED driver IC MCU interface prohibits all commands and memory access except the FDh command."
+      if (locked) return;
+      partial.push(b);
+      if (partial.length < bytesPerPixel) return;
+      const [p0, p1, p2] = partial;
+      partial = [];
+      // 1 byte (256 colours): C4 C3 C2 B5 B4 B3 A4 A3, widened as the datasheet's Figure 11 does; 2 bytes: C4..C0 B5..B3 | B2..B0 A4..A0; 3 bytes (format 2): C, B and A each in six bits.
+      let colour: number;
+      if (bytesPerPixel === 1) {
+        const c5 = ((p0 >> 5) << 2) | ((p0 >> 7) << 1) | (p0 >> 7);
+        const b6 = (((p0 >> 2) & 7) << 3) | (((p0 >> 4) & 1) * 7);
+        const a5 = (((p0 & 3) << 3) | (((p0 >> 1) & 1) * 7)) & 0x1f;
+        colour = (c5 << 11) | (b6 << 5) | a5;
+      } else colour = bytesPerPixel === 2 ? ((p0 << 8) | p1) & 0xffff : drawn(p0, p1, p2);
+      setAt(col, row, colour);
+      if (vertical) {
+        if (++row > r1) {
+          row = r0;
+          if (++col > c1) col = c0;
+        }
+      } else if (++col > c1) {
+        col = c0;
+        if (++row > r1) row = r0;
+      }
+      return;
+    }
+    partial = [];
+    if (need > 0 && cur !== null) {
+      params.push(b);
+      if (--need === 0) run1331(cur, params);
+      return;
+    }
+    if (locked && b !== SSD1331.LOCK) {
+      cur = null;
+      return;
+    }
+    cur = b;
+    params = [];
+    need = SSD1331_PARAMS[b] ?? 0;
+    if (b === SSD1331.SLEEP_ON) on = false;
+    else if (b === SSD1331.SLEEP_OFF) {
+      on = true;
+      asleep = false;
     }
   };
 
@@ -163,6 +302,7 @@ export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
   };
 
   const feed = (b: number, isData: boolean) => {
+    if (s1331) return feed1331(b & 0xff, isData);
     if (isData) data(b & 0xff);
     else command(b & 0xff);
   };
@@ -225,8 +365,9 @@ export const spiScreen = (type: ScreenType): DeviceFactory => (ctx) => {
     },
     screenCommand(c, bytes) {
       if (held) return;
-      feed(c, false);
-      for (let i = 0; i < bytes.length; i++) feed(bytes[i], true);
+      // The SSD1331 takes a command's parameters with D/C low, and RAW_DATA is its pixels (D/C high, no command byte).
+      if (c !== RAW_DATA) feed(c, false);
+      for (let i = 0; i < bytes.length; i++) feed(bytes[i], s1331 ? c === RAW_DATA : true);
       touched();
     },
     tick() {},

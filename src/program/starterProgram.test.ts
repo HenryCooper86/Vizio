@@ -482,3 +482,46 @@ it("gives a serial bus servo's answer time to arrive, so one late reply is not r
   const board = d.parts.find((p) => boardLanguage(p.type))!.id;
   expect(program(d, board).code.match(/serial\.Serial\(\w+, 1000000, timeout=0\.1\)/g)).toHaveLength(2);
 });
+
+describe("the SSD1331 and the Sharp Memory LCD (R204)", () => {
+  /** A board with the screen on its SPI pins; `cs` picks the Sharp screen's chip select pin. */
+  function rig(board: string, type: string, pins: Record<string, string>) {
+    const b = builder();
+    const bd = b.add(board);
+    const s = b.add(type);
+    for (const [pin, to] of Object.entries(pins)) b.wire([s, pin], [bd, to]);
+    return { d: b.design, bd, s };
+  }
+
+  it("the SSD1331 sends its command parameters with DC low and has no write command", () => {
+    const { d, bd } = rig("arduino-uno-r3", "ssd1331-oled-96x64", { vcc: "5v", gnd: "gnd1", sck: "d13", mosi: "d11", cs: "d10", dc: "d9", rst: "d8" });
+    expect(runChecks(d).map((w) => w.what)).toEqual([]);
+    const p = program(d, bd);
+    expect(p.left).toEqual([]);
+    expect(p.code).toContain("screen_send(0x15, cols, 2);");
+    expect(p.code).not.toMatch(/SPI\.transfer\(0x5C\)/i);
+  });
+
+  it("the Sharp screen on a Mega drives CS active high with MSB-first bytes and a software-reversed address", () => {
+    const { d, bd } = rig("arduino-mega-2560-r3", "sharp-memory-lcd-144x168", { vin: "5v", gnd: "gnd1", sck: "d52", mosi: "d51", cs: "d10" });
+    expect(runChecks(d).map((w) => w.what)).toEqual([]);
+    const p = program(d, bd);
+    expect(p.left).toEqual([]);
+    expect(p.code).toContain("SPISettings(1000000, MSBFIRST, SPI_MODE0)");
+    expect(p.code).toContain("screen_reverse");
+    expect(p.code).not.toMatch(/\bDC\b|_dc/i);
+    expect(p.code).toMatch(/digitalWrite\(\w+, HIGH\);\n\s+SPI\.transfer/);
+  });
+
+  it("the Sharp screen is left out on an Uno (RAM) and on a Pi's CE0 pin, each with its reason", () => {
+    const uno = rig("arduino-uno-r3", "sharp-memory-lcd-144x168", { vin: "5v", gnd: "gnd1", sck: "d13", mosi: "d11", cs: "d10" });
+    const plan = programPlan(uno.d, uno.bd, "en");
+    expect(plan?.left.map((l) => l.reason)).toEqual([{ why: "sharpRam" }]);
+    const pi = rig("raspberry-pi-5", "sharp-memory-lcd-144x168", { vin: "pin1", gnd: "pin6", sck: "pin23", mosi: "pin19", cs: "pin24" });
+    expect(programPlan(pi.d, pi.bd, "en")?.left.map((l) => l.reason)).toEqual([{ why: "sharpCs" }]);
+    const ok = rig("raspberry-pi-5", "sharp-memory-lcd-144x168", { vin: "pin1", gnd: "pin6", sck: "pin23", mosi: "pin19", cs: "pin22" });
+    const p = program(ok.d, ok.bd);
+    expect(p.left).toEqual([]);
+    expect(p.code).toContain("max_speed_hz = 1000000");
+  });
+});

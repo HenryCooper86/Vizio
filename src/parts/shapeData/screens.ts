@@ -25,6 +25,12 @@ const ILI_BRD = "https://github.com/adafruit/2.8-TFT-Breakout-PCB";
 const ILI_MODULE = "https://www.adafruit.com/datasheets/MI0283QT-11%20V1.1.PDF";
 const SSD_SHOP = "https://www.adafruit.com/product/1431";
 const SSD_BRD = "https://github.com/adafruit/Adafruit-1.5inch-Color-OLED-PCB";
+const S1331_SHOP = "https://www.adafruit.com/product/684";
+const S1331_BRD = "https://github.com/adafruit/Adafruit-96x64-RGB-OLED-Breakout-PCB";
+const S1331_PANEL = "https://cdn-shop.adafruit.com/datasheets/UG-9664HDDAG01.pdf";
+const SHARP_SHOP = "https://www.adafruit.com/product/3502";
+const SHARP_BRD = "https://github.com/adafruit/Adafruit-Sharp-Memory-Display-PCBs";
+const SHARP_PANEL = "https://cdn-learn.adafruit.com/assets/assets/000/068/725/original/LS013B7DH05.pdf?1546719395";
 const WS_WIKI = "https://www.waveshare.com/wiki/1.28inch_LCD_Module";
 
 /** A polygon moved by (dx, dy). */
@@ -136,6 +142,42 @@ export const SCREEN_SHAPES: Record<string, PartShape> = {
       { kind: "screen", source: SSD_SHOP, estimate: true, x: 8.14, y: 8.05, z: 5.42, w: 26.9, d: 26.9, pixels: { w: 128, h: 128 } },
       // 11-pin header JP1 along the top edge at y = 40.386 (board file: pad 1 at x = 34.29, down to pad 11 at 8.89). Which pin is which here is disputed between the learn guide and the board file, so no pins are placed.
       { kind: "header", source: SSD_BRD, estimate: true, x: 8.89, y: 40.386, z: T, pins: 11, rows: 1, pitch: 2.54, along: "x", style: "male-up" },
+    ],
+  },
+
+  // ------------------------------------------------------------ SSD1331 0.96" OLED (Adafruit 684, v2.0 board)
+  "ssd1331-oled-96x64": {
+    // v2.0 board file: outline 35.56 x 29.21 mm, four 2.5 mm plated holes at (2.54, 2.54), (33.02, 2.54), (2.54, 26.67), (33.02, 26.67).
+    size: { source: S1331_BRD, estimate: true, w: 35.56, d: 29.21, h: T + 8.5 },
+    extraSources: [S1331_BRD, S1331_SHOP, S1331_PANEL],
+    features: [
+      { kind: "pcb", source: S1331_BRD, estimate: true, x: 0, y: 0, w: 35.56, d: 29.21, t: T, finish: "pcb-black",
+        holes: [[2.54, 2.54, 2.5], [33.02, 2.54, 2.5], [2.54, 26.67, 2.5], [33.02, 26.67, 2.5]] },
+      // The panel is the UG-9664HDDAG01: 25.70 x 22.20 mm, 1.70 mm at most with its materials (its datasheet). Where it sits on the board is not in a document: centred on the header, above it.
+      { kind: "box", source: S1331_PANEL, estimate: true, x: 4.93, y: 1.5, z: T, w: 25.7, d: 22.2, h: 1.7, finish: "black" },
+      // Active area 20.14 x 13.42 mm (datasheet), its place in the panel an estimate.
+      { kind: "screen", source: S1331_PANEL, estimate: true, x: 7.71, y: 5.5, z: T + 1.7, w: 20.14, d: 13.42, pixels: { w: 96, h: 64 } },
+      // Header JP2 (board file): ten pads from x = 6.3 to 29.16 along y = 26.749, pin 1 CD at the left and pin 10 GND at the right (the silk's CD ... GND).
+      { kind: "header", source: S1331_BRD, x: 6.3, y: 26.749, z: T, pins: 10, rows: 1, pitch: 2.54, along: "x", style: "male-up",
+        pinIds: ["cd", "miso", "mosi", "sck", "dc", "rst", "cs", "ccs", "vcc", "gnd"] },
+    ],
+  },
+
+  // ------------------------------------------------------------ Sharp Memory LCD 1.3" (Adafruit 3502)
+  "sharp-memory-lcd-144x168": {
+    // Board file: outline 40 x 39 mm (the product page: "40mm x 39mm x 4.6mm"), four 3 mm plated holes at (3, 3), (37, 3), (3, 36), (37, 36) with the outline moved to the origin.
+    size: { source: SHARP_BRD, estimate: true, w: 40, d: 39, h: T + 8.5 },
+    extraSources: [SHARP_BRD, SHARP_SHOP, SHARP_PANEL],
+    features: [
+      { kind: "pcb", source: SHARP_BRD, estimate: true, x: 0, y: 0, w: 40, d: 39, t: T, finish: "pcb-black",
+        holes: [[3, 3, 3], [37, 3, 3], [3, 36, 3], [37, 36, 3]] },
+      // The module is the LS013B7DH05: 24.68 x 30.00 mm (its datasheet), lying 30 mm along the board; its height and place on the board are estimates (the page gives 4.6 mm for the whole).
+      { kind: "box", source: SHARP_PANEL, estimate: true, x: 4.97, y: 9.2, z: T, w: 30, d: 24.68, h: 4.6 - T, finish: "metal" },
+      // Viewing area 20.88 x 24.36 mm (datasheet); the product page's "24.5mm x 21mm" has the 168 lines along the board.
+      { kind: "screen", source: SHARP_PANEL, estimate: true, x: 7.79, y: 10.86, z: 4.6, w: 24.36, d: 20.88, pixels: { w: 168, h: 144 } },
+      // Header JP1 (board file): nine pads from x = 9.84 along y = 2.54, pin 1 Vin at the left (the silk's VIN ... EXTIN).
+      { kind: "header", source: SHARP_BRD, x: 9.84, y: 2.54, z: T, pins: 9, rows: 1, pitch: 2.54, along: "x", style: "male-up",
+        pinIds: ["vin", "3v3", "gnd", "sck", "mosi", "cs", "emd", "disp", "ein"] },
     ],
   },
 };

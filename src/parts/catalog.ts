@@ -59,6 +59,8 @@ import { st7789Tft240x240 } from "./defs/st7789-tft-240x240";
 import { gc9a01TftRound } from "./defs/gc9a01-tft-round";
 import { ili9341TftTouch } from "./defs/ili9341-tft-touch";
 import { ssd1351Oled128x128 } from "./defs/ssd1351-oled-128x128";
+import { ssd1331Oled96x64 } from "./defs/ssd1331-oled-96x64";
+import { sharpMemoryLcd144x168 } from "./defs/sharp-memory-lcd-144x168";
 import { pushButton6mm } from "./defs/push-button-6mm";
 import { raspberryPi5 } from "./defs/raspberry-pi-5";
 import { realsenseD457 } from "./defs/realsense-d457";
@@ -157,6 +159,8 @@ export const CATALOG: PartDef[] = [
   gc9a01TftRound,
   ili9341TftTouch,
   ssd1351Oled128x128,
+  ssd1331Oled96x64,
+  sharpMemoryLcd144x168,
   microOledHdmiKit,
   lcd1602I2c,
   epaper2in13V4,

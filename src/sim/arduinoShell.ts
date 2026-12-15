@@ -81,13 +81,13 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
   };
   for (const d of devices) {
     if (d.kind !== "screen") continue;
-    board.write(d.cs.boardPin, level(1));
+    board.write(d.cs.boardPin, level(SCREEN_SPECS[d.type].protocol === "sharp" ? 0 : 1)); // the Sharp screen's CS is active HIGH
     if (d.backlight) board.write(d.backlight.boardPin, level(1));
     if (d.rst) {
       board.write(d.rst.boardPin, level(0));
       board.write(d.rst.boardPin, level(1));
     }
-    screen(d, [...startSteps(d.type, !d.rst), ...fillSteps(d.type, 0)]);
+    screen(d, [...startSteps(d.type, !d.rst, chipOf(d.partId)), ...fillSteps(d.type, 0, chipOf(d.partId))]);
   }
   const wake = board.i2cDevice(IMU_ADDRESS);
   if (devices.some((d) => d.kind === "imu")) wake?.i2c?.write([0x6b, 0], board.now());
@@ -434,7 +434,7 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
         if (arg === "text" || arg.startsWith("text ")) {
           const words = arg.slice(4).trim();
           if (!words) return bad(t.hintScreen);
-          screen(d, textSteps(d.type, words, 0, 0, 0xffff, 0));
+          screen(d, textSteps(d.type, words, 0, 0, 0xffff, 0, undefined, chipOf(d.partId)));
         } else if (arg === "rect" || arg.startsWith("rect ")) {
           const words = arg.slice(4).trim();
           const gap = words.lastIndexOf(" ");
@@ -443,11 +443,11 @@ export function serialMonitor(board: SimBoard, design: Design, lang: Lang): Shel
           if (colour === null || nums.length !== 4 || !nums.every(isNumber)) return bad(t.hintScreen);
           const [x, y, w, h] = nums.map(toInt);
           if (x < 0 || x >= width || y < 0 || y >= height || w < 1 || w > width || h < 1 || h > height) return bad(t.hintScreen);
-          screen(d, rectSteps(d.type, x, y, w, h, colour));
+          screen(d, rectSteps(d.type, x, y, w, h, colour, chipOf(d.partId)));
         } else {
           const colour = colourOf(arg);
           if (colour === null) return bad(t.hintScreen);
-          screen(d, fillSteps(d.type, colour));
+          screen(d, fillSteps(d.type, colour, chipOf(d.partId)));
         }
         return [t.oledShown(n)];
       }

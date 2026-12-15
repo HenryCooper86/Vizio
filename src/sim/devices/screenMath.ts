@@ -21,12 +21,13 @@
 // https://cdn-shop.adafruit.com/datasheets/SSD1351-Revision+1.3.pdf.
 
 /** The five screens' part types. */
-export const SCREEN_TYPES = ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"] as const;
+export const SCREEN_TYPES = ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128", "ssd1331-oled-96x64", "sharp-memory-lcd-144x168"] as const;
 export type ScreenType = (typeof SCREEN_TYPES)[number];
 export const isScreenType = (type: string): type is ScreenType => (SCREEN_TYPES as readonly string[]).includes(type);
 
 export type ScreenSpec = {
-  protocol: "dcs" | "ssd1351";
+  /** "dcs": MIPI DCS commands; "ssd1351" and "ssd1331": the Solomon chips' own (the SSD1331 takes its parameters with DC low and has no write command, R204); "sharp": the Sharp Memory LCD's line protocol (CS active high, no DC). */
+  protocol: "dcs" | "ssd1351" | "ssd1331" | "sharp";
   /** The controller's name, for the code's comments. */
   chip: string;
   /** The glass: pixels across and down. */
@@ -39,7 +40,7 @@ export type ScreenSpec = {
   /** The backlight pin and how it rests when nothing drives it, or null (an OLED lights itself). */
   backlight: { pin: string; open: "on" | "off" } | null;
   /** Bytes a pixel takes before the code sets the pixel format: 3 (18 bits) on the DCS chips, 2 (65k colours) on the SSD1351. */
-  resetBytes: 2 | 3;
+  resetBytes: 1 | 2 | 3;
   /**
    * What the code sends after the reset, before the screen is woken: a flat
    * list of command, count, then that many data bytes. The minimum the
@@ -53,6 +54,31 @@ export type ScreenSpec = {
 
 export const DCS = { SWRESET: 0x01, SLPIN: 0x10, SLPOUT: 0x11, DISPOFF: 0x28, DISPON: 0x29, CASET: 0x2a, RASET: 0x2b, RAMWR: 0x2c, COLMOD: 0x3a } as const;
 export const SSD1351 = { COLUMN: 0x15, ROW: 0x75, WRITE: 0x5c, REMAP: 0xa0, SLEEP_ON: 0xae, SLEEP_OFF: 0xaf, LOCK: 0xfd, UNLOCK: 0x12, LOCK_ALL: 0x16 } as const;
+
+/**
+ * The SSD1331's own commands (datasheet Rev 1.2, https://cdn-shop.adafruit.com/datasheets/SSD1331_1.2.pdf):
+ * Set Column 15h and Set Row 75h (a start and an end, "also sets the column address pointer to column start
+ * address"), Set Remap A0h (A[0] address increment, A[7:6] colour depth), Display OFF AEh and ON AFh, Command Lock
+ * FDh, and the drawing commands Draw Line 21h, Draw Rectangle 22h, Copy 23h, Clear Window 25h and Fill 26h. It has no
+ * write command: data sent with D/C high goes to the RAM at the address pointer; every command byte and parameter is
+ * sent with D/C low.
+ */
+export const SSD1331 = { COLUMN: 0x15, ROW: 0x75, LINE: 0x21, RECT: 0x22, COPY: 0x23, CLEAR: 0x25, FILL: 0x26, REMAP: 0xa0, SLEEP_ON: 0xae, SLEEP_OFF: 0xaf, LOCK: 0xfd, UNLOCK: 0x12, LOCK_ALL: 0x16 } as const;
+/** How many parameter bytes each SSD1331 command takes (Table 10 of the datasheet); unknown bytes take none. */
+export const SSD1331_PARAMS: Readonly<Record<number, number>> = {
+  0x15: 2, 0x75: 2, 0x81: 1, 0x82: 1, 0x83: 1, 0x87: 1, 0x8a: 1, 0x8b: 1, 0x8c: 1, 0xa0: 1, 0xa1: 1, 0xa2: 1, 0xa8: 1, 0xab: 5, 0xad: 1, 0xb0: 1, 0xb1: 1, 0xb3: 1, 0xb8: 32,
+  0xbb: 1, 0xbe: 1, 0xfd: 1, 0x21: 7, 0x22: 10, 0x23: 6, 0x24: 4, 0x25: 4, 0x26: 1, 0x27: 5,
+};
+/** A `ScreenStep.cmd` that sends no command byte: its data goes out with D/C high (the SSD1331's pixels). */
+export const RAW_DATA = -1;
+
+/**
+ * The Sharp Memory LCD's mode byte as it goes out MSB first (the first bit sent is M0): LS013B7DH05 datasheet,
+ * https://cdn-learn.adafruit.com/assets/assets/000/068/725/original/LS013B7DH05.pdf: "M0: Mode flag. Set for H. Data
+ * update mode", "M1: Frame inversion flag" (VCOM), "M2: All clear flag". Adafruit's library sends the same bits LSB
+ * first as 0x01, 0x02 and 0x04.
+ */
+export const SHARP = { WRITE: 0x80, VCOM: 0x40, CLEAR: 0x20 } as const;
 
 /** How long the code waits after a reset, and after SLPOUT: "It will be necessary to wait 120msec after sending Sleep Out command" (ST7735R datasheet); 150 ms after a reset, as Adafruit's libraries wait. */
 export const RESET_WAIT_MS = 150;
@@ -89,6 +115,15 @@ const SSD1351_TABLE = [
   0x01, 0x74, 0xa1, 0x01, 0x80,
 ] as const;
 
+// The SSD1331's start-up as Adafruit's library sends it (begin() and setRotation(0) in Adafruit_SSD1331.cpp,
+// https://github.com/adafruit/Adafruit-SSD1331-OLED-Driver-Library-for-Arduino, BSD): a command and its parameters
+// all with D/C low. Its stray bytes after the first A0 are left out (the library sends A0 without its parameter and
+// sets the remap at the end with setRotation(0): 0x76, "64K, enable split, CBA", bottom-up, column remap). Its closing AFh is the shared wake-up.
+const SSD1331_TABLE = [
+  0xae, 0x00, 0xa0, 0x01, 0x76, 0xa1, 0x01, 0x00, 0xa2, 0x01, 0x00, 0xa4, 0x00, 0xa8, 0x01, 0x3f, 0xad, 0x01, 0x8e, 0xb0, 0x01, 0x0b, 0xb1, 0x01, 0x31, 0xb3, 0x01, 0xf0, 0x8a, 0x01, 0x64,
+  0x8b, 0x01, 0x78, 0x8c, 0x01, 0x64, 0xbb, 0x01, 0x3a, 0xbe, 0x01, 0x3e, 0x87, 0x01, 0x06, 0x81, 0x01, 0x91, 0x82, 0x01, 0x50, 0x83, 0x01, 0x7d,
+] as const;
+
 export const SCREEN_SPECS: Readonly<Record<ScreenType, ScreenSpec>> = {
   // "RAM of 132 x 162 x 18 bits" for a 128x160 glass. Which of Adafruit's
   // tabs (green 2/1, red and black 0/0) product 358 is, its pages don't say:
@@ -109,6 +144,10 @@ export const SCREEN_SPECS: Readonly<Record<ScreenType, ScreenSpec>> = {
   "ili9341-tft-touch": { protocol: "dcs", chip: "ILI9341", width: 240, height: 320, colStart: 0, rowStart: 0, round: false, backlight: { pin: "lite", open: "on" }, resetBytes: 3, table: [0x3a, 0x01, 0x55], softReset: DCS.SWRESET },
   // "128x128x18 bit SRAM display buffer"; "A[7:6] … 00b / 01b: 65k color [reset]" (datasheet).
   "ssd1351-oled-128x128": { protocol: "ssd1351", chip: "SSD1351", width: 128, height: 128, colStart: 0, rowStart: 0, round: false, backlight: null, resetBytes: 2, table: SSD1351_TABLE, softReset: null },
+  // "96 (RGB) x 64" pixels (UG-9664HDDAG01 datasheet); RAM columns 0 to 95 and rows 0 to 63, "A[7:6]=01 [reset]": 65k colour, two bytes a pixel.
+  "ssd1331-oled-96x64": { protocol: "ssd1331", chip: "SSD1331", width: 96, height: 64, colStart: 0, rowStart: 0, round: false, backlight: null, resetBytes: 2, table: SSD1331_TABLE, softReset: null },
+  // 144 pixels a line, 168 lines ("144 (Horizontal) x 168 (Vertical)", LS013B7DH05 datasheet; Adafruit's library is built with 144, 168).
+  "sharp-memory-lcd-144x168": { protocol: "sharp", chip: "LS013B7DH05", width: 144, height: 168, colStart: 0, rowStart: 0, round: false, backlight: null, resetBytes: 2, table: [], softReset: null },
 };
 
 /** A colour as RGB565: red in the top five bits, then six of green, then five of blue. */
@@ -179,7 +218,7 @@ export const FONT_HEX = [
 /** The font's bytes. */
 export const FONT_8X8: Uint8Array = Uint8Array.from({ length: FONT_HEX.length / 2 }, (_, i) => parseInt(FONT_HEX.slice(i * 2, i * 2 + 2), 16));
 
-/** One thing a host does to a screen: a command with its data bytes (DC low for the first, high for the rest), or a wait. */
+/** One thing a host does to a screen: a command with its data bytes (DC low for the first, high for the rest; all low on the SSD1331, whose RAW_DATA step has no command byte; one CS-high transaction on the Sharp), or a wait. */
 export type ScreenStep = { cmd: number; data: Uint8Array } | { waitMs: number };
 const cmd = (c: number, ...data: number[]): ScreenStep => ({ cmd: c, data: Uint8Array.from(data) });
 
@@ -199,10 +238,18 @@ export function tableSteps(table: readonly number[]): ScreenStep[] {
  * here when `softReset`): the controller's table, then the wake-up, SLPOUT
  * and DISPON on the DCS chips, Sleep mode off on the SSD1351.
  */
-export function startSteps(type: ScreenType, softReset: boolean): ScreenStep[] {
+export function startSteps(type: ScreenType, softReset: boolean, key?: object | null): ScreenStep[] {
   const s = SCREEN_SPECS[type];
+  if (s.protocol === "sharp") {
+    // The library's begin() sets the VCOM bit, then clearDisplay() fills its buffer white and sends the clear command.
+    const f = sharpFrame(key);
+    f.bits.fill(0xff);
+    f.vcom = SHARP.VCOM;
+    return [sharpClear(f)];
+  }
   const reset: ScreenStep[] = softReset && s.softReset !== null ? [cmd(s.softReset), { waitMs: RESET_WAIT_MS }] : [];
-  const wake: ScreenStep[] = s.protocol === "dcs" ? [cmd(DCS.SLPOUT), { waitMs: WAKE_WAIT_MS }, cmd(DCS.DISPON)] : [cmd(SSD1351.SLEEP_OFF)];
+  const wake: ScreenStep[] =
+    s.protocol === "dcs" ? [cmd(DCS.SLPOUT), { waitMs: WAKE_WAIT_MS }, cmd(DCS.DISPON)] : s.protocol === "ssd1331" ? [cmd(SSD1331.SLEEP_OFF)] : [cmd(SSD1351.SLEEP_OFF)];
   return [...reset, ...tableSteps(s.table), ...wake];
 }
 
@@ -223,6 +270,7 @@ export function windowSteps(type: ScreenType, x: number, y: number, w: number, h
   const c1 = x + w - 1 + s.colStart;
   const r0 = y + s.rowStart;
   const r1 = y + h - 1 + s.rowStart;
+  if (s.protocol === "ssd1331") return [cmd(SSD1331.COLUMN, c0, c1), cmd(SSD1331.ROW, r0, r1), { cmd: RAW_DATA, data: pixels }];
   if (s.protocol === "ssd1351") return [cmd(SSD1351.COLUMN, c0, c1), cmd(SSD1351.ROW, r0, r1), { cmd: SSD1351.WRITE, data: pixels }];
   return [cmd(DCS.CASET, c0 >> 8, c0 & 0xff, c1 >> 8, c1 & 0xff), cmd(DCS.RASET, r0 >> 8, r0 & 0xff, r1 >> 8, r1 & 0xff), { cmd: DCS.RAMWR, data: pixels }];
 }
@@ -238,13 +286,14 @@ function solid(n: number, colour: number): Uint8Array {
 }
 
 /** A rectangle of one colour, clipped to the glass. */
-export function rectSteps(type: ScreenType, x: number, y: number, w: number, h: number, colour: number): ScreenStep[] {
+export function rectSteps(type: ScreenType, x: number, y: number, w: number, h: number, colour: number, key?: object | null): ScreenStep[] {
   const r = clip(type, x, y, w, h);
+  if (SCREEN_SPECS[type].protocol === "sharp") return r ? sharpPaint(key, (f) => paintRect(f, r.x, r.y, r.w, r.h, lit(colour) ? 1 : 0)) : [];
   return r ? windowSteps(type, r.x, r.y, r.w, r.h, solid(r.w * r.h, colour)) : [];
 }
 
 /** The whole glass in one colour. */
-export const fillSteps = (type: ScreenType, colour: number): ScreenStep[] => rectSteps(type, 0, 0, SCREEN_SPECS[type].width, SCREEN_SPECS[type].height, colour);
+export const fillSteps = (type: ScreenType, colour: number, key?: object | null): ScreenStep[] => rectSteps(type, 0, 0, SCREEN_SPECS[type].width, SCREEN_SPECS[type].height, colour, key);
 
 /** A text's bytes as the font knows them: UTF-8, anything outside 32..127 drawn as 127, as `framebuf.text` does. */
 export function fontCodes(text: string): number[] {
@@ -257,12 +306,25 @@ export function fontCodes(text: string): number[] {
  * whole cell is on the glass are drawn; a line whose cells would pass the
  * bottom edge draws nothing. The helpers in every language do the same.
  */
-export function textSteps(type: ScreenType, text: string, x: number, y: number, ink: number, paper: number, size = TEXT_SIZE): ScreenStep[] {
+export function textSteps(type: ScreenType, text: string, x: number, y: number, ink: number, paper: number, size = TEXT_SIZE, key?: object | null): ScreenStep[] {
   const s = SCREEN_SPECS[type];
   const cell = 8 * size;
   const codes = fontCodes(text);
   const n = Math.min(codes.length, Math.floor((s.width - x) / cell));
   if (n <= 0 || x < 0 || y < 0 || y + cell > s.height) return [];
+  if (s.protocol === "sharp") {
+    return sharpPaint(key, (f) => {
+      const on = lit(ink) ? 1 : 0;
+      const off = lit(paper) ? 1 : 0;
+      codes.slice(0, n).forEach((ch, i) => {
+        for (let col = 0; col < 8; col++)
+          for (let row = 0; row < 8; row++) {
+            const bit = (FONT_8X8[(ch - 32) * 8 + col] >> row) & 1 ? on : off;
+            paintRect(f, x + (i * 8 + col) * size, y + row * size, size, size, bit);
+          }
+      });
+    });
+  }
   const w = n * cell;
   const out = new Uint8Array(w * cell * 2);
   let k = 0;
@@ -284,4 +346,78 @@ export function textSteps(type: ScreenType, text: string, x: number, y: number, 
     }
   }
   return windowSteps(type, x, y, w, cell, out);
+}
+
+
+// ---- the Sharp Memory LCD (R204)
+
+/**
+ * Whether an RGB565 colour is drawn white on the one-bit screen: its luminance (77, 150 and 29 out of 256, each channel
+ * widened to eight bits) is at least half. The printed code does the same sum, so a colour word means the same on
+ * every shell.
+ */
+export function lit(c: number): boolean {
+  const r = ((c >> 11) & 0x1f) << 3;
+  const g = ((c >> 5) & 0x3f) << 2;
+  const b = (c & 0x1f) << 3;
+  return 77 * r + 150 * g + 29 * b >= 128 * 256;
+}
+
+/** What the program keeps of the picture: a bit a pixel, row by row, the left pixel in the top bit of a byte, 1 white; and the VCOM bit its next write carries. */
+export type SharpFrame = { bits: Uint8Array; vcom: number };
+const SHARP_FRAMES = new WeakMap<object, SharpFrame>();
+const SHARP_BYTES = (SCREEN_SPECS["sharp-memory-lcd-144x168"].width / 8) | 0;
+
+/** The frame a shell keeps for a device (any object, usually the device), made white at first; a bare one without a key. */
+export function sharpFrame(key?: object | null): SharpFrame {
+  const s = SCREEN_SPECS["sharp-memory-lcd-144x168"];
+  const make = (): SharpFrame => ({ bits: new Uint8Array(SHARP_BYTES * s.height).fill(0xff), vcom: SHARP.VCOM });
+  if (!key) return make();
+  let f = SHARP_FRAMES.get(key);
+  if (!f) SHARP_FRAMES.set(key, (f = make()));
+  return f;
+}
+
+function paintRect(f: SharpFrame, x: number, y: number, w: number, h: number, bit: number): void {
+  for (let row = y; row < y + h; row++)
+    for (let col = x; col < x + w; col++) {
+      const at = row * SHARP_BYTES + (col >> 3);
+      const mask = 0x80 >> (col & 7);
+      f.bits[at] = bit ? f.bits[at] | mask : f.bits[at] & ~mask;
+    }
+}
+
+/** A byte's bits turned end for end: the line address goes out with its lowest bit first ("AG0 ... AG7"), and this code sends every byte MSB first. */
+export const reverse8 = (b: number): number => {
+  let r = 0;
+  for (let i = 0; i < 8; i++) r |= ((b >> i) & 1) << (7 - i);
+  return r;
+};
+
+/** The all-clear transaction: the mode byte with M2, then eight more clocks; the VCOM bit toggles after it. */
+function sharpClear(f: SharpFrame): ScreenStep {
+  const step = { cmd: f.vcom | SHARP.CLEAR, data: Uint8Array.of(0) };
+  f.vcom ^= SHARP.VCOM;
+  return step;
+}
+
+/** The whole picture as one write transaction: the write mode byte, then each line as its address, its bytes and a dummy byte, and a last dummy byte (Adafruit's refresh()). */
+function sharpUpdate(f: SharpFrame): ScreenStep {
+  const s = SCREEN_SPECS["sharp-memory-lcd-144x168"];
+  const data = new Uint8Array(s.height * (SHARP_BYTES + 2) + 1);
+  let k = 0;
+  for (let line = 0; line < s.height; line++) {
+    data[k++] = reverse8(line + 1);
+    data.set(f.bits.subarray(line * SHARP_BYTES, (line + 1) * SHARP_BYTES), k);
+    k += SHARP_BYTES + 1;
+  }
+  const step = { cmd: f.vcom | SHARP.WRITE, data };
+  f.vcom ^= SHARP.VCOM;
+  return step;
+}
+
+function sharpPaint(key: object | null | undefined, draw: (f: SharpFrame) => void): ScreenStep[] {
+  const f = sharpFrame(key);
+  draw(f);
+  return [sharpUpdate(f)];
 }

@@ -47,6 +47,8 @@ export const PART_ICON_NAMES: Readonly<Record<string, string>> = {
   "gc9a01-tft-round": "part-tft-round",
   "ili9341-tft-touch": "part-tft-touch",
   "ssd1351-oled-128x128": "part-oled-colour",
+  "ssd1331-oled-96x64": "part-oled-wide",
+  "sharp-memory-lcd-144x168": "part-memory-lcd",
   "hc05-bluetooth": "bluetooth",
   "nrf24l01": "part-radio",
   "relay-module-5v-1ch": "part-relay",

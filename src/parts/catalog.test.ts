@@ -270,6 +270,8 @@ describe("part catalog", () => {
         "gc9a01-tft-round",
         "ili9341-tft-touch",
         "ssd1351-oled-128x128",
+        "ssd1331-oled-96x64",
+        "sharp-memory-lcd-144x168",
         "hc05-bluetooth",
         "nrf24l01",
         "relay-module-5v-1ch",
@@ -3863,6 +3865,25 @@ describe("pinned figures", () => {
       "ssd1351-oled-128x128 [] vin.drawMa": "30e",
       "ssd1351-oled-128x128 [] vin.maxInVolts": "5",
       "ssd1351-oled-128x128 [] vin.minInVolts": "3",
+      "sharp-memory-lcd-144x168 [] 3v3.maxCurrentMa": "300e",
+      "sharp-memory-lcd-144x168 [] 3v3.volts": "3.3",
+      "sharp-memory-lcd-144x168 [] cs.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] disp.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] ein.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] emd.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] mosi.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] sck.logic": "3.3",
+      "sharp-memory-lcd-144x168 [] vin.maxInVolts": "5",
+      "sharp-memory-lcd-144x168 [] vin.minInVolts": "3.3",
+      "ssd1331-oled-96x64 [] ccs.logic": "3.3",
+      "ssd1331-oled-96x64 [] cs.logic": "3.3",
+      "ssd1331-oled-96x64 [] dc.logic": "3.3",
+      "ssd1331-oled-96x64 [] mosi.logic": "3.3",
+      "ssd1331-oled-96x64 [] rst.logic": "3.3",
+      "ssd1331-oled-96x64 [] sck.logic": "3.3",
+      "ssd1331-oled-96x64 [] vcc.drawMa": "25e",
+      "ssd1331-oled-96x64 [] vcc.maxInVolts": "5",
+      "ssd1331-oled-96x64 [] vcc.minInVolts": "3.3",
       "st7735r-tft-128x160 [] vcc.drawMa": "50e",
       "st7735r-tft-128x160 [] vcc.maxInVolts": "5",
       "st7735r-tft-128x160 [] vcc.minInVolts": "3",
@@ -5298,8 +5319,8 @@ describe("SPI pins", () => {
     for (const id of boards) expect(spiPins(id), id).toEqual(PINNED[id]);
   });
 
-  it("only boards' io pins offer SPI, and only the radio and the five SPI screens ask for it", () => {
-    const askers = ["nrf24l01", "epaper-2in13-v4", "st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
+  it("only boards' io pins offer SPI, and only the radio and the seven SPI screens ask for it", () => {
+    const askers = ["nrf24l01", "epaper-2in13-v4", "st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128", "ssd1331-oled-96x64", "sharp-memory-lcd-144x168"];
     for (const part of CATALOG)
       for (const s of settingsCombos(part))
         for (const p of resolvePins(part, s)) {
@@ -5655,9 +5676,9 @@ describe("SPI colour screens (R198)", () => {
   const shape = (id: string) => pinsOf(id).map((x) => [x.id, x.label, x.kind]);
 
   it("lists each part in Displays, together after the small OLEDs, with its SPI pins asking for the board's SPI", () => {
-    const ids = ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128"];
+    const ids = ["st7735r-tft-128x160", "st7789-tft-240x240", "gc9a01-tft-round", "ili9341-tft-touch", "ssd1351-oled-128x128", "ssd1331-oled-96x64"];
     const at = CATALOG.findIndex((p) => p.id === "waveshare-oled-049-i2c");
-    expect(CATALOG.slice(at + 1, at + 6).map((p) => p.id)).toEqual(ids);
+    expect(CATALOG.slice(at + 1, at + 7).map((p) => p.id)).toEqual(ids);
     for (const id of ids) {
       expect(getPart(id)!.category, id).toBe("Displays");
       for (const pin of pinsOf(id)) {
@@ -5758,5 +5779,32 @@ describe("SPI colour screens (R198)", () => {
     expect(fig(vin.drawMa)).toEqual({ value: 30, estimate: true });
     expect([vin.minInVolts?.value, vin.maxInVolts?.value]).toEqual([3, 5]);
     expect(pinsOf("ssd1351-oled-128x128").some((x) => /lite/i.test(x.label))).toBe(false);
+  });
+
+  it("ssd1331 (Adafruit 684, v2.0 board): ten pins in the board file's header order, 3.3 to 5 V, about 25 mA", () => {
+    expect(shape("ssd1331-oled-96x64")).toEqual([
+      ["cd", "CD", "output"], ["miso", "MISO", "output"], ["mosi", "MOSI", "input"], ["sck", "SCK", "input"], ["dc", "D/C", "input"], ["rst", "RST", "input"],
+      ["cs", "OCS", "input"], ["ccs", "SDCS", "input"], ["vcc", "VCC", "power-in"], ["gnd", "GND", "ground"],
+    ]);
+    expect(required("ssd1331-oled-96x64")).toEqual(["mosi", "sck", "dc", "rst", "cs", "vcc", "gnd"]);
+    const vcc = pinOf("ssd1331-oled-96x64", "vcc");
+    expect([vcc.minInVolts?.value, vcc.maxInVolts?.value]).toEqual([3.3, 5]);
+    expect(fig(vcc.drawMa)).toEqual({ value: 25, estimate: true });
+    expect(pinOf("ssd1331-oled-96x64", "sck").caps).toBeUndefined();
+    expect(pinOf("ssd1331-oled-96x64", "mosi").needs).toEqual(["spi-mosi"]);
+    expect(pinOf("ssd1331-oled-96x64", "sck").needs).toEqual(["spi-sck"]);
+  });
+
+  it("sharp memory lcd (Adafruit 3502): nine pins in the board file's order, no DC or reset, CS needs no SPI cap, 3V3 from a 300 mA regulator", () => {
+    expect(shape("sharp-memory-lcd-144x168")).toEqual([
+      ["vin", "Vin", "power-in"], ["3v3", "3V3", "power-out"], ["gnd", "GND", "ground"], ["sck", "CLK", "input"], ["mosi", "DI", "input"], ["cs", "CS", "input"],
+      ["emd", "EMD", "input"], ["disp", "DISP", "input"], ["ein", "EIN", "input"],
+    ]);
+    expect(required("sharp-memory-lcd-144x168")).toEqual(["vin", "gnd", "sck", "mosi", "cs"]);
+    const vin = pinOf("sharp-memory-lcd-144x168", "vin");
+    expect([vin.minInVolts?.value, vin.maxInVolts?.value, vin.drawMa]).toEqual([3.3, 5, undefined]);
+    expect(fig(pinOf("sharp-memory-lcd-144x168", "3v3").maxCurrentMa)).toEqual({ value: 300, estimate: true });
+    expect(pinOf("sharp-memory-lcd-144x168", "cs").needs).toBeUndefined();
+    expect(pinsOf("sharp-memory-lcd-144x168").some((x) => /^(dc|rst|reset)$/i.test(x.label))).toBe(false);
   });
 });
