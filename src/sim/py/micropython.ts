@@ -10,6 +10,7 @@ import {
 import { dhtDecode } from "../devices/dht22Math";
 import { lcdPython, matrixPython } from "../devices/displayPython";
 import { lcdTextNative, matrixRowsNative, oledTextNative } from "./displayHelpers";
+import { addScreenHelper } from "./screenHelper";
 import { rangePython } from "../devices/vl53l0xMath";
 import { luxPython } from "../devices/bh1750Math";
 import { rtcSetPython, rtcTimePython } from "../devices/ds3231Math";
@@ -485,6 +486,8 @@ export function micropythonBindings(board: SimBoard): Bindings {
       "",
     );
   }
+
+  addScreenHelper(board, natives, src, imports, { kind: "machine" });
 
   const lidar = wiredOfType(board, LD19)[0];
   const tx = lidar && setupPinOf(lidar, "tx");

@@ -31,6 +31,7 @@ import { power } from "./power";
 import { lcd1602 } from "./lcd1602";
 import { limitSwitch } from "./limitSwitch";
 import { max7219 } from "./max7219";
+import { spiScreen } from "./spiScreen";
 import { pushButton } from "./pushButton";
 import { relay } from "./relay";
 import { rotaryEncoder } from "./rotaryEncoder";
@@ -47,6 +48,11 @@ export const DEVICE_FACTORIES: Readonly<Record<string, DeviceFactory>> = Object.
   "hc-sr04": hcSr04,
   "lcd-1602-i2c": lcd1602,
   "max7219-matrix": max7219,
+  "st7735r-tft-128x160": spiScreen("st7735r-tft-128x160"),
+  "st7789-tft-240x240": spiScreen("st7789-tft-240x240"),
+  "gc9a01-tft-round": spiScreen("gc9a01-tft-round"),
+  "ili9341-tft-touch": spiScreen("ili9341-tft-touch"),
+  "ssd1351-oled-128x128": spiScreen("ssd1351-oled-128x128"),
   "push-button-6mm": pushButton,
   "limit-switch": limitSwitch,
   tcrt5000,

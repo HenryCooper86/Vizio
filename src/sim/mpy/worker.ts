@@ -14,6 +14,7 @@ import { CONSOLE } from "../../i18n/console";
 import type { Lang } from "../../i18n/lang";
 import { simModel } from "../model";
 import type { SceneKnob, SceneValue, SimBoard, SimVisual } from "../types";
+import { visualsKey } from "../types";
 import { createRuntime, type Prompt, type Runtime, type RuntimeOptions } from "./runtime";
 
 export type WorkerIn =
@@ -76,7 +77,7 @@ export function createHandler(post: (m: WorkerOut) => void, opts: HandlerOptions
     if (!force && clock() - lastVisuals < VISUALS_EVERY_MS) return;
     lastVisuals = clock();
     const entries = [...board.visuals().entries()];
-    const key = JSON.stringify(entries);
+    const key = visualsKey(entries);
     if (key === lastVisualsKey) return;
     lastVisualsKey = key;
     post({ type: "visuals", entries });

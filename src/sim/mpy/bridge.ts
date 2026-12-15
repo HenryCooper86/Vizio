@@ -157,6 +157,22 @@ export function boardBridge(board: SimBoard, opts: BridgeOptions = {}) {
         return v && v.kind === "power" ? [[sd.part.name, sd.part.type, v.volts, v.charge ?? -1]] : [];
       });
     },
+    /**
+     * machine.SPI's write(): the bytes reach the simulated device whose MOSI is wired to the `mosi` GP and whose SCK
+     * to the `sck` GP (a colour screen, R198), which takes them while its CS is low. Anywhere else they are lost, as
+     * on a bare pin.
+     */
+    spi_write(sck: number, mosi: number, bytes: unknown) {
+      const onMosi = boardPin(mosi);
+      const onSck = boardPin(sck);
+      const targets = onMosi && onSck ? board.spiOn(onSck, onMosi) : [];
+      if (targets.length) {
+        const js = toJs(bytes);
+        const data = js instanceof Uint8Array ? js : byteList(bytes);
+        for (const d of targets) d.spiWrite!(data, board.now());
+      }
+      activity();
+    },
     /** Text on the display at `addr` (the SSD1306): Vizio's text path, as the scripted shells use. */
     oled_text(addr: number, lines: unknown) {
       const d = board.i2cDevice(asNumber(addr));

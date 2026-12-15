@@ -1,0 +1,81 @@
+// The colour screen's helpers in the scripted Python shells (R198): the
+// natives from displayHelpers.ts do the work, and the printed source is
+// screenCode.ts's Python over each shell's own way of reaching SPI and pins:
+// MicroPython's machine.SPI and Pin, the Linux boards' spidev with gpiozero's
+// OutputDevice or Hobot.GPIO. Only the first fully wired screen gets them.
+
+import type { SimBoard } from "../types";
+import { SCREEN_NOTES } from "../../i18n/screens";
+import { SCREEN_SPECS } from "../devices/screenMath";
+import { SCREEN_SPI_HZ, screenPython } from "../devices/screenCode";
+import type { PyValue } from "./eval";
+import { setupPinOf } from "./common";
+import { screenNatives, wiredScreen } from "./displayHelpers";
+
+export type ScreenFlavour =
+  | { kind: "machine" }
+  /** gpiozero: `own` is the setup code's output object on a board pin, if it made one. */
+  | { kind: "gpiozero"; own(boardPin: string): string | null }
+  /** Hobot.GPIO: `ready` says whether the setup code already made a board pin an output. */
+  | { kind: "hobot"; ready(boardPin: string): boolean };
+
+/** Adds `screen_start`, `screen_fill`, `screen_rect` and `screen_text` when a screen is wired: natives, import lines and source lines. */
+export function addScreenHelper(board: SimBoard, natives: Record<string, PyValue>, src: string[], imports: Set<string>, flavour: ScreenFlavour): void {
+  const found = wiredScreen(board);
+  if (!found) return;
+  const { sd, type } = found;
+  const pin = (id: string) => setupPinOf(sd, id);
+  const sck = pin("sck")!;
+  const mosi = pin("mosi")!;
+  const ctl = (["cs", "dc", "rst"] as const).flatMap((id) => {
+    const p = pin(id);
+    return p ? [{ id, p }] : [];
+  });
+  const rst = ctl.some((c) => c.id === "rst");
+  const chip = SCREEN_SPECS[type].chip;
+  Object.assign(natives, screenNatives(board, sd, type));
+  imports.add("import binascii").add("import time");
+  const head: string[] = [];
+  let set: (p: "cs" | "dc" | "rst", level: string) => string;
+  let write: (d: string) => string;
+  const rest = (id: string) => (id === "cs" || id === "rst" ? 1 : 0);
+  if (flavour.kind === "machine") {
+    imports.add("from machine import Pin, SPI");
+    head.push(
+      `# ${chip} colour screen on SPI0, SCK and MOSI on its default pins; colours are RGB565`,
+      `screen_spi = SPI(0, baudrate=${SCREEN_SPI_HZ}, sck=Pin(${sck.name}), mosi=Pin(${mosi.name}))`,
+      ...ctl.map((c) => `screen_${c.id} = Pin(${c.p.name}, Pin.OUT, value=${rest(c.id)})`),
+    );
+    set = (p, l) => `screen_${p}.value(${l})`;
+    write = (d) => `screen_spi.write(${d})`;
+  } else if (flavour.kind === "gpiozero") {
+    imports.add("import spidev");
+    const objs = new Map(ctl.map((c) => [c.id, flavour.own(c.p.boardPin)]));
+    if ([...objs.values()].some((o) => !o)) imports.add("from gpiozero import OutputDevice");
+    head.push(
+      `# ${chip} colour screen on SPI0 (/dev/spidev0.0: turn SPI on in raspi-config); colours are RGB565`,
+      "screen_spi = spidev.SpiDev()",
+      "screen_spi.open(0, 0)",
+      `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
+      ...ctl.filter((c) => !objs.get(c.id)).map((c) => `screen_${c.id} = OutputDevice(${c.p.name}, initial_value=${rest(c.id) ? "True" : "False"})`),
+    );
+    const objOf = (p: string) => objs.get(p as "cs") ?? `screen_${p}`;
+    set = (p, l) => `${objOf(p)}.value = ${l}`;
+    write = (d) => `screen_spi.writebytes2(${d})`;
+  } else {
+    imports.add("import spidev");
+    const ready = flavour.ready;
+    head.push(
+      `# ${chip} colour screen on the SPI pins; colours are RGB565`,
+      "SCREEN_SPI_BUS = 0  # the N of /dev/spidevN.0 for header pins 19, 21, 23 and 24: run ls /dev/spidev* to see it",
+      "screen_spi = spidev.SpiDev()",
+      "screen_spi.open(SCREEN_SPI_BUS, 0)",
+      `screen_spi.max_speed_hz = ${SCREEN_SPI_HZ}`,
+      ...ctl.filter((c) => !ready(c.p.boardPin)).map((c) => `GPIO.setup(${c.p.name}, GPIO.OUT, initial=${rest(c.id) ? "GPIO.HIGH" : "GPIO.LOW"})`),
+    );
+    const nameOf = (p: string) => ctl.find((c) => c.id === p)!.p.name;
+    set = (p, l) => `GPIO.output(${nameOf(p)}, ${l})`;
+    write = (d) => `screen_spi.writebytes2(${d})`;
+  }
+  src.push(...head, ...screenPython(type, "screen", { write, set, rst }, SCREEN_NOTES.en), "");
+}

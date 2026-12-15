@@ -30,6 +30,7 @@ export interface SerialMonitorMessages {
   hintPin: string;
   hintBusServo: string;
   hintMatrix: string;
+  hintScreen: string;
   hintClock: string;
   hintLed: string;
   hintBuzzer: string;
@@ -124,6 +125,7 @@ export interface SerialMonitorMessages {
   helpBuzzer: string;
   helpPixels: string;
   helpClock: string;
+  helpScreen: string;
   /** Comments in the sketch. */
   comments: {
     protocol: string;
@@ -216,6 +218,7 @@ const en: SerialMonitorMessages = {
   hintPin: "give 0 or 1",
   hintBusServo: "give an ID and a position from 0 to 4095, or only an ID to read where it is",
   hintMatrix: "say on or off, or give 16 hex digits: two for each row, top row first",
+  hintScreen: "give a colour (black, white, red, green, blue, yellow, cyan, magenta, or 4 hex digits of RGB565), text and the words to show, or rect x y w h and a colour",
   hintClock: "give a date and time as YYYY-MM-DD HH:MM:SS between 2000 and 2099, for example 2026-11-23 14:05:09",
   hintLed: "say on, off, or a brightness from 0 to 100",
   hintBuzzer: "give a frequency from 31 to 20000 Hz, or say off",
@@ -293,6 +296,7 @@ const en: SerialMonitorMessages = {
   helpBuzzer: "  buzzer1 2000      sound a buzzer at a frequency in Hz (buzzer1 off silences it)",
   helpPixels: "  pixels1 255 0 0   colour every LED of a strip; pixels1 3 0 0 255 does LED 3 only; pixels1 off clears it",
   helpClock: "  setclock 2026-11-23 14:05:09   set the DS3231 clock (24-hour time); read clock shows it",
+  helpScreen: "  screen blue   fill a colour screen; screen text Hello writes a line at the top; screen rect 10 10 50 30 red draws a box",
   comments: {
     protocol: "One command per line, as the Serial Monitor sends it. Type help to see them.",
     servo: "1000 to 2000 microseconds is 0 to 180 degrees",
@@ -365,6 +369,7 @@ const zh: SerialMonitorMessages = {
   hintPin: "请给出 0 或 1",
   hintBusServo: "请给出 ID 和 0 到 4095 的位置，或只给 ID 来读取当前位置",
   hintMatrix: "请输入 on 或 off；或给出 16 个十六进制数字：每行两个，从最上面一行开始",
+  hintScreen: "请给出一种颜色（black、white、red、green、blue、yellow、cyan、magenta，或 4 位十六进制的 RGB565 值）；或 text 加要显示的文字；或 rect x y w h 加一种颜色",
   hintClock: "请按 YYYY-MM-DD HH:MM:SS 给出 2000 到 2099 年之间的日期和时间，例如 2026-11-23 14:05:09",
   hintLed: "请输入 on、off，或 0 到 100 的亮度",
   hintBuzzer: "请给出 31 到 20000 Hz 的频率，或输入 off",
@@ -442,6 +447,7 @@ const zh: SerialMonitorMessages = {
   helpBuzzer: "  buzzer1 2000      让蜂鸣器按某个频率（Hz）发声（buzzer1 off 让它静音）",
   helpPixels: "  pixels1 255 0 0   让灯带上所有灯珠同色；pixels1 3 0 0 255 只设置 3 号灯珠；pixels1 off 全部熄灭",
   helpClock: "  setclock 2026-11-23 14:05:09   设置 DS3231 的时钟（24 小时制）；read clock 显示当前时间",
+  helpScreen: "  screen blue   把彩色屏幕涂成一种颜色；screen text Hello 在最上面写一行字；screen rect 10 10 50 30 red 画一个方块",
   comments: {
     protocol: "每行一条命令，由串口监视器发来。输入 help 查看命令。",
     servo: "1000 到 2000 微秒对应 0 到 180 度",

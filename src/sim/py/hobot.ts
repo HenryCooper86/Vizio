@@ -10,6 +10,7 @@
 
 import { addPixelsHelper } from "./pixels";
 import { pyserialModule } from "./serialPort";
+import { addScreenHelper } from "./screenHelper";
 import { servoDriverNative } from "./servoDriver";
 import { servoDriverPython } from "../devices/pca9685Math";
 import { VIZIO_UNDERSTOOD } from "./vizio";
@@ -474,6 +475,8 @@ export function hobotBindings(board: SimBoard): Bindings {
       "",
     );
   }
+
+  addScreenHelper(board, natives, src, imports, { kind: "hobot", ready: (bp) => board.setup.pins.find((x) => x.boardPin === bp)?.mode === "output" });
 
   const pca = wiredOfType(board, PCA9685)[0];
   if (pca && onI2c(pca)) {
