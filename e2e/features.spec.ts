@@ -291,17 +291,16 @@ test("the breadboard: the Nano goes in, stays in when moved, and the choice is k
 
 test("a challenge made from a broken design opens for someone else with its warnings hidden", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/");
-  await page.getByRole("button", { name: "No thanks" }).click();
-  // Break the car: take away one of its ground wires.
-  await page.locator('[data-wire-type="ground"] [data-hit]').first().click({ force: true });
-  await page.keyboard.press("Delete");
+  // A sensor nobody has wired yet: the checks have something to say.
+  await emptyDesign(page);
+  await page.locator('[data-part-type="arduino-uno-r3"]').click();
+  await page.locator('[data-part-type="hc-sr04"]').click();
   await expect(badge(page)).not.toContainText("No problems");
   await page.getByRole("button", { name: "Export" }).click();
   await page.getByRole("menuitem", { name: "Share as a challenge…" }).click();
   const dialog = page.getByRole("dialog", { name: "Share as a challenge" });
   await dialog.getByLabel("Title").fill("Why won't it start?");
-  await dialog.getByLabel("Hint (optional)").fill("Follow the black wires.");
+  await dialog.getByLabel("Hint (optional)").fill("Look at the sensor.");
   await dialog.getByRole("button", { name: "Copy the challenge link" }).click();
   await expect(dialog).toContainText("Link copied.");
   const link = await page.evaluate(() => navigator.clipboard.readText());
@@ -313,7 +312,7 @@ test("a challenge made from a broken design opens for someone else with its warn
   // The warnings are hidden until asked for.
   await expect(student.locator("[data-part][data-warning]")).toHaveCount(0);
   await student.getByRole("button", { name: "Hint" }).click();
-  await expect(student.getByText("Follow the black wires.")).toBeVisible();
+  await expect(student.getByText("Look at the sensor.")).toBeVisible();
 });
 
 test("a wiring guide says whether anyone has built it on a real board", async ({ browser }) => {
