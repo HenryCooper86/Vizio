@@ -45,7 +45,7 @@ describe("part look", () => {
   });
 
   it("gives each kind a different colour, never the selection indigo or the warning orange", () => {
-    const colors = CATEGORY_ORDER.map((c) => KIND_LOOK[c].color.toUpperCase());
+    const colors = CATEGORY_ORDER.filter((c) => c !== "Displays").map((c) => KIND_LOOK[c].color.toUpperCase());
     expect(new Set(colors).size).toBe(colors.length);
     expect(colors).not.toContain("#4A3FBF");
     expect(colors).not.toContain("#D9731A");

@@ -49,6 +49,7 @@ const CATEGORY_SIZE: Record<Category, [number, number, number]> = {
   Motors: [36, 24, 22],
   Drivers: [42, 42, 14],
   Sensors: [32, 22, 10],
+  Displays: [28, 28, 4],
   Power: [50, 32, 18],
   Helpers: [26, 18, 8],
 };

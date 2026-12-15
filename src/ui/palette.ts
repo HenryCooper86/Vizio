@@ -85,6 +85,8 @@ export const LIGHT = deepFreeze<Palette>({
     Drivers: { color: "#B8334A", tint: "#FBE6E9" },
     Sensors: { color: "#0E7A84", tint: "#E0F3F4" },
     Power: { color: "#1E7F4A", tint: "#E3F4EA" },
+    // Displays (R196) wear the Helpers colours, so a screen moved out of Helpers draws and exports as before.
+    Displays: { color: "#64538A", tint: "#EEEBF3" },
     Helpers: { color: "#64538A", tint: "#EEEBF3" },
   },
   // The maker's colours: each ink reads as small text on the part body (≥ 4.5:1 on white).
@@ -140,6 +142,8 @@ export const STUDIO = deepFreeze<Palette>({
     Drivers: { color: "#D0305A", tint: "#FDE6EC" },
     Sensors: { color: "#0B7F8B", tint: "#DDF5F6" },
     Power: { color: "#12803F", tint: "#E0F6E9" },
+    // Displays (R196) wear the Helpers colours, so a screen moved out of Helpers draws and exports as before.
+    Displays: { color: "#7A4BC9", tint: "#F0E9FB" },
     Helpers: { color: "#7A4BC9", tint: "#F0E9FB" },
   },
   partAccent: { ...LIGHT.partAccent },
@@ -177,6 +181,8 @@ export const DARK = deepFreeze<Palette>({
     Drivers: { color: "#FF8AA5", tint: "#40192A" },
     Sensors: { color: "#4FD3DC", tint: "#0E3038" },
     Power: { color: "#5FDB93", tint: "#113322" },
+    // Displays (R196) wear the Helpers colours, so a screen moved out of Helpers draws and exports as before.
+    Displays: { color: "#C3A6F5", tint: "#2C2152" },
     Helpers: { color: "#C3A6F5", tint: "#2C2152" },
   },
   // The maker's colours, lightened as the kinds are.

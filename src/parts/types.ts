@@ -180,7 +180,7 @@ export type SettingDef =
 export type SettingValues = Record<string, boolean | number | string>;
 
 export type Category =
-  "Boards" | "Motors" | "Drivers" | "Sensors" | "Power" | "Helpers";
+  "Boards" | "Motors" | "Drivers" | "Sensors" | "Displays" | "Power" | "Helpers";
 
 export type Currency = "usd" | "cny";
 export type CnyPrice = {

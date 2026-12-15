@@ -45,7 +45,7 @@ function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
 export const lcd1602I2c: PartDef = {
   id: "lcd-1602-i2c",
   name: "LCD 1602 display (I²C)",
-  category: "Helpers",
+  category: "Displays",
   description:
     "A 16x2 character LCD (HD44780 type) with an I²C backpack soldered on, so it takes four wires: GND, VCC, SDA, SCL. A 5 V part. The backpack is a PCF8574 port expander at address 0x27 (a PCF8574AT board answers at 0x3F; solder pads A0–A2 change it). Turn the blue trimmer on the back until the characters show. Its inputs read 3.5 V as high on a 5 V supply, so a 3.3 V board needs a level shifter.",
   keywords: ["lcd", "1602", "16x2", "display", "screen", "character lcd", "hd44780", "pcf8574", "i2c", "liquidcrystal"],

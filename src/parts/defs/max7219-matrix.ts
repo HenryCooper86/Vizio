@@ -43,7 +43,7 @@ function input(id: string, label: string): PinDef {
 export const max7219Matrix: PartDef = {
   id: "max7219-matrix",
   name: "MAX7219 LED matrix (8x8)",
-  category: "Helpers",
+  category: "Displays",
   description:
     "An 8x8 red LED dot matrix on a MAX7219 driver module, with five pins: VCC, GND, DIN, CS, CLK. Any three digital pins drive it. A 5 V part: it reads 3.5 V as high, so a 3.3 V board needs a level shifter. With every LED on at full brightness it can draw 330 mA, more than a board's 5V pin should give with other parts, so set a lower intensity or give it its own 5 V supply. The second header on the far side passes the signal on to the next module in a chain.",
   keywords: ["max7219", "led matrix", "dot matrix", "8x8", "matrix", "display", "1088as", "scrolling"],

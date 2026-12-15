@@ -2537,7 +2537,7 @@ describe("power and helper facts", () => {
 
   it("the OLED, HC-05 and relay module facts", () => {
     const oled = getPart("ssd1306-oled-i2c")!;
-    expect(oled.category).toBe("Helpers");
+    expect(oled.category).toBe("Displays");
     const oledPins = pinsOf(oled.id);
     expect(oledPins.map((p) => p.id)).toEqual(["gnd", "vcc", "scl", "sda"]);
     const vcc = oledPins.find((p) => p.id === "vcc")!;

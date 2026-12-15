@@ -46,7 +46,7 @@ function i2c(id: string, label: string, need: "i2c-sda" | "i2c-scl"): PinDef {
 export const ssd1306OledI2c: PartDef = {
   id: "ssd1306-oled-i2c",
   name: "SSD1306 OLED display (0.96 inch)",
-  category: "Helpers",
+  category: "Displays",
   description:
     "The common 0.96 inch 128x64 SSD1306 OLED module with 4 pins, over I²C at address 0x3C (some units 0x3D). Most have a 3.3 V regulator and I²C pull-ups, so power it from 3.3 V or 5 V; check yours, because some boards are 3.3 V only. SDA and SCL go to the board's I²C pins (A4 and A5 on an Uno). Some boards swap VCC and GND, so wire by the printed labels.",
   keywords: ["oled", "ssd1306", "display", "screen", "i2c", "0.96", "128x64"],

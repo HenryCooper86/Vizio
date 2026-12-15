@@ -131,8 +131,10 @@ describe("buyUrl", () => {
   ].filter((x) => x.buy);
 
   it("JD output is byte-identical to the URLs before the refactor", () => {
-    expect(all.map((x) => [x.id, buyUrl(x.buy!, "jd")])).toEqual(JD_URLS);
-    expect(all.map((x) => [x.id, x.buy!.url])).toEqual(JD_URLS);
+    // By id, so the catalog's order (R196 moved the screens) doesn't matter.
+    const expected = Object.fromEntries(JD_URLS);
+    expect(Object.fromEntries(all.map((x) => [x.id, buyUrl(x.buy!, "jd")]))).toEqual(expected);
+    expect(Object.fromEntries(all.map((x) => [x.id, x.buy!.url]))).toEqual(expected);
   });
 
   it("Taobao links are s.taobao.com shop URLs with the same keyword", () => {

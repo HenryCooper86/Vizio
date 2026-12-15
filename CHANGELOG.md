@@ -24,6 +24,7 @@ All notable changes to Vizio. Dates are when the change reached `main`.
 
 ### Changed
 
+- Screens have their own library category, Displays: the SSD1306 OLED, the LCD 1602 and the MAX7219 matrix are there now, between Sensors and Power. They look and export as before.
 - The diagram's motion is calmer and only shows what is happening. A stopped motor's wires are drawn Off and a driven motor's current runs out and back; while the console runs, its live wires replace Show flow, and supply and ground stay still. Show flow draws sparse beads instead of dashes. Icons turn only while their motor or LiDAR runs. Everything keeps one tempo, holds still when zoomed far out or busy, and stops with reduced motion.
 
 ### Fixed

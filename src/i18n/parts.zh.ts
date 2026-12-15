@@ -30,6 +30,7 @@ export const CATEGORIES_ZH: Record<Category, string> = {
   Motors: "电机",
   Drivers: "驱动板",
   Sensors: "传感器",
+  Displays: "显示屏",
   Power: "电源",
   Helpers: "辅助模块",
 };

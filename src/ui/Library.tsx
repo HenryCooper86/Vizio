@@ -18,7 +18,7 @@ import { ICON_STROKE, IconShapes, partLook } from "./partLook";
 import { partPreview } from "./partPreview";
 import { useTheme } from "./ThemeProvider";
 
-export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers"];
+export const CATEGORY_ORDER: Category[] = ["Boards", "Motors", "Drivers", "Sensors", "Displays", "Power", "Helpers"];
 
 type Props = {
   open: boolean;

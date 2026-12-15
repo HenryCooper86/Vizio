@@ -17,11 +17,11 @@ const okStore = () => ({ saveDesign: vi.fn((_d: Design): SaveResult => ({ ok: tr
 const partCount = () => document.querySelectorAll("[data-part]").length;
 
 describe("library", () => {
-  it("groups by category in order Boards, Motors, Drivers, Sensors, Power, Helpers, then the maker's own parts", () => {
+  it("groups by category in order Boards, Motors, Drivers, Sensors, Displays, Power, Helpers, then the maker's own parts", () => {
     render(<App initial={newDesign("T")} store={okStore()} />);
     const lib = screen.getByRole("complementary", { name: "Parts library" });
     const headings = within(lib).getAllByRole("heading", { level: 2 });
-    const names = ["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Power", "Helpers", "Your parts"];
+    const names = ["Parts library", "Boards", "Motors", "Drivers", "Sensors", "Displays", "Power", "Helpers", "Your parts"];
     expect(headings).toHaveLength(names.length);
     names.forEach((name, i) => expect(headings[i]).toHaveAccessibleName(name));
   });

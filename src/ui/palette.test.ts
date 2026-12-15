@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { contrast } from "../test/contrast";
 import { CATEGORY_ORDER } from "./Library";
-import { DARK, LIGHT, type Palette } from "./palette";
+import { DARK, LIGHT, STUDIO, type Palette } from "./palette";
 
 const WIRES = ["power", "ground", "signal"] as const;
 
@@ -37,6 +37,7 @@ describe("light palette", () => {
         Drivers: { color: "#B8334A", tint: "#FBE6E9" },
         Sensors: { color: "#0E7A84", tint: "#E0F3F4" },
         Power: { color: "#1E7F4A", tint: "#E3F4EA" },
+        Displays: { color: "#64538A", tint: "#EEEBF3" }, // R196: the Helpers colours, so exports are unchanged
         Helpers: { color: "#64538A", tint: "#EEEBF3" },
       },
       partAccent: LIGHT.partAccent, // new with the maker's colours; no export drew them before
@@ -144,8 +145,12 @@ describe("dark palette", () => {
     }
   });
 
+  it("draws Displays in the Helpers colours in every palette, so a screen looks and exports as before (R196)", () => {
+    for (const p of [LIGHT, STUDIO, DARK]) expect(p.kind.Displays).toEqual(p.kind.Helpers);
+  });
+
   it("gives each kind a different colour, never the accent or the warning", () => {
-    const colors = CATEGORY_ORDER.map((c) => DARK.kind[c].color.toUpperCase());
+    const colors = CATEGORY_ORDER.filter((c) => c !== "Displays").map((c) => DARK.kind[c].color.toUpperCase());
     expect(new Set(colors).size).toBe(colors.length);
     expect(colors).not.toContain(DARK.accent.toUpperCase());
     expect(colors).not.toContain(DARK.warning.toUpperCase());

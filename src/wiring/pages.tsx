@@ -348,7 +348,7 @@ export function renderPairPage(result: WiringResult, lang: Lang, env: PageEnv, a
   return page(lang, h(Head, { lang, title: t.title(part, board), description: t.description(part, board, wires, left, plan.complete, extra), path, other, env }), body);
 }
 
-const CATEGORIES: Category[] = ["Sensors", "Motors", "Drivers", "Helpers"];
+const CATEGORIES: Category[] = ["Sensors", "Displays", "Motors", "Drivers", "Helpers"];
 
 /** The index: every part, with a link for each board. `partial` holds the slugs whose page leaves some pins. */
 export function renderIndexPage(all: WiringPair[], partial: ReadonlySet<string>, lang: Lang, env: PageEnv): string {
